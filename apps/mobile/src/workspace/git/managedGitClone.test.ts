@@ -1,25 +1,25 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { cloneManagedGitVault } from './managedGitStorage.native'
 
-const state = vi.hoisted(() => ({ clone: vi.fn(), publish: vi.fn(), removed: vi.fn(), directories: new Set<string>() }))
+const state = vi.hoisted(() => ({ clone: vi.fn(), publish: vi.fn(), removed: vi.fn(), directories: new Set<string>(), vaults: [] as { id: string; label: string; repositoryUrl: string }[] }))
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'new-clone' }))
 vi.mock('./expoGitFileSystem', () => ({ createExpoGitFileSystem: () => ({}) }))
 vi.mock('./gitRemote', () => ({ cloneGitVault: state.clone }))
 vi.mock('./managedCatalogFile.native', () => ({
-  readManagedCatalogFile: async () => ({ vaults: [], activeId: null }), writeManagedCatalogFile: state.publish,
+  readManagedCatalogFile: async () => ({ vaults: state.vaults, activeId: null }), writeManagedCatalogFile: state.publish,
 }))
 vi.mock('expo-file-system', () => ({
   Paths: { document: 'file:///isolated-app' },
   Directory: class {
     uri: string
-    constructor(...parts: string[]) { this.uri = parts.join('/') }
+    constructor(...parts: (string | { uri: string })[]) { this.uri = parts.map(part => typeof part === 'string' ? part : part.uri).join('/') }
     get exists() { return state.directories.has(this.uri) }
     get parentDirectory() { return { create: () => {} } }
     create() { state.directories.add(this.uri) }
     delete() { state.directories.delete(this.uri); state.removed(this.uri) }
   },
 }))
-beforeEach(() => { vi.clearAllMocks(); state.directories.clear(); state.clone.mockReset(); state.publish.mockReset() })
+beforeEach(() => { vi.clearAllMocks(); state.directories.clear(); state.vaults = []; state.clone.mockReset(); state.publish.mockReset() })
 const url = 'https://github.com/team/vault'
 const http = { request: vi.fn() }
 
@@ -54,4 +54,20 @@ it('forwards progress and publishes the vault only after successful clone', asyn
   expect(onProgress).toHaveBeenCalledWith({ phase: 'Updating workdir', loaded: 1, total: 1 })
   expect(state.publish).toHaveBeenCalledWith({ vaults: [vault], activeId: null })
   expect(state.removed).not.toHaveBeenCalled()
+})
+
+it('reopens the existing clone of the same repository instead of cloning again', async () => {
+  const existing = { id: 'vault-old', label: 'vault', repositoryUrl: 'https://github.com/team/vault.git' }
+  state.vaults = [existing]
+  state.directories.add('file:///isolated-app/Git Vaults/vault-old/.git')
+  await expect(cloneManagedGitVault('https://github.com/Team/Vault', http)).resolves.toEqual(existing)
+  expect(state.clone).not.toHaveBeenCalled()
+  expect(state.publish).not.toHaveBeenCalled()
+})
+
+it('clones again when the registered copy is gone from disk', async () => {
+  state.vaults = [{ id: 'vault-old', label: 'vault', repositoryUrl: 'https://github.com/team/vault.git' }]
+  state.clone.mockResolvedValue(undefined)
+  await cloneManagedGitVault(url, http)
+  expect(state.clone).toHaveBeenCalledOnce()
 })
