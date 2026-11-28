@@ -24,6 +24,14 @@ function activeVaultDisplayLabel(vault: VaultOption | undefined, locale: AppLoca
     : translate(locale, 'status.vault.default')
 }
 
+function vaultMenuDisplay(vaults: VaultOption[], defaultPath: string, locale: AppLocale, onRemoveVault: VaultMenuProps['onRemoveVault'], multiWorkspaceEnabled: boolean) {
+  return {
+    activeVaultLabel: activeVaultDisplayLabel(vaults.find((vault) => vault.path === defaultPath), locale),
+    canRemove: !!onRemoveVault && vaults.length > 1,
+    menuMinWidth: multiWorkspaceEnabled ? 340 : 220,
+  }
+}
+
 function VaultMenuWorkspaceSection(props: VaultMenuWorkspaceSectionProps) {
   const { locale, onOpenVaultSettings, setOpen } = props
   const openSettings = onOpenVaultSettings
@@ -183,20 +191,17 @@ export function VaultMenu(props: VaultMenuProps) {
   } = props
   const { actions, defaultPath, interactions, menuRef, open, setOpen } = useVaultMenuModel(props)
   const [vaultPendingRemoval, setVaultPendingRemoval] = useState<VaultOption | null>(null)
-  const activeVault = vaults.find((vault) => vault.path === defaultPath)
-  const canRemove = !!onRemoveVault && vaults.length > 1
-  const activeVaultLabel = activeVaultDisplayLabel(activeVault, locale)
-  const menuMinWidth = multiWorkspaceEnabled ? 340 : 220
+  const display = vaultMenuDisplay(vaults, defaultPath, locale, onRemoveVault, multiWorkspaceEnabled)
   const { disableMountToggleForPath, handleMountedChange, handleSelectVault } = interactions
 
   const popup = (
     <VaultMenuPopover
       actions={actions}
-      canRemove={canRemove}
+      canRemove={display.canRemove}
       defaultPath={defaultPath}
       disableMountToggleForPath={disableMountToggleForPath}
       locale={locale}
-      menuMinWidth={menuMinWidth}
+      menuMinWidth={display.menuMinWidth}
       multiWorkspaceEnabled={multiWorkspaceEnabled}
       onMountedChange={handleMountedChange}
       onOpenVaultSettings={onOpenVaultSettings}
@@ -221,7 +226,7 @@ export function VaultMenu(props: VaultMenuProps) {
   return (
     <VaultMenuSurface
       sidebar={sidebar} locale={locale} open={open} setOpen={setOpen}
-      activeVaultLabel={activeVaultLabel} compact={compact} menuRef={menuRef}
+      activeVaultLabel={display.activeVaultLabel} compact={compact} menuRef={menuRef}
       content={{ popup, confirmRemoval }}
     />
   )
