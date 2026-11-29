@@ -1,13 +1,12 @@
 import { markdownToHTML } from "@blocknote/core";
+import { isSafeTableSpan as isSafeTableSpanNumber } from "./blockNoteTableCardinality";
 
 // BlockNote sizes arrays from pasted table spans, so a fractional, negative
 // or huge colspan/rowspan throws "Invalid array length" mid-paste (TOL-452).
-// Spans past the HTML-spec ceiling are dropped rather than clamped, because
-// BlockNote materializes one empty cell per spanned column.
-const MAX_PASTED_TABLE_SPAN = 1000;
+// BlockNote materializes one empty cell per spanned column, so both paste and
+// serialization use the same bound before it can allocate an unsafe array.
 const TABLE_SPAN_ATTRIBUTES = ["colspan", "rowspan"] as const;
 const TABLE_SPAN_SIGNAL_RE = /\b(?:col|row)span\b/iu;
-const WHOLE_NUMBER_RE = /^\d+$/u;
 const guardedEditors = new WeakSet<object>();
 // BlockNote's paste entry points and the DOM serializer, read by name so the
 // clipboard markup flows through plain string helpers (Codacy xss naming).
@@ -18,10 +17,7 @@ const BODY_MARKUP_PROPERTY = "innerHTML";
 type ClipboardPaste = (markup: string, raw?: boolean) => void;
 
 function isSafeTableSpan(value: string): boolean {
-	const trimmed = value.trim();
-	if (!WHOLE_NUMBER_RE.test(trimmed)) return false;
-	const span = Number(trimmed);
-	return span >= 1 && span <= MAX_PASTED_TABLE_SPAN;
+	return isSafeTableSpanNumber(Number(value.trim()));
 }
 
 function sanitizeCellSpans(cell: Element): boolean {
