@@ -457,6 +457,13 @@ describe('isFeatureEnabled', () => {
     expect(isFeatureEnabled('nonexistent_flag')).toBe(true)
   })
 
+  it('keeps graph_layout off on every channel, including alpha', () => {
+    for (const channel of ['alpha', 'stable', 'beta'] as const) {
+      setReleaseChannel(channel)
+      expect(isFeatureEnabled('graph_layout')).toBe(false)
+    }
+  })
+
   it('returns false for stable channel when PostHog is not initialized', () => {
     setReleaseChannel('stable')
     expect(isFeatureEnabled('some_flag')).toBe(false)
