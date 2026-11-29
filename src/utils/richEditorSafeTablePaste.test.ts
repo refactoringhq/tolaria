@@ -1,6 +1,7 @@
 import { BlockNoteEditor } from "@blocknote/core";
 import { describe, expect, it, vi } from "vitest";
 import { schema } from "../components/editorSchema";
+import { normalizeUnsafeTableCardinalities } from "./blockNoteTableCardinality";
 import {
 	installRichEditorSafeTablePaste,
 	sanitizePastedTableSpans,
@@ -40,25 +41,34 @@ function guardedEditor() {
 	return { editor, viewPaste };
 }
 
-function firstTableColspans(blocks: unknown[]): unknown[] {
-	const table = blocks.find(
-		(block) => (block as { type?: string }).type === "table",
-	) as { content: { rows: { cells: { props?: { colspan?: unknown } }[] }[] } };
-	return table.content.rows.flatMap((row) =>
-		row.cells.map((cell) => cell.props?.colspan),
-	);
-}
-
 describe("rich editor safe table paste", () => {
-	it.each(["1.5", "-2", "99999999999"])(
-		"pastes a table whose cell span is %s without a RangeError",
-		(span) => {
-			const { editor, viewPaste } = guardedEditor();
+	it.each([
+		[0, false],
+		[1, true],
+		[1000, true],
+		[1001, false],
+		[10000, false],
+		[1.5, false],
+		[-1, false],
+	] as const)("uses the same span rule for paste and serialization: %s", (span, safe) => {
+		const pasted = sanitizePastedTableSpans(
+			tableMarkup([[{ text: "A", span: String(span) }]]),
+		);
+		const serialized = normalizeUnsafeTableCardinalities([
+			{
+				type: "table",
+				content: {
+					type: "tableContent",
+					rows: [{ cells: [{ type: "tableCell", props: { colspan: span } }] }],
+				},
+			},
+		]) as { content: { rows: { cells: { props: { colspan: number }[] }[] } }[] }[];
 
-			expect(() => editor.pasteHTML(unsafeSpanTable(span))).not.toThrow();
-			expect(viewPaste).toHaveBeenCalledTimes(1);
-		},
-	);
+		expect(pasted.includes(`colspan="${span}"`)).toBe(safe);
+		expect(serialized[0]?.content.rows[0]?.cells[0]?.props.colspan).toBe(
+			safe ? span : 1,
+		);
+	});
 
 	it("pastes Markdown with an unsafe table span without a RangeError", () => {
 		const { editor, viewPaste } = guardedEditor();
@@ -66,26 +76,6 @@ describe("rich editor safe table paste", () => {
 
 		expect(() => editor.pasteMarkdown(markdown)).not.toThrow();
 		expect(viewPaste).toHaveBeenCalledTimes(1);
-	});
-
-	it("parses unsafe and oversized spans as single cells", () => {
-		const editor = BlockNoteEditor.create({ schema });
-		const markup = tableMarkup([
-			[
-				{ text: "A", span: "-2" },
-				{ text: "B", span: "5000" },
-			],
-			[
-				{ text: "C", span: "2" },
-				{ text: "D", span: "abc" },
-			],
-		]);
-
-		const blocks = editor.tryParseHTMLToBlocks(
-			sanitizePastedTableSpans(markup),
-		);
-
-		expect(firstTableColspans(blocks)).toEqual([1, 1, 2, 1]);
 	});
 
 	it("leaves markup without unsafe spans untouched", () => {
