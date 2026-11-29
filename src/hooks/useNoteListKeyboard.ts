@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { VirtuosoHandle } from 'react-virtuoso'
 import type { VaultEntry } from '../types'
 import { logKeyboardNavigationTrace } from '../utils/noteOpenPerformance'
@@ -7,8 +7,8 @@ import {
   isEditableElement,
   isInteractiveElement,
   isListActive,
-  isNestedInteractiveTarget,
   isNeighborhoodKey,
+  isNestedInteractiveTarget,
   isPanelActive,
   isToggleSearchShortcut,
   moveHighlightIndex,

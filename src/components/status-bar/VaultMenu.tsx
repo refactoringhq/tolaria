@@ -3,19 +3,19 @@ import { type ReactNode, type RefObject, useState } from 'react'
 import { ActionTooltip } from '@/components/ui/action-tooltip'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { ConfirmDeleteDialog } from '../ConfirmDeleteDialog'
 import { type AppLocale, translate } from '../../lib/i18n'
 import { workspaceLabelFromVault } from '../../utils/workspaces'
+import { ConfirmDeleteDialog } from '../ConfirmDeleteDialog'
 import type { VaultOption } from './types'
 import { useVaultMenuModel } from './useVaultMenuModel'
-import { getVaultTriggerClassName } from './vaultMenuTrigger'
-import { VaultMenuHeader, VaultMenuAction } from './VaultMenuRows'
 import { VaultMenuList } from './VaultMenuList'
+import { VaultMenuAction, VaultMenuHeader } from './VaultMenuRows'
 import type {
   VaultMenuPopoverProps,
   VaultMenuRemoveConfirmDialogProps,
   VaultMenuWorkspaceSectionProps,
 } from './vaultMenuComponentTypes'
+import { getVaultTriggerClassName } from './vaultMenuTrigger'
 import type { VaultMenuProps } from './vaultMenuTypes'
 
 function activeVaultDisplayLabel(vault: VaultOption | undefined, locale: AppLocale): string {

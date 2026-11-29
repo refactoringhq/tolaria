@@ -1,49 +1,48 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CaretDown, GearSix } from '@phosphor-icons/react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
-import { DEFAULT_AI_AGENT, type AiAgentId, type AiAgentReadiness, type AiAgentsStatus } from '../lib/aiAgents'
-import { resolveAiTargetReadiness, targetAgent, type AiModelProvider, type AiTarget } from '../lib/aiTargets'
-import { aiAgentPermissionModeLabels, type AiAgentPermissionMode } from '../lib/aiAgentPermissionMode'
-import type { VaultAiGuidanceStatus } from '../lib/vaultAiGuidance'
-import { translate, type AppLocale } from '../lib/i18n'
-import { trackAiWorkspaceChatTitled, trackAiWorkspaceSidebarToggled } from '../lib/productAnalytics'
-import { type modelOptionsForAgent, preferredAgentModel, type AiAgentModelCatalog } from '../lib/aiAgentModels'
 import { useAiAgentModelCatalog } from '../hooks/useAiAgentModelCatalog'
 import { resolveAgentModelSelection, useAiAgentModelActions } from '../hooks/useAiAgentModelSelection'
 import type { AgentStatus, AiAgentMessage } from '../hooks/useCliAiAgent'
-import type { AiWorkspaceConversationSetting } from '../types'
-import type { NoteListItem } from '../utils/ai-context'
-import type { VaultEntry } from '../types'
-import { NEW_AI_CHAT_EVENT } from '../utils/aiPromptBridge'
-import type { GenerateAiConversationTitleRequest } from '../utils/aiConversationTitle'
+import { type AiAgentModelCatalog, type modelOptionsForAgent, preferredAgentModel } from '../lib/aiAgentModels'
+import { type AiAgentPermissionMode, aiAgentPermissionModeLabels } from '../lib/aiAgentPermissionMode'
+import { type AiAgentId, type AiAgentReadiness, type AiAgentsStatus, DEFAULT_AI_AGENT } from '../lib/aiAgents'
+import { type AiModelProvider, type AiTarget, resolveAiTargetReadiness, targetAgent } from '../lib/aiTargets'
 import { cloneAiWorkspaceSessionUntilMessage } from '../lib/aiWorkspaceSessionStore'
+import { type AppLocale, translate } from '../lib/i18n'
+import { trackAiWorkspaceChatTitled, trackAiWorkspaceSidebarToggled } from '../lib/productAnalytics'
+import type { VaultAiGuidanceStatus } from '../lib/vaultAiGuidance'
+import type { AiWorkspaceConversationSetting, VaultEntry } from '../types'
+import type { NoteListItem } from '../utils/ai-context'
+import type { GenerateAiConversationTitleRequest } from '../utils/aiConversationTitle'
+import { NEW_AI_CHAT_EVENT } from '../utils/aiPromptBridge'
+import { AiTargetModelPicker } from './AiAgentModelPicker'
 import { AiPanelView } from './AiPanel'
 import { GuidanceWarning, WorkspaceHeader } from './AiWorkspaceChrome'
 import { WorkspaceResizeHandles } from './AiWorkspaceResizeHandles'
-import { AiTargetModelPicker } from './AiAgentModelPicker'
 import { ConversationSidebar } from './AiWorkspaceSidebar'
-import { ResizeHandle } from './ResizeHandle'
 import { SideWorkspaceHeader } from './AiWorkspaceSideHeader'
-import { useAiPanelController } from './useAiPanelController'
-import { buildAiWorkspaceTargetGroups, type AiWorkspaceTargetGroups } from './aiWorkspaceTargetGroups'
 import {
+  type AiConversation,
   activeConversationForState,
   canArchiveConversation,
   firstTarget,
   flatTargets,
   resolveTarget,
   useConversations,
-  type AiConversation,
 } from './aiWorkspaceConversations'
 import {
+  type AiWorkspaceMode,
+  type AiWorkspaceSizing,
   useAiWorkspaceSizing,
   workspaceClassName,
   workspaceStyle,
-  type AiWorkspaceMode,
-  type AiWorkspaceSizing,
 } from './aiWorkspaceSizing'
+import { type AiWorkspaceTargetGroups, buildAiWorkspaceTargetGroups } from './aiWorkspaceTargetGroups'
+import { ResizeHandle } from './ResizeHandle'
+import { useAiPanelController } from './useAiPanelController'
 
 export type { AiConversation } from './aiWorkspaceConversations'
 
