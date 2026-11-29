@@ -1,4 +1,4 @@
-import { type SetStateAction, useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import {
   closestCenter,
   type CollisionDetection,
@@ -13,6 +13,7 @@ import {
 } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import type { VaultEntry } from '../../types'
+import { commitOptimisticDrop, useDroppedHighlight, usePendingValues } from './optimisticDrop'
 import {
   type ColumnValue,
   columnFromId,
@@ -22,16 +23,12 @@ import {
   type PendingMoves,
   type PropertyName,
   settlePendingMoves,
-  withoutPendingMove,
 } from './kanbanModel'
 
-const DROP_HIGHLIGHT_MS = 420
-/** A drop that the vault never confirms (for example a failed write) snaps back after this delay. */
-const PENDING_MOVE_TIMEOUT_MS = 5000
 const KEYBOARD_CODES = { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] }
 
 export type KanbanActiveItem = { kind: 'card'; entry: VaultEntry; origin: ColumnValue } | { kind: 'column'; group: ColumnValue } | null
-type SetPendingMoves = (update: SetStateAction<PendingMoves>) => void
+type SetPendingMoves = import('./optimisticDrop').SetPendingValues<ColumnValue>
 
 interface KanbanDragOptions {
   groupBy: PropertyName
@@ -57,26 +54,7 @@ export function useKanbanSensors() {
 
 /** Optimistic column for dropped cards until the vault entry reports the written value. */
 export function usePendingMoves(entries: VaultEntry[], groupBy: PropertyName) {
-  const [state, setState] = useState(() => ({ entries, groupBy, pending: new Map() as PendingMoves }))
-  let current = state
-  if (state.entries !== entries || state.groupBy !== groupBy) {
-    current = { entries, groupBy, pending: settlePendingMoves(state.pending, entries, groupBy) }
-    setState(current)
-  }
-  const setPending = useCallback<SetPendingMoves>((update) => {
-    setState((previous) => ({ ...previous, pending: typeof update === 'function' ? update(previous.pending) : update }))
-  }, [])
-  return [current.pending, setPending] as const
-}
-
-function useDroppedHighlight() {
-  const [droppedPath, setDroppedPath] = useState<string | null>(null)
-  useEffect(() => {
-    if (!droppedPath) return
-    const timer = window.setTimeout(() => setDroppedPath(null), DROP_HIGHLIGHT_MS)
-    return () => window.clearTimeout(timer)
-  }, [droppedPath])
-  return [droppedPath, setDroppedPath] as const
+  return usePendingValues<ColumnValue>(entries, groupBy, (pending, currentEntries) => settlePendingMoves(pending as PendingMoves, currentEntries, groupBy))
 }
 
 function activeItemFor(event: DragStartEvent, groupBy: PropertyName, pending: PendingMoves): KanbanActiveItem {
@@ -92,10 +70,8 @@ function useCardDrop({ setPending, onMove }: Pick<KanbanDragOptions, 'setPending
   const [droppedPath, setDroppedPath] = useDroppedHighlight()
   const dropCard = useCallback((entry: VaultEntry, origin: ColumnValue, target: ColumnValue) => {
     if (target === origin) return
-    setPending((current) => new Map(current).set(entry.path, target))
-    window.setTimeout(() => setPending((current) => withoutPendingMove(current, entry.path, target)), PENDING_MOVE_TIMEOUT_MS)
     setDroppedPath(entry.path)
-    onMove(entry, target || null)
+    commitOptimisticDrop({ path: entry.path, value: target, setPending, equals: Object.is, write: () => onMove(entry, target || null) })
   }, [onMove, setDroppedPath, setPending])
   return { droppedPath, dropCard }
 }
