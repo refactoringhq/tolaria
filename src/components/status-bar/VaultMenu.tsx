@@ -1,29 +1,35 @@
 import { CaretDown, Cube } from '@phosphor-icons/react'
-import { type ReactNode, type RefObject, useMemo, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useState } from 'react'
 import { ActionTooltip } from '@/components/ui/action-tooltip'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { ConfirmDeleteDialog } from '../ConfirmDeleteDialog'
 import { type AppLocale, translate } from '../../lib/i18n'
 import { workspaceLabelFromVault } from '../../utils/workspaces'
+import { ConfirmDeleteDialog } from '../ConfirmDeleteDialog'
 import type { VaultOption } from './types'
-import { useDismissibleLayer } from './useDismissibleLayer'
-import { buildVaultActions } from './vaultMenuActions'
-import { useIncludedVaults, useVaultMenuInteractions } from './vaultMenuInteractions'
-import { getVaultTriggerClassName } from './vaultMenuTrigger'
-import { VaultMenuHeader, VaultMenuAction } from './VaultMenuRows'
+import { useVaultMenuModel } from './useVaultMenuModel'
 import { VaultMenuList } from './VaultMenuList'
+import { VaultMenuAction, VaultMenuHeader } from './VaultMenuRows'
 import type {
   VaultMenuPopoverProps,
   VaultMenuRemoveConfirmDialogProps,
   VaultMenuWorkspaceSectionProps,
 } from './vaultMenuComponentTypes'
-import type { VaultAction, VaultMenuProps } from './vaultMenuTypes'
+import { getVaultTriggerClassName } from './vaultMenuTrigger'
+import type { VaultMenuProps } from './vaultMenuTypes'
 
 function activeVaultDisplayLabel(vault: VaultOption | undefined, locale: AppLocale): string {
   return vault?.label
     ? workspaceLabelFromVault(vault)
     : translate(locale, 'status.vault.default')
+}
+
+function vaultMenuDisplay(vaults: VaultOption[], defaultPath: string, locale: AppLocale, onRemoveVault: VaultMenuProps['onRemoveVault'], multiWorkspaceEnabled: boolean) {
+  return {
+    activeVaultLabel: activeVaultDisplayLabel(vaults.find((vault) => vault.path === defaultPath), locale),
+    canRemove: !!onRemoveVault && vaults.length > 1,
+    menuMinWidth: multiWorkspaceEnabled ? 340 : 220,
+  }
 }
 
 function VaultMenuWorkspaceSection(props: VaultMenuWorkspaceSectionProps) {
@@ -172,73 +178,30 @@ function VaultMenuPopup({ sidebar, width, children }: { sidebar?: boolean; width
   )
 }
 
-function useVaultMenuOpenState(controlledOpen: boolean | undefined, onOpenChange: VaultMenuProps['onOpenChange']) {
-  const [open, setOpen] = useState(false)
-  return { open: controlledOpen ?? open, setOpen: onOpenChange ?? setOpen }
-}
-
 export function VaultMenu(props: VaultMenuProps) {
   const {
     vaults,
-    vaultPath,
-    onSwitchVault,
-    onOpenLocalFolder,
-    onCreateEmptyVault,
-    defaultWorkspacePath,
-    onSetDefaultWorkspace,
     onOpenVaultSettings,
-    onCloneVault,
-    onCloneGettingStarted,
     onRemoveVault,
-    multiWorkspaceEnabled = false,
     onReorderVaults,
-    onUpdateWorkspaceIdentity,
+    multiWorkspaceEnabled = false,
     compact = false,
     sidebar = false,
-    open: controlledOpen,
-    onOpenChange,
     locale = 'en',
   } = props
-  const { open, setOpen } = useVaultMenuOpenState(controlledOpen, onOpenChange)
+  const { actions, defaultPath, interactions, menuRef, open, setOpen } = useVaultMenuModel(props)
   const [vaultPendingRemoval, setVaultPendingRemoval] = useState<VaultOption | null>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const defaultPath = multiWorkspaceEnabled ? (defaultWorkspacePath ?? vaultPath) : vaultPath
-  const activeVault = vaults.find((vault) => vault.path === defaultPath)
-  const canRemove = !!onRemoveVault && vaults.length > 1
-  const activeVaultLabel = activeVaultDisplayLabel(activeVault, locale)
-  const menuMinWidth = multiWorkspaceEnabled ? 340 : 220
-  const includedVaults = useIncludedVaults(vaults, defaultPath)
-  const { disableMountToggleForPath, handleMountedChange, handleSelectVault } = useVaultMenuInteractions({
-    defaultPath,
-    includedVaults,
-    multiWorkspaceEnabled,
-    onSetDefaultWorkspace,
-    onSwitchVault,
-    onUpdateWorkspaceIdentity,
-    setOpen,
-    vaultPath,
-  })
-
-  useDismissibleLayer(open && !sidebar, menuRef, () => setOpen(false))
-
-  const actions = useMemo<VaultAction[]>(() => {
-    return buildVaultActions({
-      multiWorkspaceEnabled,
-      onCreateEmptyVault,
-      onCloneGettingStarted,
-      onCloneVault,
-      onOpenLocalFolder,
-    })
-  }, [multiWorkspaceEnabled, onCreateEmptyVault, onCloneGettingStarted, onCloneVault, onOpenLocalFolder])
+  const display = vaultMenuDisplay(vaults, defaultPath, locale, onRemoveVault, multiWorkspaceEnabled)
+  const { disableMountToggleForPath, handleMountedChange, handleSelectVault } = interactions
 
   const popup = (
     <VaultMenuPopover
       actions={actions}
-      canRemove={canRemove}
+      canRemove={display.canRemove}
       defaultPath={defaultPath}
       disableMountToggleForPath={disableMountToggleForPath}
       locale={locale}
-      menuMinWidth={menuMinWidth}
+      menuMinWidth={display.menuMinWidth}
       multiWorkspaceEnabled={multiWorkspaceEnabled}
       onMountedChange={handleMountedChange}
       onOpenVaultSettings={onOpenVaultSettings}
@@ -263,7 +226,7 @@ export function VaultMenu(props: VaultMenuProps) {
   return (
     <VaultMenuSurface
       sidebar={sidebar} locale={locale} open={open} setOpen={setOpen}
-      activeVaultLabel={activeVaultLabel} compact={compact} menuRef={menuRef}
+      activeVaultLabel={display.activeVaultLabel} compact={compact} menuRef={menuRef}
       content={{ popup, confirmRemoval }}
     />
   )
