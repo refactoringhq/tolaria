@@ -28,7 +28,7 @@
   "calendar.tray.toggle": "Tarihi olmayan notlar ({count})",
   "calendar.tray.close": "Tarihi olmayan notları gizle",
   "calendar.tray.empty": "Bu listedeki tüm notların bir tarihi var.",
-  "calendar.tray.dragHint": "Planlamak için bir notu günün üzerine sürükleyin.",
+  "calendar.tray.dragHint": "Planlamak için bir notu sürükleyin",
   "calendar.tray.invalid": "Geçerli bir tarih değil: {value}",
   "calendar.empty.title": "Takvime yerleştirilecek bir şey yok",
   "calendar.empty.noDateProperty": "Takvim, her notu due veya start gibi bir tarih özelliğindeki güne yerleştirir. Bu listedeki hiçbir notta henüz bir tarih özelliği yok.",
@@ -1508,5 +1508,17 @@
   "mobile.workspace.actionFailure.multiple": "Bu değişiklikler kaydedilemedi. Notlarınız değişmedi.",
   "calendar.quarter": "Çeyrek",
   "calendar.year": "Yıl",
-  "calendar.showIcons": "Not simgelerini göster"
+  "calendar.showIcons": "Not simgelerini göster",
+  "layout.dragToResize": "Yeniden boyutlandırmak için <strong>sürükleyin</strong>",
+  "layout.clickToCollapse": "Daraltmak için <strong>tıklayın</strong>",
+  "settings.dateDisplay.short": "Not listesinde kısa (21 Kas 2026)",
+  "settings.dateDisplay.shortCurrentYear": "Not listesinde kısa, bu yılı gizle (21 Kas)",
+  "sidebar.chrome.sync": "Eşitle",
+  "sidebar.chrome.noSync": "Eşitleme yok",
+  "sidebar.chrome.syncJustNow": "Az önce",
+  "sidebar.chrome.syncMinutesAgo": "{minutes} dk önce",
+  "sidebar.chrome.syncRepository": "Depo",
+  "sidebar.chrome.viewChanges": "Değişiklikleri görüntüle",
+  "sidebar.chrome.viewHistory": "Geçmişi görüntüle",
+  "noteList.properties.computed": "Hesaplanan alanlar"
 }
