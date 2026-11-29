@@ -2,12 +2,9 @@ import type { EditorView } from '@codemirror/view'
 import type { ChangeEvent, KeyboardEvent, MutableRefObject, RefObject } from 'react'
 import type { AppLocale } from '../lib/i18n'
 import type { EditorFindMatch } from '../utils/editorFind'
+import type { EditorFindRequest } from './editorFindTypes'
 
-export interface RawEditorFindRequest {
-  id: number
-  path: string
-  replace: boolean
-}
+export type RawEditorFindRequest = EditorFindRequest
 
 export interface RawEditorFindBarProps {
   doc: string
