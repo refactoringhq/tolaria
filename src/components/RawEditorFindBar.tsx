@@ -1,24 +1,23 @@
-import { CaretDown as ChevronDown, CaretRight as ChevronRight, CaretUp as ChevronUp, X } from '@phosphor-icons/react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EditorView } from '@codemirror/view'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { setEditorFindHighlight } from '../extensions/editorFindHighlight'
-import { cn } from '@/lib/utils'
-import { translate, type AppLocale } from '../lib/i18n'
-import type { FindControlsProps, ReplaceControlsProps } from './rawEditorFindControlTypes'
-import type { ActiveEditorFindMatchSelection, RawEditorFindBarProps, RawEditorFindController, RawEditorFindRequest } from './rawEditorFindTypes'
+import type { AppLocale } from '../lib/i18n'
 import {
   buildEditorFindReplacementChange,
   buildEditorFindReplacementChanges,
   clampEditorFindIndex,
-  findEditorMatches,
-  nextEditorFindIndex,
   type EditorFindMatch,
   type EditorFindOptions,
+  findEditorMatches,
+  nextEditorFindIndex,
 } from '../utils/editorFind'
 
 export type { RawEditorFindRequest } from './rawEditorFindTypes'
+
+import { EditorFindBarView } from './EditorFindBarView'
+import type { EditorFindRequest } from './editorFindTypes'
+import { editorFindStatusText } from './editorFindTypes'
+import type { ActiveEditorFindMatchSelection, RawEditorFindBarProps, RawEditorFindController } from './rawEditorFindTypes'
 
 function selectMatch(view: EditorView, match: EditorFindMatch, focusEditor: boolean): void {
   view.dispatch({
@@ -26,16 +25,6 @@ function selectMatch(view: EditorView, match: EditorFindMatch, focusEditor: bool
     effects: EditorView.scrollIntoView(match.from, { y: 'center' }),
   })
   if (focusEditor) view.focus()
-}
-
-function matchStatusText(locale: AppLocale, error: string | null, activeIndex: number, matchCount: number): string {
-  if (error === 'Invalid regex') return translate(locale, 'editor.find.invalidRegex')
-  if (error) return translate(locale, 'editor.find.regexMustMatchText')
-  if (matchCount === 0) return translate(locale, 'editor.find.noMatches')
-  return translate(locale, 'editor.find.matchCount', {
-    current: clampEditorFindIndex(activeIndex, matchCount) + 1,
-    total: matchCount,
-  })
 }
 
 function useRequestFocus({
@@ -49,7 +38,7 @@ function useRequestFocus({
   onReplaceOpenChange: (open: boolean) => void
   open: boolean
   path: string
-  request?: RawEditorFindRequest | null
+  request?: EditorFindRequest | null
 }) {
   useEffect(() => {
     if (!open || !request || request.path !== path) return
@@ -209,7 +198,7 @@ function useEditorFindState({
     activeMatch: result.matches.at(currentIndex),
     hasMatches: result.matches.length > 0 && !result.error,
     matches: result.matches,
-    status: matchStatusText(locale, result.error, currentIndex, result.matches.length),
+    status: editorFindStatusText(locale, result.error, currentIndex, result.matches.length),
   }
 }
 
@@ -295,157 +284,6 @@ function useRawEditorFindController(
   }
 }
 
-function FindNavigationControls({
-  hasMatches,
-  locale,
-  moveNext,
-  movePrevious,
-}: Pick<FindControlsProps, 'hasMatches' | 'locale' | 'moveNext' | 'movePrevious'>) {
-  return (
-    <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        aria-label={translate(locale, 'editor.find.previousMatch')}
-        title={translate(locale, 'editor.find.previousMatch')}
-        disabled={!hasMatches}
-        onClick={movePrevious}
-      >
-        <ChevronUp />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        aria-label={translate(locale, 'editor.find.nextMatch')}
-        title={translate(locale, 'editor.find.nextMatch')}
-        disabled={!hasMatches}
-        onClick={moveNext}
-      >
-        <ChevronDown />
-      </Button>
-    </>
-  )
-}
-
-function FindModeControls({
-  caseSensitive,
-  close,
-  locale,
-  regex,
-  toggleCaseSensitive,
-  toggleRegex,
-}: Pick<FindControlsProps, 'caseSensitive' | 'close' | 'locale' | 'regex' | 'toggleCaseSensitive' | 'toggleRegex'>) {
-  return (
-    <>
-      <Button
-        type="button"
-        variant={regex ? 'secondary' : 'ghost'}
-        size="xs"
-        aria-label={translate(locale, 'editor.find.regex')}
-        aria-pressed={regex}
-        title={translate(locale, 'editor.find.regex')}
-        onClick={toggleRegex}
-      >
-        .*
-      </Button>
-      <Button
-        type="button"
-        variant={caseSensitive ? 'secondary' : 'ghost'}
-        size="xs"
-        aria-label={translate(locale, 'editor.find.matchCase')}
-        aria-pressed={caseSensitive}
-        title={translate(locale, 'editor.find.matchCase')}
-        onClick={toggleCaseSensitive}
-      >
-        Aa
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        aria-label={translate(locale, 'editor.find.close')}
-        title={translate(locale, 'editor.find.close')}
-        onClick={close}
-      >
-        <X />
-      </Button>
-    </>
-  )
-}
-
-function FindControls(options: FindControlsProps) {
-  const { findInputRef, handleFindChange, handleFindKeyDown, locale, onReplaceOpenChange, query, replaceOpen, status } = options
-  return (
-    <div className="flex min-w-0 items-center gap-1.5">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        aria-label={
-          replaceOpen ? translate(locale, 'editor.find.hideReplace') : translate(locale, 'editor.find.showReplace')
-        }
-        title={
-          replaceOpen ? translate(locale, 'editor.find.hideReplace') : translate(locale, 'editor.find.showReplace')
-        }
-        onClick={() => onReplaceOpenChange(!replaceOpen)}
-      >
-        <ChevronRight className={cn('transition-transform', replaceOpen && 'rotate-90')} />
-      </Button>
-      <Input
-        ref={findInputRef}
-        type="search"
-        aria-label={translate(locale, 'editor.find.findLabel')}
-        placeholder={translate(locale, 'editor.find.findPlaceholder')}
-        value={query}
-        onChange={handleFindChange}
-        onKeyDown={handleFindKeyDown}
-        className="h-7 min-w-[12rem] flex-1 rounded px-2 text-xs"
-        data-testid="raw-editor-find-input"
-      />
-      <span
-        className="min-w-[4.75rem] text-right text-xs text-muted-foreground"
-        aria-live="polite"
-        data-testid="raw-editor-find-count"
-      >
-        {status}
-      </span>
-      <FindNavigationControls {...options} />
-      <FindModeControls {...options} />
-    </div>
-  )
-}
-
-function ReplaceControls({
-  hasMatches,
-  locale,
-  replaceAll,
-  replaceCurrent,
-  replacement,
-  setReplacement,
-}: ReplaceControlsProps) {
-  return (
-    <div className="ml-[1.875rem] flex min-w-0 items-center gap-1.5">
-      <Input
-        type="text"
-        aria-label={translate(locale, 'editor.find.replaceLabel')}
-        placeholder={translate(locale, 'editor.find.replacePlaceholder')}
-        value={replacement}
-        onChange={(event) => setReplacement(event.target.value)}
-        className="h-7 min-w-[12rem] flex-1 rounded px-2 text-xs"
-        data-testid="raw-editor-replace-input"
-      />
-      <Button type="button" variant="outline" size="xs" disabled={!hasMatches} onClick={replaceCurrent}>
-        {translate(locale, 'editor.find.replace')}
-      </Button>
-      <Button type="button" variant="outline" size="xs" disabled={!hasMatches} onClick={replaceAll}>
-        {translate(locale, 'editor.find.replaceAll')}
-      </Button>
-    </div>
-  )
-}
-
 function RawEditorFindBarContent({
   controller,
   locale,
@@ -458,15 +296,14 @@ function RawEditorFindBarContent({
   replaceOpen: boolean
 }) {
   return (
-    <>
-      <FindControls
-        {...controller}
-        locale={locale}
-        onReplaceOpenChange={onReplaceOpenChange}
-        replaceOpen={replaceOpen}
-      />
-      {replaceOpen && <ReplaceControls {...controller} locale={locale} />}
-    </>
+    <EditorFindBarView
+      controller={controller}
+      id="raw-editor"
+      inputRef={controller.findInputRef}
+      locale={locale}
+      onReplaceOpenChange={onReplaceOpenChange}
+      replaceOpen={replaceOpen}
+    />
   )
 }
 
