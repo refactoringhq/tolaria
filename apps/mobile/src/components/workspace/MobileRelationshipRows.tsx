@@ -88,30 +88,52 @@ function RelationshipValueRow(props: {
 	typeDefinitions?: MobileTypeDefinitions;
 	value: MobileRelationship["values"][number];
 }) {
+	const {
+		layoutProbe,
+		noteId,
+		onEnterNeighborhood,
+		onRemoveRelationship,
+		onSelectNote,
+		relationship,
+		rowSegment,
+		typeDefinitions,
+		value,
+	} = props;
 	const colors = useMobileColors();
 	const { relationshipStyles } = useMobileStyles(createPropertyPanelStyles);
 	return (
 		<View
 			{...propertyProbe(
-				props.layoutProbe,
-				`properties.relationship.${props.rowSegment}`,
+				layoutProbe,
+				`properties.relationship.${rowSegment}`,
 				"row",
 			)}
-			style={[
-				relationshipStyles.row,
-				{
-					backgroundColor: noteTypeSoftColor(props.value.typeTone, colors),
-				},
-			]}
-			testID={`relationship-row-${props.rowSegment}`}
+			style={relationshipStyles.row}
+			testID={`relationship-row-${rowSegment}`}
 		>
+			<View
+				pointerEvents="none"
+				style={[
+					relationshipStyles.background,
+					{ backgroundColor: noteTypeSoftColor(value.typeTone, colors) },
+				]}
+			/>
 			<RelationshipValueTarget
-				{...props}
+				layoutProbe={layoutProbe}
+				onEnterNeighborhood={onEnterNeighborhood}
+				onSelectNote={onSelectNote}
 				relationshipStyles={relationshipStyles}
+				rowSegment={rowSegment}
+				typeDefinitions={typeDefinitions}
+				value={value}
 			/>
 			<RelationshipRemoveButton
-				{...props}
+				noteId={noteId}
+				onRemoveRelationship={onRemoveRelationship}
+				relationship={relationship}
 				relationshipStyles={relationshipStyles}
+				rowSegment={rowSegment}
+				value={value}
 			/>
 		</View>
 	);
