@@ -1,5 +1,6 @@
 import { type AppLocale, translate } from '../../lib/i18n'
 import type { VaultEntry, VaultPropertyValue } from '../../types'
+import { settlePendingValues, withoutPendingValue } from './optimisticDrop'
 
 export const KANBAN_CARD_PREFIX = 'card:'
 export const KANBAN_COLUMN_PREFIX = 'column:'
@@ -78,14 +79,7 @@ export function moveColumn(columns: ColumnValue[], from: ColumnValue, to: Column
 
 /** Drops pending moves once the vault entry reports the dropped value. */
 export function settlePendingMoves(pending: PendingMoves, entries: VaultEntry[], property: PropertyName): PendingMoves {
-  if (pending.size === 0) return pending
-  const byPath = new Map(entries.map((entry) => [entry.path, entry]))
-  const next = new Map(pending)
-  for (const [path, value] of pending) {
-    const entry = byPath.get(path)
-    if (!entry || groupValueFor(entry, property) === value) next.delete(path)
-  }
-  return next.size === pending.size ? pending : next
+  return settlePendingValues(pending, entries, (entry) => groupValueFor(entry, property), Object.is) as PendingMoves
 }
 
 export function cardDisplayProperties(
@@ -127,8 +121,5 @@ export function columnLabel(title: string, count: number, locale: AppLocale): st
 }
 
 export function withoutPendingMove(pending: PendingMoves, path: NotePath, value: ColumnValue): PendingMoves {
-  if (pending.get(path) !== value) return pending
-  const next = new Map(pending)
-  next.delete(path)
-  return next
+  return withoutPendingValue(pending, path, value, Object.is) as PendingMoves
 }
