@@ -27,7 +27,13 @@ interface BlockLike {
 	[key: string]: unknown;
 }
 
-const MAX_BLOCKNOTE_TABLE_SPAN = 10_000;
+// BlockNote creates one empty cell per spanned column, so keep both paste and
+// serialization below a size that can expand into an unsafe array.
+export const MAX_TABLE_SPAN = 1000;
+
+export function isSafeTableSpan(value: number): boolean {
+	return Number.isSafeInteger(value) && value >= 1 && value <= MAX_TABLE_SPAN;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null;
@@ -54,10 +60,7 @@ function safeTableCardinality(
 	fallback: number,
 	minimum: number,
 ): number {
-	return typeof value === "number" &&
-		Number.isSafeInteger(value) &&
-		value >= minimum &&
-		value <= MAX_BLOCKNOTE_TABLE_SPAN
+	return typeof value === "number" && isSafeTableSpan(value) && value >= minimum
 		? value
 		: fallback;
 }
