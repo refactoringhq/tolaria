@@ -38,6 +38,7 @@ vi.mock('../utils/vault-dialog', async (importOriginal) => {
 })
 
 import { NativeFolderPickerBlockedError } from '../utils/vault-dialog'
+import { pickFolder } from '../utils/vault-dialog'
 
 type MockInvokeOverrides = {
   checkVaultExists?: boolean | ((args: { path?: string }) => boolean)
@@ -184,6 +185,24 @@ describe('useVaultSwitcher', () => {
           ]),
         }),
       }))
+    })
+  })
+
+  it.each([
+    ['Windows', 'C:\\Users\\me\\Documents\\My Vault', 'My Vault'],
+    ['POSIX', '/Users/me/Documents/My Vault', 'My Vault'],
+  ])('saves the folder name for a new %s vault', async (_platform, path, label) => {
+    vi.mocked(pickFolder).mockResolvedValueOnce(path)
+    const { result } = await renderLoadedVaultSwitcher()
+
+    await act(async () => {
+      await result.current.handleOpenLocalFolder()
+    })
+
+    await waitFor(() => {
+      expect(mockVaultListStore.vaults).toEqual(expect.arrayContaining([
+        expect.objectContaining({ path, label }),
+      ]))
     })
   })
 

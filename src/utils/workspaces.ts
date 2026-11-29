@@ -45,7 +45,7 @@ function slugifyWorkspaceAlias({ label }: WorkspaceLabelInput): string {
 }
 
 export function labelFromWorkspacePath(path: string | null | undefined): string {
-  return workspaceStringValue(path).split(/[\\/]/).filter(Boolean).pop() || 'Workspace'
+  return workspaceStringValue(path).split(/[\\/]/).filter(Boolean).pop() || 'Local Vault'
 }
 
 function shortLabelFromLabel({ label }: WorkspaceLabelInput): string {
