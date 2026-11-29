@@ -5,6 +5,7 @@ import {
 	APP_COMMAND_IDS,
 } from "../../hooks/appCommandDispatcher";
 import { trackEvent } from "../../lib/telemetry";
+import * as platform from "../../utils/platform";
 import { TooltipProvider } from "../ui/tooltip";
 import { NoteListHeader } from "./NoteListHeader";
 
@@ -49,6 +50,26 @@ describe("NoteListHeader title space", () => {
 		expect(
 			screen.getByRole("button", { name: "Expand sidebar" }),
 		).toBeVisible();
+	});
+
+	it.each([
+		{ collapsed: false, label: "Collapse sidebar", command: APP_COMMAND_IDS.viewEditorList },
+		{ collapsed: true, label: "Expand sidebar", command: APP_COMMAND_IDS.viewAll },
+	])("places the $label control before the title with custom window chrome", ({ collapsed, label, command }) => {
+		const chrome = vi.spyOn(platform, "shouldUseCustomWindowChrome").mockReturnValue(true);
+		const onCommand = vi.fn();
+		window.addEventListener(APP_COMMAND_EVENT_NAME, onCommand);
+		try {
+			renderHeader({ sidebarCollapsed: collapsed });
+			const heading = screen.getByRole("heading", { name: "Inbox" });
+			const button = screen.getByRole("button", { name: label });
+			expect(button.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+			fireEvent.click(button);
+			expect(onCommand).toHaveBeenCalledWith(expect.objectContaining({ detail: command }));
+		} finally {
+			window.removeEventListener(APP_COMMAND_EVENT_NAME, onCommand);
+			chrome.mockRestore();
+		}
 	});
 
 	it("shows the properties action tooltip on keyboard focus", async () => {
