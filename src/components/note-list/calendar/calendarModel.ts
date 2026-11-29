@@ -1,4 +1,5 @@
 import type { VaultEntry } from '../../../types'
+import { settlePendingValues, withoutPendingValue } from '../optimisticDrop'
 import { addDays, type DayKey, daysBetween, localDayKey, parseCalendarDate, rescheduledValue } from './calendarDates'
 
 /** Read-only date sources every note has; a calendar on them can show notes but never reschedule them. */
@@ -21,7 +22,7 @@ export interface CalendarDates {
 }
 
 /** Optimistic dates for dropped items, until the vault reports the written values. */
-export type PendingDates = Map<string, CalendarDates>
+export type PendingDates = ReadonlyMap<string, CalendarDates>
 
 export interface CalendarSources {
   dateProperty: string
@@ -84,23 +85,17 @@ export function partitionEntries(entries: VaultEntry[], sources: CalendarSources
 }
 
 /** Pending drops the vault has caught up with are dropped, so later external edits show through. */
+export function datesForEntry(entry: VaultEntry, sources: CalendarSources): CalendarDates | undefined {
+	const parsed = parseCalendarDate(entryDateValue(entry, sources.dateProperty))
+	return parsed.kind === 'day' ? { start: parsed.day, end: endFor(entry, parsed.day, sources.endDateProperty) } : undefined
+}
+
 export function settlePendingDates(pending: PendingDates, entries: VaultEntry[], sources: CalendarSources): PendingDates {
-  if (pending.size === 0) return pending
-  const settled = new Map(pending)
-  const actual = partitionEntries(entries.filter((entry) => pending.has(entry.path)), sources, new Map())
-  for (const item of actual.items) {
-    const expected = pending.get(item.entry.path)
-    if (expected?.start === item.start && expected.end === item.end) settled.delete(item.entry.path)
-  }
-  return settled
+	return settlePendingValues(pending, entries, (entry) => datesForEntry(entry, sources), (left, right) => left.start === right.start && left.end === right.end) as PendingDates
 }
 
 export function withoutPendingDates(pending: PendingDates, path: string, dates: CalendarDates): PendingDates {
-  const current = pending.get(path)
-  if (!current || current.start !== dates.start || current.end !== dates.end) return pending
-  const next = new Map(pending)
-  next.delete(path)
-  return next
+	return withoutPendingValue(pending, path, dates, (left, right) => left.start === right.start && left.end === right.end) as PendingDates
 }
 
 export function itemsInRange(items: CalendarItem[], first: DayKey, last: DayKey): CalendarItem[] {
