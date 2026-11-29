@@ -58,6 +58,7 @@ describe("useBreadcrumbOverflow", () => {
 
 	afterEach(() => {
 		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
 	});
 
 	it("collapses the actions when the natural title is wider than the free space", async () => {
@@ -101,5 +102,28 @@ describe("useBreadcrumbOverflow", () => {
 		);
 
 		expect(measurements).toBeGreaterThan(0);
+	});
+
+	it("measures again when the breadcrumb is resized", async () => {
+		const resizeCallbacks: Array<() => void> = [];
+		vi.stubGlobal(
+			"ResizeObserver",
+			class {
+				constructor(callback: () => void) {
+					resizeCallbacks.push(callback);
+				}
+				observe() {}
+				disconnect() {}
+			},
+		);
+		render(<OverflowHarness body="Body" title="Title" />);
+		await act(async () => {});
+		rects.mockClear();
+
+		act(() => {
+			for (const callback of resizeCallbacks) callback();
+		});
+
+		expect(rects).toHaveBeenCalled();
 	});
 });
