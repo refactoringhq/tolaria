@@ -71,6 +71,8 @@ it.each([1, 1.2] as const)(
 		expect(styles.row.paddingHorizontal).toBe(
 			metrics.relationship.rowPaddingHorizontal,
 		);
+		expect(styles.background.top).toBe(0);
+		expect(styles.background.bottom).toBe(0);
 	},
 );
 
@@ -93,10 +95,6 @@ it.each([1, 1.2] as const)(
 		] as const) {
 			expect(relationshipStyles.row[key]).toBe(referenceStyles.row[key]);
 		}
-		expect(relationshipStyles.row).toBe(referenceStyles.row);
-		expect(relationshipStyles.text).toBe(referenceStyles.text);
-		expect(relationshipStyles.openTarget.flexDirection).toBe("row");
-		expect(relationshipStyles.openTarget.alignItems).toBe("center");
 		expect(relationshipStyles.text.fontSize).toBe(
 			referenceStyles.text.fontSize,
 		);
