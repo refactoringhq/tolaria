@@ -1,0 +1,53 @@
+---
+type: ADR
+id: "0315"
+title: "Web offline edits: a device outbox replayed through the server's stale-write rule"
+status: active
+date: 2026-11-29
+---
+
+## Context
+
+ADR 0282 made Tolaria Web open the last vault without a network, read-only: the editors could not change, and nothing was kept to send later, because offline editing needed its own conflict design. TOL-422 asks for that design. A user whose network drops must be able to keep editing an existing note and to create a new note; both must survive a reload while still offline and reach the server when the network is back. A note that also changed on the server meanwhile must keep both versions, and ordinary offline typing must not show a data-loss dialog.
+
+Conflict presentation was not decided, so three comparables were checked:
+
+- **Google Docs offline** merges offline typing operation by operation when it reconnects. It has a live operational document for every file; Tolaria's server has a Yjs document only while a note is open, and rebuilds it from markdown otherwise.
+- **Obsidian Sync** merges markdown changes with a text diff and, when it cannot, keeps the other side as a separate conflict file in the vault.
+- **Dropbox** keeps the file that reached the server first at its path and saves the later upload next to it as "(conflicted copy)".
+
+Tolaria already has the Dropbox and Obsidian shape: a stale `PUT` with `If-Match` becomes a conflict copy next to the note (protocol 1.0, `files.conflict-copy`), the desktop gets the same for a stale write, and the web shell shows `ConflictCopyNotice` and marks copies in the list (ADR 0290).
+
+## Decision
+
+**Offline, the web build keeps note edits and new notes in an outbox on the device (IndexedDB). On reconnect each one is written with the revision it was based on, so the server's stale-write rule decides: an unchanged note takes the edit, and a note that changed meanwhile keeps the server's version while the offline version becomes a conflict copy, which the shell announces. A note whose live document was open when the network dropped stays editable, and its provider sends the edits itself.**
+
+- **Outbox** (`src/lib/offline/offlineEdits.ts`, stored by `offlineEditStorage.ts`). One entry per note: its latest markdown, the revision the first offline edit started from (`null` for a note created offline), and `live` when every edit was typed into a live document still open. Stored per vault under the entries-snapshot key, read once per page, and cleared with the rest of the offline data when the account signs out or is deleted (ADR 0282).
+- **Saving offline.** `persistContent` hands a note body to `keepOfflineNoteContent` while the web is offline, or while the note still has an unsent offline edit, so a newer save never overtakes it. The base revision is the one the note was read at, from the service worker's cache; a note it cannot read is based on `null`, so its replay can only create or become a copy, never overwrite. `createRemoteNote` keeps a new note in the outbox at its path. The untitled rename waits until the note is opened online again. Renames, deletes, property edits and attachments stay refused offline, as in ADR 0282.
+- **Reading offline.** `createVaultBackend` wraps the remote backend with `withOfflineEdits`: a note in the outbox reads as last typed, and a note created offline is listed, also after a reload.
+- **Editing offline.** The editors are no longer read-only offline. No live document is opened offline; a note opened offline, or one with an unsent offline edit, is edited as markdown until its edit is sent, so a document opened from the server's older file never races it. A note already bound when the network drops keeps its document, editable: the provider keeps the edits and sends them on reconnect, and the markdown is also kept in the outbox, marked `live`, in case the page reloads before then (`liveOfflineEdits.ts`). On replay a `live` entry whose document is still open on the page is dropped, because the document delivers it.
+- **Replay** (`offlineEditReplay.ts`, scheduled by `offlineEditSync.ts`). At startup, on the browser's `online` event, 1 s after an edit is kept while online, and every 15 s while something failed. Each entry is one `PUT`: `If-Match` on its base revision, or `If-None-Match: *` for a new note. A written entry is dropped, or rebased on the stored revision when it was typed again meanwhile; a conflict copy is announced to `WebSyncPill`, which shows `ConflictCopyNotice`, and the note list reloads. An entry that fails stays queued.
+- **Copy.** The sync pill reads "Offline · saved on this device" instead of "Offline · read-only".
+- **Save scope on the web.** Note paths on a remote are vault-relative, so `useAppSave` takes the whole vault as the save scope there (`persistenceScopeFor`); before, every save outside a live document was dropped by the desktop's folder check.
+
+This supersedes the read-only parts of ADR 0282 (read-only editors, "no edit kept to send later", the "Offline · read-only" pill). Its caches, per-account keys, registration and clearing stand.
+
+## Alternatives considered
+
+- **Persist the Y.Doc offline and merge it on reconnect.** Yjs merges two histories exactly, but a server that rebuilt the note's document from markdown (lost snapshot, a desktop push meanwhile) holds a different history, and merging an offline history into it duplicates the note. Markdown with a base revision cannot duplicate.
+- **Merge three ways on the client before writing.** Fewer conflict copies, but it needs the base file's content, which the cache does not keep for every revision, and a second merge implementation next to the server's. The server's rule is atomic and already answers the desktop the same way.
+- **Keep the offline version at the path and move the server's to the copy** (as ADR 0290 does for a live fork). That needs two writes that can race another device, and the server's version was already acknowledged to whoever wrote it.
+
+## Consequences
+
+- Offline typing never shows a dialog. A conflict shows the same notice and list badge as a desktop conflict, and both versions are in the vault and in git.
+- The offline version is the copy when the server changed meanwhile; the user merges by hand if they want one note.
+- A page reloaded while offline after typing into a note that was open live replays that markdown on the document's last known revision. If the server flushed newer edits of that document after the network dropped, the replay becomes a conflict copy holding everything typed; nothing is overwritten.
+- Signing out while offline deletes unsent edits, like every other offline copy of the vault.
+- Notes the service worker never cached still cannot be opened offline.
+
+### What triggers re-evaluation
+
+- Users report frequent conflict copies from short outages.
+- The server keeps every document's Yjs history durably, so offline Yjs updates can be merged without duplication.
+- Offline renames, deletes or property edits become a requirement.

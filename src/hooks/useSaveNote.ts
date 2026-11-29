@@ -1,5 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback } from "react";
+import {
+	keepOfflineNoteContent,
+	keepsNoteOffline,
+} from "../lib/offline/offlineNoteWrites";
 import { isTauri, mockInvoke, updateMockContent } from "../mock-tauri";
 import { cacheNoteContent } from "./useTabManagement";
 
@@ -21,6 +25,9 @@ export async function persistContent(
 		});
 	} else if (isTauri()) {
 		await invoke("save_note_content", { path, content });
+	} else if (keepsNoteOffline(path)) {
+		// Web without a network (TOL-422): kept on this device, sent on reconnect.
+		await keepOfflineNoteContent(path, content);
 	} else {
 		await mockInvoke("save_note_content", { path, content });
 	}

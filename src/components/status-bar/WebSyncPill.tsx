@@ -4,6 +4,7 @@ import {
 	useCollabStatus,
 	useConflictCopy,
 } from "../../hooks/useCollabSyncState";
+import { useOfflineConflictCopy } from "../../hooks/useWebOffline";
 import {
 	type ActiveCollabDocument,
 	getActiveCollabDocument,
@@ -13,7 +14,7 @@ import { type AppLocale, translate } from "../../lib/i18n";
 import { SyncPill } from "../SyncPill";
 import { ConflictCopyNotice } from "./ConflictCopyNotice";
 import {
-	isSyncPillReadOnly,
+	resolveConflictCopy,
 	resolveSyncPillState,
 	syncPillDescription,
 	syncPillLabel,
@@ -55,26 +56,32 @@ export function WebSyncPill({
 	const active = useActiveCollabDocument();
 	const { provider, doc } = bindingsOf(active);
 	const status = useCollabStatus(provider);
-	const conflictCopy = useConflictCopy(doc);
+	const { path: conflictCopy, message: copyMessage } = resolveConflictCopy(
+		useConflictCopy(doc),
+		useOfflineConflictCopy(),
+	);
 	const state = resolveSyncPillState({
 		collab: collabOf(active, status),
 		conflict: conflictCopy !== undefined,
 		offline: isOffline,
 		reloading: isReloading,
 	});
-	const description = syncPillDescription(state, isOffline);
+	const description = syncPillDescription(state, isOffline, copyMessage);
 	return (
 		<>
 			<SyncPill
 				state={state}
 				label={translate(locale, syncPillLabel(state, isOffline))}
-				readOnly={isSyncPillReadOnly(state, isOffline)}
 				description={translate(locale, description, {
 					file: String(conflictCopy),
 				})}
 				testId="status-sync-pill"
 			/>
-			<ConflictCopyNotice conflictCopy={conflictCopy} locale={locale} />
+			<ConflictCopyNotice
+				conflictCopy={conflictCopy}
+				locale={locale}
+				message={copyMessage}
+			/>
 		</>
 	);
 }

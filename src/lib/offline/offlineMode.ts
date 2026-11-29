@@ -1,11 +1,13 @@
 import { clearCache as clearEntriesSnapshot } from '../../../packages/collab-client/src/entriesCache'
 import { resolveBrowserBackendKind, resolvePlatformCapabilities } from '../platformCapabilities'
 import { assertSharedVaultWritable } from '../sharing/vaultAccess'
+import { clearOfflineEdits } from './offlineEdits'
 import { CACHE_LOADED_URLS_MESSAGE, CLEAR_OFFLINE_DATA_MESSAGE, deleteTolariaCaches } from './offlineCachePolicy'
 
 /**
- * Page side of offline read on the web (TOL-198): when the service worker registers, the
- * read-only gate while the network is gone, and wiping offline data when the account leaves.
+ * Page side of offline use on the web (TOL-198, TOL-422): when the service worker registers,
+ * what stays blocked while the network is gone (note bodies and new notes go to the offline
+ * outbox instead), and wiping offline data when the account leaves.
  * Everything here is inert on desktop: the `offlineRead` capability is only set for the
  * remote (web) backend, and registration also requires the web build.
  */
@@ -29,17 +31,18 @@ export function hasOfflineRead(): boolean {
   return resolvePlatformCapabilities(resolveBrowserBackendKind()).offlineRead
 }
 
-/** The vault is read-only: web, and the browser reports no network. */
-export function isOfflineReadOnly(): boolean {
+/** Web, and the browser reports no network. */
+export function isWebOffline(): boolean {
   return hasOfflineRead() && typeof navigator !== 'undefined' && navigator.onLine === false
 }
 
 /**
- * Refuses a vault write while offline instead of keeping it somewhere to send later, and in a
- * vault shared with the user to view only (TOL-237).
+ * Refuses a vault write that the offline outbox does not keep (renames, deletes, properties,
+ * attachments) while offline, and any write in a vault shared with the user to view only
+ * (TOL-237).
  */
 export function assertVaultWritable(action: string): void {
-  if (isOfflineReadOnly()) throw new OfflineReadOnlyError(action)
+  if (isWebOffline()) throw new OfflineReadOnlyError(action)
   assertSharedVaultWritable(action)
 }
 
@@ -90,10 +93,13 @@ export function scheduleOfflineServiceWorkerRegistration(env: OfflineRegistratio
   return true
 }
 
-/** Deletes the cached shell, every account's cached notes and entries, and the entries snapshot. */
+/**
+ * Deletes the cached shell, every account's cached notes and entries, the entries snapshot
+ * and the offline outbox.
+ */
 export async function clearOfflineData(win: Window = window): Promise<void> {
   win.navigator.serviceWorker?.controller?.postMessage({ type: CLEAR_OFFLINE_DATA_MESSAGE })
-  const pending: Promise<void>[] = [clearEntriesSnapshot()]
+  const pending: Promise<void>[] = [clearEntriesSnapshot(), clearOfflineEdits()]
   if (win.caches) pending.push(deleteTolariaCaches(win.caches))
   await Promise.all(pending)
 }

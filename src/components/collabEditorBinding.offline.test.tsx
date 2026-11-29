@@ -71,12 +71,21 @@ afterEach(() => {
 });
 
 describe("offlineCollabPath", () => {
+	const online = { offline: false, pending: false };
+	const offline = { offline: true, pending: false };
+
 	it("opens any note online, and offline only the note already bound", () => {
-		expect(offlineCollabPath("a.md", false, null)).toBe("a.md");
-		expect(offlineCollabPath("a.md", true, "a.md")).toBe("a.md");
-		expect(offlineCollabPath("a.md", true, null)).toBeNull();
-		expect(offlineCollabPath("b.md", true, "a.md")).toBeNull();
-		expect(offlineCollabPath(null, false, null)).toBeNull();
+		expect(offlineCollabPath("a.md", null, online)).toBe("a.md");
+		expect(offlineCollabPath("a.md", "a.md", offline)).toBe("a.md");
+		expect(offlineCollabPath("a.md", null, offline)).toBeNull();
+		expect(offlineCollabPath("b.md", "a.md", offline)).toBeNull();
+		expect(offlineCollabPath(null, null, online)).toBeNull();
+	});
+
+	it("keeps a note local online until its offline edit is sent (TOL-422)", () => {
+		const pending = { offline: false, pending: true };
+		expect(offlineCollabPath("a.md", null, pending)).toBeNull();
+		expect(offlineCollabPath("a.md", "a.md", pending)).toBe("a.md");
 	});
 });
 

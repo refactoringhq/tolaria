@@ -1,0 +1,109 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  clearOfflineEdits,
+  type OfflineEdit,
+  keepOfflineEdit,
+  loadOfflineEdits,
+  offlineEdit,
+  offlineEdits,
+  offlineEditsVersion,
+  resetOfflineEditsForTests,
+  settleOfflineEdit,
+  subscribeOfflineEdits,
+} from './offlineEdits'
+import { memoryOfflineEditStorage } from './offlineEditStorage.testUtils'
+
+let storage = memoryOfflineEditStorage()
+
+beforeEach(() => {
+  storage = memoryOfflineEditStorage()
+  resetOfflineEditsForTests(storage)
+})
+
+describe('the offline outbox (TOL-422)', () => {
+  it('keeps the latest content on the base of the first offline edit', async () => {
+    await keepOfflineEdit({ path: 'a.md', content: 'one', baseRevision: 'rev-1' })
+    await keepOfflineEdit({ path: 'a.md', content: 'two', baseRevision: 'rev-2' })
+    expect(offlineEdit('a.md')).toEqual({ path: 'a.md', content: 'two', baseRevision: 'rev-1', live: false })
+    expect(storage.stored).toEqual([offlineEdit('a.md')])
+  })
+
+  it('is still there after a reload', async () => {
+    await keepOfflineEdit({ path: 'new.md', content: '# New', baseRevision: null })
+    resetOfflineEditsForTests(storage)
+    expect(offlineEdit('new.md')).toBeUndefined()
+    await loadOfflineEdits()
+    expect(offlineEdits()).toEqual([{ path: 'new.md', content: '# New', baseRevision: null, live: false }])
+  })
+
+  it('lets an edit made before the stored outbox was read win over the stored one', async () => {
+    resetOfflineEditsForTests(memoryOfflineEditStorage([{ path: 'a.md', content: 'old', baseRevision: 'rev-1', live: false }]))
+    await keepOfflineEdit({ path: 'a.md', content: 'new', baseRevision: 'rev-9' })
+    expect(offlineEdit('a.md')).toMatchObject({ content: 'new', baseRevision: 'rev-1' })
+  })
+
+  it('stays live only while every edit was typed into a live document', async () => {
+    await keepOfflineEdit({ path: 'a.md', content: 'one', baseRevision: 'rev-1', live: true })
+    expect(offlineEdit('a.md')?.live).toBe(true)
+    await keepOfflineEdit({ path: 'a.md', content: 'two', baseRevision: 'rev-1' })
+    expect(offlineEdit('a.md')?.live).toBe(false)
+  })
+
+  it('forgets a sent edit, and rebases one typed again meanwhile', async () => {
+    await keepOfflineEdit({ path: 'a.md', content: 'sent', baseRevision: 'rev-1' })
+    await settleOfflineEdit({ path: 'a.md', content: 'sent' }, 'rev-2')
+    expect(offlineEdit('a.md')).toBeUndefined()
+
+    await keepOfflineEdit({ path: 'b.md', content: 'typed later', baseRevision: 'rev-1' })
+    await settleOfflineEdit({ path: 'b.md', content: 'sent' }, 'rev-2')
+    expect(offlineEdit('b.md')).toMatchObject({ content: 'typed later', baseRevision: 'rev-2' })
+
+    await settleOfflineEdit({ path: 'b.md', content: 'sent' }, null)
+    expect(offlineEdit('b.md')).toMatchObject({ baseRevision: 'rev-2' })
+    await settleOfflineEdit({ path: 'missing.md', content: 'x' }, 'rev-3')
+    expect(offlineEdit('missing.md')).toBeUndefined()
+  })
+
+  it('tells subscribers about every change, and clears everything when the account leaves', async () => {
+    await loadOfflineEdits()
+    const listener = vi.fn()
+    const stop = subscribeOfflineEdits(listener)
+    const before = offlineEditsVersion()
+    await keepOfflineEdit({ path: 'a.md', content: 'one', baseRevision: null })
+    await clearOfflineEdits()
+    stop()
+    expect(listener).toHaveBeenCalledTimes(2)
+    expect(offlineEditsVersion()).toBe(before + 2)
+    expect(offlineEdits()).toEqual([])
+    expect(storage.stored).toEqual([])
+  })
+
+  it('never brings back edits a read started before the account left', async () => {
+    let finishRead: (edits: OfflineEdit[]) => void = () => {}
+    const stored: OfflineEdit = { path: 'old.md', content: 'previous account', baseRevision: 'rev-1', live: false }
+    resetOfflineEditsForTests({
+      load: () => new Promise((resolve) => { finishRead = resolve }),
+      save: async () => {},
+      clear: async () => {},
+    })
+    const read = loadOfflineEdits()
+    await clearOfflineEdits()
+    finishRead([stored])
+    await read
+    await loadOfflineEdits()
+    expect(offlineEdits()).toEqual([])
+  })
+
+  it('keeps working in memory when storage fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    resetOfflineEditsForTests({
+      load: () => Promise.reject(new Error('blocked')),
+      save: () => Promise.reject(new Error('blocked')),
+      clear: async () => {},
+    })
+    await keepOfflineEdit({ path: 'a.md', content: 'one', baseRevision: null })
+    expect(offlineEdit('a.md')?.content).toBe('one')
+    expect(warn).toHaveBeenCalledTimes(2)
+    warn.mockRestore()
+  })
+})

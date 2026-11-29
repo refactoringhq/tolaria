@@ -148,7 +148,8 @@ function visibleEntries(entries: AppVaultEntry[]): AppVaultEntry[] {
 	return entries.filter((entry) => !entry.filename.startsWith("."));
 }
 
-function mapProtocolEntryToApp(entry: ProtocolVaultEntry): AppVaultEntry {
+/** The app's entry for a server index entry; fields the index leaves out get their defaults. */
+export function mapProtocolEntryToApp(entry: ProtocolVaultEntry): AppVaultEntry {
 	const mapped = appEntryDefaults() as AppVaultEntry;
 	for (const key of Object.keys(entry)) {
 		const value = entry[key as keyof ProtocolVaultEntry];

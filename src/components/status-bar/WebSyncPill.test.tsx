@@ -83,14 +83,14 @@ describe("WebSyncPill", () => {
 		expect(pill).toHaveTextContent("Offline");
 	});
 
-	it("is offline without a network, read-only", () => {
+	it("is offline without a network, and edits are kept on this device (TOL-422)", () => {
 		const pill = renderPill({ isOffline: true });
 		expect(pill).toHaveAttribute("data-state", "offline");
-		expect(pill).toHaveAttribute("data-read-only", "true");
-		expect(pill).toHaveTextContent("Offline · read-only");
+		expect(pill).not.toHaveAttribute("data-read-only");
+		expect(pill).toHaveTextContent("Offline · saved on this device");
 		expect(pill).toHaveAttribute(
 			"title",
-			"No internet connection. Notes are read-only until you reconnect.",
+			"No internet connection. Your changes are saved on this device and sent when you reconnect.",
 		);
 	});
 

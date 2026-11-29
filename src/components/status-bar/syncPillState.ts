@@ -58,33 +58,50 @@ function stateLabel(state: SyncPillState): TranslationKey {
 	return SYNC_PILL_LABELS.get(state) ?? "status.sync.synced";
 }
 
-/** Without a network the web vault is read-only, and the pill says so. */
-export function isSyncPillReadOnly(
-	state: SyncPillState,
-	browserOffline: boolean,
-): boolean {
-	return state === "offline" && browserOffline;
-}
-
+/**
+ * Without a network the web vault keeps edits on this device until it reconnects (TOL-422),
+ * and the pill says so.
+ */
 export function syncPillLabel(
 	state: SyncPillState,
 	browserOffline: boolean,
 ): TranslationKey {
-	return isSyncPillReadOnly(state, browserOffline)
-		? "status.offline.readOnlyLabel"
+	return state === "offline" && browserOffline
+		? "status.offline.keptLabel"
 		: stateLabel(state);
+}
+
+export interface ConflictCopy {
+	path: string | undefined;
+	/** What the copy holds, for the notice and the pill's description. */
+	message: TranslationKey;
+}
+
+/**
+ * The conflict copy to announce: one the active live document names holds a change from
+ * elsewhere (ADR 0290); one an offline edit became when it was sent holds this device's
+ * offline edits, while the note kept the server's version (ADR 0315).
+ */
+export function resolveConflictCopy(
+	live: string | undefined,
+	offline: string | undefined,
+): ConflictCopy {
+	return live === undefined && offline !== undefined
+		? { path: offline, message: "collab.offlineConflictCopy" }
+		: { path: live, message: "collab.conflictCopy" };
 }
 
 /** The description behind the pill's label; offline depends on what is offline. */
 export function syncPillDescription(
 	state: SyncPillState,
 	browserOffline: boolean,
+	conflictMessage: TranslationKey = "collab.conflictCopy",
 ): TranslationKey {
 	if (state === "offline")
 		return browserOffline
-			? "status.offline.readOnlyTitle"
+			? "status.offline.keptTitle"
 			: "collab.status.offline";
-	if (state === "conflict") return "collab.conflictCopy";
+	if (state === "conflict") return conflictMessage;
 	if (state === "synced") return "collab.status.synced";
 	return stateLabel(state);
 }

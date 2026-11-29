@@ -8,7 +8,7 @@ import {
   clearOfflineData,
   clearOfflineDataOnAccountExit,
   hasOfflineRead,
-  isOfflineReadOnly,
+  isWebOffline,
   OFFLINE_SERVICE_WORKER_URL,
   OfflineReadOnlyError,
   scheduleOfflineServiceWorkerRegistration,
@@ -86,14 +86,14 @@ describe('offline read-only gate', () => {
   it('stays off on desktop and on demo data, even offline', () => {
     setOnline(false)
     expect(hasOfflineRead()).toBe(false)
-    expect(isOfflineReadOnly()).toBe(false)
+    expect(isWebOffline()).toBe(false)
     expect(() => assertVaultWritable('saving')).not.toThrow()
   })
 
   it('blocks vault writes on the web while offline', () => {
     useRemoteServer()
     setOnline(false)
-    expect(isOfflineReadOnly()).toBe(true)
+    expect(isWebOffline()).toBe(true)
     expect(() => assertVaultWritable('saving changes')).toThrow(OfflineReadOnlyError)
   })
 

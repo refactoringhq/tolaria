@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runFrontmatterAndApply } from '../../hooks/frontmatterOps'
+import { persistContent } from '../../hooks/useSaveNote'
 import { mockInvoke } from '../../mock-tauri'
 import { MOCK_CONTENT } from '../../mock-tauri/mock-content'
 import { autoRenameRemoteNote, createRemoteNote, deleteRemoteNotes } from '../remoteNotes'
+import { offlineEdit, resetOfflineEditsForTests } from './offlineEdits'
+import { memoryOfflineEditStorage } from './offlineEditStorage.testUtils'
 
 type RemoteWindow = Window & { TOLARIA_REMOTE_URL?: string; TOLARIA_REMOTE_TOKEN?: string }
 
@@ -30,11 +33,38 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('offline on the web, nothing is kept to send later (TOL-198)', () => {
+describe('offline on the web, only note bodies and new notes are kept to send later (TOL-198, TOL-422)', () => {
   it('refuses to save a note body', async () => {
     goOfflineOnTheWeb()
     await expect(mockInvoke('save_note_content', { path: NOTE, content: '# Changed' })).rejects.toThrow('offline')
     expect(mockNote()).not.toBe('# Changed')
+  })
+
+  it('keeps a saved note body on the device, based on the revision it was read at (TOL-422)', async () => {
+    resetOfflineEditsForTests(memoryOfflineEditStorage())
+    goOfflineOnTheWeb()
+    // The service worker answers the read from its cache.
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('# Cached\n', { headers: { etag: '"rev-1"' } }))
+    await persistContent('notes/a.md', '# Changed offline\n')
+    await persistContent('notes/a.md', '# Changed again\n')
+    expect(offlineEdit('notes/a.md')).toEqual({ path: 'notes/a.md', content: '# Changed again\n', baseRevision: 'rev-1', live: false })
+  })
+
+  it('refuses to keep a path outside the vault, offline as online', async () => {
+    resetOfflineEditsForTests(memoryOfflineEditStorage())
+    goOfflineOnTheWeb()
+    await expect(createRemoteNote('../escape.md', '# Out\n')).rejects.toThrow('not a vault path')
+    await expect(persistContent('/abs/note.md', '# Out\n')).rejects.toThrow('not a vault path')
+    expect(offlineEdit('../escape.md')).toBeUndefined()
+    expect(offlineEdit('/abs/note.md')).toBeUndefined()
+  })
+
+  it('keeps a body it cannot read on the device as a write that never overwrites', async () => {
+    resetOfflineEditsForTests(memoryOfflineEditStorage())
+    goOfflineOnTheWeb()
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+    await persistContent('notes/b.md', '# Typed\n')
+    expect(offlineEdit('notes/b.md')?.baseRevision).toBeNull()
   })
 
   it('still reads notes', async () => {
@@ -61,11 +91,13 @@ describe('offline on the web, nothing is kept to send later (TOL-198)', () => {
     await mockInvoke('save_note_content', { path: NOTE, content: original })
   })
 
-  it('refuses to create, rename or delete a note on the server, without a request', async () => {
+  it('keeps a new note on the device, leaves it untitled, and refuses a delete, without a request', async () => {
+    resetOfflineEditsForTests(memoryOfflineEditStorage())
     goOfflineOnTheWeb()
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    await expect(createRemoteNote('new.md', '# New\n')).rejects.toThrow('offline')
-    await expect(autoRenameRemoteNote('untitled.md', 'Title')).rejects.toThrow('offline')
+    await expect(createRemoteNote('new.md', '# New\n')).resolves.toBe('new.md')
+    expect(offlineEdit('new.md')).toEqual({ path: 'new.md', content: '# New\n', baseRevision: null, live: false })
+    await expect(autoRenameRemoteNote('untitled.md', 'Title')).resolves.toBeNull()
     await expect(deleteRemoteNotes(['a.md'])).rejects.toThrow('offline')
     expect(fetchSpy).not.toHaveBeenCalled()
   })
