@@ -184,3 +184,27 @@ The existing iPhone 16 Pro simulator is booted with Device Hub open, and Metro s
 
 - A clean, continuous user-flow screen recording with reviewed keyframes could not be captured: the simulator host reported an existing recording session. XCUITest result screenshots and assertions verify the settled states, but they do not replace the requested continuous recording evidence.
 - iPad and Android behavior, plus physical-device behavior, were not tested.
+
+---
+
+# TOL-360 Release Record
+
+## Change
+
+- Relationship rows now reuse the exact Backlinks row and text style objects, so their height, horizontal layout, padding, gap, radius, and typography stay in parity.
+- Apply relationship tint to the row itself and keep the target and remove controls on the same horizontal line. Simplified prop forwarding to keep the renderer small.
+- Added regression assertions for shared style identity and horizontal alignment at both supported scaling factors and across light/dark modes.
+
+## Validation
+
+- TDD: the style-identity assertion failed before the shared row styles were applied and passed after. Focused tests: `MobilePropertiesPanel.styles.test.ts` and `mobileRelationshipSpacing.test.ts`, 10 tests passed.
+- Mobile full suite: `pnpm mobile:test`, 467 files / 2,829 tests passed. `pnpm mobile:lint`, `pnpm mobile:typecheck`, root `pnpm lint`, root `npx tsc --noEmit`, root `pnpm test`, and root `pnpm test:coverage` passed; root coverage was 89.73% lines (6,928 tests passed, 1 skipped). Rust tests passed (1,222 unit plus 5 integration); `cargo llvm-cov --manifest-path src-tauri/Cargo.toml --no-clean --fail-under-lines 85` passed at 85.84% lines.
+- Local Codacy scans completed for all four changed TS/TSX paths with ESLint, Lizard, Opengrep OSS, and Trivy; zero findings. Biome passed separately. The dashboard's enabled TypeScript roster was Biome, ESLint9, Lizard, Opengrep, and Trivy; deprecated ESLint was disabled. Post-push exact-SHA dashboard confirmation remains pending.
+- CodeScene file-level reviews: all four touched code/test files remained 10.0 (baseline 10.0). `cs delta origin/main --error-on-warnings` completed successfully. Starting project scores were Hotspot 10.0 / Average 9.9841553; `.codescene-thresholds` floors are 10.0 / 9.98. Final project and exact change-set scores remain pending the push gate.
+- Simulator: the installed `com.tolaria.mobile.dev` build launched on the existing Tolaria-iPhone-16-Pro and rendered the saved Getting Started note list and editor. The attached screenshot is launch evidence only, not relationship-chip evidence.
+- Localization: no UI copy changes. PostHog: no event needed because this is a visual parity correction to existing controls. Refactoring: simplified `MobileRelationshipRows` prop forwarding and shared style construction. ADRs/docs: none. Demo-vault dirt: none.
+
+## Not Tested
+
+- Could not surface a note containing Belongs to, Related to, and Backlinks together from the simulator's saved Getting Started vault; therefore no native iPhone screenshot/key-frame comparison verifies horizontal chip layout, remove control placement, clipping/ellipsis, or matching chip geometry.
+- Native iPad rendering and physical iPhone/iPad checks were not run. Check the relationship-rich Podcast Interview fixture on both phone and tablet for inline icon/title/remove layout, single-line ellipsis, and parity with Backlinks.
