@@ -4,7 +4,7 @@
  * Flags are resolved in order:
  *   1. localStorage override (`ff_<name>`) — for dev/QA testing
  *   2. PostHog feature flags (evaluated by release channel)
- *   3. Alpha channel always returns true (sees all features)
+ *   3. Alpha channel always returns true (sees all features), except flags listed in `DISABLED_FEATURE_FLAGS` (`graph_layout` is off for now)
  */
 
 import { isFeatureEnabled } from '../lib/telemetry'
