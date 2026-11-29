@@ -11,12 +11,11 @@ export function createPropertyPanelStyles(
 	mobileColors: MobileColors,
 	metrics: MobileMetrics,
 ) {
-	const referenceStyles = createReferenceStyles(mobileColors, metrics);
 	return {
 		panelStyles: createPanelStyles(metrics),
 		emptyStateStyles: createEmptyStateStyles(mobileColors, metrics),
-		relationshipStyles: createRelationshipStyles(metrics, referenceStyles),
-		referenceStyles,
+		relationshipStyles: createRelationshipStyles(metrics),
+		referenceStyles: createReferenceStyles(mobileColors, metrics),
 		propertyStyles: {
 			...createSectionStyles(mobileColors, metrics),
 			...createPlaceholderButtonStyles(metrics),
@@ -74,28 +73,70 @@ function createEmptyStateStyles(
 	});
 }
 
-function createRelationshipStyles(
-	metrics: MobileMetrics,
-	referenceStyles: ReturnType<typeof createReferenceStyles>,
-) {
+function createRelationshipStyles(metrics: MobileMetrics) {
 	const { relationship: desktopRelationshipParity, space: mobileSpace } =
 		metrics;
-	return {
-		...StyleSheet.create({
-			remove: {
-				width: 20,
-				height: 20,
-				alignItems: "center",
-				justifyContent: "center",
-				borderRadius: mobileRadius.pill,
-			},
-			openTarget: createRelationshipOpenTargetStyle(
-				desktopRelationshipParity.rowGap,
+	const rowHeight = metrics.size(
+		mobileInspectorReferenceRowLayoutContract.minHeight,
+	);
+	return StyleSheet.create({
+		remove: {
+			width: 20,
+			height: 20,
+			alignItems: "center",
+			justifyContent: "center",
+			borderRadius: mobileRadius.pill,
+		},
+		...createRelationshipRowStyles(
+			metrics,
+			rowHeight,
+			desktopRelationshipParity.rowGap,
+		),
+		openTarget: createRelationshipOpenTargetStyle(
+			desktopRelationshipParity.rowGap,
+		),
+		text: {
+			minWidth: 0,
+			flex: 1,
+			flexShrink: 1,
+			fontSize: metrics.size(
+				mobileInspectorReferenceRowLayoutContract.textFontSize,
 			),
-			values: { alignItems: "flex-start", gap: mobileSpace.xs },
-		}),
-		row: referenceStyles.row,
-		text: referenceStyles.text,
+			fontWeight: mobileInspectorReferenceRowLayoutContract.textFontWeight,
+		},
+		values: { alignItems: "flex-start", gap: mobileSpace.xs },
+	});
+}
+
+function createRelationshipRowStyles(
+	metrics: MobileMetrics,
+	rowHeight: number,
+	rowGap: number,
+) {
+	return {
+		row: {
+			minHeight: rowHeight,
+			minWidth: 0,
+			alignItems: "center" as const,
+			flexDirection: "row" as const,
+			gap: rowGap,
+			borderRadius: mobileInspectorReferenceRowLayoutContract.radius,
+			paddingHorizontal: metrics.size(
+				mobileInspectorReferenceRowLayoutContract.paddingHorizontal,
+			),
+			paddingVertical: metrics.size(
+				mobileInspectorReferenceRowLayoutContract.paddingVertical,
+			),
+			width: "100%" as const,
+		},
+		background: {
+			position: "absolute" as const,
+			top: 0,
+			bottom: 0,
+			left: 0,
+			right: 0,
+			borderRadius: mobileInspectorReferenceRowLayoutContract.radius,
+		},
 	};
 }
 
