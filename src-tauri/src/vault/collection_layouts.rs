@@ -2,9 +2,12 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+
+const LAYOUTS_DIR: &str = "layouts";
 
 #[derive(Debug, Deserialize, Serialize)]
 struct LayoutDocument {
@@ -17,20 +20,41 @@ fn layout_file_path(vault_path: &Path, collection: &str) -> Result<PathBuf, Stri
         return Err("Invalid collection key".to_string());
     }
     let filename = format!("{}.yml", URL_SAFE_NO_PAD.encode(collection.as_bytes()));
-    Ok(vault_path.join("layouts").join(filename))
+    Ok(vault_path.join(LAYOUTS_DIR).join(filename))
 }
 
-fn is_layout_yaml(entry: &fs::DirEntry) -> Result<bool, String> {
+/// The collection key a layout file name encodes, when it is one `layout_file_path` writes.
+fn layout_collection(file_name: &OsStr) -> Option<String> {
+    let stem = file_name.to_str()?.strip_suffix(".yml")?;
+    let bytes = URL_SAFE_NO_PAD.decode(stem).ok()?;
+    String::from_utf8(bytes)
+        .ok()
+        .filter(|collection| !collection.is_empty())
+}
+
+/// True when `relative_path` (from the vault root) is a file written by `save_collection_layout`.
+pub fn is_layout_settings_file(relative_path: &Path) -> bool {
+    relative_path.parent() == Some(Path::new(LAYOUTS_DIR))
+        && relative_path
+            .file_name()
+            .and_then(layout_collection)
+            .is_some()
+}
+
+fn read_layout_entry(entry: &fs::DirEntry) -> Result<Option<LayoutDocument>, String> {
     let is_file = entry
         .file_type()
         .map_err(|error| format!("Failed to inspect layout entry: {error}"))?
         .is_file();
-    Ok(is_file
-        && entry
-            .path()
-            .extension()
-            .and_then(|extension| extension.to_str())
-            == Some("yml"))
+    let Some(collection) = layout_collection(&entry.file_name()).filter(|_| is_file) else {
+        return Ok(None);
+    };
+    let document = parse_layout_file(&entry.path())?;
+    if document.collection != collection {
+        log::warn!("Skipping layout file not named for its collection");
+        return Ok(None);
+    }
+    Ok(Some(document))
 }
 
 fn parse_layout_file(path: &Path) -> Result<LayoutDocument, String> {
@@ -42,7 +66,7 @@ fn parse_layout_file(path: &Path) -> Result<LayoutDocument, String> {
 pub fn scan_collection_layouts(
     vault_path: &Path,
 ) -> Result<BTreeMap<String, serde_json::Value>, String> {
-    let directory = vault_path.join("layouts");
+    let directory = vault_path.join(LAYOUTS_DIR);
     if !directory.exists() {
         return Ok(BTreeMap::new());
     }
@@ -51,8 +75,7 @@ pub fn scan_collection_layouts(
     let mut layouts = BTreeMap::new();
     for entry in entries {
         let entry = entry.map_err(|error| format!("Failed to read layout entry: {error}"))?;
-        if is_layout_yaml(&entry)? {
-            let document = parse_layout_file(&entry.path())?;
+        if let Some(document) = read_layout_entry(&entry)? {
             layouts.insert(document.collection, document.presentation);
         }
     }
@@ -147,5 +170,30 @@ mod tests {
         save_collection_layout(vault.path(), "builtin:all", config).unwrap();
 
         assert_eq!(fs::metadata(path).unwrap().modified().unwrap(), before);
+    }
+
+    #[test]
+    fn user_yaml_in_layouts_folder_is_not_read_as_a_layout() {
+        let vault = tempfile::TempDir::new().unwrap();
+        save_collection_layout(vault.path(), "builtin:all", json!({"type": "list"})).unwrap();
+        fs::write(vault.path().join("layouts/my-config.yml"), "theme: dark\n").unwrap();
+
+        let layouts = scan_collection_layouts(vault.path()).unwrap();
+
+        assert_eq!(layouts.keys().collect::<Vec<_>>(), ["builtin:all"]);
+    }
+
+    #[test]
+    fn layout_file_only_applies_to_the_collection_its_name_encodes() {
+        let vault = tempfile::TempDir::new().unwrap();
+        save_collection_layout(vault.path(), "builtin:all", json!({"type": "list"})).unwrap();
+        let path = layout_file_path(vault.path(), "builtin:all").unwrap();
+        fs::write(
+            path,
+            "collection: 'type:Essay'\npresentation:\n  type: kanban\n",
+        )
+        .unwrap();
+
+        assert!(scan_collection_layouts(vault.path()).unwrap().is_empty());
     }
 }
