@@ -28,7 +28,11 @@ import { TOUCH_TARGET_CLASSNAME } from "../../lib/touchInput";
 import type { VaultEntry } from "../../types";
 import type { GitRepositoryOption } from "../../utils/gitRepositories";
 import type { SortDirection, SortOption } from "../../utils/noteListHelpers";
-import { isMac, MACOS_TRAFFIC_LIGHT_SAFE_PADDING } from "../../utils/platform";
+import {
+	isMac,
+	MACOS_TRAFFIC_LIGHT_SAFE_PADDING,
+	shouldUseCustomWindowChrome,
+} from "../../utils/platform";
 import { GitRepositorySelect } from "../GitRepositorySelect";
 import { SortDropdown } from "../SortDropdown";
 import type { ListPropertiesPopoverProps } from "./ListPropertiesPopover";
@@ -70,11 +74,11 @@ interface NoteListHeaderProps {
 	onGitRepositoryChange?: (path: string) => void;
 }
 
-function dispatchExpandSidebarFromHeader() {
-	trackEvent("sidebar_expanded_from_note_list_header");
+function dispatchSidebarLayout(collapsed: boolean) {
+	if (collapsed) trackEvent("sidebar_expanded_from_note_list_header");
 	window.dispatchEvent(
 		new CustomEvent(APP_COMMAND_EVENT_NAME, {
-			detail: APP_COMMAND_IDS.viewAll,
+			detail: collapsed ? APP_COMMAND_IDS.viewAll : APP_COMMAND_IDS.viewEditorList,
 		}),
 	);
 }
@@ -253,18 +257,22 @@ export function CreateNoteAction({
 	);
 }
 
-function ExpandSidebarButton({ locale }: { locale: AppLocale }) {
-	const expandSidebarLabel = translate(locale, "sidebar.action.expand");
+function SidebarToggleButton({
+	locale,
+	collapsed = false,
+}: { locale: AppLocale; collapsed?: boolean }) {
+	const label = translate(locale, collapsed ? "sidebar.action.expand" : "sidebar.action.collapse");
+	const shortcut = collapsed ? undefined : getAppCommandShortcutDisplay(APP_COMMAND_IDS.viewEditorList);
 
 	return (
-		<ActionTooltip copy={{ label: expandSidebarLabel }}>
+		<ActionTooltip copy={{ label, shortcut }}>
 			<Button
 				type="button"
 				variant="ghost"
 				size="icon-xs"
 				className={NOTE_LIST_ACTION_BUTTON_CLASSNAME}
-				onClick={dispatchExpandSidebarFromHeader}
-				aria-label={expandSidebarLabel}
+				onClick={() => dispatchSidebarLayout(collapsed)}
+				aria-label={label}
 				data-no-drag
 			>
 				<SidebarSimple size={16} weight="regular" />
@@ -287,7 +295,9 @@ function HeaderActions(options: NoteListHeaderProps) {
 		>
 			{options.leadingActions}
 			<div className="note-list-general-actions flex shrink-0 items-center justify-end gap-1">
-				{sidebarCollapsed && <ExpandSidebarButton locale={locale} />}
+				{sidebarCollapsed && !shouldUseCustomWindowChrome() && (
+					<SidebarToggleButton locale={locale} collapsed />
+				)}
 				<LayoutSortActions options={options} />
 				<SearchAction options={options} />
 				<NoteListPropertyActions
@@ -419,7 +429,7 @@ function HeaderPrimaryRow({
 	options: NoteListHeaderProps;
 	collapsedSidebarPadding: string | undefined;
 }) {
-	const { title, typeDocument, onOpenType } = options;
+	const { title, typeDocument, onOpenType, locale = "en", sidebarCollapsed } = options;
 	const { dragRegionRef } = useDragRegion<HTMLDivElement>();
 
 	return (
@@ -428,7 +438,10 @@ function HeaderPrimaryRow({
 			className="flex h-[52px] shrink-0 items-center justify-between border-b border-border px-4 [html[data-touch-input]_&]:!h-auto [html[data-touch-input]_&]:!min-h-[92px] [html[data-touch-input]_&]:!flex-wrap [html[data-touch-input]_&]:!justify-start [html[data-touch-input]_&]:!content-center [html[data-touch-input]_&]:!gap-0 [html[data-touch-input]_&]:!px-1.5"
 			style={{ cursor: "default", paddingLeft: collapsedSidebarPadding }}
 		>
-			<div className="flex min-w-0 flex-1 items-center [html[data-touch-input]_&]:!basis-full">
+			<div className="flex min-w-0 flex-1 items-center gap-2 [html[data-touch-input]_&]:!basis-full">
+				{shouldUseCustomWindowChrome() && (
+					<SidebarToggleButton locale={locale} collapsed={sidebarCollapsed} />
+				)}
 				<HeaderTitle
 					title={title}
 					typeDocument={typeDocument}
