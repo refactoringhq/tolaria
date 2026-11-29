@@ -4,25 +4,20 @@ import type {
 	DragStartEvent,
 	UniqueIdentifier,
 } from "@dnd-kit/core";
-import { type SetStateAction, useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { VaultEntry } from "../../../types";
+import { commitOptimisticDrop, useDroppedHighlight, usePendingValues } from "../optimisticDrop";
 import type { DayKey } from "./calendarDates";
 import {
 	type CalendarDates,
 	type CalendarItem,
 	type CalendarSources,
 	movedDates,
-	type PendingDates,
 	settlePendingDates,
-	withoutPendingDates,
 } from "./calendarModel";
 
 const DAY_DROP_PREFIX = "calendar-day:";
-const DROP_HIGHLIGHT_MS = 420;
-/** A drop that the vault never confirms (for example a failed write) snaps back after this delay. */
-const PENDING_DROP_TIMEOUT_MS = 5000;
-
-type SetPendingDates = (update: SetStateAction<PendingDates>) => void;
+type SetPendingDates = import("../optimisticDrop").SetPendingValues<CalendarDates>;
 
 export interface CalendarDrop {
 	item: CalendarItem;
@@ -50,52 +45,12 @@ export function dayFromDropId(
 	return id.slice(DAY_DROP_PREFIX.length);
 }
 
-function sameSources(left: CalendarSources, right: CalendarSources): boolean {
-	return (
-		left.dateProperty === right.dateProperty &&
-		left.endDateProperty === right.endDateProperty
-	);
-}
-
 /** Optimistic dates for dropped items until the vault entry reports the written values. */
 export function usePendingDates(
 	entries: VaultEntry[],
 	sources: CalendarSources,
 ) {
-	const [state, setState] = useState(() => ({
-		entries,
-		sources,
-		pending: new Map() as PendingDates,
-	}));
-	let current = state;
-	if (state.entries !== entries || !sameSources(state.sources, sources)) {
-		current = {
-			entries,
-			sources,
-			pending: settlePendingDates(state.pending, entries, sources),
-		};
-		setState(current);
-	}
-	const setPending = useCallback<SetPendingDates>((update) => {
-		setState((previous) => ({
-			...previous,
-			pending: typeof update === "function" ? update(previous.pending) : update,
-		}));
-	}, []);
-	return [current.pending, setPending] as const;
-}
-
-function useDroppedHighlight() {
-	const [droppedPath, setDroppedPath] = useState<string | null>(null);
-	useEffect(() => {
-		if (!droppedPath) return;
-		const timer = window.setTimeout(
-			() => setDroppedPath(null),
-			DROP_HIGHLIGHT_MS,
-		);
-		return () => window.clearTimeout(timer);
-	}, [droppedPath]);
-	return [droppedPath, setDroppedPath] as const;
+	return usePendingValues<CalendarDates>(entries, `${sources.dateProperty}\0${sources.endDateProperty ?? ""}`, (pending, currentEntries) => settlePendingDates(pending as import("./calendarModel").PendingDates, currentEntries, sources));
 }
 
 function activeFor(event: DragStartEvent): CalendarActiveDrag | null {
@@ -136,13 +91,8 @@ function useCommitDrop({ setPending, onDrop }: CalendarDragOptions) {
 			const next = dropDates(active, target);
 			if (!active.fromTray && next.start === active.item.start) return;
 			const path = active.item.entry.path;
-			setPending((current) => new Map(current).set(path, next));
-			window.setTimeout(
-				() => setPending((current) => withoutPendingDates(current, path, next)),
-				PENDING_DROP_TIMEOUT_MS,
-			);
 			setDroppedPath(path);
-			onDrop({ item: active.item, next, fromTray: active.fromTray });
+			commitOptimisticDrop({ path, value: next, setPending, equals: (left, right) => left.start === right.start && left.end === right.end, write: () => onDrop({ item: active.item, next, fromTray: active.fromTray }) });
 		},
 		[onDrop, setDroppedPath, setPending],
 	);
