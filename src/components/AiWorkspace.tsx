@@ -434,26 +434,15 @@ interface ConversationSessionViewProps {
 function ConversationSessionView(options: ConversationSessionViewProps) {
   const {
     active,
-    composerControls,
-    context,
-    controller,
     conversation,
     locale,
     mode,
     onArchive,
     onClose,
     onDock,
-    onForkMessage,
-    onMessageHistoryScrollStateChange,
     onOpenAiSettings,
-    onOpenNote,
     onPopOut,
-    onPromptSubmitted,
     onRestoreVaultAiGuidance,
-    onSelectTarget,
-    onUnsupportedAiPaste,
-    target,
-    targetReadiness,
     vaultAiGuidanceStatus,
   } = options
   return (
@@ -472,31 +461,56 @@ function ConversationSessionView(options: ConversationSessionViewProps) {
         onPopOut={onPopOut}
       />
       <GuidanceWarning locale={locale} onRestore={onRestoreVaultAiGuidance} status={vaultAiGuidanceStatus} />
-      <div className="flex min-h-0 flex-1">
-        <AiPanelView
-          controller={controller}
-          defaultAiAgent={targetAgent(target)}
-          defaultAiAgentReadiness={targetReadiness.readiness}
-          defaultAiAgentReady={targetReadiness.ready}
-          defaultAiTarget={target}
-          entries={context.entries}
-          activeEntry={context.activeEntry}
-          composerControls={composerControls}
-          interactive={active}
-          locale={locale}
-          onClose={onClose}
-          onForkMessage={onForkMessage}
-          onMessageHistoryScrollStateChange={active ? onMessageHistoryScrollStateChange : undefined}
-          onOpenNote={onOpenNote}
-          onSendPrompt={() => onPromptSubmitted(conversation.id)}
-          onQueuedPromptTarget={onSelectTarget}
-          onUnsupportedAiPaste={onUnsupportedAiPaste}
-          showHeader={false}
-          showLeftBorder={false}
-          surface={mode === 'side' ? 'sidebar' : 'default'}
-          targetId={target.id}
-        />
-      </div>
+      <ConversationSessionPanel options={options} />
+    </div>
+  )
+}
+
+function ConversationSessionPanel({ options }: { options: ConversationSessionViewProps }) {
+  const {
+    active,
+    composerControls,
+    context,
+    controller,
+    conversation,
+    locale,
+    mode,
+    onClose,
+    onForkMessage,
+    onMessageHistoryScrollStateChange,
+    onOpenNote,
+    onPromptSubmitted,
+    onSelectTarget,
+    onUnsupportedAiPaste,
+    target,
+    targetReadiness,
+  } = options
+
+  return (
+    <div className="flex min-h-0 flex-1">
+      <AiPanelView
+        controller={controller}
+        defaultAiAgent={targetAgent(target)}
+        defaultAiAgentReadiness={targetReadiness.readiness}
+        defaultAiAgentReady={targetReadiness.ready}
+        defaultAiTarget={target}
+        entries={context.entries}
+        activeEntry={context.activeEntry}
+        composerControls={composerControls}
+        interactive={active}
+        locale={locale}
+        onClose={onClose}
+        onForkMessage={onForkMessage}
+        onMessageHistoryScrollStateChange={active ? onMessageHistoryScrollStateChange : undefined}
+        onOpenNote={onOpenNote}
+        onSendPrompt={() => onPromptSubmitted(conversation.id)}
+        onQueuedPromptTarget={onSelectTarget}
+        onUnsupportedAiPaste={onUnsupportedAiPaste}
+        showHeader={false}
+        showLeftBorder={false}
+        surface={mode === 'side' ? 'sidebar' : 'default'}
+        targetId={target.id}
+      />
     </div>
   )
 }
