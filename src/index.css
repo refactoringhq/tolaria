@@ -1221,6 +1221,20 @@ button:is(.floating-pane-control, .app[data-desktop-sidebar-chrome] > [data-test
   max-height: 16px;
 }
 
+.custom-window-chrome .sidebar-heading > .border-b {
+  display: none;
+}
+
+.custom-window-chrome .app[data-desktop-sidebar-chrome] .sidebar-heading > [data-testid="sidebar-workspace-header"] {
+  height: 52px;
+  margin-block-start: var(--workspace-inset);
+  padding-block-end: 0;
+}
+
+.custom-window-chrome .app[data-desktop-sidebar-chrome]:has(> .app__note-list > :is([data-collection-layout="kanban"], [data-collection-layout="calendar"])) .sidebar-heading > [data-testid="sidebar-workspace-header"] {
+  margin-block-start: 0;
+}
+
 .app__sidebar aside:has(> nav[data-scrolled]) > .sidebar-heading {
   position: relative;
   z-index: 23;
