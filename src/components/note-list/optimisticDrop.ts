@@ -3,7 +3,6 @@ import type { VaultEntry } from '../../types'
 
 export const DROP_HIGHLIGHT_MS = 420
 export const PENDING_DROP_TIMEOUT_MS = 5000
-
 export type PendingValues<T> = ReadonlyMap<string, T>
 export type SetPendingValues<T> = (update: SetStateAction<PendingValues<T>>) => void
 
