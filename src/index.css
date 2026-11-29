@@ -854,6 +854,11 @@
   --surface-note-list: var(--gray-900);
 }
 
+body.custom-window-chrome {
+  background-color: var(--surface-sidebar);
+}
+
+:where(:root.dark) body.custom-window-chrome,
 :where(:root.dark) .app[data-desktop-sidebar-chrome],
 :where(.app[data-desktop-sidebar-chrome]) .app__sidebar[data-theme="dark"] {
   --surface-sidebar: var(--gray-975);
@@ -951,13 +956,6 @@
   /* At the top, the cover should blend into the first row's current fill. */
   .app__note-list [data-virtuoso-scroller]:has([data-item-index="0"] [data-note-path][aria-selected="true"])::after {
     background: var(--surface-editor);
-  }
-
-  .app__note-list [data-virtuoso-scroller]:has([data-item-index="0"] [data-note-path][aria-selected="true"]:not([data-testid="multi-selected-item"]))::after {
-    background:
-      var(--selection-edge-gradient) top center /
-        calc(100% - 2 * var(--radius-xl)) var(--selection-edge-height) no-repeat,
-      var(--surface-editor);
   }
 
   .app__note-list [data-virtuoso-scroller]:has([data-item-index="0"] [data-note-path].cursor-pointer[aria-selected="false"]:hover)::after {
@@ -1095,15 +1093,11 @@
   --selection-edge-height: 1px;
 }
 
-.app .app__note-list {
-  --selection-edge: var(--border-strong);
-}
-
-.app :is(.app__sidebar, .app__note-list) {
+.app .app__sidebar {
   --selection-edge-gradient: linear-gradient(to right, transparent, var(--selection-edge) 45% 55%, transparent);
 }
 
-:root.dark .app :is(.app__sidebar, .app__note-list),
+:root.dark .app .app__sidebar,
 .app__sidebar[data-theme="dark"] {
   --selection-edge: var(--gray-700);
 }
@@ -1114,13 +1108,11 @@
   }
 }
 
-.app__sidebar :is([class~="shadow-[var(--shadow-sidebar)]"], [style*="box-shadow: var(--shadow-sidebar)"]),
-.app__note-list [role="option"][data-note-path][aria-selected="true"]:not([data-testid="multi-selected-item"]) {
+.app__sidebar :is([class~="shadow-[var(--shadow-sidebar)]"], [style*="box-shadow: var(--shadow-sidebar)"]) {
   position: relative;
 }
 
-.app__sidebar :is([class~="shadow-[var(--shadow-sidebar)]"], [style*="box-shadow: var(--shadow-sidebar)"])::after,
-.app__note-list [role="option"][data-note-path][aria-selected="true"]:not([data-testid="multi-selected-item"])::after {
+.app__sidebar :is([class~="shadow-[var(--shadow-sidebar)]"], [style*="box-shadow: var(--shadow-sidebar)"])::after {
   content: "";
   position: absolute;
   inset: 0 var(--radius-xl);
@@ -1229,6 +1221,20 @@ button:is(.floating-pane-control, .app[data-desktop-sidebar-chrome] > [data-test
   max-height: 16px;
 }
 
+.custom-window-chrome .sidebar-heading > .border-b {
+  display: none;
+}
+
+.custom-window-chrome .app[data-desktop-sidebar-chrome] .sidebar-heading > [data-testid="sidebar-workspace-header"] {
+  height: 52px;
+  margin-block-start: var(--workspace-inset);
+  padding-block-end: 0;
+}
+
+.custom-window-chrome .app[data-desktop-sidebar-chrome]:has(> .app__note-list > :is([data-collection-layout="kanban"], [data-collection-layout="calendar"])) .sidebar-heading > [data-testid="sidebar-workspace-header"] {
+  margin-block-start: 0;
+}
+
 .app__sidebar aside:has(> nav[data-scrolled]) > .sidebar-heading {
   position: relative;
   z-index: 23;
@@ -1261,9 +1267,13 @@ button:is(.floating-pane-control, .app[data-desktop-sidebar-chrome] > [data-test
   transition-property: color;
 }
 
+.app__note-list [role="option"][data-note-path][aria-selected="true"],
+.app__note-list [data-item-index]:has(+ [data-item-index] [data-note-path][aria-selected="true"]:not([data-testid="multi-selected-item"])) [role="option"][data-note-path] {
+  border-image-source: linear-gradient(transparent, transparent);
+}
+
 .app__note-list [role="option"][data-note-path][aria-selected="true"] {
   background-image: linear-gradient(var(--surface-editor), var(--surface-editor));
-  border-image-source: linear-gradient(transparent, transparent);
   z-index: 22;
   box-shadow: 0 -5px 10px -5px var(--shadow-soft), 0 5px 10px -5px var(--shadow-soft);
   clip-path: inset(-12px 0);
@@ -1378,7 +1388,7 @@ html:not([data-touch-input]) .app[data-desktop-sidebar-chrome] .note-list-search
 
   .app__sidebar ~ .app__note-list:has([data-virtuoso-scroller]) {
     --note-bookmark-overhang: 8px;
-    --note-bookmark-gutter: 20px;
+    --note-bookmark-gutter: 32px;
     overflow: visible;
   }
 
@@ -1416,7 +1426,14 @@ html:not([data-touch-input]) .app[data-desktop-sidebar-chrome] .note-list-search
 
   .app__sidebar ~ .app__note-list [data-virtuoso-scroller] [data-note-path][aria-selected="true"]:not([data-testid="multi-selected-item"]) {
     box-shadow: none;
-    clip-path: inset(-12px 0 -12px calc(-1 * var(--note-bookmark-gutter) * var(--note-bookmark-progress, 0)));
+    /* Reveal the panel hairline as the bookmark folds behind the header. */
+    clip-path: inset(
+      -12px 0 -12px
+      calc(
+        var(--collection-panel-edge-width, 1px) -
+        (var(--note-bookmark-gutter) + var(--collection-panel-edge-width, 1px)) * var(--note-bookmark-progress, 0)
+      )
+    );
   }
 
   .app__sidebar ~ .app__note-list [data-virtuoso-scroller] [data-note-path]:not([data-testid="multi-selected-item"])::before {
