@@ -11,7 +11,7 @@ import {
 	type EditorFindMatch,
 	type EditorFindOptions,
 } from "../utils/editorFind";
-import type { RawEditorFindRequest } from "./RawEditorFindBar";
+import type { EditorFindRequest } from "./editorFindTypes";
 import {
 	findRichEditorMatches,
 	selectRichEditorFindMatch,
@@ -83,7 +83,7 @@ function useFindOptions(
 	return useMemo(() => ({ caseSensitive, regex }), [caseSensitive, regex]);
 }
 
-function useReplaceControl(request?: RawEditorFindRequest | null) {
+function useReplaceControl(request?: EditorFindRequest | null) {
 	const [override, setOverride] = useState<{
 		id: number;
 		open: boolean;
@@ -96,7 +96,7 @@ function useReplaceControl(request?: RawEditorFindRequest | null) {
 }
 
 function resolveReplaceOpen(
-	request: RawEditorFindRequest | null | undefined,
+	request: EditorFindRequest | null | undefined,
 	override: { id: number; open: boolean } | null,
 ): boolean {
 	if (!request) return false;
@@ -135,7 +135,7 @@ type FindActionsInput = {
 	setQuery: React.Dispatch<React.SetStateAction<string>>;
 	setActiveIndex: React.Dispatch<React.SetStateAction<number>>;
 	sessionClose: () => void;
-	request?: RawEditorFindRequest | null;
+	request?: EditorFindRequest | null;
 };
 
 function useFindActions(input: FindActionsInput) {
@@ -236,7 +236,7 @@ export function useRichEditorFindController({
 }: {
 	editor: ReturnType<typeof useCreateBlockNote>;
 	path: string;
-	request?: RawEditorFindRequest | null;
+	request?: EditorFindRequest | null;
 }) {
 	const tiptap = editor._tiptapEditor;
 	const [query, setQuery] = useState("");

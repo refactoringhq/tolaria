@@ -2,7 +2,7 @@ import type { useCreateBlockNote } from "@blocknote/react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { AppLocale } from "../lib/i18n";
-import type { RawEditorFindRequest } from "./RawEditorFindBar";
+import type { EditorFindRequest } from "./editorFindTypes";
 import { RichEditorFindBar } from "./RichEditorFindBar";
 
 export function RichEditorFindHost({
@@ -32,11 +32,11 @@ export function RichEditorFindHost({
 		: null;
 }
 
-function useRichFindRequest(path: string | null): RawEditorFindRequest | null {
-	const [request, setRequest] = useState<RawEditorFindRequest | null>(null);
+function useRichFindRequest(path: string | null): EditorFindRequest | null {
+	const [request, setRequest] = useState<EditorFindRequest | null>(null);
 	useEffect(() => {
 		const onFindRequest = (event: Event) => {
-			const detail = (event as CustomEvent<RawEditorFindRequest>).detail;
+			const detail = (event as CustomEvent<EditorFindRequest>).detail;
 			if (detail?.path === path) setRequest(detail);
 		};
 		window.addEventListener("laputa:rich-editor-find-request", onFindRequest);

@@ -1,7 +1,7 @@
 import type { useCreateBlockNote } from "@blocknote/react";
 import type { Mapping } from "@tiptap/pm/transform";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { RawEditorFindRequest } from "./RawEditorFindBar";
+import type { EditorFindRequest } from "./editorFindTypes";
 import {
 	createRichEditorFindPlugin,
 	setRichEditorFindMatches,
@@ -17,7 +17,7 @@ type SelectionBookmark = ReturnType<
 export function useRichEditorFindSession(
 	editor: Editor,
 	path: string,
-	request?: RawEditorFindRequest | null,
+	request?: EditorFindRequest | null,
 ) {
 	const bookmarkRef = useRef<SelectionBookmark | null>(null);
 	const [closedRequestId, setClosedRequestId] = useState<number | null>(null);
@@ -36,7 +36,7 @@ export function useRichEditorFindSession(
 }
 
 function isFindRequestOpen(
-	request: RawEditorFindRequest | null | undefined,
+	request: EditorFindRequest | null | undefined,
 	path: string,
 	closedId: number | null,
 ): boolean {
@@ -82,7 +82,7 @@ function useCaptureFindSelection({
 	bookmarkRef: React.MutableRefObject<SelectionBookmark | null>;
 	open: boolean;
 	path: string;
-	request?: RawEditorFindRequest | null;
+	request?: EditorFindRequest | null;
 }): void {
 	useEffect(() => {
 		if (open && request?.path === path)
@@ -98,7 +98,7 @@ function useCloseFind({
 }: {
 	editor: Editor;
 	bookmarkRef: React.MutableRefObject<SelectionBookmark | null>;
-	request?: RawEditorFindRequest | null;
+	request?: EditorFindRequest | null;
 	setClosedRequestId: React.Dispatch<React.SetStateAction<number | null>>;
 }) {
 	return useCallback(() => {
