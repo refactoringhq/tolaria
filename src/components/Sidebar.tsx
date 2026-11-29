@@ -1,11 +1,6 @@
-import { type DragEndEvent, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
-import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
-import { memo, useCallback, type ReactNode } from 'react'
-import type { FolderFileActions } from '../hooks/useFileActions'
+import type { DragEndEvent, useSensors } from '@dnd-kit/core'
+import { memo } from 'react'
 import type { AppLocale } from '../lib/i18n'
-import type { FolderCreationParent, FolderNode, SidebarSelection, VaultEntry, ViewDefinition, ViewFile } from '../types'
-import type { AllNotesFileVisibility } from '../utils/allNotesFileVisibility'
-import { isTypeSectionVisible } from '../utils/typeVisibility'
 import { FolderTree } from './FolderTree'
 import { PhoneNavigationBar } from './phone/PhoneNavigationBar'
 import { usePhoneSidebarSelection } from './phone/usePhoneSidebarSelection'
@@ -15,8 +10,6 @@ import {
   SidebarTypesLoadingSection,
 } from './sidebar/SidebarLoadingSections'
 import {
-  ContextMenuOverlay,
-  CustomizeOverlay,
   FavoritesSection,
   type SidebarSectionProps,
   SidebarTitleBar,
@@ -24,56 +17,11 @@ import {
   TypesSection,
   ViewsSection,
 } from './sidebar/SidebarSections'
-import { computeReorder, useEntryCounts, useSidebarCollapsed, useSidebarSections } from './sidebar/sidebarHooks'
-import { useSidebarTypeInteractions } from './sidebar/useSidebarTypeInteractions'
-
-interface SidebarProps {
-  workspaceHeader?: ReactNode
-  utilities?: ReactNode
-  entries: VaultEntry[]
-  selection: SidebarSelection
-  onSelect: (selection: SidebarSelection) => void
-  onSelectNote?: (entry: VaultEntry) => void
-  onCreateType?: (type: string) => void
-  onCreateNewType?: () => void
-  onCustomizeType?: (typeName: string, icon: string, color: string) => void
-  onUpdateTypeTemplate?: (typeName: string, template: string) => void
-  onReorderSections?: (orderedTypes: { typeName: string; order: number }[]) => void
-  onRenameSection?: (typeName: string, label: string) => void
-  onDeleteType?: (typeName: string) => void
-  onToggleTypeVisibility?: (typeName: string, typeEntryPath?: string) => void
-  onSelectFavorite?: (entry: VaultEntry) => void
-  onReorderFavorites?: (orderedPaths: string[]) => void
-  views?: ViewFile[]
-  onCreateView?: () => void
-  onEditView?: (filename: string, rootPath?: string) => void
-  onDeleteView?: (filename: string, rootPath?: string) => void
-  onUpdateViewDefinition?: (filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => void
-  onReorderViews?: (orderedFilenames: string[]) => void
-  folders?: FolderNode[]
-  onCreateFolder?: (name: string, parent?: FolderCreationParent) => Promise<boolean> | boolean
-  onRenameFolder?: (folderPath: string, nextName: string, rootPath?: string) => Promise<boolean> | boolean
-  onDeleteFolder?: (folderPath: string, rootPath?: string) => void
-  folderFileActions?: FolderFileActions
-  renamingFolderPath?: string | null
-  onStartRenameFolder?: (folderPath: string, rootPath?: string) => void
-  onCancelRenameFolder?: () => void
-  onCanDropNoteOnFolder?: (notePath: string, folderPath: string) => boolean
-  onMoveNoteToFolder?: (notePath: string, folderPath: string) => Promise<unknown> | unknown
-  vaultRootPath?: string
-  workspaceOrder?: readonly string[]
-  showInbox?: boolean
-  inboxCount?: number
-  allNotesFileVisibility?: AllNotesFileVisibility
-  pluralizeTypeLabels?: boolean
-  locale?: AppLocale
-  onCollapse?: () => void
-  onGoBack?: () => void
-  onGoForward?: () => void
-  canGoBack?: boolean
-  canGoForward?: boolean
-  loading?: boolean
-}
+import type { useSidebarCollapsed, useSidebarSections } from './sidebar/sidebarHooks'
+import type { SidebarProps } from './sidebar/sidebarTypes'
+import { SidebarInteractionOverlays } from './sidebar/SidebarInteractionOverlays'
+import { useSidebarRuntime } from './sidebar/useSidebarRuntime'
+import type { useSidebarTypeInteractions } from './sidebar/useSidebarTypeInteractions'
 
 interface SidebarNavigationProps
   extends Pick<
@@ -490,123 +438,6 @@ function SidebarNavigation(props: SidebarNavigationProps) {
   )
 }
 
-function useSidebarDndSensors() {
-  return useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  )
-}
-
-function invokeTypeVisibilityToggle(
-  onToggleTypeVisibility: SidebarProps['onToggleTypeVisibility'],
-  type: string,
-  typeEntryPath?: string,
-) {
-  if (typeEntryPath) {
-    onToggleTypeVisibility?.(type, typeEntryPath)
-    return
-  }
-  onToggleTypeVisibility?.(type)
-}
-
-function useSidebarRuntime(options: SidebarProps) {
-  const {
-    entries,
-    selection,
-    onSelect,
-    onSelectNote,
-    onCustomizeType,
-    onUpdateTypeTemplate,
-    onReorderSections,
-    onRenameSection,
-    onDeleteType,
-    onToggleTypeVisibility,
-    allNotesFileVisibility,
-    pluralizeTypeLabels = true,
-    locale = 'en',
-  } = options
-  const { typeEntryMap, typeVisibility, allSectionGroups, visibleSections, sectionIds } = useSidebarSections(
-    entries,
-    pluralizeTypeLabels,
-  )
-  const { activeCount, archivedCount } = useEntryCounts(entries, allNotesFileVisibility)
-  const { collapsed: groupCollapsed, toggle: toggleGroup } = useSidebarCollapsed()
-  const typeInteractions = useSidebarTypeInteractions({
-    allSectionGroups,
-    typeEntryMap,
-    onCustomizeType,
-    onUpdateTypeTemplate,
-    onRenameSection,
-    onDeleteType,
-  })
-
-  const isSectionVisible = useCallback(
-    (type: string) => isTypeSectionVisible(entries, type, typeVisibility),
-    [entries, typeVisibility],
-  )
-  const toggleVisibility = useCallback(
-    (type: string, typeEntryPath?: string) => {
-    invokeTypeVisibilityToggle(onToggleTypeVisibility, type, typeEntryPath)
-    },
-    [onToggleTypeVisibility],
-  )
-  const selectTypeNote = useCallback(
-    (type: string) => {
-      const typeEntry =
-        (Reflect.get(typeEntryMap, type) as VaultEntry | undefined) ??
-        (Reflect.get(typeEntryMap, type.toLowerCase()) as VaultEntry | undefined)
-    if (typeEntry) onSelectNote?.(typeEntry)
-    },
-    [onSelectNote, typeEntryMap],
-  )
-
-  const sensors = useSidebarDndSensors()
-
-  const handleDragEnd = useCallback(
-    (event: DragEndEvent) => {
-    const { active, over } = event
-    if (!over || active.id === over.id) return
-    const reordered = computeReorder(sectionIds, active.id as string, over.id as string)
-    if (reordered) onReorderSections?.(reordered.map((typeName, order) => ({ typeName, order })))
-    },
-    [sectionIds, onReorderSections],
-  )
-
-  const sectionProps: SidebarSectionProps = {
-    entries,
-    selection,
-    locale,
-    onSelect,
-    onContextMenu: typeInteractions.handleContextMenu,
-    renamingType: typeInteractions.renamingType,
-    renameInitialValue: typeInteractions.renameInitialValue,
-    onRenameSubmit: typeInteractions.handleRenameSubmit,
-    onRenameCancel: typeInteractions.cancelRename,
-    onStartRename: typeInteractions.handleStartRename,
-    onSelectTypeNote: selectTypeNote,
-  }
-
-  return {
-    activeCount,
-    allSectionGroups,
-    archivedCount,
-    groupCollapsed,
-    handleDragEnd,
-    isSectionVisible,
-    sectionIds,
-    sectionProps,
-    sensors,
-    toggleGroup,
-    toggleVisibility,
-    typeEntryMap,
-    typeVisibility,
-    typeInteractions,
-    visibleSections,
-  }
-}
-
 interface SidebarRuntimeNavigationProps {
   props: SidebarProps
   runtime: ReturnType<typeof useSidebarRuntime>
@@ -657,37 +488,6 @@ function SidebarRuntimeNavigation({ props, runtime }: SidebarRuntimeNavigationPr
       isSectionVisible={runtime.isSectionVisible}
       toggleVisibility={runtime.toggleVisibility}
     />
-  )
-}
-
-function SidebarInteractionOverlays({
-  locale,
-  runtime,
-}: {
-  locale: AppLocale
-  runtime: ReturnType<typeof useSidebarRuntime>
-}) {
-  return (
-    <>
-      <ContextMenuOverlay
-        pos={runtime.typeInteractions.contextMenuPos}
-        type={runtime.typeInteractions.contextMenuType}
-        innerRef={runtime.typeInteractions.contextMenuRef}
-        onOpenCustomize={runtime.typeInteractions.openCustomizeTarget}
-        onStartRename={runtime.typeInteractions.handleStartRename}
-        onDelete={runtime.typeInteractions.handleDeleteType}
-        locale={locale}
-      />
-      <CustomizeOverlay
-        target={runtime.typeInteractions.customizeTarget}
-        typeEntryMap={runtime.typeEntryMap}
-        innerRef={runtime.typeInteractions.popoverRef}
-        onCustomize={runtime.typeInteractions.handleCustomize}
-        onChangeTemplate={runtime.typeInteractions.handleChangeTemplate}
-        onClose={runtime.typeInteractions.closeCustomizeTarget}
-        locale={locale}
-      />
-    </>
   )
 }
 
