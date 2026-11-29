@@ -1416,7 +1416,14 @@ html:not([data-touch-input]) .app[data-desktop-sidebar-chrome] .note-list-search
 
   .app__sidebar ~ .app__note-list [data-virtuoso-scroller] [data-note-path][aria-selected="true"]:not([data-testid="multi-selected-item"]) {
     box-shadow: none;
-    clip-path: inset(-12px 0 -12px calc(-1 * var(--note-bookmark-gutter) * var(--note-bookmark-progress, 0)));
+    /* Reveal the panel hairline as the bookmark folds behind the header. */
+    clip-path: inset(
+      -12px 0 -12px
+      calc(
+        var(--collection-panel-edge-width, 1px) -
+        (var(--note-bookmark-gutter) + var(--collection-panel-edge-width, 1px)) * var(--note-bookmark-progress, 0)
+      )
+    );
   }
 
   .app__sidebar ~ .app__note-list [data-virtuoso-scroller] [data-note-path]:not([data-testid="multi-selected-item"])::before {
