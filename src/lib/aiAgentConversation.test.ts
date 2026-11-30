@@ -165,6 +165,22 @@ describe('aiAgentConversation', () => {
     expect(result.systemPrompt).toBe('SYSTEM')
   })
 
+  it('gives the web account model a grounded chat prompt instead of the agent prompt (TOL-423)', async () => {
+    const { configuredModelTargets } = await import('./aiTargets')
+    const { accountAiProvider } = await import('./accountAi/accountAiTarget')
+    const [target] = configuredModelTargets([accountAiProvider(null)])
+
+    const result = buildFormattedMessage(
+      { agent: 'claude_code', target, ready: true, vaultPath: '/vault', permissionMode: 'safe', systemPromptOverride: '## Context Snapshot\nCONTEXT' },
+      [],
+      { text: 'Prompt' },
+    )
+
+    expect(buildAgentSystemPromptMock).not.toHaveBeenCalled()
+    expect(result.systemPrompt).toContain('You have no tools')
+    expect(result.systemPrompt).toContain('## Context Snapshot\nCONTEXT')
+  })
+
   it('formats explicit note references into the current prompt', () => {
     buildFormattedMessage(
       { agent: 'codex', ready: true, vaultPath: '/vault', permissionMode: 'safe' },
