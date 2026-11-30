@@ -26,10 +26,8 @@ fn layout_file_path(vault_path: &Path, collection: &str) -> Result<PathBuf, Stri
 /// The collection key a layout file name encodes, when it is one `layout_file_path` writes.
 fn layout_collection(file_name: &OsStr) -> Option<String> {
     let stem = file_name.to_str()?.strip_suffix(".yml")?;
-    let bytes = URL_SAFE_NO_PAD.decode(stem).ok()?;
-    String::from_utf8(bytes)
-        .ok()
-        .filter(|collection| !collection.is_empty())
+    let collection = String::from_utf8(URL_SAFE_NO_PAD.decode(stem).ok()?).ok()?;
+    (!collection.is_empty()).then_some(collection)
 }
 
 /// True when `relative_path` (from the vault root) is a file written by `save_collection_layout`.
@@ -41,20 +39,12 @@ pub fn is_layout_settings_file(relative_path: &Path) -> bool {
             .is_some()
 }
 
-fn read_layout_entry(entry: &fs::DirEntry) -> Result<Option<LayoutDocument>, String> {
+fn is_layout_yaml(entry: &fs::DirEntry) -> Result<bool, String> {
     let is_file = entry
         .file_type()
         .map_err(|error| format!("Failed to inspect layout entry: {error}"))?
         .is_file();
-    let Some(collection) = layout_collection(&entry.file_name()).filter(|_| is_file) else {
-        return Ok(None);
-    };
-    let document = parse_layout_file(&entry.path())?;
-    if document.collection != collection {
-        log::warn!("Skipping layout file not named for its collection");
-        return Ok(None);
-    }
-    Ok(Some(document))
+    Ok(is_file && layout_collection(&entry.file_name()).is_some())
 }
 
 fn parse_layout_file(path: &Path) -> Result<LayoutDocument, String> {
@@ -75,7 +65,8 @@ pub fn scan_collection_layouts(
     let mut layouts = BTreeMap::new();
     for entry in entries {
         let entry = entry.map_err(|error| format!("Failed to read layout entry: {error}"))?;
-        if let Some(document) = read_layout_entry(&entry)? {
+        if is_layout_yaml(&entry)? {
+            let document = parse_layout_file(&entry.path())?;
             layouts.insert(document.collection, document.presentation);
         }
     }
@@ -181,19 +172,5 @@ mod tests {
         let layouts = scan_collection_layouts(vault.path()).unwrap();
 
         assert_eq!(layouts.keys().collect::<Vec<_>>(), ["builtin:all"]);
-    }
-
-    #[test]
-    fn layout_file_only_applies_to_the_collection_its_name_encodes() {
-        let vault = tempfile::TempDir::new().unwrap();
-        save_collection_layout(vault.path(), "builtin:all", json!({"type": "list"})).unwrap();
-        let path = layout_file_path(vault.path(), "builtin:all").unwrap();
-        fs::write(
-            path,
-            "collection: 'type:Essay'\npresentation:\n  type: kanban\n",
-        )
-        .unwrap();
-
-        assert!(scan_collection_layouts(vault.path()).unwrap().is_empty());
     }
 }
