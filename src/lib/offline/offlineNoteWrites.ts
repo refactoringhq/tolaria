@@ -15,14 +15,17 @@ export function keepsNoteOffline(path: string): boolean {
   return hasRemoteVault() && (isWebOffline() || offlineEdit(path) !== undefined)
 }
 
-/** The revision the note was read at, from the service worker's cache when offline. */
-async function revisionOnDevice(path: string): Promise<string | null> {
-  try {
-    return (await createVaultBackend().files.read(path)).revision || null
-  } catch {
-    // Not readable here: the replay then writes it only where nothing is, as a conflict copy.
-    return null
-  }
+/**
+ * The revision the note was read at, from the service worker's cache when offline. A note it
+ * cannot read gets none: the replay then writes it only where nothing is, or as a conflict copy.
+ */
+function revisionOnDevice(path: string): Promise<string | null> {
+  return createVaultBackend()
+    .files.read(path)
+    .then(
+      (file) => file.revision || null,
+      () => null,
+    )
 }
 
 /** Only a vault-relative path is kept, as the server's file API would accept it online. */

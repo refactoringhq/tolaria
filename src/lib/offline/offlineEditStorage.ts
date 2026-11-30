@@ -32,13 +32,10 @@ function openDatabase(): Promise<IDBDatabase> {
   return requestResult(request)
 }
 
-async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const db = await openDatabase()
-  try {
-    return await requestResult(run(db.transaction(STORE_NAME, mode).objectStore(STORE_NAME)))
-  } finally {
-    db.close()
-  }
+function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return openDatabase().then((db) =>
+    requestResult(run(db.transaction(STORE_NAME, mode).objectStore(STORE_NAME))).finally(() => db.close()),
+  )
 }
 
 /** The outbox in IndexedDB. Without IndexedDB nothing is stored, and the edits stay in memory. */

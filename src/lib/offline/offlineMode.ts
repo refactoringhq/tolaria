@@ -18,6 +18,7 @@ export const ACCOUNT_SIGNED_OUT_EVENT = 'tolaria:account-signed-out'
 /** Dispatch on `window` when the account is deleted (TOL-199): nothing may stay behind. */
 export const ACCOUNT_DELETED_EVENT = 'tolaria:account-deleted'
 const REGISTRATION_DELAY_MS = 2000
+const CONTROL_TIMEOUT_MS = 10_000
 
 export class OfflineReadOnlyError extends Error {
   constructor(action: string) {
@@ -74,11 +75,26 @@ function loadedSameOriginUrls(win: Window): string[] {
   return urls.filter((url) => url.startsWith(`${origin}/`))
 }
 
+/**
+ * Resolves once the worker controls the page, or after a while without it. Files the page
+ * loads from then on go through the worker, which caches them itself.
+ */
+function whenControlled(win: Window): Promise<void> {
+  const { serviceWorker } = win.navigator
+  if (serviceWorker.controller) return Promise.resolve()
+  return new Promise((resolve) => {
+    serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true })
+    win.setTimeout(resolve, CONTROL_TIMEOUT_MS)
+  })
+}
+
 async function registerOfflineServiceWorker(win: Window): Promise<void> {
   const { serviceWorker } = win.navigator
   await serviceWorker.register(OFFLINE_SERVICE_WORKER_URL, { scope: '/' })
   const registration = await serviceWorker.ready
-  // Files this page loaded before the worker existed, so the next offline start has them.
+  // Files this page loaded before the worker controlled it, so the next offline start has
+  // them: listed once it does, so a lazy chunk (the editor's CSS) loaded meanwhile is too.
+  await whenControlled(win)
   registration.active?.postMessage({ type: CACHE_LOADED_URLS_MESSAGE, urls: loadedSameOriginUrls(win) })
 }
 

@@ -72,3 +72,22 @@ export async function isCached(page: Page, path: string): Promise<boolean> {
 		`/v1/files/${path}`,
 	);
 }
+
+/**
+ * The built files this page loaded that the worker has not cached yet. The worker caches
+ * them in the background after it takes control; a visit that ends sooner leaves the next
+ * offline start without them (the editor's lazily loaded CSS, for one).
+ */
+export function uncachedAssets(page: Page): Promise<string[]> {
+	return page.evaluate(async () => {
+		const assets = performance
+			.getEntriesByType("resource")
+			.map((entry) => entry.name)
+			.filter((url) => url.startsWith(`${location.origin}/assets/`));
+		const missing: string[] = [];
+		for (const url of assets) {
+			if (!(await caches.match(url, { ignoreVary: true }))) missing.push(url);
+		}
+		return missing;
+	});
+}

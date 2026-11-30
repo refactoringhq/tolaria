@@ -18,6 +18,7 @@ import {
 	openNote,
 	serverContent,
 	setDeviceOnline,
+	uncachedAssets,
 } from "./offlineSession";
 
 /**
@@ -143,6 +144,7 @@ async function visitOnline(context: BrowserContext, note: OfflineNote) {
 	await openNote(page, note.title);
 	await expect(editor(page)).toContainText("First line.", { timeout: 10_000 });
 	await expect.poll(() => isCached(page, note.path), { timeout: 10_000 }).toBe(true);
+	await expect.poll(() => uncachedAssets(page), { timeout: 15_000 }).toEqual([]);
 	await page.close();
 }
 
