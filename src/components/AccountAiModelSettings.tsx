@@ -1,11 +1,11 @@
-import { useId, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
   ACCOUNT_AI_PROVIDERS,
   AccountAiError,
   type AccountAiModel,
   type AccountAiProvider,
 } from '../lib/accountAi/accountAiApi'
-import { getAccountAi, removeAccountAi, saveAccountAi, subscribeAccountAi, type AccountAiState } from '../lib/accountAi/accountAiStore'
+import { getAccountAi, refreshAccountAi, removeAccountAi, saveAccountAi, subscribeAccountAi, type AccountAiState } from '../lib/accountAi/accountAiStore'
 import { aiModelProviderCatalogEntry } from '../lib/aiTargets'
 import type { TranslationKey } from '../lib/i18n'
 import { trackAccountAiKeyRemoved, trackAccountAiKeySaved } from '../lib/accountAi/accountAiAnalytics'
@@ -71,8 +71,19 @@ function useAccountAiForm() {
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<Feedback>(null)
 
+  // Opening the form reads the account again, so a failed or stale first read never sticks.
+  useEffect(() => {
+    void refreshAccountAi()
+  }, [])
+  // Until the user edits the form, it shows the account's provider and model as they load.
+  const [edited, setEdited] = useState(false)
+  useEffect(() => {
+    if (!edited) setDraft(initialDraft(account.model))
+  }, [account.model, edited])
+
   const update = (patch: Partial<Draft>) => {
     setFeedback(null)
+    setEdited(true)
     setDraft((current) => ({ ...current, ...patch }))
   }
   const run = async (action: () => Promise<void>, success: TranslationKey) => {
@@ -90,7 +101,8 @@ function useAccountAiForm() {
   const save = () => run(async () => {
     const modelId = draft.modelId.trim() || defaultModelId(draft.provider)
     const model = await saveAccountAi({ provider: draft.provider, modelId, apiKey: draft.apiKey.trim() })
-    setDraft({ ...initialDraft(model) })
+    setDraft(initialDraft(model))
+    setEdited(false)
     trackAccountAiKeySaved(model.provider)
   }, 'settings.accountAi.savedFeedback')
   const remove = () => run(async () => {
@@ -98,7 +110,7 @@ function useAccountAiForm() {
     trackAccountAiKeyRemoved()
   }, 'settings.accountAi.removedFeedback')
 
-  const canSave = !busy && account.status === 'available' && draft.apiKey.trim().length > 0
+  const canSave = !busy && account.status !== 'unavailable' && draft.apiKey.trim().length > 0
   return { account, draft, busy, feedback, canSave, update, save, remove }
 }
 

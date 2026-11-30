@@ -51,6 +51,28 @@ describe('the web AI model settings', () => {
     expect(trackEvent).toHaveBeenCalledWith('account_ai_key_saved', { provider: 'anthropic' })
   })
 
+  it('shows the saved provider and model once they load, and reads them again when opened', async () => {
+    const fetch = routeModel([Response.json({ model: { provider: 'open_ai', modelId: 'gpt-4.1', keyHint: 'zzzz' } })])
+    render(<AccountAiModelSettings t={t} />)
+
+    await screen.findByText('OpenAI · gpt-4.1 · key ending in zzzz')
+    expect(screen.getByDisplayValue('gpt-4.1')).toBeInTheDocument()
+    expect(screen.getByTestId('account-ai-provider')).toHaveTextContent('OpenAI')
+    expect(fetch).toHaveBeenCalledWith('/api/ai/model', expect.objectContaining({ method: 'GET' }))
+  })
+
+  it('keeps what the user typed when the account model arrives late', async () => {
+    let answer: (response: Response) => void = () => {}
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { answer = resolve })))
+    render(<AccountAiModelSettings t={t} />)
+
+    fireEvent.change(screen.getByPlaceholderText('claude-3-5-sonnet-latest'), { target: { value: 'my-model' } })
+    await act(async () => answer(Response.json({ model: { provider: 'open_ai', modelId: 'gpt-4.1', keyHint: 'zzzz' } })))
+
+    await screen.findByText('OpenAI · gpt-4.1 · key ending in zzzz')
+    expect(screen.getByDisplayValue('my-model')).toBeInTheDocument()
+  })
+
   it('shows why a save failed', async () => {
     routeModel([Response.json({ model: null }), Response.json({ error: { code: 'invalid_request' } }, { status: 400 })])
     render(<AccountAiModelSettings t={t} />)

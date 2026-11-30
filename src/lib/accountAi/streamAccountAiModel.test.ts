@@ -77,6 +77,16 @@ describe('a chat turn with the account model', () => {
     expect(cb.onDone).not.toHaveBeenCalled()
   })
 
+  it('treats an answer without any text as a failure, not as an empty reply', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => sse([{ kind: 'TextDelta', text: '  ' }, { kind: 'Done' }])))
+    const cb = callbacks()
+
+    await streamAccountAiModel({ message: 'When?', callbacks: cb })
+
+    expect(shownError(cb)).toContain("didn't answer")
+    expect(cb.onDone).not.toHaveBeenCalled()
+  })
+
   it('shows refused and failed requests', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: { code: 'rate_limited' } }, { status: 429 })))
     const refused = callbacks()

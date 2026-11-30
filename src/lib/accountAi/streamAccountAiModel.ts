@@ -42,12 +42,19 @@ function knownMissingModel(): boolean {
   return account.status === 'available' && account.model === null
 }
 
-/** Relays the text until `Done`; the error code when the stream fails or stops before it. */
+/**
+ * Relays the text until `Done`; the error code when the stream fails, stops before `Done`, or
+ * ends without any text (the provider gave no answer).
+ */
 async function relayEvents(events: AsyncIterable<AccountAiChatEvent>, callbacks: AgentStreamCallbacks): Promise<AccountAiErrorCode | null> {
+  let answered = false
   for await (const event of events) {
-    if (event.kind === 'TextDelta') callbacks.onText(event.text)
+    if (event.kind === 'TextDelta') {
+      answered ||= event.text.trim().length > 0
+      callbacks.onText(event.text)
+    }
     if (event.kind === 'Error') return event.code
-    if (event.kind === 'Done') return null
+    if (event.kind === 'Done') return answered ? null : 'provider_failed'
   }
   return 'provider_failed'
 }

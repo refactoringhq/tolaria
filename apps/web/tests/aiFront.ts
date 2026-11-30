@@ -21,8 +21,6 @@ interface ContextNote {
 	body: string;
 }
 
-/** The chat's title request, which the shell sends through the same model after an answer. */
-const TITLE_REQUEST = "Create a short title for this chat.";
 const JSON_BLOCK = /```json\n([\s\S]*?)\n```/gu;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -125,9 +123,7 @@ export class AiFront {
 			system: string | null;
 			message: string;
 		};
-		const answer = message.startsWith(TITLE_REQUEST)
-			? "Launch owner and date"
-			: groundedAnswer(system ?? "", message);
+		const answer = groundedAnswer(system ?? "", message);
 		const words = answer.split(/(?<= )/u);
 		return route.fulfill({
 			headers,
