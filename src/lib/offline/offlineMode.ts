@@ -19,6 +19,8 @@ export const ACCOUNT_SIGNED_OUT_EVENT = 'tolaria:account-signed-out'
 export const ACCOUNT_DELETED_EVENT = 'tolaria:account-deleted'
 const REGISTRATION_DELAY_MS = 2000
 const CONTROL_TIMEOUT_MS = 10_000
+// How long files that were still loading when the worker took control are handed over.
+const LATE_LOAD_WINDOW_MS = 60_000
 
 export class OfflineReadOnlyError extends Error {
   constructor(action: string) {
@@ -88,14 +90,42 @@ function whenControlled(win: Window): Promise<void> {
   })
 }
 
+/** A window that may observe its resource loads (every current browser does). */
+interface ObservedWindow extends Window {
+  PerformanceObserver?: typeof PerformanceObserver
+}
+
+/**
+ * Files whose request started before the worker controlled the page but that finished after
+ * the list was handed over: the worker never saw them, and WebKit may later serve them from
+ * its memory cache without asking it, so they are handed over as they finish.
+ */
+function handOverLateLoads(win: ObservedWindow, handOver: (urls: string[]) => void): void {
+  const Observer = win.PerformanceObserver
+  if (typeof Observer !== 'function') return
+  const controlledAt = win.performance.now()
+  const origin = `${win.location.origin}/`
+  const observer = new Observer((list) => {
+    const urls = list
+      .getEntries()
+      .filter((entry) => entry.startTime < controlledAt && entry.name.startsWith(origin))
+      .map((entry) => entry.name)
+    if (urls.length > 0) handOver(urls)
+  })
+  observer.observe({ type: 'resource' })
+  win.setTimeout(() => observer.disconnect(), LATE_LOAD_WINDOW_MS)
+}
+
 async function registerOfflineServiceWorker(win: Window): Promise<void> {
   const { serviceWorker } = win.navigator
   await serviceWorker.register(OFFLINE_SERVICE_WORKER_URL, { scope: '/' })
   const registration = await serviceWorker.ready
+  const handOver = (urls: string[]) => registration.active?.postMessage({ type: CACHE_LOADED_URLS_MESSAGE, urls })
   // Files this page loaded before the worker controlled it, so the next offline start has
   // them: listed once it does, so a lazy chunk (the editor's CSS) loaded meanwhile is too.
   await whenControlled(win)
-  registration.active?.postMessage({ type: CACHE_LOADED_URLS_MESSAGE, urls: loadedSameOriginUrls(win) })
+  handOver(loadedSameOriginUrls(win))
+  handOverLateLoads(win, handOver)
 }
 
 /** Registers the service worker once startup is done. Returns whether it was scheduled. */

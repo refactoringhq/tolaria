@@ -126,9 +126,9 @@ let replaying: Promise<unknown> = Promise.resolve()
 const OUTBOX_LOCK = 'tolaria-offline-outbox'
 
 /** One tab of the browser sends at a time, so two tabs never send the same edit. */
-function acrossTabs<T>(run: () => Promise<T>): Promise<T> {
+async function acrossTabs<T>(run: () => Promise<T>): Promise<T> {
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
-  return locks ? locks.request(OUTBOX_LOCK, run) : run()
+  return locks ? await locks.request(OUTBOX_LOCK, run) : run()
 }
 
 /**

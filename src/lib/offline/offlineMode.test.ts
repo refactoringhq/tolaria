@@ -189,6 +189,34 @@ describe('service worker registration', () => {
     expect(postToActive).toHaveBeenCalledWith({ type: CACHE_LOADED_URLS_MESSAGE, urls: ['https://tolaria.test/assets/main.js'] })
   })
 
+  it('hands over a file still loading when the worker took control, once it has loaded (TOL-422)', async () => {
+    useRemoteServer()
+    const { win, postToActive } = createFakeWindow()
+    let report: (entries: { name: string; startTime: number }[]) => void = () => {}
+    Object.assign(win, {
+      PerformanceObserver: class {
+        constructor(callback: (list: { getEntries: () => unknown[] }) => void) {
+          report = (entries) => callback({ getEntries: () => entries })
+        }
+        observe() {}
+        disconnect() {}
+      },
+    })
+    Object.assign(win.performance, { now: () => 100 })
+    scheduleOfflineServiceWorkerRegistration({ isWebBuild: true, isTauri: false, window: win })
+    await settle()
+
+    report([
+      { name: 'https://tolaria.test/assets/Editor.js', startTime: 90 },
+      { name: 'https://tolaria.test/assets/later.js', startTime: 150 },
+      { name: 'https://cdn.test/font.woff2', startTime: 10 },
+    ])
+
+    expect(postToActive).toHaveBeenLastCalledWith({ type: CACHE_LOADED_URLS_MESSAGE, urls: ['https://tolaria.test/assets/Editor.js'] })
+    report([{ name: 'https://tolaria.test/assets/later.js', startTime: 150 }])
+    expect(postToActive).toHaveBeenCalledTimes(2)
+  })
+
   it('still hands over the loaded files when the worker never takes control', async () => {
     useRemoteServer()
     const { win, postToActive } = createFakeWindow({ controlled: false })
