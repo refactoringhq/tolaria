@@ -2,9 +2,18 @@ import { useEffect, useRef } from 'react'
 import type { AiAgentMessage } from '../hooks/useCliAiAgent'
 import type { AiAgentPermissionMode } from '../lib/aiAgentPermissionMode'
 import type { AiAgentsStatus } from '../lib/aiAgents'
+import { isAccountAiTarget } from '../lib/accountAi/accountAiPrompt'
 import { type AiTarget, resolveAiTargetReadiness } from '../lib/aiTargets'
 import type { GenerateAiConversationTitleRequest } from '../utils/aiConversationTitle'
 import type { AiConversation } from './aiWorkspaceConversations'
+
+/**
+ * Whether the title may come from a model call. Tolaria Web's model runs on the user's own key
+ * (TOL-423), so its chats are titled from the prompt instead of a second paid call.
+ */
+function titleTargetReady(target: AiTarget, ready: boolean): boolean {
+  return ready && !isAccountAiTarget(target)
+}
 
 function firstCompletedAssistantMessage(messages: AiAgentMessage[]): AiAgentMessage | undefined {
   return messages.find(
@@ -58,10 +67,10 @@ export function useGeneratedConversationTitle(options: {
       permissionMode,
       prompt,
       target,
-      targetReady: resolveAiTargetReadiness(target, aiAgentsStatus, {
+      targetReady: titleTargetReady(target, resolveAiTargetReadiness(target, aiAgentsStatus, {
         readyFallbackTargetId,
         readyFallbackTargetReady: defaultAiAgentReady,
-      }).ready,
+      }).ready),
       vaultPath,
       vaultPaths,
     })

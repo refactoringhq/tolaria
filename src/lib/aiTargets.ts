@@ -13,7 +13,8 @@ import type { TranslationKey } from './i18n'
 
 export type AiModelProviderKind = 'open_ai' | 'anthropic' | 'open_ai_compatible' | 'ollama' | 'lm_studio' | 'open_router' | 'gemini'
 export type AiTargetKind = 'agent' | 'api_model'
-export type AiModelApiKeyStorage = 'none' | 'env' | 'local_file'
+/** `account`: Tolaria Web, where the hosted front keeps the key on the user's account (ADR 0316). */
+export type AiModelApiKeyStorage = 'none' | 'env' | 'local_file' | 'account'
 
 export interface AiModelCapabilities {
   streaming: boolean
@@ -192,8 +193,8 @@ export function normalizeAiModelProvider(provider: AiModelProvider): AiModelProv
   }
 }
 
-function normalizeApiKeyStorage(provider: AiModelProvider): 'none' | 'env' | 'local_file' {
-  if (provider.api_key_storage === 'local_file') return 'local_file'
+function normalizeApiKeyStorage(provider: AiModelProvider): AiModelApiKeyStorage {
+  if (provider.api_key_storage === 'local_file' || provider.api_key_storage === 'account') return provider.api_key_storage
   if (provider.api_key_storage === 'env' || emptyToNull(provider.api_key_env_var)) return 'env'
   return 'none'
 }
