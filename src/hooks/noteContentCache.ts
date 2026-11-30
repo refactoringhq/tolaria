@@ -5,7 +5,8 @@ import { workspacePathForEntry } from '../utils/workspaces'
 import { markNoteOpenTrace } from '../utils/noteOpenPerformance'
 import { errorMessage, isActiveVaultUnavailableError } from '../utils/vaultErrors'
 import { getNoteWindowParams, isNoteWindow } from '../utils/windowMode'
-import { createVaultBackend } from '../lib/vaultBackend'
+import { createVaultBackend, hasRemoteVault } from '../lib/vaultBackend'
+import { noteFetched, noteOpened } from '../lib/offline/noteRevisions'
 
 type NotePath = VaultEntry['path']
 
@@ -185,7 +186,11 @@ function getNoteContentCommandPayload(path: string, vaultPath?: string): { path:
 
 function runGetNoteContentCommand(path: string, vaultPath?: string): Promise<string> {
   const { vaultPath: scopedVaultPath } = getNoteContentCommandPayload(path, vaultPath)
-  return createVaultBackend(scopedVaultPath).files.read(path).then(file => file.content)
+  return createVaultBackend(scopedVaultPath).files.read(path).then((file) => {
+    // On a remote, the revision this content was read at: its saves name it once opened (TOL-422).
+    if (hasRemoteVault()) noteFetched({ path, revision: file.revision, content: file.content })
+    return file.content
+  })
 }
 
 function delay(ms: number): Promise<void> {
@@ -466,6 +471,16 @@ async function loadCachedContentIfFresh(entry: VaultEntry, cachedEntry: NoteCont
 }
 
 export async function loadContentForOpen(options: {
+  entry: VaultEntry
+  forceReload: boolean
+  cachedEntry: NoteContentCacheEntry | null
+}): Promise<string> {
+  const content = await loadOpenedContent(options)
+  if (hasRemoteVault()) noteOpened({ path: options.entry.path, content })
+  return content
+}
+
+async function loadOpenedContent(options: {
   entry: VaultEntry
   forceReload: boolean
   cachedEntry: NoteContentCacheEntry | null

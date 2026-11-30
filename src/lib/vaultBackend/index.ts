@@ -5,6 +5,7 @@ import {
 	createRemoteVaultBackend,
 } from "../../../packages/collab-client/src/remoteVaultBackend";
 import { isTauri, mockInvoke } from "../../mock-tauri";
+import { withOfflineEdits } from "../offline/offlineEditBackend";
 import { createCommandVaultBackend } from "./commandVaultBackend";
 import { type RemoteVaultConfig, remoteVaultConfig } from "./remoteConfig";
 import type { VaultBackend } from "./types";
@@ -46,14 +47,15 @@ export function createMockVaultBackend(vaultPath?: string): VaultBackend {
 
 /**
  * Picks the backend for the current runtime. When a remote server is configured
- * (TOLARIA_REMOTE_URL and TOLARIA_REMOTE_TOKEN on window), uses the remote backend.
- * Otherwise falls back to Tauri (desktop) or mock (browser).
+ * (TOLARIA_REMOTE_URL and TOLARIA_REMOTE_TOKEN on window), uses the remote backend, read
+ * through the offline outbox (TOL-422). Otherwise falls back to Tauri (desktop) or mock
+ * (browser).
  */
 export function createVaultBackend(vaultPath?: string): VaultBackend {
 	if (isTauri()) return createTauriVaultBackend(vaultPath);
 
 	const remoteConfig = remoteVaultConfig();
-	if (remoteConfig) return createRemoteVaultBackend(remoteConfig);
+	if (remoteConfig) return withOfflineEdits(createRemoteVaultBackend(remoteConfig));
 
 	return createMockVaultBackend(vaultPath);
 }
