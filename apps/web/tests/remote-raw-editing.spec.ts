@@ -249,6 +249,7 @@ async function verifyEditsAfterReload({
 	});
 	expect(file.startsWith("---\ntype: Project\n")).toBe(true);
 	expect(file).toContain("status: Active\n");
+	expect(file).not.toContain('status: ""');
 	expect(file).toContain("\n---\n# Heron\n\nOwned by [[people/ada]].");
 	expect(frontmatterOf(file)).toContain(`\n${property}\n`);
 	expect(occurrences(file, BODY_LINE)).toBe(1);
