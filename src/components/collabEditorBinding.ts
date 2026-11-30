@@ -2,7 +2,8 @@ import { useCallback, useState } from "react";
 import { useLiveNoteDocument } from "../lib/liveNoteDocuments";
 import { reportLiveNoteTitle } from "../lib/liveNoteTitle";
 import type { RemoteBindings } from "../../packages/collab-client/src/remoteVaultBackend";
-import { useOfflineReadOnly } from "../hooks/useOfflineReadOnly";
+import { useOfflineEditPending, useWebOffline } from "../hooks/useWebOffline";
+import { keepLiveEditOffline } from "../lib/offline/liveOfflineEdits";
 import { useVaultAccess } from "../hooks/useVaultAccess";
 import {
 	canWritePath,
@@ -11,7 +12,9 @@ import {
 import type { PlatformCapabilities } from "../lib/platformCapabilities";
 import type { VaultBackend, VaultCollabDoc } from "../lib/vaultBackend/types";
 import type { VaultEntry } from "../types";
+import type { RichEditorMarkdownSerializer } from "../utils/richEditorMarkdown";
 import { noteDisplaysAsSheet } from "../utils/noteFormat";
+import { offlineCollabPath } from "./collabOfflinePath";
 import {
 	type CollabDocumentState,
 	useCollabDocument,
@@ -45,6 +48,8 @@ interface CollabEditorBindingOptions {
 	platformCapabilities?: PlatformCapabilities;
 }
 
+export { type OfflineBindingState, offlineCollabPath } from "./collabOfflinePath";
+
 const LOCAL: CollabEditorBinding = { kind: "local" };
 const PENDING: CollabEditorBinding = { kind: "pending" };
 
@@ -77,20 +82,6 @@ export function resolveCollabEditorBinding(
 }
 
 /**
- * The live document to open while offline (TOL-198): none, unless the note is already bound.
- * Opening a document needs the server, and a document opened offline would keep edits
- * locally to send later. A bound note keeps its document so it stays readable; the editor
- * is read-only meanwhile, so nothing is queued in it.
- */
-export function offlineCollabPath(
-	path: string | null,
-	offline: boolean,
-	boundPath: string | null,
-): string | null {
-	return !offline || path === boundPath ? path : null;
-}
-
-/**
  * The live document to open in a shared vault (TOL-237): none until the access is known, or
  * once it is revoked, so a viewer never asks for an edit ticket.
  */
@@ -108,11 +99,13 @@ export function accessCollabPath(
 export function useCollabEditorBinding(
 	options: CollabEditorBindingOptions,
 ): CollabEditorBinding {
-	const offline = useOfflineReadOnly();
+	const offline = useWebOffline();
 	const access = useVaultAccess();
 	const [boundPath, setBoundPath] = useState<string | null>(null);
+	const notePath = collabNotePath(options);
+	const pending = useOfflineEditPending(notePath);
 	const path = accessCollabPath(
-		offlineCollabPath(collabNotePath(options), offline, boundPath),
+		offlineCollabPath(notePath, boundPath, { offline, pending }),
 		access,
 	);
 	const state = useCollabDocument({
@@ -159,16 +152,28 @@ export function liveDocumentTitle(blocks: readonly TitleBlock[]): string | null 
 	return isH1 ? inlineText(first.content).trim() : null;
 }
 
-/** The editor-change handler of a bound editor: it reports the first H1 and saves nothing. */
+function boundYDoc(binding: CollabEditorBinding) {
+	return binding.kind === "bound" ? binding.doc.doc : null;
+}
+
+/**
+ * The editor-change handler of a bound editor: it reports the first H1 and saves nothing,
+ * except a copy in the offline outbox while the network is gone (TOL-422).
+ */
 export function useLiveTitleReporter(
 	binding: CollabEditorBinding,
-	editor: { document: readonly TitleBlock[] },
+	editor: RichEditorMarkdownSerializer,
 	path: string | null,
 ): () => void {
-	const bound = binding.kind === "bound";
+	const doc = boundYDoc(binding);
 	return useCallback(() => {
-		if (bound && path) reportLiveNoteTitle(path, liveDocumentTitle(editor.document));
-	}, [bound, editor, path]);
+		if (!doc || !path) return;
+		reportLiveNoteTitle(
+			path,
+			liveDocumentTitle(editor.document as readonly TitleBlock[]),
+		);
+		keepLiveEditOffline({ path, doc, editor });
+	}, [doc, editor, path]);
 }
 
 const documentKeys = new WeakMap<object, number>();

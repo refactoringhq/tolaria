@@ -1,7 +1,8 @@
 import type { VaultEntry } from '../types'
 import { joinVaultPath, normalizeVaultRelativePath, notePathFilename } from '../utils/notePathIdentity'
 import { createVaultBackend, hasRemoteVault } from './vaultBackend'
-import { assertVaultWritable } from './offline/offlineMode'
+import { assertVaultWritable, isWebOffline } from './offline/offlineMode'
+import { keepOfflineNewNote } from './offline/offlineNoteWrites'
 
 /**
  * Note lifecycle on a Tolaria remote (the web build with a server): the vault lives on the
@@ -11,7 +12,10 @@ import { assertVaultWritable } from './offline/offlineMode'
 
 export { hasRemoteVault }
 
-/** The server's file API for a change. Offline it refuses (TOL-198): nothing waits to be sent. */
+/**
+ * The server's file API for a change. Offline it refuses (TOL-198): only note bodies and new
+ * notes wait in the offline outbox (TOL-422).
+ */
 function remoteFilesToChange(action: string) {
   assertVaultWritable(action)
   return createVaultBackend('').files
@@ -25,9 +29,14 @@ export function newNotePath(vaultPath: string, relativePath: string): string {
 /**
  * Creates the note only if nothing is at `path` yet. Resolves with where its content was
  * stored: `path`, or the conflict copy the server keeps when another device created the
- * same path first. Nothing is overwritten and nothing is lost.
+ * same path first. Nothing is overwritten and nothing is lost. Offline the note waits in the
+ * outbox at `path`, and the same rule applies when it is sent.
  */
 export async function createRemoteNote(path: string, content: string): Promise<string> {
+  if (isWebOffline()) {
+    await keepOfflineNewNote({ path, content })
+    return path
+  }
   const result = await remoteFilesToChange('creating a note').write(path, content, { baseRevision: null })
   return result.status === 'conflict' ? result.copyPath ?? path : path
 }
@@ -49,8 +58,9 @@ export interface RemoteAutoRename {
   entry: Pick<VaultEntry, 'path' | 'filename' | 'title'>
 }
 
-/** Renames an untitled note after its first heading. Null when the name already fits. */
+/** Renames an untitled note after its first heading. Null when the name already fits, or offline. */
 export async function autoRenameRemoteNote(path: string, title: string): Promise<RemoteAutoRename | null> {
+  if (isWebOffline()) return null
   const { newPath } = await remoteFilesToChange('renaming a note').rename({ path, newTitle: title })
   if (newPath === path) return null
   return { newPath, entry: { path: newPath, filename: notePathFilename(newPath), title } }

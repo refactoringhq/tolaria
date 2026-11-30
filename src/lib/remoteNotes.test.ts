@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VaultEntry } from '../types'
+import { keepOfflineEdit, offlineEdit, resetOfflineEditsForTests } from './offline/offlineEdits'
+import { memoryOfflineEditStorage } from './offline/offlineEditStorage.testUtils'
 import {
   autoRenameRemoteNote,
   createRemoteNote,
@@ -122,5 +124,19 @@ describe('deleting and renaming on the remote', () => {
 
     expect(await autoRenameRemoteNote('big-idea.md', 'Big Idea')).toBeNull()
     expect(calls).toHaveLength(1)
+  })
+})
+
+describe('renaming a note whose edit still waits to be sent (TOL-422)', () => {
+  it('sends the edit first, so the rename moves the latest version', async () => {
+    resetOfflineEditsForTests(memoryOfflineEditStorage())
+    await keepOfflineEdit({ path: 'untitled-note-1.md', content: '# Plan\n', baseRevision: 'e1' })
+    answer = ({ method }) => (method === 'PUT' ? json({}) : json({ from: 'untitled-note-1.md', path: 'plan.md' }))
+
+    expect(await autoRenameRemoteNote('untitled-note-1.md', 'Plan')).toMatchObject({ newPath: 'plan.md' })
+
+    expect(calls.map(({ method, path }) => `${method} ${path}`).slice(0, 1)).toEqual(['PUT /v1/files/untitled-note-1.md'])
+    expect(calls[0].headers).toMatchObject({ 'if-match': '"e1"' })
+    expect(offlineEdit('untitled-note-1.md')).toBeUndefined()
   })
 })
