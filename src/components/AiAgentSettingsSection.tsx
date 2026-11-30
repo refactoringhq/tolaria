@@ -6,9 +6,11 @@ import {
   type AiAgentId,
   type AiAgentsStatus,
 } from '../lib/aiAgents'
+import { accountAiActive } from '../lib/accountAi/accountAiStore'
 import { agentTargetId, configuredModelTargets, resolveAiTarget, type AiModelProvider } from '../lib/aiTargets'
 import type { PlatformCapabilities } from '../lib/platformCapabilities'
 import type { Settings } from '../types'
+import { AccountAiModelSettings } from './AccountAiModelSettings'
 import { AiAgentIcon } from './AiAgentIcon'
 import { AiProviderSettings } from './AiProviderSettings'
 import { SectionHeading, SelectControl, SettingsGroup, SettingsRow, SettingsSwitchRow } from './SettingsControls'
@@ -112,19 +114,25 @@ export function AiAgentSettingsSection(options: AiAgentSettingsSectionProps) {
         />
       </SettingsGroup>
 
-      {aiFeaturesEnabled ? (
-        <>
-          <DefaultAiTargetRow {...options} />
-          <AiTargetManagementTabs
-            t={t}
-            aiAgentsStatus={options.aiAgentsStatus}
-            aiModelProviders={options.aiModelProviders}
-            setAiModelProviders={options.setAiModelProviders}
-            onCopyMcpConfig={options.onCopyMcpConfig}
-            platformCapabilities={options.platformCapabilities}
-          />
-        </>
-      ) : null}
+      {aiFeaturesEnabled ? <AiTargetSettings {...options} /> : null}
+    </>
+  )
+}
+
+/** Tolaria Web has one target, the account's model; the desktop picks among agents and models. */
+function AiTargetSettings(options: AiAgentSettingsSectionProps) {
+  if (accountAiActive()) return <AccountAiModelSettings t={options.t} />
+  return (
+    <>
+      <DefaultAiTargetRow {...options} />
+      <AiTargetManagementTabs
+        t={options.t}
+        aiAgentsStatus={options.aiAgentsStatus}
+        aiModelProviders={options.aiModelProviders}
+        setAiModelProviders={options.setAiModelProviders}
+        onCopyMcpConfig={options.onCopyMcpConfig}
+        platformCapabilities={options.platformCapabilities}
+      />
     </>
   )
 }
