@@ -44,9 +44,17 @@ function storageKey(vaultPath: string): string {
 	return `${STORAGE_KEY_PREFIX}${vaultPath}`;
 }
 
+function withStorageFallback<T>(operation: () => T, fallback: T): T {
+	try {
+		return operation();
+	} catch {
+		return fallback;
+	}
+}
+
 function loadPinnedFilename(vaultPath: string): string | null {
-	if (!vaultPath || typeof localStorage === "undefined") return null;
-	return localStorage.getItem(storageKey(vaultPath));
+	if (!vaultPath) return null;
+	return withStorageFallback(() => localStorage.getItem(storageKey(vaultPath)), null);
 }
 
 export function usePinnedSavedView(
@@ -66,7 +74,10 @@ export function usePinnedSavedView(
 
 	const pinView = useCallback(
 		(filename: string) => {
-			localStorage.setItem(storageKey(vaultPath), filename);
+			withStorageFallback(
+				() => localStorage.setItem(storageKey(vaultPath), filename),
+				undefined,
+			);
 			setPinOverride({ vaultPath, filename });
 			trackEvent("saved_view_pinned");
 		},
@@ -74,7 +85,7 @@ export function usePinnedSavedView(
 	);
 
 	const unpinView = useCallback(() => {
-		localStorage.removeItem(storageKey(vaultPath));
+		withStorageFallback(() => localStorage.removeItem(storageKey(vaultPath)), undefined);
 		setPinOverride({ vaultPath, filename: null });
 		trackEvent("saved_view_unpinned");
 	}, [vaultPath]);
