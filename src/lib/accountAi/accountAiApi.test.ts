@@ -171,6 +171,25 @@ describe('the chat stream', () => {
     expect(await codeOf(collect(streamAccountAiChat({ message: 'x', system: null })))).toBe('provider_failed')
   })
 
+  it('gives up a complete event that is too long', async () => {
+    const event = JSON.stringify({ kind: 'TextDelta', text: 'x'.repeat(ACCOUNT_AI_LIMITS.eventChars) })
+    vi.stubGlobal('fetch', vi.fn(async () => sseResponse([`data: ${event}\n\n`, 'data: {"kind":"Done"}\n\n'])))
+    expect(await codeOf(collect(streamAccountAiChat({ message: 'x', system: null })))).toBe('provider_failed')
+  })
+
+  it('stops downloading a stream it gives up on', async () => {
+    const cancel = vi.fn()
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(`data: ${'x'.repeat(ACCOUNT_AI_LIMITS.eventChars + 1)}`))
+      },
+      cancel,
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { headers: { 'content-type': 'text/event-stream' } })))
+    expect(await codeOf(collect(streamAccountAiChat({ message: 'x', system: null })))).toBe('provider_failed')
+    expect(cancel).toHaveBeenCalledOnce()
+  })
+
   it('splits only complete events', () => {
     expect(splitServerSentEvents('data: a\n\ndata: b\ndata: c\n\ndata: d')).toEqual({ events: ['a', 'b\nc'], rest: 'data: d' })
   })

@@ -30,16 +30,16 @@ type Feedback = { tone: 'success' | 'error'; key: TranslationKey } | null
 
 const INPUT_CLASS = 'border-border bg-background text-foreground placeholder:text-text-tertiary shadow-xs'
 
-const SAVE_ERRORS: Partial<Record<string, TranslationKey>> = {
-  invalid_key: 'ai.accountModel.error.invalidKey',
-  invalid_request: 'ai.accountModel.error.invalidRequest',
-  rate_limited: 'ai.accountModel.error.rateLimited',
-  unavailable: 'ai.accountModel.error.unavailable',
-}
+const SAVE_ERRORS = new Map<string, TranslationKey>([
+  ['invalid_key', 'ai.accountModel.error.invalidKey'],
+  ['invalid_request', 'ai.accountModel.error.invalidRequest'],
+  ['rate_limited', 'ai.accountModel.error.rateLimited'],
+  ['unavailable', 'ai.accountModel.error.unavailable'],
+])
 
 function errorKey(error: unknown): TranslationKey {
   const code = error instanceof AccountAiError ? error.code : 'failed'
-  return SAVE_ERRORS[code] ?? 'ai.accountModel.error.failed'
+  return SAVE_ERRORS.get(code) ?? 'ai.accountModel.error.failed'
 }
 
 function defaultModelId(provider: AccountAiProvider): string {

@@ -12,19 +12,17 @@ export interface AccountAiStreamRequest {
   signal?: AbortSignal
 }
 
-const ERROR_KEYS: Record<AccountAiErrorCode, TranslationKey> = {
-  no_key: 'ai.accountModel.error.noKey',
-  invalid_key: 'ai.accountModel.error.invalidKey',
-  invalid_request: 'ai.accountModel.error.failed',
-  rate_limited: 'ai.accountModel.error.rateLimited',
-  provider_failed: 'ai.accountModel.error.providerFailed',
-  unavailable: 'ai.accountModel.error.unavailable',
-  failed: 'ai.accountModel.error.failed',
-}
+const ERROR_KEYS = new Map<AccountAiErrorCode, TranslationKey>([
+  ['no_key', 'ai.accountModel.error.noKey'],
+  ['invalid_key', 'ai.accountModel.error.invalidKey'],
+  ['rate_limited', 'ai.accountModel.error.rateLimited'],
+  ['provider_failed', 'ai.accountModel.error.providerFailed'],
+  ['unavailable', 'ai.accountModel.error.unavailable'],
+])
 
 /** The stream error the chat shows for a failed request: what went wrong and where to fix it. */
 export function accountAiStreamError(code: AccountAiErrorCode): string {
-  return localizedStreamError(ERROR_KEYS[code])
+  return localizedStreamError(ERROR_KEYS.get(code) ?? 'ai.accountModel.error.failed')
 }
 
 function fail(callbacks: AgentStreamCallbacks, code: AccountAiErrorCode): void {

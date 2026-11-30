@@ -35,18 +35,28 @@ export function splitServerSentEvents(buffer: string): { events: string[]; rest:
   return { events: blocks.map(dataOf).filter(Boolean), rest }
 }
 
-/** The stream's events as they arrive; gives up when one event grows past `maxEventChars`. */
+/** The complete events in `buffer` (all of it once the stream is `done`), and the rest to keep reading. */
+function takeEvents(buffer: string, done: boolean, maxEventChars: number): { events: AccountAiChatEvent[]; rest: string } {
+  const { events, rest } = splitServerSentEvents(done ? `${buffer}\n\n` : buffer)
+  if ([rest, ...events].some((event) => event.length > maxEventChars)) throw new AccountAiError('provider_failed')
+  return { events: events.map(parseEvent).filter((event) => event !== null), rest }
+}
+
+/** The stream's events as they arrive; gives up, and stops the download, when one event grows past `maxEventChars`. */
 export async function* readServerSentEvents(body: ReadableStream<Uint8Array>, maxEventChars: number): AsyncGenerator<AccountAiChatEvent> {
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
-  for (;;) {
-    const { value, done } = await reader.read()
-    buffer += decoder.decode(value, { stream: !done })
-    const { events, rest } = splitServerSentEvents(done ? `${buffer}\n\n` : buffer)
-    if (rest.length > maxEventChars) throw new AccountAiError('provider_failed')
-    buffer = rest
-    for (const event of events.map(parseEvent)) if (event) yield event
-    if (done) return
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      const { events, rest } = takeEvents(buffer + decoder.decode(value, { stream: !done }), done, maxEventChars)
+      buffer = rest
+      yield* events
+      if (done) return
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => undefined)
+    throw error
   }
 }
