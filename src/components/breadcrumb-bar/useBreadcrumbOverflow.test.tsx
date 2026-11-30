@@ -27,7 +27,7 @@ function OverflowHarness({ body, title }: HarnessProps) {
 	);
 }
 
-function widthOf(element: HTMLDivElement): number {
+function widthOf(element: Element): number {
 	if (element.classList.contains("breadcrumb-bar__actions")) return 20;
 	return element.textContent?.length ?? 0;
 }
@@ -44,8 +44,8 @@ describe("useBreadcrumbOverflow", () => {
 		);
 		vi.spyOn(globalThis, "cancelAnimationFrame").mockImplementation(() => {});
 		rects = vi
-			.spyOn(HTMLDivElement.prototype, "getBoundingClientRect")
-			.mockImplementation(function (this: HTMLDivElement) {
+			.spyOn(Element.prototype, "getBoundingClientRect")
+			.mockImplementation(function (this: Element) {
 				return DOMRect.fromRect({
 					x: 0,
 					y: 0,
@@ -53,7 +53,7 @@ describe("useBreadcrumbOverflow", () => {
 					height: 52,
 				});
 			});
-		vi.spyOn(HTMLDivElement.prototype, "scrollWidth", "get").mockReturnValue(0);
+		vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(0);
 	});
 
 	afterEach(() => {
