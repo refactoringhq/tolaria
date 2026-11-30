@@ -73,11 +73,39 @@ body.mac-chrome
 	flex: 1;
 	min-height: 0;
 	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 	/* Prevent browser scroll anchoring from shifting long BlockNote documents
      when side menus appear near the viewport edge. */
 	overflow-anchor: none;
 	display: flex;
 	flex-direction: column;
+}
+
+.editor-scroll-area::-webkit-scrollbar {
+	display: block;
+	width: var(--scrollbar-size);
+}
+
+.editor-scroll-area::-webkit-scrollbar-track {
+	background: var(--scrollbar-track);
+}
+
+.editor-scroll-area::-webkit-scrollbar-thumb {
+	border: 2px solid transparent;
+	border-radius: 999px;
+	background: var(--scrollbar-thumb);
+	background-clip: padding-box;
+}
+
+.editor-scroll-area::-webkit-scrollbar-thumb:hover {
+	background: var(--scrollbar-thumb-hover);
+	background-clip: padding-box;
+}
+
+.editor-scroll-area::-webkit-scrollbar-thumb:active {
+	background: var(--scrollbar-thumb-active);
+	background-clip: padding-box;
 }
 
 .editor-scroll-area--sheet {
