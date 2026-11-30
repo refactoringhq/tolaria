@@ -2,6 +2,7 @@ import { startTransition, useCallback, useEffect, useMemo, useRef, type MutableR
 import { invoke } from '@tauri-apps/api/core'
 import { createVaultBackend } from '../lib/vaultBackend'
 import { autoRenameRemoteNote, hasRemoteVault } from '../lib/remoteNotes'
+import { persistenceScopeFor } from './appSavePersistenceScope'
 import { onLiveNoteTitle } from '../lib/liveNoteTitle'
 import { useEditorSaveWithLinks } from './useEditorSaveWithLinks'
 import { flushEditorContent } from '../utils/autoSave'
@@ -819,31 +820,33 @@ function useEditorPersistence(options: EditorPersistenceOptions) {
       )
     }
 
-    function useAppSaveHandlers(options: {
-      contentChangeRef: MutableRefObject<(path: string, content: string) => void>
-      handleContentChange: (path: string, content: string) => void
-      canPersist: boolean
-      cancelPendingUntitledRename: (path?: string) => boolean
-      pendingUntitledRenameRef: MutableRefObject<PendingUntitledRename | null>
-      activeTabPath: string | null
-      resolveCurrentPath: (path: string) => string
-      resolvePathBeforeSave: (path: string) => Promise<string>
-      savePendingForPath: (path: string) => Promise<boolean>
-      tabsRef: MutableRefObject<TabState[]>
-      unsavedPathsRef: MutableRefObject<Set<string>>
-      clearUnsaved: AppSaveDeps['clearUnsaved']
-      setToastMessage: AppSaveDeps['setToastMessage']
-      flushPendingUntitledRename: (path?: string) => Promise<boolean>
-      locale: AppLocale
-      handleRenameNote: AppSaveDeps['handleRenameNote']
-      handleRenameFilename: AppSaveDeps['handleRenameFilename']
-      resolvedPath: string
-      replaceRenamedEntry: (oldPath: string, newEntry: Partial<VaultEntry> & { path: string }, newContent: string) => void
-      loadModifiedFiles: AppSaveDeps['loadModifiedFiles']
-      handleSaveRaw: (unsavedFallback?: { path: string; content: string }) => Promise<boolean>
-      tabs: TabState[]
-      unsavedPaths: Set<string>
-    }) {
+interface AppSaveHandlerOptions {
+  contentChangeRef: MutableRefObject<(path: string, content: string) => void>
+  handleContentChange: (path: string, content: string) => void
+  canPersist: boolean
+  cancelPendingUntitledRename: (path?: string) => boolean
+  pendingUntitledRenameRef: MutableRefObject<PendingUntitledRename | null>
+  activeTabPath: string | null
+  resolveCurrentPath: (path: string) => string
+  resolvePathBeforeSave: (path: string) => Promise<string>
+  savePendingForPath: (path: string) => Promise<boolean>
+  tabsRef: MutableRefObject<TabState[]>
+  unsavedPathsRef: MutableRefObject<Set<string>>
+  clearUnsaved: AppSaveDeps['clearUnsaved']
+  setToastMessage: AppSaveDeps['setToastMessage']
+  flushPendingUntitledRename: (path?: string) => Promise<boolean>
+  locale: AppLocale
+  handleRenameNote: AppSaveDeps['handleRenameNote']
+  handleRenameFilename: AppSaveDeps['handleRenameFilename']
+  resolvedPath: string
+  replaceRenamedEntry: (oldPath: string, newEntry: Partial<VaultEntry> & { path: string }, newContent: string) => void
+  loadModifiedFiles: AppSaveDeps['loadModifiedFiles']
+  handleSaveRaw: (unsavedFallback?: { path: string; content: string }) => Promise<boolean>
+  tabs: TabState[]
+  unsavedPaths: Set<string>
+}
+
+    function useAppSaveHandlers(options: AppSaveHandlerOptions) {
       const { contentChangeRef, handleContentChange, canPersist, cancelPendingUntitledRename, pendingUntitledRenameRef, activeTabPath, resolveCurrentPath, resolvePathBeforeSave, savePendingForPath, tabsRef, unsavedPathsRef, clearUnsaved, setToastMessage, flushPendingUntitledRename, locale, handleRenameNote, handleRenameFilename, resolvedPath, replaceRenamedEntry, loadModifiedFiles, handleSaveRaw, tabs, unsavedPaths } = options
   useAppSaveEffects({
     contentChangeRef,
@@ -934,7 +937,7 @@ function useAppSaveServices(
     resolveCurrentPath,
     resolvePathBeforeSave,
     canPersist,
-    persistenceScope: writableVaultPaths && writableVaultPaths.length > 0 ? writableVaultPaths : resolvedPath,
+    persistenceScope: persistenceScopeFor(writableVaultPaths, resolvedPath),
     locale,
   })
   const replaceRenamedEntry = useReplaceRenamedEntry({
