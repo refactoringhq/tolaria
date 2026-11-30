@@ -828,7 +828,7 @@ function getRemovedVaultLabel({
   extraVaults: VaultOption[]
 }): string {
   const removedVault = [...defaultVaults, ...extraVaults].find((vault) => vault.path === path)
-  return labelFromWorkspacePath(removedVault?.label ?? path, 'Workspace')
+  return labelFromWorkspacePath(removedVault?.label ?? path)
 }
 
 function useSwitchVaultAction(
