@@ -13,11 +13,13 @@ function folderRelativePath(
 	folder: FolderNode,
 ): string | null {
 	const entryPath = normalizePath(entry.path);
-	if (folder.rootPath) {
-		const rootPath = normalizePath(folder.rootPath);
-		if (!entryPath.startsWith(`${rootPath}/`)) return null;
-		return entryPath.slice(rootPath.length + 1);
+	const rootPath = folder.rootPath ?? entry.workspace?.path;
+	if (rootPath) {
+		const normalizedRoot = normalizePath(rootPath);
+		if (!entryPath.startsWith(`${normalizedRoot}/`)) return null;
+		return entryPath.slice(normalizedRoot.length + 1);
 	}
+	if (/^(?:\/|[a-z]:\/)/i.test(entry.path)) return null;
 	return entryPath;
 }
 
@@ -26,10 +28,7 @@ function isEntryInsideFolder(entry: VaultEntry, folder: FolderNode): boolean {
 	const relative = folderRelativePath(entry, folder);
 	if (!relative) return false;
 	if (!folderPath) return true;
-	return (
-		relative.startsWith(`${folderPath}/`) ||
-		relative.includes(`/${folderPath}/`)
-	);
+	return relative.startsWith(`${folderPath}/`);
 }
 
 function scopedFolder(

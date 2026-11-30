@@ -3,21 +3,51 @@ import { MOCK_ENTRIES } from "../mock-tauri/mock-entries";
 import { scopeFoldersToEntries } from "./scopedFolders";
 
 describe("scopeFoldersToEntries", () => {
-	it("hides empty folders and counts matching notes in visible folders", () => {
-		const project = MOCK_ENTRIES.find((entry) => entry.isA === "Project");
-		if (!project) throw new Error("Expected a project fixture");
-		const projectFolder = project.path.split("/").slice(-2, -1)[0];
-		if (!projectFolder) throw new Error("Expected the project to be in a folder");
+	it("counts nested folders relative to their owning vault root", () => {
+		const entries = [
+			{ path: "/vault/parent/child/match.md", fileKind: "markdown" },
+			{ path: "/vault/other/parent/child/leak.md", fileKind: "markdown" },
+		].map((entry) => ({
+			...MOCK_ENTRIES[0],
+			...entry,
+		}));
 		const folders = scopeFoldersToEntries(
 			[
-				{ name: "Work", path: projectFolder, children: [] },
-				{ name: "Personal", path: "responsibility", children: [] },
+				{
+					name: "parent",
+					path: "parent",
+					rootPath: "/vault",
+					children: [
+						{
+							name: "child",
+							path: "parent/child",
+							rootPath: "/vault",
+							children: [],
+						},
+					],
+				},
 			],
-			[project],
+			entries,
 		);
 
 		expect(folders).toEqual([
-			expect.objectContaining({ name: "Work", noteCount: 1 }),
+			expect.objectContaining({
+				name: "parent",
+				noteCount: 1,
+				children: [expect.objectContaining({ name: "child", noteCount: 1 })],
+			}),
 		]);
+	});
+
+	it("does not guess the root for absolute entries when a folder has no root", () => {
+		const project = MOCK_ENTRIES.find((entry) => entry.isA === "Project");
+		if (!project) throw new Error("Expected a project fixture");
+
+		expect(
+			scopeFoldersToEntries(
+				[{ name: "Work", path: "Work", children: [] }],
+				[project],
+			),
+		).toEqual([]);
 	});
 });
