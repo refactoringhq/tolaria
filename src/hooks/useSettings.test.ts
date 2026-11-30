@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { invoke } from '@tauri-apps/api/core'
 import type { Settings } from '../types'
@@ -383,5 +383,42 @@ describe('useSettings', () => {
     expect(onComplete).toHaveBeenCalledWith(false)
     expect(result.current.settings).toEqual(defaultSettings)
     errorSpy.mockRestore()
+  })
+})
+
+describe('useSettings on Tolaria Web (TOL-423)', () => {
+  type RemoteWindow = { TOLARIA_REMOTE_URL?: string; TOLARIA_REMOTE_TOKEN?: string }
+
+  beforeEach(async () => {
+    const { resetAccountAiForTests } = await import('../lib/accountAi/accountAiStore')
+    resetAccountAiForTests()
+    mockSettingsStore = { ...defaultSettings }
+    Object.assign(window as RemoteWindow, { TOLARIA_REMOTE_URL: 'https://front.test', TOLARIA_REMOTE_TOKEN: 'via-front' })
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ model: { provider: 'open_ai', modelId: 'gpt-4.1', keyHint: '9876' } })))
+  })
+
+  afterEach(async () => {
+    const { resetAccountAiForTests } = await import('../lib/accountAi/accountAiStore')
+    vi.unstubAllGlobals()
+    delete (window as RemoteWindow).TOLARIA_REMOTE_URL
+    delete (window as RemoteWindow).TOLARIA_REMOTE_TOKEN
+    resetAccountAiForTests()
+  })
+
+  it('reads the account model as the AI target but never saves it into the settings', async () => {
+    const stored = { id: 'desk', name: 'Desk', kind: 'open_ai' as const, api_key_storage: 'local_file' as const, models: [{ id: 'm', capabilities: { streaming: false, tools: false, vision: false, json_mode: false, reasoning: false } }] }
+    mockSettingsStore = { ...defaultSettings, ai_model_providers: [stored], default_ai_target: 'model:desk/m' }
+    const { result } = renderHook(() => useSettings())
+    await waitFor(() => expect(result.current.settings.ai_model_providers?.[0]?.models[0]?.id).toBe('gpt-4.1'))
+    expect(result.current.settings.default_ai_target).toBe('model:account/gpt-4.1')
+
+    await act(async () => {
+      await result.current.saveSettings({ ...result.current.settings, theme_mode: 'dark' })
+    })
+
+    expect(mockSettingsStore.theme_mode).toBe('dark')
+    expect(mockSettingsStore.ai_model_providers).toEqual([expect.objectContaining({ id: 'desk', api_key_storage: 'local_file' })])
+    expect(mockSettingsStore.default_ai_target).toBe('model:desk/m')
+    expect(result.current.settings.default_ai_target).toBe('model:account/gpt-4.1')
   })
 })

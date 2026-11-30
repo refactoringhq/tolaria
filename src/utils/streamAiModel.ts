@@ -1,3 +1,5 @@
+import { isAccountAiProvider } from '../lib/accountAi/accountAiTarget'
+import { streamAccountAiModel } from '../lib/accountAi/streamAccountAiModel'
 import type { AiModelDefinition, AiModelProvider } from '../lib/aiTargets'
 import { isTauri } from '../mock-tauri'
 import { createScopedStreamEventName } from './aiStreamEvents'
@@ -22,6 +24,7 @@ interface StreamAiModelRequest {
   vaultPath?: string
   vaultPaths?: string[]
   callbacks: AgentStreamCallbacks
+  signal?: AbortSignal
 }
 
 interface NativeAiModelStreamRequest {
@@ -133,6 +136,10 @@ async function streamNativeAiModel(request: StreamAiModelRequest): Promise<void>
 }
 
 export async function streamAiModel(request: StreamAiModelRequest): Promise<void> {
+  if (isAccountAiProvider(request.provider)) {
+    await streamAccountAiModel(request)
+    return
+  }
   if (!isTauri()) {
     streamMockAiModel(request)
     return

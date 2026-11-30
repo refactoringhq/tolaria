@@ -68,3 +68,8 @@ export function localizedStreamErrorMessage({
   }
   return message
 }
+
+/** A stream error message the chat shows translated into the app's language. */
+export function localizedStreamError(key: TranslationKey, values?: TranslationValues): string {
+  return `${LOCALIZED_ERROR_PREFIX}${JSON.stringify(values ? { key, values } : { key })}`
+}
