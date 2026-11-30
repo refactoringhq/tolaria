@@ -147,4 +147,19 @@ describe('streamAiModel', () => {
       }),
     })
   })
+
+  it('sends account-model turns to the hosted front instead of the mock or the native command (TOL-423)', async () => {
+    const fetchMock = vi.fn(async () => new Response('data: {"kind":"TextDelta","text":"From the front"}\n\ndata: {"kind":"Done"}\n\n'))
+    vi.stubGlobal('fetch', fetchMock)
+    isTauriState.value = true
+    const callbacks = createCallbacks()
+
+    await streamAiModel({ provider: { ...provider, api_key_storage: 'account' }, model, message: 'hello', systemPrompt: 'ctx', callbacks })
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/ai/chat', expect.objectContaining({ method: 'POST' }))
+    expect(invokeMock).not.toHaveBeenCalled()
+    expect(callbacks.onText).toHaveBeenCalledWith('From the front')
+    expect(callbacks.onDone).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
 })

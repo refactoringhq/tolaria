@@ -1545,6 +1545,15 @@ Sharing on the web (ADR 0298, TOL-237) adds:
   - `RemoteOptions.onAccessDenied`.
   - `entriesCacheKey`, so each vault keeps its own snapshot.
 
+AI chat on the web (ADR 0316, TOL-423) adds `src/lib/accountAi`:
+
+- `accountAiApi`: the hosted front's `/api/ai/model` and `/api/ai/chat` (`docs/web/ai-chat-api.md`): `readAccountAiModel`, `saveAccountAiModel`, `removeAccountAiModel`, `streamAccountAiChat`. Beside it: `accountAiRequests` (`ACCOUNT_AI_PROVIDERS`, `ACCOUNT_AI_LIMITS`, `validModelRequest`, `validChatTurn`, `parseAccountAiModel`), `accountAiErrors` (`AccountAiError` codes, `ensureOk`) and `accountAiEvents` (`readServerSentEvents`: `TextDelta`, `Error`, `Done`; malformed frames are skipped).
+- `accountAiStore`: `accountAiActive()`, and the account's model (`off`, `unknown`, `available`, `unavailable`), saved and removed through `saveAccountAi` and `removeAccountAi`.
+- `accountAiTarget`: `withAccountAiModel` / `withoutAccountAiModel`, which `useSettings` uses to show the account's model as the only AI target without saving it; providers with `api_key_storage: 'account'`.
+- `streamAccountAiModel`: one chat turn, which `streamAiModel` runs for account targets; every failure ends in a localized error and no invented text.
+- `accountAiPrompt`: the tools-free, cite-with-wikilinks system prompt `buildFormattedMessage` gives the account target.
+- `accountAiAnalytics`; and `AccountAiModelSettings`, the web replacement of the agent and provider setup in Settings → AI.
+
 The phone layout on the web (ADR 0286) adds `usePhoneLayout` (`PHONE_LAYOUT_QUERY`), `usePhoneNoteStack` (`PhoneNoteStack`: `active`, `pane`, `backToList`, `showNavigation`, `showList`, `showNote`; `NoteListPane` for `useWebRouting`; `BACK_TO_NOTE_LIST_STATE_KEY` in `history.state`; `PHONE_PANE_ATTRIBUTE` on `<html>`), which `useActiveNoteLocation` now returns, `phoneNoteStackStore` (`publishPhoneNoteStack`, `usePhoneNoteStackControls`, `usePhoneNoteOpener`), `PhoneNavigationBar` for moving between the grouped sidebar and note list, `usePhoneSidebarSelection` (a sidebar pick on the phone shows its note list, a favorite opens its note; TOL-417), `useKeyboardAwareViewport` (`--tolaria-visual-viewport-height` / `-top`, `keepCaretAboveKeyboard`), and `src/components/phone/PhoneNoteBackBar.tsx`, the in-app back control rendered by `LazyEditor`.
 
 The tablet layout on the web (ADR 0287) adds `useMediaQueryMatch` (which `usePhoneLayout` now uses), `useTabletSidebar` (`TABLET_LAYOUT_QUERY`, `TABLET_LAYOUT_ATTRIBUTE` on `<html>`; `TabletSidebar`: `sidebarVisible`, `followViewMode`, `collapse`), called by `useAppWindowControls`, `webShortcuts` (`BROWSER_OWNED_SHORTCUT_COMMANDS`, `findWebShortcutCommand`, `webSafeDesktopCommand`, `webShortcutDisplay`), which `appCommandCatalog` consults in the web build, and `isWebBuild` in `src/utils/webBuild.ts`.
