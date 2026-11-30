@@ -332,3 +332,41 @@ test("a note open when the network drops stays editable and its live document se
 	await page.close();
 	await deleteNote(request, note.path);
 });
+
+test("an offline edit the server refuses for good is offered to copy, and the note syncs again", async ({
+	context,
+	request,
+}, testInfo) => {
+	// The refusal is staged with page.route, which WebKit cannot apply to a page its service
+	// worker controls. What the page does with a refusal does not depend on the browser.
+	test.skip(testInfo.project.name !== "chromium", "page.route misses service-worker pages in WebKit");
+	const note = noteFor(testInfo.project.name);
+	await createNote(request, note);
+	await visitOnline(context, note);
+	const page = await startOffline(context, note);
+	await typeOffline(page, note);
+	// The account lost write access meanwhile: the server refuses the note's write.
+	await page.route(`**/v1/files/${note.path}`, (route) =>
+		route.request().method() === "PUT"
+			? route.fulfill({ status: 403, body: '{"error":"forbidden"}' })
+			: route.continue(),
+	);
+
+	await origin.start();
+	await setDeviceOnline(page, true);
+
+	const notice = page.getByTestId("rejected-offline-edit-notice");
+	await expect(notice).toBeVisible({ timeout: 20_000 });
+	await expect(notice).toContainText(`refused your offline changes to ${note.id}.md`);
+	await page.screenshot({ path: testInfo.outputPath("rejected-offline-edit.png") });
+	await expect.poll(() => queuedEdits(page), { timeout: 10_000 }).toEqual([
+		expect.objectContaining({ path: note.path, rejected: true }),
+	]);
+	expect(await serverContent(request, note.path)).not.toContain(note.typed.trim());
+
+	await page.getByTestId("rejected-offline-edit-dismiss").click();
+	await expect(notice).toHaveCount(0);
+	await expect.poll(() => queuedEdits(page), { timeout: 10_000 }).toEqual([]);
+	await page.close();
+	await deleteNote(request, note.path);
+});
