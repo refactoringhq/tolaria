@@ -7,6 +7,7 @@ import { loadVaultList, saveVaultList } from '../utils/vaultListStore'
 import type { VaultOption } from '../components/StatusBar'
 import { trackEvent } from '../lib/telemetry'
 import { buildAllVaults } from '../utils/vaultCollections'
+import { labelFromWorkspacePath } from '../utils/workspaces'
 import { useVaultReorderAction } from './useVaultReorderAction'
 import { useWorkspaceIdentityActions } from './useWorkspaceIdentityActions'
 import { sanitizeDefaultWorkspacePath } from './vaultSwitcherSanitization'
@@ -143,14 +144,6 @@ interface RemoveVaultActionOptions {
   setVaultPath: Dispatch<SetStateAction<string>>
   selectedVaultPath: string | null
   vaultPath: string
-}
-
-interface VaultPathInput {
-  path: string
-}
-
-function labelFromPath({ path }: VaultPathInput): string {
-  return path.split('/').pop() || 'Local Vault'
 }
 
 function tauriCall<T>(command: string, args: Record<string, unknown>): Promise<T> {
@@ -835,7 +828,7 @@ function getRemovedVaultLabel({
   extraVaults: VaultOption[]
 }): string {
   const removedVault = [...defaultVaults, ...extraVaults].find((vault) => vault.path === path)
-  return removedVault?.label ?? labelFromPath({ path })
+  return labelFromWorkspacePath(removedVault?.label ?? path)
 }
 
 function useSwitchVaultAction(
@@ -998,7 +991,7 @@ function useOpenLocalFolderAction(
 
     if (!path) return
 
-    const label = labelFromPath({ path })
+    const label = labelFromWorkspacePath(path)
     addAndSwitch(path, label)
     onToastRef.current(`Vault "${label}" opened`)
   }, [addAndSwitch, onToastRef])
@@ -1022,7 +1015,7 @@ function useCreateEmptyVaultAction(
       const vaultPath = await tauriCall<string>('create_empty_vault', {
         targetPath,
       })
-      const label = labelFromPath({ path: vaultPath })
+      const label = labelFromWorkspacePath(vaultPath)
       addAndSwitch(vaultPath, label)
       onToastRef.current(`Vault "${label}" created and opened`)
     } catch (err) {
