@@ -154,10 +154,11 @@ function settledEdit(stored: OfflineEdit | undefined, sent: Pick<OfflineEdit, 'p
   return revision === null ? undefined : { ...stored, baseRevision: revision }
 }
 
-export async function settleOfflineEdit(sent: Pick<OfflineEdit, 'path' | 'content'>, revision: string | null): Promise<void> {
+export function settleOfflineEdit(sent: Pick<OfflineEdit, 'path' | 'content'>, revision: string | null): Promise<void> {
   const onPage = edits.get(sent.path)
-  const left = await applyChange(sent.path, (stored) => settledEdit(stored, sent, revision), onPage)
-  if (left !== onPage) setQueued(sent.path, left)
+  return applyChange(sent.path, (stored) => settledEdit(stored, sent, revision), onPage).then((left) => {
+    if (left !== onPage) setQueued(sent.path, left)
+  })
 }
 
 /**
