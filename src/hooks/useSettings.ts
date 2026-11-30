@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { isTauri, mockInvoke } from '../mock-tauri'
+import { getAccountAi, subscribeAccountAi } from '../lib/accountAi/accountAiStore'
+import { withAccountAiModel, withoutAccountAiModel } from '../lib/accountAi/accountAiTarget'
 import { normalizeStoredAiAgent } from '../lib/aiAgents'
 import { normalizeAiModelProviders } from '../lib/aiTargets'
 import { shouldHideGitignoredFiles } from '../lib/gitignoredVisibility'
@@ -184,7 +186,7 @@ export function useSettings() {
   ) => {
     const previousHideGitignored = shouldHideGitignoredFiles(settings)
     const previousThemeMode = effectiveThemeMode(settings)
-    const normalizedSettings = normalizeSettings(newSettings)
+    const normalizedSettings = normalizeSettings(withoutAccountAiModel(newSettings, settings))
     try {
       await tauriCall<null>('save_settings', { settings: normalizedSettings })
       setSettings(normalizedSettings)
@@ -219,5 +221,8 @@ export function useSettings() {
     }
   }, [saveSettings, settings])
 
-  return { settings, loaded, saveSettings }
+  const accountAi = useSyncExternalStore(subscribeAccountAi, getAccountAi)
+  const effectiveSettings = useMemo(() => withAccountAiModel(settings, accountAi), [settings, accountAi])
+
+  return { settings: effectiveSettings, loaded, saveSettings }
 }
