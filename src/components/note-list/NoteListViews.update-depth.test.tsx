@@ -171,22 +171,26 @@ describe("note list after a rename reloads the vault", () => {
 				"cancelAnimationFrame",
 			],
 		});
-		let failures = 0;
-		const failTwice = () => {
-			if (failures >= 2) return false;
-			failures += 1;
+		let failuresLeft = 2;
+		const failSomeMounts = () => {
+			if (failuresLeft === 0) return false;
+			failuresLeft -= 1;
 			return true;
 		};
-		const view = render(renderBrokenList(failTwice));
+		const view = render(renderBrokenList(failSomeMounts));
 		act(() => vi.advanceTimersToNextFrame());
 		act(() => vi.advanceTimersToNextFrame());
+		expect(failuresLeft).toBe(0);
 		expect(screen.getByText("Renamed note")).toBeInTheDocument();
 
+		// Two of three remounts are spent; a full new burst only recovers if the budget came back.
 		act(() => vi.advanceTimersByTime(VIRTUAL_LIST_RECOVERY_RESET_MS));
-		failures = -1;
-		view.rerender(renderBrokenList(failTwice, [...renamedEntries]));
+		failuresLeft = MAX_VIRTUAL_LIST_RECOVERIES;
+		view.rerender(renderBrokenList(failSomeMounts, [...renamedEntries]));
+		expect(failuresLeft).toBe(MAX_VIRTUAL_LIST_RECOVERIES - 1);
 		for (let frame = 0; frame < MAX_VIRTUAL_LIST_RECOVERIES; frame++)
 			act(() => vi.advanceTimersToNextFrame());
+		expect(failuresLeft).toBe(0);
 		expect(screen.getByText("Renamed note")).toBeInTheDocument();
 		expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
 	});
