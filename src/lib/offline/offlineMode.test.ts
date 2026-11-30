@@ -8,7 +8,7 @@ import {
   clearOfflineData,
   clearOfflineDataOnAccountExit,
   hasOfflineRead,
-  isOfflineReadOnly,
+  isWebOffline,
   OFFLINE_SERVICE_WORKER_URL,
   OfflineReadOnlyError,
   scheduleOfflineServiceWorkerRegistration,
@@ -36,18 +36,52 @@ interface FakeWindowOptions {
   serviceWorker?: boolean
   readyState?: DocumentReadyState
   idle?: boolean
+  /** The worker already controls the page. */
+  controlled?: boolean
+  /** `setTimeout` runs its task at once; otherwise never. */
+  timers?: boolean
 }
 
-function createFakeWindow({ secure = true, serviceWorker = true, readyState = 'complete', idle = true }: FakeWindowOptions = {}) {
-  const caches = new FakeCacheStorage()
+const FAKE_WINDOW_DEFAULTS: Required<FakeWindowOptions> = {
+  secure: true,
+  serviceWorker: true,
+  readyState: 'complete',
+  idle: true,
+  controlled: true,
+  timers: true,
+}
+
+function fakeContainer(controlled: boolean, postToController: () => void) {
   const postToActive = vi.fn()
-  const postToController = vi.fn()
-  const listeners = new EventTarget()
+  const containerEvents = new EventTarget()
   const container = {
     register: vi.fn(async () => ({})),
     ready: Promise.resolve({ active: { postMessage: postToActive } }),
-    controller: { postMessage: postToController },
+    controller: controlled ? { postMessage: postToController } : null,
+    addEventListener: containerEvents.addEventListener.bind(containerEvents),
+    dispatchEvent: containerEvents.dispatchEvent.bind(containerEvents),
   }
+  return { container, postToActive }
+}
+
+/** Idle callbacks and timers that run at once, or never. */
+function fakeScheduling(idle: boolean, timers: boolean) {
+  const runNow = (task: () => void) => {
+    task()
+    return 1
+  }
+  return {
+    requestIdleCallback: idle ? runNow : undefined,
+    setTimeout: timers ? runNow : () => 1,
+  }
+}
+
+function createFakeWindow(options: FakeWindowOptions = {}) {
+  const { secure, serviceWorker, readyState, idle, controlled, timers } = { ...FAKE_WINDOW_DEFAULTS, ...options }
+  const caches = new FakeCacheStorage()
+  const postToController = vi.fn()
+  const listeners = new EventTarget()
+  const { container, postToActive } = fakeContainer(controlled, postToController)
   const win = {
     isSecureContext: secure,
     navigator: serviceWorker ? { serviceWorker: container } : {},
@@ -57,8 +91,7 @@ function createFakeWindow({ secure = true, serviceWorker = true, readyState = 'c
       getEntriesByType: () => [{ name: 'https://tolaria.test/assets/main.js' }, { name: 'https://cdn.test/font.woff2' }],
     },
     caches: caches.asCacheStorage(),
-    requestIdleCallback: idle ? (task: () => void) => { task(); return 1 } : undefined,
-    setTimeout: (task: () => void) => { task(); return 1 },
+    ...fakeScheduling(idle, timers),
     addEventListener: listeners.addEventListener.bind(listeners),
     removeEventListener: listeners.removeEventListener.bind(listeners),
     dispatchEvent: listeners.dispatchEvent.bind(listeners),
@@ -86,14 +119,14 @@ describe('offline read-only gate', () => {
   it('stays off on desktop and on demo data, even offline', () => {
     setOnline(false)
     expect(hasOfflineRead()).toBe(false)
-    expect(isOfflineReadOnly()).toBe(false)
+    expect(isWebOffline()).toBe(false)
     expect(() => assertVaultWritable('saving')).not.toThrow()
   })
 
   it('blocks vault writes on the web while offline', () => {
     useRemoteServer()
     setOnline(false)
-    expect(isOfflineReadOnly()).toBe(true)
+    expect(isWebOffline()).toBe(true)
     expect(() => assertVaultWritable('saving changes')).toThrow(OfflineReadOnlyError)
   })
 
@@ -141,6 +174,55 @@ describe('service worker registration', () => {
     await settle()
     expect(container.register).toHaveBeenCalledWith(OFFLINE_SERVICE_WORKER_URL, { scope: '/' })
     expect(postToActive).toHaveBeenCalledWith({ type: CACHE_LOADED_URLS_MESSAGE, urls: ['https://tolaria.test/assets/main.js'] })
+  })
+
+  it('hands over the loaded files only once the worker controls the page (TOL-422)', async () => {
+    useRemoteServer()
+    const { win, container, postToActive } = createFakeWindow({ controlled: false, timers: false })
+    scheduleOfflineServiceWorkerRegistration({ isWebBuild: true, isTauri: false, window: win })
+    await settle()
+    expect(container.register).toHaveBeenCalled()
+    expect(postToActive).not.toHaveBeenCalled()
+
+    container.dispatchEvent(new Event('controllerchange'))
+    await settle()
+    expect(postToActive).toHaveBeenCalledWith({ type: CACHE_LOADED_URLS_MESSAGE, urls: ['https://tolaria.test/assets/main.js'] })
+  })
+
+  it('hands over a file still loading when the worker took control, once it has loaded (TOL-422)', async () => {
+    useRemoteServer()
+    const { win, postToActive } = createFakeWindow()
+    let report: (entries: { name: string; startTime: number }[]) => void = () => {}
+    Object.assign(win, {
+      PerformanceObserver: class {
+        constructor(callback: (list: { getEntries: () => unknown[] }) => void) {
+          report = (entries) => callback({ getEntries: () => entries })
+        }
+        observe() {}
+        disconnect() {}
+      },
+    })
+    Object.assign(win.performance, { now: () => 100 })
+    scheduleOfflineServiceWorkerRegistration({ isWebBuild: true, isTauri: false, window: win })
+    await settle()
+
+    report([
+      { name: 'https://tolaria.test/assets/Editor.js', startTime: 90 },
+      { name: 'https://tolaria.test/assets/later.js', startTime: 150 },
+      { name: 'https://cdn.test/font.woff2', startTime: 10 },
+    ])
+
+    expect(postToActive).toHaveBeenLastCalledWith({ type: CACHE_LOADED_URLS_MESSAGE, urls: ['https://tolaria.test/assets/Editor.js'] })
+    report([{ name: 'https://tolaria.test/assets/later.js', startTime: 150 }])
+    expect(postToActive).toHaveBeenCalledTimes(2)
+  })
+
+  it('still hands over the loaded files when the worker never takes control', async () => {
+    useRemoteServer()
+    const { win, postToActive } = createFakeWindow({ controlled: false })
+    scheduleOfflineServiceWorkerRegistration({ isWebBuild: true, isTauri: false, window: win })
+    await settle()
+    expect(postToActive).toHaveBeenCalledTimes(1)
   })
 
   it('waits for the load event before registering', async () => {

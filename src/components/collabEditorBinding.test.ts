@@ -1,9 +1,11 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import * as Y from "yjs";
 import type { RemoteBindings } from "../../packages/collab-client/src/remoteVaultBackend";
 import { onLiveNoteTitle } from "../lib/liveNoteTitle";
 import { resolvePlatformCapabilities } from "../lib/platformCapabilities";
 import type { VaultBackend, VaultCollabDoc } from "../lib/vaultBackend/types";
+import type { RichEditorMarkdownSerializer } from "../utils/richEditorMarkdown";
 import {
 	collabEditorKey,
 	collabNotePath,
@@ -18,7 +20,7 @@ const desktop = resolvePlatformCapabilities("tauri");
 const backend = {
 	collab: { openDoc: async () => doc },
 } as unknown as VaultBackend<RemoteBindings>;
-const doc = { path: "note.md" } as VaultCollabDoc<RemoteBindings>;
+const doc = { path: "note.md", doc: new Y.Doc() } as VaultCollabDoc<RemoteBindings>;
 
 function tab(
 	path: string,
@@ -187,7 +189,7 @@ describe("useLiveTitleReporter", () => {
 	it("reports the title of a bound note and nothing for a local one", () => {
 		const reported: [string, string | null][] = [];
 		const stop = onLiveNoteTitle((path, title) => reported.push([path, title]));
-		const editor = { document: [heading("Big Idea")] };
+		const editor = { document: [heading("Big Idea")] } as unknown as RichEditorMarkdownSerializer;
 
 		renderHook(() => useLiveTitleReporter({ kind: "bound", doc }, editor, "note.md")).result.current();
 		renderHook(() => useLiveTitleReporter({ kind: "local" }, editor, "note.md")).result.current();
