@@ -139,6 +139,7 @@ async function ask(page: Page, { text, reference, after = "" }: Question) {
 	if (reference) {
 		await input.pressSequentially(` [[${reference.title}`);
 		await page.keyboard.press("Enter");
+		await page.keyboard.press("End");
 		await input.pressSequentially(after);
 	}
 	await page.getByTestId("agent-send").click();
