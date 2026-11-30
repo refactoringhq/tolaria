@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import type { NoteWindowParams } from '../utils/windowMode'
 import { shouldPreferOnboardingVaultPath } from '../utils/appOrchestration'
+import { labelFromWorkspacePath } from '../utils/workspaces'
 import { useGettingStartedClone } from './useGettingStartedClone'
 import { useOnboarding } from './useOnboarding'
 import { useVaultSwitcher } from './useVaultSwitcher'
@@ -14,7 +15,7 @@ function useRememberVaultChoice({ allVaults, switchVault, syncVaultSelection }: 
       switchVault(vaultPath)
       return
     }
-    const label = vaultPath.split('/').filter(Boolean).pop() || 'Local Vault'
+    const label = labelFromWorkspacePath(vaultPath)
     syncVaultSelection(vaultPath, label)
   }, [allVaults, switchVault, syncVaultSelection])
 }
