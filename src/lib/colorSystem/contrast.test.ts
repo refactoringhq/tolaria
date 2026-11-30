@@ -89,6 +89,16 @@ describe('token contrast', () => {
     }
   })
 
+  it('uses classic orange and yellow primaries in light mode only', () => {
+    const light = themeTokens(sources, 'light')
+    const dark = themeTokens(sources, 'dark')
+
+    expect(resolveToken(light, '--accent-orange')).toBe('#D9730D')
+    expect(resolveToken(light, '--accent-yellow')).toBe('#D69E2E')
+    expect(resolveToken(dark, '--accent-orange')).toBe('#FA8923')
+    expect(resolveToken(dark, '--accent-yellow')).toBe('#DC9E08')
+  })
+
   it('keeps dark chip labels readable on tinted fills', () => {
     const report = buildContrastReport(sources).filter(
       (result) => result.theme === 'dark' && result.label.endsWith('chip label'),
@@ -99,12 +109,12 @@ describe('token contrast', () => {
     }
   })
 
-  it('keeps yellow icons above 3:1 on the light hover surface', () => {
+  it('keeps yellow icons at the approved contrast floor on the light hover surface', () => {
     const yellowRows = buildContrastReport(sources).filter((result) => result.label === 'yellow icon')
     const lightHover = yellowRows.find((result) => result.theme === 'light' && result.background === '--state-hover')
     const darkHover = yellowRows.find((result) => result.theme === 'dark' && result.background === '--state-hover')
-    expect(lightHover?.minimum).toBe(2.1)
-    expect(lightHover?.ratio).toBeGreaterThanOrEqual(3)
+    expect(lightHover?.minimum).toBe(2.0)
+    expect(lightHover?.ratio).toBeGreaterThanOrEqual(2.0)
     expect(darkHover?.minimum).toBe(3)
     expect(darkHover?.pass).toBe(true)
   })

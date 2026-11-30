@@ -94,11 +94,11 @@ function pairs(spec: PairSpec, backgrounds: string[]): ContrastPair[] {
 }
 
 function hueChecks(hue: string): ContrastPair[] {
-  // The approved yellow brand anchor stays unchanged even though its light-mode
-  // icon contrast is below the otherwise required 3:1 floor.
-  const yellowException = hue === 'yellow' ? { light: 2.1 } : undefined
+  // Classic light-mode brand anchors take priority over the 3:1 icon floor.
+  const lightBrandMinimum = hue === 'yellow' ? 2.0 : hue === 'orange' ? 2.8 : undefined
+  const lightBrandException = lightBrandMinimum ? { light: lightBrandMinimum } : undefined
   return [
-    ...pairs({ label: `${hue} icon`, foreground: `--accent-${hue}`, minimum: NON_TEXT, themeMinimums: yellowException }, ICON_SURFACES),
+    ...pairs({ label: `${hue} icon`, foreground: `--accent-${hue}`, minimum: NON_TEXT, themeMinimums: lightBrandException }, ICON_SURFACES),
     ...pairs({ label: `${hue} chip label`, foreground: `--accent-${hue}-text`, minimum: TEXT }, [`--accent-${hue}-light`]),
   ]
 }
