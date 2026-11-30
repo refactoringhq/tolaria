@@ -125,6 +125,7 @@ describe("note list after a rename reloads the vault", () => {
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
 		vi.restoreAllMocks();
 	});
 
@@ -188,6 +189,5 @@ describe("note list after a rename reloads the vault", () => {
 			act(() => vi.advanceTimersToNextFrame());
 		expect(screen.getByText("Renamed note")).toBeInTheDocument();
 		expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
-		vi.useRealTimers();
 	});
 });
