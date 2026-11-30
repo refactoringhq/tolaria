@@ -8,6 +8,8 @@ export interface SidebarProps {
   workspaceHeader?: ReactNode
   utilities?: ReactNode
   entries: VaultEntry[]
+  typeDefinitions?: VaultEntry[]
+  isPinnedView?: boolean
   selection: SidebarSelection
   onSelect: (selection: SidebarSelection) => void
   onSelectNote?: (entry: VaultEntry) => void
@@ -27,6 +29,9 @@ export interface SidebarProps {
   onDeleteView?: (filename: string, rootPath?: string) => void
   onUpdateViewDefinition?: (filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => void
   onReorderViews?: (orderedFilenames: string[]) => void
+  pinnedView?: ViewFile | null
+  onPinView?: (filename: string) => void
+  onUnpinView?: () => void
   folders?: FolderNode[]
   onCreateFolder?: (name: string, parent?: FolderCreationParent) => Promise<boolean> | boolean
   onRenameFolder?: (folderPath: string, nextName: string, rootPath?: string) => Promise<boolean> | boolean

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, memo, type CSSProperties, type KeyboardEvent } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo, memo, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { cn } from '@/lib/utils'
 import { isTauri, mockInvoke } from '../mock-tauri'
@@ -8,6 +8,7 @@ import { useDateDisplayFormat } from '../hooks/useAppPreferences'
 import type { PulseCommit, PulseFile } from '../types'
 import { relativeDate } from '../utils/noteListHelpers'
 import { openExternalUrl } from '../utils/url'
+import { scopePulseCommits } from '../utils/scopedPulseCommits'
 import { isMac, MACOS_TRAFFIC_LIGHT_SAFE_PADDING } from '../utils/platform'
 import { translate, type AppLocale } from '../lib/i18n'
 import { formatDateValueForDisplay, type DateDisplayFormat } from '../utils/dateDisplay'
@@ -37,6 +38,7 @@ interface PulseViewProps {
   selectedRepositoryPath?: string
   onRepositoryChange?: (path: string) => void
   locale?: AppLocale
+  scopedNotePaths?: string[]
 }
 
 function formatDateKey(date: Date): string {
@@ -157,11 +159,64 @@ function FileItem({
   )
 }
 
-function CommitCard({
-  commit,
-  locale,
-  onOpenNote,
-}: {
+function CommitSummary({ commit, locale, dateDisplayFormat, expanded, onToggle }: {
+  commit: PulseCommit
+  locale: AppLocale
+  dateDisplayFormat: DateDisplayFormat
+  expanded: boolean
+  onToggle: () => void
+}) {
+  const commitUrl = commit.githubUrl
+  return (
+    <div className="flex items-start" style={{ gap: 8 }}>
+      <button
+        type="button"
+        className={cn(
+          'flex min-w-0 flex-1 items-start justify-between border-none bg-transparent py-2 text-left transition-colors',
+          PULSE_ROW_FOCUS_CLASS_NAME,
+          PULSE_EDGE_TO_EDGE_ROW_CLASS_NAME,
+          expanded ? 'bg-muted' : 'hover:bg-muted focus-visible:bg-muted',
+        )}
+        style={{ gap: 8 }}
+        onClick={onToggle}
+        onKeyDown={(event) => handleActivationKey(event, onToggle)}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center" style={{ gap: 6, marginBottom: 2 }}>
+            <GitCommit size={13} className="text-muted-foreground" style={{ flexShrink: 0 }} />
+            <span className="truncate text-[13px] font-medium text-foreground">{commit.message}</span>
+          </div>
+          <div className="flex items-center" style={{ gap: 8 }}>
+            <span className="text-[11px] text-muted-foreground">{relativeDate(commit.date, dateDisplayFormat, locale)}</span>
+            {!commitUrl && <span className="text-[11px] font-mono text-muted-foreground">{commit.shortHash}</span>}
+            <SummaryBadges added={commit.added} modified={commit.modified} deleted={commit.deleted} />
+          </div>
+        </div>
+      </button>
+      {commitUrl && <CommitExternalLink url={commitUrl} shortHash={commit.shortHash} locale={locale} />}
+    </div>
+  )
+}
+
+function CommitExternalLink({ url, shortHash, locale }: { url: string; shortHash: string; locale: AppLocale }) {
+  return (
+    <a
+      className="mt-2 flex shrink-0 items-center text-[11px] font-mono text-[var(--accent-blue)] no-underline hover:underline"
+      style={{ gap: 3 }}
+      href={url}
+      onClick={(event) => {
+        event.preventDefault()
+        void openExternalUrl(url)
+      }}
+      title={translate(locale, 'pulse.openOnGitHub')}
+    >
+      {shortHash}
+      <ArrowSquareOut size={10} />
+    </a>
+  )
+}
+
+function CommitCard({ commit, locale, onOpenNote }: {
   commit: PulseCommit
   locale: AppLocale
   onOpenNote?: (path: string, commitHash?: string) => void
@@ -170,50 +225,12 @@ function CommitCard({
   const [expanded, setExpanded] = useState(false)
   const Chevron = expanded ? CaretDown : CaretRight
   const toggleExpanded = useCallback(() => setExpanded((value) => !value), [])
-  const commitUrl = commit.githubUrl
-
   return (
     <div className="border-b border-border px-4 py-2">
       <div className="flex items-start" style={{ gap: 8 }}>
-        <button
-          type="button"
-          className={cn(
-            'flex min-w-0 flex-1 items-start justify-between border-none bg-transparent py-2 text-left transition-colors',
-            PULSE_ROW_FOCUS_CLASS_NAME,
-            PULSE_EDGE_TO_EDGE_ROW_CLASS_NAME,
-            expanded ? 'bg-muted' : 'hover:bg-muted focus-visible:bg-muted',
-          )}
-          style={{ gap: 8 }}
-          onClick={toggleExpanded}
-          onKeyDown={(event) => handleActivationKey(event, toggleExpanded)}
-        >
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center" style={{ gap: 6, marginBottom: 2 }}>
-              <GitCommit size={13} className="text-muted-foreground" style={{ flexShrink: 0 }} />
-              <span className="truncate text-[13px] font-medium text-foreground">{commit.message}</span>
-            </div>
-            <div className="flex items-center" style={{ gap: 8 }}>
-              <span className="text-[11px] text-muted-foreground">{relativeDate(commit.date, dateDisplayFormat, locale)}</span>
-              {!commitUrl && <span className="text-[11px] font-mono text-muted-foreground">{commit.shortHash}</span>}
-              <SummaryBadges added={commit.added} modified={commit.modified} deleted={commit.deleted} />
-            </div>
-          </div>
-        </button>
-        {commitUrl && (
-          <a
-            className="mt-2 flex shrink-0 items-center text-[11px] font-mono text-[var(--accent-blue)] no-underline hover:underline"
-            style={{ gap: 3 }}
-            href={commitUrl}
-            onClick={(e) => {
-              e.preventDefault()
-              void openExternalUrl(commitUrl)
-            }}
-            title={translate(locale, 'pulse.openOnGitHub')}
-          >
-            {commit.shortHash}
-            <ArrowSquareOut size={10} />
-          </a>
-        )}
+        <div className="min-w-0 flex-1">
+          <CommitSummary commit={commit} locale={locale} dateDisplayFormat={dateDisplayFormat} expanded={expanded} onToggle={toggleExpanded} />
+        </div>
         <button
           type="button"
           className="mt-2 flex shrink-0 cursor-pointer items-center justify-center rounded border-none bg-transparent p-0 text-muted-foreground hover:text-foreground"
@@ -441,6 +458,24 @@ function PulseFeed(options: {
 
 const PAGE_SIZE = 20
 
+function PulseFrame({ sidebarCollapsed, onExpandSidebar, repositories, selectedRepositoryPath, onRepositoryChange, locale, children }: {
+  sidebarCollapsed?: boolean
+  onExpandSidebar?: () => void
+  repositories: PulseViewProps['repositories']
+  selectedRepositoryPath: PulseViewProps['selectedRepositoryPath']
+  onRepositoryChange?: (path: string) => void
+  locale: AppLocale
+  children: ReactNode
+}) {
+  return (
+    <div className="flex h-full flex-col overflow-hidden border-r border-[var(--sidebar-border)] bg-background">
+      <PulseHeader sidebarCollapsed={sidebarCollapsed} locale={locale} onExpandSidebar={onExpandSidebar} />
+      <PulseRepositoryRow repositories={repositories} selectedRepositoryPath={selectedRepositoryPath} locale={locale} onRepositoryChange={onRepositoryChange} />
+      <div className="flex-1 overflow-y-auto">{children}</div>
+    </div>
+  )
+}
+
 export const PulseView = memo(function PulseView(options: PulseViewProps) {
   const dateDisplayFormat = useDateDisplayFormat()
   const {
@@ -453,6 +488,7 @@ export const PulseView = memo(function PulseView(options: PulseViewProps) {
     selectedRepositoryPath,
     onRepositoryChange,
     locale = 'en',
+    scopedNotePaths,
   } = options
   const [commits, setCommits] = useState<PulseCommit[]>([])
   const [loading, setLoading] = useState(true)
@@ -501,21 +537,13 @@ export const PulseView = memo(function PulseView(options: PulseViewProps) {
     return () => observer.disconnect()
   }, [loadMore])
 
-  const dayGroups = groupCommitsByDay(commits)
+  const displayedCommits = useMemo(() => scopePulseCommits(commits, scopedNotePaths, vaultPath), [commits, scopedNotePaths, vaultPath])
+  const dayGroups = groupCommitsByDay(displayedCommits)
 
   return (
-    <div className="flex h-full flex-col overflow-hidden border-r border-[var(--sidebar-border)] bg-background">
-      <PulseHeader sidebarCollapsed={sidebarCollapsed} locale={locale} onExpandSidebar={onExpandSidebar} />
-      <PulseRepositoryRow
-        repositories={repositories}
-        selectedRepositoryPath={selectedRepositoryPath}
-        locale={locale}
-        onRepositoryChange={onRepositoryChange}
-      />
-
-      <div className="flex-1 overflow-y-auto">
+    <PulseFrame sidebarCollapsed={sidebarCollapsed} onExpandSidebar={onExpandSidebar} repositories={repositories} selectedRepositoryPath={selectedRepositoryPath} onRepositoryChange={onRepositoryChange} locale={locale}>
         <PulseFeed
-          commits={commits}
+          commits={displayedCommits}
           dayGroups={dayGroups}
           loading={loading}
           loadingMore={loadingMore}
@@ -526,7 +554,6 @@ export const PulseView = memo(function PulseView(options: PulseViewProps) {
           onRetry={retryLoad}
           sentinelRef={sentinelRef}
         />
-      </div>
-    </div>
+    </PulseFrame>
   )
 })

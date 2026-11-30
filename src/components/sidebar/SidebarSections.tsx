@@ -33,6 +33,7 @@ interface ViewsSectionProps {
   onEditView?: (filename: string, rootPath?: string) => void
   onDeleteView?: (filename: string, rootPath?: string) => void
   onUpdateViewDefinition?: (filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => void
+  onPinView?: (filename: string) => void
   onReorderViews?: (orderedFilenames: string[]) => void
   sensors: ReturnType<typeof useSensors>
   entries: VaultEntry[]
@@ -51,6 +52,7 @@ interface SortableViewItemProps {
   onEditView?: (filename: string, rootPath?: string) => void
   onDeleteView?: (filename: string, rootPath?: string) => void
   onUpdateViewDefinition?: (filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => void
+  onPinView?: (filename: string) => void
   entries: VaultEntry[]
   locale?: AppLocale
 }
@@ -116,6 +118,7 @@ export function ViewsSection(options: ViewsSectionProps) {
     onDeleteView,
     onUpdateViewDefinition,
     onReorderViews,
+    onPinView,
     sensors,
     entries,
     locale = 'en',
@@ -136,6 +139,7 @@ export function ViewsSection(options: ViewsSectionProps) {
       onEditView={onEditView}
       onDeleteView={onDeleteView}
       onUpdateViewDefinition={onUpdateViewDefinition}
+      onPinView={onPinView}
       entries={entries}
       locale={locale}
     />
@@ -162,6 +166,7 @@ export function ViewsSection(options: ViewsSectionProps) {
                     onEditView={onEditView}
                     onDeleteView={onDeleteView}
                     onUpdateViewDefinition={onUpdateViewDefinition}
+                    onPinView={onPinView}
                     entries={entries}
                     locale={locale}
                   />
@@ -197,7 +202,7 @@ function CreateViewButton({ onCreateView, locale }: CreateViewButtonProps) {
 }
 
 function SortableViewItem(options: SortableViewItemProps) {
-  const { view, selection, onSelect, onEditView, onDeleteView, onUpdateViewDefinition, entries, locale } = options
+  const { view, selection, onSelect, onEditView, onDeleteView, onUpdateViewDefinition, onPinView, entries, locale } = options
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: view.filename })
 
   return (
@@ -217,6 +222,7 @@ function SortableViewItem(options: SortableViewItemProps) {
         onEditView={onEditView}
         onDeleteView={onDeleteView}
         onUpdateViewDefinition={onUpdateViewDefinition}
+        onPinView={onPinView}
         dragHandleProps={listeners}
         entries={entries}
         locale={locale}

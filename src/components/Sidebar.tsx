@@ -2,6 +2,7 @@ import type { DragEndEvent, useSensors } from '@dnd-kit/core'
 import { memo } from 'react'
 import type { AppLocale } from '../lib/i18n'
 import { FolderTree } from './FolderTree'
+import { SidebarPinnedViewSlot } from './SidebarPinnedViewSlot'
 import { PhoneNavigationBar } from './phone/PhoneNavigationBar'
 import { usePhoneSidebarSelection } from './phone/usePhoneSidebarSelection'
 import {
@@ -32,11 +33,15 @@ interface SidebarNavigationProps
   | 'onSelectFavorite'
   | 'onReorderFavorites'
   | 'views'
+  | 'pinnedView'
+  | 'isPinnedView'
+  | 'onUnpinView'
   | 'onCreateView'
   | 'onEditView'
   | 'onDeleteView'
   | 'onUpdateViewDefinition'
   | 'onReorderViews'
+  | 'onPinView'
   | 'folders'
   | 'onCreateFolder'
   | 'onRenameFolder'
@@ -94,6 +99,7 @@ type SidebarViewsNavigationProps = Pick<
   | 'onDeleteView'
   | 'onUpdateViewDefinition'
   | 'onReorderViews'
+  | 'onPinView'
   | 'groupCollapsed'
   | 'toggleGroup'
   | 'sensors'
@@ -191,6 +197,7 @@ function SidebarViewsNavigation(options: SidebarViewsNavigationProps) {
     onDeleteView,
     onUpdateViewDefinition,
     onReorderViews,
+    onPinView,
     groupCollapsed,
     toggleGroup,
     sensors,
@@ -221,6 +228,7 @@ function SidebarViewsNavigation(options: SidebarViewsNavigationProps) {
       onDeleteView={onDeleteView}
       onUpdateViewDefinition={onUpdateViewDefinition}
       onReorderViews={onReorderViews}
+      onPinView={onPinView}
       sensors={sensors}
       entries={entries}
       locale={locale}
@@ -343,6 +351,7 @@ function SidebarTopNavigation(props: SidebarNavigationProps) {
         archivedCount={props.archivedCount}
         locale={locale}
         loading={loading}
+        hideEmpty={props.isPinnedView}
       />
       {(props.loading || props.entries.some((entry) => entry.favorite && !entry.archived)) && (
         <SidebarFavoritesNavigation
@@ -370,7 +379,7 @@ function SidebarViewAndTypeNavigation(props: SidebarNavigationProps) {
       {hasViews && (
         <SidebarViewsNavigation
           loading={props.loading}
-          views={views}
+          views={views.filter((view) => view.filename !== props.pinnedView?.filename)}
           selection={props.selection}
           onSelect={props.onSelect}
           onCreateView={props.onCreateView}
@@ -378,6 +387,7 @@ function SidebarViewAndTypeNavigation(props: SidebarNavigationProps) {
           onDeleteView={props.onDeleteView}
           onUpdateViewDefinition={props.onUpdateViewDefinition}
           onReorderViews={props.onReorderViews}
+          onPinView={props.onPinView}
           groupCollapsed={props.groupCollapsed}
           toggleGroup={props.toggleGroup}
           sensors={props.sensors}
@@ -452,6 +462,10 @@ function SidebarRuntimeNavigation({ props, runtime }: SidebarRuntimeNavigationPr
       onSelectFavorite={props.onSelectFavorite}
       onReorderFavorites={props.onReorderFavorites}
       views={props.views}
+      pinnedView={props.pinnedView}
+      isPinnedView={props.isPinnedView}
+      onUnpinView={props.onUnpinView}
+      onPinView={props.onPinView}
       onCreateView={props.onCreateView}
       onEditView={props.onEditView}
       onDeleteView={props.onDeleteView}
@@ -511,6 +525,7 @@ export const Sidebar = memo(function Sidebar(props: SidebarProps) {
         />
         {props.workspaceHeader}
       </div>
+      {props.pinnedView && <SidebarPinnedViewSlot view={props.pinnedView} locale={locale} onSelect={props.onSelect} onUnpin={props.onUnpinView} />}
       <SidebarRuntimeNavigation props={navigationProps} runtime={runtime} />
       {props.utilities}
       <SidebarInteractionOverlays locale={locale} runtime={runtime} />
