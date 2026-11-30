@@ -1,5 +1,6 @@
 import { flushSync } from "react-dom";
 import { isTauri } from "../mock-tauri";
+import { isLinux } from "../utils/platform";
 
 type WorkspacePane = "left" | "properties" | "ai";
 type Update = () => void;
@@ -11,11 +12,13 @@ interface PaneTransition {
 
 let current: PaneTransition | undefined;
 
+// WebKitGTK (the Linux app) crashes the whole process on startViewTransition (TOL-481).
 function canAnimateWorkspace() {
 	return (
 		typeof document.startViewTransition === "function" &&
 		!document.hidden &&
 		isTauri() &&
+		!isLinux() &&
 		!window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
 		document.querySelector(".app[data-desktop-sidebar-chrome]") !== null
 	);
