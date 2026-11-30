@@ -1,5 +1,5 @@
 import { forgetNoteRevisions } from './noteRevisions'
-import { indexedDbOfflineEditStorage, type OfflineEditStorage } from './offlineEditStorage'
+import { indexedDbOfflineEditStorage, type OfflineEditChange, type OfflineEditStorage } from './offlineEditStorage'
 
 /**
  * The web's offline outbox (TOL-422): note edits and new notes made while the network is gone,
@@ -33,6 +33,8 @@ export type OfflineEditInput = Omit<OfflineEdit, 'live'> & { live?: boolean }
 type Listener = () => void
 
 let storage: OfflineEditStorage = indexedDbOfflineEditStorage()
+// False once storage failed: from then on this page's memory is its only outbox.
+let storageWorks = true
 let edits = new Map<string, OfflineEdit>()
 let rejected = new Map<string, OfflineEdit>()
 let rejections = 0
@@ -47,10 +49,36 @@ function changed(): void {
   for (const listener of listeners) listener()
 }
 
-function persist(): Promise<void> {
-  return storage.save([...edits.values(), ...rejected.values()]).catch((error: unknown) => {
-    console.warn('[offline] Offline edits could not be stored:', error)
-  })
+/** Where an edit is stored: under its note while queued, under its own id once refused. */
+export function offlineEditKey(edit: Pick<OfflineEdit, 'path' | 'rejectedId'>): string {
+  return edit.rejectedId === undefined ? edit.path : `rejected:${edit.rejectedId}`
+}
+
+function sharesStorage(): boolean {
+  return storage.durable && storageWorks
+}
+
+/**
+ * Changes one stored record on what storage holds right now, which another tab of the vault
+ * may have changed since this page read it. Without working storage, on this page's copy.
+ */
+async function applyChange(key: string, change: OfflineEditChange, onPage: OfflineEdit | undefined): Promise<OfflineEdit | undefined> {
+  if (sharesStorage()) {
+    try {
+      return await storage.update(key, change)
+    } catch (error) {
+      console.warn('[offline] Offline edits could not be stored:', error)
+      storageWorks = false
+    }
+  }
+  const next = change(onPage)
+  return next === undefined ? onPage : (next ?? undefined)
+}
+
+function setQueued(path: string, edit: OfflineEdit | undefined): void {
+  if (edit) edits.set(path, edit)
+  else edits.delete(path)
+  changed()
 }
 
 function adoptStored(stored: OfflineEdit[], readAt: number): void {
@@ -75,6 +103,21 @@ export function loadOfflineEdits(): Promise<void> {
   return loading
 }
 
+/**
+ * Reads the outbox again, as every tab of the vault left it: before sending, so an edit
+ * another tab kept is sent too and one it already sent is not sent twice.
+ */
+export async function refreshOfflineEdits(): Promise<void> {
+  await loadOfflineEdits()
+  if (!sharesStorage()) return
+  const readAt = generation
+  const stored = await storage.load().catch(() => null)
+  if (stored === null || readAt !== generation) return
+  edits = new Map()
+  rejected = new Map()
+  adoptStored(stored, readAt)
+}
+
 export function offlineEdit(path: string): OfflineEdit | undefined {
   return edits.get(path)
 }
@@ -84,34 +127,37 @@ export function offlineEdits(): OfflineEdit[] {
 }
 
 /**
- * Keeps the note's latest content. The base of its first offline edit stays, since that is
- * the version the user started from; an edit outside a live document makes the entry local.
+ * The note's latest content. The base of its first offline edit stays, since that is the
+ * version the user started from; an edit outside a live document makes the entry local.
  */
-export async function keepOfflineEdit(input: OfflineEditInput): Promise<void> {
-  await loadOfflineEdits()
-  const earlier = edits.get(input.path)
-  edits.set(input.path, {
+function keptEdit(stored: OfflineEdit | undefined, input: OfflineEditInput): OfflineEdit {
+  return {
     path: input.path,
     content: input.content,
-    baseRevision: earlier ? earlier.baseRevision : input.baseRevision,
-    live: (earlier?.live ?? true) && input.live === true,
-  })
-  changed()
-  await persist()
+    baseRevision: stored ? stored.baseRevision : input.baseRevision,
+    live: (stored?.live ?? true) && input.live === true,
+  }
+}
+
+export async function keepOfflineEdit(input: OfflineEditInput): Promise<void> {
+  await loadOfflineEdits()
+  setQueued(input.path, await applyChange(input.path, (stored) => keptEdit(stored, input), edits.get(input.path)))
 }
 
 /**
- * The server has `sent`: its entry goes, unless the note was typed again meanwhile. Then the
- * newer content stays queued, based on `revision`, the version the server stored.
+ * The server has `sent`: its entry goes, unless the note was typed again meanwhile (in any
+ * tab). Then the newer content stays queued, based on `revision`, the version the server stored.
  */
+function settledEdit(stored: OfflineEdit | undefined, sent: Pick<OfflineEdit, 'path' | 'content'>, revision: string | null): OfflineEdit | null | undefined {
+  if (!stored) return undefined
+  if (stored.content === sent.content) return null
+  return revision === null ? undefined : { ...stored, baseRevision: revision }
+}
+
 export async function settleOfflineEdit(sent: Pick<OfflineEdit, 'path' | 'content'>, revision: string | null): Promise<void> {
-  const current = edits.get(sent.path)
-  if (!current) return
-  if (current.content === sent.content) edits.delete(sent.path)
-  else if (revision !== null) edits.set(sent.path, { ...current, baseRevision: revision })
-  else return
-  changed()
-  await persist()
+  const onPage = edits.get(sent.path)
+  const left = await applyChange(sent.path, (stored) => settledEdit(stored, sent, revision), onPage)
+  if (left !== onPage) setQueued(sent.path, left)
 }
 
 /**
@@ -119,14 +165,18 @@ export async function settleOfflineEdit(sent: Pick<OfflineEdit, 'path' | 'conten
  * kept apart, with whatever was typed since, until the user has copied it and dismissed it.
  */
 export async function rejectOfflineEdit(path: string): Promise<void> {
-  const current = edits.get(path)
-  if (!current) return
-  edits.delete(path)
+  let taken: OfflineEdit | undefined
+  await applyChange(path, (stored) => {
+    taken = stored
+    return stored ? null : undefined
+  }, edits.get(path))
+  if (!taken) return
+  setQueued(path, undefined)
   rejections += 1
-  const rejectedId = `${path}#${Date.now()}-${rejections}`
-  rejected.set(rejectedId, { ...current, rejectedId })
+  const refused = { ...taken, rejectedId: `${path}#${Date.now()}-${rejections}` }
+  await applyChange(offlineEditKey(refused), () => refused, undefined)
+  rejected.set(refused.rejectedId, refused)
   changed()
-  await persist()
 }
 
 /** Edits the server refused, oldest first. */
@@ -135,9 +185,11 @@ export function rejectedOfflineEdits(): OfflineEdit[] {
 }
 
 export async function dismissRejectedOfflineEdit(rejectedId: string): Promise<void> {
-  if (!rejected.delete(rejectedId)) return
+  const refused = rejected.get(rejectedId)
+  if (!refused) return
+  await applyChange(offlineEditKey(refused), () => null, refused)
+  rejected.delete(rejectedId)
   changed()
-  await persist()
 }
 
 /**
@@ -170,6 +222,7 @@ export function offlineEditsVersion(): number {
 /** Tests: a fresh outbox over the given storage. */
 export function resetOfflineEditsForTests(next: OfflineEditStorage): void {
   storage = next
+  storageWorks = true
   edits = new Map()
   rejected = new Map()
   loading = null

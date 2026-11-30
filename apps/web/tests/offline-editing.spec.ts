@@ -100,22 +100,24 @@ async function showNoteList(page: Page): Promise<void> {
 	if (await back.isVisible()) await back.click();
 }
 
-/** The offline outbox as this device stored it. */
+/** The offline outbox as this device stored it: one record per note, in any version of the database. */
 function queuedEdits(page: Page): Promise<QueuedEdit[]> {
 	return page.evaluate(
 		() =>
 			new Promise<QueuedEdit[]>((resolve) => {
-				const open = indexedDB.open("tolaria-offline-edits", 1);
-				open.onupgradeneeded = () => open.result.createObjectStore("outbox");
+				const open = indexedDB.open("tolaria-offline-edits");
 				open.onerror = () => resolve([]);
 				open.onsuccess = () => {
-					const read = open.result
-						.transaction("outbox", "readonly")
-						.objectStore("outbox")
-						.getAll();
+					const db = open.result;
+					if (!db.objectStoreNames.contains("outbox")) {
+						db.close();
+						resolve([]);
+						return;
+					}
+					const read = db.transaction("outbox", "readonly").objectStore("outbox").getAll();
 					read.onsuccess = () => {
-						open.result.close();
-						resolve((read.result as QueuedEdit[][]).flat());
+						db.close();
+						resolve(read.result as QueuedEdit[]);
 					};
 					read.onerror = () => resolve([]);
 				};

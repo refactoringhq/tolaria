@@ -6,6 +6,7 @@ import { MOCK_CONTENT } from '../../mock-tauri/mock-content'
 import { autoRenameRemoteNote, createRemoteNote, deleteRemoteNotes } from '../remoteNotes'
 import { offlineEdit, resetOfflineEditsForTests } from './offlineEdits'
 import { memoryOfflineEditStorage } from './offlineEditStorage.testUtils'
+import { rememberLoadedNote } from './noteRevisions'
 
 type RemoteWindow = Window & { TOLARIA_REMOTE_URL?: string; TOLARIA_REMOTE_TOKEN?: string }
 
@@ -40,11 +41,11 @@ describe('offline on the web, only note bodies and new notes are kept to send la
     expect(mockNote()).not.toBe('# Changed')
   })
 
-  it('keeps a saved note body on the device, based on the revision it was read at (TOL-422)', async () => {
+  it('keeps a saved note body on the device, based on the revision the editor opened it at (TOL-422)', async () => {
     resetOfflineEditsForTests(memoryOfflineEditStorage())
     goOfflineOnTheWeb()
-    // The service worker answers the read from its cache.
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('# Cached\n', { headers: { etag: '"rev-1"' } }))
+    // The editor opened the note from the service worker's cache, at rev-1.
+    rememberLoadedNote({ path: 'notes/a.md', revision: 'rev-1' })
     await persistContent('notes/a.md', '# Changed offline\n')
     await persistContent('notes/a.md', '# Changed again\n')
     expect(offlineEdit('notes/a.md')).toEqual({ path: 'notes/a.md', content: '# Changed again\n', baseRevision: 'rev-1', live: false })
@@ -59,7 +60,7 @@ describe('offline on the web, only note bodies and new notes are kept to send la
     expect(offlineEdit('/abs/note.md')).toBeUndefined()
   })
 
-  it('keeps a body it cannot read on the device as a write that never overwrites', async () => {
+  it('keeps a body the editor did not open on this page as a write that never overwrites', async () => {
     resetOfflineEditsForTests(memoryOfflineEditStorage())
     goOfflineOnTheWeb()
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))

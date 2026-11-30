@@ -8,6 +8,7 @@ import {
   offlineEdit,
   offlineEdits,
   offlineEditsVersion,
+  refreshOfflineEdits,
   rejectOfflineEdit,
   rejectedOfflineEdits,
   resetOfflineEditsForTests,
@@ -85,8 +86,9 @@ describe('the offline outbox (TOL-422)', () => {
     let finishRead: (edits: OfflineEdit[]) => void = () => {}
     const stored: OfflineEdit = { path: 'old.md', content: 'previous account', baseRevision: 'rev-1', live: false }
     resetOfflineEditsForTests({
+      durable: true,
       load: () => new Promise((resolve) => { finishRead = resolve }),
-      save: async () => {},
+      update: async () => undefined,
       clear: async () => {},
     })
     const read = loadOfflineEdits()
@@ -100,12 +102,15 @@ describe('the offline outbox (TOL-422)', () => {
   it('keeps working in memory when storage fails', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     resetOfflineEditsForTests({
+      durable: true,
       load: () => Promise.reject(new Error('blocked')),
-      save: () => Promise.reject(new Error('blocked')),
+      update: () => Promise.reject(new Error('blocked')),
       clear: async () => {},
     })
     await keepOfflineEdit({ path: 'a.md', content: 'one', baseRevision: null })
-    expect(offlineEdit('a.md')?.content).toBe('one')
+    await keepOfflineEdit({ path: 'a.md', content: 'two', baseRevision: 'rev-2' })
+    await refreshOfflineEdits()
+    expect(offlineEdit('a.md')).toMatchObject({ content: 'two', baseRevision: null })
     expect(warn).toHaveBeenCalledTimes(2)
     warn.mockRestore()
   })

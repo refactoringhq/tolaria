@@ -70,9 +70,15 @@ export function moveNoteRevision(move: { from: string; to: string }): void {
   if (copy) copies.set(move.to, copy)
 }
 
-/** The note's edits were saved as `copyPath`; the editor still shows them. */
-export function keepEditsInCopy({ path, copyPath }: NoteCopy): void {
+/**
+ * The note's edits were saved as `copyPath`; the editor still shows them. The copy is read
+ * at once for its revision, so the next saves into it name it and never overwrite a change
+ * made to the copy elsewhere; a copy that cannot be read is written only where nothing is.
+ */
+export async function keepEditsInCopy({ path, copyPath }: NoteCopy, read?: (path: string) => Promise<VaultFile>): Promise<void> {
   copies.set(path, copyPath)
+  const file = await read?.(copyPath).catch(() => null)
+  if (file) rememberNoteRevision({ path: copyPath, revision: file.revision })
 }
 
 export function conflictCopyOf(path: string): string | undefined {

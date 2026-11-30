@@ -28,28 +28,18 @@ export function savesToRemoteVault(): boolean {
 }
 
 /**
- * The revision the note was read at on this page, else as the server (or, offline, the
- * service worker's cache) has it now. A note that cannot be read gets none: the replay then
- * writes it only where nothing is, or as a conflict copy.
+ * The revision the editor opened the note at, or this page last wrote. Without one the save
+ * names no revision, so it is written only where nothing is, else as a conflict copy: a
+ * version the editor never showed is never overwritten.
  */
-async function baseRevisionOf(path: string): Promise<string | null> {
-  return rememberedNoteRevision(path) ?? (await revisionOnDevice(path))
-}
-
-function revisionOnDevice(path: string): Promise<string | null> {
-  return createVaultBackend()
-    .files.read(path)
-    .then(
-      (file) => file.revision || null,
-      () => null,
-    )
+function baseRevisionOf(path: string): string | null {
+  return rememberedNoteRevision(path) ?? null
 }
 
 /** Only a vault-relative path is kept, as the server's file API would accept it online. */
 async function keepOfflineNoteContent({ path, content }: NoteSave): Promise<void> {
   assertVaultPath(path)
-  const baseRevision = offlineEdit(path) ? null : await baseRevisionOf(path)
-  await keepOfflineEdit({ path, content, baseRevision })
+  await keepOfflineEdit({ path, content, baseRevision: baseRevisionOf(path) })
 }
 
 /** Each note's saves run one after another, so an older one never lands after a newer one. */
@@ -65,10 +55,10 @@ function oneAtATime(path: string, save: () => Promise<void>): Promise<void> {
   return run
 }
 
-function afterConflict(path: string, result: Extract<VaultWriteResult, { status: 'conflict' }>): void {
+async function afterConflict(path: string, result: Extract<VaultWriteResult, { status: 'conflict' }>): Promise<void> {
   // Without a copy the server kept nothing (a folder took the path): the save fails, unsaved.
   if (!result.copyPath) throw new RemoteError(409, `"${path}" could not be saved`)
-  keepEditsInCopy({ path, copyPath: result.copyPath })
+  await keepEditsInCopy({ path, copyPath: result.copyPath }, (copy) => createVaultBackend().files.read(copy))
   announceConflictCopy(result.copyPath, 'stale')
   requestVaultEntriesReload()
 }
@@ -77,8 +67,8 @@ function afterConflict(path: string, result: Extract<VaultWriteResult, { status:
 async function writeNow({ path, content }: NoteSave): Promise<VaultWriteResult> {
   const { files } = createVaultBackend()
   const copy = conflictCopyOf(path)
-  if (copy) return files.write(copy, content)
-  return files.write(path, content, { baseRevision: await baseRevisionOf(path) })
+  if (copy) return files.write(copy, content, { baseRevision: baseRevisionOf(copy) })
+  return files.write(path, content, { baseRevision: baseRevisionOf(path) })
 }
 
 async function saveNow(save: NoteSave): Promise<void> {
@@ -91,7 +81,7 @@ async function saveNow(save: NoteSave): Promise<void> {
     if (isPermanentRejection(error)) throw error
     return keepOfflineNoteContent(save)
   }
-  if (result.status === 'conflict') afterConflict(save.path, result)
+  if (result.status === 'conflict') await afterConflict(save.path, result)
 }
 
 /** Saves a note body on a Tolaria remote, outside its live document. */
@@ -109,7 +99,10 @@ export async function keepOfflineNewNote({ path, content }: NoteSave): Promise<v
 export function startWebOfflineEditSync(win: Window): () => void {
   return startOfflineEditSync({
     window: win,
-    files: { write: (path, content, options) => createVaultBackend().files.write(path, content, options) },
+    files: {
+      write: (path, content, options) => createVaultBackend().files.write(path, content, options),
+      read: (path) => createVaultBackend().files.read(path),
+    },
     isLive: (path) => liveNoteDocument(path) !== null,
   })
 }

@@ -110,22 +110,55 @@ describe('saving a note outside its live document on a Tolaria remote, online (T
 
   it('keeps a version saved elsewhere meanwhile, and sends these edits and the next ones to one copy', async () => {
     rememberLoadedNote({ path: 'sheet.md', revision: 'rev-1' })
-    answer = ({ method }) =>
-      method === 'PUT' && calls.length === 1
-        ? new Response(JSON.stringify({ outcome: 'conflict', path: 'sheet (conflict 2026-11-30 0400).md' }), { status: 409 })
-        : written('rev-9')
+    const copy = 'sheet (conflict 2026-11-30 0400).md'
+    answer = ({ method, path }) => {
+      const onCopy = decodeURIComponent(path).endsWith(copy)
+      if (method === 'PUT' && !onCopy) return new Response(JSON.stringify({ outcome: 'conflict', path: copy }), { status: 409 })
+      if (method === 'GET' && onCopy) return new Response('mine', { headers: { etag: '"rev-copy"' } })
+      return written('rev-9')
+    }
 
     await persistContent('sheet.md', 'mine')
     await persistContent('sheet.md', 'mine, typed on')
+    await persistContent('sheet.md', 'mine, typed on and on')
 
-    expect(offlineConflictCopy()).toBe('sheet (conflict 2026-11-30 0400).md')
+    expect(offlineConflictCopy()).toBe(copy)
     expect(offlineConflictCopyKind()).toBe('stale')
     const puts = calls.filter(({ method }) => method === 'PUT')
-    expect(puts.map(({ path }) => decodeURIComponent(path))).toEqual(['/v1/files/sheet.md', '/v1/files/sheet (conflict 2026-11-30 0400).md'])
-    expect(puts[1].body).toBe('mine, typed on')
+    expect(puts.map(({ path }) => decodeURIComponent(path))).toEqual(['/v1/files/sheet.md', `/v1/files/${copy}`, `/v1/files/${copy}`])
+    expect(puts[1]).toMatchObject({ body: 'mine, typed on', headers: expect.objectContaining({ 'if-match': '"rev-copy"' }) })
+    expect(puts[2].headers).toMatchObject({ 'if-match': '"rev-9"' })
 
     rememberLoadedNote({ path: 'sheet.md', revision: 'rev-9' })
     expect(conflictCopyOf('sheet.md')).toBeUndefined()
+  })
+
+  it('never overwrites a change made to its conflict copy elsewhere: that becomes a copy too', async () => {
+    rememberLoadedNote({ path: 'sheet.md', revision: 'rev-1' })
+    const copy = 'sheet (conflict 1).md'
+    const copyOfCopy = 'sheet (conflict 1) (conflict 2).md'
+    answer = ({ method, path }) => {
+      const target = decodeURIComponent(path)
+      if (method === 'GET') return new Response('x', { headers: { etag: '"rev-copy"' } })
+      if (target.endsWith('sheet.md')) return new Response(JSON.stringify({ outcome: 'conflict', path: copy }), { status: 409 })
+      if (target.endsWith(copy)) return new Response(JSON.stringify({ outcome: 'conflict', path: copyOfCopy }), { status: 409 })
+      return written('rev-3')
+    }
+
+    await persistContent('sheet.md', 'mine')
+    await persistContent('sheet.md', 'mine, typed on')
+    await persistContent('sheet.md', 'mine, typed on and on')
+
+    expect(conflictCopyOf('sheet.md')).toBe(copyOfCopy)
+    expect(calls.filter(({ method }) => method === 'PUT').map(({ path }) => decodeURIComponent(path)).at(-1)).toBe(`/v1/files/${copyOfCopy}`)
+  })
+
+  it('names no revision when the editor never opened the note on this page, so it cannot overwrite', async () => {
+    await persistContent('sheet.md', 'typed')
+
+    expect(calls).toEqual([
+      expect.objectContaining({ method: 'PUT', path: '/v1/files/sheet.md', headers: expect.objectContaining({ 'if-none-match': '*' }) }),
+    ])
   })
 
   it('fails the save when the server kept no copy of a conflicting write', async () => {

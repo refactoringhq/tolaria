@@ -2,7 +2,7 @@ import { RemoteError } from '../../../packages/collab-client/src/remoteHttp'
 import type { VaultFileOps } from '../vaultBackend/types'
 import { requestVaultEntriesReload } from '../vaultEntriesStale'
 import { keepEditsInCopy, rememberNoteRevision } from './noteRevisions'
-import { loadOfflineEdits, type OfflineEdit, offlineEdits, rejectOfflineEdit, settleOfflineEdit } from './offlineEdits'
+import { type OfflineEdit, offlineEdits, refreshOfflineEdits, rejectOfflineEdit, settleOfflineEdit } from './offlineEdits'
 
 /**
  * Sends the offline outbox to the server once the network is back (TOL-422). Every edit is a
@@ -24,7 +24,8 @@ export interface OfflineReplayResult {
 }
 
 export interface OfflineReplayOptions {
-  files: Pick<VaultFileOps, 'write'>
+  /** Writes the edits; reads, when given, a conflict copy's revision for the next saves into it. */
+  files: Pick<VaultFileOps, 'write'> & Partial<Pick<VaultFileOps, 'read'>>
   /** The note is open as a live document on this page, which sends its own edits. */
   isLive: (path: string) => boolean
   /** Only these notes' edits; every queued edit when absent. */
@@ -83,7 +84,7 @@ async function replayEdit(edit: OfflineEdit, { files, isLive }: OfflineReplayOpt
   // The note changed on the server: its version keeps the path, the edit is in the copy, and
   // the editor's next saves of the same edits go on into that copy.
   result.conflictCopies.push(write.copyPath)
-  keepEditsInCopy({ path: edit.path, copyPath: write.copyPath })
+  await keepEditsInCopy({ path: edit.path, copyPath: write.copyPath }, files.read)
   await settleOfflineEdit(edit, null)
 }
 
@@ -108,7 +109,8 @@ async function failEdit(edit: OfflineEdit, error: unknown, result: OfflineReplay
 }
 
 async function replayNow(options: OfflineReplayOptions): Promise<OfflineReplayResult> {
-  await loadOfflineEdits()
+  // What every tab of the vault has queued now: another tab may have kept or sent edits.
+  await refreshOfflineEdits()
   const result: OfflineReplayResult = { written: [], conflictCopies: [], rejected: [], complete: true }
   const queued = offlineEdits().filter((edit) => !options.paths || options.paths.includes(edit.path))
   for (const edit of queued) {
@@ -121,13 +123,22 @@ async function replayNow(options: OfflineReplayOptions): Promise<OfflineReplayRe
 
 let replaying: Promise<unknown> = Promise.resolve()
 
+const OUTBOX_LOCK = 'tolaria-offline-outbox'
+
+/** One tab of the browser sends at a time, so two tabs never send the same edit. */
+function acrossTabs<T>(run: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
+  return locks ? locks.request(OUTBOX_LOCK, run) : run()
+}
+
 /**
  * Sends every queued edit in order. One the network fails for stays queued for the next replay.
- * Replays run one at a time, so an edit is never sent twice on the same base (the second
- * would come back as a conflict copy of the first).
+ * Replays run one at a time, in this tab and across the browser's tabs, each on the outbox
+ * as stored right then, so an edit is never sent twice on the same base (the second would
+ * come back as a conflict copy of the first).
  */
 export function replayOfflineEdits(options: OfflineReplayOptions): Promise<OfflineReplayResult> {
-  const run = replaying.then(() => replayNow(options))
+  const run = replaying.then(() => acrossTabs(() => replayNow(options)))
   replaying = run.catch(() => undefined)
   return run
 }
