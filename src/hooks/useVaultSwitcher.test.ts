@@ -37,8 +37,7 @@ vi.mock('../utils/vault-dialog', async (importOriginal) => {
   }
 })
 
-import { NativeFolderPickerBlockedError } from '../utils/vault-dialog'
-import { pickFolder } from '../utils/vault-dialog'
+import { NativeFolderPickerBlockedError, pickFolder } from '../utils/vault-dialog'
 
 type MockInvokeOverrides = {
   checkVaultExists?: boolean | ((args: { path?: string }) => boolean)
@@ -574,6 +573,17 @@ describe('useVaultSwitcher', () => {
       })
 
       expect(onToast).toHaveBeenCalledWith('Vault "Docs" removed from list')
+    })
+
+    it.each(['', '///', '\\\\'])('uses the workspace fallback for malformed removed path %j', async (path) => {
+      const { result } = renderHook(() => useVaultSwitcher({ onSwitch, onToast }))
+      await waitFor(() => { expect(result.current.loaded).toBe(true) })
+
+      act(() => {
+        result.current.removeVault(path)
+      })
+
+      expect(onToast).toHaveBeenCalledWith('Vault "Workspace" removed from list')
     })
 
     it('persists hidden_defaults when removing a default vault', async () => {
