@@ -80,26 +80,97 @@ function withExpandedActionMeasurement<T>(
   }
 }
 
+// Only breadcrumb DOM or size changes can move the overflow point. Re-measuring on
+// every render forced a full layout of large notes on each edit (TOL-474).
+const BREADCRUMB_MUTATIONS: MutationObserverInit = {
+  attributeFilter: ['class', 'hidden', 'style'],
+  characterData: true,
+  childList: true,
+  subtree: true,
+}
+
+interface BreadcrumbElements {
+  bar: HTMLDivElement
+  title: HTMLDivElement
+  actions: HTMLDivElement
+}
+
+interface BreadcrumbObservers {
+  disconnect: () => void
+  discardPending: () => void
+}
+
+function readBreadcrumbElements(
+  titleRef: React.RefObject<HTMLDivElement | null>,
+  actionsRef: React.RefObject<HTMLDivElement | null>,
+): BreadcrumbElements | null {
+  const title = titleRef.current
+  const actions = actionsRef.current
+  const bar = title?.closest('.breadcrumb-bar')
+  if (!title || !actions || !(bar instanceof HTMLDivElement)) return null
+  return { bar, title, actions }
+}
+
+function observeBreadcrumbResizes(elements: BreadcrumbElements, onChange: () => void): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => {}
+  const observer = new ResizeObserver(onChange)
+  for (const element of Object.values(elements)) observer.observe(element)
+  return () => observer.disconnect()
+}
+
+function observeBreadcrumbChanges(elements: BreadcrumbElements, onChange: () => void): BreadcrumbObservers {
+  const disconnectResizes = observeBreadcrumbResizes(elements, onChange)
+  if (typeof MutationObserver === 'undefined') {
+    return { disconnect: disconnectResizes, discardPending: () => {} }
+  }
+
+  const mutationObserver = new MutationObserver(onChange)
+  mutationObserver.observe(elements.title, BREADCRUMB_MUTATIONS)
+  mutationObserver.observe(elements.actions, BREADCRUMB_MUTATIONS)
+  return {
+    disconnect: () => {
+      disconnectResizes()
+      mutationObserver.disconnect()
+    },
+    // The measurement clone and attribute probe are our own mutations.
+    discardPending: () => {
+      mutationObserver.takeRecords()
+    },
+  }
+}
+
+function measureBreadcrumbCollapse(
+  { title, actions }: BreadcrumbElements,
+  collapsed: boolean,
+  expandedActionsWidthRef: React.MutableRefObject<number>,
+): boolean {
+  return withExpandedActionMeasurement(actions, collapsed, () => {
+    const expandedActionsWidth = actions.scrollWidth || expandedActionsWidthRef.current
+    expandedActionsWidthRef.current = expandedActionsWidth
+    return shouldCollapseBreadcrumbOverflow(title, actions, expandedActionsWidth)
+  })
+}
+
 export function useBreadcrumbOverflow(
   titleRef: React.RefObject<HTMLDivElement | null>,
   actionsRef: React.RefObject<HTMLDivElement | null>,
 ) {
   const [collapsed, setCollapsed] = useState(false)
+  const collapsedRef = useRef(collapsed)
   const expandedActionsWidthRef = useRef(0)
 
   useLayoutEffect(() => {
-    const title = titleRef.current
-    const actions = actionsRef.current
-    const bar = title?.closest('.breadcrumb-bar')
-    if (!title || !actions || !(bar instanceof HTMLDivElement)) return undefined
+    collapsedRef.current = collapsed
+  }, [collapsed])
+
+  useLayoutEffect(() => {
+    const elements = readBreadcrumbElements(titleRef, actionsRef)
+    if (!elements) return undefined
 
     let frame = 0
     const measure = () => {
-      const nextCollapsed = withExpandedActionMeasurement(actions, collapsed, () => {
-        const expandedActionsWidth = actions.scrollWidth || expandedActionsWidthRef.current
-        expandedActionsWidthRef.current = expandedActionsWidth
-        return shouldCollapseBreadcrumbOverflow(title, actions, expandedActionsWidth)
-      })
+      const nextCollapsed = measureBreadcrumbCollapse(elements, collapsedRef.current, expandedActionsWidthRef)
+      observers.discardPending()
       setCollapsed((current) => current === nextCollapsed ? current : nextCollapsed)
     }
     const scheduleMeasure = () => {
@@ -107,21 +178,14 @@ export function useBreadcrumbOverflow(
       frame = requestAnimationFrame(measure)
     }
 
+    const observers = observeBreadcrumbChanges(elements, scheduleMeasure)
     scheduleMeasure()
-    if (typeof ResizeObserver === 'undefined') {
-      return () => cancelAnimationFrame(frame)
-    }
-
-    const resizeObserver = new ResizeObserver(scheduleMeasure)
-    resizeObserver.observe(bar)
-    resizeObserver.observe(title)
-    resizeObserver.observe(actions)
 
     return () => {
       cancelAnimationFrame(frame)
-      resizeObserver.disconnect()
+      observers.disconnect()
     }
-  })
+  }, [titleRef, actionsRef])
 
   return collapsed
 }
