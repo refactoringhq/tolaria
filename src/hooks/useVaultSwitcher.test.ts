@@ -45,33 +45,49 @@ type MockInvokeOverrides = {
   createGettingStartedVault?: (args: { targetPath: string }) => Promise<unknown> | unknown
 }
 
+function handleVaultListCommand(cmd: string, args?: Record<string, unknown>): Promise<unknown> | undefined {
+  if (cmd === 'load_vault_list') return Promise.resolve({ ...mockVaultListStore })
+  if (cmd !== 'save_vault_list') return undefined
+  mockVaultListStore = { ...(args as { list: PersistedVaultList }).list }
+  return Promise.resolve(null)
+}
+
+function handleVaultStateCommand(
+  cmd: string,
+  args: Record<string, unknown> | undefined,
+  overrides: MockInvokeOverrides,
+): Promise<unknown> | undefined {
+  if (cmd === 'get_default_vault_path') return Promise.resolve(mockDefaultVaultPath)
+  if (cmd === 'sync_mcp_bridge_vault') return Promise.resolve(args?.vaultPath ? 'started' : 'stopped')
+  if (cmd === 'check_vault_exists') {
+    const checkVaultExists = overrides.checkVaultExists
+    return Promise.resolve(typeof checkVaultExists === 'function'
+      ? checkVaultExists(args as { path?: string })
+      : checkVaultExists ?? true)
+  }
+  return undefined
+}
+
+function handleVaultCreationCommand(
+  cmd: string,
+  args: Record<string, unknown> | undefined,
+  overrides: MockInvokeOverrides,
+): Promise<unknown> | undefined {
+  if (cmd === 'create_empty_vault' && overrides.createEmptyVault) return Promise.resolve().then(() => overrides.createEmptyVault?.(args as { targetPath: string }))
+  if (cmd === 'create_getting_started_vault' && overrides.createGettingStartedVault) return Promise.resolve().then(() => overrides.createGettingStartedVault?.(args as { targetPath: string }))
+  return undefined
+}
+
 describe('useVaultSwitcher', () => {
   const onSwitch = vi.fn()
   const onToast = vi.fn()
 
   const setMockInvokeBehavior = (overrides: MockInvokeOverrides = {}) => {
-    mockInvokeFn.mockImplementation((cmd: string, args?: Record<string, unknown>): Promise<unknown> => {
-      if (cmd === 'load_vault_list') return Promise.resolve({ ...mockVaultListStore })
-      if (cmd === 'save_vault_list') {
-        mockVaultListStore = { ...(args as { list: PersistedVaultList }).list }
-        return Promise.resolve(null)
-      }
-      if (cmd === 'get_default_vault_path') return Promise.resolve(mockDefaultVaultPath)
-      if (cmd === 'sync_mcp_bridge_vault') return Promise.resolve(args?.vaultPath ? 'started' : 'stopped')
-      if (cmd === 'check_vault_exists') {
-        const checkVaultExists = overrides.checkVaultExists
-        return Promise.resolve(typeof checkVaultExists === 'function'
-          ? checkVaultExists(args as { path?: string })
-          : checkVaultExists ?? true)
-      }
-      if (cmd === 'create_empty_vault' && overrides.createEmptyVault) {
-        return Promise.resolve().then(() => overrides.createEmptyVault?.(args as { targetPath: string }))
-      }
-      if (cmd === 'create_getting_started_vault' && overrides.createGettingStartedVault) {
-        return Promise.resolve().then(() => overrides.createGettingStartedVault?.(args as { targetPath: string }))
-      }
-      return Promise.resolve(null)
-    })
+    mockInvokeFn.mockImplementation((cmd, args) =>
+      handleVaultListCommand(cmd, args)
+      ?? handleVaultStateCommand(cmd, args, overrides)
+      ?? handleVaultCreationCommand(cmd, args, overrides)
+      ?? Promise.resolve(null))
   }
 
   const renderLoadedVaultSwitcher = async () => {
@@ -558,9 +574,12 @@ describe('useVaultSwitcher', () => {
       expect(result.current.vaultPath).toBe(DEFAULT_VAULTS[0].path)
     })
 
-    it('shows toast when vault is removed', async () => {
+    it.each([
+      ['/docs/vault', 'Docs', 'Docs'],
+      ['C:\\Users\\me\\Documents\\My Vault', 'C:\\Users\\me\\Documents\\My Vault', 'My Vault'],
+    ])('shows the folder name in the removal toast', async (path, label, expectedLabel) => {
       mockVaultListStore = {
-        vaults: [{ label: 'Docs', path: '/docs/vault' }],
+        vaults: [{ label, path }],
         active_vault: null,
         hidden_defaults: [],
       }
@@ -569,10 +588,10 @@ describe('useVaultSwitcher', () => {
       await waitFor(() => { expect(result.current.loaded).toBe(true) })
 
       act(() => {
-        result.current.removeVault('/docs/vault')
+        result.current.removeVault(path)
       })
 
-      expect(onToast).toHaveBeenCalledWith('Vault "Docs" removed from list')
+      expect(onToast).toHaveBeenCalledWith(`Vault "${expectedLabel}" removed from list`)
     })
 
     it.each(['', '///', '\\\\'])('uses the workspace fallback for malformed removed path %j', async (path) => {

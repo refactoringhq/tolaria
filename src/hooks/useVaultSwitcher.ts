@@ -828,8 +828,7 @@ function getRemovedVaultLabel({
   extraVaults: VaultOption[]
 }): string {
   const removedVault = [...defaultVaults, ...extraVaults].find((vault) => vault.path === path)
-  // Keep the removal toast's established fallback for stale or malformed paths.
-  return removedVault?.label ?? labelFromWorkspacePath(path, 'Workspace')
+  return labelFromWorkspacePath(removedVault?.label ?? path, 'Workspace')
 }
 
 function useSwitchVaultAction(
