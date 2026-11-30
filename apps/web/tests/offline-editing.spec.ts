@@ -360,7 +360,7 @@ test("an offline edit the server refuses for good is offered to copy, and the no
 	await expect(notice).toContainText(`refused your offline changes to ${note.id}.md`);
 	await page.screenshot({ path: testInfo.outputPath("rejected-offline-edit.png") });
 	await expect.poll(() => queuedEdits(page), { timeout: 10_000 }).toEqual([
-		expect.objectContaining({ path: note.path, rejected: true }),
+		expect.objectContaining({ path: note.path, rejectedId: expect.any(String) }),
 	]);
 	expect(await serverContent(request, note.path)).not.toContain(note.typed.trim());
 

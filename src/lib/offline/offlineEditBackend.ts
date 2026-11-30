@@ -2,7 +2,7 @@ import { mapProtocolEntryToApp } from '../../../packages/collab-client/src/remot
 import type { VaultEntry } from '../../types'
 import { liveNoteDocument } from '../liveNoteDocuments'
 import type { VaultBackend, VaultCollabBindings, VaultFile, VaultFileOps } from '../vaultBackend/types'
-import { rememberNoteRevision } from './noteRevisions'
+import { moveNoteRevision, rememberNoteRevision } from './noteRevisions'
 import { replayOfflineEdits } from './offlineEditReplay'
 import { loadOfflineEdits, type OfflineEdit, offlineEdit, offlineEdits } from './offlineEdits'
 
@@ -61,10 +61,18 @@ async function readAsTyped(files: VaultFileOps, path: string): Promise<VaultFile
   return edit ? { path, content: edit.content, revision: edit.baseRevision ?? '' } : files.read(path)
 }
 
+/** Notes inside the folder whose edits still wait to be sent. */
+function waitingIn(folderPath: string): string[] {
+  const prefix = `${folderPath.replace(/\/+$/u, '')}/`
+  return offlineEdits()
+    .map((edit) => edit.path)
+    .filter((path) => path.startsWith(prefix))
+}
+
 function recordingWrites(files: VaultFileOps): VaultFileOps['write'] {
   return async (path, content, options) => {
     const result = await files.write(path, content, options)
-    if (result.status === 'written') rememberNoteRevision(path, result.revision)
+    if (result.status === 'written') rememberNoteRevision({ path, revision: result.revision })
     return result
   }
 }
@@ -79,11 +87,21 @@ export function withOfflineEdits<TBindings extends VaultCollabBindings>(backend:
       read: (path) => readAsTyped(files, path),
       rename: async (request) => {
         await sendWaitingEdits(write, [request.path])
-        return files.rename(request)
+        const renamed = await files.rename(request)
+        moveNoteRevision({ from: request.path, to: renamed.newPath })
+        return renamed
       },
       delete: async (paths) => {
         await sendWaitingEdits(write, paths)
         return files.delete(paths)
+      },
+      renameFolder: async (request) => {
+        await sendWaitingEdits(write, waitingIn(request.folderPath))
+        return files.renameFolder(request)
+      },
+      deleteFolder: async (folderPath) => {
+        await sendWaitingEdits(write, waitingIn(folderPath))
+        return files.deleteFolder(folderPath)
       },
       list: async () => withOfflineCreates(await files.list()),
       reload: async () => withOfflineCreates(await files.reload()),

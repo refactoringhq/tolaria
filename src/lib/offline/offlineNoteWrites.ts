@@ -68,7 +68,7 @@ function oneAtATime(path: string, save: () => Promise<void>): Promise<void> {
 function afterConflict(path: string, result: Extract<VaultWriteResult, { status: 'conflict' }>): void {
   // Without a copy the server kept nothing (a folder took the path): the save fails, unsaved.
   if (!result.copyPath) throw new RemoteError(409, `"${path}" could not be saved`)
-  keepEditsInCopy(path, result.copyPath)
+  keepEditsInCopy({ path, copyPath: result.copyPath })
   announceConflictCopy(result.copyPath, 'stale')
   requestVaultEntriesReload()
 }

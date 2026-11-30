@@ -70,7 +70,7 @@ async function replayEdit(edit: OfflineEdit, { files, isLive }: OfflineReplayOpt
   const write = await files.write(edit.path, edit.content, { baseRevision: edit.baseRevision })
   if (write.status === 'written') {
     result.written.push(edit.path)
-    rememberNoteRevision(edit.path, write.revision)
+    rememberNoteRevision({ path: edit.path, revision: write.revision })
     await settleOfflineEdit(edit, write.revision)
     return
   }
@@ -83,7 +83,7 @@ async function replayEdit(edit: OfflineEdit, { files, isLive }: OfflineReplayOpt
   // The note changed on the server: its version keeps the path, the edit is in the copy, and
   // the editor's next saves of the same edits go on into that copy.
   result.conflictCopies.push(write.copyPath)
-  keepEditsInCopy(edit.path, write.copyPath)
+  keepEditsInCopy({ path: edit.path, copyPath: write.copyPath })
   await settleOfflineEdit(edit, null)
 }
 

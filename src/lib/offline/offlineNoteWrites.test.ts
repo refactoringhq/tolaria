@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearNoteContentCache, loadContentForOpen } from '../../hooks/noteContentCache'
+import { clearNoteContentCache, loadContentForOpen, prefetchNoteContent } from '../../hooks/noteContentCache'
 import { persistContent } from '../../hooks/useSaveNote'
 import type { VaultEntry } from '../../types'
 import { createVaultBackend } from '../vaultBackend'
@@ -75,7 +75,7 @@ afterEach(() => {
 
 describe('saving a note outside its live document on a Tolaria remote, online (TOL-422)', () => {
   it('writes it to the server at once, on the revision the editor loaded, never the browser mock', async () => {
-    rememberLoadedNote('sheet.md', 'rev-1')
+    rememberLoadedNote({ path: 'sheet.md', revision: 'rev-1' })
 
     await persistContent('sheet.md', 'typed online')
 
@@ -92,6 +92,9 @@ describe('saving a note outside its live document on a Tolaria remote, online (T
     await loadContentForOpen({ entry: { path: 'sheet.md' } as VaultEntry, forceReload: true, cachedEntry: null })
     answer = ({ method }) => (method === 'GET' ? new Response('# Sheet, changed', { headers: { etag: '"rev-later"' } }) : written('rev-2'))
     await createVaultBackend().files.read('sheet.md')
+    clearNoteContentCache()
+    prefetchNoteContent({ path: 'sheet.md' } as VaultEntry)
+    await vi.waitFor(() => expect(calls.filter(({ method }) => method === 'GET')).toHaveLength(3))
 
     await persistContent('sheet.md', 'typed')
 
@@ -99,14 +102,14 @@ describe('saving a note outside its live document on a Tolaria remote, online (T
   })
 
   it('names the revision it wrote on the next save', async () => {
-    rememberLoadedNote('sheet.md', 'rev-1')
+    rememberLoadedNote({ path: 'sheet.md', revision: 'rev-1' })
     await persistContent('sheet.md', 'one')
     await persistContent('sheet.md', 'two')
     expect(calls[1].headers).toMatchObject({ 'if-match': '"rev-2"' })
   })
 
   it('keeps a version saved elsewhere meanwhile, and sends these edits and the next ones to one copy', async () => {
-    rememberLoadedNote('sheet.md', 'rev-1')
+    rememberLoadedNote({ path: 'sheet.md', revision: 'rev-1' })
     answer = ({ method }) =>
       method === 'PUT' && calls.length === 1
         ? new Response(JSON.stringify({ outcome: 'conflict', path: 'sheet (conflict 2026-11-30 0400).md' }), { status: 409 })
@@ -121,12 +124,12 @@ describe('saving a note outside its live document on a Tolaria remote, online (T
     expect(puts.map(({ path }) => decodeURIComponent(path))).toEqual(['/v1/files/sheet.md', '/v1/files/sheet (conflict 2026-11-30 0400).md'])
     expect(puts[1].body).toBe('mine, typed on')
 
-    rememberLoadedNote('sheet.md', 'rev-9')
+    rememberLoadedNote({ path: 'sheet.md', revision: 'rev-9' })
     expect(conflictCopyOf('sheet.md')).toBeUndefined()
   })
 
   it('fails the save when the server kept no copy of a conflicting write', async () => {
-    rememberLoadedNote('sheet.md', 'rev-1')
+    rememberLoadedNote({ path: 'sheet.md', revision: 'rev-1' })
     answer = ({ method }) => (method === 'PUT' ? new Response('{}', { status: 409 }) : new Response('', { status: 404 }))
 
     await expect(persistContent('sheet.md', 'mine')).rejects.toThrow('could not be saved')
@@ -134,7 +137,7 @@ describe('saving a note outside its live document on a Tolaria remote, online (T
   })
 
   it('fails the save the server refuses for good, so the note stays unsaved', async () => {
-    rememberLoadedNote('sheet.md', 'rev-1')
+    rememberLoadedNote({ path: 'sheet.md', revision: 'rev-1' })
     answer = () => new Response('{}', { status: 403 })
 
     await expect(persistContent('sheet.md', 'mine')).rejects.toThrow('403')
@@ -143,7 +146,7 @@ describe('saving a note outside its live document on a Tolaria remote, online (T
 
   it('keeps the save on this device when the server cannot be reached', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    rememberLoadedNote('sheet.md', 'rev-1')
+    rememberLoadedNote({ path: 'sheet.md', revision: 'rev-1' })
     answer = () => {
       throw new TypeError('Failed to fetch')
     }
@@ -154,7 +157,7 @@ describe('saving a note outside its live document on a Tolaria remote, online (T
   })
 
   it('lands overlapping saves of a note in the order they were made', async () => {
-    rememberLoadedNote('sheet.md', 'rev-1')
+    rememberLoadedNote({ path: 'sheet.md', revision: 'rev-1' })
     let release: () => void = () => {}
     const firstHeld = new Promise<void>((resolve) => {
       release = resolve
@@ -206,5 +209,28 @@ describe('a note whose edit still waits to be sent (TOL-422)', () => {
 
     expect(sent()).toEqual(['PUT /v1/files/sheet.md', 'GET /v1/files/sheet.md', 'DELETE /v1/files/sheet.md'])
     expect(offlineEdit('sheet.md')).toBeUndefined()
+  })
+
+  it('is sent before its folder is deleted', async () => {
+    await keepOfflineEdit({ path: 'plans/sheet.md', content: 'waiting', baseRevision: 'rev-1' })
+    await keepOfflineEdit({ path: 'plansx/other.md', content: 'not inside', baseRevision: 'rev-1' })
+    answer = ({ method }) => (method === 'PUT' ? written('rev-2') : new Response('{"path":"plans"}'))
+
+    await createVaultBackend().files.deleteFolder('plans').catch(() => undefined)
+
+    expect(sent()[0]).toBe('PUT /v1/files/plans/sheet.md')
+    expect(sent()).not.toContain('PUT /v1/files/plansx/other.md')
+  })
+})
+
+describe('a renamed note (TOL-422)', () => {
+  it('keeps the revision the editor loaded, so its next save still names it', async () => {
+    rememberLoadedNote({ path: 'untitled.md', revision: 'rev-1' })
+    answer = ({ method }) => (method === 'POST' ? new Response(JSON.stringify({ from: 'untitled.md', path: 'plan.md' })) : written('rev-2'))
+
+    await createVaultBackend().files.rename({ path: 'untitled.md', newTitle: 'Plan' })
+    await persistContent('plan.md', 'typed after the rename')
+
+    expect(calls.at(-1)).toMatchObject({ method: 'PUT', path: '/v1/files/plan.md', headers: expect.objectContaining({ 'if-match': '"rev-1"' }) })
   })
 })

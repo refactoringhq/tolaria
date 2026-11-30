@@ -6,7 +6,7 @@ import { markNoteOpenTrace } from '../utils/noteOpenPerformance'
 import { errorMessage, isActiveVaultUnavailableError } from '../utils/vaultErrors'
 import { getNoteWindowParams, isNoteWindow } from '../utils/windowMode'
 import { createVaultBackend, hasRemoteVault } from '../lib/vaultBackend'
-import { rememberLoadedNote } from '../lib/offline/noteRevisions'
+import { noteFetched, noteOpened } from '../lib/offline/noteRevisions'
 
 type NotePath = VaultEntry['path']
 
@@ -187,8 +187,8 @@ function getNoteContentCommandPayload(path: string, vaultPath?: string): { path:
 function runGetNoteContentCommand(path: string, vaultPath?: string): Promise<string> {
   const { vaultPath: scopedVaultPath } = getNoteContentCommandPayload(path, vaultPath)
   return createVaultBackend(scopedVaultPath).files.read(path).then((file) => {
-    // The version the editor shows from now on: its saves on a remote name it (TOL-422).
-    if (hasRemoteVault()) rememberLoadedNote(path, file.revision)
+    // On a remote, the revision this content was read at: its saves name it once opened (TOL-422).
+    if (hasRemoteVault()) noteFetched({ path, revision: file.revision, content: file.content })
     return file.content
   })
 }
@@ -471,6 +471,16 @@ async function loadCachedContentIfFresh(entry: VaultEntry, cachedEntry: NoteCont
 }
 
 export async function loadContentForOpen(options: {
+  entry: VaultEntry
+  forceReload: boolean
+  cachedEntry: NoteContentCacheEntry | null
+}): Promise<string> {
+  const content = await loadOpenedContent(options)
+  if (hasRemoteVault()) noteOpened({ path: options.entry.path, content })
+  return content
+}
+
+async function loadOpenedContent(options: {
   entry: VaultEntry
   forceReload: boolean
   cachedEntry: NoteContentCacheEntry | null
