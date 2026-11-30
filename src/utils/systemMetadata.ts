@@ -81,7 +81,11 @@ export function canonicalFrontmatterKey(key: string): string {
 /** Canonicalizes only aliases the mobile writer has historically recognized. */
 export function canonicalMobileFrontmatterWriteKey(key: string): string {
   const normalized = normalizePropertyKey(key)
-  return MOBILE_FRONTMATTER_CANONICAL_BY_ALIAS.get(normalized) ?? key
+  return MOBILE_FRONTMATTER_CANONICAL_BY_ALIAS.get(normalized) ?? normalized
+}
+
+export function isMobileFrontmatterWriteAlias(key: string): boolean {
+  return MOBILE_FRONTMATTER_CANONICAL_BY_ALIAS.has(normalizePropertyKey(key))
 }
 
 export function frontmatterKeysMatch(left: string, right: string): boolean {

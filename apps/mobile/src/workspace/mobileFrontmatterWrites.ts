@@ -4,6 +4,7 @@ import type {
 } from './localVaultFrontmatter'
 import {
   canonicalMobileFrontmatterWriteKey,
+  isMobileFrontmatterWriteAlias,
 } from '../../../../src/utils/systemMetadata'
 import {
   parseLocalVaultDocument,
@@ -21,10 +22,11 @@ export const writeMobileFrontmatterValue = (
   value: LocalVaultFrontmatterValue | undefined,
 ): LocalVaultFrontmatter => {
   const canonicalKey = canonicalMobileFrontmatterWriteKey(key)
+  const isAlias = isMobileFrontmatterWriteAlias(key)
   const keepExistingKey = keepsExistingKey.has(canonicalKey)
   const writeKey = keepExistingKey
     ? Object.keys(frontmatter).find((existingKey) => canonicalMobileFrontmatterWriteKey(existingKey) === canonicalKey) ?? canonicalKey
-    : canonicalKey
+    : isAlias ? canonicalKey : key
   const frontmatterWithoutAliases = deleteFrontmatterAliases(frontmatter, canonicalKey, writeKey)
 
   const nextFrontmatter = { ...frontmatterWithoutAliases }
