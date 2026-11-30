@@ -11,6 +11,7 @@ import type {
 import { PinnedCard } from "./PinnedCard";
 import { RelationshipGroupSection } from "./RelationshipGroupSection";
 import { EmptyMessage } from "./TrashWarningBanner";
+import { VirtualListRecoveryBoundary } from "./VirtualListRecoveryBoundary";
 
 function resolveEmptyText({
 	isChangesView,
@@ -172,16 +173,18 @@ export function ListView(props: ListViewProps) {
 
 	return (
 		<ListItemRendererContext.Provider value={renderItem}>
-			<Virtuoso
-				ref={virtuosoRef}
-				style={{ height: "100%" }}
-				data={searched}
-				overscan={200}
-				components={
-					hasBottomOverlay ? BOTTOM_OVERLAY_COMPONENTS : NO_EXTRA_COMPONENTS
-				}
-				itemContent={renderVirtualItem}
-			/>
+			<VirtualListRecoveryBoundary>
+				<Virtuoso
+					ref={virtuosoRef}
+					style={{ height: "100%" }}
+					data={searched}
+					overscan={200}
+					components={
+						hasBottomOverlay ? BOTTOM_OVERLAY_COMPONENTS : NO_EXTRA_COMPONENTS
+					}
+					itemContent={renderVirtualItem}
+				/>
+			</VirtualListRecoveryBoundary>
 		</ListItemRendererContext.Provider>
 	);
 }
