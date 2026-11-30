@@ -100,6 +100,7 @@ async function streamWithSelectedTarget({
       vaultPath: context.vaultPath,
       vaultPaths: context.vaultPaths,
       callbacks,
+      signal,
     })
     return
   }
@@ -123,25 +124,51 @@ function stoppedResponseText(response: string, locale: AgentExecutionContext['lo
   return partial ? `${partial}\n\n${stopped}` : stopped
 }
 
+/** Why a prompt is not sent, answered in the chat; false when it can be sent. */
+function blockedPrompt(runtime: AiAgentSessionRuntime, context: AgentExecutionContext, prompt: PendingUserPrompt): boolean {
+  if (shouldIgnorePrompt(runtime.statusRef.current, prompt)) return true
+  if (!context.vaultPath) {
+    blockMissingVault(runtime, context, prompt)
+    return true
+  }
+  if (!context.ready) {
+    blockUnavailableAgent(runtime, context, prompt)
+    return true
+  }
+  return false
+}
+
+/** A fresh abort state and stream buffers for the turn about to start. */
+function startTurn(runtime: AiAgentSessionRuntime): AiAgentAbortState {
+  const abortState: AiAgentAbortState = { aborted: false, controller: new AbortController() }
+  runtime.abortRef.current = abortState
+  runtime.responseAccRef.current = ''
+  runtime.toolInputMapRef.current = new Map()
+  return abortState
+}
+
+function turnCallbacks(runtime: AiAgentSessionRuntime, context: AgentExecutionContext, messageId: string, abortState: AiAgentAbortState) {
+  return createStreamCallbacks({
+    agent: context.agent,
+    locale: context.locale,
+    messageId,
+    vaultPath: context.vaultPath,
+    setMessages: runtime.setMessages,
+    setStatus: runtime.setStatus,
+    abortRef: { current: abortState },
+    responseAccRef: runtime.responseAccRef,
+    toolInputMapRef: runtime.toolInputMapRef,
+    fileCallbacksRef: runtime.fileCallbacksRef,
+  })
+}
+
 export async function sendAgentMessage({
   runtime,
   context,
   prompt,
 }: SendAgentMessageOptions): Promise<void> {
-  const currentStatus = runtime.statusRef.current
   const normalizedPrompt = normalizePrompt(prompt)
-
-  if (shouldIgnorePrompt(currentStatus, normalizedPrompt)) return
-
-  if (!context.vaultPath) {
-    blockMissingVault(runtime, context, normalizedPrompt)
-    return
-  }
-
-  if (!context.ready) {
-    blockUnavailableAgent(runtime, context, normalizedPrompt)
-    return
-  }
+  if (blockedPrompt(runtime, context, normalizedPrompt)) return
 
   trackAiAgentMessageSent({
     agent: context.agent,
@@ -151,15 +178,7 @@ export async function sendAgentMessage({
     historyMessageCount: completedMessageCount(runtime.messagesRef.current),
   })
 
-  const controller = new AbortController()
-  const abortState: AiAgentAbortState = {
-    aborted: false,
-    controller,
-  }
-  runtime.abortRef.current = abortState
-  runtime.responseAccRef.current = ''
-  runtime.toolInputMapRef.current = new Map()
-
+  const abortState = startTurn(runtime)
   const messageId = appendStreamingMessage(runtime.setMessages, normalizedPrompt)
   runtime.setStatus('thinking')
   const promptForAgent = {
@@ -173,25 +192,12 @@ export async function sendAgentMessage({
     promptForAgent,
   )
 
-  const callbacks = createStreamCallbacks({
-    agent: context.agent,
-    locale: context.locale,
-    messageId,
-    vaultPath: context.vaultPath,
-    setMessages: runtime.setMessages,
-    setStatus: runtime.setStatus,
-    abortRef: { current: abortState },
-    responseAccRef: runtime.responseAccRef,
-    toolInputMapRef: runtime.toolInputMapRef,
-    fileCallbacksRef: runtime.fileCallbacksRef,
-  })
-
   await streamWithSelectedTarget({
     context,
     formattedMessage,
     systemPrompt,
-    callbacks,
-    signal: controller.signal,
+    callbacks: turnCallbacks(runtime, context, messageId, abortState),
+    signal: abortState.controller?.signal,
   })
 }
 
