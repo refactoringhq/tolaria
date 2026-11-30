@@ -1,15 +1,13 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const VIEWS_DIR: &str = "views";
-
 pub(super) fn is_view_definition_file(path: &Path) -> bool {
     path.extension().and_then(|ext| ext.to_str()) == Some("yml")
 }
 
 /// True when `relative_path` (from the vault root) is a saved view in `views/`.
 pub fn is_view_settings_file(relative_path: &Path) -> bool {
-    relative_path.parent() == Some(Path::new(VIEWS_DIR)) && is_view_definition_file(relative_path)
+    relative_path.parent() == Some(Path::new("views")) && is_view_definition_file(relative_path)
 }
 
 pub(super) fn migrate_views(vault_path: &Path) {
@@ -39,7 +37,7 @@ fn legacy_views_dir(vault_path: &Path) -> PathBuf {
 }
 
 fn current_views_dir(vault_path: &Path) -> PathBuf {
-    vault_path.join(VIEWS_DIR)
+    vault_path.join("views")
 }
 
 fn legacy_view_files(old_dir: &Path) -> Option<Vec<fs::DirEntry>> {
