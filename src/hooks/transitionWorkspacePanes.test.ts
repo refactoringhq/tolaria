@@ -63,6 +63,20 @@ describe("workspace pane motion", () => {
 			.toBeUndefined();
 	});
 
+	it("never starts a view transition in the Linux app, where WebKitGTK crashes on it", () => {
+		const { start } = captureTransition();
+		vi.stubGlobal("navigator", {
+			userAgent:
+				"Mozilla/5.0 (X11; Ubuntu; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15",
+		});
+		const update = vi.fn();
+
+		transitionWorkspacePanes("properties", update);
+
+		expect(start).not.toHaveBeenCalled();
+		expect(update).toHaveBeenCalledOnce();
+	});
+
 	it("applies changes immediately when the webview lacks transition support", () => {
 		const update = vi.fn();
 		transitionWorkspacePanes("ai", update);
