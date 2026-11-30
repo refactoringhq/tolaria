@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { RemoteError } from '../../../packages/collab-client/src/remoteHttp'
 import type { VaultWriteOptions, VaultWriteResult } from '../vaultBackend/types'
 import { VAULT_ENTRIES_STALE_EVENT } from '../vaultEntriesStale'
-import { offlineConflictCopy, replayOfflineEdits, subscribeOfflineConflictCopies } from './offlineEditReplay'
-import { keepOfflineEdit, offlineEdit, offlineEdits, resetOfflineEditsForTests } from './offlineEdits'
+import { isPermanentRejection, offlineConflictCopy, replayOfflineEdits, subscribeOfflineConflictCopies } from './offlineEditReplay'
+import { rememberedNoteRevision } from './noteRevisions'
+import { keepOfflineEdit, offlineEdit, offlineEdits, rejectedOfflineEdits, resetOfflineEditsForTests } from './offlineEdits'
 import { memoryOfflineEditStorage } from './offlineEditStorage.testUtils'
 
 type Write = (path: string, content: string, options?: VaultWriteOptions) => Promise<VaultWriteResult>
@@ -28,7 +30,8 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
       ['a.md', 'edited', { baseRevision: 'rev-1' }],
       ['new.md', '# New', { baseRevision: null }],
     ])
-    expect(result).toEqual({ written: ['a.md', 'new.md'], conflictCopies: [], complete: true })
+    expect(result).toEqual({ written: ['a.md', 'new.md'], conflictCopies: [], rejected: [], complete: true })
+    expect(rememberedNoteRevision('a.md')).toBe('rev-2')
     expect(offlineEdits()).toEqual([])
     expect(stale).toHaveBeenCalledTimes(1)
   })
@@ -63,7 +66,7 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
 
     const result = await replayOfflineEdits({ files: { write }, isLive: notLive })
 
-    expect(result).toEqual({ written: ['b.md'], conflictCopies: [], complete: false })
+    expect(result).toEqual({ written: ['b.md'], conflictCopies: [], rejected: [], complete: false })
     expect(offlineEdits().map((edit) => edit.path)).toEqual(['a.md'])
     vi.restoreAllMocks()
   })
@@ -77,5 +80,52 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
 
     expect(write.mock.calls.map(([path]) => path)).toEqual(['closed.md'])
     expect(offlineEdits()).toEqual([])
+  })
+
+  it('stops sending an edit the server refused for good, and keeps it for the user to copy', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await keepOfflineEdit({ path: 'viewer.md', content: 'typed before access changed', baseRevision: 'rev-1' })
+    await keepOfflineEdit({ path: 'ok.md', content: 'fine', baseRevision: 'rev-1' })
+    const write = vi.fn<Write>(async (path) => {
+      if (path === 'viewer.md') throw new RemoteError(403, 'the server answered 403')
+      return { status: 'written', revision: 'rev-2' }
+    })
+
+    const result = await replayOfflineEdits({ files: { write }, isLive: notLive })
+    await replayOfflineEdits({ files: { write }, isLive: notLive })
+
+    expect(result).toEqual({ written: ['ok.md'], conflictCopies: [], rejected: ['viewer.md'], complete: true })
+    expect(write.mock.calls.filter(([path]) => path === 'viewer.md')).toHaveLength(1)
+    expect(offlineEdit('viewer.md')).toBeUndefined()
+    expect(rejectedOfflineEdits()).toEqual([
+      { path: 'viewer.md', content: 'typed before access changed', baseRevision: 'rev-1', live: false, rejected: true },
+    ])
+    vi.restoreAllMocks()
+  })
+
+  it.each([401, 429, 503])('keeps retrying an edit the server answered %i for', async (status) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await keepOfflineEdit({ path: 'a.md', content: 'one', baseRevision: 'rev-1' })
+    const write = vi.fn<Write>(async () => {
+      throw new RemoteError(status, `the server answered ${status}`)
+    })
+
+    const result = await replayOfflineEdits({ files: { write }, isLive: notLive })
+
+    expect(result).toMatchObject({ rejected: [], complete: false })
+    expect(offlineEdit('a.md')).toBeDefined()
+    expect(rejectedOfflineEdits()).toEqual([])
+    vi.restoreAllMocks()
+  })
+})
+
+describe('which refusals are for good', () => {
+  it('counts only client errors that sending again cannot change', () => {
+    expect(isPermanentRejection(new RemoteError(403, 'forbidden'))).toBe(true)
+    expect(isPermanentRejection(new RemoteError(413, 'too large'))).toBe(true)
+    expect(isPermanentRejection(new RemoteError(400, 'not a vault path'))).toBe(true)
+    expect(isPermanentRejection(new RemoteError(401, 'expired'))).toBe(false)
+    expect(isPermanentRejection(new RemoteError(500, 'server'))).toBe(false)
+    expect(isPermanentRejection(new TypeError('Failed to fetch'))).toBe(false)
   })
 })

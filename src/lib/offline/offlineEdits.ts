@@ -1,3 +1,4 @@
+import { forgetNoteRevisions } from './noteRevisions'
 import { indexedDbOfflineEditStorage, type OfflineEditStorage } from './offlineEditStorage'
 
 /**
@@ -20,6 +21,8 @@ export interface OfflineEdit {
    * connection is back, so this copy only matters once that document is gone (a reload).
    */
   live: boolean
+  /** The server refused it for good (no access, too large): kept only for the user to copy. */
+  rejected?: boolean
 }
 
 export type OfflineEditInput = Omit<OfflineEdit, 'live'> & { live?: boolean }
@@ -28,6 +31,7 @@ type Listener = () => void
 
 let storage: OfflineEditStorage = indexedDbOfflineEditStorage()
 let edits = new Map<string, OfflineEdit>()
+let rejected = new Map<string, OfflineEdit>()
 let loading: Promise<void> | null = null
 // Bumped when the account leaves: a read started before then must not bring its edits back.
 let generation = 0
@@ -40,15 +44,17 @@ function changed(): void {
 }
 
 function persist(): Promise<void> {
-  return storage.save([...edits.values()]).catch((error: unknown) => {
+  return storage.save([...edits.values(), ...rejected.values()]).catch((error: unknown) => {
     console.warn('[offline] Offline edits could not be stored:', error)
   })
 }
 
 function adoptStored(stored: OfflineEdit[], readAt: number): void {
   if (readAt !== generation) return
+  const byPath = (list: OfflineEdit[]) => list.map((edit): [string, OfflineEdit] => [edit.path, edit])
   // Edits made on this page before the read finished are newer than the stored ones.
-  edits = new Map([...stored.map((edit): [string, OfflineEdit] => [edit.path, edit]), ...edits])
+  edits = new Map([...byPath(stored.filter((edit) => !edit.rejected)), ...edits])
+  rejected = new Map([...byPath(stored.filter((edit) => edit.rejected)), ...rejected])
   changed()
 }
 
@@ -104,12 +110,38 @@ export async function settleOfflineEdit(sent: Pick<OfflineEdit, 'path' | 'conten
 }
 
 /**
+ * The server refused the edit for good: it leaves the queue, so the note syncs again, and is
+ * kept apart, with whatever was typed since, until the user has copied it and dismissed it.
+ */
+export async function rejectOfflineEdit(path: string): Promise<void> {
+  const current = edits.get(path)
+  if (!current) return
+  edits.delete(path)
+  rejected.set(path, { ...current, rejected: true })
+  changed()
+  await persist()
+}
+
+/** Edits the server refused, oldest first. */
+export function rejectedOfflineEdits(): OfflineEdit[] {
+  return [...rejected.values()]
+}
+
+export async function dismissRejectedOfflineEdit(path: string): Promise<void> {
+  if (!rejected.delete(path)) return
+  changed()
+  await persist()
+}
+
+/**
  * Deletes every kept edit, of every vault: the account left this browser, and like every
  * other offline copy (ADR 0282) nothing of it may stay behind, unsent edits included.
  */
 export async function clearOfflineEdits(): Promise<void> {
   generation += 1
   edits = new Map()
+  rejected = new Map()
+  forgetNoteRevisions()
   // Nothing stored is left to read: the cleared outbox is the loaded one.
   loading = Promise.resolve()
   changed()
@@ -132,6 +164,7 @@ export function offlineEditsVersion(): number {
 export function resetOfflineEditsForTests(next: OfflineEditStorage): void {
   storage = next
   edits = new Map()
+  rejected = new Map()
   loading = null
   generation += 1
   changed()

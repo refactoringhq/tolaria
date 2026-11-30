@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearOfflineEdits,
+  dismissRejectedOfflineEdit,
   type OfflineEdit,
   keepOfflineEdit,
   loadOfflineEdits,
   offlineEdit,
   offlineEdits,
   offlineEditsVersion,
+  rejectOfflineEdit,
+  rejectedOfflineEdits,
   resetOfflineEditsForTests,
   settleOfflineEdit,
   subscribeOfflineEdits,
@@ -105,5 +108,29 @@ describe('the offline outbox (TOL-422)', () => {
     expect(offlineEdit('a.md')?.content).toBe('one')
     expect(warn).toHaveBeenCalledTimes(2)
     warn.mockRestore()
+  })
+
+  it('keeps a refused edit apart, across a reload, until the user dismisses it', async () => {
+    await keepOfflineEdit({ path: 'a.md', content: 'refused', baseRevision: 'rev-1' })
+    await rejectOfflineEdit('a.md')
+    await rejectOfflineEdit('missing.md')
+    expect(offlineEdit('a.md')).toBeUndefined()
+
+    resetOfflineEditsForTests(storage)
+    await loadOfflineEdits()
+    expect(offlineEdits()).toEqual([])
+    expect(rejectedOfflineEdits()).toEqual([{ path: 'a.md', content: 'refused', baseRevision: 'rev-1', live: false, rejected: true }])
+
+    await dismissRejectedOfflineEdit('a.md')
+    await dismissRejectedOfflineEdit('a.md')
+    expect(rejectedOfflineEdits()).toEqual([])
+    expect(storage.stored).toEqual([])
+  })
+
+  it('lets a refused edit go with everything else when the account leaves', async () => {
+    await keepOfflineEdit({ path: 'a.md', content: 'refused', baseRevision: 'rev-1' })
+    await rejectOfflineEdit('a.md')
+    await clearOfflineEdits()
+    expect(rejectedOfflineEdits()).toEqual([])
   })
 })

@@ -2,6 +2,7 @@ import type { VaultEntry } from '../types'
 import { joinVaultPath, normalizeVaultRelativePath, notePathFilename } from '../utils/notePathIdentity'
 import { createVaultBackend, hasRemoteVault } from './vaultBackend'
 import { assertVaultWritable, isWebOffline } from './offline/offlineMode'
+import { offlineEdit } from './offline/offlineEdits'
 import { keepOfflineNewNote } from './offline/offlineNoteWrites'
 
 /**
@@ -58,9 +59,12 @@ export interface RemoteAutoRename {
   entry: Pick<VaultEntry, 'path' | 'filename' | 'title'>
 }
 
-/** Renames an untitled note after its first heading. Null when the name already fits, or offline. */
+/**
+ * Renames an untitled note after its first heading. Null when the name already fits, offline,
+ * or while the outbox still has to write the note at its current path.
+ */
 export async function autoRenameRemoteNote(path: string, title: string): Promise<RemoteAutoRename | null> {
-  if (isWebOffline()) return null
+  if (isWebOffline() || offlineEdit(path)) return null
   const { newPath } = await remoteFilesToChange('renaming a note').rename({ path, newTitle: title })
   if (newPath === path) return null
   return { newPath, entry: { path: newPath, filename: notePathFilename(newPath), title } }

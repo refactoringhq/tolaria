@@ -1,6 +1,7 @@
 import { mapProtocolEntryToApp } from '../../../packages/collab-client/src/remoteVaultBackend'
 import type { VaultEntry } from '../../types'
 import type { VaultBackend, VaultCollabBindings, VaultFile, VaultFileOps } from '../vaultBackend/types'
+import { rememberNoteRevision } from './noteRevisions'
 import { loadOfflineEdits, type OfflineEdit, offlineEdit, offlineEdits } from './offlineEdits'
 
 /**
@@ -40,10 +41,16 @@ async function withOfflineCreates(entries: VaultEntry[]): Promise<VaultEntry[]> 
   return created.length === 0 ? entries : [...entries, ...created.map(offlineCreatedEntry)]
 }
 
+async function readFromServer(files: VaultFileOps, path: string): Promise<VaultFile> {
+  const file = await files.read(path)
+  rememberNoteRevision(path, file.revision)
+  return file
+}
+
 async function readAsTyped(files: VaultFileOps, path: string): Promise<VaultFile> {
   await loadOfflineEdits()
   const edit = offlineEdit(path)
-  return edit ? { path, content: edit.content, revision: edit.baseRevision ?? '' } : files.read(path)
+  return edit ? { path, content: edit.content, revision: edit.baseRevision ?? '' } : readFromServer(files, path)
 }
 
 export function withOfflineEdits<TBindings extends VaultCollabBindings>(backend: VaultBackend<TBindings>): VaultBackend<TBindings> {

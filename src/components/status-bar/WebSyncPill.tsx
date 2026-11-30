@@ -13,6 +13,7 @@ import {
 import { type AppLocale, translate } from "../../lib/i18n";
 import { SyncPill } from "../SyncPill";
 import { ConflictCopyNotice } from "./ConflictCopyNotice";
+import { RejectedOfflineEditNotice } from "./RejectedOfflineEditNotice";
 import {
 	resolveConflictCopy,
 	resolveSyncPillState,
@@ -82,6 +83,7 @@ export function WebSyncPill({
 				locale={locale}
 				message={copyMessage}
 			/>
+			<RejectedOfflineEditNotice locale={locale} />
 		</>
 	);
 }

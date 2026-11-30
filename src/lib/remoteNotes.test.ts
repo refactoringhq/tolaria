@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VaultEntry } from '../types'
+import { keepOfflineEdit, resetOfflineEditsForTests } from './offline/offlineEdits'
+import { memoryOfflineEditStorage } from './offline/offlineEditStorage.testUtils'
 import {
   autoRenameRemoteNote,
   createRemoteNote,
@@ -122,5 +124,15 @@ describe('deleting and renaming on the remote', () => {
 
     expect(await autoRenameRemoteNote('big-idea.md', 'Big Idea')).toBeNull()
     expect(calls).toHaveLength(1)
+  })
+})
+
+describe('renaming a note the outbox still has to write (TOL-422)', () => {
+  it('waits until its edit is on the server', async () => {
+    resetOfflineEditsForTests(memoryOfflineEditStorage())
+    await keepOfflineEdit({ path: 'untitled-note-1.md', content: '# Plan\n', baseRevision: 'e1' })
+
+    expect(await autoRenameRemoteNote('untitled-note-1.md', 'Plan')).toBeNull()
+    expect(calls).toEqual([])
   })
 })

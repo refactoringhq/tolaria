@@ -1,6 +1,8 @@
+import { RemoteError } from '../../../packages/collab-client/src/remoteHttp'
 import type { VaultFileOps } from '../vaultBackend/types'
 import { requestVaultEntriesReload } from '../vaultEntriesStale'
-import { loadOfflineEdits, type OfflineEdit, offlineEdits, settleOfflineEdit } from './offlineEdits'
+import { rememberNoteRevision } from './noteRevisions'
+import { loadOfflineEdits, type OfflineEdit, offlineEdits, rejectOfflineEdit, settleOfflineEdit } from './offlineEdits'
 
 /**
  * Sends the offline outbox to the server once the network is back (TOL-422). Every edit is a
@@ -15,6 +17,8 @@ export interface OfflineReplayResult {
   written: string[]
   /** Conflict copies the server made of edits it could not take at their path. */
   conflictCopies: string[]
+  /** Edits the server refused for good; they leave the queue and wait for the user. */
+  rejected: string[]
   /** False when the network failed before every edit was sent; the rest stays queued. */
   complete: boolean
 }
@@ -55,6 +59,7 @@ async function replayEdit(edit: OfflineEdit, { files, isLive }: OfflineReplayOpt
   const write = await files.write(edit.path, edit.content, { baseRevision: edit.baseRevision })
   if (write.status === 'written') {
     result.written.push(edit.path)
+    rememberNoteRevision(edit.path, write.revision)
     await settleOfflineEdit(edit, write.revision)
     return
   }
@@ -64,17 +69,32 @@ async function replayEdit(edit: OfflineEdit, { files, isLive }: OfflineReplayOpt
   await settleOfflineEdit(edit, null)
 }
 
-/** Sends every queued edit in order. One that fails stays queued for the next replay. */
+// Answers that sending the same edit again cannot change: no access, too large, not a note.
+// An expired session (401), a timeout or a rate limit can pass, so those are retried.
+const RETRYABLE_CLIENT_ERRORS = new Set([401, 408, 409, 425, 429])
+
+export function isPermanentRejection(error: unknown): boolean {
+  if (!(error instanceof RemoteError)) return false
+  return error.status >= 400 && error.status < 500 && !RETRYABLE_CLIENT_ERRORS.has(error.status)
+}
+
+async function failEdit(edit: OfflineEdit, error: unknown, result: OfflineReplayResult): Promise<void> {
+  if (isPermanentRejection(error)) {
+    console.warn('[offline] The server refused an offline edit:', error)
+    result.rejected.push(edit.path)
+    await rejectOfflineEdit(edit.path)
+    return
+  }
+  console.warn('[offline] An offline edit could not be sent yet:', error)
+  result.complete = false
+}
+
+/** Sends every queued edit in order. One the network fails for stays queued for the next replay. */
 export async function replayOfflineEdits(options: OfflineReplayOptions): Promise<OfflineReplayResult> {
   await loadOfflineEdits()
-  const result: OfflineReplayResult = { written: [], conflictCopies: [], complete: true }
+  const result: OfflineReplayResult = { written: [], conflictCopies: [], rejected: [], complete: true }
   for (const edit of offlineEdits()) {
-    try {
-      await replayEdit(edit, options, result)
-    } catch (error) {
-      console.warn('[offline] An offline edit could not be sent yet:', error)
-      result.complete = false
-    }
+    await replayEdit(edit, options, result).catch((error: unknown) => failEdit(edit, error, result))
   }
   if (result.written.length > 0 || result.conflictCopies.length > 0) requestVaultEntriesReload()
   for (const copy of result.conflictCopies) announceConflictCopy(copy)
