@@ -118,7 +118,7 @@
   --accent-green: var(--green-600);
   --accent-green-light: var(--green-50);
   --accent-green-text: var(--green-600);
-  --accent-orange: var(--orange-600);
+  --accent-orange: var(--orange-500);
   --accent-orange-light: var(--orange-25);
   --accent-orange-text: var(--orange-575);
   --accent-red: var(--red-500);
@@ -127,7 +127,7 @@
   --accent-purple: var(--purple-500);
   --accent-purple-light: var(--purple-50);
   --accent-purple-text: var(--purple-600);
-  --accent-yellow: var(--yellow-600);
+  --accent-yellow: var(--yellow-500);
   --accent-yellow-light: var(--yellow-25);
   --accent-yellow-text: var(--yellow-575);
   --accent-teal: var(--teal-500);
