@@ -1,11 +1,13 @@
 import { clearCache as clearEntriesSnapshot } from '../../../packages/collab-client/src/entriesCache'
 import { resolveBrowserBackendKind, resolvePlatformCapabilities } from '../platformCapabilities'
 import { assertSharedVaultWritable } from '../sharing/vaultAccess'
+import { clearOfflineEdits } from './offlineEdits'
 import { CACHE_LOADED_URLS_MESSAGE, CLEAR_OFFLINE_DATA_MESSAGE, deleteTolariaCaches } from './offlineCachePolicy'
 
 /**
- * Page side of offline read on the web (TOL-198): when the service worker registers, the
- * read-only gate while the network is gone, and wiping offline data when the account leaves.
+ * Page side of offline use on the web (TOL-198, TOL-422): when the service worker registers,
+ * what stays blocked while the network is gone (note bodies and new notes go to the offline
+ * outbox instead), and wiping offline data when the account leaves.
  * Everything here is inert on desktop: the `offlineRead` capability is only set for the
  * remote (web) backend, and registration also requires the web build.
  */
@@ -16,6 +18,9 @@ export const ACCOUNT_SIGNED_OUT_EVENT = 'tolaria:account-signed-out'
 /** Dispatch on `window` when the account is deleted (TOL-199): nothing may stay behind. */
 export const ACCOUNT_DELETED_EVENT = 'tolaria:account-deleted'
 const REGISTRATION_DELAY_MS = 2000
+const CONTROL_TIMEOUT_MS = 10_000
+// How long files that were still loading when the worker took control are handed over.
+const LATE_LOAD_WINDOW_MS = 60_000
 
 export class OfflineReadOnlyError extends Error {
   constructor(action: string) {
@@ -29,17 +34,18 @@ export function hasOfflineRead(): boolean {
   return resolvePlatformCapabilities(resolveBrowserBackendKind()).offlineRead
 }
 
-/** The vault is read-only: web, and the browser reports no network. */
-export function isOfflineReadOnly(): boolean {
+/** Web, and the browser reports no network. */
+export function isWebOffline(): boolean {
   return hasOfflineRead() && typeof navigator !== 'undefined' && navigator.onLine === false
 }
 
 /**
- * Refuses a vault write while offline instead of keeping it somewhere to send later, and in a
- * vault shared with the user to view only (TOL-237).
+ * Refuses a vault write that the offline outbox does not keep (renames, deletes, properties,
+ * attachments) while offline, and any write in a vault shared with the user to view only
+ * (TOL-237).
  */
 export function assertVaultWritable(action: string): void {
-  if (isOfflineReadOnly()) throw new OfflineReadOnlyError(action)
+  if (isWebOffline()) throw new OfflineReadOnlyError(action)
   assertSharedVaultWritable(action)
 }
 
@@ -71,12 +77,55 @@ function loadedSameOriginUrls(win: Window): string[] {
   return urls.filter((url) => url.startsWith(`${origin}/`))
 }
 
+/**
+ * Resolves once the worker controls the page, or after a while without it. Files the page
+ * loads from then on go through the worker, which caches them itself.
+ */
+function whenControlled(win: Window): Promise<void> {
+  const { serviceWorker } = win.navigator
+  if (serviceWorker.controller) return Promise.resolve()
+  return new Promise((resolve) => {
+    serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true })
+    win.setTimeout(resolve, CONTROL_TIMEOUT_MS)
+  })
+}
+
+/** A window that may observe its resource loads (every current browser does). */
+interface ObservedWindow extends Window {
+  PerformanceObserver?: typeof PerformanceObserver
+}
+
+/**
+ * Files whose request started before the worker controlled the page but that finished after
+ * the list was handed over: the worker never saw them, and WebKit may later serve them from
+ * its memory cache without asking it, so they are handed over as they finish.
+ */
+function handOverLateLoads(win: ObservedWindow, handOver: (urls: string[]) => void): void {
+  const Observer = win.PerformanceObserver
+  if (typeof Observer !== 'function') return
+  const controlledAt = win.performance.now()
+  const origin = `${win.location.origin}/`
+  const observer = new Observer((list) => {
+    const urls = list
+      .getEntries()
+      .filter((entry) => entry.startTime < controlledAt && entry.name.startsWith(origin))
+      .map((entry) => entry.name)
+    if (urls.length > 0) handOver(urls)
+  })
+  observer.observe({ type: 'resource' })
+  win.setTimeout(() => observer.disconnect(), LATE_LOAD_WINDOW_MS)
+}
+
 async function registerOfflineServiceWorker(win: Window): Promise<void> {
   const { serviceWorker } = win.navigator
   await serviceWorker.register(OFFLINE_SERVICE_WORKER_URL, { scope: '/' })
   const registration = await serviceWorker.ready
-  // Files this page loaded before the worker existed, so the next offline start has them.
-  registration.active?.postMessage({ type: CACHE_LOADED_URLS_MESSAGE, urls: loadedSameOriginUrls(win) })
+  const handOver = (urls: string[]) => registration.active?.postMessage({ type: CACHE_LOADED_URLS_MESSAGE, urls })
+  // Files this page loaded before the worker controlled it, so the next offline start has
+  // them: listed once it does, so a lazy chunk (the editor's CSS) loaded meanwhile is too.
+  await whenControlled(win)
+  handOver(loadedSameOriginUrls(win))
+  handOverLateLoads(win, handOver)
 }
 
 /** Registers the service worker once startup is done. Returns whether it was scheduled. */
@@ -90,10 +139,13 @@ export function scheduleOfflineServiceWorkerRegistration(env: OfflineRegistratio
   return true
 }
 
-/** Deletes the cached shell, every account's cached notes and entries, and the entries snapshot. */
+/**
+ * Deletes the cached shell, every account's cached notes and entries, the entries snapshot
+ * and the offline outbox.
+ */
 export async function clearOfflineData(win: Window = window): Promise<void> {
   win.navigator.serviceWorker?.controller?.postMessage({ type: CLEAR_OFFLINE_DATA_MESSAGE })
-  const pending: Promise<void>[] = [clearEntriesSnapshot()]
+  const pending: Promise<void>[] = [clearEntriesSnapshot(), clearOfflineEdits()]
   if (win.caches) pending.push(deleteTolariaCaches(win.caches))
   await Promise.all(pending)
 }
