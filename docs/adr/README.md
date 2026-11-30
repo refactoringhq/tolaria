@@ -304,3 +304,4 @@ proposed → active → superseded
 | [0312](0312-note-history-checkpoints-on-the-remote.md) | Tolaria Web lists, previews and restores a note's checkpoints through store-agnostic protocol routes (`GET /v1/history/<path>`, `POST /v1/restore`) | active |
 | [0313](0313-desktop-panel-altitude.md) | Three levels of desktop workspace panels | active |
 | [0314](0314-desktop-workspace-motion.md) | Fast, local motion for the desktop workspace | proposed |
+| [0315](0315-web-offline-edits-outbox.md) | Web offline edits: a device outbox replayed through the server's stale-write rule (supersedes the read-only parts of [0282](0282-web-offline-read-service-worker.md)) | active |
