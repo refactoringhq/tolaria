@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest'
+import { canonicalFrontmatterKey } from '../../../../src/utils/systemMetadata'
 import { workspaceScenarioForId } from '../fixtures/workspaceFixtures'
 import { frontmatterProperties, parseLocalVaultDocument } from './localVaultFrontmatter'
-import { writeMobileFrontmatterContentValue } from './mobileFrontmatterWrites'
+import { writeMobileFrontmatterContentValue, writeMobileFrontmatterValue } from './mobileFrontmatterWrites'
 import { applyMobileWorkspaceEditWithWrites } from './mobileWorkspaceEditing'
 import type { MobileNote, MobileWorkspaceSnapshot } from './mobileWorkspaceModel'
 
 describe('mobile frontmatter writes', () => {
+  it('keeps mobile-only favorite aliases out of desktop canonicalization', () => {
+    expect(canonicalFrontmatterKey('favorite')).toBe('favorite')
+    const content = writeMobileFrontmatterContentValue('---\ntype: Note\n---\n', 'favorite', true)
+
+    expect(content).toContain('_favorite: true')
+  })
+
   it('canonicalizes desktop system metadata aliases during note edits', () => {
     const snapshot = snapshotWithLegacyMetadataNote()
     const typed = applyMobileWorkspaceEditWithWrites(snapshot, {
@@ -64,6 +72,18 @@ describe('mobile frontmatter writes', () => {
     expect(content).toContain('"key:value": kept')
     expect(frontmatterProperties(parseLocalVaultDocument(content).frontmatter)).toMatchObject({
       'key:value': 'kept',
+    })
+  })
+
+  it('preserves an unknown write key while removing its normalized duplicate', () => {
+    const frontmatter = writeMobileFrontmatterValue(
+      { custom_field: 'old' },
+      ' Custom  Field ',
+      'new',
+    )
+
+    expect(frontmatter).toEqual({
+      ' Custom  Field ': 'new',
     })
   })
 
