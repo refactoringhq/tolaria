@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearNoteContentCache, loadContentForOpen } from '../../hooks/noteContentCache'
 import { persistContent } from '../../hooks/useSaveNote'
+import type { VaultEntry } from '../../types'
 import { createVaultBackend } from '../vaultBackend'
-import { forgetNoteRevisions } from './noteRevisions'
-import { replayOfflineEdits } from './offlineEditReplay'
-import { offlineEdit, resetOfflineEditsForTests } from './offlineEdits'
+import { conflictCopyOf, forgetNoteRevisions, rememberLoadedNote } from './noteRevisions'
+import { offlineConflictCopy, offlineConflictCopyKind } from './offlineEditReplay'
+import { keepOfflineEdit, offlineEdit, resetOfflineEditsForTests } from './offlineEdits'
 import { memoryOfflineEditStorage } from './offlineEditStorage.testUtils'
 
 const mockInvoke = vi.hoisted(() => vi.fn(async () => null))
@@ -18,10 +20,17 @@ interface Call {
   method: string
   path: string
   headers: Record<string, string>
+  body?: string
 }
 
+type Answer = (call: Call) => Response | Promise<Response>
+
 let calls: Call[]
-let serverRevision: string
+let answer: Answer
+
+function written(revision: string): Response {
+  return new Response('{}', { headers: { etag: `"${revision}"` } })
+}
 
 function configureRemote(on: boolean) {
   const target = window as { TOLARIA_REMOTE_URL?: string; TOLARIA_REMOTE_TOKEN?: string }
@@ -34,16 +43,11 @@ function configureRemote(on: boolean) {
   }
 }
 
-function sendOutbox() {
-  return replayOfflineEdits({
-    files: { write: (path, content, options) => createVaultBackend().files.write(path, content, options) },
-    isLive: () => false,
-  })
-}
+const sent = () => calls.map(({ method, path }) => `${method} ${path}`)
 
 beforeEach(() => {
   calls = []
-  serverRevision = 'rev-1'
+  answer = () => written('rev-2')
   configureRemote(true)
   forgetNoteRevisions()
   resetOfflineEditsForTests(memoryOfflineEditStorage())
@@ -51,10 +55,14 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init: RequestInit = {}) => {
-      const method = init.method ?? 'GET'
-      calls.push({ method, path: new URL(url).pathname, headers: init.headers as Record<string, string> })
-      if (method === 'PUT') serverRevision = `rev-${calls.length}`
-      return new Response(method === 'PUT' ? '{}' : '# Server note\n', { headers: { etag: `"${serverRevision}"` } })
+      const call = {
+        method: init.method ?? 'GET',
+        path: new URL(url).pathname,
+        headers: init.headers as Record<string, string>,
+        body: typeof init.body === 'string' ? init.body : undefined,
+      }
+      calls.push(call)
+      return answer(call)
     }),
   )
 })
@@ -62,33 +70,106 @@ beforeEach(() => {
 afterEach(() => {
   configureRemote(false)
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('saving a note outside its live document on a Tolaria remote, online (TOL-422)', () => {
-  it('reaches the server on the revision the note was read at, never the browser mock', async () => {
-    await createVaultBackend().files.read('sheet.md')
-    serverRevision = 'rev-someone-else'
+  it('writes it to the server at once, on the revision the editor loaded, never the browser mock', async () => {
+    rememberLoadedNote('sheet.md', 'rev-1')
 
     await persistContent('sheet.md', 'typed online')
 
     expect(mockInvoke).not.toHaveBeenCalled()
-    expect(offlineEdit('sheet.md')).toMatchObject({ content: 'typed online', baseRevision: 'rev-1' })
-    await sendOutbox()
-    const put = calls.find(({ method }) => method === 'PUT')
-    expect(put).toMatchObject({ path: '/v1/files/sheet.md', headers: expect.objectContaining({ 'if-match': '"rev-1"' }) })
+    expect(calls).toEqual([
+      expect.objectContaining({ method: 'PUT', path: '/v1/files/sheet.md', body: 'typed online', headers: expect.objectContaining({ 'if-match': '"rev-1"' }) }),
+    ])
+    expect(offlineEdit('sheet.md')).toBeUndefined()
   })
 
-  it('keeps a save typed right after the outbox was sent, on the revision it wrote', async () => {
-    await createVaultBackend().files.read('idea.md')
-    await persistContent('idea.md', 'offline edit')
-    await sendOutbox()
-    expect(offlineEdit('idea.md')).toBeUndefined()
-    const written = serverRevision
+  it('names the revision the note was opened at, not one a later read saw', async () => {
+    clearNoteContentCache()
+    answer = ({ method }) => (method === 'GET' ? new Response('# Sheet', { headers: { etag: '"rev-open"' } }) : written('rev-2'))
+    await loadContentForOpen({ entry: { path: 'sheet.md' } as VaultEntry, forceReload: true, cachedEntry: null })
+    answer = ({ method }) => (method === 'GET' ? new Response('# Sheet, changed', { headers: { etag: '"rev-later"' } }) : written('rev-2'))
+    await createVaultBackend().files.read('sheet.md')
 
-    await persistContent('idea.md', 'typed before the live document opened')
+    await persistContent('sheet.md', 'typed')
 
-    expect(mockInvoke).not.toHaveBeenCalled()
-    expect(offlineEdit('idea.md')).toMatchObject({ content: 'typed before the live document opened', baseRevision: written })
+    expect(calls.at(-1)?.headers).toMatchObject({ 'if-match': '"rev-open"' })
+  })
+
+  it('names the revision it wrote on the next save', async () => {
+    rememberLoadedNote('sheet.md', 'rev-1')
+    await persistContent('sheet.md', 'one')
+    await persistContent('sheet.md', 'two')
+    expect(calls[1].headers).toMatchObject({ 'if-match': '"rev-2"' })
+  })
+
+  it('keeps a version saved elsewhere meanwhile, and sends these edits and the next ones to one copy', async () => {
+    rememberLoadedNote('sheet.md', 'rev-1')
+    answer = ({ method }) =>
+      method === 'PUT' && calls.length === 1
+        ? new Response(JSON.stringify({ outcome: 'conflict', path: 'sheet (conflict 2026-11-30 0400).md' }), { status: 409 })
+        : written('rev-9')
+
+    await persistContent('sheet.md', 'mine')
+    await persistContent('sheet.md', 'mine, typed on')
+
+    expect(offlineConflictCopy()).toBe('sheet (conflict 2026-11-30 0400).md')
+    expect(offlineConflictCopyKind()).toBe('stale')
+    const puts = calls.filter(({ method }) => method === 'PUT')
+    expect(puts.map(({ path }) => decodeURIComponent(path))).toEqual(['/v1/files/sheet.md', '/v1/files/sheet (conflict 2026-11-30 0400).md'])
+    expect(puts[1].body).toBe('mine, typed on')
+
+    rememberLoadedNote('sheet.md', 'rev-9')
+    expect(conflictCopyOf('sheet.md')).toBeUndefined()
+  })
+
+  it('fails the save when the server kept no copy of a conflicting write', async () => {
+    rememberLoadedNote('sheet.md', 'rev-1')
+    answer = ({ method }) => (method === 'PUT' ? new Response('{}', { status: 409 }) : new Response('', { status: 404 }))
+
+    await expect(persistContent('sheet.md', 'mine')).rejects.toThrow('could not be saved')
+    expect(offlineEdit('sheet.md')).toBeUndefined()
+  })
+
+  it('fails the save the server refuses for good, so the note stays unsaved', async () => {
+    rememberLoadedNote('sheet.md', 'rev-1')
+    answer = () => new Response('{}', { status: 403 })
+
+    await expect(persistContent('sheet.md', 'mine')).rejects.toThrow('403')
+    expect(offlineEdit('sheet.md')).toBeUndefined()
+  })
+
+  it('keeps the save on this device when the server cannot be reached', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    rememberLoadedNote('sheet.md', 'rev-1')
+    answer = () => {
+      throw new TypeError('Failed to fetch')
+    }
+
+    await persistContent('sheet.md', 'typed while the server was away')
+
+    expect(offlineEdit('sheet.md')).toMatchObject({ content: 'typed while the server was away', baseRevision: 'rev-1' })
+  })
+
+  it('lands overlapping saves of a note in the order they were made', async () => {
+    rememberLoadedNote('sheet.md', 'rev-1')
+    let release: () => void = () => {}
+    const firstHeld = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    answer = async () => {
+      if (calls.length === 1) await firstHeld
+      return written(`rev-${calls.length + 1}`)
+    }
+
+    const first = persistContent('sheet.md', 'older')
+    const second = persistContent('sheet.md', 'newer')
+    release()
+    await Promise.all([first, second])
+
+    expect(calls.map(({ body }) => body)).toEqual(['older', 'newer'])
   })
 
   it('still saves through the browser mock without a remote', async () => {
@@ -96,5 +177,34 @@ describe('saving a note outside its live document on a Tolaria remote, online (T
     await persistContent('/vault/note.md', 'local')
     expect(mockInvoke).toHaveBeenCalledWith('save_note_content', { path: '/vault/note.md', content: 'local' })
     expect(offlineEdit('/vault/note.md')).toBeUndefined()
+  })
+})
+
+describe('a note whose edit still waits to be sent (TOL-422)', () => {
+  it('keeps its next saves in line behind it', async () => {
+    await keepOfflineEdit({ path: 'sheet.md', content: 'waiting', baseRevision: 'rev-1' })
+    await persistContent('sheet.md', 'typed after')
+    expect(calls).toEqual([])
+    expect(offlineEdit('sheet.md')).toMatchObject({ content: 'typed after', baseRevision: 'rev-1' })
+  })
+
+  it('is sent before it is read, so the read is the server\'s version', async () => {
+    await keepOfflineEdit({ path: 'sheet.md', content: 'waiting', baseRevision: 'rev-1' })
+    answer = ({ method }) => (method === 'PUT' ? written('rev-2') : new Response('waiting', { headers: { etag: '"rev-2"' } }))
+
+    const file = await createVaultBackend().files.read('sheet.md')
+
+    expect(sent()).toEqual(['PUT /v1/files/sheet.md', 'GET /v1/files/sheet.md'])
+    expect(file).toEqual({ path: 'sheet.md', content: 'waiting', revision: 'rev-2' })
+  })
+
+  it('is sent before it is deleted, so the delete does not bring it back', async () => {
+    await keepOfflineEdit({ path: 'sheet.md', content: 'waiting', baseRevision: 'rev-1' })
+    answer = ({ method }) => (method === 'GET' ? new Response('waiting', { headers: { etag: '"rev-2"' } }) : written('rev-2'))
+
+    await createVaultBackend().files.delete(['sheet.md'])
+
+    expect(sent()).toEqual(['PUT /v1/files/sheet.md', 'GET /v1/files/sheet.md', 'DELETE /v1/files/sheet.md'])
+    expect(offlineEdit('sheet.md')).toBeUndefined()
   })
 })

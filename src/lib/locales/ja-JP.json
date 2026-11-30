@@ -1213,6 +1213,7 @@
   "collab.status.closed": "接続が切断されました",
   "collab.conflictCopy": "別のデバイスからの変更をあなたの編集内容とマージできなかったため、{file}として保存されました。ノートにはあなたの編集内容が保持されます。",
   "collab.offlineConflictCopy": "オフライン中にサーバー上のノートが変更されたため、オフラインで行った変更は{file}として保存されました。ノートにはサーバーのバージョンが保持されます。",
+  "collab.staleSaveConflictCopy": "メモを開いた後にサーバー上で変更されたため、変更内容は{file}として保存され、次回以降の変更もそこに反映されます。ノートにはサーバーのバージョンが保持されます。",
   "collab.conflictNotice.title": "競合コピーが保存されました",
   "collab.conflictNotice.close": "閉じる",
   "collab.presence.label": "このノートにいる人",

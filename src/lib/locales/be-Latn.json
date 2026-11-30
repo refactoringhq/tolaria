@@ -1140,6 +1140,7 @@
   "collab.status.closed": "Adklučana",
   "collab.conflictCopy": "Zmienu z inšaj prylady nie ŭdałosia abjadnać z vašymi zmienami, tamu jana była zachavana jak {file}. U natatcy zachoŭvajucca vašyja zmieny.",
   "collab.offlineConflictCopy": "Natatka zmianilasia na sierviery, pakuĺ vy byli ŭ aflajnie, tamu vašy aflajn-zmieny zachavany jak {file}. U natatcy zastajecca viersija z siervera.",
+  "collab.staleSaveConflictCopy": "Natatka zmianilasia na sierviery paslia taho, jak vy jaje adkryli, tamu vašy zmieny byli zachavany jak {file}, i vašy nastupnyja zmieny ŭ joj tasama buduć zapisvacca tudy. Natatka zachoŭvaje viersiju z siervera.",
   "collab.conflictNotice.title": "Kopija kanfliktu zachavana",
   "collab.conflictNotice.close": "Zakryć",
   "collab.presence.label": "Ludzi ŭ hetaj natatcy",

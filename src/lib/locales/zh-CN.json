@@ -1213,6 +1213,7 @@
   "collab.status.closed": "已断开连接",
   "collab.conflictCopy": "来自另一台设备的更改无法与您的编辑内容合并，因此已另存为 {file}。笔记保留了您的编辑内容。",
   "collab.offlineConflictCopy": "当您处于离线状态时，该笔记在服务器上发生了变化，因此您的离线更改已另存为 {file}。该笔记保留服务器的版本。",
+  "collab.staleSaveConflictCopy": "您打开笔记后，笔记在服务器上发生了变化，因此您的更改已保存为 {file}，您接下来对它的更改也会保存到该文件。该笔记保留服务器的版本。",
   "collab.conflictNotice.title": "冲突副本已保存",
   "collab.conflictNotice.close": "关闭",
   "collab.presence.label": "此笔记中的人员",

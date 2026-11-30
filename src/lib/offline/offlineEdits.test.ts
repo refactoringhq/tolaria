@@ -119,12 +119,21 @@ describe('the offline outbox (TOL-422)', () => {
     resetOfflineEditsForTests(storage)
     await loadOfflineEdits()
     expect(offlineEdits()).toEqual([])
-    expect(rejectedOfflineEdits()).toEqual([{ path: 'a.md', content: 'refused', baseRevision: 'rev-1', live: false, rejected: true }])
+    const [refused] = rejectedOfflineEdits()
+    expect(refused).toMatchObject({ path: 'a.md', content: 'refused', baseRevision: 'rev-1', live: false })
 
-    await dismissRejectedOfflineEdit('a.md')
-    await dismissRejectedOfflineEdit('a.md')
+    await dismissRejectedOfflineEdit(refused.rejectedId ?? '')
+    await dismissRejectedOfflineEdit(refused.rejectedId ?? '')
     expect(rejectedOfflineEdits()).toEqual([])
     expect(storage.stored).toEqual([])
+  })
+
+  it('keeps every refusal of the same note', async () => {
+    await keepOfflineEdit({ path: 'a.md', content: 'first', baseRevision: 'rev-1' })
+    await rejectOfflineEdit('a.md')
+    await keepOfflineEdit({ path: 'a.md', content: 'second', baseRevision: 'rev-1' })
+    await rejectOfflineEdit('a.md')
+    expect(rejectedOfflineEdits().map((edit) => edit.content)).toEqual(['first', 'second'])
   })
 
   it('lets a refused edit go with everything else when the account leaves', async () => {

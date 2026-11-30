@@ -1213,6 +1213,7 @@
   "collab.status.closed": "Verbindung getrennt",
   "collab.conflictCopy": "Eine Änderung von einem anderen Gerät konnte nicht mit Ihren Bearbeitungen zusammengeführt werden, daher wurde sie als {file} gespeichert. Die Notiz behält Ihre Änderungen bei.",
   "collab.offlineConflictCopy": "Die Notiz wurde auf dem Server geändert, während Sie offline waren. Daher wurden Ihre Offline-Änderungen als {file} gespeichert. Die Notiz behält die Version des Servers bei.",
+  "collab.staleSaveConflictCopy": "Die Notiz wurde auf dem Server geändert, nachdem Sie sie geöffnet hatten. Daher wurden Ihre Änderungen als {file} gespeichert, und Ihre nächsten Änderungen an dieser Notiz werden ebenfalls dort gespeichert. Die Notiz behält die Version des Servers bei.",
   "collab.conflictNotice.title": "Konfliktkopie gespeichert",
   "collab.conflictNotice.close": "Schließen",
   "collab.presence.label": "Personen in dieser Notiz",

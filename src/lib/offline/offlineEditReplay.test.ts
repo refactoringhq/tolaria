@@ -2,8 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RemoteError } from '../../../packages/collab-client/src/remoteHttp'
 import type { VaultWriteOptions, VaultWriteResult } from '../vaultBackend/types'
 import { VAULT_ENTRIES_STALE_EVENT } from '../vaultEntriesStale'
-import { isPermanentRejection, offlineConflictCopy, replayOfflineEdits, subscribeOfflineConflictCopies } from './offlineEditReplay'
-import { rememberedNoteRevision } from './noteRevisions'
+import {
+  isPermanentRejection,
+  offlineConflictCopy,
+  offlineConflictCopyKind,
+  replayOfflineEdits,
+  subscribeOfflineConflictCopies,
+} from './offlineEditReplay'
+import { conflictCopyOf, forgetNoteRevisions, rememberedNoteRevision } from './noteRevisions'
 import { keepOfflineEdit, offlineEdit, offlineEdits, rejectedOfflineEdits, resetOfflineEditsForTests } from './offlineEdits'
 import { memoryOfflineEditStorage } from './offlineEditStorage.testUtils'
 
@@ -13,6 +19,7 @@ const notLive = () => false
 
 beforeEach(() => {
   resetOfflineEditsForTests(memoryOfflineEditStorage())
+  forgetNoteRevisions()
 })
 
 describe('sending the offline outbox on reconnect (TOL-422)', () => {
@@ -51,6 +58,8 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
     stop()
     expect(result.conflictCopies).toEqual(['a (conflict 2026-11-29 2300).md'])
     expect(offlineConflictCopy()).toBe('a (conflict 2026-11-29 2300).md')
+    expect(offlineConflictCopyKind()).toBe('offline')
+    expect(conflictCopyOf('a.md')).toBe('a (conflict 2026-11-29 2300).md')
     expect(announced).toHaveBeenCalledTimes(1)
     expect(offlineEdit('a.md')).toBeUndefined()
   })
@@ -98,7 +107,7 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
     expect(write.mock.calls.filter(([path]) => path === 'viewer.md')).toHaveLength(1)
     expect(offlineEdit('viewer.md')).toBeUndefined()
     expect(rejectedOfflineEdits()).toEqual([
-      { path: 'viewer.md', content: 'typed before access changed', baseRevision: 'rev-1', live: false, rejected: true },
+      expect.objectContaining({ path: 'viewer.md', content: 'typed before access changed', rejectedId: expect.any(String) }),
     ])
     vi.restoreAllMocks()
   })
@@ -116,6 +125,40 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
     expect(offlineEdit('a.md')).toBeDefined()
     expect(rejectedOfflineEdits()).toEqual([])
     vi.restoreAllMocks()
+  })
+
+  it('refuses for good a conflict the server kept no copy of', async () => {
+    await keepOfflineEdit({ path: 'folder-now.md', content: 'typed', baseRevision: 'rev-1' })
+    const write = vi.fn<Write>(async () => ({ status: 'conflict', current: null }))
+
+    const result = await replayOfflineEdits({ files: { write }, isLive: notLive })
+
+    expect(result).toMatchObject({ rejected: ['folder-now.md'], conflictCopies: [] })
+    expect(offlineEdit('folder-now.md')).toBeUndefined()
+    expect(rejectedOfflineEdits().map((edit) => edit.path)).toEqual(['folder-now.md'])
+  })
+
+  it('sends only the notes asked for', async () => {
+    await keepOfflineEdit({ path: 'a.md', content: 'one', baseRevision: 'rev-1' })
+    await keepOfflineEdit({ path: 'b.md', content: 'two', baseRevision: 'rev-1' })
+    const write = vi.fn<Write>(async () => ({ status: 'written', revision: 'rev-2' }))
+
+    await replayOfflineEdits({ files: { write }, isLive: notLive, paths: ['b.md'] })
+
+    expect(write.mock.calls.map(([path]) => path)).toEqual(['b.md'])
+    expect(offlineEdits().map((edit) => edit.path)).toEqual(['a.md'])
+  })
+
+  it('never sends the same edit twice when two replays overlap', async () => {
+    await keepOfflineEdit({ path: 'a.md', content: 'one', baseRevision: 'rev-1' })
+    const write = vi.fn<Write>(async () => ({ status: 'written', revision: 'rev-2' }))
+
+    await Promise.all([
+      replayOfflineEdits({ files: { write }, isLive: notLive }),
+      replayOfflineEdits({ files: { write }, isLive: notLive }),
+    ])
+
+    expect(write).toHaveBeenCalledTimes(1)
   })
 })
 

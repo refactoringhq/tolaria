@@ -5,7 +5,8 @@ import { workspacePathForEntry } from '../utils/workspaces'
 import { markNoteOpenTrace } from '../utils/noteOpenPerformance'
 import { errorMessage, isActiveVaultUnavailableError } from '../utils/vaultErrors'
 import { getNoteWindowParams, isNoteWindow } from '../utils/windowMode'
-import { createVaultBackend } from '../lib/vaultBackend'
+import { createVaultBackend, hasRemoteVault } from '../lib/vaultBackend'
+import { rememberLoadedNote } from '../lib/offline/noteRevisions'
 
 type NotePath = VaultEntry['path']
 
@@ -185,7 +186,11 @@ function getNoteContentCommandPayload(path: string, vaultPath?: string): { path:
 
 function runGetNoteContentCommand(path: string, vaultPath?: string): Promise<string> {
   const { vaultPath: scopedVaultPath } = getNoteContentCommandPayload(path, vaultPath)
-  return createVaultBackend(scopedVaultPath).files.read(path).then(file => file.content)
+  return createVaultBackend(scopedVaultPath).files.read(path).then((file) => {
+    // The version the editor shows from now on: its saves on a remote name it (TOL-422).
+    if (hasRemoteVault()) rememberLoadedNote(path, file.revision)
+    return file.content
+  })
 }
 
 function delay(ms: number): Promise<void> {

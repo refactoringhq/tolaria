@@ -80,15 +80,23 @@ export interface ConflictCopy {
 /**
  * The conflict copy to announce: one the active live document names holds a change from
  * elsewhere (ADR 0290); one an offline edit became when it was sent holds this device's
- * offline edits, while the note kept the server's version (ADR 0315).
+ * offline edits, and one a save outside a live document became holds edits of a version the
+ * note no longer had; either way the note kept the server's version (ADR 0315).
  */
 export function resolveConflictCopy(
 	live: string | undefined,
 	offline: string | undefined,
+	offlineKind: "offline" | "stale" = "offline",
 ): ConflictCopy {
-	return live === undefined && offline !== undefined
-		? { path: offline, message: "collab.offlineConflictCopy" }
-		: { path: live, message: "collab.conflictCopy" };
+	if (live !== undefined || offline === undefined)
+		return { path: live, message: "collab.conflictCopy" };
+	return {
+		path: offline,
+		message:
+			offlineKind === "stale"
+				? "collab.staleSaveConflictCopy"
+				: "collab.offlineConflictCopy",
+	};
 }
 
 /** The description behind the pill's label; offline depends on what is offline. */

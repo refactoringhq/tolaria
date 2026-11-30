@@ -1,13 +1,18 @@
 import { mapProtocolEntryToApp } from '../../../packages/collab-client/src/remoteVaultBackend'
 import type { VaultEntry } from '../../types'
+import { liveNoteDocument } from '../liveNoteDocuments'
 import type { VaultBackend, VaultCollabBindings, VaultFile, VaultFileOps } from '../vaultBackend/types'
 import { rememberNoteRevision } from './noteRevisions'
+import { replayOfflineEdits } from './offlineEditReplay'
 import { loadOfflineEdits, type OfflineEdit, offlineEdit, offlineEdits } from './offlineEdits'
 
 /**
  * The remote backend as this device sees it while edits wait in the offline outbox (TOL-422):
  * a note reads as last typed, and a note created offline is listed, also after a reload with
- * the network still gone. Everything else goes to the server (or the service worker's cache).
+ * the network still gone. Online, a note's waiting edit is sent before the note is read,
+ * renamed or deleted, so none of them acts on a version the server does not have yet. Every
+ * write the server takes records the note's new revision. Everything else goes to the server
+ * (or the service worker's cache).
  */
 
 const H1 = /^#\s+(.+)$/mu
@@ -41,25 +46,45 @@ async function withOfflineCreates(entries: VaultEntry[]): Promise<VaultEntry[]> 
   return created.length === 0 ? entries : [...entries, ...created.map(offlineCreatedEntry)]
 }
 
-async function readFromServer(files: VaultFileOps, path: string): Promise<VaultFile> {
-  const file = await files.read(path)
-  rememberNoteRevision(path, file.revision)
-  return file
+const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false
+
+/** Sends the waiting edits of `paths`, if any and if there is a network; one that fails stays. */
+async function sendWaitingEdits(write: VaultFileOps['write'], paths: readonly string[]): Promise<void> {
+  await loadOfflineEdits()
+  if (!isOnline() || !paths.some((path) => offlineEdit(path))) return
+  await replayOfflineEdits({ files: { write }, isLive: (path) => liveNoteDocument(path) !== null, paths })
 }
 
 async function readAsTyped(files: VaultFileOps, path: string): Promise<VaultFile> {
-  await loadOfflineEdits()
+  await sendWaitingEdits(files.write, [path])
   const edit = offlineEdit(path)
-  return edit ? { path, content: edit.content, revision: edit.baseRevision ?? '' } : readFromServer(files, path)
+  return edit ? { path, content: edit.content, revision: edit.baseRevision ?? '' } : files.read(path)
+}
+
+function recordingWrites(files: VaultFileOps): VaultFileOps['write'] {
+  return async (path, content, options) => {
+    const result = await files.write(path, content, options)
+    if (result.status === 'written') rememberNoteRevision(path, result.revision)
+    return result
+  }
 }
 
 export function withOfflineEdits<TBindings extends VaultCollabBindings>(backend: VaultBackend<TBindings>): VaultBackend<TBindings> {
-  const { files } = backend
+  const write = recordingWrites(backend.files)
+  const files = { ...backend.files, write }
   return {
     ...backend,
     files: {
       ...files,
       read: (path) => readAsTyped(files, path),
+      rename: async (request) => {
+        await sendWaitingEdits(write, [request.path])
+        return files.rename(request)
+      },
+      delete: async (paths) => {
+        await sendWaitingEdits(write, paths)
+        return files.delete(paths)
+      },
       list: async () => withOfflineCreates(await files.list()),
       reload: async () => withOfflineCreates(await files.reload()),
     },

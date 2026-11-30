@@ -101,4 +101,11 @@ describe("resolveConflictCopy (TOL-422)", () => {
 			"collab.offlineConflictCopy",
 		);
 	});
+
+	it("announces a stale save's copy as changes to a version the note no longer had", () => {
+		expect(resolveConflictCopy(undefined, "b 2.md", "stale")).toEqual({
+			path: "b 2.md",
+			message: "collab.staleSaveConflictCopy",
+		});
+	});
 });

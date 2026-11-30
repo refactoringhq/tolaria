@@ -1,7 +1,7 @@
 import { RemoteError } from '../../../packages/collab-client/src/remoteHttp'
 import type { VaultFileOps } from '../vaultBackend/types'
 import { requestVaultEntriesReload } from '../vaultEntriesStale'
-import { rememberNoteRevision } from './noteRevisions'
+import { keepEditsInCopy, rememberNoteRevision } from './noteRevisions'
 import { loadOfflineEdits, type OfflineEdit, offlineEdits, rejectOfflineEdit, settleOfflineEdit } from './offlineEdits'
 
 /**
@@ -27,16 +27,26 @@ export interface OfflineReplayOptions {
   files: Pick<VaultFileOps, 'write'>
   /** The note is open as a live document on this page, which sends its own edits. */
   isLive: (path: string) => boolean
+  /** Only these notes' edits; every queued edit when absent. */
+  paths?: readonly string[]
 }
+
+/** What a conflict copy holds: edits made offline, or a save of a version the note no longer had. */
+export type ConflictCopyKind = 'offline' | 'stale'
 
 type ConflictCopyListener = (path: string) => void
 
 const conflictCopyListeners = new Set<ConflictCopyListener>()
 let latestConflictCopy: string | undefined
+let latestConflictCopyKind: ConflictCopyKind = 'offline'
 
-/** The last conflict copy a replay made, for the web shell's notice. */
+/** The last conflict copy a save outside a live document made, for the web shell's notice. */
 export function offlineConflictCopy(): string | undefined {
   return latestConflictCopy
+}
+
+export function offlineConflictCopyKind(): ConflictCopyKind {
+  return latestConflictCopyKind
 }
 
 export function subscribeOfflineConflictCopies(listener: () => void): () => void {
@@ -46,8 +56,9 @@ export function subscribeOfflineConflictCopies(listener: () => void): () => void
   }
 }
 
-function announceConflictCopy(path: string): void {
+export function announceConflictCopy(path: string, kind: ConflictCopyKind): void {
   latestConflictCopy = path
+  latestConflictCopyKind = kind
   for (const listener of conflictCopyListeners) listener(path)
 }
 
@@ -63,9 +74,16 @@ async function replayEdit(edit: OfflineEdit, { files, isLive }: OfflineReplayOpt
     await settleOfflineEdit(edit, write.revision)
     return
   }
-  // The note changed on the server: its version keeps the path, the edit is in the copy. Text
-  // typed since stays on the old base, so it can only become another copy, never overwrite.
-  if (write.copyPath) result.conflictCopies.push(write.copyPath)
+  // A conflict the server kept no copy of (a folder took the path): sending again cannot help.
+  if (!write.copyPath) {
+    result.rejected.push(edit.path)
+    await rejectOfflineEdit(edit.path)
+    return
+  }
+  // The note changed on the server: its version keeps the path, the edit is in the copy, and
+  // the editor's next saves of the same edits go on into that copy.
+  result.conflictCopies.push(write.copyPath)
+  keepEditsInCopy(edit.path, write.copyPath)
   await settleOfflineEdit(edit, null)
 }
 
@@ -89,14 +107,27 @@ async function failEdit(edit: OfflineEdit, error: unknown, result: OfflineReplay
   result.complete = false
 }
 
-/** Sends every queued edit in order. One the network fails for stays queued for the next replay. */
-export async function replayOfflineEdits(options: OfflineReplayOptions): Promise<OfflineReplayResult> {
+async function replayNow(options: OfflineReplayOptions): Promise<OfflineReplayResult> {
   await loadOfflineEdits()
   const result: OfflineReplayResult = { written: [], conflictCopies: [], rejected: [], complete: true }
-  for (const edit of offlineEdits()) {
+  const queued = offlineEdits().filter((edit) => !options.paths || options.paths.includes(edit.path))
+  for (const edit of queued) {
     await replayEdit(edit, options, result).catch((error: unknown) => failEdit(edit, error, result))
   }
   if (result.written.length > 0 || result.conflictCopies.length > 0) requestVaultEntriesReload()
-  for (const copy of result.conflictCopies) announceConflictCopy(copy)
+  for (const copy of result.conflictCopies) announceConflictCopy(copy, 'offline')
   return result
+}
+
+let replaying: Promise<unknown> = Promise.resolve()
+
+/**
+ * Sends every queued edit in order. One the network fails for stays queued for the next replay.
+ * Replays run one at a time, so an edit is never sent twice on the same base (the second
+ * would come back as a conflict copy of the first).
+ */
+export function replayOfflineEdits(options: OfflineReplayOptions): Promise<OfflineReplayResult> {
+  const run = replaying.then(() => replayNow(options))
+  replaying = run.catch(() => undefined)
+  return run
 }

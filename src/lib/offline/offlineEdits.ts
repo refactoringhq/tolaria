@@ -21,8 +21,11 @@ export interface OfflineEdit {
    * connection is back, so this copy only matters once that document is gone (a reload).
    */
   live: boolean
-  /** The server refused it for good (no access, too large): kept only for the user to copy. */
-  rejected?: boolean
+  /**
+   * Set once the server refused it for good (no access, too large): the edit is then kept
+   * only for the user to copy, under this id, so a later refusal of the note keeps its own.
+   */
+  rejectedId?: string
 }
 
 export type OfflineEditInput = Omit<OfflineEdit, 'live'> & { live?: boolean }
@@ -32,6 +35,7 @@ type Listener = () => void
 let storage: OfflineEditStorage = indexedDbOfflineEditStorage()
 let edits = new Map<string, OfflineEdit>()
 let rejected = new Map<string, OfflineEdit>()
+let rejections = 0
 let loading: Promise<void> | null = null
 // Bumped when the account leaves: a read started before then must not bring its edits back.
 let generation = 0
@@ -51,10 +55,11 @@ function persist(): Promise<void> {
 
 function adoptStored(stored: OfflineEdit[], readAt: number): void {
   if (readAt !== generation) return
-  const byPath = (list: OfflineEdit[]) => list.map((edit): [string, OfflineEdit] => [edit.path, edit])
+  const queued = stored.filter((edit) => edit.rejectedId === undefined)
+  const refused = stored.filter((edit) => edit.rejectedId !== undefined)
   // Edits made on this page before the read finished are newer than the stored ones.
-  edits = new Map([...byPath(stored.filter((edit) => !edit.rejected)), ...edits])
-  rejected = new Map([...byPath(stored.filter((edit) => edit.rejected)), ...rejected])
+  edits = new Map([...queued.map((edit): [string, OfflineEdit] => [edit.path, edit]), ...edits])
+  rejected = new Map([...refused.map((edit): [string, OfflineEdit] => [edit.rejectedId ?? edit.path, edit]), ...rejected])
   changed()
 }
 
@@ -117,7 +122,9 @@ export async function rejectOfflineEdit(path: string): Promise<void> {
   const current = edits.get(path)
   if (!current) return
   edits.delete(path)
-  rejected.set(path, { ...current, rejected: true })
+  rejections += 1
+  const rejectedId = `${path}#${Date.now()}-${rejections}`
+  rejected.set(rejectedId, { ...current, rejectedId })
   changed()
   await persist()
 }
@@ -127,8 +134,8 @@ export function rejectedOfflineEdits(): OfflineEdit[] {
   return [...rejected.values()]
 }
 
-export async function dismissRejectedOfflineEdit(path: string): Promise<void> {
-  if (!rejected.delete(path)) return
+export async function dismissRejectedOfflineEdit(rejectedId: string): Promise<void> {
+  if (!rejected.delete(rejectedId)) return
   changed()
   await persist()
 }

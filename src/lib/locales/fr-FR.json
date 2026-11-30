@@ -1213,6 +1213,7 @@
   "collab.status.closed": "Déconnecté",
   "collab.conflictCopy": "Une modification provenant d'un autre appareil n'a pas pu être fusionnée avec vos modifications ; elle a donc été enregistrée sous {file}. La note conserve vos modifications.",
   "collab.offlineConflictCopy": "La note a été modifiée sur le serveur pendant que vous étiez hors ligne ; vos modifications hors ligne ont donc été enregistrées sous {file}. La note conserve la version du serveur.",
+  "collab.staleSaveConflictCopy": "La note a été modifiée sur le serveur après que vous l’ayez ouverte ; vos modifications ont donc été enregistrées sous {file}, et vos prochaines modifications y seront également appliquées. La note conserve la version du serveur.",
   "collab.conflictNotice.title": "Copie du conflit enregistrée",
   "collab.conflictNotice.close": "Fermer",
   "collab.presence.label": "Personnes dans cette note",

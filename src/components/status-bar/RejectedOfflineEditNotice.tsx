@@ -18,17 +18,20 @@ import { Button } from "../ui/button";
  */
 
 function useCopyEdit(edit: OfflineEdit | undefined) {
-	const [copiedPath, setCopiedPath] = useState<string | null>(null);
+	const [copiedId, setCopiedId] = useState<string | null>(null);
 	useEffect(() => {
 		if (edit) trackEvent("web_offline_edit_rejected_shown");
 	}, [edit]);
 	const copy = async () => {
 		if (!edit) return;
 		await navigator.clipboard.writeText(edit.content);
-		setCopiedPath(edit.path);
+		setCopiedId(edit.rejectedId ?? null);
 		trackEvent("web_offline_edit_rejected_copied");
 	};
-	return { copied: edit !== undefined && copiedPath === edit.path, copy };
+	return {
+		copied: edit?.rejectedId !== undefined && copiedId === edit.rejectedId,
+		copy,
+	};
 }
 
 export function RejectedOfflineEditNotice({ locale }: { locale: AppLocale }) {
@@ -77,7 +80,7 @@ export function RejectedOfflineEditNotice({ locale }: { locale: AppLocale }) {
 				variant="outline"
 				size="sm"
 				className="shrink-0"
-				onClick={() => void dismissRejectedOfflineEdit(edit.path)}
+				onClick={() => void dismissRejectedOfflineEdit(edit.rejectedId ?? "")}
 				data-testid="rejected-offline-edit-dismiss"
 			>
 				{translate(locale, "collab.conflictNotice.close")}

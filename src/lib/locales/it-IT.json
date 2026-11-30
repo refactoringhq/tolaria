@@ -1213,6 +1213,7 @@
   "collab.status.closed": "Disconnesso",
   "collab.conflictCopy": "Non è stato possibile unire una modifica proveniente da un altro dispositivo con le tue modifiche, quindi è stata salvata come {file}. La nota conserva le tue modifiche.",
   "collab.offlineConflictCopy": "La nota è stata modificata sul server mentre eri offline, quindi le tue modifiche offline sono state salvate come {file}. La nota mantiene la versione del server.",
+  "collab.staleSaveConflictCopy": "La nota è stata modificata sul server dopo che l'hai aperta, quindi le tue modifiche sono state salvate come {file} e anche le tue prossime modifiche verranno salvate lì. La nota mantiene la versione del server.",
   "collab.conflictNotice.title": "Copia in conflitto salvata",
   "collab.conflictNotice.close": "Chiudi",
   "collab.presence.label": "Persone in questa nota",

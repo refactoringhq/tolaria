@@ -1213,6 +1213,7 @@
   "collab.status.closed": "Đã ngắt kết nối",
   "collab.conflictCopy": "Không thể hợp nhất thay đổi từ thiết bị khác với các chỉnh sửa của bạn, vì vậy thay đổi đó đã được lưu dưới dạng {file}. Ghi chú giữ lại các nội dung chỉnh sửa của bạn.",
   "collab.offlineConflictCopy": "Ghi chú đã thay đổi trên máy chủ trong khi bạn đang ngoại tuyến, vì vậy các thay đổi ngoại tuyến của bạn đã được lưu dưới dạng {file}. Ghi chú giữ lại phiên bản của máy chủ.",
+  "collab.staleSaveConflictCopy": "Ghi chú đã thay đổi trên máy chủ sau khi bạn mở nó, vì vậy các thay đổi của bạn đã được lưu dưới dạng {file}, và các thay đổi tiếp theo của bạn đối với ghi chú đó cũng sẽ được lưu ở đó. Ghi chú giữ lại phiên bản của máy chủ.",
   "collab.conflictNotice.title": "Đã lưu bản sao xung đột",
   "collab.conflictNotice.close": "Đóng",
   "collab.presence.label": "Những người trong ghi chú này",

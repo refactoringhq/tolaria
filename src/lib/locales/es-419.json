@@ -1213,6 +1213,7 @@
   "collab.status.closed": "Desconectado",
   "collab.conflictCopy": "No se pudo combinar un cambio de otro dispositivo con tus modificaciones, por lo que se guardó como {file}. La nota conserva tus modificaciones.",
   "collab.offlineConflictCopy": "La nota cambió en el servidor mientras estabas desconectado, por lo que tus cambios realizados sin conexión se guardaron como {file}. La nota conserva la versión del servidor.",
+  "collab.staleSaveConflictCopy": "La nota cambió en el servidor después de que la abriste, por lo que tus cambios se guardaron como {file}, y tus próximos cambios en ella también irán allí. La nota conserva la versión del servidor.",
   "collab.conflictNotice.title": "Copia en conflicto guardada",
   "collab.conflictNotice.close": "Cerrar",
   "collab.presence.label": "Personas en esta nota",

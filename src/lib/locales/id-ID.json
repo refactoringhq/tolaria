@@ -1213,6 +1213,7 @@
   "collab.status.closed": "Terputus",
   "collab.conflictCopy": "Perubahan dari perangkat lain tidak dapat digabungkan dengan editan Anda, jadi perubahan tersebut disimpan sebagai {file}. Catatan menyimpan perubahan Anda.",
   "collab.offlineConflictCopy": "Catatan berubah di server saat Anda sedang offline, jadi perubahan offline Anda disimpan sebagai {file}. Catatan mempertahankan versi server.",
+  "collab.staleSaveConflictCopy": "Catatan berubah di server setelah Anda membukanya, jadi perubahan Anda disimpan sebagai {file}, dan perubahan Anda berikutnya pada catatan tersebut juga akan disimpan di sana. Catatan mempertahankan versi server.",
   "collab.conflictNotice.title": "Salinan konflik disimpan",
   "collab.conflictNotice.close": "Tutup",
   "collab.presence.label": "Orang-orang dalam catatan ini",

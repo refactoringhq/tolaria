@@ -1213,6 +1213,7 @@
   "collab.status.closed": "Disconnected",
   "collab.conflictCopy": "A change from another device could not be merged with your edits, so it was saved as {file}. The note keeps your edits.",
   "collab.offlineConflictCopy": "The note changed on the server while you were offline, so your offline changes were saved as {file}. The note keeps the server's version.",
+  "collab.staleSaveConflictCopy": "The note changed on the server after you opened it, so your changes were saved as {file}, and your next changes to it go there too. The note keeps the server's version.",
   "collab.conflictNotice.title": "Conflict copy saved",
   "collab.conflictNotice.close": "Close",
   "collab.presence.label": "People in this note",

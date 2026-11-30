@@ -1213,6 +1213,7 @@
   "collab.status.closed": "Desligado",
   "collab.conflictCopy": "Não foi possível efetuar a união de uma alteração de outro dispositivo com as suas edições, pelo que foi guardada como {file}. A nota mantém as suas edições.",
   "collab.offlineConflictCopy": "A nota foi alterada no servidor enquanto estava offline, por isso as suas alterações offline foram guardadas como {file}. A nota mantém a versão do servidor.",
+  "collab.staleSaveConflictCopy": "A nota foi alterada no servidor depois de a ter aberto, por isso as suas alterações foram guardadas como {file} e as suas próximas alterações à mesma também serão aplicadas aí. A nota mantém a versão do servidor.",
   "collab.conflictNotice.title": "Cópia de conflito guardada",
   "collab.conflictNotice.close": "Fechar",
   "collab.presence.label": "Pessoas nesta nota",

@@ -1213,6 +1213,7 @@
   "collab.status.closed": "Frånkopplad",
   "collab.conflictCopy": "En ändring från en annan enhet kunde inte slås samman med dina ändringar, så den sparades som {file}. Anteckningen behåller dina ändringar.",
   "collab.offlineConflictCopy": "Anteckningen ändrades på servern medan du var offline, så dina offlineändringar sparades som {file}. Anteckningen behåller serverns version.",
+  "collab.staleSaveConflictCopy": "Anteckningen ändrades på servern efter att du öppnade den, så dina ändringar sparades som {file}, och dina kommande ändringar av den sparas också där. Anteckningen behåller serverns version.",
   "collab.conflictNotice.title": "Konfliktkopia sparad",
   "collab.conflictNotice.close": "Stäng",
   "collab.presence.label": "Personer i den här anteckningen",

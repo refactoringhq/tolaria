@@ -5,6 +5,7 @@ import {
 	useConflictCopy,
 } from "../../hooks/useCollabSyncState";
 import { useOfflineConflictCopy } from "../../hooks/useWebOffline";
+import { offlineConflictCopyKind } from "../../lib/offline/offlineEditReplay";
 import {
 	type ActiveCollabDocument,
 	getActiveCollabDocument,
@@ -60,6 +61,7 @@ export function WebSyncPill({
 	const { path: conflictCopy, message: copyMessage } = resolveConflictCopy(
 		useConflictCopy(doc),
 		useOfflineConflictCopy(),
+		offlineConflictCopyKind(),
 	);
 	const state = resolveSyncPillState({
 		collab: collabOf(active, status),
