@@ -5,7 +5,7 @@ import { isDeletedNoteEntry } from './noteListUtils'
 
 const PRELOAD_LIMIT = 6
 const ADJACENT_RADIUS = 3
-const PRELOAD_START_DELAY_MS = 350
+const PRELOAD_START_DELAY_MS = 0
 const PRELOAD_STEP_DELAY_MS = 180
 const ADJACENT_PARSED_PRELOAD_MAX_BYTES = 32 * 1024
 
