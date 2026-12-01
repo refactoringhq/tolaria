@@ -49,6 +49,15 @@ describe("Sidebar saved views", () => {
 			expect(screen.getByRole("button", { name: "Unpin view" })).toBeInTheDocument();
 		});
 
+		it("keeps a same-named view from another workspace in the Views list", () => {
+			const personalView = { ...mockViews[0], rootPath: "/personal" };
+			const teamView = { ...mockViews[0], rootPath: "/team" };
+			renderSidebar({ views: [personalView, teamView], pinnedView: teamView });
+
+			expect(screen.getAllByText("Active Projects")).toHaveLength(2);
+			expect(screen.getByTestId("pinned-view-slot")).toBeInTheDocument();
+		});
+
 		it("offers pinning from the saved view context menu", () => {
 			const onPinView = vi.fn();
 			renderSidebar({ views: mockViews, onPinView });
@@ -56,6 +65,15 @@ describe("Sidebar saved views", () => {
 
 			fireEvent.click(screen.getByRole("button", { name: "Pin view" }));
 			expect(onPinView).toHaveBeenCalledWith("active-projects.yml");
+		});
+
+		it("passes the workspace root with a pin action", () => {
+			const onPinView = vi.fn();
+			renderSidebar({ views: [{ ...mockViews[0], rootPath: "/team" }], onPinView });
+			fireEvent.contextMenu(screen.getByText("Active Projects"));
+
+			fireEvent.click(screen.getByRole("button", { name: "Pin view" }));
+			expect(onPinView).toHaveBeenCalledWith("active-projects.yml", "/team");
 		});
 
 		it("shows note count chip for each view matching the filter results", () => {

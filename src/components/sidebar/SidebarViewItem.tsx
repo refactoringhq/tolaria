@@ -1,14 +1,14 @@
-import { useMemo, type ButtonHTMLAttributes, type RefObject } from 'react'
-import type { VaultEntry, ViewDefinition, ViewFile } from '../../types'
 import { Funnel } from '@phosphor-icons/react'
-import { NoteTitleIcon } from '../NoteTitleIcon'
+import { type ButtonHTMLAttributes, type RefObject, useMemo } from 'react'
 import { cn } from '@/lib/utils'
-import { SIDEBAR_COUNT_PILL_IDLE_CLASS, SidebarCountPill } from '../SidebarParts'
-import { SIDEBAR_COUNT_ACTIVE_CLASS, SIDEBAR_COUNT_HOVER_CLASS, SIDEBAR_ITEM_HOVER_CLASS, SIDEBAR_ITEM_PADDING, type SidebarItemStyle } from './sidebarStyles'
 import type { AppLocale } from '../../lib/i18n'
-import { ACCENT_COLORS } from '../../utils/typeColors'
+import type { VaultEntry, ViewDefinition, ViewFile } from '../../types'
 import { filterEntriesForViewFile } from '../../utils/noteListHelpers'
+import { ACCENT_COLORS } from '../../utils/typeColors'
+import { NoteTitleIcon } from '../NoteTitleIcon'
+import { SIDEBAR_COUNT_PILL_IDLE_CLASS, SidebarCountPill } from '../SidebarParts'
 import { ViewContextMenu, ViewCustomizePanel, ViewRenameInput } from './SidebarViewActions'
+import { SIDEBAR_COUNT_ACTIVE_CLASS, SIDEBAR_COUNT_HOVER_CLASS, SIDEBAR_ITEM_HOVER_CLASS, SIDEBAR_ITEM_PADDING, type SidebarItemStyle } from './sidebarStyles'
 import { useSidebarViewItemInteractions } from './useSidebarViewItemInteractions'
 
 interface ViewAccent {
@@ -22,7 +22,7 @@ interface SidebarViewItemProps {
   onEditView?: (filename: string, rootPath?: string) => void
   onDeleteView?: (filename: string, rootPath?: string) => void
   onUpdateViewDefinition?: (filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => void
-  onPinView?: (filename: string) => void
+  onPinView?: (filename: string, rootPath?: string) => void
   dragHandleProps?: ButtonHTMLAttributes<HTMLButtonElement>
   entries: VaultEntry[]
   locale?: AppLocale
@@ -151,7 +151,11 @@ function SidebarViewMenus(options: SidebarViewMenusProps) {
         onCustomize={handleCustomize}
         onDelete={handleDelete}
         onEdit={handleEdit}
-        onPin={() => onPinView?.(view.filename)}
+        onPin={() => {
+          const rootPath = view.rootPath ?? view.workspace?.path
+          if (rootPath) onPinView?.(view.filename, rootPath)
+          else onPinView?.(view.filename)
+        }}
       />
       <ViewCustomizePanel
         pos={customizePos}

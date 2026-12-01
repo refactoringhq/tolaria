@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
+import { trackEvent } from "../lib/telemetry";
 import type { FilterCondition, FilterNode, VaultEntry, ViewFile } from "../types";
 import { filterEntriesForViewFile } from "../utils/noteListHelpers";
-import { trackEvent } from "../lib/telemetry";
 
 function isFilterCondition(node: FilterNode): node is FilterCondition {
 	return "field" in node;
@@ -52,9 +52,51 @@ function withStorageFallback<T>(operation: () => T, fallback: T): T {
 	}
 }
 
-function loadPinnedFilename(vaultPath: string): string | null {
+interface PinnedViewIdentity {
+	filename: string;
+	rootPath: string | null;
+	legacy?: boolean;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null;
+}
+
+function structuredPinnedIdentity(parsed: Record<string, unknown>): PinnedViewIdentity | null {
+	if (typeof parsed.filename !== "string") return null;
+	if (typeof parsed.rootPath !== "string") return null;
+	return { filename: parsed.filename, rootPath: parsed.rootPath };
+}
+
+function parsePinnedViewIdentity(stored: string): PinnedViewIdentity | null {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(stored);
+	} catch {
+		// Pre-identity versions stored the filename as plain text.
+		return { filename: stored, rootPath: null, legacy: true };
+	}
+	if (typeof parsed === "string") return { filename: parsed, rootPath: null, legacy: true };
+	return isRecord(parsed) ? structuredPinnedIdentity(parsed) : null;
+}
+
+function loadPinnedViewIdentity(vaultPath: string): PinnedViewIdentity | null {
 	if (!vaultPath) return null;
-	return withStorageFallback(() => localStorage.getItem(storageKey(vaultPath)), null);
+	const stored = withStorageFallback(() => localStorage.getItem(storageKey(vaultPath)), null);
+	return stored ? parsePinnedViewIdentity(stored) : null;
+}
+
+function findPinnedView(
+	views: ViewFile[],
+	identity: PinnedViewIdentity | null,
+	vaultPath: string,
+): ViewFile | null {
+	if (!identity) return null;
+	const matchingViews = views.filter((view) => view.filename === identity.filename);
+	if (identity.legacy) return matchingViews.length === 1 ? matchingViews[0] : null;
+	return matchingViews.find((view) =>
+		(view.rootPath ?? view.workspace?.path ?? vaultPath) === identity.rootPath,
+	) ?? null;
 }
 
 export function usePinnedSavedView(
@@ -62,23 +104,27 @@ export function usePinnedSavedView(
 	views: ViewFile[],
 	entries: VaultEntry[],
 ) {
-	const [pinOverride, setPinOverride] = useState<{ vaultPath: string; filename: string | null } | null>(null);
-	const pinnedFilename = pinOverride?.vaultPath === vaultPath
-		? pinOverride.filename
-		: loadPinnedFilename(vaultPath);
+	const [pinOverride, setPinOverride] = useState<{
+		vaultPath: string;
+		identity: PinnedViewIdentity | null;
+	} | null>(null);
+	const pinnedIdentity = pinOverride?.vaultPath === vaultPath
+		? pinOverride.identity
+		: loadPinnedViewIdentity(vaultPath);
 
 	const pinnedView = useMemo(
-		() => views.find((view) => view.filename === pinnedFilename) ?? null,
-		[pinnedFilename, views],
+		() => findPinnedView(views, pinnedIdentity, vaultPath),
+		[pinnedIdentity, vaultPath, views],
 	);
 
 	const pinView = useCallback(
-		(filename: string) => {
+		(filename: string, rootPath?: string) => {
+			const identity = { filename, rootPath: rootPath ?? vaultPath };
 			withStorageFallback(
-				() => localStorage.setItem(storageKey(vaultPath), filename),
+				() => localStorage.setItem(storageKey(vaultPath), JSON.stringify(identity)),
 				undefined,
 			);
-			setPinOverride({ vaultPath, filename });
+			setPinOverride({ vaultPath, identity });
 			trackEvent("saved_view_pinned");
 		},
 		[vaultPath],
@@ -86,7 +132,7 @@ export function usePinnedSavedView(
 
 	const unpinView = useCallback(() => {
 		withStorageFallback(() => localStorage.removeItem(storageKey(vaultPath)), undefined);
-		setPinOverride({ vaultPath, filename: null });
+		setPinOverride({ vaultPath, identity: null });
 		trackEvent("saved_view_unpinned");
 	}, [vaultPath]);
 

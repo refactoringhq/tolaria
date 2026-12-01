@@ -30,7 +30,7 @@ export interface SidebarProps {
   onUpdateViewDefinition?: (filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => void
   onReorderViews?: (orderedFilenames: string[]) => void
   pinnedView?: ViewFile | null
-  onPinView?: (filename: string) => void
+  onPinView?: (filename: string, rootPath?: string) => void
   onUnpinView?: () => void
   folders?: FolderNode[]
   onCreateFolder?: (name: string, parent?: FolderCreationParent) => Promise<boolean> | boolean

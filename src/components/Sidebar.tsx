@@ -1,10 +1,12 @@
 import type { DragEndEvent, useSensors } from '@dnd-kit/core'
 import { memo } from 'react'
 import type { AppLocale } from '../lib/i18n'
+import { viewIdentityKey } from '../utils/viewIdentity'
 import { FolderTree } from './FolderTree'
-import { SidebarPinnedViewSlot } from './SidebarPinnedViewSlot'
 import { PhoneNavigationBar } from './phone/PhoneNavigationBar'
 import { usePhoneSidebarSelection } from './phone/usePhoneSidebarSelection'
+import { SidebarPinnedViewSlot } from './SidebarPinnedViewSlot'
+import { SidebarInteractionOverlays } from './sidebar/SidebarInteractionOverlays'
 import {
   SidebarCreatableLoadingSection,
   SidebarFavoritesLoadingSection,
@@ -20,7 +22,6 @@ import {
 } from './sidebar/SidebarSections'
 import type { useSidebarCollapsed, useSidebarSections } from './sidebar/sidebarHooks'
 import type { SidebarProps } from './sidebar/sidebarTypes'
-import { SidebarInteractionOverlays } from './sidebar/SidebarInteractionOverlays'
 import { useSidebarRuntime } from './sidebar/useSidebarRuntime'
 import type { useSidebarTypeInteractions } from './sidebar/useSidebarTypeInteractions'
 
@@ -379,7 +380,7 @@ function SidebarViewAndTypeNavigation(props: SidebarNavigationProps) {
       {hasViews && (
         <SidebarViewsNavigation
           loading={props.loading}
-          views={views.filter((view) => view.filename !== props.pinnedView?.filename)}
+          views={views.filter((view) => viewIdentityKey(view) !== (props.pinnedView ? viewIdentityKey(props.pinnedView) : null))}
           selection={props.selection}
           onSelect={props.onSelect}
           onCreateView={props.onCreateView}

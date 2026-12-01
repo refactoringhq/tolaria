@@ -10,9 +10,9 @@ import { useDragRegion } from '../../hooks/useDragRegion'
 import { type AppLocale, translate } from '../../lib/i18n'
 import type { SidebarSelection, VaultEntry, ViewDefinition, ViewFile } from '../../types'
 import { MACOS_TRAFFIC_LIGHT_SAFE_PADDING } from '../../utils/platform'
+import { isSelectionActive } from '../../utils/sidebarSelection'
 import { viewIdentityKey, viewSelectionForView } from '../../utils/viewIdentity'
 import { getContextMenuPositionStyle } from '../contextMenuPosition'
-import { isSelectionActive } from '../../utils/sidebarSelection'
 import { TypeCustomizePopover } from '../TypeCustomizePopover'
 import { SidebarGroupHeader } from './SidebarGroupHeader'
 import { SidebarViewItem } from './SidebarViewItem'
@@ -33,7 +33,7 @@ interface ViewsSectionProps {
   onEditView?: (filename: string, rootPath?: string) => void
   onDeleteView?: (filename: string, rootPath?: string) => void
   onUpdateViewDefinition?: (filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => void
-  onPinView?: (filename: string) => void
+  onPinView?: (filename: string, rootPath?: string) => void
   onReorderViews?: (orderedFilenames: string[]) => void
   sensors: ReturnType<typeof useSensors>
   entries: VaultEntry[]
@@ -52,7 +52,7 @@ interface SortableViewItemProps {
   onEditView?: (filename: string, rootPath?: string) => void
   onDeleteView?: (filename: string, rootPath?: string) => void
   onUpdateViewDefinition?: (filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => void
-  onPinView?: (filename: string) => void
+  onPinView?: (filename: string, rootPath?: string) => void
   entries: VaultEntry[]
   locale?: AppLocale
 }

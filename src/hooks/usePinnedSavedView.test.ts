@@ -46,9 +46,10 @@ describe("usePinnedSavedView", () => {
 		expect(result.current.scopedEntries).toEqual([project]);
 		expect(result.current.creationType).toBe("Project");
 		expect(result.current.creationProperties).toEqual({});
-		expect(localStorage.getItem("tolaria:pinned-saved-view:/first-vault")).toBe(
-			"projects.yml",
-		);
+		expect(JSON.parse(localStorage.getItem("tolaria:pinned-saved-view:/first-vault") ?? "null")).toEqual({
+			filename: "projects.yml",
+			rootPath: "/first-vault",
+		});
 
 		rerender({ vaultPath: "/second-vault" });
 		expect(result.current.pinnedView).toBeNull();
@@ -88,6 +89,58 @@ describe("usePinnedSavedView", () => {
 		});
 
 		const { result } = renderHook(() => usePinnedSavedView("/vault", [projectView], []));
+		expect(result.current.pinnedView).toBeNull();
+	});
+
+	it("resolves a persisted pin by workspace root when mounted workspaces share a filename", () => {
+		const project = requireEntry((entry) => entry.isA === "Project");
+		const topic = requireEntry((entry) => entry.isA !== "Project" && !entry.archived);
+		const personalView: ViewFile = {
+			...projectView,
+			rootPath: "/personal",
+		};
+		const teamView: ViewFile = {
+			...projectView,
+			rootPath: "/team",
+			definition: {
+				...projectView.definition,
+				name: "Team notes",
+				filters: { all: [{ field: "type", op: "equals", value: topic.isA }] },
+			},
+		};
+		const { result, rerender, unmount } = renderHook(
+			({ views }) => usePinnedSavedView("/personal", views, [project, topic]),
+			{ initialProps: { views: [personalView, teamView] } },
+		);
+
+		act(() => result.current.pinView(teamView.filename, teamView.rootPath));
+		expect(result.current.pinnedView).toEqual(teamView);
+		expect(result.current.scopedEntries).toEqual([topic]);
+		expect(JSON.parse(localStorage.getItem("tolaria:pinned-saved-view:/personal") ?? "null")).toEqual({
+			filename: "projects.yml",
+			rootPath: "/team",
+		});
+
+		rerender({ views: [teamView, personalView] });
+		expect(result.current.pinnedView).toEqual(teamView);
+		expect(result.current.scopedEntries).toEqual([topic]);
+
+		unmount();
+		const restored = renderHook(() =>
+			usePinnedSavedView("/personal", [personalView, teamView], [project, topic]),
+		);
+		expect(restored.result.current.pinnedView).toEqual(teamView);
+		expect(restored.result.current.scopedEntries).toEqual([topic]);
+	});
+
+	it("does not guess which workspace an ambiguous legacy filename pin meant", () => {
+		localStorage.setItem("tolaria:pinned-saved-view:/personal", "projects.yml");
+		const duplicateViews = [
+			{ ...projectView, rootPath: "/personal" },
+			{ ...projectView, rootPath: "/team" },
+		];
+		const { result } = renderHook(() => usePinnedSavedView("/personal", duplicateViews, []));
+
 		expect(result.current.pinnedView).toBeNull();
 	});
 
