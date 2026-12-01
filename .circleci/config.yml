@@ -863,30 +863,30 @@ jobs:
             set -euo pipefail
             pnpm exec playwright test --config apps/web/playwright.config.ts --list \
               --reporter=json > test-results/web-junit/listed.json
-            node - \<<'NODE'
-            const fs = require('node:fs');
-            const read = (path) => JSON.parse(fs.readFileSync(path, 'utf8'));
-            const identities = (report) => {
-              const found = [];
-              const visit = (suites) => {
-                for (const suite of suites ?? []) {
-                  for (const spec of suite.specs ?? []) found.push(spec.id);
-                  visit(suite.suites);
-                }
+            node -e '
+              const fs = require("node:fs");
+              const read = (path) => JSON.parse(fs.readFileSync(path, "utf8"));
+              const identities = (report) => {
+                const found = [];
+                const visit = (suites) => {
+                  for (const suite of suites ?? []) {
+                    for (const spec of suite.specs ?? []) found.push(spec.id);
+                    visit(suite.suites);
+                  }
+                };
+                visit(report.suites);
+                return found.sort();
               };
-              visit(report.suites);
-              return found.sort();
-            };
-            const listed = identities(read('test-results/web-junit/listed.json'));
-            const merged = identities(read('test-results/web-junit/merged.json'));
-            const missing = listed.filter((id, index) => merged[index] !== id);
-            const extra = merged.filter((id, index) => listed[index] !== id);
-            console.log(`Listed ${listed.length} test identities; merged shards contain ${merged.length}.`);
-            if (missing.length || extra.length || listed.length !== merged.length) {
-              console.error(`Missing/duplicated identities: ${missing.length}; unexpected/duplicated identities: ${extra.length}.`);
-              process.exit(1);
-            }
-            NODE
+              const listed = identities(read("test-results/web-junit/listed.json"));
+              const merged = identities(read("test-results/web-junit/merged.json"));
+              const missing = listed.filter((id, index) => merged[index] !== id);
+              const extra = merged.filter((id, index) => listed[index] !== id);
+              console.log(`Listed ${listed.length} test identities; merged shards contain ${merged.length}.`);
+              if (missing.length || extra.length || listed.length !== merged.length) {
+                console.error(`Missing/duplicated identities: ${missing.length}; unexpected/duplicated identities: ${extra.length}.`);
+                process.exit(1);
+              }
+            '
       - store_artifacts:
           path: test-results/web-report
           destination: web-playwright-report
