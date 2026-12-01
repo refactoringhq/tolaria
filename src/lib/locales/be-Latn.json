@@ -586,6 +586,8 @@
   "sidebar.group.folders": "PAPKI",
   "sidebar.action.createView": "Stvaryć ahliad",
   "sidebar.action.editView": "Redahavać ahliad",
+  "sidebar.action.pinView": "Zafiksavac ahliad",
+  "sidebar.action.unpinView": "Adfiksavac ahliad",
   "sidebar.action.renameView": "Pierajmienavać ahliad…",
   "sidebar.action.deleteView": "Vydalić ahliad",
   "sidebar.action.reorderView": "Zmianić paradak",
