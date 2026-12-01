@@ -32,7 +32,8 @@ mod views;
 pub use attachment_rename::{rename_attachment, AttachmentRenameRequest, AttachmentRenameResult};
 pub use cache::{invalidate_cache, read_vault_snapshot, refresh_vault_cache, scan_vault_cached};
 pub use collection_layouts::{
-    delete_collection_layout, save_collection_layout, scan_collection_layouts,
+    delete_collection_layout, is_layout_settings_file, save_collection_layout,
+    scan_collection_layouts,
 };
 pub use config_seed::{
     get_ai_guidance_status, migrate_agents_md, repair_config_files, restore_ai_guidance_files,
@@ -54,6 +55,7 @@ pub use rename::{
 };
 pub use title_sync::{sync_title_on_open, SyncAction};
 pub use trash::{batch_delete_notes, delete_note};
+pub use view_migration::is_view_settings_file;
 pub use views::{
     delete_view, evaluate_view, save_view, scan_views, FilterCondition, FilterGroup, FilterNode,
     FilterOp, ViewDefinition, ViewFile,
