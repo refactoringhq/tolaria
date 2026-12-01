@@ -661,6 +661,8 @@
   "sidebar.group.folders": "MAPPAR",
   "sidebar.action.createView": "Skapa vy",
   "sidebar.action.editView": "Redigera vy",
+  "sidebar.action.pinView": "Fäst vy",
+  "sidebar.action.unpinView": "Lossa vyn",
   "sidebar.action.renameView": "Byt namn på vy…",
   "sidebar.action.deleteView": "Radera vy",
   "sidebar.action.reorderView": "Ändra ordning på vy",

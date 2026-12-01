@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderSidebar, requireElement } from "./Sidebar.testUtils";
 
@@ -37,6 +37,43 @@ describe("Sidebar saved views", () => {
 			expect(screen.queryByTitle("Move view up")).not.toBeInTheDocument();
 			expect(screen.queryByTitle("Move view down")).not.toBeInTheDocument();
 			expect(screen.queryByTitle("Reorder view")).not.toBeInTheDocument();
+		});
+
+		it("moves a pinned view into the header slot and exposes its unpin control", () => {
+			const pinnedView = mockViews[0];
+			renderSidebar({ views: mockViews, pinnedView, onUnpinView: vi.fn() });
+
+			expect(screen.getByTestId("pinned-view-slot")).toBeInTheDocument();
+			expect(screen.getAllByText("Active Projects")).toHaveLength(1);
+			expect(screen.getByRole("button", { name: "Active Projects" })).toHaveClass("border-[var(--sidebar-border)]");
+			expect(screen.getByRole("button", { name: "Unpin view" })).toBeInTheDocument();
+		});
+
+		it("keeps a same-named view from another workspace in the Views list", () => {
+			const personalView = { ...mockViews[0], rootPath: "/personal" };
+			const teamView = { ...mockViews[0], rootPath: "/team" };
+			renderSidebar({ views: [personalView, teamView], pinnedView: teamView });
+
+			expect(screen.getAllByText("Active Projects")).toHaveLength(2);
+			expect(screen.getByTestId("pinned-view-slot")).toBeInTheDocument();
+		});
+
+		it("offers pinning from the saved view context menu", () => {
+			const onPinView = vi.fn();
+			renderSidebar({ views: mockViews, onPinView });
+			fireEvent.contextMenu(screen.getByText("Active Projects"));
+
+			fireEvent.click(screen.getByRole("button", { name: "Pin view" }));
+			expect(onPinView).toHaveBeenCalledWith("active-projects.yml");
+		});
+
+		it("passes the workspace root with a pin action", () => {
+			const onPinView = vi.fn();
+			renderSidebar({ views: [{ ...mockViews[0], rootPath: "/team" }], onPinView });
+			fireEvent.contextMenu(screen.getByText("Active Projects"));
+
+			fireEvent.click(screen.getByRole("button", { name: "Pin view" }));
+			expect(onPinView).toHaveBeenCalledWith("active-projects.yml", "/team");
 		});
 
 		it("shows note count chip for each view matching the filter results", () => {

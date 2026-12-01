@@ -661,6 +661,8 @@
   "sidebar.group.folders": "FOLDERY",
   "sidebar.action.createView": "Utwórz widok",
   "sidebar.action.editView": "Edytuj widok",
+  "sidebar.action.pinView": "Przypnij widok",
+  "sidebar.action.unpinView": "Odczep widok",
   "sidebar.action.renameView": "Zmień nazwę widoku…",
   "sidebar.action.deleteView": "Usuń widok",
   "sidebar.action.reorderView": "Zmień kolejność widoku",
