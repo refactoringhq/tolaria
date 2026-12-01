@@ -46,6 +46,7 @@ export default defineConfig({
 	outputDir: "../../test-results/web",
 	timeout: 45_000,
 	retries: 1,
+	// Specs share one seeded remote server and offline-origin port, so each container must stay serial.
 	workers: 1,
 	use: {
 		baseURL,

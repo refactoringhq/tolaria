@@ -775,7 +775,9 @@ jobs:
     # Each container runs a timing-balanced set of web spec files (every project) on the bundle
     # from web-build into a blob report; web-gates-report merges the blobs into one HTML/JUnit
     # report and records the pass marker (containers in a parallel job cannot, see mark_validated).
-    parallelism: 10
+    # Keep one worker per container; the shared test server and offline origin are not worker-isolated.
+    # More timing-balanced containers shorten the serial shard without racing shared fixtures.
+    parallelism: 16
     steps:
       - checkout
       - skip_unless_changed:
