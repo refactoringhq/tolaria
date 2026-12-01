@@ -2,12 +2,9 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::ffi::OsStr;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-
-const LAYOUTS_DIR: &str = "layouts";
 
 #[derive(Debug, Deserialize, Serialize)]
 struct LayoutDocument {
@@ -20,23 +17,20 @@ fn layout_file_path(vault_path: &Path, collection: &str) -> Result<PathBuf, Stri
         return Err("Invalid collection key".to_string());
     }
     let filename = format!("{}.yml", URL_SAFE_NO_PAD.encode(collection.as_bytes()));
-    Ok(vault_path.join(LAYOUTS_DIR).join(filename))
+    Ok(vault_path.join("layouts").join(filename))
 }
 
 /// The collection key a layout file name encodes, when it is one `layout_file_path` writes.
-fn layout_collection(file_name: &OsStr) -> Option<String> {
-    let stem = file_name.to_str()?.strip_suffix(".yml")?;
+fn layout_collection(path: &Path) -> Option<String> {
+    let stem = path.file_name()?.to_str()?.strip_suffix(".yml")?;
     let collection = String::from_utf8(URL_SAFE_NO_PAD.decode(stem).ok()?).ok()?;
     (!collection.is_empty()).then_some(collection)
 }
 
 /// True when `relative_path` (from the vault root) is a file written by `save_collection_layout`.
 pub fn is_layout_settings_file(relative_path: &Path) -> bool {
-    relative_path.parent() == Some(Path::new(LAYOUTS_DIR))
-        && relative_path
-            .file_name()
-            .and_then(layout_collection)
-            .is_some()
+    relative_path.parent() == Some(Path::new("layouts"))
+        && layout_collection(relative_path).is_some()
 }
 
 fn is_layout_yaml(entry: &fs::DirEntry) -> Result<bool, String> {
@@ -44,7 +38,7 @@ fn is_layout_yaml(entry: &fs::DirEntry) -> Result<bool, String> {
         .file_type()
         .map_err(|error| format!("Failed to inspect layout entry: {error}"))?
         .is_file();
-    Ok(is_file && layout_collection(&entry.file_name()).is_some())
+    Ok(is_file && layout_collection(&entry.path()).is_some())
 }
 
 fn parse_layout_file(path: &Path) -> Result<LayoutDocument, String> {
@@ -56,7 +50,7 @@ fn parse_layout_file(path: &Path) -> Result<LayoutDocument, String> {
 pub fn scan_collection_layouts(
     vault_path: &Path,
 ) -> Result<BTreeMap<String, serde_json::Value>, String> {
-    let directory = vault_path.join(LAYOUTS_DIR);
+    let directory = vault_path.join("layouts");
     if !directory.exists() {
         return Ok(BTreeMap::new());
     }
