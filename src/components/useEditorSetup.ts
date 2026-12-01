@@ -10,6 +10,7 @@ import { type CommitDiffRequest, useDiffMode } from "../hooks/useDiffMode";
 import { useEditorFocus } from "../hooks/useEditorFocus";
 import { useEditorTabSwap } from "../hooks/useEditorTabSwap";
 import type { ImageImportError } from "../hooks/useImageDrop";
+import type { AppLocale } from "../lib/i18n";
 import type { NoteStatus, VaultEntry } from "../types";
 import {
 	type CollabEditorBinding,
@@ -86,7 +87,7 @@ interface EditorSetupParams {
 	rawToggleRef?: React.MutableRefObject<() => void>;
 	diffToggleRef?: React.MutableRefObject<() => void>;
 	onImageImportError?: ImageImportErrorHandler;
-	locale?: import("../lib/i18n").AppLocale;
+	locale?: AppLocale;
 }
 
 const NO_SWAP_TABS: Tab[] = [];
@@ -116,12 +117,12 @@ function useDropLiveRawExitContent(
 function useEditorContentSource({
 	collabBinding,
 	activeTab,
-	activeTabIsSheet,
+	activeTabSkipsRichEditor,
 	...swapOptions
 }: EditorTabSwapOptions & {
 	collabBinding: CollabEditorBinding;
 	activeTab: Tab | null;
-	activeTabIsSheet: boolean;
+	activeTabSkipsRichEditor: boolean;
 }) {
 	const live = collabBinding.kind !== "local";
 	const swap = useEditorTabSwap({
@@ -136,7 +137,7 @@ function useEditorContentSource({
 	);
 	const localContentReady = useRichEditorContentReadiness({
 		activeTab,
-		activeTabIsSheet,
+		activeTabSkipsRichEditor,
 		editorContentPath: swap.editorContentPath,
 	});
 	return {
@@ -216,7 +217,7 @@ function useEditorTabContent(options: EditorTabContentOptions) {
 		tabs: sheetState.tabsForEditorSwap,
 		activeTabPath: sheetState.richEditorActiveTabPath,
 		activeTab,
-		activeTabIsSheet: sheetState.activeTabIsSheet,
+		activeTabSkipsRichEditor: sheetState.activeTabSkipsRichEditor,
 		editor,
 		onContentChange,
 		rawMode,
