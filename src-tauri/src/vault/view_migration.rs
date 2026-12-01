@@ -5,6 +5,11 @@ pub(super) fn is_view_definition_file(path: &Path) -> bool {
     path.extension().and_then(|ext| ext.to_str()) == Some("yml")
 }
 
+/// True when `relative_path` (from the vault root) is a saved view in `views/`.
+pub fn is_view_settings_file(relative_path: &Path) -> bool {
+    relative_path.parent() == Some(Path::new("views")) && is_view_definition_file(relative_path)
+}
+
 pub(super) fn migrate_views(vault_path: &Path) {
     let old_dir = legacy_views_dir(vault_path);
     if !old_dir.is_dir() {
