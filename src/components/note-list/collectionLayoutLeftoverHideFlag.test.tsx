@@ -23,7 +23,7 @@ const essay = makeEntry({
 	path: "/vault/essay.md",
 	title: "Essay",
 	status: "Draft",
-	properties: { owner: "Ada", date: "2026-11-19" },
+	properties: { owner: "Ada", date: new Date().toISOString().slice(0, 10) },
 });
 
 function Harness(overrides: Partial<CollectionLayoutSource>) {
