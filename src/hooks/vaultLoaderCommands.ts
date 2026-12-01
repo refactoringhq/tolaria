@@ -405,7 +405,6 @@ export async function loadVaultData({
 				reloadIfEmpty,
 			})
 		: await loadVaultEntries({ vaultPath, forceReload, reloadIfEmpty });
-	console.log(`Vault scan complete: ${entries.length} entries found`);
 	return { entries };
 }
 
