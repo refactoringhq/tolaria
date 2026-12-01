@@ -76,11 +76,7 @@ export default defineConfig({
 		},
 		{
 			name: "ipad-landscape",
-			// Keep landscape-specific tablet sizing and touch checks here. All other specs already
-			// run on the portrait iPad project, so repeating them at a second iPad orientation adds
-			// little signal to the validation lane.
-			testMatch:
-				/(touch-adaptation|touch-editor-toolbars|tablet-layout|phone-layout)\.spec\.ts/,
+			testIgnore: COLLAB_SPEC,
 			use: { ...devices["iPad Pro 11 landscape"] },
 		},
 		// collab.spec.ts launches Chromium, WebKit and an iPhone itself: they edit one note together.
