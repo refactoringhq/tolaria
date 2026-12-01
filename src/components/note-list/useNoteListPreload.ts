@@ -7,6 +7,7 @@ const PRELOAD_LIMIT = 6
 const ADJACENT_RADIUS = 3
 const PRELOAD_START_DELAY_MS = 350
 const PRELOAD_STEP_DELAY_MS = 180
+const ADJACENT_PARSED_PRELOAD_MAX_BYTES = 32 * 1024
 
 function preloadCandidates(entries: VaultEntry[], selectedPath: string | null) {
   const selectedIndex = entries.findIndex((entry) => entry.path === selectedPath)
@@ -34,6 +35,7 @@ export function useNoteListPreload(entries: VaultEntry[], selectedPath: string |
         const entry = candidates.at(candidateIndex)
         if (!entry) return
         const parsedBlockPreload = candidateIndex === 0
+          || entry.fileSize < ADJACENT_PARSED_PRELOAD_MAX_BYTES
         candidateIndex += 1
         prefetchNoteContent(entry, { parsedBlockPreload })
         stepTimer = window.setTimeout(preloadNext, PRELOAD_STEP_DELAY_MS)
