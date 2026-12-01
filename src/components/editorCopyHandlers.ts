@@ -1,14 +1,11 @@
 import type { useCreateBlockNote } from "@blocknote/react";
 import type { ClipboardEvent } from "react";
 import {
-	clipboardMarkupWithImages,
-	clipboardPlainText,
 	richEditorClipboardPayload,
+	selectedClipboardPayload,
 	selectedCodeBlockText,
-	selectedEditorDomHtml,
-	selectedEditorPlainText,
 	selectedEditorRange,
-	writeRichEditorClipboardPayload,
+	writeSelectedClipboardPayload,
 } from "./editorRichCopy";
 
 function handleCodeBlockCopy(event: ClipboardEvent<HTMLDivElement>): boolean {
@@ -28,49 +25,36 @@ function handleSelectedEditorCopy(
 	editor: ReturnType<typeof useCreateBlockNote>,
 ) {
 	const selection = window.getSelection();
-	const range = selectedEditorRange(selection, event.currentTarget);
-	const richPayload = richEditorClipboardPayload(editor);
-	if (range || richPayload) {
-		writeSelectedEditorClipboard({ event, range, selection, richPayload });
-	}
-}
-
-function writeSelectedEditorClipboard(options: {
-	event: ClipboardEvent<HTMLDivElement>;
-	range: Range | null;
-	selection: Selection | null;
-	richPayload: ReturnType<typeof richEditorClipboardPayload>;
-}) {
-	const { event, range, selection, richPayload } = options;
-	const plainText =
-		range && selection
-			? selectedEditorPlainText(selection, range)
-			: clipboardPlainText(richPayload?.html ?? "");
-	if (plainText === null) return;
-	event.clipboardData.setData("text/plain", plainText);
-
-	if (richPayload) {
-		writeRichEditorClipboardPayload(
-			event.clipboardData,
-			richPayload,
-			event.currentTarget,
-		);
-	} else if (range) {
-		writeDomSelectionClipboard(event, range);
-	}
-
+	const payload = selectedClipboardPayloadForEvent(event, editor, selection);
+	if (!payload) return;
+	if (!hasRichClipboardWriter()) return;
 	event.preventDefault();
+	void writeSelectedClipboardPayload({
+		html: payload.html,
+		plainText: payload.plainText || selection?.toString() || "",
+	}).catch(() => undefined);
 }
 
-function writeDomSelectionClipboard(
+function selectedClipboardPayloadForEvent(
 	event: ClipboardEvent<HTMLDivElement>,
-	range: Range,
-) {
-	const markup = selectedEditorDomHtml(range);
-	if (markup.length === 0) return;
-	event.clipboardData.setData(
-		"text/html",
-		clipboardMarkupWithImages(markup, event.currentTarget),
+	editor: ReturnType<typeof useCreateBlockNote>,
+	selection: Selection | null,
+): { html: string; plainText: string } | null {
+	const range = selectedEditorRange(selection, event.currentTarget);
+	if (range) {
+		return selectedClipboardPayload(
+			range,
+			event.currentTarget,
+			selection?.toString() ?? "",
+		);
+	}
+	return richEditorClipboardPayload(editor, event.currentTarget);
+}
+
+function hasRichClipboardWriter(): boolean {
+	return Boolean(
+		typeof navigator.clipboard?.write === "function" &&
+			typeof ClipboardItem !== "undefined",
 	);
 }
 

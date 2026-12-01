@@ -1,317 +1,16 @@
 import { selectedFragmentToHTML } from "@blocknote/core";
 import type { useCreateBlockNote } from "@blocknote/react";
+import DOMPurify from "dompurify";
 
 export const CODE_BLOCK_SELECTOR = '[data-content-type="codeBlock"]';
-const CLIPBOARD_INLINE_FORMAT_SELECTOR =
-	"a, b, code, em, i, s, span, strong, u";
-const CLIPBOARD_WIKILINK_SELECTOR = [
-	'[data-inline-content-type="wikilink"][data-target]',
-	".wikilink[data-target]",
-	"[data-wikilink-target]",
-].join(",");
-const MARKDOWN_WIKILINK_RE = /\[\[[^\]]+\]\]/;
 
 type RichEditor = ReturnType<typeof useCreateBlockNote>;
-type ClipboardWriter = Pick<DataTransfer, "setData">;
-type ClipboardWikilink = {
-	label: string;
-	target: string;
-};
 
 const cachedClipboardImageData = new WeakMap<
 	HTMLImageElement,
 	{ source: string; dataUrl: string }
 >();
 const requestedClipboardImageSource = new WeakMap<HTMLImageElement, string>();
-
-export type RichEditorClipboardPayload = {
-	blocknoteHtml: string;
-	html: string;
-	markdown: string;
-};
-
-export function richEditorClipboardPayload(
-	editor: RichEditor,
-): RichEditorClipboardPayload | null {
-	try {
-		const selection = editor.prosemirrorState?.selection;
-		const view = editor.prosemirrorView;
-		if (!selection || selection.empty) return null;
-		if (!view) return null;
-
-		const fragment = selectedFragmentToHTML(view, editor);
-		const blocknoteHtml = Reflect.get(fragment, "clipboardHTML") as string;
-		const html = Reflect.get(fragment, "externalHTML") as string;
-		if (blocknoteHtml.length === 0 && html.length === 0) return null;
-		return clipboardPayloadFromFragment(fragment, blocknoteHtml, html);
-	} catch {
-		return null;
-	}
-}
-
-function clipboardPayloadFromFragment(
-	fragment: ReturnType<typeof selectedFragmentToHTML>,
-	blocknoteHtml: string,
-	html: string,
-): RichEditorClipboardPayload {
-	return {
-		blocknoteHtml,
-		html,
-		markdown: restoreWikilinkMarkdownFromMarkup(
-			fragment.markdown,
-			Reflect.get(fragment, "externalHTML") as string,
-			Reflect.get(fragment, "clipboardHTML") as string,
-		),
-	};
-}
-
-export function writeRichEditorClipboardPayload(
-	clipboardData: ClipboardWriter,
-	payload: RichEditorClipboardPayload,
-	imageContainer?: HTMLElement,
-) {
-	const wikilinkPlainText = plainTextForWikilinkMarkdown(payload.markdown);
-	const hasImages = payload.html.includes("<img");
-	if (wikilinkPlainText !== null && !hasImages) {
-		clipboardData.setData("text/plain", wikilinkPlainText);
-		clipboardData.setData("text/markdown", payload.markdown);
-		clipboardData.setData("text/html", plainTextMarkup(wikilinkPlainText));
-		return;
-	}
-	if (wikilinkPlainText !== null) {
-		clipboardData.setData("text/markdown", payload.markdown);
-	}
-
-	clipboardData.setData(
-		"blocknote/html",
-		clipboardPayloadMarkup(payload, "blocknoteHtml", imageContainer),
-	);
-	clipboardData.setData(
-		"text/html",
-		clipboardPayloadMarkup(payload, "html", imageContainer),
-	);
-}
-
-function clipboardPayloadMarkup(
-	payload: RichEditorClipboardPayload,
-	field: "blocknoteHtml" | "html",
-	imageContainer?: HTMLElement,
-): string {
-	const markup = Reflect.get(payload, field) as string;
-	return imageContainer
-		? embedSelectedClipboardImages(markup, imageContainer)
-		: markup;
-}
-
-export function clipboardMarkupWithImages(
-	markup: string,
-	imageContainer: HTMLElement,
-): string {
-	return embedSelectedClipboardImages(markup, imageContainer);
-}
-
-export function clipboardPlainText(markup: string): string {
-	const parsed = new DOMParser().parseFromString(markup, "text/html");
-	parsed.querySelectorAll("img").forEach((image) => {
-		image.remove();
-	});
-	return Array.from(parsed.body.children)
-		.map((element) => element.textContent?.trim() ?? "")
-		.filter(Boolean)
-		.join("\n");
-}
-
-function embedSelectedClipboardImages(
-	markup: string,
-	imageContainer: HTMLElement,
-): string {
-	if (!markup.includes("<img")) return markup;
-	const replacements = selectedImageReplacements(markup, imageContainer);
-	if (replacements.size === 0) return markup;
-
-	const parsed = new DOMParser().parseFromString(markup, "text/html");
-	for (const image of parsed.querySelectorAll("img")) {
-		const src = image.getAttribute("src");
-		const replacement = src ? replacements.get(src) : undefined;
-		if (replacement) image.setAttribute("src", replacement);
-	}
-	return parsed.body.innerHTML;
-}
-
-function selectedImageReplacements(
-	markup: string,
-	imageContainer: HTMLElement,
-): Map<string, string> {
-	const replacements = new Map<string, string>();
-	const selectedMarkup = new DOMParser().parseFromString(markup, "text/html");
-	const sources = Array.from(imageContainer.querySelectorAll("img"));
-	for (const selected of selectedMarkup.querySelectorAll("img")) {
-		const source = selectedImageSource(selected, sources);
-		const dataUrl = source ? clipboardImageDataUrl(source) : null;
-		const src = source?.getAttribute("src");
-		if (src && dataUrl) replacements.set(src, dataUrl);
-	}
-	return replacements;
-}
-
-function selectedImageSource(
-	selected: HTMLImageElement,
-	sources: HTMLImageElement[],
-): HTMLImageElement | null {
-	const selectedUrl = normalizedImageUrl(selected.getAttribute("src"));
-	return (
-		sources.find(
-			(image) => normalizedImageUrl(image.getAttribute("src")) === selectedUrl,
-		) ?? null
-	);
-}
-
-function normalizedImageUrl(value: string | null): string | null {
-	if (!value) return null;
-	try {
-		return decodeURIComponent(value);
-	} catch {
-		return value;
-	}
-}
-
-function clipboardImageDataUrl(source: HTMLImageElement): string | null {
-	const src = source.getAttribute("src");
-	if (!src) return null;
-	if (src.startsWith("data:")) return null;
-	const cachedData = cachedClipboardImageData.get(source);
-	if (cachedData?.source === src) return cachedData.dataUrl;
-	if (!hasLoadedImagePixels(source)) return null;
-
-	try {
-		const canvas = document.createElement("canvas");
-		canvas.width = source.naturalWidth;
-		canvas.height = source.naturalHeight;
-		const context = canvas.getContext("2d");
-		if (!context) return null;
-		context.drawImage(source, 0, 0);
-		const mimeType = /\.jpe?g(?:$|[?#])/iu.test(src)
-			? "image/jpeg"
-			: "image/png";
-		return canvas.toDataURL(mimeType);
-	} catch {
-		// Keep the source URL when the platform blocks canvas access.
-		return null;
-	}
-}
-
-function hasLoadedImagePixels(source: HTMLImageElement): boolean {
-	return source.complete && source.naturalWidth > 0;
-}
-
-function plainTextForWikilinkMarkdown(markdown: string): string | null {
-	if (!MARKDOWN_WIKILINK_RE.test(markdown)) return null;
-
-	return withoutSyntheticTerminalNewline(markdown);
-}
-
-function withoutSyntheticTerminalNewline(text: string): string {
-	return text.replace(/\r?\n$/, "");
-}
-
-function plainTextMarkup(text: string): string {
-	const paragraph = document.createElement("p");
-	const lines = text.split(/\r?\n/);
-	lines.forEach((line, index) => {
-		if (index > 0) paragraph.append(document.createElement("br"));
-		paragraph.append(document.createTextNode(line));
-	});
-	return Reflect.get(paragraph, "outerHTML") as string;
-}
-
-function restoreWikilinkMarkdownFromMarkup(
-	markdown: string,
-	externalMarkup: string,
-	blocknoteMarkup: string,
-): string {
-	const wikilinks =
-		clipboardWikilinksFromMarkup(externalMarkup) ??
-		clipboardWikilinksFromMarkup(blocknoteMarkup);
-	if (!wikilinks) return markdown;
-
-	return restoreWikilinksInText(markdown, wikilinks);
-}
-
-function restoreWikilinksInText(
-	text: string,
-	wikilinks: ClipboardWikilink[],
-): string {
-	let restored = text;
-	let searchFrom = 0;
-	for (const wikilink of wikilinks) {
-		const index = restored.indexOf(wikilink.label, searchFrom);
-		if (index === -1) continue;
-
-		const replacement = `[[${wikilink.target}]]`;
-		restored =
-			restored.slice(0, index) +
-			replacement +
-			restored.slice(index + wikilink.label.length);
-		searchFrom = index + replacement.length;
-	}
-
-	return restored;
-}
-
-function clipboardWikilinksFromMarkup(
-	markup: string,
-): ClipboardWikilink[] | null {
-	if (markup.length === 0) return null;
-
-	const parsed = new DOMParser().parseFromString(markup, "text/html");
-	return clipboardWikilinksFromContainer(parsed.body);
-}
-
-function clipboardWikilinksFromContainer(
-	container: ParentNode,
-): ClipboardWikilink[] | null {
-	const wikilinks = Array.from(
-		container.querySelectorAll<HTMLElement>(CLIPBOARD_WIKILINK_SELECTOR),
-	)
-		.map(clipboardWikilinkFromElement)
-		.filter((wikilink): wikilink is ClipboardWikilink => wikilink !== null);
-
-	return wikilinks.length > 0 ? wikilinks : null;
-}
-
-function clipboardWikilinksFromRange(range: Range): ClipboardWikilink[] | null {
-	return (
-		clipboardWikilinksFromContainer(range.cloneContents()) ??
-		closestWikilinkFromRange(range)
-	);
-}
-
-function closestWikilinkFromRange(range: Range): ClipboardWikilink[] | null {
-	const wikilinkElement = nodeElement(
-		range.commonAncestorContainer,
-	)?.closest<HTMLElement>(CLIPBOARD_WIKILINK_SELECTOR);
-	if (!wikilinkElement) return null;
-
-	const wikilink = clipboardWikilinkFromElement(wikilinkElement);
-	return wikilink ? [wikilink] : null;
-}
-
-function restoredWikilinkPlainText(range: Range, text: string): string | null {
-	const wikilinks = clipboardWikilinksFromRange(range);
-	return wikilinks ? restoreWikilinksInText(text, wikilinks) : null;
-}
-
-function clipboardWikilinkFromElement(
-	element: HTMLElement,
-): ClipboardWikilink | null {
-	const target =
-		element.getAttribute("data-target") ??
-		element.getAttribute("data-wikilink-target");
-	const label = element.textContent;
-	if (!target || !label) return null;
-
-	return { label, target };
-}
 
 function nodeElement(node: Node | null): HTMLElement | null {
 	if (!node) return null;
@@ -326,141 +25,216 @@ export function eventTargetElement(
 	return nodeElement(target);
 }
 
-function hasSingleActiveRange(
+export function codeBlockText(codeBlock: HTMLElement): string {
+	return codeBlock.querySelector<HTMLElement>("pre code")?.textContent ?? "";
+}
+
+function activeRange(
 	selection: Selection | null,
-): selection is Selection {
-	return Boolean(
-		selection && selection.rangeCount === 1 && !selection.isCollapsed,
-	);
-}
-
-function closestCodeBlockInContainer(options: {
-	range: Range;
-	container: HTMLElement;
-}): HTMLElement | null {
-	const { range, container } = options;
-	const codeBlock = nodeElement(
-		range.commonAncestorContainer,
-	)?.closest<HTMLElement>(CODE_BLOCK_SELECTOR);
-
-	return codeBlock && container.contains(codeBlock) ? codeBlock : null;
-}
-
-function nodeBelongsToElement(node: Node, element: HTMLElement): boolean {
-	const elementNode = nodeElement(node);
-	return Boolean(elementNode && element.contains(elementNode));
-}
-
-function rangeBelongsToElement(range: Range, element: HTMLElement): boolean {
-	return (
-		nodeBelongsToElement(range.startContainer, element) &&
-		nodeBelongsToElement(range.endContainer, element)
-	);
-}
-
-function selectedCodeBlockRange(options: {
-	selection: Selection | null;
-	container: HTMLElement;
-}): Range | null {
-	const { selection, container } = options;
-	if (!hasSingleActiveRange(selection)) return null;
-
+	container: HTMLElement,
+): Range | null {
+	if (selection?.rangeCount !== 1) return null;
+	if (selection.isCollapsed) return null;
 	const range = selection.getRangeAt(0);
-	const codeBlock = closestCodeBlockInContainer({ range, container });
-	if (!codeBlock || !rangeBelongsToElement(range, codeBlock)) return null;
-
-	return range;
+	return rangeIsInside(range, container) ? range : null;
 }
 
-export function selectedCodeBlockText(options: {
-	selection: Selection | null;
-	container: HTMLElement;
-}): string | null {
-	const range = selectedCodeBlockRange(options);
-	if (!range) return null;
-
-	const clonedText = range.cloneContents().textContent;
-	if (clonedText) return clonedText;
-	return options.selection?.toString() ?? "";
+function rangeIsInside(range: Range, container: HTMLElement): boolean {
+	const start = nodeElement(range.startContainer);
+	const end = nodeElement(range.endContainer);
+	if (!start || !end) return false;
+	return container.contains(start) && container.contains(end);
 }
 
 export function selectedEditorRange(
 	selection: Selection | null,
 	container: HTMLElement,
 ): Range | null {
-	if (!hasSingleActiveRange(selection)) return null;
-
-	const range = selection.getRangeAt(0);
-	return rangeBelongsToElement(range, container) ? range : null;
+	return activeRange(selection, container);
 }
 
-export function selectedEditorPlainText(
-	selection: Selection,
-	range: Range,
-): string | null {
-	const text = selection.toString() || range.cloneContents().textContent || "";
-	if (text.length === 0) return null;
-
-	return withoutSyntheticTerminalNewline(
-		restoredWikilinkPlainText(range, text) ?? text,
+export function selectedCodeBlockText(options: {
+	selection: Selection | null;
+	container: HTMLElement;
+}): string | null {
+	const range = activeRange(options.selection, options.container);
+	if (!range) return null;
+	const block = nodeElement(
+		range.commonAncestorContainer,
+	)?.closest<HTMLElement>(CODE_BLOCK_SELECTOR);
+	if (!block || !options.container.contains(block)) return null;
+	if (
+		!block.contains(nodeElement(range.startContainer)) ||
+		!block.contains(nodeElement(range.endContainer))
+	)
+		return null;
+	return (
+		range.cloneContents().textContent ?? options.selection?.toString() ?? ""
 	);
 }
 
-export function selectedEditorDomHtml(range: Range): string {
+export function selectedClipboardPayload(
+	range: Range,
+	container: HTMLElement,
+	selectionText: string,
+): { html: string; plainText: string } {
+	const imageData = new Map<string, string>();
+	container.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
+		if (!range.intersectsNode(image)) return;
+		const source = image.getAttribute("src");
+		const dataUrl = clipboardImageDataUrl(image);
+		if (source && dataUrl) imageData.set(source, dataUrl);
+	});
+	const fragment = range.cloneContents();
+	fragment.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
+		const source = image.getAttribute("src");
+		const dataUrl = source ? imageData.get(source) : undefined;
+		if (dataUrl) image.setAttribute("src", dataUrl);
+	});
 	const wrapper = document.createElement("div");
-	const selectedContent = range.cloneContents();
-	const commonElement = nodeElement(range.commonAncestorContainer);
-	const selectedText = selectedContent.textContent || "";
-	const wikilinkPlainText =
-		selectedText.length > 0
-			? restoredWikilinkPlainText(range, selectedText)
-			: null;
-	if (wikilinkPlainText !== null) {
-		return plainTextMarkup(withoutSyntheticTerminalNewline(wikilinkPlainText));
-	}
-
-	if (commonElement?.matches(CLIPBOARD_INLINE_FORMAT_SELECTOR)) {
-		const inlineWrapper = commonElement.cloneNode(false);
-		inlineWrapper.appendChild(selectedContent);
-		wrapper.appendChild(inlineWrapper);
-		return wrapper.innerHTML;
-	}
-
-	wrapper.appendChild(selectedContent);
-	return wrapper.innerHTML;
+	wrapper.append(fragment);
+	return {
+		html: sanitizeClipboardAsHtml(wrapper.innerHTML),
+		plainText: selectionText,
+	};
 }
 
-export function codeBlockText(codeBlock: HTMLElement): string {
-	const codeElement = codeBlock.querySelector<HTMLElement>("pre code");
-	return codeElement?.textContent ?? "";
+export function richEditorClipboardPayload(
+	editor: RichEditor,
+	imageContainer: HTMLElement,
+): { html: string; plainText: string } | null {
+	try {
+		const selection = editor.prosemirrorState?.selection;
+		const view = editor.prosemirrorView;
+		if (!selection || selection.empty) return null;
+		if (!view) return null;
+		const fragment = selectedFragmentToHTML(view, editor);
+		const html = Reflect.get(fragment, "externalHTML");
+		const markdown = Reflect.get(fragment, "markdown");
+		if (typeof html !== "string") return null;
+		if (html.length === 0) return null;
+		return {
+			html: sanitizeClipboardAsHtml(
+				clipboardMarkupWithCachedImages(html, imageContainer),
+			),
+			plainText:
+				typeof markdown === "string" ? markdownPlainText(markdown) : "",
+		};
+	} catch {
+		return null;
+	}
+}
+
+function sanitizeClipboardAsHtml(markup: string): string {
+	return DOMPurify.sanitize(markup, { USE_PROFILES: { html: true } });
+}
+
+function markdownPlainText(markdown: string): string {
+	return markdown
+		.replace(/!\[[^\]]*\]\([^)]*\)/gu, "")
+		.replace(/!\[\[[^\]]*\]\]/gu, "")
+		.replace(/^#{1,6}\s+/gmu, "")
+		.replace(/^\s*>\s?/gmu, "")
+		.replace(/^\s*(?:[-*+]|\d+\.)\s+/gmu, "")
+		.replace(/\[([^\]]+)\]\([^)]*\)/gu, "$1")
+		.replace(/[`*_]{1,3}/gu, "")
+		.replace(/\n{3,}/gu, "\n\n")
+		.trim();
+}
+
+function clipboardMarkupWithCachedImages(
+	markup: string,
+	imageContainer: HTMLElement,
+): string {
+	let result = markup;
+	imageContainer.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
+		const source = image.getAttribute("src");
+		const dataUrl = clipboardImageDataUrl(image);
+		if (!source || !dataUrl) return;
+		result = result.replaceAll(
+			`src="${escapeAttribute(source)}"`,
+			`src="${dataUrl}"`,
+		);
+	});
+	return result;
+}
+
+function escapeAttribute(value: string): string {
+	return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
+}
+
+function clipboardImageDataUrl(image: HTMLImageElement): string | null {
+	const source = image.getAttribute("src");
+	if (!source) return null;
+	if (source.startsWith("data:")) return source;
+	const cached = cachedClipboardImageData.get(image);
+	if (cached?.source === source) return cached.dataUrl;
+	return canvasImageDataUrl(image, source);
+}
+
+function canvasImageDataUrl(
+	image: HTMLImageElement,
+	source: string,
+): string | null {
+	if (!image.complete || image.naturalWidth === 0) return null;
+	try {
+		const canvas = document.createElement("canvas");
+		canvas.width = image.naturalWidth;
+		canvas.height = image.naturalHeight;
+		const context = canvas.getContext("2d");
+		if (!context) return null;
+		context.drawImage(image, 0, 0);
+		const mimeType = /\.jpe?g(?:$|[?#])/iu.test(source)
+			? "image/jpeg"
+			: "image/png";
+		return canvas.toDataURL(mimeType);
+	} catch {
+		return null;
+	}
+}
+
+export async function writeSelectedClipboardPayload(payload: {
+	html: string;
+	plainText: string;
+}): Promise<void> {
+	const clipboardItem = new ClipboardItem({
+		"text/html": new Blob([payload.html], { type: "text/html" }),
+		"text/plain": new Blob([payload.plainText], { type: "text/plain" }),
+	});
+	await navigator.clipboard.write([clipboardItem]);
 }
 
 export async function cacheClipboardImageForCopy(
 	image: HTMLImageElement,
 ): Promise<void> {
 	const source = image.getAttribute("src");
-	if (!isCacheableClipboardImage(source, image)) return;
-	if (cachedClipboardImageData.get(image)?.source === source) return;
+	if (!isCacheableImage(image, source) || imageIsCached(image, source)) return;
 	if (requestedClipboardImageSource.get(image) === source) return;
 	requestedClipboardImageSource.set(image, source);
-
 	try {
-		const response = await fetch(source, { mode: "cors" });
-		if (!response.ok) return;
-		const dataUrl = await imageBlobDataUrl(await response.blob());
-		if (image.getAttribute("src") === source) {
+		const dataUrl = await loadImageDataUrl(source);
+		if (dataUrl && image.getAttribute("src") === source)
 			cachedClipboardImageData.set(image, { source, dataUrl });
-		}
 	} catch {
 		requestedClipboardImageSource.delete(image);
 	}
 }
 
-function isCacheableClipboardImage(
-	source: string | null,
+function isCacheableImage(
 	image: HTMLImageElement,
+	source: string | null,
 ): source is string {
 	return Boolean(source?.startsWith("asset:") && image.closest(".bn-editor"));
+}
+
+function imageIsCached(image: HTMLImageElement, source: string): boolean {
+	return cachedClipboardImageData.get(image)?.source === source;
+}
+
+async function loadImageDataUrl(source: string): Promise<string | null> {
+	const response = await fetch(source, { mode: "cors" });
+	if (!response.ok) return null;
+	return imageBlobDataUrl(await response.blob());
 }
 
 function imageBlobDataUrl(blob: Blob): Promise<string> {
