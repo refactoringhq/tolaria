@@ -67,7 +67,9 @@ function statusText(account: AccountAiState, t: Translate): string {
 
 function useAccountAiForm() {
   const account = useSyncExternalStore(subscribeAccountAi, getAccountAi)
-  const [draft, setDraft] = useState<Draft>(() => initialDraft(account.model))
+  // Until the user edits the form, it shows the account's provider and model as they load.
+  const [edits, setEdits] = useState<Draft | null>(null)
+  const draft = edits ?? initialDraft(account.model)
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<Feedback>(null)
 
@@ -75,16 +77,10 @@ function useAccountAiForm() {
   useEffect(() => {
     void refreshAccountAi()
   }, [])
-  // Until the user edits the form, it shows the account's provider and model as they load.
-  const [edited, setEdited] = useState(false)
-  useEffect(() => {
-    if (!edited) setDraft(initialDraft(account.model))
-  }, [account.model, edited])
 
   const update = (patch: Partial<Draft>) => {
     setFeedback(null)
-    setEdited(true)
-    setDraft((current) => ({ ...current, ...patch }))
+    setEdits((current) => ({ ...(current ?? draft), ...patch }))
   }
   const run = async (action: () => Promise<void>, success: TranslationKey) => {
     setBusy(true)
@@ -101,8 +97,7 @@ function useAccountAiForm() {
   const save = () => run(async () => {
     const modelId = draft.modelId.trim() || defaultModelId(draft.provider)
     const model = await saveAccountAi({ provider: draft.provider, modelId, apiKey: draft.apiKey.trim() })
-    setDraft(initialDraft(model))
-    setEdited(false)
+    setEdits(null)
     trackAccountAiKeySaved(model.provider)
   }, 'settings.accountAi.savedFeedback')
   const remove = () => run(async () => {
