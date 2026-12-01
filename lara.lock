@@ -663,6 +663,8 @@ files:
     sidebar.group.folders: d86e2756f698bea5aac3e2276639f042
     sidebar.action.createView: ba019414ea8c7fcdb4a83a70ec1bb639
     sidebar.action.editView: acdf34bd08b0692b906d446e590b1eb9
+    sidebar.action.pinView: 1c79389554a5f386301ce9c5ab532427
+    sidebar.action.unpinView: b3d9f3f6572c001247c8f3324e97ce8c
     sidebar.action.renameView: 429b903fddf39bb21887282d188c4b62
     sidebar.action.deleteView: c8f4f9cd8ff820f955474e5c9f70ff39
     sidebar.action.reorderView: ca2f42548fd57160d22fd0809bf8ed6e
