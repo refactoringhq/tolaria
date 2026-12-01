@@ -661,6 +661,8 @@
   "sidebar.group.folders": "フォルダー",
   "sidebar.action.createView": "ビューを作成",
   "sidebar.action.editView": "ビューを編集",
+  "sidebar.action.pinView": "ビューをピン留め",
+  "sidebar.action.unpinView": "ビューのピン留めを解除",
   "sidebar.action.renameView": "ビューの名前を変更…",
   "sidebar.action.deleteView": "ビューを削除",
   "sidebar.action.reorderView": "ビューの並べ替え",

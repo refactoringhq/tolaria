@@ -661,6 +661,8 @@
   "sidebar.group.folders": "CARTELLE",
   "sidebar.action.createView": "Crea vista",
   "sidebar.action.editView": "Modifica vista",
+  "sidebar.action.pinView": "Blocca la vista",
+  "sidebar.action.unpinView": "Sblocca la vista",
   "sidebar.action.renameView": "Rinomina vista…",
   "sidebar.action.deleteView": "Elimina vista",
   "sidebar.action.reorderView": "Riordina vista",
