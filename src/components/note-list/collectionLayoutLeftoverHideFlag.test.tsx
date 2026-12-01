@@ -19,11 +19,19 @@ const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("../../lib/telemetry", () => ({ trackEvent: vi.fn() }));
 
+// The calendar opens on the current month, so the note is dated today.
+const now = new Date();
+const today = [
+	now.getFullYear(),
+	String(now.getMonth() + 1).padStart(2, "0"),
+	String(now.getDate()).padStart(2, "0"),
+].join("-");
+
 const essay = makeEntry({
 	path: "/vault/essay.md",
 	title: "Essay",
 	status: "Draft",
-	properties: { owner: "Ada", date: "2026-11-19" },
+	properties: { owner: "Ada", date: today },
 });
 
 function Harness(overrides: Partial<CollectionLayoutSource>) {
@@ -107,7 +115,7 @@ describe("leftover hide-all properties flag (TOL-436)", () => {
 			showProperties: false,
 		});
 		fireEvent.click(screen.getByText("check date"));
-		expect(cardChips()).toHaveTextContent("2026");
+		expect(cardChips()).toHaveTextContent(String(now.getFullYear()));
 		const saved = invoke.mock.calls.find(
 			([command]) => command === "save_collection_layout_cmd",
 		)?.[1];
