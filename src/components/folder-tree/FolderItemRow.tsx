@@ -175,6 +175,11 @@ function FolderSelectButton(options: FolderSelectButtonOptions) {
         <Folder size={17} className="size-[17px] shrink-0" />
       )}
       <span className="truncate">{node.name}</span>
+      {node.noteCount !== undefined && node.noteCount > 0 && (
+        <span className="ml-auto tabular-nums text-[10px] text-muted-foreground" data-testid="folder-note-count">
+          {node.noteCount}
+        </span>
+      )}
     </Button>
   )
 }

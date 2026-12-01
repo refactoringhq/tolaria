@@ -13,13 +13,18 @@ interface SidebarTopNavProps {
   archivedCount: number
   locale?: AppLocale
   loading?: boolean
+  hideEmpty?: boolean
+}
+
+function showsCountedRow(hideEmpty: boolean, loading: boolean, count: number): boolean {
+  return !hideEmpty || loading || count > 0
 }
 
 export function SidebarTopNav(options: SidebarTopNavProps) {
-  const { selection, onSelect, showInbox, inboxCount, activeCount, archivedCount, locale = 'en', loading = false } = options
+  const { selection, onSelect, showInbox, inboxCount, activeCount, archivedCount, locale = 'en', loading = false, hideEmpty = false } = options
   return (
     <div className="border-b border-border" data-testid="sidebar-top-nav" style={{ padding: '4px 6px' }}>
-      {showInbox && (
+      {showInbox && showsCountedRow(hideEmpty, loading, inboxCount) && (
         <NavItem
           icon={Tray}
           label={translate(locale, 'sidebar.nav.inbox')}
@@ -34,7 +39,7 @@ export function SidebarTopNav(options: SidebarTopNavProps) {
           onClick={() => onSelect({ kind: 'filter', filter: 'inbox' })}
         />
       )}
-      <NavItem
+      {showsCountedRow(hideEmpty, loading, activeCount) && <NavItem
         icon={FileText}
         label={translate(locale, 'sidebar.nav.allNotes')}
         count={activeCount}
@@ -46,8 +51,8 @@ export function SidebarTopNav(options: SidebarTopNavProps) {
         badgeClassName={SIDEBAR_COUNT_PILL_IDLE_CLASS}
         activeBadgeClassName="bg-primary text-primary-foreground"
         onClick={() => onSelect({ kind: 'filter', filter: 'all' })}
-      />
-      <NavItem
+      />}
+      {showsCountedRow(hideEmpty, loading, archivedCount) && <NavItem
         icon={Archive}
         label={translate(locale, 'sidebar.nav.archive')}
         count={archivedCount}
@@ -59,7 +64,7 @@ export function SidebarTopNav(options: SidebarTopNavProps) {
         badgeClassName={SIDEBAR_COUNT_PILL_IDLE_CLASS}
         activeBadgeClassName="bg-primary text-primary-foreground"
         onClick={() => onSelect({ kind: 'filter', filter: 'archived' })}
-      />
+      />}
     </div>
   )
 }
