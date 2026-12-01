@@ -3,9 +3,9 @@ import type { NoteContentResolvedEvent } from './noteContentCache'
 import { subscribeNoteContentResolved } from './noteContentCache'
 import { logParsedBlockPreloadTrace } from '../utils/editorPerformanceTrace'
 
-export const PARSED_BLOCK_PRELOAD_MIN_BYTES = 32 * 1024
-export const PARSED_BLOCK_PRELOAD_DELAY_MS = 1800
-export const PARSED_BLOCK_PRELOAD_FOREGROUND_IDLE_MS = 1500
+export const PARSED_BLOCK_PRELOAD_MIN_BYTES = 0
+export const PARSED_BLOCK_PRELOAD_DELAY_MS = 100
+export const PARSED_BLOCK_PRELOAD_FOREGROUND_IDLE_MS = 500
 export const PARSED_BLOCK_PRELOAD_ENABLED = true
 
 type PrepareParsedBlocks = (event: NoteContentResolvedEvent) => Promise<void>

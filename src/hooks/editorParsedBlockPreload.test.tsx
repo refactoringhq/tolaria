@@ -130,17 +130,19 @@ describe('useParsedBlockPreload', () => {
     expect(prepareParsedBlocks).not.toHaveBeenCalled()
   })
 
-  it('skips entries that should not compete with the foreground editor', async () => {
+  it('warms small Markdown notes but skips active notes and binary files', async () => {
     const activeEntry = makeEntry({ path: '/vault/active.md' })
     const refs = makeRefs({ activeTabPath: activeEntry.path })
     const prepareParsedBlocks = vi.fn(async () => {})
     renderParsedPreload(refs, prepareParsedBlocks)
 
     await emitResolvedContent(activeEntry)
-    await emitResolvedContent(makeEntry({ path: '/vault/small.md', fileSize: PARSED_BLOCK_PRELOAD_MIN_BYTES - 1 }))
+    const smallEntry = makeEntry({ path: '/vault/small.md', fileSize: 80 })
+    await emitResolvedContent(smallEntry)
     await emitResolvedContent(makeEntry({ path: '/vault/file.bin', fileKind: 'binary' }))
 
-    expect(prepareParsedBlocks).not.toHaveBeenCalled()
+    expect(prepareParsedBlocks).toHaveBeenCalledOnce()
+    expect(prepareParsedBlocks).toHaveBeenCalledWith(expect.objectContaining({ path: smallEntry.path }))
   })
 
   it('drops a candidate that becomes active before the idle preparse starts', async () => {
