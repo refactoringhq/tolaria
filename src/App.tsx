@@ -75,6 +75,7 @@ import { useNoteGitUrls } from './hooks/useNoteGitUrls'
 import { useNoteRetargetingUi } from './hooks/useNoteRetargetingUi'
 import { syncVaultAssetScope, useNoteWindowLifecycle } from './hooks/useNoteWindowLifecycle'
 import { useSavedViewOrdering } from './hooks/useSavedViewOrdering'
+import { usePinnedSavedView } from './hooks/usePinnedSavedView'
 import { useSettings } from './hooks/useSettings'
 import { restartApp, useUpdater } from './hooks/useUpdater'
 import { useVaultBridge } from './hooks/useVaultBridge'
@@ -106,6 +107,9 @@ import { triggerCommitEntryAction } from './utils/commitEntryAction'
 import { generateCommitMessage } from './utils/commitMessage'
 import { persistEditorStateBeforeMutation } from './utils/editorMutationFlush'
 import { hasNoteIconValue } from './utils/noteIcon'
+import { foldersForSidebar } from './utils/scopedFolders'
+import { countVisibleModifiedFiles, filterModifiedFilesToEntries } from './utils/scopedModifiedFiles'
+import { inboxCountForScope, noteListEntriesForScope, pulsePathsForScope } from './utils/pinnedViewScope'
 import {
   INBOX_SELECTION,
   isExplicitOrganizationEnabled,
@@ -257,6 +261,11 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     multiWorkspaceEnabled,
     visibleWorkspacePathList,
   })
+  const pinnedSavedView = usePinnedSavedView(resolvedPath, vault.views, visibleEntries)
+  const sidebarFolders = useMemo(
+    () => foldersForSidebar(vault.folders, pinnedSavedView.scopedEntries, !!pinnedSavedView.pinnedView),
+    [pinnedSavedView.pinnedView, pinnedSavedView.scopedEntries, vault.folders],
+  )
   const runtimeMissingVaultPath = vault.unavailableVaultPath
   const {
     markInternalWrite: markRecentVaultWrite,
@@ -434,6 +443,15 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     onPathRenamed: (oldPath, newPath) => appSave.trackRenamedPath(oldPath, newPath),
     onOpenExternalFile: fileActions.openExternalFile,
   })
+  const createNoteInPinnedView = (
+    type?: string,
+    options?: Parameters<typeof notes.handleCreateNoteImmediate>[1],
+  ) => {
+    notes.handleCreateNoteImmediate(type ?? pinnedSavedView.creationType ?? undefined, {
+      ...options,
+      properties: { ...pinnedSavedView.creationProperties, ...options?.properties },
+    })
+  }
   const {
     handleSelectNote,
     handleReplaceActiveTab,
@@ -693,9 +711,19 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     [gitSurfaces.allModifiedFiles, resolvedPath, vault.modifiedFiles],
   )
   const selectedChangesModifiedFiles = gitSurfaces.changesModifiedFiles
+  const scopedChangesModifiedFiles = useMemo(
+    () => filterModifiedFilesToEntries(selectedChangesModifiedFiles, pinnedSavedView.scopedEntries, resolvedPath, !!pinnedSavedView.pinnedView),
+    [pinnedSavedView.pinnedView, pinnedSavedView.scopedEntries, resolvedPath, selectedChangesModifiedFiles],
+  )
   const commitModifiedFiles = gitSurfaces.commitModifiedFiles
   const changesRepositoryPath = gitSurfaces.changesRepositoryPath
-  const gitModifiedCount = gitFeaturesEnabled ? allGitModifiedFiles.length : 0
+  const gitModifiedCount = countVisibleModifiedFiles({
+    files: allGitModifiedFiles,
+    entries: pinnedSavedView.scopedEntries,
+    fallbackVaultPath: resolvedPath,
+    enabled: gitFeaturesEnabled,
+    shouldScope: !!pinnedSavedView.pinnedView,
+  })
 
   const {
     activeDeletedFile,
@@ -1202,7 +1230,7 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     onQuickOpen: dialogs.openQuickOpen, onCommandPalette: dialogs.openCommandPalette,
     onSearch: dialogs.openSearch,
     ...editorCommands,
-    onCreateNote: notes.handleCreateNoteImmediate,
+    onCreateNote: createNoteInPinnedView,
     onCreateNoteOfType: notes.handleCreateNoteImmediate,
     onSave: appSave.handleSave,
     onUndo: undoCommand,
@@ -1304,6 +1332,18 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     tabs: notes.tabs,
     views: vault.views,
   })
+  const sidebarInboxCount = inboxCountForScope(
+    inboxCount,
+    pinnedSavedView.scopedEntries,
+    inboxPeriod,
+    !!pinnedSavedView.pinnedView,
+  )
+  const noteListEntries = noteListEntriesForScope(
+    effectiveSelection,
+    visibleEntries,
+    pinnedSavedView.scopedEntries,
+    !!pinnedSavedView.pinnedView,
+  )
 
   const aiWorkspaceSurface = (
     <AppSideAiWorkspace
@@ -1349,7 +1389,7 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     <SidebarWorkspaceHeader
       locale={appLocale}
       onSearch={dialogs.openSearch}
-      onCreateNote={() => notes.handleCreateNoteImmediate()}
+      onCreateNote={() => createNoteInPinnedView()}
       vaultMenu={{
         ...workspaceVaultMenu,
         open: workspacePickerOpen,
@@ -1395,15 +1435,20 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
           sidebar={{
             workspaceHeader: sidebarWorkspaceHeader,
             utilities: sidebarUtilities,
-            entries: visibleEntries,
-            folders: vault.folders,
+            entries: pinnedSavedView.scopedEntries,
+            typeDefinitions: visibleEntries.filter((entry) => entry.isA === 'Type'),
+            isPinnedView: !!pinnedSavedView.pinnedView,
+            folders: sidebarFolders,
             views: vault.views,
+            pinnedView: pinnedSavedView.pinnedView,
+            onPinView: pinnedSavedView.pinView,
+            onUnpinView: pinnedSavedView.unpinView,
             selection: effectiveSelection,
             onSelect: handleSetSelection,
             onSelectNote: notes.handleSelectNote,
             onSelectFavorite: handleOpenFavorite,
             onReorderFavorites: entryActions.handleReorderFavorites,
-            onCreateType: notes.handleCreateNoteImmediate,
+            onCreateType: createNoteInPinnedView,
             onCreateNewType: dialogs.openCreateType,
             onCustomizeType: entryActions.handleCustomizeType,
             onUpdateTypeTemplate: entryActions.handleUpdateTypeTemplate,
@@ -1426,7 +1471,7 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
             onUpdateViewDefinition: handleSidebarUpdateViewDefinition,
             onReorderViews: viewOrdering.onReorderViews,
             showInbox: explicitOrganizationEnabled,
-            inboxCount,
+            inboxCount: sidebarInboxCount,
             allNotesFileVisibility,
             onCollapse: handleCollapseSidebar,
             onGoBack: handleGoBack,
@@ -1450,19 +1495,20 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
               refreshKey: gitHistoryRefreshKey,
               onExpandSidebar: () => handleSetViewMode('all'),
               repositories: gitRepositories,
+              scopedNotePaths: pulsePathsForScope(pinnedSavedView.scopedEntries, !!pinnedSavedView.pinnedView),
               selectedRepositoryPath: gitSurfaces.historyRepositoryPath,
               onRepositoryChange: gitSurfaces.setHistoryRepositoryPath,
               locale: appLocale,
             },
             notes: {
-              entries: visibleEntries,
+              entries: noteListEntries,
               selection: effectiveSelection,
               selectedNote: activeTabEntry,
               loading: isVaultContentLoading,
               noteListFilter,
               onNoteListFilterChange: setNoteListFilter,
               inboxPeriod,
-              modifiedFiles: selectedChangesModifiedFiles,
+              modifiedFiles: scopedChangesModifiedFiles,
               modifiedFilesError: gitSurfaces.changesModifiedFilesError,
               gitRepositories,
               selectedGitRepositoryPath: gitSurfaces.changesRepositoryPath,
@@ -1471,7 +1517,7 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
               onSelectNote: notes.handleSelectNote,
               onReplaceActiveTab: handleReplaceActiveTabWithQueuedDiff,
               onEnterNeighborhood: handleEnterNeighborhood,
-              onCreateNote: notes.handleCreateNoteImmediate,
+              onCreateNote: createNoteInPinnedView,
               onBulkOrganize: bulkActions.handleBulkOrganize,
               onBulkArchive: bulkActions.handleBulkArchive,
               onBulkDeletePermanently: deleteActions.handleBulkDeletePermanently,
@@ -1526,7 +1572,7 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
             pendingCommitDiffRequest: pendingDiffRequest,
             onPendingCommitDiffHandled: handlePendingDiffHandled,
             getNoteStatus: vault.getNoteStatus,
-            onCreateNote: notes.handleCreateNoteImmediate,
+              onCreateNote: createNoteInPinnedView,
             inspectorCollapsed: layout.inspectorCollapsed,
             onToggleInspector: handleToggleInspector,
             inspectorWidth: layout.inspectorWidth,

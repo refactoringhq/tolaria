@@ -661,6 +661,8 @@
   "sidebar.group.folders": "資料夾",
   "sidebar.action.createView": "建立檢視",
   "sidebar.action.editView": "編輯檢視",
+  "sidebar.action.pinView": "釘選檢視",
+  "sidebar.action.unpinView": "取消釘選檢視",
   "sidebar.action.renameView": "重新命名檢視…",
   "sidebar.action.deleteView": "刪除檢視",
   "sidebar.action.reorderView": "重新排序檢視",

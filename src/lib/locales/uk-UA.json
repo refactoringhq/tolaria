@@ -661,6 +661,8 @@
   "sidebar.group.folders": "ТЕКИ",
   "sidebar.action.createView": "Створити подання",
   "sidebar.action.editView": "Редагувати подання",
+  "sidebar.action.pinView": "Закріпити вигляд",
+  "sidebar.action.unpinView": "Відкріпити вигляд",
   "sidebar.action.renameView": "Перейменувати подання…",
   "sidebar.action.deleteView": "Видалити подання",
   "sidebar.action.reorderView": "Перевпорядкувати подання",

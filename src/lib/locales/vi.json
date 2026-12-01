@@ -661,6 +661,8 @@
   "sidebar.group.folders": "THƯ MỤC",
   "sidebar.action.createView": "Tạo chế độ xem",
   "sidebar.action.editView": "Chỉnh sửa chế độ xem",
+  "sidebar.action.pinView": "Ghim chế độ xem",
+  "sidebar.action.unpinView": "Bỏ ghim chế độ xem",
   "sidebar.action.renameView": "Rename view…",
   "sidebar.action.deleteView": "Xóa chế độ xem",
   "sidebar.action.reorderView": "Sắp xếp lại chế độ xem",

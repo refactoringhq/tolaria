@@ -661,6 +661,8 @@
   "sidebar.group.folders": "폴더",
   "sidebar.action.createView": "보기 생성",
   "sidebar.action.editView": "보기 편집",
+  "sidebar.action.pinView": "뷰 고정",
+  "sidebar.action.unpinView": "고정 해제 보기",
   "sidebar.action.renameView": "보기 이름 변경…",
   "sidebar.action.deleteView": "보기 삭제",
   "sidebar.action.reorderView": "보기 순서 재정렬",

@@ -661,6 +661,8 @@
   "sidebar.group.folders": "文件夹",
   "sidebar.action.createView": "创建视图",
   "sidebar.action.editView": "编辑视图",
+  "sidebar.action.pinView": "置顶视图",
+  "sidebar.action.unpinView": "取消固定视图",
   "sidebar.action.renameView": "重命名视图…",
   "sidebar.action.deleteView": "删除视图",
   "sidebar.action.reorderView": "重新排序视图",

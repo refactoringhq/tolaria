@@ -661,6 +661,8 @@
   "sidebar.group.folders": "DOSSIERS",
   "sidebar.action.createView": "Créer une vue",
   "sidebar.action.editView": "Modifier la vue",
+  "sidebar.action.pinView": "Épingler la vue",
+  "sidebar.action.unpinView": "Désépingler la vue",
   "sidebar.action.renameView": "Renommer la vue…",
   "sidebar.action.deleteView": "Supprimer la vue",
   "sidebar.action.reorderView": "Réorganiser la vue",

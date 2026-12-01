@@ -661,6 +661,8 @@
   "sidebar.group.folders": "ПАПКІ",
   "sidebar.action.createView": "Стварыць агляд",
   "sidebar.action.editView": "Рэдагаваць агляд",
+  "sidebar.action.pinView": "Закрэпіць выгляд",
+  "sidebar.action.unpinView": "Адлучыць выгляд",
   "sidebar.action.renameView": "Перайменаваць агляд…",
   "sidebar.action.deleteView": "Выдаліць агляд",
   "sidebar.action.reorderView": "Змяніць парадак",

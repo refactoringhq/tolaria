@@ -661,6 +661,8 @@
   "sidebar.group.folders": "CARPETAS",
   "sidebar.action.createView": "Crear vista",
   "sidebar.action.editView": "Editar vista",
+  "sidebar.action.pinView": "Anclar vista",
+  "sidebar.action.unpinView": "Desanclar vista",
   "sidebar.action.renameView": "Cambiar el nombre de la vista…",
   "sidebar.action.deleteView": "Eliminar vista",
   "sidebar.action.reorderView": "Reordenar vista",
