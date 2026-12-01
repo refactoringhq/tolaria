@@ -679,17 +679,6 @@ function requestNextFrame(callback: FrameRequestCallback): void {
   setTimeout(() => callback(Date.now()), 0)
 }
 
-function schedulePostPaint(callback: () => void): void {
-  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
-    setTimeout(callback, 0)
-    return
-  }
-
-  window.requestAnimationFrame(() => {
-    window.setTimeout(callback, 0)
-  })
-}
-
 function clearStaleSwap(options: {
   targetPath: string
   prevActivePathRef: MutableRefObject<string | null>,
@@ -885,7 +874,7 @@ function scheduleTabSwap(options: {
   }
 
   if (editor.prosemirrorView) {
-    schedulePostPaint(doSwap)
+    doSwap()
     return
   }
   pendingSwapRef.current = doSwap
