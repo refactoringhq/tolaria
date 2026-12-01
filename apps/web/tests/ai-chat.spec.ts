@@ -139,6 +139,9 @@ async function ask(page: Page, { text, reference, after = "" }: Question) {
 	if (reference) {
 		await input.pressSequentially(` [[${reference.title}`);
 		await page.keyboard.press("Enter");
+		// The pick puts the caret after the chip on the next tick; typing before then lands early.
+		await expect(input.getByTestId("inline-wikilink-chip")).toBeVisible();
+		await expect(page.getByTestId("wikilink-menu")).toBeHidden();
 		await page.keyboard.press("End");
 		await input.pressSequentially(after);
 	}
@@ -164,6 +167,7 @@ test("answers from two notes with wikilinks that open them", async ({
 		reference: team,
 		after: " and when is it?",
 	});
+	await expect(panel).toContainText("and when is it?");
 	await expect(panel).toContainText("14 March 2027", { timeout: 15_000 });
 	await expect(panel).toContainText("Maria Rossi");
 	await expect(panel.getByRole("link", { name: plan.title })).toBeVisible();
