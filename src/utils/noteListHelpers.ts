@@ -247,21 +247,20 @@ function isAppSettingsEntry(entryPath: string, rootPath?: string): boolean {
 	return folder === "layouts" && isEncodedLayoutFilename(filename);
 }
 
+const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
+
+// Same rule as the Rust vault filter, checked by src/shared/appSettingsFileContract.json.
 function isEncodedLayoutFilename(filename: string): boolean {
 	const stem = filename.slice(0, -".yml".length);
-	if (!isValidBase64UrlStem(stem)) return false;
+	if (!/^[A-Za-z0-9_-]+$/.test(stem)) return false;
+	const base64 = stem.replace(/-/g, "+").replace(/_/g, "/");
 	try {
-		const base64 = stem.replace(/-/g, "+").replace(/_/g, "/");
-		return atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4)).length > 0;
+		const binary = atob(base64);
+		utf8Decoder.decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
+		return btoa(binary).replace(/=+$/, "") === base64;
 	} catch {
 		return false;
 	}
-}
-
-function isValidBase64UrlStem(stem: string): boolean {
-	return (
-		Boolean(stem) && /^[A-Za-z0-9_-]+$/.test(stem) && stem.length % 4 !== 1
-	);
 }
 
 function filterRootEntries(

@@ -20,17 +20,25 @@ fn layout_file_path(vault_path: &Path, collection: &str) -> Result<PathBuf, Stri
     Ok(vault_path.join("layouts").join(filename))
 }
 
+/// The collection key a layout file name encodes, when it is one `layout_file_path` writes.
+fn layout_collection(path: &Path) -> Option<String> {
+    let stem = path.file_name()?.to_str()?.strip_suffix(".yml")?;
+    let collection = String::from_utf8(URL_SAFE_NO_PAD.decode(stem).ok()?).ok()?;
+    (!collection.is_empty()).then_some(collection)
+}
+
+/// True when `relative_path` (from the vault root) is a file written by `save_collection_layout`.
+pub fn is_layout_settings_file(relative_path: &Path) -> bool {
+    relative_path.parent() == Some(Path::new("layouts"))
+        && layout_collection(relative_path).is_some()
+}
+
 fn is_layout_yaml(entry: &fs::DirEntry) -> Result<bool, String> {
     let is_file = entry
         .file_type()
         .map_err(|error| format!("Failed to inspect layout entry: {error}"))?
         .is_file();
-    Ok(is_file
-        && entry
-            .path()
-            .extension()
-            .and_then(|extension| extension.to_str())
-            == Some("yml"))
+    Ok(is_file && layout_collection(&entry.path()).is_some())
 }
 
 fn parse_layout_file(path: &Path) -> Result<LayoutDocument, String> {
@@ -147,5 +155,16 @@ mod tests {
         save_collection_layout(vault.path(), "builtin:all", config).unwrap();
 
         assert_eq!(fs::metadata(path).unwrap().modified().unwrap(), before);
+    }
+
+    #[test]
+    fn user_yaml_in_layouts_folder_is_not_read_as_a_layout() {
+        let vault = tempfile::TempDir::new().unwrap();
+        save_collection_layout(vault.path(), "builtin:all", json!({"type": "list"})).unwrap();
+        fs::write(vault.path().join("layouts/my-config.yml"), "theme: dark\n").unwrap();
+
+        let layouts = scan_collection_layouts(vault.path()).unwrap();
+
+        assert_eq!(layouts.keys().collect::<Vec<_>>(), ["builtin:all"]);
     }
 }
