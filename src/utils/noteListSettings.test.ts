@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import appSettingsFileContract from "../shared/appSettingsFileContract.json";
 import { makeEntry } from "../test-utils/noteListTestUtils";
 import { filterEntries } from "./noteListHelpers";
 
@@ -27,4 +28,17 @@ describe("application settings files in folder lists", () => {
 			"/vault/layouts/my-config.yml",
 		]);
 	});
+
+	it.each(appSettingsFileContract.fixtures)(
+		"matches the shared app settings rule for $path",
+		({ path, appSettings }) => {
+			const result = filterEntries([makeEntry({ path: `/vault/${path}` })], {
+				kind: "folder",
+				path: path.slice(0, path.lastIndexOf("/")),
+				rootPath: "/vault",
+			});
+
+			expect(result.length === 0).toBe(appSettings);
+		},
+	);
 });

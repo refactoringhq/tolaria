@@ -170,6 +170,27 @@ fn app_layout_and_view_yaml_are_hidden_but_user_yaml_remains_a_note() {
 }
 
 #[test]
+fn app_settings_rule_matches_the_shared_contract() {
+    let contract: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../src/shared/appSettingsFileContract.json"
+    ))
+    .unwrap();
+    let vault_path = Path::new("/vault");
+    for fixture in contract["fixtures"].as_array().unwrap() {
+        let path = fixture["path"].as_str().unwrap();
+        let entry = VaultEntry {
+            path: vault_path.join(path).to_string_lossy().into_owned(),
+            ..VaultEntry::default()
+        };
+        assert_eq!(
+            is_app_settings_file(vault_path, &entry),
+            fixture["appSettings"].as_bool().unwrap(),
+            "{path}"
+        );
+    }
+}
+
+#[test]
 fn startup_snapshot_visibility_keeps_snapshot_and_filters_ignored_entries() {
     let dir = TempDir::new().unwrap();
     fs::write(dir.path().join("visible.md"), "# Visible\n").unwrap();
