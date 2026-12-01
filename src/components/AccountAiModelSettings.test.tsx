@@ -71,6 +71,7 @@ describe('the web AI model settings', () => {
 
     await screen.findByText('OpenAI · gpt-4.1 · key ending in zzzz')
     expect(screen.getByDisplayValue('my-model')).toBeInTheDocument()
+    expect(screen.getByTestId('account-ai-provider')).toHaveTextContent('Anthropic')
   })
 
   it('shows why a save failed', async () => {
