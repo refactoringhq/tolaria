@@ -661,6 +661,8 @@
   "sidebar.group.folders": "PASTAS",
   "sidebar.action.createView": "Criar visualização",
   "sidebar.action.editView": "Editar visualização",
+  "sidebar.action.pinView": "Fixar visualização",
+  "sidebar.action.unpinView": "Desafixar visualização",
   "sidebar.action.renameView": "Renomear visualização…",
   "sidebar.action.deleteView": "Excluir visualização",
   "sidebar.action.reorderView": "Reordenar visualização",

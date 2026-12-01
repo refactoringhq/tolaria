@@ -88,6 +88,17 @@ describe('PulseView', () => {
     expect(screen.getByText('Remove old notes')).toBeInTheDocument()
   })
 
+  it('shows only pulse files that belong to the pinned view', async () => {
+    mockInvokeFn.mockResolvedValue(mockCommits)
+    render(<PulseView vaultPath="/test/vault" scopedNotePaths={["/test/vault/project/my-project.md"]} />)
+
+    expect(await screen.findByText('Update project notes')).toBeInTheDocument()
+    expect(screen.queryByText('Remove old notes')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Expand files' }))
+    expect(screen.getByText('my project')).toBeInTheDocument()
+    expect(screen.queryByText('new note')).not.toBeInTheDocument()
+  })
+
   it('shows older commit dates in the selected date format', async () => {
     const olderCommit = { ...mockCommits[1], hash: 'older', message: 'Archive notes', date: Date.UTC(2026, 3, 11, 12) / 1000 }
     mockInvokeFn.mockResolvedValue([olderCommit])

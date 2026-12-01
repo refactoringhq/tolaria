@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from 'react'
-import { Palette, PencilSimple, Trash } from '@phosphor-icons/react'
+import { Palette, PencilSimple, PushPinSimple, Trash } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { ViewDefinition, ViewFile } from '../../types'
@@ -88,14 +88,16 @@ export function ViewContextMenu(options: {
   canCustomize: boolean
   canDelete: boolean
   canEdit: boolean
+  canPin: boolean
   locale: AppLocale
   innerRef: RefObject<HTMLDivElement | null>
   onCustomize: () => void
   onDelete: () => void
   onEdit: () => void
+  onPin: () => void
 }) {
-  const { pos, canCustomize, canDelete, canEdit, locale, innerRef, onCustomize, onDelete, onEdit } = options
-  if (!pos || (!canEdit && !canCustomize && !canDelete)) return null
+  const { pos, canCustomize, canDelete, canEdit, canPin, locale, innerRef, onCustomize, onDelete, onEdit, onPin } = options
+  if (!pos) return null
 
   return (
     <div
@@ -108,6 +110,12 @@ export function ViewContextMenu(options: {
         <ViewMenuButton onClick={onEdit}>
           <PencilSimple size={14} />
           {translate(locale, 'sidebar.action.editView')}
+        </ViewMenuButton>
+      )}
+      {canPin && (
+        <ViewMenuButton onClick={onPin}>
+          <PushPinSimple size={14} />
+          {translate(locale, 'sidebar.action.pinView')}
         </ViewMenuButton>
       )}
       {canCustomize && (

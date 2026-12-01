@@ -3,6 +3,7 @@ import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { useCallback } from 'react'
 import type { VaultEntry } from '../../types'
 import { isTypeSectionVisible } from '../../utils/typeVisibility'
+import { countByFilter } from '../../utils/noteListHelpers'
 import type { SidebarSectionProps } from './SidebarSections'
 import { computeReorder, useEntryCounts, useSidebarCollapsed, useSidebarSections } from './sidebarHooks'
 import type { SidebarProps } from './sidebarTypes'
@@ -104,11 +105,15 @@ function buildSidebarSectionProps(
 }
 
 export function useSidebarRuntime(options: SidebarProps) {
-  const { entries, allNotesFileVisibility, pluralizeTypeLabels = true } = options
+  const { entries, allNotesFileVisibility, pluralizeTypeLabels = true, typeDefinitions = [], isPinnedView = false } = options
+  const sectionEntries = isPinnedView ? [...entries, ...typeDefinitions] : entries
   const { typeEntryMap, typeVisibility, allSectionGroups, visibleSections, sectionIds } = useSidebarSections(
-    entries,
+    sectionEntries,
     pluralizeTypeLabels,
   )
+  const displayedSections = isPinnedView
+    ? visibleSections.filter((group) => countByFilter(entries, group.type).open > 0)
+    : visibleSections
   const { activeCount, archivedCount } = useEntryCounts(entries, allNotesFileVisibility)
   const { collapsed: groupCollapsed, toggle: toggleGroup } = useSidebarCollapsed()
   const typeInteractions = useSidebarTypeInteractions({
@@ -145,6 +150,6 @@ export function useSidebarRuntime(options: SidebarProps) {
     typeEntryMap,
     typeVisibility,
     typeInteractions,
-    visibleSections,
+    visibleSections: displayedSections,
   }
 }
