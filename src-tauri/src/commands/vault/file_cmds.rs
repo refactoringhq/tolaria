@@ -378,25 +378,7 @@ fn is_app_settings_file(vault_path: &Path, entry: &VaultEntry) -> bool {
     let path = Path::new(&entry.path)
         .strip_prefix(vault_path)
         .unwrap_or_else(|_| Path::new(&entry.path));
-    match path.parent() {
-        Some(parent) if parent == Path::new("views") => {
-            path.extension().and_then(|extension| extension.to_str()) == Some("yml")
-        }
-        Some(parent) if parent == Path::new("layouts") => {
-            path.extension().and_then(|extension| extension.to_str()) == Some("yml")
-                && path
-                    .file_stem()
-                    .and_then(|stem| stem.to_str())
-                    .is_some_and(|stem| {
-                        base64::Engine::decode(
-                            &base64::engine::general_purpose::URL_SAFE_NO_PAD,
-                            stem,
-                        )
-                        .is_ok()
-                    })
-        }
-        _ => false,
-    }
+    vault::is_layout_settings_file(path) || vault::is_view_settings_file(path)
 }
 
 fn scan_visible_vault_folders(vault_path: &Path) -> Result<Vec<FolderNode>, String> {
