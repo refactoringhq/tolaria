@@ -1,0 +1,4 @@
+filters: 'due > date("2025-06-01")'
+views:
+  - type: table
+    name: Table

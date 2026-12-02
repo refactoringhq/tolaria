@@ -690,6 +690,7 @@
   "sidebar.action.renameFolderMenu": "フォルダー名を変更...",
   "sidebar.action.deleteFolderMenu": "フォルダーを削除...",
   "sidebar.view.name": "ビュー名",
+  "sidebar.view.baseWarning": "Tolariaはこの.baseファイルの該当部分を評価できません：{details}",
   "sidebar.folder.name": "フォルダー名",
   "sidebar.folder.newName": "新しいフォルダー名",
   "sidebar.folder.expand": "{name} を展開",

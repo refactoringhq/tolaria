@@ -1,0 +1,7 @@
+filters:
+  or:
+    - file.hasTag("writing")
+    - 'status == "done"'
+views:
+  - type: table
+    name: Table

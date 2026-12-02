@@ -223,6 +223,7 @@ function createChromeOps(options: CommandVaultBackendOptions): VaultChromeOps {
   return {
     listFolders: () => invoke<FolderNode[]>('list_vault_folders', { path: vaultPath }),
     listViews: () => invoke<ViewFile[]>('list_views', { vaultPath }),
+    listBaseViews: () => invoke<unknown[]>('list_base_views', { vaultPath }),
   }
 }
 
