@@ -690,6 +690,7 @@
   "sidebar.action.renameFolderMenu": "Rename folder...",
   "sidebar.action.deleteFolderMenu": "Delete folder...",
   "sidebar.view.name": "View name",
+  "sidebar.view.baseWarning": "Tolaria can't evaluate part of this .base file: {details}",
   "sidebar.folder.name": "Folder name",
   "sidebar.folder.newName": "New folder name",
   "sidebar.folder.expand": "Expand {name}",

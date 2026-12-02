@@ -690,6 +690,7 @@
   "sidebar.action.renameFolderMenu": "Zmień nazwę folderu...",
   "sidebar.action.deleteFolderMenu": "Usuń folder...",
   "sidebar.view.name": "Nazwa widoku",
+  "sidebar.view.baseWarning": "Tolaria nie może ocenić części tego pliku .base: {details}",
   "sidebar.folder.name": "Nazwa folderu",
   "sidebar.folder.newName": "Nowa nazwa folderu",
   "sidebar.folder.expand": "Rozwiń {name}",

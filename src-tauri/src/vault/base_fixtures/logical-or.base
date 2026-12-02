@@ -1,0 +1,4 @@
+filters: 'status == "done" || (file.hasTag("writing") && !due.isEmpty())'
+views:
+  - type: table
+    name: Table

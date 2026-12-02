@@ -1,0 +1,13 @@
+filters:
+  and:
+    - file.hasTag("project")
+views:
+  - type: table
+    name: Table
+    order:
+      - file.name
+      - note.status
+      - due
+    sort:
+      - property: file.mtime
+        direction: DESC

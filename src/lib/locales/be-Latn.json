@@ -615,6 +615,7 @@
   "sidebar.action.renameFolderMenu": "Pierajmienavać…",
   "sidebar.action.deleteFolderMenu": "Vydalić…",
   "sidebar.view.name": "Imia ahliadu",
+  "sidebar.view.baseWarning": "Tolaria nie moza acanic castku hetaha fajla .base: {details}",
   "sidebar.folder.name": "Imia papki",
   "sidebar.folder.newName": "Novaje imia",
   "sidebar.folder.expand": "Razharnuć {name}",

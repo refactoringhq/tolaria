@@ -690,6 +690,7 @@
   "sidebar.action.renameFolderMenu": "Cambiar el nombre de la carpeta...",
   "sidebar.action.deleteFolderMenu": "Eliminar carpeta...",
   "sidebar.view.name": "Nombre de la vista",
+  "sidebar.view.baseWarning": "Tolaria no puede evaluar parte de este archivo .base: {details}",
   "sidebar.folder.name": "Nombre de la carpeta",
   "sidebar.folder.newName": "Nuevo nombre de carpeta",
   "sidebar.folder.expand": "Expandir {name}",

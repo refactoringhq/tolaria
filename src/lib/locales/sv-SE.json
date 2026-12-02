@@ -690,6 +690,7 @@
   "sidebar.action.renameFolderMenu": "Byt namn på mapp...",
   "sidebar.action.deleteFolderMenu": "Radera mapp...",
   "sidebar.view.name": "Vynamn",
+  "sidebar.view.baseWarning": "Tolaria kan inte utvärdera en del av den här .base-filen: {details}",
   "sidebar.folder.name": "Mappnamn",
   "sidebar.folder.newName": "Nytt mappnamn",
   "sidebar.folder.expand": "Expandera {name}",

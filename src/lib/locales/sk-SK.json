@@ -690,6 +690,7 @@
   "sidebar.action.renameFolderMenu": "Premenovať priečinok...",
   "sidebar.action.deleteFolderMenu": "Odstrániť priečinok...",
   "sidebar.view.name": "Názov zobrazenia",
+  "sidebar.view.baseWarning": "Tolaria nemôže vyhodnotiť časť tohto súboru .base: {details}",
   "sidebar.folder.name": "Názov priečinka",
   "sidebar.folder.newName": "Nový názov priečinka",
   "sidebar.folder.expand": "Rozbaliť {name}",

@@ -690,6 +690,7 @@
   "sidebar.action.renameFolderMenu": "폴더 이름 변경...",
   "sidebar.action.deleteFolderMenu": "폴더 삭제...",
   "sidebar.view.name": "보기 이름",
+  "sidebar.view.baseWarning": "Tolaria가 이 .base 파일의 일부를 평가할 수 없습니다: {details}",
   "sidebar.folder.name": "폴더 이름",
   "sidebar.folder.newName": "새 폴더 이름",
   "sidebar.folder.expand": "{name} 펼치기",

@@ -690,6 +690,7 @@
   "sidebar.action.renameFolderMenu": "Đổi tên thư mục...",
   "sidebar.action.deleteFolderMenu": "Xóa thư mục...",
   "sidebar.view.name": "View name",
+  "sidebar.view.baseWarning": "Tolaria không thể đánh giá một phần của tệp .base này: {details}",
   "sidebar.folder.name": "Tên thư mục",
   "sidebar.folder.newName": "Tên thư mục mới",
   "sidebar.folder.expand": "Mở rộng {name}",
