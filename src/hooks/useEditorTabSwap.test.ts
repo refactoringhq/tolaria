@@ -44,6 +44,23 @@ describe('useEditorTabSwap raw mode sync', () => {
     expect(mockEditor.replaceBlocks).toHaveBeenCalled()
   })
 
+  it('starts a rich editor swap without waiting for a later paint', async () => {
+    const tabA = makeTab('a.md', 'Note A')
+    const tabB = makeTab('b.md', 'Note B')
+    const { mockEditor, rerender } = await createSwapHarness({
+      initialProps: { tabs: [tabA], activeTabPath: 'a.md', rawMode: false },
+    })
+    mockEditor.tryParseMarkdownToBlocks.mockClear()
+
+    await act(async () => {
+      rerender({ tabs: [tabB], activeTabPath: 'b.md', rawMode: false })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(mockEditor.tryParseMarkdownToBlocks).toHaveBeenCalledWith(expect.stringContaining('Note B'))
+  })
+
   it('drops a deferred tab swap when the editor unmounts before it runs', async () => {
     const tabA = makeTab('a.md', 'Note A')
     const tabB = makeTab('b.md', 'Note B')
