@@ -30,16 +30,17 @@ function rawWarnings(raw: unknown): unknown[] {
   return Array.isArray(warnings) ? warnings : []
 }
 
+function normalizeBaseViewFile(rawView: unknown): ViewFile[] {
+  return normalizeViewFiles([rawView]).map((view) => ({
+    ...view,
+    source: 'base' as const,
+    warnings: rawWarnings(rawView).map(normalizeWarning).filter((warning) => warning !== null),
+  }))
+}
+
 export function normalizeBaseViewFiles(rawViews: unknown): ViewFile[] {
   if (!Array.isArray(rawViews)) return []
-  const views = normalizeViewFiles(rawViews)
-  return views
-    .map((view, index) => ({
-      ...view,
-      source: 'base' as const,
-      warnings: rawWarnings(rawViews[index]).map(normalizeWarning).filter((warning) => warning !== null),
-    }))
-    .filter((view) => isBaseViewFilename(view.filename))
+  return rawViews.flatMap(normalizeBaseViewFile).filter((view) => isBaseViewFilename(view.filename))
 }
 
 /** Adds the vault's `.base` Views after its YAML Views when the `obsidian_bases` flag is on. */
