@@ -1,27 +1,26 @@
-import { useMobileColors, useMobileStyles } from '../../ui/theme/useMobileTheme'
+import { CloudArrowDown } from 'phosphor-react-native'
 import { useState } from 'react'
 import { ActivityIndicator, Keyboard, View } from 'react-native'
-import { CloudArrowDown } from 'phosphor-react-native'
-import { Text } from '../ui/text'
 import { mobileText } from '../../i18n/mobileText'
 import { MobileButton } from '../../ui/MobileButton'
 import { MobileTextInput } from '../../ui/MobileTextInput'
-
-import type { useMobileVaults } from '../../workspace/git/useMobileVaults'
-import { githubRepositoryUrl } from '../../workspace/git/githubRepositoryUrl'
-import { MobileGitHubAccount } from './MobileGitHubAccount'
-import { MobileGitControls } from './MobileGitControls'
-import { createVaultManagerStyles } from './vaultManagerStyles'
-import { MobileSavedVaults } from './MobileSavedVaults'
-import { MobileConflictReview } from './MobileConflictReview'
-import { MobileCloneProgress } from './MobileCloneProgress'
+import { useMobileColors, useMobileStyles } from '../../ui/theme/useMobileTheme'
 import { gitCloneProgressLabel } from '../../workspace/git/gitCloneProgressLabel'
+import { githubRepositoryUrl } from '../../workspace/git/githubRepositoryUrl'
+import type { useMobileVaults } from '../../workspace/git/useMobileVaults'
+import { Text } from '../ui/text'
+import { MobileCloneProgress } from './MobileCloneProgress'
+import { MobileConflictReview } from './MobileConflictReview'
+import { MobileGitControls } from './MobileGitControls'
+import { MobileGitHubAccount } from './MobileGitHubAccount'
+import { MobileSavedVaults } from './MobileSavedVaults'
+import { createVaultManagerStyles } from './vaultManagerStyles'
 
 type VaultManager = ReturnType<typeof useMobileVaults>
 
 export function MobileVaultManager({ manager }: { manager: VaultManager }) {
   const styles = useMobileStyles(createVaultManagerStyles)
-  return <View testID="vault-manager">
+  return <View testID="vault-manager" style={manager.conflictReview ? styles.conflictReviewContainer : undefined}>
         <MobileCloneProgress clone={manager.cloneProgress} />
         <VaultBusyProgress manager={manager} />
         {manager.conflictReview ? <MobileConflictReview key={manager.conflictReview.value.files.map(file => file.path).join('|')}
