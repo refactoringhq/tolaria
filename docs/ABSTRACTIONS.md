@@ -178,8 +178,14 @@ failures, retains readable catalog entries, and exposes a retry without deleting
 the catalog or working copy.
 `MobileSavedVaults` renders both kinds and confirms metadata-only removal.
 Settings shares `MobileGitHubAccount` with the manager rather than creating a
-second authorization session. Consented `mobile_vault_catalog_used` events carry
-only action and kind, never vault names, paths, URLs, or content. See ADR 0216.
+second authorization session. `githubClientId.ts` resolves the public GitHub App
+client ID by default and preserves `EXPO_PUBLIC_GITHUB_CLIENT_ID` as an override.
+New device-flow sessions request only `offline_access`; `githubAppRepositories.ts`
+builds the picker from repositories available through the user's App
+installations. Existing OAuth sessions remain valid until the user reconnects,
+and SecureStore retains tokens on native iOS. Consent-bound GitHub auth events
+record only the provider, never account or repository identifiers. See ADR 0216
+and ADR 0318.
 
 `apps/mobile/src/workspace/git/` separates the embedded Git engine, GitHub
 authentication, and Expo filesystem adapter from the editor. `gitVault.ts` owns
