@@ -42,6 +42,8 @@ export type MobileAnalyticsEvent =
 			outcome: "failed";
 			failure_kind: "network" | "denied" | "timeout" | "unknown";
 	  }
+	| { name: "mobile_github_auth_completed"; provider: "oauth" | "github-app" }
+	| { name: "mobile_github_installations_opened" }
 	| {
 			name: "mobile_git_clone_completed";
 			outcome: "success" | "cancelled";
@@ -158,6 +160,15 @@ export function createMobileAnalytics({
 
 // Select properties explicitly: never spread caller objects into telemetry.
 function eventProperties(event: MobileAnalyticsEvent): Record<string, string> {
+	const basicProperties = basicEventProperties(event);
+	if (basicProperties) return basicProperties;
+	if (isOnboardingEvent(event)) return onboardingEventProperties(event);
+	return workspaceEventProperties(event);
+}
+
+function basicEventProperties(
+	event: MobileAnalyticsEvent,
+): Record<string, string> | undefined {
 	if (event.name === "mobile_deep_link_opened")
 		return { outcome: event.outcome };
 	if (event.name === "mobile_note_link_activated") return { kind: event.kind };
@@ -165,10 +176,11 @@ function eventProperties(event: MobileAnalyticsEvent): Record<string, string> {
 	if (event.name === "mobile_editor_recovery_requested")
 		return { reason: event.reason };
 	if (event.name === "mobile_folder_open_failed") return { stage: event.stage };
+	if (event.name === "mobile_github_auth_completed")
+		return { provider: event.provider };
 	if (event.name === "mobile_update_channel_selected")
 		return { channel: event.channel, outcome: event.outcome };
-	if (isOnboardingEvent(event)) return onboardingEventProperties(event);
-	return workspaceEventProperties(event);
+	return undefined;
 }
 
 type OnboardingEvent = Extract<
