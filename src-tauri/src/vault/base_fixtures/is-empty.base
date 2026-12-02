@@ -1,0 +1,4 @@
+filters: 'due.isEmpty()'
+views:
+  - type: table
+    name: Table

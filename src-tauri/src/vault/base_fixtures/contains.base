@@ -1,0 +1,4 @@
+filters: 'status.contains("act")'
+views:
+  - type: table
+    name: Table

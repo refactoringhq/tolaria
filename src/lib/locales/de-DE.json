@@ -690,6 +690,7 @@
   "sidebar.action.renameFolderMenu": "Ordner umbenennen …",
   "sidebar.action.deleteFolderMenu": "Ordner löschen …",
   "sidebar.view.name": "Name der Ansicht",
+  "sidebar.view.baseWarning": "Tolaria kann einen Teil dieser .base-Datei nicht auswerten: {details}",
   "sidebar.folder.name": "Ordnername",
   "sidebar.folder.newName": "Neuer Ordnername",
   "sidebar.folder.expand": "{name} erweitern",

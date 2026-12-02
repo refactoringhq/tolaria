@@ -690,6 +690,7 @@
   "sidebar.action.renameFolderMenu": "Renomear pasta...",
   "sidebar.action.deleteFolderMenu": "Excluir pasta...",
   "sidebar.view.name": "Nome da visualização",
+  "sidebar.view.baseWarning": "O Tolaria não consegue avaliar parte deste arquivo .base: {details}",
   "sidebar.folder.name": "Nome da pasta",
   "sidebar.folder.newName": "Novo nome da pasta",
   "sidebar.folder.expand": "Expandir {name}",

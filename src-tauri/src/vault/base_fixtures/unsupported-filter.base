@@ -1,0 +1,7 @@
+filters:
+  and:
+    - file.hasTag("project")
+    - 'file.inFolder("Projects")'
+views:
+  - type: table
+    name: Table

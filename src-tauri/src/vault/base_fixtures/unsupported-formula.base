@@ -1,0 +1,9 @@
+formulas:
+  days_left: '(due - today()).days'
+filters:
+  and:
+    - file.hasTag("project")
+    - 'formula.days_left > 3'
+views:
+  - type: table
+    name: Table
