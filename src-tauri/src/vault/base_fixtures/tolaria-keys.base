@@ -1,0 +1,18 @@
+filters:
+  and:
+    - file.hasTag("project")
+views:
+  - type: cards
+    name: Board
+    sort:
+      - property: note.priority
+        direction: ASC
+    tolaria:
+      icon: rocket
+      color: blue
+      order: 2
+      presentation:
+        type: kanban
+        groupBy: status
+        collapsedColumns:
+          - done

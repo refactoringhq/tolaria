@@ -168,6 +168,8 @@ export interface VaultChromeOps {
   listFolders(): Promise<FolderNode[]>
   /** List saved views (filters, sorts, and display settings). */
   listViews(): Promise<ViewFile[]>
+  /** List Obsidian `.base` files read as saved views (read-only, behind the `obsidian_bases` flag). */
+  listBaseViews?(): Promise<unknown[]>
 }
 
 export interface VaultBackendCapabilities {

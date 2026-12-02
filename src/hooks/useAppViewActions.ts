@@ -9,6 +9,7 @@ import { viewMatchesSelection, viewVaultPath } from '../utils/viewIdentity'
 import { viewCreationVaultPath } from '../utils/viewTargetVault'
 import { errorMessage, isActiveVaultUnavailableError } from '../utils/vaultErrors'
 import { trackEvent } from '../lib/telemetry'
+import { isReadOnlyView } from '../utils/baseViews'
 
 interface EditingViewState {
   definition: ViewDefinition
@@ -209,9 +210,15 @@ async function saveCreatedOrUpdatedView(context: SaveViewContext): Promise<boole
   }
 }
 
+/** The saved View to write, or null when it is missing or a read-only `.base` View. */
+function writableSavedView(views: ViewFile[], filename: string, rootPath?: string): ViewFile | null {
+  const existing = views.find((view) => viewMatchesSelection(view, viewSelection(filename, rootPath)))
+  return existing && !isReadOnlyView(existing) ? existing : null
+}
+
 async function updateExistingViewDefinition(context: UpdateViewContext): Promise<void> {
   const { filename, patch, resolvedPath, rootPath, vault } = context
-  const existing = vault.views.find((view) => viewMatchesSelection(view, viewSelection(filename, rootPath)))
+  const existing = writableSavedView(vault.views, filename, rootPath)
   if (!existing) return
 
   const targetVaultPath = viewVaultPath(existing, resolvedPath)
@@ -226,7 +233,7 @@ async function updateExistingViewDefinition(context: UpdateViewContext): Promise
 
 async function deleteExistingView(context: DeleteViewContext): Promise<void> {
   const { filename, handleSetSelection, resolvedPath, rootPath, selection, setToastMessage, vault } = context
-  const existing = vault.views.find((view) => viewMatchesSelection(view, viewSelection(filename, rootPath)))
+  const existing = writableSavedView(vault.views, filename, rootPath)
   if (!existing) return
 
   const targetVaultPath = viewVaultPath(existing, resolvedPath)

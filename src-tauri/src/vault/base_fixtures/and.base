@@ -1,0 +1,7 @@
+filters:
+  and:
+    - file.hasTag("project")
+    - 'status == "active"'
+views:
+  - type: table
+    name: Table

@@ -1,8 +1,9 @@
-import { Funnel } from '@phosphor-icons/react'
+import { Funnel, WarningCircle } from '@phosphor-icons/react'
 import { type ButtonHTMLAttributes, type RefObject, useMemo } from 'react'
 import { cn } from '@/lib/utils'
-import type { AppLocale } from '../../lib/i18n'
+import { translate, type AppLocale } from '../../lib/i18n'
 import type { VaultEntry, ViewDefinition, ViewFile } from '../../types'
+import { baseViewWarningDetails, isReadOnlyView } from '../../utils/baseViews'
 import { filterEntriesForViewFile } from '../../utils/noteListHelpers'
 import { ACCENT_COLORS } from '../../utils/typeColors'
 import { NoteTitleIcon } from '../NoteTitleIcon'
@@ -99,6 +100,24 @@ function ViewCountChip({ count, isActive }: { count: number; isActive: boolean }
   )
 }
 
+type ViewWriteHandlers = Pick<SidebarViewItemProps, 'onEditView' | 'onDeleteView' | 'onUpdateViewDefinition'>
+
+/** `.base` Views are read-only, so their rows offer no edit, rename, customize or delete. */
+function writableViewHandlers(view: ViewFile, handlers: ViewWriteHandlers): ViewWriteHandlers {
+  return isReadOnlyView(view) ? {} : handlers
+}
+
+function ViewWarningIcon({ view, locale }: { view: ViewFile; locale: AppLocale }) {
+  const details = baseViewWarningDetails(view)
+  if (details === null) return null
+  const label = translate(locale, 'sidebar.view.baseWarning', { details })
+  return (
+    <span role="img" aria-label={label} title={label} className="shrink-0 text-[var(--accent-orange)]" data-testid="view-warning">
+      <WarningCircle size={14} weight="fill" />
+    </span>
+  )
+}
+
 function SidebarViewRowAsHtml(options: SidebarViewRowProps) {
   const { view, isActive, onSelect, dragHandleProps, count, locale, accent, rowRef, isRenaming, setIsRenaming, handleRenameSubmit, handleContextMenu, startRename, handleRowKeyDown } = options
   const showCount = count > 0
@@ -131,6 +150,7 @@ function SidebarViewRowAsHtml(options: SidebarViewRowProps) {
     >
       <ViewIcon icon={view.definition.icon} isActive={isActive} accent={accent} />
       <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{view.definition.name}</span>
+      <ViewWarningIcon view={view} locale={locale} />
       <ViewCountChip count={count} isActive={isActive} />
     </button>
   )
@@ -170,18 +190,8 @@ function SidebarViewMenus(options: SidebarViewMenusProps) {
 }
 
 export function SidebarViewItem(options: SidebarViewItemProps) {
-  const {
-    view,
-    isActive,
-    onSelect,
-    onEditView,
-    onDeleteView,
-    onUpdateViewDefinition,
-    onPinView,
-    dragHandleProps,
-    entries,
-    locale = 'en',
-  } = options
+  const { view, isActive, onSelect, onPinView, dragHandleProps, entries, locale = 'en' } = options
+  const { onEditView, onDeleteView, onUpdateViewDefinition } = writableViewHandlers(view, options)
   const count = useMemo(() => filterEntriesForViewFile(entries, view).length, [entries, view])
   const accent = resolveViewAccent(view.definition.color)
   const interactions = useSidebarViewItemInteractions({
