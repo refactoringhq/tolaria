@@ -93,10 +93,11 @@ function useViewRenameActions({
   view: ViewFile
 }) {
   const startRename = useCallback(() => {
+    if (!onUpdateViewDefinition) return
     closeContextMenu()
     closeCustomize()
     setIsRenaming(true)
-  }, [closeContextMenu, closeCustomize, setIsRenaming])
+  }, [closeContextMenu, closeCustomize, onUpdateViewDefinition, setIsRenaming])
 
   const handleRenameSubmit = useCallback(
     (nextName: string) => {

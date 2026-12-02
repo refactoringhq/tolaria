@@ -1,4 +1,9 @@
 mod attachment_rename;
+mod base_expression;
+mod base_filters;
+#[cfg(test)]
+mod base_view_tests;
+mod base_views;
 mod cache;
 mod collection_layouts;
 mod config_seed;
@@ -30,6 +35,8 @@ mod view_value_conversions;
 mod views;
 
 pub use attachment_rename::{rename_attachment, AttachmentRenameRequest, AttachmentRenameResult};
+pub use base_filters::{BaseViewWarning, BaseViewWarningKind};
+pub use base_views::{parse_base_view, scan_base_views, BaseViewFile};
 pub use cache::{invalidate_cache, read_vault_snapshot, refresh_vault_cache, scan_vault_cached};
 pub use collection_layouts::{
     delete_collection_layout, is_layout_settings_file, save_collection_layout,
