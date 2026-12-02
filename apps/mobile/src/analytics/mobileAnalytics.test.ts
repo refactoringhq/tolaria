@@ -70,6 +70,13 @@ describe("consent-bound mobile analytics", () => {
 		);
 	});
 
+	it("records GitHub auth provider without account or repository identifiers", () => {
+		expectEvent(
+			{ name: "mobile_github_auth_completed", provider: "github-app" },
+			{ provider: "github-app" },
+		);
+	});
+
 	it("records bounded onboarding event categories", () => {
 		expectEvent(
 			{ name: "mobile_vault_created", kind: "folder" },

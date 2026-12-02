@@ -279,6 +279,14 @@ owned by the vault controller.
 `MobileDeviceCode` copies authorization codes without routing secrets through the
 diagnostic clipboard helper. Inspector relationship groups expose their own add
 action, and native option rows use explicit styles on the RNR button primitive.
+Mobile sign-in defaults to the organization-owned GitHub App's public client ID;
+`EXPO_PUBLIC_GITHUB_CLIENT_ID` remains an optional build-time override. Device
+Flow requests expiring user/refresh tokens and stores them in the existing native
+SecureStore adapter. The repository picker lists only repositories available
+through the user's selected App installations. Existing classic OAuth sessions
+remain usable until a successful reconnect, and the UI opens GitHub installation
+settings for later repository changes. This is mobile-only; desktop continues
+using system Git credentials (ADR 0318).
 
 The vault catalog remembers local imports alongside Git working copies (ADR
 0216). Each new local import has its own app-owned directory; the old single
