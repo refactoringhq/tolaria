@@ -99,18 +99,46 @@ pub(super) fn build_bundle(index_js: &str, icon: &[u8]) -> Result<Vec<u8>, Strin
     Ok(cursor.into_inner())
 }
 
-fn bundle_output_path() -> PathBuf {
-    std::env::temp_dir()
-        .join("tolaria-claude-desktop")
-        .join(BUNDLE_FILE_NAME)
+/// Per-user cache folder owned by Tolaria, never the shared temp directory:
+/// another local process must not be able to swap the bundle Claude Desktop is
+/// about to install.
+fn bundle_output_path() -> Result<PathBuf, String> {
+    let cache = dirs::cache_dir().ok_or("Cannot locate the user cache folder")?;
+    Ok(cache
+        .join("tolaria")
+        .join("claude-desktop")
+        .join(BUNDLE_FILE_NAME))
 }
 
-fn write_bundle(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("Cannot create {}: {e}", parent.display()))?;
+fn create_private_dir(dir: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("Cannot create {}: {e}", dir.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+            .map_err(|e| format!("Cannot restrict {}: {e}", dir.display()))?;
     }
-    std::fs::write(path, bytes).map_err(|e| format!("Cannot write {}: {e}", path.display()))
+    Ok(())
+}
+
+/// Write through a randomly named, exclusively created file (0600 on Unix),
+/// then rename it over the destination. The rename replaces the previous
+/// bundle atomically and never follows a symlink planted at `path`.
+fn write_bundle(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| format!("Invalid bundle path {}", path.display()))?;
+    create_private_dir(parent)?;
+    let mut file = tempfile::Builder::new()
+        .prefix("tolaria-")
+        .suffix(".mcpb.tmp")
+        .tempfile_in(parent)
+        .map_err(|e| format!("Cannot create a bundle file in {}: {e}", parent.display()))?;
+    file.write_all(bytes)
+        .map_err(|e| format!("Cannot write {}: {e}", path.display()))?;
+    file.persist(path)
+        .map_err(|e| format!("Cannot write {}: {}", path.display(), e.error))?;
+    Ok(())
 }
 
 #[cfg(target_os = "macos")]
@@ -148,7 +176,7 @@ pub fn install_claude_desktop_extension() -> Result<String, String> {
     }
     let index_js = paths::client_script_path(&mcp_server_dir()?.join("index.js"));
     let bytes = build_bundle(&index_js, ICON_BYTES)?;
-    let path = bundle_output_path();
+    let path = bundle_output_path()?;
     write_bundle(&path, &bytes)?;
     open_with_os(&path)?;
     Ok("opened".into())
@@ -323,10 +351,53 @@ mod tests {
     }
 
     #[test]
-    fn write_bundle_creates_parent_directories() {
+    fn write_bundle_creates_a_private_parent_and_replaces_the_previous_bundle() {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("a").join("b.mcpb");
-        write_bundle(&path, b"zip").unwrap();
-        assert_eq!(std::fs::read(path).unwrap(), b"zip");
+        write_bundle(&path, b"old").unwrap();
+        write_bundle(&path, b"new").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        let leftovers = std::fs::read_dir(path.parent().unwrap()).unwrap().count();
+        assert_eq!(leftovers, 1, "temporary files must not linger");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let dir_mode = std::fs::metadata(path.parent().unwrap())
+                .unwrap()
+                .permissions()
+                .mode();
+            assert_eq!(dir_mode & 0o777, 0o700);
+            assert_eq!(
+                std::fs::metadata(&path).unwrap().permissions().mode() & 0o077,
+                0
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn write_bundle_does_not_follow_a_symlink_at_the_destination() {
+        let tmp = tempfile::tempdir().unwrap();
+        let victim = tmp.path().join("victim");
+        std::fs::write(&victim, b"keep").unwrap();
+        let path = tmp.path().join("dir").join("b.mcpb");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(&victim, &path).unwrap();
+
+        write_bundle(&path, b"bundle").unwrap();
+
+        assert_eq!(std::fs::read(&victim).unwrap(), b"keep");
+        assert_eq!(std::fs::read(&path).unwrap(), b"bundle");
+        assert!(!std::fs::symlink_metadata(&path)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+    }
+
+    #[test]
+    fn bundle_output_path_lives_in_the_user_cache_not_the_shared_temp_dir() {
+        let path = bundle_output_path().unwrap();
+        assert!(path.ends_with("tolaria/claude-desktop/tolaria.mcpb"));
+        assert!(!path.starts_with(std::env::temp_dir()));
     }
 }

@@ -22,8 +22,10 @@ keeps running on the user's machine even when Cowork runs in its VM.
 **Tolaria generates a `.mcpb` on demand and opens it with the OS, so Claude Desktop shows its own install confirmation.**
 
 - The bundle holds only `manifest.json` and an icon. It is built in memory
-  (`zip`, stored entries) so it embeds the right local path, written to the OS
-  temp folder, and opened with `open` (macOS) or `explorer` (Windows).
+  (`zip`, stored entries) so it embeds the right local path, written to a
+  per-user Tolaria cache folder (`<cache>/tolaria/claude-desktop/`, mode 0700 on
+  Unix) through a randomly named, exclusively created file renamed over the
+  previous bundle (never the shared temp directory, never following symlinks), and opened with `open` (macOS) or `explorer` (Windows).
 - The manifest uses `server.type: "node"` with an absolute `entry_point` and
   `mcp_config.args` pointing at the app's own `mcp-server/index.js`
   (`WS_UI_PORT=9711`, vault-neutral like ADR-0119). Claude Desktop accepts an
