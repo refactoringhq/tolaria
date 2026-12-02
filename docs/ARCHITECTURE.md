@@ -1169,11 +1169,11 @@ flowchart LR
 
 ## State Management
 
-No Redux or global context. State lives in the root `App.tsx` and custom hooks:
+No Redux or global context. State lives in the main window component and custom hooks. `App.tsx` only chooses between the AI workspace window and `MainApp` (`src/components/main-app/MainApp.tsx`). `MainApp` runs an ordered chain of stage hooks in `src/hooks/main-app/` (shell, startup, runtime, preferences, note core, git files, commits, entry actions, window, commands, published context). Each stage takes the previous stage's flat context and returns it extended, and the stages keep the original hook call order, so effects still run in the same sequence. `useMainAppNoteCore` keeps the mutually dependent note tabs, auto-sync, conflict flow and save hooks together and lets earlier callbacks reach later hooks through late-bound getters. Render helpers in `src/components/main-app/` build the pane, status bar, editor and dialog props from that context. Keep every stage and helper small: Codacy's Opengrep scan times out on very large functions, and a partial scan fails the Codacy gate.
 
 | State owner | State | Purpose |
 |-------------|-------|---------|
-| `App.tsx` | `selection`, panel widths, dialog visibility, toast, view mode | UI state |
+| `useMainAppShell` (`MainApp`) | `selection`, panel widths, dialog visibility, toast, view mode | UI state |
 | `useVaultLoader` | `entries`, `allContent`, `modifiedFiles` | Vault data |
 | `useNoteActions` | `tabs`, `activeTabPath` | Composes `useNoteCreation` + `useNoteRename` + `frontmatterOps` |
 | `useNoteWindowLifecycle` | note-window open/title side effects | Opens `tauri://` note windows without full vault scans and keeps the native title current |
