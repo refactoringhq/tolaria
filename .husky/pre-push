@@ -101,6 +101,28 @@ if [ -t 0 ]; then
 else
   PUSH_INPUT=$(cat)
 fi
+
+# Skip gates only when every pushed ref is under refs/heads/archive/runner/.
+# An empty stdin, or any mix that includes another ref, still runs the gates
+# and the main-only rule. Luca allowed this on 2026-12-02.
+saw_ref=0
+non_archive=0
+while IFS=' ' read -r _local_ref _local_sha remote_ref _remote_sha; do
+  [ -z "$remote_ref" ] && continue
+  saw_ref=1
+  case "$remote_ref" in
+    refs/heads/archive/runner/*) ;;
+    *) non_archive=1 ;;
+  esac
+done <<EOF
+$PUSH_INPUT
+EOF
+
+if [ "$saw_ref" -eq 1 ] && [ "$non_archive" -eq 0 ]; then
+  echo "archive/runner refs only: skipping gates"
+  exit 0
+fi
+
 require_main_push
 ensure_node_tooling
 
