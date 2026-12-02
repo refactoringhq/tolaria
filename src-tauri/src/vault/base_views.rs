@@ -6,6 +6,7 @@
 
 use serde::Serialize;
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use walkdir::{DirEntry, WalkDir};
 
@@ -58,15 +59,34 @@ fn read_base_view(vault_path: &Path, path: &Path) -> Option<BaseViewFile> {
         .collect::<Vec<_>>()
         .join("/");
     let name = path.file_stem()?.to_string_lossy().to_string();
-    let content = fs::read_to_string(path)
-        .map_err(|error| log::warn!("Failed to read base file {}: {}", filename, error))
-        .ok()?;
-    let (definition, warnings) = parse_base_view(&name, &content);
+    let (definition, warnings) = match read_bounded(path) {
+        Ok(content) => parse_base_view(&name, &content),
+        Err(error) => {
+            log::warn!("Failed to read base file {:?}: {}", filename, error);
+            invalid_base_view(&name)
+        }
+    };
     Some(BaseViewFile {
         filename,
         definition,
         warnings,
     })
+}
+
+/// Larger `.base` files are reported as invalid instead of parsed.
+const MAX_BASE_FILE_BYTES: u64 = 1024 * 1024;
+
+/// Reads at most one byte past the limit from a single handle, so the cap holds even if
+/// the file grows or is replaced while it is read.
+fn read_bounded(path: &Path) -> std::io::Result<String> {
+    let mut content = String::new();
+    fs::File::open(path)?
+        .take(MAX_BASE_FILE_BYTES + 1)
+        .read_to_string(&mut content)?;
+    if content.len() as u64 > MAX_BASE_FILE_BYTES {
+        return Err(std::io::Error::other("file is larger than 1 MiB"));
+    }
+    Ok(content)
 }
 
 /// Parses the contents of a `.base` file into a View definition and its warnings.

@@ -1,6 +1,10 @@
 mod attachment_rename;
 mod base_expression;
+mod base_expression_lowering;
+mod base_expression_tokens;
 mod base_filters;
+#[cfg(test)]
+mod base_view_scan_tests;
 #[cfg(test)]
 mod base_view_tests;
 mod base_views;

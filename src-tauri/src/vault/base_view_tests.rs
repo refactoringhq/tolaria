@@ -2,7 +2,7 @@
 //! Obsidian Bases syntax documentation and evaluated with the saved View evaluator.
 
 use super::base_filters::BaseViewWarningKind;
-use super::base_views::{parse_base_view, scan_base_views};
+use super::base_views::parse_base_view;
 use super::views::evaluate_view;
 use super::VaultEntry;
 use serde_json::json;
@@ -240,32 +240,32 @@ fn malformed_groups_warn() {
 }
 
 #[test]
-fn scan_finds_nested_base_files_skips_hidden_folders_and_never_writes() {
-    let vault = tempfile::TempDir::new().unwrap();
-    let projects = fs::read(format!("{FIXTURES}/projects.base")).unwrap();
-    fs::write(vault.path().join("projects.base"), &projects).unwrap();
-    fs::create_dir_all(vault.path().join("Bases")).unwrap();
-    fs::write(
-        vault.path().join("Bases/reading.base"),
-        "filters: 'status == \"done\"'",
-    )
-    .unwrap();
-    fs::create_dir_all(vault.path().join(".obsidian")).unwrap();
-    fs::write(vault.path().join(".obsidian/hidden.base"), "").unwrap();
-    fs::create_dir_all(vault.path().join("views")).unwrap();
-    fs::write(
-        vault.path().join("views/inbox.yml"),
-        "name: Inbox\nfilters:\n  all: []\n",
-    )
-    .unwrap();
-
-    let views = scan_base_views(vault.path());
-
-    let filenames: Vec<_> = views.iter().map(|view| view.filename.as_str()).collect();
-    assert_eq!(filenames, vec!["Bases/reading.base", "projects.base"]);
-    assert_eq!(views[1].definition.name, "projects");
-    assert_eq!(
-        fs::read(vault.path().join("projects.base")).unwrap(),
-        projects
+fn deeply_nested_filters_warn_instead_of_overflowing() {
+    let deep_expression = format!("{}status == \"a\"{}", "(".repeat(5000), ")".repeat(5000));
+    let negations = format!("{}file.hasTag(\"x\")", "!".repeat(5000));
+    let calls = format!(
+        "status.contains({}\"x\"{})",
+        "date(".repeat(5000),
+        ")".repeat(5000)
     );
+    for expression in [deep_expression, negations, calls] {
+        let (_, warnings) = parse_base_view("deep", &format!("filters: '{expression}'"));
+        assert_eq!(warnings[0].kind, BaseViewWarningKind::UnsupportedFilter);
+    }
+    let deep_yaml = format!("filters:\n{}", nested_and_groups(300));
+    let (definition, warnings) = parse_base_view("deep", &deep_yaml);
+    assert!(!warnings.is_empty());
+    assert!(evaluate_view(&definition, &notes()).is_empty());
+}
+
+fn nested_and_groups(depth: usize) -> String {
+    (1..=depth)
+        .map(|level| {
+            format!(
+                "{}and:\n{}-\n",
+                "  ".repeat(level * 2 - 1),
+                "  ".repeat(level * 2)
+            )
+        })
+        .collect()
 }
