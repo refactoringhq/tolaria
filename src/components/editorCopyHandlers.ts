@@ -1,53 +1,54 @@
-import type { ClipboardEvent } from 'react'
-import type { useCreateBlockNote } from '@blocknote/react'
+import type { useCreateBlockNote } from "@blocknote/react";
+import { invoke } from "@tauri-apps/api/core";
+import type { ClipboardEvent } from "react";
+import { trackEvent } from "../lib/telemetry";
 import {
-  richEditorClipboardPayload,
-  selectedCodeBlockText,
-  selectedEditorDomHtml,
-  selectedEditorPlainText,
-  selectedEditorRange,
-  writeRichEditorClipboardPayload,
-} from './editorRichCopy'
+	selectedCodeBlockText,
+	selectedEditorClipboardContents,
+	selectedEditorRange,
+	selectedRichEditorRange,
+} from "./editorRichCopy";
 
 function handleCodeBlockCopy(event: ClipboardEvent<HTMLDivElement>): boolean {
-  const codeText = selectedCodeBlockText({
-    selection: window.getSelection(),
-    container: event.currentTarget,
-  })
-  if (codeText === null) return false
+	const codeText = selectedCodeBlockText({
+		selection: window.getSelection(),
+		container: event.currentTarget,
+	});
+	if (codeText === null) return false;
 
-  event.clipboardData.setData('text/plain', codeText)
-  event.preventDefault()
-  return true
+	event.clipboardData.setData("text/plain", codeText);
+	event.preventDefault();
+	return true;
 }
 
 function handleSelectedEditorCopy(
-  event: ClipboardEvent<HTMLDivElement>,
-  editor: ReturnType<typeof useCreateBlockNote>,
-) {
-  const selection = window.getSelection()
-  const range = selectedEditorRange(selection, event.currentTarget)
-  if (!selection || !range) return
-
-  const plainText = selectedEditorPlainText(selection, range)
-  if (plainText === null) return
-
-  event.clipboardData.setData('text/plain', plainText)
-
-  const richPayload = richEditorClipboardPayload(editor)
-  if (richPayload) {
-    writeRichEditorClipboardPayload(event.clipboardData, richPayload)
-  } else {
-    const markup = selectedEditorDomHtml(range)
-    if (markup.length > 0) event.clipboardData.setData('text/html', markup)
-  }
-
-  event.preventDefault()
+	event: ClipboardEvent<HTMLDivElement>,
+	editor: ReturnType<typeof useCreateBlockNote>,
+): void {
+	const selection = window.getSelection();
+	const range =
+		selectedRichEditorRange(editor, event.currentTarget) ??
+		selectedEditorRange(selection, event.currentTarget);
+	if (!range) return;
+	const imageCount = range.cloneContents().querySelectorAll("img").length;
+	const contents = selectedEditorClipboardContents(range, event.currentTarget);
+	event.preventDefault();
+	if (!contents) return;
+	void invoke("copy_rich_content_to_clipboard", {
+		payload: { html: contents.html, text: contents.text },
+	})
+		.then(() => {
+			if (imageCount > 0)
+				trackEvent("rich_note_copied_with_images", {
+					selected_image_count: imageCount,
+				});
+		})
+		.catch(() => undefined);
 }
 
 export function handleEditorCopy(
-  event: ClipboardEvent<HTMLDivElement>,
-  editor: ReturnType<typeof useCreateBlockNote>,
+	event: ClipboardEvent<HTMLDivElement>,
+	editor: ReturnType<typeof useCreateBlockNote>,
 ) {
-  if (!handleCodeBlockCopy(event)) handleSelectedEditorCopy(event, editor)
+	if (!handleCodeBlockCopy(event)) handleSelectedEditorCopy(event, editor);
 }
