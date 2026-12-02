@@ -8,6 +8,7 @@ export function createVaultManagerStyles(mobileColors: MobileColors, metrics: Mo
   backdrop: { flex: 1, backgroundColor: mobileColors.overlay, justifyContent: 'center', alignItems: 'center', padding: mobileSpace.lg },
   panel: { width: '100%', maxWidth: 560, maxHeight: '90%', borderRadius: 8, overflow: 'hidden' },
   content: { padding: mobileSpace.lg, gap: mobileSpace.lg },
+  conflictReviewContainer: { flex: 1, minHeight: 0 },
   settingsContent: { gap: metrics.size(24) },
   section: { gap: mobileSpace.sm },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: mobileSpace.sm },
