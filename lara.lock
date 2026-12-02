@@ -1373,6 +1373,9 @@ files:
     mobile.vaults.sessionFolder: 957a1315ef9c0afeb8de62a2e72335c7
     mobile.vaults.github: d3b7c913cd04ebfec0e9ec32cb6fd58c
     mobile.vaults.signIn: 9906352b29a82243c688629fd911893e
+    mobile.vaults.githubAppMigration: 82cc87d2ff785bdc99044bb643605c1e
+    mobile.vaults.githubAppReconnect: c966bc316328099992f3e2dac276f6c7
+    mobile.vaults.configureRepositories: 119ef49381097cd548cf959bc852c2e5
     mobile.vaults.signOut: c87aacf5673fada1108c9f809d354311
     mobile.vaults.notConfigured: 2d33e8a8e25632cf621aafc08d241f78
     mobile.vaults.repositoryUrl: 03f473f095af3f5db1b6cf6a25dd5cf7

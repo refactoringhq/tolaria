@@ -8,14 +8,14 @@ import {
 	listGitHubRepositories,
 	refreshGitHubSession,
 } from "./githubAuth";
-import { resolveGitHubClientId } from "./githubClientId";
+import { resolveGitHubConfiguration } from "./githubClientId";
 import {
 	clearGitHubSession,
 	readGitHubSession,
 	saveGitHubSession,
 } from "./githubSessionStore";
 
-const clientId = resolveGitHubClientId(
+const config = resolveGitHubConfiguration(
 	process.env.EXPO_PUBLIC_GITHUB_CLIENT_ID,
 );
 
@@ -26,10 +26,27 @@ export function useGitHubAccount() {
 			restore: readGitHubSession,
 			save: saveGitHubSession,
 			clear: clearGitHubSession,
-			begin: (signal) => beginGitHubSignIn(clientId, fetch, signal),
-			finish: (code, signal) => finishGitHubSignIn(clientId, code, signal),
+			begin: (signal) =>
+				beginGitHubSignIn(config.clientId, {
+					request: fetch,
+					signal,
+					provider: config.provider,
+				}),
+			finish: (code, signal) =>
+				finishGitHubSignIn(config.clientId, code, {
+					request: fetch,
+					signal,
+					provider: config.provider,
+				}),
 			refresh: (session, signal) =>
-				refreshGitHubSession(session, clientId, fetch, signal),
+				refreshGitHubSession(
+					session,
+					session.provider === "github-app"
+						? config.clientId
+						: config.legacyClientId,
+					fetch,
+					signal,
+				),
 			list: (session, page, signal) =>
 				listGitHubRepositories(session, page, fetch, signal),
 		}),
@@ -50,7 +67,12 @@ export function useGitHubAccount() {
 	}, [account, analytics.capture]);
 	return {
 		...state,
-		configured: Boolean(clientId.trim()),
+		configured: Boolean(config.clientId.trim()),
+		needsGitHubAppReconnect: Boolean(
+			state.session &&
+				config.appConfigured &&
+				state.session.provider !== "github-app",
+		),
 		currentSession: account.currentSession,
 		signIn,
 		signOut: account.signOut,
