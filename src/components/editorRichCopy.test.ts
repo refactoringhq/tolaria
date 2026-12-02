@@ -1,175 +1,160 @@
-import { BlockNoteEditor } from '@blocknote/core'
-import { describe, expect, it, vi } from 'vitest'
-import { schema } from './editorSchema'
+import { BlockNoteEditor } from "@blocknote/core";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cacheClipboardImageForCopy } from "./editorClipboardImageCache";
 import {
-  richEditorClipboardPayload,
-  selectedEditorDomHtml,
-  selectedEditorPlainText,
-  writeRichEditorClipboardPayload,
-} from './editorRichCopy'
+	selectedEditorClipboardContents,
+	selectedRichEditorRange,
+} from "./editorRichCopy";
+import { schema } from "./editorSchema";
 
-function createMountedEditor() {
-  const mount = globalThis.document.createElement('div')
-  globalThis.document.body.appendChild(mount)
-  const editor = BlockNoteEditor.create({
-    initialContent: [
-      {
-        type: 'table',
-        content: {
-          type: 'tableContent',
-          rows: [
-            { cells: ['Name', 'Status'] },
-            { cells: ['Copy', 'Rich'] },
-          ],
-        },
-      },
-      {
-        type: 'bulletListItem',
-        content: [
-          {
-            type: 'text',
-            text: 'Bold bullet',
-            styles: { bold: true },
-          },
-        ],
-      },
-    ],
-  })
-  editor.mount(mount)
-
-  return {
-    editor,
-    cleanup: () => {
-      editor.unmount()
-      mount.remove()
-    },
-  }
+function contentsFor(
+	container: HTMLElement,
+	selectRange: (range: Range) => void = (range) =>
+		range.selectNodeContents(container),
+) {
+	const range = document.createRange();
+	selectRange(range);
+	return selectedEditorClipboardContents(range, container);
 }
 
-describe('richEditorClipboardPayload', () => {
-  it('keeps single and multi wikilink targets in copied markdown', () => {
-    const mount = globalThis.document.createElement('div')
-    globalThis.document.body.appendChild(mount)
-    const editor = BlockNoteEditor.create({
-      schema,
-      initialContent: [{
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'See ', styles: {} },
-          { type: 'wikilink', props: { target: 'Project Alpha' } },
-          { type: 'text', text: ' and ', styles: {} },
-          { type: 'wikilink', props: { target: 'team/Beta|Beta Team' } },
-        ],
-      }],
-    })
-    editor.mount(mount)
+function expectDefined<T>(value: T | null): T {
+	expect(value).not.toBeNull();
+	return value as T;
+}
 
-    try {
-      editor._tiptapEditor.commands.selectAll()
+function expectFlattenedText(
+	copied: ReturnType<typeof selectedEditorClipboardContents>,
+): void {
+	const text = copied?.text ?? "";
+	expect(text.includes("We left at dawn.")).toBe(true);
+	expect(text.includes("Then it rained.")).toBe(true);
+}
 
-      const payload = richEditorClipboardPayload(editor)
+function expectFlattenedImageOrder(
+	copied: ReturnType<typeof selectedEditorClipboardContents>,
+): void {
+	const html = copied?.html ?? "";
+	expect((html.match(/<img\b/gu)?.length ?? 0) === 2).toBe(true);
+	expect(html.indexOf("data:image/png") < html.indexOf("data:image/jpeg")).toBe(
+		true,
+	);
+}
 
-      expect(payload?.markdown).toContain('[[Project Alpha]]')
-      expect(payload?.markdown).toContain('[[team/Beta|Beta Team]]')
-    } finally {
-      editor.unmount()
-      mount.remove()
-    }
-  })
+function expectEditorMarkupRemoved(
+	copied: ReturnType<typeof selectedEditorClipboardContents>,
+): void {
+	const html = copied?.html ?? "";
+	expect(html.indexOf("contenteditable") === -1).toBe(true);
+}
 
-  it('writes plain markdown clipboard data for wikilink selections', () => {
-    const clipboardData = { setData: vi.fn() }
+afterEach(() => {
+	vi.restoreAllMocks();
+	mountedEditors.forEach((editor) => {
+		editor.unmount();
+	});
+	mountedEditors.length = 0;
+	document.body.innerHTML = "";
+});
 
-    writeRichEditorClipboardPayload(clipboardData, {
-      blocknoteHtml: '<p>See Alpha</p>',
-      html: '<p>See Alpha</p>',
-      markdown: 'See [[Project Alpha]] & <done>\n',
-    })
+const mountedEditors: Array<{ unmount: () => void }> = [];
 
-    expect(clipboardData.setData).not.toHaveBeenCalledWith('blocknote/html', '<p>See Alpha</p>')
-    expect(clipboardData.setData).toHaveBeenCalledWith('text/plain', 'See [[Project Alpha]] & <done>')
-    expect(clipboardData.setData).toHaveBeenCalledWith('text/markdown', 'See [[Project Alpha]] & <done>\n')
-    expect(clipboardData.setData).toHaveBeenCalledWith(
-      'text/html',
-      '<p>See [[Project Alpha]] &amp; &lt;done&gt;</p>',
-    )
+describe("selected editor clipboard contents", () => {
+	it("serializes selected content with cached original image bytes", async () => {
+		const container = document.createElement("div");
+		container.className = "bn-editor";
+		container.innerHTML = '<p>Then it rained.</p><img src="asset:one">';
+		document.body.append(container);
+		const image = expectDefined(container.querySelector("img"));
+		const dataUrl = "data:image/jpeg;base64,ZmFrZQ==";
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			new Response(new Blob(["image"]), { status: 200 }),
+		);
+		vi.spyOn(FileReader.prototype, "readAsDataURL").mockImplementation(
+			function (this: FileReader) {
+				Object.defineProperty(this, "result", { value: dataUrl });
+				this.onload?.(new ProgressEvent("load"));
+			},
+		);
+		await cacheClipboardImageForCopy(image);
 
-    const richClipboardData = { setData: vi.fn() }
-    writeRichEditorClipboardPayload(richClipboardData, {
-      blocknoteHtml: '<strong>Bold copy</strong>',
-      html: '<strong>Bold copy</strong>',
-      markdown: '**Bold copy**\n',
-    })
+		const copied = contentsFor(container);
 
-    expect(richClipboardData.setData).toHaveBeenCalledWith('blocknote/html', '<strong>Bold copy</strong>')
-    expect(richClipboardData.setData).toHaveBeenCalledWith('text/html', '<strong>Bold copy</strong>')
-    expect(richClipboardData.setData).not.toHaveBeenCalledWith('text/markdown', '**Bold copy**\n')
-  })
+		expect(copied?.text).toContain("Then it rained.");
+		expect(copied?.html.includes(dataUrl)).toBe(true);
+		expect(copied?.imageCount).toBe(1);
+		expect(image.getAttribute("src")).toBe("asset:one");
+		expect(document.querySelector("[contenteditable]")).toBeNull();
+	});
 
-  it('writes wikilink markdown as plain text for normal paste targets', () => {
-    const clipboardData = { setData: vi.fn() }
+	it("copies only the selected paragraph and image", () => {
+		const container = document.createElement("div");
+		container.className = "bn-editor";
+		container.innerHTML =
+			'<p>Earlier paragraph.</p><p>Then it rained.</p><img src="data:image/png;base64,abc"><p>Later paragraph.</p>';
+		document.body.append(container);
+		const paragraphs = container.querySelectorAll("p");
+		const selectedParagraph = expectDefined(paragraphs[1] ?? null);
+		const laterParagraph = expectDefined(paragraphs[2] ?? null);
 
-    writeRichEditorClipboardPayload(clipboardData, {
-      blocknoteHtml: '<p><span class="wikilink" data-target="file-name">File Name</span></p>',
-      html: '<p><span class="wikilink" data-target="file-name">File Name</span></p>',
-      markdown: '[[file-name]]\n',
-    })
+		const copied = contentsFor(container, (range) => {
+			range.setStartBefore(selectedParagraph);
+			range.setEndBefore(laterParagraph);
+		});
 
-    expect(clipboardData.setData).toHaveBeenCalledWith('text/plain', '[[file-name]]')
-  })
+		expect(copied?.text).toContain("Then it rained.");
+		expect(copied?.html.includes("data:image/png;base64,abc")).toBe(true);
+		expect(copied?.text).not.toContain("Earlier paragraph.");
+		expect(copied?.text).not.toContain("Later paragraph.");
+	});
 
-  it('restores DOM wikilinks when editor markdown payload is unavailable', () => {
-    const paragraph = globalThis.document.createElement('p')
-    paragraph.append('See ')
-    const wikilink = globalThis.document.createElement('span')
-    wikilink.setAttribute('data-inline-content-type', 'wikilink')
-    wikilink.setAttribute('data-target', 'file-name')
-    wikilink.textContent = 'File Name'
-    paragraph.appendChild(wikilink)
-    globalThis.document.body.appendChild(paragraph)
+	it("flattens editor-only image wrappers while keeping both portable images", () => {
+		const container = document.createElement("div");
+		container.className = "bn-editor";
+		container.innerHTML =
+			'<h1>Trip notes</h1><p>We left at dawn.</p><div contenteditable="false"><div><img src="data:image/png;base64,red" alt="Image A"></div></div><p>Then it rained.</p><div contenteditable="false"><div><img src="data:image/jpeg;base64,photo" alt="Image B"></div></div>';
+		document.body.append(container);
 
-    try {
-      const range = globalThis.document.createRange()
-      range.selectNodeContents(paragraph)
-      const selection = window.getSelection()
-      selection?.removeAllRanges()
-      selection?.addRange(range)
+		const copied = contentsFor(container);
 
-      expect(selectedEditorPlainText(selection as Selection, range)).toBe('See [[file-name]]')
-      expect(selectedEditorDomHtml(range)).toBe('<p>See [[file-name]]</p>')
-    } finally {
-      window.getSelection()?.removeAllRanges()
-      paragraph.remove()
-    }
-  })
+		expectFlattenedText(copied);
+		expectFlattenedImageOrder(copied);
+		expectEditorMarkupRemoved(copied);
+	});
 
-  it('preserves semantic table and list markup from a mounted BlockNote selection', () => {
-    const { cleanup, editor } = createMountedEditor()
+	it("maps BlockNote select-all when the browser selection is hidden", () => {
+		const mount = document.createElement("div");
+		document.body.append(mount);
+		const editor = BlockNoteEditor.create({
+			schema,
+			initialContent: [
+				{ type: "heading", props: { level: 1 }, content: "Trip notes" },
+				{ type: "paragraph", content: "We left at dawn." },
+				{
+					type: "image",
+					props: { url: "data:image/png;base64,abc", name: "Image A" },
+				},
+				{ type: "paragraph", content: "Then it rained." },
+			],
+		});
+		editor.mount(mount);
+		mountedEditors.push(editor);
+		editor._tiptapEditor.commands.selectAll();
+		window.getSelection()?.removeAllRanges();
+		const range = selectedRichEditorRange(editor, mount);
+		expect(range).not.toBeNull();
+		const copied = selectedEditorClipboardContents(expectDefined(range), mount);
 
-    try {
-      editor._tiptapEditor.commands.selectAll()
+		expect(copied?.text).toContain("Trip notes");
+		expect(copied?.text).toContain("Then it rained.");
+		expect(copied?.html.indexOf("data:image/png;base64,abc") !== -1).toBe(true);
+	});
 
-      const payload = richEditorClipboardPayload(editor)
+	it("refuses to serialize a selected image without portable bytes", () => {
+		const container = document.createElement("div");
+		container.className = "bn-editor";
+		container.innerHTML = '<p>Text</p><img src="asset:unavailable">';
+		document.body.append(container);
 
-      expect(payload?.html).toContain('<table>')
-      expect(payload?.html).toContain('<tr>')
-      expect(payload?.html).toContain('<td ')
-      expect(payload?.html).toContain('<ul>')
-      expect(payload?.html).toContain('<li>')
-      expect(payload?.html).toContain('<strong>Bold bullet</strong>')
-      expect(payload?.blocknoteHtml).toContain('data-content-type="bulletListItem"')
-    } finally {
-      cleanup()
-    }
-  })
-
-  it('skips empty selections so callers can fall back to DOM cloning', () => {
-    const { cleanup, editor } = createMountedEditor()
-
-    try {
-      expect(richEditorClipboardPayload(editor)).toBeNull()
-    } finally {
-      cleanup()
-    }
-  })
-})
+		expect(contentsFor(container)).toBeNull();
+	});
+});
