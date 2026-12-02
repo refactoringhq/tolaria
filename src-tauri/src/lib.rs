@@ -376,6 +376,7 @@ macro_rules! app_invoke_handler {
             commands::get_mcp_config_snippet,
             commands::get_opencode_mcp_config_snippet,
             commands::copy_text_to_clipboard,
+            commands::copy_rich_content_to_clipboard,
             commands::read_text_from_clipboard,
             commands::sync_mcp_bridge_vault,
             commands::get_process_memory_snapshot,
