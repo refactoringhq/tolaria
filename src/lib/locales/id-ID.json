@@ -690,6 +690,7 @@
   "sidebar.action.renameFolderMenu": "Ganti nama folder...",
   "sidebar.action.deleteFolderMenu": "Hapus folder...",
   "sidebar.view.name": "Nama tampilan",
+  "sidebar.view.baseWarning": "Tolaria tidak dapat mengevaluasi bagian dari file .base ini: {details}",
   "sidebar.folder.name": "Nama folder",
   "sidebar.folder.newName": "Nama folder baru",
   "sidebar.folder.expand": "Perluas {name}",

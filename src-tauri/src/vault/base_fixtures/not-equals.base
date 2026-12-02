@@ -1,0 +1,4 @@
+filters: 'note.status != "active"'
+views:
+  - type: table
+    name: Table

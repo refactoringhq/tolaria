@@ -1,0 +1,4 @@
+filters: 'status == "active"'
+views:
+  - type: table
+    name: Table

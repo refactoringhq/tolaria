@@ -1,0 +1,6 @@
+filters:
+  and:
+    - file.hasTag("writing", "#active")
+views:
+  - type: table
+    name: Table
