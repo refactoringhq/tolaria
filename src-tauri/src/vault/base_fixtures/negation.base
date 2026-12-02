@@ -1,0 +1,4 @@
+filters: '!file.hasTag("project")'
+views:
+  - type: table
+    name: Table

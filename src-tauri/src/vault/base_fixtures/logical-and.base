@@ -1,0 +1,4 @@
+filters: 'file.hasTag("project") && status != "done"'
+views:
+  - type: table
+    name: Table
