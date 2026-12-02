@@ -388,6 +388,7 @@ macro_rules! app_invoke_handler {
             commands::export_current_webview_pdf,
             commands::resolve_sheet_external_formula_inputs,
             commands::list_views,
+            commands::list_base_views,
             commands::save_view_cmd,
             commands::delete_view_cmd,
             commands::list_collection_layouts,

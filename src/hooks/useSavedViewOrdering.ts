@@ -13,6 +13,7 @@ import {
   type ViewReorderHandler,
 } from '../utils/viewOrdering'
 import { viewMatchesSelection } from '../utils/viewIdentity'
+import { isBaseViewFilename } from '../utils/baseViews'
 
 interface SavedViewOrderingConfig {
   views: ViewFile[]
@@ -68,7 +69,8 @@ export function useSavedViewOrdering({
 
   const persistViewOrder = useCallback(async (orderedViews: ViewFile[]) => {
     const target = isTauri() ? invoke : mockInvoke
-    await Promise.all(buildViewOrderUpdates(orderedViews).map(({ filename, definition }) => (
+    const writableUpdates = buildViewOrderUpdates(orderedViews).filter(({ filename }) => !isBaseViewFilename(filename))
+    await Promise.all(writableUpdates.map(({ filename, definition }) => (
       target('save_view_cmd', { vaultPath, filename, definition })
     )))
     await reloadViews()
