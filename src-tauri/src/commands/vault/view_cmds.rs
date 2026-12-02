@@ -1,4 +1,4 @@
-use crate::vault::{self, ViewDefinition, ViewFile};
+use crate::vault::{self, BaseViewFile, ViewDefinition, ViewFile};
 use std::path::Path;
 
 use super::boundary::{with_boundary, with_view_file};
@@ -7,6 +7,14 @@ use super::boundary::{with_boundary, with_view_file};
 pub fn list_views(vault_path: String) -> Result<Vec<ViewFile>, String> {
     with_boundary(Some(vault_path.as_str()), |boundary| {
         Ok(vault::scan_views(boundary.requested_root()))
+    })
+}
+
+/// Reads Obsidian `.base` files as saved Views. Read-only: never writes a `.base` file.
+#[tauri::command]
+pub fn list_base_views(vault_path: String) -> Result<Vec<BaseViewFile>, String> {
+    with_boundary(Some(vault_path.as_str()), |boundary| {
+        Ok(vault::scan_base_views(boundary.requested_root()))
     })
 }
 
@@ -91,5 +99,30 @@ mod tests {
         delete_view_cmd(vault_path.clone(), "stale-view.yml".to_string()).unwrap();
 
         assert!(list_views(vault_path).unwrap().is_empty());
+    }
+
+    #[test]
+    fn base_views_are_listed_apart_and_cannot_be_saved_or_deleted() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let vault_path = dir.path().to_string_lossy().to_string();
+        let base = "filters:\n  and:\n    - file.hasTag(\"project\")\n";
+        std::fs::write(dir.path().join("projects.base"), base).unwrap();
+
+        assert!(list_views(vault_path.clone()).unwrap().is_empty());
+        let base_views = list_base_views(vault_path.clone()).unwrap();
+        assert_eq!(base_views[0].filename, "projects.base");
+        assert!(base_views[0].warnings.is_empty());
+
+        let save = save_view_cmd(
+            vault_path.clone(),
+            "projects.base".to_string(),
+            definition("projects"),
+        );
+        assert!(save.is_err());
+        assert!(delete_view_cmd(vault_path, "projects.base".to_string()).is_err());
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("projects.base")).unwrap(),
+            base
+        );
     }
 }

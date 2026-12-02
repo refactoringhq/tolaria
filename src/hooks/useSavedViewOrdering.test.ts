@@ -96,4 +96,23 @@ describe('useSavedViewOrdering', () => {
     expect(mockInvokeFn).not.toHaveBeenCalled()
     expect(reloadViews).not.toHaveBeenCalled()
   })
+
+  it('never writes a read-only .base View while reordering', async () => {
+    const views = [makeView('alpha.yml', 'Alpha', 0), makeView('projects.base', 'projects', 1)]
+    const { result } = renderHook(() => useSavedViewOrdering({
+      views,
+      selection: { kind: 'view', filename: 'alpha.yml' },
+      vaultPath: '/vault',
+      reloadViews: vi.fn().mockResolvedValue([]),
+      loadModifiedFiles: vi.fn().mockResolvedValue(undefined),
+      onToast: vi.fn(),
+    }))
+
+    await act(async () => {
+      await result.current.onReorderViews(['projects.base', 'alpha.yml'])
+    })
+
+    expect(mockInvokeFn).toHaveBeenCalledTimes(1)
+    expect(mockInvokeFn).toHaveBeenCalledWith('save_view_cmd', expect.objectContaining({ filename: 'alpha.yml' }))
+  })
 })

@@ -690,6 +690,7 @@
   "sidebar.action.renameFolderMenu": "Перайменаваць…",
   "sidebar.action.deleteFolderMenu": "Выдаліць…",
   "sidebar.view.name": "Імя агляду",
+  "sidebar.view.baseWarning": "Tolaria не можа ацаніць частку гэтага файла .base: {details}",
   "sidebar.folder.name": "Імя папкі",
   "sidebar.folder.newName": "Новае імя",
   "sidebar.folder.expand": "Разгарнуць {name}",

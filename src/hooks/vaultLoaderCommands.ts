@@ -3,6 +3,7 @@ import type { VaultOption } from "../components/status-bar/types";
 import { createVaultBackend } from "../lib/vaultBackend";
 import { isTauri, mockInvoke } from "../mock-tauri";
 import type { FolderNode, GitPushResult, VaultEntry, ViewFile } from "../types";
+import { withBaseViews } from "../utils/baseViews";
 import {
 	normalizeVaultEntries,
 	normalizeViewFiles,
@@ -357,7 +358,10 @@ export function loadVaultViews({
 	vaultPath,
 }: VaultPathOptions): Promise<ViewFile[]> {
 	const backend = createVaultBackend(vaultPath);
-	return backend.chrome.listViews().then(normalizeViewFiles);
+	return backend.chrome
+		.listViews()
+		.then(normalizeViewFiles)
+		.then((views) => withBaseViews(backend.chrome, views));
 }
 
 export async function loadMountedVaultViews(
