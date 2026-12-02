@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, type MutableRefObject } from 'react'
 import type { NoteContentResolvedEvent } from './noteContentCache'
 import { subscribeNoteContentResolved } from './noteContentCache'
 import { logParsedBlockPreloadTrace } from '../utils/editorPerformanceTrace'
+import { isUntitledPath } from './editorTabContent'
 
 export const PARSED_BLOCK_PRELOAD_MIN_BYTES = 0
 export const PARSED_BLOCK_PRELOAD_DELAY_MS = 100
-export const PARSED_BLOCK_PRELOAD_FOREGROUND_IDLE_MS = 150
+export const PARSED_BLOCK_PRELOAD_FOREGROUND_IDLE_MS = 3_000
 export const PARSED_BLOCK_PRELOAD_ENABLED = true
 
 type PrepareParsedBlocks = (event: NoteContentResolvedEvent) => Promise<void>
@@ -36,34 +37,41 @@ function sourceBytes(event: NoteContentResolvedEvent): number {
 }
 
 function shouldDeferParsedPreload(options: {
+  activeTabPathRef: MutableRefObject<string | null>
   editorMountedRef: MutableRefObject<boolean>
   foregroundWorkAtRef: MutableRefObject<number>
   rawModeRef: MutableRefObject<boolean>
 }) {
-  const { editorMountedRef, foregroundWorkAtRef, rawModeRef } = options
+  const { activeTabPathRef, editorMountedRef, foregroundWorkAtRef, rawModeRef } = options
   if (!editorMountedRef.current || rawModeRef.current) return true
+  if (!activeTabPathRef.current) return true
+  if (activeTabPathRef.current && isUntitledPath(activeTabPathRef.current)) return true
   return Date.now() - foregroundWorkAtRef.current < PARSED_BLOCK_PRELOAD_FOREGROUND_IDLE_MS
 }
 
 function parsedPreloadDeferralReason(options: {
+  activeTabPathRef: MutableRefObject<string | null>
   editorMountedRef: MutableRefObject<boolean>
   rawModeRef: MutableRefObject<boolean>
 }): string {
-  const { editorMountedRef, rawModeRef } = options
+  const { activeTabPathRef, editorMountedRef, rawModeRef } = options
   if (!editorMountedRef.current) return 'editor-unmounted'
+  if (!activeTabPathRef.current) return 'no-active-note'
+  if (activeTabPathRef.current && isUntitledPath(activeTabPathRef.current)) return 'untitled-note-active'
   return rawModeRef.current ? 'raw-mode' : 'foreground-active'
 }
 
 function logDeferredPreload(options: {
+  activeTabPathRef: MutableRefObject<string | null>
   editorMountedRef: MutableRefObject<boolean>
   pending?: NoteContentResolvedEvent
   rawModeRef: MutableRefObject<boolean>
 }): void {
-  const { editorMountedRef, pending, rawModeRef } = options
+  const { activeTabPathRef, editorMountedRef, pending, rawModeRef } = options
   if (!pending) return
   logParsedBlockPreloadTrace({
     notePath: pending.path,
-    reason: parsedPreloadDeferralReason({ editorMountedRef, rawModeRef }),
+    reason: parsedPreloadDeferralReason({ activeTabPathRef, editorMountedRef, rawModeRef }),
     sourceBytes: sourceBytes(pending),
     state: 'deferred',
   })
@@ -125,8 +133,9 @@ export function useParsedBlockPreload({
 
   const runNext = useCallback(async () => {
     if (runningRef.current) return
-    if (shouldDeferParsedPreload({ editorMountedRef, foregroundWorkAtRef, rawModeRef })) {
+    if (shouldDeferParsedPreload({ activeTabPathRef, editorMountedRef, foregroundWorkAtRef, rawModeRef })) {
       logDeferredPreload({
+        activeTabPathRef,
         editorMountedRef,
         pending: queueRef.current.values().next().value as NoteContentResolvedEvent | undefined,
         rawModeRef,

@@ -62,7 +62,7 @@ function makeRefs(overrides: Partial<{
   rawMode: boolean
 }> = {}): RefSet {
   return {
-    activeTabPathRef: { current: overrides.activeTabPath ?? '/vault/open.md' },
+    activeTabPathRef: { current: 'activeTabPath' in overrides ? overrides.activeTabPath ?? null : '/vault/open.md' },
     editorMountedRef: { current: overrides.editorMounted ?? true },
     foregroundWorkAtRef: { current: overrides.foregroundWorkAt ?? 0 },
     rawModeRef: { current: overrides.rawMode ?? false },
@@ -117,6 +117,30 @@ describe('useParsedBlockPreload', () => {
       content: '# Large\n\nPrepared body.',
       path: entry.path,
     }))
+  })
+
+  it.each([
+    ['an untitled note', '/vault/untitled-note-123.md'],
+    ['a note selection', null],
+  ])('defers background parsing while waiting for %s', async (_label, activeTabPath) => {
+    const refs = makeRefs({ activeTabPath })
+    const prepareParsedBlocks = vi.fn(async () => {})
+    const entry = makeEntry({ path: '/vault/neighbor.md' })
+    renderParsedPreload(refs, prepareParsedBlocks)
+
+    await emitResolvedContent(entry)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PARSED_BLOCK_PRELOAD_DELAY_MS * 3)
+    })
+
+    expect(prepareParsedBlocks).not.toHaveBeenCalled()
+
+    refs.activeTabPathRef.current = '/vault/open.md'
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PARSED_BLOCK_PRELOAD_DELAY_MS)
+    })
+
+    expect(prepareParsedBlocks).toHaveBeenCalledOnce()
   })
 
   it('skips raw prefetches that are not parsed-block warmup candidates', async () => {

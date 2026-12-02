@@ -10,14 +10,20 @@ const PRELOAD_STEP_DELAY_MS = 180
 const ADJACENT_PARSED_PRELOAD_MAX_BYTES = 32 * 1024
 
 function preloadCandidates(entries: VaultEntry[], selectedPath: string | null) {
+  if (!selectedPath) {
+    return entries
+      .filter((entry) => !isDeletedNoteEntry(entry) && entry.fileKind !== 'binary')
+      .slice(0, PRELOAD_LIMIT)
+  }
+
   const selectedIndex = entries.findIndex((entry) => entry.path === selectedPath)
+  if (selectedIndex < 0 || entries[selectedIndex]?.fileSize === 0) return []
+
   const start = Math.max(0, selectedIndex - ADJACENT_RADIUS)
-  const end = selectedIndex >= 0
-    ? Math.min(entries.length, selectedIndex + ADJACENT_RADIUS + 1)
-    : Math.min(entries.length, PRELOAD_LIMIT)
+  const end = Math.min(entries.length, selectedIndex + ADJACENT_RADIUS + 1)
   return entries.slice(start, end)
     .map((entry, offset) => ({ entry, index: start + offset }))
-    .sort((left, right) => selectedIndex < 0 ? 0 : Math.abs(left.index - selectedIndex) - Math.abs(right.index - selectedIndex))
+    .sort((left, right) => Math.abs(left.index - selectedIndex) - Math.abs(right.index - selectedIndex))
     .map(({ entry }) => entry)
     .filter((entry) => entry.path !== selectedPath && !isDeletedNoteEntry(entry) && entry.fileKind !== 'binary')
     .slice(0, PRELOAD_LIMIT)
