@@ -1,11 +1,11 @@
 import type { useCreateBlockNote } from "@blocknote/react";
 import type { ClipboardEvent } from "react";
+import { trackEvent } from "../lib/telemetry";
 import {
-	richEditorClipboardPayload,
-	selectedClipboardPayload,
+	copySelectedRangeWithImages,
 	selectedCodeBlockText,
 	selectedEditorRange,
-	writeSelectedClipboardPayload,
+	selectedRichEditorRange,
 } from "./editorRichCopy";
 
 function handleCodeBlockCopy(event: ClipboardEvent<HTMLDivElement>): boolean {
@@ -23,39 +23,20 @@ function handleCodeBlockCopy(event: ClipboardEvent<HTMLDivElement>): boolean {
 function handleSelectedEditorCopy(
 	event: ClipboardEvent<HTMLDivElement>,
 	editor: ReturnType<typeof useCreateBlockNote>,
-) {
+): void {
 	const selection = window.getSelection();
-	const payload = selectedClipboardPayloadForEvent(event, editor, selection);
-	if (!payload) return;
-	if (!hasRichClipboardWriter()) return;
-	event.preventDefault();
-	void writeSelectedClipboardPayload({
-		html: payload.html,
-		plainText: payload.plainText || selection?.toString() || "",
-	}).catch(() => undefined);
-}
-
-function selectedClipboardPayloadForEvent(
-	event: ClipboardEvent<HTMLDivElement>,
-	editor: ReturnType<typeof useCreateBlockNote>,
-	selection: Selection | null,
-): { html: string; plainText: string } | null {
-	const range = selectedEditorRange(selection, event.currentTarget);
-	if (range) {
-		return selectedClipboardPayload(
-			range,
-			event.currentTarget,
-			selection?.toString() ?? "",
-		);
+	const range =
+		selectedEditorRange(selection, event.currentTarget) ??
+		selectedRichEditorRange(editor, event.currentTarget);
+	if (!range || !selection) return;
+	if (copySelectedRangeWithImages(range, event.currentTarget, selection)) {
+		event.preventDefault();
+		const imageCount = range.cloneContents().querySelectorAll("img").length;
+		if (imageCount > 0)
+			trackEvent("rich_note_copied_with_images", {
+				selected_image_count: imageCount,
+			});
 	}
-	return richEditorClipboardPayload(editor, event.currentTarget);
-}
-
-function hasRichClipboardWriter(): boolean {
-	return Boolean(
-		typeof navigator.clipboard?.write === "function" &&
-			typeof ClipboardItem !== "undefined",
-	);
 }
 
 export function handleEditorCopy(

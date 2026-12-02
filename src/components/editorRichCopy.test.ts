@@ -1,67 +1,67 @@
 import { BlockNoteEditor } from "@blocknote/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { cacheClipboardImageForCopy } from "./editorClipboardImageCache";
 import {
-	cacheClipboardImageForCopy,
-	richEditorClipboardPayload,
-	selectedClipboardPayload,
+	copySelectedRangeWithImages,
+	selectedRichEditorRange,
 } from "./editorRichCopy";
 import { schema } from "./editorSchema";
 
-function selectParagraphAndNextImage(
-	editor: BlockNoteEditor<typeof schema>,
-	text: string,
-): void {
-	let textStart = -1;
-	let imageEnd = -1;
-	editor._tiptapEditor.state.doc.descendants((node, position) => {
-		if (node.type.name === "paragraph" && node.textContent === text) {
-			textStart = position + 1;
-		}
-		if (node.type.name === "image") imageEnd = position + node.nodeSize;
+type CopyObservation = {
+	text: string;
+	imageSources: string[];
+	hasHeading: boolean;
+	hasInlineWidth: boolean;
+};
+
+function captureCopyCommand(selection: Selection): () => CopyObservation {
+	let copiedContent: CopyObservation = {
+		text: "",
+		imageSources: [],
+		hasHeading: false,
+		hasInlineWidth: false,
+	};
+	Object.defineProperty(document, "execCommand", {
+		configurable: true,
+		value: vi.fn(() => {
+			const temporaryEditor = document.querySelector(
+				'[aria-hidden="true"][contenteditable]',
+			);
+			copiedContent = {
+				text: selection.toString(),
+				imageSources: Array.from(
+					temporaryEditor?.querySelectorAll<HTMLImageElement>("img") ?? [],
+				).map((image) => image.getAttribute("src") ?? ""),
+				hasHeading: temporaryEditor?.querySelector("h1") !== null,
+				hasInlineWidth:
+					temporaryEditor?.querySelector('[style*="width: 1px"]') !== null,
+			};
+			return true;
+		}),
 	});
-	if (textStart <= 0 || imageEnd <= textStart) {
-		throw new Error("clipboard selection fixture is incomplete");
-	}
-	editor._tiptapEditor.commands.setTextSelection({
-		from: textStart,
-		to: imageEnd,
-	});
+	return () => copiedContent;
 }
 
-function createImageNoteEditor() {
-	const mount = document.createElement("div");
-	document.body.append(mount);
-	const editor = BlockNoteEditor.create({
-		schema,
-		initialContent: [
-			{ type: "paragraph", content: "Earlier paragraph." },
-			{ type: "paragraph", content: "Then it rained." },
-			{
-				type: "image",
-				props: { url: "data:image/png;base64,abc", name: "Image B" },
-			},
-			{ type: "paragraph", content: "Later paragraph." },
-		],
-	});
-	editor.mount(mount);
-	return { editor, mount };
+function required<T>(value: T | null | undefined, description: string): T {
+	if (value === null || value === undefined)
+		throw new Error(`${description} is missing`);
+	return value;
 }
 
-describe("selected clipboard payload", () => {
+describe("copy selected editor content with images", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
+		Reflect.deleteProperty(document, "execCommand");
 		document.body.innerHTML = "";
 	});
 
-	it("embeds cached bytes for selected images without mutating the note DOM", async () => {
+	it("copies selected content with cached image bytes and restores the editor selection", async () => {
 		const container = document.createElement("div");
 		container.className = "bn-editor";
-		container.innerHTML =
-			'<p>Then it rained.</p><img src="asset:one"><p>After</p>';
+		container.innerHTML = '<p>Then it rained.</p><img src="asset:one">';
 		document.body.append(container);
 		const image = container.querySelector("img");
-		expect(image).not.toBeNull();
-		if (!image) return;
+		if (!image) throw new Error("clipboard image fixture is incomplete");
 		const dataUrl = "data:image/png;base64,ZmFrZQ==";
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(
 			new Response(new Blob(["image"]), { status: 200 }),
@@ -76,63 +76,81 @@ describe("selected clipboard payload", () => {
 
 		const range = document.createRange();
 		range.selectNodeContents(container);
-		const payload = selectedClipboardPayload(
-			range,
-			container,
-			"Then it rained. After",
-		);
+		const selection = window.getSelection();
+		if (!selection) throw new Error("browser selection is unavailable");
+		selection.addRange(range);
+		const copiedContent = captureCopyCommand(selection);
 
-		expect(payload.html).toContain(dataUrl);
-		expect(payload.html).toContain("Then it rained.");
-		expect(payload.html).toContain("After");
-		expect(payload.plainText).toBe("Then it rained. After");
+		expect(copySelectedRangeWithImages(range, container, selection)).toBe(true);
+		expect(copiedContent().text.includes("Then it rained.")).toBe(true);
+		expect(copiedContent().imageSources).toContain(dataUrl);
 		expect(image.getAttribute("src")).toBe("asset:one");
-
-		const paragraph = container.querySelector("p");
-		const trailingParagraph = container.querySelectorAll("p")[1];
-		const partialRange = document.createRange();
-		if (!paragraph || !trailingParagraph)
-			throw new Error("clipboard fixtures are incomplete");
-		partialRange.setStartBefore(paragraph);
-		partialRange.setEndBefore(trailingParagraph);
-		const partial = selectedClipboardPayload(
-			partialRange,
-			container,
-			"Then it rained.",
-		);
-		expect(partial.html).toContain(dataUrl);
-		expect(partial.html).toContain("Then it rained.");
-		expect(partial.html).not.toContain("After");
-		expect(partial.plainText).toBe("Then it rained.");
+		expect(selection.toString()).toBe("Then it rained.");
+		expect(document.querySelector("[contenteditable]")).toBeNull();
 	});
 
-	it("serializes a full BlockNote selection when the browser range is hidden", () => {
-		const { editor, mount } = createImageNoteEditor();
+	it("copies only the selected paragraph and image", () => {
+		const container = document.createElement("div");
+		container.className = "bn-editor";
+		container.innerHTML =
+			'<p>Earlier paragraph.</p><p>Then it rained.</p><img src="data:image/png;base64,abc"><p>Later paragraph.</p>';
+		document.body.append(container);
+		const paragraphs = container.querySelectorAll("p");
+		const selectedParagraph = required(paragraphs[1], "selected paragraph");
+		const laterParagraph = required(paragraphs[2], "later paragraph");
+		required(container.querySelector("img"), "selected image");
+		const range = document.createRange();
+		range.setStartBefore(selectedParagraph);
+		range.setEndBefore(laterParagraph);
+		const selection = window.getSelection();
+		if (!selection) throw new Error("browser selection is unavailable");
+		selection.addRange(range);
+		const copiedContent = captureCopyCommand(selection);
+
+		expect(copySelectedRangeWithImages(range, container, selection)).toBe(true);
+		expect(copiedContent().text.includes("Then it rained.")).toBe(true);
+		expect(copiedContent().imageSources).toContain("data:image/png;base64,abc");
+		expect(copiedContent().text.includes("Earlier paragraph.")).toBe(false);
+		expect(copiedContent().text.includes("Later paragraph.")).toBe(false);
+	});
+
+	it("copies a BlockNote select-all when the browser selection is hidden", () => {
+		const mount = document.createElement("div");
+		document.body.append(mount);
+		const editor = BlockNoteEditor.create({
+			schema,
+			initialContent: [
+				{
+					type: "heading",
+					props: { level: 1 },
+					content: "Trip notes",
+				},
+				{ type: "paragraph", content: "We left at dawn." },
+				{
+					type: "image",
+					props: { url: "data:image/png;base64,abc", name: "Image A" },
+				},
+				{ type: "paragraph", content: "Then it rained." },
+			],
+		});
+		editor.mount(mount);
 		try {
 			editor._tiptapEditor.commands.selectAll();
 			window.getSelection()?.removeAllRanges();
-			const payload = richEditorClipboardPayload(editor, mount);
-			expect(payload?.html).toContain("Then it rained.");
-			expect(payload?.html).toContain("data:image/png;base64,abc");
-			expect(payload?.plainText).toContain("Then it rained.");
-			expect(payload?.plainText).not.toContain("![](");
-		} finally {
-			editor.unmount();
-			mount.remove();
-		}
-	});
+			const range = selectedRichEditorRange(editor, mount);
+			const selection = required(window.getSelection(), "browser selection");
+			expect(range).not.toBeNull();
+			if (!range) throw new Error("BlockNote selection did not map to a range");
+			const copiedContent = captureCopyCommand(selection);
 
-	it("keeps a text and image subset together without neighboring blocks", () => {
-		const { editor, mount } = createImageNoteEditor();
-		try {
-			selectParagraphAndNextImage(editor, "Then it rained.");
-			const payload = richEditorClipboardPayload(editor, mount);
-			expect(payload?.html).toContain("Then it rained.");
-			expect(payload?.html).toContain("data:image/png;base64,abc");
-			expect(payload?.plainText).toContain("Then it rained.");
-			expect(payload?.plainText).not.toContain("![](");
-			expect(payload?.html).not.toContain("Earlier paragraph.");
-			expect(payload?.html).not.toContain("Later paragraph.");
+			expect(copySelectedRangeWithImages(range, mount, selection)).toBe(true);
+			expect(copiedContent().text.includes("Trip notes")).toBe(true);
+			expect(copiedContent().text.includes("Then it rained.")).toBe(true);
+			expect(copiedContent().imageSources).toContain(
+				"data:image/png;base64,abc",
+			);
+			expect(copiedContent().hasHeading).toBe(true);
+			expect(copiedContent().hasInlineWidth).toBe(false);
 		} finally {
 			editor.unmount();
 			mount.remove();
