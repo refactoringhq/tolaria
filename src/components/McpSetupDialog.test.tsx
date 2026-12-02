@@ -167,4 +167,64 @@ describe('McpSetupDialog', () => {
 
     expect(onLoadManualConfig).toHaveBeenCalledOnce()
   })
+  it('offers the Claude Desktop extension install and reports its status', () => {
+    const onInstallClaudeDesktop = vi.fn()
+
+    render(
+      <McpSetupDialog
+        open={true}
+        status="not_installed"
+        claudeDesktopStatus="not_installed"
+        onInstallClaudeDesktop={onInstallClaudeDesktop}
+        busyAction={null}
+        onClose={vi.fn()}
+        onConnect={vi.fn()}
+        onDisconnect={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Claude Desktop and Cowork')).toBeInTheDocument()
+    expect(screen.getByTestId('mcp-claude-desktop-status')).toHaveTextContent('Not installed in Claude Desktop.')
+    fireEvent.click(screen.getByTestId('mcp-claude-desktop-install'))
+    expect(onInstallClaudeDesktop).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['installed', 'Reinstall in Claude Desktop', false],
+    ['disabled', 'Reinstall in Claude Desktop', false],
+    ['desktop_missing', 'Install in Claude Desktop', true],
+  ] as const)('shows the %s Claude Desktop state', (claudeDesktopStatus, label, disabled) => {
+    render(
+      <McpSetupDialog
+        open={true}
+        status="not_installed"
+        claudeDesktopStatus={claudeDesktopStatus}
+        onInstallClaudeDesktop={vi.fn()}
+        busyAction={null}
+        onClose={vi.fn()}
+        onConnect={vi.fn()}
+        onDisconnect={vi.fn()}
+      />,
+    )
+
+    const button = screen.getByTestId('mcp-claude-desktop-install')
+    expect(button).toHaveTextContent(label)
+    expect(button).toHaveProperty('disabled', disabled)
+  })
+
+  it('hides the Claude Desktop section where Claude Desktop does not exist', () => {
+    render(
+      <McpSetupDialog
+        open={true}
+        status="not_installed"
+        claudeDesktopStatus="unsupported"
+        busyAction={null}
+        onClose={vi.fn()}
+        onConnect={vi.fn()}
+        onDisconnect={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryByTestId('mcp-claude-desktop-section')).not.toBeInTheDocument()
+  })
 })

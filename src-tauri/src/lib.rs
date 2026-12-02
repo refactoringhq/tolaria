@@ -375,6 +375,8 @@ macro_rules! app_invoke_handler {
             commands::check_mcp_status,
             commands::get_mcp_config_snippet,
             commands::get_opencode_mcp_config_snippet,
+            commands::check_claude_desktop_status,
+            commands::install_claude_desktop_extension,
             commands::copy_text_to_clipboard,
             commands::copy_rich_content_to_clipboard,
             commands::read_text_from_clipboard,

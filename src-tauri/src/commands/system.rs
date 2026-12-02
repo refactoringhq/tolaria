@@ -154,6 +154,26 @@ pub async fn get_opencode_mcp_config_snippet(vault_path: String) -> Result<Strin
 
 #[cfg(desktop)]
 #[tauri::command]
+pub async fn check_claude_desktop_status() -> Result<crate::mcp::ClaudeDesktopStatus, String> {
+    crate::commands::blocking::run_blocking_labeled(
+        "Claude Desktop status check failed",
+        crate::mcp::claude_desktop_status,
+    )
+    .await
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn install_claude_desktop_extension() -> Result<String, String> {
+    crate::commands::blocking::run_blocking_labeled(
+        "Claude Desktop install task failed",
+        crate::mcp::install_claude_desktop_extension,
+    )
+    .await?
+}
+
+#[cfg(desktop)]
+#[tauri::command]
 pub async fn sync_mcp_bridge_vault(
     app: tauri::AppHandle,
     vault_path: Option<String>,
@@ -206,6 +226,18 @@ pub async fn get_mcp_config_snippet(_vault_path: String) -> Result<String, Strin
 #[tauri::command]
 pub async fn get_opencode_mcp_config_snippet(_vault_path: String) -> Result<String, String> {
     Err("MCP is not available on mobile".into())
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn check_claude_desktop_status() -> Result<crate::mcp::ClaudeDesktopStatus, String> {
+    Ok(crate::mcp::ClaudeDesktopStatus::Unsupported)
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn install_claude_desktop_extension() -> Result<String, String> {
+    Err("Claude Desktop is not available on mobile".into())
 }
 
 #[cfg(mobile)]
