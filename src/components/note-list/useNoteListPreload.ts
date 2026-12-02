@@ -17,7 +17,8 @@ function preloadCandidates(entries: VaultEntry[], selectedPath: string | null) {
   }
 
   const selectedIndex = entries.findIndex((entry) => entry.path === selectedPath)
-  if (selectedIndex < 0 || entries[selectedIndex]?.fileSize === 0) return []
+  const selectedEntry = entries.find((entry) => entry.path === selectedPath)
+  if (selectedIndex < 0 || selectedEntry?.fileSize === 0) return []
 
   const start = Math.max(0, selectedIndex - ADJACENT_RADIUS)
   const end = Math.min(entries.length, selectedIndex + ADJACENT_RADIUS + 1)

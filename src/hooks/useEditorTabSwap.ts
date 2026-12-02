@@ -1084,15 +1084,8 @@ function useInvalidateSwapsOnUnmount(
   }, [pendingSwapRef, swapSeqRef])
 }
 
-function useForegroundWorkTracker(
-  activeTabPath: string | null,
-  handleEditorChange: () => void,
-) {
+function useForegroundWorkTracker(handleEditorChange: () => void) {
   const foregroundWorkAtRef = useRef(0)
-  useEffect(() => {
-    void activeTabPath
-    foregroundWorkAtRef.current = Date.now()
-  }, [activeTabPath])
   const handleForegroundEditorChange = useCallback(() => {
     foregroundWorkAtRef.current = Date.now()
     handleEditorChange()
@@ -1157,7 +1150,7 @@ export function useEditorTabSwap({ tabs, activeTabPath, editor, onContentChange,
     pendingLocalContentRef,
     vaultPathRef,
   })
-  const { foregroundWorkAtRef, handleForegroundEditorChange } = useForegroundWorkTracker(activeTabPath, handleEditorChange)
+  const { foregroundWorkAtRef, handleForegroundEditorChange } = useForegroundWorkTracker(handleEditorChange)
   const prepareParsedBlocks = usePrepareParsedBlocks({ editor, tabCacheRef, vaultPathRef })
   useEditorMountState(editor, editorMountedRef, pendingSwapRef)
   useInvalidateSwapsOnUnmount(pendingSwapRef, swapSeqRef)
