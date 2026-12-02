@@ -15,7 +15,6 @@ import {
 	createCodeBlockFixture,
 	createEditor,
 	createListItemFixture,
-	createParagraphFixture,
 	createTitleHeadingFixture,
 	getSingleEditorViewTestState,
 	makeEntry,
@@ -42,21 +41,6 @@ function expectInterceptedPlainTextPaste(
 	expect(editor.insertInlineContent).toHaveBeenCalledWith(text, {
 		updateSelection: true,
 	});
-}
-
-async function expectSelectedParagraphCopy(sourceText: string) {
-	const { container } = renderEditorHarness();
-	const { paragraph, textNode } = createParagraphFixture(sourceText);
-	await act(async () => {
-		container.appendChild(paragraph);
-		await Promise.resolve();
-	});
-	selectNodeContents(textNode);
-
-	const clipboardData = { setData: vi.fn() };
-	expect(fireEvent.copy(paragraph, { clipboardData })).toBe(true);
-
-	expect(clipboardData.setData).not.toHaveBeenCalled();
 }
 
 function seedMouseSelectionPositions(
@@ -183,25 +167,12 @@ describe("SingleEditorView interactions", () => {
 		selection?.addRange(range);
 
 		const clipboardData = { setData: vi.fn() };
-		expect(fireEvent.copy(code, { clipboardData })).toBe(true);
+		expect(fireEvent.copy(code, { clipboardData })).toBe(false);
 
 		expect(clipboardData.setData).not.toHaveBeenCalled();
 	});
 
-	it.each([
-		{
-			name: "copies ordinary selected editor text without appending a newline",
-			sourceText: "Only copied words",
-		},
-		{
-			name: "removes one synthetic terminal newline while preserving internal newlines",
-			sourceText: "First line\nSecond line\n",
-		},
-	])("$name", async ({ sourceText }) => {
-		await expectSelectedParagraphCopy(sourceText);
-	});
-
-	it("leaves selected rich text to the browser native clipboard serializer", async () => {
+	it("routes selected rich text through the native rich clipboard", async () => {
 		const { container } = renderEditorHarness();
 		const paragraph = document.createElement("p");
 		const strong = document.createElement("strong");
@@ -214,7 +185,7 @@ describe("SingleEditorView interactions", () => {
 		selectNodeContents(strong);
 
 		const clipboardData = { setData: vi.fn() };
-		expect(fireEvent.copy(strong, { clipboardData })).toBe(true);
+		expect(fireEvent.copy(strong, { clipboardData })).toBe(false);
 
 		expect(clipboardData.setData).not.toHaveBeenCalled();
 	});

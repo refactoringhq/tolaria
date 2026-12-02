@@ -85,61 +85,97 @@ export function selectedCodeBlockText(options: {
 	);
 }
 
-export function copySelectedRangeWithImages(
-	range: Range,
+export type SelectedEditorClipboardContents = {
+	html: string;
+	text: string;
+	imageCount: number;
+};
+
+function portableImages(
+	fragment: DocumentFragment,
 	container: HTMLElement,
-	selection: Selection,
-): boolean {
-	const fragment = range.cloneContents();
-	fragment.querySelectorAll<HTMLImageElement>("img").forEach((copiedImage) => {
+): HTMLImageElement[] {
+	const images = Array.from(fragment.querySelectorAll<HTMLImageElement>("img"));
+	const sourceImages = Array.from(
+		container.querySelectorAll<HTMLImageElement>("img"),
+	);
+	images.forEach((copiedImage) => {
 		const source = copiedImage.getAttribute("src");
-		const sourceImage = source
-			? [...container.querySelectorAll<HTMLImageElement>("img")].find(
-					(image) => image.getAttribute("src") === source,
-				)
-			: undefined;
+		const sourceImage = sourceImages.find(
+			(image) => image.getAttribute("src") === source,
+		);
 		const dataUrl = sourceImage ? clipboardImageDataUrl(sourceImage) : null;
 		if (dataUrl) copiedImage.setAttribute("src", dataUrl);
 	});
-	fragment.querySelectorAll<HTMLElement>("*").forEach((element) => {
-		element.removeAttribute("style");
-		element.removeAttribute("class");
-		Array.from(element.attributes)
-			.filter((attribute) => attribute.name.startsWith("data-"))
-			.forEach((attribute) => {
-				element.removeAttribute(attribute.name);
-			});
-	});
-	const temporaryEditor = document.createElement("div");
-	temporaryEditor.contentEditable = "true";
-	temporaryEditor.setAttribute("contenteditable", "true");
-	temporaryEditor.setAttribute("aria-hidden", "true");
-	temporaryEditor.style.cssText =
-		"position:fixed;left:-10000px;top:0;width:1px;height:1px;overflow:hidden";
-	temporaryEditor.append(fragment);
-	document.body.append(temporaryEditor);
-	const selectedRanges = Array.from(
-		{ length: selection.rangeCount },
-		(_, index) => selection.getRangeAt(index).cloneRange(),
-	);
-	const activeElement = document.activeElement;
-	const copyRange = document.createRange();
-	copyRange.selectNodeContents(temporaryEditor);
-	temporaryEditor.focus({ preventScroll: true });
-	selection.removeAllRanges();
-	selection.addRange(copyRange);
-	let copied = false;
-	try {
-		copied = document.execCommand("copy");
-	} catch {
-		copied = false;
-	} finally {
-		temporaryEditor.remove();
-		selection.removeAllRanges();
-		selectedRanges.forEach((selectedRange) => {
-			selection.addRange(selectedRange);
+	return images;
+}
+
+function removeEditorWrappers(fragment: DocumentFragment): void {
+	Array.from(fragment.querySelectorAll<HTMLElement>("div, span"))
+		.reverse()
+		.forEach((element) => {
+			const parent = element.parentNode;
+			if (!parent) return;
+			while (element.firstChild)
+				parent.insertBefore(element.firstChild, element);
+			element.remove();
 		});
-		if (activeElement instanceof HTMLElement) activeElement.focus();
-	}
-	return copied;
+}
+
+function removeUnsafeClipboardMarkup(fragment: DocumentFragment): void {
+	fragment
+		.querySelectorAll(
+			"script, iframe, object, embed, form, input, button, style",
+		)
+		.forEach((element) => {
+			element.remove();
+		});
+	removeEditorWrappers(fragment);
+	fragment.querySelectorAll<HTMLElement>("*").forEach((element) => {
+		Array.from(element.attributes).forEach((attribute) => {
+			if (isUnsafeClipboardAttribute(attribute))
+				element.removeAttribute(attribute.name);
+		});
+	});
+}
+
+function isUnsafeClipboardAttribute(attribute: Attr): boolean {
+	const name = attribute.name.toLowerCase();
+	if (["style", "class", "contenteditable", "draggable"].includes(name))
+		return true;
+	if (hasUnsafeAttributePrefix(name)) return true;
+	if (name !== "href") return false;
+	return /^\s*javascript:/iu.test(attribute.value);
+}
+
+function hasUnsafeAttributePrefix(name: string): boolean {
+	return ["data-", "aria-", "on"].some((prefix) => name.startsWith(prefix));
+}
+
+function ensureImagesAreStandalone(fragment: DocumentFragment): void {
+	fragment.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
+		if (image.parentElement?.matches("p, li")) return;
+		const paragraph = document.createElement("p");
+		image.replaceWith(paragraph);
+		paragraph.append(image);
+	});
+}
+
+export function selectedEditorClipboardContents(
+	range: Range,
+	container: HTMLElement,
+): SelectedEditorClipboardContents | null {
+	const fragment = range.cloneContents();
+	const images = portableImages(fragment, container);
+	if (images.some((image) => !image.getAttribute("src")?.startsWith("data:")))
+		return null;
+	removeUnsafeClipboardMarkup(fragment);
+	ensureImagesAreStandalone(fragment);
+	const clipboardFragment = document.createElement("div");
+	clipboardFragment.append(fragment);
+	return {
+		html: clipboardFragment.innerHTML,
+		text: range.toString(),
+		imageCount: images.length,
+	};
 }

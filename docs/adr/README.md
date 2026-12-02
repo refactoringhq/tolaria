@@ -306,3 +306,4 @@ proposed → active → superseded
 | [0314](0314-desktop-workspace-motion.md) | Fast, local motion for the desktop workspace | proposed |
 | [0315](0315-web-offline-edits-outbox.md) | Web offline edits: a device outbox replayed through the server's stale-write rule (supersedes the read-only parts of [0282](0282-web-offline-read-service-worker.md)) | active |
 | [0316](0316-web-ai-chat-through-the-account-model-key.md) | Web AI chat through the account's model key on the hosted front | active |
+| [0317](0317-native-rich-clipboard.md) | Native desktop rich clipboard writes HTML and plain text | active |

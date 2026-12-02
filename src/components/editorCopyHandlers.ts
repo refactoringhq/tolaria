@@ -1,9 +1,10 @@
 import type { useCreateBlockNote } from "@blocknote/react";
+import { invoke } from "@tauri-apps/api/core";
 import type { ClipboardEvent } from "react";
 import { trackEvent } from "../lib/telemetry";
 import {
-	copySelectedRangeWithImages,
 	selectedCodeBlockText,
+	selectedEditorClipboardContents,
 	selectedEditorRange,
 	selectedRichEditorRange,
 } from "./editorRichCopy";
@@ -26,17 +27,23 @@ function handleSelectedEditorCopy(
 ): void {
 	const selection = window.getSelection();
 	const range =
-		selectedEditorRange(selection, event.currentTarget) ??
-		selectedRichEditorRange(editor, event.currentTarget);
-	if (!range || !selection) return;
-	if (copySelectedRangeWithImages(range, event.currentTarget, selection)) {
-		event.preventDefault();
-		const imageCount = range.cloneContents().querySelectorAll("img").length;
-		if (imageCount > 0)
-			trackEvent("rich_note_copied_with_images", {
-				selected_image_count: imageCount,
-			});
-	}
+		selectedRichEditorRange(editor, event.currentTarget) ??
+		selectedEditorRange(selection, event.currentTarget);
+	if (!range) return;
+	const imageCount = range.cloneContents().querySelectorAll("img").length;
+	const contents = selectedEditorClipboardContents(range, event.currentTarget);
+	event.preventDefault();
+	if (!contents) return;
+	void invoke("copy_rich_content_to_clipboard", {
+		payload: { html: contents.html, text: contents.text },
+	})
+		.then(() => {
+			if (imageCount > 0)
+				trackEvent("rich_note_copied_with_images", {
+					selected_image_count: imageCount,
+				});
+		})
+		.catch(() => undefined);
 }
 
 export function handleEditorCopy(

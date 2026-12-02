@@ -2,67 +2,70 @@ import { BlockNoteEditor } from "@blocknote/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cacheClipboardImageForCopy } from "./editorClipboardImageCache";
 import {
-	copySelectedRangeWithImages,
+	selectedEditorClipboardContents,
 	selectedRichEditorRange,
 } from "./editorRichCopy";
 import { schema } from "./editorSchema";
 
-type CopyObservation = {
-	text: string;
-	imageSources: string[];
-	hasHeading: boolean;
-	hasInlineWidth: boolean;
-};
-
-function captureCopyCommand(selection: Selection): () => CopyObservation {
-	let copiedContent: CopyObservation = {
-		text: "",
-		imageSources: [],
-		hasHeading: false,
-		hasInlineWidth: false,
-	};
-	Object.defineProperty(document, "execCommand", {
-		configurable: true,
-		value: vi.fn(() => {
-			const temporaryEditor = document.querySelector(
-				'[aria-hidden="true"][contenteditable]',
-			);
-			copiedContent = {
-				text: selection.toString(),
-				imageSources: Array.from(
-					temporaryEditor?.querySelectorAll<HTMLImageElement>("img") ?? [],
-				).map((image) => image.getAttribute("src") ?? ""),
-				hasHeading: temporaryEditor?.querySelector("h1") !== null,
-				hasInlineWidth:
-					temporaryEditor?.querySelector('[style*="width: 1px"]') !== null,
-			};
-			return true;
-		}),
-	});
-	return () => copiedContent;
+function contentsFor(
+	container: HTMLElement,
+	selectRange: (range: Range) => void = (range) =>
+		range.selectNodeContents(container),
+) {
+	const range = document.createRange();
+	selectRange(range);
+	return selectedEditorClipboardContents(range, container);
 }
 
-function required<T>(value: T | null | undefined, description: string): T {
-	if (value === null || value === undefined)
-		throw new Error(`${description} is missing`);
-	return value;
+function expectDefined<T>(value: T | null): T {
+	expect(value).not.toBeNull();
+	return value as T;
 }
 
-describe("copy selected editor content with images", () => {
-	afterEach(() => {
-		vi.restoreAllMocks();
-		Reflect.deleteProperty(document, "execCommand");
-		document.body.innerHTML = "";
-	});
+function expectFlattenedText(
+	copied: ReturnType<typeof selectedEditorClipboardContents>,
+): void {
+	const text = copied?.text ?? "";
+	expect(text.includes("We left at dawn.")).toBe(true);
+	expect(text.includes("Then it rained.")).toBe(true);
+}
 
-	it("copies selected content with cached image bytes and restores the editor selection", async () => {
+function expectFlattenedImageOrder(
+	copied: ReturnType<typeof selectedEditorClipboardContents>,
+): void {
+	const html = copied?.html ?? "";
+	expect((html.match(/<img\b/gu)?.length ?? 0) === 2).toBe(true);
+	expect(html.indexOf("data:image/png") < html.indexOf("data:image/jpeg")).toBe(
+		true,
+	);
+}
+
+function expectEditorMarkupRemoved(
+	copied: ReturnType<typeof selectedEditorClipboardContents>,
+): void {
+	const html = copied?.html ?? "";
+	expect(html.indexOf("contenteditable") === -1).toBe(true);
+}
+
+afterEach(() => {
+	vi.restoreAllMocks();
+	mountedEditors.forEach((editor) => {
+		editor.unmount();
+	});
+	mountedEditors.length = 0;
+	document.body.innerHTML = "";
+});
+
+const mountedEditors: Array<{ unmount: () => void }> = [];
+
+describe("selected editor clipboard contents", () => {
+	it("serializes selected content with cached original image bytes", async () => {
 		const container = document.createElement("div");
 		container.className = "bn-editor";
 		container.innerHTML = '<p>Then it rained.</p><img src="asset:one">';
 		document.body.append(container);
-		const image = container.querySelector("img");
-		if (!image) throw new Error("clipboard image fixture is incomplete");
-		const dataUrl = "data:image/png;base64,ZmFrZQ==";
+		const image = expectDefined(container.querySelector("img"));
+		const dataUrl = "data:image/jpeg;base64,ZmFrZQ==";
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(
 			new Response(new Blob(["image"]), { status: 200 }),
 		);
@@ -74,18 +77,12 @@ describe("copy selected editor content with images", () => {
 		);
 		await cacheClipboardImageForCopy(image);
 
-		const range = document.createRange();
-		range.selectNodeContents(container);
-		const selection = window.getSelection();
-		if (!selection) throw new Error("browser selection is unavailable");
-		selection.addRange(range);
-		const copiedContent = captureCopyCommand(selection);
+		const copied = contentsFor(container);
 
-		expect(copySelectedRangeWithImages(range, container, selection)).toBe(true);
-		expect(copiedContent().text.includes("Then it rained.")).toBe(true);
-		expect(copiedContent().imageSources).toContain(dataUrl);
+		expect(copied?.text).toContain("Then it rained.");
+		expect(copied?.html.includes(dataUrl)).toBe(true);
+		expect(copied?.imageCount).toBe(1);
 		expect(image.getAttribute("src")).toBe("asset:one");
-		expect(selection.toString()).toBe("Then it rained.");
 		expect(document.querySelector("[contenteditable]")).toBeNull();
 	});
 
@@ -96,35 +93,41 @@ describe("copy selected editor content with images", () => {
 			'<p>Earlier paragraph.</p><p>Then it rained.</p><img src="data:image/png;base64,abc"><p>Later paragraph.</p>';
 		document.body.append(container);
 		const paragraphs = container.querySelectorAll("p");
-		const selectedParagraph = required(paragraphs[1], "selected paragraph");
-		const laterParagraph = required(paragraphs[2], "later paragraph");
-		required(container.querySelector("img"), "selected image");
-		const range = document.createRange();
-		range.setStartBefore(selectedParagraph);
-		range.setEndBefore(laterParagraph);
-		const selection = window.getSelection();
-		if (!selection) throw new Error("browser selection is unavailable");
-		selection.addRange(range);
-		const copiedContent = captureCopyCommand(selection);
+		const selectedParagraph = expectDefined(paragraphs[1] ?? null);
+		const laterParagraph = expectDefined(paragraphs[2] ?? null);
 
-		expect(copySelectedRangeWithImages(range, container, selection)).toBe(true);
-		expect(copiedContent().text.includes("Then it rained.")).toBe(true);
-		expect(copiedContent().imageSources).toContain("data:image/png;base64,abc");
-		expect(copiedContent().text.includes("Earlier paragraph.")).toBe(false);
-		expect(copiedContent().text.includes("Later paragraph.")).toBe(false);
+		const copied = contentsFor(container, (range) => {
+			range.setStartBefore(selectedParagraph);
+			range.setEndBefore(laterParagraph);
+		});
+
+		expect(copied?.text).toContain("Then it rained.");
+		expect(copied?.html.includes("data:image/png;base64,abc")).toBe(true);
+		expect(copied?.text).not.toContain("Earlier paragraph.");
+		expect(copied?.text).not.toContain("Later paragraph.");
 	});
 
-	it("copies a BlockNote select-all when the browser selection is hidden", () => {
+	it("flattens editor-only image wrappers while keeping both portable images", () => {
+		const container = document.createElement("div");
+		container.className = "bn-editor";
+		container.innerHTML =
+			'<h1>Trip notes</h1><p>We left at dawn.</p><div contenteditable="false"><div><img src="data:image/png;base64,red" alt="Image A"></div></div><p>Then it rained.</p><div contenteditable="false"><div><img src="data:image/jpeg;base64,photo" alt="Image B"></div></div>';
+		document.body.append(container);
+
+		const copied = contentsFor(container);
+
+		expectFlattenedText(copied);
+		expectFlattenedImageOrder(copied);
+		expectEditorMarkupRemoved(copied);
+	});
+
+	it("maps BlockNote select-all when the browser selection is hidden", () => {
 		const mount = document.createElement("div");
 		document.body.append(mount);
 		const editor = BlockNoteEditor.create({
 			schema,
 			initialContent: [
-				{
-					type: "heading",
-					props: { level: 1 },
-					content: "Trip notes",
-				},
+				{ type: "heading", props: { level: 1 }, content: "Trip notes" },
 				{ type: "paragraph", content: "We left at dawn." },
 				{
 					type: "image",
@@ -134,26 +137,24 @@ describe("copy selected editor content with images", () => {
 			],
 		});
 		editor.mount(mount);
-		try {
-			editor._tiptapEditor.commands.selectAll();
-			window.getSelection()?.removeAllRanges();
-			const range = selectedRichEditorRange(editor, mount);
-			const selection = required(window.getSelection(), "browser selection");
-			expect(range).not.toBeNull();
-			if (!range) throw new Error("BlockNote selection did not map to a range");
-			const copiedContent = captureCopyCommand(selection);
+		mountedEditors.push(editor);
+		editor._tiptapEditor.commands.selectAll();
+		window.getSelection()?.removeAllRanges();
+		const range = selectedRichEditorRange(editor, mount);
+		expect(range).not.toBeNull();
+		const copied = selectedEditorClipboardContents(expectDefined(range), mount);
 
-			expect(copySelectedRangeWithImages(range, mount, selection)).toBe(true);
-			expect(copiedContent().text.includes("Trip notes")).toBe(true);
-			expect(copiedContent().text.includes("Then it rained.")).toBe(true);
-			expect(copiedContent().imageSources).toContain(
-				"data:image/png;base64,abc",
-			);
-			expect(copiedContent().hasHeading).toBe(true);
-			expect(copiedContent().hasInlineWidth).toBe(false);
-		} finally {
-			editor.unmount();
-			mount.remove();
-		}
+		expect(copied?.text).toContain("Trip notes");
+		expect(copied?.text).toContain("Then it rained.");
+		expect(copied?.html.indexOf("data:image/png;base64,abc") !== -1).toBe(true);
+	});
+
+	it("refuses to serialize a selected image without portable bytes", () => {
+		const container = document.createElement("div");
+		container.className = "bn-editor";
+		container.innerHTML = '<p>Text</p><img src="asset:unavailable">';
+		document.body.append(container);
+
+		expect(contentsFor(container)).toBeNull();
 	});
 });

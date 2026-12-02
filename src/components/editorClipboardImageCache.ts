@@ -10,13 +10,10 @@ export function clipboardImageDataUrl(image: HTMLImageElement): string | null {
 	if (source.startsWith("data:")) return source;
 	const cached = cachedClipboardImageData.get(image);
 	if (cached?.source === source) return cached.dataUrl;
-	return canvasImageDataUrl(image, source);
+	return canvasImageDataUrl(image);
 }
 
-function canvasImageDataUrl(
-	image: HTMLImageElement,
-	source: string,
-): string | null {
+function canvasImageDataUrl(image: HTMLImageElement): string | null {
 	if (!image.complete || image.naturalWidth === 0) return null;
 	try {
 		const canvas = document.createElement("canvas");
@@ -25,10 +22,7 @@ function canvasImageDataUrl(
 		const context = canvas.getContext("2d");
 		if (!context) return null;
 		context.drawImage(image, 0, 0);
-		const mimeType = /\.jpe?g(?:$|[?#])/iu.test(source)
-			? "image/jpeg"
-			: "image/png";
-		return canvas.toDataURL(mimeType);
+		return canvas.toDataURL("image/png");
 	} catch {
 		return null;
 	}
