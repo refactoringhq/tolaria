@@ -5,18 +5,26 @@ import { isDeletedNoteEntry } from './noteListUtils'
 
 const PRELOAD_LIMIT = 6
 const ADJACENT_RADIUS = 3
-const PRELOAD_START_DELAY_MS = 350
+const PRELOAD_START_DELAY_MS = 0
 const PRELOAD_STEP_DELAY_MS = 180
+const ADJACENT_PARSED_PRELOAD_MAX_BYTES = 32 * 1024
 
 function preloadCandidates(entries: VaultEntry[], selectedPath: string | null) {
+  if (!selectedPath) {
+    return entries
+      .filter((entry) => !isDeletedNoteEntry(entry) && entry.fileKind !== 'binary')
+      .slice(0, PRELOAD_LIMIT)
+  }
+
   const selectedIndex = entries.findIndex((entry) => entry.path === selectedPath)
+  const selectedEntry = entries.find((entry) => entry.path === selectedPath)
+  if (selectedIndex < 0 || selectedEntry?.fileSize === 0) return []
+
   const start = Math.max(0, selectedIndex - ADJACENT_RADIUS)
-  const end = selectedIndex >= 0
-    ? Math.min(entries.length, selectedIndex + ADJACENT_RADIUS + 1)
-    : Math.min(entries.length, PRELOAD_LIMIT)
+  const end = Math.min(entries.length, selectedIndex + ADJACENT_RADIUS + 1)
   return entries.slice(start, end)
     .map((entry, offset) => ({ entry, index: start + offset }))
-    .sort((left, right) => selectedIndex < 0 ? 0 : Math.abs(left.index - selectedIndex) - Math.abs(right.index - selectedIndex))
+    .sort((left, right) => Math.abs(left.index - selectedIndex) - Math.abs(right.index - selectedIndex))
     .map(({ entry }) => entry)
     .filter((entry) => entry.path !== selectedPath && !isDeletedNoteEntry(entry) && entry.fileKind !== 'binary')
     .slice(0, PRELOAD_LIMIT)
@@ -34,6 +42,7 @@ export function useNoteListPreload(entries: VaultEntry[], selectedPath: string |
         const entry = candidates.at(candidateIndex)
         if (!entry) return
         const parsedBlockPreload = candidateIndex === 0
+          || entry.fileSize < ADJACENT_PARSED_PRELOAD_MAX_BYTES
         candidateIndex += 1
         prefetchNoteContent(entry, { parsedBlockPreload })
         stepTimer = window.setTimeout(preloadNext, PRELOAD_STEP_DELAY_MS)
