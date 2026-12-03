@@ -987,7 +987,7 @@ jobs:
             set -euo pipefail
             mkdir -p /tmp/tolaria-release
             git fetch --tags --force
-            node --test scripts/release-version.test.mjs
+            node --test scripts/release-version.test.mjs scripts/release-previous-alpha.test.mjs
             node scripts/release-version.mjs alpha > /tmp/tolaria-release/release.env
             cat /tmp/tolaria-release/release.env
       - persist_to_workspace:
@@ -1506,12 +1506,7 @@ jobs:
               cp "release-notes/${TAG}.md" /tmp/tolaria-release/release-notes.md
             else
               if [[ "<< parameters.channel >>" == "alpha" ]]; then
-                previous_tag="$(
-                  git tag --list 'alpha-v*' |
-                    grep -vx "$TAG" |
-                    sort -V |
-                    tail -n 1 || true
-                )"
+                previous_tag="$(node scripts/release-previous-alpha.mjs "$TAG")"
                 heading="## What's Changed (Alpha)"
               else
                 previous_tag="$(
