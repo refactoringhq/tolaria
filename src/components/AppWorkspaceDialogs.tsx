@@ -18,6 +18,8 @@ function WorkspaceMcpDialog({ enabled, controller, locale }: WorkspaceMcpDialogP
     <McpSetupDialog
       open={controller.open}
       status={controller.status}
+      claudeDesktopStatus={controller.claudeDesktopStatus}
+      onInstallClaudeDesktop={controller.installClaudeDesktopExtension}
       busyAction={controller.busyAction}
       manualConfigSnippet={controller.manualConfigSnippet}
       opencodeManualConfigSnippet={controller.opencodeManualConfigSnippet}

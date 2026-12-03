@@ -646,6 +646,17 @@ files:
     mcp.toast.setupFailed: 51f290962c08d8ba76bfc6c19552eaed
     mcp.toast.disconnectFailed: ddc3387ab6e996ce15bc4950a3548e1e
     mcp.error.clipboardUnavailable: 3b9ed3fe7dba627edb74e1cdaa02b2ee
+    mcp.claudeDesktop.title: c5f5f27a29687ff8a0e2f48b6c608816
+    mcp.claudeDesktop.install: a5251a1629d477276d7b111aaa630649
+    mcp.claudeDesktop.reinstall: 9a9424eb43924ef6bf6113f7780a1561
+    mcp.claudeDesktop.description: a47744e3e942bc3859b61ff7fb2623ff
+    mcp.claudeDesktop.status.checking: 0c8145626eaded503fd7ae20afd77d81
+    mcp.claudeDesktop.status.desktopMissing: 5e0ada7d010034deec861850112a0c4e
+    mcp.claudeDesktop.status.notInstalled: 17a1bef6c5e8d615e3ebc8ecb9ae3f5b
+    mcp.claudeDesktop.status.installed: 34e9b31c84cacc815858da6009964c97
+    mcp.claudeDesktop.status.disabled: 9a72447b7059c723b316a39955280c40
+    mcp.toast.claudeDesktopOpened: ef919fc830c1a968f473a849e31b13c1
+    mcp.toast.claudeDesktopFailed: c829cc567dcb9599b811af2726c3be5c
     save.toast.saved: 248336101b461380a4b2391a7625493d
     save.toast.nothingToSave: 86ae8cef7371e639f3c007449a2f7d1f
     save.toast.missingActiveVault: 49cf5064a7dce757f895950d8beeed68

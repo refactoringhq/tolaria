@@ -5,13 +5,22 @@ import { createTranslator, type AppLocale } from '../lib/i18n'
 import { errorMessage } from '../utils/vaultErrors'
 
 export type McpStatus = 'checking' | 'installed' | 'not_installed'
+export type ClaudeDesktopStatus =
+  | 'checking'
+  | 'unsupported'
+  | 'desktop_missing'
+  | 'not_installed'
+  | 'installed'
+  | 'disabled'
 type ManualConfigSnippet = string
 type ManualConfigKind = 'standard' | 'opencode'
 type McpCommand =
+  | 'check_claude_desktop_status'
   | 'check_mcp_status'
   | 'copy_text_to_clipboard'
   | 'get_mcp_config_snippet'
   | 'get_opencode_mcp_config_snippet'
+  | 'install_claude_desktop_extension'
   | 'register_mcp_tools'
   | 'remove_mcp_tools'
 type McpCommandResult = string
@@ -53,6 +62,50 @@ function normalizeMcpStatus(value: McpStatusResponse | null | undefined): McpSta
 function fetchMcpStatus(vaultPath: VaultPath): Promise<McpStatus> {
   return tauriCall<McpStatusResponse>('check_mcp_status', { vaultPath })
     .then(normalizeMcpStatus, () => 'not_installed')
+}
+
+const CLAUDE_DESKTOP_STATUSES: ReadonlySet<string> = new Set([
+  'unsupported', 'desktop_missing', 'not_installed', 'installed', 'disabled',
+])
+
+function normalizeClaudeDesktopStatus(value: string | null | undefined): ClaudeDesktopStatus {
+  return value && CLAUDE_DESKTOP_STATUSES.has(value) ? (value as ClaudeDesktopStatus) : 'unsupported'
+}
+
+function fetchClaudeDesktopStatus(): Promise<ClaudeDesktopStatus> {
+  return tauriCall<string>('check_claude_desktop_status')
+    .then(normalizeClaudeDesktopStatus, () => 'unsupported')
+}
+
+function useClaudeDesktopExtension(onToastRef: MutableRefObject<ToastHandler>, t: Translator) {
+  const [claudeDesktopStatus, setClaudeDesktopStatus] = useState<ClaudeDesktopStatus>('checking')
+
+  const refreshClaudeDesktopStatus = useCallback(async () => {
+    const next = await fetchClaudeDesktopStatus()
+    setClaudeDesktopStatus(next)
+    return next
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    void fetchClaudeDesktopStatus().then((next) => {
+      if (!cancelled) setClaudeDesktopStatus(next)
+    })
+    return () => { cancelled = true }
+  }, [])
+
+  const installClaudeDesktop = useCallback(async () => {
+    try {
+      await tauriCall<string>('install_claude_desktop_extension')
+      onToastRef.current(t('mcp.toast.claudeDesktopOpened'))
+      return true
+    } catch (e) {
+      onToastRef.current(t('mcp.toast.claudeDesktopFailed', { error: errorMessage(e) }))
+      return false
+    }
+  }, [onToastRef, t])
+
+  return { claudeDesktopStatus, refreshClaudeDesktopStatus, installClaudeDesktop }
 }
 
 function connectSuccessToast(result: McpCommandResult, t: Translator): ToastMessage {
@@ -169,6 +222,7 @@ export function useMcpStatus(
   const onToastRef = useRef(onToast)
   useEffect(() => { onToastRef.current = onToast })
   const manualConfigActions = useManualMcpConfig(vaultPath, onToastRef, t)
+  const claudeDesktop = useClaudeDesktopExtension(onToastRef, t)
 
   const refreshMcpStatus = useCallback(async () => {
     const nextStatus = await fetchMcpStatus(vaultPath)
@@ -224,5 +278,6 @@ export function useMcpStatus(
     connectMcp,
     disconnectMcp,
     ...manualConfigActions,
+    ...claudeDesktop,
   }
 }

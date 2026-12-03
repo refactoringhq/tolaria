@@ -723,6 +723,8 @@ export const mockHandlers = {
   },
   register_mcp_tools: () => 'registered',
   check_mcp_status: () => 'installed',
+  check_claude_desktop_status: () => 'not_installed',
+  install_claude_desktop_extension: () => 'opened',
   get_mcp_config_snippet: () => JSON.stringify({
     mcpServers: {
       tolaria: {

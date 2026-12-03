@@ -683,6 +683,8 @@ flowchart LR
 | `mcp_config_snippet(vault_path)` | Builds the exact vault-neutral `mcpServers.tolaria` JSON users can copy into any compatible client without writing third-party config files |
 | `remove_mcp()` | Removes Tolaria's MCP entry from Claude Code, Antigravity CLI, Cursor, OpenCode, and generic MCP configs |
 | `upsert_mcp_config(path, entry)` | Atomic config file update (create/merge, preserves others) |
+| `install_claude_desktop_extension()` | Builds a `.mcpb` (zip of `manifest.json` + icon) in `mcp/claude_desktop.rs` whose Node entry point is the app's own `mcp-server/index.js`, writes it atomically to a per-user cache folder (`<cache>/tolaria/claude-desktop/`, not the shared temp dir), and opens it with the OS so Claude Desktop shows its install confirmation (ADR-0319). macOS and Windows only |
+| `claude_desktop_status()` | Tolerantly reads Claude Desktop's `extensions-installations.json` and `Claude Extensions Settings/<id>.json` to report `unsupported`, `desktop_missing`, `not_installed`, `installed`, or `disabled` |
 
 The `WsBridgeChild` state wrapper in `lib.rs` ensures the bridge process is replaced on vault switches, stopped when no active vault is selected, and killed plus waited on app exit via the `RunEvent::Exit` handler. The same desktop layer keeps Tauri asset protocol access limited to vault roots loaded during the current app session; command calls remain active-vault scoped for reads, writes, and external opens.
 
@@ -1089,6 +1091,8 @@ The vault backend (`src-tauri/src/vault/`) is split into focused submodules:
 | `remove_mcp_tools` | Remove Tolaria's MCP entry from Claude/Antigravity/Cursor/OpenCode/generic config |
 | `check_mcp_status` | Check whether Tolaria's durable MCP entry is registered in Claude/Antigravity/Cursor/OpenCode/generic config |
 | `get_mcp_config_snippet` | Return the exact manual MCP JSON snippet for the active vault |
+| `install_claude_desktop_extension` | Generate Tolaria's Claude Desktop extension (`.mcpb`) and open it with Claude Desktop (macOS/Windows) |
+| `check_claude_desktop_status` | Report whether the Tolaria extension is installed/enabled in Claude Desktop |
 | `copy_text_to_clipboard` | Copy text through the native desktop clipboard path; macOS forces a UTF-8 locale for `pbcopy` so non-ASCII paths and snippets survive GUI launches |
 | `read_text_from_clipboard` | Read current desktop clipboard text for command-driven plain-text paste; macOS forces the matching UTF-8 `pbpaste` locale |
 | `sync_mcp_bridge_vault` | Sync the desktop WebSocket bridge process to the selected vault, or stop it when no vault is selected |

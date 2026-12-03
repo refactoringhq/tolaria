@@ -2,6 +2,7 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::Child;
 
+mod claude_desktop;
 #[cfg(any(test, all(desktop, target_os = "linux")))]
 mod extraction;
 mod opencode;
@@ -9,6 +10,9 @@ mod paths;
 mod runtime;
 mod subprocess;
 
+pub use claude_desktop::{
+    claude_desktop_status, install_claude_desktop_extension, ClaudeDesktopStatus,
+};
 #[cfg(all(desktop, target_os = "linux"))]
 pub(crate) use extraction::extract_mcp_server_to_stable_dir;
 pub(crate) use runtime::{find_mcp_runtime, find_node};

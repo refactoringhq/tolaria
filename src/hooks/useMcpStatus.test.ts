@@ -280,4 +280,43 @@ describe('useMcpStatus', () => {
     expect(writeText).not.toHaveBeenCalled()
     expect(onToast).toHaveBeenCalledWith('Tolaria MCP config copied to clipboard')
   })
+  it('reads the Claude Desktop extension status and falls back to unsupported', async () => {
+    mockCommands({ check_mcp_status: 'not_installed', check_claude_desktop_status: 'installed' })
+    const { result, rerender } = renderSubject()
+
+    await waitFor(() => expect(result.current.claudeDesktopStatus).toBe('installed'))
+
+    mockCommands({ check_mcp_status: 'not_installed', check_claude_desktop_status: 'something_new' })
+    await act(async () => {
+      await expect(result.current.refreshClaudeDesktopStatus()).resolves.toBe('unsupported')
+    })
+    rerender()
+    expect(result.current.claudeDesktopStatus).toBe('unsupported')
+  })
+
+  it('opens the Claude Desktop install and toasts the outcome', async () => {
+    mockCommands({
+      check_mcp_status: 'not_installed',
+      check_claude_desktop_status: 'not_installed',
+      install_claude_desktop_extension: 'opened',
+    })
+    const onToast = vi.fn()
+    const { result } = renderSubject(onToast)
+    await waitFor(() => expect(result.current.claudeDesktopStatus).toBe('not_installed'))
+
+    await act(async () => {
+      await expect(result.current.installClaudeDesktop()).resolves.toBe(true)
+    })
+    expect(mockInvoke).toHaveBeenCalledWith('install_claude_desktop_extension', undefined)
+    expect(onToast).toHaveBeenCalledWith('Claude Desktop opened the Tolaria extension. Confirm the install there.')
+
+    mockInvoke.mockImplementation((command: string) =>
+      command === 'install_claude_desktop_extension'
+        ? Promise.reject(new Error('no app'))
+        : Promise.resolve('not_installed'))
+    await act(async () => {
+      await expect(result.current.installClaudeDesktop()).resolves.toBe(false)
+    })
+    expect(onToast).toHaveBeenLastCalledWith('Claude Desktop setup failed: no app')
+  })
 })

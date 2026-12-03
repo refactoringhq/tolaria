@@ -9,12 +9,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import type { McpStatus } from '../hooks/useMcpStatus'
+import type { ClaudeDesktopStatus, McpStatus } from '../hooks/useMcpStatus'
 import { createTranslator, type AppLocale } from '../lib/i18n'
 
 interface McpSetupDialogProps {
   open: boolean
   status: McpStatus
+  claudeDesktopStatus?: ClaudeDesktopStatus
+  onInstallClaudeDesktop?: () => void
   busyAction: 'connect' | 'disconnect' | null
   manualConfigError?: string | null
   manualConfigLoading?: boolean
@@ -127,6 +129,8 @@ export function McpSetupDialog(options: McpSetupDialogProps) {
   const {
     open,
     status,
+    claudeDesktopStatus = 'unsupported',
+    onInstallClaudeDesktop,
     busyAction,
     manualConfigError,
     manualConfigLoading = false,
@@ -184,6 +188,11 @@ export function McpSetupDialog(options: McpSetupDialogProps) {
             <div>~/.config/mcp/mcp.json</div>
             <div>~/.config/opencode/opencode.json</div>
           </div>
+          <ClaudeDesktopSection
+            locale={locale}
+            status={claudeDesktopStatus}
+            onInstall={onInstallClaudeDesktop}
+          />
           <div className="space-y-3">
             <p className="m-0 text-sm font-medium text-foreground">{t('mcp.setup.manual.title')}</p>
             <ManualMcpConfigSection
@@ -253,6 +262,49 @@ function ManualMcpConfigSection(props: ManualMcpConfigSectionProps) {
       >
         {manualConfigText(props, t)}
       </pre>
+    </div>
+  )
+}
+
+interface ClaudeDesktopSectionProps {
+  locale?: AppLocale
+  status: ClaudeDesktopStatus
+  onInstall?: () => void
+}
+
+const CLAUDE_DESKTOP_STATUS_KEYS = {
+  checking: 'mcp.claudeDesktop.status.checking',
+  desktop_missing: 'mcp.claudeDesktop.status.desktopMissing',
+  disabled: 'mcp.claudeDesktop.status.disabled',
+  installed: 'mcp.claudeDesktop.status.installed',
+  not_installed: 'mcp.claudeDesktop.status.notInstalled',
+} as const
+
+function ClaudeDesktopSection({ locale, status, onInstall }: ClaudeDesktopSectionProps) {
+  const t = createTranslator(locale)
+  if (status === 'unsupported') return null
+  const installLabel = status === 'installed' || status === 'disabled'
+    ? t('mcp.claudeDesktop.reinstall')
+    : t('mcp.claudeDesktop.install')
+  return (
+    <div className="space-y-2" data-testid="mcp-claude-desktop-section">
+      <div className="flex items-center justify-between gap-2">
+        <p className="m-0 text-sm font-medium text-foreground">{t('mcp.claudeDesktop.title')}</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onInstall}
+          disabled={!onInstall || status === 'checking' || status === 'desktop_missing'}
+          data-testid="mcp-claude-desktop-install"
+        >
+          {installLabel}
+        </Button>
+      </div>
+      <p className="m-0" data-testid="mcp-claude-desktop-status">
+        {t(CLAUDE_DESKTOP_STATUS_KEYS[status])}
+      </p>
+      <p className="m-0">{t('mcp.claudeDesktop.description')}</p>
     </div>
   )
 }

@@ -36,13 +36,17 @@ export function useMcpSetupDialogController(
     mcpConfigLoading,
     mcpConfigError,
     loadMcpConfigSnippets,
+    claudeDesktopStatus,
+    refreshClaudeDesktopStatus,
+    installClaudeDesktop,
     copyMcpConfig,
     copyOpenCodeMcpConfig,
   } = useMcpStatus(vaultPath, onToast, locale)
 
   const openDialog = useCallback(() => {
     setOpen(true)
-  }, [])
+    void refreshClaudeDesktopStatus()
+  }, [refreshClaudeDesktopStatus])
 
   const closeDialog = useCallback(() => {
     if (busyAction !== null) return
@@ -71,8 +75,14 @@ export function useMcpSetupDialogController(
     void loadMcpConfigSnippets().catch(() => undefined)
   }, [loadMcpConfigSnippets])
 
+  const installClaudeDesktopExtension = useCallback(() => {
+    void installClaudeDesktop()
+  }, [installClaudeDesktop])
+
   return {
     busyAction,
+    claudeDesktopStatus,
+    installClaudeDesktopExtension,
     closeDialog,
     connect,
     copyManualConfig,
