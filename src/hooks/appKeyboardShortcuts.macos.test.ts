@@ -92,4 +92,15 @@ describe('app shortcuts on macOS', () => {
     expect(actions.onGoBack).not.toHaveBeenCalled()
     expect(actions.onGoForward).not.toHaveBeenCalled()
   })
+
+  it('never leaves a sheet with Cmd+Left or Cmd+Right', () => {
+    const actions = makeActions()
+    focusSurface('sheet-editor')
+
+    press(actions, { key: 'ArrowLeft', code: 'ArrowLeft' })
+    press(actions, { key: 'ArrowRight', code: 'ArrowRight' })
+
+    expect(actions.onGoBack).not.toHaveBeenCalled()
+    expect(actions.onGoForward).not.toHaveBeenCalled()
+  })
 })
