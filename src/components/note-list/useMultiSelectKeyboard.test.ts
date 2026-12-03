@@ -1,0 +1,65 @@
+import { renderHook } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { MultiSelectState } from '../../hooks/useMultiSelect'
+import { mockMacosPlatform } from '../../test/macosPlatform'
+import { useMultiSelectKeyboard } from './useMultiSelectKeyboard'
+
+function appendFocusable(testId: string): HTMLDivElement {
+  const element = document.createElement('div')
+  element.dataset.testid = testId
+  element.tabIndex = 0
+  document.body.appendChild(element)
+  return element
+}
+
+function renderMultiSelectKeyboard() {
+  const noteList = appendFocusable('note-list-container')
+  const multiSelect: MultiSelectState = {
+    selectedPaths: new Set(),
+    isMultiSelecting: false,
+    toggle: vi.fn(),
+    selectRange: vi.fn(),
+    clear: vi.fn(),
+    setAnchor: vi.fn(),
+    selectAll: vi.fn(),
+  }
+  const options = { multiSelect, isEntityView: false, containerRef: { current: noteList } }
+  renderHook(() => useMultiSelectKeyboard(options))
+  return { multiSelect, noteList }
+}
+
+function pressCommandA(target: HTMLElement): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { key: 'a', metaKey: true, bubbles: true, cancelable: true })
+  target.dispatchEvent(event)
+  return event
+}
+
+describe('useMultiSelectKeyboard select all on macOS', () => {
+  afterEach(() => {
+    document.body.replaceChildren()
+    vi.restoreAllMocks()
+  })
+
+  it('selects all notes when the note list has focus', () => {
+    mockMacosPlatform()
+    const { multiSelect, noteList } = renderMultiSelectKeyboard()
+    noteList.focus()
+
+    const event = pressCommandA(noteList)
+
+    expect(multiSelect.selectAll).toHaveBeenCalledOnce()
+    expect(event.defaultPrevented).toBe(true)
+  })
+
+  it('leaves Cmd+A to a focused sheet', () => {
+    mockMacosPlatform()
+    const { multiSelect } = renderMultiSelectKeyboard()
+    const sheet = appendFocusable('sheet-editor')
+    sheet.focus()
+
+    const event = pressCommandA(sheet)
+
+    expect(multiSelect.selectAll).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(false)
+  })
+})
