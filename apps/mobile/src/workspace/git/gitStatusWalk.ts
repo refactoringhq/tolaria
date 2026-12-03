@@ -12,6 +12,7 @@ export type GitStatusEntry = {
 };
 
 type GitStatusOptions = {
+	refresh?: boolean;
 	stopIf: () => boolean;
 	visit: (entry: GitStatusEntry) => Promise<void> | void;
 };
@@ -23,16 +24,12 @@ type GitWalkRecord = {
 
 export async function walkGitStatus(
 	context: GitVaultContext,
-	{ stopIf, visit }: GitStatusOptions,
+	{ refresh = false, stopIf, visit }: GitStatusOptions,
 ) {
 	const unicodeEntries: GitWalkRecord[] = [];
 	await git.walk({
 		...context,
-		trees: [
-			git.TREE({ ref: "HEAD" }),
-			git.WORKDIR({ refresh: false }),
-			git.STAGE(),
-		],
+		trees: [git.TREE({ ref: "HEAD" }), git.WORKDIR({ refresh }), git.STAGE()],
 		iterate: serially(stopIf),
 		map: async (filepath, entries) => {
 			const record = await toGitStatusEntry(filepath, entries);
