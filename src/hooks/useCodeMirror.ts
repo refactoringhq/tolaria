@@ -17,10 +17,11 @@ import { rawEditorLanguageExtensionsForPath } from '../extensions/rawEditorLangu
 import { editorFindHighlightExtension } from '../extensions/editorFindHighlight'
 import { RUNTIME_STYLE_NONCE } from '../lib/runtimeStyleNonce'
 import { resolveArrowLigatureInput } from '../utils/arrowLigatures'
+import { macosParagraphKeymap } from '../extensions/macosRawEditorKeymap'
 import { zoomCursorFix } from '../extensions/zoomCursorFix'
 import { rawEditorTextInputAttributes } from '../lib/nativeTextAssistance'
 import { isInsideMarkdownFence } from '../utils/markdownFences'
-import { isWindows } from '../utils/platform'
+import { isMac, isWindows } from '../utils/platform'
 import { applyRawMarkdownChanges } from '../utils/rawMarkdownSource'
 
 const FONT_FAMILY = '"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace'
@@ -285,6 +286,7 @@ function buildRawEditorKeymap() {
 
   return keymap.of([
     ...windowsLineBoundaryKeymap(),
+    ...(isMac() ? macosParagraphKeymap : []),
     ...defaultBindings,
     ...historyKeymap,
   ])
