@@ -415,8 +415,18 @@ jobs:
           retention-days: 1
 
   build-windows:
-    name: Build (windows-x86_64)
-    runs-on: windows-latest
+    name: Build (windows-${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x86_64
+            target: x86_64-pc-windows-msvc
+          - os: windows-11-arm
+            arch: aarch64
+            target: aarch64-pc-windows-msvc
 
     steps:
       - uses: actions/checkout@v4
@@ -435,7 +445,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
         with:
-          targets: x86_64-pc-windows-msvc
+          targets: ${{ matrix.target }}
 
       - name: Cache Rust dependencies
         uses: actions/cache@v4
@@ -444,15 +454,15 @@ jobs:
             ~\.cargo\registry
             ~\.cargo\git
             src-tauri\target
-          key: ${{ runner.os }}-release-cargo-x86_64-pc-windows-msvc-${{ env.RUST_TARGET_CACHE_VERSION }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          key: ${{ runner.os }}-release-cargo-${{ matrix.target }}-${{ env.RUST_TARGET_CACHE_VERSION }}-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-release-cargo-x86_64-pc-windows-msvc-${{ env.RUST_TARGET_CACHE_VERSION }}-
+            ${{ runner.os }}-release-cargo-${{ matrix.target }}-${{ env.RUST_TARGET_CACHE_VERSION }}-
 
       - name: Cache Tauri Windows tools
         uses: actions/cache@v4
         with:
           path: ~\AppData\Local\tauri
-          key: ${{ runner.os }}-tauri-tools-nsis-3.11-nsis-tauri-utils-0.5.3
+          key: ${{ runner.os }}${{ matrix.arch == 'aarch64' && '-arm64' || '' }}-tauri-tools-nsis-3.11-nsis-tauri-utils-0.5.3
 
       - name: Prefetch Tauri NSIS toolchain
         shell: pwsh
@@ -464,7 +474,7 @@ jobs:
       - name: Clear cached Windows bundle artifacts
         shell: pwsh
         run: |
-          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "src-tauri/target/x86_64-pc-windows-msvc/release/bundle"
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "src-tauri/target/${{ matrix.target }}/release/bundle"
 
       - name: Set version
         shell: pwsh
@@ -540,9 +550,9 @@ jobs:
           VITE_POSTHOG_HOST: ${{ secrets.VITE_POSTHOG_HOST }}
         run: |
           if ("${{ steps.windows-signing.outputs.authenticode_available }}" -eq "true") {
-            pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.windows-signing.conf.json
+            pnpm tauri build --target ${{ matrix.target }} --bundles nsis --config src-tauri/tauri.windows-signing.conf.json
           } else {
-            pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis
+            pnpm tauri build --target ${{ matrix.target }} --bundles nsis
           }
 
       - name: Validate Windows Authenticode signatures
@@ -555,9 +565,9 @@ jobs:
           }
           $expectedThumbprint = ($expectedThumbprint -replace "\s", "").ToUpperInvariant()
           $paths = @()
-          $paths += Get-ChildItem -Path "src-tauri/target/x86_64-pc-windows-msvc/release" -Filter "*.exe" -File -ErrorAction SilentlyContinue
-          $paths += Get-ChildItem -Path "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis" -Filter "*.exe" -File -ErrorAction SilentlyContinue
-          $paths += Get-ChildItem -Path "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi" -Filter "*.msi" -File -ErrorAction SilentlyContinue
+          $paths += Get-ChildItem -Path "src-tauri/target/${{ matrix.target }}/release" -Filter "*.exe" -File -ErrorAction SilentlyContinue
+          $paths += Get-ChildItem -Path "src-tauri/target/${{ matrix.target }}/release/bundle/nsis" -Filter "*.exe" -File -ErrorAction SilentlyContinue
+          $paths += Get-ChildItem -Path "src-tauri/target/${{ matrix.target }}/release/bundle/msi" -Filter "*.msi" -File -ErrorAction SilentlyContinue
           $paths = @($paths | Sort-Object FullName -Unique)
           if ($paths.Count -eq 0) {
             throw "No Windows executable or installer artifacts found to verify."
@@ -582,14 +592,14 @@ jobs:
         run: |
           shopt -s nullglob
           installers=(
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*-setup.exe
+            src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
           )
           signatures=(
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe.sig
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.nsis.zip.sig
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi.sig
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi.zip.sig
+            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*-setup.exe.sig
+            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.nsis.zip.sig
+            src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi.sig
+            src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi.zip.sig
           )
           if [ ${#installers[@]} -eq 0 ]; then
             echo "::error::Windows build produced no installable NSIS or MSI bundle."
@@ -609,15 +619,15 @@ jobs:
       - name: Upload Windows bundles
         uses: actions/upload-artifact@v4
         with:
-          name: windows-x86_64-bundles
+          name: windows-${{ matrix.arch }}-bundles
           path: |
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe.sig
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.zip
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.zip.sig
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi.sig
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.zip
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.zip.sig
+            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
+            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe.sig
+            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.zip
+            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.zip.sig
+            src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
+            src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi.sig
+            src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.zip
+            src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.zip.sig
           if-no-files-found: error
           retention-days: 1
