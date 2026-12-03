@@ -1,0 +1,197 @@
+import { describe, expect, it } from "vitest";
+import { buildLocalVaultWorkspaceSnapshot } from "./localVaultSnapshot";
+import { vaultFile } from "./localVaultSnapshotTestFixtures";
+import {
+	mobileKanbanPresentationForSelection,
+	rememberMobileCollectionLayouts,
+} from "./mobileKanbanLayouts";
+import {
+	mobileKanbanColumns,
+	mobileKanbanColumnWidth,
+	mobileKanbanPresentation,
+} from "./mobileKanbanModel";
+import { note } from "./mobileSavedViewsTestFixtures";
+
+describe("mobile Kanban model", () => {
+	it("keeps configured order and places unconfigured values alphabetically before No value", () => {
+		const presentation = mobileKanbanPresentation({
+			type: "kanban",
+			groupBy: "status",
+			columnOrder: ["", "Doing"],
+		});
+		if (!presentation) throw new Error("Expected Kanban presentation");
+		const columns = mobileKanbanColumns(
+			[
+				note({ id: "todo", status: "Todo" }),
+				note({ id: "doing", status: "Doing" }),
+				note({ id: "missing", status: "" }),
+				note({ id: "blocked", status: "Blocked" }),
+			],
+			presentation,
+		);
+
+		expect(columns.map(({ value }) => value)).toEqual([
+			"Doing",
+			"Blocked",
+			"Todo",
+			"",
+		]);
+		expect(columns.at(-1)?.notes.map(({ id }) => id)).toEqual(["missing"]);
+	});
+
+	it("groups array-valued properties using the desktop joined-value semantics", () => {
+		const presentation = mobileKanbanPresentation({
+			type: "kanban",
+			groupBy: "labels",
+		});
+		if (!presentation) throw new Error("Expected Kanban presentation");
+		const columns = mobileKanbanColumns(
+			[
+				note({
+					id: "tagged",
+					properties: [
+						{ key: "labels", label: "Labels", value: ["One", "Two"] },
+					],
+				}),
+				note({ id: "empty", properties: [] }),
+			],
+			presentation,
+		);
+
+		expect(columns.map(({ value }) => value)).toEqual(["One, Two", ""]);
+		expect(columns[0].notes.map(({ id }) => id)).toEqual(["tagged"]);
+	});
+
+	it("uses the exact custom property key from desktop grouping instead of mobile display fields", () => {
+		const presentation = mobileKanbanPresentation({
+			type: "kanban",
+			groupBy: "favorite",
+		});
+		if (!presentation) throw new Error("Expected Kanban presentation");
+		const columns = mobileKanbanColumns(
+			[
+				note({
+					favorite: true,
+					properties: [{ key: "favorite", label: "Favorite", value: "Later" }],
+				}),
+				note({
+					favorite: false,
+					properties: [{ key: "Favorite", label: "Favorite", value: "Soon" }],
+				}),
+			],
+			presentation,
+		);
+
+		expect(columns.map(({ value }) => value)).toEqual(["Later", ""]);
+		expect(columns[0].notes).toHaveLength(1);
+		expect(columns.at(-1)?.notes).toHaveLength(1);
+	});
+
+	it("sizes phone pages and two-column tablet tracks without snap gaps or overflow", () => {
+		expect(mobileKanbanColumnWidth(390, 8, false)).toBe(390);
+		expect(mobileKanbanColumnWidth(834, 8, true)).toBe(405);
+	});
+
+	it("rejects unsupported or malformed presentations without changing list behavior", () => {
+		expect(mobileKanbanPresentation({ type: "calendar" })).toBeNull();
+		expect(mobileKanbanPresentation(null)).toBeNull();
+	});
+
+	it("resolves the existing read-only layout document by its desktop collection key", () => {
+		const vaultPath = "file:///fixture";
+		rememberMobileCollectionLayouts(vaultPath, [
+			{
+				relativePath: "layouts/YnVpbHRpbjphbGw.yml",
+				content:
+					"collection: builtin:all\npresentation: { type: kanban, groupBy: status, properties: [priority] }\n",
+			},
+		]);
+		const snapshot = {
+			source: { vaultPath },
+			views: [],
+		} as never;
+
+		expect(
+			mobileKanbanPresentationForSelection(snapshot, {
+				kind: "item",
+				id: "all-notes",
+				label: "All Notes",
+				sectionId: "primary",
+			}),
+		).toEqual({
+			type: "kanban",
+			groupBy: "status",
+			properties: ["priority"],
+			columnOrder: [],
+			collapsedColumns: [],
+			hiddenColumns: [],
+		});
+	});
+
+	it("loads collection layout files as snapshot metadata without rewriting the source file", () => {
+		const layout = vaultFile(
+			"layouts/YnVpbHRpbjphbGw.yml",
+			"collection: builtin:all\npresentation: { type: kanban, groupBy: status }\n",
+		);
+		const snapshot = buildLocalVaultWorkspaceSnapshot({
+			files: [layout],
+			vaultLabel: "Fixture",
+			vaultPath: "/fixture",
+		});
+
+		expect(
+			mobileKanbanPresentationForSelection(snapshot, {
+				kind: "item",
+				id: "all-notes",
+				label: "All Notes",
+				sectionId: "primary",
+			}),
+		).toMatchObject({ type: "kanban", groupBy: "status" });
+		expect(layout.content).toBe(
+			"collection: builtin:all\npresentation: { type: kanban, groupBy: status }\n",
+		);
+	});
+
+	it("ignores layout-looking files unless their path encodes the recorded collection", () => {
+		const snapshot = {
+			source: { vaultPath: "file:///mismatch" },
+			views: [],
+		} as never;
+		rememberMobileCollectionLayouts("file:///mismatch", [
+			{
+				relativePath: "layouts/arbitrary.yml",
+				content: "collection: builtin:all\npresentation: { type: kanban }\n",
+			},
+			{
+				relativePath: "layouts/YnVpbHRpbjphbGw.yaml",
+				content: "collection: builtin:all\npresentation: { type: kanban }\n",
+			},
+		]);
+		expect(
+			mobileKanbanPresentationForSelection(snapshot, {
+				kind: "item",
+				id: "all-notes",
+				label: "All Notes",
+				sectionId: "primary",
+			}),
+		).toBeNull();
+	});
+
+	it("prefers the presentation stored in the selected saved-view YAML", () => {
+		const view = {
+			id: "view-projects",
+			filename: "projects.yml",
+			definition: { presentation: { type: "kanban", groupBy: "status" } },
+		};
+		const snapshot = { views: [view] } as never;
+		expect(
+			mobileKanbanPresentationForSelection(snapshot, {
+				kind: "item",
+				id: view.id,
+				viewId: view.id,
+				label: "Projects",
+				sectionId: "views",
+			}),
+		).toMatchObject({ type: "kanban", groupBy: "status" });
+	});
+});

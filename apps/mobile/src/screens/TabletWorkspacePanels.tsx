@@ -10,6 +10,10 @@ import { mobileNoteListPrimarySwipeAction } from "../components/workspace/mobile
 import { MobilePanelSafeArea } from "../ui/MobilePanelSafeArea";
 import { useMobileStyles } from "../ui/theme/useMobileTheme";
 import type { RegisterMobileEditorCommands } from "../workspace/mobileEditorCommands";
+import {
+	type MobileKanbanSelection,
+	mobileKanbanPresentationForSelection,
+} from "../workspace/mobileKanbanLayouts";
 import type { MobileTableOfContentsTarget } from "../workspace/mobileTableOfContents";
 import { mobileWorkspaceHasNoVault } from "../workspace/mobileWorkspaceEmptyState";
 import type {
@@ -105,66 +109,63 @@ export function TabletLeftChromeHost(props: TabletSidebarHostProps) {
 }
 
 function TabletSidebarHost(props: TabletSidebarHostProps) {
-	const {
-		activeFolderId,
-		activeItemId,
-		gestures,
-		layoutProbe,
-		snapshot,
-		onOpenCreateFolder,
-		onOpenCreateType,
-		onOpenCreateView,
-		onOpenFolderActions,
-		onOpenFavoriteActions,
-		onOpenCommandPalette,
-		onOpenPrimaryActions,
-		onOpenTypeActions,
-		onOpenTypeVisibility,
-		onOpenViewActions,
-		onSelectFolder,
-		onSelectSidebarItem,
-	} = props;
 	const { styles } = useMobileStyles(createThemeStyles);
-	if (!gestures.renderSidebar) return null;
+	if (!props.gestures.renderSidebar) return null;
 
 	return (
 		<View
-			accessibilityElementsHidden={!gestures.showSidebar}
+			accessibilityElementsHidden={!props.gestures.showSidebar}
 			importantForAccessibility={
-				gestures.showSidebar ? "auto" : "no-hide-descendants"
+				props.gestures.showSidebar ? "auto" : "no-hide-descendants"
 			}
-			pointerEvents={gestures.showSidebar ? "auto" : "none"}
+			pointerEvents={props.gestures.showSidebar ? "auto" : "none"}
 			style={styles.panelHost}
 		>
-			<MobilePanelSafeArea sidebar>
-				<MobileWorkspaceSidebar
-					activeFolderId={activeFolderId}
-					activeItemId={activeItemId}
-					layoutProbe={layoutProbe}
-					sections={snapshot.sidebarSections}
-					title={snapshot.source?.label}
-					onCreateFolder={onOpenCreateFolder}
-					onCreateType={onOpenCreateType}
-					onCreateView={onOpenCreateView}
-					onOpenFolderActions={onOpenFolderActions}
-					onOpenFavoriteActions={onOpenFavoriteActions}
-					onOpenCommandPalette={onOpenCommandPalette}
-					onOpenPrimaryActions={onOpenPrimaryActions}
-					onOpenTypeActions={onOpenTypeActions}
-					onOpenTypeVisibility={onOpenTypeVisibility}
-					onOpenViewActions={onOpenViewActions}
-					onSelectFolder={(selection) => {
-						onSelectFolder(selection);
-						gestures.finishSidebarNavigation();
-					}}
-					onSelectItem={(selection) => {
-						onSelectSidebarItem(selection);
-						gestures.finishSidebarNavigation();
-					}}
-				/>
-			</MobilePanelSafeArea>
+			<TabletSidebarContents {...props} />
 		</View>
 	);
+}
+
+function TabletSidebarContents(props: TabletSidebarHostProps) {
+	return (
+		<MobilePanelSafeArea sidebar>
+			<MobileWorkspaceSidebar
+				activeFolderId={props.activeFolderId}
+				activeItemId={props.activeItemId}
+				layoutProbe={props.layoutProbe}
+				sections={props.snapshot.sidebarSections}
+				title={props.snapshot.source?.label}
+				onCreateFolder={props.onOpenCreateFolder}
+				onCreateType={props.onOpenCreateType}
+				onCreateView={props.onOpenCreateView}
+				onOpenFolderActions={props.onOpenFolderActions}
+				onOpenFavoriteActions={props.onOpenFavoriteActions}
+				onOpenCommandPalette={props.onOpenCommandPalette}
+				onOpenPrimaryActions={props.onOpenPrimaryActions}
+				onOpenTypeActions={props.onOpenTypeActions}
+				onOpenTypeVisibility={props.onOpenTypeVisibility}
+				onOpenViewActions={props.onOpenViewActions}
+				onSelectFolder={(selection) =>
+					finishTabletSidebarNavigation(props, () =>
+						props.onSelectFolder(selection),
+					)
+				}
+				onSelectItem={(selection) =>
+					finishTabletSidebarNavigation(props, () =>
+						props.onSelectSidebarItem(selection),
+					)
+				}
+			/>
+		</MobilePanelSafeArea>
+	);
+}
+
+function finishTabletSidebarNavigation(
+	props: TabletSidebarHostProps,
+	select: () => void,
+) {
+	select();
+	props.gestures.finishSidebarNavigation();
 }
 
 function TabletNoteListHost(props: TabletPanelHostProps) {
@@ -198,6 +199,10 @@ function tabletNoteListPanelProps(
 		emptyVault: mobileWorkspaceHasNoVault(props.snapshot),
 		layoutProbe: props.layoutProbe,
 		neighborhood: props.noteListNeighborhood,
+		kanbanPresentation: mobileKanbanPresentationForSelection(
+			props.snapshot,
+			tabletKanbanSelection(props),
+		),
 		noteListFilter: props.noteListFilter,
 		noteListFilterCounts: props.noteListFilterCounts,
 		noteListFilterVisible: props.noteListFilterVisible,
@@ -217,6 +222,25 @@ function tabletNoteListPanelProps(
 			props.onSelectNote(noteId);
 			props.gestures.finishSidebarNavigation();
 		},
+	};
+}
+
+function tabletKanbanSelection(
+	props: TabletPanelHostProps,
+): MobileKanbanSelection {
+	if (props.activeFolderId) return { kind: "folder", id: props.activeFolderId };
+	const id = props.activeItemId ?? "";
+	const section = props.snapshot.sidebarSections.find((candidate) =>
+		candidate.items?.some((item) => item.id === id),
+	);
+	const item = section?.items?.find((candidate) => candidate.id === id);
+	return {
+		kind: "item",
+		id,
+		label: item?.label,
+		sectionId: section?.id ?? "primary",
+		typeName: item?.typeName,
+		viewId: item?.viewId,
 	};
 }
 

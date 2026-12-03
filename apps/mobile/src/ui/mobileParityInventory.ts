@@ -123,6 +123,13 @@ export const mobileParityInventory = [
     surface: 'Note list panel',
   },
 {
+    assertions: ['saved-view Kanban column layout and card content tests'],
+    contracts: ['desktopNoteItemParity', 'desktopPanelParity'],
+    desktopSource: 'Desktop Kanban board columns, group-by ordering, and card property presentation',
+    mobileFile: 'src/components/workspace/MobileKanbanBoard.tsx',
+    surface: 'Saved-view Kanban board',
+  },
+{
     assertions: ['Pending-note indicator and revisioned sync-ledger tests: per-file dots, vault isolation, restart recovery, and edits during sync'],
     contracts: ['desktopNoteItemParity'],
     desktopSource: 'NoteItem Git-change status; native adaptation shows a yellow dot before connected-vault note titles',
