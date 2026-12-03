@@ -1018,7 +1018,7 @@ The vault backend (`src-tauri/src/vault/`) is split into focused submodules:
 | `read_vault_snapshot` | Return a valid provisional cache without Git/file reconciliation; returns no snapshot when Gitignored hiding requires authoritative filtering |
 | `get_note_content` | Read note file content |
 | `save_note_content` | Write note content to disk |
-| `delete_note` | Permanently delete note from disk (with confirm dialog) |
+| `delete_note` | Delete note from disk (with confirm dialog). macOS moves it to the Trash, other platforms delete it permanently |
 | `rename_note` | Crash-safe note rename + `title` frontmatter update + cross-vault wikilinks + failed backlink counts |
 | `move_note_to_folder` | Crash-safe folder move that preserves the filename, reloads the moved note, and rewrites path-based wikilinks |
 | `create_vault_folder` | Create a folder relative to the active vault root |
@@ -1027,7 +1027,7 @@ The vault backend (`src-tauri/src/vault/`) is split into focused submodules:
 | `delete_vault_folder` | Permanently delete a folder subtree relative to the active vault root |
 | `sync_note_title` | Legacy helper: rewrite `title` frontmatter from filename → `bool` (modified); not used by the normal note-open flow |
 | `batch_archive_notes` | Archive multiple notes |
-| `batch_delete_notes` | Permanently delete notes from disk |
+| `batch_delete_notes` | Delete notes from disk, with the same macOS Trash behavior as `delete_note` |
 | `reload_vault` | Allow the requested vault roots in the runtime asset scope, invalidate cache, full rescan from filesystem, then apply Gitignored-content visibility → `Vec<VaultEntry>` |
 | `reload_vault_entry` | Re-read a single file from disk → `VaultEntry` |
 | `open_vault_file_external` | Validate an existing file against the active vault boundary, then open it with the system default app |
