@@ -25,6 +25,7 @@ import {
 } from './sheetEditorHelpers'
 import { canSheetClaimFocus } from './sheetEditorFocusOwnership'
 import { handleSheetSelectAll } from './sheetSelectAll'
+import { isMac } from '../../utils/platform'
 
 interface UseSheetKeyboardHandlersOptions {
   cancelScheduledSerialize: () => void
@@ -243,6 +244,33 @@ function handleSheetEdgeNavigation(
   return true
 }
 
+function isMacosRedoShortcut(event: ReactKeyboardEvent<HTMLDivElement>) {
+  const hasRedoModifiers = event.metaKey && event.shiftKey && !event.ctrlKey && !event.altKey
+  return isMac() && hasRedoModifiers && event.key.toLowerCase() === 'z'
+}
+
+/** IronCalc ignores Shift and undoes again, because its own redo key is Y. */
+function redoSheetEdit(
+  event: ReactKeyboardEvent<HTMLDivElement>,
+  sheetElement: HTMLDivElement | null,
+  options: Pick<UseSheetKeyboardHandlersOptions,
+    | 'refreshWorkbook'
+    | 'scheduleSelectionChromePatch'
+    | 'scheduleSerialize'
+    | 'workbookRef'
+  >,
+) {
+  if (!isMacosRedoShortcut(event) || !isSheetCellKeyboardTarget(sheetElement, event.target)) return false
+
+  event.preventDefault()
+  event.stopPropagation()
+  options.workbookRef.current?.model.redo()
+  options.refreshWorkbook()
+  options.scheduleSelectionChromePatch()
+  options.scheduleSerialize({ bodyRows: 'all' })
+  return true
+}
+
 function commitEditableTextInput(
   event: ReactKeyboardEvent<HTMLDivElement>,
   options: Pick<UseSheetKeyboardHandlersOptions,
@@ -434,6 +462,7 @@ function handleWorkbookCommandKeyDown(
   options: UseSheetKeyboardHandlersOptions,
 ): boolean {
   if (isSaveShortcut(event)) saveWorkbookNow(options)
+  if (redoSheetEdit(event, sheetElement, options)) return true
   if (handleSheetEdgeNavigation(event, sheetElement, options)) return true
   if (handleSheetSelectAll(event, sheetElement, options)) return true
   if (redirectPassiveWorkbookNavigation(event, sheetElement, options)) return true
