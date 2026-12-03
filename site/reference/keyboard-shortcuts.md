@@ -42,6 +42,7 @@ These shortcuts apply while the rich editor owns focus.
 | `Control+Cmd+Up` / `Control+Cmd+Down` | Move selected blocks on macOS. Use `Ctrl+Shift+Up` and `Ctrl+Shift+Down` on Windows and Linux. |
 | `Cmd+Enter` / `Ctrl+Enter` | Collapse or expand a selected heading or list section. |
 | `Cmd+T` / `Ctrl+T` | Toggle the current block between paragraph and todo. |
+| `Cmd+Shift+U` / `Ctrl+K` | Create a link from the selected text. |
 | `Cmd+Shift+M` / `Ctrl+Shift+M` | Toggle Markdown highlight on selected text. |
 | `Cmd+Shift+Backtick` / `Ctrl+Shift+Backtick` | Turn the current block into a code block. |
 

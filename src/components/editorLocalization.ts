@@ -17,6 +17,7 @@ import {
 	zhTW,
 } from "@blocknote/core/locales";
 import { type AppLocale, translate } from "../lib/i18n";
+import { isMac } from "../utils/platform";
 
 const BLOCKNOTE_DICTIONARIES: Partial<Record<AppLocale, Dictionary>> = {
 	"de-DE": de,
@@ -104,6 +105,16 @@ function localizeListsAndBlocks(
 	);
 }
 
+/** Toolbar tooltips must match createMacosRichEditorShortcutExtension. */
+function localizeMacosShortcuts(dictionary: Dictionary): void {
+	if (!isMac()) return;
+	const toolbar = dictionary.formatting_toolbar;
+	dictionary.formatting_toolbar = {
+		...toolbar,
+		link: { ...toolbar.link, secondary_tooltip: "Mod+Shift+U" },
+	};
+}
+
 export function createBlockNoteDictionary(
 	locale: AppLocale = "en",
 ): Dictionary {
@@ -120,6 +131,7 @@ export function createBlockNoteDictionary(
 	};
 	localizeHeadings(dictionary, locale);
 	localizeListsAndBlocks(dictionary, locale);
+	localizeMacosShortcuts(dictionary);
 	dictionary.placeholders.default = translate(locale, "editor.placeholder");
 	return dictionary;
 }

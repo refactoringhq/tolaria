@@ -1,6 +1,7 @@
 import { trackEvent } from '../lib/telemetry'
 import { isEditingSurfaceFocused } from '../utils/editingSurfaceFocus'
 import { isMac } from '../utils/platform'
+import { activateRichEditorCreateLink } from '../utils/richEditorCreateLink'
 import {
   APP_COMMAND_IDS,
   executeAppCommand,
@@ -119,14 +120,12 @@ function hasActiveRichEditorTextSelection(): boolean {
   return Boolean(editor && selection && selectionBelongsToEditor(editor, selection))
 }
 
-function activateRichEditorCreateLink(): boolean {
-  const button = document.querySelector<HTMLButtonElement>('[data-test="createLink"]')
-  if (!button) return false
-  button.click()
-  return true
-}
-
 function handleRichEditorCreateLinkShortcut(event: KeyboardEvent): boolean {
+  if (isMac()) {
+    // ⌘K always opens the palette. BlockNote's link button listens for it on the editor too.
+    event.stopPropagation()
+    return false
+  }
   if (!hasActiveRichEditorTextSelection()) return false
   if (activateRichEditorCreateLink()) {
     event.preventDefault()

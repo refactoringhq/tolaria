@@ -1,6 +1,7 @@
 import { createExtension } from '@blocknote/core'
 import { TextSelection } from '@tiptap/pm/state'
 import { isMac } from '../utils/platform'
+import { activateRichEditorCreateLink } from '../utils/richEditorCreateLink'
 import { richEditorBlockSelectionPluginKey } from './richEditorBlockSelectionExtension'
 import {
   consumeKeyboardEvent,
@@ -36,11 +37,18 @@ function moveBlocks(direction: 'up' | 'down'): MacosShortcut {
   }
 }
 
+/** Handled even with nothing to link, so that ⌘⇧U never falls through to underline. */
+function createLink(): boolean {
+  activateRichEditorCreateLink()
+  return true
+}
+
 const MACOS_SHORTCUTS: ReadonlyMap<string, MacosShortcut> = new Map([
   ['Shift-Cmd-ArrowDown', selectToDocumentEdge('end')],
   ['Shift-Cmd-ArrowUp', selectToDocumentEdge('start')],
   ['Ctrl-Cmd-ArrowDown', moveBlocks('down')],
   ['Ctrl-Cmd-ArrowUp', moveBlocks('up')],
+  ['Shift-Cmd-u', createLink],
 ])
 
 function shortcutName(event: KeyboardEvent): string {
@@ -49,7 +57,7 @@ function shortcutName(event: KeyboardEvent): string {
     event.altKey && 'Alt',
     event.shiftKey && 'Shift',
     event.metaKey && 'Cmd',
-    event.key,
+    event.key.length === 1 ? event.key.toLowerCase() : event.key,
   ].filter(Boolean).join('-')
 }
 

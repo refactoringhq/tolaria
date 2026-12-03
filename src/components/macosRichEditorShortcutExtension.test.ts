@@ -116,4 +116,18 @@ describe('macOS rich editor shortcuts', () => {
 
     expect(selectedBlocks(editor)).toEqual(['one', 'two'])
   })
+
+  it('opens the link popover with Cmd+Shift+U', () => {
+    const editor = mountEditor()
+    const button = document.createElement('button')
+    button.dataset.test = 'createLink'
+    const click = vi.spyOn(button, 'click')
+    document.body.appendChild(button)
+    cleanups.push(() => button.remove())
+
+    const event = press(editor, 'u', { metaKey: true, shiftKey: true })
+
+    expect(click).toHaveBeenCalledOnce()
+    expect(event.defaultPrevented).toBe(true)
+  })
 })
