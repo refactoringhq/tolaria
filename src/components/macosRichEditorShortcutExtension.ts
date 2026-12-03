@@ -7,6 +7,7 @@ import {
   consumeKeyboardEvent,
   createCaptureKeydownMount,
   isComposingKeyboardEvent,
+  keyboardShortcutName,
   type RichEditorView,
   type RichEditorViewOwner,
 } from './richEditorKeyboard'
@@ -60,16 +61,6 @@ const MACOS_SHORTCUTS: ReadonlyMap<string, MacosShortcut> = new Map([
   ['Shift-Cmd-s', () => true],
 ])
 
-function shortcutName(event: KeyboardEvent): string {
-  return [
-    event.ctrlKey && 'Ctrl',
-    event.altKey && 'Alt',
-    event.shiftKey && 'Shift',
-    event.metaKey && 'Cmd',
-    event.key.length === 1 ? event.key.toLowerCase() : event.key,
-  ].filter(Boolean).join('-')
-}
-
 /** Whiteboards and inputs inside the editor, and selected blocks, handle their own keys. */
 function editorTextOwnsEvent(event: KeyboardEvent, view: RichEditorView): boolean {
   return event.target === view.dom
@@ -85,7 +76,7 @@ export const createMacosRichEditorShortcutExtension = createExtension(({ editor 
     key: 'macosRichEditorShortcuts',
     mount: createCaptureKeydownMount(shortcutEditor, (event, view) => {
       if (!isMac() || !view || !editorTextOwnsEvent(event, view)) return
-      const shortcut = MACOS_SHORTCUTS.get(shortcutName(event))
+      const shortcut = MACOS_SHORTCUTS.get(keyboardShortcutName(event))
       if (shortcut?.(shortcutEditor, view)) consumeKeyboardEvent(event)
     }),
   } as const

@@ -42,6 +42,8 @@ These shortcuts apply while the rich editor owns focus.
 | `Control+Cmd+Up` / `Control+Cmd+Down` | Move selected blocks on macOS. Use `Ctrl+Shift+Up` and `Ctrl+Shift+Down` on Windows and Linux. |
 | `Cmd+Enter` / `Ctrl+Enter` | Collapse or expand a selected heading or list section. |
 | `Cmd+Shift+9` / `Ctrl+T` | Turn the current block into a todo. `Ctrl+T` also turns it back. |
+| `Tab` / `Shift+Tab` | Indent or outdent the selected lines of a code block on macOS. |
+| `Cmd+Enter` / `Shift+Enter` | Leave a code block. |
 | `Cmd+Shift+U` / `Ctrl+K` | Create a link from the selected text. |
 | `Cmd+Shift+X` / `Ctrl+Shift+S` | Toggle strikethrough. |
 | `Cmd+Shift+M` / `Ctrl+Shift+M` | Toggle Markdown highlight on selected text. |
