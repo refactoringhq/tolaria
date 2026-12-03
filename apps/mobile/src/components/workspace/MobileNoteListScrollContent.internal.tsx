@@ -2,12 +2,14 @@ import { type ReactElement, useMemo } from 'react'
 import { FlatList, type RefreshControlProps } from 'react-native'
 import type { MobileLayoutProbe } from '../../qa/mobileLayoutProbe'
 import { useMobileStyles } from '../../ui/theme/useMobileTheme'
+import type { MobileKanbanPresentation } from '../../workspace/mobileKanbanModel'
 import type { MobileNeighborhood } from '../../workspace/mobileNeighborhood'
 import type {
 	MobileNote,
 	MobilePropertyDisplayMode,
 	MobileTypeDefinitions,
 } from '../../workspace/mobileWorkspaceModel'
+import { MobileKanbanBoard } from './MobileKanbanBoard'
 import { MobileNoteListRow, MobileRelationshipGroupHeader, NoteListEmptyState } from './MobileNoteListItems'
 import { createThemeStyles } from './MobileNoteListPanel.styles'
 import type { MobileNoteRowActions } from './MobileSwipeableNoteRow'
@@ -17,6 +19,7 @@ import type { useMobileNoteListBulkSelection } from './useMobileNoteListSelectio
 export type MobileNoteListScrollContentProps = {
 	rowActions?: MobileNoteRowActions
 	activeNoteId: string | null
+	kanbanPresentation?: MobileKanbanPresentation | null
 	bulkSelection: ReturnType<typeof useMobileNoteListBulkSelection>
 	displayPropertyKeys: string[]
 	emptyVault: boolean
@@ -42,6 +45,20 @@ export function MobileNoteListScrollContent(props: MobileNoteListScrollContentPr
 	} = props
 	if (neighborhood) {
 		return <NeighborhoodNoteList {...props} neighborhood={neighborhood} />
+	}
+	if (props.kanbanPresentation) {
+		return (
+			<MobileKanbanBoard
+				displayPropertyKeys={displayPropertyKeys}
+				layoutProbe={layoutProbe}
+				notes={notes}
+				onSelectNote={bulkSelection.pressNote}
+				presentation={props.kanbanPresentation}
+				propertyDisplayModes={propertyDisplayModes}
+				selectedNoteId={selectedNoteId}
+				typeDefinitions={typeDefinitions}
+			/>
+		)
 	}
 
 	return (

@@ -100,6 +100,11 @@ pnpm mobile:typecheck
 pnpm mobile:test
 ```
 
+Mobile Kanban acceptance uses a disposable fixture vault with a canonical
+`layouts/<base64url-collection-key>.yml` record or saved-view YAML
+`presentation: { type: kanban, ... }`. The mobile board reads these files only;
+opening a board must not create or rewrite layout configuration.
+
 Expo Go and browser previews do not include all native modules. Validate folder
 access, Git, keyboard handling, editor focus and gestures in a current-source
 standalone native build. An embedded Release bundle runs without Metro; record

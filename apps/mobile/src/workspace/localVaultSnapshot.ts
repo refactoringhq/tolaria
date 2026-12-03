@@ -1,11 +1,13 @@
+import { relationshipKindForKey } from '../../../../src/utils/relationshipKeys'
+import { localVaultFileKind, parseNonMarkdownVaultEntry } from './localVaultFileKinds'
 import {
   frontmatterFlag,
   frontmatterList,
   frontmatterProperties,
   frontmatterRelationships,
   frontmatterScalar,
-  parseLocalVaultDocument,
   type LocalVaultFrontmatter,
+  parseLocalVaultDocument,
 } from './localVaultFrontmatter'
 import {
   deriveLocalVaultTitle,
@@ -14,20 +16,22 @@ import {
   localVaultOutgoingLinks,
   localVaultSnippet,
 } from './localVaultMarkdown'
+import { absoluteDate, noteListSubtitle, relativeDate } from './localVaultPresentation'
+import { rememberMobileCollectionLayouts } from './mobileKanbanLayouts'
+import { isMobileInboxNote } from './mobileNoteFilters'
+import { normalizeMobileNoteWidth } from './mobileNoteWidth'
 import {
   orderedMobileSavedViews,
   parseMobileSavedViewFile,
 } from './mobileSavedViews'
 import { buildMobileSidebarSections } from './mobileSidebarSections'
-import { isMobileInboxNote } from './mobileNoteFilters'
-import { normalizeMobileNoteWidth } from './mobileNoteWidth'
-import { normalizeMobileWikilinkTarget } from './mobileWikilinks'
-import { mobileWorkspaceAlias } from './mobileWorkspaceAlias'
 import {
   mobileAllNotesFileVisibilityFromVaultConfig,
   mobileNoteListPropertyOverridesFromVaultConfig,
   normalizeMobileVaultConfig,
 } from './mobileVaultConfig'
+import { normalizeMobileWikilinkTarget } from './mobileWikilinks'
+import { mobileWorkspaceAlias } from './mobileWorkspaceAlias'
 import type {
   MobileFileKind,
   MobileNote,
@@ -43,9 +47,7 @@ import type {
   MobileVaultConfig,
   MobileWorkspaceSnapshot,
 } from './mobileWorkspaceModel'
-import { relationshipKindForKey } from '../../../../src/utils/relationshipKeys'
-import { absoluteDate, noteListSubtitle, relativeDate } from './localVaultPresentation'
-import { localVaultFileKind, parseNonMarkdownVaultEntry } from './localVaultFileKinds'
+
 export { mobileFileKindForPath } from './localVaultFileKinds'
 
 type AbsoluteVaultPath = string
@@ -126,6 +128,7 @@ export function buildLocalVaultWorkspaceSnapshot(options: LocalVaultSnapshotOpti
 
 export function* localVaultWorkspaceSnapshotSteps(options: LocalVaultSnapshotOptions): Generator<void, MobileWorkspaceSnapshot> {
   const { files, maxNotes = DEFAULT_MAX_NOTES, vaultAlias, vaultConfig, vaultLabel, vaultPath } = options
+  rememberMobileCollectionLayouts(vaultPath, files)
   const workspaceAlias = mobileWorkspaceAlias({ alias: vaultAlias, label: vaultLabel, path: vaultPath })
   const workspaceIdentity = { alias: workspaceAlias, label: vaultLabel }
   const parsedEntries = yield* mapSnapshotItems(files, parseLocalVaultEntry)

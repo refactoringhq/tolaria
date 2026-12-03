@@ -69,6 +69,7 @@ export type WorkspaceScenarioId =
 	| "folder-tree"
 	| "long-title"
 	| "markdown-heavy"
+	| "mobile-kanban"
 	| "property-heavy"
 	| "relationship-chip-parity"
 	| "search-and-properties";
@@ -234,6 +235,69 @@ const fixtureViews: FixtureSavedView[] = [
 	},
 ];
 
+const kanbanScreenshotView: FixtureSavedView = {
+	filename: "mobile-kanban.yml",
+	id: "view-mobile-kanban",
+	definition: {
+		color: "blue",
+		filters: { all: [] },
+		icon: null,
+		listPropertiesDisplay: ["priority"],
+		name: "Mobile Kanban QA",
+		presentation: {
+			type: "kanban",
+			groupBy: "status",
+			properties: ["priority"],
+		},
+		sort: "modified:desc",
+	},
+};
+
+const kanbanScreenshotNotes: MobileNote[] = [
+	{
+		...fixtureNotes[0],
+		id: "kanban-planning",
+		status: "Planning",
+		properties: [{ key: "priority", label: "Priority", value: "High" }],
+	},
+	{
+		...fixtureNotes[1],
+		id: "kanban-active",
+		status: "Active",
+		properties: [{ key: "priority", label: "Priority", value: "Normal" }],
+	},
+	{
+		...fixtureNotes[2],
+		id: "kanban-complete",
+		status: "Complete",
+		properties: [{ key: "priority", label: "Priority", value: "Low" }],
+	},
+	{
+		...fixtureNotes[0],
+		id: "kanban-no-status",
+		title: "Unassigned review",
+		status: "",
+		properties: [{ key: "priority", label: "Priority", value: "Normal" }],
+	},
+];
+
+const kanbanScreenshotSections = defaultSidebarSections.map((section) =>
+	section.id !== "views"
+		? section
+		: {
+				...section,
+				items: [
+					...(section.items ?? []),
+					{
+						id: "view-mobile-kanban",
+						icon: "view",
+						label: "Mobile Kanban QA",
+						viewId: "view-mobile-kanban",
+					},
+				],
+			},
+);
+
 const fixtureTypeDefinitions: MobileTypeDefinitions = {
 	Essay: {
 		icon: "file",
@@ -390,6 +454,18 @@ export const workspaceScenarios: Record<
 		sync: { kind: "synced", minutesAgo: 0 },
 		typeDefinitions: fixtureTypeDefinitions,
 		views: fixtureViews,
+	},
+	"mobile-kanban": {
+		editorBlocks: fixtureEditorBlocks,
+		editorBullets: fixtureEditorBullets,
+		id: "mobile-kanban",
+		noteListSubtitle: "4 notes",
+		notes: kanbanScreenshotNotes,
+		selectedNoteId: kanbanScreenshotNotes[0].id,
+		sidebarSections: kanbanScreenshotSections,
+		sync: { kind: "synced", minutesAgo: 0 },
+		typeDefinitions: fixtureTypeDefinitions,
+		views: [...fixtureViews, kanbanScreenshotView],
 	},
 	"property-heavy": {
 		editorBlocks: propertyHeavyEditorBlocks,

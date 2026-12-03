@@ -37,6 +37,18 @@ so the last row can scroll clear of the action. Bulk selection hides it. The
 existing create command still owns persistence, analytics and initial H1 focus;
 moving its button introduces no second creation path.
 
+## Mobile Kanban Read Projection
+
+`mobileKanbanLayouts` resolves a saved view's parsed presentation first, then a
+non-view collection's desktop-format layout file from the active vault snapshot.
+`mobileKanbanModel` projects the resolved notes into desktop-compatible ordered
+columns without owning note or board persistence. The internal board in
+`MobileNoteListScrollContent` pages one full-width column at a time on phones and
+uses a two-column virtualized view on tablets. Cards reuse `MobileNoteListRow`;
+unsupported layouts and missing configuration retain the classic List path.
+Collection layout filenames must match the desktop URL-safe base64 key and the
+recorded collection key. See ADR 0320.
+
 ## Mobile Filename Breadcrumb
 
 `MobileEditorFileIdentity` shows the literal filename and resolved type icon. A
@@ -1272,7 +1284,7 @@ Asset previewability is inferred in the renderer from the filename extension (`s
 
 Standalone `.html` and `.htm` vault entries load as ordinary text tabs, but default to `HtmlFilePreview` instead of BlockNote or CodeMirror. `htmlFilePreviewSrcDoc` sanitizes the whole document, installs a restrictive Content Security Policy, removes remote passive loads, and rewrites only vault-contained local resource paths to Tauri asset URLs. The preview iframe has an opaque origin and no script or same-origin sandbox capability, so its document cannot access Tolaria's DOM, storage, or Tauri IPC. Like sheets and other non-Markdown text files, an active HTML tab never enters the shared hidden BlockNote editor: `useRichEditorSheetSwapState` hands the tab swap no tabs and no active path, so a large HTML file is never parsed as Markdown on the main thread. The existing raw-source preference is shared with Markdown: the breadcrumb source action or `Cmd/Ctrl+\` swaps the preview for CodeMirror, and the external-open command remains the escape hatch for browser-only behavior. The breadcrumb derives action availability from the entry kind: standalone HTML keeps source/preview, file location, link, PDF export, git diff, and delete actions while omitting Markdown metadata, neighborhood, reading-width, table-of-contents, and archive controls.
 
-Rendered note PDF export is not a stored file-kind transformation. `src/utils/notePdfExport.ts` temporarily marks the current webview for print-only rendering, asks for a `.pdf` filesystem destination only when the native capability reports direct save support, and invokes Tauri's native `WKWebView` PDF export command on macOS. Windows/Linux Tauri builds and browser mode keep print-dialog fallback behavior. `src/components/useEditorPdfExport.ts` ensures the rendered Markdown or standalone HTML view is active before export. Markdown frontmatter is ignored, standalone HTML exports the sanitized preview root, and neither source file is modified.
+Rendered note PDF export is not a stored file-kind transformation. `src/utils/notePdfExport.ts` temporarily marks the current webview for print-only rendering, applies the requested A4 or US Letter `@page` size with the existing 18 mm margin, asks for a `.pdf` filesystem destination only when the native capability reports direct save support, and invokes Tauri's native `WKWebView` PDF export command on macOS. On Linux, `print_current_webview` creates a WebKitGTK print operation with matching GTK paper settings before showing the system dialog; Windows Tauri builds and browser mode keep their print-dialog fallback. `src/components/useEditorPdfExport.ts` opens `PdfPaperSizeDialog` before export, defaulting English UI to the system's US/Canada region and other app locales to A4, then ensures the rendered Markdown or standalone HTML view is active before export. Markdown frontmatter is ignored, standalone HTML exports the sanitized preview root, and neither source file is modified.
 
 ### Sheet Nodes
 
