@@ -4,6 +4,7 @@ import {
   clearSelectedRangeContents,
   dirtyRowsForSelectedRange,
 } from '../../utils/sheetSelection'
+import { dataEdgeCell, scrollSheetToCell } from '../../utils/sheetDataEdge'
 import type { SheetContextMenuState } from '../../utils/sheetContextMenuState'
 import {
   MAX_SHEET_COLUMNS,
@@ -214,6 +215,23 @@ function updateSheetEdgeSelection(
   options.scheduleSelectionChromePatch()
 }
 
+function updateSheetDataEdgeSelection(
+  current: SheetWorkbookState,
+  key: SheetEdgeNavigationKey,
+  sheetElement: HTMLDivElement | null,
+  options: Pick<UseSheetKeyboardHandlersOptions,
+    | 'refreshWorkbook'
+    | 'scheduleSelectionChromePatch'
+  >,
+) {
+  const { model } = current
+  const target = dataEdgeCell(model, model.getSelectedView(), key)
+  model.setSelectedCell(target.row, target.column)
+  scrollSheetToCell(model, target, sheetElement?.querySelector('.sheet-container canvas') ?? null)
+  options.refreshWorkbook()
+  options.scheduleSelectionChromePatch()
+}
+
 function handleSheetEdgeNavigation(
   event: ReactKeyboardEvent<HTMLDivElement>,
   sheetElement: HTMLDivElement | null,
@@ -240,7 +258,9 @@ function handleSheetEdgeNavigation(
   options.setWikilinkAutocomplete(null)
 
   const current = options.workbookRef.current
-  if (current) updateSheetEdgeSelection(current, key, options)
+  if (!current) return true
+  if (isMac()) updateSheetDataEdgeSelection(current, key, sheetElement, options)
+  else updateSheetEdgeSelection(current, key, options)
   return true
 }
 
