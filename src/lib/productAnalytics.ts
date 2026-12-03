@@ -15,6 +15,7 @@ type AiWorkspaceMode = 'docked' | 'side' | 'window'
 type AiWorkspaceTitleSource = 'generated' | 'manual'
 type NotePdfExportFailureReason = 'export_unavailable' | 'export_error'
 type NotePdfExportSource = 'breadcrumb' | 'app_command' | 'note_list_context_menu'
+type NotePdfPaperSize = 'A4' | 'Letter'
 type CommitMessageDraftSurface = 'autogit' | 'manual'
 type NoteRetargetKind = 'folder' | 'type'
 type NoteRetargetFolderDestination = 'folder' | 'root'
@@ -97,8 +98,8 @@ export function trackFilePreviewFailed(previewKind: FilePreviewKind): void {
   trackEvent('file_preview_failed', { preview_kind: previewKind })
 }
 
-export function trackNotePdfExportStarted(source: NotePdfExportSource): void {
-  trackEvent('note_pdf_export_started', { source })
+export function trackNotePdfExportStarted(source: NotePdfExportSource, paperSize: NotePdfPaperSize): void {
+  trackEvent('note_pdf_export_started', { paper_size: paperSize, source })
 }
 
 export function trackNotePdfExportFailed(
