@@ -167,10 +167,11 @@ The existing iPhone 16 Pro simulator is booted with Device Hub open, and Metro s
 ## Validation
 
 - Mobile test suite after the final list refactor: `vitest run --config vitest.config.ts` from `apps/mobile` — 473 files and 2,879 tests passed.
-- Root tests: 800 files, 7,158 passed and 1 skipped. Frontend coverage: 89.87% lines (gate >=70%). Server coverage: 96.09% lines (gate >=85%). Rust tests/coverage were run earlier in this work session; Rust line coverage was 86.18% (gate >=85%). Full pre-push hook remains the final integrated gate.
+- Root tests: 800 files, 7,158 passed and 1 skipped. Pre-push frontend coverage: 89.51% lines (gate >=72%). Server coverage: 96.09% lines (gate >=85%). Rust pre-push coverage: 1,255 unit tests plus 5 integration tests passed; line coverage 86.50% (gate >=85%).
 - `eslint` on changed mobile files, `tsc -p apps/mobile/tsconfig.json`, `biome check` on all changed paths, `git diff --check`, and `node --experimental-strip-types scripts/check-color-system.ts` passed; color audit: 0 raw colors, 142/142 contrast checks passed.
-- Local Codacy scans completed on each of the five changed TypeScript paths; ESLint9, Lizard, Opengrep OSS, and Trivy each completed with zero findings. Biome passed separately with `npx biome check`. Final manifest: `MobileNoteIcon.test.ts`, `MobileNoteListItems.tsx`, `MobileNoteListPanel.styles.ts`, `MobileNoteListScrollContent.internal.tsx`, and `MobileListRow.tsx` (all existing code/test files).
-- CodeScene file review: all five touched files score 10.0. Pre-commit safeguard and `origin/main` change-set analysis passed (5 files checked; no issues).
+- Local Codacy scans completed on each of the five changed TypeScript paths; ESLint9, Lizard, Opengrep OSS, and Trivy each completed with zero findings. Biome passed separately with `npx biome check`. Post-push dashboard analysis completed for exact SHA `acaca3124ef7bb56e010c292c78107ef7161dc9c`, analyzer problems: 0, and all 5 touched paths have 0 findings in the fully paginated repository issue list. The post-push roster includes ESLint9 (enabled), deprecated ESLint (disabled), and Biome (enabled; local check above); local relevant analyzer runs completed. Final manifest: `MobileNoteIcon.test.ts`, `MobileNoteListItems.tsx`, `MobileNoteListPanel.styles.ts`, `MobileNoteListScrollContent.internal.tsx`, and `MobileListRow.tsx` (all existing code/test files).
+- CodeScene file review: all five touched files score 10.0. Pre-commit safeguard and `origin/main` change-set analysis passed (5 files checked; no issues). After push, project Hotspot was 10.0 and Average was 9.98506727923661, above floors of 10.0 and 9.98.
+- The normal pre-push hook passed all gates: Codacy differential, lint, build, frontend coverage, Rust coverage, 40/40 Playwright smoke tests, and CodeScene thresholds. CircleCI for `acaca3124ef7bb56e010c292c78107ef7161dc9c` completed green, including release checks.
 - Release configuration built successfully and was installed/launched on the existing Tolaria iPhone 16 Pro and Tolaria iPad Pro 13 simulators. Screenshots are attached to TOL-364 Resources. System volume had 9.6 GB free before the latest QA checks; build output was on `/Volumes/Jupiter/DerivedData/Tolaria-TOL364`.
 - Localization: no UI copy changes. PostHog: no event needed because this is a visual separator correction with no new user action. Refactoring: separated list-separator and row-border responsibilities. ADRs/docs: none. Demo-vault dirt: none.
 
@@ -178,7 +179,7 @@ The existing iPhone 16 Pro simulator is booted with Device Hub open, and Metro s
 
 - The disposable Interviews fixture vault could not be opened through the app UI in this environment, so the specific Charity→Ben and Ben→Camille rows, light mode, image/emoji/no-icon combinations, and post-organize state are not verified. Release screenshots show the running release build on each simulator but do not show that fixture matrix.
 - Physical-device behavior and Android were not tested.
-- Exact-SHA CircleCI and Codacy dashboard results are pending the push.
+- The exact Interviews fixture rows, light mode, image/emoji/no-icon matrix, and post-organize state remain unverified in the simulator, and physical-device/Android checks were not run.
 
 ---
 
