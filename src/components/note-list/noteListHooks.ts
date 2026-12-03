@@ -926,6 +926,11 @@ interface UseNoteListInteractionsParams {
   onCreateNote: CreateNoteForList
 }
 
+function isContextMenuShortcut(event: React.KeyboardEvent<HTMLDivElement>): boolean {
+  if (event.shiftKey && event.key === 'F10') return true
+  return isMac() && event.ctrlKey && !event.metaKey && event.key === 'Enter'
+}
+
 function resolveChangesContextMenuEntry(
   event: React.KeyboardEvent<HTMLDivElement>,
   isChangesView: boolean,
@@ -933,7 +938,7 @@ function resolveChangesContextMenuEntry(
   highlightedPath: string | null,
   searched: VaultEntry[],
 ) {
-  if (!isChangesView || !onDiscardFile || !event.shiftKey || event.key !== 'F10' || !highlightedPath) return null
+  if (!isChangesView || !onDiscardFile || !isContextMenuShortcut(event) || !highlightedPath) return null
   return searched.find((candidate) => candidate.path === highlightedPath) ?? null
 }
 
