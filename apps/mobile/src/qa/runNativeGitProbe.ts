@@ -116,29 +116,17 @@ async function roundTrip(
 	enter: (phase: string) => void,
 ) {
 	const started = Date.now();
-	const { first, second, connection } = createCloneFixtures(root, endpoint);
-	const firstClone = await cloneFixture(
-		first,
-		connection,
-		"clone.first",
-		enter,
-	);
-	const secondClone = await cloneFixture(
-		second,
-		connection,
-		"clone.second",
-		enter,
-	);
+	const clones = await cloneVaultPair(root, endpoint, enter);
 	const sync = await editAndSyncClones({
-		first,
-		second,
-		connection,
-		secondCloned: secondClone.finishedAt,
+		first: clones.first,
+		second: clones.second,
+		connection: clones.connection,
+		secondCloned: clones.secondClone.finishedAt,
 		enter,
 	});
 	enter("verify");
 	const preserved = await verifyRoundTrip(
-		second,
+		clones.second,
 		sync.content,
 		sync.attachment,
 	);
@@ -156,15 +144,37 @@ async function roundTrip(
 		pushed: sync.pushed,
 		pulled: sync.pulled,
 		timings: {
-			firstCloneMs: firstClone.finishedAt - started,
-			secondCloneMs: secondClone.finishedAt - firstClone.finishedAt,
+			firstCloneMs: clones.firstClone.finishedAt - started,
+			secondCloneMs:
+				clones.secondClone.finishedAt - clones.firstClone.finishedAt,
 			...sync.timings,
 		},
 		fileSystem: {
-			firstClone: firstClone.fileSystem.snapshot(),
-			secondClone: secondClone.fileSystem.snapshot(),
+			firstClone: clones.firstClone.fileSystem.snapshot(),
+			secondClone: clones.secondClone.fileSystem.snapshot(),
 		},
 	};
+}
+
+async function cloneVaultPair(
+	root: Directory,
+	endpoint: string,
+	enter: (phase: string) => void,
+) {
+	const { first, second, connection } = createCloneFixtures(root, endpoint);
+	const firstClone = await cloneFixture(
+		first,
+		connection,
+		"clone.first",
+		enter,
+	);
+	const secondClone = await cloneFixture(
+		second,
+		connection,
+		"clone.second",
+		enter,
+	);
+	return { first, second, connection, firstClone, secondClone };
 }
 
 function createCloneFixtures(root: Directory, endpoint: string) {
@@ -199,7 +209,7 @@ async function cloneFixture(
 	group: string,
 	enter: (phase: string) => void,
 ) {
-	const repositoryUrl = "https://github.com/team/vault";
+	const repositoryUrl = "https://github.com/team/vault.git";
 	enter(`${group}.setup`);
 	const gitConnection = connection(directory);
 	const fileSystem = measureGitFileSystem(gitConnection.fs);
