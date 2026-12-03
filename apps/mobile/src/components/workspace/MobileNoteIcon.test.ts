@@ -169,3 +169,13 @@ it("places the optional note icon directly before the title", async () => {
 	const icon = container.querySelector('[data-testid="note-title-icon"]');
 	expect(icon?.nextElementSibling?.textContent).toBe("Icon fixture");
 });
+
+it("leaves note-list separators to the list instead of drawing a second row border", () => {
+	const row = MobileListRow({
+		hideBottomSeparator: true,
+		subtitle: "A fixture note",
+		title: "Separator fixture",
+	});
+
+	expect(row.props.style[0].borderBottomWidth).toBe(0);
+});
