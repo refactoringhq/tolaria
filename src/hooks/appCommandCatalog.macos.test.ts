@@ -25,6 +25,10 @@ describe('macOS command shortcuts', () => {
     expect(getAppCommandShortcutDisplay(APP_COMMAND_IDS.noteToggleOrganized)).toBe('⌃⌘E')
   })
 
+  it('finds and replaces with Option+Cmd+F', () => {
+    expect(commandFor({ key: 'ƒ', code: 'KeyF', altKey: true })).toBe(APP_COMMAND_IDS.editReplaceInNote)
+  })
+
   it('matches by key position when the layout types another character', () => {
     expect(commandFor({ key: 'у', code: 'KeyE', ctrlKey: true })).toBe(APP_COMMAND_IDS.noteToggleOrganized)
     expect(commandFor({ key: '.', code: 'KeyE', ctrlKey: true })).toBeNull()

@@ -10,6 +10,8 @@
 | `Cmd+Z` / `Ctrl+Z` | Undo. |
 | `Cmd+Shift+Z` / `Ctrl+Shift+Z` | Redo. |
 | `Cmd+F` / `Ctrl+F` | Find in the current note. |
+| `Option+Cmd+F` | Find and replace in the current note on macOS. |
+| `Cmd+G` / `Cmd+Shift+G` | Go to the next or previous match on macOS while the find bar is open. |
 | `Cmd+Shift+F` / `Ctrl+Shift+F` | Search the vault. |
 | `Cmd+Shift+V` / `Ctrl+Shift+V` | Paste without formatting. |
 | `Cmd+\` / `Ctrl+\` | Toggle raw Markdown mode. |

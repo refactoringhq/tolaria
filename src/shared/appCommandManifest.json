@@ -117,7 +117,14 @@
     "editReplaceInNote": {
       "id": "edit-replace-in-note",
       "route": { "kind": "handler", "handler": "onReplaceInNote" },
-      "menuOwned": true
+      "menuOwned": true,
+      "macosShortcut": {
+        "key": "f",
+        "code": "KeyF",
+        "altKey": true,
+        "display": "⌥⌘F",
+        "accelerator": "Alt+Cmd+F"
+      }
     },
     "editFindInVault": {
       "id": "edit-find-in-vault",

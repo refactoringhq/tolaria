@@ -57,6 +57,11 @@ const NAVIGATION_COMMANDS = new Set<AppCommandId>([
   APP_COMMAND_IDS.viewGoForward,
 ])
 
+const FIND_IN_NOTE_COMMANDS = new Set<AppCommandId>([
+  APP_COMMAND_IDS.editFindInNote,
+  APP_COMMAND_IDS.editReplaceInNote,
+])
+
 function isTextInputFocused(): boolean {
   const active = document.activeElement
   if (!(active instanceof HTMLElement)) return false
@@ -149,7 +154,7 @@ function handleRichEditorCreateLinkShortcut(event: KeyboardEvent): boolean {
 export function handleAppKeyboardEvent(actions: KeyboardActions, event: KeyboardEvent) {
   const commandId = findShortcutCommandIdForEvent(event)
   if (commandId === null) return
-  if (commandId === APP_COMMAND_IDS.editFindInNote && !shouldFindInNote()) return
+  if (FIND_IN_NOTE_COMMANDS.has(commandId) && !shouldFindInNote()) return
   if (
     commandId === APP_COMMAND_IDS.viewCommandPalette
     && handleRichEditorCreateLinkShortcut(event)
