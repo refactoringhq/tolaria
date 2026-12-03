@@ -29,6 +29,7 @@ export interface AppCommandShortcutEventOptions {
 
 interface AppCommandShortcutAlternateEvent {
   key: string
+  code?: string
   altKey: boolean
   ctrlKey: boolean
   metaKey: boolean
@@ -448,6 +449,7 @@ function registerShortcutDefinition(id: AppCommandId, shortcut: AppCommandShortc
   }
   for (const event of shortcut.macosAlternateEvents ?? []) {
     macosAlternateShortcutMap.set(alternateShortcutSignature(event), id)
+    if (event.code) macosAlternateShortcutMap.set(alternateShortcutSignature({ ...event, key: event.code }), id)
   }
 }
 
@@ -562,11 +564,17 @@ export function findShortcutCommandId(
   return null
 }
 
+function findMacosAlternateCommandId({ altKey, code, ctrlKey, key, metaKey, shiftKey }: ShortcutEventLike) {
+  const modifiers = { altKey, ctrlKey, metaKey, shiftKey }
+  return macosAlternateShortcutMap.get(alternateShortcutSignature({ ...modifiers, key }))
+    ?? macosAlternateShortcutMap.get(alternateShortcutSignature({ ...modifiers, key: code }))
+}
+
 function findDesktopShortcutCommandIdForEvent(event: ShortcutEventLike): AppCommandId | null {
   if (isPlatformRedoAlternate(event)) return APP_COMMAND_IDS.editRedo
 
   if (isMac()) {
-    const alternateCommandId = macosAlternateShortcutMap.get(alternateShortcutSignature(event))
+    const alternateCommandId = findMacosAlternateCommandId(event)
     if (alternateCommandId) return alternateCommandId
   }
 

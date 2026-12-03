@@ -155,6 +155,9 @@
         "code": "KeyV",
         "display": "⌘⇧V",
         "accelerator": "CmdOrCtrl+Shift+V",
+        "macosAlternateEvents": [
+          { "key": "v", "code": "KeyV", "altKey": true, "ctrlKey": false, "metaKey": true, "shiftKey": true }
+        ],
         "requiresManualNativeAcceleratorQa": true
       }
     },

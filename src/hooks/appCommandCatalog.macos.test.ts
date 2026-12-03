@@ -34,6 +34,11 @@ describe('macOS command shortcuts', () => {
     expect(commandFor({ key: 'o', code: 'KeyO' })).toBe(APP_COMMAND_IDS.fileQuickOpen)
   })
 
+  it('pastes without formatting with Option+Shift+Cmd+V as well', () => {
+    expect(commandFor({ key: '◊', code: 'KeyV', altKey: true, shiftKey: true })).toBe(APP_COMMAND_IDS.editPastePlainText)
+    expect(commandFor({ key: 'v', code: 'KeyV', shiftKey: true })).toBe(APP_COMMAND_IDS.editPastePlainText)
+  })
+
   it('matches by key position when the layout types another character', () => {
     expect(commandFor({ key: 'у', code: 'KeyE', ctrlKey: true })).toBe(APP_COMMAND_IDS.noteToggleOrganized)
     expect(commandFor({ key: '.', code: 'KeyE', ctrlKey: true })).toBeNull()
