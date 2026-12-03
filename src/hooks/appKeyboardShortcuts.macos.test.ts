@@ -7,6 +7,7 @@ function makeActions() {
   return {
     activeTabPathRef: { current: '/vault/a.md' },
     onRedo: vi.fn(),
+    onToggleFavorite: vi.fn(),
     onUndo: vi.fn(),
   }
 }
@@ -46,6 +47,15 @@ describe('app shortcuts on macOS', () => {
     expect([undo.defaultPrevented, redo.defaultPrevented]).toEqual([false, false])
     expect(actions.onUndo).not.toHaveBeenCalled()
     expect(actions.onRedo).not.toHaveBeenCalled()
+  })
+
+  it('leaves Cmd+D to a focused whiteboard', () => {
+    const actions = makeActions()
+    focusSurface('tldraw-whiteboard')
+
+    press(actions, { key: 'd', code: 'KeyD' })
+
+    expect(actions.onToggleFavorite).not.toHaveBeenCalled()
   })
 
   it('undoes app actions when no surface owns undo', () => {

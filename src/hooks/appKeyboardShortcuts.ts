@@ -78,6 +78,7 @@ function handleFocusedTextCommand(event: KeyboardEvent, commandId: AppCommandId)
 /** Commands a focused surface handles itself on macOS, so the app must not run them too. */
 const MACOS_SURFACE_OWNED_COMMANDS: ReadonlyArray<readonly [selector: string, commands: ReadonlySet<AppCommandId>]> = [
   ['.sheet-editor', new Set([APP_COMMAND_IDS.editUndo, APP_COMMAND_IDS.editRedo])],
+  ['.tldraw-whiteboard', new Set([APP_COMMAND_IDS.noteToggleFavorite])],
 ]
 
 function handleSurfaceOwnedCommand(commandId: AppCommandId): boolean {
