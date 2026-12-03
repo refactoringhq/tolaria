@@ -1,52 +1,69 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.6/schema.json",
-  "files": {
-    "includes": [
-      "**",
-      "!src-tauri/gen",
-      "!target",
-      "!dist",
-      "!apps/web/dist",
-      "!node_modules"
-    ]
-  },
-  "css": {
-    "parser": {
-      "tailwindDirectives": true
-    }
-  },
-  "overrides": [
-    {
-      "includes": ["apps/mobile/global.css"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noUnknownAtRules": {
-              "level": "error",
-              "options": { "ignore": ["tailwind"] }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["site/**/*.vue"],
-      "linter": {
-        "rules": {
-          "correctness": {
-            "noUnusedImports": "off",
-            "noUnusedVariables": "off",
-            "useHookAtTopLevel": "off"
-          }
-        }
-      }
-    }
-  ],
-  "linter": {
-    "rules": {
-      "correctness": {
-        "useQwikValidLexicalScope": "off"
-      }
-    }
-  }
+	"$schema": "https://biomejs.dev/schemas/2.5.6/schema.json",
+	"files": {
+		"includes": [
+			"**",
+			"!src-tauri/gen",
+			"!target",
+			"!dist",
+			"!apps/web/dist",
+			"!node_modules"
+		]
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["apps/mobile/global.css"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noUnknownAtRules": {
+							"level": "error",
+							"options": { "ignore": ["tailwind"] }
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["site/**/*.vue"],
+			"linter": {
+				"rules": {
+					"correctness": {
+						"noUnusedImports": "off",
+						"noUnusedVariables": "off",
+						"useHookAtTopLevel": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/App.tsx", "src/hooks/useGitFileWorkflows.ts"],
+			"formatter": {
+				"indentStyle": "space",
+				"indentWidth": 2,
+				"lineWidth": 320
+			},
+			"javascript": {
+				"formatter": {
+					"arrowParentheses": "asNeeded",
+					"jsxQuoteStyle": "single",
+					"quoteStyle": "single",
+					"semicolons": "asNeeded",
+					"trailingCommas": "none"
+				}
+			}
+		}
+	],
+	"linter": {
+		"rules": {
+			"correctness": {
+				"useQwikValidLexicalScope": "off"
+			}
+		}
+	}
 }

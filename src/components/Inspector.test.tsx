@@ -484,7 +484,10 @@ This is a test note with some words to count.
     const button = hashBtn.closest('button')!
     expect(button.tagName).toBe('BUTTON')
     button.click()
-    expect(onViewCommitDiff).toHaveBeenCalledWith('a1b2c3d4e5f6a7b8')
+    expect(onViewCommitDiff).toHaveBeenCalledWith(
+      'a1b2c3d4e5f6a7b8',
+      mockEntry.path,
+    )
   })
 
   it('hides history section when no commits', () => {
