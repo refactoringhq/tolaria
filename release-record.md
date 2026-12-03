@@ -130,6 +130,32 @@ The existing iPhone 16 Pro simulator is booted with Device Hub open, and Metro s
 
 ---
 
+# TOL-384 Release Record
+
+## Change
+
+- Separate GitHub clone into `pack-download`, `pack-index`, and `checkout-write` phases. When GitHub's completed “Compressing objects” report is followed by isomorphic-git's receive/index work, the UI advances to an indeterminate download phase instead of leaving a stale completed compression counter on screen.
+- Wrap clone failures with stable phase and error codes; telemetry contains phase/code and duration without repository paths or credentials. Added regressions for phase transitions, stale-count suppression, and compression-complete followed by a download-phase failure.
+- Localized the phase-specific error copy across all 21 supported catalogs.
+
+## Validation
+
+- Focused clone failure regression: 5 tests passed after the final test addition. Full mobile suite: 472 files / 2,865 tests passed before that test-only addition. Root tests: 800 files / 7,153 passed, 1 skipped; frontend line coverage 89.86%. Mobile lint/typecheck, root lint/typecheck, localization validation (21 catalogs / 1,565 keys), and Biome on all 12 changed code/test files passed.
+- Rust tests and coverage passed before this final test-only addition: 1,254 tests plus 4 integration tests; line coverage 86.18% (gate >=85%). The full normal pre-push hook remains the final integrated gate.
+- Local Codacy scans completed on each changed TypeScript path with ESLint9, Lizard, Opengrep OSS, and Trivy; zero findings. Biome passed separately. The prior dashboard baseline at `331ee000a65ca7afa9ffbfba6aa3f5c29de33900` had 945 repository findings, no analyzer problems, and zero findings on the touched paths except the existing 54-NLOC Lizard finding in `mobileVaultCatalogActions.ts`; the refactored local file scan is now clean. Exact pushed-SHA dashboard verification is pending.
+- CodeScene file review: touched code files remain/improve to 10.0. Pre-commit safeguard and `origin/main` change-set analysis are required before commit/push and pending in this release record.
+- Release configuration built successfully and launched on the existing iPhone and iPad simulators. iPhone Getting Started screenshot is attached to TOL-384 Resources. An iPad screenshot was not attached because the existing simulator contained a non-disposable vault with user content. Sentry auto-upload was disabled for the local build because no local organization was configured; CircleCI remains the authoritative release gate.
+- Localization: updated all 21 catalogs; `l10n:translate` and `l10n:validate` passed. PostHog: clone success/failure telemetry uses safe phase/code/duration metadata. Refactoring: extracted clone phase, progress-label, safe failure, and telemetry helpers. ADRs/docs: none. Demo-vault dirt: none.
+
+## Not Tested
+
+- The reported large (about 4,000 files) GitHub clone was not exercised end-to-end on a physical iPhone or iPad; simulator UI interaction for the clone flow is unavailable in this environment.
+- No forced pack-download, pack-index, or checkout-write failure was staged in the app, and no comparable large-vault recording was captured. The stable phase/error mapping is covered by automated tests only.
+- iPad release launch was verified, but no iPad screenshot is attached because the pre-existing simulator vault displayed user content.
+- Exact-SHA CircleCI and Codacy dashboard results remain pending until the change is pushed.
+
+---
+
 # TOL-356 Release Record
 
 ## Change

@@ -282,16 +282,23 @@ it("does not report cancellation as a clone failure or publish a partial clone",
 
 it("propagates real clone failures to the recovery owner without activating the clone", async () => {
 	const h = harness();
-	vi.mocked(cloneManagedGitVault).mockRejectedValue(new Error("offline"));
+	const failure = Object.assign(new Error("clonePackDownloadFailed"), {
+		name: "GitCloneFailure",
+		phase: "pack-download",
+		code: "clonePackDownloadFailed",
+	});
+	vi.mocked(cloneManagedGitVault).mockRejectedValue(failure);
 	await expect(h.actions.clone(gitVault.repositoryUrl)).rejects.toThrow(
-		"offline",
+		"clonePackDownloadFailed",
 	);
 	expect(h.catalog.reload).not.toHaveBeenCalled();
 	expect(activateManagedGitVault).not.toHaveBeenCalled();
 	expect(h.capture).toHaveBeenCalledExactlyOnceWith({
 		name: "mobile_git_clone_completed",
 		outcome: "failed",
-		failure_kind: "network",
+		failure_kind: "unknown",
+		failure_phase: "pack-download",
+		error_code: "clonePackDownloadFailed",
 		duration_bucket: "<10s",
 	});
 });

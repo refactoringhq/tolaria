@@ -54,6 +54,16 @@ export type MobileAnalyticsEvent =
 			outcome: "failed";
 			duration_bucket: "<10s" | "10-30s" | "30-120s" | "2-10m" | ">10m";
 			failure_kind: "network" | "denied" | "timeout" | "unknown";
+			failure_phase:
+				| "repository"
+				| "pack-download"
+				| "pack-index"
+				| "checkout-write";
+			error_code:
+				| "cloneRepositoryFailed"
+				| "clonePackDownloadFailed"
+				| "clonePackIndexFailed"
+				| "cloneCheckoutWriteFailed";
 	  }
 	| {
 			name: "mobile_folder_open_failed";
@@ -227,6 +237,8 @@ function cloneEventProperties(
 		? {
 				outcome: event.outcome,
 				failure_kind: event.failure_kind,
+				failure_phase: event.failure_phase,
+				error_code: event.error_code,
 				duration_bucket: event.duration_bucket,
 			}
 		: { outcome: event.outcome, duration_bucket: event.duration_bucket };
