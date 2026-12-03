@@ -1,5 +1,6 @@
 import { trackEvent } from '../lib/telemetry'
 import { isEditingSurfaceFocused } from '../utils/editingSurfaceFocus'
+import { isMac } from '../utils/platform'
 import {
   APP_COMMAND_IDS,
   executeAppCommand,
@@ -74,6 +75,21 @@ function handleFocusedTextCommand(event: KeyboardEvent, commandId: AppCommandId)
   return true
 }
 
+/** Commands a focused surface handles itself on macOS, so the app must not run them too. */
+const MACOS_SURFACE_OWNED_COMMANDS: ReadonlyArray<readonly [selector: string, commands: ReadonlySet<AppCommandId>]> = [
+  ['.sheet-editor', new Set([APP_COMMAND_IDS.editUndo, APP_COMMAND_IDS.editRedo])],
+]
+
+function handleSurfaceOwnedCommand(commandId: AppCommandId): boolean {
+  if (!isMac()) return false
+  const active = document.activeElement
+  const isOwned = MACOS_SURFACE_OWNED_COMMANDS.some(([selector, commands]) => (
+    commands.has(commandId) && active?.closest(selector) != null
+  ))
+  if (isOwned) recordSuppressedShortcutCommand(commandId, 'renderer-keyboard')
+  return isOwned
+}
+
 function isEditorFindScopeFocused(): boolean {
   const active = document.activeElement
   if (!(active instanceof HTMLElement)) return false
@@ -127,6 +143,7 @@ export function handleAppKeyboardEvent(actions: KeyboardActions, event: Keyboard
     && handleRichEditorCreateLinkShortcut(event)
   ) return
 
+  if (handleSurfaceOwnedCommand(commandId)) return
   if (handleFocusedTextCommand(event, commandId)) return
 
   event.preventDefault()
