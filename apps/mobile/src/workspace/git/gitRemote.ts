@@ -1,6 +1,11 @@
 import git, { type GitProgressEvent, type HttpClient } from "isomorphic-git";
 import { requireActiveSync } from "../syncCancellation";
 import { fetchTrackedGitBranch } from "./fetchTrackedGitBranch";
+import {
+	type GitCloneFailurePhase,
+	makeGitCloneFailure,
+	mapCloneProgress,
+} from "./gitCloneProgress";
 import { ensureGitMergeHistory } from "./gitHistory";
 import { createGitTaskRunner } from "./gitTaskRunner";
 import {
@@ -38,15 +43,31 @@ export function cloneGitVault(
 		options.operationKey ?? options.dir,
 		async () => {
 			requireActiveSync(options.signal);
-			await git.clone({
-				...transport(options, url),
-				url,
-				singleBranch: true,
-				depth: 1,
-				noTags: true,
-				nonBlocking: true,
-				batchSize: 20,
-			});
+			let phase: GitCloneFailurePhase = "repository";
+			try {
+				await git.clone({
+					...transport(
+						{
+							...options,
+							onProgress: (progress) => {
+								const update = mapCloneProgress(progress);
+								phase = update.phase ?? phase;
+								options.onProgress?.(update.progress);
+							},
+						},
+						url,
+					),
+					url,
+					singleBranch: true,
+					depth: 1,
+					noTags: true,
+					nonBlocking: true,
+					batchSize: 20,
+				});
+			} catch (failure) {
+				if (options.signal?.aborted) throw failure;
+				throw makeGitCloneFailure(phase, failure);
+			}
 			requireActiveSync(options.signal);
 		},
 	);

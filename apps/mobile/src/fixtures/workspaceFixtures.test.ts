@@ -77,6 +77,25 @@ describe("workspaceFixtures", () => {
 		).toBe("Melissa Perri");
 	});
 
+	it("provides a multi-column Kanban screenshot fixture with an empty value", () => {
+		const scenario = workspaceScenarioForId("mobile-kanban");
+		const view = scenario.views?.find(
+			(candidate) => candidate.id === "view-mobile-kanban",
+		);
+
+		expect(view?.definition.presentation).toMatchObject({
+			type: "kanban",
+			groupBy: "status",
+			properties: ["priority"],
+		});
+		expect(scenario.notes.map((note) => note.status)).toContain("");
+		expect(
+			scenario.sidebarSections
+				.find((section) => section.id === "views")
+				?.items?.map((item) => item.viewId),
+		).toContain("view-mobile-kanban");
+	});
+
 	it("keeps fixture folder ids aligned with vault-relative paths", () => {
 		expect(folderIdsForScenario(workspaceScenarios.default)).toEqual(
 			expect.arrayContaining([

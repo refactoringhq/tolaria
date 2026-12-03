@@ -338,6 +338,39 @@ function EditorInner(
 		onImageImportError,
 		locale: props.locale,
 	});
+	const { findRequest, pdfExport, rightPanel } = useEditorInnerCommands(
+		props,
+		runtime,
+	);
+	useEditorFlushRegistration(props, runtime);
+	useTableOfContentsToggleRegistration(props, rightPanel);
+
+	return (
+		<>
+			{pdfExport.dialog}
+			<EditorLayout
+				{...buildEditorLayoutProps(props, runtime, findRequest)}
+				onImageImportError={onImageImportError}
+				onToggleInspector={rightPanel.handleToggleInspectorPanel}
+				showAIChat={props.showAIChat}
+				onToggleAIChat={
+					props.onToggleAIChat ? rightPanel.handleToggleAIChatPanel : undefined
+				}
+				showTableOfContents={rightPanel.showTableOfContents}
+				onToggleTableOfContents={rightPanel.handleToggleTableOfContents}
+				onExportPdf={pdfExport.exportNoteAsPdf}
+			/>
+			<RichEditorFindHost
+				editor={runtime.editor}
+				locale={props.locale}
+				path={runtime.activeTab?.entry.path ?? null}
+				rawMode={runtime.rawMode}
+			/>
+		</>
+	);
+}
+
+function useEditorInnerCommands(props: EditorProps, runtime: EditorRuntime) {
 	const findRequest = useEditorFindCommand({
 		activeTab: runtime.activeTab,
 		findInNoteRef: props.findInNoteRef,
@@ -352,7 +385,7 @@ function EditorInner(
 		rawMode: runtime.rawMode,
 		turnCurrentBlockIntoRef: props.turnCurrentBlockIntoRef,
 	});
-	const handleExportPdf = useEditorPdfExport({
+	const pdfExport = useEditorPdfExport({
 		activeTab: runtime.activeTab,
 		diffMode: runtime.diffMode,
 		handleToggleDiffExclusive: runtime.handleToggleDiffExclusive,
@@ -362,6 +395,14 @@ function EditorInner(
 		pdfExportRef: props.pdfExportRef,
 		rawMode: runtime.rawMode,
 	});
+	const rightPanel = useRightPanelExclusion(props);
+	return { findRequest, pdfExport, rightPanel };
+}
+
+function useEditorFlushRegistration(
+	props: EditorProps,
+	runtime: EditorRuntime,
+): void {
 	useRegisterEditorContentFlushes({
 		activeTab: runtime.activeTab,
 		flushPendingEditorChange: runtime.flushPendingEditorChange,
@@ -372,34 +413,16 @@ function EditorInner(
 		onContentChange: runtime.rawContentChange,
 		flushPendingRawContentRef: props.flushPendingRawContentRef,
 	});
-	const rightPanel = useRightPanelExclusion(props);
+}
+
+function useTableOfContentsToggleRegistration(
+	props: EditorProps,
+	rightPanel: ReturnType<typeof useRightPanelExclusion>,
+): void {
 	const { tableOfContentsToggleRef } = props;
 	useEffect(() => {
 		if (tableOfContentsToggleRef) {
 			tableOfContentsToggleRef.current = rightPanel.handleToggleTableOfContents;
 		}
 	}, [tableOfContentsToggleRef, rightPanel.handleToggleTableOfContents]);
-
-	return (
-		<>
-			<EditorLayout
-				{...buildEditorLayoutProps(props, runtime, findRequest)}
-				onImageImportError={onImageImportError}
-				onToggleInspector={rightPanel.handleToggleInspectorPanel}
-				showAIChat={props.showAIChat}
-				onToggleAIChat={
-					props.onToggleAIChat ? rightPanel.handleToggleAIChatPanel : undefined
-				}
-				showTableOfContents={rightPanel.showTableOfContents}
-				onToggleTableOfContents={rightPanel.handleToggleTableOfContents}
-				onExportPdf={handleExportPdf}
-			/>
-			<RichEditorFindHost
-				editor={runtime.editor}
-				locale={props.locale}
-				path={runtime.activeTab?.entry.path ?? null}
-				rawMode={runtime.rawMode}
-			/>
-		</>
-	);
 }

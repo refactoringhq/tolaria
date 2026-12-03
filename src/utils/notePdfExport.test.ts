@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   NOTE_PDF_EXPORT_CLASS,
   cleanupNotePdfExportPrintMode,
+  defaultNotePdfPaperSize,
   notePdfExportFilename,
   printActiveNoteAsPdf,
 } from './notePdfExport'
@@ -40,6 +41,27 @@ afterEach(() => {
 })
 
 describe('note PDF export', () => {
+  it.each([
+    ['en', 'en-US', 'Letter'],
+    ['en', 'en-CA', 'Letter'],
+    ['en', 'en-GB', 'A4'],
+    ['it-IT', 'en-US', 'A4'],
+  ] as const)('chooses %s PDF size for app locale %s', (locale, systemLocale, expected) => {
+    expect(defaultNotePdfPaperSize(locale, systemLocale)).toBe(expected)
+  })
+
+  it('applies the selected paper size while preserving the print margin', async () => {
+    const print = vi.fn()
+
+    await printActiveNoteAsPdf({ paperSize: 'Letter', print, source: 'breadcrumb' })
+
+    const pageStyle = document.getElementById('tolaria-pdf-page-size')
+    expect(pageStyle?.textContent).toContain('size: Letter; margin: 18mm')
+    expect(trackNotePdfExportStarted).toHaveBeenCalledWith('breadcrumb', 'Letter')
+    window.dispatchEvent(new Event('afterprint'))
+    expect(document.getElementById('tolaria-pdf-page-size')).toBeNull()
+  })
+
   it('enables print-only mode before opening the browser print dialog', async () => {
     const print = vi.fn()
 
@@ -47,7 +69,7 @@ describe('note PDF export', () => {
 
     expect(document.body).toHaveClass(NOTE_PDF_EXPORT_CLASS)
     expect(print).toHaveBeenCalledOnce()
-    expect(trackNotePdfExportStarted).toHaveBeenCalledWith('breadcrumb')
+    expect(trackNotePdfExportStarted).toHaveBeenCalledWith('breadcrumb', 'A4')
   })
 
   it('saves the current native webview to a chosen PDF path inside Tauri', async () => {
@@ -63,7 +85,7 @@ describe('note PDF export', () => {
     })
 
     expect(nativeSavePdf).toHaveBeenCalledWith('/tmp/project-plan.pdf')
-    expect(trackNotePdfExportStarted).toHaveBeenCalledWith('app_command')
+    expect(trackNotePdfExportStarted).toHaveBeenCalledWith('app_command', 'A4')
     expect(document.body).toHaveClass(NOTE_PDF_EXPORT_CLASS)
 
     window.dispatchEvent(new Event('afterprint'))
@@ -102,7 +124,7 @@ describe('note PDF export', () => {
     expect(nativePrint).toHaveBeenCalledOnce()
     expect(nativeSavePdf).not.toHaveBeenCalled()
     expect(saveDialog).not.toHaveBeenCalled()
-    expect(trackNotePdfExportStarted).toHaveBeenCalledWith('app_command')
+    expect(trackNotePdfExportStarted).toHaveBeenCalledWith('app_command', 'A4')
   })
 
   it('removes print-only mode after the native print lifecycle finishes', async () => {

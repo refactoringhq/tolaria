@@ -952,6 +952,11 @@ files:
     editor.whiteboard.permissionDeniedBody: eb1399413cae00b1614695d3c5c7ac9f
     editor.exportPdf.unavailable: 2fce9834984172b64b66767485d815e9
     editor.exportPdf.failed: bf3fa78ff5725f5cbde8979b67ec2e2a
+    editor.exportPdf.paperSize: 202bb3553f5b7eb7794e9f92afed7f2f
+    editor.exportPdf.paperSizeDescription: 3eee1f156bf8f4e8445ea57638e96944
+    editor.exportPdf.export: af80706065c0fcf653b18f05b0a7e99f
+    editor.exportPdf.a4: 0c2f3adf2a48bab3adb470f4da57f3d0
+    editor.exportPdf.letter: e3e789c22ae1ddcafaeb56405f3d88f1
     editor.imageImport.unsupportedHeic: 75481136eb7ca33ef4f82806765e406f
     editor.imageImport.unsupported: 9008202219a82edb8e70700bf351ce60
     editor.imageImport.remoteDownloadFailed: 3a2f1825109b0ddd4a9eec1ab2bdffa5
@@ -1408,6 +1413,10 @@ files:
     mobile.vaults.openGitHub: 66ec93052668cd43d0ec1f100bc1824b
     mobile.vaults.deviceCode: 67f981e4910421e95dc4a88be242397b
     mobile.vaults.requestFailed: 23d523bd5f38e459cb818abda1045032
+    mobile.vaults.cloneRepositoryFailed: 4c1f6a54f192e11ed4c4123485e3b5c4
+    mobile.vaults.clonePackDownloadFailed: b50a0f928c6853089f22824617eddf82
+    mobile.vaults.clonePackIndexFailed: cb6223aee267f7a73d7f20e26e70a31b
+    mobile.vaults.cloneCheckoutWriteFailed: 865590171c42912d57d4b42ccc1a769c
     mobile.vaults.checkoutWriteFailed: 88ce06acdf115cee302b04bbbb3b5606
     mobile.vaults.catalogFailed: 959d00638eaad955646fa2cafd9002dc
     mobile.editor.loading: 88d1d76b5e54b416c0103fe99cc7fefa

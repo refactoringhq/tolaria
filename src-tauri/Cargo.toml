@@ -53,6 +53,10 @@ objc2-app-kit = "0.3.2"
 objc2-foundation = "0.3.2"
 png = "0.17.16"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18.2"
+webkit2gtk = "2.0.2"
+
 [dev-dependencies]
 tauri = { version = "2.11.5", features = ["test"] }
 
