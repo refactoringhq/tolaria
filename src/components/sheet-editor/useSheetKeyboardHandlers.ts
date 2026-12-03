@@ -24,6 +24,7 @@ import {
   type SheetWikilinkAutocompleteState,
 } from './sheetEditorHelpers'
 import { canSheetClaimFocus } from './sheetEditorFocusOwnership'
+import { handleSheetSelectAll } from './sheetSelectAll'
 
 interface UseSheetKeyboardHandlersOptions {
   cancelScheduledSerialize: () => void
@@ -434,6 +435,7 @@ function handleWorkbookCommandKeyDown(
 ): boolean {
   if (isSaveShortcut(event)) saveWorkbookNow(options)
   if (handleSheetEdgeNavigation(event, sheetElement, options)) return true
+  if (handleSheetSelectAll(event, sheetElement, options)) return true
   if (redirectPassiveWorkbookNavigation(event, sheetElement, options)) return true
   if (commitEditableFormulaInput(event, sheetElement, options)) return true
   return false
