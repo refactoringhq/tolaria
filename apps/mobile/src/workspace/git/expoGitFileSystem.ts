@@ -145,18 +145,12 @@ function findGitFileWriteFailurePath(
 	failure: unknown,
 	seen: Set<object>,
 ): string | null {
-	if (isInvalidOrVisitedGitWriteFailure(failure, seen)) return null;
+	if (!failure || typeof failure !== "object") return null;
+	if (seen.has(failure)) return null;
 	seen.add(failure);
 	if (Array.isArray(failure))
 		return firstGitFileWriteFailurePath(failure, seen);
 	return gitFileWriteFailurePathFromObject(failure, seen);
-}
-
-function isInvalidOrVisitedGitWriteFailure(
-	failure: unknown,
-	seen: Set<object>,
-) {
-	return !failure || typeof failure !== "object" || seen.has(failure);
 }
 
 function gitFileWriteFailurePathFromObject(
