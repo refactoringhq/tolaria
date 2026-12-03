@@ -43,6 +43,7 @@ These shortcuts apply while the rich editor owns focus.
 | `Cmd+Enter` / `Ctrl+Enter` | Collapse or expand a selected heading or list section. |
 | `Cmd+Shift+9` / `Ctrl+T` | Turn the current block into a todo. `Ctrl+T` also turns it back. |
 | `Cmd+Shift+U` / `Ctrl+K` | Create a link from the selected text. |
+| `Cmd+Shift+X` / `Ctrl+Shift+S` | Toggle strikethrough. |
 | `Cmd+Shift+M` / `Ctrl+Shift+M` | Toggle Markdown highlight on selected text. |
 | `Cmd+Shift+Backtick` / `Ctrl+Shift+Backtick` | Turn the current block into a code block. |
 

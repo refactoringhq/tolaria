@@ -15,6 +15,7 @@ type MacosShortcutEditor = RichEditorViewOwner & {
   isEditable?: boolean
   moveBlocksDown: () => void
   moveBlocksUp: () => void
+  toggleStyles: (styles: { strike: true }) => void
 }
 
 type MacosShortcut = (editor: MacosShortcutEditor, view: RichEditorView) => boolean
@@ -37,6 +38,11 @@ function moveBlocks(direction: 'up' | 'down'): MacosShortcut {
   }
 }
 
+function toggleStrikethrough(editor: MacosShortcutEditor): boolean {
+  if (editor.isEditable !== false) editor.toggleStyles({ strike: true })
+  return true
+}
+
 /** Handled even with nothing to link, so that ⌘⇧U never falls through to underline. */
 function createLink(): boolean {
   activateRichEditorCreateLink()
@@ -49,6 +55,9 @@ const MACOS_SHORTCUTS: ReadonlyMap<string, MacosShortcut> = new Map([
   ['Ctrl-Cmd-ArrowDown', moveBlocks('down')],
   ['Ctrl-Cmd-ArrowUp', moveBlocks('up')],
   ['Shift-Cmd-u', createLink],
+  ['Shift-Cmd-x', toggleStrikethrough],
+  // Tiptap's own strikethrough key, which selected blocks never had.
+  ['Shift-Cmd-s', () => true],
 ])
 
 function shortcutName(event: KeyboardEvent): string {

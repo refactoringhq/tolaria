@@ -153,4 +153,16 @@ describe('macOS rich editor shortcuts', () => {
     expect(event.defaultPrevented).toBe(true)
     expect(selectedBlocks(editor)).toEqual(['divider'])
   })
+
+  it('toggles strikethrough with Cmd+Shift+X only', () => {
+    const editor = mountEditor()
+    const isStruck = () => JSON.stringify(editor.getBlock('two')?.content).includes('strike')
+    press(editor, 'ArrowDown', { metaKey: true, shiftKey: true })
+
+    press(editor, 's', { metaKey: true, shiftKey: true })
+    expect(isStruck()).toBe(false)
+
+    press(editor, 'x', { metaKey: true, shiftKey: true })
+    expect(isStruck()).toBe(true)
+  })
 })

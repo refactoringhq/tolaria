@@ -111,6 +111,7 @@ function localizeMacosShortcuts(dictionary: Dictionary): void {
 	const toolbar = dictionary.formatting_toolbar;
 	dictionary.formatting_toolbar = {
 		...toolbar,
+		strike: { ...toolbar.strike, secondary_tooltip: "Mod+Shift+X" },
 		link: { ...toolbar.link, secondary_tooltip: "Mod+Shift+U" },
 	};
 }
