@@ -1341,6 +1341,7 @@ Linux AppImage release jobs pin Tauri CLI 2.12.1 or newer so packaging uses the 
 - If the latest stable tag already uses today's date, alpha advances to the next calendar day before assigning `-alpha.N` so Alpha remains semver-newer than Stable across channel switches.
 - Stable tags dated after the current UTC day fail before builds start. If an older workflow already accepted one, alpha emits one future technical bridge with a current-date `.0` display label, then returns to the real calendar series on the following publication.
 - The workflows stamp the computed version into `tauri.conf.json` and `Cargo.toml` at build time.
+- Alpha release notes list `git log <previous alpha>..HEAD`, where the previous alpha is the nearest `alpha-v*` tag in HEAD's history (`scripts/release-previous-alpha.mjs`, a `git describe`), never the highest tag name: the future `2027.*` bridge tags would otherwise make every alpha repeat all earlier notes (TOL-501). Stable notes keep their own range: `release-notes/<tag>.md`, or the log since the previous stable tag.
 - This keeps display strings clean while preserving semver monotonicity when a user switches between Stable and Alpha.
 
 ### In-App Updates
