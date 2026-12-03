@@ -305,6 +305,12 @@
         "code": "ArrowLeft",
         "display": "⌘←",
         "accelerator": "CmdOrCtrl+Left"
+      },
+      "macosShortcut": {
+        "key": "[",
+        "code": "BracketLeft",
+        "display": "⌘[",
+        "accelerator": "CmdOrCtrl+["
       }
     },
     "viewGoForward": {
@@ -317,6 +323,12 @@
         "code": "ArrowRight",
         "display": "⌘→",
         "accelerator": "CmdOrCtrl+Right"
+      },
+      "macosShortcut": {
+        "key": "]",
+        "code": "BracketRight",
+        "display": "⌘]",
+        "accelerator": "CmdOrCtrl+]"
       }
     },
     "goAllNotes": {

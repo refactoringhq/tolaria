@@ -50,6 +50,8 @@ const TEXT_EDITING_KEYS = new Set(['Backspace', 'Delete'])
 const TEXT_EDITING_BLOCKED_COMMANDS = new Set<AppCommandId>([
   APP_COMMAND_IDS.editUndo,
   APP_COMMAND_IDS.editRedo,
+])
+const NAVIGATION_COMMANDS = new Set<AppCommandId>([
   APP_COMMAND_IDS.viewGoBack,
   APP_COMMAND_IDS.viewGoForward,
 ])
@@ -62,6 +64,8 @@ function isTextInputFocused(): boolean {
 }
 
 function shouldFocusedTextOwnCommand(commandId: AppCommandId, key: string): boolean {
+  // ⌘[ and ⌘] don't move the text cursor, so on macOS they navigate from text too.
+  if (NAVIGATION_COMMANDS.has(commandId)) return !isMac()
   return TEXT_EDITING_KEYS.has(key) || TEXT_EDITING_BLOCKED_COMMANDS.has(commandId)
 }
 
@@ -79,6 +83,7 @@ function handleFocusedTextCommand(event: KeyboardEvent, commandId: AppCommandId)
 /** Commands a focused surface handles itself on macOS, so the app must not run them too. */
 const MACOS_SURFACE_OWNED_COMMANDS: ReadonlyArray<readonly [selector: string, commands: ReadonlySet<AppCommandId>]> = [
   ['.sheet-editor', new Set([APP_COMMAND_IDS.editUndo, APP_COMMAND_IDS.editRedo])],
+  ['.cm-editor', NAVIGATION_COMMANDS],
   ['.tldraw-whiteboard', new Set([APP_COMMAND_IDS.noteToggleFavorite])],
 ]
 

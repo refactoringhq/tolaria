@@ -6,6 +6,8 @@ import { handleAppKeyboardEvent, type KeyboardActions } from './appKeyboardShort
 function makeActions() {
   return {
     activeTabPathRef: { current: '/vault/a.md' },
+    onGoBack: vi.fn(),
+    onGoForward: vi.fn(),
     onRedo: vi.fn(),
     onToggleFavorite: vi.fn(),
     onUndo: vi.fn(),
@@ -65,5 +67,29 @@ describe('app shortcuts on macOS', () => {
     press(actions, { key: 'z', code: 'KeyZ' })
 
     expect(actions.onUndo).toHaveBeenCalledOnce()
+  })
+
+  it('goes back and forward with Cmd+[ and Cmd+], even while typing', () => {
+    const actions = makeActions()
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    input.focus()
+
+    press(actions, { key: '[', code: 'BracketLeft' })
+    press(actions, { key: ']', code: 'BracketRight' })
+
+    expect(actions.onGoBack).toHaveBeenCalledOnce()
+    expect(actions.onGoForward).toHaveBeenCalledOnce()
+  })
+
+  it('leaves Cmd+[ and Cmd+] to the raw editor, where they indent', () => {
+    const actions = makeActions()
+    focusSurface('cm-editor')
+
+    const events = [press(actions, { key: '[', code: 'BracketLeft' }), press(actions, { key: ']', code: 'BracketRight' })]
+
+    expect(events.some((event) => event.defaultPrevented)).toBe(false)
+    expect(actions.onGoBack).not.toHaveBeenCalled()
+    expect(actions.onGoForward).not.toHaveBeenCalled()
   })
 })
