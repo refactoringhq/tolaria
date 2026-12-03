@@ -6,6 +6,7 @@ import { handleAppKeyboardEvent, type KeyboardActions } from './appKeyboardShort
 function makeActions() {
   return {
     activeTabPathRef: { current: '/vault/a.md' },
+    onFindInNote: vi.fn(),
     onGoBack: vi.fn(),
     onGoForward: vi.fn(),
     onRedo: vi.fn(),
@@ -102,5 +103,21 @@ describe('app shortcuts on macOS', () => {
 
     expect(actions.onGoBack).not.toHaveBeenCalled()
     expect(actions.onGoForward).not.toHaveBeenCalled()
+  })
+
+  it('finds in the open note with Cmd+F, except from the note list or a dialog', () => {
+    const actions = makeActions()
+    press(actions, { key: 'f', code: 'KeyF' })
+    expect(actions.onFindInNote).toHaveBeenCalledOnce()
+
+    for (const [name, value] of [['data-collection-layout', 'list'], ['role', 'dialog']]) {
+      const surface = document.createElement('div')
+      surface.setAttribute(name, value)
+      surface.tabIndex = 0
+      document.body.appendChild(surface)
+      surface.focus()
+      press(actions, { key: 'f', code: 'KeyF' })
+    }
+    expect(actions.onFindInNote).toHaveBeenCalledOnce()
   })
 })

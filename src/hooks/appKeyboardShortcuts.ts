@@ -1,5 +1,6 @@
 import { trackEvent } from '../lib/telemetry'
 import { isEditingSurfaceFocused } from '../utils/editingSurfaceFocus'
+import { isNoteListPanelFocused } from '../utils/noteListFocus'
 import { isMac } from '../utils/platform'
 import { activateRichEditorCreateLink } from '../utils/richEditorCreateLink'
 import {
@@ -103,6 +104,12 @@ function isEditorFindScopeFocused(): boolean {
   return active.closest('[data-editor-find-scope="true"]') !== null
 }
 
+/** macOS finds in the open note unless the note list or a dialog has focus. */
+function shouldFindInNote(): boolean {
+  if (isEditorFindScopeFocused()) return true
+  return isMac() && !isNoteListPanelFocused() && !document.activeElement?.closest('[role="dialog"]')
+}
+
 function selectionBelongsToEditor(editor: Element, selection: Selection): boolean {
   const { anchorNode, focusNode } = selection
   if (!anchorNode || !focusNode) return false
@@ -142,7 +149,7 @@ function handleRichEditorCreateLinkShortcut(event: KeyboardEvent): boolean {
 export function handleAppKeyboardEvent(actions: KeyboardActions, event: KeyboardEvent) {
   const commandId = findShortcutCommandIdForEvent(event)
   if (commandId === null) return
-  if (commandId === APP_COMMAND_IDS.editFindInNote && !isEditorFindScopeFocused()) return
+  if (commandId === APP_COMMAND_IDS.editFindInNote && !shouldFindInNote()) return
   if (
     commandId === APP_COMMAND_IDS.viewCommandPalette
     && handleRichEditorCreateLinkShortcut(event)

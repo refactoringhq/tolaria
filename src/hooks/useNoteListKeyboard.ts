@@ -395,7 +395,7 @@ function useSearchToggleShortcut({
     if (!toggleSearch) return
 
     toggleSearch()
-    if (!searchVisible) return
+    if (!searchVisible || isMac()) return
 
     requestAnimationFrame(() => {
       focusList()

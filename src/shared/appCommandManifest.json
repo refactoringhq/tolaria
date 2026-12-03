@@ -526,7 +526,7 @@
         {
           "kind": "menu-event",
           "id": "edit-toggle-note-list-search",
-          "label": "Toggle Note List Search",
+          "label": { "macos": "Search Note List", "default": "Toggle Note List Search" },
           "accelerator": "CmdOrCtrl+F",
           "enabled": false
         },
