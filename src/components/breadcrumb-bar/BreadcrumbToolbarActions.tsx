@@ -181,7 +181,7 @@ export function InspectorAction({
     <IconActionButton
       copy={{
         label: translate(locale, 'editor.toolbar.openProperties'),
-        shortcut: formatShortcutDisplay({ display: '⌘⇧I' }),
+        shortcut: formatShortcutDisplay({ display: '⌘⇧I', macosDisplay: '⌥⌘I' }),
       }}
       onClick={onToggleInspector}
       className="hover:text-foreground"

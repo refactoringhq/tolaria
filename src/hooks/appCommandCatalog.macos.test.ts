@@ -39,6 +39,11 @@ describe('macOS command shortcuts', () => {
     expect(commandFor({ key: 'v', code: 'KeyV', shiftKey: true })).toBe(APP_COMMAND_IDS.editPastePlainText)
   })
 
+  it('toggles Properties with Option+Cmd+I', () => {
+    expect(commandFor({ key: 'ˆ', code: 'KeyI', altKey: true })).toBe(APP_COMMAND_IDS.viewToggleProperties)
+    expect(commandFor({ key: 'i', code: 'KeyI', shiftKey: true })).toBeNull()
+  })
+
   it('matches by key position when the layout types another character', () => {
     expect(commandFor({ key: 'у', code: 'KeyE', ctrlKey: true })).toBe(APP_COMMAND_IDS.noteToggleOrganized)
     expect(commandFor({ key: '.', code: 'KeyE', ctrlKey: true })).toBeNull()

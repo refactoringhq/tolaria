@@ -231,6 +231,13 @@
         "code": "KeyI",
         "display": "⌘⇧I",
         "accelerator": "CmdOrCtrl+Shift+I"
+      },
+      "macosShortcut": {
+        "key": "i",
+        "code": "KeyI",
+        "altKey": true,
+        "display": "⌥⌘I",
+        "accelerator": "Alt+Cmd+I"
       }
     },
     "viewToggleAiChat": {

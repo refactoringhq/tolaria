@@ -20,7 +20,7 @@
 | `Cmd+2` / `Ctrl+2` | Show the editor and note list. |
 | `Cmd+3` / `Ctrl+3` | Show all panels. |
 | `Cmd+Shift+T` / `Ctrl+Shift+T` | Toggle table of contents. |
-| `Cmd+Shift+I` / `Ctrl+Shift+I` | Toggle Properties panel. |
+| `Option+Cmd+I` / `Ctrl+Shift+I` | Toggle Properties panel. |
 | `Cmd+Shift+L` / `Ctrl+Shift+L` | Toggle AI panel. |
 | `Cmd+=` / `Ctrl+=` | Zoom in. |
 | `Cmd+-` / `Ctrl+-` | Zoom out. |
