@@ -11,35 +11,29 @@ import { useVaultNotices } from '../useVaultNotices'
 import { useVaultSyncLedger } from '../useVaultSyncLedger'
 import type { VaultConflictReview } from '../vaultConflictOperations'
 import { createWorkspaceSyncEditors } from '../workspaceSyncEditors'
+import { linkedFolderSyncBlocked } from '../workspaceSyncReadiness'
 import { gitFileWriteFailurePath } from './expoGitFileSystem'
 import { githubFailure } from './githubFailure'
 import type { GitAuthor } from './gitVault'
 import { managedGitConnection } from './managedGitStorage'
-import { createMobileGitCommitTask } from './mobileGitCheckpoint'
-import { createMobileVaultConflictActions } from './mobileVaultConflictActions'
-import { createMobileVaultSyncTask } from './mobileVaultSyncTask'
 import type { ManagedGitVault } from './managedGitVaults'
 import type { ManagedLocalVault } from './managedLocalVaults'
+import { createMobileGitCommitTask } from './mobileGitCheckpoint'
 import { createMobileVaultCatalogActions, type VaultTask } from './mobileVaultCatalogActions'
+import { createMobileVaultConflictActions } from './mobileVaultConflictActions'
+import { createMobileVaultSyncTask } from './mobileVaultSyncTask'
 import { runSavedVaultOperation } from './savedVaultOperation'
 import { useGitCloneProgress } from './useGitCloneProgress'
 import { useGitHubAccount } from './useGitHubAccount'
 import { useGitSyncProgress } from './useGitSyncProgress'
 import { type ActiveVault, useManagedVaultCatalog } from './useManagedVaultCatalog'
 import { useMobileAutoGit } from './useMobileAutoGit'
-import { usePreparedVaultRefresh } from './usePreparedVaultRefresh'
 import { useMobileVaultSelection } from './useMobileVaultSelection'
+import { usePreparedVaultRefresh } from './usePreparedVaultRefresh'
 
 export type { VaultSyncState } from '../syncLedgerModel'
 
-type VaultError =
-  | ReturnType<typeof githubFailure>
-  | ReturnType<typeof folderOpenMessage>
-  | 'mobile.vaults.saveFailed'
-  | 'mobile.vaults.folderUnavailable'
-  | 'mobile.vaults.folderConflict'
-  | { kind: 'checkoutWrite'; path: string }
-  | null
+type VaultError = ReturnType<typeof githubFailure> | ReturnType<typeof folderOpenMessage> | 'mobile.vaults.saveFailed' | 'mobile.vaults.folderUnavailable' | 'mobile.vaults.folderConflict' | { kind: 'checkoutWrite'; path: string } | null
 
 export function useMobileVaults() {
   const state = useMobileVaultState()
@@ -50,23 +44,53 @@ export function useMobileVaults() {
 function useMobileVaultState() {
   const catalogState = useMobileVaultCatalogState()
   const { catalog, account, cloneProgress, syncProgress, preferences, analytics, editors, active, revision, setRevision, workspaceRefresh } = catalogState
-  const [opened, setOpened] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [conflictReview, setConflictReview] = useState<VaultConflictReview | null>(null)
-  const [conflictFailure, setConflictFailure] = useState<'stale' | 'local' | null>(null)
+  const interactionState = useMobileVaultInteractionState(account, editors)
   const syncHistory = useVaultSyncLedger(activeVaultId(active))
   const notices = useVaultNotices(activeVaultId(active))
   const {
     record: { phase, status, lastCommitId },
     setStatus,
     setPhase,
-    setLastCommitId,
+    setLastCommitId
   } = syncHistory
-  const [error, setError] = useState<VaultError>(null)
-  const [operationLock] = useState(createVaultOperationLock)
   const dirtyVersion = useVaultDirtyVersion(editors, syncHistory)
   const restorePending = catalog.pending || !syncHistory.ready
   const linked = !active.git && isWorkspaceLinked(active.selection?.vaultRootUri)
+  return {
+    catalog,
+    account,
+    cloneProgress,
+    syncProgress,
+    analytics,
+    editors,
+    active,
+    revision,
+    setRevision,
+    workspaceRefresh,
+    ...interactionState,
+    syncHistory,
+    notices,
+    phase,
+    status,
+    lastCommitId,
+    setPhase,
+    setStatus,
+    setLastCommitId,
+    dirtyVersion,
+    restorePending,
+    linked,
+    refreshFailed: workspaceRefresh.failed,
+    preferences
+  }
+}
+
+function useMobileVaultInteractionState(account: ReturnType<typeof useGitHubAccount>, editors: ReturnType<typeof createWorkspaceSyncEditors>) {
+  const [opened, setOpened] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [conflictReview, setConflictReview] = useState<VaultConflictReview | null>(null)
+  const [conflictFailure, setConflictFailure] = useState<'stale' | 'local' | null>(null)
+  const [error, setError] = useState<VaultError>(null)
+  const [operationLock] = useState(createVaultOperationLock)
   const open = useCallback(async () => {
     editors.setBlocked(true)
     setOpened(true)
@@ -78,12 +102,7 @@ function useMobileVaultState() {
     editors.setBlocked(false)
     setOpened(false)
   }
-  return {
-    catalog, account, cloneProgress, syncProgress, analytics, editors, active, revision, setRevision, workspaceRefresh,
-    opened, setOpened, busy, setBusy, conflictReview, setConflictReview, conflictFailure, setConflictFailure, syncHistory, notices,
-    phase, status, lastCommitId, setPhase, setStatus, setLastCommitId, error, setError, operationLock,
-    dirtyVersion, restorePending, linked, open, close, refreshFailed: workspaceRefresh.failed, preferences,
-  }
+  return { opened, setOpened, busy, setBusy, conflictReview, setConflictReview, conflictFailure, setConflictFailure, error, setError, operationLock, open, close }
 }
 
 function useMobileVaultCatalogState() {
@@ -103,9 +122,9 @@ function useMobileVaultCatalogState() {
 
 function useMobileVaultRefresh(setOverride: (value: ActiveVault) => void) {
   const [revision, setRevision] = useState(0)
-  const workspaceRefresh = usePreparedVaultRefresh((next) => {
+  const workspaceRefresh = usePreparedVaultRefresh(next => {
     setOverride(next)
-    setRevision((value) => value + 1)
+    setRevision(value => value + 1)
   })
   return { revision, setRevision, workspaceRefresh }
 }
@@ -114,9 +133,7 @@ type MobileVaultState = ReturnType<typeof useMobileVaultState>
 
 function useMobileVaultActions(state: MobileVaultState) {
   const perform = useVaultPerformer(state)
-  const syncFolder = (root: string) => syncLinkedFolder({
-    notices: state.notices, setError: state.setError, setStatus: state.setStatus, syncHistory: state.syncHistory,
-  }, root)
+  const syncFolder = (root: string) => syncLinkedFolder({ notices: state.notices, setError: state.setError, setStatus: state.setStatus, syncHistory: state.syncHistory }, root)
   const syncTask = createMobileVaultSyncTask({
     active: state.active,
     account: state.account,
@@ -132,7 +149,7 @@ function useMobileVaultActions(state: MobileVaultState) {
     syncFolder,
     syncHistory: state.syncHistory,
     syncProgress: state.syncProgress,
-    workspaceRefresh: state.workspaceRefresh,
+    workspaceRefresh: state.workspaceRefresh
   })
   const conflictActions = createMobileVaultConflictActions({
     active: state.active,
@@ -148,7 +165,7 @@ function useMobileVaultActions(state: MobileVaultState) {
     setLastCommitId: state.setLastCommitId,
     setStatus: state.setStatus,
     syncTask,
-    syncHistory: state.syncHistory,
+    syncHistory: state.syncHistory
   })
   useVaultBackgroundSync({
     active: state.active,
@@ -158,50 +175,34 @@ function useMobileVaultActions(state: MobileVaultState) {
     opened: state.opened,
     restorePending: state.restorePending || state.workspaceRefresh.failed,
     status: state.status,
-    syncGit: (signal) => perform(() => syncTask(true, signal), false, 'autoSync', signal),
-    syncFolder: (signal) => perform(() => syncTask(false, signal), false, undefined, signal),
+    syncGit: signal => perform(() => syncTask(true, signal), false, 'autoSync', signal),
+    syncFolder: signal => perform(() => syncTask(false, signal), false, undefined, signal)
   })
-  const catalogActions = (present = true) => createMobileVaultCatalogActions({
-    active: state.active,
-    catalog: state.catalog,
-    perform: (task) => perform(task, present),
-    capture: state.analytics.capture,
-    currentSession: state.account.currentSession,
-    runClone: state.cloneProgress.run,
-    startClone: () => state.setPhase('clone'),
-  })
+  const catalogActions = (present = true) =>
+    createMobileVaultCatalogActions({ active: state.active, catalog: state.catalog, perform: task => perform(task, present), capture: state.analytics.capture, currentSession: state.account.currentSession, runClone: state.cloneProgress.run, startClone: () => state.setPhase('clone') })
   return {
     openFolder: () => catalogActions().openFolder(),
     select: (vault: ManagedGitVault, present = true) => catalogActions(present).select(vault),
     selectLocal: (vault: ManagedLocalVault, present = true) => catalogActions(present).selectLocal(vault),
     forget: (id: string) => catalogActions().forget(id),
     clone: (url: string) => catalogActions().clone(url),
-    sync: async () => { await perform(() => syncTask(state.preferences.settings.autoGit), false, 'sync') },
-    commit: (message: string, push = false) => commitVaultChanges({
-      active: state.active, analytics: state.analytics, perform, session: state.account.session,
-      setLastCommitId: state.setLastCommitId, setPhase: state.setPhase, setStatus: state.setStatus,
-      syncHistory: state.syncHistory, syncTask,
-    }, message, push),
+    sync: async () => {
+      await perform(() => syncTask(state.preferences.settings.autoGit), false, 'sync')
+    },
+    commit: (message: string, push = false) => commitVaultChanges({ active: state.active, analytics: state.analytics, perform, session: state.account.session, setLastCommitId: state.setLastCommitId, setPhase: state.setPhase, setStatus: state.setStatus, syncHistory: state.syncHistory, syncTask }, message, push),
     retryWorkspace: () => perform(async () => state.active, false),
     reviewConflicts: conflictActions.reviewConflicts,
     resolveConflicts: conflictActions.resolveConflicts,
-    cancelConflictReview: conflictActions.cancelConflictReview,
+    cancelConflictReview: conflictActions.cancelConflictReview
   }
 }
 
 function useVaultPerformer(state: MobileVaultState): PerformVaultTask {
-  const {
-    active, analytics, editors, linked, notices, restorePending, operationLock, setBusy, setError,
-    setOpened, setPhase, setStatus, syncHistory, workspaceRefresh,
-  } = state
-  return useCallback((task: VaultTask, present = true, operation?: VaultOperation, signal?: AbortSignal) =>
-    performVaultOperation({
-      active, analytics, editors, linked, notices, restorePending, operationLock, setBusy, setError,
-      setOpened, setPhase, setStatus, syncHistory, workspaceRefresh,
-    }, { task, present, operation, signal }), [
-    active, analytics, editors, linked, notices, restorePending, operationLock, setBusy, setError,
-    setOpened, setPhase, setStatus, syncHistory, workspaceRefresh,
-  ])
+  const { active, analytics, editors, linked, notices, restorePending, operationLock, setBusy, setError, setOpened, setPhase, setStatus, syncHistory, workspaceRefresh } = state
+  return useCallback(
+    (task: VaultTask, present = true, operation?: VaultOperation, signal?: AbortSignal) => performVaultOperation({ active, analytics, editors, linked, notices, restorePending, operationLock, setBusy, setError, setOpened, setPhase, setStatus, syncHistory, workspaceRefresh }, { task, present, operation, signal }),
+    [active, analytics, editors, linked, notices, restorePending, operationLock, setBusy, setError, setOpened, setPhase, setStatus, syncHistory, workspaceRefresh]
+  )
 }
 
 type BackgroundSyncOptions = {
@@ -229,7 +230,9 @@ function createVaultOperationLock() {
       locked = true
       return true
     },
-    release: () => { locked = false },
+    release: () => {
+      locked = false
+    }
   }
 }
 
@@ -268,13 +271,7 @@ function handleVaultFolderFailure(context: VaultOperationContext, failure: Folde
   return 'failed' as const
 }
 
-function handleVaultOperationFailure(context: VaultOperationContext, { failure, saved, present, signal, operation }: {
-  failure: unknown
-  saved: boolean
-  present: boolean
-  signal?: AbortSignal
-  operation?: VaultOperation
-}) {
+function handleVaultOperationFailure(context: VaultOperationContext, { failure, saved, present, signal, operation }: { failure: unknown; saved: boolean; present: boolean; signal?: AbortSignal; operation?: VaultOperation }) {
   const interruption = operationInterruption(failure, signal)
   if (interruption) {
     context.setStatus('pending')
@@ -301,12 +298,7 @@ function finishVaultOperation(context: VaultOperationContext, networkSync: boole
   if (networkSync || !present) context.editors.setBlocked(false)
 }
 
-async function performVaultOperation(context: VaultOperationContext, { task, present = true, operation, signal }: {
-  task: VaultTask
-  present?: boolean
-  operation?: VaultOperation
-  signal?: AbortSignal
-}) {
+async function performVaultOperation(context: VaultOperationContext, { task, present = true, operation, signal }: { task: VaultTask; present?: boolean; operation?: VaultOperation; signal?: AbortSignal }) {
   if (context.restorePending || !context.operationLock.acquire()) return
   const networkSync = Boolean(context.active.git && (operation === 'sync' || operation === 'autoSync'))
   beginVaultOperation(context, present, networkSync, operation)
@@ -321,12 +313,7 @@ async function performVaultOperation(context: VaultOperationContext, { task, pre
   }
 }
 
-async function executeVaultTask(context: VaultOperationContext, { task, networkSync, signal, progress }: {
-  task: VaultTask
-  networkSync: boolean
-  signal?: AbortSignal
-  progress: { saved: boolean }
-}) {
+async function executeVaultTask(context: VaultOperationContext, { task, networkSync, signal, progress }: { task: VaultTask; networkSync: boolean; signal?: AbortSignal; progress: { saved: boolean } }) {
   if (networkSync) {
     progress.saved = true
     await task()
@@ -339,9 +326,11 @@ async function executeVaultTask(context: VaultOperationContext, { task, networkS
     deferWhileFocused: () => automaticSyncInForeground(signal),
     run: async () => {
       progress.saved = true
-      return resolveVaultTask(task, context.active, (result) => { next = result })
+      return resolveVaultTask(task, context.active, result => {
+        next = result
+      })
     },
-    refresh: (selectedNoteId) => context.workspaceRefresh.refresh(next, context.active, selectedNoteId),
+    refresh: selectedNoteId => context.workspaceRefresh.refresh(next, context.active, selectedNoteId)
   })
 }
 
@@ -356,7 +345,7 @@ async function syncLinkedFolder(context: Pick<VaultOperationContext, 'notices' |
   context.setError(result.conflict ? 'mobile.vaults.folderConflict' : null)
   if (result.conflict) context.notices.show('conflict')
   else context.notices.recovered()
-  return result.changed ? null : 'unchanged' as const
+  return result.changed ? null : ('unchanged' as const)
 }
 
 type CommitVaultContext = {
@@ -382,7 +371,7 @@ async function commitVaultChanges(context: CommitVaultContext, message: string, 
     pendingCheckpoint: context.syncHistory.pendingCheckpoint,
     setLastCommitId: context.setLastCommitId,
     setPhase: context.setPhase,
-    setStatus: context.setStatus,
+    setStatus: context.setStatus
   })
   await context.perform(checkpoint.task, true, 'commit')
   if (checkpoint.wasCommitted() && push) await context.perform(() => context.syncTask(false), true, 'sync')
@@ -393,7 +382,7 @@ function useVaultDirtyVersion(editors: ReturnType<typeof createWorkspaceSyncEdit
   const { markDirty } = history
   useEffect(
     () =>
-      editors.subscribeDirty((paths) => {
+      editors.subscribeDirty(paths => {
         version.current += 1
         // Editing does not resolve a conflict or authorize another automatic sync.
         markDirty(paths)
@@ -407,19 +396,8 @@ function useVaultBackgroundSync(options: BackgroundSyncOptions) {
   const preferences = useMobileSettings()
   const blocked = backgroundSyncBlocked(options, preferences.opened)
   const rootUri = options.active.selection?.vaultRootUri
-  useMobileAutoGit({
-    blocked,
-    editors: options.editors,
-    rootUri,
-    sync: options.syncGit,
-    enabled: preferences.ready && preferences.settings.autoGit && Boolean(options.active.git),
-  })
-  useLinkedFolderSync({
-    root: options.linked ? rootUri : undefined,
-    blocked: blocked || options.status === 'failed',
-    editors: options.editors,
-    sync: options.syncFolder,
-  })
+  useMobileAutoGit({ blocked, editors: options.editors, rootUri, sync: options.syncGit, enabled: preferences.ready && preferences.settings.autoGit && Boolean(options.active.git) })
+  useLinkedFolderSync({ root: options.linked ? rootUri : undefined, blocked: linkedFolderSyncBlocked(blocked, options.status), editors: options.editors, sync: options.syncFolder })
 }
 
 function backgroundSyncBlocked(options: BackgroundSyncOptions, settingsOpened: boolean) {
@@ -463,10 +441,5 @@ function vaultFailure(saved: boolean, failure: unknown): { error: VaultError; st
 }
 
 function mobileGitAuthor(session: { login: string; userId: number } | null): GitAuthor {
-  return session
-    ? {
-        name: session.login,
-        email: `${session.userId}+${session.login}@users.noreply.github.com`,
-      }
-    : { name: 'Tolaria mobile', email: 'mobile@tolaria.app' }
+  return session ? { name: session.login, email: `${session.userId}+${session.login}@users.noreply.github.com` } : { name: 'Tolaria mobile', email: 'mobile@tolaria.app' }
 }
