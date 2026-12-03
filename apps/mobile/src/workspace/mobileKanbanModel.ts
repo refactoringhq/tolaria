@@ -22,6 +22,18 @@ export function mobileKanbanColumnWidth(
 	return tablet ? Math.max(168, (boardWidth - spacing * 3) / 2) : boardWidth;
 }
 
+export function mobileKanbanColumnIndex(
+	contentOffsetX: number,
+	columnWidth: number,
+	columnCount: number,
+) {
+	if (columnWidth <= 0 || columnCount <= 0) return 0;
+	return Math.max(
+		0,
+		Math.min(columnCount - 1, Math.round(contentOffsetX / columnWidth)),
+	);
+}
+
 export function mobileKanbanPresentation(
 	value: unknown,
 ): MobileKanbanPresentation | null {

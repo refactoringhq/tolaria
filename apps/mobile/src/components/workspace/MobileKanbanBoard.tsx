@@ -5,6 +5,7 @@ import type { MobileLayoutProbe } from "../../qa/mobileLayoutProbe";
 import { useMobileStyles, useMobileTheme } from "../../ui/theme/useMobileTheme";
 import {
 	type MobileKanbanPresentation,
+	mobileKanbanColumnIndex,
 	mobileKanbanColumns,
 	mobileKanbanColumnWidth,
 } from "../../workspace/mobileKanbanModel";
@@ -62,14 +63,25 @@ export function MobileKanbanBoard(props: MobileKanbanBoardProps) {
 				decelerationRate="fast"
 				pagingEnabled={!tablet}
 				showsHorizontalScrollIndicator={false}
+				scrollEventThrottle={16}
 				snapToInterval={tablet ? undefined : boardWidth}
-				onMomentumScrollEnd={({ nativeEvent }) =>
-					updateActiveColumn(
+				onScroll={({ nativeEvent }) =>
+					updateActiveColumn({
 						tablet,
 						boardWidth,
-						nativeEvent.contentOffset.x,
+						columnCount: columns.length,
+						contentOffsetX: nativeEvent.contentOffset.x,
 						setActiveColumn,
-					)
+					})
+				}
+				onMomentumScrollEnd={({ nativeEvent }) =>
+					updateActiveColumn({
+						tablet,
+						boardWidth,
+						columnCount: columns.length,
+						contentOffsetX: nativeEvent.contentOffset.x,
+						setActiveColumn,
+					})
 				}
 			>
 				{columns.map((column, index) => (
@@ -96,14 +108,23 @@ export function MobileKanbanBoard(props: MobileKanbanBoardProps) {
 	);
 }
 
-function updateActiveColumn(
-	tablet: boolean,
-	boardWidth: number,
-	contentOffsetX: number,
-	setActiveColumn: (column: number) => void,
-) {
+function updateActiveColumn({
+	tablet,
+	boardWidth,
+	columnCount,
+	contentOffsetX,
+	setActiveColumn,
+}: {
+	tablet: boolean;
+	boardWidth: number;
+	columnCount: number;
+	contentOffsetX: number;
+	setActiveColumn: (column: number) => void;
+}) {
 	if (!tablet && boardWidth > 0)
-		setActiveColumn(Math.round(contentOffsetX / boardWidth));
+		setActiveColumn(
+			mobileKanbanColumnIndex(contentOffsetX, boardWidth, columnCount),
+		);
 }
 
 function MobileKanbanColumn(props: {

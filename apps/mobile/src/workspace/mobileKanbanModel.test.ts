@@ -6,6 +6,7 @@ import {
 	rememberMobileCollectionLayouts,
 } from "./mobileKanbanLayouts";
 import {
+	mobileKanbanColumnIndex,
 	mobileKanbanColumns,
 	mobileKanbanColumnWidth,
 	mobileKanbanPresentation,
@@ -90,6 +91,15 @@ describe("mobile Kanban model", () => {
 	it("sizes phone pages and two-column tablet tracks without snap gaps or overflow", () => {
 		expect(mobileKanbanColumnWidth(390, 8, false)).toBe(390);
 		expect(mobileKanbanColumnWidth(834, 8, true)).toBe(405);
+	});
+
+	it("keeps the phone column indicator in sync with scroll position", () => {
+		expect(mobileKanbanColumnIndex(0, 390, 4)).toBe(0);
+		expect(mobileKanbanColumnIndex(390, 390, 4)).toBe(1);
+		expect(mobileKanbanColumnIndex(1170, 390, 4)).toBe(3);
+		expect(mobileKanbanColumnIndex(1560, 390, 4)).toBe(3);
+		expect(mobileKanbanColumnIndex(-390, 390, 4)).toBe(0);
+		expect(mobileKanbanColumnIndex(0, 0, 4)).toBe(0);
 	});
 
 	it("rejects unsupported or malformed presentations without changing list behavior", () => {
