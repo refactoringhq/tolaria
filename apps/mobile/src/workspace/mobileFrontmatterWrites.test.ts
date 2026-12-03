@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest'
+import { canonicalFrontmatterKey } from '../../../../src/utils/systemMetadata'
 import { workspaceScenarioForId } from '../fixtures/workspaceFixtures'
 import { frontmatterProperties, parseLocalVaultDocument } from './localVaultFrontmatter'
-import { writeMobileFrontmatterContentValue } from './mobileFrontmatterWrites'
+import { writeMobileFrontmatterContentValue, writeMobileFrontmatterValue } from './mobileFrontmatterWrites'
 import { applyMobileWorkspaceEditWithWrites } from './mobileWorkspaceEditing'
 import type { MobileNote, MobileWorkspaceSnapshot } from './mobileWorkspaceModel'
 
 describe('mobile frontmatter writes', () => {
+  it('keeps mobile-only favorite aliases out of desktop canonicalization', () => {
+    expect(canonicalFrontmatterKey('favorite')).toBe('favorite')
+    const content = writeMobileFrontmatterContentValue('---\ntype: Note\n---\n', 'favorite', true)
+
+    expect(content).toContain('_favorite: true')
+  })
+
   it('canonicalizes desktop system metadata aliases during note edits', () => {
     const snapshot = snapshotWithLegacyMetadataNote()
     const typed = applyMobileWorkspaceEditWithWrites(snapshot, {
@@ -67,26 +75,54 @@ describe('mobile frontmatter writes', () => {
     })
   })
 
-  it('canonicalizes status aliases during direct writes', () => {
-    const content = writeMobileFrontmatterContentValue(
-      '---\nStatus: Draft\n---\n# Note\n',
-      'status',
-      'Active',
+  it('preserves an unknown write key while removing its normalized duplicate', () => {
+    const frontmatter = writeMobileFrontmatterValue(
+      { custom_field: 'old' },
+      ' Custom  Field ',
+      'new',
     )
 
-    expect(content).toContain('\nstatus: Active')
-    expect(content).not.toContain('\nStatus:')
+    expect(frontmatter).toEqual({
+      ' Custom  Field ': 'new',
+    })
   })
 
-  it('canonicalizes tag aliases during direct writes', () => {
+  it('keeps an existing old-cased Status key when only its value changes (TOL-466)', () => {
     const content = writeMobileFrontmatterContentValue(
-      '---\nTags:\n  - Old\n---\n# Note\n',
-      'Tags',
-      ['Design', 'AI'],
+      '---\ntype: Project\nStatus: Draft\nBelongs to: "[[Q1]]"\n---\n# Note\n',
+      'status',
+      'active',
     )
 
-    expect(content).toContain('\ntags:\n  - Design\n  - AI')
-    expect(content).not.toContain('\nTags:')
+    expect(content).toBe('---\ntype: Project\nStatus: active\nBelongs to: "[[Q1]]"\n---\n# Note\n')
+  })
+
+  it('writes a lowercase status key when the note has none (TOL-466)', () => {
+    const content = writeMobileFrontmatterContentValue('---\ntype: Note\n---\n# Note\n', 'Status', 'done')
+
+    expect(content).toContain('\nstatus: done')
+    expect(content).not.toContain('Status:')
+  })
+
+  it('keeps an existing Tags key and lowercase tag values (TOL-466)', () => {
+    const content = writeMobileFrontmatterContentValue(
+      '---\nTags:\n  - old\n---\n# Note\n',
+      'tags',
+      ['design', 'ai'],
+    )
+
+    expect(content).toContain('\nTags:\n  - design\n  - ai')
+    expect(content).not.toContain('\ntags:')
+  })
+
+  it('leaves a single status key when the note has duplicate status aliases', () => {
+    const content = writeMobileFrontmatterContentValue(
+      '---\nStatus: Draft\nstatus: draft\n---\n# Note\n',
+      'status',
+      'done',
+    )
+
+    expect(content.match(/^status: done$/gimu)).toHaveLength(1)
   })
 
   it('canonicalizes title aliases during direct writes', () => {

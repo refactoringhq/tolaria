@@ -92,7 +92,7 @@ The `vaultPath()` function validates all client-supplied paths with strict rules
 - Sent via `Authorization: Bearer <token>` header
 - Never logged or exposed in errors
 
-**Agent tokens (protocol 1.11, ADR 0304):** `apps/server/src/agentTokens.ts`, `agentTokenFile.ts`, `agentTokenAdmin.ts`
+**Agent tokens (protocol 1.12, ADR 0320):** `apps/server/src/agentTokens.ts`, `agentTokenFile.ts`, `agentTokenAdmin.ts`
 - `tat1.<id>.<secret>`: 64-bit public id, 256-bit secret. The token file (`TOLARIA_SERVER_TOKENS_FILE`, default `<data dir>/tokens.json`, mode `0600`, local disk only, refused inside the vault clone) keeps only SHA-256 of the secret, compared with `timingSafeEqual`
 - Grants are `viewer` or `editor`, on the vault or on single notes; never `owner`
 - **What a leaked token gives:** exactly its grants, until it expires or is revoked: reading what its scope covers (REST, MCP, change feed, websocket) and, for `editor`, committing changes there, which are pushed to the vault's git remote and name the token as co-author. It cannot reach other notes, revoke anything, or learn the owner token. Its requests count against its own rate-limit bucket

@@ -209,6 +209,7 @@ function expectApiModelStreamingRequest(runtime: RuntimeFixture['runtime']): voi
     vaultPath: '/vault',
     vaultPaths: ['/vault', '/team-vault'],
     callbacks: { stream: 'callbacks' },
+    signal: expect.any(AbortSignal),
   })
 }
 

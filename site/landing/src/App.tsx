@@ -12,6 +12,7 @@ import { HeroBg, heroBgFromUrl } from "@/components/landing/HeroBg"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { AiDemo, EditorDemo, GitDemo, RelationsDemo, ThemeDemo } from "@/components/landing/Demos"
 import { DOCS, DOWNLOADS, LINKS, TESTFLIGHT_URL, NEWSLETTER_SUBSCRIBERS, QUOTES, RELEASE, SPONSORS, STARS } from "./content"
+import { alsoOnPlatforms, detectDesktopPlatform, formatPlatformList, type DesktopPlatform } from "./hero-platform"
 import { startMotion } from "./motion"
 
 // Tolaria landing page on the Refactoring brand. Polish rules adapted from elayadesign/ai-design-skills (MIT).
@@ -71,17 +72,10 @@ function TopBar() {
   )
 }
 
-function platform() {
-  const ua = navigator.userAgent
-  if (/Windows/i.test(ua)) return "Windows"
-  if (/iPhone|iPad|Android/i.test(ua)) return null
-  if (/Linux/i.test(ua)) return "Linux"
-  return "macOS"
-}
-
 function Hero() {
-  const [os, setOs] = useState<string | null>("macOS")
-  useEffect(() => setOs(platform()), [])
+  const [os, setOs] = useState<DesktopPlatform | null>("macOS")
+  useEffect(() => setOs(detectDesktopPlatform(navigator.userAgent)), [])
+  const otherPlatforms = alsoOnPlatforms(os)
   const OsIcon = os === "Windows" ? WindowsLogoIcon : os === "Linux" ? LinuxLogoIcon : AppleLogoIcon
   const [bg] = useState(heroBgFromUrl)
   return (
@@ -91,7 +85,7 @@ function Hero() {
         <div className="min-w-0">
           <a href={LINKS.releaseNotes} {...ext} className={`rise group inline-flex items-center gap-2 rounded-full bg-primary-foreground/15 py-1 pr-3 pl-1 text-sm font-medium backdrop-blur-md transition-[transform,background-color] duration-300 ease-out-weighted hover:bg-primary-foreground/25 ${focusRing}`} style={{ ["--i" as string]: 0 }}>
             <span className="rounded-full bg-primary-foreground px-2 text-xs font-semibold text-app-ink">New</span>
-            <span className="sm:hidden">Hybrid look and Skills</span><span className="hidden sm:inline">Hybrid look and Skills in the AI panel</span>
+            <span className="sm:hidden">Calendar and a new look</span><span className="hidden sm:inline">Calendar view and a redesigned workspace</span>
             <ArrowRightIcon weight="bold" className="size-4 transition-transform duration-500 ease-out-weighted group-hover:translate-x-0.5" />
           </a>
           <h1 className="mt-5 font-display text-4xl text-balance sm:text-5xl lg:text-6xl">
@@ -114,7 +108,7 @@ function Hero() {
             </a>
           </div>
           <p className="rise mt-4 text-sm text-primary-foreground/80" style={{ ["--i" as string]: 4 }}>
-            Also on <a href="#download" className="font-semibold underline underline-offset-4">Windows and Linux</a> (early support). Open source, no account.
+            Also on <a href="#download" className="font-semibold underline underline-offset-4">{formatPlatformList(otherPlatforms)}</a>. Open source, no account.
           </p>
         </div>
     </header>
@@ -160,7 +154,7 @@ const FEATURES = [
   { k: "Relationships", title: "Relationships as first-class citizens", body: "Connect notes with properties like Belongs to and Has notes. Types are lenses for finding notes, not schemas: no required fields, no validation.", demo: RelationsDemo },
   { k: "Version control", title: "A Git client, built in", body: "Commit, push, and browse history from within the app, with version history for every single note. Sync across devices with the tool you already trust for code.", demo: GitDemo },
   { k: "AI", title: "Local agents and direct models", body: "Run coding agents such as Claude Code, Codex, GitHub Copilot, OpenCode, and Pi on your vault, with Vault Safe or Power User permissions, or chat with local and API models over your notes. Claude Code can now use your Skills.", demo: AiDemo },
-  { k: "Appearance", title: "Make it yours", body: `Light, dark, or the new Hybrid look from ${RELEASE.tag}: a dark sidebar with light note content. Pick it in Settings, Appearance, along with language, note width, and layout.`, demo: ThemeDemo, href: LINKS.releaseNotes },
+  { k: "Appearance", title: "Make it yours", body: `Light, dark, or the Hybrid look: a dark sidebar with light note content. Pick it in Settings, Appearance, along with language, note width, and layout.`, demo: ThemeDemo, href: "https://github.com/refactoringhq/tolaria/releases/tag/v2026-10-26" },
 ]
 
 // Bento: Editor + Relationships pair up, Git is the wide card (demo beside the copy, mirrored), then AI + Appearance.

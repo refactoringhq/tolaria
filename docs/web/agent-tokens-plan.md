@@ -1,6 +1,6 @@
 # Plan: long-lived scoped tokens for the Tolaria remote
 
-Follows `docs/web/mcp-endpoint-plan.md` (ADR 0303). Same feature request: [Headless Tolaria mode for always-on MCP access](https://tolaria.canny.io/feature-requests/p/headless-tolaria-mode-for-always-on-mcp-access).
+Follows `docs/web/mcp-endpoint-plan.md` (ADR 0319). Same feature request: [Headless Tolaria mode for always-on MCP access](https://tolaria.canny.io/feature-requests/p/headless-tolaria-mode-for-always-on-mcp-access).
 
 ## Problem
 
@@ -91,7 +91,7 @@ pnpm run server:token revoke phone
 ### Things to get right
 
 - Secrets and hashes never reach logs, error messages or `list` output.
-- A token with single-note grants: MCP `create_note` is refused (it needs vault-wide `editor`, per ADR 0303), and search and `get_vault_context` show only what the grants cover. Confirm `get_vault_context` does not leak note counts, folder names or `AGENTS.md` outside the grants; fix it if it does.
+- A token with single-note grants: MCP `create_note` is refused (it needs vault-wide `editor`, per ADR 0319), and search and `get_vault_context` show only what the grants cover. Confirm `get_vault_context` does not leak note counts, folder names or `AGENTS.md` outside the grants; fix it if it does.
 - The server refuses to start if `TOLARIA_SERVER_TOKENS_FILE` resolves inside the vault directory.
 
 ## Tests (TDD, red then green)

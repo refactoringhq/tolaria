@@ -10,9 +10,9 @@ import { useDragRegion } from '../../hooks/useDragRegion'
 import { type AppLocale, translate } from '../../lib/i18n'
 import type { SidebarSelection, VaultEntry, ViewDefinition, ViewFile } from '../../types'
 import { MACOS_TRAFFIC_LIGHT_SAFE_PADDING } from '../../utils/platform'
+import { isSelectionActive } from '../../utils/sidebarSelection'
 import { viewIdentityKey, viewSelectionForView } from '../../utils/viewIdentity'
 import { getContextMenuPositionStyle } from '../contextMenuPosition'
-import { isSelectionActive } from '../SidebarParts'
 import { TypeCustomizePopover } from '../TypeCustomizePopover'
 import { SidebarGroupHeader } from './SidebarGroupHeader'
 import { SidebarViewItem } from './SidebarViewItem'
@@ -22,6 +22,77 @@ import { SIDEBAR_SECTION_CONTENT_PADDING_BOTTOM } from './sidebarStyles'
 export { FavoritesSection } from './FavoritesSection'
 export { SidebarTopNav } from './SidebarTopNav'
 export { type SidebarSectionProps, TypesSection } from './SidebarTypesSection'
+
+interface ViewsSectionProps {
+  views: ViewFile[]
+  selection: SidebarSelection
+  onSelect: (selection: SidebarSelection) => void
+  collapsed: boolean
+  onToggle: () => void
+  onCreateView?: () => void
+  onEditView?: (filename: string, rootPath?: string) => void
+  onDeleteView?: (filename: string, rootPath?: string) => void
+  onUpdateViewDefinition?: (filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => void
+  onPinView?: (filename: string, rootPath?: string) => void
+  onReorderViews?: (orderedFilenames: string[]) => void
+  sensors: ReturnType<typeof useSensors>
+  entries: VaultEntry[]
+  locale?: AppLocale
+}
+
+interface CreateViewButtonProps {
+  onCreateView: () => void
+  locale: AppLocale
+}
+
+interface SortableViewItemProps {
+  view: ViewFile
+  selection: SidebarSelection
+  onSelect: (selection: SidebarSelection) => void
+  onEditView?: (filename: string, rootPath?: string) => void
+  onDeleteView?: (filename: string, rootPath?: string) => void
+  onUpdateViewDefinition?: (filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => void
+  onPinView?: (filename: string, rootPath?: string) => void
+  entries: VaultEntry[]
+  locale?: AppLocale
+}
+
+interface SidebarTitleBarActionProps {
+  children: ReactNode
+  disabled?: boolean
+  label: string
+  onClick?: () => void
+  shortcut?: string
+}
+
+interface SidebarTitleBarProps {
+  locale?: AppLocale
+  onCollapse?: () => void
+  onGoBack?: () => void
+  onGoForward?: () => void
+  canGoBack?: boolean
+  canGoForward?: boolean
+}
+
+interface ContextMenuOverlayProps {
+  pos: { x: number; y: number } | null
+  type: string | null
+  innerRef: Ref<HTMLDivElement>
+  onOpenCustomize: (type: string) => void
+  onStartRename: (type: string) => void
+  onDelete: (type: string) => void
+  locale?: AppLocale
+}
+
+interface CustomizeOverlayProps {
+  target: string | null
+  typeEntryMap: Record<string, VaultEntry>
+  innerRef: Ref<HTMLDivElement>
+  onCustomize: (prop: 'icon' | 'color', value: string) => void
+  onChangeTemplate: (template: string) => void
+  onClose: () => void
+  locale?: AppLocale
+}
 
 const SIDEBAR_TITLE_BAR_ACTION_CLASSNAME =
   '!h-auto !w-auto !min-w-0 !rounded-none !p-0 text-muted-foreground hover:!bg-transparent hover:text-foreground [&_svg]:!size-4'
@@ -35,21 +106,7 @@ const SIDEBAR_TYPE_CONTEXT_MENU_SURFACE_CLASSNAME =
 const SIDEBAR_TYPE_CONTEXT_MENU_BUTTON_CLASSNAME =
   'h-auto w-auto max-w-full justify-start gap-2 rounded-sm px-2 py-1.5 text-left text-sm font-normal'
 
-export function ViewsSection(options: {
-  views: ViewFile[]
-  selection: SidebarSelection
-  onSelect: (selection: SidebarSelection) => void
-  collapsed: boolean
-  onToggle: () => void
-  onCreateView?: () => void
-  onEditView?: (filename: string, rootPath?: string) => void
-  onDeleteView?: (filename: string, rootPath?: string) => void
-  onUpdateViewDefinition?: (filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => void
-  onReorderViews?: (orderedFilenames: string[]) => void
-  sensors: ReturnType<typeof useSensors>
-  entries: VaultEntry[]
-  locale?: AppLocale
-}) {
+export function ViewsSection(options: ViewsSectionProps) {
   const {
     views,
     selection,
@@ -61,6 +118,7 @@ export function ViewsSection(options: {
     onDeleteView,
     onUpdateViewDefinition,
     onReorderViews,
+    onPinView,
     sensors,
     entries,
     locale = 'en',
@@ -81,6 +139,7 @@ export function ViewsSection(options: {
       onEditView={onEditView}
       onDeleteView={onDeleteView}
       onUpdateViewDefinition={onUpdateViewDefinition}
+      onPinView={onPinView}
       entries={entries}
       locale={locale}
     />
@@ -90,20 +149,7 @@ export function ViewsSection(options: {
     <div className="border-b border-border" style={{ padding: '0 6px' }}>
       <SidebarGroupHeader label={translate(locale, 'sidebar.group.views')} collapsed={collapsed} onToggle={onToggle}>
         {onCreateView && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="h-auto w-auto min-w-0 rounded-none p-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
-            aria-label={translate(locale, 'sidebar.action.createView')}
-            title={translate(locale, 'sidebar.action.createView')}
-            onClick={(event) => {
-              event.stopPropagation()
-              onCreateView()
-            }}
-          >
-            <Plus size={12} className="text-muted-foreground hover:text-foreground" />
-          </Button>
+          <CreateViewButton onCreateView={onCreateView} locale={locale} />
         )}
       </SidebarGroupHeader>
       {!collapsed && (
@@ -120,6 +166,7 @@ export function ViewsSection(options: {
                     onEditView={onEditView}
                     onDeleteView={onDeleteView}
                     onUpdateViewDefinition={onUpdateViewDefinition}
+                    onPinView={onPinView}
                     entries={entries}
                     locale={locale}
                   />
@@ -135,17 +182,27 @@ export function ViewsSection(options: {
   )
 }
 
-function SortableViewItem(options: {
-  view: ViewFile
-  selection: SidebarSelection
-  onSelect: (selection: SidebarSelection) => void
-  onEditView?: (filename: string, rootPath?: string) => void
-  onDeleteView?: (filename: string, rootPath?: string) => void
-  onUpdateViewDefinition?: (filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => void
-  entries: VaultEntry[]
-  locale?: AppLocale
-}) {
-  const { view, selection, onSelect, onEditView, onDeleteView, onUpdateViewDefinition, entries, locale } = options
+function CreateViewButton({ onCreateView, locale }: CreateViewButtonProps) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-xs"
+      className="h-auto w-auto min-w-0 rounded-none p-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
+      aria-label={translate(locale, 'sidebar.action.createView')}
+      title={translate(locale, 'sidebar.action.createView')}
+      onClick={(event) => {
+        event.stopPropagation()
+        onCreateView()
+      }}
+    >
+      <Plus size={12} className="text-muted-foreground hover:text-foreground" />
+    </Button>
+  )
+}
+
+function SortableViewItem(options: SortableViewItemProps) {
+  const { view, selection, onSelect, onEditView, onDeleteView, onUpdateViewDefinition, onPinView, entries, locale } = options
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: view.filename })
 
   return (
@@ -165,6 +222,7 @@ function SortableViewItem(options: {
         onEditView={onEditView}
         onDeleteView={onDeleteView}
         onUpdateViewDefinition={onUpdateViewDefinition}
+        onPinView={onPinView}
         dragHandleProps={listeners}
         entries={entries}
         locale={locale}
@@ -181,13 +239,7 @@ const SidebarTitleBarAction = ({
   label,
   onClick,
   shortcut,
-}: {
-  children: ReactNode
-  disabled?: boolean
-  label: string
-  onClick?: () => void
-  shortcut?: string
-}) => {
+}: SidebarTitleBarActionProps) => {
   const title = titleWithShortcut(label, shortcut)
 
   return (
@@ -221,14 +273,7 @@ export const SidebarTitleBar = ({
   onGoForward,
   canGoBack = false,
   canGoForward = false,
-}: {
-  locale?: AppLocale
-  onCollapse?: () => void
-  onGoBack?: () => void
-  onGoForward?: () => void
-  canGoBack?: boolean
-  canGoForward?: boolean
-}) => {
+}: SidebarTitleBarProps) => {
   const { dragRegionRef } = useDragRegion<HTMLDivElement>()
   const collapseLabel = translate(locale, 'sidebar.action.collapse')
   const backLabel = translate(locale, 'command.navigation.goBack')
@@ -285,15 +330,7 @@ export const ContextMenuOverlay = ({
   onStartRename,
   onDelete,
   locale = 'en',
-}: {
-  pos: { x: number; y: number } | null
-  type: string | null
-  innerRef: Ref<HTMLDivElement>
-  onOpenCustomize: (type: string) => void
-  onStartRename: (type: string) => void
-  onDelete: (type: string) => void
-  locale?: AppLocale
-}) => {
+}: ContextMenuOverlayProps) => {
   if (!pos || !type) return null
 
   return (
@@ -328,7 +365,7 @@ export const ContextMenuOverlay = ({
         type="button"
         variant="ghost"
         size="sm"
-        className={`${SIDEBAR_TYPE_CONTEXT_MENU_BUTTON_CLASSNAME} text-destructive hover:text-destructive`}
+        className={`${SIDEBAR_TYPE_CONTEXT_MENU_BUTTON_CLASSNAME} text-[var(--accent-red)] hover:text-[var(--accent-red)]`}
         onClick={() => onDelete(type)}
       >
         <Trash size={14} />
@@ -338,32 +375,34 @@ export const ContextMenuOverlay = ({
   )
 }
 
-export const CustomizeOverlay = ({
-  target,
-  typeEntryMap,
-  innerRef,
-  onCustomize,
-  onChangeTemplate,
-  onClose,
-  locale = 'en',
-}: {
-  target: string | null
-  typeEntryMap: Record<string, VaultEntry>
-  innerRef: Ref<HTMLDivElement>
-  onCustomize: (prop: 'icon' | 'color', value: string) => void
-  onChangeTemplate: (template: string) => void
-  onClose: () => void
-  locale?: AppLocale
-}) => {
+function getTypeCustomizeValues(typeEntry: VaultEntry | undefined) {
+  return {
+    icon: typeEntry?.icon ?? null,
+    color: typeEntry?.color ?? null,
+    template: typeEntry?.template ?? null,
+  }
+}
+
+export const CustomizeOverlay = (options: CustomizeOverlayProps) => {
+  const {
+    target,
+    typeEntryMap,
+    innerRef,
+    onCustomize,
+    onChangeTemplate,
+    onClose,
+    locale = 'en',
+  } = options
   if (!target) return null
   const typeEntry = Reflect.get(typeEntryMap, target) as VaultEntry | undefined
+  const values = getTypeCustomizeValues(typeEntry)
 
   return (
     <div ref={innerRef} className="fixed z-50" style={{ left: 20, top: 100 }}>
       <TypeCustomizePopover
-        currentIcon={typeEntry?.icon ?? null}
-        currentColor={typeEntry?.color ?? null}
-        currentTemplate={typeEntry?.template ?? null}
+        currentIcon={values.icon}
+        currentColor={values.color}
+        currentTemplate={values.template}
         onChangeIcon={(icon) => onCustomize('icon', icon)}
         onChangeColor={(color) => onCustomize('color', color)}
         onChangeTemplate={onChangeTemplate}

@@ -80,6 +80,41 @@ body.mac-chrome
 	flex-direction: column;
 }
 
+.editor-scroll-area:not(.editor-scroll-area--sheet) {
+	scrollbar-width: thin;
+	scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+.editor-scroll-area:not(.editor-scroll-area--sheet)::-webkit-scrollbar {
+	display: block;
+	width: var(--scrollbar-size);
+}
+
+.editor-scroll-area:not(.editor-scroll-area--sheet)::-webkit-scrollbar-track {
+	background: var(--scrollbar-track);
+}
+
+.editor-scroll-area:not(.editor-scroll-area--sheet)::-webkit-scrollbar-thumb {
+	border: 2px solid transparent;
+	border-radius: 999px;
+	background: var(--scrollbar-thumb);
+	background-clip: padding-box;
+}
+
+.editor-scroll-area:not(
+	.editor-scroll-area--sheet
+)::-webkit-scrollbar-thumb:hover {
+	background: var(--scrollbar-thumb-hover);
+	background-clip: padding-box;
+}
+
+.editor-scroll-area:not(
+	.editor-scroll-area--sheet
+)::-webkit-scrollbar-thumb:active {
+	background: var(--scrollbar-thumb-active);
+	background-clip: padding-box;
+}
+
 .editor-scroll-area--sheet {
 	overflow: hidden;
 	position: relative;
@@ -330,7 +365,8 @@ body.mac-chrome
 }
 
 /* Inactive state: hide source text, show bullet dot via ::before */
-.editor .cm-line:not(.cm-heading-line)
+.editor
+	.cm-line:not(.cm-heading-line)
 	.cm-formatting-block:not(.cm-formatting-block-visible) {
 	color: transparent;
 	opacity: 1;
@@ -348,7 +384,8 @@ body.mac-chrome
 }
 
 /* Active state: show source marker (-, *, +, etc.) */
-.editor .cm-line:not(.cm-heading-line)
+.editor
+	.cm-line:not(.cm-heading-line)
 	.cm-formatting-block.cm-formatting-block-visible {
 	color: var(--text-faint);
 	opacity: 1;
@@ -395,8 +432,8 @@ body.mac-chrome
 	html:has([data-note-pdf-export-root="true"]),
 	body:has([data-note-pdf-export-root="true"]) {
 		color-scheme: light;
-		background: #fff;
-		color: #111;
+		background: var(--white);
+		color: var(--gray-950);
 		height: auto;
 		min-height: 0;
 		overflow: visible;
@@ -443,36 +480,35 @@ body.mac-chrome
 
 	/* BlockNote and custom blocks can carry their own dark theme colors. Keep
      vector/image colors intact while giving text a consistent paper palette. */
-	body:has(
-			[data-note-pdf-export-root="true"]
-		) [data-note-pdf-export-root="true"]
+	body:has([data-note-pdf-export-root="true"])
+		[data-note-pdf-export-root="true"]
 		:not(svg, svg *),
 	body:has([data-note-pdf-export-root="true"])
 		[data-note-pdf-export-root="true"]
 		.bn-container
 		.bn-editor
 		:not(svg, svg *) {
-		-webkit-text-fill-color: #111;
+		-webkit-text-fill-color: var(--gray-950);
 		background-color: transparent;
-		color: #111;
+		color: var(--gray-950);
 	}
 
 	body:has([data-note-pdf-export-root="true"])
 		[data-note-pdf-export-root="true"] {
-		--foreground: #111;
-		--muted-foreground: #444;
-		--editor-code-block-background: #f6f8fa;
-		--editor-code-block-text: #111;
-		--editor-code-block-border: #d0d7de;
-		--background: #fff;
+		--foreground: var(--gray-950);
+		--muted-foreground: var(--gray-700);
+		--editor-code-block-background: var(--gray-50);
+		--editor-code-block-text: var(--gray-950);
+		--editor-code-block-border: var(--gray-300);
+		--background: var(--white);
 		display: block;
 		width: 100%;
 		max-width: none;
 		min-height: auto;
 		margin: 0;
 		padding: 0;
-		background: #fff;
-		color: #111;
+		background: var(--white);
+		color: var(--gray-950);
 	}
 
 	body:has([data-note-pdf-export-root="true"]) .editor__blocknote-container,
@@ -481,8 +517,11 @@ body.mac-chrome
 		height: auto;
 		min-height: auto;
 		overflow: visible;
-		background: #fff;
-		color: #111;
+		background: var(--white);
+		color: var(--gray-950);
+		/* BlockNote marks its container .dark, which would print native controls
+       such as task checkboxes with the dark palette. */
+		color-scheme: light;
 	}
 
 	body:has([data-note-pdf-export-root="true"]) .bn-editor {
@@ -503,20 +542,51 @@ body.mac-chrome
 		page-break-inside: avoid;
 	}
 
+	/* The editor draws bullets as background gradients, which print dialogs
+     drop by default. Print the same marker sequence as text glyphs. */
+	body:has([data-note-pdf-export-root="true"])
+		.editor__blocknote-container
+		[data-content-type="bulletListItem"]::before {
+		content: "•";
+		background: none;
+		color: var(--gray-950);
+		-webkit-text-fill-color: var(--gray-950);
+		font-size: var(--editor-font-size);
+	}
+
+	body:has([data-note-pdf-export-root="true"])
+		.editor__blocknote-container
+		.bn-block-group
+		.bn-block-group
+		[data-content-type="bulletListItem"]::before {
+		content: "◦";
+		background: none;
+	}
+
+	body:has([data-note-pdf-export-root="true"])
+		.editor__blocknote-container
+		.bn-block-group
+		.bn-block-group
+		.bn-block-group
+		[data-content-type="bulletListItem"]::before {
+		content: "▪";
+		background: none;
+	}
+
 	body:has([data-note-pdf-export-root="true"]) :is(img, svg, canvas) {
 		max-width: 100%;
 	}
 
 	body:has([data-note-pdf-export-root="true"]) :is(a, .wikilink) {
-		color: #111;
+		color: var(--gray-950);
 		text-decoration: underline;
 	}
 
 	body:has([data-note-pdf-export-root="true"])
 		.bn-block-content[data-content-type="codeBlock"] {
-		border-color: #d0d7de;
-		background: #f6f8fa;
-		color: #111;
+		border-color: var(--gray-300);
+		background: var(--gray-50);
+		color: var(--gray-950);
 	}
 
 	body:has([data-note-pdf-export-root="true"])

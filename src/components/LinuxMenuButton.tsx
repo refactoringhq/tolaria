@@ -34,6 +34,15 @@ type MenuSection = {
 function menuSections(locale: AppLocale): ReadonlyArray<MenuSection> {
   const t = createTranslator(locale)
   return [
+    {
+      label: 'Tolaria',
+      items: [{
+        kind: 'command',
+        commandId: 'app-check-for-updates',
+        label: t('command.checkUpdates'),
+        menuItemId: 'app-check-for-updates',
+      }],
+    },
     ...getAppCommandMenuSections(t),
     {
       label: t('menu.window'),
@@ -118,7 +127,7 @@ function AppMenuButton({ locale, sections }: { locale: AppLocale; sections: Read
           variant="ghost"
           size="icon"
           aria-label={translate(locale, 'menu.application')}
-          className="h-full w-[38px] rounded-none text-foreground/70 hover:bg-foreground/10 hover:text-foreground"
+          className="h-full w-[38px] rounded-none text-muted-foreground hover:bg-state-hover-strong hover:text-foreground"
           data-no-drag
         >
           <HamburgerIcon />
@@ -151,7 +160,7 @@ function HorizontalMenuBar({ sections }: { sections: ReadonlyArray<MenuSection> 
               type="button"
               variant="ghost"
               size="sm"
-              className="h-full rounded-none px-3 text-[13px] font-normal text-foreground/75 hover:bg-foreground/10 hover:text-foreground"
+              className="h-full rounded-none px-3 text-[13px] font-normal text-muted-foreground hover:bg-state-hover-strong hover:text-foreground"
               data-no-drag
             >
               {section.label}

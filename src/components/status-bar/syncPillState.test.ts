@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	isRemoteBrowserShell,
 	isSyncPillBusy,
-	isSyncPillReadOnly,
+	resolveConflictCopy,
 	resolveSyncPillState,
 	type SyncPillInputs,
 	syncPillDescription,
@@ -44,13 +44,11 @@ describe("isSyncPillBusy", () => {
 });
 
 describe("syncPillLabel", () => {
-	it("says the vault is read-only while the browser is offline", () => {
-		expect(isSyncPillReadOnly("offline", true)).toBe(true);
-		expect(syncPillLabel("offline", true)).toBe("status.offline.readOnlyLabel");
+	it("says edits are kept on this device while the browser is offline (TOL-422)", () => {
+		expect(syncPillLabel("offline", true)).toBe("status.offline.keptLabel");
 	});
 
 	it("names the state otherwise", () => {
-		expect(isSyncPillReadOnly("offline", false)).toBe(false);
 		expect(syncPillLabel("offline", false)).toBe("status.offline.label");
 		expect(syncPillLabel("conflict", true)).toBe("status.sync.conflict");
 	});
@@ -59,7 +57,7 @@ describe("syncPillLabel", () => {
 describe("syncPillDescription", () => {
 	it("explains what is offline", () => {
 		expect(syncPillDescription("offline", true)).toBe(
-			"status.offline.readOnlyTitle",
+			"status.offline.keptTitle",
 		);
 		expect(syncPillDescription("offline", false)).toBe("collab.status.offline");
 	});
@@ -79,5 +77,35 @@ describe("isRemoteBrowserShell", () => {
 		vi.stubGlobal("TOLARIA_REMOTE_URL", "https://example.com");
 		vi.stubGlobal("TOLARIA_REMOTE_TOKEN", "token");
 		expect(isRemoteBrowserShell()).toBe(true);
+	});
+});
+
+describe("resolveConflictCopy (TOL-422)", () => {
+	it("announces the live document's copy as a change from elsewhere", () => {
+		expect(resolveConflictCopy("a 2.md", "b 2.md")).toEqual({
+			path: "a 2.md",
+			message: "collab.conflictCopy",
+		});
+		expect(resolveConflictCopy(undefined, undefined)).toEqual({
+			path: undefined,
+			message: "collab.conflictCopy",
+		});
+	});
+
+	it("announces an offline edit's copy as this device's offline changes", () => {
+		expect(resolveConflictCopy(undefined, "b 2.md")).toEqual({
+			path: "b 2.md",
+			message: "collab.offlineConflictCopy",
+		});
+		expect(syncPillDescription("conflict", false, "collab.offlineConflictCopy")).toBe(
+			"collab.offlineConflictCopy",
+		);
+	});
+
+	it("announces a stale save's copy as changes to a version the note no longer had", () => {
+		expect(resolveConflictCopy(undefined, "b 2.md", "stale")).toEqual({
+			path: "b 2.md",
+			message: "collab.staleSaveConflictCopy",
+		});
 	});
 });

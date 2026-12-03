@@ -5,7 +5,7 @@ import { validGrants } from './accessTickets.ts'
 import { type CoAuthor, isCoAuthor } from './coAuthors.ts'
 
 /**
- * Agent tokens (protocol 1.11): long-lived, named credentials with `viewer` or `editor` grants,
+ * Agent tokens (protocol 1.12): long-lived, named credentials with `viewer` or `editor` grants,
  * created and revoked on the box with `pnpm run server:token` and kept in a local JSON file.
  * The file holds only a SHA-256 of each secret: the secret is 256 random bits, so a plain hash
  * is as strong as a slow one. Nothing here ever puts a secret or a hash in an error message.

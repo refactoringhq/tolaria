@@ -4,7 +4,7 @@ This guide sets up the Tolaria remote (`apps/server`) on a Linux server or a Mac
 
 ## What you end up with
 
-One process hosts one vault as a git working clone and answers MCP requests on `POST /mcp`, so an agent can search, read and edit notes. The vault's git remote (GitHub, GitLab, any git host) stays the hub: the server pulls from it every 30 seconds and before every write, and pushes each write as one commit. The desktop and mobile apps keep pushing and pulling as usual, so an agent sees a change from the desktop app only after the server's next pull: up to the fetch interval (`TOLARIA_VAULT_FETCH_INTERVAL_MS`, 30 seconds by default) after the desktop pushed it.
+One process hosts one vault as a git working clone and answers MCP requests on `POST /mcp`, so an agent can search, read and edit notes. The vault's git remote (GitHub, GitLab, any git host) stays the hub: the server pulls from it every 30 seconds, and commits each write at once and pushes it in the background. The desktop and mobile apps keep pushing and pulling as usual, so an agent sees a change from the desktop app only after the server's next pull: up to the fetch interval (`TOLARIA_VAULT_FETCH_INTERVAL_MS`, 30 seconds by default) after the desktop pushed it.
 
 Each agent gets its own agent token: a long-lived credential with `viewer` or `editor` access to the whole vault or to single notes, which you can revoke on its own.
 
@@ -261,6 +261,6 @@ sudo tar czf tolaria-data.tgz -C /var/lib/tolaria data
 
 - **No OAuth.** A client must send the token in an `Authorization` header. Clients that only connect through an OAuth sign-in are not supported yet.
 - **One vault per server.** For a second vault, run a second server with its own data directory and port (in Docker, a copy of `deploy/` with another `name:` and `ports:`).
-- **Reads can be up to 30 seconds behind** a desktop or mobile push (the fetch interval); writes always pull first. Edits someone is making in a live document in the web app reach `get_note` only once the document is written to its file.
+- **Reads can be up to 30 seconds behind** a desktop or mobile push (the fetch interval), and writes do not wait for a pull. If a device pushed the same note first, the agent's write keeps the path and the pushed version becomes a conflict copy. Edits someone is making in a live document in the web app reach `get_note` only once the document is written to its file.
 - **Guarded writes.** `create_note` refuses a path that exists. `update_note` replaces the note unless you pass the `etag` from `get_note` as `expectedEtag`. A write that collides with a change on the remote is saved as a conflict copy and returned as an error naming the copy. Details: [MCP endpoint](../../../docs/web/protocol.md#mcp-endpoint) in the protocol.
 - **Plain pushes.** The server's commits are unsigned and pushed straight to the branch, so a branch protection rule that requires signed commits or pull requests refuses them.

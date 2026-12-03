@@ -2,7 +2,7 @@
 
 The Tolaria remote: a small service that hosts one vault as a git working clone and exposes the file API and the collaboration channel of the [Tolaria remote protocol](../../docs/web/protocol.md), plus an MCP endpoint for agents. Spikes S3 (TOL-5) and S4 (TOL-8); see the spike reports for [files](../../docs/web/s3-spike-report.md) and [collaboration](../../docs/web/s4-spike-report.md).
 
-Every save is one git commit, made after pulling from the vault's git remote and followed by a push. A write that is based on an outdated revision is saved as a conflict copy; nothing is overwritten silently.
+Every save is one git commit, flushed to disk before the save is answered. The commit reaches the vault's git remote in the background, within a few seconds, and a push that fails is retried until it lands, so a slow or unreachable GitHub never holds or fails a save (ADR 0309). A write that is based on an outdated revision is saved as a conflict copy; nothing is overwritten silently.
 
 A note can also be opened as a live Yjs document on `/v1/collab/docs/<docId>`. Edits are written to the note's markdown file on a cadence, with untouched lines byte-identical, and a commit pulled from git is merged into the live document or forked into a conflict copy.
 
@@ -62,7 +62,7 @@ Git credentials for a private remote come from the environment the server runs i
 
 ## Tokens for agents
 
-An agent token is a long-lived credential for one agent or device, with `viewer` or `editor` on the whole vault or on single notes, that you can revoke on its own (protocol 1.11, ADR 0304). Manage them on the box, with or without the server running:
+An agent token is a long-lived credential for one agent or device, with `viewer` or `editor` on the whole vault or on single notes, that you can revoke on its own (protocol 1.12, ADR 0320). Manage them on the box, with or without the server running:
 
 ```bash
 pnpm run server:token add --name phone --role viewer
@@ -86,7 +86,7 @@ docker exec <container> tolaria-token add --name phone --role viewer
 
 ## Connect an MCP client
 
-`POST /mcp` serves MCP over stateless Streamable HTTP (ADR 0303, "MCP endpoint" in the protocol): agents get `search_notes`, `get_vault_context`, `list_vaults`, `get_note`, `create_note`, `update_note` and `append_to_note`. Any client that can send an `Authorization` header works; there is no OAuth.
+`POST /mcp` serves MCP over stateless Streamable HTTP (ADR 0319, "MCP endpoint" in the protocol): agents get `search_notes`, `get_vault_context`, `list_vaults`, `get_note`, `create_note`, `update_note` and `append_to_note`. Any client that can send an `Authorization` header works; there is no OAuth.
 
 Give each agent its own agent token with the least it needs, not the owner token: a `viewer` token is a read-only connection, a token on single notes sees and edits only those (`create_note` needs `editor` on the whole vault), and you can revoke it without touching anything else. With Claude Code:
 
@@ -103,7 +103,7 @@ Or in a client's JSON configuration:
   "headers": { "Authorization": "Bearer <agent token>" } } } }
 ```
 
-Every agent write is one commit on the server, pushed to the vault's git remote like any other save, so the desktop and mobile apps get it on their next pull. The agent sees their pushes once the server has pulled: every `TOLARIA_VAULT_FETCH_INTERVAL_MS` and before every write.
+Every agent write is one commit on the server, pushed to the vault's git remote like any other save, so the desktop and mobile apps get it on their next pull. The agent sees their pushes once the server has pulled: every `TOLARIA_VAULT_FETCH_INTERVAL_MS`, and when it pushes over newer remote commits.
 
 The owner token and access tickets work here too. The owner token gives the agent full access and can only be withdrawn by changing it for every client; a ticket lives at most 10 minutes, so it suits a front end that mints them, not a fixed header.
 
@@ -117,6 +117,8 @@ TOLARIA_SERVER_TOKEN=local-dev-token-0123456789 TOLARIA_VAULT_REMOTE_URL=/tmp/te
 curl -H 'Authorization: Bearer local-dev-token-0123456789' http://127.0.0.1:8787/v1/files
 pnpm server:bench /tmp/test-vault.git 100   # latency of 100 saves; writes to that remote
 pnpm run server:collab-bench /tmp/test-vault.git 30   # commit cadence of collaborative editing
+BENCH_FETCH_DELAY_MS=500 BENCH_PUSH_DELAY_MS=1500 pnpm run server:save-bench /tmp/test-vault.git main 30 5
+  # save acknowledgement p95, time until each commit is on the remote, saves while it is unreachable
 ```
 
 Never point the seed, the benchmark or a test at a real vault.

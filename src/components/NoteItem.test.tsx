@@ -1,7 +1,10 @@
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NoteItem } from './NoteItem'
+import { AppPreferencesProvider } from '../hooks/useAppPreferences'
+import { translate } from '../lib/i18n'
 import { makeEntry } from '../test-utils/noteListTestUtils'
+import type { WorkspaceIdentity } from '../types'
 
 vi.mock('../utils/url', async () => {
   const actual = await vi.importActual('../utils/url') as typeof import('../utils/url')
@@ -13,6 +16,12 @@ const { openExternalUrl } = await import('../utils/url') as typeof import('../ut
 }
 
 const NOW_SECONDS = 1_744_286_400
+
+type WorkspaceFixture = Pick<WorkspaceIdentity, 'id' | 'label' | 'shortLabel' | 'color' | 'defaultForNewNotes'>
+
+function makeWorkspace(fixture: WorkspaceFixture): WorkspaceIdentity {
+  return { ...fixture, alias: fixture.id, path: `/${fixture.id}`, icon: null, mounted: true, available: true }
+}
 
 describe('NoteItem', () => {
   beforeEach(() => {
@@ -120,8 +129,7 @@ describe('NoteItem', () => {
 
     render(<NoteItem entry={textEntry} isSelected={false} typeEntryMap={{}} onClickNote={onClickNote} />)
 
-    const item = screen.getByText('config.yml').closest('div')!
-    fireEvent.click(item)
+    fireEvent.click(screen.getByText('config.yml'))
     expect(onClickNote).toHaveBeenCalled()
   })
 
@@ -153,7 +161,7 @@ describe('NoteItem', () => {
       filename: 'idea.md',
       title: 'Idea',
       isA: 'Type',
-      color: 'cyan',
+      color: '#00ffff',
     })
     const ideaEntry = makeEntry({
       path: '/vault/ideas/native-cyan-idea.md',
@@ -171,7 +179,7 @@ describe('NoteItem', () => {
       />,
     )
 
-    expect(screen.getByTestId('type-icon')).toHaveStyle({ color: 'rgb(0, 255, 255)' })
+    expect(screen.getByTestId('type-icon')).toHaveStyle({ color: 'var(--accent-teal)' })
   })
 
   it('shows the title with filename metadata when a change status is present', () => {
@@ -246,6 +254,24 @@ describe('NoteItem', () => {
     expect(screen.getByTestId('note-content-stack').className).toContain('space-y-2')
   })
 
+  it('gives tags their own chip treatment and keeps the status hue on the dot', () => {
+    const entry = makeEntry({ status: 'Active', properties: { Tags: ['Editorial'] } })
+    render(
+      <NoteItem
+        entry={entry}
+        isSelected={false}
+        typeEntryMap={{}}
+        displayPropsOverride={['Tags', 'Status']}
+        onClickNote={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByTestId('property-chip-tags-0')).toHaveAttribute('data-property-chip-tone', 'tag')
+    const status = screen.getByTestId('property-chip-status-0')
+    expect(status.style.color).toBe('')
+    expect(within(status).getByTestId('status-chip-dot').style.backgroundColor).toBe('var(--accent-green-text)')
+  })
+
   it('shows created date on the right side of the date row when available', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(NOW_SECONDS * 1000))
@@ -259,37 +285,35 @@ describe('NoteItem', () => {
 
     const dateRow = screen.getByTestId('note-date-row')
     expect(dateRow.className).toContain('grid')
-    expect(dateRow).toHaveTextContent('April 8, 2025')
-    expect(dateRow).toHaveTextContent('Created April 5, 2025')
+    expect(dateRow).toHaveTextContent('Apr 8, 2025')
+    expect(dateRow).toHaveTextContent('Created Apr 5, 2025')
+  })
+
+  it('labels the created date in the app language', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(NOW_SECONDS * 1000))
+    const entry = makeEntry({
+      title: 'Dated note',
+      createdAt: NOW_SECONDS - 86400 * 5,
+      modifiedAt: NOW_SECONDS - 86400 * 2,
+    })
+
+    render(
+      <AppPreferencesProvider appLocale="it-IT">
+        <NoteItem entry={entry} isSelected={false} typeEntryMap={{}} onClickNote={vi.fn()} />
+      </AppPreferencesProvider>,
+    )
+
+    const dateRow = screen.getByTestId('note-date-row')
+    expect(dateRow).toHaveTextContent(translate('it-IT', 'noteList.createdDate', { date: '5 apr 2025' }))
+    expect(dateRow).not.toHaveTextContent('Created')
   })
 
   it('shows the workspace badge after the creation date as an outlined badge', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(NOW_SECONDS * 1000))
-    const personalWorkspace = {
-      id: 'personal',
-      label: 'Personal',
-      alias: 'personal',
-      path: '/personal',
-      shortLabel: 'PE',
-      color: 'blue',
-      icon: null,
-      mounted: true,
-      available: true,
-      defaultForNewNotes: true,
-    }
-    const launchWorkspace = {
-      id: 'launch',
-      label: 'Launch',
-      alias: 'launch',
-      path: '/launch',
-      shortLabel: 'LA',
-      color: 'red',
-      icon: null,
-      mounted: true,
-      available: true,
-      defaultForNewNotes: false,
-    }
+    const personalWorkspace = makeWorkspace({ id: 'personal', label: 'Personal', shortLabel: 'PE', color: 'blue', defaultForNewNotes: true })
+    const launchWorkspace = makeWorkspace({ id: 'launch', label: 'Launch', shortLabel: 'LA', color: 'red', defaultForNewNotes: false })
     const entry = makeEntry({
       title: 'Campaigns',
       createdAt: NOW_SECONDS - 600,
@@ -316,7 +340,7 @@ describe('NoteItem', () => {
     const dateRow = screen.getByTestId('note-date-row')
     const badge = within(dateRow).getByTestId('workspace-badge')
     expect(screen.getByTestId('note-title-row')).not.toContainElement(badge)
-    expect(dateRow).toHaveTextContent('Created April 10, 2025')
+    expect(dateRow).toHaveTextContent('Created Apr 10, 2025')
     expect(badge).toHaveTextContent('LA')
     expect(badge).toHaveClass('-mr-1.5', 'border', 'bg-transparent', 'opacity-75')
     expect(badge.getAttribute('style')).toContain('border-color: var(--accent-red)')
@@ -334,7 +358,7 @@ describe('NoteItem', () => {
 
     render(<NoteItem entry={entry} isSelected={false} typeEntryMap={{}} onClickNote={vi.fn()} />)
 
-    expect(screen.getByTestId('note-date-row')).toHaveTextContent('April 10, 2025')
+    expect(screen.getByTestId('note-date-row')).toHaveTextContent('Apr 10, 2025')
     expect(screen.queryByText(/Created /)).not.toBeInTheDocument()
   })
 
@@ -350,7 +374,7 @@ describe('NoteItem', () => {
       filename: 'idea.md',
       title: 'Idea',
       isA: 'Type',
-      color: 'cyan',
+      color: '#00ffff',
       icon: 'wrench',
     })
     const sourceEntry = makeEntry({
@@ -377,8 +401,7 @@ describe('NoteItem', () => {
     const row = chip.closest('[data-note-path]')
     expect(chip).toHaveTextContent('Build App')
     expect(chip.className).toContain('cursor-pointer')
-    expect(chip).toHaveStyle({ color: 'rgb(0, 255, 255)' })
-    expect(chip.getAttribute('style')).toContain('background-color: color-mix(in srgb, cyan 14%, transparent)')
+    expect(chip).toHaveStyle({ color: 'var(--accent-teal-text)', backgroundColor: 'var(--accent-teal-light)' })
     expect(row?.tagName).toBe('DIV')
     expect(row).toHaveAttribute('role', 'option')
 
@@ -425,7 +448,7 @@ describe('NoteItem', () => {
 
     const chip = screen.getByTestId('property-chip-topics-0')
     expect(chip).toHaveTextContent('AI')
-    expect(chip).toHaveStyle({ color: 'var(--accent-green)', backgroundColor: 'var(--accent-green-light)' })
+    expect(chip).toHaveStyle({ color: 'var(--accent-green-text)', backgroundColor: 'var(--accent-green-light)' })
     expect(chip.querySelector('svg')).not.toBeNull()
   })
 
@@ -516,7 +539,7 @@ describe('NoteItem', () => {
     const chip = screen.getByTestId('property-chip-url-0')
     expect(chip).toHaveTextContent('example.com')
     expect(chip.className).toContain('cursor-pointer')
-    expect(chip).toHaveStyle({ color: 'var(--accent-blue)', backgroundColor: 'var(--accent-blue-light)' })
+    expect(chip).toHaveStyle({ color: 'var(--accent-blue-text)', backgroundColor: 'var(--accent-blue-light)' })
 
     fireEvent.click(chip)
     expect(openExternalUrl).not.toHaveBeenCalled()

@@ -2,15 +2,12 @@ import { Article } from '@phosphor-icons/react'
 import type { TranslationKey, TranslationValues } from '../lib/i18n'
 import type { NoteWidthMode } from '../types'
 import type { AllNotesFileVisibility } from '../utils/allNotesFileVisibility'
-import { DATE_DISPLAY_FORMATS, type DateDisplayFormat } from '../utils/dateDisplay'
 import { SectionHeading, SelectControl, SettingsGroup, SettingsRow, SettingsSwitchRow } from './SettingsControls'
 
 type Translate = (key: TranslationKey, values?: TranslationValues) => string
 
 interface VaultContentSettingsSectionProps {
   t: Translate
-  dateDisplayFormat: DateDisplayFormat
-  setDateDisplayFormat: (value: DateDisplayFormat) => void
   defaultNoteWidth: NoteWidthMode
   setDefaultNoteWidth: (value: NoteWidthMode) => void
   sidebarTypePluralizationEnabled: boolean
@@ -28,12 +25,6 @@ const NOTE_WIDTH_LABEL_KEYS: Record<NoteWidthMode, TranslationKey> = {
   normal: 'settings.noteWidth.normal',
   wide: 'settings.noteWidth.wide',
 }
-const DATE_DISPLAY_LABEL_KEYS: Record<DateDisplayFormat, TranslationKey> = {
-  us: 'settings.dateDisplay.us',
-  european: 'settings.dateDisplay.european',
-  friendly: 'settings.dateDisplay.friendly',
-  iso: 'settings.dateDisplay.iso',
-}
 
 function buildNoteWidthOptions(t: Translate): Array<{ value: NoteWidthMode; label: string }> {
   return NOTE_WIDTH_OPTIONS.map((value) => ({
@@ -42,18 +33,60 @@ function buildNoteWidthOptions(t: Translate): Array<{ value: NoteWidthMode; labe
   }))
 }
 
-function buildDateDisplayOptions(t: Translate): Array<{ value: DateDisplayFormat; label: string }> {
-  return DATE_DISPLAY_FORMATS.map((value) => ({
-    value,
-    label: t(Reflect.get(DATE_DISPLAY_LABEL_KEYS, value) as Parameters<Translate>[0]),
-  }))
+function AllNotesFileVisibilitySettings({ t, visibility, onChange }: {
+  t: Translate
+  visibility: AllNotesFileVisibility
+  onChange: (value: AllNotesFileVisibility) => void
+}) {
+  const updateVisibility = (patch: Partial<AllNotesFileVisibility>) => onChange({ ...visibility, ...patch })
+  return (
+    <>
+      <SettingsSwitchRow
+        label={t('settings.allNotesVisibility.pdfs')}
+        description={t('settings.allNotesVisibility.pdfsDescription')}
+        checked={visibility.pdfs}
+        onChange={(checked) => updateVisibility({ pdfs: checked })}
+        testId="settings-all-notes-show-pdfs"
+      />
+
+      <SettingsSwitchRow
+        label={t('settings.allNotesVisibility.images')}
+        description={t('settings.allNotesVisibility.imagesDescription')}
+        checked={visibility.images}
+        onChange={(checked) => updateVisibility({ images: checked })}
+        testId="settings-all-notes-show-images"
+      />
+
+      <SettingsSwitchRow
+        label={t('settings.allNotesVisibility.unsupported')}
+        description={t('settings.allNotesVisibility.unsupportedDescription')}
+        checked={visibility.unsupported}
+        onChange={(checked) => updateVisibility({ unsupported: checked })}
+        testId="settings-all-notes-show-unsupported"
+      />
+    </>
+  )
+}
+
+function DefaultNoteWidthSetting({ t, defaultNoteWidth, setDefaultNoteWidth }: Pick<
+  VaultContentSettingsSectionProps, 't' | 'defaultNoteWidth' | 'setDefaultNoteWidth'
+>) {
+  return (
+    <SettingsRow label={t('settings.noteWidth.default')} description={t('settings.noteWidth.defaultDescription')}>
+      <SelectControl
+        ariaLabel={t('settings.noteWidth.default')}
+        value={defaultNoteWidth}
+        onValueChange={(value) => setDefaultNoteWidth(value as NoteWidthMode)}
+        options={buildNoteWidthOptions(t)}
+        testId="settings-default-note-width"
+      />
+    </SettingsRow>
+  )
 }
 
 export function VaultContentSettingsSection(functionOptions: VaultContentSettingsSectionProps) {
   const {
     t,
-    dateDisplayFormat,
-    setDateDisplayFormat,
     defaultNoteWidth,
     setDefaultNoteWidth,
     sidebarTypePluralizationEnabled,
@@ -65,37 +98,13 @@ export function VaultContentSettingsSection(functionOptions: VaultContentSetting
     allNotesFileVisibility,
     setAllNotesFileVisibility,
   } = functionOptions
-  const updateAllNotesFileVisibility = (patch: Partial<AllNotesFileVisibility>) => {
-    setAllNotesFileVisibility({ ...allNotesFileVisibility, ...patch })
-  }
 
   return (
     <>
       <SectionHeading icon={<Article size={16} aria-hidden="true" />} title={t('settings.vaultContent.title')} />
 
       <SettingsGroup>
-        <SettingsRow
-          label={t('settings.dateDisplay.default')}
-          description={t('settings.dateDisplay.defaultDescription')}
-        >
-          <SelectControl
-            ariaLabel={t('settings.dateDisplay.default')}
-            value={dateDisplayFormat}
-            onValueChange={(value) => setDateDisplayFormat(value as DateDisplayFormat)}
-            options={buildDateDisplayOptions(t)}
-            testId="settings-date-display-format"
-          />
-        </SettingsRow>
-
-        <SettingsRow label={t('settings.noteWidth.default')} description={t('settings.noteWidth.defaultDescription')}>
-          <SelectControl
-            ariaLabel={t('settings.noteWidth.default')}
-            value={defaultNoteWidth}
-            onValueChange={(value) => setDefaultNoteWidth(value as NoteWidthMode)}
-            options={buildNoteWidthOptions(t)}
-            testId="settings-default-note-width"
-          />
-        </SettingsRow>
+        <DefaultNoteWidthSetting t={t} defaultNoteWidth={defaultNoteWidth} setDefaultNoteWidth={setDefaultNoteWidth} />
 
         <SettingsSwitchRow
           label={t('settings.sidebarTypePluralization.label')}
@@ -121,29 +130,7 @@ export function VaultContentSettingsSection(functionOptions: VaultContentSetting
           testId="settings-hide-gitignored-files"
         />
 
-        <SettingsSwitchRow
-          label={t('settings.allNotesVisibility.pdfs')}
-          description={t('settings.allNotesVisibility.pdfsDescription')}
-          checked={allNotesFileVisibility.pdfs}
-          onChange={(checked) => updateAllNotesFileVisibility({ pdfs: checked })}
-          testId="settings-all-notes-show-pdfs"
-        />
-
-        <SettingsSwitchRow
-          label={t('settings.allNotesVisibility.images')}
-          description={t('settings.allNotesVisibility.imagesDescription')}
-          checked={allNotesFileVisibility.images}
-          onChange={(checked) => updateAllNotesFileVisibility({ images: checked })}
-          testId="settings-all-notes-show-images"
-        />
-
-        <SettingsSwitchRow
-          label={t('settings.allNotesVisibility.unsupported')}
-          description={t('settings.allNotesVisibility.unsupportedDescription')}
-          checked={allNotesFileVisibility.unsupported}
-          onChange={(checked) => updateAllNotesFileVisibility({ unsupported: checked })}
-          testId="settings-all-notes-show-unsupported"
-        />
+        <AllNotesFileVisibilitySettings t={t} visibility={allNotesFileVisibility} onChange={setAllNotesFileVisibility} />
       </SettingsGroup>
     </>
   )

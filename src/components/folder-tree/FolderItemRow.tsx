@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { FolderNode } from '../../types'
 import { readDraggedNotePath } from '../../utils/noteDragDrop'
+import { SIDEBAR_ITEM_HOVER_CLASS } from '../sidebar/sidebarStyles'
 import { useFolderRowInteractions } from './useFolderRowInteractions'
 
 interface FolderItemRowProps {
@@ -19,6 +20,19 @@ interface FolderItemRowProps {
   canOpenMenu?: boolean
   onCanDropNote?: (notePath: string, folderPath: string) => boolean
   onMoveNoteToFolder?: (notePath: string, folderPath: string) => Promise<unknown> | unknown
+}
+
+interface FolderSelectButtonOptions {
+  contentInset: number
+  hasChildren: boolean
+  isExpanded: boolean
+  isSelected: boolean
+  node: FolderNode
+  onClick: (clickDetail: number) => void
+  onContextMenu: MouseEventHandler<HTMLButtonElement>
+  onDoubleClick: () => void
+  onDragOver: DragEventHandler<HTMLButtonElement>
+  onDrop: DragEventHandler<HTMLButtonElement>
 }
 
 function useFolderNoteDropHandlers({
@@ -88,10 +102,11 @@ export function FolderItemRow(options: FolderItemRowProps) {
   return (
     <div
       className={cn(
-        'group relative flex items-center gap-1 rounded transition-colors',
-        isSelected ? 'bg-[var(--accent-blue-light)] text-primary' : 'text-foreground hover:bg-accent',
+        'group relative flex items-center gap-1 rounded text-foreground transition-colors',
+        isSelected && 'bg-[var(--sidebar-item-highlight)] shadow-[var(--shadow-sidebar)]',
+        SIDEBAR_ITEM_HOVER_CLASS,
       )}
-      style={{ paddingLeft: depthIndent, borderRadius: 4 }}
+      style={{ paddingLeft: depthIndent, borderRadius: 'var(--radius-xl)' }}
     >
       <FolderSelectButton
         contentInset={contentInset}
@@ -116,18 +131,7 @@ export function FolderItemRow(options: FolderItemRowProps) {
   )
 }
 
-function FolderSelectButton(options: {
-  contentInset: number
-  hasChildren: boolean
-  isExpanded: boolean
-  isSelected: boolean
-  node: FolderNode
-  onClick: (clickDetail: number) => void
-  onContextMenu: MouseEventHandler<HTMLButtonElement>
-  onDoubleClick: () => void
-  onDragOver: DragEventHandler<HTMLButtonElement>
-  onDrop: DragEventHandler<HTMLButtonElement>
-}) {
+function FolderSelectButton(options: FolderSelectButtonOptions) {
   const {
     contentInset,
     hasChildren,
@@ -146,7 +150,7 @@ function FolderSelectButton(options: {
       variant="ghost"
       className={cn(
         'h-auto flex-1 justify-start gap-2 rounded text-left text-[13px] font-medium hover:bg-transparent',
-        isSelected ? 'text-primary hover:text-primary' : 'text-foreground hover:text-foreground',
+        'text-foreground hover:text-foreground group-hover:text-foreground',
         'data-[note-drop-state=valid]:!bg-[var(--accent-blue-light)] data-[note-drop-state=valid]:ring-1 data-[note-drop-state=valid]:ring-[var(--accent-blue)]',
       )}
       style={{
@@ -171,6 +175,11 @@ function FolderSelectButton(options: {
         <Folder size={17} className="size-[17px] shrink-0" />
       )}
       <span className="truncate">{node.name}</span>
+      {node.noteCount !== undefined && node.noteCount > 0 && (
+        <span className="ml-auto tabular-nums text-[10px] text-muted-foreground" data-testid="folder-note-count">
+          {node.noteCount}
+        </span>
+      )}
     </Button>
   )
 }

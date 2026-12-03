@@ -53,7 +53,8 @@ async function refuseExisting(read: () => Promise<unknown>, path: VaultPath): Pr
 
 /**
  * `PUT` with `If-None-Match: *`. A file already in the clone is refused before anything is
- * written; one that only arrives with the pull becomes a conflict copy, as over REST.
+ * written; one pushed by another device that the clone does not have yet
+ * is resolved when the server integrates the remote, as over REST (ADR 0310).
  */
 const createNote: ToolHandler = async (args, { services, access }) => {
   access.requireVaultWrite()

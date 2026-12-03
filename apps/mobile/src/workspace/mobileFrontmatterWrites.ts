@@ -3,6 +3,10 @@ import type {
   LocalVaultFrontmatterValue,
 } from './localVaultFrontmatter'
 import {
+  canonicalMobileFrontmatterWriteKey,
+  isMobileFrontmatterWriteAlias,
+} from '../../../../src/utils/systemMetadata'
+import {
   parseLocalVaultDocument,
   serializeLocalVaultFrontmatterKey,
   serializeLocalVaultFrontmatterScalar,
@@ -10,36 +14,20 @@ import {
 
 type FrontmatterKey = string
 
-type CanonicalFrontmatterWriteRule = {
-  aliases: readonly FrontmatterKey[]
-  writeKey: FrontmatterKey
-}
-
-const canonicalFrontmatterWriteRules: readonly CanonicalFrontmatterWriteRule[] = [
-  { aliases: ['type', 'is_a', 'Is A'], writeKey: 'type' },
-  { aliases: ['status', 'Status'], writeKey: 'status' },
-  { aliases: ['tags', 'Tags'], writeKey: 'tags' },
-  { aliases: ['title', 'Title'], writeKey: 'title' },
-  { aliases: ['_archived', 'Archived', 'archived'], writeKey: '_archived' },
-  { aliases: ['_favorite', 'favorite'], writeKey: '_favorite' },
-  { aliases: ['_favorite_index', 'favorite_index', 'favorite index'], writeKey: '_favorite_index' },
-  { aliases: ['_icon', 'icon'], writeKey: '_icon' },
-  { aliases: ['_order', 'order'], writeKey: '_order' },
-  { aliases: ['_sidebar_label', 'sidebar_label', 'sidebar label'], writeKey: '_sidebar_label' },
-  { aliases: ['_sort', 'sort'], writeKey: '_sort' },
-  { aliases: ['_width', 'width'], writeKey: '_width' },
-]
+const keepsExistingKey = new Set(['status', 'tags'])
 
 export const writeMobileFrontmatterValue = (
   frontmatter: LocalVaultFrontmatter,
   key: FrontmatterKey,
   value: LocalVaultFrontmatterValue | undefined,
 ): LocalVaultFrontmatter => {
-  const rule = canonicalFrontmatterWriteRule(key)
-  const writeKey = rule?.writeKey ?? key
-  const frontmatterWithoutAliases = rule
-    ? deleteFrontmatterAliases(frontmatter, rule)
-    : { ...frontmatter }
+  const canonicalKey = canonicalMobileFrontmatterWriteKey(key)
+  const isAlias = isMobileFrontmatterWriteAlias(key)
+  const keepExistingKey = keepsExistingKey.has(canonicalKey)
+  const writeKey = keepExistingKey
+    ? Object.keys(frontmatter).find((existingKey) => canonicalMobileFrontmatterWriteKey(existingKey) === canonicalKey) ?? canonicalKey
+    : isAlias ? canonicalKey : key
+  const frontmatterWithoutAliases = deleteFrontmatterAliases(frontmatter, canonicalKey, writeKey)
 
   const nextFrontmatter = { ...frontmatterWithoutAliases }
   if (shouldRemoveFrontmatterValue(value)) {
@@ -73,22 +61,14 @@ export function serializeMobileLocalVaultDocument(
   return `---\n${entries.map(([key, value]) => serializeFrontmatterEntry(key, value)).join('\n')}\n---\n${body}`
 }
 
-function canonicalFrontmatterWriteRule(
-  key: FrontmatterKey,
-): CanonicalFrontmatterWriteRule | null {
-  const normalizedKey = normalizedFrontmatterKey(key)
-  return canonicalFrontmatterWriteRules.find((rule) => {
-    return rule.aliases.some((alias) => normalizedFrontmatterKey(alias) === normalizedKey)
-  }) ?? null
-}
-
 function deleteFrontmatterAliases(
   frontmatter: LocalVaultFrontmatter,
-  rule: CanonicalFrontmatterWriteRule,
+  canonicalKey: FrontmatterKey,
+  keptKey: FrontmatterKey,
 ): LocalVaultFrontmatter {
   const nextFrontmatter = { ...frontmatter }
   for (const key of Object.keys(frontmatter)) {
-    if (rule.aliases.some((alias) => normalizedFrontmatterKey(alias) === normalizedFrontmatterKey(key))) {
+    if (key !== keptKey && canonicalMobileFrontmatterWriteKey(key) === canonicalKey) {
       Reflect.deleteProperty(nextFrontmatter, key)
     }
   }
@@ -99,10 +79,6 @@ function shouldRemoveFrontmatterValue(
   value: LocalVaultFrontmatterValue | undefined,
 ): boolean {
   return value === undefined || value === null || (Array.isArray(value) && value.length === 0)
-}
-
-function normalizedFrontmatterKey(key: FrontmatterKey): FrontmatterKey {
-  return key.trim().toLowerCase().replaceAll(' ', '_')
 }
 
 function serializeFrontmatterEntry(

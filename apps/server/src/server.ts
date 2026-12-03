@@ -37,7 +37,7 @@ export interface ServerOptions {
   rateLimit?: RateLimit
   /** Whether `POST /mcp` is served; true unless `false` (`TOLARIA_MCP=0`). */
   mcp?: boolean
-  /** Agent tokens accepted besides the token and access tickets (since 1.11); none without. */
+  /** Agent tokens accepted besides the token and access tickets (since 1.12); none without. */
   tokens?: AgentTokens
 }
 
@@ -165,11 +165,12 @@ export async function createVaultServer(options: ServerOptions): Promise<Server>
   if (options.tokens) followTokens(server, options.tokens, revocations)
   READY.set(server, true)
   options.onReady?.()
+  const indexes = [index, search]
   if (tickets) {
-    serveCollab(server, { options, docs, tickets, changes, limiter, log, credentials, revocations })
+    serveCollab(server, { options, docs, indexes, tickets, changes, limiter, log, credentials, revocations })
   } else {
     // Set up shutdown handler even without collab
-    setupShutdown(server, { vault, changes, log })
+    setupShutdown(server, { vault, indexes, changes, log })
   }
   return server
 }
@@ -188,9 +189,15 @@ function followTokens(server: Server, tokens: AgentTokens, revocations: Revocati
   server.once('close', () => clearInterval(timer))
 }
 
+/** An index kept in the blob store, written some time after it changes. */
+interface StoredIndexHandle {
+  flush(): Promise<void>
+}
+
 interface CollabParts {
   options: ServerOptions
   docs: DocIndex
+  indexes: StoredIndexHandle[]
   tickets: TicketBook
   changes: ChangeEmitter
   limiter: RateLimiter
@@ -200,7 +207,7 @@ interface CollabParts {
 }
 
 function serveCollab(server: Server, parts: CollabParts): void {
-  const { options, docs, tickets, changes, limiter, log, credentials, revocations } = parts
+  const { options, docs, indexes, tickets, changes, limiter, log, credentials, revocations } = parts
   const { vault, store } = options
   const settings = options.collab || {}
   const hub = new CollabHub({
@@ -224,13 +231,19 @@ function serveCollab(server: Server, parts: CollabParts): void {
     connections: new ConnectionCounter(limits),
     idleTimeoutMs: limits.idleTimeoutMs,
   })
-  setupShutdown(server, { vault, hub, sockets, changes, log })
+  setupShutdown(server, { vault, indexes, hub, sockets, changes, log })
 }
 
-function setupShutdown(
-  server: Server,
-  { vault, hub, sockets, changes, log }: { vault: Vault; hub?: CollabHub; sockets?: { close(): void }; changes: ChangeEmitter; log: (msg: string) => void }
-): void {
+interface ShutdownParts {
+  vault: Vault
+  indexes: StoredIndexHandle[]
+  hub?: CollabHub
+  sockets?: { close(): void }
+  changes: ChangeEmitter
+  log: (msg: string) => void
+}
+
+function setupShutdown(server: Server, { vault, indexes, hub, sockets, changes, log }: ShutdownParts): void {
   SHUTDOWN.set(server, async () => {
     if (hub && sockets) {
       log('shutdown: flushing open documents')
@@ -241,6 +254,8 @@ function setupShutdown(
     changes.close()
     log('shutdown: committing and pushing')
     await vault.flushAndPush()
+    log('shutdown: saving indexes')
+    for (const index of indexes) await index.flush()
     log('shutdown: complete')
   })
 }

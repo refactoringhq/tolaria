@@ -347,7 +347,11 @@ export function setReleaseChannel(channel: ReleaseChannel): void {
   currentReleaseChannel = channel
 }
 
+/** Flags kept off on every channel, including Alpha. `ff_<name>=true` in localStorage still turns them on. */
+const DISABLED_FEATURE_FLAGS = new Set<FeatureFlagKey>(['graph_layout', 'obsidian_bases'])
+
 export function isFeatureEnabled(flagKey: FeatureFlagKey): boolean {
+  if (DISABLED_FEATURE_FLAGS.has(flagKey)) return false
   if (currentReleaseChannel === 'alpha') return true
   return posthogInstance?.isFeatureEnabled(flagKey) ?? (Reflect.get(FEATURE_DEFAULTS, flagKey) as boolean | undefined) ?? false
 }

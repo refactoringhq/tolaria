@@ -26,6 +26,7 @@ import { humanizePropertyKey } from '../utils/propertyLabels'
 import { translate, type AppLocale } from '../lib/i18n'
 import { canonicalSystemMetadataKey, hasSystemMetadataKey } from '../utils/systemMetadata'
 import { noteFormatFromFrontmatter, type NoteFormat } from '../utils/noteFormat'
+import { SUGGESTED_PROPERTY_SLOTS } from '../utils/workspaceSuggestionContracts'
 
 // eslint-disable-next-line react-refresh/only-export-components -- utility co-located with component
 export function containsWikilinks(value: FrontmatterValue): boolean {
@@ -82,7 +83,7 @@ function PropertyRow(options: {
         {onDelete && (
           <button
             type="button"
-            className="border-none bg-transparent p-0 text-sm leading-none text-muted-foreground opacity-0 transition-all hover:text-destructive group-hover/prop:opacity-100"
+            className="border-none bg-transparent p-0 text-sm leading-none text-muted-foreground opacity-0 transition-all hover:text-[var(--accent-red)] group-hover/prop:opacity-100"
             onClick={() => onDelete(propKey)}
             title={translate(locale, 'inspector.properties.deleteProperty')}
           >
@@ -140,17 +141,12 @@ function AddPropertyButton({
   )
 }
 
-const SUGGESTED_PROPERTIES = [
-  { key: 'Status', label: 'Status' },
-  { key: 'date', label: 'Date' },
-  { key: 'URL', label: 'URL' },
-  { key: 'icon', label: 'Icon' },
-] as const
+const SUGGESTED_PROPERTIES = SUGGESTED_PROPERTY_SLOTS
 
 const SUGGESTED_PROPERTY_MODES: Record<string, PropertyDisplayMode> = {
-  Status: 'status',
+  status: 'status',
   date: 'date',
-  URL: 'url',
+  url: 'url',
   icon: 'text',
 }
 
@@ -188,7 +184,7 @@ function SuggestedPropertySlot({
       <span className={PROPERTY_PANEL_PLACEHOLDER_LABEL_CLASS_NAME}>
         <span className={PROPERTY_PANEL_LABEL_ICON_SLOT_CLASS_NAME} data-testid="suggested-property-icon-slot">
           <SuggestedIcon
-            className="size-3.5 shrink-0 text-muted-foreground/40"
+            className="size-3.5 shrink-0 text-text-muted"
             data-testid={`suggested-property-icon-${displayMode}`}
           />
         </span>
@@ -213,39 +209,8 @@ function TypeDerivedPropertySlot(options: {
   onDisplayModeChange: (key: string, mode: PropertyDisplayMode | null) => void
   locale: AppLocale
 }) {
-  const {
-    propKey,
-    editingKey,
-    displayMode,
-    autoMode,
-    vaultStatuses,
-    vaultTags,
-    onStartEdit,
-    onSave,
-    onSaveList,
-    onUpdate,
-    onDisplayModeChange,
-    locale,
-  } = options
-  if (editingKey === propKey) {
-    return (
-      <PropertyRow
-        propKey={propKey}
-        value=""
-        editingKey={editingKey}
-        displayMode={displayMode}
-        autoMode={autoMode}
-        vaultStatuses={vaultStatuses}
-        vaultTags={vaultTags}
-        onStartEdit={onStartEdit}
-        onSave={onSave}
-        onSaveList={onSaveList}
-        onUpdate={onUpdate}
-        onDisplayModeChange={onDisplayModeChange}
-        locale={locale}
-      />
-    )
-  }
+  const { propKey, editingKey, displayMode, onStartEdit, onUpdate } = options
+  if (editingKey === propKey) return <PropertyRow {...options} value="" />
 
   const PlaceholderIcon = Reflect.get(DISPLAY_MODE_ICONS, displayMode) as typeof Plus
 
@@ -263,11 +228,11 @@ function TypeDerivedPropertySlot(options: {
       <span className={PROPERTY_PANEL_PLACEHOLDER_LABEL_CLASS_NAME}>
         <span className={PROPERTY_PANEL_LABEL_ICON_SLOT_CLASS_NAME} data-testid="type-derived-property-icon-slot">
           <PlaceholderIcon
-            className="size-3.5 shrink-0 text-muted-foreground/40"
+            className="size-3.5 shrink-0 text-text-muted"
             data-testid={`type-derived-property-icon-${displayMode}`}
           />
         </span>
-        <span className="min-w-0 truncate text-muted-foreground/40">{humanizePropertyKey(propKey)}</span>
+        <span className="min-w-0 truncate text-text-muted">{humanizePropertyKey(propKey)}</span>
       </span>
       <span className={PROPERTY_PANEL_PLACEHOLDER_VALUE_CLASS_NAME}>{'\u2014'}</span>
     </Button>

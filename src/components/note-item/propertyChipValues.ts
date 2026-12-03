@@ -1,9 +1,10 @@
 import type { ComponentType, CSSProperties, SVGAttributes } from 'react'
 import type { VaultEntry } from '../../types'
+import type { AppLocale } from '../../lib/i18n'
 import { DEFAULT_DATE_DISPLAY_FORMAT, type DateDisplayFormat } from '../../utils/dateDisplay'
 import { detectPropertyType, formatDateValue } from '../../utils/propertyTypes'
 import { getMappedStatusStyle } from '../../utils/statusStyles'
-import { getTypeColor, getTypeLightColor } from '../../utils/typeColors'
+import { getTypeLightColor, getTypeTextColor, hasTypeHue } from '../../utils/typeColors'
 import { isUrlValue, normalizeUrl } from '../../utils/url'
 import { resolveEntry, wikilinkDisplay, wikilinkTarget } from '../../utils/wikilink'
 import { getTypeIcon } from './typeIcon'
@@ -13,19 +14,21 @@ export interface PropertyChipValue {
   noteIcon: string | null
   typeIcon: ComponentType<SVGAttributes<SVGSVGElement>> | null
   style?: CSSProperties
+  dotColor?: string
   action?: { kind: 'note'; entry: VaultEntry } | { kind: 'url'; url: string }
-  tone: 'neutral' | 'relationship' | 'status' | 'url'
+  tone: 'neutral' | 'date' | 'relationship' | 'status' | 'tag' | 'url'
 }
 
 export interface PropertyChipResolveContext {
   allEntries: VaultEntry[]
   typeEntryMap: Record<string, VaultEntry>
   dateDisplayFormat?: DateDisplayFormat
+  appLocale?: AppLocale
 }
 
 const URL_CHIP_STYLE: CSSProperties = {
   backgroundColor: 'var(--accent-blue-light)',
-  color: 'var(--accent-blue)',
+  color: 'var(--accent-blue-text)',
 }
 
 type ChipScalarValue = string | number | boolean | null
@@ -69,10 +72,11 @@ function findMatchingKey(values: Record<string, unknown>, propName: string): str
 
 function resolveRelationshipChipStyle(targetEntry: VaultEntry, typeEntryMap: Record<string, VaultEntry>): CSSProperties | undefined {
   const typeEntry = resolveTargetTypeEntry(targetEntry, typeEntryMap)
-  const color = getTypeColor(targetEntry.isA, typeEntry?.color)
-  const backgroundColor = getTypeLightColor(targetEntry.isA, typeEntry?.color)
-  if (color === 'var(--muted-foreground)' && backgroundColor === 'var(--muted)') return undefined
-  return { color, backgroundColor }
+  if (!hasTypeHue(targetEntry.isA, typeEntry?.color)) return undefined
+  return {
+    color: getTypeTextColor(targetEntry.isA, typeEntry?.color),
+    backgroundColor: getTypeLightColor(targetEntry.isA, typeEntry?.color),
+  }
 }
 
 function resolveRelationshipChip(
@@ -109,7 +113,7 @@ function relationshipChipLabel({ displayLabel, ref, targetEntry }: RelationshipC
   return targetEntry?.title ?? displayLabel
 }
 
-function resolveScalarChip(value: unknown): PropertyChipValue | null {
+function resolveScalarChip(value: unknown, tone: 'neutral' | 'tag'): PropertyChipValue | null {
   const label = formatChipLabel(value)
   if (!label) return null
 
@@ -129,19 +133,20 @@ function resolveScalarChip(value: unknown): PropertyChipValue | null {
     label,
     noteIcon: null,
     typeIcon: null,
-    tone: 'neutral',
+    tone,
   }
 }
 
-function resolveDateChip(value: ChipScalarValue, dateDisplayFormat: DateDisplayFormat): PropertyChipValue | null {
-  const label = truncateChipLabel(formatDateValue(String(value), dateDisplayFormat))
+function resolveDateChip(value: ChipScalarValue, dateDisplayFormat: DateDisplayFormat, appLocale?: AppLocale): PropertyChipValue | null {
+  const label = truncateChipLabel(formatDateValue(String(value), dateDisplayFormat, appLocale))
   if (!label) return null
 
   return {
     label,
     noteIcon: null,
     typeIcon: null,
-    tone: 'neutral',
+    style: { color: 'var(--foreground)' },
+    tone: 'date',
   }
 }
 
@@ -151,11 +156,13 @@ function resolveStatusChip(value: ChipScalarValue): PropertyChipValue | null {
 
   const status = String(value)
   const style = getMappedStatusStyle(status)
+  const chipStyle = style ? { backgroundColor: style.bg, '--status-chip-text': style.color } : undefined
   return {
     label: `• ${label}`,
     noteIcon: null,
     typeIcon: null,
-    style: style ? { backgroundColor: style.bg, color: style.color } : undefined,
+    style: chipStyle,
+    dotColor: style?.color,
     tone: 'status',
   }
 }
@@ -164,12 +171,13 @@ function resolvePropertyValueChip(
   propName: string,
   value: ChipScalarValue | undefined,
   dateDisplayFormat: DateDisplayFormat,
+  appLocale?: AppLocale,
 ): PropertyChipValue | null {
   if (value === undefined) return null
   const displayMode = detectPropertyType(propName, value)
   if (displayMode === 'status') return resolveStatusChip(value)
-  if (displayMode === 'date') return resolveDateChip(value, dateDisplayFormat)
-  return resolveScalarChip(value)
+  if (displayMode === 'date') return resolveDateChip(value, dateDisplayFormat, appLocale)
+  return resolveScalarChip(value, displayMode === 'tags' ? 'tag' : 'neutral')
 }
 
 function resolveRelationshipChipValues(
@@ -190,6 +198,7 @@ function resolveScalarChipValues(
   entry: VaultEntry,
   propName: string,
   dateDisplayFormat: DateDisplayFormat,
+  appLocale?: AppLocale,
 ): PropertyChipValue[] {
   const propertyKey = findMatchingKey(entry.properties, propName)
   if (!propertyKey) return []
@@ -197,7 +206,7 @@ function resolveScalarChipValues(
   const rawValue = Reflect.get(entry.properties, propertyKey) as unknown
   const values = Array.isArray(rawValue) ? rawValue : [rawValue]
   return values
-    .map((value) => resolvePropertyValueChip(propertyKey, value, dateDisplayFormat))
+    .map((value) => resolvePropertyValueChip(propertyKey, value, dateDisplayFormat, appLocale))
     .filter((chip): chip is PropertyChipValue => chip !== null)
 }
 
@@ -207,13 +216,14 @@ export function resolvePropertyChipValues(
   context: PropertyChipResolveContext,
 ): PropertyChipValue[] {
   const dateDisplayFormat = context.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT
+  const appLocale = context.appLocale
   if (propName.toLowerCase() === 'status') {
-    const statusChip = resolvePropertyValueChip(propName, entry.status, dateDisplayFormat)
+    const statusChip = resolvePropertyValueChip(propName, entry.status, dateDisplayFormat, appLocale)
     return statusChip ? [statusChip] : []
   }
 
   return resolveRelationshipChipValues(entry, propName, context.allEntries, context.typeEntryMap)
-    ?? resolveScalarChipValues(entry, propName, dateDisplayFormat)
+    ?? resolveScalarChipValues(entry, propName, dateDisplayFormat, appLocale)
 }
 
 export function resolvePropertyChipLabels(

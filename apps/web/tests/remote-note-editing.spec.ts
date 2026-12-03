@@ -18,6 +18,9 @@ const NOTE_PATH = "journal/2026-10-10.md";
 const NOTE_TITLE = "10 October 2026";
 const LAST_LINE = "Sketched the sync protocol.";
 
+// Not about offline: in WebKit a reload just as the offline worker takes over can stall
+// every later load of the page (TOL-230, TOL-422), so the worker stays out of this spec.
+test.use({ serviceWorkers: "block" });
 test.describe.configure({ retries: 0 });
 
 async function configureRemoteVault(page: Page): Promise<void> {

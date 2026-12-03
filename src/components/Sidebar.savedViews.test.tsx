@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderSidebar, requireElement } from "./Sidebar.testUtils";
 
@@ -39,6 +39,43 @@ describe("Sidebar saved views", () => {
 			expect(screen.queryByTitle("Reorder view")).not.toBeInTheDocument();
 		});
 
+		it("moves a pinned view into the header slot and exposes its unpin control", () => {
+			const pinnedView = mockViews[0];
+			renderSidebar({ views: mockViews, pinnedView, onUnpinView: vi.fn() });
+
+			expect(screen.getByTestId("pinned-view-slot")).toBeInTheDocument();
+			expect(screen.getAllByText("Active Projects")).toHaveLength(1);
+			expect(screen.getByRole("button", { name: "Active Projects" })).toHaveClass("border-[var(--sidebar-border)]");
+			expect(screen.getByRole("button", { name: "Unpin view" })).toBeInTheDocument();
+		});
+
+		it("keeps a same-named view from another workspace in the Views list", () => {
+			const personalView = { ...mockViews[0], rootPath: "/personal" };
+			const teamView = { ...mockViews[0], rootPath: "/team" };
+			renderSidebar({ views: [personalView, teamView], pinnedView: teamView });
+
+			expect(screen.getAllByText("Active Projects")).toHaveLength(2);
+			expect(screen.getByTestId("pinned-view-slot")).toBeInTheDocument();
+		});
+
+		it("offers pinning from the saved view context menu", () => {
+			const onPinView = vi.fn();
+			renderSidebar({ views: mockViews, onPinView });
+			fireEvent.contextMenu(screen.getByText("Active Projects"));
+
+			fireEvent.click(screen.getByRole("button", { name: "Pin view" }));
+			expect(onPinView).toHaveBeenCalledWith("active-projects.yml");
+		});
+
+		it("passes the workspace root with a pin action", () => {
+			const onPinView = vi.fn();
+			renderSidebar({ views: [{ ...mockViews[0], rootPath: "/team" }], onPinView });
+			fireEvent.contextMenu(screen.getByText("Active Projects"));
+
+			fireEvent.click(screen.getByRole("button", { name: "Pin view" }));
+			expect(onPinView).toHaveBeenCalledWith("active-projects.yml", "/team");
+		});
+
 		it("shows note count chip for each view matching the filter results", () => {
 			renderSidebar({ views: mockViews });
 			// 'Active Projects' filters for type=Project -> mockEntries has 1 Project (build-app.md)
@@ -69,11 +106,13 @@ describe("Sidebar saved views", () => {
 
 			expect(navItem).toHaveStyle({ padding: "6px 8px 6px 12px" });
 			expect(countChip).toHaveStyle({
-				background: "var(--muted)",
 				height: "20px",
 				padding: "0 6px",
 			});
-			expect(countChip.className).toContain("text-muted-foreground");
+			expect(countChip).toHaveClass("bg-transparent");
+			expect(countChip.className).toContain(
+				"group-hover/sidebar-row:bg-transparent",
+			);
 		});
 
 		it("aligns top-nav count pills to the same trailing column as view rows", () => {
@@ -91,15 +130,15 @@ describe("Sidebar saved views", () => {
 			expect(topNavItem).toHaveStyle({ padding: "6px 8px 6px 12px" });
 			expect(viewItem).toHaveStyle({ padding: "6px 8px 6px 12px" });
 			expect(topNavCount).toHaveStyle({
-				background: "var(--muted)",
 				height: "20px",
 				padding: "0 6px",
 			});
 			expect(viewCount).toHaveStyle({
-				background: "var(--muted)",
 				height: "20px",
 				padding: "0 6px",
 			});
+			expect(topNavCount).toHaveClass("bg-transparent");
+			expect(viewCount).toHaveClass("bg-transparent");
 		});
 
 		it("renders phosphor view icons without leaking the raw icon name", () => {
@@ -127,7 +166,7 @@ describe("Sidebar saved views", () => {
 			expect(screen.queryByText("rocket")).not.toBeInTheDocument();
 		});
 
-		it("uses saved view color metadata for sidebar accents", () => {
+		it("uses saved view color metadata for icons while keeping labels neutral", () => {
 			const coloredViews = [
 				{
 					filename: "active-projects.yml",
@@ -154,15 +193,10 @@ describe("Sidebar saved views", () => {
 			const icon = navItem.querySelector("svg");
 			const countChip = within(navItem).getByTestId("view-count-chip");
 
-			expect(navItem).toHaveStyle({
-				background: "var(--accent-blue-light)",
-				color: "var(--accent-blue)",
-			});
+			expect(navItem).toHaveClass("bg-[var(--sidebar-item-highlight)]", "text-foreground");
 			expect(icon).toHaveStyle({ color: "var(--accent-blue)" });
-			expect(countChip).toHaveStyle({
-				background: "var(--accent-blue)",
-				color: "var(--text-inverse)",
-			});
+			expect(countChip).toHaveClass("bg-transparent", "font-medium");
+			expect(countChip).toHaveClass("text-foreground");
 		});
 
 		it("keeps the default active styling when a saved view color is invalid", () => {
@@ -190,7 +224,7 @@ describe("Sidebar saved views", () => {
 				.getByText("Active Projects")
 				.closest('[class*="cursor-pointer"]');
 
-			expect(navItem.className).toContain("text-primary");
+			expect(navItem).toHaveClass("text-foreground");
 			expect(navItem.getAttribute("style")).not.toContain("--accent-");
 		});
 

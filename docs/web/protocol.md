@@ -1,8 +1,8 @@
-# Tolaria remote protocol, version 1.11
+# Tolaria remote protocol, version 1.12
 
 The HTTP protocol between a Tolaria client and a server that hosts one vault as a git repository. It is written so that anyone can implement a compatible server (self-hosting) or client. The reference implementation is `apps/server`; the wire types are in `packages/protocol/src/index.ts` and are the source of truth when this document and the code disagree.
 
-Status: spikes S3 (TOL-5) and S4 (TOL-8). The file API and the collaboration channel below are implemented and tested. Version 1.1 added the collaboration channel; it changed nothing in the file API of 1.0. Version 1.2 added the change feed (`GET /v1/changes`); it changed nothing in 1.1's file or collaboration API. Version 1.3 added remote image import (`POST /v1/attachments/imports`) and the `remote_unavailable` error code; it changed nothing else. Version 1.4 added the wikilink rewrite of `POST /v1/rename` (`rewriteLinks`, `title`, `oldTitle`); a rename without them works as in 1.0. Version 1.5 changed which side of a collaboration fork becomes the conflict copy: the live document keeps its edits and `meta.conflictCopy` names the copy of the incoming file (see "What the server does with a document"); nothing else changed. Version 1.6 added rate limits and websocket limits: the `rate_limited` error code with `Retry-After`, the `429` refusal of a websocket upgrade, and the `4408` close code of an idle connection (see "Limits"); a client within the limits sees no change. Version 1.7 added folder renames (`POST /v1/folders/rename`, capability `folders.rename`); nothing else changed. Version 1.8 added creating and deleting folders (`POST /v1/folders`, capability `folders.create`; `POST /v1/folders/delete`, capability `folders.delete`); nothing else changed. Version 1.9 added access tickets (capability `access.tickets`, see "Access tickets"): a front end that holds the token gives other users a role on the vault or on single notes, the `forbidden` error code, `POST /v1/access/revocations`, the `4403` close code, and `access` in `GET /v1/vault`; a client with the token sees no change. Version 1.10 added the optional `author` of an access ticket (capability `access.authors`): the commits a subject's changes cause name it in a `Co-authored-by` trailer; a ticket without it, and the token, see no change. Version 1.11 added agent tokens (capability `access.tokens`, see "Agent tokens"): long-lived, named credentials with `viewer` or `editor` grants that the person running the server creates and revokes on the box; a client with the token or a ticket sees no change.
+Status: spikes S3 (TOL-5) and S4 (TOL-8). The file API and the collaboration channel below are implemented and tested. Version 1.1 added the collaboration channel; it changed nothing in the file API of 1.0. Version 1.2 added the change feed (`GET /v1/changes`); it changed nothing in 1.1's file or collaboration API. Version 1.3 added remote image import (`POST /v1/attachments/imports`) and the `remote_unavailable` error code; it changed nothing else. Version 1.4 added the wikilink rewrite of `POST /v1/rename` (`rewriteLinks`, `title`, `oldTitle`); a rename without them works as in 1.0. Version 1.5 changed which side of a collaboration fork becomes the conflict copy: the live document keeps its edits and `meta.conflictCopy` names the copy of the incoming file (see "What the server does with a document"); nothing else changed. Version 1.6 added rate limits and websocket limits: the `rate_limited` error code with `Retry-After`, the `429` refusal of a websocket upgrade, and the `4408` close code of an idle connection (see "Limits"); a client within the limits sees no change. Version 1.7 added folder renames (`POST /v1/folders/rename`, capability `folders.rename`); nothing else changed. Version 1.8 added creating and deleting folders (`POST /v1/folders`, capability `folders.create`; `POST /v1/folders/delete`, capability `folders.delete`); nothing else changed. Version 1.9 added access tickets (capability `access.tickets`, see "Access tickets"): a front end that holds the token gives other users a role on the vault or on single notes, the `forbidden` error code, `POST /v1/access/revocations`, the `4403` close code, and `access` in `GET /v1/vault`; a client with the token sees no change. Version 1.10 added the optional `author` of an access ticket (capability `access.authors`): the commits a subject's changes cause name it in a `Co-authored-by` trailer; a ticket without it, and the token, see no change. Version 1.11 added note history (capabilities `history.read` and `history.restore`, `GET /v1/history/<path>` and `POST /v1/restore`); nothing else changed. Version 1.12 added agent tokens (capability `access.tokens`, see "Agent tokens"): long-lived, named credentials with `viewer` or `editor` grants that the person running the server creates and revokes on the box; a client with the token or a ticket sees no change.
 
 ## Design rules
 
@@ -43,14 +43,16 @@ Capabilities:
 | `collab.tickets` | `POST /v1/collab/tickets` issues websocket tickets (since 1.1). |
 | `access.tickets` | Access tickets are accepted as the bearer credential and `POST /v1/access/revocations` is served (since 1.9). |
 | `access.authors` | The `author` of an access ticket is named in the commits its subject's changes cause (since 1.10). |
-| `access.tokens` | Agent tokens (`tat1.`) are accepted as the bearer credential (since 1.11). |
+| `history.read` | `GET /v1/history/<path>` lists a note's checkpoints and serves one checkpoint's content (since 1.11). |
+| `history.restore` | `POST /v1/restore` puts a checkpoint's content back into its note as a new checkpoint (since 1.11). |
+| `access.tokens` | Agent tokens (`tat1.`) are accepted as the bearer credential (since 1.12). |
 
 ## Authentication and transport
 
 - Every route except `GET /healthz` requires `Authorization: Bearer <token>`. A missing or wrong token gets `401 unauthorized` with `WWW-Authenticate: Bearer`.
 - The reference server reads the token from `TOLARIA_SERVER_TOKEN` and does not start without it. It speaks plain HTTP and binds `127.0.0.1`; anything else needs an explicit opt-in and a TLS-terminating proxy in front.
 - One token gives full access to the one vault: it is the owner's credential. Accounts and their records are outside this protocol; since 1.9 a front end that holds the token can give other users limited access with access tickets (below).
-- Since 1.11 the bearer credential may also be an agent token (below): a long-lived credential with limited access, for a client configured once with a fixed header, such as an MCP client.
+- Since 1.12 the bearer credential may also be an agent token (below): a long-lived credential with limited access, for a client configured once with a fixed header, such as an MCP client.
 - `GET /healthz` answers `200 {"status":"ok"}` and reveals nothing about the vault.
 
 ## Access tickets (since 1.9)
@@ -107,7 +109,7 @@ This covers file writes, imports, renames, deletes and folder changes, and the w
 
 `grants` is what the subject still holds (default none) and `before` a time on the minting clock (default the server's now). From then on the subject's tickets with `iat <= before` and the collab tickets issued for them are refused, and each of its open websockets and change feeds that `grants` no longer covers is closed (websockets with `4403`): a write socket of a subject that keeps only `viewer` closes, its read sockets stay. Answer, `200`: `{ "closed": <count> }`. The front end calls this after it removes or reduces a share, then mints new tickets from its records; a client that reconnects gets what the subject still holds.
 
-## Agent tokens (since 1.11)
+## Agent tokens (since 1.12)
 
 An agent token is sent instead of the token, as `Authorization: Bearer <agent token>`, on every route, `/mcp`, the collaboration websocket and the change feed. It is for a client configured once with a fixed header, such as an agent's MCP configuration, which an access ticket of at most 10 minutes cannot serve. The person running the server creates and revokes agent tokens on the box; there is no route that manages them.
 
@@ -124,7 +126,7 @@ A token that is unknown, has the wrong secret, has expired or was revoked gets `
 
 ## Limits
 
-Since 1.6 the server limits what one account (one token) may use, so one client cannot exhaust the vault's container. Since 1.9 each subject of access tickets is an account of its own, so a shared user cannot use up the owner's budget. Since 1.11 so is each agent token. Front-line limits at the edge are separate and not part of this protocol.
+Since 1.6 the server limits what one account (one token) may use, so one client cannot exhaust the vault's container. Since 1.9 each subject of access tickets is an account of its own, so a shared user cannot use up the owner's budget. Since 1.12 so is each agent token. Front-line limits at the edge are separate and not part of this protocol.
 
 | Limit | Default | When exceeded |
 |---|---|---|
@@ -229,7 +231,7 @@ The body is the complete new content of the file, as raw bytes. Exactly one prec
 | `If-Match: *` | "Overwrite whatever is there." Explicit last-write-wins. |
 | none | `428 precondition_required`. A missing header is more often a bug than a decision. |
 
-The server pulls from the git remote, decides, commits once, and pushes. The response is always a write result:
+The server decides, commits once (flushed to disk), and answers; the commit reaches the git remote in the background, a few seconds later (ADR 0309). A server started with no push debounce instead pulls before and pushes before it answers, as in ADR 0186. The response is always a write result:
 
 ```json
 { "outcome": "updated", "path": "welcome.md", "etag": "872e91ac…", "commit": "ddd19dd2…", "pushed": true, "docId": "bc1a7bc2-…" }
@@ -258,9 +260,9 @@ On `conflict`, `path` and `etag` describe the conflict copy and `current` descri
 ```
 
 - The copy is named `<name> (conflict <YYYY-MM-DD HHMM>)<ext>` in UTC, next to the original, with a counter appended (`… 1611 2`, `… 1611 3`) when the name is taken. It is an ordinary file with its own `docId`.
-- `pushed: false` means the commit is safe on the server but has not reached the git remote (the remote is unreachable, or pushing kept losing a race). The server pushes it with the next write or `POST /v1/sync`.
-- `Server-Timing: pull;dur=…, commit;dur=…, push;dur=…` reports the three phases in milliseconds.
-- If another device pushes the same file between the server's fetch and its push, the server keeps the pushed version and returns `conflict` with a conflict copy, exactly as above.
+- `pushed: false` means the commit is safe on the server but has not reached the git remote yet. That is the normal answer when pushes run in the background; the change feed's `push-success` says when it has. A push that fails (the remote is slow, unreachable or kept winning a race) is retried on its own, with a growing delay, until it lands.
+- `Server-Timing: pull;dur=…, commit;dur=…, push;dur=…` reports the three phases in milliseconds; with background pushes, `pull` and `push` are about zero.
+- If another device pushes the same file before the server's commit reaches the remote, the write keeps the path it was answered with, and the pushed version is saved next to it as a conflict copy when the server integrates the remote (ADR 0310). A live document of the note names that copy in `meta.conflictCopy`; the change feed's `pull` event and a fresh listing show it too.
 
 ### `DELETE /v1/files/<path>`
 
@@ -411,13 +413,49 @@ The URL comes from a client, so the server refuses anything that is not a public
 
 Attachments are read and written through the file routes with the bearer token like every other file. The web client shows them through object URLs, because an `<img>` cannot send the token.
 
+### `GET /v1/history/<path>` (since 1.11)
+
+The checkpoints of a note, newest first, at most 100. A checkpoint is a saved version of the note; on a git-backed server it is a commit that changed the note's file. Only notes (`.md`) have a history (`400 invalid_request` otherwise). The caller needs read access to the note.
+
+```json
+{
+  "path": "projects/alpha.md",
+  "checkpoints": [
+    { "id": "4f1c…", "time": "2026-11-25T20:42:19+00:00", "author": "Ana", "message": "Update projects/alpha.md" }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Opaque. Clients never parse it; they send it back to read or restore the checkpoint. A git-backed server uses the full commit id; another store may use anything else. |
+| `time` | ISO 8601 time the checkpoint was made. |
+| `author` | Who made it: the first co-author the change names (see "Attribution in git"), else the committer's name. |
+| `message` | What the store says the change was. |
+
+`GET /v1/history/<path>?checkpoint=<id>` answers the note's bytes at that checkpoint (`200`, `text/markdown`), `404 not_found` where the note did not exist then, and `400 invalid_request` for an id that is not one of this server's checkpoint ids.
+
+### `POST /v1/restore` (since 1.11)
+
+Puts a checkpoint's content back into its note. Nothing is reset: the restore is a new checkpoint on top of the history, so every later checkpoint stays listed and readable, and a note deleted since comes back. It overwrites whatever the note holds (like `If-Match: *`), which the history keeps. The caller needs write access to the note (`403 forbidden` for a viewer).
+
+```json
+{ "path": "projects/alpha.md", "checkpoint": "4f1c…" }
+```
+
+The answer is the `WriteResult` of the note: `200` with `outcome: "updated"`, `201` with `"created"` for a note that had been deleted, and `200` with `"unchanged"` (no new checkpoint) when the note already had that content. An open collaborative document of the note takes the restored content the way it takes any commit (see "What the server does with a document").
+
 ## How the server keeps git consistent
 
-Every mutation runs alone, in this order: fetch and integrate the remote, change files, commit, push.
+Every mutation runs alone: change files, commit (flushed to disk), answer. The remote is kept in step separately, one operation at a time, and never while a mutation waits (ADR 0309):
 
-- **Remote ahead, nothing local pending:** fast-forward.
-- **Local commits pending and the remote moved** (the server was offline, or lost a push race): the remote's history wins. The server resets to it and re-applies its pending changes file by file in one commit. A pending change to a file the remote also changed becomes a conflict copy; a pending deletion of such a file is dropped.
-- **Push rejected:** integrate and retry, up to three times, then answer `pushed: false`.
+- **Push:** about 2 s after the last commit, and at most 5 s after the first commit still waiting, so a commit reaches the remote within a few seconds even while saves keep coming. A failed push is retried on its own, with a growing delay up to 30 s, until it lands; meanwhile writes go on and answer `pushed: false`.
+- **Fetch:** every 30 s (`TOLARIA_VAULT_FETCH_INTERVAL_MS`), on `POST /v1/sync`, and when a push is rejected. What it brings is integrated between two mutations:
+  - **Remote ahead, nothing local pending:** fast-forward.
+  - **Local commits pending and the remote moved** (another device pushed first, or the server was offline): the remote's history wins. The server resets to it and re-applies its pending changes file by file in one commit. For a file the remote also changed, the server's version keeps the path and the remote's version becomes a conflict copy, because the server has already answered that save (ADR 0310); with inline pushes (`pushDebounceMs: 0`) the remote's version keeps the path and the pending change becomes the copy. A pending deletion of such a file is dropped.
+- **Push rejected:** integrate and retry, up to three times, then retry later as above.
+
+A server started with no push debounce runs the older, inline order instead: fetch and integrate, change files, commit, push, then answer.
 
 The server never force-pushes and never rewrites commits that reached the remote.
 
@@ -492,7 +530,7 @@ Measured cadence and the reasons are in `docs/web/s4-spike-report.md`.
 
 ## MCP endpoint
 
-`POST /mcp` lets an MCP client (an agent) search, read, create and edit notes through the server (ADR 0303). It is not versioned with the `/v1` protocol and does not use `Tolaria-Protocol-Version`; it speaks MCP revisions `2025-06-18` and `2025-03-26`. A server started with `TOLARIA_MCP=0` answers `404`.
+`POST /mcp` lets an MCP client (an agent) search, read, create and edit notes through the server (ADR 0319). It is not versioned with the `/v1` protocol and does not use `Tolaria-Protocol-Version`; it speaks MCP revisions `2025-06-18` and `2025-03-26`. A server started with `TOLARIA_MCP=0` answers `404`.
 
 **Transport.** The stateless form of MCP Streamable HTTP. The body is one JSON-RPC 2.0 message:
 
@@ -502,7 +540,7 @@ Measured cadence and the reasons are in `docs/web/s4-spike-report.md`.
 
 There is no session and no stream: the server never sends `Mcp-Session-Id`, and `GET /mcp` and `DELETE /mcp` answer `405` with `Allow: POST`. A request with an `MCP-Protocol-Version` header the server does not know gets `400`.
 
-**Auth and limits.** As for every `/v1` route: the bearer token, an access ticket or an agent token (since 1.11, the credential meant for an MCP client's fixed header), the per-account rate limit and the body size limit. Failures are HTTP errors with the usual bodies (`401` with `WWW-Authenticate: Bearer`, `429` with `Retry-After`, `413`). There is no OAuth.
+**Auth and limits.** As for every `/v1` route: the bearer token, an access ticket or an agent token (since 1.12, the credential meant for an MCP client's fixed header), the per-account rate limit and the body size limit. Failures are HTTP errors with the usual bodies (`401` with `WWW-Authenticate: Bearer`, `429` with `Retry-After`, `413`). There is no OAuth.
 
 **Methods.** `initialize` (answered with the client's `protocolVersion` when the server knows it, otherwise `2025-06-18`; capabilities `{ "tools": {} }`), `notifications/initialized`, `ping`, `tools/list`, `tools/call`. Anything else is `-32601`.
 
@@ -523,7 +561,7 @@ There is no session and no stream: the server never sends `Mcp-Session-Id`, and 
 | `get_note` | `path` | `{ path, frontmatter, content, etag }`; `etag` is the git blob id, as in `/v1/files` |
 | `create_note` | `path`, `content?`, `title?`, `type?` | `PUT` with `If-None-Match: *`. A path already in the server's clone is refused without writing. Without `content` the note is `type` (default `Note`) frontmatter and a `# title` heading |
 | `update_note` | `path`, `content`, `expectedEtag?` | Replaces an existing note. With `expectedEtag`, a note that changed since is refused and nothing is written; without it, the write replaces the current revision |
-| `append_to_note` | `path`, `content` | Appends `content` to the current bytes of an existing note, frontmatter untouched, under the vault lock after the pull |
+| `append_to_note` | `path`, `content` | Appends `content` to the current bytes of an existing note, frontmatter untouched, under the vault lock |
 
 Read tools filter by the access exactly like their REST routes: a path outside every grant is "does not exist". `create_note` needs `editor` on the vault; `update_note` and `append_to_note` need `editor` on the note. Commits caused by a ticket or an agent token carry its `Co-authored-by` trailer.
 

@@ -18,6 +18,7 @@ interface SidebarViewItemInteractionInput {
   onEditView?: (filename: string, rootPath?: string) => void
   onDeleteView?: (filename: string, rootPath?: string) => void
   onUpdateViewDefinition?: ViewDefinitionPatchHandler
+  onPinView?: (filename: string) => void
 }
 
 type ViewFilenameAction = (filename: string, rootPath?: string) => void
@@ -92,10 +93,11 @@ function useViewRenameActions({
   view: ViewFile
 }) {
   const startRename = useCallback(() => {
+    if (!onUpdateViewDefinition) return
     closeContextMenu()
     closeCustomize()
     setIsRenaming(true)
-  }, [closeContextMenu, closeCustomize, setIsRenaming])
+  }, [closeContextMenu, closeCustomize, onUpdateViewDefinition, setIsRenaming])
 
   const handleRenameSubmit = useCallback(
     (nextName: string) => {
@@ -123,6 +125,7 @@ function useViewMenuActions(
     onEditView,
     onDeleteView,
     onUpdateViewDefinition,
+    onPinView,
     closeContextMenu,
     contextMenuPos,
     openContextMenuAt,
@@ -130,7 +133,7 @@ function useViewMenuActions(
     rowRef,
     setCustomizePos,
   } = options
-  const hasMenuActions = !!(onEditView || onDeleteView || onUpdateViewDefinition)
+  const hasMenuActions = !!(onEditView || onDeleteView || onUpdateViewDefinition || onPinView)
 
   const handleContextMenu = useCallback(
     (event: MouseEvent) => {

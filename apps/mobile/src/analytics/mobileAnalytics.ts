@@ -42,6 +42,8 @@ export type MobileAnalyticsEvent =
 			outcome: "failed";
 			failure_kind: "network" | "denied" | "timeout" | "unknown";
 	  }
+	| { name: "mobile_github_auth_completed"; provider: "oauth" | "github-app" }
+	| { name: "mobile_github_installations_opened" }
 	| {
 			name: "mobile_git_clone_completed";
 			outcome: "success" | "cancelled";
@@ -82,14 +84,7 @@ export type MobileAnalyticsEvent =
 			name: "mobile_editor_tool_opened";
 			tool: "find" | "replace" | "slash" | "filename";
 	  }
-	| {
-			name:
-				| "mobile_note_link_activated"
-				| "mobile_note_link_options_opened"
-				| "mobile_note_link_copied"
-				| "mobile_note_link_shared";
-			kind: "external" | "wikilink";
-	  }
+	| { name: "mobile_note_link_activated"; kind: "external" | "wikilink" }
 	| { name: "mobile_note_task_toggled"; state: "checked" | "unchecked" }
 	| {
 			name: "mobile_deep_link_opened";
@@ -165,23 +160,27 @@ export function createMobileAnalytics({
 
 // Select properties explicitly: never spread caller objects into telemetry.
 function eventProperties(event: MobileAnalyticsEvent): Record<string, string> {
-	if (event.name === "mobile_deep_link_opened")
-		return { outcome: event.outcome };
-	if (isMobileNoteLinkEvent(event)) return { kind: event.kind };
-	if (event.name === "mobile_note_task_toggled") return { state: event.state };
-	if (event.name === "mobile_editor_recovery_requested")
-		return { reason: event.reason };
-	if (event.name === "mobile_folder_open_failed") return { stage: event.stage };
-	if (event.name === "mobile_update_channel_selected")
-		return { channel: event.channel, outcome: event.outcome };
+	const basicProperties = basicEventProperties(event);
+	if (basicProperties) return basicProperties;
 	if (isOnboardingEvent(event)) return onboardingEventProperties(event);
 	return workspaceEventProperties(event);
 }
 
-function isMobileNoteLinkEvent(
+function basicEventProperties(
 	event: MobileAnalyticsEvent,
-): event is Extract<MobileAnalyticsEvent, { kind: "external" | "wikilink" }> {
-	return event.name.startsWith("mobile_note_link_");
+): Record<string, string> | undefined {
+	if (event.name === "mobile_deep_link_opened")
+		return { outcome: event.outcome };
+	if (event.name === "mobile_note_link_activated") return { kind: event.kind };
+	if (event.name === "mobile_note_task_toggled") return { state: event.state };
+	if (event.name === "mobile_editor_recovery_requested")
+		return { reason: event.reason };
+	if (event.name === "mobile_folder_open_failed") return { stage: event.stage };
+	if (event.name === "mobile_github_auth_completed")
+		return { provider: event.provider };
+	if (event.name === "mobile_update_channel_selected")
+		return { channel: event.channel, outcome: event.outcome };
+	return undefined;
 }
 
 type OnboardingEvent = Extract<

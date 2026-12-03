@@ -108,7 +108,7 @@ describe("Sidebar.favorites", () => {
 			expectFavoriteRowToMatchTypeRow();
 		});
 
-		it("aligns the favorites header count pill with the shared sidebar count column", () => {
+		it("aligns the favorites header count pill with the shared sidebar count column, filled with the header hover gray", () => {
 			renderSidebar({ entries: [...mockEntries, favEntry] });
 
 			const favoritesHeader = screen.getByText("FAVORITES").closest("div");
@@ -117,10 +117,10 @@ describe("Sidebar.favorites", () => {
 
 			expect(favoritesHeader).toHaveStyle({ padding: "8px 8px 8px 12px" });
 			expect(countChip).toHaveStyle({
-				background: "var(--muted)",
 				height: "18px",
 				padding: "0 6px",
 			});
+			expect(countChip).toHaveClass("bg-transparent");
 		});
 
 		it("prefers a favorite note emoji icon over the type icon fallback", () => {
@@ -192,7 +192,7 @@ describe("Sidebar.favorites", () => {
 			const recipeIcon = recipeRow?.querySelector("svg");
 
 			expect(recipeIcon?.getAttribute("style")).toContain(
-				"var(--muted-foreground)",
+				"var(--accent-gray)",
 			);
 			expect(within(recipeRow).getByText("Sourdough")).toBeInTheDocument();
 		});

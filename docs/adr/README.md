@@ -295,6 +295,19 @@ proposed → active → superseded
 | [0297](0297-collaborator-attribution-in-co-authored-by-trailers.md) | Shared edits name their collaborators in Co-authored-by trailers; the identity comes from the access ticket | active |
 | [0299](0299-mobile-native-platform-chrome.md) | Mobile chrome follows native platform conventions while note content and type icons retain desktop parity | active |
 | [0300](0300-optimistic-mobile-workspace-writes-with-per-path-locks-and-rollback.md) | Optimistic mobile workspace writes use per-path locks and selective rollback (complements [0285](0285-mobile-disk-authoritative-note-editing-and-index-reconciliation.md)) | active |
-| [0303](0303-remote-serves-mcp-over-stateless-http.md) | The Tolaria remote serves MCP over stateless Streamable HTTP, hand-written, behind its existing credentials | active |
-| [0304](0304-agent-tokens-in-a-local-hashed-file.md) | Agents get long-lived scoped tokens, kept hashed in a local file and managed by a command on the box | active |
-| [0305](0305-server-image-runs-prebuilt-bundles.md) | The server's container image runs bundles built at image build time, with only jsdom shipped as a package | active |
+| [0305](0305-claude-power-user-inherits-user-mcp-servers.md) | Claude Code Power User inherits the user's MCP servers (complements [0103](0103-adapter-specific-ai-permission-semantics.md)) | proposed |
+| [0306](0306-live-graph-interaction-with-d3-force-in-a-worker.md) | Live graph interaction: d3-force in a worker, sigma node drag, animated emphasis and zoom-aware labels (supersedes the layout and label parts of [0304](0304-graph-collection-layout-behind-a-flag.md)) | active |
+| [0307](0307-palette-scales-and-semantic-color-roles.md) | Color system: one warm gray and a 50–950 scale per hue, with semantic roles and a color lint (supersedes the color values in [0081](0081-internal-light-dark-theme-runtime.md)) | active |
+| [0309](0309-saves-never-wait-for-the-git-remote.md) | Saves never wait for the git remote: network off the vault lock, retried pushes, deferred index writes (supersedes the save-path parts of [0280](0280-debounced-push-and-background-fetch.md)) | active |
+| [0310](0310-acknowledged-saves-keep-their-path-in-a-replay.md) | Acknowledged saves keep their path when a background push meets a remote change (supersedes the replay rule in [0309](0309-saves-never-wait-for-the-git-remote.md)) | active |
+| [0311](0311-remote-saved-view-discovery.md) | Tolaria Web discovers saved views by reading `views/*.yml` files from the Tolaria remote | active |
+| [0312](0312-note-history-checkpoints-on-the-remote.md) | Tolaria Web lists, previews and restores a note's checkpoints through store-agnostic protocol routes (`GET /v1/history/<path>`, `POST /v1/restore`) | active |
+| [0313](0313-desktop-panel-altitude.md) | Three levels of desktop workspace panels | active |
+| [0314](0314-desktop-workspace-motion.md) | Fast, local motion for the desktop workspace | proposed |
+| [0315](0315-web-offline-edits-outbox.md) | Web offline edits: a device outbox replayed through the server's stale-write rule (supersedes the read-only parts of [0282](0282-web-offline-read-service-worker.md)) | active |
+| [0316](0316-web-ai-chat-through-the-account-model-key.md) | Web AI chat through the account's model key on the hosted front | active |
+| [0317](0317-native-rich-clipboard.md) | Native desktop rich clipboard writes HTML and plain text | active |
+| [0318](0318-mobile-github-app-auth-with-selected-repositories.md) | Mobile GitHub App auth with installation-selected repositories | active |
+| [0319](0319-remote-serves-mcp-over-stateless-http.md) | The Tolaria remote serves MCP over stateless Streamable HTTP, hand-written, behind its existing credentials | active |
+| [0320](0320-agent-tokens-in-a-local-hashed-file.md) | Agents get long-lived scoped tokens, kept hashed in a local file and managed by a command on the box | active |
+| [0321](0321-server-image-runs-prebuilt-bundles.md) | The server's container image runs bundles built at image build time, with only jsdom shipped as a package | active |

@@ -37,7 +37,7 @@ export function writeFileAs(
 
 /**
  * Rewrites an existing file from its current content, as the access. `change` runs under the
- * vault lock after the pull, so nothing can land between what it reads and what is written;
+ * vault lock, so nothing can land between what it reads and what is written;
  * a `VaultError` it throws leaves the vault untouched.
  */
 export async function updateFileAs(

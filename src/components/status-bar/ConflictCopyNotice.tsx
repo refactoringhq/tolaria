@@ -2,7 +2,7 @@ import { Warning } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { fileNameOf } from "../../lib/conflictCopyPaths";
-import { type AppLocale, translate } from "../../lib/i18n";
+import { type AppLocale, type TranslationKey, translate } from "../../lib/i18n";
 import { trackEvent } from "../../lib/telemetry";
 import { requestVaultEntriesReload } from "../../lib/vaultEntriesStale";
 import { Button } from "../ui/button";
@@ -29,12 +29,15 @@ function useConflictCopyNotice(conflictCopy: string | undefined) {
 interface ConflictCopyNoticeProps {
 	conflictCopy: string | undefined;
 	locale: AppLocale;
+	/** What the copy holds: a change from elsewhere by default, or this device's offline edits. */
+	message?: TranslationKey;
 }
 
-/** Tells the people editing a note that a change from elsewhere was kept as a conflict copy. */
+/** Tells the people editing a note that a version that could not be merged was kept as a copy. */
 export function ConflictCopyNotice({
 	conflictCopy,
 	locale,
+	message = "collab.conflictCopy",
 }: ConflictCopyNoticeProps) {
 	const { visible, dismiss } = useConflictCopyNotice(conflictCopy);
 	if (visible === undefined) return null;
@@ -57,7 +60,7 @@ export function ConflictCopyNotice({
 					{translate(locale, "collab.conflictNotice.title")}
 				</span>
 				<span className="text-muted-foreground">
-					{translate(locale, "collab.conflictCopy", {
+					{translate(locale, message, {
 						file: fileNameOf(visible),
 					})}
 				</span>

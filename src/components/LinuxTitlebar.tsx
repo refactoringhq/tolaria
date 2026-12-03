@@ -69,7 +69,7 @@ export function LinuxTitlebar({ locale: localeOverride }: LinuxTitlebarProps = {
       <ResizeHandles />
       <div
         ref={dragRegionRef}
-        className="fixed top-0 right-0 left-0 z-[1000] flex items-center justify-between border-b border-border bg-background select-none"
+        className="fixed top-0 right-0 left-0 z-[1000] flex items-center justify-between border-b border-border bg-surface-sidebar select-none"
         style={{ height: LINUX_TITLEBAR_HEIGHT }}
         data-testid="linux-titlebar"
       >
@@ -193,8 +193,8 @@ function TitlebarButton({
       size="icon"
       aria-label={ariaLabel}
       className={[
-        'h-full w-[46px] rounded-none text-foreground/70 hover:text-foreground',
-        close ? 'hover:bg-destructive hover:text-destructive-foreground' : 'hover:bg-foreground/10',
+        'h-full w-[46px] rounded-none text-muted-foreground hover:text-foreground',
+        close ? 'hover:bg-destructive hover:text-destructive-foreground' : 'hover:bg-state-hover-strong',
       ].join(' ')}
       onClick={onClick}
       data-no-drag

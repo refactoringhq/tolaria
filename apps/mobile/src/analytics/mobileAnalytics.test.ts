@@ -49,21 +49,6 @@ describe("consent-bound mobile analytics", () => {
 		);
 	});
 
-	it("records link menu actions without note targets or URLs", () => {
-		expectEvent(
-			{ name: "mobile_note_link_options_opened", kind: "external" },
-			{ kind: "external" },
-		);
-		expectEvent(
-			{ name: "mobile_note_link_copied", kind: "wikilink" },
-			{ kind: "wikilink" },
-		);
-		expectEvent(
-			{ name: "mobile_note_link_shared", kind: "external" },
-			{ kind: "external" },
-		);
-	});
-
 	it("records task toggle state without note content", () => {
 		expectEvent(
 			{ name: "mobile_note_task_toggled", state: "checked" },
@@ -82,6 +67,13 @@ describe("consent-bound mobile analytics", () => {
 		expectEvent(
 			{ name: "mobile_editor_tool_opened", tool: "find" },
 			{ tool: "find" },
+		);
+	});
+
+	it("records GitHub auth provider without account or repository identifiers", () => {
+		expectEvent(
+			{ name: "mobile_github_auth_completed", provider: "github-app" },
+			{ provider: "github-app" },
 		);
 	});
 

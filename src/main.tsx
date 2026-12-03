@@ -212,8 +212,8 @@ function fatalRenderOverlay(): HTMLElement {
     'margin:0',
     'padding:16px',
     'border-radius:8px',
-    'background:#1f1f1f',
-    'color:#fff',
+    'background:var(--gray-950)',
+    'color:var(--white)',
     'font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace',
     'white-space:pre-wrap',
   ].join(';')
@@ -320,9 +320,13 @@ if (IS_WEB_BUILD) installTouchInput()
 if (IS_WEB_BUILD) renderWebRoot()
 else renderLazyRoot()
 
-// Web only (TOL-198): offline read. Inert on desktop, where neither the capability nor the
-// web build flag is set; registration waits until the app has painted.
-if (hasOfflineRead()) clearOfflineDataOnAccountExit(window)
+// Web only (TOL-198, TOL-422): offline read and the offline outbox. Inert on desktop, where
+// neither the capability nor the web build flag is set; registration waits until the app has
+// painted, and the outbox loads with the app's modules, after the first paint.
+if (hasOfflineRead()) {
+  clearOfflineDataOnAccountExit(window)
+  void import('./lib/offline/offlineNoteWrites').then(({ startWebOfflineEditSync }) => startWebOfflineEditSync(window))
+}
 scheduleOfflineServiceWorkerRegistration({
   isWebBuild: IS_WEB_BUILD,
   isTauri: isTauriRuntime(),

@@ -135,7 +135,7 @@ describe('a viewer token', () => {
     await start()
     const vaultInfo = (await (await as(viewer, '/v1/vault')).json()) as VaultResponse
 
-    expect(vaultInfo.protocolVersion).toBe('1.11')
+    expect(vaultInfo.protocolVersion).toBe('1.12')
     expect(vaultInfo.capabilities).toContain('access.tokens')
     expect(vaultInfo.access?.subject).toMatch(/^token:/)
   })

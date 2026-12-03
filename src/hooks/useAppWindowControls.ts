@@ -1,18 +1,20 @@
-import { useCallback, useRef } from 'react'
 import type { MutableRefObject } from 'react'
+import { useCallback, useRef } from 'react'
+import type { NotePdfExportSource } from '../utils/notePdfExport'
+import { isWindows } from '../utils/platform'
+import { isWebBuild } from '../utils/webBuild'
+import { useBuildNumber } from './useBuildNumber'
+import type { useLayoutPanels } from './useLayoutPanels'
 import {
   applyMainWindowSizeConstraints,
   getMainWindowMinWidth,
   useMainWindowSizeConstraints,
 } from './useMainWindowSizeConstraints'
+import { usePhoneLayout } from './usePhoneLayout'
 import { useTabletSidebar } from './useTabletSidebar'
 import { useViewMode, type ViewMode } from './useViewMode'
+import { transitionWorkspacePanes } from './transitionWorkspacePanes'
 import { useZoom } from './useZoom'
-import { useBuildNumber } from './useBuildNumber'
-import type { useLayoutPanels } from './useLayoutPanels'
-import type { NotePdfExportSource } from '../utils/notePdfExport'
-import { isWindows } from '../utils/platform'
-import { isWebBuild } from '../utils/webBuild'
 
 type FindInNoteHandler = (options?: { replace?: boolean }) => void
 type PdfExportHandler = (source?: NotePdfExportSource) => void
@@ -101,9 +103,11 @@ function useWindowViewMode(windowMode: boolean, updateMainWindowConstraints: Win
   })
 
   const handleSetViewMode = useCallback((mode: ViewMode) => {
-    setViewMode(mode)
-    followViewMode(mode)
-    updateMainWindowConstraints(mode === 'all', mode !== 'editor-only')
+    transitionWorkspacePanes('left', () => {
+      setViewMode(mode)
+      followViewMode(mode)
+      updateMainWindowConstraints(mode === 'all', mode !== 'editor-only')
+    })
   }, [followViewMode, setViewMode, updateMainWindowConstraints])
 
   const handleCollapseSidebar = useCallback(() => {
@@ -111,6 +115,31 @@ function useWindowViewMode(windowMode: boolean, updateMainWindowConstraints: Win
   }, [collapseTabletSidebar, handleSetViewMode])
 
   return { handleCollapseSidebar, handleSetViewMode, noteListVisible, sidebarVisible }
+}
+
+function useInspectorToggler(setInspectorCollapsed: ReturnType<typeof useLayoutPanels>['setInspectorCollapsed']) {
+  return useCallback(() => {
+    transitionWorkspacePanes('properties', () => {
+      setInspectorCollapsed((collapsed) => !collapsed)
+    })
+  }, [setInspectorCollapsed])
+}
+
+function useWindowSizeConstraints(
+  windowMode: boolean,
+  layout: ReturnType<typeof useLayoutPanels>,
+  sidebarVisible: boolean,
+  noteListVisible: boolean,
+): void {
+  useMainWindowSizeConstraints({
+    enabled: !windowMode,
+    sidebarVisible,
+    noteListVisible,
+    inspectorCollapsed: layout.inspectorCollapsed,
+    sidebarWidth: layout.sidebarWidth,
+    noteListWidth: layout.noteListWidth,
+    inspectorWidth: layout.inspectorWidth,
+  })
 }
 
 export function useAppWindowControls({
@@ -134,27 +163,11 @@ export function useAppWindowControls({
     noteListVisible,
     sidebarVisible,
   } = useWindowViewMode(windowMode, updateMainWindowConstraints)
+  const phoneNavigationEnabled = usePhoneLayout(!windowMode && isWebBuild())
 
-  const handleToggleInspector = useCallback(() => {
-    const nextInspectorCollapsed = !layout.inspectorCollapsed
-    layout.setInspectorCollapsed(nextInspectorCollapsed)
-    updateMainWindowConstraints(sidebarVisible, noteListVisible, nextInspectorCollapsed)
-  }, [
-    layout,
-    noteListVisible,
-    sidebarVisible,
-    updateMainWindowConstraints,
-  ])
+  const handleToggleInspector = useInspectorToggler(layout.setInspectorCollapsed)
 
-  useMainWindowSizeConstraints({
-    enabled: !windowMode,
-    sidebarVisible,
-    noteListVisible,
-    inspectorCollapsed: layout.inspectorCollapsed,
-    sidebarWidth: layout.sidebarWidth,
-    noteListWidth: layout.noteListWidth,
-    inspectorWidth: layout.inspectorWidth,
-  })
+  useWindowSizeConstraints(windowMode, layout, sidebarVisible, noteListVisible)
 
   return {
     buildNumber,
@@ -166,7 +179,7 @@ export function useAppWindowControls({
     noteListVisible,
     pdfExportRef,
     rawToggleRef,
-    sidebarVisible,
+    sidebarVisible: sidebarVisible || phoneNavigationEnabled,
     tableOfContentsToggleRef,
     zoom,
   }
