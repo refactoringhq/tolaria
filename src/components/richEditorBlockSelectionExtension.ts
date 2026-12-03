@@ -2,6 +2,7 @@ import { createExtension } from '@blocknote/core'
 import type { MarkType, Node as ProsemirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
+import { isMac } from '../utils/platform'
 import { editorBlockElement, type TolariaBlockNoteEditor } from './tolariaBlockNoteDom'
 import {
   type CollapsibleBlock,
@@ -265,7 +266,24 @@ function isModifiedVerticalArrow(event: KeyboardEvent): event is KeyboardEvent &
 }
 
 function isBlockMoveArrow(event: KeyboardEvent): event is KeyboardEvent & { key: 'ArrowDown' | 'ArrowUp' } {
-  return isModifiedVerticalArrow(event) && hasCommandModifier(event) && event.shiftKey
+  if (!isModifiedVerticalArrow(event)) return false
+  if (isMac() && event.key === 'ArrowDown') return event.ctrlKey && event.metaKey && !event.shiftKey
+  return hasCommandModifier(event) && event.shiftKey
+}
+
+/** ⌘⇧↓ selects to the end of the note on macOS, as it does in text. */
+function isExtendToEdgeArrow(event: KeyboardEvent): event is KeyboardEvent & { key: 'ArrowDown' } {
+  return isMac()
+    && event.key === 'ArrowDown'
+    && isModifiedVerticalArrow(event)
+    && event.metaKey
+    && event.shiftKey
+    && !event.ctrlKey
+}
+
+function blockSelectionToEdge(selectedBlockIds: readonly string[], allBlockIds: readonly string[]): string[] {
+  const selected = new Set(selectedBlockIds)
+  return allBlockIds.slice(allBlockIds.findIndex((id) => selected.has(id)))
 }
 
 function isDeleteKey(event: KeyboardEvent): boolean {
@@ -542,6 +560,19 @@ function handleActiveToggleCollapsedKey(
   return true
 }
 
+function handleActiveExtendToEdgeKey(
+  editor: RichEditorBlockSelectionEditor,
+  view: EditorView,
+  event: KeyboardEvent,
+  selection: BlockSelectionState,
+): boolean {
+  if (!isExtendToEdgeArrow(event)) return false
+
+  stopEditorKey(event)
+  dispatchBlockSelection(view, blockSelectionToEdge(selection.blockIds, navigableDocumentBlockIds(editor)))
+  return true
+}
+
 function handleActiveMoveKey(
   editor: RichEditorBlockSelectionEditor,
   view: EditorView,
@@ -603,6 +634,7 @@ function handleActiveBlockSelectionKey(
   return handleActiveFormattingKey(view, event, selection)
     || handleActiveEscapeKey(view, event)
     || handleActiveNavigationKey(editor, view, event, selection)
+    || handleActiveExtendToEdgeKey(editor, view, event, selection)
     || handleActiveMoveKey(editor, view, event, selection)
     || handleActiveToggleCollapsedKey(editor, view, event, selection)
     || handleActiveEnterKey(editor, view, event, selection)
