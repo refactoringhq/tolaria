@@ -61,6 +61,9 @@ const MACOS_SHORTCUTS: ReadonlyMap<string, MacosShortcut> = new Map([
   ['Shift-Cmd-s', () => true],
 ])
 
+/** BlockNote opens its link popover on Control+K, where macOS deletes to the end of the paragraph. */
+const BLOCKNOTE_CONTROL_LINK_KEY = 'Ctrl-k'
+
 /** Whiteboards and inputs inside the editor, and selected blocks, handle their own keys. */
 function editorTextOwnsEvent(event: KeyboardEvent, view: RichEditorView): boolean {
   return event.target === view.dom
@@ -76,7 +79,9 @@ export const createMacosRichEditorShortcutExtension = createExtension(({ editor 
     key: 'macosRichEditorShortcuts',
     mount: createCaptureKeydownMount(shortcutEditor, (event, view) => {
       if (!isMac() || !view || !editorTextOwnsEvent(event, view)) return
-      const shortcut = MACOS_SHORTCUTS.get(keyboardShortcutName(event))
+      const name = keyboardShortcutName(event)
+      if (name === BLOCKNOTE_CONTROL_LINK_KEY) event.stopImmediatePropagation()
+      const shortcut = MACOS_SHORTCUTS.get(name)
       if (shortcut?.(shortcutEditor, view)) consumeKeyboardEvent(event)
     }),
   } as const

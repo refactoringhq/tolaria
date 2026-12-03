@@ -65,6 +65,17 @@ describe('macOS rich editor shortcuts', () => {
     expect(blockOrder(editor)).toEqual(['one', 'two', 'three'])
   })
 
+  it('leaves Control+K to macOS', () => {
+    const editor = mountEditor()
+    const onKeyDown = vi.fn()
+    editor._tiptapEditor.view.dom.addEventListener('keydown', onKeyDown)
+
+    const event = press(editor, 'k', { ctrlKey: true })
+
+    expect(onKeyDown).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(false)
+  })
+
   it('moves the block down with Control+Cmd+Down', () => {
     const editor = mountEditor()
 

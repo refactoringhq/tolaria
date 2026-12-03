@@ -32,6 +32,7 @@ import {
 import { canSheetClaimFocus } from './sheetEditorFocusOwnership'
 import { handleSheetSelectAll } from './sheetSelectAll'
 import { isMac } from '../../utils/platform'
+import { hasCommandModifier } from '../../utils/commandModifier'
 
 interface UseSheetKeyboardHandlersOptions {
   cancelScheduledSerialize: () => void
@@ -55,7 +56,7 @@ interface UseSheetKeyboardHandlersOptions {
 }
 
 function isSaveShortcut(event: ReactKeyboardEvent<HTMLDivElement>) {
-  return (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's'
+  return hasCommandModifier(event) && event.key.toLowerCase() === 's'
 }
 
 const PASSIVE_WORKBOOK_NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp'])
@@ -183,7 +184,7 @@ function commitEditableFormulaInput(
 }
 
 function sheetEdgeNavigationKey(event: ReactKeyboardEvent<HTMLDivElement>): SheetEdgeNavigationKey | null {
-  if (!event.metaKey && !event.ctrlKey) return null
+  if (!hasCommandModifier(event)) return null
   return SHEET_EDGE_NAVIGATION_KEYS.includes(event.key as SheetEdgeNavigationKey)
     ? event.key as SheetEdgeNavigationKey
     : null
@@ -482,11 +483,20 @@ function stopWorkbookKeyPropagation(
   stopSpreadsheetKeyPropagation(event)
 }
 
+/** IronCalc treats Control like ⌘, so Control shortcuts must not reach it on macOS. */
+function ignoreMacosControlKey(event: ReactKeyboardEvent<HTMLDivElement>, sheetElement: HTMLDivElement | null) {
+  const isControlShortcut = isMac() && event.ctrlKey && !event.metaKey && event.key !== 'Control'
+  if (!isControlShortcut || !isSheetCellKeyboardTarget(sheetElement, event.target)) return false
+  event.stopPropagation()
+  return true
+}
+
 function handleWorkbookCommandKeyDown(
   event: ReactKeyboardEvent<HTMLDivElement>,
   sheetElement: HTMLDivElement | null,
   options: UseSheetKeyboardHandlersOptions,
 ): boolean {
+  if (ignoreMacosControlKey(event, sheetElement)) return true
   if (isSaveShortcut(event)) saveWorkbookNow(options)
   if (redoSheetEdit(event, sheetElement, options)) return true
   if (handleSheetEdgeNavigation(event, sheetElement, options)) return true

@@ -29,6 +29,7 @@ import {
 import { DEFAULT_NOTE_WIDTH_MODE, normalizeNoteWidthMode } from '../utils/noteWidth'
 import { DEFAULT_DATE_DISPLAY_FORMAT, normalizeDateDisplayFormat, type DateDisplayFormat } from '../utils/dateDisplay'
 import type { VaultOption } from './status-bar/types'
+import { hasCommandModifier } from '../utils/commandModifier'
 
 export interface SettingsDraft {
   pullInterval: number
@@ -99,7 +100,7 @@ const DEFAULT_AUTOGIT_INACTIVE_THRESHOLD_SECONDS = 30
 export type Translate = ReturnType<typeof createTranslator>
 
 export function isSaveShortcut(event: { ctrlKey: boolean; key: string; metaKey: boolean }): boolean {
-  return event.key === 'Enter' && (event.metaKey || event.ctrlKey)
+  return event.key === 'Enter' && hasCommandModifier(event)
 }
 
 function createSyncDraft(settings: Settings) {

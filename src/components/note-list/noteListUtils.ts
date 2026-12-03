@@ -15,6 +15,7 @@ import {
 } from "../../utils/notePathIdentity";
 import { filenameStemToTitle } from "../../utils/noteTitle";
 import { isMac } from "../../utils/platform";
+import { hasCommandModifier } from "../../utils/commandModifier";
 
 export interface DeletedNoteEntry extends VaultEntry {
 	__deletedNotePreview: true;
@@ -108,16 +109,10 @@ export interface ClickActions {
 	};
 }
 
-function usesCommandModifier(
-	event: Pick<React.MouseEvent, "metaKey" | "ctrlKey">,
-): boolean {
-	return event.metaKey || event.ctrlKey;
-}
-
 function isOpenInNewWindowClick(
 	event: Pick<React.MouseEvent, "metaKey" | "ctrlKey" | "shiftKey">,
 ): boolean {
-	return usesCommandModifier(event) && event.shiftKey;
+	return hasCommandModifier(event) && event.shiftKey;
 }
 
 function isRangeSelectionClick(
@@ -131,7 +126,7 @@ function isNeighborhoodClick(
 	event: Pick<React.MouseEvent, "altKey" | "metaKey" | "ctrlKey">,
 	actions: ClickActions,
 ): boolean {
-	const hasModifier = isMac() ? event.altKey : usesCommandModifier(event);
+	const hasModifier = isMac() ? event.altKey : hasCommandModifier(event);
 	return hasModifier && Boolean(actions.onEnterNeighborhood);
 }
 

@@ -17,6 +17,7 @@ import { GitRepositorySelect } from './GitRepositorySelect'
 import type { GitRepositoryOption } from '../utils/gitRepositories'
 import { translate, type AppLocale } from '../lib/i18n'
 import type { GitAuthorIdentity } from '../types'
+import { hasCommandModifier } from '../utils/commandModifier'
 
 type CommitDialogCopy = {
   title: string
@@ -49,7 +50,7 @@ const changedFilesLabel = (modifiedCount: number): string =>
   `${modifiedCount} file${modifiedCount !== 1 ? 's' : ''} changed`
 
 const isSubmitShortcut = (event: React.KeyboardEvent): boolean =>
-  event.key === 'Enter' && (event.metaKey || event.ctrlKey)
+  event.key === 'Enter' && hasCommandModifier(event)
 
 const isCloseShortcut = (event: React.KeyboardEvent): boolean => event.key === 'Escape'
 

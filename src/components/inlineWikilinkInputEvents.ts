@@ -1,5 +1,6 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { isMac } from '../utils/platform'
+import { hasCommandModifier } from '../utils/commandModifier'
 
 export function collapseSelectionRange(nextSelectionIndex: number) {
   return {
@@ -16,7 +17,7 @@ export function fullSelectionRange(value: string) {
 }
 
 export function isSelectAllShortcut(event: ReactKeyboardEvent<HTMLDivElement>) {
-  return event.key.toLowerCase() === 'a' && (event.metaKey || event.ctrlKey)
+  return event.key.toLowerCase() === 'a' && hasCommandModifier(event)
 }
 
 export function isCommandBackspaceShortcut(event: ReactKeyboardEvent<HTMLDivElement>) {

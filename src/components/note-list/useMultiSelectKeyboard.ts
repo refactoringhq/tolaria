@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { RefObject } from 'react'
 import type { MultiSelectState } from '../../hooks/useMultiSelect'
+import { hasCommandModifier } from '../../utils/commandModifier'
 import { isEditingSurfaceFocused } from '../../utils/editingSurfaceFocus'
 
 interface UseMultiSelectKeyboardOptions {
@@ -25,10 +26,6 @@ function isFocusOwnedByEditor(): boolean {
   return isInputHtmlElementFocused() || isEditingSurfaceFocused()
 }
 
-function usesCommandModifier(event: KeyboardEvent): boolean {
-  return event.metaKey || event.ctrlKey
-}
-
 function clearSelectionOnEscape(event: KeyboardEvent, multiSelect: MultiSelectState) {
   if (event.key !== 'Escape' || !multiSelect.isMultiSelecting) return
   event.preventDefault()
@@ -46,7 +43,7 @@ function canSelectVisibleNotes(
   options: Pick<UseMultiSelectKeyboardOptions, 'isEntityView' | 'containerRef'>,
 ): boolean {
   return event.key === 'a'
-    && usesCommandModifier(event)
+    && hasCommandModifier(event)
     && !options.isEntityView
     && !isInputHtmlElementFocused()
     && noteListHasFocus(options.containerRef)
@@ -69,7 +66,7 @@ function canRunBulkShortcut(
     options.enableActionShortcuts
     && !event.defaultPrevented
     && options.multiSelect.isMultiSelecting
-    && usesCommandModifier(event)
+    && hasCommandModifier(event)
     && !isFocusOwnedByEditor(),
   )
 }

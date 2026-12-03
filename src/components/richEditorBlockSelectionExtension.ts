@@ -33,6 +33,7 @@ import {
   type BlockSelectionState,
   type RichEditorBlockSelectionEditor,
 } from './richEditorBlockSelectionTypes'
+import { hasCommandModifier } from '../utils/commandModifier'
 
 export const RICH_EDITOR_BLOCK_SELECTION_CLASS = 'tolaria-rich-editor-block-selected'
 const RICH_EDITOR_BLOCK_SELECTION_META = 'tolariaRichEditorBlockSelection'
@@ -241,7 +242,7 @@ function isToggleCollapsedBlockKey(event: KeyboardEvent): boolean {
   return event.key === 'Enter'
     && !event.isComposing
     && !event.altKey
-    && (event.ctrlKey || event.metaKey)
+    && hasCommandModifier(event)
     && !event.shiftKey
 }
 
@@ -251,10 +252,6 @@ function isBlockNavigationArrow(event: KeyboardEvent): event is KeyboardEvent & 
     && !event.altKey
     && !event.ctrlKey
     && !event.metaKey
-}
-
-function hasCommandModifier(event: KeyboardEvent): boolean {
-  return event.ctrlKey || event.metaKey
 }
 
 function isVerticalArrowKey(key: string): key is 'ArrowDown' | 'ArrowUp' {

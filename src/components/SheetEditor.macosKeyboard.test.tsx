@@ -55,4 +55,16 @@ describe('SheetEditor keyboard on macOS', () => {
 
     expect(ironCalcMock.state.selectedView).toMatchObject({ column: 1, range: [1, 1, 3, 2], row: 1 })
   })
+
+  it('keeps Control shortcuts from IronCalc, which treats Control like Cmd', async () => {
+    const workbookRoot = await renderActiveSheet()
+    const onKeyDown = vi.fn()
+    workbookRoot.addEventListener('keydown', onKeyDown)
+
+    fireEvent.keyDown(workbookRoot, { key: 'b', ctrlKey: true })
+    expect(onKeyDown).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(workbookRoot, { key: 'b', metaKey: true })
+    expect(onKeyDown).toHaveBeenCalledOnce()
+  })
 })
