@@ -308,3 +308,4 @@ proposed → active → superseded
 | [0316](0316-web-ai-chat-through-the-account-model-key.md) | Web AI chat through the account's model key on the hosted front | active |
 | [0317](0317-native-rich-clipboard.md) | Native desktop rich clipboard writes HTML and plain text | active |
 | [0318](0318-mobile-github-app-auth-with-selected-repositories.md) | Mobile GitHub App auth with installation-selected repositories | active |
+| [0319](0319-obsidian-bases-as-the-saved-view-format.md) | Obsidian Bases files become the saved View format | active |
