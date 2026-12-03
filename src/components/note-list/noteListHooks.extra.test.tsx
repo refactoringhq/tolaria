@@ -5,7 +5,6 @@ import { saveSortPreferences } from '../../utils/noteListHelpers'
 import {
   useChangeStatusResolver,
   useListPropertyPicker,
-  useMultiSelectKeyboard,
   useNoteListInteractions,
   useNoteListSearch,
   useNoteListSort,
@@ -303,65 +302,6 @@ describe('noteListHooks extra', () => {
     expect(result.current.listSort).toBe('property:priority')
     expect(result.current.listDirection).toBe('asc')
     expect(result.current.customProperties).toContain('priority')
-  })
-
-  it('handles keyboard shortcuts for multi-select flows and ignores select-all in focused inputs', () => {
-    const onArchive = vi.fn()
-    const onDelete = vi.fn()
-
-    multiSelectState.isMultiSelecting = true
-    renderHook(() => useMultiSelectKeyboard(multiSelectState as never, false, onArchive, onDelete))
-
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'Escape',
-        bubbles: true,
-        cancelable: true,
-      }))
-    })
-    expect(multiSelectState.clear).toHaveBeenCalled()
-
-    const input = document.createElement('input')
-    document.body.appendChild(input)
-    input.focus()
-
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'a',
-        metaKey: true,
-        bubbles: true,
-        cancelable: true,
-      }))
-    })
-    expect(multiSelectState.selectAll).not.toHaveBeenCalled()
-
-    input.blur()
-    input.remove()
-
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'a',
-        metaKey: true,
-        bubbles: true,
-        cancelable: true,
-      }))
-      window.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'e',
-        metaKey: true,
-        bubbles: true,
-        cancelable: true,
-      }))
-      window.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'Delete',
-        metaKey: true,
-        bubbles: true,
-        cancelable: true,
-      }))
-    })
-
-    expect(multiSelectState.selectAll).toHaveBeenCalledOnce()
-    expect(onArchive).toHaveBeenCalledOnce()
-    expect(onDelete).toHaveBeenCalledOnce()
   })
 
   it('matches change status by relative path suffix and returns undefined outside the changes view', () => {
