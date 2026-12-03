@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { RefObject } from 'react'
 import type { MultiSelectState } from '../../hooks/useMultiSelect'
+import { isEditingSurfaceFocused } from '../../utils/editingSurfaceFocus'
 
 interface UseMultiSelectKeyboardOptions {
   multiSelect: MultiSelectState
@@ -20,13 +21,8 @@ function isInputHtmlElementFocused(): boolean {
     || activeHTMLElement.isContentEditable
 }
 
-// Sheets and whiteboards edit their own content, so note-list bulk shortcuts leave them alone (TOL-495).
-const EDITING_SURFACE_SELECTOR = '[data-testid="sheet-editor"], .tldraw-whiteboard'
-
 function isFocusOwnedByEditor(): boolean {
-  const active = document.activeElement
-  return isInputHtmlElementFocused()
-    || (active instanceof HTMLElement && active.closest(EDITING_SURFACE_SELECTOR) !== null)
+  return isInputHtmlElementFocused() || isEditingSurfaceFocused()
 }
 
 function usesCommandModifier(event: KeyboardEvent): boolean {
