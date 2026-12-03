@@ -61,10 +61,10 @@ export function MobileKanbanBoard(props: MobileKanbanBoardProps) {
 				horizontal
 				contentContainerStyle={tablet ? styles.tabletTrack : styles.phoneTrack}
 				decelerationRate="fast"
-				pagingEnabled={!tablet}
 				showsHorizontalScrollIndicator={false}
 				scrollEventThrottle={16}
-				snapToInterval={tablet ? undefined : boardWidth}
+				snapToAlignment="start"
+				snapToInterval={tablet ? undefined : columnWidth}
 				onScroll={({ nativeEvent }) =>
 					updateActiveColumn({
 						tablet,
