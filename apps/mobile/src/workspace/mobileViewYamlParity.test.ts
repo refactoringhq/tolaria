@@ -3,6 +3,19 @@ import { workspaceScenarioForId } from '../fixtures/workspaceFixtures'
 import { evaluateMobileSavedView, parseMobileSavedViewFile } from './mobileSavedViews'
 
 describe('desktop YAML view interoperability', () => {
+  it('preserves the Kanban presentation for a saved view', () => {
+    const view = parseMobileSavedViewFile({
+      relativePath: 'views/projects.yml',
+      content: 'presentation:\n  type: kanban\n  groupBy: status\n  properties:\n    - priority\n  columnOrder:\n    - Active\n',
+    }, 0)
+    expect(view?.definition.presentation).toMatchObject({
+      type: 'kanban',
+      groupBy: 'status',
+      properties: ['priority'],
+      columnOrder: ['Active'],
+    })
+  })
+
   it.each([
     'filters:\n  all:\n  - field: type\n    op: equals\n    value: Essay\n',
     'filters: { all: [{ field: type, op: equals, value: Essay }] }\n',

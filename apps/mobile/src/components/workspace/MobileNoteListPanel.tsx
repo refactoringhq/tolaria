@@ -13,6 +13,7 @@ import {
   MobileToolbarTitle,
 } from '../../ui/MobilePanel'
 import { useMobileStyles } from '../../ui/theme/useMobileTheme'
+import type { MobileKanbanPresentation } from '../../workspace/mobileKanbanModel'
 import type { MobileNeighborhood } from '../../workspace/mobileNeighborhood'
 import type { MobileNoteListFilter } from '../../workspace/mobileNoteFilters'
 import type {
@@ -48,6 +49,7 @@ type MobileNoteListPanelProps = {
   showCreateAction?: boolean
   layoutProbe?: boolean
   neighborhood?: MobileNeighborhood | null
+  kanbanPresentation?: MobileKanbanPresentation | null
   noteListFilter?: MobileNoteListFilter
   noteListFilterCounts?: Record<MobileNoteListFilter, number>
   noteListFilterVisible?: boolean
@@ -170,6 +172,7 @@ function MobileNoteListPanelBody({ props, view }: { props: MobileNoteListPanelPr
           emptyVault={props.emptyVault ?? false}
           layoutProbe={view.layoutProbe.probe}
           neighborhood={props.neighborhood ?? null}
+          kanbanPresentation={props.kanbanPresentation}
           notes={props.notes}
           onSelectNote={props.onSelectNote}
           onOpenVault={props.onOpenVault}
