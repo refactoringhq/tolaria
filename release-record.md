@@ -2,32 +2,23 @@
 
 ## Implementation
 
-- Added long-press handling for rich-editor links through the existing native WebView bridge. HTTP(S), `mailto:`, and `tel:` links go to the system URL opener; unsupported schemes are ignored.
-- Routed wikilinks through the workspace resolver on phone and tablet, including aliases, paths, and `#heading` targets. Back returns to the prior phone note. Unresolved targets show the existing localized “No matching notes” message.
-- Link activation does not dispatch editor changes. Analytics records only the link kind, and only under existing consent.
-- Regenerated the checked-in editor HTML from source. Two consecutive builds produced identical SHA-256 `78073919da71b86b87d68c973a94de463234348a881b35d5362736372fbac360`.
-
-## Exceptions
-
-- **Approved artifact-only exception:** `apps/mobile/src/components/workspace/MobileWysiwygTentapEditorHtml.ts`, through 2026-10-30 14:30 Europe/Rome. CodeScene reports no scorable code/no findings and Codacy cannot analyze the generated >1 MB bundle. No authored source, test, analyzer, CI, native QA, or release gate is waived. Bundle provenance test and repeat-build hash are compensating checks. Approved by Luca; recorded on TOL-265.
+- Added first-class external-link and wikilink interactions in the mobile rich editor: ordinary taps remain cursor placement, modifier-click opens a link, and stationary touch long-press opens native actions. Movement cancels the long-press and duplicate click/context-menu events are suppressed.
+- External links support Open, Edit, Copy, and Share; editing uses a localized native sheet. Wikilinks support Open note, Change target, and Copy through the existing workspace resolver, preserving aliases, paths, and heading fragments.
+- Link actions do not dispatch editor changes. `mobile_note_link_activated` records only the link kind under existing consent. The checked-in editor HTML was regenerated from source.
+- No exceptions are used for this checkpoint. The expired artifact-only exception from the previous release record is not relied on; its generated artifact is explicitly scanned below.
 
 ## Validation
 
-- Focused link routing, editor bridge, analytics, unresolved-link, and heading-fragment tests: 5 files, 33 tests passed. The heading-fragment regression was observed failing before the resolver fix.
-- `mobile:lint`: passed.
-- `mobile:typecheck`: passed.
-- Full mobile suite: 440 files, 2,665 tests passed.
-- Biome parity check with repository formatter policy: all 16 authored TypeScript files passed `npx biome check --formatter-enabled=false`. The generated artifact is excluded under the approved artifact-only exception.
-- Bundle provenance test: passed. `git diff --check`: passed.
-- CodeScene before/after: project Hotspot 10.0, Average 9.983628 (floors 10.0 / 9.98). Every touched authored code/test file scored 10.0 after edits; existing files began at 10.0. Pre-commit safeguard passed (17 eligible files); final `origin/main` change-set review passed (17 eligible files).
-- Codacy baseline: touched existing source files had zero dashboard issues on analyzed `origin/main` `84df59cc8ab9b21e5829f701b146f253edc8dc3d`. Final local SARIF scans for authored code files: ESLint, Lizard, Opengrep OSS, and Trivy completed with zero findings per file. Biome was checked separately under the standing repository parity procedure. Generated artifact excluded only by the approved exception. Exact pushed-SHA dashboard verification: pending.
-- Expo native simulator/device tap: not verified. No native link activation proof is available yet; owner iPhone/iPad acceptance remains required. Android acceptance also remains pending.
-- Repository frontend coverage: 6,343 passed, 1 skipped, 89.67% lines. Rust tests: 1,189 passed, 2 ignored, plus 5 integration tests; Rust line coverage 86.06% (>=85%).
-- Root lint/typecheck, full root suite (6,343 passed, 1 skipped), frontend coverage (89.67% lines), Rust tests (1,189 unit + 5 integration passed, 2 ignored), Rust coverage (86.06%), and 40 Playwright smoke tests passed in the verified `56e58589a` root-test fix push. That commit fixes the unrelated `Content-Length` test race; no bypass used.
-- TOL-265 full pre-push gates and exact pushed-SHA dashboard analysis: pending. OTA receipt: pending.
-- Localization: no UI copy added; the existing localized `noteList.empty.noMatching` string is reused.
-- PostHog: `mobile_note_link_activated` records only `kind` (`external` or `wikilink`) under consent; no URL, note title, or content is sent.
-- Refactoring: none needed. ADRs: none. Architecture and abstractions docs updated. Demo-vault dirt: none.
+- Focused link bridge/model/native routing tests passed (13 targeted after the helper extraction). `mobile:lint`, `mobile:typecheck`, and full mobile suite passed: 470 files, 2,853 tests.
+- Root `lint`, `tsc --noEmit`, full `test`, and `test:coverage` passed; frontend line coverage 89.84% (40,368/44,931). Rust tests passed; `cargo llvm-cov --manifest-path src-tauri/Cargo.toml --no-clean --fail-under-lines 85` passed at 86.01%.
+- `pnpm l10n:translate` and `pnpm l10n:validate` passed for 21 catalogs / 1,561 keys. `be-Latn` retains the manually supplied equivalent translation because it is not a configured Lara target. `git diff --check` passed.
+- Release configuration built successfully with `SENTRY_DISABLE_AUTO_UPLOAD=true` to disable the build-time Sentry upload (no org configured); app installed and operated on the existing iPhone 16 Pro and iPad simulators. XCTest passed 2 link interaction tests on each device. Release screenshots: `/tmp/tol265-iphone-release-final.png` and `/tmp/tol265-ipad-release-final.png`; XCTest menu/edit screenshots are exported under `/Volumes/Jupiter/PackageCache/tol265-uxctest/{iphone,ipad}-final4-attachments/`.
+- Verified: plain link taps preserve editor cursor behavior; long-press menus appear for external links and wikilinks; external Edit opens the native sheet on iPhone. XCTest coverage and source tests verify action routing. No simulator was created.
+- Not tested: physical iPad Cmd-click/Cmd-tap for both link types; selecting Open/Copy/Share and actual external browser, share sheet, clipboard, and wikilink destination actions in OS UI; active text-selection/typing accidental-open behavior; Android. These are listed for device review, not treated as passing.
+- CodeScene: touched scorable files were reviewed before/after and are 10.0; starting project Hotspot/Average were 10.0 / 9.983628 against floors 10.0 / 9.98. Pre-commit safeguard passed (19 eligible files, 44 changed paths), and final `origin/main` change-set analysis passed (19 eligible files).
+- Codacy local: final staged manifest contains 44 paths, including 19 code/test paths. Per-file SARIF scans included every changed/new code path, including generated editor HTML and the new XCTest. ESLint9, Lizard, Opengrep OSS, and Trivy completed with zero findings on all relevant targets; SwiftLint passed separately for the new Swift test; Biome passed with `npx biome check --formatter-enabled=false` (generated bundle size warning only). Initial Lizard findings were refactored and rescanned to zero. Existing-file dashboard baseline was zero on touched files except two pre-existing Lizard findings on `MobileWysiwygWikilinkBridgeModel.ts`; local result is now zero. Exact-SHA post-push dashboard analysis remains pending.
+- Localization: translated and validated as above. PostHog: `mobile_note_link_activated` sends only link kind under consent; no URL/title/content. Refactoring: bridge/touch handler and link editing presentation split into focused helpers/components to satisfy Lizard and CodeScene. ADRs: none. Architecture and abstractions docs updated. Demo-vault dirt: none.
+- Push, CircleCI, Codacy dashboard, and OTA receipt: pending. No OTA was started.
 
 ---
 
