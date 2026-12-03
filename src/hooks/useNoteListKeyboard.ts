@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { VirtuosoHandle } from 'react-virtuoso'
 import type { VaultEntry } from '../types'
 import { logKeyboardNavigationTrace } from '../utils/noteOpenPerformance'
+import { isMac } from '../utils/platform'
 import {
   getItemIndex,
   isEditableElement,
@@ -344,6 +345,8 @@ function useGlobalKeyboardHandling({
   const shouldSkipGlobalKeyDown = useCallback(
     (activeElement: Element | null) => {
     if (isEditableElement(activeElement)) return true
+    // macOS lists only respond to the keyboard while they have focus.
+    if (isMac() && !isListActive(containerRef.current)) return true
     return Boolean(
         activeElement !== containerRef.current &&
           containerRef.current?.contains(activeElement) &&
