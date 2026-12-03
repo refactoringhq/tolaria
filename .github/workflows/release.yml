@@ -38,7 +38,7 @@ jobs:
       - id: ver
         shell: bash
         run: |
-          node --test scripts/release-version.test.mjs
+          node --test scripts/release-version.test.mjs scripts/release-previous-alpha.test.mjs
           node scripts/release-version.mjs alpha github > version.env
 
           cat version.env >> "$GITHUB_OUTPUT"
@@ -111,27 +111,8 @@ jobs:
 
       - name: Generate release notes
         run: |
-          PREV_TAG=$(python3 <<'PY'
-          import re
-          import subprocess
-
-          current_tag = '${{ needs.version.outputs.tag }}'
-          pattern = re.compile(r'^alpha-v(\d{4})\.(\d{1,2})\.(\d{1,2})-alpha\.(\d+)$')
-
-          output = subprocess.check_output(['git', 'tag', '--list', 'alpha-v*'], text=True).strip()
-          tags = [line for line in output.splitlines() if line and line != current_tag]
-
-          parsed_tags = []
-          for tag in tags:
-              match = pattern.fullmatch(tag)
-              if not match:
-                  continue
-              year, month, day, sequence = map(int, match.groups())
-              parsed_tags.append(((year, month, day, sequence), tag))
-
-          print(max(parsed_tags)[1] if parsed_tags else '')
-          PY
-          )
+          PREV_TAG=$(node scripts/release-previous-alpha.mjs '${{ needs.version.outputs.tag }}')
+          echo "Previous alpha: ${PREV_TAG:-none}"
           if [ -z "$PREV_TAG" ]; then
             NOTES=$(git log --oneline --no-merges -20)
           else
