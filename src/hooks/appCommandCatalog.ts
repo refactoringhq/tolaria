@@ -149,6 +149,8 @@ type AppCommandMenuManifestItem =
       label: PlatformLabel
       accelerator?: string | null
       enabled?: boolean
+      /** Where the native menu shows the item. Every platform by default. */
+      platforms?: string[]
     }
   | {
       kind: 'menu-event'

@@ -23,6 +23,7 @@ export type KeyboardActions = Pick<
   | 'onRedo'
   | 'onFindInNote'
   | 'onReplaceInNote'
+  | 'onExportNoteAsPdf'
   | 'onPastePlainText'
   | 'onOpenSettings'
   | 'onDeleteNote'

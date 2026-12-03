@@ -84,6 +84,7 @@ enum ManifestMenuItem {
         #[serde(default, deserialize_with = "deserialize_accelerator")]
         accelerator: ManifestAccelerator,
         enabled: Option<bool>,
+        platforms: Option<Vec<String>>,
     },
     #[serde(rename = "menu-event")]
     MenuEvent {
@@ -211,6 +212,16 @@ impl ManifestMenuItem {
         }
     }
 
+    fn is_available_on(&self, target_os: &str) -> bool {
+        match self {
+            Self::Command {
+                platforms: Some(platforms),
+                ..
+            } => platforms.iter().any(|platform| platform == target_os),
+            _ => true,
+        }
+    }
+
     fn enabled(&self) -> bool {
         match self {
             Self::Command { enabled, .. } | Self::MenuEvent { enabled, .. } => {
@@ -311,6 +322,9 @@ fn append_manifest_item<'a>(
     builder: AppSubmenuBuilder<'a>,
     item: &ManifestMenuItem,
 ) -> Result<AppSubmenuBuilder<'a>, Box<dyn Error>> {
+    if !item.is_available_on(std::env::consts::OS) {
+        return Ok(builder);
+    }
     if matches!(item, ManifestMenuItem::Separator) {
         return Ok(builder.separator());
     }
@@ -658,6 +672,23 @@ mod tests {
         assert_eq!(item.accelerator(manifest(), "macos"), Some("Ctrl+Cmd+E"));
         assert_eq!(item.accelerator(manifest(), "windows"), Some("CmdOrCtrl+E"));
         assert_eq!(item.accelerator(manifest(), "linux"), Some("CmdOrCtrl+E"));
+    }
+
+    #[test]
+    fn quick_open_alias_is_hidden_on_macos() {
+        let alias = menu_item_by_id("file-quick-open-alias");
+
+        assert!(!alias.is_available_on("macos"));
+        assert!(alias.is_available_on("windows"));
+        assert!(alias.is_available_on("linux"));
+        assert_eq!(
+            menu_item_by_id("file-quick-open").accelerator(manifest(), "macos"),
+            Some("CmdOrCtrl+O")
+        );
+        assert_eq!(
+            menu_item_by_id("note-export-pdf").accelerator(manifest(), "windows"),
+            None
+        );
     }
 
     #[test]

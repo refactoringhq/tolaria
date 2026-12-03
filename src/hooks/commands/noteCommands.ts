@@ -347,6 +347,7 @@ function buildExportNotePdfCommand(config: NoteCommandsConfig): CommandAction {
   return createNoteCommand({
     id: 'export-note-pdf',
     label: translate(config.locale ?? 'en', 'editor.toolbar.exportPdf'),
+    shortcut: getAppCommandShortcutDisplay(APP_COMMAND_IDS.noteExportPdf),
     keywords: ['export', 'pdf', 'print', 'share', 'archive'],
     enabled: config.hasActiveNote && (config.activeFileKind ?? 'markdown') === 'markdown' && !!config.onExportNoteAsPdf,
     execute: () => config.onExportNoteAsPdf?.(),

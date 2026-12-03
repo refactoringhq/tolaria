@@ -57,6 +57,12 @@
         "display": "⌘P / ⌘O",
         "accelerator": "CmdOrCtrl+P",
         "requiresManualNativeAcceleratorQa": true
+      },
+      "macosShortcut": {
+        "key": "o",
+        "code": "KeyO",
+        "display": "⌘O",
+        "accelerator": "CmdOrCtrl+O"
       }
     },
     "fileSave": {
@@ -423,7 +429,13 @@
     "noteExportPdf": {
       "id": "note-export-pdf",
       "route": { "kind": "handler", "handler": "onExportNoteAsPdf" },
-      "menuOwned": true
+      "menuOwned": true,
+      "macosShortcut": {
+        "key": "p",
+        "code": "KeyP",
+        "display": "⌘P",
+        "accelerator": "CmdOrCtrl+P"
+      }
     },
     "noteRestoreDeleted": {
       "id": "note-restore-deleted",
@@ -513,7 +525,8 @@
           "command": "fileQuickOpen",
           "id": "file-quick-open-alias",
           "label": { "macos": "Quick Open (Cmd+O)", "default": "Quick Open (Ctrl+O)" },
-          "accelerator": "CmdOrCtrl+O"
+          "accelerator": "CmdOrCtrl+O",
+          "platforms": ["windows", "linux"]
         },
         { "kind": "separator" },
         { "kind": "command", "command": "fileSave", "label": "Save" }

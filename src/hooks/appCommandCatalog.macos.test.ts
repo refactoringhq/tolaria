@@ -29,6 +29,11 @@ describe('macOS command shortcuts', () => {
     expect(commandFor({ key: 'ƒ', code: 'KeyF', altKey: true })).toBe(APP_COMMAND_IDS.editReplaceInNote)
   })
 
+  it('exports as PDF with Cmd+P and keeps Cmd+O for Quick Open', () => {
+    expect(commandFor({ key: 'p', code: 'KeyP' })).toBe(APP_COMMAND_IDS.noteExportPdf)
+    expect(commandFor({ key: 'o', code: 'KeyO' })).toBe(APP_COMMAND_IDS.fileQuickOpen)
+  })
+
   it('matches by key position when the layout types another character', () => {
     expect(commandFor({ key: 'у', code: 'KeyE', ctrlKey: true })).toBe(APP_COMMAND_IDS.noteToggleOrganized)
     expect(commandFor({ key: '.', code: 'KeyE', ctrlKey: true })).toBeNull()

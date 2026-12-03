@@ -4,7 +4,8 @@
 | --- | --- |
 | `Cmd+,` / `Ctrl+,` | Open Settings. |
 | `Cmd+K` / `Ctrl+K` | Open command palette. |
-| `Cmd+P` or `Cmd+O` / `Ctrl+P` or `Ctrl+O` | Quick open notes and files. |
+| `Cmd+O` / `Ctrl+P` or `Ctrl+O` | Quick open notes and files. |
+| `Cmd+P` | Export the current note as PDF on macOS. |
 | `Cmd+N` / `Ctrl+N` | Create a new note. |
 | `Cmd+S` / `Ctrl+S` | Save current note. |
 | `Cmd+Z` / `Ctrl+Z` | Undo. |
