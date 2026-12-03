@@ -1,4 +1,5 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { isMac } from '../utils/platform'
 
 export function collapseSelectionRange(nextSelectionIndex: number) {
   return {
@@ -29,7 +30,7 @@ export function isCompositionKeyboardEvent(event: ReactKeyboardEvent<HTMLDivElem
 export function isLineBreakShortcut(event: ReactKeyboardEvent<HTMLDivElement>, isComposing: boolean) {
   return (
     event.key === 'Enter' &&
-    (event.shiftKey || event.ctrlKey) &&
+    (event.shiftKey || event.ctrlKey || (event.altKey && isMac())) &&
     !isComposing &&
     !event.nativeEvent.isComposing &&
     event.keyCode !== 229
