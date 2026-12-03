@@ -16,6 +16,10 @@ import {
 	rememberLocalVault,
 } from "./managedLocalStorage";
 import type { ManagedLocalVault } from "./managedLocalVaults";
+import {
+	captureCloneFailure,
+	captureCloneSuccess,
+} from "./mobileGitCloneTelemetry";
 import { nativeGitHttp } from "./nativeGitHttp";
 import type { GitCloneControl } from "./useGitCloneProgress";
 import type { ActiveVault } from "./useManagedVaultCatalog";
@@ -156,72 +160,15 @@ async function cloneVault<Result>(
 			kind: "git",
 		});
 		context.capture({ name: "mobile_vault_created", kind: "git" });
-		context.capture({
-			name: "mobile_git_clone_completed",
-			outcome: "success",
-			duration_bucket: cloneDurationBucket(Date.now() - startedAt),
-		});
+		captureCloneSuccess(context.capture, startedAt);
 		return active;
 	} catch (failure) {
-		logCloneFailure(stage, failure);
-		const duration_bucket = cloneDurationBucket(Date.now() - startedAt);
-		if (control.signal.aborted) {
-			context.capture({
-				name: "mobile_git_clone_completed",
-				outcome: "cancelled",
-				duration_bucket,
-			});
-			return "cancelled" as const;
-		}
-		context.capture({
-			name: "mobile_git_clone_completed",
-			outcome: "failed",
-			failure_kind: cloneFailureKind(failure),
-			duration_bucket,
+		return captureCloneFailure({
+			capture: context.capture,
+			aborted: control.signal.aborted,
+			stage,
+			failure,
+			startedAt,
 		});
-		throw failure;
 	}
-}
-
-function logCloneFailure(stage: string, failure: unknown) {
-	if (typeof __DEV__ !== "undefined" && !__DEV__) return;
-	const error = failure instanceof Error ? failure : new Error(typeof failure);
-	const code =
-		"code" in error && typeof error.code === "string" ? error.code : undefined;
-	const message = error.message
-		.replace(/https?:\/\/\S+/gu, "[url]")
-		.slice(0, 180);
-	console.error("[TOL-363] GitHub clone failed", {
-		stage,
-		name: error.name,
-		code,
-		message,
-	});
-}
-
-function cloneDurationBucket(
-	durationMs: number,
-): "<10s" | "10-30s" | "30-120s" | "2-10m" | ">10m" {
-	if (durationMs < 10_000) return "<10s";
-	if (durationMs < 30_000) return "10-30s";
-	if (durationMs < 120_000) return "30-120s";
-	if (durationMs < 600_000) return "2-10m";
-	return ">10m";
-}
-
-const failureMatchers = [
-	{ kind: "timeout", tokens: ["timeout", "timed out"] },
-	{ kind: "denied", tokens: ["auth", "denied", "401", "403"] },
-	{ kind: "network", tokens: ["network", "offline", "fetch"] },
-] as const;
-
-function cloneFailureKind(
-	failure: unknown,
-): "network" | "denied" | "timeout" | "unknown" {
-	const message = failure instanceof Error ? failure.message.toLowerCase() : "";
-	return (
-		failureMatchers.find(({ tokens }) =>
-			tokens.some((token) => message.includes(token)),
-		)?.kind ?? "unknown"
-	);
 }

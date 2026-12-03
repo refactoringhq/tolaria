@@ -57,3 +57,15 @@ it.each(["toString", "__proto__", "sensitive response content"])(
 		);
 	},
 );
+
+it.each([
+	["cloneRepositoryFailed", "mobile.vaults.cloneRepositoryFailed"],
+	["clonePackDownloadFailed", "mobile.vaults.clonePackDownloadFailed"],
+	["clonePackIndexFailed", "mobile.vaults.clonePackIndexFailed"],
+	["cloneCheckoutWriteFailed", "mobile.vaults.cloneCheckoutWriteFailed"],
+])(
+	"maps the stable %s clone code to a stage-specific message",
+	(code, message) => {
+		expect(githubFailure(new Error(code))).toBe(message);
+	},
+);

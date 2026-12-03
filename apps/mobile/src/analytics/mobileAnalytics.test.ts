@@ -111,6 +111,8 @@ describe("consent-bound mobile analytics", () => {
 			outcome: "failed",
 			duration_bucket: "<10s",
 			failure_kind: "unknown",
+			failure_phase: "pack-download",
+			error_code: "clonePackDownloadFailed",
 			repositoryUrl: "https://github.com/private/repo",
 			path: "/private/notes.md",
 			username: "private-user",
@@ -124,6 +126,8 @@ describe("consent-bound mobile analytics", () => {
 			outcome: "failed",
 			duration_bucket: "<10s",
 			failure_kind: "unknown",
+			failure_phase: "pack-download",
+			error_code: "clonePackDownloadFailed",
 		});
 		expect(properties).not.toHaveProperty("repositoryUrl");
 		expect(properties).not.toHaveProperty("path");
