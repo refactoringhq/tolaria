@@ -80,6 +80,7 @@ function noteListRowContent(
 					typeDefinitions={typeDefinitions}
 				/>
 			}
+			hideBottomSeparator
 			leading={<MobilePendingNoteIndicator note={note} />}
 			layoutProbe={layoutProbe}
 			metricId={`noteList.item.${note.id}`}

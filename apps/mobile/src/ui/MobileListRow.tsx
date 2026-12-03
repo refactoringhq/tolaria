@@ -8,6 +8,7 @@ import { useMobileStyles } from "./theme/useMobileTheme";
 
 type MobileListRowProps = {
 	chips?: ReactNode;
+	hideBottomSeparator?: boolean;
 	leading?: ReactNode;
 	titleLeading?: ReactNode;
 	layoutProbe?: MobileLayoutProbe;
@@ -129,7 +130,9 @@ function mobileListRowFrameStyle(
 ) {
 	const { styles } = themeStyles;
 	return [
-		styles.frame,
+		props.hideBottomSeparator
+			? styles.frameWithoutBottomSeparator
+			: styles.frame,
 		state.desktopSelected ? styles.selected : null,
 		state.multiSelected
 			? styles.multiSelected
@@ -177,6 +180,9 @@ function createThemeStyles(mobileColors: MobileColors, metrics: MobileMetrics) {
 			borderLeftWidth: 0,
 			overflow: "hidden",
 			width: "100%",
+		},
+		frameWithoutBottomSeparator: {
+			borderBottomWidth: 0,
 		},
 		footer: {
 			marginTop: desktopNoteItemParity.contentGap,
