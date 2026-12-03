@@ -2,7 +2,10 @@
 // note-list shortcuts leave their editing keys to them (TOL-495).
 const EDITING_SURFACE_SELECTOR = '[data-testid="sheet-editor"], .tldraw-whiteboard'
 
+function focusedElement(): Element | null {
+  return document.activeElement
+}
+
 export function isEditingSurfaceFocused(): boolean {
-  const active = document.activeElement
-  return active instanceof HTMLElement && active.closest(EDITING_SURFACE_SELECTOR) !== null
+  return Boolean(focusedElement()?.closest(EDITING_SURFACE_SELECTOR))
 }
