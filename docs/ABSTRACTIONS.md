@@ -37,6 +37,18 @@ so the last row can scroll clear of the action. Bulk selection hides it. The
 existing create command still owns persistence, analytics and initial H1 focus;
 moving its button introduces no second creation path.
 
+## Mobile Kanban Read Projection
+
+`mobileKanbanLayouts` resolves a saved view's parsed presentation first, then a
+non-view collection's desktop-format layout file from the active vault snapshot.
+`mobileKanbanModel` projects the resolved notes into desktop-compatible ordered
+columns without owning note or board persistence. The internal board in
+`MobileNoteListScrollContent` pages one full-width column at a time on phones and
+uses a two-column virtualized view on tablets. Cards reuse `MobileNoteListRow`;
+unsupported layouts and missing configuration retain the classic List path.
+Collection layout filenames must match the desktop URL-safe base64 key and the
+recorded collection key. See ADR 0320.
+
 ## Mobile Filename Breadcrumb
 
 `MobileEditorFileIdentity` shows the literal filename and resolved type icon. A

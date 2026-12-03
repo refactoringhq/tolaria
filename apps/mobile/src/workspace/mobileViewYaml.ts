@@ -30,7 +30,24 @@ function viewDefinition(value: unknown, fallbackName: string): MobileViewDefinit
     order: finiteNumber(value.order),
     listPropertiesDisplay: textList(value.listPropertiesDisplay),
     filters,
+    presentation: viewPresentation(value.presentation),
   }
+}
+
+function viewPresentation(value: unknown): MobileViewDefinition['presentation'] {
+  if (!isRecord(value) || !isPresentationType(value.type)) return undefined
+  return {
+    type: value.type,
+    groupBy: optionalText(value.groupBy),
+    properties: textList(value.properties),
+    columnOrder: textList(value.columnOrder),
+    collapsedColumns: textList(value.collapsedColumns),
+    hiddenColumns: textList(value.hiddenColumns),
+  }
+}
+
+function isPresentationType(value: unknown): value is NonNullable<MobileViewDefinition['presentation']>['type'] {
+  return value === 'list' || value === 'kanban' || value === 'calendar' || value === 'graph'
 }
 
 function filterGroup(value: unknown, depth: number): MobileViewFilterGroup | null {

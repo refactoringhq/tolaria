@@ -17,6 +17,7 @@ import { logMobileMotionEvent } from "../qa/mobileMotionFrameLog";
 import { desktopToolbarActionParity } from "../ui/desktopParity";
 import { MobileIconButton } from "../ui/MobileIconButton";
 import { useMobileStyles } from "../ui/theme/useMobileTheme";
+import { mobileKanbanPresentationForSelection } from "../workspace/mobileKanbanLayouts";
 import { mobileWorkspaceHasNoVault } from "../workspace/mobileWorkspaceEmptyState";
 import {
 	noteFilename,
@@ -129,6 +130,10 @@ function PhoneNoteListContent({
 			leading={leading}
 			layoutProbe={options.layoutProbe}
 			neighborhood={controller.noteListNeighborhood}
+			kanbanPresentation={mobileKanbanPresentationForSelection(
+				controller.snapshot,
+				controller.sidebarSelection,
+			)}
 			noteListFilter={controller.noteListFilter}
 			noteListFilterCounts={controller.noteListFilterCounts}
 			noteListFilterVisible={controller.noteListFilterVisible}

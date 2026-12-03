@@ -268,6 +268,14 @@ rejected instead of becoming all-note views. Evaluation and serialization remain
 in `mobileSavedViews.ts`. Sidebar type discovery has no arbitrary count cap and
 uses the desktop pluralization helper, while explicit type labels take priority.
 
+Mobile list rendering resolves saved-view `presentation` values from parsed
+view YAML and non-view collection layouts from the owning vault's canonical
+URL-safe `layouts/*.yml` files. The Kanban board groups the already-resolved
+mobile note list by that presentation, keeps the desktop column ordering and
+hidden/collapsed settings, and renders note cards through the shared mobile row.
+It does not persist board state or mutate layout files; note changes and external
+sync continue through the existing workspace snapshot refresh. See ADR 0320.
+
 `MobilePanelSafeArea` owns each tablet pane's top inset, background and divider.
 There is no workspace footer: Settings lives at the sidebar bottom. The phone
 shell colors its top inset from the active panel. Panes and their dividers reach
