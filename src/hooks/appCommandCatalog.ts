@@ -547,9 +547,9 @@ export function findShortcutCommandIdForEvent(event: ShortcutEventLike): AppComm
 }
 
 export function formatShortcutDisplay(
-  shortcut: Pick<AppCommandShortcutDefinition, 'display'>,
+  shortcut: Pick<AppCommandShortcutDefinition, 'display'> & { macosDisplay?: string },
 ): string {
-  if (isMac()) return shortcut.display
+  if (isMac()) return shortcut.macosDisplay ?? shortcut.display
 
   return shortcut.display
     .replaceAll('⌘⇧', 'Ctrl+Shift+')

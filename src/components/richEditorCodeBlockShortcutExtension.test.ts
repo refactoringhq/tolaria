@@ -81,9 +81,9 @@ describe('createRichEditorCodeBlockShortcutExtension', () => {
     fixture.controller.abort()
   })
 
-  it('converts the current paragraph with the cross-platform code block shortcut', () => {
+  it('converts the current paragraph with the code block shortcut', () => {
     const fixture = createFixture({ text: 'const answer = 42' })
-    const event = keyboardEvent({ code: 'Backquote', key: '`', metaKey: true, shiftKey: true })
+    const event = keyboardEvent({ altKey: true, code: 'KeyC', key: 'ç', metaKey: true })
 
     fixture.fire(event)
 
@@ -133,10 +133,13 @@ describe('createRichEditorCodeBlockShortcutExtension', () => {
 })
 
 describe('isCodeBlockCreationShortcut', () => {
-  it('accepts the command-shift-backquote chord on both platforms', () => {
+  it('accepts Option+Cmd+C on macOS and Ctrl+Shift+Backquote elsewhere', () => {
+    expect(isCodeBlockCreationShortcut(keyboardEvent({
+      altKey: true, code: 'KeyC', key: 'ç', metaKey: true,
+    }), 'mac')).toBe(true)
     expect(isCodeBlockCreationShortcut(keyboardEvent({
       code: 'Backquote', key: '`', metaKey: true, shiftKey: true,
-    }), 'mac')).toBe(true)
+    }), 'mac')).toBe(false)
     expect(isCodeBlockCreationShortcut(keyboardEvent({
       code: 'Backquote', key: '`', ctrlKey: true, shiftKey: true,
     }), 'non-mac')).toBe(true)

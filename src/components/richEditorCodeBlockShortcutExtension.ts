@@ -56,10 +56,11 @@ export function isCodeBlockCreationShortcut(
   event: ShortcutEvent,
   platform: CodeBlockShortcutPlatform = currentPlatform(),
 ): boolean {
-  return hasPlatformCommand(event, platform)
-    && event.shiftKey
-    && !event.altKey
-    && event.code === 'Backquote'
+  if (!hasPlatformCommand(event, platform)) return false
+  // macOS cycles through an app's windows with ⌘` and ⌘⇧`.
+  return platform === 'mac'
+    ? event.altKey && !event.shiftKey && event.code === 'KeyC'
+    : event.shiftKey && !event.altKey && event.code === 'Backquote'
 }
 
 function isSelectAllShortcut(

@@ -45,7 +45,7 @@ These shortcuts apply while the rich editor owns focus.
 | `Cmd+Shift+U` / `Ctrl+K` | Create a link from the selected text. |
 | `Cmd+Shift+X` / `Ctrl+Shift+S` | Toggle strikethrough. |
 | `Cmd+Shift+M` / `Ctrl+Shift+M` | Toggle Markdown highlight on selected text. |
-| `Cmd+Shift+Backtick` / `Ctrl+Shift+Backtick` | Turn the current block into a code block. |
+| `Option+Cmd+C` / `Ctrl+Shift+Backtick` | Turn the current block into a code block. |
 
 Some shortcuts vary by platform because macOS, Linux, and Windows reserve different key combinations.
 

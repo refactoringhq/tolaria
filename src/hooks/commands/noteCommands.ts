@@ -288,7 +288,7 @@ function buildFocusedBlockTypeCommands(config: NoteCommandsConfig): CommandActio
     ],
     enabled: commandEnabled,
     shortcut: target.key === 'code-block'
-      ? formatShortcutDisplay({ display: '⌘⇧`' })
+      ? formatShortcutDisplay({ display: '⌘⇧`', macosDisplay: '⌥⌘C' })
       : undefined,
     execute: () => config.onTurnCurrentBlockInto?.(target),
   }))
