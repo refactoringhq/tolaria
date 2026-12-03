@@ -1,13 +1,25 @@
-import { mobileWikilinkHref } from '../../workspace/mobileWikilinks'
 import { isMobileImageAttachment } from '../../workspace/mobileAttachments'
 import type { TiptapJsonNode } from '../../workspace/mobileDocumentContent'
-import { mobileMarkdownSourceBlockFormat, mobileMarkdownSourceBlockLines } from '../../workspace/mobileMarkdownSourceBlocks'
-import type { NativeWysiwygMarkdownBlockAction } from './MobileWysiwygFormatCommands'
-import type { NativeWysiwygWikilinkPayload, NativeWysiwygWikilinkTextNode, NativeWysiwygAttachmentPayload, NativeWysiwygSelection, NativeWysiwygMarkdownBlockPayload, NativeWysiwygPlainTextPayload, NativeWysiwygInsertionResult } from './mobileNativeWikilink.types'
-import { isTiptapDocument, normalizedSelection, isInlineContainer, tiptapNodeSize } from './mobileNativeDocumentTree'
+import { mobileWikilinkHref } from '../../workspace/mobileWikilinks'
+import { nativeWysiwygMarkdownBlockNode } from './MobileWysiwygBlockContent'
+import {
+  isInlineContainer,
+  isTiptapDocument,
+  normalizedSelection,
+  tiptapNodeSize
+} from './mobileNativeDocumentTree'
+import type {
+  NativeWysiwygAttachmentPayload,
+  NativeWysiwygInsertionResult,
+  NativeWysiwygMarkdownBlockPayload,
+  NativeWysiwygPlainTextPayload,
+  NativeWysiwygSelection,
+  NativeWysiwygWikilinkPayload,
+  NativeWysiwygWikilinkTextNode
+} from './mobileNativeWikilink.types'
 
 export function nativeWysiwygWikilinkContent(
-  payload: NativeWysiwygWikilinkPayload,
+  payload: NativeWysiwygWikilinkPayload
 ): NativeWysiwygWikilinkTextNode[] | null {
   const target = payload.target.trim()
   if (!target) return null
@@ -17,14 +29,14 @@ export function nativeWysiwygWikilinkContent(
     {
       marks: [{ attrs: { href: mobileWikilinkHref(target) }, type: 'link' }],
       text: label,
-      type: 'text',
+      type: 'text'
     },
-    { text: ' ', type: 'text' },
+    { text: ' ', type: 'text' }
   ]
 }
 
 export function nativeWysiwygAttachmentContent(
-  payload: NativeWysiwygAttachmentPayload,
+  payload: NativeWysiwygAttachmentPayload
 ): NativeWysiwygWikilinkTextNode[] | TiptapJsonNode[] | null {
   return isMobileImageAttachment(payload)
     ? nativeWysiwygImageAttachmentContent(payload)
@@ -34,10 +46,10 @@ export function nativeWysiwygAttachmentContent(
 export function nativeWysiwygDocumentWithInsertedWikilink({
   json,
   payload,
-  selection,
+  selection
 }: {
   json: unknown
-  payload: NativeWysiwygWikilinkPayload,
+  payload: NativeWysiwygWikilinkPayload
   selection?: NativeWysiwygSelection
 }): TiptapJsonNode | null {
   if (!isTiptapDocument(json)) return null
@@ -47,10 +59,23 @@ export function nativeWysiwygDocumentWithInsertedWikilink({
   return insertInlineContentWithFallback(json, content, selection)
 }
 
+export function nativeWysiwygDocumentWithInsertedLink({
+  json,
+  content,
+  selection
+}: {
+  json: unknown
+  content: TiptapJsonNode[]
+  selection: NativeWysiwygSelection
+}): TiptapJsonNode | null {
+  if (!isTiptapDocument(json)) return null
+  return insertWikilinkAtSelection(json, content, normalizedSelection(selection))?.node ?? null
+}
+
 export function nativeWysiwygDocumentWithInsertedAttachment({
   json,
   payload,
-  selection,
+  selection
 }: {
   json: unknown
   payload: NativeWysiwygAttachmentPayload
@@ -66,7 +91,7 @@ export function nativeWysiwygDocumentWithInsertedAttachment({
 export function nativeWysiwygDocumentWithInsertedMarkdownBlock({
   json,
   payload,
-  selection,
+  selection
 }: {
   json: unknown
   payload: NativeWysiwygMarkdownBlockPayload
@@ -74,13 +99,14 @@ export function nativeWysiwygDocumentWithInsertedMarkdownBlock({
 }): TiptapJsonNode | null {
   if (!isTiptapDocument(json)) return null
 
-  return insertBlockAfterSelection(json, nativeWysiwygMarkdownBlockNode(payload.action), selection).node
+  return insertBlockAfterSelection(json, nativeWysiwygMarkdownBlockNode(payload.action), selection)
+    .node
 }
 
 export function nativeWysiwygDocumentWithInsertedPlainText({
   json,
   payload,
-  selection,
+  selection
 }: {
   json: unknown
   payload: NativeWysiwygPlainTextPayload
@@ -95,28 +121,34 @@ export function nativeWysiwygDocumentWithInsertedPlainText({
 }
 
 export function nativeWysiwygPlainTextContent(
-  payload: NativeWysiwygPlainTextPayload,
+  payload: NativeWysiwygPlainTextPayload
 ): TiptapJsonNode[] | null {
   if (!payload.text) return null
 
-  return payload.text.split('\n').flatMap((line, index): TiptapJsonNode[] => [
-    ...(index > 0 ? [{ type: 'hardBreak' }] : []),
-    ...(line ? [{ text: line, type: 'text' }] : []),
-  ])
+  return payload.text
+    .split('\n')
+    .flatMap((line, index): TiptapJsonNode[] => [
+      ...(index > 0 ? [{ type: 'hardBreak' }] : []),
+      ...(line ? [{ text: line, type: 'text' }] : [])
+    ])
 }
 
-function nativeWysiwygImageAttachmentContent(payload: NativeWysiwygAttachmentPayload): TiptapJsonNode[] | null {
+function nativeWysiwygImageAttachmentContent(
+  payload: NativeWysiwygAttachmentPayload
+): TiptapJsonNode[] | null {
   const path = payload.path.trim()
   if (!path) return null
 
-  return [{
-    attrs: { alt: payload.name.trim() || 'attachment', src: path },
-    type: 'image',
-  }]
+  return [
+    {
+      attrs: { alt: payload.name.trim() || 'attachment', src: path },
+      type: 'image'
+    }
+  ]
 }
 
 function nativeWysiwygLinkAttachmentContent(
-  payload: NativeWysiwygAttachmentPayload,
+  payload: NativeWysiwygAttachmentPayload
 ): NativeWysiwygWikilinkTextNode[] | null {
   const path = payload.path.trim()
   if (!path) return null
@@ -125,74 +157,16 @@ function nativeWysiwygLinkAttachmentContent(
     {
       marks: [{ attrs: { href: path }, type: 'link' }],
       text: payload.name.trim() || path,
-      type: 'text',
+      type: 'text'
     },
-    { text: ' ', type: 'text' },
+    { text: ' ', type: 'text' }
   ]
-}
-
-function nativeWysiwygMarkdownBlockNode(action: NativeWysiwygMarkdownBlockAction): TiptapJsonNode {
-  if (action === 'codeBlock') return nativeWysiwygCodeBlockNode()
-  if (action === 'mathBlock') return nativeWysiwygMathBlockNode()
-  if (action === 'table') return nativeWysiwygTableNode()
-  return nativeWysiwygSourceParagraph(mobileMarkdownSourceBlockLines(action))
-}
-
-function nativeWysiwygCodeBlockNode(): TiptapJsonNode {
-  return {
-    attrs: { language: 'text' },
-    content: [{ text: mobileMarkdownSourceBlockFormat('codeBlock')?.fallback ?? '', type: 'text' }],
-    type: 'codeBlock',
-  }
-}
-
-function nativeWysiwygMathBlockNode(): TiptapJsonNode {
-  return {
-    attrs: {
-      latex: mobileMarkdownSourceBlockFormat('mathBlock')?.fallback ?? '',
-    },
-    type: 'mathBlock',
-  }
-}
-
-function nativeWysiwygTableNode(): TiptapJsonNode {
-  return {
-    content: [
-      nativeWysiwygTableRow('tableHeader', ['Column', 'Value']),
-      nativeWysiwygTableRow('tableCell', ['Item', 'Detail']),
-    ],
-    type: 'table',
-  }
-}
-
-function nativeWysiwygTableRow(cellType: 'tableCell' | 'tableHeader', cells: string[]): TiptapJsonNode {
-  return {
-    content: cells.map((cell) => nativeWysiwygTableCell(cellType, cell)),
-    type: 'tableRow',
-  }
-}
-
-function nativeWysiwygTableCell(cellType: 'tableCell' | 'tableHeader', text: string): TiptapJsonNode {
-  return {
-    content: [{ content: [{ text, type: 'text' }], type: 'paragraph' }],
-    type: cellType,
-  }
-}
-
-function nativeWysiwygSourceParagraph(lines: string[]): TiptapJsonNode {
-  return {
-    content: lines.flatMap((line, index): TiptapJsonNode[] => [
-      ...(index > 0 ? [{ type: 'hardBreak' }] : []),
-      ...(line ? [{ text: line, type: 'text' }] : []),
-    ]),
-    type: 'paragraph',
-  }
 }
 
 function insertImageAttachment(
   node: TiptapJsonNode,
   payload: NativeWysiwygAttachmentPayload,
-  selection?: NativeWysiwygSelection,
+  selection?: NativeWysiwygSelection
 ): TiptapJsonNode | null {
   const content = nativeWysiwygImageAttachmentContent(payload)
   if (!content) return null
@@ -203,7 +177,7 @@ function insertImageAttachment(
 function insertLinkAttachment(
   node: TiptapJsonNode,
   payload: NativeWysiwygAttachmentPayload,
-  selection?: NativeWysiwygSelection,
+  selection?: NativeWysiwygSelection
 ): TiptapJsonNode | null {
   const content = nativeWysiwygLinkAttachmentContent(payload)
   if (!content) return null
@@ -214,7 +188,7 @@ function insertLinkAttachment(
 function insertInlineContentWithFallback(
   node: TiptapJsonNode,
   content: TiptapJsonNode[],
-  selection?: NativeWysiwygSelection,
+  selection?: NativeWysiwygSelection
 ): TiptapJsonNode | null {
   const selectedDocument = selection
     ? insertWikilinkAtSelection(node, content, normalizedSelection(selection))
@@ -228,41 +202,58 @@ function insertWikilinkAtSelection(
   node: TiptapJsonNode,
   wikilinkContent: TiptapJsonNode[],
   selection: NativeWysiwygSelection,
-  nodeStart = 0,
+  nodeStart = 0
 ): NativeWysiwygInsertionResult | null {
   if (isInlineContainer(node)) {
     return insertWikilinkIntoInlineContainer(node, wikilinkContent, selection, nodeStart + 1)
   }
 
-  const children = node.content ?? []
-  let childStart = node.type === 'doc' ? nodeStart : nodeStart + 1
-  for (const [index, child] of children.entries()) {
-    const childEnd = childStart + tiptapNodeSize(child)
-    if (selection.from >= childStart && selection.from <= childEnd) {
-      const childResult = insertWikilinkAtSelection(child, wikilinkContent, selection, childStart)
-      if (childResult?.inserted) return withReplacedChild(node, index, childResult.node)
+  const child = childContainingPosition(
+    node.content ?? [],
+    selection.from,
+    node.type === 'doc' ? nodeStart : nodeStart + 1
+  )
+  if (!child) return null
+
+  const childResult = insertWikilinkAtSelection(child.node, wikilinkContent, selection, child.start)
+  return childResult?.inserted ? withReplacedChild(node, child.index, childResult.node) : null
+}
+
+function childContainingPosition(
+  children: TiptapJsonNode[],
+  position: number,
+  start: number
+): { index: number; node: TiptapJsonNode; start: number } | null {
+  let childStart = start
+  for (const [index, node] of children.entries()) {
+    const childEnd = childStart + tiptapNodeSize(node)
+    if (position >= childStart && position <= childEnd) {
+      return { index, node, start: childStart }
     }
     childStart = childEnd
   }
-
   return null
 }
 
 function appendWikilinkToFirstParagraph(
   node: TiptapJsonNode,
-  wikilinkContent: TiptapJsonNode[],
+  wikilinkContent: TiptapJsonNode[]
 ): NativeWysiwygInsertionResult | null {
-  return appendWikilinkToNodeType(node, wikilinkContent, 'paragraph')
-    ?? appendWikilinkToNodeType(node, wikilinkContent, 'heading')
+  return (
+    appendWikilinkToNodeType(node, wikilinkContent, 'paragraph') ??
+    appendWikilinkToNodeType(node, wikilinkContent, 'heading')
+  )
 }
 
 function insertBlockAfterSelection(
   node: TiptapJsonNode,
   block: TiptapJsonNode,
-  selection?: NativeWysiwygSelection,
+  selection?: NativeWysiwygSelection
 ): NativeWysiwygInsertionResult {
   const children = node.content ?? []
-  const insertionIndex = selection ? blockInsertionIndex(children, normalizedSelection(selection)) : children.length
+  const insertionIndex = selection
+    ? blockInsertionIndex(children, normalizedSelection(selection))
+    : children.length
 
   return {
     inserted: true,
@@ -271,15 +262,15 @@ function insertBlockAfterSelection(
       content: [
         ...children.slice(0, insertionIndex).map(cloneNode),
         cloneNode(block),
-        ...children.slice(insertionIndex).map(cloneNode),
-      ],
-    },
+        ...children.slice(insertionIndex).map(cloneNode)
+      ]
+    }
   }
 }
 
 function blockInsertionIndex(
   children: TiptapJsonNode[],
-  selection: NativeWysiwygSelection,
+  selection: NativeWysiwygSelection
 ): number {
   let childStart = 0
   for (const [index, child] of children.entries()) {
@@ -294,15 +285,15 @@ function blockInsertionIndex(
 function appendWikilinkToNodeType(
   node: TiptapJsonNode,
   wikilinkContent: TiptapJsonNode[],
-  type: string,
+  type: string
 ): NativeWysiwygInsertionResult | null {
   if (node.type === type) {
     return {
       inserted: true,
       node: {
         ...node,
-        content: [...(node.content ?? []), ...wikilinkContent.map(cloneNode)],
-      },
+        content: [...(node.content ?? []), ...wikilinkContent.map(cloneNode)]
+      }
     }
   }
 
@@ -318,14 +309,19 @@ function insertWikilinkIntoInlineContainer(
   node: TiptapJsonNode,
   wikilinkContent: TiptapJsonNode[],
   selection: NativeWysiwygSelection,
-  contentStart: number,
+  contentStart: number
 ): NativeWysiwygInsertionResult {
   return {
     inserted: true,
     node: {
       ...node,
-      content: inlineContentWithInsertedWikilink(node.content ?? [], wikilinkContent, selection, contentStart),
-    },
+      content: inlineContentWithInsertedWikilink(
+        node.content ?? [],
+        wikilinkContent,
+        selection,
+        contentStart
+      )
+    }
   }
 }
 
@@ -333,15 +329,20 @@ function inlineContentWithInsertedWikilink(
   nodes: TiptapJsonNode[],
   wikilinkContent: TiptapJsonNode[],
   selection: NativeWysiwygSelection,
-  contentStart: number,
+  contentStart: number
 ): TiptapJsonNode[] {
   if (nodes.length === 0) return wikilinkContent.map(cloneNode)
 
-  const contextualContent = inlineContentForSelection(nodes, wikilinkContent, selection, contentStart)
+  const contextualContent = inlineContentForSelection(
+    nodes,
+    wikilinkContent,
+    selection,
+    contentStart
+  )
   return [
     ...inlineNodesBefore(nodes, selection.from, contentStart),
     ...contextualContent.map(cloneNode),
-    ...inlineNodesAfter(nodes, contextualContent, selection.to, contentStart),
+    ...inlineNodesAfter(nodes, contextualContent, selection.to, contentStart)
   ]
 }
 
@@ -349,7 +350,7 @@ function inlineContentForSelection(
   nodes: TiptapJsonNode[],
   content: TiptapJsonNode[],
   selection: NativeWysiwygSelection,
-  contentStart: number,
+  contentStart: number
 ): TiptapJsonNode[] {
   const nextCharacter = firstInlineTextCharacterAtOrAfter(nodes, selection.to, contentStart)
   if (keepsTrailingInlineSeparator(nextCharacter)) return content
@@ -360,7 +361,7 @@ function inlineContentForSelection(
 function firstInlineTextCharacterAtOrAfter(
   nodes: TiptapJsonNode[],
   position: number,
-  contentStart: number,
+  contentStart: number
 ): string | null {
   let cursor = contentStart
 
@@ -392,7 +393,7 @@ function withoutTrailingInlineSeparator(content: TiptapJsonNode[]): TiptapJsonNo
 function inlineNodesBefore(
   nodes: TiptapJsonNode[],
   position: number,
-  contentStart: number,
+  contentStart: number
 ): TiptapJsonNode[] {
   const before: TiptapJsonNode[] = []
   let cursor = contentStart
@@ -411,7 +412,7 @@ function inlineNodesAfter(
   nodes: TiptapJsonNode[],
   wikilinkContent: TiptapJsonNode[],
   position: number,
-  contentStart: number,
+  contentStart: number
 ): TiptapJsonNode[] {
   const after: TiptapJsonNode[] = []
   let cursor = contentStart
@@ -421,7 +422,9 @@ function inlineNodesAfter(
     const nodeEnd = cursor + tiptapNodeSize(node)
     if (position < nodeEnd) {
       const beforeLength = after.length
-      appendInlineSlice(after, node, Math.max(position - cursor, 0), nodeEnd - cursor, { trimLeadingSpace })
+      appendInlineSlice(after, node, Math.max(position - cursor, 0), nodeEnd - cursor, {
+        trimLeadingSpace
+      })
       trimLeadingSpace = trimLeadingSpace && after.length === beforeLength
     }
     cursor = nodeEnd
@@ -435,31 +438,56 @@ function appendInlineSlice(
   node: TiptapJsonNode,
   from: number,
   to: number,
-  options: { trimLeadingSpace?: boolean } = {},
+  options: { trimLeadingSpace?: boolean } = {}
 ): void {
   if (from >= to) return
   if (typeof node.text === 'string') {
-    const text = node.text.slice(from, to)
-    const normalizedText = options.trimLeadingSpace && text.startsWith(' ') ? text.slice(1) : text
-    if (normalizedText) nodes.push(textNodeWithText(node, normalizedText))
+    appendTextSlice({ nodes, node, from, to, options })
     return
   }
+  appendCompleteNodeSlice(nodes, node, from, to)
+}
+
+function appendTextSlice({
+  nodes,
+  node,
+  from,
+  to,
+  options
+}: {
+  nodes: TiptapJsonNode[]
+  node: TiptapJsonNode
+  from: number
+  to: number
+  options: { trimLeadingSpace?: boolean }
+}): void {
+  const text = node.text?.slice(from, to) ?? ''
+  const normalizedText = options.trimLeadingSpace && text.startsWith(' ') ? text.slice(1) : text
+  if (normalizedText) nodes.push(textNodeWithText(node, normalizedText))
+}
+
+function appendCompleteNodeSlice(
+  nodes: TiptapJsonNode[],
+  node: TiptapJsonNode,
+  from: number,
+  to: number
+): void {
   if (from === 0 && to >= tiptapNodeSize(node)) nodes.push(cloneNode(node))
 }
 
 function withReplacedChild(
   node: TiptapJsonNode,
   index: number,
-  child: TiptapJsonNode,
+  child: TiptapJsonNode
 ): NativeWysiwygInsertionResult {
   return {
     inserted: true,
     node: {
       ...node,
-      content: (node.content ?? []).map((candidate, candidateIndex) => (
+      content: (node.content ?? []).map((candidate, candidateIndex) =>
         candidateIndex === index ? child : cloneNode(candidate)
-      )),
-    },
+      )
+    }
   }
 }
 
@@ -472,12 +500,20 @@ function cloneNode(node: TiptapJsonNode): TiptapJsonNode {
     ...node,
     attrs: node.attrs ? { ...node.attrs } : undefined,
     content: node.content?.map(cloneNode),
-    marks: node.marks?.map((mark) => ({
+    marks: node.marks?.map(mark => ({
       ...mark,
-      attrs: mark.attrs ? { ...mark.attrs } : undefined,
-    })),
+      attrs: mark.attrs ? { ...mark.attrs } : undefined
+    }))
   }
 }
 
-export type { NativeWysiwygWikilinkPayload, NativeWysiwygSelection, NativeWysiwygInlineAutocompleteKind, NativeWysiwygInlineAutocomplete, NativeWysiwygAttachmentPayload, NativeWysiwygMarkdownBlockPayload, NativeWysiwygPlainTextPayload } from './mobileNativeWikilink.types'
 export { nativeWysiwygInlineAutocompleteAtSelection } from './mobileNativeInlineAutocomplete'
+export type {
+  NativeWysiwygAttachmentPayload,
+  NativeWysiwygInlineAutocomplete,
+  NativeWysiwygInlineAutocompleteKind,
+  NativeWysiwygMarkdownBlockPayload,
+  NativeWysiwygPlainTextPayload,
+  NativeWysiwygSelection,
+  NativeWysiwygWikilinkPayload
+} from './mobileNativeWikilink.types'
