@@ -5,6 +5,8 @@ export interface MultiSelectState {
   selectedPaths: Set<string>
   isMultiSelecting: boolean
   toggle: (path: string) => void
+  /** ⌘-click on macOS: the open note joins the selection when the first other note is added. */
+  toggleWithActive: (path: string) => void
   selectRange: (toPath: string) => void
   /** Keyboard range selection: grows or shrinks from a fixed anchor, replacing the previous range. */
   extendRange: (fromPath: string, toPath: string) => void
@@ -38,6 +40,16 @@ export function useMultiSelect(visibleEntries: VaultEntry[], activePath: string 
     })
     lastClickedRef.current = path
   }, [])
+
+  const toggleWithActive = useCallback((path: string) => {
+    const activeIsVisible = visibleEntries.some((entry) => entry.path === activePath)
+    if (selectedPaths.size === 0 && activePath && activeIsVisible) {
+      setSelectedPaths(new Set([activePath, path]))
+      lastClickedRef.current = path
+      return
+    }
+    toggle(path)
+  }, [activePath, selectedPaths, toggle, visibleEntries])
 
   const selectRange = useCallback((toPath: string) => {
     const fromPath = lastClickedRef.current ?? activePath
@@ -87,6 +99,7 @@ export function useMultiSelect(visibleEntries: VaultEntry[], activePath: string 
     selectedPaths,
     isMultiSelecting: selectedPaths.size > 0,
     toggle,
+    toggleWithActive,
     selectRange,
     extendRange,
     clear,

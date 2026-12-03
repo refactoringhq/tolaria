@@ -90,4 +90,15 @@ describe('useMultiSelect', () => {
     act(() => result.current.extendRange('/c.md', '/b.md'))
     expect([...result.current.selectedPaths]).toEqual(['/a.md', '/b.md'])
   })
+
+  it('adds the open note when the first other note is toggled', () => {
+    const entries = ['/a.md', '/b.md'].map(makeEntry)
+    const { result } = renderHook(() => useMultiSelect(entries, '/a.md'))
+
+    act(() => result.current.toggleWithActive('/b.md'))
+    expect([...result.current.selectedPaths]).toEqual(['/a.md', '/b.md'])
+
+    act(() => result.current.toggleWithActive('/b.md'))
+    expect([...result.current.selectedPaths]).toEqual(['/a.md'])
+  })
 })

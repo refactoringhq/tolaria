@@ -18,6 +18,7 @@ function renderMultiSelectKeyboard() {
     selectedPaths: new Set(),
     isMultiSelecting: false,
     toggle: vi.fn(),
+    toggleWithActive: vi.fn(),
     selectRange: vi.fn(),
     extendRange: vi.fn(),
     clear: vi.fn(),

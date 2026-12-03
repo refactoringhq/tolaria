@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { mockMacosPlatform } from '../../test/macosPlatform'
 import { createNoteStatusResolver, resolveHeaderTitle, routeNoteClick } from './noteListUtils'
 
 function makeEntry(path = '/test.md') {
@@ -20,6 +21,7 @@ function makeActions() {
     onEnterNeighborhood: vi.fn(),
     onOpenInNewWindow: vi.fn(),
     multiSelect: {
+      toggleWithActive: vi.fn(),
       selectRange: vi.fn(),
       clear: vi.fn(),
       setAnchor: vi.fn(),
@@ -108,6 +110,29 @@ describe('routeNoteClick', () => {
     routeNoteClick(entry, makeMouseEvent({ metaKey: true, shiftKey: true }), actions)
     expect(actions.onReplace).not.toHaveBeenCalled()
     expect(actions.onEnterNeighborhood).not.toHaveBeenCalled()
+  })
+})
+
+describe('routeNoteClick on macOS', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('Cmd+click toggles the note in the selection', () => {
+    mockMacosPlatform()
+    const entry = makeEntry()
+    const actions = makeActions()
+    routeNoteClick(entry, makeMouseEvent({ metaKey: true }), actions)
+    expect(actions.multiSelect.toggleWithActive).toHaveBeenCalledWith(entry.path)
+    expect(actions.onEnterNeighborhood).not.toHaveBeenCalled()
+    expect(actions.multiSelect.clear).not.toHaveBeenCalled()
+  })
+
+  it('Option+click enters Neighborhood mode', () => {
+    mockMacosPlatform()
+    const entry = makeEntry()
+    const actions = makeActions()
+    routeNoteClick(entry, makeMouseEvent({ altKey: true }), actions)
+    expect(actions.onEnterNeighborhood).toHaveBeenCalledWith(entry)
+    expect(actions.onReplace).not.toHaveBeenCalled()
   })
 })
 
