@@ -1,4 +1,5 @@
 import { createExtension } from '@blocknote/core'
+import { AllSelection } from '@tiptap/pm/state'
 import { trackEvent } from '../lib/telemetry'
 import { isMac } from '../utils/platform'
 import { createCodeBlockLineNumberPlugin } from './codeBlockLineNumbers'
@@ -180,9 +181,22 @@ function createFromShortcutKey(event: KeyboardEvent, editor: ShortcutEditor, blo
   return isCodeBlockCreationShortcut(event) && createFromShortcut(editor, block)
 }
 
-function selectFromCodeBlock(event: KeyboardEvent, block: RichEditorBlock): boolean {
-  if (block.type !== CODE_BLOCK_TYPE) return false
-  return isSelectAllShortcut(event) && selectCodeBlockContents(event.target)
+function isWholeCodeBlockSelected({ state }: RichEditorView): boolean {
+  const { $from, $to, from, to } = state.selection
+  return $from.sameParent($to) && from === $from.start() && to === $from.end()
+}
+
+function selectWholeNote(view: RichEditorView): boolean {
+  const { doc, tr } = view.state
+  view.dispatch(tr.setSelection(new AllSelection(doc)))
+  return true
+}
+
+function selectFromCodeBlock(event: KeyboardEvent, block: RichEditorBlock, view?: RichEditorView | null): boolean {
+  if (block.type !== CODE_BLOCK_TYPE || !isSelectAllShortcut(event)) return false
+  // On macOS a second ⌘A selects the rest of the note.
+  if (isMac() && view && isWholeCodeBlockSelected(view)) return selectWholeNote(view)
+  return selectCodeBlockContents(event.target)
 }
 
 function handleCodeBlockKeyDown(event: KeyboardEvent, editor: ShortcutEditor, view?: RichEditorView | null): void {
@@ -192,7 +206,7 @@ function handleCodeBlockKeyDown(event: KeyboardEvent, editor: ShortcutEditor, vi
 
   const handled = createFromFenceKey(event, editor, block)
     || createFromShortcutKey(event, editor, block)
-    || selectFromCodeBlock(event, block)
+    || selectFromCodeBlock(event, block, view)
   if (handled) consumeKeyboardEvent(event, 'bubble')
 }
 

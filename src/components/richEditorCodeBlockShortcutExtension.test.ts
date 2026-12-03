@@ -1,5 +1,8 @@
+import { BlockNoteEditor } from '@blocknote/core'
+import { AllSelection, TextSelection } from '@tiptap/pm/state'
 import { describe, expect, it, vi } from 'vitest'
 import { trackEvent } from '../lib/telemetry'
+import { schema } from './editorSchema'
 import {
   createRichEditorCodeBlockShortcutExtension,
   isCodeBlockCreationShortcut,
@@ -38,7 +41,7 @@ function createFixture({ text = '```ts', blockType = 'paragraph' } = {}) {
     content: text ? [{ type: 'text', text, styles: {} }] : [],
   }
   const editor = {
-    _tiptapEditor: { view: { composing: false } },
+    _tiptapEditor: { view: { composing: false, state: { selection: { $from: { sameParent: () => false } } } } },
     focus: vi.fn(),
     getTextCursorPosition: vi.fn(() => ({ block })),
     isEditable: true,
@@ -120,6 +123,32 @@ describe('createRichEditorCodeBlockShortcutExtension', () => {
     expect(fixture.editor.updateBlock).not.toHaveBeenCalled()
     wrapper.remove()
     fixture.controller.abort()
+  })
+
+  it('selects the whole note on a second Cmd+A on macOS', () => {
+    const mount = document.createElement('div')
+    document.body.appendChild(mount)
+    const editor = BlockNoteEditor.create({
+      schema,
+      extensions: [createRichEditorCodeBlockShortcutExtension()],
+      initialContent: [
+        { id: 'text', type: 'paragraph', content: 'text' },
+        { id: 'code', type: 'codeBlock', content: 'code' },
+      ],
+    })
+    editor.mount(mount)
+    editor.setTextCursorPosition('code', 'start')
+    const view = editor._tiptapEditor.view
+    const { $from, from } = view.state.selection
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, $from.end())))
+
+    view.dom.dispatchEvent(new KeyboardEvent('keydown', {
+      bubbles: true, cancelable: true, code: 'KeyA', key: 'a', metaKey: true,
+    }))
+
+    expect(view.state.selection).toBeInstanceOf(AllSelection)
+    editor.unmount()
+    mount.remove()
   })
 
   it('does not intercept unrelated shortcuts or Enter outside a fence', () => {
