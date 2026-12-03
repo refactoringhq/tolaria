@@ -74,4 +74,38 @@ describe('raw editor keys on macOS', () => {
 
     expect(view.state.doc.toString()).toBe('two\none')
   })
+
+  it.each([
+    ['b', '**word**'],
+    ['i', '*word*'],
+  ])('toggles Markdown emphasis with Cmd+%s', (key, formatted) => {
+    const view = renderEditor('word', 0, 4)
+
+    press(view, key, { metaKey: true })
+    expect(view.state.doc.toString()).toBe(formatted)
+    expect(selectedText(view)).toBe('word')
+
+    press(view, key, { metaKey: true })
+    expect(view.state.doc.toString()).toBe('word')
+  })
+
+  it('combines bold and italic', () => {
+    const view = renderEditor('**word**', 0, 8)
+
+    press(view, 'i', { metaKey: true })
+    expect(view.state.doc.toString()).toBe('***word***')
+
+    press(view, 'b', { metaKey: true })
+    expect(view.state.doc.toString()).toBe('*word*')
+  })
+
+  it('does nothing for Cmd+U', () => {
+    const view = renderEditor('word', 0)
+    act(() => view.dispatch({ selection: { anchor: 3 } }))
+
+    press(view, 'u', { metaKey: true })
+
+    expect(view.state.selection.main.head).toBe(3)
+    expect(view.state.doc.toString()).toBe('word')
+  })
 })
