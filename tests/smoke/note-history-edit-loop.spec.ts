@@ -99,20 +99,87 @@ test("opening note history then editing and saving the same note stays stable @s
 	expect(errors).toEqual([]);
 });
 
-test("clicking a past commit in the properties history opens that commit diff @smoke", async ({
-	page,
-}) => {
-	await openNote(page, "Alpha Project");
-	await openPropertiesPanel(page);
-	const commit = page.getByRole("button", {
-		name: /e4f5g6h.*Add new section to alpha-project/i,
+// TOL-405: both history entry points must open diff mode at any zoom level.
+const COMMIT_DIFF_ZOOM_LEVELS = [100, 125];
+
+async function setBrowserZoom(page: Page, percent: number) {
+	await page.evaluate((level) => {
+		document.documentElement.style.setProperty("zoom", `${level}%`);
+		window.dispatchEvent(new Event("laputa-zoom-change"));
+	}, percent);
+}
+
+async function stubVaultHistoryForAlphaProject(page: Page) {
+	await page.evaluate(() => {
+		const handlers = window.__mockHandlers;
+		if (!handlers) throw new Error("Git mocks were not installed");
+		handlers.get_vault_pulse = () => [
+			{
+				hash: "f00dbab1e0001234",
+				shortHash: "f00dbab",
+				message: "Rewrite alpha project overview",
+				date: Math.floor(Date.now() / 1000) - 3600,
+				githubUrl: null,
+				files: [
+					{
+						path: "project/alpha-project.md",
+						status: "modified",
+						title: "Alpha Project",
+					},
+				],
+				added: 0,
+				modified: 1,
+				deleted: 0,
+			},
+		];
 	});
-	await expect(commit).toBeVisible();
-	await commit.click();
-	await expect(
-		page.getByRole("button", { name: "Return to the editor" }),
-	).toBeVisible();
-	await expect(
-		page.getByText("Updated paragraph at commit e4f5g6h"),
-	).toBeVisible();
-});
+}
+
+for (const zoom of COMMIT_DIFF_ZOOM_LEVELS) {
+	test(`clicking a past commit in the properties history opens that commit diff at ${zoom}% zoom @smoke`, async ({
+		page,
+	}) => {
+		await setBrowserZoom(page, zoom);
+		await openNote(page, "Alpha Project");
+		await openPropertiesPanel(page);
+		const commit = page.getByRole("button", {
+			name: /e4f5g6h.*Add new section to alpha-project/i,
+		});
+		await expect(commit).toBeVisible();
+		await commit.click();
+		await expect(
+			page.getByRole("button", { name: "Return to the editor" }),
+		).toBeVisible();
+		await expect(
+			page.getByText("Updated paragraph at commit e4f5g6h"),
+		).toBeVisible();
+	});
+
+	test(`clicking a note in a History section commit opens that commit diff at ${zoom}% zoom @smoke`, async ({
+		page,
+	}) => {
+		await stubVaultHistoryForAlphaProject(page);
+
+		await page.getByTestId("sidebar-sync").click();
+		await page
+			.getByTestId("sidebar-sync-menu")
+			.getByRole("menuitem", { name: "View history" })
+			.click();
+		await expect(page.getByTestId("pulse-header")).toBeVisible();
+		// Zoom once the History section is open: the clicks under test are below.
+		await setBrowserZoom(page, zoom);
+
+		await page.getByText("Rewrite alpha project overview").click();
+		await page
+			.getByRole("button", { name: "Alpha Project", exact: true })
+			.click();
+
+		await expect(
+			page.getByRole("button", { name: "Return to the editor" }),
+		).toBeVisible();
+		await expect(
+			page.getByText("Updated paragraph at commit f00dbab"),
+		).toBeVisible();
+		await expect(page.getByText("alpha-project.md").first()).toBeVisible();
+	});
+}
