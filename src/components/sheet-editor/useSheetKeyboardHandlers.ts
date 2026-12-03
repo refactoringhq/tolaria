@@ -4,7 +4,12 @@ import {
   clearSelectedRangeContents,
   dirtyRowsForSelectedRange,
 } from '../../utils/sheetSelection'
-import { dataEdgeCell, scrollSheetToCell } from '../../utils/sheetDataEdge'
+import {
+  dataEdgeCell,
+  extendSelectionTo,
+  scrollSheetToCell,
+  selectionFocusCell,
+} from '../../utils/sheetDataEdge'
 import type { SheetContextMenuState } from '../../utils/sheetContextMenuState'
 import {
   MAX_SHEET_COLUMNS,
@@ -217,7 +222,7 @@ function updateSheetEdgeSelection(
 
 function updateSheetDataEdgeSelection(
   current: SheetWorkbookState,
-  key: SheetEdgeNavigationKey,
+  { extend, key }: { extend: boolean; key: SheetEdgeNavigationKey },
   sheetElement: HTMLDivElement | null,
   options: Pick<UseSheetKeyboardHandlersOptions,
     | 'refreshWorkbook'
@@ -225,8 +230,9 @@ function updateSheetDataEdgeSelection(
   >,
 ) {
   const { model } = current
-  const target = dataEdgeCell(model, model.getSelectedView(), key)
-  model.setSelectedCell(target.row, target.column)
+  const target = dataEdgeCell(model, extend ? selectionFocusCell(model) : model.getSelectedView(), key)
+  if (extend) extendSelectionTo(model, target)
+  else model.setSelectedCell(target.row, target.column)
   scrollSheetToCell(model, target, sheetElement?.querySelector('.sheet-container canvas') ?? null)
   options.refreshWorkbook()
   options.scheduleSelectionChromePatch()
@@ -259,7 +265,7 @@ function handleSheetEdgeNavigation(
 
   const current = options.workbookRef.current
   if (!current) return true
-  if (isMac()) updateSheetDataEdgeSelection(current, key, sheetElement, options)
+  if (isMac()) updateSheetDataEdgeSelection(current, { extend: event.shiftKey, key }, sheetElement, options)
   else updateSheetEdgeSelection(current, key, options)
   return true
 }

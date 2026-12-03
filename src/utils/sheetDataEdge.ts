@@ -35,6 +35,26 @@ export function dataEdgeCell(model: Model, cell: SheetCell, key: SheetArrowKey):
   return { row: cell.row, column: dataEdgeIndex(occupied, cell.column, step, MAX_SHEET_COLUMNS) }
 }
 
+/** The corner that moves while extending a selection: the one opposite the active cell. */
+export function selectionFocusCell(model: Model): SheetCell {
+  const { column, range: [startRow, startColumn, endRow, endColumn], row } = model.getSelectedView()
+  return {
+    column: column === startColumn ? endColumn : startColumn,
+    row: row === startRow ? endRow : startRow,
+  }
+}
+
+/** Selects from the active cell, which stays where it is, to `focus`. */
+export function extendSelectionTo(model: Model, focus: SheetCell): void {
+  const { column, row } = model.getSelectedView()
+  model.setSelectedRange(
+    Math.min(row, focus.row),
+    Math.min(column, focus.column),
+    Math.max(row, focus.row),
+    Math.max(column, focus.column),
+  )
+}
+
 function firstVisibleIndexFor(target: number, first: number, last: number): number {
   if (target < first) return target
   return target < last ? first : Math.max(1, target - (last - first) + 1)

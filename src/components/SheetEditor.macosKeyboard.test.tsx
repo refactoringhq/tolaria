@@ -46,4 +46,13 @@ describe('SheetEditor keyboard on macOS', () => {
     fireEvent.keyDown(workbookRoot, { key: 'ArrowRight', metaKey: true })
     expect(ironCalcMock.state.selectedView).toMatchObject({ column: 2, row: 3 })
   })
+
+  it('extends the selection to the edge of the data with Cmd+Shift+arrow', async () => {
+    const workbookRoot = await renderActiveSheet('a,b\nc,d\ne,f')
+
+    fireEvent.keyDown(workbookRoot, { key: 'ArrowDown', metaKey: true, shiftKey: true })
+    fireEvent.keyDown(workbookRoot, { key: 'ArrowRight', metaKey: true, shiftKey: true })
+
+    expect(ironCalcMock.state.selectedView).toMatchObject({ column: 1, range: [1, 1, 3, 2], row: 1 })
+  })
 })
