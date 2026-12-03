@@ -1,5 +1,6 @@
 import type { TiptapJsonNode } from '../../workspace/mobileDocumentContent'
 import type { NativeWysiwygSelection } from './MobileWysiwygWikilinkBridgeModel'
+import { nativeWysiwygDocumentWithInsertedLink } from './MobileWysiwygWikilinkBridgeModel'
 
 type RemoveExternalLinkInput = {
   json: unknown
@@ -11,16 +12,45 @@ type RemoveResult = {
   node: TiptapJsonNode
 }
 
+export function nativeWysiwygDocumentWithExternalLink({
+  json,
+  href,
+  label,
+  selection
+}: {
+  json: unknown
+  href: string
+  label: string
+  selection: NativeWysiwygSelection
+}): TiptapJsonNode | null {
+  if (!href || !label.trim()) return null
+  return nativeWysiwygDocumentWithInsertedLink({
+    json,
+    content: [
+      {
+        marks: [{ attrs: { href }, type: 'link' }],
+        text: label,
+        type: 'text'
+      }
+    ],
+    selection
+  })
+}
+
 export function nativeWysiwygDocumentWithoutExternalLink({
   json,
-  selection,
+  selection
 }: RemoveExternalLinkInput): unknown | null {
   if (!isTiptapJsonNode(json)) return null
 
-  const result = removeExternalLinkMarks(json, {
-    from: selection?.from ?? Number.NEGATIVE_INFINITY,
-    to: selection?.to ?? Number.POSITIVE_INFINITY,
-  }, 0)
+  const result = removeExternalLinkMarks(
+    json,
+    {
+      from: selection?.from ?? Number.NEGATIVE_INFINITY,
+      to: selection?.to ?? Number.POSITIVE_INFINITY
+    },
+    0
+  )
 
   return result.changed ? result.node : null
 }
@@ -28,22 +58,23 @@ export function nativeWysiwygDocumentWithoutExternalLink({
 function removeExternalLinkMarks(
   node: TiptapJsonNode,
   selection: NativeWysiwygSelection,
-  position: number,
+  position: number
 ): RemoveResult {
-  if (typeof node.text === 'string') return removeExternalLinkMarksFromTextNode(node, selection, position)
+  if (typeof node.text === 'string')
+    return removeExternalLinkMarksFromTextNode(node, selection, position)
   const boundarySize = node.type === 'doc' ? 0 : 1
   const children = node.content ?? []
   if (children.length === 0) {
     return {
       changed: false,
       nextPosition: position + boundarySize,
-      node,
+      node
     }
   }
 
   let changed = false
   let cursor = position + boundarySize
-  const content = children.map((child) => {
+  const content = children.map(child => {
     const result = removeExternalLinkMarks(child, selection, cursor)
     cursor = result.nextPosition
     changed = changed || result.changed
@@ -53,14 +84,14 @@ function removeExternalLinkMarks(
   return {
     changed,
     nextPosition: cursor + boundarySize,
-    node: changed ? { ...node, content } : node,
+    node: changed ? { ...node, content } : node
   }
 }
 
 function removeExternalLinkMarksFromTextNode(
   node: TiptapJsonNode,
   selection: NativeWysiwygSelection,
-  position: number,
+  position: number
 ): RemoveResult {
   const textLength = node.text?.length ?? 0
   const nextPosition = position + textLength
@@ -69,14 +100,14 @@ function removeExternalLinkMarksFromTextNode(
   }
 
   const previousMarks = node.marks ?? []
-  const marks = previousMarks.filter((mark) => mark.type !== 'link')
+  const marks = previousMarks.filter(mark => mark.type !== 'link')
   const changed = marks.length !== previousMarks.length
   if (!changed) return { changed: false, nextPosition, node }
 
   return {
     changed,
     nextPosition,
-    node: marks.length > 0 ? { ...node, marks } : withoutMarks(node),
+    node: marks.length > 0 ? { ...node, marks } : withoutMarks(node)
   }
 }
 

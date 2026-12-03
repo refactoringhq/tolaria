@@ -50,11 +50,13 @@ read-only because the current rename command is Markdown-specific.
 
 ## Mobile WYSIWYG Link Navigation
 
-Long-pressing a link in the TenTap WebView emits a typed link action over its
-existing WebView bridge. Native code routes custom wikilink URIs through the
-workspace's existing target resolver and supported external schemes through the
-existing link opener. Ordinary taps still place the caret; phone navigation
-keeps the source note available through the editor back control.
+Long-pressing a link in the TenTap WebView emits a typed link action and selected
+text range over its existing bridge. The native action sheet provides link-kind
+specific open, edit/change-target, copy and share actions. Modified iPad clicks
+open directly; ordinary taps remain caret placement. External-link editing
+replaces both label and URL at the captured range, while wikilink target changes
+reuse the existing picker with that range. Phone navigation keeps the source
+note available through the editor back control.
 
 ## Mobile Empty-Note Back Discard
 

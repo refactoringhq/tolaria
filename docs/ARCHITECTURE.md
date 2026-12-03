@@ -75,12 +75,13 @@ folders (ADR 0223). Git retains both parents; coordinated folder publication
 retains private original snapshots and an interruption journal. Comparisons are
 version-checked again before applying any choices.
 
-Mobile WYSIWYG links use a long-press context-menu gesture so ordinary taps remain
-available for caret placement. The editor WebView sends a typed link action over
-the existing TenTap bridge; native routing resolves `tolaria://wikilink/` targets
-through the workspace resolver and opens supported URL schemes through the
-existing attachment-link opener. Phone link navigation keeps a source-note back
-stack; this path does not edit or serialize either note.
+Mobile WYSIWYG links use a native long-press action sheet, while modified iPad
+clicks open directly and ordinary taps remain available for caret placement.
+The editor WebView sends a typed link action and text selection over the existing
+TenTap bridge. Native actions can open, copy, or share external links, edit their
+URL and label, or open/change a wikilink target through existing workspace
+navigation and picker paths. Phone link navigation keeps a source-note back
+stack; navigation itself does not edit or serialize either note.
 
 New iOS folder selections retain a Files-provider bookmark alongside an offline
 working copy (ADR 0217). Native, coordinated three-way reconciliation writes
