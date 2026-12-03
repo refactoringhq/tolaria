@@ -1,14 +1,35 @@
 import { type EditorBridge, TenTapStartKit, useEditorBridge } from '@10play/tentap-editor'
 import { type MutableRefObject, useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { useMobileAnalytics } from '../../analytics/useMobileAnalytics'
-import { mobileDocumentBody, mobileNoteEditableContent } from '../../workspace/mobileDocumentContent'
-import type { MobileWysiwygMarkdownEditorProps, NativeTentapEditorBridgeOptions, NativeTentapEditorRuntime, NativeWysiwygEditorMutation, NativeWysiwygInlineAutocompleteHandler, TimerHandle } from './MobileNativeEditor.types'
+import {
+  mobileDocumentBody,
+  mobileNoteEditableContent
+} from '../../workspace/mobileDocumentContent'
+import type {
+  MobileWysiwygMarkdownEditorProps,
+  NativeTentapEditorBridgeOptions,
+  NativeTentapEditorRuntime,
+  NativeWysiwygEditorMutation,
+  NativeWysiwygInlineAutocompleteHandler,
+  TimerHandle
+} from './MobileNativeEditor.types'
 import { useNativeWysiwygAutocompleteProbe } from './MobileWysiwygAutocompleteProbe.native'
 import { MobileCodeBlockBridge } from './MobileWysiwygCodeBlockBridge'
 import { MobileWysiwygContentBridge } from './MobileWysiwygContentBridge'
 import { MobileDiagramBridge } from './MobileWysiwygDiagramBridge'
+import type { NativeMobileWysiwygLinkAction } from './MobileWysiwygDocumentReads.native'
 import { createMobileEditorDocumentBridge } from './MobileWysiwygDocumentReads.native'
-import { activateNativeEditorChanges, type NativeTentapEditorRefs, retireNativeEditorSession, useEditableContentRef, useEditorBridgeRef, useEditorCssInjection, useFlushOnUnmount, useResetEditorChangeGate, useSyncInitialEditorContent } from './MobileWysiwygEditorLifecycle.native'
+import {
+  activateNativeEditorChanges,
+  type NativeTentapEditorRefs,
+  retireNativeEditorSession,
+  useEditableContentRef,
+  useEditorBridgeRef,
+  useEditorCssInjection,
+  useFlushOnUnmount,
+  useResetEditorChangeGate,
+  useSyncInitialEditorContent
+} from './MobileWysiwygEditorLifecycle.native'
 import { MobileWysiwygFindBridge } from './MobileWysiwygFindBridge'
 import { MobileMathInlineBridge } from './MobileWysiwygMathBridge'
 import { MobileWysiwygOutlineBridge } from './MobileWysiwygOutlineBridge'
@@ -19,10 +40,20 @@ import { MobileTableBridge } from './MobileWysiwygTableBridge'
 import { mobileWysiwygTentapEditorHtml } from './MobileWysiwygTentapEditorHtml'
 import type { NativeWysiwygSelection } from './MobileWysiwygWikilinkBridgeModel'
 import { mobileEditorPreviewHtml } from './mobileEditorFileSource.native'
-import { applyNativeWysiwygInputTransforms, detectNativeWysiwygInlineAutocomplete, insertAttachmentIntoNativeEditor, insertMarkdownBlockIntoNativeEditor, insertPlainTextIntoNativeEditor, insertWikilinkIntoNativeEditor } from './mobileNativeEditorOperations'
+import {
+  applyNativeWysiwygInputTransforms,
+  detectNativeWysiwygInlineAutocomplete,
+  insertAttachmentIntoNativeEditor,
+  insertMarkdownBlockIntoNativeEditor,
+  insertPlainTextIntoNativeEditor,
+  insertWikilinkIntoNativeEditor
+} from './mobileNativeEditorOperations'
 import { routeMobileWysiwygLink } from './mobileWysiwygLinkRouting'
 import type { NativeInitialContentSync } from './nativeInitialContentSync'
-import { useNativeWysiwygBlockProbes, useNativeWysiwygTextProbes } from './useMobileNativeEditorProbes'
+import {
+  useNativeWysiwygBlockProbes,
+  useNativeWysiwygTextProbes
+} from './useMobileNativeEditorProbes'
 
 const mobileTenTapBridgeExtensions = [
   ...TenTapStartKit,
@@ -33,23 +64,24 @@ const mobileTenTapBridgeExtensions = [
   MobileWysiwygOutlineBridge,
   MobileWysiwygSlashBridge,
   MobileWysiwygFindBridge,
-  MobileTableBridge.configureExtension({ renderWrapper: true }),
+  MobileTableBridge.configureExtension({ renderWrapper: true })
 ]
 
 export function initialNativeEditorContent(
-  props: Pick<MobileWysiwygMarkdownEditorProps, 'blocks' | 'bullets' | 'note'>,
+  props: Pick<MobileWysiwygMarkdownEditorProps, 'blocks' | 'bullets' | 'note'>
 ): string {
   const { blocks, bullets, note } = props
   return mobileNoteEditableContent({
     ...note,
     editorBlocks: note.editorBlocks ?? blocks,
-    editorBullets: bullets,
+    editorBullets: bullets
   })
 }
 
 export function useNativeTentapEditorBridge(options: NativeTentapEditorBridgeOptions) {
   const runtime = useNativeTentapEditorRuntime(options)
-  const { refs, flushEditorDocument, initialContent, injectEditorCss, scheduleEditorChange } = runtime
+  const { refs, flushEditorDocument, initialContent, injectEditorCss, scheduleEditorChange } =
+    runtime
   const insertions = useNativeWysiwygInsertions(runtime)
   const editor = useEditorBridge({
     // The native viewport shrinks above the keyboard; do not inset the document twice.
@@ -57,19 +89,19 @@ export function useNativeTentapEditorBridge(options: NativeTentapEditorBridgeOpt
     bridgeExtensions: refs.documentReads.extensions,
     customSource: mobileWysiwygTentapEditorHtml,
     initialContent,
-    onChange: scheduleEditorChange,
+    onChange: scheduleEditorChange
   })
   useNativeTentapEditorLifecycle(options, runtime, editor)
   useNativeWysiwygAutocompleteProbe({
     detectAutocomplete: detectNativeWysiwygInlineAutocomplete,
     enabled: options.wysiwygAutocompleteProbe === true,
-    refs,
+    refs
   })
   useMobileWysiwygOutlineNavigation({
     documentTitle: options.note.title,
     onProof: options.onTableOfContentsScrollProof,
     refs,
-    target: options.tableOfContentsTarget,
+    target: options.tableOfContentsTarget
   })
   useNativeWysiwygTextProbes(options, runtime)
   useNativeWysiwygBlockProbes(options, runtime)
@@ -80,7 +112,7 @@ export function useNativeTentapEditorBridge(options: NativeTentapEditorBridgeOpt
     editor,
     flushEditorDocument,
     injectEditorCss,
-    retireEditor: () => retireNativeEditorSession(refs),
+    retireEditor: () => retireNativeEditorSession(refs)
   }
 }
 
@@ -91,32 +123,17 @@ export function useNativeTentapEditorRuntime(options: NativeTentapEditorBridgeOp
     note,
     onInlineAutocomplete,
     onUpdateContent,
-    vaultRootUri = null,
+    vaultRootUri = null
   } = options
   const analytics = useMobileAnalytics()
   const initialBody = mobileDocumentBody(initialDocumentContent)
   const initialBodyHasContent = initialBody.trim().length > 0
   const initialContent = useMemo(
     () => mobileEditorPreviewHtml(initialBody, vaultRootUri),
-    [initialBody, vaultRootUri],
+    [initialBody, vaultRootUri]
   )
-  const linkHandlersRef = useRef({
-    onNavigateWikilink: options.onNavigateWikilink,
-    onOpenLink: options.onOpenLink,
-  })
-  const analyticsRef = useRef(analytics)
-  useLayoutEffect(() => {
-    linkHandlersRef.current = {
-      onNavigateWikilink: options.onNavigateWikilink,
-      onOpenLink: options.onOpenLink,
-    }
-    analyticsRef.current = analytics
-  }, [analytics, options.onNavigateWikilink, options.onOpenLink])
-  const onLinkTap = useCallback((href: string) => {
-    const kind = routeMobileWysiwygLink(href, linkHandlersRef.current)
-    if (kind && kind !== 'deepLink') analyticsRef.current.capture({ name: 'mobile_note_link_activated', kind })
-  }, [])
-  const refs = useNativeTentapEditorRefs(initialDocumentContent, onLinkTap)
+  const onLinkAction = useNativeEditorLinkAction(options, analytics)
+  const refs = useNativeTentapEditorRefs(initialDocumentContent, onLinkAction)
 
   const flushEditorDocument = useFlushEditorDocument({
     externalLinkProbeEnabled: options.wysiwygExternalLinkProbe === true,
@@ -128,16 +145,64 @@ export function useNativeTentapEditorRuntime(options: NativeTentapEditorBridgeOp
     refs,
     tableCommandMutationProbeEnabled: options.wysiwygTableCommandMutationProbe === true,
     vaultRootUri,
-    wikilinkInsertProbeEnabled: options.wysiwygWikilinkInsertProbe === true,
+    wikilinkInsertProbeEnabled: options.wysiwygWikilinkInsertProbe === true
   })
-  const scheduleEditorChange = useScheduleEditorChange(refs, flushEditorDocument, onInlineAutocomplete)
+  const scheduleEditorChange = useScheduleEditorChange(
+    refs,
+    flushEditorDocument,
+    onInlineAutocomplete
+  )
   const injectEditorCss = useEditorCssInjection({
     compact,
     initialContent,
     noteWidth: note.noteWidth,
-    refs,
+    refs
   })
-  return { refs, initialContent, flushEditorDocument, scheduleEditorChange, injectEditorCss }
+  return {
+    refs,
+    initialContent,
+    flushEditorDocument,
+    scheduleEditorChange,
+    injectEditorCss
+  }
+}
+
+function useNativeEditorLinkAction(
+  options: NativeTentapEditorBridgeOptions,
+  analytics: ReturnType<typeof useMobileAnalytics>
+) {
+  const handlersRef = useRef({
+    onNavigateWikilink: options.onNavigateWikilink,
+    onOpenLink: options.onOpenLink
+  })
+  const menuRef = useRef(options.onOpenLinkMenu)
+  const analyticsRef = useRef(analytics)
+  useLayoutEffect(() => {
+    handlersRef.current = {
+      onNavigateWikilink: options.onNavigateWikilink,
+      onOpenLink: options.onOpenLink
+    }
+    menuRef.current = options.onOpenLinkMenu
+    analyticsRef.current = analytics
+  }, [analytics, options.onNavigateWikilink, options.onOpenLink, options.onOpenLinkMenu])
+  const openMobileLink = useCallback((href: string) => {
+    const kind = routeMobileWysiwygLink(href, handlersRef.current)
+    if (kind && kind !== 'deepLink')
+      analyticsRef.current.capture({
+        name: 'mobile_note_link_activated',
+        kind
+      })
+  }, [])
+  return useCallback(
+    (action: NativeMobileWysiwygLinkAction) => {
+      if (action.intent === 'menu') {
+        menuRef.current?.(action, openMobileLink)
+        return
+      }
+      openMobileLink(action.href)
+    },
+    [openMobileLink]
+  )
 }
 
 function useNativeWysiwygInsertions({ refs, flushEditorDocument }: NativeTentapEditorRuntime) {
@@ -145,31 +210,38 @@ function useNativeWysiwygInsertions({ refs, flushEditorDocument }: NativeTentapE
     flushEditorDocument,
     insertIntoEditor: insertWikilinkIntoNativeEditor,
     refs,
-    warning: '[mobile-editor] Failed to insert native WYSIWYG wikilink:',
+    warning: '[mobile-editor] Failed to insert native WYSIWYG wikilink:'
   })
   const insertAttachment = useNativeWysiwygInserter({
     flushEditorDocument,
     insertIntoEditor: insertAttachmentIntoNativeEditor,
     refs,
-    warning: '[mobile-editor] Failed to insert native WYSIWYG attachment:',
+    warning: '[mobile-editor] Failed to insert native WYSIWYG attachment:'
   })
   const insertMarkdownBlock = useNativeWysiwygInserter({
     flushEditorDocument,
     insertIntoEditor: insertMarkdownBlockIntoNativeEditor,
     refs,
-    warning: '[mobile-editor] Failed to insert native WYSIWYG markdown block:',
+    warning: '[mobile-editor] Failed to insert native WYSIWYG markdown block:'
   })
   const insertPlainText = useNativeWysiwygInserter({
     flushEditorDocument,
     insertIntoEditor: insertPlainTextIntoNativeEditor,
     refs,
-    warning: '[mobile-editor] Failed to insert native WYSIWYG plain text:',
+    warning: '[mobile-editor] Failed to insert native WYSIWYG plain text:'
   })
-  return { insertWikilink, insertAttachment, insertMarkdownBlock, insertPlainText }
+  return {
+    insertWikilink,
+    insertAttachment,
+    insertMarkdownBlock,
+    insertPlainText
+  }
 }
 
 function useNativeTentapEditorLifecycle(
-  options: NativeTentapEditorBridgeOptions, { refs, initialContent }: NativeTentapEditorRuntime, editor: EditorBridge,
+  options: NativeTentapEditorBridgeOptions,
+  { refs, initialContent }: NativeTentapEditorRuntime,
+  editor: EditorBridge
 ) {
   const { blocks, bullets, note } = options
   useEditorBridgeRef(refs.editorRef, editor)
@@ -179,13 +251,13 @@ function useNativeTentapEditorLifecycle(
     initialContent,
     noteId: note.id,
     onInitialContentSyncFailure: options.onInitialContentSyncFailure,
-    refs,
+    refs
   })
 }
 
 function useNativeTentapEditorRefs(
   initialDocumentContent: string,
-  onLinkTap: (href: string) => void,
+  onLinkAction: (action: NativeMobileWysiwygLinkAction) => void
 ): NativeTentapEditorRefs {
   const acceptsEditorChangesRef = useRef(false)
   const contentRef = useRef(initialDocumentContent)
@@ -202,7 +274,7 @@ function useNativeTentapEditorRefs(
 
   return useMemo(
     () => ({
-      documentReads: createMobileEditorDocumentBridge(mobileTenTapBridgeExtensions, onLinkTap),
+      documentReads: createMobileEditorDocumentBridge(mobileTenTapBridgeExtensions, onLinkAction),
       acceptsEditorChangesRef,
       contentRef,
       editorRef,
@@ -214,9 +286,9 @@ function useNativeTentapEditorRefs(
       markdownBlockRenderProofRef,
       saveTimerRef,
       tableCommandMutationProofReadyRef,
-      webViewLoadedRef,
+      webViewLoadedRef
     }),
-    [onLinkTap],
+    [onLinkAction]
   )
 }
 
@@ -224,7 +296,7 @@ function useNativeWysiwygInserter<Payload>({
   flushEditorDocument,
   insertIntoEditor,
   refs,
-  warning,
+  warning
 }: {
   flushEditorDocument: () => void
   insertIntoEditor: NativeWysiwygEditorMutation<Payload>
@@ -236,7 +308,7 @@ function useNativeWysiwygInserter<Payload>({
   return useCallback(
     (payload: Payload, selection?: NativeWysiwygSelection) => {
       void insertIntoEditor(editorRef.current, payload, selection)
-        .then((inserted) => {
+        .then(inserted => {
           if (!inserted) return
 
           hasAcceptedEditorChangeRef.current = true
@@ -247,17 +319,29 @@ function useNativeWysiwygInserter<Payload>({
           console.warn(warning, error)
         })
     },
-    [editorRef, flushEditorDocument, hasAcceptedEditorChangeRef, insertIntoEditor, saveTimerRef, warning],
+    [
+      editorRef,
+      flushEditorDocument,
+      hasAcceptedEditorChangeRef,
+      insertIntoEditor,
+      saveTimerRef,
+      warning
+    ]
   )
 }
 
 function useScheduleEditorChange(
   refs: NativeTentapEditorRefs,
   flushEditorDocument: () => void,
-  onInlineAutocomplete: NativeWysiwygInlineAutocompleteHandler,
+  onInlineAutocomplete: NativeWysiwygInlineAutocompleteHandler
 ) {
-  const { acceptsEditorChangesRef, editorRef, hasAcceptedEditorChangeRef, inlineAutocompleteTimerRef, saveTimerRef } =
-    refs
+  const {
+    acceptsEditorChangesRef,
+    editorRef,
+    hasAcceptedEditorChangeRef,
+    inlineAutocompleteTimerRef,
+    saveTimerRef
+  } = refs
 
   return useCallback(() => {
     if (!acceptsEditorChangesRef.current) return
@@ -266,7 +350,7 @@ function useScheduleEditorChange(
     if (inlineAutocompleteTimerRef.current) clearTimeout(inlineAutocompleteTimerRef.current)
     inlineAutocompleteTimerRef.current = setTimeout(() => {
       void applyNativeWysiwygInputTransforms(editorRef.current)
-        .then((transformed) => {
+        .then(transformed => {
           if (transformed) scheduleNativeWysiwygSave({ flushEditorDocument, saveTimerRef })
           return detectNativeWysiwygInlineAutocomplete(editorRef.current)
         })
@@ -282,13 +366,13 @@ function useScheduleEditorChange(
     hasAcceptedEditorChangeRef,
     inlineAutocompleteTimerRef,
     onInlineAutocomplete,
-    saveTimerRef,
+    saveTimerRef
   ])
 }
 
 function scheduleNativeWysiwygSave({
   flushEditorDocument,
-  saveTimerRef,
+  saveTimerRef
 }: {
   flushEditorDocument: () => void
   saveTimerRef: MutableRefObject<TimerHandle | null>
