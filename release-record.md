@@ -228,3 +228,27 @@ The existing iPhone 16 Pro simulator is booted with Device Hub open, and Metro s
 
 - A clean, continuous user-flow screen recording with reviewed keyframes could not be captured: the simulator host reported an existing recording session. XCUITest result screenshots and assertions verify the settled states, but they do not replace the requested continuous recording evidence.
 - iPad and Android behavior, plus physical-device behavior, were not tested.
+
+---
+
+# TOL-403 Release Record
+
+## Change
+
+- Block automatic linked-folder synchronization while the workspace sync ledger is in either `failed` or `saveFailed`; the user can still explicitly retry from the existing sync UI.
+- Add unit coverage for both failed states, the existing explicit block, and a healthy synced status. This prevents a failed local save from immediately retriggering background sync and repeatedly refreshing the visible workspace.
+
+## Validation
+
+- TDD regression: the focused linked-folder readiness tests pass; full mobile suite passed (474 files / 2,882 tests). Root pre-push gates passed: lint, TypeScript/Vite production build, frontend coverage (800 files; 7,158 passed / 1 skipped; 89.50% lines, gate >=72%), Rust coverage (1,255 unit tests and 5 integration tests passed; 2 ignored; 86.50% lines, gate >=85%), and curated Playwright smoke (40/40). Mobile typecheck passed.
+- Rust's first test invocation through the worktree's symlinked `src-tauri/target` failed two updater tests because `current_exe()` rejects the symlinked path. Re-running `cargo test` and `cargo llvm-cov` with `CARGO_TARGET_DIR=/Volumes/Jupiter/Cache/tolaria-feedback-20261017/toolbar-130-native/rust-target-cache` passed.
+- iOS Release configuration built successfully using the existing Tolaria-iPhone-16-Pro and Tolaria-iPad-Pro-13 simulators. Local Sentry source-map upload was disabled because this environment has no configured Sentry organization; the app was installed and launched on both devices. Screenshots: `/tmp/tol403-release-iphone.png` and `/tmp/tol403-release-ipad.png`.
+- Local Codacy manifest: `biome.json` (existing config), `apps/mobile/src/workspace/git/useMobileVaults.ts` (existing code), `apps/mobile/src/workspace/workspaceSyncReadiness.ts` and `workspaceSyncReadiness.test.ts` (new code/test). ESLint, Lizard, Opengrep OSS, and Trivy completed with zero findings on all TypeScript paths; Trivy completed with zero findings on `biome.json`; Biome check passed on all four paths. Dashboard roster includes ESLint9, Biome, Lizard, Opengrep, and Trivy; deprecated ESLint is disabled. Exact SHA `cf278aed2d6b81a1465ce17614983a57b4de98da` is analyzed with no repository analyzer problems; fully paginated issue listing has zero findings on all four manifest paths.
+- CodeScene starting project scores: Hotspot 10.00 / 10.00 threshold; Average 9.99 / 9.98 threshold. Touched code files review at 10.0. Pre-commit safeguard and `origin/main` change-set analysis passed (3 code files checked, no issues); pre-push remote thresholds passed after push (Hotspot 10.00, Average 9.98506727923661).
+- Localization: no UI copy changes. PostHog: no event needed because this is background retry behavior in an existing sync flow, with no new user action. Refactoring: extracted the linked-folder sync readiness predicate. ADRs/docs: none. Demo-vault dirt: none.
+
+## Not Tested
+
+- The reported iPad flow of creating and opening a brand-new local-folder vault, its repeated flicker/save failure, and subsequent successful save were not reproducible in this simulator pass. The release app launched on iPhone and iPad using the pre-existing Getting Started vault; no local-folder fixture was created and no real vault was modified.
+- Physical-device behavior and Android were not tested. Sentry source-map auto-upload was disabled only for the local simulator build; CI release upload behavior remains to be verified by CircleCI.
+- CircleCI checks for `cf278aed2d6b81a1465ce17614983a57b4de98da` are pending; the local pre-push gate passed using its full local fallback because Chunk sidecars could not authenticate without a CircleCI token.
