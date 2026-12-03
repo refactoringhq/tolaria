@@ -623,8 +623,28 @@ function handleActiveDeleteKey(
   return true
 }
 
-function handleActivePrintableKey(event: KeyboardEvent): boolean {
+/** Puts the cursor back in the text so the key types there. Blocks without text keep the selection. */
+function returnToTextForTyping(
+  editor: RichEditorBlockSelectionEditor,
+  view: EditorView,
+  selection: BlockSelectionState,
+): boolean {
+  const blockId = selection.blockIds[selection.blockIds.length - 1]
+  if (!blockPositionById(view.state.doc, blockId)?.node.firstChild?.inlineContent) return false
+
+  clearBlockSelection(view)
+  focusBlockForEditing(editor, view, blockId)
+  return true
+}
+
+function handleActivePrintableKey(
+  editor: RichEditorBlockSelectionEditor,
+  view: EditorView,
+  event: KeyboardEvent,
+  selection: BlockSelectionState,
+): boolean {
   if (!isPrintableTextKey(event)) return false
+  if (isMac() && returnToTextForTyping(editor, view, selection)) return false
 
   stopEditorKey(event)
   return true
@@ -644,7 +664,7 @@ function handleActiveBlockSelectionKey(
     || handleActiveToggleCollapsedKey(editor, view, event, selection)
     || handleActiveEnterKey(editor, view, event, selection)
     || handleActiveDeleteKey(editor, view, event, selection)
-    || handleActivePrintableKey(event)
+    || handleActivePrintableKey(editor, view, event, selection)
 }
 
 function handleInactiveBlockSelectionKey(

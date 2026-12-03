@@ -130,4 +130,27 @@ describe('macOS rich editor shortcuts', () => {
     expect(click).toHaveBeenCalledOnce()
     expect(event.defaultPrevented).toBe(true)
   })
+
+  it('returns to the text when typing after Escape selected the block', () => {
+    const editor = mountEditor()
+    press(editor, 'Escape')
+
+    const event = press(editor, 'a')
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(selectedBlocks(editor)).toBeUndefined()
+    expect(editor.getTextCursorPosition().block.id).toBe('two')
+  })
+
+  it('keeps a selected divider when typing', () => {
+    const editor = mountEditor()
+    editor.insertBlocks([{ id: 'divider', type: 'divider' }], 'two', 'after')
+    const view = editor._tiptapEditor.view
+    view.dispatch(view.state.tr.setMeta(richEditorBlockSelectionPluginKey, { type: 'set', blockIds: ['divider'] }))
+
+    const event = press(editor, 'a')
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(selectedBlocks(editor)).toEqual(['divider'])
+  })
 })
