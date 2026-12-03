@@ -100,6 +100,17 @@ interface AppCommandShortcutDefinition {
   macosAlternateEvents?: AppCommandShortcutAlternateEvent[]
 }
 
+/** Replaces a command's default shortcut in the macOS app. Always includes ⌘. */
+interface AppCommandMacosShortcut {
+  key: string
+  code?: string
+  altKey?: boolean
+  ctrlKey?: boolean
+  shiftKey?: boolean
+  display: string
+  accelerator: string
+}
+
 interface AppCommandManifestShortcutDefinition extends AppCommandShortcutDefinition {
   accelerator: string
   requiresManualNativeAcceleratorQa?: boolean
@@ -110,6 +121,7 @@ interface AppCommandManifestDefinition {
   route: AppCommandRoute
   menuOwned: boolean
   shortcut?: AppCommandManifestShortcutDefinition
+  macosShortcut?: AppCommandMacosShortcut
   preferredShortcutQaMode?: AppCommandDeterministicQaMode
 }
 
@@ -117,6 +129,7 @@ export interface AppCommandDefinition {
   route: AppCommandRoute
   menuOwned: boolean
   shortcut?: AppCommandShortcutDefinition
+  macosShortcut?: AppCommandMacosShortcut
   preferredShortcutQaMode?: AppCommandDeterministicQaMode
 }
 
@@ -268,10 +281,21 @@ export const APP_COMMAND_DEFINITIONS = Object.fromEntries(
       route: command.route,
       menuOwned: command.menuOwned,
       shortcut: toShortcutDefinition(command.shortcut),
+      macosShortcut: command.macosShortcut,
       preferredShortcutQaMode: command.preferredShortcutQaMode,
     },
   ]),
 ) as Record<AppCommandId, AppCommandDefinition>
+
+/** The web build has its own shortcuts, so overrides apply to the macOS app only. */
+function usesMacosShortcuts(): boolean {
+  return isMac() && !isWebBuild()
+}
+
+function macosShortcutFor(id: AppCommandId): AppCommandMacosShortcut | undefined {
+  if (!usesMacosShortcuts()) return undefined
+  return (Reflect.get(APP_COMMAND_DEFINITIONS, id) as AppCommandDefinition).macosShortcut
+}
 
 function resolvePlatformLabel(label: PlatformLabel): string {
   if (typeof label === 'string') return label
@@ -305,6 +329,7 @@ function menuShortcutForCommand(
   command: AppCommandManifestDefinition,
 ): string | undefined {
   if (typeof item.accelerator === 'string') return formatAcceleratorDisplay(item.accelerator)
+  if (command.macosShortcut && usesMacosShortcuts()) return command.macosShortcut.display
   if (command.shortcut) return formatShortcutDisplay(command.shortcut)
   return undefined
 }
@@ -388,6 +413,7 @@ const shortcutCodeMaps = {
 } satisfies Record<AppCommandShortcutCombo, Map<string, AppCommandId>>
 
 const macosAlternateShortcutMap = new Map<string, AppCommandId>()
+const macosShortcutMap = new Map<string, AppCommandId>()
 
 const COMMAND_ONLY_COMBOS: readonly AppCommandShortcutCombo[] = ['command-or-ctrl']
 const COMMAND_SHIFT_COMBOS: readonly AppCommandShortcutCombo[] = ['command-shift', 'command-or-ctrl-shift']
@@ -423,11 +449,19 @@ function registerShortcutDefinition(id: AppCommandId, shortcut: AppCommandShortc
   }
 }
 
+function registerMacosShortcut(id: AppCommandId, shortcut: AppCommandMacosShortcut): void {
+  const { altKey = false, ctrlKey = false, shiftKey = false } = shortcut
+  for (const key of [shortcut.key, shortcut.code]) {
+    if (key) macosShortcutMap.set(alternateShortcutSignature({ altKey, ctrlKey, key, metaKey: true, shiftKey }), id)
+  }
+}
+
 function registerShortcutDefinitions(): void {
   for (const [id, definition] of Object.entries(APP_COMMAND_DEFINITIONS) as Array<[AppCommandId, AppCommandDefinition]>) {
     if (definition.shortcut) {
       registerShortcutDefinition(id, definition.shortcut)
     }
+    if (definition.macosShortcut) registerMacosShortcut(id, definition.macosShortcut)
   }
 }
 
@@ -461,6 +495,12 @@ export function getShortcutEventInit(
   id: AppCommandId,
   options: AppCommandShortcutEventOptions = {},
 ): AppCommandShortcutEventInit | null {
+  const macosShortcut = macosShortcutFor(id)
+  if (macosShortcut) {
+    const { altKey = false, code, ctrlKey = false, key, shiftKey = false } = macosShortcut
+    return { altKey, bubbles: true, cancelable: true, code, ctrlKey, key, metaKey: true, shiftKey }
+  }
+
   const shortcut = (Reflect.get(APP_COMMAND_DEFINITIONS, id) as AppCommandDefinition).shortcut
   if (!shortcut) return null
 
@@ -542,8 +582,29 @@ function findWebShortcutCommandIdForEvent(event: ShortcutEventLike): AppCommandI
   return webSafeDesktopCommand(findDesktopShortcutCommandIdForEvent(event))
 }
 
+/** Option and non-Latin layouts change the typed character, so those match by key position. */
+function typesShortcutCharacter(event: ShortcutEventLike): boolean {
+  return !event.altKey && /^[\x20-\x7e]+$/.test(event.key)
+}
+
+function findMacosShortcutCommandIdForEvent(event: ShortcutEventLike): AppCommandId | null {
+  const key = typesShortcutCharacter(event) ? event.key : event.code
+  const macosCommandId = macosShortcutMap.get(alternateShortcutSignature({
+    altKey: event.altKey,
+    ctrlKey: event.ctrlKey,
+    key,
+    metaKey: event.metaKey,
+    shiftKey: event.shiftKey,
+  }))
+  if (macosCommandId) return macosCommandId
+
+  const commandId = findDesktopShortcutCommandIdForEvent(event)
+  return commandId && macosShortcutFor(commandId) ? null : commandId
+}
+
 export function findShortcutCommandIdForEvent(event: ShortcutEventLike): AppCommandId | null {
-  return isWebBuild() ? findWebShortcutCommandIdForEvent(event) : findDesktopShortcutCommandIdForEvent(event)
+  if (isWebBuild()) return findWebShortcutCommandIdForEvent(event)
+  return usesMacosShortcuts() ? findMacosShortcutCommandIdForEvent(event) : findDesktopShortcutCommandIdForEvent(event)
 }
 
 export function formatShortcutDisplay(
@@ -562,6 +623,9 @@ export function formatShortcutDisplay(
 }
 
 export function getAppCommandShortcutDisplay(id: AppCommandId): string | undefined {
+  const macosShortcut = macosShortcutFor(id)
+  if (macosShortcut) return macosShortcut.display
+
   const shortcut = (Reflect.get(APP_COMMAND_DEFINITIONS, id) as AppCommandDefinition).shortcut
   const display = shortcut ? formatShortcutDisplay(shortcut) : undefined
   return isWebBuild() ? webShortcutDisplay(id, display, isMac()) : display

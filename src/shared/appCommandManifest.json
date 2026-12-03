@@ -350,6 +350,13 @@
         "display": "⌘E",
         "accelerator": "CmdOrCtrl+E",
         "requiresManualNativeAcceleratorQa": true
+      },
+      "macosShortcut": {
+        "key": "e",
+        "code": "KeyE",
+        "ctrlKey": true,
+        "display": "⌃⌘E",
+        "accelerator": "Ctrl+Cmd+E"
       }
     },
     "noteToggleFavorite": {

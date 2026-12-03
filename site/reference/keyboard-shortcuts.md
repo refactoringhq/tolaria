@@ -26,7 +26,7 @@
 | `Cmd+]` / `Alt+Right` | Navigate forward when available. |
 | `Cmd+Shift+O` / `Ctrl+Shift+O` | Open current note in a new window. |
 | `Cmd+D` / `Ctrl+D` | Toggle favorite for the current note. |
-| `Cmd+E` / `Ctrl+E` | Mark the current Inbox note organized. |
+| `Control+Cmd+E` / `Ctrl+E` | Mark the current Inbox note organized. |
 | `Cmd+Backspace` / `Ctrl+Backspace` | Delete the current note. |
 
 ## Rich Editor Shortcuts

@@ -12,11 +12,11 @@ function appendFocusable(testId: string): HTMLDivElement {
   return element
 }
 
-function renderMultiSelectKeyboard() {
+function renderMultiSelectKeyboard(onBulkOrganize?: () => void) {
   const noteList = appendFocusable('note-list-container')
   const multiSelect: MultiSelectState = {
     selectedPaths: new Set(),
-    isMultiSelecting: false,
+    isMultiSelecting: onBulkOrganize !== undefined,
     toggle: vi.fn(),
     toggleWithActive: vi.fn(),
     selectRange: vi.fn(),
@@ -25,7 +25,13 @@ function renderMultiSelectKeyboard() {
     setAnchor: vi.fn(),
     selectAll: vi.fn(),
   }
-  const options = { multiSelect, isEntityView: false, containerRef: { current: noteList } }
+  const options = {
+    containerRef: { current: noteList },
+    enableActionShortcuts: true,
+    isEntityView: false,
+    multiSelect,
+    onBulkOrganize,
+  }
   renderHook(() => useMultiSelectKeyboard(options))
   return { multiSelect, noteList }
 }
@@ -63,5 +69,21 @@ describe('useMultiSelectKeyboard select all on macOS', () => {
 
     expect(multiSelect.selectAll).not.toHaveBeenCalled()
     expect(event.defaultPrevented).toBe(false)
+  })
+})
+
+describe('useMultiSelectKeyboard organize', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('organizes with Control+Cmd+E on macOS and leaves Cmd+E alone', () => {
+    mockMacosPlatform()
+    const onBulkOrganize = vi.fn()
+    renderMultiSelectKeyboard(onBulkOrganize)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', metaKey: true }))
+    expect(onBulkOrganize).not.toHaveBeenCalled()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', ctrlKey: true, metaKey: true }))
+    expect(onBulkOrganize).toHaveBeenCalledOnce()
   })
 })

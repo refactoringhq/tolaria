@@ -24,6 +24,7 @@ interface ToggleActionConfig {
   activeLabelKey: Parameters<typeof translate>[1]
   inactiveLabelKey: Parameters<typeof translate>[1]
   shortcut: string
+  macosShortcut?: string
   renderIcon: (active: boolean) => ReactNode
 }
 
@@ -47,6 +48,7 @@ const TOGGLE_ACTION_CONFIGS = {
     activeLabelKey: 'editor.toolbar.markUnorganized',
     inactiveLabelKey: 'editor.toolbar.markOrganized',
     shortcut: '⌘E',
+    macosShortcut: '⌃⌘E',
     renderIcon: (active: boolean) => <CheckCircle size={16} weight={active ? 'fill' : 'regular'} className={BREADCRUMB_ICON_CLASS} />,
   },
 } satisfies Record<string, ToggleActionConfig>
@@ -62,7 +64,10 @@ function ConfiguredToggleAction({ active, config, locale = 'en', onClick }: Conf
   const labelKey = active ? config.activeLabelKey : config.inactiveLabelKey
   return (
     <IconActionButton
-      copy={{ label: translate(locale, labelKey), shortcut: formatShortcutDisplay({ display: config.shortcut }) }}
+      copy={{
+        label: translate(locale, labelKey),
+        shortcut: formatShortcutDisplay({ display: config.shortcut, macosDisplay: config.macosShortcut }),
+      }}
       onClick={onClick}
       className={active ? config.activeClassName : 'hover:text-foreground'}
     >

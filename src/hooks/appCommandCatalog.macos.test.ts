@@ -1,0 +1,44 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mockMacosPlatform } from '../test/macosPlatform'
+import {
+  APP_COMMAND_IDS,
+  findShortcutCommandIdForEvent,
+  getAppCommandShortcutDisplay,
+  getShortcutEventInit,
+} from './appCommandCatalog'
+
+function commandFor(init: KeyboardEventInit) {
+  return findShortcutCommandIdForEvent(new KeyboardEvent('keydown', { metaKey: true, ...init }))
+}
+
+describe('macOS command shortcuts', () => {
+  beforeEach(() => mockMacosPlatform())
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  it('toggles organized with Control+Cmd+E and leaves Cmd+E to the editor', () => {
+    expect(commandFor({ key: 'e', code: 'KeyE', ctrlKey: true })).toBe(APP_COMMAND_IDS.noteToggleOrganized)
+    expect(commandFor({ key: 'e', code: 'KeyE' })).toBeNull()
+    expect(getAppCommandShortcutDisplay(APP_COMMAND_IDS.noteToggleOrganized)).toBe('⌃⌘E')
+  })
+
+  it('matches by key position when the layout types another character', () => {
+    expect(commandFor({ key: 'у', code: 'KeyE', ctrlKey: true })).toBe(APP_COMMAND_IDS.noteToggleOrganized)
+    expect(commandFor({ key: '.', code: 'KeyE', ctrlKey: true })).toBeNull()
+  })
+
+  it('creates matching keyboard events', () => {
+    expect(commandFor(getShortcutEventInit(APP_COMMAND_IDS.noteToggleOrganized) ?? {}))
+      .toBe(APP_COMMAND_IDS.noteToggleOrganized)
+  })
+
+  it('keeps the web build shortcuts', () => {
+    vi.stubEnv('VITE_TOLARIA_WEB_BUILD', 'true')
+
+    expect(commandFor({ key: 'e', code: 'KeyE', ctrlKey: true })).toBeNull()
+    expect(getAppCommandShortcutDisplay(APP_COMMAND_IDS.noteToggleOrganized)).toBeUndefined()
+  })
+})

@@ -4,7 +4,7 @@ Inbox review turns quick captures into usable knowledge.
 
 ## Remove A Note From Inbox
 
-When a note is organized enough, mark it as organized. Use `Cmd+E` on macOS or `Ctrl+E` on Windows and Linux, or click the organize action in the breadcrumb bar.
+When a note is organized enough, mark it as organized. Use `Control+Cmd+E` on macOS or `Ctrl+E` on Windows and Linux, or click the organize action in the breadcrumb bar.
 
 That action is what removes the note from Inbox. If auto-advance is enabled in Settings > Workflow, Tolaria opens the next Inbox item immediately after you mark the current note organized.
 
