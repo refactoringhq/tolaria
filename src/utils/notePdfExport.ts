@@ -215,7 +215,7 @@ export async function printActiveNoteAsPdf(options: NotePdfExportOptions): Promi
     throw new NotePdfExportUnavailableError()
   }
 
-  trackNotePdfExportStarted(source)
+  trackNotePdfExportStarted(source, paperSize)
   documentObject.body.classList.add(NOTE_PDF_EXPORT_CLASS)
   const removePaperSize = applyPdfPaperSize(documentObject, paperSize)
   const cleanup = schedulePrintModeCleanup(documentObject, windowObject, cleanupDelayMs)

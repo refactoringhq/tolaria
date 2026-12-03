@@ -57,6 +57,7 @@ describe('note PDF export', () => {
 
     const pageStyle = document.getElementById('tolaria-pdf-page-size')
     expect(pageStyle?.textContent).toContain('size: Letter; margin: 18mm')
+    expect(trackNotePdfExportStarted).toHaveBeenCalledWith('breadcrumb', 'Letter')
     window.dispatchEvent(new Event('afterprint'))
     expect(document.getElementById('tolaria-pdf-page-size')).toBeNull()
   })
@@ -68,7 +69,7 @@ describe('note PDF export', () => {
 
     expect(document.body).toHaveClass(NOTE_PDF_EXPORT_CLASS)
     expect(print).toHaveBeenCalledOnce()
-    expect(trackNotePdfExportStarted).toHaveBeenCalledWith('breadcrumb')
+    expect(trackNotePdfExportStarted).toHaveBeenCalledWith('breadcrumb', 'A4')
   })
 
   it('saves the current native webview to a chosen PDF path inside Tauri', async () => {
@@ -84,7 +85,7 @@ describe('note PDF export', () => {
     })
 
     expect(nativeSavePdf).toHaveBeenCalledWith('/tmp/project-plan.pdf')
-    expect(trackNotePdfExportStarted).toHaveBeenCalledWith('app_command')
+    expect(trackNotePdfExportStarted).toHaveBeenCalledWith('app_command', 'A4')
     expect(document.body).toHaveClass(NOTE_PDF_EXPORT_CLASS)
 
     window.dispatchEvent(new Event('afterprint'))
@@ -123,7 +124,7 @@ describe('note PDF export', () => {
     expect(nativePrint).toHaveBeenCalledOnce()
     expect(nativeSavePdf).not.toHaveBeenCalled()
     expect(saveDialog).not.toHaveBeenCalled()
-    expect(trackNotePdfExportStarted).toHaveBeenCalledWith('app_command')
+    expect(trackNotePdfExportStarted).toHaveBeenCalledWith('app_command', 'A4')
   })
 
   it('removes print-only mode after the native print lifecycle finishes', async () => {
