@@ -267,23 +267,27 @@ function isModifiedVerticalArrow(event: KeyboardEvent): event is KeyboardEvent &
 
 function isBlockMoveArrow(event: KeyboardEvent): event is KeyboardEvent & { key: 'ArrowDown' | 'ArrowUp' } {
   if (!isModifiedVerticalArrow(event)) return false
-  if (isMac() && event.key === 'ArrowDown') return event.ctrlKey && event.metaKey && !event.shiftKey
+  if (isMac()) return event.ctrlKey && event.metaKey && !event.shiftKey
   return hasCommandModifier(event) && event.shiftKey
 }
 
-/** ⌘⇧↓ selects to the end of the note on macOS, as it does in text. */
-function isExtendToEdgeArrow(event: KeyboardEvent): event is KeyboardEvent & { key: 'ArrowDown' } {
+/** ⌘⇧↑/⌘⇧↓ select to the start or end of the note on macOS, as they do in text. */
+function isExtendToEdgeArrow(event: KeyboardEvent): event is KeyboardEvent & { key: 'ArrowDown' | 'ArrowUp' } {
   return isMac()
-    && event.key === 'ArrowDown'
     && isModifiedVerticalArrow(event)
     && event.metaKey
     && event.shiftKey
     && !event.ctrlKey
 }
 
-function blockSelectionToEdge(selectedBlockIds: readonly string[], allBlockIds: readonly string[]): string[] {
-  const selected = new Set(selectedBlockIds)
-  return allBlockIds.slice(allBlockIds.findIndex((id) => selected.has(id)))
+function blockSelectionToEdge(
+  selectedBlockIds: readonly string[],
+  allBlockIds: readonly string[],
+  direction: 'down' | 'up',
+): string[] {
+  const selectedIndexes = selectedBlockIds.map((id) => allBlockIds.indexOf(id))
+  if (direction === 'up') return allBlockIds.slice(0, Math.max(...selectedIndexes) + 1)
+  return allBlockIds.slice(Math.min(...selectedIndexes))
 }
 
 function isDeleteKey(event: KeyboardEvent): boolean {
@@ -569,7 +573,8 @@ function handleActiveExtendToEdgeKey(
   if (!isExtendToEdgeArrow(event)) return false
 
   stopEditorKey(event)
-  dispatchBlockSelection(view, blockSelectionToEdge(selection.blockIds, navigableDocumentBlockIds(editor)))
+  const direction = event.key === 'ArrowUp' ? 'up' : 'down'
+  dispatchBlockSelection(view, blockSelectionToEdge(selection.blockIds, navigableDocumentBlockIds(editor), direction))
   return true
 }
 

@@ -13,26 +13,34 @@ import {
 type MacosShortcutEditor = RichEditorViewOwner & {
   isEditable?: boolean
   moveBlocksDown: () => void
+  moveBlocksUp: () => void
 }
 
 type MacosShortcut = (editor: MacosShortcutEditor, view: RichEditorView) => boolean
 
-function selectToDocumentEnd(_editor: MacosShortcutEditor, view: RichEditorView): boolean {
-  const { doc, selection, tr } = view.state
-  const edge = doc.resolve(doc.content.size)
-  view.dispatch(tr.setSelection(TextSelection.between(selection.$anchor, edge)).scrollIntoView())
-  return true
+function selectToDocumentEdge(edge: 'start' | 'end'): MacosShortcut {
+  return (_editor, view) => {
+    const { doc, selection, tr } = view.state
+    const $edge = doc.resolve(edge === 'start' ? 0 : doc.content.size)
+    view.dispatch(tr.setSelection(TextSelection.between(selection.$anchor, $edge)).scrollIntoView())
+    return true
+  }
 }
 
-function moveBlocksDown(editor: MacosShortcutEditor): boolean {
-  if (editor.isEditable === false) return false
-  editor.moveBlocksDown()
-  return true
+function moveBlocks(direction: 'up' | 'down'): MacosShortcut {
+  return (editor) => {
+    if (editor.isEditable === false) return false
+    if (direction === 'up') editor.moveBlocksUp()
+    else editor.moveBlocksDown()
+    return true
+  }
 }
 
 const MACOS_SHORTCUTS: ReadonlyMap<string, MacosShortcut> = new Map([
-  ['Shift-Cmd-ArrowDown', selectToDocumentEnd],
-  ['Ctrl-Cmd-ArrowDown', moveBlocksDown],
+  ['Shift-Cmd-ArrowDown', selectToDocumentEdge('end')],
+  ['Shift-Cmd-ArrowUp', selectToDocumentEdge('start')],
+  ['Ctrl-Cmd-ArrowDown', moveBlocks('down')],
+  ['Ctrl-Cmd-ArrowUp', moveBlocks('up')],
 ])
 
 function shortcutName(event: KeyboardEvent): string {

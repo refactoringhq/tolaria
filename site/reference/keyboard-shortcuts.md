@@ -38,7 +38,8 @@ These shortcuts apply while the rich editor owns focus.
 | `Esc` | Select the current block. |
 | `Enter` | Return from block selection to text editing. |
 | `Shift+Up` / `Shift+Down` | Extend a block selection. |
-| `Cmd+Shift+Up` / `Cmd+Shift+Down` | Move selected blocks on macOS. Use `Ctrl` on Windows and Linux. |
+| `Cmd+Shift+Up` / `Cmd+Shift+Down` | Select to the start or end of the note on macOS. |
+| `Control+Cmd+Up` / `Control+Cmd+Down` | Move selected blocks on macOS. Use `Ctrl+Shift+Up` and `Ctrl+Shift+Down` on Windows and Linux. |
 | `Cmd+Enter` / `Ctrl+Enter` | Collapse or expand a selected heading or list section. |
 | `Cmd+T` / `Ctrl+T` | Toggle the current block between paragraph and todo. |
 | `Cmd+Shift+M` / `Ctrl+Shift+M` | Toggle Markdown highlight on selected text. |

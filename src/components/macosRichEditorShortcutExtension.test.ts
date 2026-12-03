@@ -89,4 +89,31 @@ describe('macOS rich editor shortcuts', () => {
     press(editor, 'ArrowDown', { ctrlKey: true, metaKey: true })
     expect(blockOrder(editor)).toEqual(['one', 'three', 'two'])
   })
+
+  it('selects to the start of the note with Cmd+Shift+Up', () => {
+    const editor = mountEditor()
+    editor.setTextCursorPosition('two', 'end')
+
+    press(editor, 'ArrowUp', { metaKey: true, shiftKey: true })
+
+    expect(selectedText(editor)).toBe('one|two')
+    expect(blockOrder(editor)).toEqual(['one', 'two', 'three'])
+  })
+
+  it('moves the block up with Control+Cmd+Up', () => {
+    const editor = mountEditor()
+
+    press(editor, 'ArrowUp', { ctrlKey: true, metaKey: true })
+
+    expect(blockOrder(editor)).toEqual(['two', 'one', 'three'])
+  })
+
+  it('extends selected blocks to the start of the note with Cmd+Shift+Up', () => {
+    const editor = mountEditor()
+    press(editor, 'Escape')
+
+    press(editor, 'ArrowUp', { metaKey: true, shiftKey: true })
+
+    expect(selectedBlocks(editor)).toEqual(['one', 'two'])
+  })
 })
