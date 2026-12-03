@@ -1,3 +1,4 @@
+import type { AppLocale } from '../lib/i18n'
 import { trackNotePdfExportFailed, trackNotePdfExportStarted } from '../lib/productAnalytics'
 import { isTauri } from '../mock-tauri'
 
@@ -8,6 +9,7 @@ const PDF_EXTENSION = '.pdf'
 const UNSAFE_FILENAME_CHARACTERS = '<>:"/\\|?*'
 
 export type NotePdfExportSource = 'breadcrumb' | 'app_command' | 'note_list_context_menu'
+export type NotePdfPaperSize = 'A4' | 'Letter'
 export type NotePdfExportFailureReason = 'export_unavailable' | 'export_error'
 
 export class NotePdfExportUnavailableError extends Error {
@@ -22,12 +24,27 @@ interface NotePdfExportOptions {
   cleanupDelayMs?: number
   defaultFilename?: string
   documentObject?: Document
-  nativePrint?: () => Promise<void>
+  nativePrint?: (paperSize: NotePdfPaperSize) => Promise<void>
   nativeSavePdf?: (outputPath: string) => Promise<void>
+  paperSize?: NotePdfPaperSize
   print?: () => void | Promise<void>
   saveDialog?: (defaultFilename: string) => Promise<string | null>
   source: NotePdfExportSource
   windowObject?: Window
+}
+
+export function defaultNotePdfPaperSize(locale: AppLocale, systemLocale = navigator.language): NotePdfPaperSize {
+  if (locale !== 'en') return 'A4'
+  const region = systemLocale.replace('_', '-').split('-').at(-1)?.toUpperCase()
+  return region === 'US' || region === 'CA' ? 'Letter' : 'A4'
+}
+
+function applyPdfPaperSize(documentObject: Document, paperSize: NotePdfPaperSize): () => void {
+  const style = documentObject.createElement('style')
+  style.id = 'tolaria-pdf-page-size'
+  style.textContent = `@page { size: ${paperSize}; margin: 18mm; }`
+  documentObject.head.append(style)
+  return () => style.remove()
 }
 
 type ResolvedPdfExport = {
@@ -121,9 +138,9 @@ async function canSaveCurrentNativeWebviewPdf(): Promise<boolean> {
   return invoke<boolean>('can_export_current_webview_pdf')
 }
 
-async function printCurrentNativeWebview(): Promise<void> {
+async function printCurrentNativeWebview(paperSize: NotePdfPaperSize): Promise<void> {
   const { invoke } = await import('@tauri-apps/api/core')
-  await invoke('print_current_webview')
+  await invoke('print_current_webview', { paperSize })
 }
 
 async function resolveNativePdfExport({
@@ -131,20 +148,29 @@ async function resolveNativePdfExport({
   defaultFilename = notePdfExportFilename(),
   nativePrint = printCurrentNativeWebview,
   nativeSavePdf = saveCurrentNativeWebviewPdf,
+  paperSize = 'A4',
   saveDialog = openPdfSaveDialog,
 }: Pick<
   NotePdfExportOptions,
-  'canSaveNativePdf' | 'defaultFilename' | 'nativePrint' | 'nativeSavePdf' | 'saveDialog'
+  'canSaveNativePdf' | 'defaultFilename' | 'nativePrint' | 'nativeSavePdf' | 'paperSize' | 'saveDialog'
 >): Promise<PdfExportResolution> {
   if (!(await canSaveNativePdf())) {
-    return { cleanupAfterRun: false, run: nativePrint }
+    return { cleanupAfterRun: false, run: () => nativePrint(paperSize) }
   }
 
+  return resolveNativeSavePdf(defaultFilename, nativeSavePdf, saveDialog)
+}
+
+async function resolveNativeSavePdf(
+  defaultFilename: string,
+  nativeSavePdf: (outputPath: string) => Promise<void>,
+  saveDialog: (defaultFilename: string) => Promise<string | null>,
+): Promise<PdfExportResolution> {
   const outputPath = await saveDialog(defaultFilename)
   if (!outputPath) return 'cancelled'
 
   return {
-    cleanupAfterRun: false,
+    cleanupAfterRun: true,
     run: () => nativeSavePdf(outputPath),
   }
 }
@@ -153,7 +179,7 @@ async function resolvePdfExport(
   windowObject: Window,
   options: Pick<
     NotePdfExportOptions,
-    'canSaveNativePdf' | 'defaultFilename' | 'nativePrint' | 'nativeSavePdf' | 'print' | 'saveDialog'
+    'canSaveNativePdf' | 'defaultFilename' | 'nativePrint' | 'nativeSavePdf' | 'paperSize' | 'print' | 'saveDialog'
   >,
 ): Promise<PdfExportResolution> {
   if (isTauri()) return resolveNativePdfExport(options)
@@ -168,6 +194,7 @@ export async function printActiveNoteAsPdf(options: NotePdfExportOptions): Promi
     documentObject = document,
     nativePrint,
     nativeSavePdf,
+    paperSize = 'A4',
     print,
     saveDialog,
     source,
@@ -178,6 +205,7 @@ export async function printActiveNoteAsPdf(options: NotePdfExportOptions): Promi
     defaultFilename,
     nativePrint,
     nativeSavePdf,
+    paperSize,
     print,
     saveDialog,
   })
@@ -187,17 +215,27 @@ export async function printActiveNoteAsPdf(options: NotePdfExportOptions): Promi
     throw new NotePdfExportUnavailableError()
   }
 
-  trackNotePdfExportStarted(source)
+  trackNotePdfExportStarted(source, paperSize)
   documentObject.body.classList.add(NOTE_PDF_EXPORT_CLASS)
+  const removePaperSize = applyPdfPaperSize(documentObject, paperSize)
   const cleanup = schedulePrintModeCleanup(documentObject, windowObject, cleanupDelayMs)
+  windowObject.addEventListener('afterprint', removePaperSize, { once: true })
 
   try {
     await waitForPrintStyles(windowObject)
     await exportDocument.run()
-    if (exportDocument.cleanupAfterRun) cleanup()
+    cleanupAfterPdfExport(exportDocument, removePaperSize)
   } catch (error) {
     cleanup()
+    removePaperSize()
     trackNotePdfExportFailed(source, 'export_error')
     throw error
   }
+}
+
+function cleanupAfterPdfExport(
+  exportDocument: ResolvedPdfExport,
+  removePaperSize: () => void,
+): void {
+  if (exportDocument.cleanupAfterRun) removePaperSize()
 }

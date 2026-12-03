@@ -5317,6 +5317,7 @@ dependencies = [
  "dirs 5.0.1",
  "futures-util",
  "gray_matter",
+ "gtk",
  "ironcalc_base",
  "log",
  "notify",
@@ -5344,6 +5345,7 @@ dependencies = [
  "tokio",
  "uuid",
  "walkdir",
+ "webkit2gtk",
 ]
 
 [[package]]
