@@ -1296,6 +1296,13 @@ files:
     editor.formatting.strikethrough: 926a51baad949d12035107e5d06e2fdb
     editor.formatting.code: ca0dbad92a874b2f69b549293387925e
     editor.formatting.link: 97e7c9a7d06eac006a28bf05467fcc8b
+    editor.linkText: 63a11faa3a692d4e00fa8e03bbe8a0d6
+    editor.linkAction.open: c3bf447eabe632720a3aa1a7ce401274
+    editor.linkAction.edit: 76d1048c452cefa5c6fe82d7edc0a7e0
+    editor.linkAction.copy: b75833669968adbef634495636e3fe50
+    editor.linkAction.share: 5a95a425f74314a96f13a2f136992178
+    editor.linkAction.openNote: def6a4a12ab785272e3c6442cc176a19
+    editor.linkAction.changeTarget: 0ad037f053dbaa5559d68f2ecf1598f3
     editor.formatting.wikilink: e0ee5416c95077b05ea46d40dee513a7
     editor.formatting.emoji: 68305e25f5788db069d06c54924af087
     editor.formatting.searchEmoji: 21cb93f165892484afe2431194e15b43
