@@ -19,6 +19,7 @@ function renderMultiSelectKeyboard() {
     isMultiSelecting: false,
     toggle: vi.fn(),
     selectRange: vi.fn(),
+    extendRange: vi.fn(),
     clear: vi.fn(),
     setAnchor: vi.fn(),
     selectAll: vi.fn(),

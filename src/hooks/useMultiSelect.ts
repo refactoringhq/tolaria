@@ -6,6 +6,8 @@ export interface MultiSelectState {
   isMultiSelecting: boolean
   toggle: (path: string) => void
   selectRange: (toPath: string) => void
+  /** Keyboard range selection: grows or shrinks from a fixed anchor, replacing the previous range. */
+  extendRange: (fromPath: string, toPath: string) => void
   clear: () => void
   setAnchor: (path: string) => void
   selectAll: () => void
@@ -13,6 +15,14 @@ export interface MultiSelectState {
 
 function clearSelectedPaths(prev: Set<string>): Set<string> {
   return prev.size === 0 ? prev : new Set()
+}
+
+function pathsBetween(entries: VaultEntry[], fromPath: string, toPath: string): string[] {
+  const paths = entries.map((entry) => entry.path)
+  const fromIndex = paths.indexOf(fromPath)
+  const toIndex = paths.indexOf(toPath)
+  if (fromIndex === -1 || toIndex === -1) return [toPath]
+  return paths.slice(Math.min(fromIndex, toIndex), Math.max(fromIndex, toIndex) + 1)
 }
 
 export function useMultiSelect(visibleEntries: VaultEntry[], activePath: string | null = null): MultiSelectState {
@@ -55,6 +65,11 @@ export function useMultiSelect(visibleEntries: VaultEntry[], activePath: string 
     lastClickedRef.current = toPath
   }, [visibleEntries, activePath, toggle])
 
+  const extendRange = useCallback((fromPath: string, toPath: string) => {
+    if (selectedPaths.size === 0 || !lastClickedRef.current) lastClickedRef.current = fromPath
+    setSelectedPaths(new Set(pathsBetween(visibleEntries, lastClickedRef.current, toPath)))
+  }, [selectedPaths, visibleEntries])
+
   const clear = useCallback(() => {
     setSelectedPaths(clearSelectedPaths)
     lastClickedRef.current = null
@@ -73,6 +88,7 @@ export function useMultiSelect(visibleEntries: VaultEntry[], activePath: string 
     isMultiSelecting: selectedPaths.size > 0,
     toggle,
     selectRange,
+    extendRange,
     clear,
     setAnchor,
     selectAll,

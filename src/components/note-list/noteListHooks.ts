@@ -34,6 +34,7 @@ import { useNoteListKeyboard } from '../../hooks/useNoteListKeyboard'
 import { prefetchNoteContent } from '../../hooks/useTabManagement'
 import type { NoteListPropertiesScope } from './noteListPropertiesEvents'
 import type { AllNotesFileVisibility } from '../../utils/allNotesFileVisibility'
+import { isMac } from '../../utils/platform'
 import { viewMatchesSelection } from '../../utils/viewIdentity'
 import { collectionFromSelection } from '../../collections/collectionFromSelection'
 import { resolveCollectionEntries } from '../../collections/resolveCollectionEntries'
@@ -962,15 +963,19 @@ function useKeyboardInteractionState(
 ) {
   const { visibleEntries, selectedNotePath, searchVisible, toggleSearch, onReplaceActiveTab, onEnterNeighborhood, onOpenDeletedNote } = options
 
+  const multiSelect = useMultiSelect(visibleEntries, selectedNotePath)
+  const { clear: clearMultiSelect, extendRange } = multiSelect
+
   const handleKeyboardOpen = useCallback(
     (entry: VaultEntry) => {
+    if (isMac()) clearMultiSelect()
     if (isDeletedNoteEntry(entry)) {
       onOpenDeletedNote?.(entry)
       return
     }
     onReplaceActiveTab(entry)
     },
-    [onOpenDeletedNote, onReplaceActiveTab],
+    [clearMultiSelect, onOpenDeletedNote, onReplaceActiveTab],
   )
 
   const handleKeyboardPrefetch = useCallback((entry: VaultEntry) => {
@@ -986,17 +991,21 @@ function useKeyboardInteractionState(
     [onEnterNeighborhood, onReplaceActiveTab],
   )
 
+  const handleExtendSelection = useCallback((from: VaultEntry, to: VaultEntry) => {
+    extendRange(from.path, to.path)
+  }, [extendRange])
+
   const noteListKeyboard = useNoteListKeyboard({
     items: visibleEntries,
     selectedNotePath,
     onOpen: handleKeyboardOpen,
     onEnterNeighborhood: handleNeighborhoodOpen,
+    onExtendSelection: handleExtendSelection,
     onPrefetch: handleKeyboardPrefetch,
     searchVisible,
     toggleSearch,
     enabled: true,
   })
-  const multiSelect = useMultiSelect(visibleEntries, selectedNotePath)
 
   return { handleNeighborhoodOpen, multiSelect, noteListKeyboard }
 }
