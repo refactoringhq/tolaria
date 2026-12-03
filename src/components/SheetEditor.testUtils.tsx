@@ -49,6 +49,14 @@ interface MockCellStyle {
   num_fmt: string
 }
 
+const MOCK_STYLE_SETTERS = new Map<string, (style: MockCellStyle, value: string) => void>([
+  ['fill.fg_color', (style, value) => { style.fill.fg_color = value }],
+  ['font.b', (style, value) => { style.font.b = value === 'true' }],
+  ['font.color', (style, value) => { style.font.color = value }],
+  ['font.i', (style, value) => { style.font.i = value === 'true' }],
+  ['num_fmt', (style, value) => { style.num_fmt = value }],
+])
+
 type SheetIndex = number
 type RowIndex = number
 type ColumnIndex = number
@@ -122,6 +130,7 @@ interface MockSheetModel {
   getSelectedSheet(): SheetIndex
   getSelectedView(): SelectedView
   getShowGridLines(): boolean
+  setSelectedRange(startRow: RowIndex, startColumn: ColumnIndex, endRow: RowIndex, endColumn: ColumnIndex): void
   insertColumn(sheet: SheetIndex, column: ColumnIndex): void
   insertRow(sheet: SheetIndex, row: RowIndex): void
   pauseEvaluation(): void
@@ -373,6 +382,15 @@ const ironCalcMock = vi.hoisted(() => {
       }
     }
 
+    setSelectedRange(startRow: RowIndex, startColumn: ColumnIndex, endRow: RowIndex, endColumn: ColumnIndex): void {
+      state.selectedView = {
+        ...state.selectedView,
+        column: startColumn,
+        range: [startRow, startColumn, endRow, endColumn],
+        row: startRow,
+      }
+    }
+
     setTopLeftVisibleCell(topRow: RowIndex, leftColumn: ColumnIndex): void {
       state.selectedView = {
         ...state.selectedView,
@@ -416,11 +434,7 @@ const ironCalcMock = vi.hoisted(() => {
       this.styleUpdates.push({ range, stylePath, value })
       const key = cellKey(range.row, range.column)
       const current = this.styles.get(key) ?? defaultStyle()
-      if (stylePath === 'font.b') current.font.b = value === 'true'
-      if (stylePath === 'font.i') current.font.i = value === 'true'
-      if (stylePath === 'font.color') current.font.color = value
-      if (stylePath === 'fill.fg_color') current.fill.fg_color = value
-      if (stylePath === 'num_fmt') current.num_fmt = value
+      MOCK_STYLE_SETTERS.get(stylePath)?.(current, value)
       this.styles.set(key, current)
     }
 
