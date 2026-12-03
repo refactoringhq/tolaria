@@ -39,6 +39,7 @@ async function usesAutocrlf(context: GitVaultContext) {
 
 async function collectChangedPaths(context: GitVaultContext, scan: Scan) {
 	await walkGitStatus(context, {
+		refresh: hasReliableSubsecondCtime(context),
 		stopIf: () => scan.fallback,
 		visit: async (entry) => {
 			await inspectEntry(scan, entry);
@@ -105,7 +106,21 @@ async function blobDiffers(
 	if (mode !== 0o100644 && mode !== 0o100755) return null;
 	if (!stage) return true;
 	if ((await stage.type()) !== "blob") return null;
-	// Read directly so filesystem errors propagate instead of becoming a library null.
-	const { oid } = await git.hashBlob({ object: await scan.read(filepath) });
+	const oid = hasReliableSubsecondCtime(scan.context)
+		? await worktree.oid()
+		: await readWorkingTreeOid(scan, filepath);
 	return oid !== (await stage.oid()) || mode !== (await stage.mode());
+}
+
+function hasReliableSubsecondCtime(context: GitVaultContext) {
+	return (
+		"reliableSubsecondCtime" in context.fs &&
+		context.fs.reliableSubsecondCtime === true
+	);
+}
+
+async function readWorkingTreeOid(scan: Scan, filepath: string) {
+	// Non-native adapters cannot promise subsecond change metadata; verify bytes.
+	const { oid } = await git.hashBlob({ object: await scan.read(filepath) });
+	return oid;
 }
