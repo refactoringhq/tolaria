@@ -1,6 +1,6 @@
 ---
 type: ADR
-id: "0317"
+id: "0319"
 title: "Obsidian Bases files become the saved View format"
 status: active
 date: 2026-12-02
