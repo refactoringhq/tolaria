@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   NOTE_PDF_EXPORT_CLASS,
   cleanupNotePdfExportPrintMode,
+  defaultNotePdfPaperSize,
   notePdfExportFilename,
   printActiveNoteAsPdf,
 } from './notePdfExport'
@@ -40,6 +41,26 @@ afterEach(() => {
 })
 
 describe('note PDF export', () => {
+  it.each([
+    ['en', 'en-US', 'Letter'],
+    ['en', 'en-CA', 'Letter'],
+    ['en', 'en-GB', 'A4'],
+    ['it-IT', 'en-US', 'A4'],
+  ] as const)('chooses %s PDF size for app locale %s', (locale, systemLocale, expected) => {
+    expect(defaultNotePdfPaperSize(locale, systemLocale)).toBe(expected)
+  })
+
+  it('applies the selected paper size while preserving the print margin', async () => {
+    const print = vi.fn()
+
+    await printActiveNoteAsPdf({ paperSize: 'Letter', print, source: 'breadcrumb' })
+
+    const pageStyle = document.getElementById('tolaria-pdf-page-size')
+    expect(pageStyle?.textContent).toContain('size: Letter; margin: 18mm')
+    window.dispatchEvent(new Event('afterprint'))
+    expect(document.getElementById('tolaria-pdf-page-size')).toBeNull()
+  })
+
   it('enables print-only mode before opening the browser print dialog', async () => {
     const print = vi.fn()
 

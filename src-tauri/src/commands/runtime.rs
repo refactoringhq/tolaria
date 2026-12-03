@@ -1,6 +1,30 @@
 use serde::Serialize;
 use std::{sync::Mutex, time::Instant};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PrintPaperSize {
+    A4,
+    Letter,
+}
+
+impl PrintPaperSize {
+    fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "A4" => Ok(Self::A4),
+            "Letter" => Ok(Self::Letter),
+            _ => Err("Unsupported PDF paper size".to_string()),
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn gtk_name(self) -> &'static str {
+        match self {
+            Self::A4 => "iso_a4",
+            Self::Letter => "na_letter",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct StartupMilestone {
     pub name: String,
@@ -99,6 +123,7 @@ fn should_use_external_media_preview_for_appimage(is_linux_appimage: bool) -> bo
     is_linux_appimage
 }
 
+#[cfg(any(test, not(target_os = "linux")))]
 fn map_print_result<E: std::fmt::Display>(result: Result<(), E>) -> Result<(), String> {
     result.map_err(|error| format!("Failed to open the system print dialog: {error}"))
 }
@@ -119,14 +144,61 @@ pub fn should_use_external_media_preview() -> bool {
 }
 
 #[tauri::command]
-pub fn print_current_webview(window: tauri::WebviewWindow) -> Result<(), String> {
-    map_print_result(window.print())
+pub fn print_current_webview(
+    window: tauri::WebviewWindow,
+    paper_size: String,
+) -> Result<(), String> {
+    let paper_size = PrintPaperSize::parse(&paper_size)?;
+
+    #[cfg(target_os = "linux")]
+    {
+        return print_linux_webview(window, paper_size);
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _paper_size = paper_size;
+        map_print_result(window.print())
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn print_linux_webview(
+    window: tauri::WebviewWindow,
+    paper_size: PrintPaperSize,
+) -> Result<(), String> {
+    use gtk::prelude::*;
+    use webkit2gtk::PrintOperationExt;
+
+    window
+        .with_webview(move |platform_webview| {
+            let webview = platform_webview.inner();
+            let paper = gtk::PaperSize::new(Some(paper_size.gtk_name()));
+            let page_setup = gtk::PageSetup::new();
+            page_setup.set_paper_size(&paper);
+            page_setup.set_top_margin(0.0, gtk::Unit::Mm);
+            page_setup.set_bottom_margin(0.0, gtk::Unit::Mm);
+            page_setup.set_left_margin(0.0, gtk::Unit::Mm);
+            page_setup.set_right_margin(0.0, gtk::Unit::Mm);
+
+            let settings = gtk::PrintSettings::new();
+            settings.set_paper_size(&paper);
+            let operation = webkit2gtk::PrintOperation::new(&webview);
+            operation.set_page_setup(&page_setup);
+            operation.set_print_settings(&settings);
+            let parent = webview
+                .toplevel()
+                .and_then(|widget| widget.downcast::<gtk::Window>().ok());
+            operation.run_dialog(parent.as_ref());
+        })
+        .map_err(|error| format!("Failed to open the system print dialog: {error}"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        map_print_result, should_use_external_media_preview_for_appimage, StartupTimingState,
+        map_print_result, should_use_external_media_preview_for_appimage, PrintPaperSize,
+        StartupTimingState,
     };
 
     #[test]
@@ -143,6 +215,20 @@ mod tests {
             result,
             Err("Failed to open the system print dialog: printer unavailable".to_string())
         );
+    }
+
+    #[test]
+    fn print_paper_size_parser_accepts_only_supported_sizes() {
+        assert_eq!(PrintPaperSize::parse("A4"), Ok(PrintPaperSize::A4));
+        assert_eq!(PrintPaperSize::parse("Letter"), Ok(PrintPaperSize::Letter));
+        assert!(PrintPaperSize::parse("Legal").is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn gtk_paper_names_map_to_the_two_supported_sizes() {
+        assert_eq!(PrintPaperSize::A4.gtk_name(), "iso_a4");
+        assert_eq!(PrintPaperSize::Letter.gtk_name(), "na_letter");
     }
 
     #[test]

@@ -952,6 +952,11 @@ files:
     editor.whiteboard.permissionDeniedBody: eb1399413cae00b1614695d3c5c7ac9f
     editor.exportPdf.unavailable: 2fce9834984172b64b66767485d815e9
     editor.exportPdf.failed: bf3fa78ff5725f5cbde8979b67ec2e2a
+    editor.exportPdf.paperSize: 202bb3553f5b7eb7794e9f92afed7f2f
+    editor.exportPdf.paperSizeDescription: 3eee1f156bf8f4e8445ea57638e96944
+    editor.exportPdf.export: af80706065c0fcf653b18f05b0a7e99f
+    editor.exportPdf.a4: 0c2f3adf2a48bab3adb470f4da57f3d0
+    editor.exportPdf.letter: e3e789c22ae1ddcafaeb56405f3d88f1
     editor.imageImport.unsupportedHeic: 75481136eb7ca33ef4f82806765e406f
     editor.imageImport.unsupported: 9008202219a82edb8e70700bf351ce60
     editor.imageImport.remoteDownloadFailed: 3a2f1825109b0ddd4a9eec1ab2bdffa5

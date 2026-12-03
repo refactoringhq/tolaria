@@ -22,6 +22,26 @@ import {
   runConfiguredPlainTextPaste,
 } from './Editor.helpers.test'
 
+function makeRawModeRegressionFixture() {
+  const noteAEntry = { ...mockEntry, path: '/vault/project/note-a.md', filename: 'note-a.md', title: 'Note A' }
+  const noteBEntry: VaultEntry = { ...mockEntry, path: '/vault/project/note-b.md', filename: 'note-b.md', title: 'Note B' }
+  const noteA = { entry: noteAEntry, content: '---\ntitle: Note A\n---\n\n# Note A\n\nAlpha body.' }
+  const noteB = { entry: noteBEntry, content: '---\ntitle: Note B\n---\n\n# Note B\n\nBravo body.' }
+  return { noteA, noteB, noteBEntry }
+}
+
+interface RawModeRegressionEditorParams {
+  tabs: Array<{ entry: VaultEntry; content: string }>
+  activeTabPath: string
+  entries: VaultEntry[]
+  onContentChange: ReturnType<typeof vi.fn>
+  rawToggleRef: { current: () => void }
+}
+
+function rawModeRegressionEditor({ tabs, activeTabPath, entries, onContentChange, rawToggleRef }: RawModeRegressionEditorParams) {
+  return <Editor {...defaultProps} tabs={tabs} activeTabPath={activeTabPath} entries={entries} onContentChange={onContentChange} rawToggleRef={rawToggleRef} />
+}
+
 describe('Editor', () => {
   beforeEach(() => {
     resetEditorTestState()
@@ -196,6 +216,7 @@ describe('Editor', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'More note actions' }))
       fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Export note as PDF' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Export PDF' }))
 
       await waitFor(() => expect(print).toHaveBeenCalledOnce())
       window.dispatchEvent(new Event('afterprint'))
@@ -525,35 +546,16 @@ describe('Editor', () => {
 
     const rawToggleRef = { current: (() => {}) as () => void }
     const onContentChange = vi.fn()
-    const noteA = {
-      entry: {
-        ...mockEntry,
-        path: '/vault/project/note-a.md',
-        filename: 'note-a.md',
-        title: 'Note A',
-      },
-      content: '---\ntitle: Note A\n---\n\n# Note A\n\nAlpha body.',
-    }
-    const noteBEntry: VaultEntry = {
-      ...mockEntry,
-      path: '/vault/project/note-b.md',
-      filename: 'note-b.md',
-      title: 'Note B',
-    }
-    const noteB = {
-      entry: noteBEntry,
-      content: '---\ntitle: Note B\n---\n\n# Note B\n\nBravo body.',
-    }
+    const { noteA, noteB, noteBEntry } = makeRawModeRegressionFixture()
 
     const { rerender } = render(
-      <Editor
-        {...defaultProps}
-        tabs={[noteA]}
-        activeTabPath={noteA.entry.path}
-        entries={[noteA.entry, noteBEntry]}
-        onContentChange={onContentChange}
-        rawToggleRef={rawToggleRef}
-      />,
+      rawModeRegressionEditor({
+        tabs: [noteA],
+        activeTabPath: noteA.entry.path,
+        entries: [noteA.entry, noteBEntry],
+        onContentChange,
+        rawToggleRef,
+      }),
     )
 
     await vi.waitFor(() => {
@@ -568,14 +570,13 @@ describe('Editor', () => {
     mockEditor.replaceBlocks.mockClear()
 
     rerender(
-      <Editor
-        {...defaultProps}
-        tabs={[noteA]}
-        activeTabPath={noteB.entry.path}
-        entries={[noteA.entry, noteBEntry]}
-        onContentChange={onContentChange}
-        rawToggleRef={rawToggleRef}
-      />,
+      rawModeRegressionEditor({
+        tabs: [noteA],
+        activeTabPath: noteB.entry.path,
+        entries: [noteA.entry, noteBEntry],
+        onContentChange,
+        rawToggleRef,
+      }),
     )
 
     await act(async () => {
@@ -585,14 +586,13 @@ describe('Editor', () => {
     expect(onContentChange).not.toHaveBeenCalledWith(noteB.entry.path, noteA.content)
 
     rerender(
-      <Editor
-        {...defaultProps}
-        tabs={[noteA, noteB]}
-        activeTabPath={noteB.entry.path}
-        entries={[noteA.entry, noteB.entry]}
-        onContentChange={onContentChange}
-        rawToggleRef={rawToggleRef}
-      />,
+      rawModeRegressionEditor({
+        tabs: [noteA, noteB],
+        activeTabPath: noteB.entry.path,
+        entries: [noteA.entry, noteB.entry],
+        onContentChange,
+        rawToggleRef,
+      }),
     )
 
     await vi.waitFor(() => {
