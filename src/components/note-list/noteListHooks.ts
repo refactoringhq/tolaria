@@ -432,67 +432,6 @@ export function useNoteListSort(options: UseNoteListSortParams) {
   }
 }
 
-// --- useMultiSelectKeyboard ---
-
-function isInputHtmlElementFocused(): boolean {
-  const activeHTMLElement = document.activeElement
-  if (!(activeHTMLElement instanceof HTMLElement)) return false
-
-  return (
-    activeHTMLElement.tagName === 'INPUT' ||
-    activeHTMLElement.tagName === 'TEXTAREA' ||
-    activeHTMLElement.isContentEditable
-  )
-}
-
-function handleEscapeKey(e: KeyboardEvent, multiSelect: MultiSelectState) {
-  if (e.key !== 'Escape' || !multiSelect.isMultiSelecting) return
-  e.preventDefault()
-  multiSelect.clear()
-}
-
-function handleSelectAllKey(e: KeyboardEvent, multiSelect: MultiSelectState, isEntityView: boolean) {
-  if (e.key !== 'a' || !(e.metaKey || e.ctrlKey) || isEntityView || isInputHtmlElementFocused()) return
-  e.preventDefault()
-  multiSelect.selectAll()
-}
-
-function handleBulkActionKey(
-  e: KeyboardEvent,
-  multiSelect: MultiSelectState,
-  onArchive: () => void,
-  onDelete: () => void,
-) {
-  if (!multiSelect.isMultiSelecting || !(e.metaKey || e.ctrlKey)) return
-  if (e.key === 'e') {
-    e.preventDefault()
-    e.stopPropagation()
-    onArchive()
-  }
-  if (e.key === 'Backspace' || e.key === 'Delete') {
-    e.preventDefault()
-    e.stopPropagation()
-    onDelete()
-  }
-}
-
-export function useMultiSelectKeyboard(
-  multiSelect: MultiSelectState,
-  isEntityView: boolean,
-  onBulkArchive: () => void,
-  onBulkDelete: () => void,
-) {
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      handleEscapeKey(e, multiSelect)
-      handleSelectAllKey(e, multiSelect, isEntityView)
-      handleBulkActionKey(e, multiSelect, onBulkArchive, onBulkDelete)
-    }
-    window.addEventListener('keydown', handleKeyDown, true)
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [multiSelect, isEntityView, onBulkArchive, onBulkDelete])
-}
-
 // --- useModifiedFilesState ---
 
 export function useModifiedFilesState(
@@ -1144,6 +1083,14 @@ function useListKeyDownHandler({
   )
 }
 
+function useClearMultiSelectOnListChange(clearMultiSelect: () => void, noteListFilter: unknown, selection: unknown) {
+  useEffect(() => {
+    void noteListFilter
+    void selection
+    clearMultiSelect()
+  }, [clearMultiSelect, noteListFilter, selection])
+}
+
 export function useNoteListInteractions(options: UseNoteListInteractionsParams) {
   const { searched, visibleEntries, selectedNotePath, selection, noteListFilter, isChangesView, searchVisible, toggleSearch, onReplaceActiveTab, onEnterNeighborhood, onOpenDeletedNote, onOpenInNewWindow, onAutoTriggerDiff, onDiscardFile, openContextMenuForEntry, onCreateNote } = options
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
@@ -1157,11 +1104,7 @@ export function useNoteListInteractions(options: UseNoteListInteractionsParams) 
     onOpenDeletedNote,
   })
 
-  useEffect(() => {
-    void noteListFilter
-    void selection
-    multiSelect.clear()
-  }, [multiSelect.clear, noteListFilter, selection]) // eslint-disable-line react-hooks/exhaustive-deps -- clear only when selection/filter changes
+  useClearMultiSelectOnListChange(multiSelect.clear, noteListFilter, selection)
 
   const handleClickNote = useNoteClickHandler({
     isChangesView,

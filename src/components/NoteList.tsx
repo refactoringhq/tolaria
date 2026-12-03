@@ -43,6 +43,7 @@ function NoteListInner({
 	useMultiSelectKeyboard({
 		multiSelect: model.multiSelect,
 		isEntityView: model.isEntityView,
+		containerRef: model.noteListContainerRef,
 		onBulkOrganize: onBulkOrganize ? handleBulkOrganize : undefined,
 		onBulkDelete: props.onBulkDeletePermanently
 			? model.handleBulkDeletePermanently
