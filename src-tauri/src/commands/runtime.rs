@@ -152,7 +152,7 @@ pub fn print_current_webview(
 
     #[cfg(target_os = "linux")]
     {
-        return print_linux_webview(window, paper_size);
+        print_linux_webview(window, paper_size)
     }
 
     #[cfg(not(target_os = "linux"))]
