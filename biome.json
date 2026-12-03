@@ -42,7 +42,11 @@
 			}
 		},
 		{
-			"includes": ["src/App.tsx", "src/hooks/useGitFileWorkflows.ts"],
+			"includes": [
+				"src/App.tsx",
+				"src/hooks/useGitFileWorkflows.ts",
+				"apps/mobile/src/workspace/git/useMobileVaults.ts"
+			],
 			"formatter": {
 				"indentStyle": "space",
 				"indentWidth": 2,
@@ -51,6 +55,7 @@
 			"javascript": {
 				"formatter": {
 					"arrowParentheses": "asNeeded",
+					"expand": "never",
 					"jsxQuoteStyle": "single",
 					"quoteStyle": "single",
 					"semicolons": "asNeeded",
