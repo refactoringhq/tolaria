@@ -41,7 +41,7 @@ interface InspectorProps {
 	gitHistory: GitCommit[];
 	vaultPath?: string;
 	onNavigate: (target: string) => void;
-	onViewCommitDiff?: (commitHash: string) => void;
+	onViewCommitDiff?: (commitHash: string, path?: string) => void;
 	onUpdateFrontmatter?: (
 		path: string,
 		key: string,
@@ -179,7 +179,7 @@ function DeferredInspectorReferencePanels(props: {
 	);
 }
 
-function PrimaryInspectorPanel(options: {
+type PrimaryInspectorPanelOptions = {
 	entry: VaultEntry;
 	frontmatterState: ReturnType<typeof detectFrontmatterState>;
 	frontmatter: ReturnType<typeof parseFrontmatter>;
@@ -202,49 +202,45 @@ function PrimaryInspectorPanel(options: {
 	) => Promise<void> | void;
 	workspaces?: WorkspaceIdentity[];
 	locale: AppLocale;
+};
+
+function ValidInspectorFrontmatter({
+	options,
+}: {
+	options: PrimaryInspectorPanelOptions;
 }) {
+	return (
+		<ValidFrontmatterPanels
+			entry={options.entry}
+			entries={options.entries}
+			frontmatter={options.frontmatter}
+			typeEntryMap={options.typeEntryMap}
+			vaultPath={options.vaultPath}
+			onNavigate={options.onNavigate}
+			onCreateAndOpenNote={options.onCreateAndOpenNote}
+			onUpdateProperty={options.onUpdateProperty}
+			onUpdatePropertyAfterCreate={options.onUpdatePropertyAfterCreate}
+			onDeleteProperty={options.onDeleteProperty}
+			onAddProperty={options.onAddProperty}
+			onAddPropertyAfterCreate={options.onAddPropertyAfterCreate}
+			onCreateMissingType={options.onCreateMissingType}
+			onChangeWorkspace={options.onChangeWorkspace}
+			workspaces={options.workspaces}
+			locale={options.locale}
+		/>
+	);
+}
+
+function PrimaryInspectorPanel(options: PrimaryInspectorPanelOptions) {
 	const {
 		entry,
 		frontmatterState,
-		frontmatter,
-		entries,
-		typeEntryMap,
-		vaultPath,
-		onNavigate,
 		onToggleRawEditor,
 		onInitializeProperties,
-		onCreateAndOpenNote,
-		onUpdateProperty,
-		onUpdatePropertyAfterCreate,
-		onDeleteProperty,
-		onAddProperty,
-		onAddPropertyAfterCreate,
-		onCreateMissingType,
-		onChangeWorkspace,
-		workspaces,
 		locale,
 	} = options;
 	if (frontmatterState === "valid") {
-		return (
-			<ValidFrontmatterPanels
-				entry={entry}
-				entries={entries}
-				frontmatter={frontmatter}
-				typeEntryMap={typeEntryMap}
-				vaultPath={vaultPath}
-				onNavigate={onNavigate}
-				onCreateAndOpenNote={onCreateAndOpenNote}
-				onUpdateProperty={onUpdateProperty}
-				onUpdatePropertyAfterCreate={onUpdatePropertyAfterCreate}
-				onDeleteProperty={onDeleteProperty}
-				onAddProperty={onAddProperty}
-				onAddPropertyAfterCreate={onAddPropertyAfterCreate}
-				onCreateMissingType={onCreateMissingType}
-				onChangeWorkspace={onChangeWorkspace}
-				workspaces={workspaces}
-				locale={locale}
-			/>
-		);
+		return <ValidInspectorFrontmatter options={options} />;
 	}
 
 	if (frontmatterState === "invalid") {
@@ -259,6 +255,84 @@ function PrimaryInspectorPanel(options: {
 			onClick={() => onInitializeProperties(entry.path)}
 		/>
 	) : null;
+}
+
+function renderInspectorFrontmatter(options: {
+	entry: VaultEntry;
+	entries: VaultEntry[];
+	frontmatterState: ReturnType<typeof detectFrontmatterState>;
+	frontmatter: ReturnType<typeof parseFrontmatter>;
+	typeEntryMap: Record<string, VaultEntry>;
+	vaultPath?: string;
+	onNavigate: (target: string) => void;
+	onToggleRawEditor?: () => void;
+	onInitializeProperties?: (path: string) => void;
+	onCreateAndOpenNote?: (title: string) => Promise<boolean>;
+	propertyActions: ReturnType<typeof useInspectorPropertyActions>;
+	onChangeWorkspace?: InspectorProps["onChangeWorkspace"];
+	workspaces?: WorkspaceIdentity[];
+	locale: AppLocale;
+}) {
+	const { entry, entries, frontmatterState, frontmatter, typeEntryMap } =
+		options;
+	const actions = options.propertyActions;
+	return (
+		<>
+			{supportsFrontmatter(entry) && (
+				<PrimaryInspectorPanel
+					entry={entry}
+					frontmatterState={frontmatterState}
+					frontmatter={frontmatter}
+					entries={entries}
+					typeEntryMap={typeEntryMap}
+					vaultPath={options.vaultPath}
+					onNavigate={options.onNavigate}
+					onToggleRawEditor={options.onToggleRawEditor}
+					onInitializeProperties={options.onInitializeProperties}
+					onCreateAndOpenNote={options.onCreateAndOpenNote}
+					onUpdateProperty={actions.handleUpdateProperty}
+					onUpdatePropertyAfterCreate={actions.handleUpdatePropertyAfterCreate}
+					onDeleteProperty={actions.handleDeleteProperty}
+					onAddProperty={actions.handleAddProperty}
+					onAddPropertyAfterCreate={actions.handleAddPropertyAfterCreate}
+					onCreateMissingType={actions.handleCreateMissingType}
+					onChangeWorkspace={options.onChangeWorkspace}
+					workspaces={options.workspaces}
+					locale={options.locale}
+				/>
+			)}
+			<DeferredInspectorReferencePanels
+				entries={entries}
+				entry={entry}
+				onNavigate={options.onNavigate}
+				typeEntryMap={typeEntryMap}
+			/>
+		</>
+	);
+}
+
+function renderInspectorHistory(options: {
+	entry: VaultEntry;
+	content: string | null;
+	gitHistory: GitCommit[];
+	onViewCommitDiff?: InspectorProps["onViewCommitDiff"];
+	locale: AppLocale;
+}) {
+	const { entry, content, gitHistory, onViewCommitDiff, locale } = options;
+	return (
+		<>
+			<Separator />
+			<NoteInfoPanel entry={entry} content={content} locale={locale} />
+			{gitHistory.length > 0 && <Separator />}
+			<GitHistoryPanel
+				commits={gitHistory}
+				path={entry.path}
+				onViewCommitDiff={(commitHash, path) =>
+					onViewCommitDiff?.(commitHash, path)
+				}
+			/>
+		</>
+	);
 }
 
 function InspectorBody(
@@ -310,42 +384,36 @@ function InspectorBody(
 
 	return (
 		<>
-			{supportsFrontmatter(entry) && (
-				<PrimaryInspectorPanel
-					entry={entry}
-					frontmatterState={frontmatterState}
-					frontmatter={frontmatter}
-					entries={entries}
-					typeEntryMap={typeEntryMap}
-					vaultPath={vaultPath}
-					onNavigate={onNavigate}
-					onToggleRawEditor={onToggleRawEditor}
-					onInitializeProperties={onInitializeProperties}
-					onCreateAndOpenNote={onCreateAndOpenNote}
-					onUpdateProperty={handleUpdateProperty}
-					onUpdatePropertyAfterCreate={handleUpdatePropertyAfterCreate}
-					onDeleteProperty={handleDeleteProperty}
-					onAddProperty={handleAddProperty}
-					onAddPropertyAfterCreate={handleAddPropertyAfterCreate}
-					onCreateMissingType={handleCreateMissingType}
-					onChangeWorkspace={onChangeWorkspace}
-					workspaces={workspaces}
-					locale={locale}
-				/>
-			)}
-			<DeferredInspectorReferencePanels
-				entries={entries}
-				entry={entry}
-				onNavigate={onNavigate}
-				typeEntryMap={typeEntryMap}
-			/>
-			<Separator />
-			<NoteInfoPanel entry={entry} content={content} locale={locale} />
-			{gitHistory.length > 0 && <Separator />}
-			<GitHistoryPanel
-				commits={gitHistory}
-				onViewCommitDiff={onViewCommitDiff}
-			/>
+			{renderInspectorFrontmatter({
+				entry,
+				entries,
+				frontmatterState,
+				frontmatter,
+				typeEntryMap,
+				vaultPath,
+				onNavigate,
+				onToggleRawEditor,
+				onInitializeProperties,
+				onCreateAndOpenNote,
+				propertyActions: {
+					handleUpdateProperty,
+					handleUpdatePropertyAfterCreate,
+					handleDeleteProperty,
+					handleAddProperty,
+					handleAddPropertyAfterCreate,
+					handleCreateMissingType,
+				},
+				onChangeWorkspace,
+				workspaces,
+				locale,
+			})}
+			{renderInspectorHistory({
+				entry,
+				content,
+				gitHistory,
+				onViewCommitDiff,
+				locale,
+			})}
 		</>
 	);
 }
