@@ -1,0 +1,4 @@
+filters: 'file.hasProperty("due")'
+views:
+  - type: table
+    name: Table

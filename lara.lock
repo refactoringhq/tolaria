@@ -692,6 +692,7 @@ files:
     sidebar.action.renameFolderMenu: deb1d8fa030292e7eda2c244b313aca2
     sidebar.action.deleteFolderMenu: c78c889ac7396dc148fc859c9221e545
     sidebar.view.name: 67b904f75d1872abba088a3442caff40
+    sidebar.view.baseWarning: a92167265a8230a47392d52d845b7e29
     sidebar.folder.name: 710417c4e57a6a01500fe4c0c448ce3d
     sidebar.folder.newName: e0ad5b2db20359a85de80c1231323bea
     sidebar.folder.expand: b7545cb143816942ff096d890090fb6f
@@ -1295,6 +1296,13 @@ files:
     editor.formatting.strikethrough: 926a51baad949d12035107e5d06e2fdb
     editor.formatting.code: ca0dbad92a874b2f69b549293387925e
     editor.formatting.link: 97e7c9a7d06eac006a28bf05467fcc8b
+    editor.linkText: 63a11faa3a692d4e00fa8e03bbe8a0d6
+    editor.linkAction.open: c3bf447eabe632720a3aa1a7ce401274
+    editor.linkAction.edit: 76d1048c452cefa5c6fe82d7edc0a7e0
+    editor.linkAction.copy: b75833669968adbef634495636e3fe50
+    editor.linkAction.share: 5a95a425f74314a96f13a2f136992178
+    editor.linkAction.openNote: def6a4a12ab785272e3c6442cc176a19
+    editor.linkAction.changeTarget: 0ad037f053dbaa5559d68f2ecf1598f3
     editor.formatting.wikilink: e0ee5416c95077b05ea46d40dee513a7
     editor.formatting.emoji: 68305e25f5788db069d06c54924af087
     editor.formatting.searchEmoji: 21cb93f165892484afe2431194e15b43
@@ -1372,6 +1380,9 @@ files:
     mobile.vaults.sessionFolder: 957a1315ef9c0afeb8de62a2e72335c7
     mobile.vaults.github: d3b7c913cd04ebfec0e9ec32cb6fd58c
     mobile.vaults.signIn: 9906352b29a82243c688629fd911893e
+    mobile.vaults.githubAppMigration: 82cc87d2ff785bdc99044bb643605c1e
+    mobile.vaults.githubAppReconnect: c966bc316328099992f3e2dac276f6c7
+    mobile.vaults.configureRepositories: 119ef49381097cd548cf959bc852c2e5
     mobile.vaults.signOut: c87aacf5673fada1108c9f809d354311
     mobile.vaults.notConfigured: 2d33e8a8e25632cf621aafc08d241f78
     mobile.vaults.repositoryUrl: 03f473f095af3f5db1b6cf6a25dd5cf7

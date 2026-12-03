@@ -50,11 +50,13 @@ read-only because the current rename command is Markdown-specific.
 
 ## Mobile WYSIWYG Link Navigation
 
-Long-pressing a link in the TenTap WebView emits a typed link action over its
-existing WebView bridge. Native code routes custom wikilink URIs through the
-workspace's existing target resolver and supported external schemes through the
-existing link opener. Ordinary taps still place the caret; phone navigation
-keeps the source note available through the editor back control.
+Long-pressing a link in the TenTap WebView emits a typed link action and selected
+text range over its existing bridge. The native action sheet provides link-kind
+specific open, edit/change-target, copy and share actions. Modified iPad clicks
+open directly; ordinary taps remain caret placement. External-link editing
+replaces both label and URL at the captured range, while wikilink target changes
+reuse the existing picker with that range. Phone navigation keeps the source
+note available through the editor back control.
 
 ## Mobile Empty-Note Back Discard
 
@@ -178,8 +180,14 @@ failures, retains readable catalog entries, and exposes a retry without deleting
 the catalog or working copy.
 `MobileSavedVaults` renders both kinds and confirms metadata-only removal.
 Settings shares `MobileGitHubAccount` with the manager rather than creating a
-second authorization session. Consented `mobile_vault_catalog_used` events carry
-only action and kind, never vault names, paths, URLs, or content. See ADR 0216.
+second authorization session. `githubClientId.ts` resolves the public GitHub App
+client ID by default and preserves `EXPO_PUBLIC_GITHUB_CLIENT_ID` as an override.
+New device-flow sessions request only `offline_access`; `githubAppRepositories.ts`
+builds the picker from repositories available through the user's App
+installations. Existing OAuth sessions remain valid until the user reconnects,
+and SecureStore retains tokens on native iOS. Consent-bound GitHub auth events
+record only the provider, never account or repository identifiers. See ADR 0216
+and ADR 0318.
 
 `apps/mobile/src/workspace/git/` separates the embedded Git engine, GitHub
 authentication, and Expo filesystem adapter from the editor. `gitVault.ts` owns
@@ -1470,9 +1478,13 @@ List presentations that show the floating Open/Archived filter pills reserve mat
 
 In a mounted-workspace graph, each loaded `ViewFile` carries optional renderer-owned `rootPath` and `workspace` provenance. `SidebarSelection.kind === 'view'` can include that `rootPath`, and view identity is `(rootPath, filename)` rather than filename alone. This lets two vaults both expose `views/focus.yml` without colliding in sidebar selection, note-list filtering, counts, sort/column persistence, edit, or delete flows. A saved View with `rootPath` filters only entries from its own workspace and persists changes through `save_view_cmd` / `delete_view_cmd` against that source vault.
 
+With the `obsidian_bases` flag on (off on every channel), `loadVaultViews` also calls the optional `VaultChromeOps.listBaseViews()` (Tauri command `list_base_views`) and appends one read-only `ViewFile` per Obsidian `.base` file, with `source: 'base'` and `warnings` for formulas or filters Tolaria cannot evaluate. `src/utils/baseViews.ts` owns the merge and `isReadOnlyView`; the sidebar hides edit, rename, customize and delete for those Views and reordering never saves them. The Rust reader (`vault/base_views.rs`, `base_filters.rs`, `base_expression.rs`) maps Bases expressions onto the same filter model. See ADR 0317.
+
 `useAppViewActions()` owns the renderer-side saved View lifecycle: choosing the target workspace, preserving mounted-view identity, saving/deleting YAML definitions, reloading affected vault state, and exposing the available note-list fields for the create/edit dialog. `App.tsx` wires those callbacks into `Sidebar`, `NoteList`, `CreateViewDialog`, and command surfaces without duplicating the persistence rules.
 
 Desktop can pin one saved View per vault. The pin is kept in local app storage, keyed by vault, and does not modify the synced View YAML. While pinned, the sidebar collections and their counts resolve against the pinned View's matching notes; the saved View row moves above Inbox and can be unpinned there. Search, quick open, and Neighborhood continue to use the full workspace entries.
+
+`MainApp` (`src/components/main-app/MainApp.tsx`) is the main window behind `App.tsx`. Its stage hooks in `src/hooks/main-app/` (`useMainAppShell()` through `useMainAppPublishedContext()`) each extend one flat context in the original hook order; `useMainAppNoteCore()` groups note tabs, auto-sync, conflict flow and saving because their callbacks reference each other. `mainAppCommandOptions()` and the prop builders in `src/components/main-app/` turn that context into command, pane, status bar and dialog props.
 
 `useMcpSetupDialogController()` owns MCP setup dialog state, busy actions, and manual config callbacks so `App.tsx` only passes the controller into settings/status surfaces. `useAiWorkspaceWindowBridgeEvents()` owns native AI-workspace event subscriptions and listener cleanup for popped-out workspace windows.
 
@@ -1882,7 +1894,7 @@ Defined in `src/components/tolariaEditorFormatting.tsx` and `src/components/tola
 - `SingleEditorView` disables BlockNote's default formatting toolbar, `/` menu, side menu, and file panel, then mounts Tolaria-owned controllers so the visible formatting surface matches Tolaria's markdown round-trip guarantees. `EditorInteractionControllers` guards BlockNote's link-element lookup so selection or hover callbacks that race an editor unmount resolve to no toolbar target instead of dereferencing TipTap's unavailable ProseMirror view. `TolariaFilePanel` reuses BlockNote's existing file/image UI only while its target block still exists; note reloads and untitled renames therefore close a stale attachment panel instead of rendering it against missing block state.
 - `SingleEditorView` owns a whitespace mouse-selection bridge around BlockNote and its rich-editor scroll area: drag starts that land outside the editable text DOM are remapped through the ProseMirror view with clamped coordinates, while drags below the rendered document fall back to the document end. Drags that begin inside BlockNote's contenteditable surface, toolbars, side menu, dialogs, or non-primary mouse buttons stay on BlockNote/native handling. Unmodified primary clicks inside editable content also remain native unless WebKit has dropped the DOM range; only that missing-caret state is remapped through the ProseMirror coordinate bridge so the current note recovers focus without a note-list round trip.
 - `richEditorAccessibility.ts` preserves the mounted BlockNote root as an ARIA multiline textbox, including after render recovery remounts. The native accessibility tree can therefore expose replacement ranges across paragraph boundaries to external writing tools such as LanguageTool Desktop instead of classifying the note as a single-line field.
-- `editorRichCopy.ts` owns rich-editor copy serialization for external apps. Normal selections use BlockNote's external clipboard HTML so tables, lists, checklists, and inline marks paste as rich content outside Tolaria, while `SingleEditorView` still normalizes `text/plain` and keeps fenced code-block selections on raw code text.
+- `editorRichCopy.ts` copies the selected rich-editor DOM through the browser's native clipboard serializer, using a temporary clone so clipboard cleanup and inline image data never mutate the note. It maps hidden ProseMirror selections to DOM ranges, preserves semantic formatting, and keeps fenced code-block selections on raw code text. `editorClipboardImageCache.ts` primes data URLs for rendered vault images so full-size image bytes can be embedded in that clone before copy.
 - The formatting toolbar exposes controls that persist through Tolaria's Markdown serialization pipeline: the audited block-type catalog, bold, italic, strike, inline code, Bear-compatible highlights, nesting, and link creation. The highlight primary action writes the default yellow `==text==`; its shadcn caret menu and the cursor-boundary highlighter control apply green, red, blue, or purple and serialize those choices as `==🟢text==`, `==🔴text==`, `==🔵text==`, or `==🟣text==`. `markdownHighlightModel.ts` owns mark updates and emits `markdown_highlight_color_selected` with color and toolbar/cursor source metadata, while the mounted controls notify the durable editor bridge after low-level ProseMirror mark transactions. Controls that BlockNote can render temporarily but Tolaria cannot faithfully persist, such as underline, arbitrary text/background color, and alignment, are hidden instead of appearing to work and later disappearing.
 - Tolaria's formatting-toolbar controller keeps file/image actions mounted across the tiny hover gap between an image block and the floating toolbar, and keeps the controlled block-type dropdown pinned while its mouse or keyboard interaction is active. The dropdown captures live block ids before focus leaves the editor, applies the selection before restoring editor focus, and dismisses the floating surface immediately when pointer or typing activity returns to the editor.
 - `useEditorComposing` tracks editor-owned IME composition events and closes the floating formatting toolbar during composition plus a short post-composition settle window, keeping CJK candidate windows unobstructed without changing normal selection toolbar behavior.
@@ -1891,6 +1903,7 @@ Defined in `src/components/tolariaEditorFormatting.tsx` and `src/components/tola
 - `createRichEditorListTabExtension()` owns Tab and Shift+Tab while the caret is in a rich-editor list item. It applies BlockNote's supported nest or unnest command when available and still consumes the key at a nesting boundary, preventing browser focus traversal into app chrome without affecting code blocks or the raw editor.
 - `createMarkdownHighlightShortcutExtension()` owns the rich-editor Cmd/Ctrl+Shift+M formatting shortcut and mounts the highlight color controls for the active editor. It skips IME composition and read-only editors, calls the same default-yellow highlight toggle as the formatting toolbar, and records `markdown_highlight_shortcut_used` with keyboard-only metadata.
 - `createTodoBlockShortcutExtension()` owns the editor-local Cmd/Ctrl+T paragraph/checklist toggle. It only runs from the mounted editor surface, skips IME composition and read-only editors, and calls `toggleCurrentBlockTodoType()` so the shortcut shares block-type conversion and `editor_block_type_changed` analytics with menu and command-palette transformations.
+- Rich-editor copy maps the active ProseMirror selection to a DOM range, serializes that range while retaining safe formatting, and replaces attachment URLs with cached data URLs. The desktop `copy_rich_content_to_clipboard` Tauri command writes HTML and plain text through `clipboard-rs`; the clipboard context stays alive because X11 serves selection data on demand. A selected image without portable bytes is not copied with an app-local URL.
 - `richEditorBlockSelectionExtension.ts` owns Notion-style block selection as an editor-level ProseMirror plugin. A first `Escape` promotes the current caret or native text selection into one or more selected blocks, renders block-level decoration chrome, and keeps arrow/delete/enter handling inside the editor; a second `Escape` clears the block selection without preventing the app-level note-list escape path from taking over. Native drag text selection remains content selection, while block mode uses decoration chrome so empty spacer lines are not treated as selected content.
 - `richEditorRecoveryClassifier.ts` is the shared taxonomy for recoverable BlockNote/ProseMirror failures used by render recovery and transform recovery. Missing block IDs plus paragraph and table-row index failures keep one canonical reason across `editor_render_recovered` and `rich_editor_transform_error_recovered`; the two recovery surfaces differ only in retry, repair, and dispatch behavior.
 - `richEditorInputTransform.ts` is the shared execution shell for rich-editor Markdown `beforeinput` transforms. It reads the live ProseMirror view, skips IME composition, resets state when a stale view is detected, dispatches transform transactions, prevents native input only after successful dispatch, and reports recoverable editor-transform errors through the shared classifier. Arrow ligatures, inline math conversion, and `==highlight==` keep their syntax-specific matching in their feature files and are composed for the main editor by `richEditorInputTransformExtension.ts`.

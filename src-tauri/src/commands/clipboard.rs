@@ -3,9 +3,14 @@ use std::io::Write;
 #[cfg(desktop)]
 use std::process::{Child, Command, Output, Stdio};
 #[cfg(desktop)]
+use std::sync::{Mutex, OnceLock};
+#[cfg(desktop)]
 use std::thread;
 #[cfg(desktop)]
 use std::time::{Duration, Instant};
+
+#[cfg(desktop)]
+use clipboard_rs::{Clipboard, ClipboardContent, ClipboardContext};
 
 #[cfg(desktop)]
 const NATIVE_CLIPBOARD_COMMAND_TIMEOUT: Duration = Duration::from_secs(2);
@@ -169,6 +174,52 @@ pub async fn copy_text_to_clipboard(text: String) -> Result<(), String> {
 }
 
 #[cfg(desktop)]
+static RICH_CLIPBOARD_CONTEXT: OnceLock<Mutex<Option<ClipboardContext>>> = OnceLock::new();
+
+#[derive(serde::Deserialize)]
+pub struct RichClipboardPayload {
+    html: String,
+    text: String,
+}
+
+#[cfg(desktop)]
+fn rich_clipboard_contents(payload: RichClipboardPayload) -> Vec<ClipboardContent> {
+    vec![
+        ClipboardContent::Html(payload.html),
+        ClipboardContent::Text(payload.text),
+    ]
+}
+
+#[cfg(desktop)]
+fn write_rich_clipboard(payload: RichClipboardPayload) -> Result<(), String> {
+    let context = RICH_CLIPBOARD_CONTEXT.get_or_init(|| Mutex::new(None));
+    let mut context = context
+        .lock()
+        .map_err(|_| "Native rich clipboard lock failed".to_string())?;
+    if context.is_none() {
+        *context = Some(
+            ClipboardContext::new()
+                .map_err(|error| format!("Failed to open native clipboard: {error}"))?,
+        );
+    }
+    context
+        .as_ref()
+        .expect("clipboard context was initialized")
+        .set(rich_clipboard_contents(payload))
+        .map_err(|error| format!("Failed to write rich clipboard content: {error}"))
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn copy_rich_content_to_clipboard(payload: RichClipboardPayload) -> Result<(), String> {
+    crate::commands::blocking::run_blocking_labeled(
+        "Native rich clipboard task failed",
+        move || write_rich_clipboard(payload),
+    )
+    .await?
+}
+
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn read_text_from_clipboard() -> Result<String, String> {
     crate::commands::blocking::run_blocking_labeled("Native clipboard task failed", move || {
@@ -185,6 +236,12 @@ pub async fn copy_text_to_clipboard(_text: String) -> Result<(), String> {
 
 #[cfg(mobile)]
 #[tauri::command]
+pub async fn copy_rich_content_to_clipboard(_payload: RichClipboardPayload) -> Result<(), String> {
+    Err("Rich clipboard is not available on mobile".into())
+}
+
+#[cfg(mobile)]
+#[tauri::command]
 pub async fn read_text_from_clipboard() -> Result<String, String> {
     Err("Clipboard is not available on mobile".into())
 }
@@ -192,6 +249,29 @@ pub async fn read_text_from_clipboard() -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(desktop)]
+    #[test]
+    fn rich_clipboard_keeps_html_and_plain_text_formats() {
+        use clipboard_rs::common::ContentData;
+
+        let contents = rich_clipboard_contents(RichClipboardPayload {
+            html: "<p>Trip notes</p>".into(),
+            text: "Trip notes".into(),
+        });
+
+        assert_eq!(contents.len(), 2);
+        assert!(matches!(
+            contents[0].get_format(),
+            clipboard_rs::ContentFormat::Html
+        ));
+        assert_eq!(contents[0].as_str().unwrap(), "<p>Trip notes</p>");
+        assert!(matches!(
+            contents[1].get_format(),
+            clipboard_rs::ContentFormat::Text
+        ));
+        assert_eq!(contents[1].as_str().unwrap(), "Trip notes");
+    }
 
     #[cfg(target_os = "macos")]
     #[test]

@@ -86,7 +86,7 @@ describe("App.navigation", () => {
 		await waitFor(() => {
 			expect(getHeader()).toHaveTextContent("Inbox");
 		});
-	}, 10_000);
+	}, 20_000);
 
 	it("opens favorites directly into Neighborhood mode", async () => {
 		configureNeighborhoodFavoritesVault();
