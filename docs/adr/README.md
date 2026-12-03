@@ -308,3 +308,6 @@ proposed → active → superseded
 | [0316](0316-web-ai-chat-through-the-account-model-key.md) | Web AI chat through the account's model key on the hosted front | active |
 | [0317](0317-native-rich-clipboard.md) | Native desktop rich clipboard writes HTML and plain text | active |
 | [0318](0318-mobile-github-app-auth-with-selected-repositories.md) | Mobile GitHub App auth with installation-selected repositories | active |
+| [0319](0319-remote-serves-mcp-over-stateless-http.md) | The Tolaria remote serves MCP over stateless Streamable HTTP, hand-written, behind its existing credentials | active |
+| [0320](0320-agent-tokens-in-a-local-hashed-file.md) | Agents get long-lived scoped tokens, kept hashed in a local file and managed by a command on the box | active |
+| [0321](0321-server-image-runs-prebuilt-bundles.md) | The server's container image runs bundles built at image build time, with only jsdom shipped as a package | active |
