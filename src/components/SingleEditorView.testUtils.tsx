@@ -102,6 +102,11 @@ vi.mock('@blocknote/react', () => ({
   EditLinkButton: () => <button type="button">Edit Link</button>,
   DeleteLinkButton: () => <button type="button">Remove Link</button>,
   SideMenuController: () => <div data-testid="side-menu-controller" />,
+  TableHandlesController: () => <div data-testid="table-handles-controller" />,
+  TableHandle: () => null,
+  TableHandleMenu: () => null,
+  AddButton: () => null,
+  DeleteButton: () => null,
   SuggestionMenuController: (props: Record<string, unknown>) => {
     state.capturedSuggestionProps[String(props.triggerCharacter)] = props
     return <div data-testid={`suggestion-${String(props.triggerCharacter)}`} />
