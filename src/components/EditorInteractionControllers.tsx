@@ -1,24 +1,24 @@
-import { useCallback } from 'react'
 import { LinkToolbarExtension } from '@blocknote/core/extensions'
 import {
+  type FormattingToolbarProps,
   GridSuggestionMenuController,
   LinkToolbarController,
   SideMenuController,
-  SuggestionMenuController,
-  type FormattingToolbarProps,
   type SideMenuProps,
+  SuggestionMenuController,
   type useCreateBlockNote,
 } from '@blocknote/react'
+import { useCallback } from 'react'
 import type { AppLocale } from '../lib/i18n'
 import { errorMessageIncludes } from '../utils/vaultErrors'
+import type { SuggestionAction, useSuggestionMenuItems } from './singleEditorSuggestionItems'
 import { TolariaFilePanelController } from './TolariaFilePanel'
 import { TolariaLinkToolbar } from './TolariaLinkToolbar'
 import { TolariaSlashMenu } from './TolariaSlashMenu'
-import { WikilinkSuggestionMenu, type WikilinkSuggestionItem } from './WikilinkSuggestionMenu'
+import { TolariaTableHandlesController } from './TolariaTableHandles'
 import { TolariaCollapsedHeadingsController, TolariaSideMenu } from './tolariaBlockNoteSideMenu'
 import { TolariaFormattingToolbar, TolariaFormattingToolbarController } from './tolariaEditorFormatting'
-import type { SuggestionAction } from './singleEditorSuggestionItems'
-import type { useSuggestionMenuItems } from './singleEditorSuggestionItems'
+import { type WikilinkSuggestionItem, WikilinkSuggestionMenu } from './WikilinkSuggestionMenu'
 
 type EditorInteractionControllersProps = ReturnType<typeof useSuggestionMenuItems> & {
   editor: ReturnType<typeof useCreateBlockNote>
@@ -98,6 +98,7 @@ function EditorToolbarControllers({
         floatingUIOptions={floatingUIOptions}
       />
       <TolariaFilePanelController />
+      <TolariaTableHandlesController locale={locale} />
     </>
   )
 }

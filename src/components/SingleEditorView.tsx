@@ -1,60 +1,60 @@
-import { Component, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { components } from '@blocknote/mantine'
 import {
   BlockNoteViewRaw,
   ComponentsContext,
   type useCreateBlockNote,
 } from '@blocknote/react'
-import { components } from '@blocknote/mantine'
 import { MantineContext, MantineProvider } from '@mantine/core'
-import { trackEvent } from '../lib/telemetry'
+import { Component, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 import { useDocumentThemeMode } from '../hooks/useDocumentThemeMode'
-import { useEditorTheme } from '../hooks/useTheme'
-import { useImageDrop, type ImageImportError } from '../hooks/useImageDrop'
+import { type ImageImportError, useImageDrop } from '../hooks/useImageDrop'
 import { useImageLightbox } from '../hooks/useImageLightbox'
+import { useEditorTheme } from '../hooks/useTheme'
 import type { AppLocale } from '../lib/i18n'
-import { buildTypeEntryMap } from '../utils/typeColors'
-import { workspacePathForEntry } from '../utils/workspaces'
 import { observeNativeTextAssistanceDisabled } from '../lib/nativeTextAssistance'
 import { getRuntimeStyleNonce } from '../lib/runtimeStyleNonce'
+import { trackEvent } from '../lib/telemetry'
 import type { VaultEntry } from '../types'
-import { _wikilinkEntriesRef } from './editorSchema'
-import { insertImageBlockAfterCursor } from './editorImageInsertion'
-import { useBlockNoteSideMenuHoverGuard } from './blockNoteSideMenuHoverGuard'
-import { useEditorLinkActivation } from './useEditorLinkActivation'
-import { ImageLightbox } from './ImageLightbox'
-import { refreshCodeBlockSyntaxHighlighting } from './editorCodeBlockHighlightRefresh'
-import { VaultExpressionProvider } from './VaultExpressionContext'
-import { subscribeRichEditorExternalChange } from './editorExternalChangeEvents'
 import {
   activatePlainTextPasteTarget,
-  registerPlainTextPasteTarget,
   type PlainTextPasteTarget,
+  registerPlainTextPasteTarget,
 } from '../utils/plainTextPaste'
+import { buildTypeEntryMap } from '../utils/typeColors'
+import { workspacePathForEntry } from '../utils/workspaces'
 import {
+  type BlockNoteRenderRecoveryReason,
   blockNoteRenderRecoveryReason,
   isRecoverableBlockNoteRenderError,
   markRecoveredBlockNoteRenderError,
-  type BlockNoteRenderRecoveryReason,
 } from './blockNoteRenderRecovery'
 import { repairEditorDocumentForRenderRecovery } from './blockNoteRenderRecoveryDocument'
-import { useEditorPasteHandler } from './titleHeadingInteractions'
+import { useBlockNoteSideMenuHoverGuard } from './blockNoteSideMenuHoverGuard'
+import { CodeBlockCopyButton } from './codeBlockCopyControls'
+import { EditorInteractionControllers } from './EditorInteractionControllers'
+import { refreshCodeBlockSyntaxHighlighting } from './editorCodeBlockHighlightRefresh'
+import { handleEditorCopy } from './editorCopyHandlers'
+import { subscribeRichEditorExternalChange } from './editorExternalChangeEvents'
+import { insertImageBlockAfterCursor } from './editorImageInsertion'
+import { _wikilinkEntriesRef } from './editorSchema'
+import { ImageLightbox } from './ImageLightbox'
+import { observeRichEditorAccessibility } from './richEditorAccessibility'
+import {
+  useEditorContainerClickHandler,
+  useEditorWhitespaceMouseSelection,
+} from './singleEditorPointerInteractions'
 import {
   buildBaseSuggestionItems,
   type SuggestionAction,
   useInsertWikilink,
   useSuggestionMenuItems,
 } from './singleEditorSuggestionItems'
-import {
-  useEditorContainerClickHandler,
-  useEditorWhitespaceMouseSelection,
-} from './singleEditorPointerInteractions'
-import { useCompositionAwareEditorChange } from './useCompositionAwareEditorChange'
-import { useSeedBlockNoteTableBridge } from './useSeedBlockNoteTableBridge'
-import { EditorInteractionControllers } from './EditorInteractionControllers'
-import { handleEditorCopy } from './editorCopyHandlers'
-import { CodeBlockCopyButton } from './codeBlockCopyControls'
+import { useEditorPasteHandler } from './titleHeadingInteractions'
 import { useCodeBlockCopyTarget } from './useCodeBlockCopyTarget'
-import { observeRichEditorAccessibility } from './richEditorAccessibility'
+import { useCompositionAwareEditorChange } from './useCompositionAwareEditorChange'
+import { useEditorLinkActivation } from './useEditorLinkActivation'
+import { useSeedBlockNoteTableBridge } from './useSeedBlockNoteTableBridge'
+import { VaultExpressionProvider } from './VaultExpressionContext'
 
 const TOOLBAR_MOUSE_DOWN_ALLOW_SELECTOR = [
   '[role="menu"]',
@@ -158,6 +158,17 @@ function runSuggestionActionSafely({
     console.warn('[editor] Ignored stale suggestion menu action:', error)
   }
 }
+
+/** Tolaria renders these BlockNote UI pieces itself in EditorInteractionControllers. */
+const TOLARIA_OWNED_DEFAULT_UI = {
+  emojiPicker: false,
+  filePanel: false,
+  formattingToolbar: false,
+  linkToolbar: false,
+  sideMenu: false,
+  slashMenu: false,
+  tableHandles: false,
+} as const
 
 function BlockNoteViewWithComponents(props: React.ComponentProps<typeof BlockNoteViewRaw>) {
   const { children, className, theme, ...rest } = props
@@ -265,6 +276,12 @@ function useRichEditorPlainTextPasteTarget(options: {
 }
 
 /** Single BlockNote editor view — content is swapped via replaceBlocks */
+/** Note path and workspace root that relative links in the open note resolve against. */
+function linkSourcePaths({ sourceEntry, vaultPath }: { sourceEntry?: VaultEntry | null; vaultPath?: string }) {
+  if (!sourceEntry) return [undefined, vaultPath] as const
+  return [sourceEntry.path, workspacePathForEntry(sourceEntry) ?? vaultPath] as const
+}
+
 export function SingleEditorView(options: {
   currentContent?: string
   editor: ReturnType<typeof useCreateBlockNote>
@@ -315,13 +332,7 @@ export function SingleEditorView(options: {
     handleMouseMove: handleCodeBlockCopyMouseMove,
   } = useCodeBlockCopyTarget(containerRef)
   useBlockNoteSideMenuHoverGuard(containerRef)
-  useEditorLinkActivation(
-    containerRef,
-    onNavigateWikilink,
-    vaultPath,
-    sourceEntry?.path,
-    (sourceEntry ? workspacePathForEntry(sourceEntry) : null) ?? vaultPath,
-  )
+  useEditorLinkActivation(containerRef, onNavigateWikilink, vaultPath, ...linkSourcePaths({ sourceEntry, vaultPath }))
 
   useEffect(() => {
     _wikilinkEntriesRef.current = entries
@@ -456,12 +467,7 @@ export function SingleEditorView(options: {
               theme={themeMode}
               onChange={handleEditorChange}
               editable={editable}
-              emojiPicker={false}
-              formattingToolbar={false}
-              linkToolbar={false}
-              slashMenu={false}
-              sideMenu={false}
-              filePanel={false}
+              {...TOLARIA_OWNED_DEFAULT_UI}
             >
               <EditorInteractionControllers
                 {...suggestionMenuItems}
