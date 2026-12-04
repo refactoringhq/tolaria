@@ -8,10 +8,23 @@ import type {
 	SortDirection,
 	SortOption,
 } from "../../utils/noteListHelpers";
+import { blockNoteRenderRecoveryReason } from "../blockNoteRenderRecovery";
+import {
+	MAX_VIRTUAL_LIST_RECOVERIES,
+	RenderRecoveryBoundary,
+	VIRTUAL_LIST_RECOVERY_RESET_MS,
+} from "../RenderRecoveryBoundary";
 import { PinnedCard } from "./PinnedCard";
 import { RelationshipGroupSection } from "./RelationshipGroupSection";
 import { EmptyMessage } from "./TrashWarningBanner";
-import { VirtualListRecoveryBoundary } from "./VirtualListRecoveryBoundary";
+
+function noteListRecoveryReason(
+	error: unknown,
+): "react_update_depth_exceeded" | null {
+	return blockNoteRenderRecoveryReason(error) === "react_update_depth_exceeded"
+		? "react_update_depth_exceeded"
+		: null;
+}
 
 function resolveEmptyText({
 	isChangesView,
@@ -173,18 +186,25 @@ export function ListView(props: ListViewProps) {
 
 	return (
 		<ListItemRendererContext.Provider value={renderItem}>
-			<VirtualListRecoveryBoundary>
-				<Virtuoso
-					ref={virtuosoRef}
-					style={{ height: "100%" }}
-					data={searched}
-					overscan={200}
-					components={
-						hasBottomOverlay ? BOTTOM_OVERLAY_COMPONENTS : NO_EXTRA_COMPONENTS
-					}
-					itemContent={renderVirtualItem}
-				/>
-			</VirtualListRecoveryBoundary>
+			<RenderRecoveryBoundary
+				classifyError={noteListRecoveryReason}
+				maxRemounts={MAX_VIRTUAL_LIST_RECOVERIES}
+				resetAfterMs={VIRTUAL_LIST_RECOVERY_RESET_MS}
+				surface="note_list"
+			>
+				{() => (
+					<Virtuoso
+						ref={virtuosoRef}
+						style={{ height: "100%" }}
+						data={searched}
+						overscan={200}
+						components={
+							hasBottomOverlay ? BOTTOM_OVERLAY_COMPONENTS : NO_EXTRA_COMPONENTS
+						}
+						itemContent={renderVirtualItem}
+					/>
+				)}
+			</RenderRecoveryBoundary>
 		</ListItemRendererContext.Provider>
 	);
 }
