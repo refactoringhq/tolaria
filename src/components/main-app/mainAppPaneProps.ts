@@ -95,6 +95,7 @@ function noteListStateProps(ctx: MainAppContext) {
   const { gitSurfaces, notes } = ctx
   return {
     entries: ctx.noteListEntries,
+    typeEntries: ctx.visibleEntries,
     selection: ctx.effectiveSelection,
     selectedNote: ctx.activeTabEntry,
     loading: ctx.isVaultContentLoading,
