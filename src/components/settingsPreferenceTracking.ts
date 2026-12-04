@@ -12,6 +12,13 @@ import { areGitFeaturesEnabled } from '../lib/gitSettings'
 import { areAutomaticUpdateChecksEnabled } from '../lib/automaticUpdateChecks'
 import { isAlwaysShowScrollbarsEnabled } from '../lib/scrollbarVisibility'
 import {
+  editorFontChoice,
+  normalizeEditorFontFamily,
+  resolveEditorFontSize,
+  serializeEditorFontFamily,
+  type EditorFontChoice,
+} from '../lib/editorTypography'
+import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   normalizeDateDisplayFormat,
   type DateDisplayFormat,
@@ -21,6 +28,9 @@ import { DEFAULT_NOTE_WIDTH_MODE, normalizeNoteWidthMode } from '../utils/noteWi
 export interface SettingsPreferenceDraft {
   analytics: boolean
   alwaysShowScrollbars: boolean
+  editorCustomFont: string
+  editorFontChoice: EditorFontChoice
+  editorFontSize: number
   aiFeaturesEnabled: boolean
   autoGitAiCommitMessagesEnabled: boolean
   automaticUpdateChecksEnabled: boolean
@@ -51,6 +61,20 @@ function trackEnabledPreferenceChange(
   trackPreferenceChange(previous, next, (enabled) => {
     trackEvent(eventName, { enabled: numericFlag(enabled) })
   })
+}
+
+/** Reports the font kind only, never a typed font name. */
+function trackEditorTypographyChanges(settings: Settings, draft: SettingsPreferenceDraft): void {
+  trackPreferenceChange(
+    normalizeEditorFontFamily(settings.editor_font_family),
+    serializeEditorFontFamily(draft.editorFontChoice, draft.editorCustomFont),
+    (fontFamily) => trackEvent('editor_font_changed', { font: editorFontChoice(fontFamily) }),
+  )
+  trackPreferenceChange(
+    resolveEditorFontSize(settings.editor_font_size),
+    draft.editorFontSize,
+    (size) => trackEvent('editor_font_size_changed', { size }),
+  )
 }
 
 export function trackTelemetryConsentChange(previousAnalytics: boolean, nextAnalytics: boolean): void {
@@ -96,4 +120,5 @@ export function trackSettingsPreferenceChanges(settings: Settings, draft: Settin
     draft.alwaysShowScrollbars,
     'always_show_scrollbars_changed',
   )
+  trackEditorTypographyChanges(settings, draft)
 }
