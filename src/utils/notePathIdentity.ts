@@ -65,3 +65,15 @@ export function joinVaultPath(vaultPath: VaultPath, relativePath: VaultRelativeP
   if (!child) return root
   return root === '/' ? `/${child}` : `${root}/${child}`
 }
+
+export function findByVaultRelativePath<T extends ItemWithNotePath>(
+  items: Iterable<T>,
+  vaultPath: VaultPath,
+  relativePath: VaultRelativePath,
+): T | undefined {
+  const targetPath = joinVaultPath(vaultPath, relativePath)
+  for (const item of items) {
+    if (notePathsMatch(item.path, targetPath)) return item
+  }
+  return undefined
+}
