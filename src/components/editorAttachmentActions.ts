@@ -1,126 +1,139 @@
-import type { MouseEvent as ReactMouseEvent } from 'react'
-import { normalizeExternalUrl, openExternalUrl, openLocalFile } from '../utils/url'
 import {
-  isVaultAttachmentUrl,
-  resolveVaultAttachmentPath,
-} from '../utils/vaultAttachments'
+	normalizeExternalUrl,
+	openExternalUrl,
+	openLocalFile,
+} from "../utils/url";
+import {
+	isVaultAttachmentUrl,
+	resolveVaultAttachmentPath,
+} from "../utils/vaultAttachments";
 
 const FILE_BLOCK_ACTION_SELECTOR = [
-  '[data-file-block] .bn-file-name-with-icon',
-  '[data-file-block] a[href]',
-].join(', ')
-const FILE_BLOCK_CONTAINER_SELECTOR = '[data-node-type="blockContainer"][data-id]'
-const FILE_BLOCK_TYPES = new Set(['audio', 'file', 'image', 'video'])
+	"[data-file-block] .bn-file-name-with-icon",
+	"[data-file-block] a[href]",
+].join(", ");
+const FILE_BLOCK_CONTAINER_SELECTOR =
+	'[data-node-type="blockContainer"][data-id]';
+const FILE_BLOCK_TYPES = new Set(["audio", "file", "image", "video"]);
 
 type FileBlockCandidate = {
-  type?: unknown
-  props?: {
-    url?: unknown
-  }
-}
+	type?: unknown;
+	props?: {
+		url?: unknown;
+	};
+};
 
 type EditorBlockLookup = {
-  getBlock?: (id: string) => FileBlockCandidate | null | undefined
-}
+	getBlock?: (id: string) => FileBlockCandidate | null | undefined;
+};
 
 type EditorUrlOpenRequest = {
-  url: string
-  vaultPath?: string
-  source: 'file' | 'link'
-}
+	url: string;
+	vaultPath?: string;
+	source: "file" | "link";
+};
 
 type FileBlockClickRequest = {
-  event: ReactMouseEvent<HTMLDivElement>
-  editor: EditorBlockLookup
-  vaultPath?: string
-}
+	event: MouseEvent;
+	editor: EditorBlockLookup;
+	vaultPath?: string;
+};
 
 function blockContainerFor(target: HTMLElement): HTMLElement | null {
-  return target.closest<HTMLElement>(FILE_BLOCK_CONTAINER_SELECTOR)
+	return target.closest<HTMLElement>(FILE_BLOCK_CONTAINER_SELECTOR);
 }
 
 function blockFromContainer(options: {
-  blockContainer: HTMLElement | null
-  editor: EditorBlockLookup
+	blockContainer: HTMLElement | null;
+	editor: EditorBlockLookup;
 }): FileBlockCandidate | null {
-  const blockId = options.blockContainer?.dataset.id
-  const getBlock = options.editor.getBlock
-  if (!blockId || typeof getBlock !== 'function') return null
+	const blockId = options.blockContainer?.dataset.id;
+	const getBlock = options.editor.getBlock;
+	if (!blockId || typeof getBlock !== "function") return null;
 
-  try {
-    return getBlock(blockId) ?? null
-  } catch (error) {
-    console.warn('[file] Ignored stale file block click:', error)
-    return null
-  }
+	try {
+		return getBlock(blockId) ?? null;
+	} catch (error) {
+		console.warn("[file] Ignored stale file block click:", error);
+		return null;
+	}
 }
 
 function fileBlockUrl(block: FileBlockCandidate | null): string | null {
-  if (!FILE_BLOCK_TYPES.has(String(block?.type))) return null
+	if (!FILE_BLOCK_TYPES.has(String(block?.type))) return null;
 
-  const url = block?.props?.url
-  return typeof url === 'string' && url.trim().length > 0 ? url : null
+	const url = block?.props?.url;
+	return typeof url === "string" && url.trim().length > 0 ? url : null;
 }
 
 function fileBlockUrlFromTarget(options: {
-  target: HTMLElement
-  editor: EditorBlockLookup
+	target: HTMLElement;
+	editor: EditorBlockLookup;
 }): string | null {
-  if (!options.target.closest(FILE_BLOCK_ACTION_SELECTOR)) return null
+	if (!options.target.closest(FILE_BLOCK_ACTION_SELECTOR)) return null;
 
-  return fileBlockUrl(
-    blockFromContainer({
-      blockContainer: blockContainerFor(options.target),
-      editor: options.editor,
-    }),
-  )
+	return fileBlockUrl(
+		blockFromContainer({
+			blockContainer: blockContainerFor(options.target),
+			editor: options.editor,
+		}),
+	);
 }
 
 function openLocalAttachment(options: {
-  localPath: string
-  source: EditorUrlOpenRequest['source']
-  vaultPath?: string
+	localPath: string;
+	source: EditorUrlOpenRequest["source"];
+	vaultPath?: string;
 }) {
-  void openLocalFile(options.localPath, options.vaultPath).catch((error) => {
-    console.warn(`[${options.source}] Failed to open attachment:`, error)
-  })
+	void openLocalFile(options.localPath, options.vaultPath).catch((error) => {
+		console.warn(`[${options.source}] Failed to open attachment:`, error);
+	});
 }
 
 function openExternalLink(options: EditorUrlOpenRequest) {
-  const normalized = normalizeExternalUrl(options.url)
-  if (!normalized) return
+	const normalized = normalizeExternalUrl(options.url);
+	if (!normalized) return;
 
-  void openExternalUrl(normalized).catch((error) => {
-    console.warn(`[${options.source}] Failed to open URL:`, error)
-  })
+	void openExternalUrl(normalized).catch((error) => {
+		console.warn(`[${options.source}] Failed to open URL:`, error);
+	});
 }
 
 export function openEditorAttachmentOrUrl(options: EditorUrlOpenRequest) {
-  const localPath = resolveVaultAttachmentPath(options)
-  if (localPath) {
-    openLocalAttachment({ ...options, localPath })
-    return
-  }
+	const localPath = resolveVaultAttachmentPath(options);
+	if (localPath) {
+		openLocalAttachment({ ...options, localPath });
+		return;
+	}
 
-  if (isVaultAttachmentUrl(options)) {
-    console.warn(`[${options.source}] Ignored attachment outside active vault:`, options.url)
-    return
-  }
+	if (isVaultAttachmentUrl(options)) {
+		console.warn(
+			`[${options.source}] Ignored attachment outside active vault:`,
+			options.url,
+		);
+		return;
+	}
 
-  openExternalLink(options)
+	openExternalLink(options);
 }
 
-export function handleEditorFileBlockClick(options: FileBlockClickRequest): boolean {
-  const target = options.event.target
-  if (!(target instanceof HTMLElement)) return false
-  if (!target.closest(FILE_BLOCK_ACTION_SELECTOR)) return false
+export function handleEditorFileBlockClick(
+	options: FileBlockClickRequest,
+): boolean {
+	const target = options.event.target;
+	if (!(target instanceof HTMLElement)) return false;
+	if (!target.closest(FILE_BLOCK_ACTION_SELECTOR)) return false;
 
-  options.event.preventDefault()
-  options.event.stopPropagation()
+	options.event.preventDefault();
+	options.event.stopPropagation();
 
-  const url = fileBlockUrlFromTarget({ target, editor: options.editor })
-  if (!url) return true
+	const url = fileBlockUrlFromTarget({ target, editor: options.editor });
+	if (!url) return true;
 
-  openEditorAttachmentOrUrl({ url, vaultPath: options.vaultPath, source: 'file' })
-  return true
+	openEditorAttachmentOrUrl({
+		url,
+		vaultPath: options.vaultPath,
+		source: "file",
+	});
+	return true;
 }
