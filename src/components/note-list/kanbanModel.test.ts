@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { encodeCollectionLayoutKey } from "../../shared/collectionPresentation";
 import { makeEntry } from "../../test-utils/noteListTestUtils";
 import {
 	cardDisplayProperties,
@@ -30,6 +31,10 @@ const gamma = makeEntry({
 });
 
 describe("kanbanModel", () => {
+	it("matches Rust's UTF-8 URL-safe layout filename contract", () => {
+		expect(encodeCollectionLayoutKey("type:Café")).toBe("dHlwZTpDYWbDqQ");
+	});
+
 	it("groups entries by property, keeps missing values, and lets pending drops win", () => {
 		expect(groupValueFor(alpha, "tags")).toBe("x, y");
 		expect(groupValueFor(alpha, "missing")).toBe("");

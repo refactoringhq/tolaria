@@ -58,16 +58,17 @@ export function encodeCollectionLayoutKey(collection: string): string {
 	const alphabet =
 		"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 	let encoded = "";
-	for (let index = 0; index < bytes.length; index += 3) {
-		const first = bytes[index];
-		const second = bytes[index + 1];
-		const third = bytes[index + 2];
-		encoded += alphabet[first >> 2];
-		encoded += alphabet[((first & 3) << 4) | ((second ?? 0) >> 4)];
-		if (second !== undefined)
-			encoded += alphabet[((second & 15) << 2) | ((third ?? 0) >> 6)];
-		if (third !== undefined) encoded += alphabet[third & 63];
+	let buffer = 0;
+	let bits = 0;
+	for (const byte of bytes) {
+		buffer = (buffer << 8) | byte;
+		bits += 8;
+		while (bits >= 6) {
+			bits -= 6;
+			encoded += alphabet.charAt((buffer >> bits) & 63);
+		}
 	}
+	if (bits) encoded += alphabet.charAt((buffer << (6 - bits)) & 63);
 	return encoded;
 }
 
