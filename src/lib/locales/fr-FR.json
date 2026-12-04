@@ -325,6 +325,8 @@
   "settings.releaseChannelDescription": "Stable suit les versions promues; Alpha suit chaque push vers main.",
   "settings.releaseStable": "Stable",
   "settings.releaseAlpha": "Alpha",
+  "settings.alwaysShowScrollbars": "Toujours afficher les barres de défilement",
+  "settings.alwaysShowScrollbarsDescription": "Affichez une barre de défilement que vous pouvez faire glisser dans chaque zone défilante, pour les tablettes à stylet et les souris sans molette.",
   "settings.automaticUpdateChecks": "Rechercher automatiquement les mises à jour",
   "settings.automaticUpdateChecksDescription": "Rechercher les versions de Tolaria en arrière-plan et afficher une invite de mise à jour lorsqu'une version est disponible.",
   "settings.workspaces.title": "Coffres",

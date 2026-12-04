@@ -18,6 +18,7 @@ import { useDocumentThemeMode } from './useDocumentThemeMode'
 import { useTelemetry } from './useTelemetry'
 import { useThemeMode } from './useThemeMode'
 import { useLoadedLocale } from './useLoadedLocale'
+import { useScrollbarVisibility } from './useScrollbarVisibility'
 
 interface AppPreferencesConfig {
   aiAgentsStatus: AiAgentsStatus
@@ -99,6 +100,7 @@ export function useAppPreferences({
 
   useThemeMode(settings.theme_mode, settingsLoaded)
   const documentThemeMode = useDocumentThemeMode()
+  useScrollbarVisibility(settings.always_show_scrollbars, `${settings.theme_mode ?? ''}:${documentThemeMode}`)
   const handleToggleThemeMode = useCallback(() => {
     const theme_mode = documentThemeMode === 'dark' ? 'light' : 'dark'
     void saveSettings({ ...settings, theme_mode })

@@ -325,6 +325,8 @@
   "settings.releaseChannelDescription": "Stable follows promoted releases; Alpha follows every push to main.",
   "settings.releaseStable": "Stable",
   "settings.releaseAlpha": "Alpha",
+  "settings.alwaysShowScrollbars": "Always show scrollbars",
+  "settings.alwaysShowScrollbarsDescription": "Show a scrollbar you can drag in every area that scrolls, for pen tablets and mice without a wheel.",
   "settings.automaticUpdateChecks": "Check for updates automatically",
   "settings.automaticUpdateChecksDescription": "Look for Tolaria releases in the background and show an update prompt when one is available.",
   "settings.workspaces.title": "Vaults",

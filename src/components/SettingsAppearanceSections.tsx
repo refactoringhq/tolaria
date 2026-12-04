@@ -75,7 +75,9 @@ export function AppearanceSettingsSection({
   setThemeMode,
   dateDisplayFormat,
   setDateDisplayFormat,
-}: Pick<SettingsBodyProps, 't' | 'themeMode' | 'setThemeMode' | 'dateDisplayFormat' | 'setDateDisplayFormat'>) {
+  alwaysShowScrollbars,
+  setAlwaysShowScrollbars,
+}: Pick<SettingsBodyProps, 't' | 'themeMode' | 'setThemeMode' | 'dateDisplayFormat' | 'setDateDisplayFormat' | 'alwaysShowScrollbars' | 'setAlwaysShowScrollbars'>) {
   return (
     <>
       <SettingsRow label={t('settings.theme.label')} description={t('settings.appearance.description')}>
@@ -90,6 +92,13 @@ export function AppearanceSettingsSection({
           testId="settings-date-display-format"
         />
       </SettingsRow>
+      <SettingsSwitchRow
+        label={t('settings.alwaysShowScrollbars')}
+        description={t('settings.alwaysShowScrollbarsDescription')}
+        checked={alwaysShowScrollbars}
+        onChange={setAlwaysShowScrollbars}
+        testId="settings-always-show-scrollbars"
+      />
     </>
   )
 }

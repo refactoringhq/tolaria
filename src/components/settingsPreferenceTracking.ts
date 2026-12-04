@@ -10,6 +10,7 @@ import {
 import { areAiFeaturesEnabled } from '../lib/aiFeatures'
 import { areGitFeaturesEnabled } from '../lib/gitSettings'
 import { areAutomaticUpdateChecksEnabled } from '../lib/automaticUpdateChecks'
+import { isAlwaysShowScrollbarsEnabled } from '../lib/scrollbarVisibility'
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   normalizeDateDisplayFormat,
@@ -19,6 +20,7 @@ import { DEFAULT_NOTE_WIDTH_MODE, normalizeNoteWidthMode } from '../utils/noteWi
 
 export interface SettingsPreferenceDraft {
   analytics: boolean
+  alwaysShowScrollbars: boolean
   aiFeaturesEnabled: boolean
   autoGitAiCommitMessagesEnabled: boolean
   automaticUpdateChecksEnabled: boolean
@@ -88,5 +90,10 @@ export function trackSettingsPreferenceChanges(settings: Settings, draft: Settin
     settings.multi_workspace_enabled === true,
     draft.multiWorkspaceEnabled,
     'multi_workspace_mode_changed',
+  )
+  trackEnabledPreferenceChange(
+    isAlwaysShowScrollbarsEnabled(settings.always_show_scrollbars),
+    draft.alwaysShowScrollbars,
+    'always_show_scrollbars_changed',
   )
 }

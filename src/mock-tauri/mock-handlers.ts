@@ -139,6 +139,7 @@ let mockSettings: Settings = {
   theme_mode: null,
   ui_language: null,
   date_display_format: null,
+  always_show_scrollbars: null,
   note_width_mode: null,
   sidebar_type_pluralization_enabled: null,
   initial_h1_auto_rename_enabled: null,
@@ -152,6 +153,39 @@ let mockSettings: Settings = {
   all_notes_show_images: null,
   all_notes_show_unsupported: null,
   multi_workspace_enabled: null,
+}
+
+const MOCK_SETTINGS_KEYS = Object.keys(mockSettings) as (keyof Settings)[]
+type MockSettingValue = Settings[keyof Settings]
+
+const MOCK_SETTINGS_SAVE_FALLBACKS = new Map<keyof Settings, MockSettingValue>([
+  ['auto_pull_interval_minutes', 5],
+  ['autogit_enabled', false],
+  ['autogit_use_ai_commit_messages', false],
+  ['autogit_idle_threshold_seconds', 90],
+  ['autogit_inactive_threshold_seconds', 30],
+  ['auto_advance_inbox_after_organize', false],
+])
+const MOCK_SETTINGS_PASSTHROUGH_KEYS = new Set<keyof Settings>([
+  'telemetry_consent',
+  'crash_reporting_enabled',
+  'analytics_enabled',
+  'anonymous_id',
+  'release_channel',
+])
+
+function savedMockSettingValue(saved: Map<string, MockSettingValue>, key: keyof Settings): MockSettingValue {
+  const value = saved.get(key)
+  if (MOCK_SETTINGS_PASSTHROUGH_KEYS.has(key)) return value as MockSettingValue
+  return value ?? MOCK_SETTINGS_SAVE_FALLBACKS.get(key) ?? null
+}
+
+function normalizeSavedMockSettings(settings: Settings): Settings {
+  const saved = new Map<string, MockSettingValue>(Object.entries(settings))
+  const savedValues = Object.fromEntries(
+    MOCK_SETTINGS_KEYS.map((key) => [key, savedMockSettingValue(saved, key)]),
+  )
+  return { ...mockSettings, ...savedValues }
 }
 
 const DEFAULT_MOCK_VAULT_PATH = '/Users/mock/demo-vault-v2'
@@ -626,41 +660,7 @@ export const mockHandlers = {
   },
   get_settings: () => ({ ...mockSettings }),
   save_settings: (args: { settings: Settings }) => {
-    const s = args.settings
-    mockSettings = {
-      auto_pull_interval_minutes: s.auto_pull_interval_minutes ?? 5,
-      git_enabled: s.git_enabled ?? null,
-      git_path: s.git_path ?? null,
-      git_provider: s.git_provider ?? null,
-      git_wsl_distro: s.git_wsl_distro ?? null,
-      autogit_enabled: s.autogit_enabled ?? false,
-      autogit_use_ai_commit_messages: s.autogit_use_ai_commit_messages ?? false,
-      autogit_idle_threshold_seconds: s.autogit_idle_threshold_seconds ?? 90,
-      autogit_inactive_threshold_seconds: s.autogit_inactive_threshold_seconds ?? 30,
-      auto_advance_inbox_after_organize: s.auto_advance_inbox_after_organize ?? false,
-      telemetry_consent: s.telemetry_consent,
-      crash_reporting_enabled: s.crash_reporting_enabled,
-      analytics_enabled: s.analytics_enabled,
-      anonymous_id: s.anonymous_id,
-      release_channel: s.release_channel,
-      automatic_update_checks_enabled: s.automatic_update_checks_enabled ?? null,
-      theme_mode: s.theme_mode ?? null,
-      ui_language: s.ui_language ?? null,
-      date_display_format: s.date_display_format ?? null,
-      note_width_mode: s.note_width_mode ?? null,
-      sidebar_type_pluralization_enabled: s.sidebar_type_pluralization_enabled ?? null,
-      initial_h1_auto_rename_enabled: s.initial_h1_auto_rename_enabled ?? null,
-      ai_features_enabled: s.ai_features_enabled ?? null,
-      default_ai_agent: s.default_ai_agent ?? null,
-      default_ai_target: s.default_ai_target ?? null,
-      ai_model_providers: s.ai_model_providers ?? null,
-      ai_workspace_conversations: s.ai_workspace_conversations ?? null,
-      hide_gitignored_files: s.hide_gitignored_files ?? null,
-      all_notes_show_pdfs: s.all_notes_show_pdfs ?? null,
-      all_notes_show_images: s.all_notes_show_images ?? null,
-      all_notes_show_unsupported: s.all_notes_show_unsupported ?? null,
-      multi_workspace_enabled: s.multi_workspace_enabled ?? null,
-    }
+    mockSettings = normalizeSavedMockSettings(args.settings)
     return null
   },
   load_vault_list: () => ({ ...mockVaultList, vaults: [...mockVaultList.vaults] }),
