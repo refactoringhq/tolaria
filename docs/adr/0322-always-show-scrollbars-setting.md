@@ -1,6 +1,6 @@
 ---
 type: ADR
-id: "0321"
+id: "0322"
 title: "Always show scrollbars is an installation-local Settings switch"
 status: active
 date: 2026-12-04

@@ -276,6 +276,13 @@ hidden/collapsed settings, and renders note cards through the shared mobile row.
 It does not persist board state or mutate layout files; note changes and external
 sync continue through the existing workspace snapshot refresh. See ADR 0320.
 
+Desktop and mobile share their TypeScript collection key, filename, presentation,
+group-value, and saved-order rules in `src/shared/collectionPresentation.ts`.
+Desktop persistence remains in the Tauri layout commands; mobile reads those
+records from the workspace snapshot. Cross-language tests pin the URL-safe
+UTF-8 filename contract between the TypeScript reader and Rust writer. See
+ADR 0321.
+
 `MobilePanelSafeArea` owns each tablet pane's top inset, background and divider.
 There is no workspace footer: Settings lives at the sidebar bottom. The phone
 shell colors its top inset from the active panel. Panes and their dividers reach
@@ -751,7 +758,7 @@ The app uses internal app-owned light and dark themes with an optional System pr
 2. **Editor theme** (`src/theme.json`): BlockNote-specific typography. Flattened to CSS vars by `useEditorTheme`; editor colors resolve through the same semantic app variables.
 3. **Theme runtime**: Applies resolved `light` / `dark` values to `data-theme` and the shadcn-compatible `.dark` class before React consumers render, with a localStorage mirror to avoid startup flash when dark mode or System-on-dark is selected. Settings and command-palette theme actions both write the same installation-local `settings.theme_mode` value; `system` subscribes to `prefers-color-scheme` changes at runtime while explicit Light/Dark remain overrides.
 
-Scrollbars are hidden app-wide by default; the regular note editor keeps a thin scrollbar. Settings > Appearance > Always show scrollbars (`settings.always_show_scrollbars`) sets `data-always-show-scrollbars` on `<html>`, and the attribute-scoped rules in `src/index.css` give every scroll area that same draggable scrollbar ([ADR-0321](adr/0321-always-show-scrollbars-setting.md)).
+Scrollbars are hidden app-wide by default; the regular note editor keeps a thin scrollbar. Settings > Appearance > Always show scrollbars (`settings.always_show_scrollbars`) sets `data-always-show-scrollbars` on `<html>`, and the attribute-scoped rules in `src/index.css` give every scroll area that same draggable scrollbar ([ADR-0322](adr/0322-always-show-scrollbars-setting.md)).
 
 Hybrid keeps the document theme light and scopes the existing dark theme tokens plus `.dark` utilities to `.app__sidebar`. UI overlays are rendered outside that subtree and follow the content theme, including popovers and context menus opened from the sidebar. The native window background follows the selected appearance so the transparent macOS title bar blends into the dark sidebar in Hybrid.
 
