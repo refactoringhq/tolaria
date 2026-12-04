@@ -99,11 +99,16 @@ export function restoreLossyTableAlignments(
 	const lines = markdown.split("\n");
 	const separators = tableSeparatorIndexes(lines);
 	if (separators.length !== tables.length) return markdown;
-	separators.forEach((lineIndex, tableIndex) => {
-		lines[lineIndex] = alignedSeparatorLine(
-			lines[lineIndex],
-			tables[tableIndex],
-		);
-	});
-	return lines.join("\n");
+	const alignmentsByLine = new Map(
+		separators.map((lineIndex, tableIndex) => [
+			lineIndex,
+			tables.at(tableIndex) ?? [],
+		]),
+	);
+	return lines
+		.map((line, index) => {
+			const alignments = alignmentsByLine.get(index);
+			return alignments ? alignedSeparatorLine(line, alignments) : line;
+		})
+		.join("\n");
 }

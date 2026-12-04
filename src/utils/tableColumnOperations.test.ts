@@ -25,8 +25,8 @@ function table(columnWidths?: Array<number | undefined>): TableContentLike {
 }
 
 function texts(content: TableContentLike | null, row: number): string[] {
-	return (content?.rows[row].cells ?? []).map(
-		(item) => (item.content as Array<{ text: string }>)[0].text,
+	return (content?.rows.at(row)?.cells ?? []).map(
+		(item) => (item.content as Array<{ text: string }>).at(0)?.text ?? "",
 	);
 }
 

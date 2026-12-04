@@ -73,10 +73,14 @@ export function canMoveTableColumn(
 	);
 }
 
-function swapped<T>(values: T[], first: number, second: number): T[] {
-	const next = [...values];
-	[next[first], next[second]] = [values[second], values[first]];
-	return next;
+function swappedNeighbors<T>(values: T[], first: number, second: number): T[] {
+	const left = Math.min(first, second);
+	return [
+		...values.slice(0, left),
+		...values.slice(left + 1, left + 2),
+		...values.slice(left, left + 1),
+		...values.slice(left + 2),
+	];
 }
 
 export function moveTableColumn(
@@ -89,11 +93,17 @@ export function moveTableColumn(
 	return {
 		...content,
 		...(content.columnWidths
-			? { columnWidths: swapped(content.columnWidths, column, neighbor) }
+			? {
+					columnWidths: swappedNeighbors(
+						content.columnWidths,
+						column,
+						neighbor,
+					),
+				}
 			: {}),
 		rows: content.rows.map((row) => ({
 			...row,
-			cells: swapped(row.cells, column, neighbor),
+			cells: swappedNeighbors(row.cells, column, neighbor),
 		})),
 	};
 }

@@ -34,7 +34,7 @@ function columnAlignments(blocks: unknown[], rowIndex = 0): unknown[] {
 	const table = blocks.find(
 		(block) => (block as TableBlock).type === "table",
 	) as TableBlock;
-	return table.content.rows[rowIndex].cells.map(
+	return (table.content.rows.at(rowIndex)?.cells ?? []).map(
 		(cell) => cell.props?.textAlignment ?? "left",
 	);
 }

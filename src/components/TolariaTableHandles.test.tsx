@@ -1,4 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { FC, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -107,7 +106,9 @@ function updatedTexts(row: number): string[] {
 			};
 		},
 	];
-	return content.rows[row].cells.map((item) => item.content[0].text);
+	return (content.rows.at(row)?.cells ?? []).map(
+		(item) => item.content.at(0)?.text ?? "",
+	);
 }
 
 describe("TolariaTableHandleMenu", () => {
@@ -199,20 +200,22 @@ describe("TolariaTableHandleMenu", () => {
 });
 
 describe("table column menu labels", () => {
-	const localesDir = "src/lib/locales";
-	it.each(readdirSync(localesDir).filter((file) => file.endsWith(".json")))(
+	const catalogs = import.meta.glob<Record<string, string>>(
+		"../lib/locales/*.json",
+		{ eager: true, import: "default" },
+	);
+	it.each(Object.entries(catalogs))(
 		"gives every column action its own label in %s",
-		(file) => {
-			const catalog = JSON.parse(
-				readFileSync(`${localesDir}/${file}`, "utf8"),
-			) as Record<string, string>;
+		(_file, catalog) => {
+			const entries = new Map(Object.entries(catalog));
 			const labels = [
 				"alignColumnLeft",
 				"alignColumnCenter",
 				"alignColumnRight",
 				"moveColumnLeft",
 				"moveColumnRight",
-			].map((key) => catalog[`editor.table.${key}`]);
+			].map((key) => entries.get(`editor.table.${key}`));
+			expect(labels.every(Boolean)).toBe(true);
 			expect(new Set(labels).size).toBe(labels.length);
 		},
 	);

@@ -21,12 +21,11 @@ const ALIGNMENT_NONCE = Array.from(
 ).join("");
 const ALIGNMENT_TOKEN_START = `${PRIVATE_USE_OPEN}TOLARIAALIGN${ALIGNMENT_NONCE}:`;
 const ALIGNMENT_TOKEN_END = PRIVATE_USE_CLOSE;
-const ALIGNMENT_CODES: Record<string, TableColumnAlignment | null> = {
-	"-": null,
-	c: "center",
-	l: "left",
-	r: "right",
-};
+const ALIGNMENT_CODES = new Map<string, TableColumnAlignment>([
+	["c", "center"],
+	["l", "left"],
+	["r", "right"],
+]);
 
 interface TableCellLike {
 	props?: Record<string, unknown>;
@@ -82,11 +81,15 @@ function withHeaderToken(
 	return headerLine.replace(/^(\s*\|?\s*)/u, (prefix) => `${prefix}${token}`);
 }
 
+interface ScannedLine {
+	line: MarkdownLine;
+	index: number;
+}
+
 function processAlignmentLine(
 	state: AlignmentScanState,
-	index: number,
+	{ line, index }: ScannedLine,
 ): MarkdownLine {
-	const line = state.lines[index];
 	if (/^\r?\n$/u.test(line)) return line;
 	const nextFence = advanceMarkdownFence(line, state.fence);
 	const fenced = state.fence !== null || nextFence !== null;
@@ -106,7 +109,7 @@ export function preProcessTableAlignments(
 		lines: markdown.split(/(\r?\n)/u),
 	};
 	return state.lines
-		.map((_, index) => processAlignmentLine(state, index))
+		.map((line, index) => processAlignmentLine(state, { line, index }))
 		.join("");
 }
 
@@ -136,7 +139,7 @@ function headerAlignments(
 ): Array<TableColumnAlignment | null> {
 	const firstCell = JSON.stringify(block.content?.rows?.at(0)?.cells?.at(0));
 	const codes = tokenCodes(firstCell ?? "") ?? "";
-	return [...codes].map((code) => ALIGNMENT_CODES[code] ?? null);
+	return [...codes].map((code) => ALIGNMENT_CODES.get(code) ?? null);
 }
 
 function alignedCell(
