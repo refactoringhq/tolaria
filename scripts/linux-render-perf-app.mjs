@@ -2,7 +2,7 @@
 // Linux render latency gate (TOL-512). Input goes through real X11 events (xdotool) so key
 // presses and wheel ticks travel GTK -> WebKitGTK -> DOM like a user's would.
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, openSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, openSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -185,7 +185,8 @@ async function dismissOnboarding(session) {
 
 export async function launchApp({ binary, vaultDir, workDir, scenario }) {
   const display = freeDisplay()
-  const xdgRoot = path.join(workDir, `xdg-${scenario.name}`)
+  // Fresh config, cache and web storage for every launch, so no build inherits another's state.
+  const xdgRoot = mkdtempSync(path.join(workDir, `xdg-${scenario.name}-`))
   writeAppConfig({ vaultDir, xdgRoot })
   const env = appEnvironment({ baseEnv: process.env, display, scenario, xdgRoot })
   const { width, height } = scenario.windowSize

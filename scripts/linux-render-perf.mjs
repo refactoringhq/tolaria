@@ -76,7 +76,9 @@ function hostFacts() {
 
 async function measureLaunch({ binary, label, launch, context }) {
   console.log(`Launching ${label} ${launch.name}: ${launch.windowSize.width}x${launch.windowSize.height} @${launch.scale}x ${JSON.stringify(launch.env)}`)
-  const app = await launchApp({ binary, scenario: launch, vaultDir: context.vaultDir, workDir: context.workDir })
+  // A fresh vault per launch: text typed by one launch must never reach the next one.
+  const vaultDir = createFixtureVault({ repoRoot, vaultDir: mkdtempSync(path.join(context.workDir, 'vault-')) })
+  const app = await launchApp({ binary, scenario: launch, vaultDir, workDir: context.workDir })
   try {
     const results = await runLaunchSteps(app, launch)
     writeFileSync(path.join(context.outDir, `${label}-${launch.name}.png`), await app.session.screenshot())
@@ -105,7 +107,7 @@ function launchesFor(launches, scenarioNames) {
 async function measureWithRetries({ binaries, launches, outDir, evaluate }) {
   const workDir = mkdtempSync(path.join(os.tmpdir(), 'tolaria-linux-render-perf-'))
   try {
-    const context = { outDir, vaultDir: createFixtureVault({ repoRoot, vaultDir: path.join(workDir, 'vault') }), workDir }
+    const context = { outDir, workDir }
     let measured = await measureLaunches({ binaries, context, launches })
     for (let attempt = 2; attempt <= MAX_ATTEMPTS; attempt += 1) {
       const retry = launchesFor(launches, scenariosToRemeasure(evaluate(measured)))

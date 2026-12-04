@@ -113,7 +113,7 @@ async function clickElementStartingWith(app, { selector, text, atEnd = false }) 
 async function measureTyping(app) {
   await openNote(app, { lastLine: 'typing latency check', title: TYPING_NOTE_TITLE })
   await clickElementStartingWith(app, { atEnd: true, selector: '.bn-editor .bn-inline-content', text: 'A short note' })
-  app.key('End')
+  app.key('ctrl+End')
   await app.js(TYPING_PROBE)
   // One key at a time, each painted before the next, so every sample is independent
   // instead of measuring a growing input queue.
