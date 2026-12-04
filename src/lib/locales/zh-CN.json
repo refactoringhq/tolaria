@@ -325,6 +325,8 @@
   "settings.releaseChannelDescription": "Stable 跟随推广版本；Alpha 跟随 main 的每次推送。",
   "settings.releaseStable": "Stable",
   "settings.releaseAlpha": "Alpha",
+  "settings.alwaysShowScrollbars": "始终显示滚动条",
+  "settings.alwaysShowScrollbarsDescription": "在每个可滚动区域显示可拖动的滚动条，方便使用数位板和无滚轮鼠标的用户。",
   "settings.automaticUpdateChecks": "自动检查更新",
   "settings.automaticUpdateChecksDescription": "在后台查找Tolaria发布，并在有可用更新时显示更新提示。",
   "settings.workspaces.title": "保管库",

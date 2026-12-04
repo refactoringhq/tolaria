@@ -310,3 +310,4 @@ proposed → active → superseded
 | [0318](0318-mobile-github-app-auth-with-selected-repositories.md) | Mobile GitHub App auth with installation-selected repositories | active |
 | [0319](0319-obsidian-bases-as-the-saved-view-format.md) | Obsidian Bases files become the saved View format | active |
 | [0320](0320-mobile-kanban-read-projection.md) | Mobile Kanban is a read-only projection of shared collection layouts | accepted |
+| [0321](0321-always-show-scrollbars-setting.md) | Always show scrollbars is an installation-local Settings switch | active |

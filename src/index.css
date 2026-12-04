@@ -451,6 +451,44 @@
   display: none;
 }
 
+/* Settings > Always show scrollbars: every scroll area gets the note editor scrollbar (TOL-480). */
+html[data-always-show-scrollbars] *:not([data-radix-scroll-area-viewport]) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+html[data-always-show-scrollbars] *:not([data-radix-scroll-area-viewport])::-webkit-scrollbar {
+  display: block;
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+html[data-always-show-scrollbars] *::-webkit-scrollbar-track,
+html[data-always-show-scrollbars] *::-webkit-scrollbar-corner {
+  background: var(--scrollbar-track);
+}
+
+html[data-always-show-scrollbars] *::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--scrollbar-thumb);
+  background-clip: padding-box;
+}
+
+html[data-always-show-scrollbars] *::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  background-clip: padding-box;
+}
+
+html[data-always-show-scrollbars] *::-webkit-scrollbar-thumb:active {
+  background: var(--scrollbar-thumb-active);
+  background-clip: padding-box;
+}
+
+html[data-always-show-scrollbars] [data-slot="scroll-area-scrollbar"] {
+  display: flex;
+}
+
 /* --- Base layer --- */
 @layer base {
   * {

@@ -325,6 +325,8 @@
   "settings.releaseChannelDescription": "Stable följer godkända versioner; Alpha följer varje push till main.",
   "settings.releaseStable": "Stable",
   "settings.releaseAlpha": "Alpha",
+  "settings.alwaysShowScrollbars": "Visa alltid rullningslister",
+  "settings.alwaysShowScrollbarsDescription": "Visa en rullningslist som du kan dra i alla områden som kan rullas, för ritplattor och möss utan rullhjul.",
   "settings.automaticUpdateChecks": "Sök efter uppdateringar automatiskt",
   "settings.automaticUpdateChecksDescription": "Sök efter Tolaria-utgåvor i bakgrunden och visa en uppdateringsprompt när en är tillgänglig.",
   "settings.workspaces.title": "Valv",

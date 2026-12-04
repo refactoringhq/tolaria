@@ -325,6 +325,8 @@
   "settings.releaseChannelDescription": "Stable 跟隨推廣版本；Alpha 跟隨 main 的每次推送。",
   "settings.releaseStable": "Stable",
   "settings.releaseAlpha": "Alpha",
+  "settings.alwaysShowScrollbars": "一律顯示捲軸",
+  "settings.alwaysShowScrollbarsDescription": "在每個可捲動的區域顯示可拖曳的捲軸，適用於沒有滾輪的數位板和滑鼠。",
   "settings.automaticUpdateChecks": "自動檢查更新",
   "settings.automaticUpdateChecksDescription": "在背景中尋找 Tolaria 版本，並在有可用版本時顯示更新提示。",
   "settings.workspaces.title": "保管庫",
