@@ -16,11 +16,11 @@ const UNSAFE_FONT_NAME_CHARACTERS = /["'\\;{}<>]/g
 const FONT_FAMILY_PROPERTY = '--editor-user-font-family'
 const FONT_SCALE_PROPERTY = '--editor-font-scale'
 
-const PRESET_FONT_STACKS: Record<EditorFontPreset, string> = {
-  system: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-  serif: "Georgia, 'Iowan Old Style', 'Times New Roman', serif",
-  mono: "'IBM Plex Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace",
-}
+const PRESET_FONT_STACKS = new Map<string, string>([
+  ['system', "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"],
+  ['serif', "Georgia, 'Iowan Old Style', 'Times New Roman', serif"],
+  ['mono', "'IBM Plex Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace"],
+])
 
 export interface EditorTypography {
   fontFamily: string | null | undefined
@@ -62,8 +62,7 @@ export function editorFontChoice(value: string | null | undefined): EditorFontCh
 export function editorFontFamilyCss(value: string | null | undefined): string | null {
   const fontFamily = normalizeEditorFontFamily(value)
   if (fontFamily === null) return null
-  if (isEditorFontPreset(fontFamily)) return PRESET_FONT_STACKS[fontFamily]
-  return `"${fontFamily}", ${DEFAULT_EDITOR_FONT_STACK}`
+  return PRESET_FONT_STACKS.get(fontFamily) ?? `"${fontFamily}", ${DEFAULT_EDITOR_FONT_STACK}`
 }
 
 export function serializeEditorFontFamily(choice: EditorFontChoice, customFont: string): string | null {

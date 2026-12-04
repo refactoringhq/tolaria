@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react'
 import { useEditorTheme } from './useTheme'
 
 function basePixels(value: string): number {
-  return Number(/(\d+(?:\.\d+)?)px/.exec(value)?.[1])
+  return Number.parseFloat(value.slice(value.indexOf('(') + 1))
 }
 
 describe('useEditorTheme', () => {
