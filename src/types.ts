@@ -145,6 +145,8 @@ export interface Settings {
   ui_language?: AppLocale | null
   date_display_format?: DateDisplayFormat | null
   always_show_scrollbars?: boolean | null
+  editor_font_family?: string | null
+  editor_font_size?: number | null
   note_width_mode?: NoteWidthMode | null
   sidebar_type_pluralization_enabled?: boolean | null
   initial_h1_auto_rename_enabled?: boolean | null

@@ -33,6 +33,8 @@ const defaultSettings: Settings = {
   ui_language: null,
   date_display_format: null,
   always_show_scrollbars: null,
+  editor_font_family: null,
+  editor_font_size: null,
   note_width_mode: null,
   sidebar_type_pluralization_enabled: null,
   ai_features_enabled: null,
@@ -68,6 +70,8 @@ const savedSettings: Settings = {
   ui_language: null,
   date_display_format: null,
   always_show_scrollbars: null,
+  editor_font_family: null,
+  editor_font_size: null,
   note_width_mode: null,
   sidebar_type_pluralization_enabled: null,
   ai_features_enabled: null,
@@ -140,6 +144,8 @@ function changedSettings(): Settings {
     ui_language: 'zh-CN',
     date_display_format: 'iso',
     always_show_scrollbars: true,
+    editor_font_family: 'Georgia',
+    editor_font_size: 18,
     note_width_mode: 'wide',
     sidebar_type_pluralization_enabled: false,
     ai_features_enabled: null,
@@ -231,6 +237,18 @@ describe('useSettings', () => {
 
     const settings = await renderLoadedSettings()
     expect(settings.date_display_format).toBeNull()
+  })
+
+  it('normalizes unsafe editor font names and out-of-range sizes on load', async () => {
+    mockSettingsStore = {
+      ...savedSettings,
+      editor_font_family: '  Georgia";  ',
+      editor_font_size: 99,
+    }
+
+    const settings = await renderLoadedSettings()
+    expect(settings.editor_font_family).toBe('Georgia')
+    expect(settings.editor_font_size).toBeNull()
   })
 
   it('drops malformed AI workspace conversation settings while preserving valid rows', async () => {
