@@ -890,6 +890,19 @@ describe('pluralizeType', () => {
   it('handles sibilant endings', () => {
     expect(pluralizeType('Address')).toBe('Addresses')
   })
+
+  it('leaves names without a Latin letter at the end unchanged', () => {
+    expect(pluralizeType('项目')).toBe('项目')
+    expect(pluralizeType('プロジェクト')).toBe('プロジェクト')
+    expect(pluralizeType('프로젝트')).toBe('프로젝트')
+  })
+
+  it('pluralizes Latin names, including accented and mixed-script names', () => {
+    expect(pluralizeType('Project')).toBe('Projects')
+    expect(pluralizeType('Événement')).toBe('Événements')
+    expect(pluralizeType('项目Project')).toBe('项目Projects')
+    expect(pluralizeType('Project项目')).toBe('Project项目')
+  })
 })
 
 describe('extractVaultTypes', () => {
