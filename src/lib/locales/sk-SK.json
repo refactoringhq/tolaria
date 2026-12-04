@@ -325,6 +325,8 @@
   "settings.releaseChannelDescription": "Stable sleduje propagované vydania; Alpha sleduje každý push do hlavnej vetvy.",
   "settings.releaseStable": "Stable",
   "settings.releaseAlpha": "Alpha",
+  "settings.alwaysShowScrollbars": "Vždy zobrazovať posuvníky",
+  "settings.alwaysShowScrollbarsDescription": "Zobrazte posuvník, ktorý môžete ťahať v každej oblasti s možnosťou posúvania, pre tablety s perom a myši bez kolieska.",
   "settings.automaticUpdateChecks": "Automaticky kontrolovať aktualizácie",
   "settings.automaticUpdateChecksDescription": "Vyhľadávať vydania Tolaria na pozadí a zobraziť výzvu na aktualizáciu, keď je k dispozícii.",
   "settings.workspaces.title": "Trezory",

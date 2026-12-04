@@ -27,6 +27,7 @@ import {
   type AllNotesFileVisibility,
 } from '../utils/allNotesFileVisibility'
 import { DEFAULT_NOTE_WIDTH_MODE, normalizeNoteWidthMode } from '../utils/noteWidth'
+import { isAlwaysShowScrollbarsEnabled } from '../lib/scrollbarVisibility'
 import { DEFAULT_DATE_DISPLAY_FORMAT, normalizeDateDisplayFormat, type DateDisplayFormat } from '../utils/dateDisplay'
 import type { VaultOption } from './status-bar/types'
 
@@ -49,6 +50,7 @@ export interface SettingsDraft {
   themeMode: ThemeMode
   uiLanguage: UiLanguagePreference
   dateDisplayFormat: DateDisplayFormat
+  alwaysShowScrollbars: boolean
   defaultNoteWidth: NoteWidthMode
   sidebarTypePluralizationEnabled: boolean
   initialH1AutoRename: boolean
@@ -132,11 +134,12 @@ function createAgentAndUpdateDraft(settings: Settings) {
   }
 }
 
-function createAppearanceDraft(settings: Settings): Pick<SettingsDraft, 'themeMode' | 'uiLanguage' | 'dateDisplayFormat' | 'defaultNoteWidth'> {
+function createAppearanceDraft(settings: Settings): Pick<SettingsDraft, 'themeMode' | 'uiLanguage' | 'dateDisplayFormat' | 'alwaysShowScrollbars' | 'defaultNoteWidth'> {
   return {
     themeMode: resolveSettingsDraftThemeMode(settings.theme_mode),
     uiLanguage: settings.ui_language ?? SYSTEM_UI_LANGUAGE,
     dateDisplayFormat: normalizeDateDisplayFormat(settings.date_display_format) ?? DEFAULT_DATE_DISPLAY_FORMAT,
+    alwaysShowScrollbars: isAlwaysShowScrollbarsEnabled(settings.always_show_scrollbars),
     defaultNoteWidth: normalizeNoteWidthMode(settings.note_width_mode) ?? DEFAULT_NOTE_WIDTH_MODE,
   }
 }
@@ -203,6 +206,7 @@ export function buildSettingsFromDraft(settings: Settings, draft: SettingsDraft)
     theme_mode: draft.themeMode,
     ui_language: serializeUiLanguagePreference(draft.uiLanguage),
     date_display_format: draft.dateDisplayFormat,
+    always_show_scrollbars: draft.alwaysShowScrollbars,
     note_width_mode: draft.defaultNoteWidth,
     sidebar_type_pluralization_enabled: draft.sidebarTypePluralizationEnabled,
     initial_h1_auto_rename_enabled: draft.initialH1AutoRename,
