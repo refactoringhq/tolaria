@@ -186,6 +186,15 @@ function eventTargetIsOutsideContainer(event: MouseEvent, container: HTMLElement
   return !target || !container.contains(target)
 }
 
+// Overlay scrollbars take no layout width, so the hit area falls back to the styled scrollbar width.
+const SCROLLBAR_HIT_WIDTH_PX = 12
+
+function eventIsOnVerticalScrollbar(event: MouseEvent, scrollArea: HTMLElement): boolean {
+  if (event.target !== scrollArea || scrollArea.scrollHeight <= scrollArea.clientHeight) return false
+  const scrollbarWidth = Math.max(scrollArea.offsetWidth - scrollArea.clientWidth, SCROLLBAR_HIT_WIDTH_PX)
+  return event.clientX >= scrollArea.getBoundingClientRect().right - scrollbarWidth
+}
+
 function installScrollAreaWhitespaceSelection(options: {
   beginWhitespaceSelection: (request: WhitespaceSelectionRequest) => void
   container: HTMLElement
@@ -196,6 +205,7 @@ function installScrollAreaWhitespaceSelection(options: {
   const selectionRoot: HTMLElement = scrollArea
 
   function handleScrollAreaMouseDown(event: MouseEvent) {
+    if (eventIsOnVerticalScrollbar(event, selectionRoot)) return
     if (eventTargetIsOutsideContainer(event, container)) {
       beginWhitespaceSelection({
         event: {

@@ -325,6 +325,8 @@
   "settings.releaseChannelDescription": "Stable śledzi promowane wydania; Alpha śledzi każde wypchnięcie do main.",
   "settings.releaseStable": "Stabilny",
   "settings.releaseAlpha": "Alpha",
+  "settings.alwaysShowScrollbars": "Zawsze pokazuj paski przewijania",
+  "settings.alwaysShowScrollbarsDescription": "Wyświetlaj pasek przewijania, który można przeciągać, w każdym obszarze z możliwością przewijania – z myślą o użytkownikach tabletów graficznych i myszy bez kółka przewijania.",
   "settings.automaticUpdateChecks": "Automatycznie sprawdzaj dostępność aktualizacji",
   "settings.automaticUpdateChecksDescription": "Wyszukuj wersje Tolarii w tle i wyświetlaj monit o aktualizację, gdy jest ona dostępna.",
   "settings.workspaces.title": "Magazyny",

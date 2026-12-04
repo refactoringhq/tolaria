@@ -325,6 +325,8 @@
   "settings.releaseChannelDescription": "Стабільны канал для правераных рэлізаў; Альфа – для самых апошніх змяненняў.",
   "settings.releaseStable": "Стабільны (Stable)",
   "settings.releaseAlpha": "Альфа (Alpha)",
+  "settings.alwaysShowScrollbars": "Заўсёды паказваць палосы пракруткі",
+  "settings.alwaysShowScrollbarsDescription": "Паказваць палоску пракруткі, якую можна перацягваць, у кожнай вобласці, якая пракручваецца, для планшэтаў з пёрам і мышэй без кола пракруткі.",
   "settings.automaticUpdateChecks": "Аўтаматычна правяраць наяўнасць абнаўленняў",
   "settings.automaticUpdateChecksDescription": "Шукаць выпускі Tolaria ў фонавым рэжыме і паказваць запыт на абнаўленне, калі яно даступнае.",
   "settings.workspaces.title": "Сховішчы",

@@ -325,6 +325,8 @@
   "settings.releaseChannelDescription": "Stable segue lançamentos promovidos; Alpha segue cada push para main.",
   "settings.releaseStable": "Stable",
   "settings.releaseAlpha": "Alpha",
+  "settings.alwaysShowScrollbars": "Mostrar sempre as barras de deslocamento",
+  "settings.alwaysShowScrollbarsDescription": "Mostrar uma barra de deslocamento que pode ser arrastada em todas as áreas com deslocamento, para tablets com caneta e ratos sem roda.",
   "settings.automaticUpdateChecks": "Verificar atualizações automaticamente",
   "settings.automaticUpdateChecksDescription": "Procurar lançamentos da Tolaria em segundo plano e mostrar um aviso de atualização quando estiver disponível.",
   "settings.workspaces.title": "Cofres",
