@@ -54,9 +54,6 @@ describe('scrollbar visibility preference', () => {
   it('keeps scrollbars hidden by default and reuses the note editor look when on', () => {
     expect(indexCss).toMatch(/\*::-webkit-scrollbar\s*\{\s*display:\s*none;/s)
     expect(indexCss).toMatch(
-      /html\[data-always-show-scrollbars\]\s+\*:not\(\[data-radix-scroll-area-viewport\]\)\s*\{[^}]*scrollbar-width:\s*thin;[^}]*scrollbar-color:\s*var\(--scrollbar-thumb\) var\(--scrollbar-track\);/s,
-    )
-    expect(indexCss).toMatch(
       /html\[data-always-show-scrollbars\]\s+\*:not\(\[data-radix-scroll-area-viewport\]\)::-webkit-scrollbar\s*\{[^}]*display:\s*block;[^}]*width:\s*var\(--scrollbar-size\);[^}]*height:\s*var\(--scrollbar-size\);/s,
     )
     expect(indexCss).toMatch(
@@ -64,6 +61,32 @@ describe('scrollbar visibility preference', () => {
     )
     expect(indexCss).toMatch(
       /html\[data-always-show-scrollbars\]\s+\[data-slot="scroll-area-scrollbar"\]\s*\{[^}]*display:\s*flex;/s,
+    )
+  })
+
+  it('draws always-on scrollbars itself instead of the native overlay scrollbars that fade out', () => {
+    // A standard scrollbar-width or scrollbar-color makes WebKit ignore ::-webkit-scrollbar and fall back
+    // to native overlay scrollbars, which WebKitGTK and macOS hide a few seconds after the last scroll.
+    const alwaysOnRule = indexCss.match(
+      /html\[data-always-show-scrollbars\]\s+\*:not\(\[data-radix-scroll-area-viewport\]\)\s*\{([^}]*)\}/s,
+    )
+    expect(alwaysOnRule?.[1]).toMatch(/scrollbar-width:\s*auto;/)
+    expect(alwaysOnRule?.[1]).toMatch(/scrollbar-color:\s*auto;/)
+  })
+
+  it('lifts the resting thumb one step on dark surfaces, where the editor thumb token matches the editor background', () => {
+    const darkThumbRule = indexCss.match(
+      /html\[data-always-show-scrollbars\]\.dark \*::-webkit-scrollbar-thumb,\s*html\[data-always-show-scrollbars\] :is\(\[data-theme="dark"\], \[data-theme="dark"\] \*\)::-webkit-scrollbar-thumb\s*\{([^}]*)\}/s,
+    )
+    expect(darkThumbRule?.[1]).toMatch(/background:\s*var\(--scrollbar-thumb-hover\);/)
+    expect(indexCss).toMatch(
+      /html\[data-always-show-scrollbars\]\.dark \*::-webkit-scrollbar-thumb:hover,\s*html\[data-always-show-scrollbars\] :is\(\[data-theme="dark"\], \[data-theme="dark"\] \*\)::-webkit-scrollbar-thumb:hover\s*\{[^}]*background:\s*var\(--scrollbar-thumb-active\);/s,
+    )
+  })
+
+  it('moves panel-edge resize handles off the scrollbar they would otherwise cover', () => {
+    expect(indexCss).toMatch(
+      /html\[data-always-show-scrollbars\]\s+\[data-panel-resize-handle="edge"\]\s*\{[^}]*transform:\s*translateX\(100%\);/s,
     )
   })
 
