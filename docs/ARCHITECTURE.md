@@ -276,6 +276,13 @@ hidden/collapsed settings, and renders note cards through the shared mobile row.
 It does not persist board state or mutate layout files; note changes and external
 sync continue through the existing workspace snapshot refresh. See ADR 0320.
 
+Desktop and mobile share their TypeScript collection key, filename, presentation,
+group-value, and saved-order rules in `src/shared/collectionPresentation.ts`.
+Desktop persistence remains in the Tauri layout commands; mobile reads those
+records from the workspace snapshot. Cross-language tests pin the URL-safe
+UTF-8 filename contract between the TypeScript reader and Rust writer. See
+ADR 0321.
+
 `MobilePanelSafeArea` owns each tablet pane's top inset, background and divider.
 There is no workspace footer: Settings lives at the sidebar bottom. The phone
 shell colors its top inset from the active panel. Panes and their dividers reach

@@ -1,5 +1,9 @@
 import { parseDocument } from "yaml";
 import {
+	encodeCollectionLayoutKey,
+	resolveCollectionLayoutKey,
+} from "../../../../src/shared/collectionPresentation";
+import {
 	type MobileKanbanPresentation,
 	mobileKanbanPresentation,
 } from "./mobileKanbanModel";
@@ -18,8 +22,8 @@ export type MobileKanbanSelection =
 	| { kind: "entity"; id: string };
 
 type LayoutFile = { relativePath: string; content: string };
-type LayoutFilePath = string & { readonly __layoutFilePath: unique symbol };
-type CollectionKey = string & { readonly __collectionKey: unique symbol };
+type LayoutFilePath = string & { readonly __layoutFilePath: true };
+type CollectionKey = string & { readonly __collectionKey: true };
 type LayoutRecord = { collection: CollectionKey; presentation: unknown };
 
 const layoutRecordsByVault = new Map<string, Map<string, unknown>>();
@@ -100,25 +104,7 @@ function isMobileCollectionLayoutFile(
 	collection: CollectionKey,
 ) {
 	const stem = path.slice("layouts/".length, -".yml".length);
-	return isLayoutFile(path) && stem === encodeCollectionKey(collection);
-}
-
-function encodeCollectionKey(collection: CollectionKey) {
-	const bytes = new TextEncoder().encode(collection);
-	const alphabet =
-		"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-	let encoded = "";
-	for (let index = 0; index < bytes.length; index += 3) {
-		const first = bytes[index];
-		const second = bytes[index + 1];
-		const third = bytes[index + 2];
-		encoded += alphabet[first >> 2];
-		encoded += alphabet[((first & 3) << 4) | ((second ?? 0) >> 4)];
-		if (second !== undefined)
-			encoded += alphabet[((second & 15) << 2) | ((third ?? 0) >> 6)];
-		if (third !== undefined) encoded += alphabet[third & 63];
-	}
-	return encoded;
+	return isLayoutFile(path) && stem === encodeCollectionLayoutKey(collection);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -126,16 +112,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function collectionKey(selection: MobileKanbanSelection): CollectionKey | null {
-	const keys: Record<string, CollectionKey> = {
-		"primary:all-notes": "builtin:all" as CollectionKey,
-		"primary:inbox": "builtin:inbox" as CollectionKey,
-		"primary:archive": "builtin:archived" as CollectionKey,
-		favorites: "builtin:favorites" as CollectionKey,
-	};
 	if (selection.kind === "folder")
-		return `folder:${selection.id}` as CollectionKey;
+		return resolveCollectionLayoutKey({
+			kind: "folder",
+			path: selection.id,
+		}) as CollectionKey;
 	if (selection.kind !== "item") return null;
 	if (selection.sectionId === "types")
-		return `type:${selection.typeName ?? selection.label ?? selection.id}` as CollectionKey;
-	return keys[`${selection.sectionId}:${selection.id}`] ?? null;
+		return resolveCollectionLayoutKey({
+			kind: "sectionGroup",
+			type: selection.typeName ?? selection.label ?? selection.id,
+		}) as CollectionKey;
+	const filters: Record<string, string> = {
+		"primary:all-notes": "all",
+		"primary:inbox": "inbox",
+		"primary:archive": "archived",
+		favorites: "favorites",
+	};
+	const filter =
+		filters[`${selection.sectionId}:${selection.id}`] ?? filters[selection.id];
+	return filter
+		? (resolveCollectionLayoutKey({ kind: "filter", filter }) as CollectionKey)
+		: null;
 }
