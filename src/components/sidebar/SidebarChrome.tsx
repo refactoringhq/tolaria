@@ -113,8 +113,8 @@ function sidebarSyncStatusLabel(props: SidebarSyncMenuProps, now: number): strin
   return translate(locale, 'status.conflict.count', { count: conflictCount, plural: conflictCount === 1 ? '' : 's' })
 }
 
-function SidebarSyncCount({ count }: { count: number }) {
-  if (count <= 0) return null
+function SidebarSyncCount({ count, syncing }: { count: number; syncing: boolean }) {
+  if (!syncing || count <= 0) return null
   return (
     <span className="pointer-events-none absolute -right-1 -top-1 min-w-4 rounded-full bg-primary px-1 text-[10px] leading-4 text-primary-foreground"
       data-testid="sidebar-sync-count">{count > 99 ? '99+' : count}</span>
@@ -138,7 +138,7 @@ function SidebarSyncMenu(props: SidebarSyncMenuProps) {
           aria-label={`${label}: ${statusLabel}`} title={statusLabel} data-testid="sidebar-sync">
           <ArrowsClockwise size={16} className={syncing ? 'motion-safe:animate-spin' : undefined} />
           <span className="truncate text-xs font-medium">{statusLabel}</span>
-          <SidebarSyncCount count={count} />
+          <SidebarSyncCount count={count} syncing={syncing} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" sideOffset={8} className="z-[12000] min-w-44" data-testid="sidebar-sync-menu">
