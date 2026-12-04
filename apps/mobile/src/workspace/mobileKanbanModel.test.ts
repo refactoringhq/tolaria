@@ -14,30 +14,25 @@ import {
 import { note } from "./mobileSavedViewsTestFixtures";
 
 describe("mobile Kanban model", () => {
-	it("keeps configured order and places unconfigured values alphabetically before No value", () => {
+	it("matches desktop configured order and hidden columns", () => {
 		const presentation = mobileKanbanPresentation({
 			type: "kanban",
 			groupBy: "status",
-			columnOrder: ["", "Doing"],
+			columnOrder: ["", "Active", "Done"],
+			hiddenColumns: ["Done"],
 		});
 		if (!presentation) throw new Error("Expected Kanban presentation");
 		const columns = mobileKanbanColumns(
 			[
-				note({ id: "todo", status: "Todo" }),
-				note({ id: "doing", status: "Doing" }),
+				note({ id: "active", status: "Active" }),
+				note({ id: "done", status: "Done" }),
 				note({ id: "missing", status: "" }),
-				note({ id: "blocked", status: "Blocked" }),
 			],
 			presentation,
 		);
 
-		expect(columns.map(({ value }) => value)).toEqual([
-			"Doing",
-			"Blocked",
-			"Todo",
-			"",
-		]);
-		expect(columns.at(-1)?.notes.map(({ id }) => id)).toEqual(["missing"]);
+		expect(columns.map(({ value }) => value)).toEqual(["", "Active"]);
+		expect(columns[0].notes.map(({ id }) => id)).toEqual(["missing"]);
 	});
 
 	it("groups array-valued properties using the desktop joined-value semantics", () => {
@@ -160,6 +155,27 @@ describe("mobile Kanban model", () => {
 		expect(layout.content).toBe(
 			"collection: builtin:all\npresentation: { type: kanban, groupBy: status }\n",
 		);
+	});
+
+	it("matches the desktop UTF-8 collection-layout filename for a custom type", () => {
+		const vaultPath = "file:///unicode";
+		rememberMobileCollectionLayouts(vaultPath, [
+			{
+				relativePath: "layouts/dHlwZTpDYWbDqQ.yml",
+				content:
+					"collection: 'type:Café'\npresentation: { type: kanban, groupBy: status }\n",
+			},
+		]);
+		const snapshot = { source: { vaultPath }, views: [] } as never;
+
+		expect(
+			mobileKanbanPresentationForSelection(snapshot, {
+				kind: "item",
+				id: "cafe",
+				sectionId: "types",
+				typeName: "Café",
+			}),
+		).toMatchObject({ type: "kanban", groupBy: "status" });
 	});
 
 	it("ignores layout-looking files unless their path encodes the recorded collection", () => {

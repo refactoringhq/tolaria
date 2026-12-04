@@ -145,6 +145,19 @@ mod tests {
     }
 
     #[test]
+    fn layout_filename_uses_url_safe_unpadded_utf8_collection_key() {
+        let vault = tempfile::TempDir::new().unwrap();
+        save_collection_layout(
+            vault.path(),
+            "type:Café",
+            serde_json::json!({"type": "kanban"}),
+        )
+        .unwrap();
+
+        assert!(vault.path().join("layouts/dHlwZTpDYWbDqQ.yml").is_file());
+    }
+
+    #[test]
     fn layout_config_is_not_rewritten_when_unchanged() {
         let vault = tempfile::TempDir::new().unwrap();
         let config = json!({"type": "kanban", "groupBy": "status"});
