@@ -156,14 +156,16 @@ let mockSettings: Settings = {
 }
 
 const MOCK_SETTINGS_KEYS = Object.keys(mockSettings) as (keyof Settings)[]
-const MOCK_SETTINGS_SAVE_FALLBACKS: Partial<Record<keyof Settings, Settings[keyof Settings]>> = {
-  auto_pull_interval_minutes: 5,
-  autogit_enabled: false,
-  autogit_use_ai_commit_messages: false,
-  autogit_idle_threshold_seconds: 90,
-  autogit_inactive_threshold_seconds: 30,
-  auto_advance_inbox_after_organize: false,
-}
+type MockSettingValue = Settings[keyof Settings]
+
+const MOCK_SETTINGS_SAVE_FALLBACKS = new Map<keyof Settings, MockSettingValue>([
+  ['auto_pull_interval_minutes', 5],
+  ['autogit_enabled', false],
+  ['autogit_use_ai_commit_messages', false],
+  ['autogit_idle_threshold_seconds', 90],
+  ['autogit_inactive_threshold_seconds', 30],
+  ['auto_advance_inbox_after_organize', false],
+])
 const MOCK_SETTINGS_PASSTHROUGH_KEYS = new Set<keyof Settings>([
   'telemetry_consent',
   'crash_reporting_enabled',
@@ -172,14 +174,16 @@ const MOCK_SETTINGS_PASSTHROUGH_KEYS = new Set<keyof Settings>([
   'release_channel',
 ])
 
-function savedMockSettingValue(settings: Settings, key: keyof Settings): Settings[keyof Settings] {
-  if (MOCK_SETTINGS_PASSTHROUGH_KEYS.has(key)) return settings[key]
-  return settings[key] ?? MOCK_SETTINGS_SAVE_FALLBACKS[key] ?? null
+function savedMockSettingValue(saved: Map<string, MockSettingValue>, key: keyof Settings): MockSettingValue {
+  const value = saved.get(key)
+  if (MOCK_SETTINGS_PASSTHROUGH_KEYS.has(key)) return value as MockSettingValue
+  return value ?? MOCK_SETTINGS_SAVE_FALLBACKS.get(key) ?? null
 }
 
 function normalizeSavedMockSettings(settings: Settings): Settings {
+  const saved = new Map<string, MockSettingValue>(Object.entries(settings))
   const savedValues = Object.fromEntries(
-    MOCK_SETTINGS_KEYS.map((key) => [key, savedMockSettingValue(settings, key)]),
+    MOCK_SETTINGS_KEYS.map((key) => [key, savedMockSettingValue(saved, key)]),
   )
   return { ...mockSettings, ...savedValues }
 }
