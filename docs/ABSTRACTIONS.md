@@ -47,7 +47,10 @@ columns without owning note or board persistence. The internal board in
 uses a two-column virtualized view on tablets. Cards reuse `MobileNoteListRow`;
 unsupported layouts and missing configuration retain the classic List path.
 Collection layout filenames must match the desktop URL-safe base64 key and the
-recorded collection key. See ADR 0320.
+recorded collection key. `src/shared/collectionPresentation.ts` owns collection
+key mapping, UTF-8 URL-safe filename encoding, presentation parsing, grouping,
+and saved ordering for both TypeScript clients. The Rust writer is checked
+against the same filename fixture. See ADRs 0320 and 0321.
 
 ## Mobile Filename Breadcrumb
 
