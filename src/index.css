@@ -1823,3 +1823,8 @@ body.mac-sidebar-vibrancy:has(:is(.app__sidebar, [data-desktop-sidebar-chrome], 
     pointer-events: auto;
   }
 }
+
+/* Linux/Windows window chrome puts a 6px resize edge on the right; keep scrollbars beside it, not under it. */
+html[data-always-show-scrollbars] body.custom-window-chrome .app {
+  padding-right: 6px;
+}

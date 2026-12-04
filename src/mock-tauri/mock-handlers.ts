@@ -178,9 +178,10 @@ function savedMockSettingValue(settings: Settings, key: keyof Settings): Setting
 }
 
 function normalizeSavedMockSettings(settings: Settings): Settings {
-  return Object.fromEntries(
+  const savedValues = Object.fromEntries(
     MOCK_SETTINGS_KEYS.map((key) => [key, savedMockSettingValue(settings, key)]),
-  ) as Settings
+  )
+  return { ...mockSettings, ...savedValues }
 }
 
 const DEFAULT_MOCK_VAULT_PATH = '/Users/mock/demo-vault-v2'

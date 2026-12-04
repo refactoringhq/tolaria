@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { applyScrollbarVisibility, isAlwaysShowScrollbarsEnabled } from './scrollbarVisibility'
 
 const indexCss = readFileSync('src/index.css', 'utf8')
@@ -25,6 +25,31 @@ describe('scrollbar visibility preference', () => {
     expect(document.documentElement).not.toHaveAttribute('data-always-show-scrollbars')
   })
 
+  it('rebuilds existing scroll containers when the setting changes so WebKit restyles their scrollbars', () => {
+    const scroller = document.createElement('div')
+    scroller.setAttribute('style', 'overflow-y: auto; height: 10px;')
+    const plain = document.createElement('div')
+    document.body.append(scroller, plain)
+    const scrollerStyle = vi.spyOn(scroller.style, 'setProperty')
+    const plainStyle = vi.spyOn(plain.style, 'setProperty')
+
+    applyScrollbarVisibility(document, true)
+    expect(scrollerStyle).toHaveBeenCalledWith('overflow', 'hidden', 'important')
+    expect(plainStyle).not.toHaveBeenCalled()
+    expect(scroller).toHaveAttribute('style', 'overflow-y: auto; height: 10px;')
+    expect(plain).not.toHaveAttribute('style')
+
+    scrollerStyle.mockClear()
+    applyScrollbarVisibility(document, true)
+    expect(scrollerStyle).not.toHaveBeenCalled()
+
+    applyScrollbarVisibility(document, false)
+    expect(scrollerStyle).toHaveBeenCalledWith('overflow', 'hidden', 'important')
+    expect(scroller).toHaveAttribute('style', 'overflow-y: auto; height: 10px;')
+    scroller.remove()
+    plain.remove()
+  })
+
   it('keeps scrollbars hidden by default and reuses the note editor look when on', () => {
     expect(indexCss).toMatch(/\*::-webkit-scrollbar\s*\{\s*display:\s*none;/s)
     expect(indexCss).toMatch(
@@ -32,6 +57,9 @@ describe('scrollbar visibility preference', () => {
     )
     expect(indexCss).toMatch(
       /html\[data-always-show-scrollbars\]\s+\*:not\(\[data-radix-scroll-area-viewport\]\)::-webkit-scrollbar\s*\{[^}]*display:\s*block;[^}]*width:\s*var\(--scrollbar-size\);[^}]*height:\s*var\(--scrollbar-size\);/s,
+    )
+    expect(indexCss).toMatch(
+      /html\[data-always-show-scrollbars\]\s+body\.custom-window-chrome\s+\.app\s*\{[^}]*padding-right:\s*6px;/s,
     )
     expect(indexCss).toMatch(
       /html\[data-always-show-scrollbars\]\s+\[data-slot="scroll-area-scrollbar"\]\s*\{[^}]*display:\s*flex;/s,
