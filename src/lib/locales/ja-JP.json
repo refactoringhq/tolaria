@@ -325,6 +325,8 @@
   "settings.releaseChannelDescription": "Stable は昇格済みリリースを追跡し、Alpha は main へのすべての push を追跡します。",
   "settings.releaseStable": "Stable",
   "settings.releaseAlpha": "Alpha",
+  "settings.alwaysShowScrollbars": "常にスクロールバーを表示する",
+  "settings.alwaysShowScrollbarsDescription": "ペンタブレットやホイールのないマウス向けに、スクロール可能なすべての領域にドラッグできるスクロールバーを表示します。",
   "settings.automaticUpdateChecks": "自動的に更新を確認する",
   "settings.automaticUpdateChecksDescription": "バックグラウンドでTolariaのリリースを確認し、利用可能な場合は更新プロンプトを表示します。",
   "settings.workspaces.title": "Vaults",

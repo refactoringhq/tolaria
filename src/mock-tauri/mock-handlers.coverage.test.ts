@@ -5,6 +5,42 @@ async function loadHandlers() {
   return import('./mock-handlers')
 }
 
+const EXPECTED_SAVED_MOCK_SETTINGS = {
+  auto_pull_interval_minutes: 5,
+  git_enabled: null,
+  git_path: null,
+  git_provider: null,
+  git_wsl_distro: null,
+  autogit_enabled: true,
+  autogit_use_ai_commit_messages: false,
+  autogit_idle_threshold_seconds: 90,
+  autogit_inactive_threshold_seconds: 30,
+  auto_advance_inbox_after_organize: true,
+  telemetry_consent: true,
+  crash_reporting_enabled: false,
+  analytics_enabled: true,
+  anonymous_id: 'anon-1',
+  release_channel: 'alpha',
+  automatic_update_checks_enabled: null,
+  theme_mode: null,
+  date_display_format: null,
+  always_show_scrollbars: null,
+  note_width_mode: null,
+  sidebar_type_pluralization_enabled: null,
+  initial_h1_auto_rename_enabled: null,
+  ai_features_enabled: null,
+  ui_language: 'zh-CN',
+  default_ai_agent: 'codex',
+  default_ai_target: null,
+  ai_model_providers: null,
+  ai_workspace_conversations: null,
+  hide_gitignored_files: null,
+  all_notes_show_pdfs: null,
+  all_notes_show_images: null,
+  all_notes_show_unsupported: null,
+  multi_workspace_enabled: null,
+}
+
 describe('mockHandlers coverage', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
@@ -137,7 +173,7 @@ describe('mockHandlers coverage', () => {
     expect(pulse[0]?.shortHash).toBe('a1b2c3d')
   })
 
-  it('applies setting defaults and keeps saved vault lists isolated from caller mutations', async () => {
+  it('applies setting defaults when settings are saved', async () => {
     const { mockHandlers } = await loadHandlers()
 
     mockHandlers.save_settings({
@@ -157,41 +193,11 @@ describe('mockHandlers coverage', () => {
       },
     })
 
-    expect(mockHandlers.get_settings()).toEqual({
-      auto_pull_interval_minutes: 5,
-      git_enabled: null,
-      git_path: null,
-      git_provider: null,
-      git_wsl_distro: null,
-      autogit_enabled: true,
-      autogit_use_ai_commit_messages: false,
-      autogit_idle_threshold_seconds: 90,
-      autogit_inactive_threshold_seconds: 30,
-      auto_advance_inbox_after_organize: true,
-      telemetry_consent: true,
-      crash_reporting_enabled: false,
-      analytics_enabled: true,
-      anonymous_id: 'anon-1',
-      release_channel: 'alpha',
-      automatic_update_checks_enabled: null,
-      theme_mode: null,
-      date_display_format: null,
-      note_width_mode: null,
-      sidebar_type_pluralization_enabled: null,
-      initial_h1_auto_rename_enabled: null,
-      ai_features_enabled: null,
-      ui_language: 'zh-CN',
-      default_ai_agent: 'codex',
-      default_ai_target: null,
-      ai_model_providers: null,
-      ai_workspace_conversations: null,
-      hide_gitignored_files: null,
-      all_notes_show_pdfs: null,
-      all_notes_show_images: null,
-      all_notes_show_unsupported: null,
-      multi_workspace_enabled: null,
-    })
+    expect(mockHandlers.get_settings()).toEqual(EXPECTED_SAVED_MOCK_SETTINGS)
+  })
 
+  it('keeps saved vault lists isolated from caller mutations', async () => {
+    const { mockHandlers } = await loadHandlers()
     const list = {
       vaults: [{ label: 'Work', path: '/work' }],
       active_vault: '/work',

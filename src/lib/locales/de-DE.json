@@ -325,6 +325,8 @@
   "settings.releaseChannelDescription": "Stable folgt freigegebenen Releases; Alpha folgt jedem Push auf main.",
   "settings.releaseStable": "Stable",
   "settings.releaseAlpha": "Alpha",
+  "settings.alwaysShowScrollbars": "Scrollleisten immer anzeigen",
+  "settings.alwaysShowScrollbarsDescription": "Zeigen Sie in jedem scrollbaren Bereich eine Bildlaufleiste an, die Sie ziehen können – nützlich für Stifttablets und Mäuse ohne Mausrad.",
   "settings.automaticUpdateChecks": "Automatisch nach Updates suchen",
   "settings.automaticUpdateChecksDescription": "Im Hintergrund nach Tolaria-Releases suchen und eine Aktualisierungsaufforderung anzeigen, wenn eine verfügbar ist.",
   "settings.workspaces.title": "Vaults",

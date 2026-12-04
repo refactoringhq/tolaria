@@ -325,6 +325,8 @@
   "settings.releaseChannelDescription": "Stabil mengikuti rilis yang dipromosikan; Alpha mengikuti setiap dorongan ke main.",
   "settings.releaseStable": "Stabil",
   "settings.releaseAlpha": "Alpha",
+  "settings.alwaysShowScrollbars": "Selalu tampilkan bilah gulir",
+  "settings.alwaysShowScrollbarsDescription": "Tampilkan bilah gulir yang dapat Anda geser di setiap area yang dapat digulir, untuk tablet pena dan mouse tanpa roda.",
   "settings.automaticUpdateChecks": "Periksa pembaruan secara otomatis",
   "settings.automaticUpdateChecksDescription": "Cari rilis Tolaria di latar belakang dan tampilkan perintah pembaruan saat tersedia.",
   "settings.workspaces.title": "Brankas",

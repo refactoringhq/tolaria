@@ -325,6 +325,8 @@
   "settings.releaseChannelDescription": "Stable отслеживает продвигаемые релизы; Alpha отслеживает каждый push в main.",
   "settings.releaseStable": "Stable",
   "settings.releaseAlpha": "Alpha",
+  "settings.alwaysShowScrollbars": "Всегда показывать полосы прокрутки",
+  "settings.alwaysShowScrollbarsDescription": "Отображать полосу прокрутки, которую можно перетаскивать, во всех областях с возможностью прокрутки — для планшетов с пером и мышей без колесика.",
   "settings.automaticUpdateChecks": "Автоматически проверять наличие обновлений",
   "settings.automaticUpdateChecksDescription": "Искать выпуски Tolaria в фоновом режиме и показывать подсказку об обновлении, когда оно доступно.",
   "settings.workspaces.title": "Хранилища",
