@@ -4,6 +4,7 @@ import type { DeletedNoteEntry } from '../components/note-list/noteListUtils'
 import { extractDeletedContentFromDiff } from '../components/note-list/noteListUtils'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import type { GitCommit, ModifiedFile, SidebarSelection, VaultEntry } from '../types'
+import { findByVaultRelativePath, joinVaultPath } from '../utils/notePathIdentity'
 import { filenameStemToTitle } from '../utils/noteTitle'
 import { vaultPathForEntry } from '../utils/workspaces'
 import { COMMIT_DIFF_TARGET_REQUEST_EVENT, type CommitDiffRequest, type CommitDiffTarget } from './useDiffMode'
@@ -193,8 +194,8 @@ function usePulseNoteOpen({
 }) {
   return useCallback(
     (relativePath: string, commitHash?: string) => {
-      const fullPath = `${historyRepositoryPath}/${relativePath}`
-      const entry = entriesByPath.get(fullPath) ?? entriesByPath.get(relativePath)
+      const fullPath = joinVaultPath(historyRepositoryPath, relativePath)
+      const entry = entriesByPath.get(fullPath) ?? entriesByPath.get(relativePath) ?? findByVaultRelativePath(entriesByPath.values(), historyRepositoryPath, relativePath)
 
       if (commitHash) {
         const targetPath = entry?.path ?? fullPath
