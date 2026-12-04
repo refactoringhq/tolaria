@@ -782,6 +782,11 @@ files:
     noteList.changes.discard: d94b42030b9785fd754d5c1754961269
     noteList.changes.cancel: ea4788705e6873b424c65e91c2846b19
     editor.empty.selectNote: a71ec7c80aefe49c59f6aba033bf453e
+    editor.table.alignColumnLeft: ded0ea9d2cbb6e177900015adeb15cdf
+    editor.table.alignColumnCenter: d5f99d7d9fdc1af3e236ae1833287bc6
+    editor.table.alignColumnRight: acdc5a7bb60bf1fbc33eee11117fee61
+    editor.table.moveColumnLeft: b0c87b8b1bd315690669f576cb0a354b
+    editor.table.moveColumnRight: 0e7fcd8070a731b2b7c0dbf033a5ebc6
     editor.empty.shortcuts: 1133fdf3ecef6a09dd9e2a185e1bd4ec
     editor.empty.tapNote: 57bf79c985d8fc57f9032430b81042e2
     editor.raw.label: 7a9754c15264b0604aa31dfea32321ea

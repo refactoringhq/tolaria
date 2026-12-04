@@ -1,6 +1,6 @@
 ---
 type: ADR
-id: "0323"
+id: "0324"
 title: "Editor font and font size are installation-local Settings choices"
 status: active
 date: 2026-12-04

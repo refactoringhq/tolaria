@@ -27,15 +27,15 @@ import {
 } from "./markdownSourceLines";
 import { patchMarkdownSourceWithMap } from "./markdownSourcePatch";
 import { preProcessSingleTildeStrikethrough } from "./markdownStrikethrough";
+import {
+	injectMarkdownTables,
+	preProcessMarkdownTables,
+} from "./markdownTableAlignment";
 import { injectMathInBlocks, preProcessMathMarkdown } from "./mathMarkdown";
 import {
 	readRichEditorSource,
 	rememberRichEditorSource,
 } from "./richEditorSourceState";
-import {
-	injectTableCellBreaks,
-	preProcessTableCellBreaks,
-} from "./tableCellBreakMarkdown";
 import {
 	normalizeBareImageUrls,
 	portableImageUrls,
@@ -127,7 +127,7 @@ export function preProcessRichEditorMarkdown(
 	notePath?: NotePath,
 ): PreprocessedMarkdown {
 	const withLiteralBackslashes = preserveLiteralBackslashes(
-		preProcessTableCellBreaks(markdown),
+		preProcessMarkdownTables(markdown),
 	);
 	const withDurableBlocks = preProcessDurableEditorMarkdown({
 		markdown: withLiteralBackslashes,
@@ -150,9 +150,7 @@ export function preProcessRichEditorMarkdown(
 export function injectRichEditorMarkdownBlocks(
 	blocks: EditorBlocksSnapshot,
 ): EditorBlocksSnapshot {
-	const withLinkedCode = injectLinkedCodeInBlocks(
-		injectTableCellBreaks(blocks),
-	);
+	const withLinkedCode = injectLinkedCodeInBlocks(injectMarkdownTables(blocks));
 	const withWikilinks = injectWikilinks(withLinkedCode);
 	const withMath = injectMathInBlocks(withWikilinks);
 	const withHighlights = injectMarkdownHighlightsInBlocks(withMath);
