@@ -1,0 +1,177 @@
+// Pure logic for the Linux render latency gate (TOL-512): sample statistics, budget and
+// regression evaluation, baseline selection and the printed report. The process control
+// lives in linux-render-perf-app.mjs so this file stays deterministic and unit-tested.
+import { aggregateSamples } from './editor-performance-statistics.mjs'
+
+export const CPU_PAINT_ENV = Object.freeze({
+  WEBKIT_DISABLE_COMPOSITING_MODE: '1',
+  WEBKIT_DISABLE_DMABUF_RENDERER: '1',
+})
+
+export const ACCELERATED_ENV = Object.freeze({
+  WEBKIT_DISABLE_COMPOSITING_MODE: '0',
+  WEBKIT_DISABLE_DMABUF_RENDERER: '0',
+})
+
+const roundMs = value => Math.round(value * 10) / 10
+
+export function summarizeSamples(samples) {
+  const { median, p90 } = aggregateSamples(samples)
+  return {
+    count: samples.length,
+    median: median === null ? null : roundMs(median),
+    p90: p90 === null ? null : roundMs(p90),
+  }
+}
+
+// Frame intervals while the view is scrolling: an interval counts when a scroll event fired in
+// the frame it starts, so idle frames between wheel bursts do not dilute the result.
+export function scrollFrameIntervals({ frames, scrolls }) {
+  return frames.slice(1).flatMap((time, index) => {
+    const previous = frames.at(index)
+    const active = scrolls.some(scroll => scroll >= previous && scroll < time)
+    return active ? [time - previous] : []
+  })
+}
+
+function regressionFailure({ current, previous, regression }) {
+  if (typeof previous !== 'number') return null
+  const limit = Math.max(previous * regression.ratio, previous + regression.minDeltaMs)
+  if (current <= limit) return null
+  return { limit: roundMs(limit), previous, reason: 'regressed-vs-main' }
+}
+
+function budgetFailures(summary, budget) {
+  const checks = [
+    ['median', budget.maxMedianMs],
+    ['p90', budget.maxP90Ms],
+  ]
+  return checks
+    .filter(([stat, max]) => typeof max === 'number' && summary[stat] > max)
+    .map(([stat, max]) => ({ limit: max, reason: `${stat}-over-budget`, stat }))
+}
+
+function missingResult(scenarioName, metricName, reason) {
+  return { blocking: true, metricName, reason, scenarioName }
+}
+
+function evaluateMetric({ scenarioName, metricName, summary, budget, baselineSummary, regression }) {
+  if (!budget) return [missingResult(scenarioName, metricName, 'missing-budget')]
+  if (typeof summary?.median !== 'number' || summary.count < budget.minSamples) {
+    return [missingResult(scenarioName, metricName, 'missing-measurement')]
+  }
+  const absolute = budgetFailures(summary, budget).map(failure => ({
+    ...failure,
+    blocking: budget.absoluteGate === 'enforced',
+    metricName,
+    scenarioName,
+    value: summary[failure.stat],
+  }))
+  const regressed = regressionFailure({ current: summary.median, previous: baselineSummary?.median, regression })
+  const relative = regressed ? [{ ...regressed, blocking: true, metricName, scenarioName, value: summary.median }] : []
+  return [...absolute, ...relative]
+}
+
+function scenarioMetrics(budgets, scenarioName) {
+  return Object.entries(budgets.scenarios[scenarioName]?.metrics ?? {})
+}
+
+export function evaluateReport({ report, budgets, baseline }) {
+  return Object.keys(budgets.scenarios)
+    .filter(scenarioName => report.requestedScenarios.includes(scenarioName))
+    .flatMap(scenarioName => scenarioMetrics(budgets, scenarioName).flatMap(([metricName, budget]) => evaluateMetric({
+      baselineSummary: baseline?.scenarios?.[scenarioName]?.metrics?.[metricName],
+      budget,
+      metricName,
+      regression: budgets.regression,
+      scenarioName,
+      summary: report.scenarios[scenarioName]?.metrics?.[metricName],
+    })))
+}
+
+export function blockingFindings(findings) {
+  return findings.filter(finding => finding.blocking)
+}
+
+// A shared or busy host adds noise but never makes the app faster, so a re-measured
+// scenario keeps its fastest attempt; a real regression is slow in every attempt.
+export function fastestAttempt(previous, next) {
+  const merged = { ...previous }
+  for (const [scenarioName, scenario] of Object.entries(next)) {
+    const kept = previous[scenarioName]
+    const nextMedians = Object.values(scenario.metrics).map(metric => metric.median ?? Infinity)
+    const keptMedians = Object.values(kept?.metrics ?? {}).map(metric => metric.median ?? Infinity)
+    const nextIsFaster = !kept || nextMedians.every((median, index) => median <= (keptMedians.at(index) ?? Infinity))
+    if (nextIsFaster) merged[scenarioName] = { ...scenario, attempts: (kept?.attempts ?? 1) + 1 }
+    else merged[scenarioName] = { ...kept, attempts: (kept.attempts ?? 1) + 1 }
+  }
+  return merged
+}
+
+export function scenariosToRemeasure(findings) {
+  return [...new Set(blockingFindings(findings).map(finding => finding.scenarioName))]
+}
+
+// Candidates are builds recorded by earlier passing runs. The baseline is the newest one
+// already on main (an ancestor of the baseline ref), never HEAD itself.
+export function selectBaseline({ candidates, headSha, isOnMain }) {
+  return candidates
+    .filter(candidate => candidate.sha !== headSha && isOnMain(candidate.sha))
+    .sort((left, right) => right.depth - left.depth)
+    .at(0) ?? null
+}
+
+export function staleCandidates(candidates, keep) {
+  return [...candidates].sort((left, right) => right.depth - left.depth).slice(keep)
+}
+
+const formatMs = value => (typeof value === 'number' ? `${value} ms` : 'missing')
+
+function findingLine(finding) {
+  const mode = finding.blocking ? 'FAIL' : 'report-only'
+  if (finding.reason === 'regressed-vs-main') {
+    return `${mode}: ${finding.scenarioName} ${finding.metricName} median ${formatMs(finding.value)} rose versus main ${formatMs(finding.previous)} (limit ${formatMs(finding.limit)})`
+  }
+  if (finding.reason.endsWith('over-budget')) {
+    return `${mode}: ${finding.scenarioName} ${finding.metricName} ${finding.stat} ${formatMs(finding.value)} is over the ${formatMs(finding.limit)} budget`
+  }
+  return `${mode}: ${finding.scenarioName} ${finding.metricName} ${finding.reason}`
+}
+
+function metricRow({ scenarioName, scenario, metricName, metric, baseline }) {
+  const previous = baseline?.scenarios?.[scenarioName]?.metrics?.[metricName]?.median
+  const env = Object.entries(scenario.env).map(([key, value]) => `${key}=${value}`).join(' ')
+  return `| ${scenarioName} | ${scenario.window} @${scenario.scale}x | ${metricName} | ${formatMs(metric.median)} | ${formatMs(metric.p90)} | ${metric.count} | ${formatMs(previous)} | ${env} |`
+}
+
+function scenarioRows(report, baseline) {
+  return Object.entries(report.scenarios).flatMap(([scenarioName, scenario]) => (
+    Object.entries(scenario.metrics).map(([metricName, metric]) => metricRow({ baseline, metric, metricName, scenario, scenarioName }))
+  ))
+}
+
+function hostLines(report, baseline) {
+  const { host } = report
+  return [
+    `- Commit: ${report.sha}`,
+    `- Host: ${host.cpuModel}, ${host.logicalCpus} logical CPUs, WebKitGTK ${host.webkitVersion}, kernel ${host.kernel}`,
+    `- Display: ${host.display}; GPU: ${host.gpu}; Wayland: ${host.wayland}`,
+    `- Load average at start: ${host.loadAverage}`,
+    `- Main baseline: ${baseline ? `build of ${baseline.sha}, measured in this run on this host` : 'no main build recorded on this host yet'}`,
+  ]
+}
+
+export function renderMarkdown({ report, baseline, findings }) {
+  const lines = [
+    '# Linux render latency gate',
+    '',
+    ...hostLines(report, baseline),
+    '',
+    '| Scenario | Window | Metric | Median | p90 | Samples | Main median | Environment |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    ...scenarioRows(report, baseline),
+    '',
+    ...(findings.length ? findings.map(findingLine) : ['All budgets and main comparisons passed.']),
+  ]
+  return `${lines.join('\n')}\n`
+}
