@@ -1,4 +1,5 @@
 import type { RefObject, ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { ClipboardText, FolderOpen, FolderPlus, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { translate, type AppLocale } from '../../lib/i18n'
@@ -94,7 +95,7 @@ export function FolderContextMenu(props: FolderContextMenuProps) {
   if (!menu) return null
   const canRenameDeleteFolder = menu.canRenameDelete && menu.path.length > 0
 
-  return (
+  return createPortal(
     <div
       ref={menuRef}
       className={folderContextMenuSurfaceClass}
@@ -124,6 +125,7 @@ export function FolderContextMenu(props: FolderContextMenuProps) {
       {canRenameDeleteFolder && (
         <FolderMutationActions menu={menu} onRename={onRename} onDelete={onDelete} locale={locale} />
       )}
-    </div>
+    </div>,
+    document.body,
   )
 }
