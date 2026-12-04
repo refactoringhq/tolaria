@@ -1,4 +1,4 @@
-import { render as rtlRender, act } from '@testing-library/react'
+import { act, render as rtlRender } from '@testing-library/react'
 import type { ComponentProps, PropsWithChildren, ReactElement } from 'react'
 import { expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -144,6 +144,11 @@ vi.mock('@blocknote/react', () => ({
   EditLinkButton: () => null,
   DeleteLinkButton: () => null,
   SideMenuController: () => null,
+  TableHandlesController: () => null,
+  TableHandle: () => null,
+  TableHandleMenu: () => null,
+  AddButton: () => null,
+  DeleteButton: () => null,
   SuggestionMenuController: (props: SuggestionControllerProps) => {
     capturedSuggestionState.getItemsByTrigger[props.triggerCharacter] = props.getItems
     if (props.triggerCharacter === '[[') capturedSuggestionState.getItems = props.getItems
