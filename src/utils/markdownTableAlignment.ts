@@ -66,6 +66,15 @@ function alignmentToken(separatorLine: MarkdownLine): AlignmentToken | null {
 	return `${ALIGNMENT_TOKEN_START}${codes.join("")}${ALIGNMENT_TOKEN_END}`;
 }
 
+const BLOCK_MARKER_RE = /^\s*(?:#{1,6}\s|[-*+]\s|\d{1,9}[.)]\s|>)/u;
+
+/** A pipe-less header that opens with a heading, list or quote marker is not a table row. */
+function canCarryHeaderToken(headerLine: MarkdownLine): boolean {
+	return (
+		headerLine.trimStart().startsWith("|") || !BLOCK_MARKER_RE.test(headerLine)
+	);
+}
+
 function withHeaderToken(
 	headerLine: MarkdownLine,
 	token: AlignmentToken,
@@ -84,7 +93,7 @@ function processAlignmentLine(
 	state.fence = nextFence;
 	const separator = state.lines.at(index + 2) ?? "";
 	if (fenced || !isTableStart({ line, nextLine: separator })) return line;
-	const token = alignmentToken(separator);
+	const token = canCarryHeaderToken(line) ? alignmentToken(separator) : null;
 	return token ? withHeaderToken(line, token) : line;
 }
 

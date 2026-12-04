@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { FC, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -195,4 +196,24 @@ describe("TolariaTableHandleMenu", () => {
 			screen.queryByRole("menuitemradio", { name: "Align right" }),
 		).not.toBeInTheDocument();
 	});
+});
+
+describe("table column menu labels", () => {
+	const localesDir = "src/lib/locales";
+	it.each(readdirSync(localesDir).filter((file) => file.endsWith(".json")))(
+		"gives every column action its own label in %s",
+		(file) => {
+			const catalog = JSON.parse(
+				readFileSync(`${localesDir}/${file}`, "utf8"),
+			) as Record<string, string>;
+			const labels = [
+				"alignColumnLeft",
+				"alignColumnCenter",
+				"alignColumnRight",
+				"moveColumnLeft",
+				"moveColumnRight",
+			].map((key) => catalog[`editor.table.${key}`]);
+			expect(new Set(labels).size).toBe(labels.length);
+		},
+	);
 });

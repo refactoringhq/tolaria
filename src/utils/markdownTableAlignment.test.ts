@@ -90,6 +90,18 @@ describe("Markdown table column alignment", () => {
 		expect(blocksToMarkdownDirect(blocks).markdown).toBe(forged);
 	});
 
+	it("leaves heading and list lines above an aligned separator alone", () => {
+		for (const line of ["# a | b", "- a | b", "1. a | b", "> a | b"]) {
+			const markdown = `${line}\n--- | ---:`;
+			expect(preProcessTableAlignments(markdown)).toBe(markdown);
+		}
+	});
+
+	it("keeps markers for tables written without outer pipes", async () => {
+		const blocks = await parseWithBlockNote("A | B\n--- | ---:\n1 | 2");
+		expect(columnAlignments(blocks, 1)).toEqual(["left", "right"]);
+	});
+
 	it("ignores table-like lines inside code fences", () => {
 		const fenced = "```\n| A | B |\n| ---: | --- |\n```";
 		expect(preProcessTableAlignments(fenced)).toBe(fenced);
@@ -118,6 +130,15 @@ describe("Markdown table column alignment", () => {
 		);
 		expect(restoreLossyTableAlignments(`${lossy}\n\n${lossy}`, blocks)).toBe(
 			`${lossy}\n\n${lossy}`,
+		);
+	});
+
+	it("keeps the indentation of nested tables in lossy output", async () => {
+		const [table] = await parseWithBlockNote(alignedTable);
+		const blocks = [{ type: "bulletListItem", content: [], children: [table] }];
+		const lossy = "* Item\n\n  | A | B | C |\n  | - | - | - |\n  | 1 | 2 | 3 |";
+		expect(restoreLossyTableAlignments(lossy, blocks)).toBe(
+			"* Item\n\n  | A | B | C |\n  | --- | ---: | :---: |\n  | 1 | 2 | 3 |",
 		);
 	});
 

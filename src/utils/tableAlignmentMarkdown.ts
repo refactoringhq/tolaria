@@ -76,7 +76,8 @@ function alignedSeparatorLine(
 	const cells = splitTableRow(line).map((_, index) =>
 		separatorCellForAlignment(alignments.at(index)),
 	);
-	return `| ${cells.join(" | ")} |`;
+	const indent = /^\s*/u.exec(line)?.[0] ?? "";
+	return `${indent}| ${cells.join(" | ")} |`;
 }
 
 function hasNonDefaultAlignment(tables: unknown[][]): boolean {
