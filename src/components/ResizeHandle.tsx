@@ -89,22 +89,43 @@ function ResizeHint({ text }: { text: string }) {
 
 const KEYBOARD_DELTA: Record<string, number> = { ArrowLeft: -8, ArrowRight: 8 }
 
+interface HandlePlacement {
+  className: string
+  marker: 'overlay' | 'edge'
+  tooltipSide: 'left' | 'right'
+}
+
+const OVERLAY_PLACEMENT: HandlePlacement = {
+  className: 'absolute inset-y-0 left-0 h-auto min-h-0 w-2 rounded-none',
+  marker: 'overlay',
+  tooltipSide: 'left',
+}
+
+// An edge handle overlaps the panel before it; Always show scrollbars shifts it off that panel's scrollbar.
+const EDGE_PLACEMENT: HandlePlacement = {
+  className: 'relative -ml-1 w-1 shrink-0 self-stretch',
+  marker: 'edge',
+  tooltipSide: 'right',
+}
+
+function handlePlacement(overlay: boolean | undefined): HandlePlacement {
+  return overlay ? OVERLAY_PLACEMENT : EDGE_PLACEMENT
+}
+
 export function ResizeHandle({ onResize, collapse, overlay, testId }: ResizeHandleProps) {
   const locale = useAppLocale()
   const { onMouseDown, resized } = useResizeGesture(onResize)
   const dragHint = translate(locale, 'layout.dragToResize')
   const collapseLabel = collapse && withPlatformPropertiesShortcut(translate(locale, collapse.label))
-  const className = cn(
-    'z-30 cursor-col-resize bg-transparent p-0',
-    overlay ? 'absolute inset-y-0 left-0 h-auto min-h-0 w-2 rounded-none' : 'relative -ml-1 w-1 shrink-0 self-stretch',
-  )
+  const placement = handlePlacement(overlay)
   return (
     <TooltipProvider delayDuration={400}>
       <Tooltip>
         <TooltipTrigger
           type="button"
-          className={className}
+          className={cn('z-30 cursor-col-resize bg-transparent p-0', placement.className)}
           data-testid={testId}
+          data-panel-resize-handle={placement.marker}
           aria-label={collapseLabel ?? dragHint.replace(/<\/?strong>/g, '')}
           onMouseDown={onMouseDown}
           onClick={(event) => {
@@ -118,7 +139,7 @@ export function ResizeHandle({ onResize, collapse, overlay, testId }: ResizeHand
           }}
         />
         <TooltipContent
-          side={overlay ? 'left' : 'right'}
+          side={placement.tooltipSide}
           sideOffset={8}
           data-panel-resize-tooltip=""
           className="border border-border bg-popover px-2.5 py-2 text-popover-foreground shadow-sm"

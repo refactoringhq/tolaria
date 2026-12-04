@@ -39,6 +39,7 @@ fn test_settings_json_roundtrip() {
         theme_mode: Some("dark".to_string()),
         ui_language: Some("zh-Hans".to_string()),
         date_display_format: Some("iso".to_string()),
+        always_show_scrollbars: Some(true),
         note_width_mode: Some("wide".to_string()),
         sidebar_type_pluralization_enabled: Some(false),
         initial_h1_auto_rename_enabled: Some(false),
@@ -56,6 +57,21 @@ fn test_settings_json_roundtrip() {
     let json = serde_json::to_string(&settings).unwrap();
     let parsed: Settings = serde_json::from_str(&json).unwrap();
     assert_eq!(parsed, settings);
+}
+
+#[test]
+fn test_always_show_scrollbars_survives_restart() {
+    let loaded = save_and_reload(Settings {
+        always_show_scrollbars: Some(true),
+        ..Default::default()
+    });
+    assert_eq!(loaded.always_show_scrollbars, Some(true));
+
+    let turned_off = save_and_reload(Settings {
+        always_show_scrollbars: Some(false),
+        ..Default::default()
+    });
+    assert_eq!(turned_off.always_show_scrollbars, Some(false));
 }
 
 #[test]

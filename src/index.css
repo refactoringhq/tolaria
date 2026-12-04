@@ -451,6 +451,64 @@
   display: none;
 }
 
+/* Settings > Always show scrollbars: every scroll area gets the note editor scrollbar (TOL-480).
+   scrollbar-width/color stay auto so WebKit draws the ::-webkit-scrollbar below, which never fades
+   out, instead of the native overlay scrollbar that hides a few seconds after the last scroll. */
+html[data-always-show-scrollbars] *:not([data-radix-scroll-area-viewport]) {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+html[data-always-show-scrollbars] *:not([data-radix-scroll-area-viewport])::-webkit-scrollbar {
+  display: block;
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+html[data-always-show-scrollbars] *::-webkit-scrollbar-track,
+html[data-always-show-scrollbars] *::-webkit-scrollbar-corner {
+  background: var(--scrollbar-track);
+}
+
+html[data-always-show-scrollbars] *::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--scrollbar-thumb);
+  background-clip: padding-box;
+}
+
+html[data-always-show-scrollbars] *::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  background-clip: padding-box;
+}
+
+html[data-always-show-scrollbars] *::-webkit-scrollbar-thumb:active {
+  background: var(--scrollbar-thumb-active);
+  background-clip: padding-box;
+}
+
+/* Dark surfaces: the resting thumb token equals the dark editor background, so the thumb starts one step lighter. */
+html[data-always-show-scrollbars].dark *::-webkit-scrollbar-thumb,
+html[data-always-show-scrollbars] :is([data-theme="dark"], [data-theme="dark"] *)::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb-hover);
+  background-clip: padding-box;
+}
+
+html[data-always-show-scrollbars].dark *::-webkit-scrollbar-thumb:hover,
+html[data-always-show-scrollbars] :is([data-theme="dark"], [data-theme="dark"] *)::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-active);
+  background-clip: padding-box;
+}
+
+/* A panel-edge resize handle overlaps the right edge of the panel before it; shift it past that panel's scrollbar. */
+html[data-always-show-scrollbars] [data-panel-resize-handle="edge"] {
+  transform: translateX(100%);
+}
+
+html[data-always-show-scrollbars] [data-slot="scroll-area-scrollbar"] {
+  display: flex;
+}
+
 /* --- Base layer --- */
 @layer base {
   * {
@@ -1784,4 +1842,9 @@ body.mac-sidebar-vibrancy:has(:is(.app__sidebar, [data-desktop-sidebar-chrome], 
     opacity: 1;
     pointer-events: auto;
   }
+}
+
+/* Linux/Windows window chrome puts a 6px resize edge on the right; keep scrollbars beside it, not under it. */
+html[data-always-show-scrollbars] body.custom-window-chrome .app {
+  padding-right: 6px;
 }

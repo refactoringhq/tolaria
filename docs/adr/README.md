@@ -311,5 +311,7 @@ proposed → active → superseded
 | [0319](0319-obsidian-bases-as-the-saved-view-format.md) | Obsidian Bases files become the saved View format | active |
 | [0320](0320-mobile-kanban-read-projection.md) | Mobile Kanban is a read-only projection of shared collection layouts | accepted |
 | [0321](0321-shared-kanban-layout-rules.md) | Share Kanban layout rules across desktop and mobile | accepted |
-| [0322](0322-macos-shortcut-overrides.md) | Commands can have their own macOS shortcut | active |
-| [0323](0323-macos-deletes-notes-to-trash.md) | macOS moves deleted notes to the system Trash (narrows [0045](0045-permanent-delete-no-trash.md) to other platforms) | active |
+| [0322](0322-always-show-scrollbars-setting.md) | Always show scrollbars is an installation-local Settings switch | active |
+| [0323](0323-desktop-table-column-alignment-and-moves.md) | Desktop table column alignment lives in Markdown separator markers | active |
+| [0324](0324-macos-shortcut-overrides.md) | Commands can have their own macOS shortcut | active |
+| [0325](0325-macos-deletes-notes-to-trash.md) | macOS moves deleted notes to the system Trash (narrows [0045](0045-permanent-delete-no-trash.md) to other platforms) | active |
