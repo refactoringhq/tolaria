@@ -35,7 +35,9 @@ note opens. A machine-readable report is written to
 
 CircleCI runs `pnpm perf:ci` in the dedicated `performance-regression` job. Keeping this
 separate from the curated Playwright smoke lane prevents a noisy performance rerun from
-blocking functional smoke sharding or consuming its five-minute budget.
+blocking functional smoke sharding or consuming its five-minute budget. That job is opt-in
+(`run_performance_gate`, default false) because its budgets come from Apple Silicon; the
+required desktop typing and scrolling check is the Linux render latency gate below.
 
 ## Budgets and baseline changes
 
@@ -65,6 +67,63 @@ to investigate variance and tighten the scenario before raising or adding a budg
 5. Run at least one warmup and five measured samples, then intentionally add the initial
    threshold with `pnpm perf:update`.
 6. Verify the normal `pnpm perf` command passes without changing the threshold file.
+
+## Linux render latency gate (TOL-512)
+
+The Chromium checks above cannot see WebKitGTK paint cost, which grows with the window area
+when the Linux start safeguards from ADR 0141 make WebKitGTK paint on the CPU. Three user
+reports of typing and scroll lag (TOL-499, TOL-511, and a Kubuntu report in Discord) passed
+every required check for that reason. `scripts/linux-render-perf.mjs` closes the gap
+(ADR 0325):
+
+- It builds the real Linux desktop app (`pnpm tauri build --debug --no-bundle`: production
+  renderer, debug Rust) and starts it under Xvfb through `tauri-driver` with
+  `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `WEBKIT_DISABLE_COMPOSITING_MODE=1`, the production
+  AppImage values, on a throwaway copy of `demo-vault-v2` plus a short typing note, a
+  120-section note and 1,200 list notes.
+- Typing: real X11 key presses (xdotool) into the short note in the rich editor. Each sample
+  is the time from the `keydown` event to the second animation frame after it, one key at a
+  time, so every keystroke is painted before the next one (the GitHub #1375 method). 8 warmup
+  keys are discarded and 49 are measured. Measured at 1920×1080 and at 1000×700 (the app grows
+  that window to its three-pane minimum of 1030×700; the report shows the real size).
+- Scrolling at 1920×1080: 40 wheel ticks down and 40 up over the long note and over the note
+  list. Each sample is an animation-frame interval in which the view scrolled.
+- The gate fails when an enforced budget is missed, or when a median rises versus `main` by
+  more than both 25% and 8 ms. The `main` side is the newest recorded build of a commit
+  already on `main`, started in the same run and alternated launch by launch with the
+  candidate, so a busy or different machine slows both alike. A scenario that fails is
+  measured up to three times and each build keeps its fastest attempt. Noise only slows a
+  run down, while a real regression is slow in every attempt.
+- Budgets live in `.linux-render-perf-budgets.json`: typing median 50 ms (report-only until
+  TOL-511 brings current `main` under it, then `"absoluteGate": "enforced"`), scroll frame
+  median 50 ms and p90 150 ms (enforced). Do not raise a budget to make `main` pass.
+
+```bash
+pnpm perf:linux                 # build, measure and compare (Linux, needs xvfb, xdotool,
+                                # webkit2gtk-driver and `cargo install tauri-driver --locked`)
+node scripts/linux-render-perf.mjs --binary <app> --diagnostics   # adds HiDPI and the override
+pnpm perf:linux:test            # unit tests for statistics, budgets and baseline selection
+```
+
+Where it runs, with no manual parameter:
+
+- CircleCI `validation/linux-render-perf` on an `ubuntu-2404` machine for every branch. A
+  passing run saves its stripped app build in the `linux-render-perf-builds-v1-<branch>-<sha>`
+  cache; later runs restore the newest `main` entry and measure it next to the candidate.
+- The pre-push hook on any Linux machine (the desktop runner). Builds of passing runs are kept
+  in `~/.cache/tolaria/linux-render-perf` (`TOLARIA_LINUX_RENDER_PERF_DIR`) and become the
+  baseline once their commit is on `origin/main`. Until the first such build exists on a
+  machine, the hook checks budgets only and says so in its report.
+
+`test-results/linux-render-perf/` holds `report.md`, `report.json` and one screenshot per
+launch. The report lists host facts (CPU, cores, WebKitGTK version, load, Xvfb, GPU,
+Wayland). `--diagnostics` adds two launches that never gate: 1920×1080 at HiDPI scale 2
+(`GDK_SCALE=2` on a 3840×2160 Xvfb screen) and the accelerated override
+(`WEBKIT_DISABLE_*=0`). On a host with no GPU the override falls back to Mesa software GL and
+is slower than CPU paint, so only a real Linux device can show the GPU path is faster.
+
+What Xvfb cannot prove: a real Wayland GPU session, the TOL-293 start crash, and fractional
+scaling. Check those on a Linux device.
 
 ## Big-vault web bench (TOL-225)
 
