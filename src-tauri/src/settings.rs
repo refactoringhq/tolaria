@@ -145,7 +145,11 @@ fn normalize_optional_string(value: Option<String>) -> Option<String> {
 
 fn normalize_editor_font_family(value: Option<String>) -> Option<String> {
     normalize_optional_string(value)
-        .map(|font| font.chars().take(MAX_EDITOR_FONT_NAME_LENGTH).collect::<String>())
+        .map(|font| {
+            font.chars()
+                .take(MAX_EDITOR_FONT_NAME_LENGTH)
+                .collect::<String>()
+        })
         .map(|font| font.trim().to_string())
 }
 
