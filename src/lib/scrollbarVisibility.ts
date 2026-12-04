@@ -5,7 +5,7 @@ export function isAlwaysShowScrollbarsEnabled(value: boolean | null | undefined)
   return value === true
 }
 
-function isScrollContainer(element: Element, view: Window): element is HTMLElement {
+export function isScrollContainer(element: Element, view: Window): element is HTMLElement {
   if (!(element instanceof HTMLElement)) return false
   const style = view.getComputedStyle(element)
   return SCROLLING_OVERFLOW_VALUES.has(style.overflowY) || SCROLLING_OVERFLOW_VALUES.has(style.overflowX)
@@ -17,16 +17,21 @@ function restoreInlineStyle(element: HTMLElement, inlineStyle: string | null): v
 }
 
 // WebKit keeps a scrollbar's old look until its scroll container is rebuilt,
-// so existing containers switch to overflow: hidden for one layout pass.
+// so the containers switch to overflow: hidden for one layout pass.
+export function rebuildScrollContainers(documentObject: Document, elements: readonly HTMLElement[]): void {
+  if (elements.length === 0) return
+  const containers = elements.map((element) => ({ element, inlineStyle: element.getAttribute('style') }))
+  for (const { element } of containers) element.style.setProperty('overflow', 'hidden', 'important')
+  documentObject.documentElement.getBoundingClientRect()
+  for (const { element, inlineStyle } of containers) restoreInlineStyle(element, inlineStyle)
+}
+
 export function rebuildScrollbars(documentObject: Document): void {
   const view = documentObject.defaultView
   if (!view) return
   const containers = Array.from(documentObject.querySelectorAll('*'))
     .filter((element) => isScrollContainer(element, view))
-    .map((element) => ({ element, inlineStyle: element.getAttribute('style') }))
-  for (const { element } of containers) element.style.setProperty('overflow', 'hidden', 'important')
-  documentObject.documentElement.getBoundingClientRect()
-  for (const { element, inlineStyle } of containers) restoreInlineStyle(element, inlineStyle)
+  rebuildScrollContainers(documentObject, containers)
 }
 
 /** Returns whether the document changed (and its scrollbars were rebuilt). */

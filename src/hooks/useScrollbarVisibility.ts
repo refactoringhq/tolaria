@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { watchScrollbarPaint } from '../lib/scrollbarPaintWatcher'
 import {
   applyScrollbarVisibility,
   isAlwaysShowScrollbarsEnabled,
@@ -17,4 +18,6 @@ export function useScrollbarVisibility(
     // WebKit also keeps old scrollbar colours after a theme change until containers are rebuilt.
     if (!changed && alwaysShow) rebuildScrollbars(document)
   }, [alwaysShow, themeKey])
+
+  useEffect(() => (alwaysShow ? watchScrollbarPaint(document) : undefined), [alwaysShow])
 }

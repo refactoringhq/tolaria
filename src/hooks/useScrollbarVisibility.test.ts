@@ -2,10 +2,39 @@ import { renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useScrollbarVisibility } from './useScrollbarVisibility'
 
+const { stopWatching, watchScrollbarPaint } = vi.hoisted(() => {
+  const stop = vi.fn()
+  return { stopWatching: stop, watchScrollbarPaint: vi.fn(() => stop) }
+})
+
+vi.mock('../lib/scrollbarPaintWatcher', () => ({ watchScrollbarPaint }))
+
 describe('useScrollbarVisibility', () => {
   afterEach(() => {
     document.documentElement.removeAttribute('data-always-show-scrollbars')
     document.body.replaceChildren()
+    vi.clearAllMocks()
+  })
+
+  it('repaints late-overflowing scroll areas only while the setting is on', () => {
+    const { rerender, unmount } = renderHook(
+      ({ alwaysShow }: { alwaysShow: boolean }) => useScrollbarVisibility(alwaysShow, 'light'),
+      { initialProps: { alwaysShow: false } },
+    )
+    expect(watchScrollbarPaint).not.toHaveBeenCalled()
+
+    rerender({ alwaysShow: true })
+    expect(watchScrollbarPaint).toHaveBeenCalledWith(document)
+
+    rerender({ alwaysShow: true })
+    expect(watchScrollbarPaint).toHaveBeenCalledTimes(1)
+
+    rerender({ alwaysShow: false })
+    expect(stopWatching).toHaveBeenCalledTimes(1)
+
+    rerender({ alwaysShow: true })
+    unmount()
+    expect(stopWatching).toHaveBeenCalledTimes(2)
   })
 
   it('follows the saved setting without a restart', () => {
