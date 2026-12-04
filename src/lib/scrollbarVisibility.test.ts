@@ -18,10 +18,11 @@ describe('scrollbar visibility preference', () => {
   })
 
   it('marks the document only while the setting is on', () => {
-    applyScrollbarVisibility(document, true)
+    expect(applyScrollbarVisibility(document, true)).toBe(true)
     expect(document.documentElement).toHaveAttribute('data-always-show-scrollbars', 'true')
+    expect(applyScrollbarVisibility(document, true)).toBe(false)
 
-    applyScrollbarVisibility(document, false)
+    expect(applyScrollbarVisibility(document, false)).toBe(true)
     expect(document.documentElement).not.toHaveAttribute('data-always-show-scrollbars')
   })
 

@@ -1,10 +1,20 @@
 import { useEffect } from 'react'
-import { applyScrollbarVisibility, isAlwaysShowScrollbarsEnabled } from '../lib/scrollbarVisibility'
+import {
+  applyScrollbarVisibility,
+  isAlwaysShowScrollbarsEnabled,
+  rebuildScrollbars,
+} from '../lib/scrollbarVisibility'
 
-export function useScrollbarVisibility(alwaysShowScrollbars: boolean | null | undefined): void {
+/** `themeKey` changes whenever scrollbar colours change (light, dark, hybrid sidebar). */
+export function useScrollbarVisibility(
+  alwaysShowScrollbars: boolean | null | undefined,
+  themeKey: string,
+): void {
   const alwaysShow = isAlwaysShowScrollbarsEnabled(alwaysShowScrollbars)
 
   useEffect(() => {
-    applyScrollbarVisibility(document, alwaysShow)
-  }, [alwaysShow])
+    const changed = applyScrollbarVisibility(document, alwaysShow)
+    // WebKit also keeps old scrollbar colours after a theme change until containers are rebuilt.
+    if (!changed && alwaysShow) rebuildScrollbars(document)
+  }, [alwaysShow, themeKey])
 }

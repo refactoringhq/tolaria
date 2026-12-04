@@ -99,8 +99,8 @@ export function useAppPreferences({
   const selectedUiLanguage: UiLanguagePreference = settings.ui_language ?? SYSTEM_UI_LANGUAGE
 
   useThemeMode(settings.theme_mode, settingsLoaded)
-  useScrollbarVisibility(settings.always_show_scrollbars)
   const documentThemeMode = useDocumentThemeMode()
+  useScrollbarVisibility(settings.always_show_scrollbars, `${settings.theme_mode ?? ''}:${documentThemeMode}`)
   const handleToggleThemeMode = useCallback(() => {
     const theme_mode = documentThemeMode === 'dark' ? 'light' : 'dark'
     void saveSettings({ ...settings, theme_mode })

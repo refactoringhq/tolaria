@@ -18,7 +18,7 @@ function restoreInlineStyle(element: HTMLElement, inlineStyle: string | null): v
 
 // WebKit keeps a scrollbar's old look until its scroll container is rebuilt,
 // so existing containers switch to overflow: hidden for one layout pass.
-function rebuildScrollbars(documentObject: Document): void {
+export function rebuildScrollbars(documentObject: Document): void {
   const view = documentObject.defaultView
   if (!view) return
   const containers = Array.from(documentObject.querySelectorAll('*'))
@@ -29,10 +29,12 @@ function rebuildScrollbars(documentObject: Document): void {
   for (const { element, inlineStyle } of containers) restoreInlineStyle(element, inlineStyle)
 }
 
-export function applyScrollbarVisibility(documentObject: Document, alwaysShow: boolean): void {
+/** Returns whether the document changed (and its scrollbars were rebuilt). */
+export function applyScrollbarVisibility(documentObject: Document, alwaysShow: boolean): boolean {
   const root = documentObject.documentElement
-  if (root.hasAttribute(ALWAYS_SHOW_SCROLLBARS_ATTRIBUTE) === alwaysShow) return
+  if (root.hasAttribute(ALWAYS_SHOW_SCROLLBARS_ATTRIBUTE) === alwaysShow) return false
   if (alwaysShow) root.setAttribute(ALWAYS_SHOW_SCROLLBARS_ATTRIBUTE, 'true')
   else root.removeAttribute(ALWAYS_SHOW_SCROLLBARS_ATTRIBUTE)
   rebuildScrollbars(documentObject)
+  return true
 }
