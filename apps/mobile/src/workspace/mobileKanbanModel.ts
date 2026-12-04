@@ -1,13 +1,14 @@
+import {
+	groupByValue,
+	normalizeGroupValue,
+	orderGroupValues,
+	parseKanbanPresentation,
+} from "../../../../src/shared/collectionPresentation";
 import type { MobileNote, MobilePropertyValue } from "./mobileWorkspaceModel";
 
-export type MobileKanbanPresentation = {
-	type: "kanban";
-	groupBy?: string | null;
-	properties?: string[];
-	columnOrder?: string[];
-	collapsedColumns?: string[];
-	hiddenColumns?: string[];
-};
+export type MobileKanbanPresentation = NonNullable<
+	ReturnType<typeof parseKanbanPresentation>
+>;
 
 export type MobileKanbanColumn = {
 	value: string;
@@ -37,40 +38,21 @@ export function mobileKanbanColumnIndex(
 export function mobileKanbanPresentation(
 	value: unknown,
 ): MobileKanbanPresentation | null {
-	if (!isRecord(value) || value.type !== "kanban") return null;
-	return {
-		type: "kanban",
-		groupBy: optionalText(value.groupBy),
-		properties: stringList(value.properties),
-		columnOrder: stringList(value.columnOrder),
-		collapsedColumns: stringList(value.collapsedColumns),
-		hiddenColumns: stringList(value.hiddenColumns),
-	};
+	return parseKanbanPresentation(value);
 }
 
 export function mobileKanbanColumns(
 	notes: MobileNote[],
 	presentation: MobileKanbanPresentation,
 ): MobileKanbanColumn[] {
-	const grouped = new Map<string, MobileNote[]>();
 	const property = presentation.groupBy || "status";
-	for (const note of notes) {
-		const value = mobileKanbanGroupValue(note, property);
-		grouped.set(value, [...(grouped.get(value) ?? []), note]);
-	}
-
-	const values = [...grouped.keys()]
-		.filter(Boolean)
-		.sort((left, right) => left.localeCompare(right));
-	const columnOrder = presentation.columnOrder ?? [];
-	const configured = columnOrder.filter(
-		(value) => value !== "" && values.includes(value),
+	const grouped = groupByValue(notes, (note) =>
+		mobileKanbanGroupValue(note, property),
 	);
-	const ordered = [
-		...configured,
-		...values.filter((value) => !configured.includes(value)),
-		"",
-	];
+	const ordered = orderGroupValues(
+		grouped.keys(),
+		presentation.columnOrder ?? [],
+	);
 	const hidden = new Set(presentation.hiddenColumns ?? []);
 	return ordered
 		.filter((value) => !hidden.has(value))
@@ -81,9 +63,7 @@ export function mobileKanbanGroupValue(
 	note: MobileNote,
 	property: string,
 ): string {
-	const value = propertyValue(note, property);
-	if (Array.isArray(value)) return value.join(", ");
-	return value === undefined || value === null ? "" : String(value);
+	return normalizeGroupValue(propertyValue(note, property));
 }
 
 function propertyValue(
@@ -92,18 +72,4 @@ function propertyValue(
 ): MobilePropertyValue | undefined {
 	if (property === "status") return note.status || undefined;
 	return note.properties?.find((item) => item.key === property)?.value;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function optionalText(value: unknown): string | null {
-	return typeof value === "string" && value.trim() ? value : null;
-}
-
-function stringList(value: unknown): string[] {
-	return Array.isArray(value)
-		? value.filter((item): item is string => typeof item === "string")
-		: [];
 }
