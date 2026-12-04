@@ -15,6 +15,18 @@ to note length. Browser fixtures retain their JSON save API. See ADR 0278.
 
 Key abstractions and domain models in Tolaria.
 
+## Shared Render Recovery Boundary
+
+`src/components/RenderRecoveryBoundary.tsx` owns render recovery state shared by
+the rich editor and virtualized note list: error classification, recovered-error
+marking, remount generation/count, optional retry reset, and recovery telemetry.
+Surfaces supply their own classifier and retry settings. The editor uses the
+BlockNote classifier with one remount and its existing fallback callback; the
+note list retries only React update-depth errors, up to three remounts, and
+resets the budget after 2000 ms. Other errors bubble to the app boundary. Sentry
+uses the shared mark and existing BlockNote recovery predicate to drop recovered
+render errors.
+
 ## Desktop Color System
 
 Raw colors live only in `src/styles/palette.css` (warm `--gray-50…950` and a 50–950 scale per hue, with the approved brand values anchored at 500). `src/index.css` maps semantic roles onto palette steps per theme. Each hue exposes three roles: `--accent-<hue>` (icon and accent), `--accent-<hue>-light` (pale tinted fill) and `--accent-<hue>-text` (label on that fill); `ACCENT_COLORS` in `src/utils/typeColors.ts` carries them as `css`, `cssLight` and `cssText`. `getTypeColor`, `getTypeLightColor` and `getTypeTextColor` resolve a type (or a custom vault color, snapped by `nearestPaletteHue` in `src/utils/paletteHue.ts`) to those roles; status and tag chips use `cssText` for labels. Text on `--fill-primary`, `--fill-destructive` and `--fill-success` is `--text-on-fill` (white). Sidebar rows (`SIDEBAR_ITEM_HOVER_CLASS` in `src/components/sidebar/sidebarStyles.ts`) hover in their active colors: the light accent fill, accent text and a pill-less count. The `.sidebar-row` class remaps the gray accent to `--sidebar-gray-fill` / `--sidebar-gray-text`, because the pale gray chip fill is invisible on the gray-50 sidebar. Section headers (`SidebarGroupHeader`) hover in `--sidebar-hover`, the same gray as their count pill, which never changes on hover. `src/lib/colorSystem/colorLint.ts` (rules + reasoned allowlist) and `src/lib/colorSystem/contrast.ts` (token resolution and WCAG pairings) back `pnpm lint:colors`. See ADR-0307.

@@ -8,13 +8,17 @@ import {
 } from "react";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { trackEvent } from "../../lib/telemetry";
 import { makeEntry } from "../../test-utils/noteListTestUtils";
 import type { VaultEntry } from "../../types";
-import { ListView } from "./NoteListViews";
+import { isRecoveredBlockNoteRenderError } from "../blockNoteRenderRecovery";
 import {
 	MAX_VIRTUAL_LIST_RECOVERIES,
 	VIRTUAL_LIST_RECOVERY_RESET_MS,
-} from "./VirtualListRecoveryBoundary";
+} from "../RenderRecoveryBoundary";
+import { ListView } from "./NoteListViews";
+
+vi.mock("../../lib/telemetry", () => ({ trackEvent: vi.fn() }));
 
 vi.unmock("react-virtuoso");
 
@@ -130,10 +134,16 @@ describe("note list after a rename reloads the vault", () => {
 	});
 
 	it("keeps the app open and shows the notes when the list hits an update loop", async () => {
+		const recoveredErrors: boolean[] = [];
 		render(
 			<AppErrorScreen>
 				<RenamedNoteList />
 			</AppErrorScreen>,
+			{
+				onCaughtError: (error) => {
+					recoveredErrors.push(isRecoveredBlockNoteRenderError(error, ""));
+				},
+			},
 		);
 
 		await waitFor(() =>
@@ -146,6 +156,46 @@ describe("note list after a rename reloads the vault", () => {
 			expect(screen.getByText("Renamed note")).toBeInTheDocument(),
 		);
 		expect(screen.getByText("Other note")).toBeInTheDocument();
+		expect(trackEvent).toHaveBeenCalledWith("note_list_render_recovered", {
+			reason: "react_update_depth_exceeded",
+			attempt: 1,
+		});
+		expect(
+			vi
+				.mocked(trackEvent)
+				.mock.calls.filter(
+					([eventName]) => eventName === "note_list_render_recovered",
+				),
+		).toHaveLength(2);
+		expect(trackEvent).toHaveBeenCalledWith("note_list_render_recovered", {
+			reason: "react_update_depth_exceeded",
+			attempt: 2,
+		});
+		expect(recoveredErrors).toEqual([true, true]);
+	});
+
+	it("sends non-update-depth failures to the app error screen", async () => {
+		function FailingRow() {
+			throw new Error("Unrecognized note list failure");
+		}
+		const view = render(
+			<AppErrorScreen>
+				<VirtuosoMockContext.Provider
+					value={{ viewportHeight: 600, itemHeight: 40 }}
+				>
+					<ListView
+						searched={renamedEntries}
+						query=""
+						renderItem={() => <FailingRow />}
+					/>
+				</VirtuosoMockContext.Provider>
+			</AppErrorScreen>,
+		);
+
+		await waitFor(() =>
+			expect(screen.getByText("Something went wrong")).toBeInTheDocument(),
+		);
+		view.unmount();
 	});
 
 	it("stops remounting a list that keeps failing, without the error screen", async () => {
