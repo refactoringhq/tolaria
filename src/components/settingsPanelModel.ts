@@ -28,6 +28,14 @@ import {
 } from '../utils/allNotesFileVisibility'
 import { DEFAULT_NOTE_WIDTH_MODE, normalizeNoteWidthMode } from '../utils/noteWidth'
 import { isAlwaysShowScrollbarsEnabled } from '../lib/scrollbarVisibility'
+import {
+  editorFontChoice,
+  normalizeEditorFontFamily,
+  resolveEditorFontSize,
+  serializeEditorFontFamily,
+  serializeEditorFontSize,
+  type EditorFontChoice,
+} from '../lib/editorTypography'
 import { DEFAULT_DATE_DISPLAY_FORMAT, normalizeDateDisplayFormat, type DateDisplayFormat } from '../utils/dateDisplay'
 import type { VaultOption } from './status-bar/types'
 
@@ -51,6 +59,9 @@ export interface SettingsDraft {
   uiLanguage: UiLanguagePreference
   dateDisplayFormat: DateDisplayFormat
   alwaysShowScrollbars: boolean
+  editorFontChoice: EditorFontChoice
+  editorCustomFont: string
+  editorFontSize: number
   defaultNoteWidth: NoteWidthMode
   sidebarTypePluralizationEnabled: boolean
   initialH1AutoRename: boolean
@@ -134,6 +145,15 @@ function createAgentAndUpdateDraft(settings: Settings) {
   }
 }
 
+function createEditorTypographyDraft(settings: Settings): Pick<SettingsDraft, 'editorFontChoice' | 'editorCustomFont' | 'editorFontSize'> {
+  const fontChoice = editorFontChoice(settings.editor_font_family)
+  return {
+    editorFontChoice: fontChoice,
+    editorCustomFont: fontChoice === 'custom' ? normalizeEditorFontFamily(settings.editor_font_family) ?? '' : '',
+    editorFontSize: resolveEditorFontSize(settings.editor_font_size),
+  }
+}
+
 function createAppearanceDraft(settings: Settings): Pick<SettingsDraft, 'themeMode' | 'uiLanguage' | 'dateDisplayFormat' | 'alwaysShowScrollbars' | 'defaultNoteWidth'> {
   return {
     themeMode: resolveSettingsDraftThemeMode(settings.theme_mode),
@@ -161,6 +181,7 @@ export function createSettingsDraft(settings: Settings, explicitOrganizationEnab
     ...createSyncDraft(settings),
     ...createAgentAndUpdateDraft(settings),
     ...createAppearanceDraft(settings),
+    ...createEditorTypographyDraft(settings),
     ...createVaultContentDraft(settings),
     autoAdvanceInboxAfterOrganize: settings.auto_advance_inbox_after_organize ?? false,
     explicitOrganization: explicitOrganizationEnabled,
@@ -207,6 +228,8 @@ export function buildSettingsFromDraft(settings: Settings, draft: SettingsDraft)
     ui_language: serializeUiLanguagePreference(draft.uiLanguage),
     date_display_format: draft.dateDisplayFormat,
     always_show_scrollbars: draft.alwaysShowScrollbars,
+    editor_font_family: serializeEditorFontFamily(draft.editorFontChoice, draft.editorCustomFont),
+    editor_font_size: serializeEditorFontSize(draft.editorFontSize),
     note_width_mode: draft.defaultNoteWidth,
     sidebar_type_pluralization_enabled: draft.sidebarTypePluralizationEnabled,
     initial_h1_auto_rename_enabled: draft.initialH1AutoRename,
