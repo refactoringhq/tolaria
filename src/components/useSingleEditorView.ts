@@ -304,7 +304,6 @@ export function useSingleEditorViewActions(
 	const parts = useSingleEditorActionParts(core, editor, entries, editable);
 	const { activatePlainTextPaste } = parts;
 	const {
-		containerRef,
 		handleCodeBlockCopyFocus,
 		handleContainerClick,
 		handleWhitespaceMouseSelection,
@@ -329,17 +328,14 @@ export function useSingleEditorViewActions(
 		[editor],
 	);
 	useEffect(() => {
-		const container = containerRef.current;
+		const container = core.containerRef.current;
 		if (!container) return;
-		const handleClick = (event: MouseEvent) =>
-			handleContainerClick(
-				event as unknown as React.MouseEvent<HTMLDivElement>,
-			);
-		container.addEventListener("click", handleClick);
-		return () => container.removeEventListener("click", handleClick);
-	}, [containerRef, handleContainerClick]);
+		container.addEventListener("click", handleContainerClick);
+		return () => container.removeEventListener("click", handleContainerClick);
+	}, [core.containerRef, handleContainerClick]);
 	return {
 		...parts,
+		handleContainerClick,
 		handleFocusCapture,
 		handleMouseDownCapture,
 		handleCopyCapture,
