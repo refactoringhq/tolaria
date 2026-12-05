@@ -362,7 +362,6 @@
   "settings.theme.label": "Design",
   "settings.theme.light": "Hell",
   "settings.theme.dark": "Dunkel",
-  "settings.theme.hybrid": "Hybrid",
   "settings.theme.system": "System",
   "settings.language.title": "Sprache",
   "settings.language.description": "Wählen Sie die Anzeigesprache für Tolaria Chrome aus. Das System folgt macOS, wenn diese Sprache unterstützt wird, wobei Englisch als Ausweichsprache dient.",

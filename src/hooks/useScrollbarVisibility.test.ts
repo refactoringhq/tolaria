@@ -70,7 +70,7 @@ describe('useScrollbarVisibility', () => {
     rerender({ alwaysShow: true, themeKey: 'dark:dark' })
     expect(rebuildCount()).toBe(1)
 
-    rerender({ alwaysShow: true, themeKey: 'hybrid:light' })
+    rerender({ alwaysShow: true, themeKey: 'system:light' })
     expect(rebuildCount()).toBe(2)
   })
 })

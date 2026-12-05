@@ -190,6 +190,20 @@ describe('useSettings', () => {
     expect(mockInvokeFn).toHaveBeenCalledWith('get_settings', {})
   })
 
+  it('migrates a saved Hybrid theme to Light in persisted settings', async () => {
+    mockSettingsStore = { ...savedSettings, theme_mode: 'hybrid' as Settings['theme_mode'] }
+
+    const settings = await renderLoadedSettings()
+
+    await waitFor(() => {
+      expect(mockSettingsStore.theme_mode).toBe('light')
+    })
+    expect(settings.theme_mode).toBe('light')
+    expect(mockInvokeFn).toHaveBeenCalledWith('save_settings', {
+      settings: expect.objectContaining({ theme_mode: 'light' }),
+    })
+  })
+
   it('loads settings from native invoke when Tauri globals are not detectable', async () => {
     nativeInvoke.mockResolvedValueOnce({ ...savedSettings, ui_language: 'zh-Hans' })
 
