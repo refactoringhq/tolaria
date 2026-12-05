@@ -144,7 +144,9 @@ if { [ "$CURRENT_BRANCH" = "mobile-ui-foundation" ] || [ "$CURRENT_BRANCH" = "mo
     AVERAGE_SCORE=$(echo "$API_RESPONSE" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['analysis']['code_health']['now'])" 2>/dev/null || echo "")
     HOTSPOT_MIN=$(grep HOTSPOT_THRESHOLD .codescene-thresholds | cut -d= -f2)
     AVERAGE_MIN=$(grep AVERAGE_THRESHOLD .codescene-thresholds | cut -d= -f2)
-    python3 -c "import sys; sys.exit(0 if float('$HOTSPOT_SCORE') >= float('$HOTSPOT_MIN') and float('$AVERAGE_SCORE') >= float('$AVERAGE_MIN') else 1)"
+    # Scores come from the network: pass them as data, never as Python source.
+    HOTSPOT_SCORE="$HOTSPOT_SCORE" HOTSPOT_MIN="$HOTSPOT_MIN" AVERAGE_SCORE="$AVERAGE_SCORE" AVERAGE_MIN="$AVERAGE_MIN" \
+      python3 -c "import os, sys; e = os.environ; sys.exit(0 if float(e['HOTSPOT_SCORE']) >= float(e['HOTSPOT_MIN']) and float(e['AVERAGE_SCORE']) >= float(e['AVERAGE_MIN']) else 1)"
     echo "  ✅ CodeScene Hotspot $HOTSPOT_SCORE / Average $AVERAGE_SCORE"
   fi
 
@@ -304,6 +306,27 @@ if ! run_sidecar_automatic_checks; then
   fi
 fi
 
+# ── Linux render latency gate (TOL-512, docs/PERFORMANCE.md) ─────────────
+# On Linux (the desktop runner) start the real app under Xvfb with the production
+# CPU-paint environment and fail when typing or scrolling is over budget or rises
+# versus the newest main build recorded on this machine, measured in the same run.
+# Like the CircleCI job, it only builds and measures when the push changes something
+# the desktop app renders (src/, src-tauri/, the gate itself...); web, mobile-only and
+# docs pushes skip it, so a box without Xvfb or tauri-driver can still push those.
+if [ "$(uname -s)" = "Linux" ]; then
+  if ! command -v cargo >/dev/null 2>&1 && [ -s "$HOME/.cargo/env" ]; then
+    # shellcheck disable=SC1091
+    . "$HOME/.cargo/env"
+  fi
+  echo ""
+  echo "⌨️  Linux render latency gate (typing and scrolling, CPU paint)..."
+  node --experimental-strip-types scripts/linux-render-perf.mjs --build --record \
+    --changed-since origin/main \
+    --baseline-dir "${TOLARIA_LINUX_RENDER_PERF_DIR:-$HOME/.cache/tolaria/linux-render-perf}" \
+    --baseline-ref origin/main
+  echo "  ✅ Linux render latency gate OK"
+fi
+
 # ── 6. CodeScene code health gate (ratchet) ──────────────────────────────
 # Thresholds live in .codescene-thresholds and only ever go UP (ratchet).
 # If remote scores improved, the hook updates the file and stops so the new
@@ -336,13 +359,16 @@ else
     echo "  Remote Hotspot Code Health: $HOTSPOT_SCORE (threshold: $HOTSPOT_MIN)"
     echo "  Remote Average Code Health: $AVERAGE_SCORE (threshold: $AVERAGE_MIN)"
     PYTHON_STATUS=0
-    python3 -c "
+    # Scores come from the network: pass them as data, never as Python source.
+    HOTSPOT_SCORE="$HOTSPOT_SCORE" AVERAGE_SCORE="$AVERAGE_SCORE" HOTSPOT_MIN="$HOTSPOT_MIN" \
+      AVERAGE_MIN="$AVERAGE_MIN" THRESHOLDS_FILE="$THRESHOLDS_FILE" python3 -c "
+import os
 import sys
 
-hotspot = float('$HOTSPOT_SCORE')
-average = float('$AVERAGE_SCORE')
-hotspot_min = float('$HOTSPOT_MIN')
-average_min = float('$AVERAGE_MIN')
+hotspot = float(os.environ['HOTSPOT_SCORE'])
+average = float(os.environ['AVERAGE_SCORE'])
+hotspot_min = float(os.environ['HOTSPOT_MIN'])
+average_min = float(os.environ['AVERAGE_MIN'])
 failed = False
 
 if hotspot < hotspot_min:
@@ -362,7 +388,7 @@ if failed:
     sys.exit(0)
 
 import math
-thresholds_file = '$THRESHOLDS_FILE'
+thresholds_file = os.environ['THRESHOLDS_FILE']
 new_hotspot = max(hotspot_min, math.floor(hotspot * 100) / 100)
 new_average = max(average_min, math.floor(average * 100) / 100)
 if new_hotspot > hotspot_min or new_average > average_min:

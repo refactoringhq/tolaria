@@ -975,6 +975,101 @@ jobs:
       - save_rust_cache:
           target: x86_64-unknown-linux-gnu-check
 
+  linux-render-perf:
+    # TOL-512: the Linux render latency gate (docs/PERFORMANCE.md, ADR 0326). Starts the real
+    # desktop app under Xvfb with the production AppImage CPU-paint start environment
+    # (WEBKIT_DISABLE_DMABUF_RENDERER=1, WEBKIT_DISABLE_COMPOSITING_MODE=1), measures typing at
+    # 1920x1080 and 1000x700 and scrolling at 1920x1080, and fails on a budget miss or a material
+    # rise versus the newest main build, which the job measures next to this one.
+    machine:
+      image: ubuntu-2404:current
+    resource_class: large
+    environment:
+      CARGO_BUILD_JOBS: "4"
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - checkout
+      - skip_unless_changed:
+          scope: linux-render-perf
+          paths: "^(src/|src-tauri/|public/|index\\.html|vite\\.config\\.ts|tsconfig|package\\.json|pnpm-lock\\.yaml|demo-vault-v2/|scripts/linux-render-perf|\\.linux-render-perf-budgets\\.json|\\.circleci/)"
+      - run:
+          name: Install Linux app and Xvfb dependencies
+          command: |
+            # desktop-file-utils and xdg-utils: the app's deep-link setup runs
+            # update-desktop-database and xdg-mime at startup and panics without them.
+            # dbus: the gate gives each launch a private session bus (dbus-daemon), because
+            # the app's single-instance setup panics when the machine has none.
+            bash scripts/ci-apt-install.sh --no-install-recommends \
+              build-essential \
+              dbus \
+              desktop-file-utils \
+              file \
+              libayatana-appindicator3-dev \
+              librsvg2-dev \
+              libsoup-3.0-dev \
+              libssl-dev \
+              libwebkit2gtk-4.1-dev \
+              libxdo-dev \
+              pkg-config \
+              webkit2gtk-driver \
+              xdg-utils \
+              xdotool \
+              xvfb
+      - install_node_runtime
+      - run:
+          name: Configure pnpm and Rust
+          command: |
+            set -euo pipefail
+            sudo corepack enable
+            corepack prepare pnpm@10.33.0 --activate
+            if ! command -v rustup >/dev/null 2>&1; then
+              curl --proto '=https' --tlsv1.2 -sSf -o /tmp/rustup-init.sh https://sh.rustup.rs
+              sh /tmp/rustup-init.sh -y --profile minimal
+            fi
+            echo 'source "$HOME/.cargo/env"' >> "$BASH_ENV"
+            source "$HOME/.cargo/env"
+            rustup default stable
+      - restore_pnpm_cache
+      - restore_rust_cache:
+          target: x86_64-unknown-linux-gnu-render-perf
+      - restore_cache:
+          keys:
+            - tauri-driver-v1
+      - run:
+          name: Install tauri-driver
+          command: |
+            set -euo pipefail
+            command -v tauri-driver >/dev/null 2>&1 || cargo install tauri-driver --locked
+            tauri-driver --help >/dev/null
+      - save_cache:
+          key: tauri-driver-v1
+          paths:
+            - ~/.cargo/bin/tauri-driver
+      - run:
+          name: Install dependencies
+          command: pnpm install --frozen-lockfile
+      - restore_cache:
+          keys:
+            - linux-render-perf-builds-v1-main-
+      - run:
+          name: Linux render latency gate (typing and scrolling, CPU paint)
+          no_output_timeout: 20m
+          command: |
+            node --experimental-strip-types scripts/linux-render-perf.mjs --build --record \
+              --baseline-dir "$HOME/.tolaria-linux-render-perf" --baseline-ref HEAD
+      - store_artifacts:
+          path: test-results/linux-render-perf
+          destination: linux-render-perf
+      - save_pnpm_cache
+      - save_rust_cache:
+          target: x86_64-unknown-linux-gnu-render-perf
+      - save_cache:
+          key: linux-render-perf-builds-v1-{{ .Branch }}-{{ .Revision }}
+          paths:
+            - ~/.tolaria-linux-render-perf
+      - mark_validated:
+          scope: linux-render-perf
+
   compute-alpha-version:
     docker:
       - image: cimg/node:22.14.0
@@ -1874,6 +1969,12 @@ workflows:
               ignore:
                 - main
                 - gh-pages
+            tags:
+              ignore: /.*/
+      - linux-render-perf:
+          filters:
+            branches:
+              ignore: gh-pages
             tags:
               ignore: /.*/
 
