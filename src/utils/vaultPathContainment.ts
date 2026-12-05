@@ -1,4 +1,4 @@
-import { normalizeNotePathForIdentity, type NotePath, type VaultPath, type VaultRelativePath } from './notePathIdentity'
+import { type NotePath, normalizeNotePathForIdentity, type VaultPath, type VaultRelativePath } from './notePathIdentity'
 
 function tildeRootSuffix(path: VaultPath): VaultRelativePath | null {
   if (path === '~') return ''
