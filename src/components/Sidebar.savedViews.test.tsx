@@ -56,7 +56,7 @@ describe("Sidebar saved views", () => {
 			expect(screen.getAllByText("Active Projects")).toHaveLength(1);
 			expect(
 				screen.getByRole("button", { name: /Active Projects/ }),
-			).toHaveClass("h-auto", "rounded", "text-left");
+			).toHaveClass("h-auto", "min-h-[32px]", "rounded", "text-left");
 			expect(
 				screen.getByRole("button", { name: /Active Projects/ }).className,
 			).toBe(screen.getByRole("button", { name: /Inbox/ }).className);

@@ -308,7 +308,7 @@ function ClickableNavItem(options: ClickableNavItemProps) {
 			variant="ghost"
 			size="sm"
 			className={cn(
-				"group/sidebar-row h-auto w-full cursor-pointer select-none justify-start rounded text-left transition-colors",
+				"group/sidebar-row h-auto min-h-[32px] w-full cursor-pointer select-none justify-start rounded text-left transition-colors",
 				isActive ? activeClassName : "text-foreground",
 				isActive && "shadow-[var(--shadow-sidebar)]",
 				SIDEBAR_ITEM_HOVER_CLASS,
