@@ -137,37 +137,3 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.sheet-context-menu {
-  position: absolute;
-  z-index: 40;
-  width: 220px;
-  max-height: min(360px, calc(100% - 16px));
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--popover);
-  box-shadow: 0 12px 32px var(--shadow-soft);
-  color: var(--popover-foreground, var(--text-primary));
-  padding: 4px;
-}
-
-.sheet-context-menu__group {
-  padding: 3px 0;
-}
-
-.sheet-context-menu__group + .sheet-context-menu__group {
-  border-top: 1px solid var(--border);
-}
-
-.sheet-context-menu__item {
-  width: 100%;
-  justify-content: flex-start;
-  height: 30px;
-  padding: 0 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 400;
-}
