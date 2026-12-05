@@ -362,7 +362,6 @@
   "settings.theme.label": "Тема",
   "settings.theme.light": "Світла",
   "settings.theme.dark": "Темна",
-  "settings.theme.hybrid": "Гібридний",
   "settings.theme.system": "Системна",
   "settings.language.title": "Мова",
   "settings.language.description": "Виберіть мову інтерфейсу Tolaria. Системна слідує за macOS, коли вона підтримується, з англійською як запасним варіантом.",
