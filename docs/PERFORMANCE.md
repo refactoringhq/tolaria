@@ -105,7 +105,7 @@ every required check for that reason. `scripts/linux-render-perf.mjs` closes the
   median 50 ms and p90 150 ms (enforced). Do not raise a budget to make `main` pass.
 
 ```bash
-pnpm perf:linux                 # build, measure and compare (Linux, needs xvfb, xdotool,
+pnpm perf:linux                 # build, measure and compare (Linux, needs xvfb, dbus, xdotool,
                                 # webkit2gtk-driver, desktop-file-utils, xdg-utils and
                                 # `cargo install tauri-driver --locked`)
 node --experimental-strip-types scripts/linux-render-perf.mjs --binary <app> --diagnostics   # adds HiDPI and the override
@@ -113,7 +113,9 @@ pnpm perf:linux:test            # unit tests for statistics, budgets and baselin
 ```
 
 The app's deep-link setup runs `update-desktop-database` and `xdg-mime` at startup and panics
-without them, so the gate checks for both before it launches anything. When a launch still
+without them, so the gate checks for both before it launches anything. Its single-instance
+setup also panics when there is no D-Bus session bus (CircleCI machines have none), so every
+launch gets a private `dbus-daemon` of its own, never the host user's bus. When a launch still
 fails, the error ends with the last lines the app and `tauri-driver` wrote.
 
 Where it runs, with no manual parameter:

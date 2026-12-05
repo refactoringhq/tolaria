@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { appEnvironment, displayFromFdOutput, launchFailure, missingTools } from './linux-render-perf-app.mjs'
+import { appEnvironment, busAddressFromFdOutput, displayFromFdOutput, launchFailure, missingTools } from './linux-render-perf-app.mjs'
 import { findMainBuild, recordMainBuild } from './linux-render-perf-baseline.mjs'
 import { ensureDir, listDir, makeTempDir, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
 import { createFixtureVault, LIST_NOTE_COUNT, listNoteName, longNote, typingNote } from './linux-render-perf-fixture.mjs'
@@ -15,7 +15,7 @@ const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '
 
 test('the app always starts with the production AppImage CPU-paint values, without credentials or Wayland', () => {
   const env = appEnvironment({
-    baseEnv: { CODESCENE_PAT: 'x', GIT_DIR: '/repo/.git', HOME: '/home/agent', WAYLAND_DISPLAY: 'wayland-0', WEBKIT_DISABLE_COMPOSITING_MODE: '0', XDG_SESSION_TYPE: 'wayland' },
+    baseEnv: { CODESCENE_PAT: 'x', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus', GIT_DIR: '/repo/.git', HOME: '/home/agent', WAYLAND_DISPLAY: 'wayland-0', WEBKIT_DISABLE_COMPOSITING_MODE: '0', XDG_SESSION_TYPE: 'wayland' },
     display: ':150',
     scenario: { env: CPU_PAINT_ENV, scale: 1 },
     xdgRoot: '/tmp/perf',
@@ -26,13 +26,13 @@ test('the app always starts with the production AppImage CPU-paint values, witho
   assert.equal(env.GDK_BACKEND, 'x11')
   assert.equal(env.XDG_CONFIG_HOME, '/tmp/perf/config')
   assert.equal(env.HOME, '/home/agent')
-  for (const key of ['CODESCENE_PAT', 'GIT_DIR', 'WAYLAND_DISPLAY', 'XDG_SESSION_TYPE']) assert.equal(key in env, false)
+  for (const key of ['CODESCENE_PAT', 'DBUS_SESSION_BUS_ADDRESS', 'GIT_DIR', 'WAYLAND_DISPLAY', 'XDG_SESSION_TYPE']) assert.equal(key in env, false)
 })
 
 test('the preflight asks for the desktop tools the app runs at startup, not only the driver', () => {
   // The app's deep-link setup runs update-desktop-database and xdg-mime; without them it panics
   // before WebDriver can attach, which once surfaced on CircleCI only as a 120 s request timeout.
-  const installed = new Set(['Xvfb', 'xdotool', 'tauri-driver', 'WebKitWebDriver'])
+  const installed = new Set(['Xvfb', 'dbus-daemon', 'xdotool', 'tauri-driver', 'WebKitWebDriver'])
   assert.deepEqual(missingTools(tool => installed.has(tool)), ['update-desktop-database', 'xdg-mime'])
   assert.deepEqual(missingTools(() => true), [])
 })
@@ -42,6 +42,15 @@ test('the display comes from the number Xvfb claimed, so stale lock files never 
   assert.equal(displayFromFdOutput('0\n'), ':0')
   assert.equal(displayFromFdOutput(''), null)
   assert.equal(displayFromFdOutput('24'), null, 'a partial read waits for the newline')
+})
+
+test('the app gets its own session bus, because its single-instance setup panics without one', () => {
+  // CircleCI machines have no D-Bus session; the app then panicked in tauri-plugin-single-instance
+  // ("Invalid address") and the launch surfaced only as a WebDriver timeout.
+  assert.deepEqual(missingTools(tool => tool !== 'dbus-daemon'), ['dbus-daemon'])
+  assert.equal(busAddressFromFdOutput('unix:path=/tmp/dbus-AbC,guid=42\n'), 'unix:path=/tmp/dbus-AbC,guid=42')
+  assert.equal(busAddressFromFdOutput('unix:path=/tmp/dbus-AbC'), null, 'a partial read waits for the newline')
+  assert.equal(busAddressFromFdOutput(''), null)
 })
 
 test('a failed launch reports the last lines the app and driver wrote', () => {
