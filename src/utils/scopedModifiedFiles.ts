@@ -1,8 +1,6 @@
 import type { ModifiedFile, VaultEntry } from "../types";
-
-function normalizePath(path: string): string {
-	return path.replace(/\\/g, "/").replace(/\/+$/g, "");
-}
+import { joinVaultPath } from "./notePathIdentity";
+import { vaultPathComparisonKey } from "./vaultPathContainment";
 
 export function filterModifiedFilesToEntries(
 	files: ModifiedFile[],
@@ -11,12 +9,10 @@ export function filterModifiedFilesToEntries(
 	shouldScope = true,
 ): ModifiedFile[] {
 	if (!shouldScope) return files;
-	const entryPaths = new Set(entries.map((entry) => normalizePath(entry.path)));
+	const entryPaths = new Set(entries.map((entry) => vaultPathComparisonKey(entry.path)));
 	return files.filter((file) => {
-		const vaultPath = normalizePath(file.vaultPath ?? fallbackVaultPath);
-		const relativePath = normalizePath(file.relativePath).replace(/^\/+/, "");
-		const absoluteFromRelative = `${vaultPath}/${relativePath}`;
-		return entryPaths.has(normalizePath(file.path)) || entryPaths.has(absoluteFromRelative);
+		const absoluteFromRelative = joinVaultPath(file.vaultPath ?? fallbackVaultPath, file.relativePath);
+		return [file.path, absoluteFromRelative].some((path) => entryPaths.has(vaultPathComparisonKey(path)));
 	});
 }
 
