@@ -61,6 +61,23 @@ describe('tryParseFastMarkdownBlocks', () => {
     ])
   })
 
+  it('keeps large number-led, formatted paragraphs as paragraphs with bounded parse time', () => {
+    const markdown = Array.from({ length: 211 }, (_, index) => {
+      const body = Array.from({ length: 20 }, (_, part) =>
+        `*Recognition* is a long formatted paragraph with **bold text**, _italic text_, and plain explanatory words ${index}-${part}.`,
+      ).join(' ')
+      return `${index + 1} ${body}`
+    }).join('\n\n')
+
+    const result = tryParseFastMarkdownBlocks(markdown)
+
+    expect(result.supported).toBe(true)
+    expect(result.blocks).toHaveLength(211)
+    expect(result.blocks.every(block => block.type === 'paragraph')).toBe(true)
+    expect(result.metrics.sourceBytes).toBeGreaterThan(450_000)
+    expect(result.metrics.durationMs).toBeLessThan(1_000)
+  })
+
   it('parses standalone Markdown images into BlockNote-compatible blocks', () => {
     const result = tryParseFastMarkdownBlocks([
       '![diagram](attachments/diagram.png)',
