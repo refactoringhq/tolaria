@@ -1,6 +1,6 @@
 ---
 type: ADR
-id: "0325"
+id: "0326"
 title: "Linux render latency gate measures the real desktop app under Xvfb against a main build measured in the same run"
 status: active
 date: 2026-12-04

@@ -314,4 +314,5 @@ proposed → active → superseded
 | [0322](0322-always-show-scrollbars-setting.md) | Always show scrollbars is an installation-local Settings switch | active |
 | [0323](0323-desktop-table-column-alignment-and-moves.md) | Desktop table column alignment lives in Markdown separator markers | active |
 | [0324](0324-editor-font-and-size-settings.md) | Editor font and font size are installation-local Settings choices | active |
-| [0325](0325-linux-render-latency-gate.md) | Linux render latency gate measures the real desktop app under Xvfb against a main build measured in the same run | active |
+| [0325](0325-desktop-pdf-paper-size-control.md) | Selected paper size reaches the desktop PDF print operation | accepted |
+| [0326](0326-linux-render-latency-gate.md) | Linux render latency gate measures the real desktop app under Xvfb against a main build measured in the same run | active |

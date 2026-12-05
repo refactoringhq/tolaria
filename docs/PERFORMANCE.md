@@ -74,7 +74,7 @@ The Chromium checks above cannot see WebKitGTK paint cost, which grows with the 
 when the Linux start safeguards from ADR 0141 make WebKitGTK paint on the CPU. Three user
 reports of typing and scroll lag (TOL-499, TOL-511, and a Kubuntu report in Discord) passed
 every required check for that reason. `scripts/linux-render-perf.mjs` closes the gap
-(ADR 0325):
+(ADR 0326):
 
 - It builds the real Linux desktop app (`pnpm tauri build --debug --no-bundle`: production
   renderer, debug Rust) and starts it under Xvfb through `tauri-driver` with

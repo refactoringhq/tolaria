@@ -976,7 +976,7 @@ jobs:
           target: x86_64-unknown-linux-gnu-check
 
   linux-render-perf:
-    # TOL-512: the Linux render latency gate (docs/PERFORMANCE.md, ADR 0325). Starts the real
+    # TOL-512: the Linux render latency gate (docs/PERFORMANCE.md, ADR 0326). Starts the real
     # desktop app under Xvfb with the production AppImage CPU-paint start environment
     # (WEBKIT_DISABLE_DMABUF_RENDERER=1, WEBKIT_DISABLE_COMPOSITING_MODE=1), measures typing at
     # 1920x1080 and 1000x700 and scrolling at 1920x1080, and fails on a budget miss or a material
