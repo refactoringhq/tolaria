@@ -1,0 +1,175 @@
+#!/usr/bin/env node
+// Linux render latency gate (TOL-512, docs/PERFORMANCE.md): starts the real Linux desktop app
+// under Xvfb with the production CPU-paint start environment and fails on a budget miss or a
+// material rise versus the newest recorded main build, measured in the same run.
+import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { parseArgs } from 'node:util'
+
+import { launchApp } from './linux-render-perf-app.mjs'
+import { findMainBuild, recordMainBuild } from './linux-render-perf-baseline.mjs'
+import { ensureDir, makeTempDir, pathExists, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
+import { createFixtureVault } from './linux-render-perf-fixture.mjs'
+import { blockingFindings, evaluateReport, fastestAttempt, renderMarkdown, scenariosToRemeasure } from './linux-render-perf-gate.mjs'
+import { requestedScenarios, runLaunchSteps, selectLaunches } from './linux-render-perf-scenarios.mjs'
+
+const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
+const REQUIRED_TOOLS = ['Xvfb', 'xdotool', 'tauri-driver', 'WebKitWebDriver']
+const MAX_ATTEMPTS = 3
+
+const say = text => process.stdout.write(`${text}\n`)
+
+const { values: options } = parseArgs({
+  options: {
+    'baseline-dir': { type: 'string' },
+    'baseline-ref': { type: 'string' },
+    binary: { type: 'string' },
+    budgets: { default: path.join(repoRoot, '.linux-render-perf-budgets.json'), type: 'string' },
+    build: { default: false, type: 'boolean' },
+    diagnostics: { default: false, type: 'boolean' },
+    'out-dir': { default: path.join(repoRoot, 'test-results', 'linux-render-perf'), type: 'string' },
+    record: { default: false, type: 'boolean' },
+  },
+})
+
+function commandOutput(command, args) {
+  try {
+    return execFileSync(command, args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  } catch {
+    return ''
+  }
+}
+
+function missingTools() {
+  return REQUIRED_TOOLS.filter(tool => !commandOutput('which', [tool]))
+}
+
+function debugBinary() {
+  const targetDir = process.env.CARGO_TARGET_DIR || path.join(repoRoot, 'src-tauri', 'target')
+  return path.join(targetDir, 'debug', 'tolaria')
+}
+
+function buildApp() {
+  console.log('Building the Linux desktop app (production renderer, debug Rust, no bundle)...')
+  execFileSync('pnpm', ['tauri', 'build', '--debug', '--no-bundle'], { cwd: repoRoot, env: { ...process.env, CI: 'true' }, stdio: 'inherit' })
+}
+
+function gpuDescription() {
+  const drm = existsSync('/sys/class/drm') ? readdirSync('/sys/class/drm').filter(name => /^card\d+$/.test(name)) : []
+  const vendors = drm.map(card => commandOutput('cat', [`/sys/class/drm/${card}/device/vendor`])).filter(Boolean)
+  return vendors.length ? `DRM vendors ${vendors.join(', ')} (unused: LIBGL_ALWAYS_SOFTWARE=1 under Xvfb)` : 'none (no DRM device; Mesa software rendering)'
+}
+
+function hostFacts() {
+  const webkitVersion = commandOutput('pkg-config', ['--modversion', 'webkit2gtk-4.1'])
+    || commandOutput('dpkg-query', ['-W', 'libwebkit2gtk-4.1-0']).split('\t').at(1)
+  return {
+    cpuModel: os.cpus()[0]?.model ?? 'unknown',
+    display: 'Xvfb (X11, no window manager)',
+    gpu: gpuDescription(),
+    kernel: os.release(),
+    loadAverage: os.loadavg()[0].toFixed(1),
+    logicalCpus: os.cpus().length,
+    wayland: 'no (WAYLAND_DISPLAY and XDG_SESSION_TYPE removed; a real Wayland GPU session needs a Linux device)',
+    webkitVersion: webkitVersion || 'unknown',
+  }
+}
+
+async function measureLaunch({ binary, label, launch, context }) {
+  say(`Launching ${label} ${launch.name}: ${launch.windowSize.width}x${launch.windowSize.height} @${launch.scale}x ${JSON.stringify(launch.env)}`)
+  // A fresh vault per launch: text typed by one launch must never reach the next one.
+  const vaultDir = createFixtureVault({ repoRoot, vaultDir: makeTempDir({ parent: context.workDir, prefix: 'vault-' }) })
+  const app = await launchApp({ binary, scenario: launch, vaultDir, workDir: context.workDir })
+  try {
+    const results = await runLaunchSteps(app, launch)
+    writeFile({ file: path.join(context.outDir, `${label}-${launch.name}.png`), content: await app.session.screenshot() })
+    return results
+  } finally {
+    await app.close()
+  }
+}
+
+// The main build and the candidate alternate launch by launch so both see the same host load.
+async function measureLaunches({ binaries, launches, context }) {
+  const measured = { main: {}, scenarios: {} }
+  for (const launch of launches) {
+    if (binaries.main) Object.assign(measured.main, await measureLaunch({ binary: binaries.main, context, label: 'main', launch }))
+    Object.assign(measured.scenarios, await measureLaunch({ binary: binaries.candidate, context, label: 'candidate', launch }))
+  }
+  return measured
+}
+
+function launchesFor(launches, scenarioNames) {
+  return launches.filter(launch => launch.steps.some(([, scenarioName]) => scenarioNames.includes(scenarioName)))
+}
+
+// Re-measures only the launches whose scenarios block, keeping each build's fastest attempt:
+// noise only ever slows a run down, while a real regression is slow in every attempt.
+async function measureWithRetries({ binaries, launches, outDir, evaluate }) {
+  const workDir = makeTempDir({ parent: os.tmpdir(), prefix: 'tolaria-linux-render-perf-' })
+  try {
+    const context = { outDir, workDir }
+    let measured = await measureLaunches({ binaries, context, launches })
+    for (let attempt = 2; attempt <= MAX_ATTEMPTS; attempt += 1) {
+      const retry = launchesFor(launches, scenariosToRemeasure(evaluate(measured)))
+      if (retry.length === 0) break
+      say(`Attempt ${attempt}/${MAX_ATTEMPTS}: re-measuring ${retry.map(launch => launch.name).join(', ')}`)
+      const next = await measureLaunches({ binaries, context, launches: retry })
+      measured = { main: fastestAttempt(measured.main, next.main), scenarios: fastestAttempt(measured.scenarios, next.scenarios) }
+    }
+    return measured
+  } catch (error) {
+    throw new Error(`measuring the launches failed: ${error.message}`, { cause: error })
+  } finally {
+    removeTree({ dir: workDir })
+  }
+}
+
+function candidateBinary() {
+  const missing = missingTools()
+  if (missing.length) throw new Error(`missing ${missing.join(', ')}; install xvfb, xdotool, webkit2gtk-driver and \`cargo install tauri-driver --locked\``)
+  if (options.build) buildApp()
+  const binary = options.binary ?? debugBinary()
+  if (!pathExists({ target: binary })) throw new Error(`no app binary at ${binary}; pass --build or --binary`)
+  return binary
+}
+
+function writeOutputs({ outDir, baseline, findings, report }) {
+  const markdown = renderMarkdown({ baseline, findings, report })
+  writeFile({ file: path.join(outDir, 'report.json'), content: `${JSON.stringify({ baseline, findings, report }, null, 2)}\n` })
+  writeFile({ file: path.join(outDir, 'report.md'), content: markdown })
+  process.stdout.write(markdown)
+}
+
+async function main() {
+  const binary = candidateBinary()
+  const outDir = ensureDir({ dir: options['out-dir'] })
+  const launches = selectLaunches({ diagnostics: options.diagnostics })
+  const sha = commandOutput('git', ['rev-parse', 'HEAD'])
+  const baselineRef = options['baseline-ref'] ?? (commandOutput('git', ['rev-parse', '--verify', 'origin/main']) ? 'origin/main' : 'HEAD')
+  const mainBuild = findMainBuild({ baselineDir: options['baseline-dir'], baselineRef, headSha: sha, repoRoot })
+  const budgets = JSON.parse(readText({ file: options.budgets }))
+  const host = hostFacts()
+  const reportFor = scenarios => ({ host, recordedAt: new Date().toISOString(), requestedScenarios: requestedScenarios(launches), scenarios, sha })
+  const baselineFor = measured => (mainBuild ? { scenarios: measured.main, sha: mainBuild.sha } : null)
+  const evaluate = measured => evaluateReport({ baseline: baselineFor(measured), budgets, report: reportFor(measured.scenarios) })
+
+  const measured = await measureWithRetries({ binaries: { candidate: binary, main: mainBuild?.binary }, evaluate, launches, outDir })
+  const report = reportFor(measured.scenarios)
+  const findings = evaluate(measured)
+  writeOutputs({ baseline: baselineFor(measured), findings, outDir, report })
+
+  if (blockingFindings(findings).length) {
+    console.error('Linux render latency gate FAILED (docs/PERFORMANCE.md explains each budget).')
+    process.exitCode = 1
+    return
+  }
+  if (options.record && options['baseline-dir']) recordMainBuild({ baselineDir: options['baseline-dir'], binary, report, repoRoot })
+}
+
+main().catch((error) => {
+  console.error(`Linux render latency gate could not measure: ${error.message}`)
+  process.exitCode = 1
+})
