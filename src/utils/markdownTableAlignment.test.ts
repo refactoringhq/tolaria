@@ -8,9 +8,10 @@ import {
 } from "./blockNoteDirectMarkdown";
 import {
 	injectTableAlignments,
-	preProcessTableAlignments,
+	preProcessMarkdownTables,
 	separatorCellAlignment,
 } from "./markdownTableAlignment";
+import { isTableStart } from "./markdownTables";
 import {
 	injectRichEditorMarkdownBlocks,
 	preProcessRichEditorMarkdown,
@@ -48,6 +49,37 @@ async function parseWithBlockNote(markdown: string): Promise<unknown[]> {
 }
 
 describe("Markdown table column alignment", () => {
+	it("keeps short and one-column separators behind explicit options", () => {
+		expect(isTableStart({ line: "A |", nextLine: "| --- |" })).toBe(false);
+		expect(
+			isTableStart({
+				line: "A |",
+				nextLine: "| - |",
+				options: { allowShortSeparators: true },
+			}),
+		).toBe(false);
+		expect(
+			isTableStart({
+				line: "A |",
+				nextLine: "| - |",
+				options: {
+					allowShortSeparators: true,
+					allowSingleColumn: true,
+				},
+			}),
+		).toBe(true);
+	});
+
+	it("retains alignments when opening and saving short separators", async () => {
+		const markdown = "| A | B |\n| :-- | --: |\n| 1 | 2 |";
+		const blocks = await parseWithBlockNote(markdown);
+
+		expect(blocks).toContainEqual(expect.objectContaining({ type: "table" }));
+		expect(blocksToMarkdownDirect(blocks).markdown).toBe(
+			"| A | B |\n| --- | ---: |\n| 1 | 2 |",
+		);
+	});
+
 	it("reads separator markers", () => {
 		expect(
 			["---", ":---", "---:", ":---:", " :-: "].map(separatorCellAlignment),
@@ -72,7 +104,7 @@ describe("Markdown table column alignment", () => {
 
 	it("leaves header text and unaligned tables untouched", async () => {
 		const plain = "| A | B |\n| --- | --- |\n| 1 | 2 |";
-		expect(preProcessTableAlignments(plain)).toBe(plain);
+		expect(preProcessMarkdownTables(plain)).toBe(plain);
 		const blocks = await parseWithBlockNote(
 			"| **A** | B |\n| :---: | --- |\n| 1 | 2 |",
 		);
@@ -93,7 +125,7 @@ describe("Markdown table column alignment", () => {
 	it("leaves heading and list lines above an aligned separator alone", () => {
 		for (const line of ["# a | b", "- a | b", "1. a | b", "> a | b"]) {
 			const markdown = `${line}\n--- | ---:`;
-			expect(preProcessTableAlignments(markdown)).toBe(markdown);
+			expect(preProcessMarkdownTables(markdown)).toBe(markdown);
 		}
 	});
 
@@ -104,11 +136,11 @@ describe("Markdown table column alignment", () => {
 
 	it("ignores table-like lines inside code fences", () => {
 		const fenced = "```\n| A | B |\n| ---: | --- |\n```";
-		expect(preProcessTableAlignments(fenced)).toBe(fenced);
+		expect(preProcessMarkdownTables(fenced)).toBe(fenced);
 	});
 
 	it("drops stray markers outside tables", () => {
-		const marked = preProcessTableAlignments(alignedTable).split("\n")[0];
+		const marked = preProcessMarkdownTables(alignedTable).split("\n")[0];
 		const blocks = injectTableAlignments([
 			{ type: "paragraph", content: [{ type: "text", text: marked }] },
 		]);
