@@ -1,4 +1,6 @@
 import type { PulseCommit } from "../types";
+import { normalizeNotePathSeparators } from "./notePathIdentity";
+import { vaultRelativePathInsideRoot } from "./vaultPathContainment";
 
 export function scopePulseCommits(
 	commits: PulseCommit[],
@@ -6,13 +8,10 @@ export function scopePulseCommits(
 	vaultPath: string,
 ): PulseCommit[] {
 	if (!scopedNotePaths) return commits;
-	const root = vaultPath.replace(/\\/g, "/").replace(/\/+$/g, "");
-	const paths = new Set(scopedNotePaths.map((path) => {
-		const normalized = path.replace(/\\/g, "/");
-		return normalized.startsWith(`${root}/`) ? normalized.slice(root.length + 1) : normalized;
-	}));
+	const paths = new Set(scopedNotePaths.map((path) =>
+		vaultRelativePathInsideRoot(path, vaultPath) ?? normalizeNotePathSeparators(path)));
 	return commits.flatMap((commit) => {
-		const files = commit.files.filter((file) => paths.has(file.path.replace(/\\/g, "/")));
+		const files = commit.files.filter((file) => paths.has(normalizeNotePathSeparators(file.path)));
 		if (files.length === 0) return [];
 		return [{
 			...commit,
