@@ -38,9 +38,11 @@ test("new-note title updates settle while sidebar tooltips and the note list rer
 	);
 
 	const noteList = page.getByTestId("note-list-container");
+	// Title sync waits for a typing pause; give it the same 10 s as the
+	// auto-rename smoke so a loaded sidecar does not flake the check.
 	await expect(
 		noteList.getByText("Update depth regression", { exact: true }),
-	).toBeVisible();
+	).toBeVisible({ timeout: 10_000 });
 	const back = page
 		.locator("aside")
 		.getByRole("button", { name: "Go Back", exact: true });
@@ -56,6 +58,6 @@ test("new-note title updates settle while sidebar tooltips and the note list rer
 	await page.keyboard.type(" revised", { delay: 20 });
 	await expect(
 		noteList.getByText("Update depth regression revised", { exact: true }),
-	).toBeVisible();
+	).toBeVisible({ timeout: 10_000 });
 	expect(errors).toEqual([]);
 });
