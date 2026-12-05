@@ -5,12 +5,14 @@ import {
   blockingFindings,
   evaluateReport,
   fastestAttempt,
+  measureAlternating,
   renderMarkdown,
   scenariosToRemeasure,
   scrollFrameIntervals,
   selectBaseline,
   staleCandidates,
   summarizeSamples,
+  touchesRenderInputs,
 } from './linux-render-perf-gate.mjs'
 
 const host = { cpuModel: 'Test CPU', display: 'Xvfb', gpu: 'none', kernel: '6.8', loadAverage: '1.0', logicalCpus: 8, wayland: 'no', webkitVersion: '2.52.6' }
@@ -139,4 +141,67 @@ test('a re-measured scenario keeps its fastest attempt and counts attempts', () 
 test('only scenarios with blocking findings are re-measured', () => {
   const findings = evaluateReport({ baseline: report({ sha: 'main', typing: 40 }), budgets, report: report({ typing: 80 }) })
   assert.deepEqual(scenariosToRemeasure(findings), ['typing-1920x1080'])
+})
+
+const fakeLaunches = [{ name: 'large' }, { name: 'small' }]
+const fakeResult = (label, launch) => ({ [`typing-${launch.name}`]: { metrics: { keyToSecondFrameMs: { median: label === 'main' ? 20 : 21 } } } })
+
+test('a main build that cannot be launched falls back to the budgets instead of failing the run', async () => {
+  const calls = []
+  const measured = await measureAlternating({
+    binaries: { candidate: '/candidate', main: '/main' },
+    launches: fakeLaunches,
+    measure: async ({ label, launch }) => {
+      calls.push(`${label}-${launch.name}`)
+      if (label === 'main' && launch.name === 'small') throw new Error('no element [data-testid="sidebar-top-nav"]')
+      return fakeResult(label, launch)
+    },
+  })
+  assert.equal(measured.mainError, 'no element [data-testid="sidebar-top-nav"]')
+  assert.deepEqual(measured.main, {}, 'partial main numbers are dropped, never compared')
+  assert.deepEqual(Object.keys(measured.scenarios), ['typing-large', 'typing-small'])
+  assert.deepEqual(calls, ['main-large', 'candidate-large', 'main-small', 'candidate-small'])
+})
+
+test('after the main build fails once, it is not launched again in that run', async () => {
+  const calls = []
+  const measured = await measureAlternating({
+    binaries: { candidate: '/candidate', main: '/main' },
+    launches: fakeLaunches,
+    measure: async ({ label, launch }) => {
+      calls.push(`${label}-${launch.name}`)
+      if (label === 'main') throw new Error('the app did not start')
+      return fakeResult(label, launch)
+    },
+  })
+  assert.equal(measured.mainError, 'the app did not start')
+  assert.deepEqual(calls, ['main-large', 'candidate-large', 'candidate-small'])
+})
+
+test('a candidate that cannot be launched still fails the run', async () => {
+  await assert.rejects(measureAlternating({
+    binaries: { candidate: '/candidate', main: '/main' },
+    launches: fakeLaunches,
+    measure: async ({ label, launch }) => {
+      if (label === 'candidate') throw new Error('candidate broke')
+      return fakeResult(label, launch)
+    },
+  }), /candidate broke/)
+})
+
+test('the report says when the main baseline could not be measured', () => {
+  const report = { host: { cpuModel: 'cpu', display: 'Xvfb', gpu: 'none', kernel: 'k', loadAverage: '1.0', logicalCpus: 8, wayland: 'no', webkitVersion: '2.52' }, requestedScenarios: [], scenarios: {}, sha: 'abc' }
+  const markdown = renderMarkdown({ baseline: null, baselineError: 'the app did not start', findings: [], report })
+  assert.match(markdown, /Main baseline: could not be measured \(the app did not start\); only the budgets were checked/)
+  assert.match(renderMarkdown({ baseline: null, baselineError: 'timeout\nold build panicked\n', findings: [], report }), /could not be measured \(timeout \| old build panicked\)/)
+  assert.match(renderMarkdown({ baseline: null, findings: [], report }), /no main build recorded on this host yet/)
+})
+
+test('the pre-push gate runs only when the push changes what the desktop app renders', () => {
+  assert.equal(touchesRenderInputs(['src/components/Editor.tsx']), true)
+  assert.equal(touchesRenderInputs(['src-tauri/src/lib.rs']), true)
+  assert.equal(touchesRenderInputs(['scripts/linux-render-perf-app.mjs']), true)
+  assert.equal(touchesRenderInputs(['pnpm-lock.yaml']), true)
+  assert.equal(touchesRenderInputs(['apps/mobile/src/App.tsx', 'docs/PERFORMANCE.md', 'site/landing/src/App.tsx']), false)
+  assert.equal(touchesRenderInputs([]), false)
 })

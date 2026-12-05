@@ -111,6 +111,34 @@ export function fastestAttempt(previous, next) {
   return Object.fromEntries(merged)
 }
 
+// The paths whose changes can move typing or scrolling in the desktop app, matching the
+// CircleCI linux-render-perf job's skip_unless_changed paths (plus the hook that runs it).
+const RENDER_INPUTS = /^(src\/|src-tauri\/|public\/|index\.html|vite\.config\.ts|tsconfig|package\.json|pnpm-lock\.yaml|demo-vault-v2\/|scripts\/linux-render-perf|\.linux-render-perf-budgets\.json|\.husky\/pre-push)/
+
+export function touchesRenderInputs(changedPaths) {
+  return changedPaths.some(changedPath => RENDER_INPUTS.test(changedPath))
+}
+
+// Main and the candidate alternate launch by launch so both see the same host load. A main
+// build that no longer starts, or no longer fits the candidate's script (a renamed test id, a
+// new host image), must not lock the gate: its launches stop, its partial numbers are dropped
+// and the run checks the budgets alone, then records the candidate as the next baseline.
+export async function measureAlternating({ binaries, launches, measure }) {
+  const measured = { main: {}, mainError: null, scenarios: {} }
+  for (const launch of launches) {
+    if (binaries.main && !measured.mainError) {
+      try {
+        Object.assign(measured.main, await measure({ binary: binaries.main, label: 'main', launch }))
+      } catch (error) {
+        measured.mainError = error.message
+        measured.main = {}
+      }
+    }
+    Object.assign(measured.scenarios, await measure({ binary: binaries.candidate, label: 'candidate', launch }))
+  }
+  return measured
+}
+
 export function scenariosToRemeasure(findings) {
   return [...new Set(blockingFindings(findings).map(finding => finding.scenarioName))]
 }
@@ -153,22 +181,28 @@ function scenarioRows(report, baseline) {
   ))
 }
 
-function hostLines(report, baseline) {
+function baselineLine({ baseline, baselineError }) {
+  if (baseline) return `build of ${baseline.sha}, measured in this run on this host`
+  if (baselineError) return `could not be measured (${baselineError.trim().split(/\s*\n\s*/).join(' | ')}); only the budgets were checked`
+  return 'no main build recorded on this host yet'
+}
+
+function hostLines({ report, baseline, baselineError }) {
   const { host } = report
   return [
     `- Commit: ${report.sha}`,
     `- Host: ${host.cpuModel}, ${host.logicalCpus} logical CPUs, WebKitGTK ${host.webkitVersion}, kernel ${host.kernel}`,
     `- Display: ${host.display}; GPU: ${host.gpu}; Wayland: ${host.wayland}`,
     `- Load average at start: ${host.loadAverage}`,
-    `- Main baseline: ${baseline ? `build of ${baseline.sha}, measured in this run on this host` : 'no main build recorded on this host yet'}`,
+    `- Main baseline: ${baselineLine({ baseline, baselineError })}`,
   ]
 }
 
-export function renderMarkdown({ report, baseline, findings }) {
+export function renderMarkdown({ report, baseline, baselineError = null, findings }) {
   const lines = [
     '# Linux render latency gate',
     '',
-    ...hostLines(report, baseline),
+    ...hostLines({ baseline, baselineError, report }),
     '',
     '| Scenario | Window | Metric | Median | p90 | Samples | Main median | Environment |',
     '| --- | --- | --- | --- | --- | --- | --- | --- |',

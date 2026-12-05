@@ -94,6 +94,12 @@ every required check for that reason. `scripts/linux-render-perf.mjs` closes the
   candidate, so a busy or different machine slows both alike. A scenario that fails is
   measured up to three times and each build keeps its fastest attempt. Noise only slows a
   run down, while a real regression is slow in every attempt.
+- If the stored `main` build cannot be launched or measured (it no longer starts on an
+  updated host image, or the candidate's script needs a test id the old build lacks), its
+  numbers are dropped, the report says "Main baseline: could not be measured (…)", and that
+  run checks the budgets alone. A passing run then records the candidate, which becomes the
+  next baseline, so an unusable old build never locks the gate. A candidate that cannot be
+  launched still fails.
 - Budgets live in `.linux-render-perf-budgets.json`: typing median 50 ms (report-only until
   TOL-511 brings current `main` under it, then `"absoluteGate": "enforced"`), scroll frame
   median 50 ms and p90 150 ms (enforced). Do not raise a budget to make `main` pass.
@@ -115,7 +121,12 @@ Where it runs, with no manual parameter:
 - CircleCI `validation/linux-render-perf` on an `ubuntu-2404` machine for every branch. A
   passing run saves its stripped app build in the `linux-render-perf-builds-v1-<branch>-<sha>`
   cache; later runs restore the newest `main` entry and measure it next to the candidate.
-- The pre-push hook on any Linux machine (the desktop runner). Builds of passing runs are kept
+- The pre-push hook on any Linux machine (the desktop runner), when the push changes
+  something the desktop app renders since its merge base with `origin/main` (`src/`,
+  `src-tauri/`, `public/`, build config, `package.json`, the lockfile, `demo-vault-v2/`, the
+  gate scripts, budgets or the hook; `--changed-since origin/main`). Web (`apps/web`),
+  mobile-only and docs pushes skip it, as the CircleCI job does with `skip_unless_changed`.
+  Builds of passing runs are kept
   in `~/.cache/tolaria/linux-render-perf` (`TOLARIA_LINUX_RENDER_PERF_DIR`) and become the
   baseline once their commit is on `origin/main`. Until the first such build exists on a
   machine, the hook checks budgets only and says so in its report.

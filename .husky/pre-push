@@ -310,11 +310,18 @@ fi
 # On Linux (the desktop runner) start the real app under Xvfb with the production
 # CPU-paint environment and fail when typing or scrolling is over budget or rises
 # versus the newest main build recorded on this machine, measured in the same run.
+# Like the CircleCI job, it only builds and measures when the push changes something
+# the desktop app renders (src/, src-tauri/, the gate itself...); web, mobile-only and
+# docs pushes skip it, so a box without Xvfb or tauri-driver can still push those.
 if [ "$(uname -s)" = "Linux" ]; then
-  ensure_cargo_tooling
+  if ! command -v cargo >/dev/null 2>&1 && [ -s "$HOME/.cargo/env" ]; then
+    # shellcheck disable=SC1091
+    . "$HOME/.cargo/env"
+  fi
   echo ""
   echo "⌨️  Linux render latency gate (typing and scrolling, CPU paint)..."
   node --experimental-strip-types scripts/linux-render-perf.mjs --build --record \
+    --changed-since origin/main \
     --baseline-dir "${TOLARIA_LINUX_RENDER_PERF_DIR:-$HOME/.cache/tolaria/linux-render-perf}" \
     --baseline-ref origin/main
   echo "  ✅ Linux render latency gate OK"
