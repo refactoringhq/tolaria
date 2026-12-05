@@ -100,10 +100,15 @@ every required check for that reason. `scripts/linux-render-perf.mjs` closes the
 
 ```bash
 pnpm perf:linux                 # build, measure and compare (Linux, needs xvfb, xdotool,
-                                # webkit2gtk-driver and `cargo install tauri-driver --locked`)
+                                # webkit2gtk-driver, desktop-file-utils, xdg-utils and
+                                # `cargo install tauri-driver --locked`)
 node --experimental-strip-types scripts/linux-render-perf.mjs --binary <app> --diagnostics   # adds HiDPI and the override
 pnpm perf:linux:test            # unit tests for statistics, budgets and baseline selection
 ```
+
+The app's deep-link setup runs `update-desktop-database` and `xdg-mime` at startup and panics
+without them, so the gate checks for both before it launches anything. When a launch still
+fails, the error ends with the last lines the app and `tauri-driver` wrote.
 
 Where it runs, with no manual parameter:
 

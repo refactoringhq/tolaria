@@ -6,10 +6,27 @@ import { createServer } from 'node:net'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-import { ensureDir, makeTempDir, openLog, pathExists, writeFile } from './linux-render-perf-files.ts'
+import { ensureDir, makeTempDir, openLog, pathExists, readText, writeFile } from './linux-render-perf-files.ts'
 
 const SECRET_ENV = /TOKEN|_PAT|API_KEY|SECRET|PASSWORD/
 const SESSION_ENV_DROP = ['WAYLAND_DISPLAY', 'XDG_SESSION_TYPE', 'APPIMAGE', 'APPDIR']
+// The app's deep-link setup runs update-desktop-database and xdg-mime and panics without them.
+const REQUIRED_TOOLS = ['Xvfb', 'xdotool', 'tauri-driver', 'WebKitWebDriver', 'update-desktop-database', 'xdg-mime']
+const LOG_TAIL_LINES = 25
+
+export function missingTools(isInstalled) {
+  return REQUIRED_TOOLS.filter(tool => !isInstalled(tool))
+}
+
+// The app's own output lands in the driver log, so a launch that never answers shows why.
+export function launchFailure(error, log) {
+  const tail = log.trim().split('\n').slice(-LOG_TAIL_LINES).join('\n')
+  return new Error(tail ? `${error.message}\n${tail}` : error.message, { cause: error })
+}
+
+function readLog(logPath) {
+  return pathExists({ target: logPath }) ? readText({ file: logPath }) : ''
+}
 
 export function appEnvironment({ baseEnv, display, xdgRoot, scenario }) {
   const env = Object.fromEntries(Object.entries(baseEnv)
@@ -197,10 +214,11 @@ export async function launchApp({ binary, vaultDir, workDir, scenario }) {
   const screen = `${width * scenario.scale}x${height * scenario.scale}x24`
   const xvfb = startDetached({ args: [display, '-screen', '0', screen, '-nolisten', 'tcp'], command: 'Xvfb', env, logPath: path.join(workDir, 'xvfb.log') })
   const processes = [xvfb]
+  const driverLog = path.join(workDir, `tauri-driver-${scenario.name}.log`)
   try {
     await waitFor(async () => pathExists({ target: `/tmp/.X11-unix/X${display.slice(1)}` }), { label: 'Xvfb', timeoutMs: 15_000 })
     const [port, nativePort] = [await freePort(), await freePort()]
-    processes.push(startDetached({ args: ['--port', String(port), '--native-port', String(nativePort)], command: 'tauri-driver', env, logPath: path.join(workDir, 'tauri-driver.log') }))
+    processes.push(startDetached({ args: ['--port', String(port), '--native-port', String(nativePort)], command: 'tauri-driver', env, logPath: driverLog }))
     const session = new WebDriverSession(port)
     await waitFor(async () => (await fetch(`${session.base}/status`)).ok, { label: 'tauri-driver', timeoutMs: 30_000 })
     await session.start(binary)
@@ -211,6 +229,6 @@ export async function launchApp({ binary, vaultDir, workDir, scenario }) {
     return app
   } catch (error) {
     for (const child of processes) stopProcessGroup(child)
-    throw error
+    throw launchFailure(error, readLog(driverLog))
   }
 }

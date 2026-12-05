@@ -995,8 +995,11 @@ jobs:
       - run:
           name: Install Linux app and Xvfb dependencies
           command: |
+            # desktop-file-utils and xdg-utils: the app's deep-link setup runs
+            # update-desktop-database and xdg-mime at startup and panics without them.
             bash scripts/ci-apt-install.sh --no-install-recommends \
               build-essential \
+              desktop-file-utils \
               file \
               libayatana-appindicator3-dev \
               librsvg2-dev \
@@ -1006,6 +1009,7 @@ jobs:
               libxdo-dev \
               pkg-config \
               webkit2gtk-driver \
+              xdg-utils \
               xdotool \
               xvfb
       - install_node_runtime

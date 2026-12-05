@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { appEnvironment } from './linux-render-perf-app.mjs'
+import { appEnvironment, launchFailure, missingTools } from './linux-render-perf-app.mjs'
 import { findMainBuild, recordMainBuild } from './linux-render-perf-baseline.mjs'
 import { ensureDir, listDir, makeTempDir, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
 import { createFixtureVault, LIST_NOTE_COUNT, listNoteName, longNote, typingNote } from './linux-render-perf-fixture.mjs'
@@ -27,6 +27,23 @@ test('the app always starts with the production AppImage CPU-paint values, witho
   assert.equal(env.XDG_CONFIG_HOME, '/tmp/perf/config')
   assert.equal(env.HOME, '/home/agent')
   for (const key of ['CODESCENE_PAT', 'GIT_DIR', 'WAYLAND_DISPLAY', 'XDG_SESSION_TYPE']) assert.equal(key in env, false)
+})
+
+test('the preflight asks for the desktop tools the app runs at startup, not only the driver', () => {
+  // The app's deep-link setup runs update-desktop-database and xdg-mime; without them it panics
+  // before WebDriver can attach, which once surfaced on CircleCI only as a 120 s request timeout.
+  const installed = new Set(['Xvfb', 'xdotool', 'tauri-driver', 'WebKitWebDriver'])
+  assert.deepEqual(missingTools(tool => installed.has(tool)), ['update-desktop-database', 'xdg-mime'])
+  assert.deepEqual(missingTools(() => true), [])
+})
+
+test('a failed launch reports the last lines the app and driver wrote', () => {
+  const log = ['starting', ...Array.from({ length: 30 }, (_, index) => `line ${index}`), "thread 'main' panicked: Failed to setup app"].join('\n')
+  const error = launchFailure(new Error('The operation was aborted due to timeout'), log)
+  assert.match(error.message, /^The operation was aborted due to timeout\n/)
+  assert.match(error.message, /Failed to setup app$/)
+  assert.doesNotMatch(error.message, /starting/)
+  assert.equal(launchFailure(new Error('no log'), '').message, 'no log')
 })
 
 test('the gated launches cover 1920x1080 typing and scrolling plus 1000x700 typing in the CPU-paint environment', () => {

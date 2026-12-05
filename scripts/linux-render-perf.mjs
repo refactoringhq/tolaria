@@ -8,7 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
-import { launchApp } from './linux-render-perf-app.mjs'
+import { launchApp, missingTools } from './linux-render-perf-app.mjs'
 import { findMainBuild, recordMainBuild } from './linux-render-perf-baseline.mjs'
 import { ensureDir, makeTempDir, pathExists, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
 import { createFixtureVault } from './linux-render-perf-fixture.mjs'
@@ -16,7 +16,6 @@ import { blockingFindings, evaluateReport, fastestAttempt, renderMarkdown, scena
 import { requestedScenarios, runLaunchSteps, selectLaunches } from './linux-render-perf-scenarios.mjs'
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
-const REQUIRED_TOOLS = ['Xvfb', 'xdotool', 'tauri-driver', 'WebKitWebDriver']
 const MAX_ATTEMPTS = 3
 
 const say = text => process.stdout.write(`${text}\n`)
@@ -40,10 +39,6 @@ function commandOutput(command, args) {
   } catch {
     return ''
   }
-}
-
-function missingTools() {
-  return REQUIRED_TOOLS.filter(tool => !commandOutput('which', [tool]))
 }
 
 function debugBinary() {
@@ -128,8 +123,8 @@ async function measureWithRetries({ binaries, launches, outDir, evaluate }) {
 }
 
 function candidateBinary() {
-  const missing = missingTools()
-  if (missing.length) throw new Error(`missing ${missing.join(', ')}; install xvfb, xdotool, webkit2gtk-driver and \`cargo install tauri-driver --locked\``)
+  const missing = missingTools(tool => Boolean(commandOutput('which', [tool])))
+  if (missing.length) throw new Error(`missing ${missing.join(', ')}; install xvfb, xdotool, webkit2gtk-driver, desktop-file-utils, xdg-utils and \`cargo install tauri-driver --locked\``)
   if (options.build) buildApp()
   const binary = options.binary ?? debugBinary()
   if (!pathExists({ target: binary })) throw new Error(`no app binary at ${binary}; pass --build or --binary`)
