@@ -31,6 +31,11 @@ describe("Sidebar saved views", () => {
 			},
 		];
 
+		function pinFirstView() {
+			fireEvent.contextMenu(screen.getByText("Active Projects"));
+			fireEvent.click(screen.getByRole("button", { name: "Pin view" }));
+		}
+
 		it("does not add visible reorder controls to saved view rows", () => {
 			renderSidebar({ views: mockViews, onReorderViews: vi.fn() });
 
@@ -39,14 +44,34 @@ describe("Sidebar saved views", () => {
 			expect(screen.queryByTitle("Reorder view")).not.toBeInTheDocument();
 		});
 
-		it("moves a pinned view into the header slot and exposes its unpin control", () => {
+		it("renders a pinned view as a regular icon row and exposes its unpin control", () => {
 			const pinnedView = mockViews[0];
-			renderSidebar({ views: mockViews, pinnedView, onUnpinView: vi.fn() });
+			const onUnpinView = vi.fn();
+			renderSidebar({ views: mockViews, pinnedView, onUnpinView });
 
+			expect(screen.getByTestId("pinned-view-slot")).toHaveStyle({
+				padding: "4px 6px",
+			});
 			expect(screen.getByTestId("pinned-view-slot")).toBeInTheDocument();
 			expect(screen.getAllByText("Active Projects")).toHaveLength(1);
-			expect(screen.getByRole("button", { name: "Active Projects" })).toHaveClass("border-[var(--sidebar-border)]");
-			expect(screen.getByRole("button", { name: "Unpin view" })).toBeInTheDocument();
+			expect(
+				screen.getByRole("button", { name: /Active Projects/ }),
+			).toHaveClass("h-auto", "min-h-[32px]", "rounded", "text-left");
+			expect(
+				screen.getByRole("button", { name: /Active Projects/ }).className,
+			).toBe(screen.getByRole("button", { name: /Inbox/ }).className);
+			expect(
+				screen.getByRole("button", { name: /Active Projects/ }),
+			).toHaveStyle({ padding: "6px 8px 6px 12px" });
+			expect(
+				screen.getByRole("button", { name: /Active Projects/ }),
+			).toHaveTextContent("🚀");
+			expect(
+				screen.getByRole("button", { name: "Unpin view" }),
+			).toBeInTheDocument();
+			expect(screen.queryByText("All Notes")).not.toBeInTheDocument();
+			fireEvent.click(screen.getByRole("button", { name: "Unpin view" }));
+			expect(onUnpinView).toHaveBeenCalledOnce();
 		});
 
 		it("keeps a same-named view from another workspace in the Views list", () => {
@@ -61,18 +86,32 @@ describe("Sidebar saved views", () => {
 		it("offers pinning from the saved view context menu", () => {
 			const onPinView = vi.fn();
 			renderSidebar({ views: mockViews, onPinView });
-			fireEvent.contextMenu(screen.getByText("Active Projects"));
+			pinFirstView();
+			expect(onPinView).toHaveBeenCalledWith("active-projects.yml", undefined);
+		});
 
-			fireEvent.click(screen.getByRole("button", { name: "Pin view" }));
-			expect(onPinView).toHaveBeenCalledWith("active-projects.yml");
+		it("selects a pinned view when All Notes was selected", () => {
+			const onSelect = vi.fn();
+			renderSidebar({
+				views: mockViews,
+				selection: { kind: "filter", filter: "all" },
+				onSelect,
+			});
+			pinFirstView();
+			expect(onSelect).toHaveBeenCalledWith({
+				kind: "view",
+				filename: "active-projects.yml",
+				rootPath: undefined,
+			});
 		});
 
 		it("passes the workspace root with a pin action", () => {
 			const onPinView = vi.fn();
-			renderSidebar({ views: [{ ...mockViews[0], rootPath: "/team" }], onPinView });
-			fireEvent.contextMenu(screen.getByText("Active Projects"));
-
-			fireEvent.click(screen.getByRole("button", { name: "Pin view" }));
+			renderSidebar({
+				views: [{ ...mockViews[0], rootPath: "/team" }],
+				onPinView,
+			});
+			pinFirstView();
 			expect(onPinView).toHaveBeenCalledWith("active-projects.yml", "/team");
 		});
 
@@ -193,7 +232,10 @@ describe("Sidebar saved views", () => {
 			const icon = navItem.querySelector("svg");
 			const countChip = within(navItem).getByTestId("view-count-chip");
 
-			expect(navItem).toHaveClass("bg-[var(--sidebar-item-highlight)]", "text-foreground");
+			expect(navItem).toHaveClass(
+				"bg-[var(--sidebar-item-highlight)]",
+				"text-foreground",
+			);
 			expect(icon).toHaveStyle({ color: "var(--accent-blue)" });
 			expect(countChip).toHaveClass("bg-transparent", "font-medium");
 			expect(countChip).toHaveClass("text-foreground");
