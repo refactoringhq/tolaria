@@ -89,12 +89,12 @@ describe('createTodoBlockShortcutExtension', () => {
   })
 
   it('recognizes platform Mod+T without Alt or Shift', () => {
-    expect(isTodoBlockShortcut(shortcutEvent(), 'mac')).toBe(true)
+    expect(isTodoBlockShortcut(shortcutEvent(), 'mac')).toBe(false)
     expect(isTodoBlockShortcut(shortcutEvent({ ctrlKey: true, metaKey: false }), 'non-mac')).toBe(true)
-    expect(isTodoBlockShortcut(shortcutEvent({ altKey: true }), 'mac')).toBe(false)
-    expect(isTodoBlockShortcut(shortcutEvent({ shiftKey: true }), 'mac')).toBe(false)
-    expect(isTodoBlockShortcut(shortcutEvent({ code: 'KeyB', key: 'b' }), 'mac')).toBe(false)
-    expect(isTodoBlockShortcut(shortcutEvent({ ctrlKey: true }), 'mac')).toBe(false)
+    expect(isTodoBlockShortcut(shortcutEvent({ ctrlKey: true, metaKey: false, altKey: true }), 'non-mac')).toBe(false)
+    expect(isTodoBlockShortcut(shortcutEvent({ ctrlKey: true, metaKey: false, shiftKey: true }), 'non-mac')).toBe(false)
+    expect(isTodoBlockShortcut(shortcutEvent({ ctrlKey: true, metaKey: false, code: 'KeyB', key: 'b' }), 'non-mac')).toBe(false)
+    expect(isTodoBlockShortcut(shortcutEvent({ ctrlKey: true }), 'non-mac')).toBe(false)
   })
 
   it('registers a capture-phase keydown listener when the editor mounts', () => {

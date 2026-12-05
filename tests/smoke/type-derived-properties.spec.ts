@@ -4,7 +4,7 @@ import {
 	openFixtureVaultDesktopHarness,
 	removeFixtureVaultCopy,
 } from "../helpers/fixtureVault";
-import { executeCommand, openCommandPalette, sendShortcut } from "./helpers";
+import { executeCommand, openCommandPalette, sendShortcut, togglePropertiesPanel } from "./helpers";
 
 let tempVaultDir: string;
 
@@ -68,7 +68,7 @@ async function seedTypeDerivedFixtures(
 
 async function openNoteViaQuickOpen(page: Page, query: string): Promise<void> {
 	await page.locator("body").click();
-	await sendShortcut(page, "p", ["Control"]);
+	await sendShortcut(page, "o", ["Control"]);
 	const searchInput = page.locator('input[placeholder="Search notes..."]');
 	await expect(searchInput).toBeVisible();
 	await searchInput.fill(query);
@@ -129,7 +129,7 @@ test.describe("Type-derived instance properties", () => {
 		page,
 	}) => {
 		await openNoteViaQuickOpen(page, "Dune");
-		await sendShortcut(page, "i", ["Control", "Shift"]);
+		await togglePropertiesPanel(page);
 
 		const startDatePlaceholder = page
 			.getByTestId("type-derived-property")

@@ -63,6 +63,7 @@ import { TldrawBlockView } from "./TldrawBlockView";
 import { tolariaFileBlock } from "./tolariaFileBlockSpec";
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/textarea";
+import { hasCommandModifier } from "../utils/commandModifier";
 
 type AudioBlockProps = ComponentProps<typeof AudioBlock>;
 type VideoBlockProps = ComponentProps<typeof VideoBlock>;
@@ -177,16 +178,10 @@ function stopMathEditorEvent(event: { stopPropagation: () => void }) {
 	event.stopPropagation();
 }
 
-function isCommandModifierPressed(
-	event: KeyboardEvent<HTMLTextAreaElement>,
-): boolean {
-	return event.metaKey || event.ctrlKey;
-}
-
 function isCommitMathEditShortcut(
 	event: KeyboardEvent<HTMLTextAreaElement>,
 ): boolean {
-	return event.key === "Enter" && isCommandModifierPressed(event);
+	return event.key === "Enter" && hasCommandModifier(event);
 }
 
 function updateMathBlockLatexSafely(

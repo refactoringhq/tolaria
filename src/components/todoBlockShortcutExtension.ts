@@ -18,10 +18,9 @@ type ShortcutEvent = Pick<
 >
 export type TodoBlockShortcutPlatform = 'mac' | 'non-mac'
 
+/** macOS apps use ⌘T for tabs and fonts, so only BlockNote's ⌘⇧9 makes a to-do there. */
 function hasPlatformCommandModifier(event: ShortcutEvent, platform: TodoBlockShortcutPlatform): boolean {
-  return platform === 'mac'
-    ? event.metaKey && !event.ctrlKey
-    : event.ctrlKey && !event.metaKey
+  return platform === 'non-mac' && event.ctrlKey && !event.metaKey
 }
 
 function isTKey(event: ShortcutEvent): boolean {

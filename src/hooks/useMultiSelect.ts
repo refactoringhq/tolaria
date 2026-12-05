@@ -5,7 +5,11 @@ export interface MultiSelectState {
   selectedPaths: Set<string>
   isMultiSelecting: boolean
   toggle: (path: string) => void
+  /** ⌘-click on macOS: the open note joins the selection when the first other note is added. */
+  toggleWithActive: (path: string) => void
   selectRange: (toPath: string) => void
+  /** Keyboard range selection: grows or shrinks from a fixed anchor, replacing the previous range. */
+  extendRange: (fromPath: string, toPath: string) => void
   clear: () => void
   setAnchor: (path: string) => void
   selectAll: () => void
@@ -13,6 +17,14 @@ export interface MultiSelectState {
 
 function clearSelectedPaths(prev: Set<string>): Set<string> {
   return prev.size === 0 ? prev : new Set()
+}
+
+function pathsBetween(entries: VaultEntry[], fromPath: string, toPath: string): string[] {
+  const paths = entries.map((entry) => entry.path)
+  const fromIndex = paths.indexOf(fromPath)
+  const toIndex = paths.indexOf(toPath)
+  if (fromIndex === -1 || toIndex === -1) return [toPath]
+  return paths.slice(Math.min(fromIndex, toIndex), Math.max(fromIndex, toIndex) + 1)
 }
 
 export function useMultiSelect(visibleEntries: VaultEntry[], activePath: string | null = null): MultiSelectState {
@@ -28,6 +40,16 @@ export function useMultiSelect(visibleEntries: VaultEntry[], activePath: string 
     })
     lastClickedRef.current = path
   }, [])
+
+  const toggleWithActive = useCallback((path: string) => {
+    const activeIsVisible = visibleEntries.some((entry) => entry.path === activePath)
+    if (selectedPaths.size === 0 && activePath && activeIsVisible) {
+      setSelectedPaths(new Set([activePath, path]))
+      lastClickedRef.current = path
+      return
+    }
+    toggle(path)
+  }, [activePath, selectedPaths, toggle, visibleEntries])
 
   const selectRange = useCallback((toPath: string) => {
     const fromPath = lastClickedRef.current ?? activePath
@@ -55,6 +77,11 @@ export function useMultiSelect(visibleEntries: VaultEntry[], activePath: string 
     lastClickedRef.current = toPath
   }, [visibleEntries, activePath, toggle])
 
+  const extendRange = useCallback((fromPath: string, toPath: string) => {
+    if (selectedPaths.size === 0 || !lastClickedRef.current) lastClickedRef.current = fromPath
+    setSelectedPaths(new Set(pathsBetween(visibleEntries, lastClickedRef.current, toPath)))
+  }, [selectedPaths, visibleEntries])
+
   const clear = useCallback(() => {
     setSelectedPaths(clearSelectedPaths)
     lastClickedRef.current = null
@@ -72,7 +99,9 @@ export function useMultiSelect(visibleEntries: VaultEntry[], activePath: string 
     selectedPaths,
     isMultiSelecting: selectedPaths.size > 0,
     toggle,
+    toggleWithActive,
     selectRange,
+    extendRange,
     clear,
     setAnchor,
     selectAll,

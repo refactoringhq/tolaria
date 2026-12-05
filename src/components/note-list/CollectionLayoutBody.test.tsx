@@ -12,6 +12,7 @@ import { presentationFromViewDefinition } from "../../collections/presentationCo
 import type { NoteActionsConfig } from "../../hooks/useNoteActions";
 import { useNoteActions } from "../../hooks/useNoteActions";
 import { updateFrontmatterContent } from "../../lib/frontmatterText";
+import { mockMacosPlatform } from "../../test/macosPlatform";
 import { makeEntry } from "../../test-utils/noteListTestUtils";
 import type { VaultEntry, ViewFile } from "../../types";
 import { CollectionLayoutBody } from "./CollectionLayoutBody";
@@ -401,6 +402,18 @@ describe("collection layouts", () => {
 		);
 
 		expect(screen.getByTestId("classic-list")).toBeInTheDocument();
+	});
+
+	it("switches layouts with Control+Cmd+K on macOS, where Cmd+Shift+G finds the previous match", () => {
+		mockMacosPlatform();
+		render(<Harness />);
+
+		fireEvent.keyDown(window, { key: "g", metaKey: true, shiftKey: true });
+		expect(screen.getByTestId("classic-list")).toBeInTheDocument();
+
+		fireEvent.keyDown(window, { key: "k", ctrlKey: true, metaKey: true });
+		expect(screen.getByTestId("kanban-board")).toBeInTheDocument();
+		vi.restoreAllMocks();
 	});
 
 	it("keeps Neighborhood and Changes lists on List", () => {

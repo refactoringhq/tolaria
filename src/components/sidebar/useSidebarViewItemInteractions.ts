@@ -9,6 +9,7 @@ import {
   type SetStateAction,
 } from 'react'
 import type { ViewFile } from '../../types'
+import { isMac } from '../../utils/platform'
 import { getElementMenuPosition, useOutsideClick, useSidebarContextMenu } from './sidebarHooks'
 import type { MenuPosition, ViewDefinitionPatchHandler } from './SidebarViewActions'
 
@@ -32,7 +33,16 @@ const ROW_KEYBOARD_ACTIONS: Partial<Record<string, RowKeyboardAction>> = {
   ContextMenu: 'menu',
 }
 
-function getRowKeyboardAction(event: KeyboardEvent<HTMLElement>): RowKeyboardAction | null {
+/** As in Finder: Return renames and Control+Return opens the menu. Space still selects. */
+function getMacosReturnAction(event: KeyboardEvent<HTMLElement>, canRename: boolean): RowKeyboardAction | null {
+  if (!isMac() || event.key !== 'Enter') return null
+  if (event.ctrlKey) return 'menu'
+  return canRename ? 'rename' : 'select'
+}
+
+function getRowKeyboardAction(event: KeyboardEvent<HTMLElement>, canRename: boolean): RowKeyboardAction | null {
+  const macosReturnAction = getMacosReturnAction(event, canRename)
+  if (macosReturnAction) return macosReturnAction
   const directAction = ROW_KEYBOARD_ACTIONS[event.key]
   if (directAction) return directAction
   return event.shiftKey && event.key === 'F10' ? 'menu' : null
@@ -174,11 +184,13 @@ function useViewMenuActions(
 }
 
 function useViewRowKeyboardActions({
+  canRename,
   isRenaming,
   onSelect,
   openKeyboardContextMenu,
   startRename,
 }: {
+  canRename: boolean
   isRenaming: boolean
   onSelect: () => void
   openKeyboardContextMenu: () => void
@@ -203,12 +215,12 @@ function useViewRowKeyboardActions({
   return useCallback(
     (event: KeyboardEvent<HTMLElement>) => {
     if (isRenaming) return
-    const action = getRowKeyboardAction(event)
+    const action = getRowKeyboardAction(event, canRename)
     if (!action) return
     event.preventDefault()
     runKeyboardAction(action)
     },
-    [isRenaming, runKeyboardAction],
+    [canRename, isRenaming, runKeyboardAction],
   )
 }
 
@@ -232,6 +244,7 @@ export function useSidebarViewItemInteractions(input: SidebarViewItemInteraction
     setCustomizePos: state.setCustomizePos,
   })
   const handleRowKeyDown = useViewRowKeyboardActions({
+    canRename: !!onUpdateViewDefinition,
     isRenaming: state.isRenaming,
     onSelect,
     openKeyboardContextMenu: menu.openKeyboardContextMenu,

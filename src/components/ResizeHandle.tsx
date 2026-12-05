@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, type MouseEvent as ReactMouseEvent } from 'react'
 import { useAppLocale } from '../hooks/useAppPreferences'
+import { withPlatformPropertiesShortcut } from '../utils/propertiesShortcutLabel'
 import { translate, type TranslationKey } from '../lib/i18n'
 import { cn } from '../lib/utils'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
@@ -115,7 +116,7 @@ export function ResizeHandle({ onResize, collapse, overlay, testId }: ResizeHand
   const locale = useAppLocale()
   const { onMouseDown, resized } = useResizeGesture(onResize)
   const dragHint = translate(locale, 'layout.dragToResize')
-  const collapseLabel = collapse && translate(locale, collapse.label)
+  const collapseLabel = collapse && withPlatformPropertiesShortcut(translate(locale, collapse.label))
   const placement = handlePlacement(overlay)
   return (
     <TooltipProvider delayDuration={400}>

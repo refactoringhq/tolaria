@@ -1,15 +1,18 @@
 import { createExtension } from '@blocknote/core'
+import { isMac } from '../utils/platform'
+import { MACOS_CODE_BLOCK_KEYS, type MacosCodeBlockEditor } from './macosCodeBlockKeys'
 import {
   consumeKeyboardEvent,
   createCaptureKeydownMount,
   isComposingKeyboardEvent,
+  keyboardShortcutName,
   type RichEditorView,
 } from './richEditorKeyboard'
 
 const CODE_BLOCK_TYPE = 'codeBlock'
 const CODE_BLOCK_INDENT = '  '
 
-type CodeBlockTabEditor = {
+type CodeBlockTabEditor = MacosCodeBlockEditor & {
   _tiptapEditor?: { view: RichEditorView }
   getTextCursorPosition: () => { block: { type: unknown } }
   isEditable?: boolean
@@ -66,6 +69,19 @@ function insertCodeBlockIndent(editor: CodeBlockTabEditor): boolean {
   })
 }
 
+function handleMacosCodeBlockKey(
+  event: KeyboardEvent,
+  editor: CodeBlockTabEditor,
+  view?: RichEditorView | null,
+): boolean {
+  const run = MACOS_CODE_BLOCK_KEYS.get(keyboardShortcutName(event))
+  if (!run || !view || !isEditable(editor)) return false
+  if (isComposingKeyboardEvent(event, view) || !isCodeBlockCursor(editor)) return false
+
+  run(view, editor)
+  return true
+}
+
 function shouldHandleCodeBlockTab(
   event: CodeBlockTabEvent,
   editor: CodeBlockTabEditor,
@@ -83,6 +99,10 @@ export const createRichEditorCodeBlockTabExtension = createExtension(({ editor }
   return {
     key: 'richEditorCodeBlockTab',
     mount: createCaptureKeydownMount(richEditor, (event, view) => {
+      if (isMac()) {
+        if (handleMacosCodeBlockKey(event, richEditor, view)) consumeKeyboardEvent(event)
+        return
+      }
       if (!shouldHandleCodeBlockTab(event, richEditor, view)) return
       if (insertCodeBlockIndent(richEditor)) consumeKeyboardEvent(event)
     }),

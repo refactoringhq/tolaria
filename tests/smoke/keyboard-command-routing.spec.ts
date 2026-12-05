@@ -77,8 +77,9 @@ async function dispatchAppCommand(page: Page, id: string): Promise<void> {
 
 async function openQuickOpenFromKeyboard(page: Page): Promise<void> {
   await dispatchShortcutEvent(page, {
-    key: 'p',
-    code: 'KeyP',
+    // Cmd+P exports as PDF on macOS.
+    key: process.platform === 'darwin' ? 'o' : 'p',
+    code: process.platform === 'darwin' ? 'KeyO' : 'KeyP',
     ctrlKey: false,
     metaKey: true,
     shiftKey: false,
@@ -149,11 +150,11 @@ test.describe('keyboard command routing', () => {
   test('desktop keyboard shortcut toggles the properties panel through the renderer shortcut path', async ({ page }) => {
     await openAlphaProjectInEditor(page)
     await expectPropertiesPanelToggle(page, async () => {
-      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+I' : 'Control+Shift+I')
+      await page.keyboard.press(process.platform === 'darwin' ? 'Alt+Meta+I' : 'Control+Shift+I')
     })
   })
 
-  test('desktop shortcut bridge opens quick open through both Cmd+P and Cmd+O @smoke', async ({ page }) => {
+  test('desktop shortcut bridge opens quick open through its platform shortcut and Cmd+O @smoke', async ({ page }) => {
     await openFixtureVaultDesktopHarness(page, tempVaultDir)
 
     await openQuickOpenFromKeyboard(page)
