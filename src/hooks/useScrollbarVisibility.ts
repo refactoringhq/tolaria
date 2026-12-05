@@ -6,7 +6,7 @@ import {
   rebuildScrollbars,
 } from '../lib/scrollbarVisibility'
 
-/** `themeKey` changes whenever scrollbar colours change (light, dark, hybrid sidebar). */
+/** `themeKey` changes whenever scrollbar colours change. */
 export function useScrollbarVisibility(
   alwaysShowScrollbars: boolean | null | undefined,
   themeKey: string,

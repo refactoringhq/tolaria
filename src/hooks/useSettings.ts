@@ -122,6 +122,14 @@ function normalizeSettings(settings: Settings): Settings {
   }
 }
 
+function persistLegacyThemeModeMigration(source: Settings, normalized: Settings): void {
+  const storedThemeMode: unknown = source.theme_mode
+  if (storedThemeMode !== 'hybrid') return
+
+  void tauriCall<null>('save_settings', { settings: normalized })
+    .catch((error: unknown) => console.warn('Failed to migrate legacy theme setting:', error))
+}
+
 function normalizeGitProvider(value: unknown): Settings['git_provider'] {
   const provider = trimmedString(value).toLowerCase()
   return provider === 'native' || provider === 'wsl' ? provider : null
@@ -174,7 +182,10 @@ export function useSettings() {
     let active = true
     void tauriCall<Settings>('get_settings', {})
       .then((value) => {
-        if (active) setSettings(normalizeSettings(value))
+        if (!active) return
+        const normalizedSettings = normalizeSettings(value)
+        setSettings(normalizedSettings)
+        persistLegacyThemeModeMigration(value, normalizedSettings)
       })
       .catch((error: unknown) => {
         console.warn('Failed to load settings:', error)

@@ -362,7 +362,6 @@
   "settings.theme.label": "主题",
   "settings.theme.light": "浅色",
   "settings.theme.dark": "深色",
-  "settings.theme.hybrid": "混合",
   "settings.theme.system": "系统",
   "settings.language.title": "语言",
   "settings.language.description": "选择 Tolaria 界面的显示语言。系统选项会在支持时跟随 macOS，否则回退到英文。",
