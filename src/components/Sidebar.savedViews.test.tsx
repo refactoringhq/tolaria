@@ -49,11 +49,17 @@ describe("Sidebar saved views", () => {
 			const onUnpinView = vi.fn();
 			renderSidebar({ views: mockViews, pinnedView, onUnpinView });
 
+			expect(screen.getByTestId("pinned-view-slot")).toHaveStyle({
+				padding: "4px 6px",
+			});
 			expect(screen.getByTestId("pinned-view-slot")).toBeInTheDocument();
 			expect(screen.getAllByText("Active Projects")).toHaveLength(1);
 			expect(
 				screen.getByRole("button", { name: "Active Projects" }),
 			).toHaveClass("h-auto", "min-h-[32px]", "rounded", "text-left");
+			expect(
+				screen.getByRole("button", { name: "Active Projects" }),
+			).toHaveStyle({ padding: "6px 8px 6px 12px" });
 			expect(
 				screen.getByRole("button", { name: "Active Projects" }),
 			).toHaveTextContent("🚀");

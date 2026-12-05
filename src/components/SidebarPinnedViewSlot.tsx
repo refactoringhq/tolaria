@@ -42,8 +42,9 @@ export function SidebarPinnedViewSlot({
 	});
 	return (
 		<div
-			className="group/pinned relative shrink-0 px-1.5 py-1"
+			className="group/pinned relative shrink-0"
 			data-testid="pinned-view-slot"
+			style={{ padding: "4px 6px" }}
 		>
 			<Button
 				type="button"
@@ -51,7 +52,7 @@ export function SidebarPinnedViewSlot({
 				aria-label={view.definition.name}
 				className={`group/sidebar-row h-auto min-h-[32px] w-full cursor-pointer select-none justify-start rounded text-left transition-colors ${isActive ? "bg-[var(--sidebar-item-highlight)] text-foreground shadow-[var(--shadow-sidebar)]" : "text-foreground"} ${SIDEBAR_ITEM_HOVER_CLASS}`}
 				style={{
-					padding: SIDEBAR_ITEM_PADDING.regular,
+					padding: SIDEBAR_ITEM_PADDING.withCount,
 					borderRadius: "var(--radius-xl)",
 				}}
 				onClick={() =>
