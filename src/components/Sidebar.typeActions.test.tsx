@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SidebarSelection, VaultEntry } from "../types";
@@ -63,15 +63,21 @@ function renderSidebar(props: Partial<ComponentProps<typeof Sidebar>> = {}) {
 	);
 }
 
-function getProjectsHeader() {
-	return screen
-		.getByText("Projects")
-		.closest('[class*="group/section"]') as HTMLElement;
+function dispatchProjectsContextMenu(options: MouseEventInit = {}) {
+	act(() => {
+		screen.getByText("Projects").parentElement?.parentElement?.dispatchEvent(
+			new MouseEvent("contextmenu", {
+				bubbles: true,
+				cancelable: true,
+				...options,
+			}),
+		);
+	});
 }
 
 function openProjectsContextMenu() {
 	renderSidebar();
-	fireEvent.contextMenu(getProjectsHeader());
+	dispatchProjectsContextMenu();
 }
 
 afterEach(() => {
@@ -97,8 +103,8 @@ describe("Sidebar Type row actions", () => {
 
 		const menu = screen.getByTestId("sidebar-type-context-menu");
 		expect(menu).toHaveAttribute("data-context-menu-shell", "true");
+		expect(menu).toHaveStyle({ width: "max-content" });
 		expect(menu).toHaveClass(
-			"w-fit",
 			"min-w-[8rem]",
 			"max-w-[min(22rem,calc(100vw-16px))]",
 			"z-[12000]",
@@ -117,7 +123,7 @@ describe("Sidebar Type row actions", () => {
 		);
 		renderSidebar();
 
-		fireEvent.contextMenu(getProjectsHeader(), { clientX: 130, clientY: 260 });
+		dispatchProjectsContextMenu({ clientX: 130, clientY: 260 });
 
 		const menu = screen.getByTestId("sidebar-type-context-menu");
 		expect(menu.style.left).toBe("100px");
@@ -133,7 +139,7 @@ describe("Sidebar Type row actions", () => {
 	it("calls onDeleteType from the context menu", () => {
 		const onDeleteType = vi.fn();
 		renderSidebar({ onDeleteType });
-		fireEvent.contextMenu(getProjectsHeader());
+		dispatchProjectsContextMenu();
 		fireEvent.click(screen.getByText("Delete type"));
 		expect(onDeleteType).toHaveBeenCalledWith("Project");
 	});
@@ -157,7 +163,7 @@ describe("Sidebar Type row actions", () => {
 	it("submits the renamed type label on Enter", () => {
 		const onRenameSection = vi.fn();
 		renderSidebar({ onRenameSection });
-		fireEvent.contextMenu(getProjectsHeader());
+		dispatchProjectsContextMenu();
 		fireEvent.click(screen.getByText("Change display name…"));
 		const input = screen.getByRole("textbox", { name: "Section name" });
 
@@ -170,7 +176,7 @@ describe("Sidebar Type row actions", () => {
 	it("cancels inline rename on Escape", () => {
 		const onRenameSection = vi.fn();
 		renderSidebar({ onRenameSection });
-		fireEvent.contextMenu(getProjectsHeader());
+		dispatchProjectsContextMenu();
 		fireEvent.click(screen.getByText("Change display name…"));
 		fireEvent.keyDown(screen.getByRole("textbox", { name: "Section name" }), {
 			key: "Escape",
@@ -185,7 +191,9 @@ describe("Sidebar Type row actions", () => {
 	it("opens the Type note when a type row is double-clicked away from the label", () => {
 		const onSelectNote = vi.fn();
 		renderSidebar({ entries: [...entries, projectTypeEntry], onSelectNote });
-		fireEvent.doubleClick(getProjectsHeader());
+		fireEvent.doubleClick(
+			screen.getByText("Projects").parentElement?.parentElement as HTMLElement,
+		);
 		expect(onSelectNote).toHaveBeenCalledWith(projectTypeEntry);
 	});
 });

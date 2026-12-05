@@ -89,8 +89,8 @@ describe("Sidebar View row actions", () => {
 
 		const menu = screen.getByTestId("sidebar-view-context-menu");
 		expect(menu).toHaveAttribute("data-context-menu-shell", "true");
+		expect(menu).toHaveStyle({ width: "max-content" });
 		expect(menu).toHaveClass(
-			"w-fit",
 			"min-w-[8rem]",
 			"max-w-[min(22rem,calc(100vw-16px))]",
 			"z-[12000]",

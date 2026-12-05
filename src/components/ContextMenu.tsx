@@ -6,9 +6,9 @@ export const CONTEXT_MENU_MIN_WIDTH = "8rem";
 export const CONTEXT_MENU_MAX_WIDTH = "22rem";
 
 const surfaceClassName =
-	"fixed z-[12000] flex w-fit min-w-[8rem] max-w-[min(22rem,calc(100vw-16px))] flex-col overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md";
+	"fixed z-[12000] flex min-w-[8rem] max-w-[min(22rem,calc(100vw-16px))] flex-col overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md";
 const itemClassName =
-	"flex h-8 w-full shrink-0 cursor-default items-center justify-start gap-2 rounded-sm px-2 text-left text-sm font-normal transition-colors hover:bg-accent hover:text-accent-foreground [&_svg]:!size-3.5";
+	"flex h-8 shrink-0 cursor-default items-center justify-start gap-2 rounded-sm px-2 text-left text-sm font-normal transition-colors hover:bg-accent hover:text-accent-foreground [&_svg]:!size-3.5";
 
 interface ContextMenuProps
 	extends Pick<
@@ -44,7 +44,7 @@ export function ContextMenu({
 			onKeyDown={onKeyDown}
 			onPointerDown={onPointerDown}
 			role="menu"
-			style={style}
+			style={{ width: "max-content", ...style }}
 		>
 			{children}
 		</div>
@@ -82,5 +82,5 @@ export function ContextMenuItem({
 }
 
 export function ContextMenuSeparator() {
-	return <hr className="my-1 h-px w-full shrink-0 border-0 bg-border" />;
+	return <hr className="my-1 h-px shrink-0 border-0 bg-border" />;
 }
