@@ -10,6 +10,18 @@ import {
 	SIDEBAR_ITEM_PADDING,
 } from "./sidebar/sidebarStyles";
 
+function PinnedViewIcon({
+	view,
+	isActive,
+}: {
+	view: ViewFile;
+	isActive: boolean;
+}) {
+	if (view.definition.icon)
+		return <NoteTitleIcon icon={view.definition.icon} size={16} />;
+	return <Funnel size={16} weight={isActive ? "fill" : "regular"} />;
+}
+
 export function SidebarPinnedViewSlot({
 	view,
 	locale,
@@ -23,6 +35,11 @@ export function SidebarPinnedViewSlot({
 	onSelect: (selection: SidebarSelection) => void;
 	onUnpin?: () => void;
 }) {
+	const isActive = isSelectionActive(selection, {
+		kind: "view",
+		filename: view.filename,
+		rootPath: view.rootPath,
+	});
 	return (
 		<div
 			className="group/pinned relative shrink-0 px-1.5 py-1"
@@ -32,7 +49,7 @@ export function SidebarPinnedViewSlot({
 				type="button"
 				variant="ghost"
 				aria-label={view.definition.name}
-				className={`group/sidebar-row h-auto w-full cursor-pointer select-none justify-start rounded text-left transition-colors ${isSelectionActive(selection, { kind: "view", filename: view.filename, rootPath: view.rootPath }) ? "bg-[var(--sidebar-item-highlight)] text-foreground shadow-[var(--shadow-sidebar)]" : "text-foreground"} ${SIDEBAR_ITEM_HOVER_CLASS}`}
+				className={`group/sidebar-row h-auto w-full cursor-pointer select-none justify-start rounded text-left transition-colors ${isActive ? "bg-[var(--sidebar-item-highlight)] text-foreground shadow-[var(--shadow-sidebar)]" : "text-foreground"} ${SIDEBAR_ITEM_HOVER_CLASS}`}
 				style={{
 					padding: SIDEBAR_ITEM_PADDING.regular,
 					borderRadius: "var(--radius-xl)",
@@ -45,22 +62,7 @@ export function SidebarPinnedViewSlot({
 					})
 				}
 			>
-				{view.definition.icon ? (
-					<NoteTitleIcon icon={view.definition.icon} size={16} />
-				) : (
-					<Funnel
-						size={16}
-						weight={
-							isSelectionActive(selection, {
-								kind: "view",
-								filename: view.filename,
-								rootPath: view.rootPath,
-							})
-								? "fill"
-								: "regular"
-						}
-					/>
-				)}
+				<PinnedViewIcon view={view} isActive={isActive} />
 				<span className="min-w-0 flex-1 truncate text-[13px] font-medium">
 					{view.definition.name}
 				</span>
