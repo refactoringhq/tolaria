@@ -14,6 +14,7 @@ interface SidebarTopNavProps {
   locale?: AppLocale
   loading?: boolean
   hideEmpty?: boolean
+  hideAllNotes?: boolean
 }
 
 function showsCountedRow(hideEmpty: boolean, loading: boolean, count: number): boolean {
@@ -21,7 +22,7 @@ function showsCountedRow(hideEmpty: boolean, loading: boolean, count: number): b
 }
 
 export function SidebarTopNav(options: SidebarTopNavProps) {
-  const { selection, onSelect, showInbox, inboxCount, activeCount, archivedCount, locale = 'en', loading = false, hideEmpty = false } = options
+  const { selection, onSelect, showInbox, inboxCount, activeCount, archivedCount, locale = 'en', loading = false, hideEmpty = false, hideAllNotes = false } = options
   return (
     <div className="border-b border-border" data-testid="sidebar-top-nav" style={{ padding: '4px 6px' }}>
       {showInbox && showsCountedRow(hideEmpty, loading, inboxCount) && (
@@ -39,7 +40,7 @@ export function SidebarTopNav(options: SidebarTopNavProps) {
           onClick={() => onSelect({ kind: 'filter', filter: 'inbox' })}
         />
       )}
-      {showsCountedRow(hideEmpty, loading, activeCount) && <NavItem
+      {!hideAllNotes && showsCountedRow(hideEmpty, loading, activeCount) && <NavItem
         icon={FileText}
         label={translate(locale, 'sidebar.nav.allNotes')}
         count={activeCount}

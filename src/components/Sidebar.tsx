@@ -353,6 +353,7 @@ function SidebarTopNavigation(props: SidebarNavigationProps) {
         locale={locale}
         loading={loading}
         hideEmpty={props.isPinnedView}
+        hideAllNotes={!!props.pinnedView}
       />
       {(props.loading || props.entries.some((entry) => entry.favorite && !entry.archived)) && (
         <SidebarFavoritesNavigation
@@ -526,7 +527,7 @@ export const Sidebar = memo(function Sidebar(props: SidebarProps) {
         />
         {props.workspaceHeader}
       </div>
-      {props.pinnedView && <SidebarPinnedViewSlot view={props.pinnedView} locale={locale} onSelect={props.onSelect} onUnpin={props.onUnpinView} />}
+      {props.pinnedView && <SidebarPinnedViewSlot view={props.pinnedView} locale={locale} selection={props.selection} onSelect={props.onSelect} onUnpin={props.onUnpinView} />}
       <SidebarRuntimeNavigation props={navigationProps} runtime={runtime} />
       {props.utilities}
       <SidebarInteractionOverlays locale={locale} runtime={runtime} />

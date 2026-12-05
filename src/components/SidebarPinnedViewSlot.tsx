@@ -1,26 +1,33 @@
-import { X } from '@phosphor-icons/react'
+import { Funnel, PushPin, X } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
+import { NoteTitleIcon } from './NoteTitleIcon'
+import { SIDEBAR_ITEM_HOVER_CLASS, SIDEBAR_ITEM_PADDING } from './sidebar/sidebarStyles'
+import { isSelectionActive } from '../utils/sidebarSelection'
 import type { AppLocale } from '../lib/i18n'
 import { translate } from '../lib/i18n'
 import type { SidebarSelection, ViewFile } from '../types'
 
-export function SidebarPinnedViewSlot({ view, locale, onSelect, onUnpin }: {
+export function SidebarPinnedViewSlot({ view, locale, selection, onSelect, onUnpin }: {
   view: ViewFile
   locale: AppLocale
+  selection: SidebarSelection
   onSelect: (selection: SidebarSelection) => void
   onUnpin?: () => void
 }) {
   return (
     <div className="group/pinned relative shrink-0 px-1.5 py-1" data-testid="pinned-view-slot">
       <Button type="button" variant="ghost" aria-label={view.definition.name}
-        className="flex h-8 w-full items-center gap-2 rounded-md border border-[var(--sidebar-border)] bg-[var(--sidebar-item-highlight)] px-2 pr-8 text-left text-foreground shadow-[var(--shadow-sidebar)] hover:bg-[var(--sidebar-item-highlight)]"
+        className={`group/sidebar-row h-auto w-full cursor-pointer select-none justify-start rounded text-left transition-colors ${isSelectionActive(selection, { kind: 'view', filename: view.filename, rootPath: view.rootPath }) ? 'bg-[var(--sidebar-item-highlight)] shadow-[var(--shadow-sidebar)]' : 'text-foreground'} ${SIDEBAR_ITEM_HOVER_CLASS}`}
+        style={{ padding: SIDEBAR_ITEM_PADDING.regular, borderRadius: 'var(--radius-xl)' }}
         onClick={() => onSelect({ kind: 'view', filename: view.filename, rootPath: view.rootPath })}>
+        {view.definition.icon ? <NoteTitleIcon icon={view.definition.icon} size={16} /> : <Funnel size={16} />}
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{view.definition.name}</span>
+        <span className="shrink-0 text-muted-foreground group-hover/pinned:opacity-0" aria-hidden="true"><PushPin size={14} weight="fill" /></span>
       </Button>
       <Button type="button" variant="ghost" size="icon-xs"
         aria-label={translate(locale, 'sidebar.action.unpinView')}
         title={translate(locale, 'sidebar.action.unpinView')}
-        className="absolute right-2 top-2 z-10 h-5 w-5 p-0 opacity-0 group-hover/pinned:opacity-100 focus-visible:opacity-100"
+        className="absolute right-2 top-1/2 z-10 h-5 w-5 -translate-y-1/2 p-0 opacity-0 group-hover/pinned:opacity-100 focus-visible:opacity-100"
         onClick={onUnpin}><X size={14} /></Button>
     </div>
   )

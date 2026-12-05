@@ -39,14 +39,16 @@ describe("Sidebar saved views", () => {
 			expect(screen.queryByTitle("Reorder view")).not.toBeInTheDocument();
 		});
 
-		it("moves a pinned view into the header slot and exposes its unpin control", () => {
+		it("renders a pinned view as a regular icon row and exposes its unpin control", () => {
 			const pinnedView = mockViews[0];
 			renderSidebar({ views: mockViews, pinnedView, onUnpinView: vi.fn() });
 
 			expect(screen.getByTestId("pinned-view-slot")).toBeInTheDocument();
 			expect(screen.getAllByText("Active Projects")).toHaveLength(1);
-			expect(screen.getByRole("button", { name: "Active Projects" })).toHaveClass("border-[var(--sidebar-border)]");
+			expect(screen.getByRole("button", { name: "Active Projects" })).toHaveClass("h-auto", "rounded", "text-left");
+			expect(screen.getByRole("button", { name: "Active Projects" })).toHaveTextContent("🚀");
 			expect(screen.getByRole("button", { name: "Unpin view" })).toBeInTheDocument();
+			expect(screen.queryByText("All Notes")).not.toBeInTheDocument();
 		});
 
 		it("keeps a same-named view from another workspace in the Views list", () => {
