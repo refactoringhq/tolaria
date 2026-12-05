@@ -10,8 +10,11 @@ import { selectBaseline, staleCandidates } from './linux-render-perf-gate.mjs'
 const KEEP_BUILDS = 2
 const BINARY_NAME = 'tolaria'
 
+// Without GIT_DIR and friends (a git hook exports them), git answers for repoRoot only.
+const gitEnv = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
+
 function gitOutput({ repoRoot, args }) {
-  return execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  return execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', env: gitEnv(), stdio: ['ignore', 'pipe', 'ignore'] }).trim()
 }
 
 function gitSucceeds({ repoRoot, args }) {

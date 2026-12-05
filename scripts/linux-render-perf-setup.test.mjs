@@ -71,7 +71,9 @@ test('the fixture adds a short typing note, a long note and a scrollable list to
 })
 
 function gitRepoWithCommits(dir, count) {
-  const git = args => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_EMAIL: 't@t', GIT_AUTHOR_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_COMMITTER_NAME: 't' } }).trim()
+  // Drop GIT_DIR and friends a git hook exports, so these commits never reach the real repo.
+  const baseEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
+  const git = args => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...baseEnv, GIT_AUTHOR_EMAIL: 't@t', GIT_AUTHOR_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_COMMITTER_NAME: 't' } }).trim()
   git(['init', '-q', '-b', 'main'])
   for (let index = 0; index < count; index += 1) git(['commit', '-q', '--allow-empty', '-m', `c${index}`])
   return git(['rev-list', 'HEAD']).split('\n')
