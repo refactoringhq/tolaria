@@ -101,7 +101,7 @@ every required check for that reason. `scripts/linux-render-perf.mjs` closes the
 ```bash
 pnpm perf:linux                 # build, measure and compare (Linux, needs xvfb, xdotool,
                                 # webkit2gtk-driver and `cargo install tauri-driver --locked`)
-node scripts/linux-render-perf.mjs --binary <app> --diagnostics   # adds HiDPI and the override
+node --experimental-strip-types scripts/linux-render-perf.mjs --binary <app> --diagnostics   # adds HiDPI and the override
 pnpm perf:linux:test            # unit tests for statistics, budgets and baseline selection
 ```
 

@@ -2,10 +2,11 @@
 // Linux render latency gate (TOL-512). Input goes through real X11 events (xdotool) so key
 // presses and wheel ticks travel GTK -> WebKitGTK -> DOM like a user's would.
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, openSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+
+import { ensureDir, makeTempDir, openLog, pathExists, writeFile } from './linux-render-perf-files.ts'
 
 const SECRET_ENV = /TOKEN|_PAT|API_KEY|SECRET|PASSWORD/
 const SESSION_ENV_DROP = ['WAYLAND_DISPLAY', 'XDG_SESSION_TYPE', 'APPIMAGE', 'APPDIR']
@@ -30,7 +31,7 @@ export function appEnvironment({ baseEnv, display, xdgRoot, scenario }) {
 }
 
 function writeAppConfig({ xdgRoot, vaultDir }) {
-  for (const dir of ['config', 'data', 'cache', 'state']) mkdirSync(path.join(xdgRoot, dir), { recursive: true })
+  for (const dir of ['config', 'data', 'cache', 'state']) ensureDir({ dir: path.join(xdgRoot, dir) })
   // No telemetry, update checks or autogit in a measurement run.
   const settings = {
     analytics_enabled: false,
@@ -41,17 +42,16 @@ function writeAppConfig({ xdgRoot, vaultDir }) {
     telemetry_consent: false,
   }
   for (const namespace of ['com.tolaria.app', 'com.tolaria.app.dev']) {
-    const configDir = path.join(xdgRoot, 'config', namespace)
-    mkdirSync(configDir, { recursive: true })
-    writeFileSync(path.join(configDir, 'vaults.json'), JSON.stringify({ active_vault: vaultDir, vaults: [{ label: 'Perf Vault', path: vaultDir }] }))
-    writeFileSync(path.join(configDir, 'last-vault.txt'), vaultDir)
-    writeFileSync(path.join(configDir, 'settings.json'), JSON.stringify(settings))
+    const configDir = ensureDir({ dir: path.join(xdgRoot, 'config', namespace) })
+    writeFile({ file: path.join(configDir, 'vaults.json'), content: JSON.stringify({ active_vault: vaultDir, vaults: [{ label: 'Perf Vault', path: vaultDir }] }) })
+    writeFile({ file: path.join(configDir, 'last-vault.txt'), content: vaultDir })
+    writeFile({ file: path.join(configDir, 'settings.json'), content: JSON.stringify(settings) })
   }
 }
 
 function freeDisplay() {
   for (let number = 140; number < 240; number += 1) {
-    if (!existsSync(`/tmp/.X11-unix/X${number}`) && !existsSync(`/tmp/.X${number}-lock`)) return `:${number}`
+    if (!pathExists({ target: `/tmp/.X11-unix/X${number}` }) && !pathExists({ target: `/tmp/.X${number}-lock` })) return `:${number}`
   }
   throw new Error('no free X display number')
 }
@@ -69,15 +69,19 @@ function freePort() {
 
 async function waitFor(check, { timeoutMs, label }) {
   const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    if (await check().catch(() => false)) return
-    await delay(300)
+  try {
+    while (Date.now() < deadline) {
+      if (await check().catch(() => false)) return
+      await delay(300)
+    }
+  } catch (error) {
+    throw new Error(`stopped waiting for ${label}: ${error.message}`, { cause: error })
   }
   throw new Error(`timed out waiting for ${label}`)
 }
 
 function startDetached({ command, args, env, logPath }) {
-  const log = openSync(logPath, 'a')
+  const log = openLog({ file: logPath })
   return spawn(command, args, { detached: true, env, stdio: ['ignore', log, log] })
 }
 
@@ -186,7 +190,7 @@ async function dismissOnboarding(session) {
 export async function launchApp({ binary, vaultDir, workDir, scenario }) {
   const display = freeDisplay()
   // Fresh config, cache and web storage for every launch, so no build inherits another's state.
-  const xdgRoot = mkdtempSync(path.join(workDir, `xdg-${scenario.name}-`))
+  const xdgRoot = makeTempDir({ parent: workDir, prefix: `xdg-${scenario.name}-` })
   writeAppConfig({ vaultDir, xdgRoot })
   const env = appEnvironment({ baseEnv: process.env, display, scenario, xdgRoot })
   const { width, height } = scenario.windowSize
@@ -194,7 +198,7 @@ export async function launchApp({ binary, vaultDir, workDir, scenario }) {
   const xvfb = startDetached({ args: [display, '-screen', '0', screen, '-nolisten', 'tcp'], command: 'Xvfb', env, logPath: path.join(workDir, 'xvfb.log') })
   const processes = [xvfb]
   try {
-    await waitFor(async () => existsSync(`/tmp/.X11-unix/X${display.slice(1)}`), { label: 'Xvfb', timeoutMs: 15_000 })
+    await waitFor(async () => pathExists({ target: `/tmp/.X11-unix/X${display.slice(1)}` }), { label: 'Xvfb', timeoutMs: 15_000 })
     const [port, nativePort] = [await freePort(), await freePort()]
     processes.push(startDetached({ args: ['--port', String(port), '--native-port', String(nativePort)], command: 'tauri-driver', env, logPath: path.join(workDir, 'tauri-driver.log') }))
     const session = new WebDriverSession(port)

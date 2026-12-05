@@ -41,14 +41,18 @@ function regressionFailure({ current, previous, regression }) {
   return { limit: roundMs(limit), previous, reason: 'regressed-vs-main' }
 }
 
+// Reads a key the report or budgets file defines, never an inherited property.
+const own = (record, key) => new Map(Object.entries(record ?? {})).get(key)
+const metricOf = ({ scenarios, scenarioName, metricName }) => own(own(scenarios, scenarioName)?.metrics, metricName)
+
 function budgetFailures(summary, budget) {
   const checks = [
-    ['median', budget.maxMedianMs],
-    ['p90', budget.maxP90Ms],
+    { max: budget.maxMedianMs, stat: 'median', value: summary.median },
+    { max: budget.maxP90Ms, stat: 'p90', value: summary.p90 },
   ]
   return checks
-    .filter(([stat, max]) => typeof max === 'number' && summary[stat] > max)
-    .map(([stat, max]) => ({ limit: max, reason: `${stat}-over-budget`, stat }))
+    .filter(({ max, value }) => typeof max === 'number' && value > max)
+    .map(({ max, stat, value }) => ({ limit: max, reason: `${stat}-over-budget`, stat, value }))
 }
 
 function missingResult(scenarioName, metricName, reason) {
@@ -65,7 +69,6 @@ function evaluateMetric({ scenarioName, metricName, summary, budget, baselineSum
     blocking: budget.absoluteGate === 'enforced',
     metricName,
     scenarioName,
-    value: summary[failure.stat],
   }))
   const regressed = regressionFailure({ current: summary.median, previous: baselineSummary?.median, regression })
   const relative = regressed ? [{ ...regressed, blocking: true, metricName, scenarioName, value: summary.median }] : []
@@ -73,19 +76,19 @@ function evaluateMetric({ scenarioName, metricName, summary, budget, baselineSum
 }
 
 function scenarioMetrics(budgets, scenarioName) {
-  return Object.entries(budgets.scenarios[scenarioName]?.metrics ?? {})
+  return Object.entries(own(budgets.scenarios, scenarioName)?.metrics ?? {})
 }
 
 export function evaluateReport({ report, budgets, baseline }) {
   return Object.keys(budgets.scenarios)
     .filter(scenarioName => report.requestedScenarios.includes(scenarioName))
     .flatMap(scenarioName => scenarioMetrics(budgets, scenarioName).flatMap(([metricName, budget]) => evaluateMetric({
-      baselineSummary: baseline?.scenarios?.[scenarioName]?.metrics?.[metricName],
+      baselineSummary: metricOf({ metricName, scenarioName, scenarios: baseline?.scenarios }),
       budget,
       metricName,
       regression: budgets.regression,
       scenarioName,
-      summary: report.scenarios[scenarioName]?.metrics?.[metricName],
+      summary: metricOf({ metricName, scenarioName, scenarios: report.scenarios }),
     })))
 }
 
@@ -96,16 +99,16 @@ export function blockingFindings(findings) {
 // A shared or busy host adds noise but never makes the app faster, so a re-measured
 // scenario keeps its fastest attempt; a real regression is slow in every attempt.
 export function fastestAttempt(previous, next) {
-  const merged = { ...previous }
+  const merged = new Map(Object.entries(previous))
   for (const [scenarioName, scenario] of Object.entries(next)) {
-    const kept = previous[scenarioName]
+    const kept = merged.get(scenarioName)
     const nextMedians = Object.values(scenario.metrics).map(metric => metric.median ?? Infinity)
     const keptMedians = Object.values(kept?.metrics ?? {}).map(metric => metric.median ?? Infinity)
     const nextIsFaster = !kept || nextMedians.every((median, index) => median <= (keptMedians.at(index) ?? Infinity))
-    if (nextIsFaster) merged[scenarioName] = { ...scenario, attempts: (kept?.attempts ?? 1) + 1 }
-    else merged[scenarioName] = { ...kept, attempts: (kept.attempts ?? 1) + 1 }
+    const attempts = (kept?.attempts ?? 1) + 1
+    merged.set(scenarioName, { ...(nextIsFaster ? scenario : kept), attempts })
   }
-  return merged
+  return Object.fromEntries(merged)
 }
 
 export function scenariosToRemeasure(findings) {
@@ -139,7 +142,7 @@ function findingLine(finding) {
 }
 
 function metricRow({ scenarioName, scenario, metricName, metric, baseline }) {
-  const previous = baseline?.scenarios?.[scenarioName]?.metrics?.[metricName]?.median
+  const previous = metricOf({ metricName, scenarioName, scenarios: baseline?.scenarios })?.median
   const env = Object.entries(scenario.env).map(([key, value]) => `${key}=${value}`).join(' ')
   return `| ${scenarioName} | ${scenario.window} @${scenario.scale}x | ${metricName} | ${formatMs(metric.median)} | ${formatMs(metric.p90)} | ${metric.count} | ${formatMs(previous)} | ${env} |`
 }

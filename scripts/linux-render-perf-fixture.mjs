@@ -1,8 +1,10 @@
 // Throwaway vault for the Linux render latency gate (TOL-512): a copy of demo-vault-v2
 // plus a short typing note, a long note and enough small notes to make the list scroll.
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync } from 'node:fs'
 import path from 'node:path'
+
+import { ensureDir, removeTree, writeFile } from './linux-render-perf-files.ts'
 
 export const TYPING_NOTE_TITLE = 'Perf Typing Probe'
 export const LONG_NOTE_TITLE = 'Perf Long Scroll Note'
@@ -57,17 +59,16 @@ function commitFixture(vaultDir) {
 }
 
 export function createFixtureVault({ repoRoot, vaultDir }) {
-  rmSync(vaultDir, { force: true, recursive: true })
+  removeTree({ dir: vaultDir })
   cpSync(path.join(repoRoot, 'demo-vault-v2'), vaultDir, {
     filter: source => path.basename(source) !== '.git',
     recursive: true,
   })
-  writeFileSync(path.join(vaultDir, 'perf-typing-probe.md'), typingNote())
-  writeFileSync(path.join(vaultDir, 'perf-long-scroll-note.md'), longNote())
-  const listDir = path.join(vaultDir, 'perf-list')
-  mkdirSync(listDir, { recursive: true })
+  writeFile({ file: path.join(vaultDir, 'perf-typing-probe.md'), content: typingNote() })
+  writeFile({ file: path.join(vaultDir, 'perf-long-scroll-note.md'), content: longNote() })
+  const listDir = ensureDir({ dir: path.join(vaultDir, 'perf-list') })
   for (let index = 1; index <= LIST_NOTE_COUNT; index += 1) {
-    writeFileSync(path.join(listDir, listNoteName(index)), listNote(index))
+    writeFile({ file: path.join(listDir, listNoteName(index)), content: listNote(index) })
   }
   commitFixture(vaultDir)
   return vaultDir

@@ -3,13 +3,14 @@
 // under Xvfb with the production CPU-paint start environment and fails on a budget miss or a
 // material rise versus the newest recorded main build, measured in the same run.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { launchApp } from './linux-render-perf-app.mjs'
 import { findMainBuild, recordMainBuild } from './linux-render-perf-baseline.mjs'
+import { ensureDir, makeTempDir, pathExists, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
 import { createFixtureVault } from './linux-render-perf-fixture.mjs'
 import { blockingFindings, evaluateReport, fastestAttempt, renderMarkdown, scenariosToRemeasure } from './linux-render-perf-gate.mjs'
 import { requestedScenarios, runLaunchSteps, selectLaunches } from './linux-render-perf-scenarios.mjs'
@@ -17,6 +18,8 @@ import { requestedScenarios, runLaunchSteps, selectLaunches } from './linux-rend
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const REQUIRED_TOOLS = ['Xvfb', 'xdotool', 'tauri-driver', 'WebKitWebDriver']
 const MAX_ATTEMPTS = 3
+
+const say = text => process.stdout.write(`${text}\n`)
 
 const { values: options } = parseArgs({
   options: {
@@ -75,13 +78,13 @@ function hostFacts() {
 }
 
 async function measureLaunch({ binary, label, launch, context }) {
-  console.log(`Launching ${label} ${launch.name}: ${launch.windowSize.width}x${launch.windowSize.height} @${launch.scale}x ${JSON.stringify(launch.env)}`)
+  say(`Launching ${label} ${launch.name}: ${launch.windowSize.width}x${launch.windowSize.height} @${launch.scale}x ${JSON.stringify(launch.env)}`)
   // A fresh vault per launch: text typed by one launch must never reach the next one.
-  const vaultDir = createFixtureVault({ repoRoot, vaultDir: mkdtempSync(path.join(context.workDir, 'vault-')) })
+  const vaultDir = createFixtureVault({ repoRoot, vaultDir: makeTempDir({ parent: context.workDir, prefix: 'vault-' }) })
   const app = await launchApp({ binary, scenario: launch, vaultDir, workDir: context.workDir })
   try {
     const results = await runLaunchSteps(app, launch)
-    writeFileSync(path.join(context.outDir, `${label}-${launch.name}.png`), await app.session.screenshot())
+    writeFile({ file: path.join(context.outDir, `${label}-${launch.name}.png`), content: await app.session.screenshot() })
     return results
   } finally {
     await app.close()
@@ -105,20 +108,22 @@ function launchesFor(launches, scenarioNames) {
 // Re-measures only the launches whose scenarios block, keeping each build's fastest attempt:
 // noise only ever slows a run down, while a real regression is slow in every attempt.
 async function measureWithRetries({ binaries, launches, outDir, evaluate }) {
-  const workDir = mkdtempSync(path.join(os.tmpdir(), 'tolaria-linux-render-perf-'))
+  const workDir = makeTempDir({ parent: os.tmpdir(), prefix: 'tolaria-linux-render-perf-' })
   try {
     const context = { outDir, workDir }
     let measured = await measureLaunches({ binaries, context, launches })
     for (let attempt = 2; attempt <= MAX_ATTEMPTS; attempt += 1) {
       const retry = launchesFor(launches, scenariosToRemeasure(evaluate(measured)))
       if (retry.length === 0) break
-      console.log(`Attempt ${attempt}/${MAX_ATTEMPTS}: re-measuring ${retry.map(launch => launch.name).join(', ')}`)
+      say(`Attempt ${attempt}/${MAX_ATTEMPTS}: re-measuring ${retry.map(launch => launch.name).join(', ')}`)
       const next = await measureLaunches({ binaries, context, launches: retry })
       measured = { main: fastestAttempt(measured.main, next.main), scenarios: fastestAttempt(measured.scenarios, next.scenarios) }
     }
     return measured
+  } catch (error) {
+    throw new Error(`measuring the launches failed: ${error.message}`, { cause: error })
   } finally {
-    rmSync(workDir, { force: true, recursive: true })
+    removeTree({ dir: workDir })
   }
 }
 
@@ -127,26 +132,25 @@ function candidateBinary() {
   if (missing.length) throw new Error(`missing ${missing.join(', ')}; install xvfb, xdotool, webkit2gtk-driver and \`cargo install tauri-driver --locked\``)
   if (options.build) buildApp()
   const binary = options.binary ?? debugBinary()
-  if (!existsSync(binary)) throw new Error(`no app binary at ${binary}; pass --build or --binary`)
+  if (!pathExists({ target: binary })) throw new Error(`no app binary at ${binary}; pass --build or --binary`)
   return binary
 }
 
 function writeOutputs({ outDir, baseline, findings, report }) {
   const markdown = renderMarkdown({ baseline, findings, report })
-  writeFileSync(path.join(outDir, 'report.json'), `${JSON.stringify({ baseline, findings, report }, null, 2)}\n`)
-  writeFileSync(path.join(outDir, 'report.md'), markdown)
-  console.log(markdown)
+  writeFile({ file: path.join(outDir, 'report.json'), content: `${JSON.stringify({ baseline, findings, report }, null, 2)}\n` })
+  writeFile({ file: path.join(outDir, 'report.md'), content: markdown })
+  process.stdout.write(markdown)
 }
 
 async function main() {
   const binary = candidateBinary()
-  const outDir = options['out-dir']
-  mkdirSync(outDir, { recursive: true })
+  const outDir = ensureDir({ dir: options['out-dir'] })
   const launches = selectLaunches({ diagnostics: options.diagnostics })
   const sha = commandOutput('git', ['rev-parse', 'HEAD'])
   const baselineRef = options['baseline-ref'] ?? (commandOutput('git', ['rev-parse', '--verify', 'origin/main']) ? 'origin/main' : 'HEAD')
   const mainBuild = findMainBuild({ baselineDir: options['baseline-dir'], baselineRef, headSha: sha, repoRoot })
-  const budgets = JSON.parse(readFileSync(options.budgets, 'utf8'))
+  const budgets = JSON.parse(readText({ file: options.budgets }))
   const host = hostFacts()
   const reportFor = scenarios => ({ host, recordedAt: new Date().toISOString(), requestedScenarios: requestedScenarios(launches), scenarios, sha })
   const baselineFor = measured => (mainBuild ? { scenarios: measured.main, sha: mainBuild.sha } : null)

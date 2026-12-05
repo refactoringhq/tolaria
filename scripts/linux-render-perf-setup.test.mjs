@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
 import { appEnvironment } from './linux-render-perf-app.mjs'
 import { findMainBuild, recordMainBuild } from './linux-render-perf-baseline.mjs'
+import { ensureDir, listDir, makeTempDir, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
 import { createFixtureVault, LIST_NOTE_COUNT, listNoteName, longNote, typingNote } from './linux-render-perf-fixture.mjs'
 import { ACCELERATED_ENV, CPU_PAINT_ENV } from './linux-render-perf-gate.mjs'
 import { LAUNCHES, requestedScenarios, selectLaunches, TYPED_TEXT, TYPING_WARMUPS } from './linux-render-perf-scenarios.mjs'
@@ -54,19 +54,19 @@ test('the fixture adds a short typing note, a long note and a scrollable list to
   assert.match(longNote(), /## Section 120\n/)
   assert.equal(listNoteName(7), 'perf-list-0007.md')
 
-  const workDir = mkdtempSync(path.join(os.tmpdir(), 'perf-fixture-test-'))
+  const workDir = makeTempDir({ parent: os.tmpdir(), prefix: 'perf-fixture-test-' })
   const repoHead = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' })
   process.env.GIT_DIR = path.join(workDir, 'not-the-fixture.git')
   try {
     const vaultDir = createFixtureVault({ repoRoot, vaultDir: path.join(workDir, 'vault') })
-    assert.equal(readdirSync(path.join(vaultDir, 'perf-list')).length, LIST_NOTE_COUNT)
-    assert.equal(readFileSync(path.join(vaultDir, 'perf-typing-probe.md'), 'utf8'), typingNote())
-    assert.ok(readdirSync(vaultDir).includes('.git'))
+    assert.equal(listDir({ dir: path.join(vaultDir, 'perf-list') }).length, LIST_NOTE_COUNT)
+    assert.equal(readText({ file: path.join(vaultDir, 'perf-typing-probe.md') }), typingNote())
+    assert.ok(listDir({ dir: vaultDir }).includes('.git'))
     delete process.env.GIT_DIR
     assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }), repoHead)
   } finally {
     delete process.env.GIT_DIR
-    rmSync(workDir, { force: true, recursive: true })
+    removeTree({ dir: workDir })
   }
 })
 
@@ -78,22 +78,22 @@ function gitRepoWithCommits(dir, count) {
 }
 
 test('records passing builds and measures the newest one already on main, keeping two', () => {
-  const workDir = mkdtempSync(path.join(os.tmpdir(), 'perf-baseline-test-'))
+  const workDir = makeTempDir({ parent: os.tmpdir(), prefix: 'perf-baseline-test-' })
   try {
     const gitDir = path.join(workDir, 'repo')
-    mkdirSync(gitDir)
+    ensureDir({ dir: gitDir })
     const shas = gitRepoWithCommits(gitDir, 4)
     const binary = path.join(workDir, 'fake-tolaria')
-    writeFileSync(binary, 'not an ELF file')
+    writeFile({ file: binary, content: 'not an ELF file' })
     const baselineDir = path.join(workDir, 'builds')
     for (const sha of [shas[3], shas[2], shas[1]]) recordMainBuild({ baselineDir, binary, repoRoot: gitDir, report: { sha } })
-    assert.deepEqual(readdirSync(baselineDir).sort(), [shas[1], shas[2]].sort())
+    assert.deepEqual(listDir({ dir: baselineDir }), [shas[1], shas[2]].sort())
     const found = findMainBuild({ baselineDir, baselineRef: 'HEAD', headSha: shas[0], repoRoot: gitDir })
     assert.equal(found.sha, shas[1])
-    assert.equal(readFileSync(found.binary, 'utf8'), 'not an ELF file')
+    assert.equal(readText({ file: found.binary }), 'not an ELF file')
     assert.equal(findMainBuild({ baselineDir, baselineRef: shas[3], headSha: shas[0], repoRoot: gitDir }), null)
     assert.equal(findMainBuild({ baselineDir: path.join(workDir, 'missing'), baselineRef: 'HEAD', headSha: shas[0], repoRoot: gitDir }), null)
   } finally {
-    rmSync(workDir, { force: true, recursive: true })
+    removeTree({ dir: workDir })
   }
 })

@@ -1,9 +1,8 @@
 // User flows measured by the Linux render latency gate (TOL-512). Each launch starts the app
 // once with one window size and start environment, then runs its measurements in order.
 import { setTimeout as delay } from 'node:timers/promises'
-
-import { ACCELERATED_ENV, CPU_PAINT_ENV, scrollFrameIntervals, summarizeSamples } from './linux-render-perf-gate.mjs'
 import { LONG_NOTE_TITLE, TYPING_NOTE_TITLE } from './linux-render-perf-fixture.mjs'
+import { ACCELERATED_ENV, CPU_PAINT_ENV, scrollFrameIntervals, summarizeSamples } from './linux-render-perf-gate.mjs'
 
 export const TYPED_TEXT = 'the quick brown fox jumps over the lazy dog while we type'
 export const TYPING_WARMUPS = 8
@@ -79,9 +78,13 @@ function devicePoint(cssX, cssY, dpr) {
 
 async function waitForPage({ app, script, args, label, timeoutMs = 20_000 }) {
   const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    if (await app.js(script, args)) return
-    await delay(250)
+  try {
+    while (Date.now() < deadline) {
+      if (await app.js(script, args)) return
+      await delay(250)
+    }
+  } catch (error) {
+    throw new Error(`stopped waiting for ${label}: ${error.message}`, { cause: error })
   }
   throw new Error(`timed out waiting for ${label}`)
 }

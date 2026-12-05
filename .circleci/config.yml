@@ -1048,7 +1048,7 @@ jobs:
           name: Linux render latency gate (typing and scrolling, CPU paint)
           no_output_timeout: 20m
           command: |
-            node scripts/linux-render-perf.mjs --build --record \
+            node --experimental-strip-types scripts/linux-render-perf.mjs --build --record \
               --baseline-dir "$HOME/.tolaria-linux-render-perf" --baseline-ref HEAD
       - store_artifacts:
           path: test-results/linux-render-perf

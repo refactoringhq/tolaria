@@ -314,7 +314,7 @@ if [ "$(uname -s)" = "Linux" ]; then
   ensure_cargo_tooling
   echo ""
   echo "⌨️  Linux render latency gate (typing and scrolling, CPU paint)..."
-  node scripts/linux-render-perf.mjs --build --record \
+  node --experimental-strip-types scripts/linux-render-perf.mjs --build --record \
     --baseline-dir "${TOLARIA_LINUX_RENDER_PERF_DIR:-$HOME/.cache/tolaria/linux-render-perf}" \
     --baseline-ref origin/main
   echo "  ✅ Linux render latency gate OK"
