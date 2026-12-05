@@ -75,6 +75,14 @@ function dispatchProjectsContextMenu(options: MouseEventInit = {}) {
 	});
 }
 
+function dispatchProjectsDoubleClick() {
+	screen
+		.getByText("Projects")
+		.parentElement?.parentElement?.dispatchEvent(
+			new MouseEvent("dblclick", { bubbles: true }),
+		);
+}
+
 function openProjectsContextMenu() {
 	renderSidebar();
 	dispatchProjectsContextMenu();
@@ -191,9 +199,7 @@ describe("Sidebar Type row actions", () => {
 	it("opens the Type note when a type row is double-clicked away from the label", () => {
 		const onSelectNote = vi.fn();
 		renderSidebar({ entries: [...entries, projectTypeEntry], onSelectNote });
-		fireEvent.doubleClick(
-			screen.getByText("Projects").parentElement?.parentElement as HTMLElement,
-		);
+		dispatchProjectsDoubleClick();
 		expect(onSelectNote).toHaveBeenCalledWith(projectTypeEntry);
 	});
 });
