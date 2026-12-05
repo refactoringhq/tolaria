@@ -360,6 +360,7 @@ function includeConfiguredSortProperty(customProperties: string[], configOption:
 
 export interface UseNoteListSortParams {
   entries: VaultEntry[]
+  typeEntries?: VaultEntry[]
   selection: SidebarSelection
   modifiedPathSet: Set<string>
   modifiedSuffixes: string[]
@@ -372,9 +373,9 @@ export interface UseNoteListSortParams {
 }
 
 export function useNoteListSort(options: UseNoteListSortParams) {
-  const { entries, selection, modifiedPathSet, modifiedSuffixes, subFilter, inboxPeriod, views, onUpdateTypeSort, onUpdateViewDefinition, updateEntry } = options
+  const { entries, typeEntries = entries, selection, modifiedPathSet, modifiedSuffixes, subFilter, inboxPeriod, views, onUpdateTypeSort, onUpdateViewDefinition, updateEntry } = options
   const [sortPrefs, setSortPrefs] = useState<Record<string, SortConfig>>(loadSortPreferences)
-  const typeDocument = useMemo(() => findSelectedTypeDocument(entries, selection), [entries, selection])
+  const typeDocument = useMemo(() => findSelectedTypeDocument(typeEntries, selection), [typeEntries, selection])
   const selectedView = useMemo(() => findSelectedViewFile(selection, views), [selection, views])
 
   const listConfig = resolveListSortConfig(typeDocument, selectedView, sortPrefs)
@@ -718,12 +719,12 @@ function resolveDisplayPropsOverride(options: {
   hasCustomViewProperties: boolean
 }) {
   const { isAllNotesView, hasCustomAllNotesProperties, allNotesNoteListProperties, isInboxView, hasCustomInboxProperties, inboxNoteListProperties, selectedView, hasCustomViewProperties } = options
-  if (selectedView && hasCustomViewProperties) {
-    return selectedView.definition.listPropertiesDisplay ?? null
-  }
-  if (isAllNotesView && hasCustomAllNotesProperties) return allNotesNoteListProperties ?? null
-  if (isInboxView && hasCustomInboxProperties) return inboxNoteListProperties ?? null
-  return null
+  const overrides: Array<[enabled: boolean, properties: string[] | null | undefined]> = [
+    [Boolean(selectedView) && hasCustomViewProperties, selectedView?.definition.listPropertiesDisplay],
+    [isAllNotesView && hasCustomAllNotesProperties, allNotesNoteListProperties],
+    [isInboxView && hasCustomInboxProperties, inboxNoteListProperties],
+  ]
+  return overrides.find(([enabled]) => enabled)?.[1] ?? null
 }
 
 interface UseListPropertyPickerParams {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   findByCollidingNotePath,
+  findByVaultRelativePath,
   joinVaultPath,
   normalizeVaultRelativePath,
   notePathFilename,
@@ -34,5 +35,12 @@ describe('notePathIdentity', () => {
 
   it('extracts filenames from slash or backslash paths', () => {
     expect(notePathFilename(String.raw`C:\Users\alex\Tolaria\note.md`)).toBe('note.md')
+  })
+
+  it('finds a note from a git path in a Windows vault (TOL-518)', () => {
+    const note = { path: String.raw`\\?\C:\Users\alex\Tolaria\projects\plan.md` }
+    const items = [{ path: String.raw`C:\Users\alex\Tolaria\plan.md` }, note]
+    expect(findByVaultRelativePath(items, 'C:\\Users\\alex\\Tolaria\\', 'projects/plan.md')).toBe(note)
+    expect(findByVaultRelativePath(items, String.raw`C:\Users\alex\Tolaria`, 'projects/missing.md')).toBeUndefined()
   })
 })

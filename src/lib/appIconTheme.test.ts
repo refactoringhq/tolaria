@@ -49,12 +49,6 @@ describe('syncNativeWindowBackground', () => {
     mocks.setBackgroundColor.mockReset()
   })
 
-  it('uses the dark sidebar surface for Hybrid', async () => {
-    mocks.isTauri.mockReturnValue(true)
-    await syncNativeWindowBackground('hybrid')
-    expect(mocks.setBackgroundColor).toHaveBeenCalledWith('#191713')
-  })
-
   it('uses the light surface for Light mode', async () => {
     mocks.isTauri.mockReturnValue(true)
     await syncNativeWindowBackground('light')

@@ -4,20 +4,20 @@ export const THEME_MODE_STORAGE_KEY = APP_STORAGE_KEYS.theme
 export const LEGACY_THEME_MODE_STORAGE_KEY = LEGACY_APP_STORAGE_KEYS.theme
 export const DEFAULT_THEME_MODE = 'light'
 export const SYSTEM_THEME_MODE = 'system'
-export const HYBRID_THEME_MODE = 'hybrid'
 export const SYSTEM_THEME_MEDIA_QUERY = '(prefers-color-scheme: dark)'
 
 const RESOLVED_THEME_MODES = new Set(['light', 'dark'])
-const THEME_MODES = new Set([...RESOLVED_THEME_MODES, SYSTEM_THEME_MODE, HYBRID_THEME_MODE])
+const THEME_MODES = new Set([...RESOLVED_THEME_MODES, SYSTEM_THEME_MODE])
 
 export type ResolvedThemeMode = 'light' | 'dark'
-export type ThemeMode = ResolvedThemeMode | typeof SYSTEM_THEME_MODE | typeof HYBRID_THEME_MODE
+export type ThemeMode = ResolvedThemeMode | typeof SYSTEM_THEME_MODE
 
 type ThemeStorage = Pick<Storage, 'getItem' | 'setItem'>
 type ThemeDocument = Pick<Document, 'documentElement'>
 type ThemeMatchMedia = Window['matchMedia']
 
 export function normalizeThemeMode(value: unknown): ThemeMode | null {
+  if (value === 'hybrid') return 'light'
   return typeof value === 'string' && THEME_MODES.has(value) ? value as ThemeMode : null
 }
 
@@ -46,13 +46,15 @@ export function resolveSystemThemeMode(matchMedia?: ThemeMatchMedia): ResolvedTh
 export function resolveThemeMode(value: unknown, matchMedia?: ThemeMatchMedia): ResolvedThemeMode {
   const mode = normalizeThemeMode(value)
   if (mode === SYSTEM_THEME_MODE) return resolveSystemThemeMode(matchMedia)
-  if (mode === HYBRID_THEME_MODE) return 'light'
   return mode ?? DEFAULT_THEME_MODE
 }
 
 function safeGetThemeMode(storage: ThemeStorage, key: string): ThemeMode | null {
   try {
-    return normalizeThemeMode(storage.getItem(key))
+    const value = storage.getItem(key)
+    const mode = normalizeThemeMode(value)
+    if (value === 'hybrid') safeSetThemeMode(storage, key, 'light')
+    return mode
   } catch {
     return null
   }

@@ -15,6 +15,8 @@ const SUPPORTED_DEFAULT_AI_AGENTS: &[&str] = &[
     "hermes",
 ];
 pub const DEFAULT_HIDE_GITIGNORED_FILES: bool = true;
+const MAX_EDITOR_FONT_NAME_LENGTH: usize = 100;
+const EDITOR_FONT_SIZE_RANGE: std::ops::RangeInclusive<u32> = 10..=32;
 const SUPPORTED_NOTE_WIDTH_MODES: &[&str] = &["normal", "wide"];
 const SUPPORTED_DATE_DISPLAY_FORMATS: &[&str] = &[
     "us",
@@ -118,6 +120,8 @@ pub struct Settings {
     pub ui_language: Option<String>,
     pub date_display_format: Option<String>,
     pub always_show_scrollbars: Option<bool>,
+    pub editor_font_family: Option<String>,
+    pub editor_font_size: Option<u32>,
     pub note_width_mode: Option<String>,
     pub sidebar_type_pluralization_enabled: Option<bool>,
     pub initial_h1_auto_rename_enabled: Option<bool>,
@@ -137,6 +141,20 @@ fn normalize_optional_string(value: Option<String>) -> Option<String> {
     value
         .map(|candidate| candidate.trim().to_string())
         .filter(|candidate| !candidate.is_empty())
+}
+
+fn normalize_editor_font_family(value: Option<String>) -> Option<String> {
+    normalize_optional_string(value)
+        .map(|font| {
+            font.chars()
+                .take(MAX_EDITOR_FONT_NAME_LENGTH)
+                .collect::<String>()
+        })
+        .map(|font| font.trim().to_string())
+}
+
+fn normalize_editor_font_size(value: Option<u32>) -> Option<u32> {
+    value.filter(|size| EDITOR_FONT_SIZE_RANGE.contains(size))
 }
 
 fn normalize_optional_positive_u32(value: Option<u32>) -> Option<u32> {
@@ -248,6 +266,8 @@ fn normalize_settings(settings: Settings) -> Settings {
         ui_language: normalize_ui_language(settings.ui_language.as_deref()),
         date_display_format: normalize_date_display_format(settings.date_display_format.as_deref()),
         always_show_scrollbars: settings.always_show_scrollbars,
+        editor_font_family: normalize_editor_font_family(settings.editor_font_family),
+        editor_font_size: normalize_editor_font_size(settings.editor_font_size),
         note_width_mode: normalize_note_width_mode(settings.note_width_mode.as_deref()),
         sidebar_type_pluralization_enabled: settings.sidebar_type_pluralization_enabled,
         initial_h1_auto_rename_enabled: settings.initial_h1_auto_rename_enabled,

@@ -14,6 +14,7 @@ import { serializeUiLanguagePreference } from '../lib/i18n'
 import { trackThemeModeChanged } from '../lib/productAnalytics'
 import { normalizeReleaseChannel, serializeReleaseChannel } from '../lib/releaseChannel'
 import { normalizeDateDisplayFormat } from '../utils/dateDisplay'
+import { normalizeEditorFontFamily, normalizeEditorFontSize } from '../lib/editorTypography'
 import { DEFAULT_THEME_MODE, normalizeThemeMode, type ThemeMode } from '../lib/themeMode'
 import type { Settings } from '../types'
 import { normalizeNoteWidthMode } from '../utils/noteWidth'
@@ -62,6 +63,8 @@ const EMPTY_SETTINGS: Settings = {
   ui_language: null,
   date_display_format: null,
   always_show_scrollbars: null,
+  editor_font_family: null,
+  editor_font_size: null,
   note_width_mode: null,
   sidebar_type_pluralization_enabled: null,
   default_ai_agent: null,
@@ -102,6 +105,8 @@ function normalizeSettings(settings: Settings): Settings {
     ui_language: serializeUiLanguagePreference(settings.ui_language),
     date_display_format: normalizeDateDisplayFormat(settings.date_display_format),
     always_show_scrollbars: nullableBoolean(settings.always_show_scrollbars),
+    editor_font_family: normalizeEditorFontFamily(settings.editor_font_family),
+    editor_font_size: normalizeEditorFontSize(settings.editor_font_size),
     note_width_mode: normalizeNoteWidthMode(settings.note_width_mode),
     sidebar_type_pluralization_enabled: nullableBoolean(settings.sidebar_type_pluralization_enabled),
     ai_features_enabled: nullableBoolean(settings.ai_features_enabled),
@@ -115,6 +120,14 @@ function normalizeSettings(settings: Settings): Settings {
     all_notes_show_unsupported: nullableBoolean(settings.all_notes_show_unsupported),
     multi_workspace_enabled: nullableBoolean(settings.multi_workspace_enabled),
   }
+}
+
+function persistLegacyThemeModeMigration(source: Settings, normalized: Settings): void {
+  const storedThemeMode: unknown = source.theme_mode
+  if (storedThemeMode !== 'hybrid') return
+
+  void tauriCall<null>('save_settings', { settings: normalized })
+    .catch((error: unknown) => console.warn('Failed to migrate legacy theme setting:', error))
 }
 
 function normalizeGitProvider(value: unknown): Settings['git_provider'] {
@@ -169,7 +182,10 @@ export function useSettings() {
     let active = true
     void tauriCall<Settings>('get_settings', {})
       .then((value) => {
-        if (active) setSettings(normalizeSettings(value))
+        if (!active) return
+        const normalizedSettings = normalizeSettings(value)
+        setSettings(normalizedSettings)
+        persistLegacyThemeModeMigration(value, normalizedSettings)
       })
       .catch((error: unknown) => {
         console.warn('Failed to load settings:', error)

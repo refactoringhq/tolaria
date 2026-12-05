@@ -1,6 +1,6 @@
 ---
 type: ADR
-id: "0324"
+id: "0326"
 title: "Commands can have their own macOS shortcut"
 status: active
 date: 2026-12-03

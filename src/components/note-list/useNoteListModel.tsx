@@ -110,6 +110,7 @@ function useFilterCounts(
 
 interface UseNoteListContentParams {
   entries: VaultEntry[]
+  typeEntries?: VaultEntry[]
   selection: SidebarSelection
   noteListFilter: NoteListFilter
   inboxPeriod: InboxPeriod
@@ -177,7 +178,7 @@ function useNoteListContent(options: UseNoteListContentParams) {
   const scopedOptions = { ...options, subFilter, inboxPeriod: isInboxView ? inboxPeriod : undefined }
   const sort = useNoteListSort(scopedOptions)
   const searchState = useNoteListSearchState()
-  const typeEntryMap = useTypeEntryMap(entries)
+  const typeEntryMap = useTypeEntryMap(options.typeEntries ?? entries)
   const properties = useListPropertyPicker({ ...options, typeDocument: sort.typeDocument, typeEntryMap })
   const data = useNoteListData({ ...scopedOptions, ...sort, query: '' })
   const { isFullTextSearching, searched, searchedGroups } = useFilteredNoteListSearch({
@@ -298,23 +299,15 @@ function useNoteListInteractionState(options: UseNoteListInteractionStateParams)
         onContextMenu={contextMenuHandler}
       />
       ),
-    [
-    contextMenuHandler,
-    displayPropsOverride,
-    entries,
-    getChangeStatus,
-    handleClickNote,
-    multiSelect.selectedPaths,
-    noteListKeyboard.highlightedPath,
-    resolvedGetNoteStatus,
-    selectedNotePath,
-    typeEntryMap,
-    ],
+    [contextMenuHandler, displayPropsOverride, entries, getChangeStatus, handleClickNote, multiSelect.selectedPaths,
+      noteListKeyboard.highlightedPath, resolvedGetNoteStatus, selectedNotePath, typeEntryMap],
   )
 }
 
 export interface NoteListProps {
   entries: VaultEntry[]
+  /** Vault-wide entries that define types; a pinned view narrows `entries` to its matches (TOL-517). */
+  typeEntries?: VaultEntry[]
   selection: SidebarSelection
   selectedNote: VaultEntry | null
   loading?: boolean

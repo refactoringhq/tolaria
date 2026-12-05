@@ -85,7 +85,7 @@ function Hero() {
         <div className="min-w-0">
           <a href={LINKS.releaseNotes} {...ext} className={`rise group inline-flex items-center gap-2 rounded-full bg-primary-foreground/15 py-1 pr-3 pl-1 text-sm font-medium backdrop-blur-md transition-[transform,background-color] duration-300 ease-out-weighted hover:bg-primary-foreground/25 ${focusRing}`} style={{ ["--i" as string]: 0 }}>
             <span className="rounded-full bg-primary-foreground px-2 text-xs font-semibold text-app-ink">New</span>
-            <span className="sm:hidden">Calendar and a new look</span><span className="hidden sm:inline">Calendar view and a redesigned workspace</span>
+            <span className="sm:hidden">Pinned views and table tools</span><span className="hidden sm:inline">Pinned views and table column alignment</span>
             <ArrowRightIcon weight="bold" className="size-4 transition-transform duration-500 ease-out-weighted group-hover:translate-x-0.5" />
           </a>
           <h1 className="mt-5 font-display text-4xl text-balance sm:text-5xl lg:text-6xl">

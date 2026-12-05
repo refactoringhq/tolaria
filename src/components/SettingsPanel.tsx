@@ -24,6 +24,7 @@ import type { VaultOption } from './status-bar/types'
 import { SETTINGS_SECTION_IDS } from './settingsSectionIds'
 import { AiAgentSettingsSection } from './AiAgentSettingsSection'
 import { AppearanceSettingsSection, LanguageSettingsSection, SyncAndUpdatesSection } from './SettingsAppearanceSections'
+import { EditorTypographySettings } from './SettingsEditorTypography'
 import {
   applyThemeModeSelection,
   buildSettingsFromDraft,
@@ -392,6 +393,7 @@ function SettingsSyncAndAppearanceSections(options: SettingsBodyProps) {
             alwaysShowScrollbars={alwaysShowScrollbars}
             setAlwaysShowScrollbars={setAlwaysShowScrollbars}
           />
+          <EditorTypographySettings {...options} />
           <LanguageSettingsSection
             t={t}
             locale={locale}

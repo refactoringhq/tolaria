@@ -329,6 +329,18 @@ files:
     settings.releaseAlpha: 6132295fcf5570fb8b0a944ef322a598
     settings.alwaysShowScrollbars: 4906216439f056e2272934c4522ca57d
     settings.alwaysShowScrollbarsDescription: 09f526638a70946643db887f7b659cd8
+    settings.editorFont.label: 80dbba4985319c615dce8b38bd8fe120
+    settings.editorFont.description: 6bd295f3ed3a254e3f20e98793930af6
+    settings.editorFont.default: 9a8d4f72d21e713f466c14cd07613d33
+    settings.editorFont.system: 7bf678f71f8967a84c6a92b8d0b4a345
+    settings.editorFont.serif: 459d24b63e5a5fda317e0ae30e044e04
+    settings.editorFont.mono: a3fd27e2bbcda0c7be0037ee70829384
+    settings.editorFont.custom: 4b7ed787fdebf15c371961a643be9d11
+    settings.editorFont.customLabel: 874fe33acc9c32433fcc002ccb38686e
+    settings.editorFont.customPlaceholder: 8e48dc2a573a7d3531fe4018696d1aa7
+    settings.editorFontSize.label: 196ba87165c6c79ad0ffb93198c822dc
+    settings.editorFontSize.description: 34ec564460ea765cf978f46615f171ce
+    settings.editorFontSize.option: 600d865343337fecba78af108bef8ad7
     settings.automaticUpdateChecks: 95e5c6aab9c42787930040ed1743a708
     settings.automaticUpdateChecksDescription: 1cecffe438411cac2f910946d0706ab1
     settings.workspaces.title: 10075fec14fcc45a489d02bedf972e97
@@ -352,7 +364,6 @@ files:
     settings.theme.label: d721757161f7f70c5b0949fdb6ec2c30
     settings.theme.light: 9914a0ce04a7b7b6a8e39bec55064b82
     settings.theme.dark: a18366b217ebf811ad1886e4f4f865b2
-    settings.theme.hybrid: fb1b6e23a3767d2a31ef7899e6dd3f1e
     settings.theme.system: a45da96d0bf6575970f2d27af22be28a
     settings.language.title: 4994a8ffeba4ac3140beb89e8d41f174
     settings.language.description: e2bb9b523067fdc32a494b1d6fd97906

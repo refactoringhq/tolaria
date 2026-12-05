@@ -103,7 +103,6 @@ function renderWorkspacePanes(ctx: MainAppContext, workspaceVaultMenu: Workspace
       collectionLayout={ctx.collectionLayout}
       noteOpen={Boolean(ctx.activeTab)}
       layout={ctx.layout}
-      hybridSidebar={ctx.settings.theme_mode === 'hybrid'}
       highlightedPane={ctx.aiActivity.highlightElement}
       onCollapseSidebar={ctx.handleCollapseSidebar}
       desktopSidebar={ctx.showDesktopSidebarChrome}
