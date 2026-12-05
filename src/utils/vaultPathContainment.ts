@@ -1,40 +1,47 @@
-function normalizeVaultContainmentPath(path: string): string {
-  return path.replace(/\\/g, '/').replace(/\/+$/, '')
-}
+import { type NotePath, normalizeNotePathForIdentity, type VaultPath, type VaultRelativePath } from './notePathIdentity'
 
-function tildeRootSuffix(path: string): string | null {
+function tildeRootSuffix(path: VaultPath): VaultRelativePath | null {
   if (path === '~') return ''
   return path.startsWith('~/') ? path.slice(1) : null
 }
 
-function expandTildeRootFromTarget(targetPath: string, rootPath: string): string {
+function expandTildeRootFromTarget(targetPath: NotePath, rootPath: VaultPath): VaultPath {
   const suffix = tildeRootSuffix(rootPath)
   if (suffix === null || suffix === '') return rootPath
   const suffixIndex = targetPath.indexOf(suffix)
   return suffixIndex > 0 ? `${targetPath.slice(0, suffixIndex)}${suffix}` : rootPath
 }
 
-function compareVaultContainmentPath(path: string, vaultPath: string): [string, string] {
-  const normalizedPath = normalizeVaultContainmentPath(path)
-  const normalizedVaultPath = expandTildeRootFromTarget(
-    normalizedPath,
-    normalizeVaultContainmentPath(vaultPath),
-  )
-  const hasWindowsDrive = /^[a-z]:/i.test(normalizedPath) || /^[a-z]:/i.test(normalizedVaultPath)
-  return hasWindowsDrive
-    ? [normalizedPath.toLowerCase(), normalizedVaultPath.toLowerCase()]
-    : [normalizedPath, normalizedVaultPath]
+export function vaultPathComparisonKey(path: NotePath): NotePath {
+  const normalizedPath = normalizeNotePathForIdentity(path)
+  return /^[a-z]:/i.test(normalizedPath) ? normalizedPath.toLowerCase() : normalizedPath
 }
 
-export function isPathInsideVaultRoot(path: string, vaultPath: string): boolean {
+function vaultContainmentPaths(path: NotePath, vaultPath: VaultPath): { target: NotePath; root: VaultPath } {
+  const target = normalizeNotePathForIdentity(path)
+  return { target, root: expandTildeRootFromTarget(target, normalizeNotePathForIdentity(vaultPath)) }
+}
+
+function relativePathInsideRoot(path: NotePath, vaultPath: VaultPath): VaultRelativePath | null {
+  const { target, root } = vaultContainmentPaths(path, vaultPath)
+  if (!root || !target) return null
+  const [targetKey, rootKey] = [vaultPathComparisonKey(target), vaultPathComparisonKey(root)]
+  if (targetKey === rootKey) return ''
+  return targetKey.startsWith(`${rootKey}/`) ? target.slice(root.length + 1) : null
+}
+
+// A blank root is the whole-vault scope, not a missing one: remote vaults use it (persistenceScopeFor, TOL-422).
+export function isPathInsideVaultRoot(path: NotePath, vaultPath: VaultPath): boolean {
   const trimmedVaultPath = vaultPath.trim()
-  if (!trimmedVaultPath) return true
-  const [targetPath, rootPath] = compareVaultContainmentPath(path, trimmedVaultPath)
-  if (!rootPath || !targetPath) return false
-  return targetPath === rootPath || targetPath.startsWith(`${rootPath}/`)
+  return !trimmedVaultPath || relativePathInsideRoot(path, trimmedVaultPath) !== null
 }
 
-export function canWritePathToVault(path: string, vaultPath: string | readonly string[]): boolean {
+export function vaultRelativePathInsideRoot(path: NotePath, vaultPath: VaultPath): VaultRelativePath | null {
+  const trimmedVaultPath = vaultPath.trim()
+  return trimmedVaultPath ? relativePathInsideRoot(path, trimmedVaultPath) : null
+}
+
+export function canWritePathToVault(path: NotePath, vaultPath: VaultPath | readonly VaultPath[]): boolean {
   if (typeof vaultPath !== 'string') {
     return vaultPath.some((candidate) => canWritePathToVault(path, candidate))
   }
