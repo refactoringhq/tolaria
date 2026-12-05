@@ -183,12 +183,23 @@ export function parseFastMarkdownInline(
 function appendLiteralText(state: InlineParserState): void {
   const current = state.text.charAt(state.index)
   if (current !== '\\') {
-    appendText(state.items, current, state.styles)
-    state.index += 1
+    const nextMarker = findNextInlineMarker(state.text, state.index + 1)
+    const end = nextMarker === -1 ? state.text.length : nextMarker
+    appendText(state.items, state.text.slice(state.index, end), state.styles)
+    state.index = end
     return
   }
 
   const hasEscapedCharacter = state.index + 1 < state.text.length
   appendText(state.items, hasEscapedCharacter ? state.text.charAt(state.index + 1) : '\\', state.styles)
   state.index += hasEscapedCharacter ? 2 : 1
+}
+
+function findNextInlineMarker(text: InlineMarkdownText, from: TextIndex): TextIndex {
+  let next = -1
+  for (const marker of ['\\', '[', '`', '*', '_', '~', '@']) {
+    const index = text.indexOf(marker, from)
+    if (index !== -1 && (next === -1 || index < next)) next = index
+  }
+  return next
 }
