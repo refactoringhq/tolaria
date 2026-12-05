@@ -84,7 +84,22 @@ describe("Sidebar saved views", () => {
 			const onPinView = vi.fn();
 			renderSidebar({ views: mockViews, onPinView });
 			pinFirstView();
-			expect(onPinView).toHaveBeenCalledWith("active-projects.yml");
+			expect(onPinView).toHaveBeenCalledWith("active-projects.yml", undefined);
+		});
+
+		it("selects a pinned view when All Notes was selected", () => {
+			const onSelect = vi.fn();
+			renderSidebar({
+				views: mockViews,
+				selection: { kind: "filter", filter: "all" },
+				onSelect,
+			});
+			pinFirstView();
+			expect(onSelect).toHaveBeenCalledWith({
+				kind: "view",
+				filename: "active-projects.yml",
+				rootPath: undefined,
+			});
 		});
 
 		it("passes the workspace root with a pin action", () => {

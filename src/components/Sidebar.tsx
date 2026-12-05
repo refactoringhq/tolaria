@@ -208,6 +208,12 @@ function SidebarViewsNavigation(options: SidebarViewsNavigationProps) {
 		entries,
 		locale,
 	} = options;
+	const handlePinView = (filename: string, rootPath?: string) => {
+		onPinView?.(filename, rootPath);
+		if (selection.kind === "filter" && selection.filter === "all") {
+			onSelect({ kind: "view", filename, rootPath });
+		}
+	};
 	if (loading) {
 		return (
 			<SidebarCreatableLoadingSection
@@ -232,7 +238,7 @@ function SidebarViewsNavigation(options: SidebarViewsNavigationProps) {
 			onDeleteView={onDeleteView}
 			onUpdateViewDefinition={onUpdateViewDefinition}
 			onReorderViews={onReorderViews}
-			onPinView={onPinView}
+			onPinView={handlePinView}
 			sensors={sensors}
 			entries={entries}
 			locale={locale}
