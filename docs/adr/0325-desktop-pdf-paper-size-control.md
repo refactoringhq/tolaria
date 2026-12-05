@@ -1,6 +1,6 @@
 ---
 type: ADR
-id: "0320"
+id: "0325"
 title: "Selected paper size reaches the desktop PDF print operation"
 status: accepted
 date: 2026-12-03
