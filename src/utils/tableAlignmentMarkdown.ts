@@ -1,5 +1,4 @@
-import { advanceMarkdownFence, type MarkdownFence } from "./markdownFences";
-import { splitTableRow } from "./markdownTables";
+import { scanMarkdownTableLines, splitTableRow } from "./markdownTables";
 
 type MarkdownText = string;
 type MarkdownLine = string;
@@ -7,11 +6,6 @@ type SeparatorCell = string;
 
 interface TableRowsLike {
 	rows?: unknown[];
-}
-
-interface LossyTableLines {
-	line: MarkdownLine;
-	nextLine: MarkdownLine;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -47,25 +41,16 @@ function collectTableAlignments(blocks: unknown[], tables: unknown[][]): void {
 	}
 }
 
-function isLossyTableStart({ line, nextLine }: LossyTableLines): boolean {
-	return (
-		line.includes("|") &&
-		nextLine.includes("|") &&
-		splitTableRow(nextLine).every((cell) => /^:?-+:?$/u.test(cell))
-	);
-}
-
 function tableSeparatorIndexes(lines: MarkdownLine[]): number[] {
 	const indexes: number[] = [];
-	let fence: MarkdownFence | null = null;
-	lines.forEach((line, index) => {
-		const nextFence = advanceMarkdownFence(line, fence);
-		const fenced = fence !== null || nextFence !== null;
-		fence = nextFence;
-		const nextLine = lines.at(index + 1) ?? "";
-		if (!fenced && isLossyTableStart({ line, nextLine }))
-			indexes.push(index + 1);
-	});
+	scanMarkdownTableLines(
+		lines.join("\n"),
+		({ tableStart, index }) => {
+			if (tableStart) indexes.push((index + 2) / 2);
+			return "";
+		},
+		{ allowShortSeparators: true, allowSingleColumn: true },
+	);
 	return indexes;
 }
 
