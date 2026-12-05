@@ -9,9 +9,11 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { ensureDir, makeTempDir, openLog, pathExists, readText, writeFile } from './linux-render-perf-files.ts'
 
 const SECRET_ENV = /TOKEN|_PAT|API_KEY|SECRET|PASSWORD/
-const SESSION_ENV_DROP = ['WAYLAND_DISPLAY', 'XDG_SESSION_TYPE', 'APPIMAGE', 'APPDIR']
-// The app's deep-link setup runs update-desktop-database and xdg-mime and panics without them.
-const REQUIRED_TOOLS = ['Xvfb', 'xdotool', 'tauri-driver', 'WebKitWebDriver', 'update-desktop-database', 'xdg-mime']
+// The app talks to a private session bus (startBus), never to the host user's.
+const SESSION_ENV_DROP = ['WAYLAND_DISPLAY', 'XDG_SESSION_TYPE', 'APPIMAGE', 'APPDIR', 'DBUS_SESSION_BUS_ADDRESS']
+// The app's deep-link setup runs update-desktop-database and xdg-mime and panics without them;
+// its single-instance setup panics without a D-Bus session bus.
+const REQUIRED_TOOLS = ['Xvfb', 'dbus-daemon', 'xdotool', 'tauri-driver', 'WebKitWebDriver', 'update-desktop-database', 'xdg-mime']
 const LOG_TAIL_LINES = 25
 
 export function missingTools(isInstalled) {
@@ -72,27 +74,45 @@ export function displayFromFdOutput(output) {
   return match ? `:${match[1]}` : null
 }
 
-// Xvfb chooses a free display itself (-displayfd), so lock files left by a killed server
-// never exhaust a fixed range of display numbers.
-function startXvfb({ env, logPath, screen }) {
+// dbus-daemon writes the address it listens on to this pipe when it is ready.
+export function busAddressFromFdOutput(output) {
+  const match = /^(\S+)\n/.exec(output)
+  return match ? match[1] : null
+}
+
+// Starts a detached server that reports readiness on fd 3, and resolves with what it reported.
+function startReporting({ command, args, env, logPath, parse }) {
   const log = openLog({ file: logPath })
-  const xvfb = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', screen, '-nolisten', 'tcp'], { detached: true, env, stdio: ['ignore', log, log, 'pipe'] })
-  const display = new Promise((resolve, reject) => {
+  const child = spawn(command, args, { detached: true, env, stdio: ['ignore', log, log, 'pipe'] })
+  const ready = new Promise((resolve, reject) => {
     let output = ''
-    const timer = setTimeout(() => reject(new Error('timed out waiting for Xvfb')), 15_000)
-    xvfb.once('exit', code => {
+    const timer = setTimeout(() => reject(new Error(`timed out waiting for ${command}`)), 15_000)
+    child.once('exit', code => {
       clearTimeout(timer)
-      reject(new Error(`Xvfb exited with code ${code}`))
+      reject(new Error(`${command} exited with code ${code}`))
     })
-    xvfb.stdio[3].on('data', chunk => {
+    child.stdio[3].on('data', chunk => {
       output += chunk
-      const found = displayFromFdOutput(output)
+      const found = parse(output)
       if (!found) return
       clearTimeout(timer)
       resolve(found)
     })
   })
-  return { display, xvfb }
+  return { child, ready }
+}
+
+// Xvfb chooses a free display itself (-displayfd), so lock files left by a killed server
+// never exhaust a fixed range of display numbers.
+function startXvfb({ env, logPath, screen }) {
+  const args = ['-displayfd', '3', '-screen', '0', screen, '-nolisten', 'tcp']
+  return startReporting({ args, command: 'Xvfb', env, logPath, parse: displayFromFdOutput })
+}
+
+// CircleCI machines have no session bus, and a shared one would let launches see each other.
+function startBus({ env, logPath }) {
+  const args = ['--session', '--nofork', '--nopidfile', '--print-address=3']
+  return startReporting({ args, command: 'dbus-daemon', env, logPath, parse: busAddressFromFdOutput })
 }
 
 function freePort() {
@@ -239,12 +259,13 @@ export async function launchApp({ binary, vaultDir, workDir, scenario }) {
   const { width, height } = scenario.windowSize
   const screen = `${width * scenario.scale}x${height * scenario.scale}x24`
   const baseEnv = appEnvironment({ baseEnv: process.env, display: '', scenario, xdgRoot })
-  const { display: displayReady, xvfb } = startXvfb({ env: baseEnv, logPath: path.join(workDir, 'xvfb.log'), screen })
-  const processes = [xvfb]
+  const xvfb = startXvfb({ env: baseEnv, logPath: path.join(workDir, 'xvfb.log'), screen })
+  const bus = startBus({ env: baseEnv, logPath: path.join(workDir, 'dbus.log') })
+  const processes = [xvfb.child, bus.child]
   const driverLog = path.join(workDir, `tauri-driver-${scenario.name}.log`)
   try {
-    const display = await displayReady
-    const env = { ...baseEnv, DISPLAY: display }
+    const [display, busAddress] = await Promise.all([xvfb.ready, bus.ready])
+    const env = { ...baseEnv, DBUS_SESSION_BUS_ADDRESS: busAddress, DISPLAY: display }
     const [port, nativePort] = [await freePort(), await freePort()]
     processes.push(startDetached({ args: ['--port', String(port), '--native-port', String(nativePort)], command: 'tauri-driver', env, logPath: driverLog }))
     const session = new WebDriverSession(port)

@@ -997,8 +997,11 @@ jobs:
           command: |
             # desktop-file-utils and xdg-utils: the app's deep-link setup runs
             # update-desktop-database and xdg-mime at startup and panics without them.
+            # dbus: the gate gives each launch a private session bus (dbus-daemon), because
+            # the app's single-instance setup panics when the machine has none.
             bash scripts/ci-apt-install.sh --no-install-recommends \
               build-essential \
+              dbus \
               desktop-file-utils \
               file \
               libayatana-appindicator3-dev \
