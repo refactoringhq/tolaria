@@ -1,30 +1,23 @@
 import type { FolderNode, VaultEntry } from "../types";
+import { normalizeNotePathForIdentity, normalizeVaultRelativePath } from "./notePathIdentity";
+import { vaultRelativePathInsideRoot } from "./vaultPathContainment";
 
 export interface ScopedFolderNode extends FolderNode {
 	noteCount: number;
-}
-
-function normalizePath(path: string): string {
-	return path.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
 }
 
 function folderRelativePath(
 	entry: VaultEntry,
 	folder: FolderNode,
 ): string | null {
-	const entryPath = normalizePath(entry.path);
 	const rootPath = folder.rootPath ?? entry.workspace?.path;
-	if (rootPath) {
-		const normalizedRoot = normalizePath(rootPath);
-		if (!entryPath.startsWith(`${normalizedRoot}/`)) return null;
-		return entryPath.slice(normalizedRoot.length + 1);
-	}
-	if (/^(?:\/|[a-z]:\/)/i.test(entry.path)) return null;
-	return entryPath;
+	if (rootPath) return vaultRelativePathInsideRoot(entry.path, rootPath);
+	if (/^(?:\/|[a-z]:\/)/i.test(normalizeNotePathForIdentity(entry.path))) return null;
+	return normalizeVaultRelativePath(entry.path);
 }
 
 function isEntryInsideFolder(entry: VaultEntry, folder: FolderNode): boolean {
-	const folderPath = normalizePath(folder.path);
+	const folderPath = normalizeVaultRelativePath(folder.path);
 	const relative = folderRelativePath(entry, folder);
 	if (!relative) return false;
 	if (!folderPath) return true;
