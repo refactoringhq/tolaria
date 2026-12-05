@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { appEnvironment, launchFailure, missingTools } from './linux-render-perf-app.mjs'
+import { appEnvironment, displayFromFdOutput, launchFailure, missingTools } from './linux-render-perf-app.mjs'
 import { findMainBuild, recordMainBuild } from './linux-render-perf-baseline.mjs'
 import { ensureDir, listDir, makeTempDir, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
 import { createFixtureVault, LIST_NOTE_COUNT, listNoteName, longNote, typingNote } from './linux-render-perf-fixture.mjs'
@@ -35,6 +35,13 @@ test('the preflight asks for the desktop tools the app runs at startup, not only
   const installed = new Set(['Xvfb', 'xdotool', 'tauri-driver', 'WebKitWebDriver'])
   assert.deepEqual(missingTools(tool => installed.has(tool)), ['update-desktop-database', 'xdg-mime'])
   assert.deepEqual(missingTools(() => true), [])
+})
+
+test('the display comes from the number Xvfb claimed, so stale lock files never exhaust the range', () => {
+  assert.equal(displayFromFdOutput('241\n'), ':241')
+  assert.equal(displayFromFdOutput('0\n'), ':0')
+  assert.equal(displayFromFdOutput(''), null)
+  assert.equal(displayFromFdOutput('24'), null, 'a partial read waits for the newline')
 })
 
 test('a failed launch reports the last lines the app and driver wrote', () => {

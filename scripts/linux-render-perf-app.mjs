@@ -66,11 +66,33 @@ function writeAppConfig({ xdgRoot, vaultDir }) {
   }
 }
 
-function freeDisplay() {
-  for (let number = 140; number < 240; number += 1) {
-    if (!pathExists({ target: `/tmp/.X11-unix/X${number}` }) && !pathExists({ target: `/tmp/.X${number}-lock` })) return `:${number}`
-  }
-  throw new Error('no free X display number')
+// Xvfb writes the display number it claimed to this pipe when it is ready.
+export function displayFromFdOutput(output) {
+  const match = /^(\d+)\n/.exec(output)
+  return match ? `:${match[1]}` : null
+}
+
+// Xvfb chooses a free display itself (-displayfd), so lock files left by a killed server
+// never exhaust a fixed range of display numbers.
+function startXvfb({ env, logPath, screen }) {
+  const log = openLog({ file: logPath })
+  const xvfb = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', screen, '-nolisten', 'tcp'], { detached: true, env, stdio: ['ignore', log, log, 'pipe'] })
+  const display = new Promise((resolve, reject) => {
+    let output = ''
+    const timer = setTimeout(() => reject(new Error('timed out waiting for Xvfb')), 15_000)
+    xvfb.once('exit', code => {
+      clearTimeout(timer)
+      reject(new Error(`Xvfb exited with code ${code}`))
+    })
+    xvfb.stdio[3].on('data', chunk => {
+      output += chunk
+      const found = displayFromFdOutput(output)
+      if (!found) return
+      clearTimeout(timer)
+      resolve(found)
+    })
+  })
+  return { display, xvfb }
 }
 
 function freePort() {
@@ -102,14 +124,21 @@ function startDetached({ command, args, env, logPath }) {
   return spawn(command, args, { detached: true, env, stdio: ['ignore', log, log] })
 }
 
-// tauri-driver, WebKitWebDriver and the app share the detached session started here.
-function stopProcessGroup(child) {
-  if (!child?.pid) return
+function signalSession(child, signal) {
   try {
-    execFileSync('pkill', ['-KILL', '-s', String(child.pid)], { stdio: 'ignore' })
+    execFileSync('pkill', [signal, '-s', String(child.pid)], { stdio: 'ignore' })
   } catch {
     // Nothing left in that session.
   }
+}
+
+// tauri-driver, WebKitWebDriver and the app share the detached session started here. A TERM
+// first lets Xvfb remove its lock file and socket; KILL then ends anything still running.
+async function stopProcessGroups(children) {
+  const started = children.filter(child => child?.pid)
+  for (const child of started) signalSession(child, '-TERM')
+  await delay(500)
+  for (const child of started) signalSession(child, '-KILL')
 }
 
 class WebDriverSession {
@@ -193,8 +222,7 @@ class LaunchedApp {
 
   async close() {
     await this.session.end()
-    for (const child of this.processes) stopProcessGroup(child)
-    await delay(500)
+    await stopProcessGroups(this.processes)
   }
 }
 
@@ -205,18 +233,18 @@ async function dismissOnboarding(session) {
 }
 
 export async function launchApp({ binary, vaultDir, workDir, scenario }) {
-  const display = freeDisplay()
   // Fresh config, cache and web storage for every launch, so no build inherits another's state.
   const xdgRoot = makeTempDir({ parent: workDir, prefix: `xdg-${scenario.name}-` })
   writeAppConfig({ vaultDir, xdgRoot })
-  const env = appEnvironment({ baseEnv: process.env, display, scenario, xdgRoot })
   const { width, height } = scenario.windowSize
   const screen = `${width * scenario.scale}x${height * scenario.scale}x24`
-  const xvfb = startDetached({ args: [display, '-screen', '0', screen, '-nolisten', 'tcp'], command: 'Xvfb', env, logPath: path.join(workDir, 'xvfb.log') })
+  const baseEnv = appEnvironment({ baseEnv: process.env, display: '', scenario, xdgRoot })
+  const { display: displayReady, xvfb } = startXvfb({ env: baseEnv, logPath: path.join(workDir, 'xvfb.log'), screen })
   const processes = [xvfb]
   const driverLog = path.join(workDir, `tauri-driver-${scenario.name}.log`)
   try {
-    await waitFor(async () => pathExists({ target: `/tmp/.X11-unix/X${display.slice(1)}` }), { label: 'Xvfb', timeoutMs: 15_000 })
+    const display = await displayReady
+    const env = { ...baseEnv, DISPLAY: display }
     const [port, nativePort] = [await freePort(), await freePort()]
     processes.push(startDetached({ args: ['--port', String(port), '--native-port', String(nativePort)], command: 'tauri-driver', env, logPath: driverLog }))
     const session = new WebDriverSession(port)
@@ -228,7 +256,7 @@ export async function launchApp({ binary, vaultDir, workDir, scenario }) {
     await app.fitWindow()
     return app
   } catch (error) {
-    for (const child of processes) stopProcessGroup(child)
+    await stopProcessGroups(processes)
     throw launchFailure(error, readLog(driverLog))
   }
 }
