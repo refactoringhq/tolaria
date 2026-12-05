@@ -1,417 +1,480 @@
-import { closestCenter, DndContext, type DragEndEvent, type useSensors } from '@dnd-kit/core'
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
-import { ArrowLeft, ArrowRight, Palette, PencilSimple, Plus, SidebarSimple, Trash } from '@phosphor-icons/react'
-import type { CSSProperties, ReactNode, Ref } from 'react'
-import { createPortal } from 'react-dom'
-import { ActionTooltip } from '@/components/ui/action-tooltip'
-import { Button } from '@/components/ui/button'
-import { APP_COMMAND_IDS, getAppCommandShortcutDisplay } from '../../hooks/appCommandCatalog'
-import { useDragRegion } from '../../hooks/useDragRegion'
-import { type AppLocale, translate } from '../../lib/i18n'
-import type { SidebarSelection, VaultEntry, ViewDefinition, ViewFile } from '../../types'
-import { MACOS_TRAFFIC_LIGHT_SAFE_PADDING } from '../../utils/platform'
-import { isSelectionActive } from '../../utils/sidebarSelection'
-import { viewIdentityKey, viewSelectionForView } from '../../utils/viewIdentity'
-import { getContextMenuPositionStyle } from '../contextMenuPosition'
-import { TypeCustomizePopover } from '../TypeCustomizePopover'
-import { SidebarGroupHeader } from './SidebarGroupHeader'
-import { SidebarViewItem } from './SidebarViewItem'
-import { computeReorder } from './sidebarHooks'
-import { SIDEBAR_SECTION_CONTENT_PADDING_BOTTOM } from './sidebarStyles'
+import {
+	closestCenter,
+	DndContext,
+	type DragEndEvent,
+	type useSensors,
+} from "@dnd-kit/core";
+import {
+	SortableContext,
+	useSortable,
+	verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
+	ArrowLeft,
+	ArrowRight,
+	Palette,
+	PencilSimple,
+	Plus,
+	SidebarSimple,
+	Trash,
+} from "@phosphor-icons/react";
+import type { CSSProperties, ReactNode, Ref } from "react";
+import { createPortal } from "react-dom";
+import { ActionTooltip } from "@/components/ui/action-tooltip";
+import { Button } from "@/components/ui/button";
+import {
+	APP_COMMAND_IDS,
+	getAppCommandShortcutDisplay,
+} from "../../hooks/appCommandCatalog";
+import { useDragRegion } from "../../hooks/useDragRegion";
+import { type AppLocale, translate } from "../../lib/i18n";
+import type {
+	SidebarSelection,
+	VaultEntry,
+	ViewDefinition,
+	ViewFile,
+} from "../../types";
+import { MACOS_TRAFFIC_LIGHT_SAFE_PADDING } from "../../utils/platform";
+import { isSelectionActive } from "../../utils/sidebarSelection";
+import {
+	viewIdentityKey,
+	viewSelectionForView,
+} from "../../utils/viewIdentity";
+import {
+	ContextMenu,
+	ContextMenuItem,
+	ContextMenuSeparator,
+} from "../ContextMenu";
+import { getContextMenuPositionStyle } from "../contextMenuPosition";
+import { TypeCustomizePopover } from "../TypeCustomizePopover";
+import { SidebarGroupHeader } from "./SidebarGroupHeader";
+import { SidebarViewItem } from "./SidebarViewItem";
+import { computeReorder } from "./sidebarHooks";
+import { SIDEBAR_SECTION_CONTENT_PADDING_BOTTOM } from "./sidebarStyles";
 
-export { FavoritesSection } from './FavoritesSection'
-export { SidebarTopNav } from './SidebarTopNav'
-export { type SidebarSectionProps, TypesSection } from './SidebarTypesSection'
+export { FavoritesSection } from "./FavoritesSection";
+export { SidebarTopNav } from "./SidebarTopNav";
+export { type SidebarSectionProps, TypesSection } from "./SidebarTypesSection";
 
 interface ViewsSectionProps {
-  views: ViewFile[]
-  selection: SidebarSelection
-  onSelect: (selection: SidebarSelection) => void
-  collapsed: boolean
-  onToggle: () => void
-  onCreateView?: () => void
-  onEditView?: (filename: string, rootPath?: string) => void
-  onDeleteView?: (filename: string, rootPath?: string) => void
-  onUpdateViewDefinition?: (filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => void
-  onPinView?: (filename: string, rootPath?: string) => void
-  onReorderViews?: (orderedFilenames: string[]) => void
-  sensors: ReturnType<typeof useSensors>
-  entries: VaultEntry[]
-  locale?: AppLocale
+	views: ViewFile[];
+	selection: SidebarSelection;
+	onSelect: (selection: SidebarSelection) => void;
+	collapsed: boolean;
+	onToggle: () => void;
+	onCreateView?: () => void;
+	onEditView?: (filename: string, rootPath?: string) => void;
+	onDeleteView?: (filename: string, rootPath?: string) => void;
+	onUpdateViewDefinition?: (
+		filename: string,
+		patch: Partial<ViewDefinition>,
+		rootPath?: string,
+	) => void;
+	onPinView?: (filename: string, rootPath?: string) => void;
+	onReorderViews?: (orderedFilenames: string[]) => void;
+	sensors: ReturnType<typeof useSensors>;
+	entries: VaultEntry[];
+	locale?: AppLocale;
 }
 
 interface CreateViewButtonProps {
-  onCreateView: () => void
-  locale: AppLocale
+	onCreateView: () => void;
+	locale: AppLocale;
 }
 
 interface SortableViewItemProps {
-  view: ViewFile
-  selection: SidebarSelection
-  onSelect: (selection: SidebarSelection) => void
-  onEditView?: (filename: string, rootPath?: string) => void
-  onDeleteView?: (filename: string, rootPath?: string) => void
-  onUpdateViewDefinition?: (filename: string, patch: Partial<ViewDefinition>, rootPath?: string) => void
-  onPinView?: (filename: string, rootPath?: string) => void
-  entries: VaultEntry[]
-  locale?: AppLocale
+	view: ViewFile;
+	selection: SidebarSelection;
+	onSelect: (selection: SidebarSelection) => void;
+	onEditView?: (filename: string, rootPath?: string) => void;
+	onDeleteView?: (filename: string, rootPath?: string) => void;
+	onUpdateViewDefinition?: (
+		filename: string,
+		patch: Partial<ViewDefinition>,
+		rootPath?: string,
+	) => void;
+	onPinView?: (filename: string, rootPath?: string) => void;
+	entries: VaultEntry[];
+	locale?: AppLocale;
 }
 
 interface SidebarTitleBarActionProps {
-  children: ReactNode
-  disabled?: boolean
-  label: string
-  onClick?: () => void
-  shortcut?: string
+	children: ReactNode;
+	disabled?: boolean;
+	label: string;
+	onClick?: () => void;
+	shortcut?: string;
 }
 
 interface SidebarTitleBarProps {
-  locale?: AppLocale
-  onCollapse?: () => void
-  onGoBack?: () => void
-  onGoForward?: () => void
-  canGoBack?: boolean
-  canGoForward?: boolean
+	locale?: AppLocale;
+	onCollapse?: () => void;
+	onGoBack?: () => void;
+	onGoForward?: () => void;
+	canGoBack?: boolean;
+	canGoForward?: boolean;
 }
 
 interface ContextMenuOverlayProps {
-  pos: { x: number; y: number } | null
-  type: string | null
-  innerRef: Ref<HTMLDivElement>
-  onOpenCustomize: (type: string) => void
-  onStartRename: (type: string) => void
-  onDelete: (type: string) => void
-  locale?: AppLocale
+	pos: { x: number; y: number } | null;
+	type: string | null;
+	innerRef: Ref<HTMLDivElement>;
+	onOpenCustomize: (type: string) => void;
+	onStartRename: (type: string) => void;
+	onDelete: (type: string) => void;
+	locale?: AppLocale;
 }
 
 interface CustomizeOverlayProps {
-  target: string | null
-  typeEntryMap: Record<string, VaultEntry>
-  innerRef: Ref<HTMLDivElement>
-  onCustomize: (prop: 'icon' | 'color', value: string) => void
-  onChangeTemplate: (template: string) => void
-  onClose: () => void
-  locale?: AppLocale
+	target: string | null;
+	typeEntryMap: Record<string, VaultEntry>;
+	innerRef: Ref<HTMLDivElement>;
+	onCustomize: (prop: "icon" | "color", value: string) => void;
+	onChangeTemplate: (template: string) => void;
+	onClose: () => void;
+	locale?: AppLocale;
 }
 
 const SIDEBAR_TITLE_BAR_ACTION_CLASSNAME =
-  '!h-auto !w-auto !min-w-0 !rounded-none !p-0 text-muted-foreground hover:!bg-transparent hover:text-foreground [&_svg]:!size-4'
-const SIDEBAR_TITLE_BAR_LEFT_PADDING = `var(--tolaria-macos-traffic-light-padding, ${MACOS_TRAFFIC_LIGHT_SAFE_PADDING}px)`
+	"!h-auto !w-auto !min-w-0 !rounded-none !p-0 text-muted-foreground hover:!bg-transparent hover:text-foreground [&_svg]:!size-4";
+const SIDEBAR_TITLE_BAR_LEFT_PADDING = `var(--tolaria-macos-traffic-light-padding, ${MACOS_TRAFFIC_LIGHT_SAFE_PADDING}px)`;
 
-const SIDEBAR_COLLAPSE_SHORTCUT = getAppCommandShortcutDisplay(APP_COMMAND_IDS.viewEditorList)
-const HISTORY_BACK_SHORTCUT = getAppCommandShortcutDisplay(APP_COMMAND_IDS.viewGoBack)
-const HISTORY_FORWARD_SHORTCUT = getAppCommandShortcutDisplay(APP_COMMAND_IDS.viewGoForward)
-const SIDEBAR_TYPE_CONTEXT_MENU_SURFACE_CLASSNAME =
-  'fixed z-50 inline-flex w-fit max-w-[calc(100vw-16px)] flex-col rounded-md border bg-popover p-1 shadow-md'
-const SIDEBAR_TYPE_CONTEXT_MENU_BUTTON_CLASSNAME =
-  'h-auto w-auto max-w-full justify-start gap-2 rounded-sm px-2 py-1.5 text-left text-sm font-normal'
+const SIDEBAR_COLLAPSE_SHORTCUT = getAppCommandShortcutDisplay(
+	APP_COMMAND_IDS.viewEditorList,
+);
+const HISTORY_BACK_SHORTCUT = getAppCommandShortcutDisplay(
+	APP_COMMAND_IDS.viewGoBack,
+);
+const HISTORY_FORWARD_SHORTCUT = getAppCommandShortcutDisplay(
+	APP_COMMAND_IDS.viewGoForward,
+);
 
 export function ViewsSection(options: ViewsSectionProps) {
-  const {
-    views,
-    selection,
-    onSelect,
-    collapsed,
-    onToggle,
-    onCreateView,
-    onEditView,
-    onDeleteView,
-    onUpdateViewDefinition,
-    onReorderViews,
-    onPinView,
-    sensors,
-    entries,
-    locale = 'en',
-  } = options
-  const viewIds = views.map((view) => view.filename)
-  const handleViewDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event
-    if (!over || active.id === over.id) return
-    const reordered = computeReorder(viewIds, active.id as string, over.id as string)
-    if (reordered) onReorderViews?.(reordered)
-  }
-  const renderViewItem = (view: ViewFile) => (
-    <SidebarViewItem
-      key={viewIdentityKey(view)}
-      view={view}
-      isActive={isSelectionActive(selection, viewSelectionForView(view))}
-      onSelect={() => onSelect(viewSelectionForView(view))}
-      onEditView={onEditView}
-      onDeleteView={onDeleteView}
-      onUpdateViewDefinition={onUpdateViewDefinition}
-      onPinView={onPinView}
-      entries={entries}
-      locale={locale}
-    />
-  )
+	const {
+		views,
+		selection,
+		onSelect,
+		collapsed,
+		onToggle,
+		onCreateView,
+		onEditView,
+		onDeleteView,
+		onUpdateViewDefinition,
+		onReorderViews,
+		onPinView,
+		sensors,
+		entries,
+		locale = "en",
+	} = options;
+	const viewIds = views.map((view) => view.filename);
+	const handleViewDragEnd = (event: DragEndEvent) => {
+		const { active, over } = event;
+		if (!over || active.id === over.id) return;
+		const reordered = computeReorder(
+			viewIds,
+			active.id as string,
+			over.id as string,
+		);
+		if (reordered) onReorderViews?.(reordered);
+	};
+	const renderViewItem = (view: ViewFile) => (
+		<SidebarViewItem
+			key={viewIdentityKey(view)}
+			view={view}
+			isActive={isSelectionActive(selection, viewSelectionForView(view))}
+			onSelect={() => onSelect(viewSelectionForView(view))}
+			onEditView={onEditView}
+			onDeleteView={onDeleteView}
+			onUpdateViewDefinition={onUpdateViewDefinition}
+			onPinView={onPinView}
+			entries={entries}
+			locale={locale}
+		/>
+	);
 
-  return (
-    <div className="border-b border-border" style={{ padding: '0 6px' }}>
-      <SidebarGroupHeader label={translate(locale, 'sidebar.group.views')} collapsed={collapsed} onToggle={onToggle}>
-        {onCreateView && (
-          <CreateViewButton onCreateView={onCreateView} locale={locale} />
-        )}
-      </SidebarGroupHeader>
-      {!collapsed && (
-        <div style={{ paddingBottom: SIDEBAR_SECTION_CONTENT_PADDING_BOTTOM }}>
-          {onReorderViews ? (
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleViewDragEnd}>
-              <SortableContext items={viewIds} strategy={verticalListSortingStrategy}>
-                {views.map((view) => (
-                  <SortableViewItem
-                    key={viewIdentityKey(view)}
-                    view={view}
-                    selection={selection}
-                    onSelect={onSelect}
-                    onEditView={onEditView}
-                    onDeleteView={onDeleteView}
-                    onUpdateViewDefinition={onUpdateViewDefinition}
-                    onPinView={onPinView}
-                    entries={entries}
-                    locale={locale}
-                  />
-                ))}
-              </SortableContext>
-            </DndContext>
-          ) : (
-            views.map(renderViewItem)
-          )}
-        </div>
-      )}
-    </div>
-  )
+	return (
+		<div className="border-b border-border" style={{ padding: "0 6px" }}>
+			<SidebarGroupHeader
+				label={translate(locale, "sidebar.group.views")}
+				collapsed={collapsed}
+				onToggle={onToggle}
+			>
+				{onCreateView && (
+					<CreateViewButton onCreateView={onCreateView} locale={locale} />
+				)}
+			</SidebarGroupHeader>
+			{!collapsed && (
+				<div style={{ paddingBottom: SIDEBAR_SECTION_CONTENT_PADDING_BOTTOM }}>
+					{onReorderViews ? (
+						<DndContext
+							sensors={sensors}
+							collisionDetection={closestCenter}
+							onDragEnd={handleViewDragEnd}
+						>
+							<SortableContext
+								items={viewIds}
+								strategy={verticalListSortingStrategy}
+							>
+								{views.map((view) => (
+									<SortableViewItem
+										key={viewIdentityKey(view)}
+										view={view}
+										selection={selection}
+										onSelect={onSelect}
+										onEditView={onEditView}
+										onDeleteView={onDeleteView}
+										onUpdateViewDefinition={onUpdateViewDefinition}
+										onPinView={onPinView}
+										entries={entries}
+										locale={locale}
+									/>
+								))}
+							</SortableContext>
+						</DndContext>
+					) : (
+						views.map(renderViewItem)
+					)}
+				</div>
+			)}
+		</div>
+	);
 }
 
 function CreateViewButton({ onCreateView, locale }: CreateViewButtonProps) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-xs"
-      className="h-auto w-auto min-w-0 rounded-none p-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
-      aria-label={translate(locale, 'sidebar.action.createView')}
-      title={translate(locale, 'sidebar.action.createView')}
-      onClick={(event) => {
-        event.stopPropagation()
-        onCreateView()
-      }}
-    >
-      <Plus size={12} className="text-muted-foreground hover:text-foreground" />
-    </Button>
-  )
+	return (
+		<Button
+			type="button"
+			variant="ghost"
+			size="icon-xs"
+			className="h-auto w-auto min-w-0 rounded-none p-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
+			aria-label={translate(locale, "sidebar.action.createView")}
+			title={translate(locale, "sidebar.action.createView")}
+			onClick={(event) => {
+				event.stopPropagation();
+				onCreateView();
+			}}
+		>
+			<Plus size={12} className="text-muted-foreground hover:text-foreground" />
+		</Button>
+	);
 }
 
 function SortableViewItem(options: SortableViewItemProps) {
-  const { view, selection, onSelect, onEditView, onDeleteView, onUpdateViewDefinition, onPinView, entries, locale } = options
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: view.filename })
+	const {
+		view,
+		selection,
+		onSelect,
+		onEditView,
+		onDeleteView,
+		onUpdateViewDefinition,
+		onPinView,
+		entries,
+		locale,
+	} = options;
+	const {
+		attributes,
+		listeners,
+		setNodeRef,
+		transform,
+		transition,
+		isDragging,
+	} = useSortable({ id: view.filename });
 
-  return (
-    <div
-      ref={setNodeRef}
-      {...attributes}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isDragging ? 0.5 : 1,
-      }}
-    >
-      <SidebarViewItem
-        view={view}
-        isActive={isSelectionActive(selection, viewSelectionForView(view))}
-        onSelect={() => onSelect(viewSelectionForView(view))}
-        onEditView={onEditView}
-        onDeleteView={onDeleteView}
-        onUpdateViewDefinition={onUpdateViewDefinition}
-        onPinView={onPinView}
-        dragHandleProps={listeners}
-        entries={entries}
-        locale={locale}
-      />
-    </div>
-  )
+	return (
+		<div
+			ref={setNodeRef}
+			{...attributes}
+			style={{
+				transform: CSS.Transform.toString(transform),
+				transition,
+				opacity: isDragging ? 0.5 : 1,
+			}}
+		>
+			<SidebarViewItem
+				view={view}
+				isActive={isSelectionActive(selection, viewSelectionForView(view))}
+				onSelect={() => onSelect(viewSelectionForView(view))}
+				onEditView={onEditView}
+				onDeleteView={onDeleteView}
+				onUpdateViewDefinition={onUpdateViewDefinition}
+				onPinView={onPinView}
+				dragHandleProps={listeners}
+				entries={entries}
+				locale={locale}
+			/>
+		</div>
+	);
 }
 
-const titleWithShortcut = (label: string, shortcut?: string): string => shortcut ? `${label} (${shortcut})` : label
+const titleWithShortcut = (label: string, shortcut?: string): string =>
+	shortcut ? `${label} (${shortcut})` : label;
 
 const SidebarTitleBarAction = ({
-  children,
-  disabled = false,
-  label,
-  onClick,
-  shortcut,
+	children,
+	disabled = false,
+	label,
+	onClick,
+	shortcut,
 }: SidebarTitleBarActionProps) => {
-  const title = titleWithShortcut(label, shortcut)
+	const title = titleWithShortcut(label, shortcut);
 
-  return (
-    <ActionTooltip copy={{ label, shortcut }} side="bottom" sideOffset={8}>
-      <span className="inline-flex" title={title} data-no-drag>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          className={SIDEBAR_TITLE_BAR_ACTION_CLASSNAME}
-          onClick={(event) => {
-            event.stopPropagation()
-            onClick?.()
-          }}
-          disabled={disabled}
-          aria-label={label}
-          title={title}
-          data-no-drag
-        >
-          {children}
-        </Button>
-      </span>
-    </ActionTooltip>
-  )
-}
+	return (
+		<ActionTooltip copy={{ label, shortcut }} side="bottom" sideOffset={8}>
+			<span className="inline-flex" title={title} data-no-drag>
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon-xs"
+					className={SIDEBAR_TITLE_BAR_ACTION_CLASSNAME}
+					onClick={(event) => {
+						event.stopPropagation();
+						onClick?.();
+					}}
+					disabled={disabled}
+					aria-label={label}
+					title={title}
+					data-no-drag
+				>
+					{children}
+				</Button>
+			</span>
+		</ActionTooltip>
+	);
+};
 
 export const SidebarTitleBar = ({
-  locale = 'en',
-  onCollapse,
-  onGoBack,
-  onGoForward,
-  canGoBack = false,
-  canGoForward = false,
+	locale = "en",
+	onCollapse,
+	onGoBack,
+	onGoForward,
+	canGoBack = false,
+	canGoForward = false,
 }: SidebarTitleBarProps) => {
-  const { dragRegionRef } = useDragRegion<HTMLDivElement>()
-  const collapseLabel = translate(locale, 'sidebar.action.collapse')
-  const backLabel = translate(locale, 'command.navigation.goBack')
-  const forwardLabel = translate(locale, 'command.navigation.goForward')
+	const { dragRegionRef } = useDragRegion<HTMLDivElement>();
+	const collapseLabel = translate(locale, "sidebar.action.collapse");
+	const backLabel = translate(locale, "command.navigation.goBack");
+	const forwardLabel = translate(locale, "command.navigation.goForward");
 
-  return (
-    <div
-      ref={dragRegionRef}
-      className="shrink-0 flex items-center border-b border-border"
-      style={{
-        height: 52,
-        padding: '0 8px',
-        paddingLeft: SIDEBAR_TITLE_BAR_LEFT_PADDING,
-        cursor: 'default',
-        justifyContent: 'flex-start',
-      }}
-    >
-      <div className="flex items-center gap-5" style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
-        {onCollapse && (
-          <SidebarTitleBarAction label={collapseLabel} shortcut={SIDEBAR_COLLAPSE_SHORTCUT} onClick={onCollapse}>
-            <SidebarSimple size={16} weight="regular" />
-          </SidebarTitleBarAction>
-        )}
-        {onGoBack && (
-          <SidebarTitleBarAction
-            label={backLabel}
-            shortcut={HISTORY_BACK_SHORTCUT}
-            onClick={onGoBack}
-            disabled={!canGoBack}
-          >
-            <ArrowLeft size={16} weight="regular" />
-          </SidebarTitleBarAction>
-        )}
-        {onGoForward && (
-          <SidebarTitleBarAction
-            label={forwardLabel}
-            shortcut={HISTORY_FORWARD_SHORTCUT}
-            onClick={onGoForward}
-            disabled={!canGoForward}
-          >
-            <ArrowRight size={16} weight="regular" />
-          </SidebarTitleBarAction>
-        )}
-      </div>
-    </div>
-  )
-}
+	return (
+		<div
+			ref={dragRegionRef}
+			className="shrink-0 flex items-center border-b border-border"
+			style={{
+				height: 52,
+				padding: "0 8px",
+				paddingLeft: SIDEBAR_TITLE_BAR_LEFT_PADDING,
+				cursor: "default",
+				justifyContent: "flex-start",
+			}}
+		>
+			<div
+				className="flex items-center gap-5"
+				style={{ WebkitAppRegion: "no-drag" } as CSSProperties}
+			>
+				{onCollapse && (
+					<SidebarTitleBarAction
+						label={collapseLabel}
+						shortcut={SIDEBAR_COLLAPSE_SHORTCUT}
+						onClick={onCollapse}
+					>
+						<SidebarSimple size={16} weight="regular" />
+					</SidebarTitleBarAction>
+				)}
+				{onGoBack && (
+					<SidebarTitleBarAction
+						label={backLabel}
+						shortcut={HISTORY_BACK_SHORTCUT}
+						onClick={onGoBack}
+						disabled={!canGoBack}
+					>
+						<ArrowLeft size={16} weight="regular" />
+					</SidebarTitleBarAction>
+				)}
+				{onGoForward && (
+					<SidebarTitleBarAction
+						label={forwardLabel}
+						shortcut={HISTORY_FORWARD_SHORTCUT}
+						onClick={onGoForward}
+						disabled={!canGoForward}
+					>
+						<ArrowRight size={16} weight="regular" />
+					</SidebarTitleBarAction>
+				)}
+			</div>
+		</div>
+	);
+};
 
 export const ContextMenuOverlay = ({
-  pos,
-  type,
-  innerRef,
-  onOpenCustomize,
-  onStartRename,
-  onDelete,
-  locale = 'en',
+	pos,
+	type,
+	innerRef,
+	onOpenCustomize,
+	onStartRename,
+	onDelete,
+	locale = "en",
 }: ContextMenuOverlayProps) => {
-  if (!pos || !type) return null
+	if (!pos || !type) return null;
 
-  return createPortal(
-    <div
-      ref={innerRef}
-      className={SIDEBAR_TYPE_CONTEXT_MENU_SURFACE_CLASSNAME}
-      style={getContextMenuPositionStyle(pos)}
-      data-testid="sidebar-type-context-menu"
-    >
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className={SIDEBAR_TYPE_CONTEXT_MENU_BUTTON_CLASSNAME}
-        onClick={() => onStartRename(type)}
-      >
-        <PencilSimple size={14} />
-        {translate(locale, 'sidebar.action.renameType')}
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className={SIDEBAR_TYPE_CONTEXT_MENU_BUTTON_CLASSNAME}
-        onClick={() => onOpenCustomize(type)}
-      >
-        <Palette size={14} />
-        {translate(locale, 'sidebar.action.customizeIconColor')}
-      </Button>
-      <hr className="my-1 h-px border-0 bg-border" />
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className={`${SIDEBAR_TYPE_CONTEXT_MENU_BUTTON_CLASSNAME} text-[var(--accent-red)] hover:text-[var(--accent-red)]`}
-        onClick={() => onDelete(type)}
-      >
-        <Trash size={14} />
-        {translate(locale, 'sidebar.action.deleteType')}
-      </Button>
-    </div>,
-    document.body,
-  )
-}
+	return (
+		<ContextMenu
+			innerRef={innerRef}
+			style={getContextMenuPositionStyle(pos)}
+			dataTestId="sidebar-type-context-menu"
+		>
+			<ContextMenuItem onClick={() => onStartRename(type)}>
+				<PencilSimple size={14} />
+				{translate(locale, "sidebar.action.renameType")}
+			</ContextMenuItem>
+			<ContextMenuItem onClick={() => onOpenCustomize(type)}>
+				<Palette size={14} />
+				{translate(locale, "sidebar.action.customizeIconColor")}
+			</ContextMenuItem>
+			<ContextMenuSeparator />
+			<ContextMenuItem destructive onClick={() => onDelete(type)}>
+				<Trash size={14} />
+				{translate(locale, "sidebar.action.deleteType")}
+			</ContextMenuItem>
+		</ContextMenu>
+	);
+};
 
 function getTypeCustomizeValues(typeEntry: VaultEntry | undefined) {
-  return {
-    icon: typeEntry?.icon ?? null,
-    color: typeEntry?.color ?? null,
-    template: typeEntry?.template ?? null,
-  }
+	return {
+		icon: typeEntry?.icon ?? null,
+		color: typeEntry?.color ?? null,
+		template: typeEntry?.template ?? null,
+	};
 }
 
 export const CustomizeOverlay = (options: CustomizeOverlayProps) => {
-  const {
-    target,
-    typeEntryMap,
-    innerRef,
-    onCustomize,
-    onChangeTemplate,
-    onClose,
-    locale = 'en',
-  } = options
-  if (!target) return null
-  const typeEntry = Reflect.get(typeEntryMap, target) as VaultEntry | undefined
-  const values = getTypeCustomizeValues(typeEntry)
+	const {
+		target,
+		typeEntryMap,
+		innerRef,
+		onCustomize,
+		onChangeTemplate,
+		onClose,
+		locale = "en",
+	} = options;
+	if (!target) return null;
+	const typeEntry = Reflect.get(typeEntryMap, target) as VaultEntry | undefined;
+	const values = getTypeCustomizeValues(typeEntry);
 
-  return createPortal(
-    <div ref={innerRef} className="fixed z-50" style={{ left: 20, top: 100 }}>
-      <TypeCustomizePopover
-        currentIcon={values.icon}
-        currentColor={values.color}
-        currentTemplate={values.template}
-        onChangeIcon={(icon) => onCustomize('icon', icon)}
-        onChangeColor={(color) => onCustomize('color', color)}
-        onChangeTemplate={onChangeTemplate}
-        onClose={onClose}
-        locale={locale}
-      />
-    </div>,
-    document.body,
-  )
-}
+	return createPortal(
+		<div ref={innerRef} className="fixed z-50" style={{ left: 20, top: 100 }}>
+			<TypeCustomizePopover
+				currentIcon={values.icon}
+				currentColor={values.color}
+				currentTemplate={values.template}
+				onChangeIcon={(icon) => onCustomize("icon", icon)}
+				onChangeColor={(color) => onCustomize("color", color)}
+				onChangeTemplate={onChangeTemplate}
+				onClose={onClose}
+				locale={locale}
+			/>
+		</div>,
+		document.body,
+	);
+};
