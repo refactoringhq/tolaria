@@ -30,7 +30,6 @@ interface AppWorkspacePanesProps {
   collectionLayout: 'list' | 'kanban'
   noteOpen: boolean
   layout: PaneLayout
-  hybridSidebar: boolean
   highlightedPane: string | null | undefined
   onCollapseSidebar: () => void
   desktopSidebar: boolean
@@ -44,17 +43,16 @@ interface AppWorkspacePanesProps {
 }
 
 function WorkspaceSidebar({
-  canReorderSavedViews, desktopSidebar, hybridSidebar, layout, list, onCollapseSidebar, pluralizeTypeLabels, sidebar,
+  canReorderSavedViews, desktopSidebar, layout, list, onCollapseSidebar, pluralizeTypeLabels, sidebar,
 }: Pick<AppWorkspacePanesProps,
-  'canReorderSavedViews' | 'desktopSidebar' | 'hybridSidebar' | 'layout' | 'list' |
+  'canReorderSavedViews' | 'desktopSidebar' | 'layout' | 'list' |
   'onCollapseSidebar' | 'pluralizeTypeLabels' | 'sidebar'
 >) {
   if (!list.sidebarVisible) return null
   return (
     <>
       <div
-        className={hybridSidebar ? 'app__sidebar dark' : 'app__sidebar'}
-        data-theme={hybridSidebar ? 'dark' : undefined}
+        className="app__sidebar"
         style={{ width: layout.sidebarWidth }}
       >
         <Sidebar

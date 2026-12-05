@@ -762,8 +762,6 @@ Scrollbars are hidden app-wide by default; the regular note editor keeps a thin 
 
 Settings > Appearance > Editor font and Editor font size (`settings.editor_font_family`, `settings.editor_font_size`) set `--editor-user-font-family` and `--editor-font-scale` on `<html>` through `useEditorTypography`. `useEditorTheme` wraps the `theme.json` font family and every `*-font-size` variable around those two properties, so the rich editor scales as one while whole-app zoom stays native webview zoom on top ([ADR-0324](adr/0324-editor-font-and-size-settings.md)).
 
-Hybrid keeps the document theme light and scopes the existing dark theme tokens plus `.dark` utilities to `.app__sidebar`. UI overlays are rendered outside that subtree and follow the content theme, including popovers and context menus opened from the sidebar. The native window background follows the selected appearance so the transparent macOS title bar blends into the dark sidebar in Hybrid.
-
 The Settings panel keeps its dialog frame and scroll container mounted while persisted settings updates flow back from `useSettings`. Incoming settings refresh the draft in place, so immediately persisted controls reflect stored values without resetting the panel position.
 
 ## Localization

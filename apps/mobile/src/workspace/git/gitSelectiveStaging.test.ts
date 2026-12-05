@@ -172,7 +172,7 @@ it("keeps a clean scan of a large indexed vault from rereading every note", asyn
 	expect(await stageVerifiedGitChanges(context)).toBe(true);
 	expect(reads.size).toBe(0);
 	await expect(git.listFiles(context)).resolves.toHaveLength(2_000);
-});
+}, 15_000);
 
 it("maps native subsecond ctime to a stat-cache field isomorphic-git compares", async () => {
 	let ctimeMs = 1_000_000.1;

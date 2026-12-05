@@ -28,7 +28,7 @@ describe('themeMode', () => {
     expect(normalizeThemeMode('light')).toBe('light')
     expect(normalizeThemeMode('dark')).toBe('dark')
     expect(normalizeThemeMode('system')).toBe('system')
-    expect(normalizeThemeMode('hybrid')).toBe('hybrid')
+    expect(normalizeThemeMode('hybrid')).toBe('light')
     expect(resolveThemeMode('hybrid')).toBe('light')
     expect(resolveThemeMode('system', makeMatchMedia(true))).toBe('dark')
     expect(resolveThemeMode('system', makeMatchMedia(false))).toBe('light')
@@ -44,13 +44,11 @@ describe('themeMode', () => {
     expect(storage.setItem).toHaveBeenCalledWith(THEME_MODE_STORAGE_KEY, 'system')
   })
 
-  it('persists hybrid mode under the current theme storage key', () => {
-    const storage = makeStorage()
+  it('migrates a stored hybrid mode to light', () => {
+    const storage = makeStorage({ [THEME_MODE_STORAGE_KEY]: 'hybrid' })
 
-    writeStoredThemeMode(storage, 'hybrid')
-
-    expect(readStoredThemeMode(storage)).toBe('hybrid')
-    expect(storage.setItem).toHaveBeenCalledWith(THEME_MODE_STORAGE_KEY, 'hybrid')
+    expect(readStoredThemeMode(storage)).toBe('light')
+    expect(storage.setItem).toHaveBeenCalledWith(THEME_MODE_STORAGE_KEY, 'light')
   })
 
   it('migrates the legacy storage key', () => {
@@ -68,9 +66,9 @@ describe('themeMode', () => {
     applyThemeModeToDocument(document, 'light')
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
     expect(document.documentElement).not.toHaveClass('dark')
-    applyThemeSelectionToDocument(document, 'hybrid')
+    applyThemeSelectionToDocument(document, 'light')
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
-    expect(document.documentElement).toHaveAttribute('data-theme-mode', 'hybrid')
+    expect(document.documentElement).toHaveAttribute('data-theme-mode', 'light')
   })
 
   it('bootstraps stored theme mode onto the document', () => {

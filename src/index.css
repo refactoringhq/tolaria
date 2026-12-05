@@ -918,13 +918,13 @@ body.custom-window-chrome {
 
 :where(:root.dark) body.custom-window-chrome,
 :where(:root.dark) .app[data-desktop-sidebar-chrome],
-:where(.app[data-desktop-sidebar-chrome]) .app__sidebar[data-theme="dark"] {
+:where(:root.dark) .app[data-desktop-sidebar-chrome] {
   --surface-sidebar: var(--gray-975);
   --sidebar: var(--surface-sidebar);
 }
 
 :where(:root.dark) .app[data-desktop-sidebar-chrome],
-:where(.app[data-desktop-sidebar-chrome]) .app__sidebar[data-theme="dark"] {
+:where(:root.dark) .app[data-desktop-sidebar-chrome] {
   --floating-pane-fill: var(--gray-800);
   --floating-pane-hover: var(--gray-700);
   --floating-pane-edge: var(--gray-700);
@@ -1155,8 +1155,7 @@ body.custom-window-chrome {
   --selection-edge-gradient: linear-gradient(to right, transparent, var(--selection-edge) 45% 55%, transparent);
 }
 
-:root.dark .app .app__sidebar,
-.app__sidebar[data-theme="dark"] {
+:root.dark .app .app__sidebar {
   --selection-edge: var(--gray-700);
 }
 
@@ -1665,11 +1664,6 @@ body.mac-sidebar-vibrancy:has(:is(.app__sidebar, [data-desktop-sidebar-chrome], 
 :root:not(.dark) .mac-sidebar-vibrancy {
   --mac-frosted-surface: var(--white-glass);
   --mac-sidebar-highlight: var(--sidebar-highlight-light-glass);
-}
-
-.mac-sidebar-vibrancy .app__sidebar[data-theme="dark"] {
-  --mac-frosted-surface: var(--ink-glass-dark);
-  --mac-sidebar-highlight: var(--sidebar-highlight-dark-glass);
 }
 
 .mac-sidebar-vibrancy .app__sidebar > aside.bg-sidebar,
