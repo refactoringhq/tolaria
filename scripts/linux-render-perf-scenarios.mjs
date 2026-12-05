@@ -76,11 +76,11 @@ function devicePoint(cssX, cssY, dpr) {
   return [String(Math.round(cssX * dpr)), String(Math.round(cssY * dpr))]
 }
 
-async function waitForPage({ app, script, args, label, timeoutMs = 20_000 }) {
+async function waitUntil({ check, label, timeoutMs = 20_000 }) {
   const deadline = Date.now() + timeoutMs
   try {
     while (Date.now() < deadline) {
-      if (await app.js(script, args)) return
+      if (await check()) return
       await delay(250)
     }
   } catch (error) {
@@ -89,17 +89,73 @@ async function waitForPage({ app, script, args, label, timeoutMs = 20_000 }) {
   throw new Error(`timed out waiting for ${label}`)
 }
 
+function waitForPage({ app, script, args, label, timeoutMs }) {
+  return waitUntil({ check: () => app.js(script, args), label, timeoutMs })
+}
+
 function waitForText({ app, selector, text }) {
   const script = 'const node = document.querySelector(arguments[0]); return Boolean(node && node.innerText.includes(arguments[1]))'
   return waitForPage({ app, args: [selector, text], label: `"${text}" in ${selector}`, script })
 }
 
-async function openNote(app, { title, lastLine }) {
+const QUICK_OPEN_FACTS = `
+const palette = document.querySelector('[data-testid="quick-open-palette"]');
+if (!palette) return { firstResult: null, open: false, query: '' };
+const first = [...palette.querySelectorAll('button:not([aria-label])')].at(0);
+return { firstResult: first ? first.innerText.trim() : null, open: true, query: palette.querySelector('input')?.value ?? '' };`
+
+// Return on a query with no match yet creates a new empty note, so it is pressed only once the
+// typed title is the selected (first) result.
+export function quickOpenReady(facts, title) {
+  return Boolean(facts?.open && facts.query === title && facts.firstResult?.startsWith(title))
+}
+
+const SCREEN_FACTS = `
+return {
+  dialogs: [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [data-testid="quick-open-palette"]')].map((node) => node.getAttribute('aria-label') || node.getAttribute('data-testid') || node.innerText.trim().slice(0, 40)),
+  editor: document.querySelector('.bn-editor')?.innerText ?? null,
+  text: document.body ? document.body.innerText : '',
+  title: document.title,
+};`
+const SUMMARY_TEXT_CHARS = 300
+
+function excerpt(text, chars) {
+  return text.replace(/\s+/g, ' ').trim().slice(0, chars) || '(empty)'
+}
+
+export function screenSummary({ dialogs, editor, text, title }) {
+  const shownEditor = editor === null ? 'none' : excerpt(editor, SUMMARY_TEXT_CHARS)
+  return `window "${title}"; dialogs: ${dialogs.length ? dialogs.join(', ') : 'none'}; editor: ${shownEditor}; text: ${excerpt(text, SUMMARY_TEXT_CHARS)}`
+}
+
+export async function describeScreen(app) {
+  return screenSummary(await app.js(SCREEN_FACTS))
+}
+
+const QUICK_OPEN_ATTEMPTS = 3
+
+async function quickOpenTitle(app, title) {
   app.key('Escape')
   app.key('ctrl+p')
-  await delay(600)
+  await waitForPage({ app, label: 'quick open', script: 'return Boolean(document.querySelector(\'[data-testid="quick-open-palette"] input\') === document.activeElement)' })
   app.xdotool(['type', '--delay', '30', title])
-  await delay(800)
+  // A debug build indexing the fixture vault on a CI machine can take a while to find it.
+  await waitUntil({
+    check: async () => quickOpenReady(await app.js(QUICK_OPEN_FACTS), title),
+    label: `quick open to select "${title}"`,
+    timeoutMs: 60_000,
+  })
+}
+
+async function openNote(app, { title, lastLine }) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await quickOpenTitle(app, title)
+      break
+    } catch (error) {
+      if (attempt >= QUICK_OPEN_ATTEMPTS) throw error
+    }
+  }
   app.key('Return')
   await waitForText({ app, selector: '.bn-editor', text: lastLine })
   await delay(1000)

@@ -9,7 +9,7 @@ import { findMainBuild, recordMainBuild } from './linux-render-perf-baseline.mjs
 import { ensureDir, listDir, makeTempDir, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
 import { createFixtureVault, LIST_NOTE_COUNT, listNoteName, longNote, typingNote } from './linux-render-perf-fixture.mjs'
 import { ACCELERATED_ENV, CPU_PAINT_ENV } from './linux-render-perf-gate.mjs'
-import { LAUNCHES, requestedScenarios, selectLaunches, TYPED_TEXT, TYPING_WARMUPS } from './linux-render-perf-scenarios.mjs'
+import { LAUNCHES, quickOpenReady, requestedScenarios, screenSummary, selectLaunches, TYPED_TEXT, TYPING_WARMUPS } from './linux-render-perf-scenarios.mjs'
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 
@@ -80,6 +80,26 @@ test('diagnostics add HiDPI scale 2 and the accelerated override without gating 
 
 test('typing keeps at least 40 measured keystrokes after warmups', () => {
   assert.ok(TYPED_TEXT.length - TYPING_WARMUPS >= 40)
+})
+
+test('quick open is confirmed only once the typed title is the selected match', () => {
+  // On a slow CircleCI machine Return reached quick open before the search found the note, so
+  // the app created an empty note with that title and the gate waited for text forever.
+  const title = 'Perf Typing Probe'
+  const ready = { firstResult: 'Perf Typing Probe Note', open: true, query: title }
+  assert.equal(quickOpenReady(ready, title), true)
+  assert.equal(quickOpenReady({ ...ready, firstResult: null }, title), false)
+  assert.equal(quickOpenReady({ ...ready, firstResult: 'Perf list entry 1' }, title), false)
+  assert.equal(quickOpenReady({ ...ready, query: 'Perf Typ' }, title), false)
+  assert.equal(quickOpenReady({ ...ready, open: false }, title), false)
+  assert.equal(quickOpenReady(null, title), false)
+})
+
+test('a failed measurement says what the window showed', () => {
+  const summary = screenSummary({ dialogs: ['Quick open'], editor: '\n', text: `Notes\n\n  Perf Typing Probe\n${'x'.repeat(900)}`, title: 'Tolaria' })
+  assert.match(summary, /^window "Tolaria"; dialogs: Quick open; editor: \(empty\); text: Notes Perf Typing Probe x+$/)
+  assert.ok(summary.length < 400)
+  assert.equal(screenSummary({ dialogs: [], editor: null, text: '', title: '' }), 'window ""; dialogs: none; editor: none; text: (empty)')
 })
 
 test('the fixture adds a short typing note, a long note and a scrollable list to a demo vault copy', () => {

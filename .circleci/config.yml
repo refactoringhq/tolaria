@@ -1058,6 +1058,8 @@ jobs:
             node --experimental-strip-types scripts/linux-render-perf.mjs --build --record \
               --baseline-dir "$HOME/.tolaria-linux-render-perf" --baseline-ref HEAD
       - store_artifacts:
+          # Always: a launch that cannot measure leaves its screenshot here.
+          when: always
           path: test-results/linux-render-perf
           destination: linux-render-perf
       - save_pnpm_cache

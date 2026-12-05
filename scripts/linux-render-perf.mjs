@@ -13,7 +13,7 @@ import { findMainBuild, recordMainBuild } from './linux-render-perf-baseline.mjs
 import { ensureDir, makeTempDir, pathExists, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
 import { createFixtureVault } from './linux-render-perf-fixture.mjs'
 import { blockingFindings, evaluateReport, fastestAttempt, measureAlternating, renderMarkdown, scenariosToRemeasure, touchesRenderInputs } from './linux-render-perf-gate.mjs'
-import { requestedScenarios, runLaunchSteps, selectLaunches } from './linux-render-perf-scenarios.mjs'
+import { describeScreen, requestedScenarios, runLaunchSteps, selectLaunches } from './linux-render-perf-scenarios.mjs'
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const MAX_ATTEMPTS = 3
@@ -73,13 +73,20 @@ function hostFacts() {
   }
 }
 
+// CircleCI keeps the screenshot as an artifact; the log line says what the window showed.
+async function failedLaunchError({ app, error, file }) {
+  const screen = await describeScreen(app).catch(screenError => `unreadable (${screenError.message})`)
+  await app.session.screenshot().then(content => writeFile({ file, content })).catch(() => null)
+  throw new Error(`${error.message}\n  screen: ${screen}`, { cause: error })
+}
+
 async function measureLaunch({ binary, label, launch, context }) {
   say(`Launching ${label} ${launch.name}: ${launch.windowSize.width}x${launch.windowSize.height} @${launch.scale}x ${JSON.stringify(launch.env)}`)
   // A fresh vault per launch: text typed by one launch must never reach the next one.
   const vaultDir = createFixtureVault({ repoRoot, vaultDir: makeTempDir({ parent: context.workDir, prefix: 'vault-' }) })
   const app = await launchApp({ binary, scenario: launch, vaultDir, workDir: context.workDir })
   try {
-    const results = await runLaunchSteps(app, launch)
+    const results = await runLaunchSteps(app, launch).catch(error => failedLaunchError({ app, error, file: path.join(context.outDir, `${label}-${launch.name}-failed.png`) }))
     writeFile({ file: path.join(context.outDir, `${label}-${launch.name}.png`), content: await app.session.screenshot() })
     return results
   } finally {

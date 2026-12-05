@@ -118,6 +118,14 @@ setup also panics when there is no D-Bus session bus (CircleCI machines have non
 launch gets a private `dbus-daemon` of its own, never the host user's bus. When a launch still
 fails, the error ends with the last lines the app and `tauri-driver` wrote.
 
+Notes are opened through quick open (Ctrl+P). Return there creates a new empty note when the
+search has no match yet (the likely cause of the CircleCI editor timeout: the debug build had not yet
+indexed the fixture vault), so the gate presses Return only once the typed title is the selected
+result (retrying quick open up to three times). When a measurement still fails, the error says
+what the window showed (dialogs, editor text, page text) and `<build>-<launch>-failed.png`
+lands in `test-results/linux-render-perf/`, which CircleCI keeps as an artifact even when the
+step fails.
+
 Where it runs, with no manual parameter:
 
 - CircleCI `validation/linux-render-perf` on an `ubuntu-2404` machine for every branch. A
