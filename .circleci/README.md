@@ -6,8 +6,7 @@ GitHub Release publication, documentation deployment, and pull-request branch ma
 ## Workflows
 
 - `validation` runs frontend lint/build/coverage, parallel Rust lint and coverage jobs, the curated
-  Playwright smoke lane, CodeScene, Codacy, Linux build verification, and the Linux render
-  latency gate (`linux-render-perf`, the real desktop app under Xvfb; see `docs/PERFORMANCE.md`).
+  Playwright smoke lane, CodeScene, Codacy, and Linux build verification.
 - `alpha-release` runs on qualifying `main` pushes and publishes signed macOS ARM64/x86_64,
   Linux x86_64, and Windows x86_64 artifacts.
 - `stable-release` runs for `v20*` and `stable-v*` tags and publishes the same platform set plus
@@ -52,7 +51,6 @@ The migration from GitHub Actions is staged:
 | `ci.yml` Linux build verification (PRs) | `validation/linux-build-verification` (non-main branches) | Authoritative on non-main branches (`ci.yml` still covers PRs) |
 | none (pre-push only) | `validation/playwright-smoke` | New |
 | none | `performance/performance-regression` | Opt-in (`run_performance_gate`); thresholds need CI baselines |
-| none (pre-push on Linux too) | `validation/linux-render-perf` | Required: Linux desktop typing/scroll latency under Xvfb, CPU paint (TOL-512, `docs/PERFORMANCE.md`) |
 | `release.yml` + `release-build-artifacts.yml` | `alpha-release` | Gated off |
 | `release-stable.yml` | `stable-release` | Gated off |
 | `deploy-docs.yml` | `publish-docs` | Gated off (needs Pages source change) |
