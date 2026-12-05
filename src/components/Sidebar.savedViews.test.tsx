@@ -55,13 +55,16 @@ describe("Sidebar saved views", () => {
 			expect(screen.getByTestId("pinned-view-slot")).toBeInTheDocument();
 			expect(screen.getAllByText("Active Projects")).toHaveLength(1);
 			expect(
-				screen.getByRole("button", { name: "Active Projects" }),
-			).toHaveClass("h-auto", "min-h-[32px]", "rounded", "text-left");
+				screen.getByRole("button", { name: /Active Projects/ }),
+			).toHaveClass("h-auto", "rounded", "text-left");
 			expect(
-				screen.getByRole("button", { name: "Active Projects" }),
+				screen.getByRole("button", { name: /Active Projects/ }).className,
+			).toBe(screen.getByRole("button", { name: /Inbox/ }).className);
+			expect(
+				screen.getByRole("button", { name: /Active Projects/ }),
 			).toHaveStyle({ padding: "6px 8px 6px 12px" });
 			expect(
-				screen.getByRole("button", { name: "Active Projects" }),
+				screen.getByRole("button", { name: /Active Projects/ }),
 			).toHaveTextContent("🚀");
 			expect(
 				screen.getByRole("button", { name: "Unpin view" }),

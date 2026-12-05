@@ -1,25 +1,23 @@
-import { Funnel, PushPin, X } from "@phosphor-icons/react";
+import { Funnel, type IconProps, PushPin, X } from "@phosphor-icons/react";
+import type { ComponentType } from "react";
 import { Button } from "@/components/ui/button";
 import type { AppLocale } from "../lib/i18n";
 import { translate } from "../lib/i18n";
 import type { SidebarSelection, ViewFile } from "../types";
 import { isSelectionActive } from "../utils/sidebarSelection";
 import { NoteTitleIcon } from "./NoteTitleIcon";
-import {
-	SIDEBAR_ITEM_HOVER_CLASS,
-	SIDEBAR_ITEM_PADDING,
-} from "./sidebar/sidebarStyles";
+import { NavItem } from "./SidebarParts";
 
-function PinnedViewIcon({
-	view,
-	isActive,
-}: {
-	view: ViewFile;
-	isActive: boolean;
-}) {
-	if (view.definition.icon)
-		return <NoteTitleIcon icon={view.definition.icon} size={16} />;
-	return <Funnel size={16} weight={isActive ? "fill" : "regular"} />;
+function pinnedViewIcon(
+	view: ViewFile,
+	isActive: boolean,
+): ComponentType<IconProps> {
+	return function PinnedViewIcon({ size = 16 }: IconProps) {
+		const iconSize = typeof size === "number" ? size : 16;
+		if (view.definition.icon)
+			return <NoteTitleIcon icon={view.definition.icon} size={iconSize} />;
+		return <Funnel size={iconSize} weight={isActive ? "fill" : "regular"} />;
+	};
 }
 
 export function SidebarPinnedViewSlot({
@@ -40,21 +38,17 @@ export function SidebarPinnedViewSlot({
 		filename: view.filename,
 		rootPath: view.rootPath,
 	});
+	const Icon = pinnedViewIcon(view, isActive);
 	return (
 		<div
 			className="group/pinned relative shrink-0"
 			data-testid="pinned-view-slot"
 			style={{ padding: "4px 6px" }}
 		>
-			<Button
-				type="button"
-				variant="ghost"
-				aria-label={view.definition.name}
-				className={`group/sidebar-row h-auto min-h-[32px] w-full cursor-pointer select-none justify-start rounded text-left transition-colors ${isActive ? "bg-[var(--sidebar-item-highlight)] text-foreground shadow-[var(--shadow-sidebar)]" : "text-foreground"} ${SIDEBAR_ITEM_HOVER_CLASS}`}
-				style={{
-					padding: SIDEBAR_ITEM_PADDING.withCount,
-					borderRadius: "var(--radius-xl)",
-				}}
+			<NavItem
+				icon={Icon}
+				label={view.definition.name}
+				isActive={isActive}
 				onClick={() =>
 					onSelect({
 						kind: "view",
@@ -62,18 +56,15 @@ export function SidebarPinnedViewSlot({
 						rootPath: view.rootPath,
 					})
 				}
-			>
-				<PinnedViewIcon view={view} isActive={isActive} />
-				<span className="min-w-0 flex-1 truncate text-[13px] font-medium">
-					{view.definition.name}
-				</span>
-				<span
-					className="shrink-0 text-muted-foreground group-hover/pinned:opacity-0"
-					aria-hidden="true"
-				>
-					<PushPin size={14} weight="fill" />
-				</span>
-			</Button>
+				trailingAdornment={
+					<span
+						className="shrink-0 text-muted-foreground group-hover/pinned:opacity-0"
+						aria-hidden="true"
+					>
+						<PushPin size={14} weight="fill" />
+					</span>
+				}
+			/>
 			<Button
 				type="button"
 				variant="ghost"
