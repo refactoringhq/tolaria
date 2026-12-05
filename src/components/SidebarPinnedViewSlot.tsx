@@ -49,7 +49,7 @@ export function SidebarPinnedViewSlot({
 				type="button"
 				variant="ghost"
 				aria-label={view.definition.name}
-				className={`group/sidebar-row h-auto w-full cursor-pointer select-none justify-start rounded text-left transition-colors ${isActive ? "bg-[var(--sidebar-item-highlight)] text-foreground shadow-[var(--shadow-sidebar)]" : "text-foreground"} ${SIDEBAR_ITEM_HOVER_CLASS}`}
+				className={`group/sidebar-row h-auto min-h-8 w-full cursor-pointer select-none justify-start rounded text-left transition-colors ${isActive ? "bg-[var(--sidebar-item-highlight)] text-foreground shadow-[var(--shadow-sidebar)]" : "text-foreground"} ${SIDEBAR_ITEM_HOVER_CLASS}`}
 				style={{
 					padding: SIDEBAR_ITEM_PADDING.regular,
 					borderRadius: "var(--radius-xl)",
