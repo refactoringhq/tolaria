@@ -10,6 +10,7 @@ import { safeColor, safeName } from "../../packages/collab-client/src/presence";
 interface CursorUser {
 	name?: unknown;
 	color?: unknown;
+	visitor?: unknown;
 }
 
 const WORD_JOINER = "⁠";
@@ -39,9 +40,15 @@ function nameLabel(name: string, color: string): HTMLElement {
 	return label;
 }
 
+/** A public-link visitor (TOL-431) is labelled as one, in the viewer's language, when it is given. */
+function cursorName(user: CursorUser, linkVisitorLabel: string | undefined): string {
+	if (linkVisitorLabel && user.visitor === "link") return linkVisitorLabel;
+	return safeName(user.name);
+}
+
 /** The caret and name label of one remote user, as BlockNote's `renderCursor` option. */
-export function renderCollabCursor(user: CursorUser): HTMLElement {
-	const name = safeName(user.name);
+export function renderCollabCursor(user: CursorUser, linkVisitorLabel?: string): HTMLElement {
+	const name = cursorName(user, linkVisitorLabel);
 	const base = element("span", "bn-collaboration-cursor__base");
 	base.dataset.testid = "collab-cursor";
 	const caret = element("span", "bn-collaboration-cursor__caret");

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { X } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { translate, type AppLocale } from '../../lib/i18n'
+import type { AccessKind } from '../../lib/sharing/guestSeats'
+import { isSharedRole } from '../../lib/sharing/shareListGuards'
 import {
   changeShareRole,
   type OutgoingShare,
@@ -10,7 +12,7 @@ import {
   ShareApiError,
 } from '../../lib/sharing/sharesApi'
 import { trackShareRevoked, trackShareRoleChanged } from '../../lib/sharing/sharingAnalytics'
-import { forgetOutgoingShare, rememberOutgoingShare } from '../../lib/sharing/sharingStore'
+import { forgetOutgoingShare, refreshSharing, rememberOutgoingShare } from '../../lib/sharing/sharingStore'
 import type { SharedRole } from '../../lib/sharing/vaultAccess'
 import { RoleSelect } from './RoleSelect'
 import { noteName, scopeKind, shareErrorKey } from './shareView'
@@ -18,6 +20,8 @@ import { noteName, scopeKind, shareErrorKey } from './shareView'
 interface SharePeopleListProps {
   vaultId: string
   shares: OutgoingShare[]
+  /** Member (the entire vault, a paid seat) or guest (notes only, free) (TOL-431). */
+  kindOf: (userId: string) => AccessKind
   locale: AppLocale
 }
 
@@ -25,21 +29,30 @@ function scopeLabel(share: OutgoingShare, locale: AppLocale): string {
   return share.scope === '*' ? translate(locale, 'sharing.people.scopeVault') : noteName(share.scope)
 }
 
+function kindLabel(kind: AccessKind, locale: AppLocale): string {
+  return translate(locale, kind === 'member' ? 'sharing.people.member' : 'sharing.people.guest')
+}
+
 interface ShareRowProps {
   share: OutgoingShare
+  kind: AccessKind
   busy: boolean
   onRole: (share: OutgoingShare, role: SharedRole) => void
   onRevoke: (share: OutgoingShare) => void
   locale: AppLocale
 }
 
-function ShareRow({ share, busy, onRole, onRevoke, locale }: ShareRowProps) {
+function ShareRow({ share, kind, busy, onRole, onRevoke, locale }: ShareRowProps) {
   const name = personLabel(share.grantee)
   return (
     <li className="flex min-w-0 items-center gap-2" data-testid="share-person">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm text-foreground">{name}</span>
-        <span className="truncate text-xs text-muted-foreground">{scopeLabel(share, locale)}</span>
+        <span className="truncate text-xs text-muted-foreground">
+          <span data-testid="share-person-kind" data-kind={kind}>{kindLabel(kind, locale)}</span>
+          {' · '}
+          {scopeLabel(share, locale)}
+        </span>
       </div>
       <RoleSelect
         value={share.role}
@@ -70,7 +83,7 @@ function errorKey(error: unknown) {
 }
 
 /** Who has access, with their role and a way to take it away (TOL-237). */
-export function SharePeopleList({ vaultId, shares, locale }: SharePeopleListProps) {
+export function SharePeopleList({ vaultId, shares, kindOf, locale }: SharePeopleListProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -85,14 +98,16 @@ export function SharePeopleList({ vaultId, shares, locale }: SharePeopleListProp
       setBusy(false)
     }
   }
-  const onRole = (share: OutgoingShare, role: SharedRole) => void run(async () => {
+  const onRole = (share: OutgoingShare, role: SharedRole) => isSharedRole(role) && void run(async () => {
     rememberOutgoingShare(await changeShareRole(vaultId, share, role))
     trackShareRoleChanged(scopeKind(share.scope), role)
+    void refreshSharing()
   })
   const onRevoke = (share: OutgoingShare) => void run(async () => {
     await revokeShare(share.id)
     forgetOutgoingShare(share.id)
     trackShareRevoked(scopeKind(share.scope))
+    void refreshSharing()
   })
 
   return (
@@ -103,7 +118,7 @@ export function SharePeopleList({ vaultId, shares, locale }: SharePeopleListProp
         : (
             <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="share-people">
               {shares.map((share) => (
-                <ShareRow key={share.id} share={share} busy={busy} onRole={onRole} onRevoke={onRevoke} locale={locale} />
+                <ShareRow key={share.id} share={share} kind={kindOf(share.grantee.userId)} busy={busy} onRole={onRole} onRevoke={onRevoke} locale={locale} />
               ))}
             </ul>
           )}

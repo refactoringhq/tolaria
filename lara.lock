@@ -1521,11 +1521,11 @@ files:
     noteList.conflictCopyBadge: 6c3971119ba0316e6a21bd347295f463
     sharing.share.button: 5a95a425f74314a96f13a2f136992178
     sharing.dialog.title: 5a95a425f74314a96f13a2f136992178
-    sharing.dialog.descriptionNote: 090010d63c3cd4b7a400ec0792968477
+    sharing.dialog.descriptionNote: 31bffd87abb3df85b4b2190469ea1a84
     sharing.dialog.descriptionVault: 25f355a57c98c67d727caf636c6c137e
     sharing.scope.label: a4d4c94f776760a37ec9d1d358b6e78a
     sharing.scope.note: 0c0270c6c947785502ef5ca584259222
-    sharing.scope.vault: e79f139a98f3d977fc341db8d9abb358
+    sharing.scope.vault: f06fb0afb4808d18123bdfe5a5aa7cff
     sharing.invitee.label: db59712fecdee9c61feadb0c48950f65
     sharing.invitee.placeholder: 7dd84003c51e33b899696af1ca62a0b1
     sharing.role.label: bbbabdbe1b262f75d99d62880b953be1
@@ -1545,7 +1545,7 @@ files:
     sharing.people.remove: 98dad3659ede0251418d7a22a1df0fdb
     sharing.people.removeLabel: cc77a2227f753cab2203f0b49add838f
     sharing.people.roleLabel: 849ee5bf231f2fec7432219a226b2a52
-    sharing.people.scopeVault: e79f139a98f3d977fc341db8d9abb358
+    sharing.people.scopeVault: f06fb0afb4808d18123bdfe5a5aa7cff
     sharing.sharedWithMe.button: f07e75296c2154ca9a5a5083d0158b85
     sharing.sharedWithMe.title: f07e75296c2154ca9a5a5083d0158b85
     sharing.sharedWithMe.description: 9d50390822a23b9c6c1457475ba1967b
@@ -1560,6 +1560,34 @@ files:
     sharing.readOnly.banner: 375ea827f2615ccd503376bfe4123367
     sharing.revoked.title: a701366b384b7c3f2ee9fecd6d80ae7e
     sharing.revoked.description: f49060d7f6f4c8292b73e0f2279aeeff
+    sharing.revoked.linkDescription: e163572d5ce81cdb6cb838c184c6242f
+    sharing.access.guest: 8703166d9e31dc54cb8e1243a2279553
+    sharing.access.guestFull: f5c25466253b5331acb85500dd770508
+    sharing.access.member: e6de29253238335ba0564d7c6f0d5601
+    sharing.seat.title: b8a1f8c1ffdbd12bc62b55d3db3ead46
+    sharing.seat.body: c3bc7bb596d08f6441531c7f2c546c67
+    sharing.seat.bodyCount: 43bab8ad984f0099c44e80e6e88362f4
+    sharing.seat.confirm: 70d9be9b139893aa6c69b5e77e614311
+    sharing.seat.cancel: ea4788705e6873b424c65e91c2846b19
+    sharing.seat.cancelled: f08497fcf3651785a701dd4ea46518f5
+    sharing.error.seatRequired: 5b1900be6b8b8a97c72f5df0f76c4310
+    sharing.error.guestLimit: b60d3a71ab8a91a9525be4c3bb0fcc8c
+    sharing.people.member: 858ba4765e53c712ef672a9570474b1d
+    sharing.people.guest: adb831a7fdd83dd1e2a309ce7591dff8
+    sharing.link.title: a6cc403d566c172d9e2157045bbafb4c
+    sharing.link.label: 49ea0956d7b8a95a6fbbf3d85dde882a
+    sharing.link.off: 7573b8110a24d08a0625c0af718c7ffb
+    sharing.link.viewer: 0b19e616a6f965a1fee427de877c3fd7
+    sharing.link.commenter: 7856546c1234a5315ed50848c5ba5941
+    sharing.link.editor: 02bde09c886a1ba339ef4768df372281
+    sharing.link.hint: 45d4ed24cb815e8dc51b44260e6b107e
+    sharing.link.copy: b75833669968adbef634495636e3fe50
+    sharing.link.copied: a58252e21aaf876bf7b64c05cce1c477
+    sharing.link.revoked: 1fcccde3b80a17ae0297b453200de29e
+    sharing.status.linkEditor: 36e8e68dc0f482e8c1c12fa32a306eef
+    sharing.status.linkViewer: 9cdd8e11f5d07da259f59b6f62070d3f
+    collab.presence.linkVisitor: 3ab91e9246b0713c05b7ae2a6139ad12
+    collab.presence.linkVisitorShort: 7805fd75c84dd7b4bdd33bd248b73a85
     mobile.workspace.action.deleted: 5fe6005bf6e415c950c011fb65f12b8f
     mobile.workspace.action.archived: 7d69b3cb4cada18ae61811304f8fbcb5
     mobile.workspace.action.unarchived: 20fce42367f95d35f0f9ae163848cc58

@@ -272,15 +272,18 @@ test("a viewer invited to the vault by GitHub handle reads it but cannot change 
 	const ownerPage = await owner.newPage();
 	await openOwnNote(ownerPage, note);
 	await openShareDialog(ownerPage);
-	await chooseOption(ownerPage, "share-scope", "Whole vault");
+	await chooseOption(ownerPage, "share-scope", "Entire vault");
 	await invite(ownerPage, "@nobody-e2e");
+	await ownerPage.getByTestId("share-seat-confirm").click();
 	await expect(ownerPage.getByTestId("share-error")).toHaveText(
 		"No beta account with that email or GitHub username yet.",
 	);
 	await chooseOption(ownerPage, "share-role", "Can view");
 	await invite(ownerPage, `@${GRANTEE.github}`);
+	// TOL-431: the entire vault takes a paid seat, confirmed before anything is sent.
+	await ownerPage.getByTestId("share-seat-confirm").click();
 	await expect(ownerPage.getByTestId("share-person")).toContainText(
-		"Whole vault",
+		"Entire vault",
 	);
 	await ownerPage.keyboard.press("Escape");
 

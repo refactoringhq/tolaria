@@ -50,10 +50,10 @@ describe('who to invite', () => {
 describe('the share API', () => {
   it('lists the own vault and what is shared with the user', async () => {
     vi.stubGlobal('fetch', answer(200, { vaultId: 'v_1', shares: [SHARE] }))
-    await expect(listOutgoingShares()).resolves.toEqual({ vaultId: 'v_1', shares: [SHARE] })
+    await expect(listOutgoingShares()).resolves.toEqual({ vaultId: 'v_1', shares: [SHARE], seats: null, links: [] })
 
     vi.stubGlobal('fetch', answer(200, { shares: [] }))
-    await expect(listOutgoingShares()).resolves.toEqual({ vaultId: null, shares: [] })
+    await expect(listOutgoingShares()).resolves.toEqual({ vaultId: null, shares: [], seats: null, links: [] })
     await expect(listIncomingShares()).resolves.toEqual([])
   })
 
@@ -73,7 +73,58 @@ describe('the share API', () => {
     expect(fetch.mock.calls[3]).toEqual(['/api/shares/s_1', expect.objectContaining({ method: 'DELETE', credentials: 'same-origin' })])
   })
 
+  it('lists the paid seats and the public links next to the shares (TOL-431)', async () => {
+    const seats = { paidSeats: 2, guestsPerSeat: 5, guests: 3 }
+    const link = { id: 'l_1', scope: 'notes/a.md', role: 'commenter', url: 'https://front.test/s/abc' }
+    vi.stubGlobal('fetch', answer(200, { vaultId: 'v_1', shares: [SHARE], seats, links: [link, { id: 'bad' }] }))
+
+    await expect(listOutgoingShares()).resolves.toEqual({ vaultId: 'v_1', shares: [SHARE], seats, links: [link] })
+  })
+
+  it('leaves out records that are not well-formed shares', async () => {
+    const bad = [{ ...SHARE, role: 'owner' }, { ...SHARE, scope: '../x.md' }, { ...SHARE, grantee: null }, 'share']
+    vi.stubGlobal('fetch', answer(200, { vaultId: '../v', shares: [SHARE, ...bad] }))
+    await expect(listOutgoingShares()).resolves.toMatchObject({ vaultId: null, shares: [SHARE] })
+
+    const incoming = { id: 's_9', vaultId: 'v_9', scope: '*', role: 'viewer', owner: null }
+    vi.stubGlobal('fetch', answer(200, { shares: [incoming, { ...incoming, vaultId: 'a/b' }, { ...incoming, owner: 'x' }] }))
+    await expect(listIncomingShares()).resolves.toEqual([incoming])
+  })
+
+  it('ignores seats that are not counts', async () => {
+    vi.stubGlobal('fetch', answer(200, { vaultId: 'v_1', shares: [], seats: { paidSeats: 'two' } }))
+
+    await expect(listOutgoingShares()).resolves.toMatchObject({ seats: null })
+  })
+
+  it('asks for a paid seat only when sharing the whole vault (TOL-431)', async () => {
+    const fetch = answer(201, { share: SHARE })
+    vi.stubGlobal('fetch', fetch)
+
+    await createShare({ vaultId: 'v_1', invitee: { github: 'ana' }, role: 'editor', path: null, addSeat: true })
+    await createShare({ vaultId: 'v_1', invitee: { github: 'ana' }, role: 'editor', path: 'notes/a.md', addSeat: true })
+
+    const bodies = fetch.mock.calls.map(([, init]) => JSON.parse(String((init as RequestInit).body)))
+    expect(bodies[0]).toEqual({ github: 'ana', role: 'editor', vaultId: 'v_1', addSeat: true })
+    expect(bodies[1]).toEqual({ github: 'ana', role: 'editor', vaultId: 'v_1', path: 'notes/a.md' })
+  })
+
   it.each([
+    ['a vault id that is not one', { vaultId: 'a/b', invitee: { github: 'ana' }, role: 'editor', path: null }],
+    ['two invitees', { vaultId: 'v_1', invitee: { github: 'ana', email: 'a@b.c' }, role: 'editor', path: null }],
+    ['an owner role', { vaultId: 'v_1', invitee: { github: 'ana' }, role: 'owner', path: null }],
+    ['a path outside the vault', { vaultId: 'v_1', invitee: { github: 'ana' }, role: 'viewer', path: '../a.md' }],
+  ])('never sends a share with %s', async (_case, request) => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+
+    expect(await codeOf(createShare(request as Parameters<typeof createShare>[0]))).toBe('invalid_request')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [402, { error: { code: 'seat_required' } }, 'seat_required'],
+    [409, { error: { code: 'guest_limit' } }, 'guest_limit'],
     [404, { error: { code: 'user_not_found' } }, 'user_not_found'],
     [409, { error: { code: 'share_limit' } }, 'share_limit'],
     [429, { error: { code: 'rate_limited' } }, 'rate_limited'],

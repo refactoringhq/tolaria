@@ -9,6 +9,8 @@ export interface PresentUser {
   color: string
   /** True for the client looking at the list. */
   self: boolean
+  /** True for an anonymous visitor of a public link (TOL-431); self-announced, so only a label. */
+  linkVisitor: boolean
 }
 
 /** Text and cursor colours that stay readable on light and dark editor backgrounds. */
@@ -21,6 +23,7 @@ export const MAX_NAME_LENGTH = 64
 interface AnnouncedUser {
   name?: unknown
   color?: unknown
+  visitor?: unknown
 }
 
 /** The `user` a client announced in its awareness state, if any. */
@@ -74,7 +77,8 @@ export function presentUsers(states: ReadonlyMap<number, unknown>, selfId: numbe
     const user = announcedUser(state)
     if (!user) continue
     const name = safeName(user.name)
-    users.push({ clientId, name, color: safeColor(user.color) ?? userColor(name), self: clientId === selfId })
+    const color = safeColor(user.color) ?? userColor(name)
+    users.push({ clientId, name, color, self: clientId === selfId, linkVisitor: user.visitor === 'link' })
   }
   return users.sort((a, b) => Number(b.self) - Number(a.self) || a.name.localeCompare(b.name))
 }

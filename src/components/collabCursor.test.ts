@@ -53,4 +53,12 @@ describe("renderCollabCursor", () => {
 		expect(name?.childNodes).toHaveLength(1);
 		expect(name?.firstChild?.nodeType).toBe(Node.TEXT_NODE);
 	});
+
+	it("labels a public-link visitor as one when given the label (TOL-431)", () => {
+		const visitor = { name: "Chrome · Windows", color: "#1971c2", visitor: "link" };
+
+		expect(renderCollabCursor(visitor, "Link visitor").textContent).toContain("Link visitor");
+		expect(renderCollabCursor({ ...visitor, visitor: "owner" }, "Link visitor").textContent).toContain("Chrome · Windows");
+		expect(renderCollabCursor(visitor).textContent).toContain("Chrome · Windows");
+	});
 });

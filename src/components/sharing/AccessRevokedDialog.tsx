@@ -5,7 +5,22 @@ import { translate, type AppLocale } from '../../lib/i18n'
 interface AccessRevokedDialogProps {
   open: boolean
   onShowSharedWithMe: () => void
+  /** A public link's visitor (TOL-431) has no account, so no "Shared with me" and no vault of their own. */
+  linkVisitor?: boolean
   locale: AppLocale
+}
+
+function WayOut({ onShowSharedWithMe, locale }: Pick<AccessRevokedDialogProps, 'onShowSharedWithMe' | 'locale'>) {
+  return (
+    <DialogFooter>
+      <Button type="button" variant="outline" onClick={onShowSharedWithMe} data-testid="access-revoked-shared-with-me">
+        {translate(locale, 'sharing.sharedWithMe.title')}
+      </Button>
+      <Button type="button" onClick={() => window.location.assign('/')} data-testid="access-revoked-home">
+        {translate(locale, 'sharing.sharedWithMe.myVault')}
+      </Button>
+    </DialogFooter>
+  )
 }
 
 const keepOpen = (event: Event) => event.preventDefault()
@@ -14,7 +29,8 @@ const keepOpen = (event: Event) => event.preventDefault()
  * The owner took the share away while it was open (TOL-237). The page stops reconnecting and
  * says so; it cannot be dismissed into a vault it no longer shows.
  */
-export function AccessRevokedDialog({ open, onShowSharedWithMe, locale }: AccessRevokedDialogProps) {
+export function AccessRevokedDialog({ open, onShowSharedWithMe, linkVisitor = false, locale }: AccessRevokedDialogProps) {
+  const description = linkVisitor ? 'sharing.revoked.linkDescription' : 'sharing.revoked.description'
   return (
     <Dialog open={open}>
       <DialogContent
@@ -27,16 +43,9 @@ export function AccessRevokedDialog({ open, onShowSharedWithMe, locale }: Access
       >
         <DialogHeader>
           <DialogTitle>{translate(locale, 'sharing.revoked.title')}</DialogTitle>
-          <DialogDescription>{translate(locale, 'sharing.revoked.description')}</DialogDescription>
+          <DialogDescription>{translate(locale, description)}</DialogDescription>
         </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onShowSharedWithMe} data-testid="access-revoked-shared-with-me">
-            {translate(locale, 'sharing.sharedWithMe.title')}
-          </Button>
-          <Button type="button" onClick={() => window.location.assign('/')} data-testid="access-revoked-home">
-            {translate(locale, 'sharing.sharedWithMe.myVault')}
-          </Button>
-        </DialogFooter>
+        {!linkVisitor && <WayOut onShowSharedWithMe={onShowSharedWithMe} locale={locale} />}
       </DialogContent>
     </Dialog>
   )

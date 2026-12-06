@@ -1,4 +1,5 @@
 import {
+  ACCESS_LINK_SUBJECT_PREFIX,
   ACCESS_ROLES,
   ACCESS_VAULT_SCOPE,
   ROUTES,
@@ -8,6 +9,7 @@ import {
 } from '../../../packages/protocol/src/index'
 import { remoteVaultConfig } from '../vaultBackend/remoteConfig'
 import { currentSharedVaultId } from './sharedVaultLocation'
+import { isNotePath } from './shareRecords'
 
 /**
  * What the user may do in the vault this page shows (TOL-237). The own vault is the owner's;
@@ -79,6 +81,11 @@ export function sharedRoleOf(state: VaultAccessState): SharedRole | null {
   return state.access.grants.some((grant) => writesWith(grant.role)) ? 'editor' : 'viewer'
 }
 
+/** True for an anonymous visitor of a public link (TOL-431): neither a member nor a named guest. */
+export function isLinkVisitor(state: VaultAccessState): boolean {
+  return state.kind === 'shared' && (state.access.subject?.startsWith(ACCESS_LINK_SUBJECT_PREFIX) ?? false)
+}
+
 /** True when nothing in the vault may be changed: a viewer, a share being checked, or a revoked one. */
 export function isViewOnly(state: VaultAccessState): boolean {
   if (state.kind === 'owner') return false
@@ -90,11 +97,26 @@ function isGrant(value: unknown): value is AccessGrant {
   return typeof grant?.scope === 'string' && grant.scope !== '' && ACCESS_ROLES.includes(grant.role as AccessRole)
 }
 
+/** A link visitor holds exactly one note (protocol 1.12), never the vault. */
+function fitsLinkSubject(access: VaultAccess): boolean {
+  if (!access.subject?.startsWith(ACCESS_LINK_SUBJECT_PREFIX)) return true
+  const [grant] = access.grants
+  return access.grants.length === 1 && grant.role !== 'owner' && isNotePath(grant.scope)
+}
+
 /** A well-formed `access` of `GET /v1/vault`; anything else is not trusted with any role. */
+function isSubject(subject: unknown): boolean {
+  return subject === null || (typeof subject === 'string' && subject !== '')
+}
+
+function isGrantList(grants: unknown): grants is AccessGrant[] {
+  return Array.isArray(grants) && grants.every(isGrant)
+}
+
 function isVaultAccess(value: unknown): value is VaultAccess {
   const access = value as Partial<VaultAccess> | null
-  const subjectOk = access?.subject === null || (typeof access?.subject === 'string' && access.subject !== '')
-  return subjectOk && Array.isArray(access?.grants) && access.grants.every(isGrant)
+  if (!isSubject(access?.subject) || !isGrantList(access?.grants)) return false
+  return fitsLinkSubject(access as VaultAccess)
 }
 
 /** Owner only as the server reports the token: no subject and `owner` on the whole vault. */
@@ -112,6 +134,8 @@ function fromAccess(value: unknown): VaultAccessState | null {
 // ── The page's state ────────────────────────────────────────────────────────
 
 let state: VaultAccessState | null = null
+/** This page was opened through a public link: it stays so after the link is revoked. */
+let linkVisitorPage = false
 let check: Promise<void> | null = null
 let retry: ReturnType<typeof setTimeout> | null = null
 const listeners = new Set<() => void>()
@@ -132,6 +156,7 @@ export function subscribeVaultAccess(listener: () => void): () => void {
 
 function publish(next: VaultAccessState): void {
   state = next
+  linkVisitorPage ||= isLinkVisitor(next)
   for (const listener of listeners) listener()
 }
 
@@ -173,8 +198,12 @@ export function checkVaultAccess(): Promise<void> {
   return check
 }
 
-/** A live document was refused (a revoke or downgrade): find out what is left. */
+/**
+ * A live document was refused (a revoke or downgrade): nothing is written on the old grants
+ * while the server is asked what is left, so a shared access falls back to `checking` first.
+ */
 export function reportAccessDenied(): void {
+  if (getVaultAccess().kind === 'shared') publish(CHECKING)
   void checkVaultAccess()
 }
 
@@ -190,11 +219,17 @@ export function assertSharedVaultWritable(action: string): void {
   if (isViewOnly(getVaultAccess())) throw new ViewOnlyAccessError(action)
 }
 
+/** True once this page has been a public link's visitor (TOL-431), revoked or not: it has no account to go back to. */
+export function wasLinkVisitor(): boolean {
+  return linkVisitorPage
+}
+
 /** Tests only: forget the page's state. */
 export function resetVaultAccessForTests(next: VaultAccessState | null = null): void {
   if (retry) clearTimeout(retry)
   retry = null
   check = null
   state = next
+  linkVisitorPage = next !== null && isLinkVisitor(next)
   listeners.clear()
 }
