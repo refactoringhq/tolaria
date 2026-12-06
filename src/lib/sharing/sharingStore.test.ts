@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OutgoingShare } from './sharesApi'
 import {
   forgetOutgoingShare,
+  forgetShareLink,
   getSharing,
   refreshSharing,
   rememberOutgoingShare,
+  rememberShareLink,
   resetSharingForTests,
   scheduleSharingLoad,
   subscribeSharing,
@@ -40,7 +42,7 @@ describe('the share records of the page', () => {
 
     await refreshSharing()
 
-    expect(getSharing()).toEqual({ status: 'available', vaultId: 'v_1', outgoing: [SHARE], incoming: [INCOMING] })
+    expect(getSharing()).toEqual({ status: 'available', vaultId: 'v_1', outgoing: [SHARE], incoming: [INCOMING], seats: null, links: [] })
     expect(changed).toHaveBeenCalled()
   })
 
@@ -95,5 +97,19 @@ describe('the share records of the page', () => {
 
     forgetOutgoingShare(SHARE.id)
     expect(getSharing().outgoing).toEqual([])
+  })
+
+  it('knows the seats and public links, and shows a link changed or revoked in this page at once (TOL-431)', async () => {
+    const seats = { paidSeats: 1, guestsPerSeat: 5, guests: 2 }
+    const link = { id: 'l_1', scope: 'a.md', role: 'viewer', url: 'https://front.test/s/x' } as const
+    vi.stubGlobal('fetch', routes(Response.json({ vaultId: 'v_1', shares: [], seats, links: [link] }), Response.json({ shares: [] })))
+    await refreshSharing()
+    expect(getSharing()).toMatchObject({ seats, links: [link] })
+
+    rememberShareLink({ ...link, role: 'editor' })
+    expect(getSharing().links).toEqual([{ ...link, role: 'editor' }])
+
+    forgetShareLink(link.id)
+    expect(getSharing().links).toEqual([])
   })
 })
