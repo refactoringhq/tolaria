@@ -1,9 +1,9 @@
-import { advanceMarkdownFence, type MarkdownFence } from "./markdownFences";
-import { isTableStart, splitTableRow } from "./markdownTables";
 import {
-	injectTableCellBreaks,
-	preProcessTableCellBreaks,
-} from "./tableCellBreakMarkdown";
+	isTableBodyLine,
+	scanMarkdownTableLines,
+	splitTableRow,
+	transformMarkdownBlockTree,
+} from "./markdownTables";
 
 export type TableColumnAlignment = "left" | "center" | "right";
 
@@ -21,11 +21,19 @@ const ALIGNMENT_NONCE = Array.from(
 ).join("");
 const ALIGNMENT_TOKEN_START = `${PRIVATE_USE_OPEN}TOLARIAALIGN${ALIGNMENT_NONCE}:`;
 const ALIGNMENT_TOKEN_END = PRIVATE_USE_CLOSE;
+const CELL_BREAK_TOKEN = "\uE000TOLARIACELLBREAK\uE001";
+const INLINE_CODE_OR_BREAK = /(`+)[^`]*?\1|\\<|<br\s*\/?>/giu;
 const ALIGNMENT_CODES = new Map<string, TableColumnAlignment>([
 	["c", "center"],
 	["l", "left"],
 	["r", "right"],
 ]);
+
+function protectTableCellBreaks(line: string): string {
+	return line.replace(INLINE_CODE_OR_BREAK, (token) =>
+		/^<br/iu.test(token) ? CELL_BREAK_TOKEN : token,
+	);
+}
 
 interface TableCellLike {
 	props?: Record<string, unknown>;
@@ -35,11 +43,6 @@ interface TableCellLike {
 interface TableBlockLike {
 	content?: { rows?: Array<{ cells?: unknown[] }> };
 	[key: string]: unknown;
-}
-
-interface AlignmentScanState {
-	fence: MarkdownFence | null;
-	lines: MarkdownLine[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -81,36 +84,49 @@ function withHeaderToken(
 	return headerLine.replace(/^(\s*\|?\s*)/u, (prefix) => `${prefix}${token}`);
 }
 
-interface ScannedLine {
-	line: MarkdownLine;
-	index: number;
+interface TablePreprocessState {
+	inTable: boolean;
 }
 
-function processAlignmentLine(
-	state: AlignmentScanState,
-	{ line, index }: ScannedLine,
-): MarkdownLine {
-	if (/^\r?\n$/u.test(line)) return line;
-	const nextFence = advanceMarkdownFence(line, state.fence);
-	const fenced = state.fence !== null || nextFence !== null;
-	state.fence = nextFence;
-	const separator = state.lines.at(index + 2) ?? "";
-	if (fenced || !isTableStart({ line, nextLine: separator })) return line;
-	const token = canCarryHeaderToken(line) ? alignmentToken(separator) : null;
-	return token ? withHeaderToken(line, token) : line;
+function addAlignmentToken(
+	line: string,
+	nextLine: string,
+	tableStart: boolean,
+	protectedLine: string,
+): string {
+	if (!tableStart) return protectedLine;
+	const token = alignmentToken(nextLine);
+	if (!token || !canCarryHeaderToken(line)) return protectedLine;
+	return withHeaderToken(protectedLine, token);
 }
 
-/** Carry `:---:` column markers through BlockNote's parser, which drops them. */
-export function preProcessTableAlignments(
-	markdown: MarkdownText,
-): MarkdownText {
-	const state: AlignmentScanState = {
-		fence: null,
-		lines: markdown.split(/(\r?\n)/u),
-	};
-	return state.lines
-		.map((line, index) => processAlignmentLine(state, { line, index }))
-		.join("");
+function preprocessTableLine(
+	state: TablePreprocessState,
+	{
+		line,
+		nextLine,
+		fenced,
+		tableStart,
+		blankLine,
+	}: {
+		line: string;
+		nextLine: string;
+		fenced: boolean;
+		tableStart: boolean;
+		blankLine: boolean;
+	},
+): string {
+	if (/^\r?\n$/u.test(line)) {
+		state.inTable = state.inTable && !blankLine;
+		return line;
+	}
+	if (fenced) {
+		state.inTable = false;
+		return line;
+	}
+	state.inTable = tableStart || (state.inTable && isTableBodyLine(line));
+	const protectedLine = state.inTable ? protectTableCellBreaks(line) : line;
+	return addAlignmentToken(line, nextLine, tableStart, protectedLine);
 }
 
 function tokenCodes(text: MarkdownText): AlignmentToken | null {
@@ -122,7 +138,7 @@ function tokenCodes(text: MarkdownText): AlignmentToken | null {
 }
 
 function withoutTokens(text: MarkdownText): MarkdownText {
-	let stripped = text;
+	let stripped = text.replaceAll(CELL_BREAK_TOKEN, "\n");
 	let codes = tokenCodes(stripped);
 	while (codes !== null) {
 		stripped = stripped.replace(
@@ -171,41 +187,37 @@ function applyAlignments(block: TableBlockLike): TableBlockLike {
 	};
 }
 
-function stripTokens(value: unknown): unknown {
-	if (typeof value === "string") return withoutTokens(value);
-	if (Array.isArray(value)) return value.map(stripTokens);
-	if (!isRecord(value)) return value;
-	return Object.fromEntries(
-		Object.entries(value).map(([key, item]) => [key, stripTokens(item)]),
-	);
-}
-
 function containsToken(value: unknown): boolean {
-	return JSON.stringify(value).includes(ALIGNMENT_TOKEN_START);
-}
-
-function injectBlockAlignments(block: unknown): unknown {
-	if (!isRecord(block) || !containsToken(block)) return block;
-	const table = block.type === "table" ? applyAlignments(block) : block;
-	const children = Array.isArray(table.children)
-		? { children: table.children.map(injectBlockAlignments) }
-		: {};
-	return stripTokens({ ...table, ...children });
+	const text = JSON.stringify(value);
+	return (
+		text.includes(ALIGNMENT_TOKEN_START) || text.includes(CELL_BREAK_TOKEN)
+	);
 }
 
 /** Turn the preprocessed column markers into table cell `textAlignment` props. */
 export function injectTableAlignments(blocks: unknown[]): unknown[] {
-	return containsToken(blocks) ? blocks.map(injectBlockAlignments) : blocks;
+	if (!containsToken(blocks)) return blocks;
+	return transformMarkdownBlockTree(blocks, (value) => {
+		if (typeof value === "string") return withoutTokens(value);
+		return isRecord(value) && value.type === "table"
+			? applyAlignments(value as TableBlockLike)
+			: value;
+	}) as unknown[];
 }
 
 /** Table preprocessing for the rich editor parser: cell breaks, then column markers. */
 export function preProcessMarkdownTables(markdown: MarkdownText): MarkdownText {
-	return preProcessTableAlignments(preProcessTableCellBreaks(markdown));
+	const state: TablePreprocessState = { inTable: false };
+	return scanMarkdownTableLines(
+		markdown,
+		(context) => preprocessTableLine(state, context),
+		{ allowShortSeparators: true },
+	);
 }
 
 /** Restore what {@link preProcessMarkdownTables} carried through the parser. */
 export function injectMarkdownTables<Blocks extends unknown[]>(
 	blocks: Blocks,
 ): Blocks {
-	return injectTableAlignments(injectTableCellBreaks(blocks)) as Blocks;
+	return injectTableAlignments(blocks) as Blocks;
 }

@@ -25,6 +25,7 @@ const {
 
 vi.mock('../utils/platform', () => ({
   isMac: () => false,
+  isWindows: () => false,
   shouldUseCustomWindowChrome: vi.fn(),
 }))
 

@@ -315,5 +315,6 @@ proposed → active → superseded
 | [0323](0323-desktop-table-column-alignment-and-moves.md) | Desktop table column alignment lives in Markdown separator markers | active |
 | [0324](0324-editor-font-and-size-settings.md) | Editor font and font size are installation-local Settings choices | active |
 | [0325](0325-desktop-pdf-paper-size-control.md) | Selected paper size reaches the desktop PDF print operation | accepted |
-| [0326](0326-macos-shortcut-overrides.md) | Commands can have their own macOS shortcut | active |
-| [0327](0327-macos-deletes-notes-to-trash.md) | macOS moves deleted notes to the system Trash (narrows [0045](0045-permanent-delete-no-trash.md) to other platforms) | active |
+| [0326](0326-linux-render-latency-gate.md) | Linux render latency gate measures the real desktop app under Xvfb against a main build measured in the same run | active |
+| [0327](0327-macos-shortcut-overrides.md) | Commands can have their own macOS shortcut | active |
+| [0328](0328-macos-deletes-notes-to-trash.md) | macOS moves deleted notes to the system Trash (narrows [0045](0045-permanent-delete-no-trash.md) to other platforms) | active |

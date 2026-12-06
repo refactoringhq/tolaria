@@ -5,13 +5,13 @@ import { schema } from "../components/editorSchema";
 import { tryParseFastMarkdownBlocks } from "../hooks/editorFastMarkdownBlocks";
 import { blocksToMarkdownDirect } from "./blockNoteDirectMarkdown";
 import {
+	injectMarkdownTables,
+	preProcessMarkdownTables,
+} from "./markdownTableAlignment";
+import {
 	injectRichEditorMarkdownBlocks,
 	preProcessRichEditorMarkdown,
 } from "./richEditorMarkdown";
-import {
-	injectTableCellBreaks,
-	preProcessTableCellBreaks,
-} from "./tableCellBreakMarkdown";
 
 const tableMarkdown = readFileSync(
 	"src/test/fixtures/table-line-breaks.md",
@@ -44,32 +44,37 @@ describe("durable table cell line breaks", () => {
 		expect(blocksToMarkdownDirect(blocks).markdown).toBe(tableMarkdown);
 	});
 
-	it.each([
-		"",
-		"/",
-		" /",
-	])("keeps imported br%s cell breaks through reload", async (suffix) => {
-		const markdown = tableMarkdown.replace(/br>/gu, `br${suffix}>`);
-		const editor = BlockNoteEditor.create({ schema });
-		const parsed = await editor.tryParseMarkdownToBlocks(
-			preProcessRichEditorMarkdown(markdown),
-		);
-		const blocks = injectRichEditorMarkdownBlocks(parsed);
-		expect(blocksToMarkdownDirect(blocks).markdown).toBe(tableMarkdown);
-	});
+	it.each(["", "/", " /"])(
+		"keeps imported br%s cell breaks through reload",
+		async (suffix) => {
+			const markdown = tableMarkdown.replace(/br>/gu, `br${suffix}>`);
+			const editor = BlockNoteEditor.create({ schema });
+			const parsed = await editor.tryParseMarkdownToBlocks(
+				preProcessRichEditorMarkdown(markdown),
+			);
+			const blocks = injectRichEditorMarkdownBlocks(parsed);
+			expect(blocksToMarkdownDirect(blocks).markdown).toBe(tableMarkdown);
+		},
+	);
 });
 
 describe("table break import boundaries", () => {
-	it.each([
-		"---",
-		String.raw`---\|---`,
-	])("does not protect breaks above a non-table separator %s", (separator) => {
-		const markdown = `a <br> | b\n${separator}`;
-		expect(preProcessTableCellBreaks(markdown)).toBe(markdown);
-		expect(tryParseFastMarkdownBlocks(markdown).blocks).not.toEqual(
-			expect.arrayContaining([expect.objectContaining({ type: "table" })]),
-		);
+	it("leaves paragraph breaks alone after a blank line ends a table", () => {
+		const breakTag = String.fromCharCode(60, 98, 114, 62);
+		const markdown = `| A | B |\n| --- | --- |\n| 1 | 2 |\n\nA | ${breakTag} paragraph`;
+		expect(preProcessMarkdownTables(markdown)).toBe(markdown);
 	});
+
+	it.each(["---", String.raw`---\|---`])(
+		"does not protect breaks above a non-table separator %s",
+		(separator) => {
+			const markdown = `a <br> | b\n${separator}`;
+			expect(preProcessMarkdownTables(markdown)).toBe(markdown);
+			expect(tryParseFastMarkdownBlocks(markdown).blocks).not.toEqual(
+				expect.arrayContaining([expect.objectContaining({ type: "table" })]),
+			);
+		},
+	);
 	it("keeps escaped pipes and cell breaks in the same cell through both parsers", async () => {
 		const markdown = readFileSync(
 			"src/test/fixtures/table-escaped-pipe-breaks.md",
@@ -92,13 +97,13 @@ describe("table break import boundaries", () => {
 			"src/test/fixtures/table-break-boundaries.md",
 			"utf8",
 		);
-		expect(preProcessTableCellBreaks(source)).toBe(source);
+		expect(preProcessMarkdownTables(source)).toBe(source);
 	});
 	it("keeps unchanged block identities for serialization caches", () => {
 		const blocks = [
 			{ type: "paragraph", content: [{ type: "text", text: "hello" }] },
 		];
-		expect(injectTableCellBreaks(blocks)).toBe(blocks);
+		expect(injectMarkdownTables(blocks)).toBe(blocks);
 	});
 });
 
