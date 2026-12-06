@@ -1,6 +1,7 @@
 import { useCallback, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import type { Model } from '@ironcalc/workbook'
 import { sheetCellWikilinkTarget } from '../utils/sheetWikilinkModelBridge'
+import { hasCommandModifier } from '../utils/commandModifier'
 
 interface SheetNavigationWorkbook {
   model: Model
@@ -25,10 +26,6 @@ interface SheetWikilinkNavigationOptions {
   workbookRef: RefObject<SheetNavigationWorkbook | null>
 }
 
-function hasFollowModifier(event: ReactPointerEvent<HTMLDivElement>): boolean {
-  return event.metaKey || event.ctrlKey
-}
-
 export function useSheetWikilinkNavigation({
   cellFromPointer,
   containerRef,
@@ -41,7 +38,7 @@ export function useSheetWikilinkNavigation({
   return useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     const container = containerRef.current
     const current = workbookRef.current
-    if (!container || !current || !onNavigateWikilink || !hasFollowModifier(event)) return false
+    if (!container || !current || !onNavigateWikilink || !hasCommandModifier(event)) return false
 
     const cell = cellFromPointer(event, container, current.model)
     if (!cell) return false

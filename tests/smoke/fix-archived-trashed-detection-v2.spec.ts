@@ -9,7 +9,7 @@ const ARCHIVED_TITLES = ['Website Redesign', 'Twitter Thread Growth Experiment']
 
 async function openQuickOpen(page: Page) {
   await page.locator('body').click()
-  await sendShortcut(page, 'p', ['Control'])
+  await sendShortcut(page, 'o', ['Control'])
   await expect(page.locator(QUICK_OPEN_INPUT)).toBeVisible()
 }
 

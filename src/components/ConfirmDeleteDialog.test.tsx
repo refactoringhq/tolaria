@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { mockMacosPlatform } from '../test/macosPlatform'
 import { ConfirmDeleteDialog } from './ConfirmDeleteDialog'
 
 const defaultProps = {
@@ -107,5 +108,32 @@ describe('ConfirmDeleteDialog', () => {
       confirmLabel: 'Empty Trash',
     })
     expect(screen.getByText('Empty Trash')).toBeInTheDocument()
+  })
+})
+
+describe('ConfirmDeleteDialog on macOS', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockMacosPlatform()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('focuses Cancel and leaves it focused', async () => {
+    renderDialog()
+
+    await waitFor(() => expect(screen.getByText('Cancel')).toHaveFocus())
+    await new Promise((resolve) => window.setTimeout(resolve, 200))
+    expect(screen.getByText('Cancel')).toHaveFocus()
+  })
+
+  it('leaves Return to the focused button', () => {
+    renderDialog()
+
+    // fireEvent returns false when the event was cancelled, which would block the native click.
+    expect(fireEvent.keyDown(screen.getByText('Cancel'), { key: 'Enter' })).toBe(true)
+    expect(onConfirm).not.toHaveBeenCalled()
   })
 })

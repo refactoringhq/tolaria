@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ConflictFileState } from '../hooks/useConflictResolver'
 
 vi.mock('@/components/ui/dialog', () => ({
@@ -43,6 +43,7 @@ vi.mock('@/components/ui/button', () => ({
   }: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props}>{children}</button>,
 }))
 
+import { mockMacosPlatform } from '../test/macosPlatform'
 import { ConflictResolverModal } from './ConflictResolverModal'
 
 function makeFileStates(overrides?: Partial<ConflictFileState>[]): ConflictFileState[] {
@@ -115,5 +116,23 @@ describe('ConflictResolverModal keyboard behavior', () => {
 
     expect(props.onResolveFile).not.toHaveBeenCalled()
     expect(props.onOpenInEditor).not.toHaveBeenCalled()
+  })
+})
+
+describe('ConflictResolverModal keyboard behavior on macOS', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('leaves Tab and Return to the focused control', () => {
+    mockMacosPlatform()
+    const props = renderModal({ allResolved: true })
+    const cancel = screen.getByText('Cancel')
+
+    // fireEvent returns false when the event was cancelled.
+    expect(fireEvent.keyDown(cancel, { key: 'Tab' })).toBe(true)
+    expect(fireEvent.keyDown(cancel, { key: 'Enter' })).toBe(true)
+    expect(props.onCommit).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' })
+    expect(props.onCommit).toHaveBeenCalledOnce()
   })
 })

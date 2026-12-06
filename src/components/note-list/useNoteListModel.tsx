@@ -36,6 +36,7 @@ import {
 import { filterEntriesByNoteListQuery, filterGroupsByNoteListQuery } from './noteListSearch'
 import { type DeletedNoteEntry, isDeletedNoteEntry, resolveHeaderTitle } from './noteListUtils'
 import { useNoteListPreload } from './useNoteListPreload'
+import { isMac } from '../../utils/platform'
 import { useNoteListSearchState } from './useNoteListSearchState'
 
 type EntitySelection = Extract<SidebarSelection, { kind: 'entity' }>
@@ -482,7 +483,11 @@ export function useNoteListModel(options: NoteListProps) {
   const { isInboxView, isChangesView } = resolveViewFlags(selection)
   const filterCounts = useFilterCounts(entries, selection, allNotesFileVisibility)
   const content = useNoteListContent({ ...options, inboxPeriod, modifiedSuffixes, modifiedPathSet, isInboxView, selectedNotePath })
-  const interaction = useNoteListInteractionState({ ...options, ...content, selectedNotePath, isChangesView, locale })
+  const interaction = useNoteListInteractionState({
+    ...options, ...content, selectedNotePath, isChangesView, locale,
+    // ⌘F never closes search on macOS. Pressing it again selects the search text.
+    toggleSearch: isMac() ? content.openSearch : content.toggleSearch,
+  })
   const renderItem = useRenderItem({
     ...options, ...content, ...interaction, selectedNotePath, isChangesView, resolvedGetNoteStatus,
     changesContextMenu: interaction.changesContextMenu.handleNoteContextMenu,

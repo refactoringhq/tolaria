@@ -38,6 +38,8 @@ export function useNoteListSearchState() {
 
   const openSearch = useCallback(() => {
     setSearchVisible(true)
+    searchInputRef.current?.focus()
+    searchInputRef.current?.select()
   }, [])
 
   const closeSearch = useCallback(() => {

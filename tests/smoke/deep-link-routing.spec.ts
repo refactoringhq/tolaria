@@ -35,7 +35,7 @@ async function copiedText(page: Page): Promise<string> {
 }
 
 async function openNoteWithQuickOpen(page: Page, title: string, expectedFilename: string): Promise<void> {
-  await sendShortcut(page, 'p', ['Control'])
+  await sendShortcut(page, 'o', ['Control'])
   await expect(page.getByTestId('quick-open-palette')).toBeVisible({ timeout: 5_000 })
   await page.locator('input[placeholder="Search notes..."]').fill(title)
   await expect(page.getByTestId('quick-open-palette').getByText(title, { exact: true })).toBeVisible({ timeout: 5_000 })

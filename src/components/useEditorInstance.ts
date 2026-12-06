@@ -19,6 +19,7 @@ import {
 } from "./editorLocalization";
 import { schema } from "./editorSchema";
 import { createImeCompositionKeyGuardExtension } from "./imeCompositionKeyGuardExtension";
+import { createMacosRichEditorShortcutExtension } from "./macosRichEditorShortcutExtension";
 import { createMarkdownHighlightShortcutExtension } from "./markdownHighlightShortcutExtension";
 import { RICH_EDITOR_BLOCKNOTE_PERFORMANCE_OPTIONS } from "./richEditorBlockNoteOptions";
 import { createRichEditorBlockSelectionExtension } from "./richEditorBlockSelectionExtension";
@@ -120,6 +121,7 @@ export function useEditorInstance({
 			createRichEditorMarkdownInputTransformExtension(),
 			createRichEditorTextDirectionExtension(),
 			createRichEditorBlockSelectionExtension(),
+			createMacosRichEditorShortcutExtension(),
 		],
 	});
 	applyBlockNoteLocale(editor, locale);

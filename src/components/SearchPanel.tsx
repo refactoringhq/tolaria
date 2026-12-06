@@ -11,6 +11,7 @@ import { NoteTitleIcon } from './NoteTitleIcon'
 import { WorkspaceInitialsBadge } from './WorkspaceInitialsBadge'
 import { useAppLocale, useDateDisplayFormat } from '../hooks/useAppPreferences'
 import type { AppLocale } from '../lib/i18n'
+import { isMacosCompositionKey } from '../utils/macosComposition'
 
 interface SearchPanelProps {
   open: boolean
@@ -232,6 +233,7 @@ function useSearchKeyboard({
   const recentKeydownRef = useRef<SearchKeydownRecord | null>(null)
   const handleKeyDown = useCallback(
     (e: SearchKeyboardEvent) => {
+    if (isMacosCompositionKey(resolveSearchKeyboardEventIdentity(e) ?? undefined)) return
     const action = resolveSearchKeyboardAction(e.key)
     if (!action) return
 

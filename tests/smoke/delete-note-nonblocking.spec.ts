@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { APP_COMMAND_IDS } from "../../src/hooks/appCommandCatalog";
 import {
 	createFixtureVaultCopy,
@@ -7,7 +7,17 @@ import {
 } from "../helpers/fixtureVault";
 import { triggerShortcutCommand } from "./testBridge";
 
+const IS_MACOS = process.platform === "darwin";
+
 let tempVaultDir: string;
+
+/** macOS alerts never make the destructive button the default. */
+async function expectDefaultDeleteFocus(page: Page) {
+	const defaultButton = IS_MACOS
+		? page.locator('[data-confirm-delete-cancel="true"]')
+		: page.getByTestId("confirm-delete-btn");
+	await expect(defaultButton).toBeFocused();
+}
 
 test.describe("responsive note deletion", () => {
 	test.beforeEach(() => {
@@ -47,8 +57,8 @@ test.describe("responsive note deletion", () => {
 			timeout: 5_000,
 		});
 
-		await expect(page.getByTestId("confirm-delete-btn")).toBeFocused();
-		await page.keyboard.press("Enter");
+		await expectDefaultDeleteFocus(page);
+		await page.getByTestId("confirm-delete-btn").press("Enter");
 
 		const progressNotice = page.getByTestId("delete-progress-notice");
 		await expect(progressNotice).toContainText("Deleting note...");
@@ -83,7 +93,9 @@ test.describe("responsive note deletion", () => {
 			resolveDelete();
 		});
 		await expect(progressNotice).toHaveCount(0, { timeout: 5_000 });
-		await expect(page.getByText("Note permanently deleted")).toBeVisible({
+		await expect(page.getByText(
+				IS_MACOS ? "Note moved to Trash" : "Note permanently deleted",
+			)).toBeVisible({
 			timeout: 5_000,
 		});
 	});
@@ -107,6 +119,6 @@ test.describe("responsive note deletion", () => {
 		await expect(page.getByTestId("confirm-delete-dialog")).toBeVisible({
 			timeout: 5_000,
 		});
-		await expect(page.getByTestId("confirm-delete-btn")).toBeFocused();
+		await expectDefaultDeleteFocus(page);
 	});
 });

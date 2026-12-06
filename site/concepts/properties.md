@@ -23,7 +23,7 @@ Type documents use `_pinned_properties` to choose which fields appear in the edi
 
 ## Property Editing
 
-The Properties panel is the safest place to edit structured properties. Toggle it with `Cmd+Shift+I` on macOS or `Ctrl+Shift+I` on Windows and Linux.
+The Properties panel is the safest place to edit structured properties. Toggle it with `Option+Cmd+I` on macOS or `Ctrl+Shift+I` on Windows and Linux.
 
 Date fields use Tolaria's picker, relationship fields can use wikilinks, and raw Markdown mode is available when you need direct control over YAML.
 

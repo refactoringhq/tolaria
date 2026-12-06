@@ -23,7 +23,7 @@ function LoadingBreadcrumb() {
 }
 
 function EmptyEditor({ locale = 'en' }: { locale?: AppLocale }) {
-  const quickOpen = formatShortcutDisplay({ display: '⌘P / ⌘O' })
+  const quickOpen = formatShortcutDisplay({ display: '⌘P / ⌘O', macosDisplay: '⌘O' })
   const newNote = formatShortcutDisplay({ display: '⌘N' })
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
