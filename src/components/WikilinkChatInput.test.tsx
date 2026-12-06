@@ -678,6 +678,30 @@ describe('WikilinkChatInput', () => {
     expect(remountedEditor).toHaveFocus()
   })
 
+  it('inserts typed characters without remounting or refocusing the editor', () => {
+    const onDraftChange = vi.fn()
+    render(<Controlled onDraftChange={onDraftChange} />)
+
+    updateEditorText('typing')
+    const editor = screen.getByTestId('agent-input') as HTMLDivElement
+    editor.focus()
+    setSelection(editor, 'typing'.length)
+    const focusSpy = vi.spyOn(editor, 'focus')
+
+    const beforeInputEvent = new Event('beforeinput', { bubbles: true, cancelable: true })
+    Object.defineProperty(beforeInputEvent, 'inputType', { value: 'insertText' })
+    Object.defineProperty(beforeInputEvent, 'data', { value: '!' })
+    fireEvent(editor, beforeInputEvent)
+
+    expect(beforeInputEvent.defaultPrevented).toBe(true)
+    expect(onDraftChange).toHaveBeenLastCalledWith('typing!')
+    expect(screen.getByTestId('agent-input')).toBe(editor)
+    expect(editor.textContent).toBe('typing!')
+    expect(editor).toHaveFocus()
+    expect(focusSpy).not.toHaveBeenCalled()
+    expect(window.getSelection()?.focusOffset).toBe('typing!'.length)
+  })
+
   it('inserts one controlled newline from native insertLineBreak beforeinput', () => {
     const onDraftChange = vi.fn()
     render(<Controlled onDraftChange={onDraftChange} />)
