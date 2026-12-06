@@ -126,8 +126,8 @@ describe("NotePresence", () => {
 		render(<NotePresence locale="en" />);
 		join(document.awareness, "Firefox · Linux", "link");
 
-		expect(screen.getByTestId("note-presence-avatar")).toHaveAccessibleName(
-			"Link visitor · Firefox · Linux",
-		);
+		const avatar = screen.getByTestId("note-presence-avatar");
+		expect(avatar).toHaveAccessibleName("Link visitor · Firefox · Linux");
+		expect(avatar).toHaveTextContent("LV");
 	});
 });

@@ -1584,6 +1584,7 @@
   "sharing.status.linkEditor": "Link visitor · Can edit",
   "sharing.status.linkViewer": "Link visitor · View only",
   "collab.presence.linkVisitor": "Link visitor · {name}",
+  "collab.presence.linkVisitorShort": "Link visitor",
   "mobile.workspace.action.deleted": "Deleted",
   "mobile.workspace.action.archived": "Archived",
   "mobile.workspace.action.unarchived": "Restored from Archive",
