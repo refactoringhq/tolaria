@@ -8,6 +8,16 @@ import {
 	type ServerResponse,
 } from "node:http";
 import { connect, type Socket } from "node:net";
+import {
+	isLinkRole,
+	LINK_AUTHOR,
+	type LinkRole,
+	LinkBook,
+	type LinkRecord,
+	linkGrants,
+	linkSubject,
+	SeatPlan,
+} from "./shareFrontPlans";
 
 /**
  * A stand-in for the hosted front end of Tolaria Web in sharing.spec.ts (TOL-237). The real
@@ -15,8 +25,11 @@ import { connect, type Socket } from "node:net";
  * tickets; this one does the same in memory, from the open protocol's text (protocol 1.9,
  * "Access tickets"), so the shell's sharing UI runs against the real Tolaria server:
  *
- * - `/api/shares*`: the share API's routes and answers, for two fixed users told apart by a
- *   cookie (`tolaria-e2e-user`), like the Worker's session.
+ * - `/api/shares*`: the share API's routes and answers, for fixed users told apart by a
+ *   cookie (`tolaria-e2e-user`), like the Worker's session. Since TOL-431 also the paid
+ *   seats, the five-guests-per-seat cap and the public links of notes (shareFrontPlans.ts).
+ * - `/s/<token>`: a public link. It sets the link cookie (`tolaria-e2e-link`) and opens the
+ *   note; without a user, that cookie makes the visitor `link:<id>` on that note only.
  * - `/vaults/<vaultId>/v1/*`: the owner's vault for whoever it is shared with, through an
  *   access ticket minted per request; collab ticket paths keep the prefix.
  * - `/v1/*`: the owner's own vault with the server token; a user without a vault gets 503.
@@ -29,6 +42,7 @@ const LOOPBACK = "127.0.0.1";
 /** The only hosts this front forwards to: the run's own servers on loopback. */
 const LOOPBACK_HOSTS = new Set([LOOPBACK]);
 export const USER_COOKIE = "tolaria-e2e-user";
+export const LINK_COOKIE = "tolaria-e2e-link";
 export const VAULT_ID = "v_e2e";
 const TICKET_LIFETIME_MS = 60_000;
 const SHARED_PATH = /^\/vaults\/([A-Za-z0-9_-]+)(\/v1(?:[/?].*)?)$/u;
@@ -49,7 +63,13 @@ export const GRANTEE: FrontUser = {
 	email: "ana@example.com",
 	github: "ana-e2e",
 };
-const USERS = [OWNER, GRANTEE];
+/** Accounts that exist only to fill the guest places of TOL-431's cap. */
+export const GUEST_USERS: FrontUser[] = [1, 2, 3, 4, 5, 6].map((index) => ({
+	userId: `u_guest${index}`,
+	email: `guest${index}@example.com`,
+	github: `guest${index}-e2e`,
+}));
+const USERS = [OWNER, GRANTEE, ...GUEST_USERS];
 
 type Role = "editor" | "viewer";
 
@@ -104,21 +124,29 @@ function base64url(text: string | Buffer): string {
 }
 
 /** An access ticket as the protocol defines it: `ta1.<payload>.<HMAC>`, keyed from the token. */
-function mintTicket(token: string, { sub, grants }: { sub: string; grants: object[] }): string {
+interface TicketClaims {
+	sub: string;
+	grants: object[];
+	author?: { name: string; email: string };
+}
+
+function mintTicket(token: string, { sub, grants, author }: TicketClaims): string {
 	const key = createHmac("sha256", token)
 		.update("tolaria access ticket v1")
 		.digest();
 	const iat = Date.now();
-	const payload = { v: 1, sub, grants, iat, exp: iat + TICKET_LIFETIME_MS };
+	const payload = { v: 1, sub, grants, iat, exp: iat + TICKET_LIFETIME_MS, ...(author ? { author } : {}) };
 	const signed = `ta1.${base64url(JSON.stringify(payload))}`;
 	return `${signed}.${base64url(createHmac("sha256", key).update(signed).digest())}`;
 }
 
-function cookieUser(headers: IncomingHttpHeaders): FrontUser | null {
+function cookieValue(headers: IncomingHttpHeaders, name: string): string | undefined {
 	const cookies = (headers.cookie ?? "").split(";").map((part) => part.trim());
-	const value = cookies
-		.find((cookie) => cookie.startsWith(`${USER_COOKIE}=`))
-		?.slice(USER_COOKIE.length + 1);
+	return cookies.find((cookie) => cookie.startsWith(`${name}=`))?.slice(name.length + 1);
+}
+
+function cookieUser(headers: IncomingHttpHeaders): FrontUser | null {
+	const value = cookieValue(headers, USER_COOKIE);
 	return USERS.find((user) => user.userId === value) ?? null;
 }
 
@@ -160,6 +188,39 @@ function findInvitee(body: Record<string, unknown>): FrontUser | null {
 	);
 }
 
+const PATH_SEGMENT = /^[^/\\?#\p{Cc}]+$/u;
+
+/** A vault-relative `.md` path: no empty, `.` or `..` segment, no query, fragment or control character. */
+function isNotePath(path: unknown): path is string {
+	if (typeof path !== "string" || !path.endsWith(".md")) return false;
+	return path.split("/").every((part) => PATH_SEGMENT.test(part) && part !== "." && part !== "..");
+}
+
+/** A share request as the API takes it: `*` or one note, `editor` or `viewer`. */
+interface ShareInput {
+	scope: string;
+	role: Role;
+	addSeat: boolean;
+}
+
+function isRole(value: unknown): value is Role {
+	return value === "editor" || value === "viewer";
+}
+
+/** The share request of a body, or null when its role or path is not one the API takes. */
+function shareInputOf(body: Record<string, unknown>): ShareInput | null {
+	const { path, role } = body;
+	if (!isRole(role)) return null;
+	if (path !== undefined && !isNotePath(path)) return null;
+	return { scope: path ?? "*", role, addSeat: body.addSeat === true };
+}
+
+/** A note path and link role, or null when the body has neither. */
+function linkRequestOf(body: Record<string, unknown>): { path: string; role: LinkRole } | null {
+	const { path, role } = body;
+	return isNotePath(path) && isLinkRole(role) ? { path, role } : null;
+}
+
 /** The vault's owner, or the person the share is for. */
 function mayRemove(user: FrontUser, share: ShareRecord): boolean {
 	return user === OWNER || share.granteeUserId === user.userId;
@@ -176,6 +237,8 @@ export interface ShareFrontOptions {
 export class ShareFront {
 	private server: Server | null = null;
 	private readonly shares = new Map<string, ShareRecord>();
+	private readonly seats = new SeatPlan();
+	private readonly links = new LinkBook();
 	/** Collab ticket requests per user, so a test can tell a reconnect loop from a stop. */
 	readonly ticketRequests = new Map<string, number>();
 	origin = "";
@@ -208,7 +271,19 @@ export class ShareFront {
 	/** Revokes every share, as the owner would one by one. */
 	async reset(): Promise<void> {
 		for (const share of [...this.shares.values()]) await this.revoke(share);
+		for (const link of this.links.all()) await this.revokeLink(link);
+		this.seats.paidSeats = 1;
 		this.ticketRequests.clear();
+	}
+
+	/** Shares notes with guests directly, as if the owner had invited them one by one. */
+	seedGuests(users: readonly FrontUser[], scope: string): void {
+		for (const user of users) this.upsert(user, { scope, role: "viewer", addSeat: false });
+	}
+
+	/** Paid seats the owner has now. */
+	paidSeats(): number {
+		return this.seats.paidSeats;
 	}
 
 	grantsOf(userId: string): Grant[] {
@@ -220,6 +295,7 @@ export class ShareFront {
 	private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
 		const path = req.url ?? "/";
 		if (isUnder(path, "/api/shares")) return this.sharesApi(req, res, path);
+		if (path.startsWith("/s/")) return this.openLink(res, path.slice(3));
 		const forward = this.forwardFor(req, path);
 		if ("status" in forward) return sendError(res, forward);
 		return this.proxy(req, res, forward);
@@ -228,7 +304,7 @@ export class ShareFront {
 	private forwardFor(req: IncomingMessage, path: string): Forward | Refusal {
 		const user = cookieUser(req.headers);
 		const shared = SHARED_PATH.exec(path);
-		if (shared) return this.sharedForward(user, { vaultId: shared[1] ?? "", path: shared[2] ?? "" });
+		if (shared) return this.sharedVaultForward(req, user, { vaultId: shared[1] ?? "", path: shared[2] ?? "" });
 		if (isUnder(path, "/v1")) return this.ownVaultForward(user, path);
 		return { upstream: upstreamOf(this.options.previewUrl), path, authorization: null, prefix: "" };
 	}
@@ -239,6 +315,11 @@ export class ShareFront {
 		return this.serverForward({ path, prefix: "" }, `Bearer ${this.options.token}`);
 	}
 
+	/** `/vaults/<id>/v1`: a signed-in user's shares, else the visitor of a public link. */
+	private sharedVaultForward(req: IncomingMessage, user: FrontUser | null, target: { vaultId: string; path: string }): Forward | Refusal {
+		return user ? this.sharedForward(user, target) : this.linkForward(req, target);
+	}
+
 	private sharedForward(user: FrontUser | null, target: { vaultId: string; path: string }): Forward | Refusal {
 		if (!user) return UNAUTHORIZED;
 		if (target.vaultId !== VAULT_ID) return NOT_FOUND;
@@ -247,6 +328,27 @@ export class ShareFront {
 		const grants = this.grantsOf(user.userId);
 		if (grants.length === 0) return NOT_FOUND;
 		return this.serverForward(route, `Bearer ${mintTicket(this.options.token, { sub: user.userId, grants })}`);
+	}
+
+	/** A visitor with a link cookie and no account: `link:<id>` on that one note, named "Link visitor". */
+	private linkForward(req: IncomingMessage, target: { vaultId: string; path: string }): Forward | Refusal {
+		const link = this.links.byToken(cookieValue(req.headers, LINK_COOKIE) ?? "");
+		if (!link) return UNAUTHORIZED;
+		if (target.vaultId !== VAULT_ID) return NOT_FOUND;
+		const route = { path: target.path, prefix: `/vaults/${target.vaultId}` };
+		const ticket = mintTicket(this.options.token, { sub: linkSubject(link), grants: linkGrants(link), author: LINK_AUTHOR });
+		return this.serverForward(route, `Bearer ${ticket}`);
+	}
+
+	/** `/s/<token>`: remembers the link in a cookie and opens its note; an unknown or revoked link is gone. */
+	private async openLink(res: ServerResponse, token: string): Promise<void> {
+		const link = this.links.byToken(token);
+		if (!link) return sendError(res, NOT_FOUND);
+		res.writeHead(302, {
+			"set-cookie": `${LINK_COOKIE}=${link.token}; Path=/; HttpOnly; SameSite=Lax`,
+			location: `/vaults/${VAULT_ID}/?${new URLSearchParams({ note: link.scope })}`,
+		});
+		res.end();
 	}
 
 	private serverForward(route: { path: string; prefix: string }, authorization: string): Forward {
@@ -321,10 +423,26 @@ export class ShareFront {
 		const user = cookieUser(req.headers);
 		if (!user) return sendError(res, UNAUTHORIZED);
 		const route = `${req.method ?? "GET"} ${path.split("?")[0] ?? path}`;
-		if (route === "POST /api/shares") return this.create(req, res, user);
-		if (route === "GET /api/shares") return this.list(res, user);
-		if (route === "GET /api/shares/incoming") return this.incoming(res, user);
-		if (route.startsWith("DELETE /api/shares/")) return this.remove(res, user, route.slice("DELETE /api/shares/".length));
+		const exact = this.exactRoutes(req, res, user).get(route);
+		if (exact) return exact();
+		return this.deleteRoute(res, user, route);
+	}
+
+	private exactRoutes(req: IncomingMessage, res: ServerResponse, user: FrontUser): Map<string, () => Promise<void> | void> {
+		return new Map<string, () => Promise<void> | void>([
+			["PUT /api/shares/links", () => this.setLink(req, res, user)],
+			["POST /api/shares", () => this.create(req, res, user)],
+			["GET /api/shares", () => this.list(res, user)],
+			["GET /api/shares/incoming", () => this.incoming(res, user)],
+		]);
+	}
+
+	/** `DELETE /api/shares/links/<id>` revokes a link, `DELETE /api/shares/<id>` a share. */
+	private async deleteRoute(res: ServerResponse, user: FrontUser, route: string): Promise<void> {
+		const link = /^DELETE \/api\/shares\/links\/(.+)$/u.exec(route);
+		if (link) return this.removeLink(res, user, link[1] ?? "");
+		const share = /^DELETE \/api\/shares\/(.+)$/u.exec(route);
+		if (share) return this.remove(res, user, share[1] ?? "");
 		sendError(res, NOT_FOUND);
 	}
 
@@ -341,8 +459,14 @@ export class ShareFront {
 	}
 
 	private list(res: ServerResponse, user: FrontUser): void {
+		const records = [...this.shares.values()];
 		const body = user === OWNER
-			? { vaultId: VAULT_ID, shares: [...this.shares.values()].map((share) => this.view(share)) }
+			? {
+					vaultId: VAULT_ID,
+					shares: records.map((share) => this.view(share)),
+					seats: this.seats.summary(records),
+					links: this.links.all().map((link) => this.links.view(link, this.origin)),
+				}
 			: { shares: [] };
 		sendJson(res, 200, body);
 	}
@@ -356,19 +480,35 @@ export class ShareFront {
 
 	private async create(req: IncomingMessage, res: ServerResponse, user: FrontUser): Promise<void> {
 		if (user !== OWNER) return sendError(res, NOT_FOUND);
-		const body = await readJson(req);
-		const grantee = findInvitee(body);
-		if (!grantee) return sendError(res, { status: 404, code: "user_not_found" });
-		if (grantee === OWNER) return sendError(res, { status: 400, code: "invalid_request" });
-		const { share, previous } = this.upsert(grantee, body);
+		const admitted = this.admission(await readJson(req));
+		if ("status" in admitted) return sendError(res, admitted);
+		const { grantee, input } = admitted;
+		const { share, previous } = this.upsert(grantee, input);
 		if (previous?.role === "editor" && share.role === "viewer") await this.pushRevocation(grantee.userId);
 		sendJson(res, previous ? 200 : 201, { share: this.view(share) });
 	}
 
+	/** Who and what to share, or why not: no account, themselves, a malformed request, a seat or the guest cap. */
+	private admission(body: Record<string, unknown>): { grantee: FrontUser; input: ShareInput } | Refusal {
+		const grantee = findInvitee(body);
+		const input = shareInputOf(body);
+		if (!grantee) return { status: 404, code: "user_not_found" };
+		if (grantee === OWNER || !input) return { status: 400, code: "invalid_request" };
+		return this.seatRefusal(grantee, input) ?? { grantee, input };
+	}
+
+	private seatRefusal(grantee: FrontUser, input: ShareInput): Refusal | null {
+		const code = this.seats.admit({
+			shares: [...this.shares.values()],
+			granteeUserId: grantee.userId,
+			scope: input.scope,
+			addSeat: input.addSeat,
+		});
+		return code ? { status: code === "seat_required" ? 402 : 409, code } : null;
+	}
+
 	/** Shares a scope with the invitee; the same scope again changes the role. */
-	private upsert(grantee: FrontUser, body: Record<string, unknown>): { share: ShareRecord; previous?: ShareRecord } {
-		const scope = typeof body.path === "string" ? body.path : "*";
-		const role: Role = body.role === "viewer" ? "viewer" : "editor";
+	private upsert(grantee: FrontUser, { scope, role }: ShareInput): { share: ShareRecord; previous?: ShareRecord } {
 		const previous = [...this.shares.values()].find(
 			(share) => share.granteeUserId === grantee.userId && share.scope === scope,
 		);
@@ -377,15 +517,41 @@ export class ShareFront {
 		return { share, previous };
 	}
 
+	/** Turns a note's link on or changes it; a downgrade closes what the new role no longer covers. */
+	private async setLink(req: IncomingMessage, res: ServerResponse, user: FrontUser): Promise<void> {
+		if (user !== OWNER) return sendError(res, NOT_FOUND);
+		const wanted = linkRequestOf(await readJson(req));
+		if (!wanted) return sendError(res, { status: 400, code: "invalid_request" });
+		const link = this.links.set(wanted.path, wanted.role);
+		await this.pushRevocationOf(linkSubject(link), linkGrants(link));
+		sendJson(res, 200, { link: this.links.view(link, this.origin) });
+	}
+
+	private async removeLink(res: ServerResponse, user: FrontUser, id: string): Promise<void> {
+		const link = this.links.byId(id);
+		if (user !== OWNER || !link) return sendError(res, NOT_FOUND);
+		await this.revokeLink(link);
+		sendJson(res, 200, { revoked: true });
+	}
+
+	private async revokeLink(link: LinkRecord): Promise<void> {
+		this.links.remove(link.id);
+		await this.pushRevocationOf(linkSubject(link), []);
+	}
+
 	private async revoke(share: ShareRecord): Promise<void> {
 		this.shares.delete(share.id);
 		await this.pushRevocation(share.granteeUserId);
 	}
 
 	/** As the Worker does: the server closes what the user's remaining grants no longer cover. */
-	private async pushRevocation(subject: string): Promise<void> {
+	private pushRevocation(subject: string): Promise<void> {
+		return this.pushRevocationOf(subject, this.grantsOf(subject));
+	}
+
+	private async pushRevocationOf(subject: string, grants: object[]): Promise<void> {
 		const { host, port } = upstreamOf(this.options.remoteUrl);
-		const body = JSON.stringify({ subject, grants: this.grantsOf(subject), before: Date.now() });
+		const body = JSON.stringify({ subject, grants, before: Date.now() });
 		await new Promise<void>((resolve, reject) => {
 			const call = httpRequest(
 				{ host, port, method: "POST", path: "/v1/access/revocations", headers: { authorization: `Bearer ${this.options.token}`, "content-type": "application/json" } },

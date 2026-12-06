@@ -21,7 +21,19 @@ describe('presence', () => {
   it('falls back to a placeholder name and a derived colour', () => {
     const [user] = presentUsers(new Map([[1, { user: { name: '  ', color: 7 } }]]), 9)
 
-    expect(user).toEqual({ clientId: 1, name: '?', color: userColor('?'), self: false })
+    expect(user).toEqual({ clientId: 1, name: '?', color: userColor('?'), self: false, linkVisitor: false })
+  })
+
+  it('tells a public-link visitor apart, and nothing else as one (TOL-431)', () => {
+    const states = new Map<number, unknown>([
+      [1, { user: { name: 'Chrome · Mac', visitor: 'link' } }],
+      [2, { user: { name: 'Ada', visitor: 'owner' } }],
+    ])
+
+    expect(presentUsers(states, 9).map(({ name, linkVisitor }) => [name, linkVisitor])).toEqual([
+      ['Ada', false],
+      ['Chrome · Mac', true],
+    ])
   })
 
   it.each([

@@ -5,7 +5,9 @@ import {
   canWritePath,
   checkVaultAccess,
   getVaultAccess,
+  isLinkVisitor,
   isViewOnly,
+  wasLinkVisitor,
   reportAccessDenied,
   resetVaultAccessForTests,
   roleOn,
@@ -137,6 +139,9 @@ describe("the page's access", () => {
     ['a body that is not JSON', 'not json'],
     ['grants that are not a list', { access: { subject: 'u_1', grants: 'all' } }],
     ['an unknown role', { access: { subject: 'u_1', grants: [{ scope: '*', role: 'admin' }] } }],
+    ['a link visitor on the vault', { access: { subject: 'link:l_1', grants: [{ scope: '*', role: 'editor' }] } }],
+    ['a link visitor on two notes', { access: { subject: 'link:l_1', grants: [{ scope: NOTE, role: 'editor' }, { scope: 'b.md', role: 'viewer' }] } }],
+    ['a link visitor on a file that is not a note', { access: { subject: 'link:l_1', grants: [{ scope: '../x.md', role: 'viewer' }] } }],
     ['no subject without owner rights', { access: { subject: null, grants: [{ scope: '*', role: 'editor' }] } }],
   ])('stays read only when the answer has %s', async (_case, body) => {
     openPage('/vaults/v_1/')
@@ -178,6 +183,20 @@ describe("the page's access", () => {
     expect(sharedRoleOf(getVaultAccess())).toBe('viewer')
   })
 
+  it('writes nothing on the old grants while a refused document is checked again (TOL-431)', async () => {
+    openPage('/vaults/v_1/')
+    let answer: (response: Response) => void = () => {}
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { answer = resolve })))
+    resetVaultAccessForTests(editorOfNote)
+
+    reportAccessDenied()
+
+    expect(getVaultAccess()).toEqual({ kind: 'checking' })
+    expect(canWritePath(getVaultAccess(), NOTE)).toBe(false)
+    answer(Response.json({ access: { subject: 'u_1', grants: [{ scope: NOTE, role: 'viewer' }] } }))
+    await vi.waitFor(() => expect(sharedRoleOf(getVaultAccess())).toBe('viewer'))
+  })
+
   it('asks once while a check is running', async () => {
     openPage('/vaults/v_1/')
     const fetch = vi.fn(async () => Response.json({ access: { subject: 'u_1', grants: [{ scope: '*', role: 'viewer' }] } }))
@@ -186,5 +205,31 @@ describe("the page's access", () => {
     await Promise.all([checkVaultAccess(), checkVaultAccess()])
 
     expect(fetch).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a public-link visitor (TOL-431)', () => {
+  it('is a shared access whose subject is a link', () => {
+    const visitor: VaultAccessState = { kind: 'shared', access: { subject: 'link:l_1', grants: [{ scope: NOTE, role: 'editor' }] } }
+
+    expect(isLinkVisitor(visitor)).toBe(true)
+    expect(canWritePath(visitor, NOTE)).toBe(true)
+    expect(canChangeVault(visitor)).toBe(false)
+    expect(isLinkVisitor(editorOfNote)).toBe(false)
+    expect(isLinkVisitor({ kind: 'owner' })).toBe(false)
+    expect(isLinkVisitor({ kind: 'checking' })).toBe(false)
+  })
+
+  it('stays known as a link visitor once the link is revoked', async () => {
+    openPage('/vaults/v_1/')
+    resetVaultAccessForTests({ kind: 'shared', access: { subject: 'link:l_1', grants: [{ scope: NOTE, role: 'viewer' }] } })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })))
+
+    reportAccessDenied()
+
+    await vi.waitFor(() => expect(getVaultAccess()).toEqual({ kind: 'revoked' }))
+    expect(wasLinkVisitor()).toBe(true)
+    resetVaultAccessForTests(editorOfNote)
+    expect(wasLinkVisitor()).toBe(false)
   })
 })

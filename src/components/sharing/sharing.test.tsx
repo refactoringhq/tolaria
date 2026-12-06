@@ -17,7 +17,7 @@ const ELSEWHERE: OutgoingShare = { id: 's_3', scope: 'other.md', role: 'viewer',
 const INCOMING: IncomingShare = { id: 's_9', vaultId: 'v_9', scope: 'ideas/tea.md', role: 'viewer', owner: { userId: 'u_lu', email: null, github: 'luca' } }
 
 function available(state: Partial<SharingState> = {}): SharingState {
-  return { status: 'available', vaultId: 'v_1', outgoing: [], incoming: [], ...state }
+  return { status: 'available', vaultId: 'v_1', outgoing: [], incoming: [], seats: null, links: [], ...state }
 }
 
 /** The share API as the hosted front end answers it. */
@@ -87,11 +87,14 @@ describe('the Share button of a note', () => {
 
     const people = screen.getAllByTestId('share-person').map((row) => row.textContent)
     expect(people).toEqual([expect.stringContaining('@ana'), expect.stringContaining('bo@example.com')])
-    expect(people[1]).toContain('Whole vault')
+    expect(people[1]).toContain('Entire vault')
   })
 
   it('invites by email to the note as an editor', async () => {
-    const fetch = shareApi({ 'POST /api/shares': () => Response.json({ share: ANA }, { status: 201 }) })
+    const fetch = shareApi({
+      'POST /api/shares': () => Response.json({ share: ANA }, { status: 201 }),
+      'GET /api/shares': () => Response.json({ vaultId: 'v_1', shares: fetch.mock.calls.some(([, init]) => init?.method === 'POST') ? [ANA] : [] }),
+    })
     resetSharingForTests(available())
     renderShareButton()
     await openShareDialog()
@@ -111,14 +114,15 @@ describe('the Share button of a note', () => {
     renderShareButton()
     await openShareDialog()
 
-    chooseOption(screen.getByTestId('share-scope'), 'Whole vault')
+    chooseOption(screen.getByTestId('share-scope'), 'Entire vault')
     chooseOption(screen.getByTestId('share-role'), 'Can view')
     fireEvent.change(screen.getByTestId('share-invitee'), { target: { value: '@bo' } })
     fireEvent.click(screen.getByTestId('share-invite'))
+    fireEvent.click(await screen.findByTestId('share-seat-confirm'))
 
     await screen.findByTestId('share-success')
     const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST')
-    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ github: 'bo', role: 'viewer', vaultId: 'v_1' })
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ github: 'bo', role: 'viewer', vaultId: 'v_1', addSeat: true })
   })
 
   it('says when there is no beta account, and when the text is neither an email nor a login', async () => {
@@ -179,7 +183,7 @@ function renderStatus() {
 describe('the status bar sharing entry', () => {
   it('is absent where there is no sharing', () => {
     shareApi()
-    resetSharingForTests({ status: 'unavailable', vaultId: null, outgoing: [], incoming: [] })
+    resetSharingForTests({ status: 'unavailable', vaultId: null, outgoing: [], incoming: [], seats: null, links: [] })
     renderStatus()
     expect(screen.queryByTestId('status-shared-with-me')).toBeNull()
   })

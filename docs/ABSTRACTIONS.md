@@ -1584,6 +1584,18 @@ Sharing on the web (ADR 0298, TOL-237) adds:
 - **Remote config:** `src/lib/vaultBackend/remoteConfig.ts` (`remoteVaultConfig`) and `createConfiguredRemoteBackend`.
 - **Hooks:** `useVaultAccess`, `useSharedReadOnly` and `useSharing`.
 - **Components** (`src/components/sharing`): `ShareNoteButton`, `ShareDialog`, `ShareInviteForm`, `SharePeopleList`, `RoleSelect`, `SharingStatusButton`, `SharedWithMeDialog`, `AccessRevokedDialog`, `SharedReadOnlyBanner`.
+
+Members, guests and public links (ADR 0327, TOL-431) add:
+
+- **`src/lib/sharing`:**
+  - `guestSeats`: `accessKindOf` (member or guest), `guestPlaces` (used of the 5-per-seat cap), `isKnownPerson` and `inviteStep` (`send`, `confirm_seat` or `guest_limit`).
+  - `shareRecords`: `ShareLink`, `LINK_ROLES` (`viewer`, `commenter`, `editor`), `SeatSummary`, `isNotePath`, `isShareLink` and `seatSummaryOf`.
+  - `shareLinksApi`: `setShareLink` and `revokeShareLink` on `/api/shares/links`.
+  - `shareListGuards`: runtime checks of the share API's records and requests.
+  - `vaultAccess.isLinkVisitor`; `sharesApi.createShare` takes `addSeat`; `sharingStore` keeps `seats` and `links`.
+- **Components:** `ShareAccessNote` and `SeatConfirmation` (`ShareSeatNotice.tsx`), `ShareLinkSection` with `useShareLink`; `SharePeopleList` labels Member or Guest.
+- **Presence:** `VaultCollabUser.visitor` and `PresentUser.linkVisitor`; `NotePresence` and `renderCollabCursor` name a link visitor "Link visitor".
+- **Protocol 1.12:** `ACCESS_LINK_SUBJECT_PREFIX` (`link:`); `readAccessTicket` refuses a link ticket that is not exactly one `.md` note grant.
 - **`packages/collab-client`:**
   - `CollabProvider`'s `onDenied`, for a `4403` close or a 401/403/404 ticket, after which it stays closed.
   - `RemoteOptions.onAccessDenied`.
