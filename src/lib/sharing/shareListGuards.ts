@@ -44,12 +44,9 @@ export function isIncomingShare(value: unknown): value is IncomingShare {
   return value.owner === null || isPerson(value.owner)
 }
 
-const INVITEE_KEYS = ['email', 'github', 'userId'] as const
-
 /** Exactly one of `email`, `github` or `userId`, as non-empty text. */
 export function isInvitee(value: unknown): boolean {
-  if (!isRecord(value)) return false
-  const keys = Object.keys(value)
-  const [key] = keys
-  return keys.length === 1 && INVITEE_KEYS.includes(key as (typeof INVITEE_KEYS)[number]) && typeof value[key] === 'string' && value[key] !== ''
+  if (!isRecord(value) || Object.keys(value).length !== 1) return false
+  const text = value.email ?? value.github ?? value.userId
+  return typeof text === 'string' && text !== ''
 }
