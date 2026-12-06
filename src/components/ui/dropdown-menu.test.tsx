@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { shouldUseCustomWindowChrome } from "@/utils/platform";
 import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
@@ -8,6 +9,10 @@ import {
 	DropdownMenuRadioItem,
 	DropdownMenuTrigger,
 } from "./dropdown-menu";
+
+vi.mock("@/utils/platform", () => ({
+	shouldUseCustomWindowChrome: vi.fn(),
+}));
 
 function renderMenu() {
 	render(
@@ -61,5 +66,23 @@ describe("dropdown menu selectable items", () => {
 		expect(indicatorOf(weekends)?.querySelector("svg")).not.toBeNull();
 		expect(indicatorOf(icons)?.querySelector("svg")).toBeNull();
 		expect(glyphPathOf(list)).toBe(glyphPathOf(weekends));
+	});
+});
+
+describe("dropdown menu scroll locking", () => {
+	afterEach(() => vi.resetAllMocks());
+
+	it.each([
+		["Windows", true],
+		["Linux", true],
+		["macOS", false],
+	] as const)("sets modal locking for %s", (_platform, customChrome) => {
+		vi.mocked(shouldUseCustomWindowChrome).mockReturnValue(customChrome);
+		renderMenu();
+		if (customChrome) {
+			expect(document.body.style.pointerEvents).not.toBe("none");
+		} else {
+			expect(document.body.style.pointerEvents).toBe("none");
+		}
 	});
 });
