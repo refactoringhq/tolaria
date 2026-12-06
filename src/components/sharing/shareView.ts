@@ -11,6 +11,8 @@ const SHARE_ERROR_KEYS = new Map<ShareErrorCode, TranslationKey>([
   ['invalid_request', 'sharing.error.invalidRequest'],
   ['share_limit', 'sharing.error.shareLimit'],
   ['rate_limited', 'sharing.error.rateLimited'],
+  ['seat_required', 'sharing.error.seatRequired'],
+  ['guest_limit', 'sharing.error.guestLimit'],
   ['unavailable', 'sharing.error.unavailable'],
 ])
 

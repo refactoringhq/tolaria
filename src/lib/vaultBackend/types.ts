@@ -143,6 +143,8 @@ export interface VaultCollabBindings {
 export interface VaultCollabUser {
   name: string
   color: string
+  /** Set for an anonymous visitor of a public link (TOL-431), so the others name them so. */
+  visitor?: 'link'
 }
 
 export interface VaultCollabOpenOptions {
