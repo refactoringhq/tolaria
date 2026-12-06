@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { shouldUseCustomWindowChrome } from "@/utils/platform";
 import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
@@ -8,6 +9,10 @@ import {
 	DropdownMenuRadioItem,
 	DropdownMenuTrigger,
 } from "./dropdown-menu";
+
+vi.mock("@/utils/platform", () => ({
+	shouldUseCustomWindowChrome: vi.fn(),
+}));
 
 function renderMenu() {
 	render(
@@ -65,27 +70,19 @@ describe("dropdown menu selectable items", () => {
 });
 
 describe("dropdown menu scroll locking", () => {
-	afterEach(() => vi.unstubAllGlobals());
+	afterEach(() => vi.resetAllMocks());
 
-	function usePlatform(userAgent: string) {
-		vi.stubGlobal(
-			"navigator",
-			Object.create(navigator, {
-				userAgent: { configurable: true, value: userAgent },
-			}),
-		);
-	}
-
-	it("does not lock the workspace on Windows", () => {
-		usePlatform("Windows NT 10.0; Win64; x64");
+	it.each([
+		["Windows", true],
+		["Linux", true],
+		["macOS", false],
+	] as const)("sets modal locking for %s", (_platform, customChrome) => {
+		vi.mocked(shouldUseCustomWindowChrome).mockReturnValue(customChrome);
 		renderMenu();
-		expect(document.body.style.pointerEvents).not.toBe("none");
-	});
-
-	it("retains modal scroll locking on macOS", () => {
-		usePlatform("Macintosh; Intel Mac OS X 10_15_7");
-		renderMenu();
-
-		expect(document.body.style.pointerEvents).toBe("none");
+		if (customChrome) {
+			expect(document.body.style.pointerEvents).not.toBe("none");
+		} else {
+			expect(document.body.style.pointerEvents).toBe("none");
+		}
 	});
 });
