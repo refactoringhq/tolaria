@@ -103,6 +103,11 @@ function fitsSubject(sub: string, grants: AccessGrant[]): boolean {
   return grants.length === 1 && grant.scope !== ACCESS_VAULT_SCOPE && NOTE_FILE.test(grant.scope)
 }
 
+/** The payload's grants are well-formed and fit its (already valid) subject. */
+function validGrantsOf(payload: Record<string, unknown>): boolean {
+  return validGrants(payload.grants) && fitsSubject(payload.sub as string, payload.grants)
+}
+
 /** The optional author (since 1.10): null when absent, undefined when malformed, which spoils the ticket. */
 function authorOf(value: unknown): CoAuthor | null | undefined {
   if (value === undefined) return null
@@ -115,11 +120,10 @@ export function readAccessTicket(ticket: string, key: Buffer, now: number): Acce
   const payload = signed === null ? null : decoded(signed)
   if (!isRecord(payload) || payload.v !== ACCESS_TICKET_VERSION) return null
   const { sub, grants, iat, exp } = payload
-  if (!validSubject(sub) || !validGrants(grants) || !validTimes(iat, exp, now)) return null
-  if (!fitsSubject(sub, grants)) return null
+  if (!validSubject(sub) || !validGrantsOf(payload) || !validTimes(iat, exp, now)) return null
   const author = authorOf(payload.author)
   if (author === undefined) return null
-  return new Access(sub, grants, iat as number, author)
+  return new Access(sub, grants as AccessGrant[], iat as number, author)
 }
 
 /** Grants from a request body, validated like a ticket's. */
