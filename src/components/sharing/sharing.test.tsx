@@ -17,7 +17,7 @@ const ELSEWHERE: OutgoingShare = { id: 's_3', scope: 'other.md', role: 'viewer',
 const INCOMING: IncomingShare = { id: 's_9', vaultId: 'v_9', scope: 'ideas/tea.md', role: 'viewer', owner: { userId: 'u_lu', email: null, github: 'luca' } }
 
 function available(state: Partial<SharingState> = {}): SharingState {
-  return { status: 'available', vaultId: 'v_1', outgoing: [], incoming: [], ...state }
+  return { status: 'available', vaultId: 'v_1', outgoing: [], incoming: [], seats: null, links: [], ...state }
 }
 
 /** The share API as the hosted front end answers it. */
@@ -179,7 +179,7 @@ function renderStatus() {
 describe('the status bar sharing entry', () => {
   it('is absent where there is no sharing', () => {
     shareApi()
-    resetSharingForTests({ status: 'unavailable', vaultId: null, outgoing: [], incoming: [] })
+    resetSharingForTests({ status: 'unavailable', vaultId: null, outgoing: [], incoming: [], seats: null, links: [] })
     renderStatus()
     expect(screen.queryByTestId('status-shared-with-me')).toBeNull()
   })
