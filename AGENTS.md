@@ -51,7 +51,8 @@ Risky areas also need a review of the diff by a fresh-context agent (a new sessi
 
 ### Product and UI card skills
 
-For product/UI cards, follow the shared skills in `.agents/skills/`: research comparables before building when the design is undecided, attach visual evidence before handoff, and review the work against the card. Claude Code discovers the same skill files through `.claude/skills/` links. Read `REVIEW.md` from main before handoff.
+For product/UI cards, follow the shared skills in `.agents/skills/`: research comparables before building when the design is undecided, attach visual evidence before handoff, and review the work against the card. Claude Code discovers the same skill files through `.claude/skills/` links.
+Read `REVIEW.md` from main before handoff.
 
 ### Done gate (full CI)
 
