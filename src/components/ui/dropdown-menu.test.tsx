@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
@@ -61,5 +61,31 @@ describe("dropdown menu selectable items", () => {
 		expect(indicatorOf(weekends)?.querySelector("svg")).not.toBeNull();
 		expect(indicatorOf(icons)?.querySelector("svg")).toBeNull();
 		expect(glyphPathOf(list)).toBe(glyphPathOf(weekends));
+	});
+});
+
+describe("dropdown menu scroll locking", () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	function usePlatform(userAgent: string) {
+		vi.stubGlobal(
+			"navigator",
+			Object.create(navigator, {
+				userAgent: { configurable: true, value: userAgent },
+			}),
+		);
+	}
+
+	it("does not lock the workspace on Windows", () => {
+		usePlatform("Windows NT 10.0; Win64; x64");
+		renderMenu();
+		expect(document.body.style.pointerEvents).not.toBe("none");
+	});
+
+	it("retains modal scroll locking on macOS", () => {
+		usePlatform("Macintosh; Intel Mac OS X 10_15_7");
+		renderMenu();
+
+		expect(document.body.style.pointerEvents).toBe("none");
 	});
 });

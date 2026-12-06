@@ -1,10 +1,11 @@
 "use client"
 
-import * as React from "react"
-import { CaretRight as ChevronRightIcon, Check as CheckIcon } from '@phosphor-icons/react'
+import { Check as CheckIcon, CaretRight as ChevronRightIcon } from '@phosphor-icons/react'
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
+import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { isWindows } from "@/utils/platform"
 
 const dropdownMenuContentMotionClass =
   "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 origin-(--radix-dropdown-menu-content-transform-origin) rounded-md border p-1"
@@ -72,11 +73,18 @@ function createDropdownMenuCheckedItem<T extends React.ElementType>(
   return CheckedItem
 }
 
-const DropdownMenu = createDropdownMenuSlot(
-  DropdownMenuPrimitive.Root,
-  "dropdown-menu",
-  "DropdownMenu"
-)
+function DropdownMenu({
+  modal = !isWindows(),
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+  return (
+    <DropdownMenuPrimitive.Root
+      data-slot="dropdown-menu"
+      modal={modal}
+      {...props}
+    />
+  );
+}
 
 const DropdownMenuPortal = createDropdownMenuSlot(
   DropdownMenuPrimitive.Portal,
