@@ -42,10 +42,23 @@ function usePresentUsers(awareness: Awareness): PresentUser[] {
 	return JSON.parse(serialized) as PresentUser[];
 }
 
-function displayName(user: PresentUser, locale: AppLocale): string {
-	return user.self
-		? translate(locale, "collab.presence.you", { name: user.name })
+/** A link visitor (TOL-431) is named as one, with the device they announced. */
+function personName(user: PresentUser, locale: AppLocale): string {
+	return user.linkVisitor
+		? translate(locale, "collab.presence.linkVisitor", { name: user.name })
 		: user.name;
+}
+
+/** A link visitor's avatar reads "LV" in English, whatever device they are on. */
+function avatarName(user: PresentUser, locale: AppLocale): string {
+	return user.linkVisitor
+		? translate(locale, "collab.presence.linkVisitorShort")
+		: user.name;
+}
+
+function displayName(user: PresentUser, locale: AppLocale): string {
+	const name = personName(user, locale);
+	return user.self ? translate(locale, "collab.presence.you", { name }) : name;
 }
 
 function Avatar({ user, locale }: { user: PresentUser; locale: AppLocale }) {
@@ -57,7 +70,7 @@ function Avatar({ user, locale }: { user: PresentUser; locale: AppLocale }) {
 			className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-text-on-fill ring-2 ring-background"
 			style={{ backgroundColor: user.color }}
 		>
-			{initials(user.name)}
+			{initials(avatarName(user, locale))}
 		</span>
 	);
 }

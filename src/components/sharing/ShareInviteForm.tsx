@@ -4,7 +4,8 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { translate, type AppLocale } from '../../lib/i18n'
 import { RoleSelect } from './RoleSelect'
-import type { ShareFeedback, ShareInvite, ShareScopeChoice } from './useShareInvite'
+import { SeatConfirmation, ShareAccessNote } from './ShareSeatNotice'
+import type { ShareFeedback, ShareInvite } from './useShareInvite'
 
 interface ShareInviteFormProps {
   form: ShareInvite
@@ -16,7 +17,7 @@ interface ShareInviteFormProps {
 function ScopeSelect({ form, locale }: Pick<ShareInviteFormProps, 'form' | 'locale'>) {
   const id = useId()
   return (
-    <Select value={form.scope} onValueChange={(next) => form.setScope(next as ShareScopeChoice)}>
+    <Select value={form.scope} onValueChange={form.setScope}>
       <SelectTrigger id={id} aria-label={translate(locale, 'sharing.scope.label')} className="h-9 w-full" data-testid="share-scope">
         <SelectValue />
       </SelectTrigger>
@@ -42,16 +43,10 @@ function FeedbackLine({ feedback }: { feedback: ShareFeedback | null }) {
   )
 }
 
-/** Who to invite, with which role, to the note or the whole vault (TOL-237). */
-export function ShareInviteForm({ form, canShareNote, locale }: ShareInviteFormProps) {
+function InviteRow({ form, locale }: Pick<ShareInviteFormProps, 'form' | 'locale'>) {
   const inputId = useId()
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    void form.invite()
-  }
   return (
-    <form className="flex flex-col gap-2" onSubmit={submit} data-testid="share-invite-form">
-      {canShareNote && <ScopeSelect form={form} locale={locale} />}
+    <>
       <label htmlFor={inputId} className="text-xs font-medium text-foreground">
         {translate(locale, 'sharing.invitee.label')}
       </label>
@@ -78,6 +73,21 @@ export function ShareInviteForm({ form, canShareNote, locale }: ShareInviteFormP
           {translate(locale, 'sharing.invite.submit')}
         </Button>
       </div>
+    </>
+  )
+}
+
+/** Who to invite, with which role, to the note as a guest or the entire vault as a member (TOL-237, TOL-431). */
+export function ShareInviteForm({ form, canShareNote, locale }: ShareInviteFormProps) {
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    void form.invite()
+  }
+  return (
+    <form className="flex flex-col gap-2" onSubmit={submit} data-testid="share-invite-form">
+      {canShareNote && <ScopeSelect form={form} locale={locale} />}
+      <ShareAccessNote form={form} locale={locale} />
+      {form.confirmingSeat ? <SeatConfirmation form={form} locale={locale} /> : <InviteRow form={form} locale={locale} />}
       <FeedbackLine feedback={form.feedback} />
     </form>
   )

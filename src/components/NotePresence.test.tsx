@@ -37,9 +37,9 @@ function open(document: VaultCollabDoc<RemoteBindings> | "opening") {
 }
 
 /** Another window joins the note: its state arrives as it would from the server. */
-function join(observer: Awareness, name: string): Awareness {
+function join(observer: Awareness, name: string, visitor?: "link"): Awareness {
 	const peer = new Awareness(new Y.Doc());
-	peer.setLocalState({ user: { name, color: "#2f9e44" } });
+	peer.setLocalState({ user: { name, color: "#2f9e44", visitor } });
 	act(() => {
 		applyAwarenessUpdate(
 			observer,
@@ -118,5 +118,16 @@ describe("NotePresence", () => {
 			"CMChrome · Mac (you)",
 			"SISafari · iPhone",
 		]);
+	});
+
+	it("names a public-link visitor as one (TOL-431)", () => {
+		const document = liveDocument();
+		open(document);
+		render(<NotePresence locale="en" />);
+		join(document.awareness, "Firefox · Linux", "link");
+
+		const avatar = screen.getByTestId("note-presence-avatar");
+		expect(avatar).toHaveAccessibleName("Link visitor · Firefox · Linux");
+		expect(avatar).toHaveTextContent("LV");
 	});
 });

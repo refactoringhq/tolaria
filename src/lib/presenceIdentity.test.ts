@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PRESENCE_COLORS } from "../../packages/collab-client/src/presence";
 import { deviceName, localPresenceUser } from "./presenceIdentity";
+import { resetVaultAccessForTests } from "./sharing/vaultAccess";
 
 const IPHONE_SAFARI =
 	"Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
@@ -17,6 +18,7 @@ const ANDROID_FIREFOX =
 
 afterEach(() => {
 	vi.unstubAllGlobals();
+	resetVaultAccessForTests();
 });
 
 describe("deviceName", () => {
@@ -53,5 +55,14 @@ describe("localPresenceUser", () => {
 		vi.stubGlobal("navigator", undefined);
 
 		expect(localPresenceUser(0).name).toBe("Tolaria");
+	});
+
+	it("says it is a public-link visitor when the page's access is a link (TOL-431)", () => {
+		resetVaultAccessForTests({
+			kind: "shared",
+			access: { subject: "link:l_1", grants: [{ scope: "a.md", role: "editor" }] },
+		});
+
+		expect(localPresenceUser(1).visitor).toBe("link");
 	});
 });

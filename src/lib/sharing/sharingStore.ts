@@ -7,6 +7,7 @@ import {
   type OutgoingShare,
   ShareApiError,
 } from './sharesApi'
+import type { SeatSummary, ShareLink } from './shareRecords'
 
 /**
  * The page's view of the share records (TOL-237): whether this deployment offers sharing,
@@ -19,9 +20,13 @@ export interface SharingState {
   vaultId: string | null
   outgoing: OutgoingShare[]
   incoming: IncomingShare[]
+  /** The owner's paid seats and guests (TOL-431); null when the front end does not say. */
+  seats: SeatSummary | null
+  /** The public links of the own vault's notes (TOL-431). */
+  links: ShareLink[]
 }
 
-const INITIAL: SharingState = { status: 'unknown', vaultId: null, outgoing: [], incoming: [] }
+const INITIAL: SharingState = { status: 'unknown', vaultId: null, outgoing: [], incoming: [], seats: null, links: [] }
 const UNAVAILABLE: SharingState = { ...INITIAL, status: 'unavailable' }
 /** After the first paint and the note list: sharing is never on the startup path. */
 const STARTUP_DELAY_MS = 1_500
@@ -53,7 +58,8 @@ function mayOfferSharing(): boolean {
 async function load(): Promise<void> {
   try {
     const [outgoing, incoming] = await Promise.all([listOutgoingShares(), listIncomingShares()])
-    publish({ status: 'available', vaultId: outgoing.vaultId, outgoing: outgoing.shares, incoming })
+    const { vaultId, shares, seats, links } = outgoing
+    publish({ status: 'available', vaultId, outgoing: shares, incoming, seats, links })
   } catch (error) {
     if (error instanceof ShareApiError && error.code === 'unavailable') publish(UNAVAILABLE)
   }
@@ -84,6 +90,17 @@ export function rememberOutgoingShare(share: OutgoingShare): void {
 /** A share was revoked in this page. */
 export function forgetOutgoingShare(id: string): void {
   publish({ ...state, outgoing: state.outgoing.filter((share) => share.id !== id) })
+}
+
+/** A public link was turned on or changed in this page. */
+export function rememberShareLink(link: ShareLink): void {
+  const others = state.links.filter((existing) => existing.id !== link.id)
+  publish({ ...state, links: [...others, link] })
+}
+
+/** A public link was turned off in this page. */
+export function forgetShareLink(id: string): void {
+  publish({ ...state, links: state.links.filter((link) => link.id !== id) })
 }
 
 /** Tests only. */
