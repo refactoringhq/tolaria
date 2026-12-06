@@ -1,4 +1,5 @@
 import type { IncomingShare, OutgoingShare, SharePerson } from './sharesApi'
+import type { SharedRole } from './vaultAccess'
 import { isNotePath } from './shareRecords'
 
 /** Runtime checks of the share API's lists: a record that is not well-formed is left out, never trusted. */
@@ -6,7 +7,7 @@ import { isNotePath } from './shareRecords'
 const SHARED_ROLES = new Set(['editor', 'viewer'])
 
 /** `editor` or `viewer`: the roles a person can be given. */
-export function isSharedRole(role: unknown): boolean {
+export function isSharedRole(role: unknown): role is SharedRole {
   return SHARED_ROLES.has(role as string)
 }
 const VAULT_ID = /^[A-Za-z0-9_-]{1,64}$/u

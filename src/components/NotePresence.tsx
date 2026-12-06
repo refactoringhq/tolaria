@@ -42,10 +42,16 @@ function usePresentUsers(awareness: Awareness): PresentUser[] {
 	return JSON.parse(serialized) as PresentUser[];
 }
 
-function displayName(user: PresentUser, locale: AppLocale): string {
-	return user.self
-		? translate(locale, "collab.presence.you", { name: user.name })
+/** A link visitor (TOL-431) is named as one, with the device they announced. */
+function personName(user: PresentUser, locale: AppLocale): string {
+	return user.linkVisitor
+		? translate(locale, "collab.presence.linkVisitor", { name: user.name })
 		: user.name;
+}
+
+function displayName(user: PresentUser, locale: AppLocale): string {
+	const name = personName(user, locale);
+	return user.self ? translate(locale, "collab.presence.you", { name }) : name;
 }
 
 function Avatar({ user, locale }: { user: PresentUser; locale: AppLocale }) {

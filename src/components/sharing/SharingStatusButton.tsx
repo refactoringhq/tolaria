@@ -6,7 +6,7 @@ import { useSharing } from '../../hooks/useSharing'
 import { useVaultAccess } from '../../hooks/useVaultAccess'
 import { translate, type AppLocale, type TranslationKey } from '../../lib/i18n'
 import { currentSharedVaultId } from '../../lib/sharing/sharedVaultLocation'
-import { sharedRoleOf, type VaultAccessState } from '../../lib/sharing/vaultAccess'
+import { isLinkVisitor, sharedRoleOf, type VaultAccessState } from '../../lib/sharing/vaultAccess'
 import { AccessRevokedDialog } from './AccessRevokedDialog'
 import { ShareDialog } from './ShareDialog'
 import { SharedWithMeDialog } from './SharedWithMeDialog'
@@ -18,6 +18,7 @@ function sharedVaultLabel(access: VaultAccessState): TranslationKey | null {
   if (!currentSharedVaultId()) return null
   const role = sharedRoleOf(access)
   if (!role) return 'sharing.sharedWithMe.button'
+  if (isLinkVisitor(access)) return role === 'editor' ? 'sharing.status.linkEditor' : 'sharing.status.linkViewer'
   return role === 'editor' ? 'sharing.status.editor' : 'sharing.status.viewer'
 }
 

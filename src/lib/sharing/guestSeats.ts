@@ -49,3 +49,26 @@ export function isKnownPerson(shares: readonly OutgoingShare[], invitee: string)
   const wanted = normalized(invitee)
   return shares.some((share) => [personLabel(share.grantee), share.grantee.email ?? ''].some((name) => normalized(name) === wanted))
 }
+
+export type InviteStep = 'send' | 'confirm_seat' | 'guest_limit'
+
+export interface InviteSituation {
+  scope: 'note' | 'vault'
+  /** What the owner typed. */
+  invitee: string
+  shares: readonly OutgoingShare[]
+  seats: SeatSummary | null
+}
+
+/**
+ * What Invite does: a new member first confirms the paid seat, a new guest above the cap is
+ * blocked until a seat is added or a guest removed, and everything else is sent.
+ */
+export function inviteStep({ scope, invitee, shares, seats }: InviteSituation): InviteStep {
+  if (scope === 'vault') {
+    const members = shares.filter((share) => share.scope === '*')
+    return isKnownPerson(members, invitee) ? 'send' : 'confirm_seat'
+  }
+  if (isKnownPerson(shares, invitee)) return 'send'
+  return guestPlaces(seats, shares).full ? 'guest_limit' : 'send'
+}

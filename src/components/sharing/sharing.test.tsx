@@ -87,11 +87,14 @@ describe('the Share button of a note', () => {
 
     const people = screen.getAllByTestId('share-person').map((row) => row.textContent)
     expect(people).toEqual([expect.stringContaining('@ana'), expect.stringContaining('bo@example.com')])
-    expect(people[1]).toContain('Whole vault')
+    expect(people[1]).toContain('Entire vault')
   })
 
   it('invites by email to the note as an editor', async () => {
-    const fetch = shareApi({ 'POST /api/shares': () => Response.json({ share: ANA }, { status: 201 }) })
+    const fetch = shareApi({
+      'POST /api/shares': () => Response.json({ share: ANA }, { status: 201 }),
+      'GET /api/shares': () => Response.json({ vaultId: 'v_1', shares: fetch.mock.calls.some(([, init]) => init?.method === 'POST') ? [ANA] : [] }),
+    })
     resetSharingForTests(available())
     renderShareButton()
     await openShareDialog()
@@ -111,14 +114,15 @@ describe('the Share button of a note', () => {
     renderShareButton()
     await openShareDialog()
 
-    chooseOption(screen.getByTestId('share-scope'), 'Whole vault')
+    chooseOption(screen.getByTestId('share-scope'), 'Entire vault')
     chooseOption(screen.getByTestId('share-role'), 'Can view')
     fireEvent.change(screen.getByTestId('share-invitee'), { target: { value: '@bo' } })
     fireEvent.click(screen.getByTestId('share-invite'))
+    fireEvent.click(await screen.findByTestId('share-seat-confirm'))
 
     await screen.findByTestId('share-success')
     const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST')
-    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ github: 'bo', role: 'viewer', vaultId: 'v_1' })
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ github: 'bo', role: 'viewer', vaultId: 'v_1', addSeat: true })
   })
 
   it('says when there is no beta account, and when the text is neither an email nor a login', async () => {
