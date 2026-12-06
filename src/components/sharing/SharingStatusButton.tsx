@@ -6,7 +6,7 @@ import { useSharing } from '../../hooks/useSharing'
 import { useVaultAccess } from '../../hooks/useVaultAccess'
 import { translate, type AppLocale, type TranslationKey } from '../../lib/i18n'
 import { currentSharedVaultId } from '../../lib/sharing/sharedVaultLocation'
-import { isLinkVisitor, sharedRoleOf, type VaultAccessState } from '../../lib/sharing/vaultAccess'
+import { isLinkVisitor, sharedRoleOf, type VaultAccessState, wasLinkVisitor } from '../../lib/sharing/vaultAccess'
 import { AccessRevokedDialog } from './AccessRevokedDialog'
 import { ShareDialog } from './ShareDialog'
 import { SharedWithMeDialog } from './SharedWithMeDialog'
@@ -75,6 +75,7 @@ function SharingDialogs({ dialog, setDialog, ownVaultId, revoked, locale }: Shar
       <AccessRevokedDialog
         open={revoked && dialog !== 'sharedWithMe'}
         onShowSharedWithMe={() => setDialog('sharedWithMe')}
+        linkVisitor={wasLinkVisitor()}
         locale={locale}
       />
     </>

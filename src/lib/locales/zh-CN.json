@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "仅查看：您可以阅读此笔记，但无法对其进行更改。",
   "sharing.revoked.title": "访问权限已移除",
   "sharing.revoked.description": "此笔记或知识库不再与您共享。",
+  "sharing.revoked.linkDescription": "所有者已关闭此链接。请向对方索取新链接，以便再次打开该笔记。",
   "sharing.access.guest": "访客 · 免费。已使用 {count} 个访客名额，总计 {cap} 个。",
   "sharing.access.guestFull": "所有 {cap} 个访客名额均已用完。添加一个付费席位或移除一名访客，以便邀请新人。",
   "sharing.access.member": "成员 · 拥有完整知识库访问权限的成员始终占用一个付费席位。",

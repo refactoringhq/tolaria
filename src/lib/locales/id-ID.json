@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "Hanya lihat: Anda dapat membaca catatan ini tetapi tidak dapat mengubahnya.",
   "sharing.revoked.title": "Akses dihapus",
   "sharing.revoked.description": "Catatan atau vault ini tidak lagi dibagikan kepada Anda.",
+  "sharing.revoked.linkDescription": "Pemilik menonaktifkan tautan ini. Minta tautan baru kepadanya untuk membuka catatan itu lagi.",
   "sharing.access.guest": "Tamu · gratis. {count} dari {cap} tempat tamu sudah terpakai.",
   "sharing.access.guestFull": "Semua {cap} tempat tamu sudah terpakai. Tambahkan kursi berbayar atau hapus tamu untuk mengundang orang baru.",
   "sharing.access.member": "Anggota · akses vault penuh selalu memerlukan kursi berbayar.",

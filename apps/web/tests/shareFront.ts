@@ -304,8 +304,7 @@ export class ShareFront {
 	private forwardFor(req: IncomingMessage, path: string): Forward | Refusal {
 		const user = cookieUser(req.headers);
 		const shared = SHARED_PATH.exec(path);
-		if (shared && !user) return this.linkForward(req, { vaultId: shared[1] ?? "", path: shared[2] ?? "" });
-		if (shared) return this.sharedForward(user, { vaultId: shared[1] ?? "", path: shared[2] ?? "" });
+		if (shared) return this.sharedVaultForward(req, user, { vaultId: shared[1] ?? "", path: shared[2] ?? "" });
 		if (isUnder(path, "/v1")) return this.ownVaultForward(user, path);
 		return { upstream: upstreamOf(this.options.previewUrl), path, authorization: null, prefix: "" };
 	}
@@ -314,6 +313,11 @@ export class ShareFront {
 	private ownVaultForward(user: FrontUser | null, path: string): Forward | Refusal {
 		if (user === GRANTEE) return NO_VAULT;
 		return this.serverForward({ path, prefix: "" }, `Bearer ${this.options.token}`);
+	}
+
+	/** `/vaults/<id>/v1`: a signed-in user's shares, else the visitor of a public link. */
+	private sharedVaultForward(req: IncomingMessage, user: FrontUser | null, target: { vaultId: string; path: string }): Forward | Refusal {
+		return user ? this.sharedForward(user, target) : this.linkForward(req, target);
 	}
 
 	private sharedForward(user: FrontUser | null, target: { vaultId: string; path: string }): Forward | Refusal {
@@ -419,12 +423,26 @@ export class ShareFront {
 		const user = cookieUser(req.headers);
 		if (!user) return sendError(res, UNAUTHORIZED);
 		const route = `${req.method ?? "GET"} ${path.split("?")[0] ?? path}`;
-		if (route === "PUT /api/shares/links") return this.setLink(req, res, user);
-		if (route.startsWith("DELETE /api/shares/links/")) return this.removeLink(res, user, route.slice("DELETE /api/shares/links/".length));
-		if (route === "POST /api/shares") return this.create(req, res, user);
-		if (route === "GET /api/shares") return this.list(res, user);
-		if (route === "GET /api/shares/incoming") return this.incoming(res, user);
-		if (route.startsWith("DELETE /api/shares/")) return this.remove(res, user, route.slice("DELETE /api/shares/".length));
+		const exact = this.exactRoutes(req, res, user).get(route);
+		if (exact) return exact();
+		return this.deleteRoute(res, user, route);
+	}
+
+	private exactRoutes(req: IncomingMessage, res: ServerResponse, user: FrontUser): Map<string, () => Promise<void> | void> {
+		return new Map<string, () => Promise<void> | void>([
+			["PUT /api/shares/links", () => this.setLink(req, res, user)],
+			["POST /api/shares", () => this.create(req, res, user)],
+			["GET /api/shares", () => this.list(res, user)],
+			["GET /api/shares/incoming", () => this.incoming(res, user)],
+		]);
+	}
+
+	/** `DELETE /api/shares/links/<id>` revokes a link, `DELETE /api/shares/<id>` a share. */
+	private async deleteRoute(res: ServerResponse, user: FrontUser, route: string): Promise<void> {
+		const link = /^DELETE \/api\/shares\/links\/(.+)$/u.exec(route);
+		if (link) return this.removeLink(res, user, link[1] ?? "");
+		const share = /^DELETE \/api\/shares\/(.+)$/u.exec(route);
+		if (share) return this.remove(res, user, share[1] ?? "");
 		sendError(res, NOT_FOUND);
 	}
 

@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "Iba na zobrazenie: Túto poznámku si môžete prečítať, ale nemôžete ju meniť.",
   "sharing.revoked.title": "Prístup bol odstránený",
   "sharing.revoked.description": "Táto poznámka alebo úložisko už s vami nie sú zdieľané.",
+  "sharing.revoked.linkDescription": "Vlastník tento odkaz vypol. Požiadajte ho o nový odkaz, aby ste mohli poznámku znova otvoriť.",
   "sharing.access.guest": "Hosť · zadarmo. Používa sa {count} z {cap} miest pre hostí.",
   "sharing.access.guestFull": "Všetky {cap} miesta pre hostí sú obsadené. Pridajte platené miesto alebo odstráňte hosťa, aby ste mohli pozvať niekoho nového.",
   "sharing.access.member": "Člen · Plný prístup k trezoru si vždy vyžaduje platené miesto.",

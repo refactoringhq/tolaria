@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "Solo lectura: puedes leer esta nota, pero no puedes modificarla.",
   "sharing.revoked.title": "Acceso eliminado",
   "sharing.revoked.description": "Esta nota o este repositorio ya no se comparten contigo.",
+  "sharing.revoked.linkDescription": "El propietario ha desactivado este enlace. Pídele uno nuevo para volver a abrir la nota.",
   "sharing.access.guest": "Invitado · gratis. {count} de {cap} plazas de invitado usadas.",
   "sharing.access.guestFull": "Se han usado las {cap} plazas para invitados. Añada una plaza de pago o elimine a un invitado para invitar a otra persona.",
   "sharing.access.member": "Miembro · El acceso completo a la bóveda siempre requiere una plaza de pago.",

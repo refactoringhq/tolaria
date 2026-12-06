@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "唯讀：您可以閱讀此筆記，但無法變更。",
   "sharing.revoked.title": "已移除存取權限",
   "sharing.revoked.description": "此筆記或文件庫已不再與您分享。",
+  "sharing.revoked.linkDescription": "擁有者已關閉此連結。請向對方索取新的連結，以便再次開啟該筆記。",
   "sharing.access.guest": "訪客 · 免費。已使用 {count} 個訪客名額，共 {cap} 個。",
   "sharing.access.guestFull": "所有 {cap} 個訪客名額均已使用完畢。新增一個付費席次，或移除一位訪客，以便邀請新的人。",
   "sharing.access.member": "成員 · 擁有完整文件庫存取權限的成員一律佔用付費席次。",

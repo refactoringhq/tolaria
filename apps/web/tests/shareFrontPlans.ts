@@ -100,6 +100,8 @@ export function isLinkRole(value: unknown): value is LinkRole {
 /** One link per note: setting it again changes its role, never its URL. */
 export class LinkBook {
 	private readonly links = new Map<string, LinkRecord>();
+	/** Link ids by token: a lookup, never a comparison of secrets. */
+	private readonly tokens = new Map<string, string>();
 
 	set(scope: string, role: LinkRole): LinkRecord {
 		const previous = [...this.links.values()].find((link) => link.scope === scope);
@@ -107,6 +109,7 @@ export class LinkBook {
 			? { ...previous, role }
 			: { id: `l_${randomUUID().slice(0, 8)}`, scope, role, token: randomBytes(18).toString("base64url") };
 		this.links.set(link.id, link);
+		this.tokens.set(link.token, link.id);
 		return link;
 	}
 
@@ -115,10 +118,13 @@ export class LinkBook {
 	}
 
 	byToken(token: string): LinkRecord | null {
-		return [...this.links.values()].find((link) => link.token === token) ?? null;
+		const id = this.tokens.get(token);
+		return id === undefined ? null : this.byId(id);
 	}
 
 	remove(id: string): void {
+		const link = this.links.get(id);
+		if (link) this.tokens.delete(link.token);
 		this.links.delete(id);
 	}
 

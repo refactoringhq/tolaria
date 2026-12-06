@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { OutgoingShare } from '../../lib/sharing/sharesApi'
 import type { ShareLink } from '../../lib/sharing/shareLinksApi'
 import { getSharing, resetSharingForTests, type SharingState } from '../../lib/sharing/sharingStore'
-import { resetVaultAccessForTests } from '../../lib/sharing/vaultAccess'
+import { reportAccessDenied, resetVaultAccessForTests } from '../../lib/sharing/vaultAccess'
 import { TooltipProvider } from '../ui/tooltip'
 import { ShareNoteButton } from './ShareNoteButton'
 import { SharingStatusButton } from './SharingStatusButton'
@@ -219,6 +219,21 @@ describe('anyone with the link', () => {
 })
 
 describe('a link visitor', () => {
+  it('is told the link was turned off, with no way into an account they do not have', async () => {
+    shareApi()
+    window.history.replaceState(null, '', '/vaults/v_9/')
+    act(() => resetVaultAccessForTests({ kind: 'shared', access: { subject: 'link:l_1', grants: [{ scope: NOTE, role: 'editor' }] } }))
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })))
+    render(<TooltipProvider><SharingStatusButton /></TooltipProvider>)
+
+    act(() => reportAccessDenied())
+
+    const dialog = await screen.findByTestId('access-revoked-dialog')
+    expect(dialog).toHaveTextContent('The owner turned this link off.')
+    expect(screen.queryByTestId('access-revoked-home')).toBeNull()
+    expect(screen.queryByTestId('access-revoked-shared-with-me')).toBeNull()
+  })
+
   it.each([
     ['editor', 'Link visitor · Can edit'],
     ['viewer', 'Link visitor · View only'],

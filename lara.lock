@@ -1560,6 +1560,7 @@ files:
     sharing.readOnly.banner: 375ea827f2615ccd503376bfe4123367
     sharing.revoked.title: a701366b384b7c3f2ee9fecd6d80ae7e
     sharing.revoked.description: f49060d7f6f4c8292b73e0f2279aeeff
+    sharing.revoked.linkDescription: e163572d5ce81cdb6cb838c184c6242f
     sharing.access.guest: 8703166d9e31dc54cb8e1243a2279553
     sharing.access.guestFull: f5c25466253b5331acb85500dd770508
     sharing.access.member: e6de29253238335ba0564d7c6f0d5601

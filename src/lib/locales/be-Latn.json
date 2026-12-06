@@ -1483,6 +1483,7 @@
   "sharing.readOnly.banner": "Toĺki dlia prahliadu: vy možacie čytać hetuju natatku, alie nie možacie jaje zmianiać.",
   "sharing.revoked.title": "Dostup admienieny",
   "sharing.revoked.description": "Hetaja natatka abo schovišča boĺš nie abahuĺniajucca z vami.",
+  "sharing.revoked.linkDescription": "Uladaĺnik adkliučyŭ hetuju spasylku. Paprasicie ŭ jaho novuju spasylku, kab znoŭ adkryć natatku.",
   "sharing.access.guest": "Hosć · biasplatna. Vykarystana {count} z {cap} miescaŭ dlia hasciej.",
   "sharing.access.guestFull": "Usie {cap} miescy dlia hasciej zaniatyja. Dadajcie platnaje miesca abo vydalicie hoscia, kab zaprasić novaha karystaĺnika.",
   "sharing.access.member": "Udzieĺnik · poŭny dostup da schovišča zaŭsiody zajmaje platnaje miesca.",

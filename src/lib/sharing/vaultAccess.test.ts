@@ -7,6 +7,7 @@ import {
   getVaultAccess,
   isLinkVisitor,
   isViewOnly,
+  wasLinkVisitor,
   reportAccessDenied,
   resetVaultAccessForTests,
   roleOn,
@@ -217,5 +218,18 @@ describe('a public-link visitor (TOL-431)', () => {
     expect(isLinkVisitor(editorOfNote)).toBe(false)
     expect(isLinkVisitor({ kind: 'owner' })).toBe(false)
     expect(isLinkVisitor({ kind: 'checking' })).toBe(false)
+  })
+
+  it('stays known as a link visitor once the link is revoked', async () => {
+    openPage('/vaults/v_1/')
+    resetVaultAccessForTests({ kind: 'shared', access: { subject: 'link:l_1', grants: [{ scope: NOTE, role: 'viewer' }] } })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })))
+
+    reportAccessDenied()
+
+    await vi.waitFor(() => expect(getVaultAccess()).toEqual({ kind: 'revoked' }))
+    expect(wasLinkVisitor()).toBe(true)
+    resetVaultAccessForTests(editorOfNote)
+    expect(wasLinkVisitor()).toBe(false)
   })
 })

@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "보기 전용: 이 노트를 읽을 수는 있지만 변경할 수는 없습니다.",
   "sharing.revoked.title": "액세스 권한이 제거됨",
   "sharing.revoked.description": "이 노트 또는 볼트가 더 이상 회원님과 공유되지 않습니다.",
+  "sharing.revoked.linkDescription": "소유자가 이 링크를 비활성화했습니다. 노트를 다시 열 수 있도록 새 링크를 요청하세요.",
   "sharing.access.guest": "게스트 · 무료. {cap}개의 게스트 자리 중 {count}개가 사용되었습니다.",
   "sharing.access.guestFull": "{cap}개의 게스트 자리 모두 사용 중입니다. 새로운 사람을 초대하려면 유료 좌석을 추가하거나 게스트를 삭제하세요.",
   "sharing.access.member": "멤버 · 전체 Vault에 대한 액세스 권한은 항상 유료 좌석을 차지합니다.",

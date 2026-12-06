@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "Sola visualizzazione: puoi leggere questa nota ma non modificarla.",
   "sharing.revoked.title": "Accesso rimosso",
   "sharing.revoked.description": "Questa nota o questo vault non sono più condivisi con te.",
+  "sharing.revoked.linkDescription": "Il proprietario ha disattivato questo link. Chiedigli un nuovo link per aprire di nuovo la nota.",
   "sharing.access.guest": "Ospite · gratuito. {count} di {cap} posti per ospiti utilizzati.",
   "sharing.access.guestFull": "Tutti i {cap} posti per gli ospiti sono occupati. Aggiungi un posto a pagamento o rimuovi un ospite per invitare una nuova persona.",
   "sharing.access.member": "Membro · L'accesso completo al vault richiede sempre un posto a pagamento.",

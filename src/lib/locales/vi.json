@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "Chỉ xem: bạn có thể đọc ghi chú này nhưng không thể thay đổi.",
   "sharing.revoked.title": "Đã xóa quyền truy cập",
   "sharing.revoked.description": "Ghi chú hoặc vault này không còn được chia sẻ với bạn nữa.",
+  "sharing.revoked.linkDescription": "Chủ sở hữu đã tắt liên kết này. Hãy yêu cầu họ cung cấp một liên kết mới để mở lại ghi chú.",
   "sharing.access.guest": "Khách · miễn phí. Đã sử dụng {count}/{cap} chỗ dành cho khách.",
   "sharing.access.guestFull": "Tất cả {cap} chỗ dành cho khách đều đã được sử dụng. Thêm một chỗ trả phí hoặc xóa một khách để mời người mới.",
   "sharing.access.member": "Thành viên · quyền truy cập toàn bộ vault luôn chiếm một chỗ trả phí.",

@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "Lecture seule : vous pouvez lire cette note, mais vous ne pouvez pas la modifier.",
   "sharing.revoked.title": "Accès supprimé",
   "sharing.revoked.description": "Cette note ou ce coffre-fort n'est plus partagé avec vous.",
+  "sharing.revoked.linkDescription": "Le propriétaire a désactivé ce lien. Demandez-lui un nouveau lien pour rouvrir la note.",
   "sharing.access.guest": "Invité · gratuit. {count} places d'invité utilisées sur {cap}.",
   "sharing.access.guestFull": "Toutes les {cap} places invitées sont utilisées. Ajoutez un siège payant ou supprimez un invité pour inviter une nouvelle personne.",
   "sharing.access.member": "Membre · L'accès complet au coffre-fort nécessite toujours un siège payant.",

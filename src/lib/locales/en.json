@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "View only: you can read this note but not change it.",
   "sharing.revoked.title": "Access removed",
   "sharing.revoked.description": "This note or vault is no longer shared with you.",
+  "sharing.revoked.linkDescription": "The owner turned this link off. Ask them for a new one to open the note again.",
   "sharing.access.guest": "Guest · free. {count} of {cap} guest places used.",
   "sharing.access.guestFull": "All {cap} guest places are used. Add a paid seat or remove a guest to invite someone new.",
   "sharing.access.member": "Member · full vault access always takes a paid seat.",

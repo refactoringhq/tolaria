@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "Endast visning: du kan läsa den här anteckningen men inte ändra den.",
   "sharing.revoked.title": "Åtkomst borttagen",
   "sharing.revoked.description": "Den här anteckningen eller det här valvet delas inte längre med dig.",
+  "sharing.revoked.linkDescription": "Ägaren har stängt av den här länken. Be dem om en ny länk för att öppna anteckningen igen.",
   "sharing.access.guest": "Gäst · gratis. {count} av {cap} gästplatser används.",
   "sharing.access.guestFull": "Alla {cap} gästplatser är upptagna. Lägg till en betald plats eller ta bort en gäst för att bjuda in någon ny.",
   "sharing.access.member": "Medlem · fullständig åtkomst till valvet kräver alltid en betald plats.",

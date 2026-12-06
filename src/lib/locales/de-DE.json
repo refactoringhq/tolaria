@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "Nur anzeigen: Sie können diese Notiz lesen, aber nicht ändern.",
   "sharing.revoked.title": "Zugriff entfernt",
   "sharing.revoked.description": "Diese Notiz oder dieser Vault wird nicht mehr mit Ihnen geteilt.",
+  "sharing.revoked.linkDescription": "Der Eigentümer hat diesen Link deaktiviert. Bitten Sie ihn um einen neuen Link, um die Notiz erneut zu öffnen.",
   "sharing.access.guest": "Gast · kostenlos. {count} von {cap} Gastplätzen belegt.",
   "sharing.access.guestFull": "Alle {cap} Gästeplätze sind belegt. Fügen Sie einen kostenpflichtigen Platz hinzu oder entfernen Sie einen Gast, um eine neue Person einzuladen.",
   "sharing.access.member": "Mitglied · Vollständiger Zugriff auf den Vault erfordert immer einen kostenpflichtigen Platz.",

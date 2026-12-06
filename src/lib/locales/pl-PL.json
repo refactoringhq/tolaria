@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "Tylko do wglądu: możesz przeczytać tę notatkę, ale nie możesz jej zmieniać.",
   "sharing.revoked.title": "Dostęp usunięty",
   "sharing.revoked.description": "Ta notatka lub skarbiec nie są już z Tobą udostępniane.",
+  "sharing.revoked.linkDescription": "Właściciel wyłączył ten link. Poproś go o nowy link, aby ponownie otworzyć notatkę.",
   "sharing.access.guest": "Gość · bezpłatnie. Wykorzystano {count} z {cap} miejsc dla gości.",
   "sharing.access.guestFull": "Wszystkie {cap} miejsca dla gości są zajęte. Dodaj płatne miejsce lub usuń gościa, aby zaprosić nową osobę.",
   "sharing.access.member": "Członek · pełny dostęp do repozytorium zawsze wymaga płatnego miejsca.",

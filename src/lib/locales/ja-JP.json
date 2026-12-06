@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "閲覧のみ：このノートを読むことはできますが、変更はできません。",
   "sharing.revoked.title": "アクセス権が削除されました",
   "sharing.revoked.description": "このノートまたはボールトは、すでにあなたと共有されていません。",
+  "sharing.revoked.linkDescription": "オーナーがこのリンクを無効にしました。ノートを再度開くには、新しいリンクをリクエストしてください。",
   "sharing.access.guest": "ゲスト · 無料。{cap}箇所のうち{count}箇所のゲスト用スペースが使用されています。",
   "sharing.access.guestFull": "{cap}個のゲスト用スロットがすべて使用されています。有料シートを追加するか、ゲストを削除して新しい人を招待してください。",
   "sharing.access.member": "メンバー · フルボルトアクセスは常に有料のシートを消費します。",

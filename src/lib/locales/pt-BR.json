@@ -1558,6 +1558,7 @@
   "sharing.readOnly.banner": "Somente leitura: você pode ler esta nota, mas não pode alterá-la.",
   "sharing.revoked.title": "Acesso removido",
   "sharing.revoked.description": "Esta nota ou este cofre não está mais compartilhado com você.",
+  "sharing.revoked.linkDescription": "O proprietário desativou este link. Peça um novo link a eles para abrir a nota novamente.",
   "sharing.access.guest": "Convidado · gratuito. {count} de {cap} vagas para convidados usadas.",
   "sharing.access.guestFull": "Todas as {cap} vagas para convidados estão ocupadas. Adicione uma vaga paga ou remova um convidado para convidar uma nova pessoa.",
   "sharing.access.member": "Membro · o acesso completo ao vault sempre ocupa uma vaga paga.",

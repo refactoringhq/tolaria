@@ -264,24 +264,27 @@ test("named guests: an editor of one note edits it, a viewer of another only rea
 	await shot(viewerPage, testInfo, "guest-viewer-read-only");
 });
 
-test("anyone with the link edits as a link visitor, sees nothing else, and loses it at once", async ({
-	browser,
-	request,
-}, testInfo) => {
-	const note = await createNote(request, testInfo, "link");
-	const other = await createNote(request, testInfo, "private");
-	const ownerPage = await (await windowOf(browser, testInfo, OWNER.userId)).newPage();
-	await openNote(ownerPage, ownHref(note), note);
+interface LinkScene {
+	request: APIRequestContext;
+	testInfo: TestInfo;
+	ownerPage: Page;
+	visitorPage: Page;
+	note: SharedNote;
+}
+
+/** The owner turns the note's link on as "Can edit" and copies its URL. */
+async function shareLinkToEdit(ownerPage: Page, testInfo: TestInfo): Promise<string> {
 	await openShareDialog(ownerPage);
 	await chooseOption(ownerPage, "share-link-role", "Can edit");
 	const linkUrl = await ownerPage.getByTestId("share-link-url").inputValue();
 	expect(linkUrl).toMatch(/\/s\/[A-Za-z0-9_-]+$/u);
+	await ownerPage.waitForTimeout(300);
 	await shot(ownerPage, testInfo, "owner-link-can-edit");
+	return linkUrl;
+}
 
-	const visitor = await windowOf(browser, testInfo, null);
-	const visitorPage = await visitor.newPage();
-	await openNote(visitorPage, new URL(linkUrl).pathname, note);
-	expect((await visitor.cookies()).map((cookie) => cookie.name)).toContain(LINK_COOKIE);
+/** The visitor edits; git history names "Link visitor", and the owner sees them as one. */
+async function expectAttributedEdit({ request, testInfo, ownerPage, visitorPage, note }: LinkScene): Promise<void> {
 	await expect(visitorPage.getByTestId("status-shared-role")).toHaveText(
 		"Link visitor · Can edit",
 		{ timeout: OPEN_MS },
@@ -294,19 +297,18 @@ test("anyone with the link edits as a link visitor, sees nothing else, and loses
 	await expect
 		.poll(() => latestAuthor(request, note), { timeout: OPEN_MS })
 		.toBe("Link visitor");
-	expect(await visitorReach(visitorPage, other)).toEqual({
-		paths: [note.path],
-		otherStatus: 404,
-	});
 	await shot(visitorPage, testInfo, "link-visitor-editing");
-
 	await ownerPage.keyboard.press("Escape");
-	await expect(ownerPage.getByTestId("note-presence-avatar").first()).toHaveAccessibleName(
-		/^Link visitor · /u,
-		{ timeout: OPEN_MS },
-	);
+	const visitorAvatar = ownerPage.getByTestId("note-presence-avatar").first();
+	await expect(visitorAvatar).toHaveAccessibleName(/^Link visitor · /u, {
+		timeout: OPEN_MS,
+	});
+	await expect(visitorAvatar).toHaveText("LV");
 	await shot(ownerPage, testInfo, "owner-sees-link-visitor");
+}
 
+/** "Can view": the open note turns read only within 2 seconds and takes no more edits. */
+async function expectDowngradeToView({ request, testInfo, ownerPage, visitorPage, note }: LinkScene): Promise<void> {
 	await openShareDialog(ownerPage);
 	await chooseOption(ownerPage, "share-link-role", "Can view");
 	await expect(visitorPage.locator(".bn-editor")).toHaveAttribute(
@@ -323,17 +325,52 @@ test("anyone with the link edits as a link visitor, sees nothing else, and loses
 	await visitorPage.waitForTimeout(1_500);
 	expect(await noteContent(request, note)).toBe(viewOnly);
 	await shot(visitorPage, testInfo, "link-visitor-view-only");
+}
 
+/** "No access": the visitor is told access was removed, and the URL no longer opens anything. */
+async function expectRevoked({ testInfo, ownerPage, visitorPage }: LinkScene, linkUrl: string): Promise<void> {
+	const started = Date.now();
 	await chooseOption(ownerPage, "share-link-role", "No access");
 	await expect(ownerPage.getByTestId("share-link-status")).toHaveText(
 		"Link turned off. Anyone using it lost access.",
 	);
-	await expect(visitorPage.getByTestId("access-revoked-dialog")).toBeVisible({
-		timeout: OPEN_MS,
-	});
+	await expect(visitorPage.locator(".bn-editor")).toHaveAttribute(
+		"contenteditable",
+		"false",
+		{ timeout: REVOKE_MS },
+	);
+	const revoked = visitorPage.getByTestId("access-revoked-dialog");
+	await expect(revoked).toBeVisible({ timeout: OPEN_MS });
+	await expect(revoked).toContainText("The owner turned this link off.");
+	await expect(revoked.getByTestId("access-revoked-home")).toHaveCount(0);
+	testInfo.annotations.push({ type: "revoked-after-ms", description: String(Date.now() - started) });
 	await shot(visitorPage, testInfo, "link-visitor-revoked");
-	const reopened = await visitor.request.get(linkUrl, { maxRedirects: 0 });
+	const reopened = await visitorPage.context().request.get(linkUrl, { maxRedirects: 0 });
 	expect(reopened.status()).toBe(404);
+}
+
+test("anyone with the link edits as a link visitor, sees nothing else, and loses it at once", async ({
+	browser,
+	request,
+}, testInfo) => {
+	const note = await createNote(request, testInfo, "link");
+	const other = await createNote(request, testInfo, "private");
+	const ownerPage = await (await windowOf(browser, testInfo, OWNER.userId)).newPage();
+	await openNote(ownerPage, ownHref(note), note);
+	const linkUrl = await shareLinkToEdit(ownerPage, testInfo);
+
+	const visitor = await windowOf(browser, testInfo, null);
+	const visitorPage = await visitor.newPage();
+	await openNote(visitorPage, new URL(linkUrl).pathname, note);
+	expect((await visitor.cookies()).map((cookie) => cookie.name)).toContain(LINK_COOKIE);
+	const scene = { request, testInfo, ownerPage, visitorPage, note };
+	await expectAttributedEdit(scene);
+	expect(await visitorReach(visitorPage, other)).toEqual({
+		paths: [note.path],
+		otherStatus: 404,
+	});
+	await expectDowngradeToView(scene);
+	await expectRevoked(scene, linkUrl);
 });
 
 test("the entire vault takes a confirmed paid seat, and a sixth guest waits for one", async ({

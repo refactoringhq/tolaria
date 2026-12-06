@@ -134,6 +134,8 @@ function fromAccess(value: unknown): VaultAccessState | null {
 // ── The page's state ────────────────────────────────────────────────────────
 
 let state: VaultAccessState | null = null
+/** This page was opened through a public link: it stays so after the link is revoked. */
+let linkVisitorPage = false
 let check: Promise<void> | null = null
 let retry: ReturnType<typeof setTimeout> | null = null
 const listeners = new Set<() => void>()
@@ -154,6 +156,7 @@ export function subscribeVaultAccess(listener: () => void): () => void {
 
 function publish(next: VaultAccessState): void {
   state = next
+  linkVisitorPage ||= isLinkVisitor(next)
   for (const listener of listeners) listener()
 }
 
@@ -216,11 +219,17 @@ export function assertSharedVaultWritable(action: string): void {
   if (isViewOnly(getVaultAccess())) throw new ViewOnlyAccessError(action)
 }
 
+/** True once this page has been a public link's visitor (TOL-431), revoked or not: it has no account to go back to. */
+export function wasLinkVisitor(): boolean {
+  return linkVisitorPage
+}
+
 /** Tests only: forget the page's state. */
 export function resetVaultAccessForTests(next: VaultAccessState | null = null): void {
   if (retry) clearTimeout(retry)
   retry = null
   check = null
   state = next
+  linkVisitorPage = next !== null && isLinkVisitor(next)
   listeners.clear()
 }
