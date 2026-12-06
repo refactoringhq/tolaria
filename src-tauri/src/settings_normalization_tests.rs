@@ -391,6 +391,7 @@ fn test_supported_ui_languages_are_saved_and_reloaded() {
         ("be-Latn", "be-Latn"),
         ("id-ID", "id-ID"),
         ("sk-SK", "sk-SK"),
+        ("ar", "ar"),
     ];
 
     for (input, expected) in expected_languages {
@@ -421,4 +422,5 @@ fn test_ui_language_aliases_are_canonicalized() {
     );
     assert_eq!(normalize_ui_language(Some("id")).as_deref(), Some("id-ID"));
     assert_eq!(normalize_ui_language(Some("sk")).as_deref(), Some("sk-SK"));
+    assert_eq!(normalize_ui_language(Some("ar-EG")).as_deref(), Some("ar"));
 }

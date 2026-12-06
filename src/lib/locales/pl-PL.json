@@ -665,6 +665,7 @@
   "save.error.invalidPath": "Zapisywanie nie powiodło się: Ścieżka notatki jest nieprawidłowa na tej platformie. Zmień nazwę notatki lub przenieś ją do prawidłowego folderu, a następnie spróbuj ponownie.",
   "savedViews.reordered": "Widoki uporządkowane",
   "locale.en": "Angielski",
+  "locale.ar": "Arabski",
   "sidebar.nav.inbox": "Skrzynka odbiorcza",
   "sidebar.nav.allNotes": "Wszystkie notatki",
   "sidebar.nav.archive": "Archiwum",

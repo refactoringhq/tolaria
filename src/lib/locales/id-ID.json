@@ -665,6 +665,7 @@
   "save.error.invalidPath": "Penyimpanan gagal: Jalur catatan tidak valid pada platform ini. Ganti nama catatan atau pindahkan ke folder yang valid, lalu coba lagi.",
   "savedViews.reordered": "Tampilan diurutkan ulang",
   "locale.en": "English",
+  "locale.ar": "Arab",
   "sidebar.nav.inbox": "Kotak Masuk",
   "sidebar.nav.allNotes": "Semua Catatan",
   "sidebar.nav.archive": "Arsip",

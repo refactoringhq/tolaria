@@ -665,6 +665,7 @@
   "save.error.invalidPath": "Save failed: The note path is invalid on this platform. Rename the note or move it to a valid folder, then try again.",
   "savedViews.reordered": "Views reordered",
   "locale.en": "English",
+  "locale.ar": "Arabic",
   "sidebar.nav.inbox": "Inbox",
   "sidebar.nav.allNotes": "All Notes",
   "sidebar.nav.archive": "Archive",

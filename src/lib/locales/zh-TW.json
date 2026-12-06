@@ -665,6 +665,7 @@
   "save.error.invalidPath": "儲存失敗：筆記路徑在此平台上無效。請重新命名筆記或將其移動至有效的資料夾，然後再試一次。",
   "savedViews.reordered": "已重新排序檢視",
   "locale.en": "英文",
+  "locale.ar": "阿拉伯語",
   "sidebar.nav.inbox": "收件箱",
   "sidebar.nav.allNotes": "全部筆記",
   "sidebar.nav.archive": "歸檔",

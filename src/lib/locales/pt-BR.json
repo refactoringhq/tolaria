@@ -665,6 +665,7 @@
   "save.error.invalidPath": "Falha ao salvar: o caminho da nota é inválido nesta plataforma. Renomeie a nota ou mova-a para uma pasta válida e tente novamente.",
   "savedViews.reordered": "Visualizações reordenadas",
   "locale.en": "Inglês",
+  "locale.ar": "Árabe",
   "sidebar.nav.inbox": "Caixa de entrada",
   "sidebar.nav.allNotes": "Todas as anotações",
   "sidebar.nav.archive": "Arquivar",

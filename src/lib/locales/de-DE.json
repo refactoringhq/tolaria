@@ -665,6 +665,7 @@
   "save.error.invalidPath": "Speichern fehlgeschlagen: Der Notizpfad ist auf dieser Plattform ungültig. Benennen Sie die Notiz um oder verschieben Sie sie in einen gültigen Ordner und versuchen Sie es dann erneut.",
   "savedViews.reordered": "Ansichten neu geordnet",
   "locale.en": "Englisch",
+  "locale.ar": "Arabisch",
   "sidebar.nav.inbox": "Posteingang",
   "sidebar.nav.allNotes": "Alle Notizen",
   "sidebar.nav.archive": "Archivieren",

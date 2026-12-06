@@ -665,6 +665,7 @@
   "save.error.invalidPath": "Sparandet misslyckades: Anteckningssökvägen är ogiltig på den här plattformen. Byt namn på anteckningen eller flytta den till en giltig mapp och försök igen.",
   "savedViews.reordered": "Vyer omordnade",
   "locale.en": "Engelska",
+  "locale.ar": "Arabiska",
   "sidebar.nav.inbox": "Inkorg",
   "sidebar.nav.allNotes": "Alla anteckningar",
   "sidebar.nav.archive": "Arkiv",

@@ -665,6 +665,7 @@
   "save.error.invalidPath": "Salvataggio non riuscito: il percorso della nota non è valido su questa piattaforma. Rinomina la nota o spostala in una cartella valida, quindi riprova.",
   "savedViews.reordered": "Viste riordinate",
   "locale.en": "Inglese",
+  "locale.ar": "Arabo",
   "sidebar.nav.inbox": "Inbox",
   "sidebar.nav.allNotes": "Tutte le note",
   "sidebar.nav.archive": "Archiviate",

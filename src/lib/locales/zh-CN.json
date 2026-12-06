@@ -665,6 +665,7 @@
   "save.error.invalidPath": "保存失败：笔记路径在此平台上无效。请重命名该笔记或将其移动到有效文件夹，然后重试。",
   "savedViews.reordered": "视图已重新排序",
   "locale.en": "英文",
+  "locale.ar": "阿拉伯语",
   "sidebar.nav.inbox": "收件箱",
   "sidebar.nav.allNotes": "全部笔记",
   "sidebar.nav.archive": "归档",

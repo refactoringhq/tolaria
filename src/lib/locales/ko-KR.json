@@ -665,6 +665,7 @@
   "save.error.invalidPath": "저장 실패: 이 플랫폼에서는 노트 경로가 유효하지 않습니다. 노트 이름을 바꾸거나 유효한 폴더로 이동한 후 다시 시도하세요.",
   "savedViews.reordered": "보기 순서 재정렬됨",
   "locale.en": "English",
+  "locale.ar": "아랍어",
   "sidebar.nav.inbox": "Inbox",
   "sidebar.nav.allNotes": "모든 노트",
   "sidebar.nav.archive": "보관",

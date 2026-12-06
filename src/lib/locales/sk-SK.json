@@ -665,6 +665,7 @@
   "save.error.invalidPath": "Uloženie zlyhalo: Cesta k poznámke je na tejto platforme neplatná. Premenujte poznámku alebo ju presuňte do platného priečinka a potom to skúste znova.",
   "savedViews.reordered": "Zobrazenia boli preusporiadané",
   "locale.en": "Angličtina",
+  "locale.ar": "Arabčina",
   "sidebar.nav.inbox": "Doručená pošta",
   "sidebar.nav.allNotes": "Všetky poznámky",
   "sidebar.nav.archive": "Archivovať",

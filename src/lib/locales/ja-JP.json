@@ -665,6 +665,7 @@
   "save.error.invalidPath": "保存に失敗しました：このプラットフォームでは、ノートのパスが無効です。ノートの名前を変更するか、有効なフォルダーに移動してから、もう一度お試しください。",
   "savedViews.reordered": "ビューの並べ替え完了",
   "locale.en": "英語",
+  "locale.ar": "アラビア語",
   "sidebar.nav.inbox": "受信トレイ",
   "sidebar.nav.allNotes": "すべてのノート",
   "sidebar.nav.archive": "アーカイブ",

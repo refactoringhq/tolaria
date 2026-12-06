@@ -665,6 +665,7 @@
   "save.error.invalidPath": "Error al guardar: la ruta de la nota no es válida en esta plataforma. Cambie el nombre de la nota o muévala a una carpeta válida y, a continuación, vuelva a intentarlo.",
   "savedViews.reordered": "Vistas reordenadas",
   "locale.en": "Inglés",
+  "locale.ar": "Árabe",
   "sidebar.nav.inbox": "Bandeja de entrada",
   "sidebar.nav.allNotes": "Todas las notas",
   "sidebar.nav.archive": "Archivar",
