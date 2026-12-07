@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import {
+  ACCESS_LINK_SUBJECT_PREFIX,
   ACCESS_ROLES,
   ACCESS_TICKET_KEY_LABEL,
   ACCESS_TICKET_MAX_GRANTS,
@@ -93,6 +94,20 @@ function validTimes(iat: unknown, exp: unknown, now: number): boolean {
   return issued <= now + CLOCK_SKEW_MS && expires > now && expires - issued <= ACCESS_TICKET_MAX_LIFETIME_MS
 }
 
+const NOTE_FILE = /\.md$/iu
+
+/** A public-link visitor holds exactly one note (since 1.12): never the vault scope or another file. */
+function fitsSubject(sub: string, grants: AccessGrant[]): boolean {
+  if (!sub.startsWith(ACCESS_LINK_SUBJECT_PREFIX)) return true
+  const [grant] = grants
+  return grants.length === 1 && grant.scope !== ACCESS_VAULT_SCOPE && NOTE_FILE.test(grant.scope)
+}
+
+/** The payload's grants are well-formed and fit its (already valid) subject. */
+function validGrantsOf(payload: Record<string, unknown>): boolean {
+  return validGrants(payload.grants) && fitsSubject(payload.sub as string, payload.grants)
+}
+
 /** The optional author (since 1.10): null when absent, undefined when malformed, which spoils the ticket. */
 function authorOf(value: unknown): CoAuthor | null | undefined {
   if (value === undefined) return null
@@ -105,10 +120,10 @@ export function readAccessTicket(ticket: string, key: Buffer, now: number): Acce
   const payload = signed === null ? null : decoded(signed)
   if (!isRecord(payload) || payload.v !== ACCESS_TICKET_VERSION) return null
   const { sub, grants, iat, exp } = payload
-  if (!validSubject(sub) || !validGrants(grants) || !validTimes(iat, exp, now)) return null
+  if (!validSubject(sub) || !validGrantsOf(payload) || !validTimes(iat, exp, now)) return null
   const author = authorOf(payload.author)
   if (author === undefined) return null
-  return new Access(sub, grants, iat as number, author)
+  return new Access(sub, grants as AccessGrant[], iat as number, author)
 }
 
 /** Grants from a request body, validated like a ticket's. */

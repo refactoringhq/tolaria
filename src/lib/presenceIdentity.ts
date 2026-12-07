@@ -1,4 +1,5 @@
 import { clientColor } from "../../packages/collab-client/src/presence";
+import { getVaultAccess, isLinkVisitor } from "./sharing/vaultAccess";
 import type { VaultCollabUser } from "./vaultBackend/types";
 
 /**
@@ -61,7 +62,11 @@ function browserHints(): DeviceHints {
 	};
 }
 
-/** The user this window announces in the live document of `clientId`. */
+/**
+ * The user this window announces in the live document of `clientId`. A public-link visitor
+ * (TOL-431) also says so, and everyone shows them as a link visitor in their own language.
+ */
 export function localPresenceUser(clientId: number): VaultCollabUser {
-	return { name: deviceName(browserHints()), color: clientColor(clientId) };
+	const user = { name: deviceName(browserHints()), color: clientColor(clientId) };
+	return isLinkVisitor(getVaultAccess()) ? { ...user, visitor: "link" } : user;
 }
