@@ -100,42 +100,43 @@ describe("cached source alignment", () => {
 		expect(source).toBe("Alpha &amp; B\r\nC plus!\r\n");
 	});
 
-	it.each([
-		1000, 3000,
-	])("preserves source spellings when patching %i divergent lines", (count) => {
-		const baseline = Array.from(
-			{ length: count },
-			(_, index) =>
-				`- Line ${index} with unchanged words and source spellings.\n`,
-		).join("");
-		for (const source of [
-			baseline.replace(/\n/g, "\r\n"),
-			baseline.replace(/^- /gm, "* "),
-		]) {
-			const spans = createMarkdownSourceMap(source, baseline);
-			const next = baseline.replace("Line 500 ", "Changed 500 ");
-			const durations: number[] = [];
-			for (let run = 0; run < 5; run++) {
-				const start = performance.now();
-				const result = patchMarkdownSourceWithMap(
-					source,
-					baseline,
-					next,
-					spans,
-				);
-				durations.push(performance.now() - start);
-				expect(result.content).toBe(
-					source.replace("Line 500 ", "Changed 500 "),
-				);
+	it.each([1000, 3000])(
+		"preserves source spellings when patching %i divergent lines",
+		(count) => {
+			const baseline = Array.from(
+				{ length: count },
+				(_, index) =>
+					`- Line ${index} with unchanged words and source spellings.\n`,
+			).join("");
+			for (const source of [
+				baseline.replace(/\n/g, "\r\n"),
+				baseline.replace(/^- /gm, "* "),
+			]) {
+				const spans = createMarkdownSourceMap(source, baseline);
+				const next = baseline.replace("Line 500 ", "Changed 500 ");
+				const durations: number[] = [];
+				for (let run = 0; run < 5; run++) {
+					const start = performance.now();
+					const result = patchMarkdownSourceWithMap(
+						source,
+						baseline,
+						next,
+						spans,
+					);
+					durations.push(performance.now() - start);
+					expect(result.content).toBe(
+						source.replace("Line 500 ", "Changed 500 "),
+					);
+				}
+				durations.sort((left, right) => left - right);
+				// Coverage instrumentation and parallel workers distort wall-clock timings.
+				// Enforce the frame budget in the dedicated, uninstrumented perf run.
+				if (process.env.TOLARIA_PERF_TESTS === "1") {
+					expect(durations[2]).toBeLessThanOrEqual(16);
+				}
 			}
-			durations.sort((left, right) => left - right);
-			// Coverage instrumentation and parallel workers distort wall-clock timings.
-			// Enforce the frame budget in the dedicated, uninstrumented perf run.
-			if (process.env.TOLARIA_PERF_TESTS === "1") {
-				expect(durations[2]).toBeLessThanOrEqual(16);
-			}
-		}
-	});
+		},
+	);
 
 	it("reuses body alignment across property changes and invalidates changed paths or bodies", () => {
 		const editor = {};
@@ -184,6 +185,44 @@ describe("cached source alignment", () => {
 			spans = patch.spans;
 		}
 		expect(source).toBe(integrityMarkdown.replace(/\n/g, "\r\n"));
+	});
+
+	// A `---` added after a note that ends without a newline must stay a divider, not a setext underline (TOL-528).
+	it("keeps the blank line before a divider appended to a note without a trailing newline", () => {
+		const source = "Above\n\n---\n\nBelow the line";
+		const baseline = "Above\n\n---\n\nBelow the line\n";
+		expect(
+			patchMarkdownSource(
+				source,
+				baseline,
+				`${baseline}\n---\n\nTyped in the rich editor\n`,
+			),
+		).toBe(`${source}\n\n---\n\nTyped in the rich editor\n`);
+	});
+
+	it("keeps a new paragraph separate when the source used a single newline between blocks", () => {
+		const source = "Intro\n- item\n";
+		const baseline = "Intro\n\n- item\n";
+		expect(
+			patchMarkdownSource(source, baseline, "Intro\n\nNew\n\n- item\n"),
+		).toBe("Intro\n\nNew\n\n- item\n");
+	});
+
+	it("keeps divider separators across cached autosave patches of a CRLF note without a trailing newline", () => {
+		let source = "Above\r\n\r\nBelow";
+		let rendered = "Above\n\nBelow\n";
+		let spans = createMarkdownSourceMap(source, rendered);
+		for (const next of [
+			"Above\n\nBelow\n\n\\-\n",
+			"Above\n\nBelow\n\n---\n",
+			"Above\n\nBelow\n\n---\n\nTyped\n",
+		]) {
+			const patch = patchMarkdownSourceWithMap(source, rendered, next, spans);
+			source = patch.content;
+			rendered = next;
+			spans = patch.spans;
+		}
+		expect(source).toBe("Above\r\n\r\nBelow\r\n\r\n---\r\n\r\nTyped\r\n");
 	});
 
 	it.runIf(process.env.TOLARIA_PERF_TESTS === "1")(
