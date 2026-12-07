@@ -113,7 +113,7 @@
 		"fontSize": 14
 	},
 	"horizontalRule": {
-		"color": "var(--border-primary)",
+		"color": "var(--border-strong)",
 		"marginVertical": 24,
 		"thickness": 1
 	},
