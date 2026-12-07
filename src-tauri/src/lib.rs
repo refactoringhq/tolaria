@@ -45,6 +45,7 @@ mod session_end;
 pub mod settings;
 pub mod telemetry;
 pub mod vault;
+mod vault_ai_access;
 mod vault_instance;
 pub mod vault_list;
 pub mod vault_watcher;

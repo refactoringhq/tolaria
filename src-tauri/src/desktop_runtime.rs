@@ -32,7 +32,7 @@ pub(crate) fn selected_mcp_bridge_vault_paths(
         push_unique_mcp_bridge_vault_path(&mut paths, &vault.path);
     }
 
-    paths
+    crate::vault_ai_access::AiVaultScope::from_list(vault_list).filter_paths(paths)
 }
 
 fn push_unique_mcp_bridge_vault_path(paths: &mut Vec<PathBuf>, path: &str) {

@@ -530,6 +530,60 @@ describe('requireVaultPath', () => {
     }
   })
 
+  it('skips vaults whose AI access is off, including the active vault', async () => {
+    const configDir = await mkdtemp(path.join(os.tmpdir(), 'tolaria-mcp-ai-access-'))
+    const workVault = path.join(configDir, 'Work Vault')
+    const personalVault = path.join(configDir, 'Personal Vault')
+    const configPath = path.join(configDir, 'com.tolaria.app', 'vaults.json')
+
+    await mkdir(path.dirname(configPath), { recursive: true })
+    await writeFile(configPath, JSON.stringify({
+      active_vault: personalVault,
+      vaults: [
+        { label: 'Personal', path: personalVault, mounted: true, aiAccess: 'off' },
+        { label: 'Work', path: workVault, mounted: true, aiAccess: 'shared' },
+      ],
+    }), 'utf-8')
+
+    try {
+      assert.deepEqual(requireVaultPaths({}, { configDir }), [workVault])
+    } finally {
+      await rm(configDir, { recursive: true, force: true })
+    }
+  })
+
+  it('drops env-supplied vault paths whose AI access is off', async () => {
+    const configDir = await mkdtemp(path.join(os.tmpdir(), 'tolaria-mcp-ai-access-env-'))
+    const workVault = path.join(configDir, 'Work Vault')
+    const personalVault = path.join(configDir, 'Personal Vault')
+    const configPath = path.join(configDir, 'com.tolaria.app', 'vaults.json')
+
+    await mkdir(path.dirname(configPath), { recursive: true })
+    await writeFile(configPath, JSON.stringify({
+      active_vault: workVault,
+      vaults: [
+        { label: 'Personal', path: `${personalVault}${path.sep}`, aiAccess: 'off' },
+        { label: 'Work', path: workVault },
+      ],
+    }), 'utf-8')
+
+    try {
+      assert.deepEqual(
+        requireVaultPaths({
+          VAULT_PATH: personalVault,
+          VAULT_PATHS: JSON.stringify([personalVault, workVault]),
+        }, { configDir }),
+        [workVault],
+      )
+      assert.throws(
+        () => requireVaultPaths({ VAULT_PATH: personalVault }, { configDir }),
+        /AI access is turned off/,
+      )
+    } finally {
+      await rm(configDir, { recursive: true, force: true })
+    }
+  })
+
   it('uses one app config resolver for settings and vault registry files', async () => {
     const configDir = await mkdtemp(path.join(os.tmpdir(), 'tolaria-mcp-shared-config-'))
     const files = ['settings.json', 'vaults.json']

@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import type { VaultOption } from '../components/StatusBar'
+import type { VaultAiAccess } from '../components/status-bar/types'
 
 export interface PersistedVaultList {
   vaults: Array<{
@@ -11,6 +12,7 @@ export interface PersistedVaultList {
     color?: string | null
     icon?: string | null
     mounted?: boolean | null
+    aiAccess?: VaultAiAccess | null
   }>
   active_vault: string | null
   default_workspace_path?: string | null
@@ -26,6 +28,7 @@ function persistedVaultOption(v: PersistedVaultList['vaults'][number]): VaultOpt
     color: v.color ?? null,
     icon: v.icon ?? null,
     mounted: v.mounted !== false,
+    ...(v.aiAccess === 'off' ? { aiAccess: 'off' as const } : {}),
   }
 }
 
@@ -77,6 +80,7 @@ export function saveVaultList(
       color: v.color ?? null,
       icon: v.icon ?? null,
       mounted: v.mounted !== false,
+      ...(v.aiAccess === 'off' ? { aiAccess: 'off' as const } : {}),
     })),
     active_vault: activeVault,
     default_workspace_path: defaultWorkspacePath,

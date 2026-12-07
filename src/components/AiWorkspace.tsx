@@ -159,6 +159,7 @@ function ConversationSessions({
             openTabs={workspace.openTabs}
             readyFallbackTargetId={model.fallbackTarget.id}
             target={target}
+            vaultAiAccessOff={workspace.vaultAiAccessOff}
             vaultAiGuidanceStatus={workspace.vaultAiGuidanceStatus}
             vaultPath={workspace.vaultPath}
             vaultPaths={workspace.vaultPaths}

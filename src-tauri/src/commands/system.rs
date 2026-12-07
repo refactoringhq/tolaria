@@ -172,8 +172,10 @@ pub async fn sync_mcp_bridge_vault(
         .filter(|path| !path.is_empty())
         .map(std::path::PathBuf::from)
         .collect::<Vec<_>>();
+    let (vault_path, vault_paths) = crate::vault_ai_access::AiVaultScope::load()?
+        .bridge_paths(vault_path.map(std::path::Path::to_path_buf), expanded_vault_paths);
 
-    crate::sync_ws_bridge_for_vault(&app, vault_path, &expanded_vault_paths).map(str::to_string)
+    crate::sync_ws_bridge_for_vault(&app, vault_path.as_deref(), &vault_paths).map(str::to_string)
 }
 
 // ── MCP commands (mobile stubs) ─────────────────────────────────────────────

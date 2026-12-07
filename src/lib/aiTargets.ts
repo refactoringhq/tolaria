@@ -224,6 +224,8 @@ export interface AiTargetReadinessOptions {
   tauri?: boolean
   readyFallbackTargetId?: string | null
   readyFallbackTargetReady?: boolean
+  /** The active vault's AI access is off (ADR 0329). */
+  vaultAiAccessOff?: boolean
 }
 
 export interface AiTargetReadinessResult {
@@ -236,7 +238,7 @@ function aiTargetReadinessResult(readiness: AiAgentReadiness): AiTargetReadiness
   return {
     readiness,
     ready: readiness === 'ready',
-    canQueuePrompt: readiness !== 'missing',
+    canQueuePrompt: readiness === 'ready' || readiness === 'checking',
   }
 }
 
@@ -249,6 +251,7 @@ export function resolveAiTargetReadiness(
   statuses: AiAgentsStatus,
   options: AiTargetReadinessOptions = {},
 ): AiTargetReadinessResult {
+  if (options.vaultAiAccessOff === true) return aiTargetReadinessResult('vault_ai_off')
   if (options.settingsLoaded === false) return aiTargetReadinessResult('checking')
   if (target.kind === 'api_model' || options.tauri === false) return aiTargetReadinessResult('ready')
 

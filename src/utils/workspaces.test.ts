@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { VaultOption } from '../components/status-bar/types'
 import type { VaultEntry } from '../types'
 import {
+  aiVaultScope,
   filterEntriesToVisibleWorkspaces,
   graphWorkspaceVaults,
   graphWorkspaceVaultsForLoading,
@@ -238,5 +239,24 @@ describe('writableWorkspacePaths', () => {
       defaultVaultPath: '/personal',
       graphVaults: vaultsWithMalformedPath(),
     })).toEqual(['/personal', '/team'])
+  })
+})
+
+describe('aiVaultScope', () => {
+  const vaultsWithAccess: VaultOption[] = [
+    { label: 'Work', path: '/work' },
+    { label: 'Personal', path: '/personal', aiAccess: 'off' },
+    { label: 'Archive', path: '/archive', aiAccess: 'shared' },
+  ]
+
+  it('keeps AI vault paths in order and drops vaults whose AI access is off', () => {
+    expect(aiVaultScope(['/personal', '/work', '/archive'], vaultsWithAccess)).toEqual({
+      aiVaultPaths: ['/work', '/archive'],
+      aiAccessOffVaultPaths: ['/personal'],
+    })
+  })
+
+  it('reports off vaults even when they are not in the writable set', () => {
+    expect(aiVaultScope(['/work'], vaultsWithAccess).aiAccessOffVaultPaths).toEqual(['/personal'])
   })
 })

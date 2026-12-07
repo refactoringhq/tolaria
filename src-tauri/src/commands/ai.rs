@@ -193,11 +193,44 @@ fn normalize_agent_request(mut request: AiAgentStreamRequest) -> AiAgentStreamRe
 }
 
 #[cfg(desktop)]
+fn scope_agent_request(
+    mut request: AiAgentStreamRequest,
+    scope: &crate::vault_ai_access::AiVaultScope,
+) -> Result<AiAgentStreamRequest, String> {
+    scope.require_allowed(&request.vault_path)?;
+    request.vault_paths = scope.filter_strings(request.vault_paths);
+    Ok(request)
+}
+
+#[cfg(desktop)]
+fn scope_model_request(
+    mut request: AiModelStreamRequest,
+    scope: &crate::vault_ai_access::AiVaultScope,
+) -> Result<AiModelStreamRequest, String> {
+    if let Some(vault_path) = request.vault_path.as_deref() {
+        scope.require_allowed(vault_path)?;
+    }
+    request.vault_paths = scope.filter_strings(request.vault_paths);
+    Ok(request)
+}
+
+#[cfg(desktop)]
 fn run_normalized_ai_agent_stream(
     request: AiAgentStreamRequest,
     emitter: StreamEmitter<crate::ai_agents::AiAgentStreamEvent>,
 ) -> Result<String, String> {
-    crate::ai_agents::run_ai_agent_stream(normalize_agent_request(request), emitter)
+    let scope = crate::vault_ai_access::AiVaultScope::load()?;
+    let request = scope_agent_request(normalize_agent_request(request), &scope)?;
+    crate::ai_agents::run_ai_agent_stream(request, emitter)
+}
+
+#[cfg(desktop)]
+fn run_scoped_ai_model_stream(
+    request: AiModelStreamRequest,
+    emitter: StreamEmitter<crate::ai_agents::AiAgentStreamEvent>,
+) -> Result<String, String> {
+    let scope = crate::vault_ai_access::AiVaultScope::load()?;
+    crate::ai_models::run_ai_model_stream(scope_model_request(request, &scope)?, emitter)
 }
 
 #[cfg(desktop)]
@@ -237,7 +270,7 @@ pub async fn stream_ai_model(
         app_handle,
         DesktopStreamScope::shared(event_name),
         request,
-        crate::ai_models::run_ai_model_stream,
+        run_scoped_ai_model_stream,
     )
     .await
 }
@@ -433,6 +466,80 @@ mod tests {
         let normalized = normalize_agent_request(request);
 
         assert_eq!(normalized.vault_path, "/Users/example/vault");
+    }
+
+    #[cfg(desktop)]
+    fn agent_request(vault_path: &str, vault_paths: &[&str]) -> AiAgentStreamRequest {
+        AiAgentStreamRequest {
+            agent: crate::ai_agents::AiAgentId::ClaudeCode,
+            message: "hi".into(),
+            model: None,
+            system_prompt: None,
+            vault_path: vault_path.into(),
+            vault_paths: vault_paths.iter().map(|path| path.to_string()).collect(),
+            permission_mode: None,
+            event_name: None,
+        }
+    }
+
+    #[cfg(desktop)]
+    fn personal_off_scope() -> crate::vault_ai_access::AiVaultScope {
+        crate::vault_ai_access::AiVaultScope::from_list(&crate::vault_list::VaultList {
+            vaults: vec![crate::vault_list::VaultEntry {
+                label: "Personal".into(),
+                path: "/vaults/Personal".into(),
+                ai_access: Some("off".into()),
+                ..Default::default()
+            }],
+            ..Default::default()
+        })
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn scoped_agent_request_drops_vaults_whose_ai_access_is_off() {
+        let request = agent_request("/vaults/Work", &["/vaults/Work", "/vaults/Personal"]);
+
+        let scoped = scope_agent_request(request, &personal_off_scope()).unwrap();
+
+        assert_eq!(scoped.vault_path, "/vaults/Work");
+        assert_eq!(scoped.vault_paths, vec!["/vaults/Work".to_string()]);
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn scoped_agent_request_refuses_to_run_in_a_vault_whose_ai_access_is_off() {
+        let request = agent_request("/vaults/Personal", &["/vaults/Work"]);
+
+        let result = scope_agent_request(request, &personal_off_scope());
+
+        assert!(matches!(result, Err(message) if message.contains("AI access is turned off")));
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn scoped_model_request_refuses_an_off_vault_and_filters_extra_vaults() {
+        let provider: crate::ai_models::AiModelProvider = serde_json::from_value(serde_json::json!({
+            "id": "local", "name": "Local", "kind": "ollama",
+            "base_url": "http://127.0.0.1:11434/v1", "models": []
+        }))
+        .unwrap();
+        let request = |vault_path: Option<&str>| AiModelStreamRequest {
+            provider: provider.clone(),
+            model_id: "llama".into(),
+            message: "hi".into(),
+            system_prompt: None,
+            vault_path: vault_path.map(str::to_string),
+            vault_paths: vec!["/vaults/Personal".into(), "/vaults/Work".into()],
+            api_key_override: None,
+            event_name: None,
+        };
+
+        let scoped = scope_model_request(request(Some("/vaults/Work")), &personal_off_scope()).unwrap();
+        assert_eq!(scoped.vault_paths, vec!["/vaults/Work".to_string()]);
+
+        let refused = scope_model_request(request(Some("/vaults/Personal")), &personal_off_scope());
+        assert!(matches!(refused, Err(message) if message.contains("AI access is turned off")));
     }
 
     #[cfg(desktop)]

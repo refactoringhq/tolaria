@@ -45,7 +45,7 @@ function editorInspectorProps(ctx: MainAppContext, aiWorkspaceSurface: ReactNode
     showAIChat: ctx.effectiveShowAIChat,
     aiWorkspaceSurface,
     vaultPath: ctx.activeEditorVaultPath,
-    vaultPaths: ctx.writableVaultPaths,
+    vaultPaths: ctx.aiVaultPaths,
     noteList: ctx.aiNoteList,
     noteListFilter: ctx.aiNoteListFilter,
     onRevealFile: fileActions.revealFile,

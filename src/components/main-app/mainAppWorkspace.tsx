@@ -42,8 +42,9 @@ function renderAiWorkspaceSurface(ctx: MainAppContext) {
       onFileModified={ctx.vaultBridge.handleAgentFileModified}
       onVaultChanged={ctx.vaultBridge.handleAgentVaultChanged}
       vaultAiGuidanceStatus={ctx.vaultAiGuidanceStatus}
+      vaultAiAccessOff={ctx.aiAccessOffVaultPaths.includes(ctx.activeEditorVaultPath)}
       vaultPath={ctx.activeEditorVaultPath}
-      vaultPaths={ctx.writableVaultPaths}
+      vaultPaths={ctx.aiVaultPaths}
       locale={ctx.appLocale}
     />
   )

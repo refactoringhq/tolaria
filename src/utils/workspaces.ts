@@ -203,6 +203,27 @@ export function writableWorkspacePaths<T extends { path: string; available?: boo
     .filter(isNonBlankWorkspacePath)
 }
 
+export interface AiVaultScope {
+  /** Vaults an AI run may use, in the order of the writable vault list. */
+  aiVaultPaths: string[]
+  /** Vaults whose AI access is off (ADR 0329). */
+  aiAccessOffVaultPaths: string[]
+}
+
+export function aiVaultScope(
+  writablePaths: readonly string[],
+  vaults: ReadonlyArray<Pick<VaultOption, 'path' | 'aiAccess'>>,
+): AiVaultScope {
+  const aiAccessOffVaultPaths = vaults
+    .filter((vault) => vault.aiAccess === 'off')
+    .map((vault) => vault.path)
+  const offPathSet = new Set(aiAccessOffVaultPaths)
+  return {
+    aiVaultPaths: writablePaths.filter((path) => !offPathSet.has(path)),
+    aiAccessOffVaultPaths,
+  }
+}
+
 export function workspaceDisplayPrefix(entry: Pick<VaultEntry, 'workspace'>): string | null {
   const workspace = entry.workspace ?? null
   return workspace ? `${workspace.label} / ` : null

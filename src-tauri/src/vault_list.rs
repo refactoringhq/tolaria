@@ -20,6 +20,10 @@ pub struct VaultEntry {
     pub icon: Option<String>,
     #[serde(default)]
     pub mounted: Option<bool>,
+    /// `"off"` keeps the vault away from every AI agent and the MCP server
+    /// (ADR 0329). Missing means shared, the behavior before this setting.
+    #[serde(default, rename = "aiAccess", skip_serializing_if = "Option::is_none")]
+    pub ai_access: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -261,6 +265,7 @@ mod tests {
                 color: Some("green".to_string()),
                 icon: Some("briefcase".to_string()),
                 mounted: Some(false),
+                ai_access: Some("off".to_string()),
             }],
             active_vault: Some("/tmp/personal".to_string()),
             default_workspace_path: Some("/tmp/team".to_string()),
@@ -275,6 +280,20 @@ mod tests {
         assert_eq!(loaded.vaults[0].color.as_deref(), Some("green"));
         assert_eq!(loaded.vaults[0].icon.as_deref(), Some("briefcase"));
         assert_eq!(loaded.vaults[0].mounted, Some(false));
+        assert_eq!(loaded.vaults[0].ai_access.as_deref(), Some("off"));
+    }
+
+    #[test]
+    fn ai_access_uses_the_camel_case_json_key_shared_with_the_mcp_server() {
+        let entry: VaultEntry = serde_json::from_str(
+            r#"{"label":"Personal","path":"/tmp/personal","aiAccess":"off"}"#,
+        )
+        .unwrap();
+
+        assert_eq!(entry.ai_access.as_deref(), Some("off"));
+        assert!(serde_json::to_string(&entry)
+            .unwrap()
+            .contains(r#""aiAccess":"off""#));
     }
 
     #[test]

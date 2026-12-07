@@ -17,6 +17,7 @@ import { SectionHeading, SelectControl, SettingsGroup, SettingsRow, SettingsSwit
 import type { SettingsBodyProps, Translate } from './settingsPanelModel'
 import { Button } from './ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
+import { VaultAiAccessSettings } from './VaultAiAccessSettings'
 
 function buildDefaultAiTargetOptions(
   aiAgentsStatus: AiAgentsStatus,
@@ -55,6 +56,8 @@ type AiAgentSettingsSectionProps = Pick<
   | 'setAiModelProviders'
   | 'onCopyMcpConfig'
   | 'platformCapabilities'
+  | 'vaults'
+  | 'onUpdateWorkspaceIdentity'
 >
 
 function DefaultAiTargetRow({
@@ -115,6 +118,13 @@ export function AiAgentSettingsSection(options: AiAgentSettingsSectionProps) {
       </SettingsGroup>
 
       {aiFeaturesEnabled ? <AiTargetSettings {...options} /> : null}
+      {aiFeaturesEnabled ? (
+        <VaultAiAccessSettings
+          t={options.t}
+          vaults={options.vaults ?? []}
+          onUpdateWorkspaceIdentity={options.onUpdateWorkspaceIdentity}
+        />
+      ) : null}
     </>
   )
 }

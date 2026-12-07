@@ -395,6 +395,22 @@ describe('AiPanel', () => {
     expect(screen.getByTestId('agent-send')).toBeDisabled()
   })
 
+  it('explains and blocks sending in a vault whose AI access is off', () => {
+    render(
+      <AiPanel
+        onClose={vi.fn()}
+        vaultPath="/tmp/vault"
+        defaultAiAgent="codex"
+        defaultAiAgentReadiness="vault_ai_off"
+      />,
+    )
+
+    expect(screen.getByText('AI access off')).toBeTruthy()
+    expect(screen.getByText('Turn it on in Settings → AI Agents → Vault access to use AI here.')).toBeTruthy()
+    expect(screen.getByTestId('agent-input')).toHaveAttribute('aria-placeholder', 'AI access is off for this vault')
+    expect(screen.getByTestId('agent-send')).toBeDisabled()
+  })
+
   it('auto-focuses input on mount', async () => {
     vi.useFakeTimers()
     render(<AiPanel onClose={vi.fn()} vaultPath="/tmp/vault" />)
