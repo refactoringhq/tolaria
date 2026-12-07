@@ -100,42 +100,43 @@ describe("cached source alignment", () => {
 		expect(source).toBe("Alpha &amp; B\r\nC plus!\r\n");
 	});
 
-	it.each([
-		1000, 3000,
-	])("preserves source spellings when patching %i divergent lines", (count) => {
-		const baseline = Array.from(
-			{ length: count },
-			(_, index) =>
-				`- Line ${index} with unchanged words and source spellings.\n`,
-		).join("");
-		for (const source of [
-			baseline.replace(/\n/g, "\r\n"),
-			baseline.replace(/^- /gm, "* "),
-		]) {
-			const spans = createMarkdownSourceMap(source, baseline);
-			const next = baseline.replace("Line 500 ", "Changed 500 ");
-			const durations: number[] = [];
-			for (let run = 0; run < 5; run++) {
-				const start = performance.now();
-				const result = patchMarkdownSourceWithMap(
-					source,
-					baseline,
-					next,
-					spans,
-				);
-				durations.push(performance.now() - start);
-				expect(result.content).toBe(
-					source.replace("Line 500 ", "Changed 500 "),
-				);
+	it.each([1000, 3000])(
+		"preserves source spellings when patching %i divergent lines",
+		(count) => {
+			const baseline = Array.from(
+				{ length: count },
+				(_, index) =>
+					`- Line ${index} with unchanged words and source spellings.\n`,
+			).join("");
+			for (const source of [
+				baseline.replace(/\n/g, "\r\n"),
+				baseline.replace(/^- /gm, "* "),
+			]) {
+				const spans = createMarkdownSourceMap(source, baseline);
+				const next = baseline.replace("Line 500 ", "Changed 500 ");
+				const durations: number[] = [];
+				for (let run = 0; run < 5; run++) {
+					const start = performance.now();
+					const result = patchMarkdownSourceWithMap(
+						source,
+						baseline,
+						next,
+						spans,
+					);
+					durations.push(performance.now() - start);
+					expect(result.content).toBe(
+						source.replace("Line 500 ", "Changed 500 "),
+					);
+				}
+				durations.sort((left, right) => left - right);
+				// Coverage instrumentation and parallel workers distort wall-clock timings.
+				// Enforce the frame budget in the dedicated, uninstrumented perf run.
+				if (process.env.TOLARIA_PERF_TESTS === "1") {
+					expect(durations[2]).toBeLessThanOrEqual(16);
+				}
 			}
-			durations.sort((left, right) => left - right);
-			// Coverage instrumentation and parallel workers distort wall-clock timings.
-			// Enforce the frame budget in the dedicated, uninstrumented perf run.
-			if (process.env.TOLARIA_PERF_TESTS === "1") {
-				expect(durations[2]).toBeLessThanOrEqual(16);
-			}
-		}
-	});
+		},
+	);
 
 	it("reuses body alignment across property changes and invalidates changed paths or bodies", () => {
 		const editor = {};
