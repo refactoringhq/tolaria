@@ -6,7 +6,7 @@ import {
 	type UploadImageFileResult,
 	uploadImageFile,
 } from "../hooks/useImageDrop";
-import type { AppLocale } from "../lib/i18n";
+import { type AppLocale, DEFAULT_APP_LOCALE, translate } from "../lib/i18n";
 import { localPresenceUser } from "../lib/presenceIdentity";
 import { RUNTIME_STYLE_NONCE } from "../lib/runtimeStyleNonce";
 import { installRichEditorMarkdownSerializer } from "../utils/richEditorMarkdown";
@@ -41,14 +41,15 @@ const EDITOR_BIDI_DOM_ATTRIBUTES = {
 	inlineContent: { dir: "auto" },
 };
 
-function collaborationOptions(binding: CollabEditorBinding) {
+function collaborationOptions(binding: CollabEditorBinding, locale: AppLocale) {
 	if (binding.kind !== "bound") return undefined;
+	const linkVisitor = translate(locale, "collab.presence.linkVisitorShort");
 	return {
 		fragment: binding.doc.fragment,
 		provider: binding.doc.provider,
 		user: localPresenceUser(binding.doc.doc.clientID),
 		showCursorLabels: "activity" as const,
-		renderCursor: renderCollabCursor,
+		renderCursor: (user: Record<string, unknown>) => renderCollabCursor(user, linkVisitor),
 	};
 }
 
@@ -82,7 +83,7 @@ export function useEditorInstance({
 		schema,
 		domAttributes: EDITOR_BIDI_DOM_ATTRIBUTES,
 		dictionary: createBlockNoteDictionary(locale),
-		collaboration: collaborationOptions(collabBinding),
+		collaboration: collaborationOptions(collabBinding, locale ?? DEFAULT_APP_LOCALE),
 		uploadFile: async (file: File) => {
 			try {
 				return await uploadImageFile(file, vaultPathRef.current);

@@ -2,7 +2,7 @@
 // No runtime dependencies and no Node or DOM APIs: the server and the web client import it as-is.
 
 /** `major.minor`. Minor versions only add; a different major is a different protocol. */
-export const PROTOCOL_VERSION = '1.11'
+export const PROTOCOL_VERSION = '1.12'
 export const PROTOCOL_MAJOR = 1
 /** Sent by the server on every response; clients may send it to assert the major they speak. */
 export const PROTOCOL_HEADER = 'tolaria-protocol-version'
@@ -121,6 +121,12 @@ export const ACCESS_TICKET_MAX_GRANTS = 100
 export const ACCESS_TICKET_MAX_LENGTH = 16 * 1024
 /** The scope of a grant on the whole vault; any other scope is the path of one note. */
 export const ACCESS_VAULT_SCOPE = '*'
+/**
+ * Subjects that start with this are public-link visitors (since 1.12): anonymous people holding
+ * an anyone-with-the-link URL of one note. Their tickets carry exactly one grant, on a `.md` note;
+ * any other ticket for such a subject is refused, so a link never lists, clones or owns the vault.
+ */
+export const ACCESS_LINK_SUBJECT_PREFIX = 'link:'
 /** Weakest first. `owner` is only valid on the vault scope. */
 export const ACCESS_ROLES = ['viewer', 'editor', 'owner'] as const
 export type AccessRole = (typeof ACCESS_ROLES)[number]

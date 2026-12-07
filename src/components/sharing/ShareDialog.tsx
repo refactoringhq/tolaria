@@ -2,7 +2,9 @@ import { useEffect } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useSharing } from '../../hooks/useSharing'
 import { translate, type AppLocale } from '../../lib/i18n'
+import { accessKindOf } from '../../lib/sharing/guestSeats'
 import { refreshSharing } from '../../lib/sharing/sharingStore'
+import { ShareLinkSection } from './ShareLinkSection'
 import { SharePeopleList } from './SharePeopleList'
 import { sharesFor } from './shareView'
 import { ShareInviteForm } from './ShareInviteForm'
@@ -21,15 +23,20 @@ function ShareDialogBody({ vaultId, notePath, locale }: Omit<ShareDialogProps, '
   const sharing = useSharing()
   const form = useShareInvite({ vaultId, notePath, locale })
   const listedFor = form.scope === 'note' ? notePath : null
+  const kindOf = (userId: string) => accessKindOf(sharing.outgoing, userId)
   return (
     <>
       <ShareInviteForm form={form} canShareNote={notePath !== null} locale={locale} />
-      <SharePeopleList vaultId={vaultId} shares={sharesFor(sharing.outgoing, listedFor)} locale={locale} />
+      <SharePeopleList vaultId={vaultId} shares={sharesFor(sharing.outgoing, listedFor)} kindOf={kindOf} locale={locale} />
+      {notePath && <ShareLinkSection vaultId={vaultId} notePath={notePath} locale={locale} />}
     </>
   )
 }
 
-/** Invite people to a note or the vault, change their role, or take it away (TOL-237). */
+/**
+ * Invite people to a note as guests or to the entire vault as members, change their role or take
+ * it away (TOL-237), and share the note with anyone who has its link (TOL-431).
+ */
 export function ShareDialog({ open, onOpenChange, vaultId, notePath, locale }: ShareDialogProps) {
   useEffect(() => {
     if (open) void refreshSharing()
