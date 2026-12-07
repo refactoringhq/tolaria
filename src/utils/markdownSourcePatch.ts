@@ -142,14 +142,38 @@ function sourcePosition(
 	return position + offset;
 }
 
+function isMissingSourceBreak(span: SourceSpan, rendered: RenderedMarkdown) {
+	return (
+		span.sourceFrom === span.sourceTo &&
+		/^\n+$/u.test(rendered.slice(span.renderedFrom, span.renderedTo))
+	);
+}
+
+/** Rendered line breaks the source lacks (e.g. no final newline) must precede text inserted right after them. */
+function missingSourceBreakBefore(
+	spans: SourceSpan[],
+	rendered: RenderedMarkdown,
+	edit: MarkdownTextEdit,
+): string {
+	if (!edit.insert) return "";
+	const span = spans.find(
+		(candidate) =>
+			candidate.renderedTo === edit.from &&
+			isMissingSourceBreak(candidate, rendered),
+	);
+	return span ? rendered.slice(span.renderedFrom, span.renderedTo) : "";
+}
+
 function sourceEdit(
 	spans: SourceSpan[],
+	rendered: RenderedMarkdown,
 	edit: MarkdownTextEdit,
 ): MarkdownTextEdit {
 	const from = sourcePosition(spans, edit.from, "after");
 	const to =
 		edit.from === edit.to ? from : sourcePosition(spans, edit.to, "before");
-	return { from, to: Math.max(from, to), insert: edit.insert };
+	const insert = missingSourceBreakBefore(spans, rendered, edit) + edit.insert;
+	return { from, to: Math.max(from, to), insert };
 }
 
 interface SourcePatch {
@@ -225,7 +249,7 @@ export function patchMarkdownSourceWithMap(
 	let spans = sourceMap;
 	const separator = source.match(/\r\n|\r|\n/)?.[0] ?? "\n";
 	for (const edit of [...edits].reverse()) {
-		const mapped = sourceEdit(spans, edit);
+		const mapped = sourceEdit(spans, rendered, edit);
 		mapped.insert = mapped.insert.replace(/\n/g, separator);
 		spans = updateSourceMap({ spans, content, rendered }, edit, mapped);
 		content =
