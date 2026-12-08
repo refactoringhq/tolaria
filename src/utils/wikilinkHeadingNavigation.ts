@@ -11,7 +11,7 @@ export interface HeadingRevealRequest {
 	heading: string;
 }
 
-type HeadingRevealer = (heading: string) => void;
+type HeadingRevealer = (request: HeadingRevealRequest) => void;
 
 const PENDING_REVEAL_TTL_MS = 5000;
 
@@ -34,18 +34,18 @@ function pendingRevealIsForEditorNote(): boolean {
 	);
 }
 
-function takeReadyReveal(): string | null {
-	if (!pendingRevealIsForEditorNote()) return null;
-	const heading = pendingReveal?.heading ?? null;
+function takeReadyReveal(): HeadingRevealRequest | null {
+	if (!pendingReveal || !pendingRevealIsForEditorNote()) return null;
+	const { path, heading } = pendingReveal;
 	pendingReveal = null;
-	return heading;
+	return { path, heading };
 }
 
 function flushPendingReveal() {
 	if (pendingRevealExpired(Date.now())) pendingReveal = null;
 	if (!revealer) return;
-	const heading = takeReadyReveal();
-	if (heading) revealer(heading);
+	const request = takeReadyReveal();
+	if (request) revealer(request);
 }
 
 /** Ask the editor to reveal a heading of a note once that note is in the editor. */

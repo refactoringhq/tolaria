@@ -1,5 +1,9 @@
 import { useEffect } from "react";
-import { registerHeadingRevealer } from "../utils/wikilinkHeadingNavigation";
+import {
+	type HeadingRevealRequest,
+	registerHeadingRevealer,
+	requestHeadingReveal,
+} from "../utils/wikilinkHeadingNavigation";
 import { headingLinkKey } from "../utils/wikilinkHeadings";
 import type { TolariaBlockNoteEditor } from "./tolariaBlockNoteDom";
 import { keepBlockVisibleOutsideCollapsedSection } from "./tolariaCollapsedSections";
@@ -24,6 +28,15 @@ export interface HeadingRevealEditor {
 
 const REVEAL_RETRY_MS = 50;
 const REVEAL_MAX_ATTEMPTS = 40;
+// The editor can remount right after a note opens; a reveal younger than this
+// is handed to the next editor instead of being lost.
+const REVEAL_HANDOFF_MS = 2000;
+
+interface ActiveReveal {
+	cancel: () => void;
+	request: HeadingRevealRequest;
+	startedAt: number;
+}
 
 function inlineItemText(item: InlineItem): string {
 	if (typeof item.text === "string") return item.text;
@@ -93,7 +106,7 @@ function revealHeadingBlock(editor: HeadingRevealEditor, blockId: string) {
 		?.scrollIntoView({ block: "start" });
 }
 
-/** Reveal a heading, retrying briefly while a large note is still being mounted. */
+/** Reveal a heading after the editor settles, retrying briefly while a large note is still being mounted. */
 export function revealHeadingWhenReady(
 	editor: HeadingRevealEditor,
 	heading: string,
@@ -111,23 +124,34 @@ export function revealHeadingWhenReady(
 		if (attempts < REVEAL_MAX_ATTEMPTS)
 			timer = setTimeout(attempt, REVEAL_RETRY_MS);
 	};
-	attempt();
+	timer = setTimeout(attempt, 0);
 	return () => {
 		if (timer !== null) clearTimeout(timer);
 	};
 }
 
+function handOffActiveReveal(active: ActiveReveal | null) {
+	if (!active) return;
+	active.cancel();
+	if (Date.now() - active.startedAt < REVEAL_HANDOFF_MS)
+		requestHeadingReveal(active.request);
+}
+
 /** Let heading links (`[[Note#Heading]]`) reveal their heading in this editor. */
 export function useWikilinkHeadingReveal(editor: HeadingRevealEditor) {
 	useEffect(() => {
-		let cancelReveal: (() => void) | null = null;
-		const unregister = registerHeadingRevealer((heading) => {
-			cancelReveal?.();
-			cancelReveal = revealHeadingWhenReady(editor, heading);
+		let active: ActiveReveal | null = null;
+		const unregister = registerHeadingRevealer((request) => {
+			active?.cancel();
+			active = {
+				cancel: revealHeadingWhenReady(editor, request.heading),
+				request,
+				startedAt: Date.now(),
+			};
 		});
 		return () => {
 			unregister();
-			cancelReveal?.();
+			handOffActiveReveal(active);
 		};
 	}, [editor]);
 }

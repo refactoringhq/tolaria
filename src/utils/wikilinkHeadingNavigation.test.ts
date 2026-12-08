@@ -19,7 +19,9 @@ describe("heading reveal handoff", () => {
 
 		requestHeadingReveal({ path: "/vault/plan.md", heading: "Setup" });
 
-		expect(reveal).toHaveBeenCalledWith("Setup");
+		expect(reveal).toHaveBeenCalledWith(
+			expect.objectContaining({ heading: "Setup" }),
+		);
 	});
 
 	it("waits until the target note reaches the editor", () => {
@@ -32,7 +34,9 @@ describe("heading reveal handoff", () => {
 
 		markEditorContentApplied("/vault/plan.md");
 		expect(reveal).toHaveBeenCalledTimes(1);
-		expect(reveal).toHaveBeenCalledWith("Setup");
+		expect(reveal).toHaveBeenCalledWith(
+			expect.objectContaining({ heading: "Setup" }),
+		);
 
 		markEditorContentApplied("/vault/plan.md");
 		expect(reveal).toHaveBeenCalledTimes(1);
@@ -45,7 +49,9 @@ describe("heading reveal handoff", () => {
 		const reveal = vi.fn();
 		const unregister = registerHeadingRevealer(reveal);
 
-		expect(reveal).toHaveBeenCalledWith("Setup");
+		expect(reveal).toHaveBeenCalledWith(
+			expect.objectContaining({ heading: "Setup" }),
+		);
 		unregister();
 	});
 
@@ -71,7 +77,9 @@ describe("heading reveal handoff", () => {
 		markEditorContentApplied("/vault/plan.md");
 		requestHeadingReveal({ path: "/vault/plan.md", heading: "Setup" });
 
-		expect(second).toHaveBeenCalledWith("Setup");
+		expect(second).toHaveBeenCalledWith(
+			expect.objectContaining({ heading: "Setup" }),
+		);
 		expect(first).not.toHaveBeenCalled();
 	});
 });

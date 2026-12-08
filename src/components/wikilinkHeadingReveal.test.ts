@@ -87,13 +87,16 @@ describe("findHeadingBlockId", () => {
 });
 
 describe("revealHeadingWhenReady", () => {
-	it("places the cursor on the heading and scrolls it into view", () => {
+	it("places the cursor on the heading and scrolls it into view once the editor settles", () => {
+		vi.useFakeTimers();
 		const { editor, scrollIntoView } = makeEditor([
 			paragraph("p", "Intro"),
 			heading("second", "Setup"),
 		]);
 
 		revealHeadingWhenReady(editor, "Setup");
+		expect(editor.setTextCursorPosition).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(0);
 
 		expect(editor.setTextCursorPosition).toHaveBeenCalledWith(
 			"second",
@@ -103,41 +106,58 @@ describe("revealHeadingWhenReady", () => {
 		expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
 	});
 
-	it("retries while the note is still mounting, then gives up", () => {
-		vi.useFakeTimers();
-		const document: unknown[] = [];
-		const { editor } = makeEditor(document);
+	it.each([
+		{ cancelled: false, calls: 1 },
+		{ cancelled: true, calls: 0 },
+	])(
+		"retries while the note mounts unless cancelled (cancelled: $cancelled)",
+		({ cancelled, calls }) => {
+			vi.useFakeTimers();
+			const document: unknown[] = [];
+			const { editor } = makeEditor(document);
 
-		revealHeadingWhenReady(editor, "Setup");
-		document.push(heading("first", "Setup"));
-		vi.advanceTimersByTime(60);
+			const cancel = revealHeadingWhenReady(editor, "Setup");
+			vi.advanceTimersByTime(0);
+			if (cancelled) cancel();
+			document.push(heading("first", "Setup"));
+			vi.advanceTimersByTime(60);
 
-		expect(editor.setTextCursorPosition).toHaveBeenCalledWith("first", "start");
-	});
-
-	it("stops retrying when cancelled", () => {
-		vi.useFakeTimers();
-		const document: unknown[] = [];
-		const { editor } = makeEditor(document);
-
-		const cancel = revealHeadingWhenReady(editor, "Setup");
-		cancel();
-		document.push(heading("first", "Setup"));
-		vi.advanceTimersByTime(5000);
-
-		expect(editor.setTextCursorPosition).not.toHaveBeenCalled();
-	});
+			expect(editor.setTextCursorPosition).toHaveBeenCalledTimes(calls);
+		},
+	);
 });
 
 describe("useWikilinkHeadingReveal", () => {
 	it("reveals a requested heading once the note is in the editor", () => {
+		vi.useFakeTimers();
 		const { editor } = makeEditor([heading("first", "Setup")]);
 		const { unmount } = renderHook(() => useWikilinkHeadingReveal(editor));
 
 		requestHeadingReveal({ path: "/vault/plan.md", heading: "Setup" });
 		markEditorContentApplied("/vault/plan.md");
+		vi.advanceTimersByTime(0);
 
 		expect(editor.setTextCursorPosition).toHaveBeenCalledWith("first", "start");
 		unmount();
+	});
+
+	it("hands a fresh reveal to the editor that replaces this one", () => {
+		vi.useFakeTimers();
+		const outgoing = makeEditor([heading("first", "Setup")]).editor;
+		const incoming = makeEditor([heading("second", "Setup")]).editor;
+		const first = renderHook(() => useWikilinkHeadingReveal(outgoing));
+		markEditorContentApplied("/vault/plan.md");
+		requestHeadingReveal({ path: "/vault/plan.md", heading: "Setup" });
+
+		first.unmount();
+		const second = renderHook(() => useWikilinkHeadingReveal(incoming));
+		vi.advanceTimersByTime(0);
+
+		expect(outgoing.setTextCursorPosition).not.toHaveBeenCalled();
+		expect(incoming.setTextCursorPosition).toHaveBeenCalledWith(
+			"second",
+			"start",
+		);
+		second.unmount();
 	});
 });

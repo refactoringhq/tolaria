@@ -183,7 +183,7 @@ describe('applyBlocksToEditor', () => {
       targetPath: 'plan.md',
     })
 
-    expect(reveal).toHaveBeenCalledWith('Setup')
+    expect(reveal).toHaveBeenCalledWith(expect.objectContaining({ heading: 'Setup' }))
     unregister()
     resetHeadingRevealStateForTests()
   })

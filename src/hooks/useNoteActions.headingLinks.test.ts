@@ -63,7 +63,9 @@ describe("heading link navigation", () => {
 		markEditorContentApplied("/vault/target.md");
 
 		expect(result.current.activeTabPath).toBe("/vault/target.md");
-		expect(reveal).toHaveBeenCalledWith("Next steps");
+		expect(reveal).toHaveBeenCalledWith(
+			expect.objectContaining({ heading: "Next steps" }),
+		);
 	});
 
 	it("reveals a same-note heading without leaving the note", async () => {
@@ -83,7 +85,9 @@ describe("heading link navigation", () => {
 		});
 
 		expect(result.current.activeTabPath).toBe("/vault/current.md");
-		expect(reveal).toHaveBeenCalledWith("Setup");
+		expect(reveal).toHaveBeenCalledWith(
+			expect.objectContaining({ heading: "Setup" }),
+		);
 	});
 
 	it("offers to create the note, without the heading, when the note does not exist", async () => {
