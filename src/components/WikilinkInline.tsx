@@ -1,7 +1,7 @@
 import { useNoteHeadings } from "../hooks/noteHeadingIndex";
 import type { VaultEntry } from "../types";
 import { findByNotePath } from "../utils/notePathIdentity";
-import { resolveEntry } from "../utils/wikilink";
+import { resolveEntry, wikilinkHeadingParts } from "../utils/wikilink";
 import {
 	lookupColorForEntry,
 	resolveWikilinkColor,
@@ -10,7 +10,6 @@ import {
 import {
 	findHeading,
 	type HeadingText,
-	splitWikilinkHeading,
 	type WikilinkHeadingParts,
 } from "../utils/wikilinkHeadings";
 import { NoteTitleIcon } from "./NoteTitleIcon";
@@ -29,8 +28,8 @@ interface LinkedNote extends WikilinkHeadingParts {
 const HEADING_SEPARATOR = " › ";
 
 function linkedNote(target: WikilinkTarget): LinkedNote {
-	const parts = splitWikilinkHeading(target);
 	const entries = _wikilinkEntriesRef.current;
+	const parts = wikilinkHeadingParts(entries, target);
 	const entry = parts.noteTarget
 		? resolveEntry(entries, parts.noteTarget)
 		: findByNotePath(entries, _wikilinkSourcePathRef.current);

@@ -8,7 +8,10 @@ import {
 	registerHeadingRevealer,
 	resetHeadingRevealStateForTests,
 } from "../utils/wikilinkHeadingNavigation";
-import { notifyNoteContentSaved } from "./headingRenameLinks";
+import {
+	notifyNoteContentSaved,
+	resetHeadingRenameStateForTests,
+} from "./headingRenameLinks";
 import { clearNoteContentCache } from "./noteContentCache";
 import { type NoteActionsConfig, useNoteActions } from "./useNoteActions";
 
@@ -105,40 +108,83 @@ describe("heading link navigation", () => {
 });
 
 describe("heading rename link updates", () => {
-	it("rewrites links in other notes when a heading is renamed", async () => {
-		const plan = makeEntry({
-			title: "Plan",
-			path: "/vault/plan.md",
-			filename: "plan.md",
-		});
-		const index = makeEntry({
-			title: "Index",
-			path: "/vault/index.md",
-			filename: "index.md",
-			outgoingLinks: ["Plan#Setup"],
-		});
+	const plan = makeEntry({
+		title: "Plan",
+		path: "/vault/plan.md",
+		filename: "plan.md",
+	});
+	const index = makeEntry({
+		title: "Index",
+		path: "/vault/index.md",
+		filename: "index.md",
+		outgoingLinks: ["Plan#Setup"],
+	});
+
+	afterEach(() => {
+		resetHeadingRenameStateForTests();
+		vi.mocked(mockInvoke).mockReset();
+		vi.mocked(mockInvoke).mockResolvedValue("");
+	});
+
+	it("rewrites links to the final heading only after the user leaves the note", async () => {
+		vi.mocked(mockInvoke).mockClear();
 		vi.mocked(mockInvoke).mockImplementation(async (command: string) =>
 			command === "get_note_content" ? "See [[Plan#Setup|setup]].\n" : "",
 		);
-		const config = makeConfig([plan, index]);
-		renderHook(() => useNoteActions(config));
+		const config = {
+			...makeConfig([plan, index]),
+			onInternalVaultWrite: vi.fn(),
+		};
+		const { result } = renderHook(() => useNoteActions(config));
+		await act(async () => {
+			await result.current.handleSelectNote(plan);
+		});
 
-		notifyNoteContentSaved({
-			path: plan.path,
-			previousContent: "## Setup\n",
-			content: "## Installation\n",
+		for (const [previousContent, content] of [
+			["## Setup\n", "## \n"],
+			["## \n", "## In\n"],
+			["## In\n", "## Installation\n"],
+		]) {
+			notifyNoteContentSaved({ path: plan.path, previousContent, content });
+		}
+		expect(mockInvoke).not.toHaveBeenCalledWith(
+			"save_note_content",
+			expect.anything(),
+		);
+
+		await act(async () => {
+			await result.current.handleSelectNote(index);
 		});
 
 		await waitFor(() =>
-			expect(config.updateEntry).toHaveBeenCalledWith(index.path, {
-				outgoingLinks: ["Plan#Installation"],
+			expect(mockInvoke).toHaveBeenCalledWith("save_note_content", {
+				path: index.path,
+				content: "See [[Plan#Installation|setup]].\n",
 			}),
 		);
-		expect(mockInvoke).toHaveBeenCalledWith("save_note_content", {
-			path: index.path,
-			content: "See [[Plan#Installation|setup]].\n",
+		expect(config.onInternalVaultWrite).toHaveBeenCalledWith(index.path);
+		expect(config.updateEntry).toHaveBeenCalledWith(index.path, {
+			outgoingLinks: ["Plan#Installation"],
 		});
-		vi.mocked(mockInvoke).mockReset();
-		vi.mocked(mockInvoke).mockResolvedValue("");
+	});
+});
+
+describe("note titles that contain #", () => {
+	it("opens [[C# Notes]] instead of creating a note named C", async () => {
+		const csharp = makeEntry({
+			title: "C# Notes",
+			path: "/vault/c-notes.md",
+			filename: "c-notes.md",
+		});
+		const config = makeConfig([csharp]);
+		const { result } = renderHook(() => useNoteActions(config));
+
+		await act(async () => {
+			await result.current.handleNavigateWikilink("C# Notes");
+		});
+
+		expect(result.current.activeTabPath).toBe(csharp.path);
+		expect(config.addEntry).not.toHaveBeenCalled();
+		expect(reveal).not.toHaveBeenCalled();
 	});
 });

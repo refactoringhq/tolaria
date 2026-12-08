@@ -1,19 +1,21 @@
 /**
- * Heading renames: when a save changes one heading's text in place, links to
- * that heading in other notes (`[[Note#Old]]`) are rewritten to the new text.
+ * Heading renames: when the user leaves a note whose saves changed one
+ * heading's text in place, links to that heading in other notes
+ * (`[[Note#Old]]`) are rewritten to the new text. Autosaves of a partly typed
+ * heading only record the latest content; the rename is compared against the
+ * content from before the first of those saves, once the edit has settled.
  */
 
 import { useEffect, useRef } from "react";
 import type { VaultEntry } from "../types";
 import { notePathsMatch } from "../utils/notePathIdentity";
-import { resolveEntry } from "../utils/wikilink";
+import { resolveEntry, wikilinkHeadingParts } from "../utils/wikilink";
 import {
 	detectHeadingRename,
 	extractMarkdownHeadings,
 	type HeadingRename,
 	headingLinkKey,
 	rewriteHeadingLinks,
-	splitWikilinkHeading,
 } from "../utils/wikilinkHeadings";
 import { extractOutgoingLinks } from "../utils/wikilinks";
 
@@ -32,14 +34,18 @@ export interface SavedNoteContent {
 
 export interface HeadingRenameVault {
 	entries: VaultEntry[];
-	readNote: (path: NotePath) => Promise<NoteMarkdown>;
-	writeNote: (path: NotePath, content: NoteMarkdown) => Promise<void>;
+	readNote: (entry: VaultEntry) => Promise<NoteMarkdown>;
+	writeNote: (entry: VaultEntry, content: NoteMarkdown) => Promise<void>;
 	onNoteRewritten: (entry: VaultEntry, content: NoteMarkdown) => void;
 }
 
-type HeadingRenameListener = (rename: NoteHeadingRename) => void;
+type NoteSaveListener = (path: NotePath) => void;
 
-const listeners = new Set<HeadingRenameListener>();
+/** Content of each edited note from before its first unsettled save. */
+const settledContentByPath = new Map<NotePath, NoteMarkdown>();
+/** Latest saved content of each edited note. */
+const savedContentByPath = new Map<NotePath, NoteMarkdown>();
+const saveListeners = new Set<NoteSaveListener>();
 
 /** The heading rename a save made, if exactly one heading changed in place. */
 export function headingRenameFromSave({
@@ -56,18 +62,41 @@ export function headingRenameFromSave({
 	return rename ? { ...rename, path } : null;
 }
 
-/** Called after a note save; announces a heading rename when there is one. */
-export function notifyNoteContentSaved(saved: SavedNoteContent) {
-	const rename = headingRenameFromSave(saved);
-	if (!rename) return;
-	for (const listener of listeners) listener(rename);
+/** Called after a note save; remembers the content without acting on it yet. */
+export function notifyNoteContentSaved({
+	path,
+	previousContent,
+	content,
+}: SavedNoteContent) {
+	if (!settledContentByPath.has(path) && typeof previousContent === "string")
+		settledContentByPath.set(path, previousContent);
+	savedContentByPath.set(path, content);
+	for (const listener of saveListeners) listener(path);
 }
 
-export function subscribeHeadingRenames(listener: HeadingRenameListener) {
-	listeners.add(listener);
+export function subscribeNoteSaves(listener: NoteSaveListener) {
+	saveListeners.add(listener);
 	return () => {
-		listeners.delete(listener);
+		saveListeners.delete(listener);
 	};
+}
+
+/** The heading rename made by the saves since the note was last settled. */
+export function takeSettledHeadingRename(
+	path: NotePath,
+): NoteHeadingRename | null {
+	const previousContent = settledContentByPath.get(path);
+	const content = savedContentByPath.get(path);
+	settledContentByPath.delete(path);
+	savedContentByPath.delete(path);
+	if (content === undefined) return null;
+	return headingRenameFromSave({ path, previousContent, content });
+}
+
+export function resetHeadingRenameStateForTests() {
+	settledContentByPath.clear();
+	savedContentByPath.clear();
+	saveListeners.clear();
 }
 
 function linkPointsToRenamedNote(
@@ -91,7 +120,11 @@ function linksToRenamedHeading(
 	const fromKey = headingLinkKey(rename.from);
 	const isTargetNote = linkPointsToRenamedNote(vault, entry, rename);
 	return entry.outgoingLinks.some((link) => {
-		const { noteTarget, heading } = splitWikilinkHeading(link);
+		const { noteTarget, heading } = wikilinkHeadingParts(
+			vault.entries,
+			link,
+			entry,
+		);
 		return (
 			heading !== null &&
 			headingLinkKey(heading) === fromKey &&
@@ -105,7 +138,7 @@ async function rewriteLinkingNote(
 	entry: VaultEntry,
 	rename: NoteHeadingRename,
 ): Promise<boolean> {
-	const content = await vault.readNote(entry.path);
+	const content = await vault.readNote(entry);
 	const next = rewriteHeadingLinks({
 		content,
 		from: rename.from,
@@ -113,7 +146,7 @@ async function rewriteLinkingNote(
 		isTargetNote: linkPointsToRenamedNote(vault, entry, rename),
 	});
 	if (next === content) return false;
-	await vault.writeNote(entry.path, next);
+	await vault.writeNote(entry, next);
 	vault.onNoteRewritten(entry, next);
 	return true;
 }
@@ -143,16 +176,44 @@ export function outgoingLinksPatch(content: NoteMarkdown) {
 	return { outgoingLinks: extractOutgoingLinks(content) };
 }
 
-/** Keep links to renamed headings working while this hook is mounted. */
-export function useHeadingRenameLinkUpdates(vault: HeadingRenameVault) {
-	const vaultRef = useRef(vault);
+function useLatestRef<T>(value: T) {
+	const ref = useRef(value);
 	useEffect(() => {
-		vaultRef.current = vault;
-	}, [vault]);
+		ref.current = value;
+	}, [value]);
+	return ref;
+}
+
+/**
+ * Keep links to renamed headings working while this hook is mounted: a note's
+ * heading rename is applied when the user leaves the note, or when a late save
+ * of a note that is no longer active lands.
+ */
+export function useHeadingRenameLinkUpdates(
+	vault: HeadingRenameVault,
+	activePath: NotePath | null,
+) {
+	const vaultRef = useLatestRef(vault);
+	const activePathRef = useLatestRef(activePath);
+	const queueRef = useRef<Promise<unknown>>(Promise.resolve());
+	const settleRef = useRef((path: NotePath) => {
+		const rename = takeSettledHeadingRename(path);
+		if (!rename) return;
+		queueRef.current = queueRef.current.then(() =>
+			applyHeadingRename(vaultRef.current, rename),
+		);
+	});
+	useEffect(
+		() =>
+			subscribeNoteSaves((path) => {
+				if (!notePathsMatch(path, activePathRef.current))
+					settleRef.current(path);
+			}),
+		[activePathRef],
+	);
 	useEffect(() => {
-		let queue: Promise<unknown> = Promise.resolve();
-		return subscribeHeadingRenames((rename) => {
-			queue = queue.then(() => applyHeadingRename(vaultRef.current, rename));
-		});
-	}, []);
+		const settle = settleRef.current;
+		if (!activePath) return undefined;
+		return () => settle(activePath);
+	}, [activePath]);
 }

@@ -6,8 +6,7 @@ import {
   GITIGNORED_VISIBILITY_APPLIED_EVENT,
   type GitignoredVisibilityAppliedEvent,
 } from '../lib/gitignoredVisibilityEvents'
-import { resolveEntry } from '../utils/wikilink'
-import { splitWikilinkHeading } from '../utils/wikilinkHeadings'
+import { resolveEntry, wikilinkHeadingParts } from '../utils/wikilink'
 import { requestHeadingReveal } from '../utils/wikilinkHeadingNavigation'
 import { useNoteCreation } from './useNoteCreation'
 import { useVaultHeadingRenameLinks } from './useVaultHeadingRenameLinks'
@@ -246,7 +245,7 @@ interface NavigateWikilinkParams {
 }
 
 function wikilinkDestination({ entries, sourceEntry, target }: Pick<NavigateWikilinkParams, 'entries' | 'sourceEntry' | 'target'>) {
-  const { noteTarget, heading } = splitWikilinkHeading(target)
+  const { noteTarget, heading } = wikilinkHeadingParts(entries, target, sourceEntry)
   const found = noteTarget ? resolveEntry(entries, noteTarget, sourceEntry) : sourceEntry
   return { found, heading, noteTarget }
 }
@@ -968,7 +967,7 @@ export function useNoteActions(config: NoteActionsConfig) {
   const creation = useNoteCreation(config, { openTabWithContent: tabMgmt.openTabWithContent })
   const rename = useConfiguredNoteRename({ config, handlePathRenamed, tabMgmt, updateTabContent })
   const handleNavigateWikilink = useWikilinkNavigation({ creation, entries, handleSelectNote, tabMgmt })
-  useVaultHeadingRenameLinks({ entries, updateEntry, updateTabContent })
+  useVaultHeadingRenameLinks({ ...config, activePath: tabMgmt.activeTabPath, updateTabContent })
   const runFrontmatterOp = useFrontmatterRunner({
     activeTabPathRef: tabMgmt.activeTabPathRef,
     closeAllTabs: tabMgmt.closeAllTabs,

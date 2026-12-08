@@ -95,6 +95,22 @@ describe("WikilinkInline", () => {
 		);
 	});
 
+	it("renders a link to a note whose title contains # as that note", () => {
+		_wikilinkEntriesRef.current = [
+			plan,
+			makeEntry({
+				path: "/vault/c-notes.md",
+				filename: "c-notes.md",
+				title: "C# Notes",
+			}),
+		];
+
+		const link = renderLink("C# Notes");
+
+		expect(link?.textContent).toBe("C# Notes");
+		expect(link?.className).toBe("wikilink");
+	});
+
 	it("keeps a link to a missing note fully broken", () => {
 		const link = renderLink("missing-note#Setup");
 

@@ -2,7 +2,7 @@
 
 import type { VaultEntry } from '../types'
 import { slugifyNoteStem } from './noteSlug'
-import { splitWikilinkHeading } from './wikilinkHeadings'
+import { splitWikilinkHeading, type WikilinkHeadingParts } from './wikilinkHeadings'
 import { workspaceForEntry, workspacePathForEntry } from './workspaces'
 
 export type AbsoluteNotePath = string
@@ -126,9 +126,9 @@ type EntryMatcher = (entry: IndexedResolutionEntry, resolutionKey: ResolutionKey
 
 const resolutionIndexesByEntries = new WeakMap<VaultEntry[], ResolutionIndex>()
 
-/** The note part of a raw wikilink target: no `|label`, no `#heading`. */
-function noteTargetOf(rawTarget: WikilinkTarget): WikilinkTarget {
-  return splitWikilinkHeading(rawTarget).noteTarget
+/** A raw wikilink target without its `|label`. */
+function withoutLabel(rawTarget: WikilinkTarget): WikilinkTarget {
+  return rawTarget.split('|')[0] ?? ''
 }
 
 function knownWorkspaceAlias(segments: string[], knownWorkspaceAliases: Set<string>): string | null {
@@ -147,7 +147,7 @@ function lastSegmentOf(normalizedLocalTarget: string): string {
 }
 
 function buildResolutionKey(rawTarget: WikilinkTarget, knownWorkspaceAliases: Set<string> = new Set()): ResolutionKey {
-  const exactTarget = noteTargetOf(rawTarget)
+  const exactTarget = withoutLabel(rawTarget)
   const segments = exactTarget.split('/').filter(Boolean)
   const workspaceAlias = knownWorkspaceAlias(segments, knownWorkspaceAliases)
   const targetWithoutWorkspace = workspaceAlias ? segments.slice(1).join('/') : exactTarget
@@ -296,7 +296,7 @@ function resolveEntryFromIndex(
  *   4. Exact title match
  *   5. Humanized title match (kebab-case → words)
  */
-export function resolveEntry(entries: VaultEntry[], rawTarget: WikilinkTarget, sourceEntry?: VaultEntry): VaultEntry | undefined {
+function resolveWholeTarget(entries: VaultEntry[], rawTarget: WikilinkTarget, sourceEntry?: VaultEntry): VaultEntry | undefined {
   const index = resolutionIndexForEntries(entries)
   const resolutionKey = buildResolutionKey(rawTarget, index.workspaceAliases)
   if (!resolutionKey.exactTarget) return undefined
@@ -307,4 +307,37 @@ export function resolveEntry(entries: VaultEntry[], rawTarget: WikilinkTarget, s
   const resolved = resolveEntryFromIndex(index, resolutionKey, sourceWorkspaceAlias)
   index.resolutionCache.set(cacheKey, resolved ?? null)
   return resolved
+}
+
+function headingSplitIndexes(target: WikilinkTarget): number[] {
+  const indexes: number[] = []
+  for (let index = target.indexOf('#'); index !== -1; index = target.indexOf('#', index + 1)) indexes.push(index)
+  return indexes.reverse()
+}
+
+function splitAtResolvingNote(entries: VaultEntry[], target: WikilinkTarget, sourceEntry?: VaultEntry): WikilinkHeadingParts | null {
+  for (const index of headingSplitIndexes(target)) {
+    const noteTarget = target.slice(0, index)
+    const heading = target.slice(index + 1).trim()
+    if (heading && resolveWholeTarget(entries, noteTarget, sourceEntry)) return { noteTarget, heading }
+  }
+  return null
+}
+
+/**
+ * Split a wikilink target into note and heading. A `#` that belongs to a note
+ * title wins: `[[C# Notes]]` links to "C# Notes", `[[C# Notes#Setup]]` to its
+ * Setup heading. Otherwise the first `#` starts the heading.
+ */
+export function wikilinkHeadingParts(entries: VaultEntry[], rawTarget: WikilinkTarget, sourceEntry?: VaultEntry): WikilinkHeadingParts {
+  const parts = splitWikilinkHeading(rawTarget)
+  if (!parts.heading) return parts
+  const wholeTarget = withoutLabel(rawTarget)
+  if (resolveWholeTarget(entries, wholeTarget, sourceEntry)) return { noteTarget: wholeTarget, heading: null }
+  return splitAtResolvingNote(entries, wholeTarget, sourceEntry) ?? parts
+}
+
+export function resolveEntry(entries: VaultEntry[], rawTarget: WikilinkTarget, sourceEntry?: VaultEntry): VaultEntry | undefined {
+  const { noteTarget } = wikilinkHeadingParts(entries, rawTarget, sourceEntry)
+  return resolveWholeTarget(entries, noteTarget, sourceEntry)
 }

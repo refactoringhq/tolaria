@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeEntry } from "../test-utils/noteListTestUtils";
 import {
 	applyHeadingRename,
@@ -6,7 +6,9 @@ import {
 	headingRenameFromSave,
 	notifyNoteContentSaved,
 	outgoingLinksPatch,
-	subscribeHeadingRenames,
+	resetHeadingRenameStateForTests,
+	subscribeNoteSaves,
+	takeSettledHeadingRename,
 } from "./headingRenameLinks";
 
 const plan = makeEntry({
@@ -33,9 +35,9 @@ function makeVault(files: Record<string, string>): HeadingRenameVault & {
 	return {
 		files,
 		entries: [plan, index, other],
-		readNote: vi.fn(async (path: string) => files[path] ?? ""),
-		writeNote: vi.fn(async (path: string, content: string) => {
-			files[path] = content;
+		readNote: vi.fn(async (entry: { path: string }) => files[entry.path] ?? ""),
+		writeNote: vi.fn(async (entry: { path: string }, content: string) => {
+			files[entry.path] = content;
 		}),
 		onNoteRewritten: vi.fn(),
 	};
@@ -70,29 +72,61 @@ describe("headingRenameFromSave", () => {
 	});
 });
 
-describe("notifyNoteContentSaved", () => {
-	it("announces heading renames to subscribers", () => {
-		const listener = vi.fn();
-		const unsubscribe = subscribeHeadingRenames(listener);
+describe("settled heading renames", () => {
+	afterEach(() => resetHeadingRenameStateForTests());
 
-		notifyNoteContentSaved({
-			path: plan.path,
-			previousContent: "## Setup\n",
-			content: "## Install\n",
-		});
-		notifyNoteContentSaved({
-			path: plan.path,
-			previousContent: "## Install\n",
-			content: "## Install\ntext\n",
-		});
-		unsubscribe();
+	function save(previousContent: string | null, content: string) {
+		notifyNoteContentSaved({ path: plan.path, previousContent, content });
+	}
 
-		expect(listener).toHaveBeenCalledTimes(1);
-		expect(listener).toHaveBeenCalledWith({
+	it("ignores partly typed headings and uses the final text", () => {
+		save("## Setup\n", "## De\n");
+		save("## De\n", "## Dep\n");
+		save("## Dep\n", "## Deploy\n");
+
+		expect(takeSettledHeadingRename(plan.path)).toEqual({
+			path: plan.path,
+			from: "Setup",
+			to: "Deploy",
+		});
+	});
+
+	it("follows a heading that was cleared and retyped between saves", () => {
+		save("## Setup\n## Notes\n", "## \n## Notes\n");
+		save("## \n## Notes\n", "## S\n## Notes\n");
+		save("## S\n## Notes\n", "## Install\n## Notes\n");
+
+		expect(takeSettledHeadingRename(plan.path)).toEqual({
 			path: plan.path,
 			from: "Setup",
 			to: "Install",
 		});
+	});
+
+	it("is not fooled by leftover text that matches another heading", () => {
+		save("## Setup\n## Notes\n", "## Notes\n## Notes\n");
+		save("## Notes\n## Notes\n", "## Install\n## Notes\n");
+
+		expect(takeSettledHeadingRename(plan.path)?.to).toBe("Install");
+	});
+
+	it("reports a rename once, then starts from the settled content", () => {
+		save("## Setup\n", "## Install\n");
+		takeSettledHeadingRename(plan.path);
+
+		expect(takeSettledHeadingRename(plan.path)).toBeNull();
+		save("## Install\n", "## Install\ntext\n");
+		expect(takeSettledHeadingRename(plan.path)).toBeNull();
+	});
+
+	it("tells subscribers which note was saved", () => {
+		const listener = vi.fn();
+		const unsubscribe = subscribeNoteSaves(listener);
+
+		save("## Setup\n", "## Install\n");
+		unsubscribe();
+
+		expect(listener).toHaveBeenCalledWith(plan.path);
 	});
 });
 
