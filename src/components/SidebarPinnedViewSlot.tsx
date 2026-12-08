@@ -25,6 +25,32 @@ function pinnedViewIcon(view: ViewFile): ComponentType<IconProps> {
 	};
 }
 
+function PinnedViewUnpinButton({
+	locale,
+	onUnpin,
+}: {
+	locale: AppLocale;
+	onUnpin?: () => void;
+}) {
+	const label = translate(locale, "sidebar.action.unpinView");
+	return (
+		<Button
+			type="button"
+			variant="ghost"
+			size="icon-xs"
+			aria-label={label}
+			title={label}
+			className="absolute right-[12.25px] top-1/2 z-10 h-5 w-5 -translate-y-1/2 p-0 opacity-0 group-hover/pinned:opacity-100 focus-visible:opacity-100"
+			onClick={(event) => {
+				event.stopPropagation();
+				onUnpin?.();
+			}}
+		>
+			<X size={14} />
+		</Button>
+	);
+}
+
 export function SidebarPinnedViewSlot({
 	view,
 	locale,
@@ -70,20 +96,7 @@ export function SidebarPinnedViewSlot({
 					</span>
 				}
 			/>
-			<Button
-				type="button"
-				variant="ghost"
-				size="icon-xs"
-				aria-label={translate(locale, "sidebar.action.unpinView")}
-				title={translate(locale, "sidebar.action.unpinView")}
-				className="absolute right-[12.25px] top-1/2 z-10 h-5 w-5 -translate-y-1/2 p-0 opacity-0 group-hover/pinned:opacity-100 focus-visible:opacity-100"
-				onClick={(event) => {
-					event.stopPropagation();
-					onUnpin?.();
-				}}
-			>
-				<X size={14} />
-			</Button>
+			<PinnedViewUnpinButton locale={locale} onUnpin={onUnpin} />
 		</div>
 	);
 }
