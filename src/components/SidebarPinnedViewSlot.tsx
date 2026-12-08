@@ -71,7 +71,7 @@ export function SidebarPinnedViewSlot({
 				size="icon-xs"
 				aria-label={translate(locale, "sidebar.action.unpinView")}
 				title={translate(locale, "sidebar.action.unpinView")}
-				className="absolute right-2 top-1/2 z-10 h-5 w-5 -translate-y-1/2 p-0 opacity-0 group-hover/pinned:opacity-100 focus-visible:opacity-100"
+				className="absolute right-[12.25px] top-1/2 z-10 h-5 w-5 -translate-y-1/2 p-0 opacity-0 group-hover/pinned:opacity-100 focus-visible:opacity-100"
 				onClick={(event) => {
 					event.stopPropagation();
 					onUnpin?.();
