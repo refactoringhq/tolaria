@@ -35,7 +35,7 @@ vi.mock("../lib/telemetry", () => ({
 }));
 
 vi.mock("../utils/url", () => ({
-	openExternalUrl: vi.fn().mockResolvedValue(undefined),
+	openExternalUrl: vi.fn().mockResolvedValue("opened"),
 }));
 
 const { openExternalUrl } = (await import(
@@ -162,7 +162,9 @@ function renderOpenFeedbackDialog() {
 
 function expectContributionUrlsOpened() {
 	for (const [index, { url }] of CONTRIBUTION_BUTTON_ACTIONS.entries()) {
-		expect(openExternalUrl).toHaveBeenNthCalledWith(index + 1, url);
+		expect(openExternalUrl).toHaveBeenNthCalledWith(index + 1, url, {
+			reportFailure: false,
+		});
 	}
 }
 
@@ -295,7 +297,7 @@ describe("FeedbackDialog", () => {
 	});
 
 	it("shows a fallback message when a contribution link cannot be opened", async () => {
-		openExternalUrl.mockRejectedValueOnce(new Error("blocked"));
+		openExternalUrl.mockResolvedValueOnce("failed");
 
 		render(
 			<FeedbackDialog

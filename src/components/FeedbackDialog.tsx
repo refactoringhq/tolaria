@@ -364,13 +364,9 @@ function useFeedbackDialogActions(diagnosticsBundle: string) {
   const canCopyDiagnostics = typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function'
 
   const handleOpenLink = (label: string, url: string) => {
-    void openExternalUrl(url)
-      .then(() => {
-        setLinkFallback(null)
-      })
-      .catch(() => {
-        setLinkFallback({ label, url })
-      })
+    void openExternalUrl(url, { reportFailure: false }).then((result) => {
+      setLinkFallback(result === 'failed' ? { label, url } : null)
+    })
   }
 
   const handleCopyDiagnostics = () => {

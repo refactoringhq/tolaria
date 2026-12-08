@@ -1,8 +1,16 @@
 import { isTauri } from '../mock-tauri'
 import { writeClipboardText } from './clipboardText'
+import { reportExternalOpenFailure } from './externalOpenFailure'
 
 type ExternalUrlCandidate = string
 type AbsoluteFilePath = string
+
+export type ExternalOpenResult = 'opened' | 'canceled' | 'failed' | 'invalid'
+
+interface ExternalOpenOptions {
+  /** Set to false when the caller shows its own fallback for a failed open. */
+  reportFailure?: boolean
+}
 
 function parseHttpUrl(candidate: ExternalUrlCandidate): URL | null {
   try {
@@ -67,21 +75,44 @@ export function normalizeUrl(url: ExternalUrlCandidate): string {
   return `https://${url}`
 }
 
-/** Open a URL in the system browser. Uses Tauri opener plugin in native mode, window.open in browser. */
-export async function openExternalUrl(url: ExternalUrlCandidate): Promise<void> {
-  const normalized = normalizeExternalUrl(url)
-  if (!normalized) return
+async function copyLinkAfterFailedOpen(url: ExternalUrlCandidate): Promise<boolean> {
+  try {
+    await writeClipboardText(url)
+    return true
+  } catch {
+    return false
+  }
+}
 
-  if (isTauri()) {
-    const { openUrl } = await import('@tauri-apps/plugin-opener')
-    try {
-      await openUrl(normalized)
-    } catch (error) {
-      if (isExternalOpenCanceledByUser(error)) return
-      throw error
-    }
-  } else {
+async function handleFailedOpen(url: ExternalUrlCandidate, error: unknown, options: ExternalOpenOptions): Promise<ExternalOpenResult> {
+  if (isExternalOpenCanceledByUser(error)) return 'canceled'
+  console.warn('[opener] Failed to open URL:', error)
+  if (options.reportFailure === false) return 'failed'
+
+  const copied = await copyLinkAfterFailedOpen(url)
+  reportExternalOpenFailure({ target: 'link', copied })
+  return 'failed'
+}
+
+/**
+ * Open a URL in the system browser. Uses Tauri opener plugin in native mode, window.open in browser.
+ * Never rejects: a failed open (e.g. no xdg-open on Linux) copies the link and tells the window to show a message.
+ */
+export async function openExternalUrl(url: ExternalUrlCandidate, options: ExternalOpenOptions = {}): Promise<ExternalOpenResult> {
+  const normalized = normalizeExternalUrl(url)
+  if (!normalized) return 'invalid'
+
+  if (!isTauri()) {
     window.open(normalized, '_blank')
+    return 'opened'
+  }
+
+  try {
+    const { openUrl } = await import('@tauri-apps/plugin-opener')
+    await openUrl(normalized)
+    return 'opened'
+  } catch (error) {
+    return handleFailedOpen(normalized, error, options)
   }
 }
 
