@@ -23,10 +23,12 @@ export interface HeadingRename {
 export interface HeadingLinkRewrite extends HeadingRename {
 	content: MarkdownSource;
 	isTargetNote: (noteTarget: HeadingLinkTarget) => boolean;
+	/** Splits a link target; pass a vault-aware one so a `#` in a note title wins. */
+	splitTarget?: (target: HeadingLinkTarget) => WikilinkHeadingParts;
 }
 
 const MARKDOWN_HEADING_RE = /^ {0,3}#{1,6}\s+(.+?)(?:\s+#+)?\s*$/u;
-const HEADING_LINK_RE = /\[\[([^\]|#]*)#([^\]|]+)(\|[^\]]*)?\]\]/gu;
+const HEADING_LINK_RE = /\[\[([^\]|]*#[^\]|]*)(\|[^\]]*)?\]\]/gu;
 const WIKILINK_UNSAFE_CHARS_RE = /[#|^[\]]/gu;
 
 /** Split a wikilink target into its note part and its optional heading. */
@@ -137,19 +139,18 @@ function rewriteHeadingLinksInLine(
 	rewrite: HeadingLinkRewrite,
 ): MarkdownLine {
 	const fromKey = headingLinkKey(rewrite.from);
+	const splitTarget = rewrite.splitTarget ?? splitWikilinkHeading;
 	return line.replace(
 		HEADING_LINK_RE,
 		(
 			link: MarkdownLine,
-			noteTarget: HeadingLinkTarget,
-			heading: HeadingText,
+			target: HeadingLinkTarget,
 			label: MarkdownLine | undefined,
 		) => {
-			if (
-				headingLinkKey(heading) !== fromKey ||
-				!rewrite.isTargetNote(noteTarget)
-			)
-				return link;
+			const { noteTarget, heading } = splitTarget(target);
+			const isRenamedHeading =
+				heading !== null && headingLinkKey(heading) === fromKey;
+			if (!isRenamedHeading || !rewrite.isTargetNote(noteTarget)) return link;
 			return `[[${formatHeadingLinkTarget(noteTarget, rewrite.to)}${label ?? ""}]]`;
 		},
 	);

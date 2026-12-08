@@ -131,8 +131,12 @@ describe("heading rename link updates", () => {
 		vi.mocked(mockInvoke).mockImplementation(async (command: string) =>
 			command === "get_note_content" ? "See [[Plan#Setup|setup]].\n" : "",
 		);
+		const flushed: string[] = [];
 		const config = {
 			...makeConfig([plan, index]),
+			flushBeforeNoteMutation: vi.fn(async (path: string) => {
+				flushed.push(path);
+			}),
 			onInternalVaultWrite: vi.fn(),
 		};
 		const { result } = renderHook(() => useNoteActions(config));
@@ -163,6 +167,7 @@ describe("heading rename link updates", () => {
 			}),
 		);
 		expect(config.onInternalVaultWrite).toHaveBeenCalledWith(index.path);
+		expect(flushed).toContain(index.path);
 		expect(config.updateEntry).toHaveBeenCalledWith(index.path, {
 			outgoingLinks: ["Plan#Installation"],
 		});

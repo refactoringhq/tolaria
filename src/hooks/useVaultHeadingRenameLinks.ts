@@ -13,6 +13,7 @@ import { cacheNoteContent } from "./useTabManagement";
 interface VaultHeadingRenameLinksOptions {
 	activePath: string | null;
 	entries: VaultEntry[];
+	flushBeforeNoteMutation?: (path: string) => Promise<void>;
 	onInternalVaultWrite?: (path: string) => void;
 	updateEntry: (path: string, patch: Partial<VaultEntry>) => void;
 	updateTabContent: (path: string, content: string) => void;
@@ -28,6 +29,7 @@ export async function readLinkingNote(entry: VaultEntry): Promise<string> {
 export function useVaultHeadingRenameLinks({
 	activePath,
 	entries,
+	flushBeforeNoteMutation,
 	onInternalVaultWrite,
 	updateEntry,
 	updateTabContent,
@@ -35,6 +37,9 @@ export function useVaultHeadingRenameLinks({
 	const vault = useMemo<HeadingRenameVault>(
 		() => ({
 			entries,
+			prepareNote: async (entry) => {
+				await flushBeforeNoteMutation?.(entry.path);
+			},
 			readNote: readLinkingNote,
 			writeNote: async (entry, content) => {
 				onInternalVaultWrite?.(entry.path);
@@ -46,7 +51,13 @@ export function useVaultHeadingRenameLinks({
 				updateEntry(entry.path, outgoingLinksPatch(content));
 			},
 		}),
-		[entries, onInternalVaultWrite, updateEntry, updateTabContent],
+		[
+			entries,
+			flushBeforeNoteMutation,
+			onInternalVaultWrite,
+			updateEntry,
+			updateTabContent,
+		],
 	);
 	useHeadingRenameLinkUpdates(vault, activePath);
 }

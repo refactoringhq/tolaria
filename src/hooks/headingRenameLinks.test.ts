@@ -156,6 +156,53 @@ describe("applyHeadingRename", () => {
 		);
 	});
 
+	it("leaves links to a note whose title starts like the renamed note", async () => {
+		const c = makeEntry({ path: "/vault/c.md", filename: "c.md", title: "C" });
+		const cNotes = makeEntry({
+			path: "/vault/c-notes.md",
+			filename: "c-notes.md",
+			title: "C# Notes",
+		});
+		const linking = makeEntry({
+			path: "/vault/links.md",
+			filename: "links.md",
+			title: "Links",
+			outgoingLinks: ["C#Notes", "C# Notes"],
+		});
+		const files = { [linking.path]: "[[C#Notes]] and [[C# Notes]]\n" };
+		const vault = { ...makeVault(files), entries: [c, cNotes, linking] };
+
+		await applyHeadingRename(vault, {
+			path: c.path,
+			from: "Notes",
+			to: "Tips",
+		});
+
+		expect(files[linking.path]).toBe("[[C#Tips]] and [[C# Notes]]\n");
+	});
+
+	it("saves pending edits of a linking note before rewriting it", async () => {
+		const vault = makeVault({ [index.path]: "See [[Project Plan#Setup]].\n" });
+		const order: string[] = [];
+		vault.prepareNote = vi.fn(async (entry: { path: string }) => {
+			order.push(`prepare ${entry.path}`);
+			vault.files[entry.path] = "Typed. See [[Project Plan#Setup]].\n";
+		});
+		vault.readNote = vi.fn(async (entry: { path: string }) => {
+			order.push(`read ${entry.path}`);
+			return vault.files[entry.path] ?? "";
+		});
+
+		await applyHeadingRename(vault, {
+			path: plan.path,
+			from: "Setup",
+			to: "Go",
+		});
+
+		expect(order).toEqual([`prepare ${index.path}`, `read ${index.path}`]);
+		expect(vault.files[index.path]).toBe("Typed. See [[Project Plan#Go]].\n");
+	});
+
 	it("keeps going when one note cannot be rewritten", async () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const vault = makeVault({});

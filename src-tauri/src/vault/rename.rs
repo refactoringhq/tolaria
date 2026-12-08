@@ -84,8 +84,8 @@ pub(super) fn title_to_slug(title: &str) -> String {
     }
 }
 
-/// Build a regex that matches wiki links referencing any of the provided targets.
-/// Capture 1 keeps an optional `#Heading` fragment, capture 2 an optional `|label`.
+/// Build a regex that matches wiki links referencing any of the provided targets,
+/// with an optional `#Heading` fragment and an optional `|label`.
 fn build_wikilink_pattern(targets: &[&str]) -> Option<Regex> {
     let escaped_targets: Vec<String> = targets
         .iter()
@@ -96,7 +96,7 @@ fn build_wikilink_pattern(targets: &[&str]) -> Option<Regex> {
         return None;
     }
     let pattern_str = format!(
-        r"\[\[(?:{})(#[^\]|]*)?(\|[^\]]*?)?\]\]",
+        r"\[\[(?P<target>{})(?P<heading>#[^\]|]*)?(?P<label>\|[^\]]*?)?\]\]",
         escaped_targets.join("|")
     );
     Regex::new(&pattern_str).ok()
@@ -107,20 +107,94 @@ fn is_replaceable_md_file(path: &Path, exclude: &Path) -> bool {
     path.is_file() && path != exclude && path.extension().is_some_and(|ext| ext == "md")
 }
 
-/// Replace wikilink references in a single file's content. Returns updated content if changed.
-fn replace_wikilinks_in_content(content: &str, re: &Regex, new_target: &str) -> Option<String> {
-    if !re.is_match(content) {
-        return None;
+/// Lowercased link targets (title, path stem, filename stem) of every vault
+/// note whose target contains `#`.
+fn collect_hash_note_targets(vault_path: &Path) -> HashSet<String> {
+    let mut targets = HashSet::new();
+    for path in collect_md_files(vault_path, Path::new("")) {
+        let path_stem = to_path_stem(&path, vault_path);
+        let filename_stem = path_stem
+            .rsplit('/')
+            .next()
+            .unwrap_or(&path_stem)
+            .to_string();
+        let title = read_note_title(&path).unwrap_or_default();
+        let candidates = [title, filename_stem, path_stem];
+        targets.extend(
+            candidates
+                .into_iter()
+                .filter(|target| target.contains('#'))
+                .map(|target| target.to_lowercase()),
+        );
     }
-    let replaced = re.replace_all(content, |caps: &regex::Captures| {
-        let heading = caps.get(1).map_or("", |m| m.as_str());
-        let label = caps.get(2).map_or("", |m| m.as_str());
-        format!("[[{new_target}{heading}{label}]]")
-    });
-    if replaced != content {
-        Some(replaced.into_owned())
-    } else {
-        None
+    targets
+}
+
+fn read_note_title(path: &Path) -> Option<String> {
+    let content = fs::read_to_string(path).ok()?;
+    let filename = path.file_name()?.to_string_lossy();
+    let fm_title = extract_frontmatter_title(&content);
+    Some(super::extract_title(
+        fm_title.as_deref(),
+        &content,
+        &filename,
+    ))
+}
+
+/// Where a `#` inside a heading fragment could end another note's title.
+fn heading_split_points(heading: &str) -> impl Iterator<Item = usize> + '_ {
+    let inner_hashes = heading.match_indices('#').skip(1).map(|(index, _)| index);
+    inner_hashes.chain(std::iter::once(heading.len()))
+}
+
+/// Rewrites the wikilinks of one rename. A `#` that belongs to another note's
+/// title wins over a heading, as in the editor: renaming `C` keeps `[[C# Notes]]`.
+struct WikilinkRewrite<'a> {
+    re: Regex,
+    new_target: &'a str,
+    vault_path: &'a Path,
+    hash_note_targets: std::cell::OnceCell<HashSet<String>>,
+}
+
+impl<'a> WikilinkRewrite<'a> {
+    fn new(vault_path: &'a Path, old_targets: &[&str], new_target: &'a str) -> Option<Self> {
+        Some(Self {
+            re: build_wikilink_pattern(old_targets)?,
+            new_target,
+            vault_path,
+            hash_note_targets: std::cell::OnceCell::new(),
+        })
+    }
+
+    fn links_another_note(&self, target: &str, heading: &str) -> bool {
+        if heading.is_empty() {
+            return false;
+        }
+        let known = self
+            .hash_note_targets
+            .get_or_init(|| collect_hash_note_targets(self.vault_path));
+        heading_split_points(heading)
+            .any(|end| known.contains(&format!("{target}{}", &heading[..end]).to_lowercase()))
+    }
+
+    fn rewrite_link(&self, caps: &regex::Captures) -> String {
+        let heading = caps.name("heading").map_or("", |m| m.as_str());
+        if self.links_another_note(&caps["target"], heading) {
+            return caps[0].to_string();
+        }
+        let label = caps.name("label").map_or("", |m| m.as_str());
+        format!("[[{}{heading}{label}]]", self.new_target)
+    }
+
+    /// Replace wikilink references in a single file's content. Returns updated content if changed.
+    fn apply(&self, content: &str) -> Option<String> {
+        if !self.re.is_match(content) {
+            return None;
+        }
+        let replaced = self
+            .re
+            .replace_all(content, |caps: &regex::Captures| self.rewrite_link(caps));
+        (replaced != content).then(|| replaced.into_owned())
     }
 }
 
@@ -156,21 +230,19 @@ fn update_wikilinks_in_vault(
     new_target: &str,
     exclude_path: &Path,
 ) -> WikilinkUpdateSummary {
-    let re = match build_wikilink_pattern(old_targets) {
-        Some(r) => r,
-        None => return WikilinkUpdateSummary::default(),
+    let Some(rewrite) = WikilinkRewrite::new(vault_path, old_targets, new_target) else {
+        return WikilinkUpdateSummary::default();
     };
-    replace_wikilinks_in_files(collect_md_files(vault_path, exclude_path), &re, new_target)
+    replace_wikilinks_in_files(collect_md_files(vault_path, exclude_path), &rewrite)
 }
 
 fn replace_wikilinks_in_files(
     files: Vec<std::path::PathBuf>,
-    re: &Regex,
-    replacement: &str,
+    rewrite: &WikilinkRewrite<'_>,
 ) -> WikilinkUpdateSummary {
     let mut summary = WikilinkUpdateSummary::default();
     for path in files.iter() {
-        match rewrite_wikilinks_in_file(path, re, replacement) {
+        match rewrite_wikilinks_in_file(path, rewrite) {
             Ok(true) => summary.updated_files += 1,
             Ok(false) => {}
             Err(_) => summary.failed_updates += 1,
@@ -179,11 +251,11 @@ fn replace_wikilinks_in_files(
     summary
 }
 
-fn rewrite_wikilinks_in_file(path: &Path, re: &Regex, replacement: &str) -> Result<bool, String> {
+fn rewrite_wikilinks_in_file(path: &Path, rewrite: &WikilinkRewrite<'_>) -> Result<bool, String> {
     let content = fs::read_to_string(path)
         .map_err(|e| format!("Failed to read {}: {}", path.display(), e))?;
 
-    let Some(new_content) = replace_wikilinks_in_content(&content, re, replacement) else {
+    let Some(new_content) = rewrite.apply(&content) else {
         return Ok(false);
     };
 
@@ -1498,14 +1570,75 @@ mod tests {
 
     #[test]
     fn test_replace_wikilinks_in_content_keeps_heading_fragments() {
-        let pattern = build_wikilink_pattern(&["Old Note"]).unwrap();
+        let dir = TempDir::new().unwrap();
+        let rewrite = WikilinkRewrite::new(dir.path(), &["Old Note"], "note/new-note").unwrap();
         let content = "See [[Old Note#Setup]], [[Old Note#Setup|the setup]] and [[Old Note]].\n";
 
-        let updated = replace_wikilinks_in_content(content, &pattern, "note/new-note").unwrap();
+        let updated = rewrite.apply(content).unwrap();
 
         assert_eq!(
             updated,
             "See [[note/new-note#Setup]], [[note/new-note#Setup|the setup]] and [[note/new-note]].\n"
+        );
+    }
+
+    #[test]
+    fn test_rename_note_keeps_links_to_notes_whose_title_has_a_hash() {
+        let dir = TempDir::new().unwrap();
+        let vault = dir.path();
+        create_test_file(vault, "c-sharp.md", "# C# Notes\n\n## Setup\n");
+        create_test_file(vault, "issue-12.md", "---\ntitle: Issue#12\n---\nBody\n");
+        create_test_file(vault, "Issue.md", "# Issue\n");
+        create_test_file(
+            vault,
+            "ref.md",
+            "[[C# Notes]] [[C# Notes#Setup|setup]] [[c# notes]] [[Issue#12]] [[Issue#Intro]]\n",
+        );
+
+        let (_, result) = rename_test_note_file(
+            vault,
+            RenameTestRequest {
+                path: "C.md",
+                content: "# C\n",
+                new_title: "Language",
+                old_title_hint: None,
+            },
+        );
+        assert_eq!(result.updated_files, 0);
+
+        let issue = vault.join("Issue.md");
+        rename_note(RenameNoteRequest {
+            vault_path: vault.to_str().unwrap(),
+            old_path: issue.to_str().unwrap(),
+            new_title: "Ticket",
+            old_title_hint: None,
+        })
+        .unwrap();
+
+        assert_eq!(
+            fs::read_to_string(vault.join("ref.md")).unwrap(),
+            "[[C# Notes]] [[C# Notes#Setup|setup]] [[c# notes]] [[Issue#12]] [[ticket#Intro]]\n"
+        );
+    }
+
+    #[test]
+    fn test_update_wikilinks_for_renames_keeps_links_to_notes_whose_title_has_a_hash() {
+        let dir = TempDir::new().unwrap();
+        let vault = dir.path();
+        create_test_file(vault, "c-sharp.md", "# C# Notes\n");
+        create_test_file(vault, "language.md", "# Language\n");
+        create_test_file(vault, "ref.md", "[[c# notes]] [[c#Intro]]\n");
+        create_test_file(vault, "c.md", "");
+
+        let renames = [DetectedRename {
+            old_path: "c.md".to_string(),
+            new_path: "language.md".to_string(),
+        }];
+        assert_eq!(update_wikilinks_for_renames(vault, &renames).unwrap(), 1);
+
+        assert_eq!(
+            fs::read_to_string(vault.join("ref.md")).unwrap(),
+            "[[c# notes]] [[language#Intro]]\n"
         );
     }
 
@@ -1515,11 +1648,10 @@ mod tests {
         let vault = dir.path();
         create_test_file(vault, "note/ref.md", "See [[Old Note]] for details.\n");
 
-        let pattern = build_wikilink_pattern(&["Old Note"]).unwrap();
+        let rewrite = WikilinkRewrite::new(vault, &["Old Note"], "note/new-note").unwrap();
         let summary = replace_wikilinks_in_files(
             vec![vault.join("note/ref.md"), vault.join("note/missing.md")],
-            &pattern,
-            "note/new-note",
+            &rewrite,
         );
 
         assert_eq!(summary.updated_files, 1);
