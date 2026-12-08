@@ -1,17 +1,17 @@
-import { APP_COMMAND_IDS, getAppCommandShortcutDisplay } from '../appCommandCatalog'
-import type { CommandAction } from './types'
 import { rememberFeedbackDialogOpener } from '../../lib/feedbackDialogOpener'
 import { requestGitignoredVisibilityToggle } from '../../lib/gitignoredVisibilityEvents'
 import {
   APP_LOCALES,
-  SYSTEM_UI_LANGUAGE,
+  type AppLocale,
   createTranslator,
   localeDisplayName,
   localeSearchKeywords,
-  type AppLocale,
-  type UiLanguagePreference,
+  SYSTEM_UI_LANGUAGE,
+  type UiLanguagePreference
 } from '../../lib/i18n'
 import type { ThemeMode } from '../../lib/themeMode'
+import { APP_COMMAND_IDS, getAppCommandShortcutDisplay } from '../appCommandCatalog'
+import type { CommandAction } from './types'
 
 interface SettingsCommandsConfig {
   mcpStatus?: string
@@ -39,12 +39,17 @@ function commandKeywords(raw: string): string[] {
   return raw.split(/\s+/).filter(Boolean)
 }
 
+const EDITOR_INDENT_SEARCH_KEYWORDS = ['tab', 'indent', 'indentation', 'spaces', 'width']
+
 function buildPrimarySettingsCommands({
   locale = 'en',
   onOpenSettings,
   onOpenFeedback,
-  onCheckForUpdates,
-}: Pick<SettingsCommandsConfig, 'locale' | 'onOpenSettings' | 'onOpenFeedback' | 'onCheckForUpdates'>): CommandAction[] {
+  onCheckForUpdates
+}: Pick<
+  SettingsCommandsConfig,
+  'locale' | 'onOpenSettings' | 'onOpenFeedback' | 'onCheckForUpdates'
+>): CommandAction[] {
   const t = createTranslator(locale)
   return [
     {
@@ -52,9 +57,9 @@ function buildPrimarySettingsCommands({
       label: t('command.openSettings'),
       group: 'Settings',
       shortcut: getAppCommandShortcutDisplay(APP_COMMAND_IDS.appSettings),
-      keywords: commandKeywords(t('command.openSettings.keywords')),
+      keywords: [...commandKeywords(t('command.openSettings.keywords')), ...EDITOR_INDENT_SEARCH_KEYWORDS],
       enabled: true,
-      execute: onOpenSettings,
+      execute: onOpenSettings
     },
     {
       id: 'open-h1-auto-rename-setting',
@@ -62,7 +67,7 @@ function buildPrimarySettingsCommands({
       group: 'Settings',
       keywords: ['h1', 'title', 'filename', 'rename', 'auto', 'untitled', 'sync', 'preference'],
       enabled: true,
-      execute: onOpenSettings,
+      execute: onOpenSettings
     },
     {
       id: 'open-contribute',
@@ -73,9 +78,16 @@ function buildPrimarySettingsCommands({
       execute: () => {
         rememberFeedbackDialogOpener(document.activeElement instanceof HTMLElement ? document.activeElement : null)
         onOpenFeedback?.()
-      },
+      }
     },
-    { id: 'check-updates', label: t('command.checkUpdates'), group: 'Settings', keywords: ['update', 'version', 'upgrade', 'release'], enabled: true, execute: () => onCheckForUpdates?.() },
+    {
+      id: 'check-updates',
+      label: t('command.checkUpdates'),
+      group: 'Settings',
+      keywords: ['update', 'version', 'upgrade', 'release'],
+      enabled: true,
+      execute: () => onCheckForUpdates?.()
+    }
   ]
 }
 
@@ -84,8 +96,11 @@ function buildLanguageCommands({
   systemLocale = locale,
   selectedUiLanguage = SYSTEM_UI_LANGUAGE,
   onOpenSettings,
-  onSetUiLanguage,
-}: Pick<SettingsCommandsConfig, 'locale' | 'systemLocale' | 'selectedUiLanguage' | 'onOpenSettings' | 'onSetUiLanguage'>): CommandAction[] {
+  onSetUiLanguage
+}: Pick<
+  SettingsCommandsConfig,
+  'locale' | 'systemLocale' | 'selectedUiLanguage' | 'onOpenSettings' | 'onSetUiLanguage'
+>): CommandAction[] {
   const t = createTranslator(locale)
   const canSwitchLanguage = !!onSetUiLanguage
 
@@ -96,7 +111,7 @@ function buildLanguageCommands({
       group: 'Settings',
       keywords: commandKeywords(t('command.openLanguageSettings.keywords')),
       enabled: true,
-      execute: onOpenSettings,
+      execute: onOpenSettings
     },
     {
       id: 'use-system-language',
@@ -104,28 +119,24 @@ function buildLanguageCommands({
       group: 'Settings',
       keywords: ['language', 'locale', 'system', 'auto'],
       enabled: canSwitchLanguage && selectedUiLanguage !== SYSTEM_UI_LANGUAGE,
-      execute: () => onSetUiLanguage?.(SYSTEM_UI_LANGUAGE),
+      execute: () => onSetUiLanguage?.(SYSTEM_UI_LANGUAGE)
     },
-    ...APP_LOCALES.map((targetLocale) => ({
+    ...APP_LOCALES.map(targetLocale => ({
       id: `switch-language-${targetLocale.toLowerCase()}`,
       label: t('command.switchLanguage', {
-        language: localeDisplayName(targetLocale, locale),
+        language: localeDisplayName(targetLocale, locale)
       }),
       group: 'Settings' as const,
-      keywords: [
-        'language',
-        'locale',
-        ...localeSearchKeywords(targetLocale),
-      ],
+      keywords: ['language', 'locale', ...localeSearchKeywords(targetLocale)],
       enabled: canSwitchLanguage && selectedUiLanguage !== targetLocale,
-      execute: () => onSetUiLanguage?.(targetLocale),
-    })),
+      execute: () => onSetUiLanguage?.(targetLocale)
+    }))
   ]
 }
 
 function buildThemeCommands({
   locale = 'en',
-  onSetThemeMode,
+  onSetThemeMode
 }: Pick<SettingsCommandsConfig, 'locale' | 'onSetThemeMode'>): CommandAction[] {
   const t = createTranslator(locale)
   const canSetThemeMode = !!onSetThemeMode
@@ -137,7 +148,7 @@ function buildThemeCommands({
       group: 'Settings',
       keywords: ['theme', 'appearance', 'light', 'light mode', 'day'],
       enabled: canSetThemeMode,
-      execute: () => onSetThemeMode?.('light'),
+      execute: () => onSetThemeMode?.('light')
     },
     {
       id: 'use-dark-mode',
@@ -145,7 +156,7 @@ function buildThemeCommands({
       group: 'Settings',
       keywords: ['theme', 'appearance', 'dark', 'dark mode', 'night'],
       enabled: canSetThemeMode,
-      execute: () => onSetThemeMode?.('dark'),
+      execute: () => onSetThemeMode?.('dark')
     },
     {
       id: 'use-system-theme-mode',
@@ -153,88 +164,156 @@ function buildThemeCommands({
       group: 'Settings',
       keywords: ['theme', 'appearance', 'system', 'system theme', 'auto'],
       enabled: canSetThemeMode,
-      execute: () => onSetThemeMode?.('system'),
-    },
+      execute: () => onSetThemeMode?.('system')
+    }
   ]
 }
 
-function buildVaultSettingsCommands({
+function buildVaultLifecycleCommands({
   vaultCount,
-  isGettingStartedHidden,
   onOpenVault,
   onCreateEmptyVault,
-  onRemoveActiveVault,
-  onRestoreGettingStarted,
-}: Pick<SettingsCommandsConfig, 'vaultCount' | 'isGettingStartedHidden' | 'onOpenVault' | 'onCreateEmptyVault' | 'onRemoveActiveVault' | 'onRestoreGettingStarted'>): CommandAction[] {
+  onRemoveActiveVault
+}: Pick<
+  SettingsCommandsConfig,
+  'vaultCount' | 'onOpenVault' | 'onCreateEmptyVault' | 'onRemoveActiveVault'
+>): CommandAction[] {
   return [
-    { id: 'create-empty-vault', label: 'Create Empty Vault…', group: 'Settings', keywords: ['vault', 'create', 'new', 'empty', 'folder'], enabled: !!onCreateEmptyVault, execute: () => onCreateEmptyVault?.() },
-    { id: 'open-vault', label: 'Open Vault…', group: 'Settings', keywords: ['vault', 'folder', 'switch', 'open', 'workspace'], enabled: true, execute: () => onOpenVault?.() },
-    { id: 'remove-vault', label: 'Remove Vault from List', group: 'Settings', keywords: ['vault', 'remove', 'disconnect', 'hide'], enabled: (vaultCount ?? 0) > 1 && !!onRemoveActiveVault, execute: () => onRemoveActiveVault?.() },
-    { id: 'restore-getting-started', label: 'Restore Getting Started Vault', group: 'Settings', keywords: ['vault', 'restore', 'demo', 'getting started', 'reset'], enabled: !!isGettingStartedHidden && !!onRestoreGettingStarted, execute: () => onRestoreGettingStarted?.() },
+    {
+      id: 'create-empty-vault',
+      label: 'Create Empty Vault…',
+      group: 'Settings',
+      keywords: ['vault', 'create', 'new', 'empty', 'folder'],
+      enabled: !!onCreateEmptyVault,
+      execute: () => onCreateEmptyVault?.()
+    },
+    {
+      id: 'open-vault',
+      label: 'Open Vault…',
+      group: 'Settings',
+      keywords: ['vault', 'folder', 'switch', 'open', 'workspace'],
+      enabled: true,
+      execute: () => onOpenVault?.()
+    },
+    {
+      id: 'remove-vault',
+      label: 'Remove Vault from List',
+      group: 'Settings',
+      keywords: ['vault', 'remove', 'disconnect', 'hide'],
+      enabled: (vaultCount ?? 0) > 1 && !!onRemoveActiveVault,
+      execute: () => onRemoveActiveVault?.()
+    }
   ]
 }
 
-function buildMaintenanceCommands({
+function buildGettingStartedCommand({
+  isGettingStartedHidden,
+  onRestoreGettingStarted
+}: Pick<SettingsCommandsConfig, 'isGettingStartedHidden' | 'onRestoreGettingStarted'>): CommandAction[] {
+  return [
+    {
+      id: 'restore-getting-started',
+      label: 'Restore Getting Started Vault',
+      group: 'Settings',
+      keywords: ['vault', 'restore', 'demo', 'getting started', 'reset'],
+      enabled: !!isGettingStartedHidden && !!onRestoreGettingStarted,
+      execute: () => onRestoreGettingStarted?.()
+    }
+  ]
+}
+
+function buildVaultSettingsCommands(config: SettingsCommandsConfig): CommandAction[] {
+  return [...buildVaultLifecycleCommands(config), ...buildGettingStartedCommand(config)]
+}
+
+function buildInstallMcpCommand({
   mcpStatus,
-  onInstallMcp,
-  onReloadVault,
-  onRepairVault,
-  onToggleGitignoredFilesVisibility,
-}: Pick<SettingsCommandsConfig, 'mcpStatus' | 'onInstallMcp' | 'onReloadVault' | 'onRepairVault' | 'onToggleGitignoredFilesVisibility'>): CommandAction[] {
+  onInstallMcp
+}: Pick<SettingsCommandsConfig, 'mcpStatus' | 'onInstallMcp'>): CommandAction[] {
   return [
     {
       id: 'install-mcp',
       label: mcpStatus === 'installed' ? 'Manage External AI Tools…' : 'Set Up External AI Tools…',
       group: 'Settings',
-      keywords: ['mcp', 'ai', 'tools', 'external', 'setup', 'details', 'copy', 'export', 'manual', 'config', 'connect', 'disconnect', 'claude', 'antigravity', 'gemini', 'codex', 'cursor', 'consent'],
+      keywords: [
+        'mcp',
+        'ai',
+        'tools',
+        'external',
+        'setup',
+        'details',
+        'copy',
+        'export',
+        'manual',
+        'config',
+        'connect',
+        'disconnect',
+        'claude',
+        'antigravity',
+        'gemini',
+        'codex',
+        'cursor',
+        'consent'
+      ],
       enabled: true,
-      execute: () => onInstallMcp?.(),
-    },
+      execute: () => onInstallMcp?.()
+    }
+  ]
+}
+
+function buildGitignoredVisibilityCommand({
+  onToggleGitignoredFilesVisibility
+}: Pick<SettingsCommandsConfig, 'onToggleGitignoredFilesVisibility'>): CommandAction[] {
+  return [
     {
       id: 'toggle-gitignored-files-visibility',
       label: 'Toggle Gitignored Files Visibility',
       group: 'Settings',
       keywords: ['gitignore', 'ignored', 'files', 'folders', 'visibility', 'hide', 'show', 'generated', 'local'],
       enabled: true,
-      execute: onToggleGitignoredFilesVisibility ?? requestGitignoredVisibilityToggle,
+      execute: onToggleGitignoredFilesVisibility ?? requestGitignoredVisibilityToggle
+    }
+  ]
+}
+
+function buildVaultRepairCommands({
+  onReloadVault,
+  onRepairVault
+}: Pick<SettingsCommandsConfig, 'onReloadVault' | 'onRepairVault'>): CommandAction[] {
+  return [
+    {
+      id: 'reload-vault',
+      label: 'Reload Vault',
+      group: 'Settings',
+      keywords: ['reload', 'refresh', 'rescan', 'sync', 'filesystem', 'cache'],
+      enabled: !!onReloadVault,
+      execute: () => onReloadVault?.()
     },
-    { id: 'reload-vault', label: 'Reload Vault', group: 'Settings', keywords: ['reload', 'refresh', 'rescan', 'sync', 'filesystem', 'cache'], enabled: !!onReloadVault, execute: () => onReloadVault?.() },
-    { id: 'repair-vault', label: 'Repair Vault', group: 'Settings', keywords: ['repair', 'fix', 'restore', 'config', 'agents', 'themes', 'missing', 'reset', 'flatten', 'structure'], enabled: !!onRepairVault, execute: () => onRepairVault?.() },
+    {
+      id: 'repair-vault',
+      label: 'Repair Vault',
+      group: 'Settings',
+      keywords: ['repair', 'fix', 'restore', 'config', 'agents', 'themes', 'missing', 'reset', 'flatten', 'structure'],
+      enabled: !!onRepairVault,
+      execute: () => onRepairVault?.()
+    }
+  ]
+}
+
+function buildMaintenanceCommands(config: SettingsCommandsConfig): CommandAction[] {
+  return [
+    ...buildInstallMcpCommand(config),
+    ...buildGitignoredVisibilityCommand(config),
+    ...buildVaultRepairCommands(config)
   ]
 }
 
 export function buildSettingsCommands(config: SettingsCommandsConfig): CommandAction[] {
-  const {
-    mcpStatus, vaultCount, isGettingStartedHidden,
-    onOpenSettings, onOpenFeedback, onOpenVault, onCreateEmptyVault, onRemoveActiveVault, onRestoreGettingStarted,
-    onCheckForUpdates, onInstallMcp, onReloadVault, onRepairVault, onToggleGitignoredFilesVisibility,
-    locale = 'en', systemLocale = locale, selectedUiLanguage = SYSTEM_UI_LANGUAGE, onSetUiLanguage, onSetThemeMode,
-  } = config
-
   return [
-    ...buildPrimarySettingsCommands({ locale, onOpenSettings, onOpenFeedback, onCheckForUpdates }),
-    ...buildThemeCommands({ locale, onSetThemeMode }),
-    ...buildLanguageCommands({
-      locale,
-      systemLocale,
-      selectedUiLanguage,
-      onOpenSettings,
-      onSetUiLanguage,
-    }),
-    ...buildVaultSettingsCommands({
-      vaultCount,
-      isGettingStartedHidden,
-      onOpenVault,
-      onCreateEmptyVault,
-      onRemoveActiveVault,
-      onRestoreGettingStarted,
-    }),
-    ...buildMaintenanceCommands({
-      mcpStatus,
-      onInstallMcp,
-      onReloadVault,
-      onRepairVault,
-      onToggleGitignoredFilesVisibility,
-    }),
+    ...buildPrimarySettingsCommands(config),
+    ...buildThemeCommands(config),
+    ...buildLanguageCommands(config),
+    ...buildVaultSettingsCommands(config),
+    ...buildMaintenanceCommands(config)
   ]
 }

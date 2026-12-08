@@ -1,35 +1,43 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, act } from '@testing-library/react'
 import { EditorSelection } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_EDITOR_TAB_INDENT_WIDTH, setEditorTabIndentWidth } from '../lib/editorTabIndentWidth'
 import { RUNTIME_STYLE_NONCE } from '../lib/runtimeStyleNonce'
-import { useCodeMirror, type CodeMirrorCallbacks } from './useCodeMirror'
+import { type CodeMirrorCallbacks, useCodeMirror } from './useCodeMirror'
 
 const noop = () => {}
 const noopCallbacks: CodeMirrorCallbacks = {
   onDocChange: noop,
   onCursorActivity: noop,
   onSave: noop,
-  onEscape: () => false,
+  onEscape: () => false
 }
 const originalUserAgent = navigator.userAgent
 
 function setUserAgent(userAgent: string) {
   Object.defineProperty(window.navigator, 'userAgent', {
     configurable: true,
-    value: userAgent,
+    value: userAgent
   })
+}
+
+function getEditorView(view: EditorView | null): EditorView {
+  if (!view) throw new Error('Expected the editor view to be mounted')
+  return view
 }
 
 function dispatchKey(view: EditorView, key: string): boolean {
   let handled = false
   act(() => {
     view.focus()
-    handled = !view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
-      bubbles: true,
-      cancelable: true,
-      key,
-    }))
+    handled = !view.contentDOM.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        key
+      })
+    )
   })
   return handled
 }
@@ -38,50 +46,45 @@ describe('useCodeMirror', () => {
   let container: HTMLDivElement
 
   beforeEach(() => {
+    setEditorTabIndentWidth(DEFAULT_EDITOR_TAB_INDENT_WIDTH)
     container = document.createElement('div')
     document.body.appendChild(container)
   })
 
   afterEach(() => {
+    setEditorTabIndentWidth(DEFAULT_EDITOR_TAB_INDENT_WIDTH)
     setUserAgent(originalUserAgent)
     document.body.removeChild(container)
   })
 
   it('creates an EditorView in the container', () => {
     const ref = { current: container }
-    const { result } = renderHook(() =>
-      useCodeMirror(ref, 'hello world', noopCallbacks),
-    )
+    const { result } = renderHook(() => useCodeMirror(ref, 'hello world', noopCallbacks))
     expect(result.current.current).not.toBeNull()
     expect(container.querySelector('.cm-editor')).toBeInTheDocument()
   })
 
   it('does not vertically offset line numbers from editor text', () => {
     const ref = { current: container }
-    renderHook(() =>
-      useCodeMirror(ref, '---\ntype: Note\n---', noopCallbacks),
-    )
+    renderHook(() => useCodeMirror(ref, '---\ntype: Note\n---', noopCallbacks))
     const gutters = container.querySelector('.cm-gutters')
 
     expect(gutters).toBeInTheDocument()
-    expect(getComputedStyle(gutters!).paddingTop).toBe('0px')
+    if (!gutters) throw new Error('Expected editor gutters to be mounted')
+    expect(getComputedStyle(gutters).paddingTop).toBe('0px')
   })
 
   it('tags generated CodeMirror style elements with the runtime CSP nonce', () => {
     const ref = { current: container }
-    const { result } = renderHook(() =>
-      useCodeMirror(ref, 'hello world', noopCallbacks),
-    )
+    const { result } = renderHook(() => useCodeMirror(ref, 'hello world', noopCallbacks))
 
     expect(result.current.current?.state.facet(EditorView.cspNonce)).toBe(RUNTIME_STYLE_NONCE)
   })
 
   it('enables per-line auto text direction for mixed LTR and RTL content', () => {
     const ref = { current: container }
-    const { result } = renderHook(() =>
-      useCodeMirror(ref, 'English\nمرحبا بالعالم', noopCallbacks),
-    )
-    const view = result.current.current!
+    const { result } = renderHook(() => useCodeMirror(ref, 'English\nمرحبا بالعالم', noopCallbacks))
+    const view = getEditorView(result.current.current)
 
     expect(view.state.facet(EditorView.perLineTextDirection)).toBe(true)
     expect([...container.querySelectorAll('.cm-line')].map(line => line.getAttribute('dir'))).toEqual(['auto', 'auto'])
@@ -89,10 +92,8 @@ describe('useCodeMirror', () => {
 
   it('calls requestMeasure when laputa-zoom-change event fires', () => {
     const ref = { current: container }
-    const { result } = renderHook(() =>
-      useCodeMirror(ref, 'hello', noopCallbacks),
-    )
-    const view = result.current.current!
+    const { result } = renderHook(() => useCodeMirror(ref, 'hello', noopCallbacks))
+    const view = getEditorView(result.current.current)
     const spy = vi.spyOn(view, 'requestMeasure')
 
     act(() => {
@@ -105,10 +106,8 @@ describe('useCodeMirror', () => {
 
   it('stops listening for zoom changes after unmount', () => {
     const ref = { current: container }
-    const { result, unmount } = renderHook(() =>
-      useCodeMirror(ref, 'hello', noopCallbacks),
-    )
-    const view = result.current.current!
+    const { result, unmount } = renderHook(() => useCodeMirror(ref, 'hello', noopCallbacks))
+    const view = getEditorView(result.current.current)
     const spy = vi.spyOn(view, 'requestMeasure')
 
     unmount()
@@ -127,11 +126,10 @@ describe('useCodeMirror', () => {
     const ref = { current: container }
     const onDocChange = vi.fn()
     const callbacks = { ...noopCallbacks, onDocChange }
-    const { result, rerender } = renderHook(
-      ({ content }) => useCodeMirror(ref, content, callbacks),
-      { initialProps: { content: '---\ntitle: Hello\n---\nBody' } },
-    )
-    const view = result.current.current!
+    const { result, rerender } = renderHook(({ content }) => useCodeMirror(ref, content, callbacks), {
+      initialProps: { content: '---\ntitle: Hello\n---\nBody' }
+    })
+    const view = getEditorView(result.current.current)
     expect(view.state.doc.toString()).toBe('---\ntitle: Hello\n---\nBody')
 
     // Simulate external content update (e.g. frontmatter written to disk)
@@ -145,10 +143,8 @@ describe('useCodeMirror', () => {
   it('lets app Escape handling run before the CodeMirror default keymap', () => {
     const ref = { current: container }
     const onEscape = vi.fn(() => true)
-    const { result } = renderHook(() =>
-      useCodeMirror(ref, 'hello', { ...noopCallbacks, onEscape }),
-    )
-    const view = result.current.current!
+    const { result } = renderHook(() => useCodeMirror(ref, 'hello', { ...noopCallbacks, onEscape }))
+    const view = getEditorView(result.current.current)
 
     dispatchKey(view, 'Escape')
 
@@ -159,7 +155,10 @@ describe('useCodeMirror', () => {
     const ref = { current: container }
     const onSuggestionKey = vi.fn(() => true)
     const { result } = renderHook(() =>
-      useCodeMirror(ref, 'first\nsecond', { ...noopCallbacks, onSuggestionKey }),
+      useCodeMirror(ref, 'first\nsecond', {
+        ...noopCallbacks,
+        onSuggestionKey
+      })
     )
     const view = result.current.current
     if (!view) throw new Error('CodeMirror view was not created')
@@ -170,35 +169,59 @@ describe('useCodeMirror', () => {
     expect(onSuggestionKey).toHaveBeenCalledWith('ArrowDown')
   })
 
-  it('inserts a literal tab instead of letting Tab move focus away', () => {
+  it('inserts four spaces by default instead of letting Tab move focus away', () => {
     const ref = { current: container }
     const onDocChange = vi.fn()
-    const { result } = renderHook(() =>
-      useCodeMirror(ref, 'hello', { ...noopCallbacks, onDocChange }),
-    )
-    const view = result.current.current!
+    const { result } = renderHook(() => useCodeMirror(ref, 'hello', { ...noopCallbacks, onDocChange }))
+    const view = getEditorView(result.current.current)
 
     act(() => {
       view.dispatch({ selection: { anchor: view.state.doc.length } })
       view.focus()
     })
 
-    const handled = !view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
-      bubbles: true,
-      cancelable: true,
-      key: 'Tab',
-    }))
+    const handled = !view.contentDOM.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        key: 'Tab'
+      })
+    )
 
     expect(handled).toBe(true)
-    expect(view.state.doc.toString()).toBe('hello\t')
-    expect(onDocChange).toHaveBeenCalledWith('hello\t')
+    expect(view.state.doc.toString()).toBe('hello    ')
+    expect(onDocChange).toHaveBeenCalledWith('hello    ')
+  })
+
+  it('reconfigures the raw editor when the indent width changes', () => {
+    const ref = { current: container }
+    const { result } = renderHook(() => useCodeMirror(ref, 'hello', noopCallbacks))
+    const view = getEditorView(result.current.current)
+
+    act(() => setEditorTabIndentWidth(2))
+    act(() => {
+      view.dispatch({ selection: { anchor: view.state.doc.length } })
+      view.focus()
+    })
+    view.contentDOM.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        key: 'Tab'
+      })
+    )
+
+    expect(view.state.doc.toString()).toBe('hello  ')
   })
 
   it('outdents the current raw-editor line on Shift+Tab without moving focus away', () => {
     const ref = { current: container }
     const onDocChange = vi.fn()
     const { result } = renderHook(() =>
-      useCodeMirror(ref, '- parent\n\t- child', { ...noopCallbacks, onDocChange }),
+      useCodeMirror(ref, '- parent\n    - child', {
+        ...noopCallbacks,
+        onDocChange
+      })
     )
     const view = result.current.current
     if (!view) throw new Error('CodeMirror view was not created')
@@ -208,12 +231,14 @@ describe('useCodeMirror', () => {
       view.focus()
     })
 
-    const handled = !view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
-      bubbles: true,
-      cancelable: true,
-      key: 'Tab',
-      shiftKey: true,
-    }))
+    const handled = !view.contentDOM.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        key: 'Tab',
+        shiftKey: true
+      })
+    )
 
     expect(handled).toBe(true)
     expect(view.hasFocus).toBe(true)
@@ -226,12 +251,10 @@ describe('useCodeMirror', () => {
     const ref = { current: container }
     const content = [
       'previous paragraph',
-      'current paragraph with enough wrapped raw Markdown to expose WebView2 boundary drift',
+      'current paragraph with enough wrapped raw Markdown to expose WebView2 boundary drift'
     ].join('\n')
-    const { result } = renderHook(() =>
-      useCodeMirror(ref, content, noopCallbacks),
-    )
-    const view = result.current.current!
+    const { result } = renderHook(() => useCodeMirror(ref, content, noopCallbacks))
+    const view = getEditorView(result.current.current)
     const currentLine = view.state.doc.line(2)
     const cursor = currentLine.from + 'current paragraph'.length
     vi.spyOn(view, 'moveToLineBoundary').mockImplementation(() => EditorSelection.cursor(2))
@@ -239,22 +262,26 @@ describe('useCodeMirror', () => {
     act(() => {
       view.dispatch({ selection: { anchor: cursor } })
       view.focus()
-      view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
-        bubbles: true,
-        cancelable: true,
-        key: 'Home',
-      }))
+      view.contentDOM.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          key: 'Home'
+        })
+      )
     })
 
     expect(view.state.selection.main.head).toBe(currentLine.from)
 
     act(() => {
       view.dispatch({ selection: { anchor: cursor } })
-      view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
-        bubbles: true,
-        cancelable: true,
-        key: 'End',
-      }))
+      view.contentDOM.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          key: 'End'
+        })
+      )
     })
 
     expect(view.state.selection.main.head).toBe(currentLine.to)
@@ -264,10 +291,8 @@ describe('useCodeMirror', () => {
     setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36')
     const ref = { current: container }
     const content = 'current paragraph with enough wrapped raw Markdown to expose WebView2 boundary drift'
-    const { result } = renderHook(() =>
-      useCodeMirror(ref, content, noopCallbacks),
-    )
-    const view = result.current.current!
+    const { result } = renderHook(() => useCodeMirror(ref, content, noopCallbacks))
+    const view = getEditorView(result.current.current)
     const currentLine = view.state.doc.line(1)
     const cursor = currentLine.from + 'current paragraph'.length
     const driftedBoundary = currentLine.from + 'cur'.length
@@ -282,11 +307,13 @@ describe('useCodeMirror', () => {
     act(() => {
       view.dispatch({ selection: { anchor: cursor } })
       view.focus()
-      view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
-        bubbles: true,
-        cancelable: true,
-        key: 'Home',
-      }))
+      view.contentDOM.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          key: 'Home'
+        })
+      )
     })
 
     expect(view.state.selection.main.head).toBe(currentLine.from)
@@ -294,11 +321,10 @@ describe('useCodeMirror', () => {
 
   it('does not sync when content matches current editor state', () => {
     const ref = { current: container }
-    const { result, rerender } = renderHook(
-      ({ content }) => useCodeMirror(ref, content, noopCallbacks),
-      { initialProps: { content: 'hello' } },
-    )
-    const view = result.current.current!
+    const { result, rerender } = renderHook(({ content }) => useCodeMirror(ref, content, noopCallbacks), {
+      initialProps: { content: 'hello' }
+    })
+    const view = getEditorView(result.current.current)
     const spy = vi.spyOn(view, 'dispatch')
 
     // Re-render with same content — no dispatch needed
@@ -309,10 +335,8 @@ describe('useCodeMirror', () => {
 
   it('installs zoomCursorFix that overrides posAtCoords on the view instance', () => {
     const ref = { current: container }
-    const { result } = renderHook(() =>
-      useCodeMirror(ref, 'hello world', noopCallbacks),
-    )
-    const view = result.current.current!
+    const { result } = renderHook(() => useCodeMirror(ref, 'hello world', noopCallbacks))
+    const view = getEditorView(result.current.current)
     // The extension overrides posAtCoords on the instance (not the prototype)
     expect(Object.hasOwn(view, 'posAtCoords')).toBe(true)
   })

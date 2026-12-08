@@ -1,42 +1,43 @@
-import { resolveDefaultAiAgent, type AiAgentId, type AiAgentsStatus } from '../lib/aiAgents'
-import { normalizeAiModelProviders, resolveAiTarget, type AiModelProvider } from '../lib/aiTargets'
-import type { GitProviderId, NoteWidthMode, Settings } from '../types'
+import { type AiAgentId, type AiAgentsStatus, resolveDefaultAiAgent } from '../lib/aiAgents'
+import { areAiFeaturesEnabled } from '../lib/aiFeatures'
+import { type AiModelProvider, normalizeAiModelProviders, resolveAiTarget } from '../lib/aiTargets'
+import { areAutomaticUpdateChecksEnabled } from '../lib/automaticUpdateChecks'
+import { DEFAULT_EDITOR_TAB_INDENT_WIDTH, resolveEditorTabIndentWidth } from '../lib/editorTabIndentWidth'
 import {
-  SYSTEM_UI_LANGUAGE,
-  serializeUiLanguagePreference,
+  type EditorFontChoice,
+  editorFontChoice,
+  normalizeEditorFontFamily,
+  resolveEditorFontSize,
+  serializeEditorFontFamily,
+  serializeEditorFontSize
+} from '../lib/editorTypography'
+import { shouldHideGitignoredFiles } from '../lib/gitignoredVisibility'
+import { areGitFeaturesEnabled } from '../lib/gitSettings'
+import {
   type AppLocale,
   type createTranslator,
-  type UiLanguagePreference,
+  SYSTEM_UI_LANGUAGE,
+  serializeUiLanguagePreference,
+  type UiLanguagePreference
 } from '../lib/i18n'
+import type { PlatformCapabilities } from '../lib/platformCapabilities'
+import { normalizeReleaseChannel, type ReleaseChannel, serializeReleaseChannel } from '../lib/releaseChannel'
+import { isAlwaysShowScrollbarsEnabled } from '../lib/scrollbarVisibility'
 import {
   applyThemeSelectionToDocument,
   DEFAULT_THEME_MODE,
   readStoredThemeMode,
   type ThemeMode,
-  writeStoredThemeMode,
+  writeStoredThemeMode
 } from '../lib/themeMode'
-import { normalizeReleaseChannel, serializeReleaseChannel, type ReleaseChannel } from '../lib/releaseChannel'
-import { shouldHideGitignoredFiles } from '../lib/gitignoredVisibility'
-import { areGitFeaturesEnabled } from '../lib/gitSettings'
-import { areAiFeaturesEnabled } from '../lib/aiFeatures'
-import { areAutomaticUpdateChecksEnabled } from '../lib/automaticUpdateChecks'
-import type { PlatformCapabilities } from '../lib/platformCapabilities'
+import type { GitProviderId, NoteWidthMode, Settings } from '../types'
 import {
-  resolveAllNotesFileVisibility,
-  settingsWithAllNotesFileVisibility,
   type AllNotesFileVisibility,
+  resolveAllNotesFileVisibility,
+  settingsWithAllNotesFileVisibility
 } from '../utils/allNotesFileVisibility'
+import { type DateDisplayFormat, DEFAULT_DATE_DISPLAY_FORMAT, normalizeDateDisplayFormat } from '../utils/dateDisplay'
 import { DEFAULT_NOTE_WIDTH_MODE, normalizeNoteWidthMode } from '../utils/noteWidth'
-import { isAlwaysShowScrollbarsEnabled } from '../lib/scrollbarVisibility'
-import {
-  editorFontChoice,
-  normalizeEditorFontFamily,
-  resolveEditorFontSize,
-  serializeEditorFontFamily,
-  serializeEditorFontSize,
-  type EditorFontChoice,
-} from '../lib/editorTypography'
-import { DEFAULT_DATE_DISPLAY_FORMAT, normalizeDateDisplayFormat, type DateDisplayFormat } from '../utils/dateDisplay'
 import type { VaultOption } from './status-bar/types'
 
 export interface SettingsDraft {
@@ -62,6 +63,7 @@ export interface SettingsDraft {
   editorFontChoice: EditorFontChoice
   editorCustomFont: string
   editorFontSize: number
+  editorTabIndentWidth: number
   defaultNoteWidth: NoteWidthMode
   sidebarTypePluralizationEnabled: boolean
   initialH1AutoRename: boolean
@@ -79,30 +81,34 @@ export type SettingsDraftSetters = {
 
 export type SettingsDraftUpdater = <Key extends keyof SettingsDraft>(key: Key, value: SettingsDraft[Key]) => void
 
-export type SettingsBodyProps = SettingsDraft & SettingsDraftSetters & {
-  t: Translate
-  isGitVault: boolean
-  vaultPath: string
-  aiAgentsStatus: AiAgentsStatus
-  onCopyMcpConfig?: () => void
-  locale: AppLocale
-  systemLocale: AppLocale
-  vaults: VaultOption[]
-  defaultWorkspacePath?: string | null
-  onRemoveVault?: (path: string) => void
-  onReorderVaults?: (orderedPaths: string[]) => void
-  onSetDefaultWorkspace?: (path: string) => void
-  onUpdateWorkspaceIdentity?: (path: string, patch: Partial<VaultOption>) => void
-  platformCapabilities?: PlatformCapabilities
-}
+export type SettingsBodyProps = SettingsDraft &
+  SettingsDraftSetters & {
+    t: Translate
+    isGitVault: boolean
+    vaultPath: string
+    aiAgentsStatus: AiAgentsStatus
+    onCopyMcpConfig?: () => void
+    locale: AppLocale
+    systemLocale: AppLocale
+    vaults: VaultOption[]
+    defaultWorkspacePath?: string | null
+    onRemoveVault?: (path: string) => void
+    onReorderVaults?: (orderedPaths: string[]) => void
+    onSetDefaultWorkspace?: (path: string) => void
+    onUpdateWorkspaceIdentity?: (path: string, patch: Partial<VaultOption>) => void
+    platformCapabilities?: PlatformCapabilities
+  }
 
 function draftSetterName(key: keyof SettingsDraft): string {
   return `set${key.charAt(0).toUpperCase()}${key.slice(1)}`
 }
 
-export function createSettingsDraftSetters(draft: SettingsDraft, updateDraft: SettingsDraftUpdater): SettingsDraftSetters {
+export function createSettingsDraftSetters(
+  draft: SettingsDraft,
+  updateDraft: SettingsDraftUpdater
+): SettingsDraftSetters {
   const keys = Object.keys(draft) as (keyof SettingsDraft)[]
-  const setters = keys.map((key) => [draftSetterName(key), (value: SettingsDraft[typeof key]) => updateDraft(key, value)])
+  const setters = keys.map(key => [draftSetterName(key), (value: SettingsDraft[typeof key]) => updateDraft(key, value)])
   return Object.fromEntries(setters) as SettingsDraftSetters
 }
 
@@ -125,12 +131,12 @@ function createSyncDraft(settings: Settings) {
     autoGitAiCommitMessagesEnabled: settings.autogit_use_ai_commit_messages ?? false,
     autoGitIdleThresholdSeconds: sanitizePositiveInteger(
       settings.autogit_idle_threshold_seconds,
-      DEFAULT_AUTOGIT_IDLE_THRESHOLD_SECONDS,
+      DEFAULT_AUTOGIT_IDLE_THRESHOLD_SECONDS
     ),
     autoGitInactiveThresholdSeconds: sanitizePositiveInteger(
       settings.autogit_inactive_threshold_seconds,
-      DEFAULT_AUTOGIT_INACTIVE_THRESHOLD_SECONDS,
-    ),
+      DEFAULT_AUTOGIT_INACTIVE_THRESHOLD_SECONDS
+    )
   }
 }
 
@@ -141,26 +147,31 @@ function createAgentAndUpdateDraft(settings: Settings) {
     defaultAiTarget: resolveAiTarget(settings).id,
     aiModelProviders: normalizeAiModelProviders(settings.ai_model_providers),
     releaseChannel: normalizeReleaseChannel(settings.release_channel),
-    automaticUpdateChecksEnabled: areAutomaticUpdateChecksEnabled(settings),
+    automaticUpdateChecksEnabled: areAutomaticUpdateChecksEnabled(settings)
   }
 }
 
-function createEditorTypographyDraft(settings: Settings): Pick<SettingsDraft, 'editorFontChoice' | 'editorCustomFont' | 'editorFontSize'> {
+function createEditorTypographyDraft(
+  settings: Settings
+): Pick<SettingsDraft, 'editorFontChoice' | 'editorCustomFont' | 'editorFontSize' | 'editorTabIndentWidth'> {
   const fontChoice = editorFontChoice(settings.editor_font_family)
   return {
     editorFontChoice: fontChoice,
-    editorCustomFont: fontChoice === 'custom' ? normalizeEditorFontFamily(settings.editor_font_family) ?? '' : '',
+    editorCustomFont: fontChoice === 'custom' ? (normalizeEditorFontFamily(settings.editor_font_family) ?? '') : '',
     editorFontSize: resolveEditorFontSize(settings.editor_font_size),
+    editorTabIndentWidth: resolveEditorTabIndentWidth(settings.editor_tab_indent_width)
   }
 }
 
-function createAppearanceDraft(settings: Settings): Pick<SettingsDraft, 'themeMode' | 'uiLanguage' | 'dateDisplayFormat' | 'alwaysShowScrollbars' | 'defaultNoteWidth'> {
+function createAppearanceDraft(
+  settings: Settings
+): Pick<SettingsDraft, 'themeMode' | 'uiLanguage' | 'dateDisplayFormat' | 'alwaysShowScrollbars' | 'defaultNoteWidth'> {
   return {
     themeMode: resolveSettingsDraftThemeMode(settings.theme_mode),
     uiLanguage: settings.ui_language ?? SYSTEM_UI_LANGUAGE,
     dateDisplayFormat: normalizeDateDisplayFormat(settings.date_display_format) ?? DEFAULT_DATE_DISPLAY_FORMAT,
     alwaysShowScrollbars: isAlwaysShowScrollbarsEnabled(settings.always_show_scrollbars),
-    defaultNoteWidth: normalizeNoteWidthMode(settings.note_width_mode) ?? DEFAULT_NOTE_WIDTH_MODE,
+    defaultNoteWidth: normalizeNoteWidthMode(settings.note_width_mode) ?? DEFAULT_NOTE_WIDTH_MODE
   }
 }
 
@@ -172,7 +183,7 @@ function createVaultContentDraft(settings: Settings) {
     allNotesFileVisibility: resolveAllNotesFileVisibility(settings),
     multiWorkspaceEnabled: settings.multi_workspace_enabled === true,
     crashReporting: settings.crash_reporting_enabled === true,
-    analytics: settings.analytics_enabled ?? false,
+    analytics: settings.analytics_enabled ?? false
   }
 }
 
@@ -184,7 +195,7 @@ export function createSettingsDraft(settings: Settings, explicitOrganizationEnab
     ...createEditorTypographyDraft(settings),
     ...createVaultContentDraft(settings),
     autoAdvanceInboxAfterOrganize: settings.auto_advance_inbox_after_organize ?? false,
-    explicitOrganization: explicitOrganizationEnabled,
+    explicitOrganization: explicitOrganizationEnabled
   }
 }
 
@@ -230,6 +241,7 @@ export function buildSettingsFromDraft(settings: Settings, draft: SettingsDraft)
     always_show_scrollbars: draft.alwaysShowScrollbars,
     editor_font_family: serializeEditorFontFamily(draft.editorFontChoice, draft.editorCustomFont),
     editor_font_size: serializeEditorFontSize(draft.editorFontSize),
+    editor_tab_indent_width: resolveEditorTabIndentWidth(draft.editorTabIndentWidth ?? DEFAULT_EDITOR_TAB_INDENT_WIDTH),
     note_width_mode: draft.defaultNoteWidth,
     sidebar_type_pluralization_enabled: draft.sidebarTypePluralizationEnabled,
     initial_h1_auto_rename_enabled: draft.initialH1AutoRename,
@@ -238,7 +250,7 @@ export function buildSettingsFromDraft(settings: Settings, draft: SettingsDraft)
     default_ai_target: draft.defaultAiTarget,
     ai_model_providers: draft.aiModelProviders.length > 0 ? draft.aiModelProviders : null,
     hide_gitignored_files: draft.hideGitignoredFiles,
-    multi_workspace_enabled: draft.multiWorkspaceEnabled,
+    multi_workspace_enabled: draft.multiWorkspaceEnabled
   }
   return settingsWithAllNotesFileVisibility(nextSettings, draft.allNotesFileVisibility)
 }

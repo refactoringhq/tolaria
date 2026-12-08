@@ -122,6 +122,7 @@ pub struct Settings {
     pub always_show_scrollbars: Option<bool>,
     pub editor_font_family: Option<String>,
     pub editor_font_size: Option<u32>,
+    pub editor_tab_indent_width: Option<u32>,
     pub note_width_mode: Option<String>,
     pub sidebar_type_pluralization_enabled: Option<bool>,
     pub initial_h1_auto_rename_enabled: Option<bool>,
@@ -155,6 +156,10 @@ fn normalize_editor_font_family(value: Option<String>) -> Option<String> {
 
 fn normalize_editor_font_size(value: Option<u32>) -> Option<u32> {
     value.filter(|size| EDITOR_FONT_SIZE_RANGE.contains(size))
+}
+
+fn normalize_editor_tab_indent_width(value: Option<u32>) -> Option<u32> {
+    value.filter(|width| matches!(*width, 2 | 4 | 8))
 }
 
 fn normalize_optional_positive_u32(value: Option<u32>) -> Option<u32> {
@@ -268,6 +273,7 @@ fn normalize_settings(settings: Settings) -> Settings {
         always_show_scrollbars: settings.always_show_scrollbars,
         editor_font_family: normalize_editor_font_family(settings.editor_font_family),
         editor_font_size: normalize_editor_font_size(settings.editor_font_size),
+        editor_tab_indent_width: normalize_editor_tab_indent_width(settings.editor_tab_indent_width),
         note_width_mode: normalize_note_width_mode(settings.note_width_mode.as_deref()),
         sidebar_type_pluralization_enabled: settings.sidebar_type_pluralization_enabled,
         initial_h1_auto_rename_enabled: settings.initial_h1_auto_rename_enabled,

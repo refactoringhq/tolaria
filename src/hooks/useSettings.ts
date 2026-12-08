@@ -1,22 +1,27 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { isTauri, mockInvoke } from '../mock-tauri'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { getAccountAi, subscribeAccountAi } from '../lib/accountAi/accountAiStore'
 import { withAccountAiModel, withoutAccountAiModel } from '../lib/accountAi/accountAiTarget'
 import { normalizeStoredAiAgent } from '../lib/aiAgents'
 import { normalizeAiModelProviders } from '../lib/aiTargets'
+import {
+  DEFAULT_EDITOR_TAB_INDENT_WIDTH,
+  resolveEditorTabIndentWidth,
+  setEditorTabIndentWidth
+} from '../lib/editorTabIndentWidth'
+import { normalizeEditorFontFamily, normalizeEditorFontSize } from '../lib/editorTypography'
 import { shouldHideGitignoredFiles } from '../lib/gitignoredVisibility'
 import {
   notifyGitignoredVisibilityChanged,
-  TOGGLE_GITIGNORED_VISIBILITY_EVENT,
+  TOGGLE_GITIGNORED_VISIBILITY_EVENT
 } from '../lib/gitignoredVisibilityEvents'
 import { serializeUiLanguagePreference } from '../lib/i18n'
 import { trackThemeModeChanged } from '../lib/productAnalytics'
 import { normalizeReleaseChannel, serializeReleaseChannel } from '../lib/releaseChannel'
-import { normalizeDateDisplayFormat } from '../utils/dateDisplay'
-import { normalizeEditorFontFamily, normalizeEditorFontSize } from '../lib/editorTypography'
 import { DEFAULT_THEME_MODE, normalizeThemeMode, type ThemeMode } from '../lib/themeMode'
+import { isTauri, mockInvoke } from '../mock-tauri'
 import type { Settings } from '../types'
+import { normalizeDateDisplayFormat } from '../utils/dateDisplay'
 import { normalizeNoteWidthMode } from '../utils/noteWidth'
 
 type UnknownRecord = Record<string, unknown>
@@ -33,7 +38,11 @@ async function invokeNativeIfAvailable<T>(command: string, tauriArgs: Record<str
   }
 }
 
-async function tauriCall<T>(command: string, tauriArgs: Record<string, unknown>, mockArgs?: Record<string, unknown>): Promise<T> {
+async function tauriCall<T>(
+  command: string,
+  tauriArgs: Record<string, unknown>,
+  mockArgs?: Record<string, unknown>
+): Promise<T> {
   if (isTauri()) return invoke<T>(command, tauriArgs)
 
   const nativeResult = await invokeNativeIfAvailable<T>(command, tauriArgs)
@@ -65,6 +74,7 @@ const EMPTY_SETTINGS: Settings = {
   always_show_scrollbars: null,
   editor_font_family: null,
   editor_font_size: null,
+  editor_tab_indent_width: DEFAULT_EDITOR_TAB_INDENT_WIDTH,
   note_width_mode: null,
   sidebar_type_pluralization_enabled: null,
   default_ai_agent: null,
@@ -76,7 +86,7 @@ const EMPTY_SETTINGS: Settings = {
   all_notes_show_pdfs: null,
   all_notes_show_images: null,
   all_notes_show_unsupported: null,
-  multi_workspace_enabled: null,
+  multi_workspace_enabled: null
 }
 
 function nullableBoolean(value: boolean | null | undefined): boolean | null {
@@ -97,9 +107,7 @@ function normalizeSettings(settings: Settings): Settings {
     git_provider: normalizeGitProvider(settings.git_provider),
     git_wsl_distro: nullableTrimmedString(settings.git_wsl_distro),
     autogit_use_ai_commit_messages: nullableBoolean(settings.autogit_use_ai_commit_messages),
-    release_channel: serializeReleaseChannel(
-      normalizeReleaseChannel(settings.release_channel),
-    ),
+    release_channel: serializeReleaseChannel(normalizeReleaseChannel(settings.release_channel)),
     automatic_update_checks_enabled: nullableBoolean(settings.automatic_update_checks_enabled),
     theme_mode: normalizeThemeMode(settings.theme_mode),
     ui_language: serializeUiLanguagePreference(settings.ui_language),
@@ -107,6 +115,7 @@ function normalizeSettings(settings: Settings): Settings {
     always_show_scrollbars: nullableBoolean(settings.always_show_scrollbars),
     editor_font_family: normalizeEditorFontFamily(settings.editor_font_family),
     editor_font_size: normalizeEditorFontSize(settings.editor_font_size),
+    editor_tab_indent_width: resolveEditorTabIndentWidth(settings.editor_tab_indent_width),
     note_width_mode: normalizeNoteWidthMode(settings.note_width_mode),
     sidebar_type_pluralization_enabled: nullableBoolean(settings.sidebar_type_pluralization_enabled),
     ai_features_enabled: nullableBoolean(settings.ai_features_enabled),
@@ -118,7 +127,7 @@ function normalizeSettings(settings: Settings): Settings {
     all_notes_show_pdfs: nullableBoolean(settings.all_notes_show_pdfs),
     all_notes_show_images: nullableBoolean(settings.all_notes_show_images),
     all_notes_show_unsupported: nullableBoolean(settings.all_notes_show_unsupported),
-    multi_workspace_enabled: nullableBoolean(settings.multi_workspace_enabled),
+    multi_workspace_enabled: nullableBoolean(settings.multi_workspace_enabled)
   }
 }
 
@@ -126,8 +135,9 @@ function persistLegacyThemeModeMigration(source: Settings, normalized: Settings)
   const storedThemeMode: unknown = source.theme_mode
   if (storedThemeMode !== 'hybrid') return
 
-  void tauriCall<null>('save_settings', { settings: normalized })
-    .catch((error: unknown) => console.warn('Failed to migrate legacy theme setting:', error))
+  void tauriCall<null>('save_settings', { settings: normalized }).catch((error: unknown) =>
+    console.warn('Failed to migrate legacy theme setting:', error)
+  )
 }
 
 function normalizeGitProvider(value: unknown): Settings['git_provider'] {
@@ -158,7 +168,7 @@ function normalizeAiWorkspaceConversation(setting: unknown): AiWorkspaceConversa
     id,
     model_id: nullableTrimmedString(setting.model_id),
     target_id: nullableTrimmedString(setting.target_id),
-    title,
+    title
   }
 }
 
@@ -181,9 +191,10 @@ export function useSettings() {
   useEffect(() => {
     let active = true
     void tauriCall<Settings>('get_settings', {})
-      .then((value) => {
+      .then(value => {
         if (!active) return
         const normalizedSettings = normalizeSettings(value)
+        setEditorTabIndentWidth(normalizedSettings.editor_tab_indent_width)
         setSettings(normalizedSettings)
         persistLegacyThemeModeMigration(value, normalizedSettings)
       })
@@ -198,30 +209,33 @@ export function useSettings() {
     }
   }, [])
 
-  const saveSettings = useCallback(async (
-    newSettings: Settings,
-    onComplete: (succeeded: boolean) => void = ignoreSaveResult,
-  ) => {
-    const previousHideGitignored = shouldHideGitignoredFiles(settings)
-    const previousThemeMode = effectiveThemeMode(settings)
-    const normalizedSettings = normalizeSettings(withoutAccountAiModel(newSettings, settings))
-    try {
-      await tauriCall<null>('save_settings', { settings: normalizedSettings })
-      setSettings(normalizedSettings)
-      const nextThemeMode = effectiveThemeMode(normalizedSettings)
-      if (previousThemeMode !== nextThemeMode) {
-        trackThemeModeChanged(nextThemeMode)
+  const saveSettings = useCallback(
+    async (newSettings: Settings, onComplete: (succeeded: boolean) => void = ignoreSaveResult) => {
+      const previousHideGitignored = shouldHideGitignoredFiles(settings)
+      const previousThemeMode = effectiveThemeMode(settings)
+      const normalizedSettings = normalizeSettings(withoutAccountAiModel(newSettings, settings))
+      try {
+        await tauriCall<null>('save_settings', {
+          settings: normalizedSettings
+        })
+        setEditorTabIndentWidth(normalizedSettings.editor_tab_indent_width)
+        setSettings(normalizedSettings)
+        const nextThemeMode = effectiveThemeMode(normalizedSettings)
+        if (previousThemeMode !== nextThemeMode) {
+          trackThemeModeChanged(nextThemeMode)
+        }
+        const nextHideGitignored = shouldHideGitignoredFiles(normalizedSettings)
+        if (previousHideGitignored !== nextHideGitignored) {
+          notifyGitignoredVisibilityChanged(nextHideGitignored)
+        }
+        onComplete(true)
+      } catch (err) {
+        console.error('Failed to save settings:', err)
+        onComplete(false)
       }
-      const nextHideGitignored = shouldHideGitignoredFiles(normalizedSettings)
-      if (previousHideGitignored !== nextHideGitignored) {
-        notifyGitignoredVisibilityChanged(nextHideGitignored)
-      }
-      onComplete(true)
-    } catch (err) {
-      console.error('Failed to save settings:', err)
-      onComplete(false)
-    }
-  }, [settings])
+    },
+    [settings]
+  )
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -229,7 +243,7 @@ export function useSettings() {
     const handleToggleGitignoredVisibility = () => {
       void saveSettings({
         ...settings,
-        hide_gitignored_files: !shouldHideGitignoredFiles(settings),
+        hide_gitignored_files: !shouldHideGitignoredFiles(settings)
       })
     }
 

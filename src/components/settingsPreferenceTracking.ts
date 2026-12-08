@@ -1,28 +1,24 @@
-import type { Settings, NoteWidthMode } from '../types'
-import { trackEvent } from '../lib/telemetry'
+import { areAiFeaturesEnabled } from '../lib/aiFeatures'
+import { areAutomaticUpdateChecksEnabled } from '../lib/automaticUpdateChecks'
+import {
+  type EditorFontChoice,
+  editorFontChoice,
+  normalizeEditorFontFamily,
+  resolveEditorFontSize,
+  serializeEditorFontFamily
+} from '../lib/editorTypography'
+import { areGitFeaturesEnabled } from '../lib/gitSettings'
 import {
   trackAiFeaturesEnabledChanged,
   trackDateDisplayFormatChanged,
   trackDefaultNoteWidthChanged,
   trackGitFeaturesEnabledChanged,
-  trackSidebarTypePluralizationChanged,
+  trackSidebarTypePluralizationChanged
 } from '../lib/productAnalytics'
-import { areAiFeaturesEnabled } from '../lib/aiFeatures'
-import { areGitFeaturesEnabled } from '../lib/gitSettings'
-import { areAutomaticUpdateChecksEnabled } from '../lib/automaticUpdateChecks'
 import { isAlwaysShowScrollbarsEnabled } from '../lib/scrollbarVisibility'
-import {
-  editorFontChoice,
-  normalizeEditorFontFamily,
-  resolveEditorFontSize,
-  serializeEditorFontFamily,
-  type EditorFontChoice,
-} from '../lib/editorTypography'
-import {
-  DEFAULT_DATE_DISPLAY_FORMAT,
-  normalizeDateDisplayFormat,
-  type DateDisplayFormat,
-} from '../utils/dateDisplay'
+import { trackEvent } from '../lib/telemetry'
+import type { NoteWidthMode, Settings } from '../types'
+import { type DateDisplayFormat, DEFAULT_DATE_DISPLAY_FORMAT, normalizeDateDisplayFormat } from '../utils/dateDisplay'
 import { DEFAULT_NOTE_WIDTH_MODE, normalizeNoteWidthMode } from '../utils/noteWidth'
 
 export interface SettingsPreferenceDraft {
@@ -31,6 +27,7 @@ export interface SettingsPreferenceDraft {
   editorCustomFont: string
   editorFontChoice: EditorFontChoice
   editorFontSize: number
+  editorTabIndentWidth: number
   aiFeaturesEnabled: boolean
   autoGitAiCommitMessagesEnabled: boolean
   automaticUpdateChecksEnabled: boolean
@@ -45,20 +42,12 @@ function numericFlag(value: boolean): number {
   return value ? 1 : 0
 }
 
-function trackPreferenceChange<Value>(
-  previous: Value,
-  next: Value,
-  trackChange: (value: Value) => void,
-): void {
+function trackPreferenceChange<Value>(previous: Value, next: Value, trackChange: (value: Value) => void): void {
   if (previous !== next) trackChange(next)
 }
 
-function trackEnabledPreferenceChange(
-  previous: boolean,
-  next: boolean,
-  eventName: string,
-): void {
-  trackPreferenceChange(previous, next, (enabled) => {
+function trackEnabledPreferenceChange(previous: boolean, next: boolean, eventName: string): void {
+  trackPreferenceChange(previous, next, enabled => {
     trackEvent(eventName, { enabled: numericFlag(enabled) })
   })
 }
@@ -68,12 +57,13 @@ function trackEditorTypographyChanges(settings: Settings, draft: SettingsPrefere
   trackPreferenceChange(
     normalizeEditorFontFamily(settings.editor_font_family),
     serializeEditorFontFamily(draft.editorFontChoice, draft.editorCustomFont),
-    (fontFamily) => trackEvent('editor_font_changed', { font: editorFontChoice(fontFamily) }),
+    fontFamily => trackEvent('editor_font_changed', { font: editorFontChoice(fontFamily) })
   )
-  trackPreferenceChange(
-    resolveEditorFontSize(settings.editor_font_size),
-    draft.editorFontSize,
-    (size) => trackEvent('editor_font_size_changed', { size }),
+  trackPreferenceChange(resolveEditorFontSize(settings.editor_font_size), draft.editorFontSize, size =>
+    trackEvent('editor_font_size_changed', { size })
+  )
+  trackPreferenceChange(settings.editor_tab_indent_width ?? 4, draft.editorTabIndentWidth, width =>
+    trackEvent('editor_tab_indent_width_changed', { width })
   )
 }
 
@@ -88,37 +78,37 @@ export function trackSettingsPreferenceChanges(settings: Settings, draft: Settin
   trackEnabledPreferenceChange(
     settings.autogit_use_ai_commit_messages === true,
     draft.autoGitAiCommitMessagesEnabled,
-    'autogit_ai_commit_messages_changed',
+    'autogit_ai_commit_messages_changed'
   )
   trackEnabledPreferenceChange(
     areAutomaticUpdateChecksEnabled(settings),
     draft.automaticUpdateChecksEnabled,
-    'automatic_update_checks_changed',
+    'automatic_update_checks_changed'
   )
   trackPreferenceChange(
     normalizeDateDisplayFormat(settings.date_display_format) ?? DEFAULT_DATE_DISPLAY_FORMAT,
     draft.dateDisplayFormat,
-    trackDateDisplayFormatChanged,
+    trackDateDisplayFormatChanged
   )
   trackPreferenceChange(
     normalizeNoteWidthMode(settings.note_width_mode) ?? DEFAULT_NOTE_WIDTH_MODE,
     draft.defaultNoteWidth,
-    trackDefaultNoteWidthChanged,
+    trackDefaultNoteWidthChanged
   )
   trackPreferenceChange(
     settings.sidebar_type_pluralization_enabled ?? true,
     draft.sidebarTypePluralizationEnabled,
-    trackSidebarTypePluralizationChanged,
+    trackSidebarTypePluralizationChanged
   )
   trackEnabledPreferenceChange(
     settings.multi_workspace_enabled === true,
     draft.multiWorkspaceEnabled,
-    'multi_workspace_mode_changed',
+    'multi_workspace_mode_changed'
   )
   trackEnabledPreferenceChange(
     isAlwaysShowScrollbarsEnabled(settings.always_show_scrollbars),
     draft.alwaysShowScrollbars,
-    'always_show_scrollbars_changed',
+    'always_show_scrollbars_changed'
   )
   trackEditorTypographyChanges(settings, draft)
 }

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { formatShortcutDisplay } from '../appCommandCatalog'
 import { TOGGLE_GITIGNORED_VISIBILITY_EVENT } from '../../lib/gitignoredVisibilityEvents'
+import { formatShortcutDisplay } from '../appCommandCatalog'
 import { buildSettingsCommands } from './settingsCommands'
 
 function findCommand(id: string, commands = buildSettingsCommands({ onOpenSettings: vi.fn() })) {
-  return commands.find((item) => item.id === id)
+  return commands.find(item => item.id === id)
 }
 
 function expectOpenSettingsCommand(id: string, label: string) {
@@ -14,7 +14,7 @@ function expectOpenSettingsCommand(id: string, label: string) {
   expect(command).toMatchObject({
     label,
     enabled: true,
-    group: 'Settings',
+    group: 'Settings'
   })
 
   command?.execute()
@@ -31,10 +31,11 @@ describe('buildSettingsCommands', () => {
 
     const commands = buildSettingsCommands({ onOpenSettings })
 
-    expect(commands.find((item) => item.id === 'open-settings')).toMatchObject({
+    expect(commands.find(item => item.id === 'open-settings')).toMatchObject({
       label: 'Open Settings',
       shortcut: formatShortcutDisplay({ display: '⌘,' }),
       enabled: true,
+      keywords: expect.arrayContaining(['tab', 'indent', 'indentation', 'spaces', 'width'])
     })
   })
 
@@ -49,13 +50,13 @@ describe('buildSettingsCommands', () => {
     const commands = buildSettingsCommands({
       onOpenSettings,
       selectedUiLanguage: 'en',
-      onSetUiLanguage,
+      onSetUiLanguage
     })
 
-    const chinese = commands.find((item) => item.id === 'switch-language-zh-cn')
+    const chinese = commands.find(item => item.id === 'switch-language-zh-cn')
     expect(chinese).toMatchObject({
       label: 'Switch Language to Simplified Chinese',
-      enabled: true,
+      enabled: true
     })
 
     chinese?.execute()
@@ -67,29 +68,29 @@ describe('buildSettingsCommands', () => {
 
     const commands = buildSettingsCommands({
       onOpenSettings: vi.fn(),
-      onSetThemeMode,
+      onSetThemeMode
     })
 
-    const lightMode = commands.find((item) => item.id === 'use-light-mode')
-    const darkMode = commands.find((item) => item.id === 'use-dark-mode')
-    const systemMode = commands.find((item) => item.id === 'use-system-theme-mode')
+    const lightMode = commands.find(item => item.id === 'use-light-mode')
+    const darkMode = commands.find(item => item.id === 'use-dark-mode')
+    const systemMode = commands.find(item => item.id === 'use-system-theme-mode')
 
     expect(lightMode).toMatchObject({
       label: 'Use Light Mode',
       enabled: true,
-      group: 'Settings',
+      group: 'Settings'
     })
     expect(lightMode?.keywords).toEqual(expect.arrayContaining(['theme', 'light mode']))
     expect(darkMode).toMatchObject({
       label: 'Use Dark Mode',
       enabled: true,
-      group: 'Settings',
+      group: 'Settings'
     })
     expect(darkMode?.keywords).toEqual(expect.arrayContaining(['theme', 'dark mode']))
     expect(systemMode).toMatchObject({
       label: 'Use System Theme',
       enabled: true,
-      group: 'Settings',
+      group: 'Settings'
     })
     expect(systemMode?.keywords).toEqual(expect.arrayContaining(['theme', 'system theme']))
 
@@ -105,17 +106,17 @@ describe('buildSettingsCommands', () => {
   it('keeps theme mode commands visible but disabled until settings can be saved', () => {
     const commands = buildSettingsCommands({ onOpenSettings: vi.fn() })
 
-    expect(commands.find((item) => item.id === 'use-light-mode')).toMatchObject({
+    expect(commands.find(item => item.id === 'use-light-mode')).toMatchObject({
       label: 'Use Light Mode',
-      enabled: false,
+      enabled: false
     })
-    expect(commands.find((item) => item.id === 'use-dark-mode')).toMatchObject({
+    expect(commands.find(item => item.id === 'use-dark-mode')).toMatchObject({
       label: 'Use Dark Mode',
-      enabled: false,
+      enabled: false
     })
-    expect(commands.find((item) => item.id === 'use-system-theme-mode')).toMatchObject({
+    expect(commands.find(item => item.id === 'use-system-theme-mode')).toMatchObject({
       label: 'Use System Theme',
-      enabled: false,
+      enabled: false
     })
   })
 
@@ -125,21 +126,21 @@ describe('buildSettingsCommands', () => {
       locale: 'zh-CN',
       systemLocale: 'zh-CN',
       selectedUiLanguage: 'system',
-      onSetUiLanguage: vi.fn(),
+      onSetUiLanguage: vi.fn()
     })
 
-    expect(commands.find((item) => item.id === 'open-language-settings')).toMatchObject({
-      label: '打开语言设置',
+    expect(commands.find(item => item.id === 'open-language-settings')).toMatchObject({
+      label: '打开语言设置'
     })
-    expect(commands.find((item) => item.id === 'use-system-language')).toMatchObject({
+    expect(commands.find(item => item.id === 'use-system-language')).toMatchObject({
       label: '使用系统语言 (简体中文)',
-      enabled: false,
+      enabled: false
     })
-    expect(commands.find((item) => item.id === 'use-light-mode')).toMatchObject({
-      label: '使用浅色模式',
+    expect(commands.find(item => item.id === 'use-light-mode')).toMatchObject({
+      label: '使用浅色模式'
     })
-    expect(commands.find((item) => item.id === 'use-system-theme-mode')).toMatchObject({
-      label: '使用系统主题',
+    expect(commands.find(item => item.id === 'use-system-theme-mode')).toMatchObject({
+      label: '使用系统主题'
     })
   })
 
@@ -147,13 +148,16 @@ describe('buildSettingsCommands', () => {
     const onOpenSettings = vi.fn()
     const onCreateEmptyVault = vi.fn()
 
-    const commands = buildSettingsCommands({ onOpenSettings, onCreateEmptyVault })
-    const command = commands.find((item) => item.id === 'create-empty-vault')
+    const commands = buildSettingsCommands({
+      onOpenSettings,
+      onCreateEmptyVault
+    })
+    const command = commands.find(item => item.id === 'create-empty-vault')
 
     expect(command).toMatchObject({
       label: 'Create Empty Vault…',
       enabled: true,
-      group: 'Settings',
+      group: 'Settings'
     })
 
     command?.execute()
@@ -166,14 +170,14 @@ describe('buildSettingsCommands', () => {
 
     const commands = buildSettingsCommands({
       onOpenSettings,
-      onToggleGitignoredFilesVisibility,
+      onToggleGitignoredFilesVisibility
     })
-    const command = commands.find((item) => item.id === 'toggle-gitignored-files-visibility')
+    const command = commands.find(item => item.id === 'toggle-gitignored-files-visibility')
 
     expect(command).toMatchObject({
       label: 'Toggle Gitignored Files Visibility',
       enabled: true,
-      group: 'Settings',
+      group: 'Settings'
     })
 
     command?.execute()
@@ -192,10 +196,13 @@ describe('buildSettingsCommands', () => {
 
   it('makes external AI setup discoverable for Antigravity CLI', () => {
     const onInstallMcp = vi.fn()
-    const command = findCommand('install-mcp', buildSettingsCommands({
-      onOpenSettings: vi.fn(),
-      onInstallMcp,
-    }))
+    const command = findCommand(
+      'install-mcp',
+      buildSettingsCommands({
+        onOpenSettings: vi.fn(),
+        onInstallMcp
+      })
+    )
 
     expect(command?.keywords).toContain('antigravity')
     command?.execute()
