@@ -273,7 +273,9 @@ fn normalize_settings(settings: Settings) -> Settings {
         always_show_scrollbars: settings.always_show_scrollbars,
         editor_font_family: normalize_editor_font_family(settings.editor_font_family),
         editor_font_size: normalize_editor_font_size(settings.editor_font_size),
-        editor_tab_indent_width: normalize_editor_tab_indent_width(settings.editor_tab_indent_width),
+        editor_tab_indent_width: normalize_editor_tab_indent_width(
+            settings.editor_tab_indent_width,
+        ),
         note_width_mode: normalize_note_width_mode(settings.note_width_mode.as_deref()),
         sidebar_type_pluralization_enabled: settings.sidebar_type_pluralization_enabled,
         initial_h1_auto_rename_enabled: settings.initial_h1_auto_rename_enabled,
