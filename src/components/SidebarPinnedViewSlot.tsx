@@ -1,23 +1,54 @@
-import { Funnel, type IconProps, PushPin, X } from "@phosphor-icons/react";
+import { type IconProps, PushPin, X } from "@phosphor-icons/react";
 import type { ComponentType } from "react";
 import { Button } from "@/components/ui/button";
 import type { AppLocale } from "../lib/i18n";
 import { translate } from "../lib/i18n";
 import type { SidebarSelection, ViewFile } from "../types";
 import { isSelectionActive } from "../utils/sidebarSelection";
-import { NoteTitleIcon } from "./NoteTitleIcon";
 import { NavItem } from "./SidebarParts";
+import { SidebarViewIcon } from "./sidebar/SidebarViewIcon";
+import { resolveViewAccent } from "./sidebar/viewAccent";
 
-function pinnedViewIcon(
-	view: ViewFile,
-	isActive: boolean,
-): ComponentType<IconProps> {
+/** A pinned view keeps its filled icon in its own color, active or not. */
+function pinnedViewIcon(view: ViewFile): ComponentType<IconProps> {
+	const accent = resolveViewAccent(view.definition.color);
 	return function PinnedViewIcon({ size = 16 }: IconProps) {
 		const iconSize = typeof size === "number" ? size : 16;
-		if (view.definition.icon)
-			return <NoteTitleIcon icon={view.definition.icon} size={iconSize} />;
-		return <Funnel size={iconSize} weight={isActive ? "fill" : "regular"} />;
+		return (
+			<SidebarViewIcon
+				icon={view.definition.icon}
+				accent={accent}
+				filled
+				size={iconSize}
+			/>
+		);
 	};
+}
+
+function PinnedViewUnpinButton({
+	locale,
+	onUnpin,
+}: {
+	locale: AppLocale;
+	onUnpin?: () => void;
+}) {
+	const label = translate(locale, "sidebar.action.unpinView");
+	return (
+		<Button
+			type="button"
+			variant="ghost"
+			size="icon-xs"
+			aria-label={label}
+			title={label}
+			className="absolute right-[12.25px] top-1/2 z-10 h-5 w-5 -translate-y-1/2 p-0 opacity-0 group-hover/pinned:opacity-100 focus-visible:opacity-100"
+			onClick={(event) => {
+				event.stopPropagation();
+				onUnpin?.();
+			}}
+		>
+			<X size={14} />
+		</Button>
+	);
 }
 
 export function SidebarPinnedViewSlot({
@@ -38,7 +69,7 @@ export function SidebarPinnedViewSlot({
 		filename: view.filename,
 		rootPath: view.rootPath,
 	});
-	const Icon = pinnedViewIcon(view, isActive);
+	const Icon = pinnedViewIcon(view);
 	return (
 		<div
 			className="group/pinned relative shrink-0"
@@ -65,20 +96,7 @@ export function SidebarPinnedViewSlot({
 					</span>
 				}
 			/>
-			<Button
-				type="button"
-				variant="ghost"
-				size="icon-xs"
-				aria-label={translate(locale, "sidebar.action.unpinView")}
-				title={translate(locale, "sidebar.action.unpinView")}
-				className="absolute right-[12.25px] top-1/2 z-10 h-5 w-5 -translate-y-1/2 p-0 opacity-0 group-hover/pinned:opacity-100 focus-visible:opacity-100"
-				onClick={(event) => {
-					event.stopPropagation();
-					onUnpin?.();
-				}}
-			>
-				<X size={14} />
-			</Button>
+			<PinnedViewUnpinButton locale={locale} onUnpin={onUnpin} />
 		</div>
 	);
 }
