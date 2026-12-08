@@ -32,11 +32,17 @@ const rocketSelection: SidebarSelection = {
 };
 const inboxSelection: SidebarSelection = { kind: "filter", filter: "inbox" };
 
-function rocketMarkup(weight: "fill" | "regular") {
+function pathData(icon: Element) {
+	return Array.from(icon.querySelectorAll("path"), (path) =>
+		path.getAttribute("d"),
+	);
+}
+
+function rocketPaths(weight: "fill" | "regular") {
 	const { container, unmount } = render(<RocketIcon weight={weight} />);
-	const markup = container.querySelector("svg")?.innerHTML ?? "";
+	const paths = pathData(container.querySelector("svg") ?? container);
 	unmount();
-	return markup;
+	return paths;
 }
 
 function iconIn(row: HTMLElement) {
@@ -46,8 +52,8 @@ function iconIn(row: HTMLElement) {
 }
 
 async function expectRocket(row: HTMLElement, weight: "fill" | "regular") {
-	const expected = rocketMarkup(weight);
-	await waitFor(() => expect(iconIn(row).innerHTML).toBe(expected));
+	const expected = rocketPaths(weight);
+	await waitFor(() => expect(pathData(iconIn(row))).toEqual(expected));
 	expect(iconIn(row)).toHaveStyle({ color: "var(--accent-pink)" });
 }
 

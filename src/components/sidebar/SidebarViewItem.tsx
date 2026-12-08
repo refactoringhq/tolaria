@@ -1,5 +1,5 @@
 import { WarningCircle } from "@phosphor-icons/react";
-import { type ButtonHTMLAttributes, type RefObject, useMemo } from "react";
+import { type ButtonHTMLAttributes, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { type AppLocale, translate } from "../../lib/i18n";
 import type { VaultEntry, ViewDefinition, ViewFile } from "../../types";
@@ -145,6 +145,12 @@ function ViewWarningIcon({
 	);
 }
 
+function bindRowRef(rowRef: SidebarViewRowProps["rowRef"]) {
+	return (node: HTMLElement | null) => {
+		rowRef.current = node;
+	};
+}
+
 function viewRowClassName(isActive: boolean) {
 	return cn(
 		"group/sidebar-row flex cursor-pointer select-none items-center gap-2 rounded text-foreground transition-colors",
@@ -160,7 +166,7 @@ function SidebarViewRenameRow(options: SidebarViewRowProps) {
 		options;
 	return (
 		<div
-			ref={rowRef as RefObject<HTMLDivElement>}
+			ref={bindRowRef(rowRef)}
 			className={viewRowClassName(isActive)}
 			style={getViewRowStyle(options.count > 0)}
 		>
@@ -183,9 +189,7 @@ function SidebarViewButtonRow(options: SidebarViewRowProps) {
 	const { view, isActive, count, locale, accent, rowRef } = options;
 	return (
 		<button
-			ref={(node) => {
-				rowRef.current = node;
-			}}
+			ref={bindRowRef(rowRef)}
 			type="button"
 			className={`${viewRowClassName(isActive)} w-full border-0 text-left`}
 			style={getViewRowStyle(count > 0)}
