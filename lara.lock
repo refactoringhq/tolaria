@@ -341,6 +341,9 @@ files:
     settings.editorFontSize.label: 196ba87165c6c79ad0ffb93198c822dc
     settings.editorFontSize.description: 34ec564460ea765cf978f46615f171ce
     settings.editorFontSize.option: 600d865343337fecba78af108bef8ad7
+    settings.editorTabIndentWidth.label: 01df27300c36fb4a1e77d521ca55703e
+    settings.editorTabIndentWidth.description: bcd5fe5c5502542ebf11cbe7192e6e74
+    settings.editorTabIndentWidth.option: 3a2c78cbb0c286916915d2046bba4697
     settings.automaticUpdateChecks: 95e5c6aab9c42787930040ed1743a708
     settings.automaticUpdateChecksDescription: 1cecffe438411cac2f910946d0706ab1
     settings.workspaces.title: 10075fec14fcc45a489d02bedf972e97
