@@ -994,6 +994,7 @@ The vault backend (`src-tauri/src/vault/`) is split into focused submodules:
 | `ignored.rs` | Gitignored-content visibility filtering via batched, pipe-safe `git check-ignore` |
 | `filename_rules.rs` | Cross-platform validation for note filenames, folder names, and custom view filenames |
 | `rename.rs` | `rename_note` / `rename_note_filename` / `move_note_to_folder` — stage crash-safe file moves, update `title` frontmatter when needed, recover unfinished rename transactions, and report backlink rewrite failures |
+| `rename_links.rs` | Vault-wide wikilink rewrite for a note rename: keeps `#Heading` fragments and `\|label` parts, and leaves a link alone when its `#` belongs to another note's title (renaming `C` keeps `[[C# Notes]]`); symlinked folders are followed but only files whose real path is inside the vault are rewritten |
 | `image.rs` | `save_image` / `copy_image_to_vault` — save editor image attachments with sanitized filenames and a shared unique attachment-path owner |
 | `attachment_rename.rs` | Portable, collision-safe attachment moves and vault-wide Markdown reference rewrites |
 | `remote_image.rs` | Public-network-only remote image download with redirect, MIME, timeout, and 15 MiB size enforcement |
