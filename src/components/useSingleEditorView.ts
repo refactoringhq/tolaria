@@ -20,7 +20,10 @@ import { refreshCodeBlockSyntaxHighlighting } from "./editorCodeBlockHighlightRe
 import { handleEditorCopy } from "./editorCopyHandlers";
 import { subscribeRichEditorExternalChange } from "./editorExternalChangeEvents";
 import { insertImageBlockAfterCursor } from "./editorImageInsertion";
-import { _wikilinkEntriesRef } from "./editorSchema";
+import {
+	_wikilinkEntriesRef,
+	_wikilinkSourcePathRef,
+} from "./wikilinkRenderContext";
 import { observeRichEditorAccessibility } from "./richEditorAccessibility";
 import {
 	useEditorContainerClickHandler,
@@ -230,6 +233,7 @@ export function useSingleEditorViewLifecycle(
 	core: SingleEditorCore,
 	editor: ReturnType<typeof useCreateBlockNote>,
 	entries: VaultEntry[],
+	sourcePath: string | null = null,
 ) {
 	const { theme, containerRef, handleEditorChange } = core;
 	const previousTheme = useRef(theme);
@@ -237,6 +241,9 @@ export function useSingleEditorViewLifecycle(
 	useEffect(() => {
 		_wikilinkEntriesRef.current = entries;
 	}, [entries]);
+	useEffect(() => {
+		_wikilinkSourcePathRef.current = sourcePath;
+	}, [sourcePath]);
 	useEffect(() => {
 		if (previousTheme.current === theme) return;
 		previousTheme.current = theme;
