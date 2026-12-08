@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useSaveNote } from './useSaveNote'
-import { clearNoteContentCache, getCachedNoteContentEntry } from './noteContentCache'
+import { cacheNoteContent, clearNoteContentCache, getCachedNoteContentEntry } from './noteContentCache'
+import { subscribeHeadingRenames } from './headingRenameLinks'
 
 const mockInvokeFn = vi.fn<(cmd: string, args?: Record<string, unknown>) => Promise<null>>(() => Promise.resolve(null))
 
@@ -59,6 +60,20 @@ describe('useSaveNote', () => {
     })
 
     expect(getCachedNoteContentEntry('/test/swap.md')?.value).toBe('# Draft saved before swapping tabs')
+  })
+
+  it('announces a heading renamed by the save so links can follow it', async () => {
+    cacheNoteContent('/test/plan.md', '# Plan\n\n## Setup\n')
+    const listener = vi.fn()
+    const unsubscribe = subscribeHeadingRenames(listener)
+    const { result } = renderHook(() => useSaveNote(updateContent))
+
+    await act(async () => {
+      await result.current.saveNote('/test/plan.md', '# Plan\n\n## Installation\n')
+    })
+    unsubscribe()
+
+    expect(listener).toHaveBeenCalledWith({ path: '/test/plan.md', from: 'Setup', to: 'Installation' })
   })
 
   it('propagates save errors to the caller', async () => {

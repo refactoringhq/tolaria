@@ -10,6 +10,7 @@ import { resolveEntry } from '../utils/wikilink'
 import { splitWikilinkHeading } from '../utils/wikilinkHeadings'
 import { requestHeadingReveal } from '../utils/wikilinkHeadingNavigation'
 import { useNoteCreation } from './useNoteCreation'
+import { useVaultHeadingRenameLinks } from './useVaultHeadingRenameLinks'
 import {
   useNoteRename,
   performRename,
@@ -967,6 +968,7 @@ export function useNoteActions(config: NoteActionsConfig) {
   const creation = useNoteCreation(config, { openTabWithContent: tabMgmt.openTabWithContent })
   const rename = useConfiguredNoteRename({ config, handlePathRenamed, tabMgmt, updateTabContent })
   const handleNavigateWikilink = useWikilinkNavigation({ creation, entries, handleSelectNote, tabMgmt })
+  useVaultHeadingRenameLinks({ entries, updateEntry, updateTabContent })
   const runFrontmatterOp = useFrontmatterRunner({
     activeTabPathRef: tabMgmt.activeTabPathRef,
     closeAllTabs: tabMgmt.closeAllTabs,

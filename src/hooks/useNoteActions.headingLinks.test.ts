@@ -1,5 +1,6 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mockInvoke } from "../mock-tauri";
 import { makeEntry } from "../test-utils/noteListTestUtils";
 import type { VaultEntry } from "../types";
 import {
@@ -7,6 +8,7 @@ import {
 	registerHeadingRevealer,
 	resetHeadingRevealStateForTests,
 } from "../utils/wikilinkHeadingNavigation";
+import { notifyNoteContentSaved } from "./headingRenameLinks";
 import { clearNoteContentCache } from "./noteContentCache";
 import { type NoteActionsConfig, useNoteActions } from "./useNoteActions";
 
@@ -95,5 +97,44 @@ describe("heading link navigation", () => {
 		expect(result.current.tabs.at(0)?.entry.title).toBe("Missing Note");
 		expect(reveal).not.toHaveBeenCalled();
 		warn.mockRestore();
+	});
+});
+
+describe("heading rename link updates", () => {
+	it("rewrites links in other notes when a heading is renamed", async () => {
+		const plan = makeEntry({
+			title: "Plan",
+			path: "/vault/plan.md",
+			filename: "plan.md",
+		});
+		const index = makeEntry({
+			title: "Index",
+			path: "/vault/index.md",
+			filename: "index.md",
+			outgoingLinks: ["Plan#Setup"],
+		});
+		vi.mocked(mockInvoke).mockImplementation(async (command: string) =>
+			command === "get_note_content" ? "See [[Plan#Setup|setup]].\n" : "",
+		);
+		const config = makeConfig([plan, index]);
+		renderHook(() => useNoteActions(config));
+
+		notifyNoteContentSaved({
+			path: plan.path,
+			previousContent: "## Setup\n",
+			content: "## Installation\n",
+		});
+
+		await waitFor(() =>
+			expect(config.updateEntry).toHaveBeenCalledWith(index.path, {
+				outgoingLinks: ["Plan#Installation"],
+			}),
+		);
+		expect(mockInvoke).toHaveBeenCalledWith("save_note_content", {
+			path: index.path,
+			content: "See [[Plan#Installation|setup]].\n",
+		});
+		vi.mocked(mockInvoke).mockReset();
+		vi.mocked(mockInvoke).mockResolvedValue("");
 	});
 });
