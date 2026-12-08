@@ -37,6 +37,7 @@ import { useCodeBlockCopyTarget } from "./useCodeBlockCopyTarget";
 import { useCompositionAwareEditorChange } from "./useCompositionAwareEditorChange";
 import { useEditorLinkActivation } from "./useEditorLinkActivation";
 import { useSeedBlockNoteTableBridge } from "./useSeedBlockNoteTableBridge";
+import { useWikilinkHeadingReveal } from "./wikilinkHeadingReveal";
 
 export interface SingleEditorViewOptions {
 	currentContent?: string;
@@ -232,6 +233,7 @@ export function useSingleEditorViewLifecycle(
 ) {
 	const { theme, containerRef, handleEditorChange } = core;
 	const previousTheme = useRef(theme);
+	useWikilinkHeadingReveal(editor);
 	useEffect(() => {
 		_wikilinkEntriesRef.current = entries;
 	}, [entries]);

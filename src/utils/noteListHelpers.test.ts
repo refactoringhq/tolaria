@@ -338,6 +338,20 @@ describe('buildRelationshipGroups', () => {
     expect(groups.find((group) => group.label === 'Backlinks')?.entries).toEqual([backlink])
   })
 
+  it('counts heading links as backlinks to the note', () => {
+    const plan = makeEntry({ path: '/vault/plan.md', filename: 'plan.md', title: 'Plan', isA: 'Project' })
+    const index = makeEntry({
+      path: '/vault/index.md',
+      filename: 'index.md',
+      title: 'Index',
+      outgoingLinks: ['Plan#Next steps'],
+    })
+
+    const groups = buildRelationshipGroups(plan, [plan, index])
+
+    expect(groups.find((group) => group.label === 'Backlinks')?.entries).toEqual([index])
+  })
+
   it('allows the same note to appear in multiple relationship groups', () => {
     const parent = makeEntry({
       path: '/vault/parent.md',

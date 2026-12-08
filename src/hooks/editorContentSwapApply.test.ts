@@ -4,6 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { trackEvent } from '../lib/telemetry'
 import { schema } from '../components/editorSchema'
 import {
+  registerHeadingRevealer,
+  requestHeadingReveal,
+  resetHeadingRevealStateForTests,
+} from '../utils/wikilinkHeadingNavigation'
+import {
   applyBlocksToEditor,
   applyBlocksToEditorProgressively,
   PROGRESSIVE_BLOCK_APPLY_CHUNK_SIZE,
@@ -158,6 +163,29 @@ describe('applyBlocksToEditor', () => {
     expect(editor._tiptapEditor.chain().setContent).toHaveBeenCalledOnce()
     expect(editor._tiptapEditor.chain().setMeta).toHaveBeenCalledWith('addToHistory', false)
     expect(editor._tiptapEditor.chain().run).toHaveBeenCalledOnce()
+  })
+
+  it('lets a pending heading link reveal its heading once the note is committed', () => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0)
+      return 0
+    })
+    const reveal = vi.fn()
+    const unregister = registerHeadingRevealer(reveal)
+    requestHeadingReveal({ path: 'plan.md', heading: 'Setup' })
+
+    applyBlocksToEditor({
+      blocks: makeBlocks(1),
+      editor: makeEditor() as never,
+      editorContentPathRef: makeFrameRef<string | null>(null),
+      scrollTop: 0,
+      suppressChangeRef: makeFrameRef(false),
+      targetPath: 'plan.md',
+    })
+
+    expect(reveal).toHaveBeenCalledWith('Setup')
+    unregister()
+    resetHeadingRevealStateForTests()
   })
 
   it('mounts large documents progressively while keeping the editor locked until commit', async () => {

@@ -85,6 +85,7 @@ pub(super) fn title_to_slug(title: &str) -> String {
 }
 
 /// Build a regex that matches wiki links referencing any of the provided targets.
+/// Capture 1 keeps an optional `#Heading` fragment, capture 2 an optional `|label`.
 fn build_wikilink_pattern(targets: &[&str]) -> Option<Regex> {
     let escaped_targets: Vec<String> = targets
         .iter()
@@ -94,7 +95,10 @@ fn build_wikilink_pattern(targets: &[&str]) -> Option<Regex> {
     if escaped_targets.is_empty() {
         return None;
     }
-    let pattern_str = format!(r"\[\[(?:{})(\|[^\]]*?)?\]\]", escaped_targets.join("|"));
+    let pattern_str = format!(
+        r"\[\[(?:{})(#[^\]|]*)?(\|[^\]]*?)?\]\]",
+        escaped_targets.join("|")
+    );
     Regex::new(&pattern_str).ok()
 }
 
@@ -108,9 +112,10 @@ fn replace_wikilinks_in_content(content: &str, re: &Regex, new_target: &str) -> 
     if !re.is_match(content) {
         return None;
     }
-    let replaced = re.replace_all(content, |caps: &regex::Captures| match caps.get(1) {
-        Some(pipe) => format!("[[{}{}]]", new_target, pipe.as_str()),
-        None => format!("[[{}]]", new_target),
+    let replaced = re.replace_all(content, |caps: &regex::Captures| {
+        let heading = caps.get(1).map_or("", |m| m.as_str());
+        let label = caps.get(2).map_or("", |m| m.as_str());
+        format!("[[{new_target}{heading}{label}]]")
     });
     if replaced != content {
         Some(replaced.into_owned())
@@ -600,25 +605,27 @@ pub fn detect_renames(vault: &Path) -> Result<Vec<DetectedRename>, String> {
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let renames: Vec<DetectedRename> = stdout
+    Ok(stdout
         .lines()
-        .filter_map(|line| {
-            let parts: Vec<&str> = line.split('\t').collect();
-            if parts.len() >= 3 && parts[0].starts_with('R') {
-                let old = workspace.vault_relative_path(parts[1])?;
-                let new = workspace.vault_relative_path(parts[2])?;
-                if old.ends_with(".md") && new.ends_with(".md") {
-                    return Some(DetectedRename {
-                        old_path: old,
-                        new_path: new,
-                    });
-                }
-            }
-            None
-        })
-        .collect();
+        .filter_map(|line| parse_detected_rename_line(&workspace, line))
+        .collect())
+}
 
-    Ok(renames)
+/// Parse one `git diff --name-status` line into a markdown rename, if it is one.
+fn parse_detected_rename_line(
+    workspace: &crate::git::GitWorkspace,
+    line: &str,
+) -> Option<DetectedRename> {
+    let mut parts = line.split('\t');
+    let status = parts.next()?;
+    let (old, new) = (parts.next()?, parts.next()?);
+    if !status.starts_with('R') {
+        return None;
+    }
+    let old_path = workspace.vault_relative_path(old)?;
+    let new_path = workspace.vault_relative_path(new)?;
+    let both_markdown = old_path.ends_with(".md") && new_path.ends_with(".md");
+    both_markdown.then_some(DetectedRename { old_path, new_path })
 }
 
 /// Update wikilinks across the vault for a list of detected renames.
@@ -1486,6 +1493,19 @@ mod tests {
         assert!(
             !content.contains("# Brand New Title"),
             "H1 must NOT match new title"
+        );
+    }
+
+    #[test]
+    fn test_replace_wikilinks_in_content_keeps_heading_fragments() {
+        let pattern = build_wikilink_pattern(&["Old Note"]).unwrap();
+        let content = "See [[Old Note#Setup]], [[Old Note#Setup|the setup]] and [[Old Note]].\n";
+
+        let updated = replace_wikilinks_in_content(content, &pattern, "note/new-note").unwrap();
+
+        assert_eq!(
+            updated,
+            "See [[note/new-note#Setup]], [[note/new-note#Setup|the setup]] and [[note/new-note]].\n"
         );
     }
 

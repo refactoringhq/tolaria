@@ -2,6 +2,7 @@
 
 import type { VaultEntry } from '../types'
 import { slugifyNoteStem } from './noteSlug'
+import { splitWikilinkHeading } from './wikilinkHeadings'
 import { workspaceForEntry, workspacePathForEntry } from './workspaces'
 
 export type AbsoluteNotePath = string
@@ -125,29 +126,41 @@ type EntryMatcher = (entry: IndexedResolutionEntry, resolutionKey: ResolutionKey
 
 const resolutionIndexesByEntries = new WeakMap<VaultEntry[], ResolutionIndex>()
 
+/** The note part of a raw wikilink target: no `|label`, no `#heading`. */
+function noteTargetOf(rawTarget: WikilinkTarget): WikilinkTarget {
+  return splitWikilinkHeading(rawTarget).noteTarget
+}
+
+function knownWorkspaceAlias(segments: string[], knownWorkspaceAliases: Set<string>): string | null {
+  const candidate = segments.length > 1 ? segments[0].toLowerCase() : null
+  return candidate && knownWorkspaceAliases.has(candidate) ? candidate : null
+}
+
+function pathSuffixesFor(normalizedLocalTarget: string): string[] {
+  const pathTarget = normalizedLocalTarget.replace(/^\/+/, '')
+  if (!pathTarget.includes('/')) return []
+  return pathTarget.endsWith('.md') ? [`/${pathTarget}`] : [`/${pathTarget}`, `/${pathTarget}.md`]
+}
+
+function lastSegmentOf(normalizedLocalTarget: string): string {
+  return normalizedLocalTarget.split('/').pop() ?? normalizedLocalTarget
+}
+
 function buildResolutionKey(rawTarget: WikilinkTarget, knownWorkspaceAliases: Set<string> = new Set()): ResolutionKey {
-  const exactTarget = rawTarget.includes('|') ? rawTarget.split('|')[0] : rawTarget
-  const normalizedTarget = exactTarget.toLowerCase()
+  const exactTarget = noteTargetOf(rawTarget)
   const segments = exactTarget.split('/').filter(Boolean)
-  const candidateWorkspaceAlias = segments.length > 1 ? segments[0].toLowerCase() : null
-  const workspaceAlias = candidateWorkspaceAlias && knownWorkspaceAliases.has(candidateWorkspaceAlias)
-    ? candidateWorkspaceAlias
-    : null
+  const workspaceAlias = knownWorkspaceAlias(segments, knownWorkspaceAliases)
   const targetWithoutWorkspace = workspaceAlias ? segments.slice(1).join('/') : exactTarget
   const normalizedLocalTarget = targetWithoutWorkspace.toLowerCase()
-  const normalizedPathTarget = normalizedLocalTarget.replace(/^\/+/, '')
-  const pathSuffixes = normalizedPathTarget.includes('/')
-    ? [`/${normalizedPathTarget}`, ...normalizedPathTarget.endsWith('.md') ? [] : [`/${normalizedPathTarget}.md`]]
-    : []
-  const lastSegment = targetWithoutWorkspace.includes('/') ? (targetWithoutWorkspace.split('/').pop() ?? targetWithoutWorkspace).toLowerCase() : normalizedLocalTarget
+  const lastSegment = lastSegmentOf(normalizedLocalTarget)
   const humanizedTarget = lastSegment.replace(/-/g, ' ')
 
   return {
-    exactTarget: normalizedTarget,
+    exactTarget: exactTarget.toLowerCase(),
     workspaceAlias,
     targetWithoutWorkspace: normalizedLocalTarget,
     lastSegment,
-    pathSuffixes,
+    pathSuffixes: pathSuffixesFor(normalizedLocalTarget),
     humanizedTarget: humanizedTarget === normalizedLocalTarget ? null : humanizedTarget,
   }
 }
@@ -275,7 +288,7 @@ function resolveEntryFromIndex(
 
 /**
  * Unified wikilink resolution: find the VaultEntry matching a wikilink target.
- * Handles pipe syntax, case-insensitive matching.
+ * Handles pipe syntax, `#heading` suffixes and case-insensitive matching.
  * Resolution order (multi-pass, global priority):
  *   1. Path-suffix match (for path-style targets like "docs/adr/0031-foo")
  *   2. Filename stem match (strongest for flat vaults)
@@ -286,6 +299,7 @@ function resolveEntryFromIndex(
 export function resolveEntry(entries: VaultEntry[], rawTarget: WikilinkTarget, sourceEntry?: VaultEntry): VaultEntry | undefined {
   const index = resolutionIndexForEntries(entries)
   const resolutionKey = buildResolutionKey(rawTarget, index.workspaceAliases)
+  if (!resolutionKey.exactTarget) return undefined
   const sourceWorkspaceAlias = workspaceAliasForEntry(sourceEntry)
   const cacheKey = resolutionCacheKey(resolutionKey, sourceWorkspaceAlias)
   if (index.resolutionCache.has(cacheKey)) return index.resolutionCache.get(cacheKey) ?? undefined

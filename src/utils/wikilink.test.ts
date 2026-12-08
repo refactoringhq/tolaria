@@ -71,6 +71,12 @@ describe('resolveEntry', () => {
     expect(resolveEntry(entries, 'project/my-project')).toBe(project)
   })
 
+  it('ignores a #heading part when resolving the note', () => {
+    expect(resolveEntry(entries, 'My Project#Next steps')).toBe(project)
+    expect(resolveEntry(entries, 'person/alice#Contact|Reach Alice')).toBe(alice)
+    expect(resolveEntry(entries, '#Contact')).toBeUndefined()
+  })
+
   it('handles pipe syntax: uses target part for lookup', () => {
     expect(resolveEntry(entries, 'person/alice|Alice S.')).toBe(alice)
     expect(resolveEntry(entries, 'Alice|A')).toBe(alice)
