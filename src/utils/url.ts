@@ -79,7 +79,8 @@ async function copyLinkAfterFailedOpen(url: ExternalUrlCandidate): Promise<boole
   try {
     await writeClipboardText(url)
     return true
-  } catch {
+  } catch (error) {
+    console.warn('[opener] Failed to copy link after failed open:', error)
     return false
   }
 }
