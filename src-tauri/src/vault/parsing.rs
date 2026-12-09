@@ -507,8 +507,10 @@ fn markdown_note_stem(target: &Path, root: &Path) -> Option<String> {
     let relative = target
         .strip_prefix(root)
         .ok()?
-        .to_string_lossy()
-        .replace('\\', "/");
+        .components()
+        .map(|component| component.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/");
     let extension_start = relative.rfind('.')?;
     relative[extension_start..]
         .eq_ignore_ascii_case(".md")

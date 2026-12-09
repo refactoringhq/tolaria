@@ -56,6 +56,24 @@ fn test_extract_outgoing_links_normalizes_root_and_encoded_markdown_paths() {
 }
 
 #[test]
+fn test_extract_outgoing_links_preserves_non_escape_backslashes_in_paths() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir(root.path().join("folder")).unwrap();
+    let literal_backslash_note = root.path().join(r"folder\note.md");
+    std::fs::write(literal_backslash_note, "").unwrap();
+    let source = root.path().join("a.md");
+
+    assert_eq!(
+        extract_outgoing_links_in_vault(r"[note](folder\note.md)", &source, root.path()),
+        vec![if cfg!(windows) {
+            "folder/note"
+        } else {
+            r"folder\note"
+        }]
+    );
+}
+
+#[test]
 fn test_extract_outgoing_links_resolves_parent_and_ignores_missing_or_outside_targets() {
     let root = tempfile::tempdir().unwrap();
     std::fs::create_dir(root.path().join("sub")).unwrap();

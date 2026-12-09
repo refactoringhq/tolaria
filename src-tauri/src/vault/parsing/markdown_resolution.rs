@@ -76,7 +76,7 @@ fn unescape_markdown_path(path: &str) -> String {
         if let Some(next) = characters.next() {
             append_markdown_escape(&mut unescaped, next);
         } else {
-            unescaped.push('/');
+            unescaped.push('\\');
         }
     }
     unescaped
@@ -86,7 +86,7 @@ fn append_markdown_escape(path: &mut String, character: char) {
     if "\\`*_{}[]<>()#+-.!|?".contains(character) {
         path.push(character);
     } else {
-        path.push('/');
+        path.push('\\');
         path.push(character);
     }
 }
