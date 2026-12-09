@@ -411,7 +411,7 @@ fn try_parse_file(
 ) {
     let dates = lookup_git_dates(path, vault_path, git_dates);
     let result = if is_md_file(path) {
-        parse_md_file(path, dates)
+        parse_md_file_in_vault(path, vault_path, dates)
     } else {
         parse_non_md_file(path, dates)
     };
