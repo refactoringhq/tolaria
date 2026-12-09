@@ -1,5 +1,5 @@
 import { ArrowClockwise, FileText, WarningCircle } from "phosphor-react-native";
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { ScrollView, View } from "react-native";
 import { Text } from "../components/ui/text";
 import { MobileEditorBlocks } from "../components/workspace/MobileEditorBlocks";
@@ -20,6 +20,11 @@ import {
 	useMobileMetrics,
 	useMobileStyles,
 } from "../ui/theme/useMobileTheme";
+import {
+	localVaultEditorBlocks,
+	localVaultEditorBullets,
+} from "../workspace/localVaultMarkdown";
+import { mobileDocumentBody } from "../workspace/mobileDocumentContent";
 import type { MobileNoteReadState } from "../workspace/mobileNoteRead";
 import { createMobileTaskToggleHandler } from "../workspace/mobileTaskCheckbox";
 import type {
@@ -306,8 +311,14 @@ function ReadOnlyContent({ props }: { props: EditorContentProps }) {
 		onTableOfContentsTargetLayout,
 		onUpdateContent,
 	} = props;
-	const readBlocks = note.editorBlocks ?? blocks;
-	const readBullets = note.editorBullets ?? bullets;
+	// Parse the live text: note.editorBlocks is a load-time snapshot, stale after typing and capped at 10 blocks for previews.
+	const live = useMemo(() => {
+		if (note.rawContent === undefined) return null;
+		const parsed = localVaultEditorBlocks(mobileDocumentBody(note.rawContent), Number.POSITIVE_INFINITY);
+		return { blocks: parsed, bullets: localVaultEditorBullets(parsed) };
+	}, [note.rawContent]);
+	const readBlocks = live?.blocks ?? note.editorBlocks ?? blocks;
+	const readBullets = live?.bullets ?? note.editorBullets ?? bullets;
 	return (
 		<MobileEditorBlocks
 			blocks={readBlocks}
