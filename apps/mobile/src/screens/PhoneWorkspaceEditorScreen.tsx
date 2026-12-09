@@ -50,6 +50,7 @@ function PhoneEditorBody(props: PhoneEditorBodyProps) {
 			bullets={controller.editorBullets}
 			compact
 			initialEditing={sourceModeRequested || options.initialEditorEditing}
+			lockable={!sourceModeRequested}
 			initialEditingMode={
 				sourceModeRequested ? "source" : options.initialEditorEditingMode
 			}

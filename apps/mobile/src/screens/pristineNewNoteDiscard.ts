@@ -22,7 +22,7 @@ function isSelectedCandidate(
 	return candidateId === selectedNoteId && selectedNote?.id === candidateId;
 }
 
-function isEmptyNoteBody(note: MobileNote | null) {
+export function isEmptyNoteBody(note: MobileNote | null) {
 	if (!note) return false;
 	const body = mobileDocumentBody(mobileNoteEditableContent(note)).trim();
 	return body === "" || /^#\s*$/u.test(body);

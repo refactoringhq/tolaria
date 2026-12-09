@@ -896,6 +896,8 @@
   "editor.placeholder": "Saisissez du texte ou tapez « / » pour les commandes",
   "editor.placeholder.title": "Titre",
   "editor.toolbar.rawReturn": "Retourner à l'éditeur",
+  "editor.toolbar.lock": "Verrouiller la note (lecture seule)",
+  "editor.toolbar.unlock": "Déverrouiller la note pour modifier",
   "editor.toolbar.rawOpen": "Ouvrir l'éditeur Raw",
   "editor.toolbar.noteWidthNormal": "Passer à la largeur de note normale",
   "editor.toolbar.noteWidthWide": "Passer à la largeur de note large",

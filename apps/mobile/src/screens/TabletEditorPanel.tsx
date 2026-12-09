@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 import { type RefreshControlProps, ScrollView } from "react-native";
 import { MobileFilePreview } from "../components/workspace/MobileFilePreview";
 import { MobileLayoutProbeReadout } from "../qa/MobileLayoutProbeReadout";
@@ -34,6 +34,7 @@ import { useEditorModeSwitch } from "./useEditorModeSwitch";
 import { useNoteEditorMode } from "./useNoteEditorMode";
 import { useStableMobileEditorCallback } from "./useStableMobileEditorCallback";
 import { useTableOfContentsScroll } from "./useTableOfContentsScroll";
+import { isEmptyNoteBody } from "./pristineNewNoteDiscard";
 
 export type { EditorEditingMode } from "./TabletEditorPanel.types";
 
@@ -57,6 +58,7 @@ export const TabletEditorPanel = (props: TabletEditorPanelProps) => {
 	const {
 		compact,
 		initialEditing = true,
+		lockable = false,
 		initialEditingMode = "wysiwyg",
 		layoutProbe: layoutProbeEnabled = false,
 		leading,
@@ -76,6 +78,11 @@ export const TabletEditorPanel = (props: TabletEditorPanelProps) => {
 	} = props;
 	const stableNote = inputNote;
 	const updateContent = useStableMobileEditorCallback(props.onUpdateContent);
+	// shortcut: unlock state is per visit (resets when the note changes), not persisted; notes with an empty body (a new note) open unlocked.
+	const [unlock, setUnlock] = useState({ id: inputNote?.id, open: false });
+	if (unlock.id !== inputNote?.id)
+		setUnlock({ id: inputNote?.id, open: inputNote?.rawContent !== undefined && isEmptyNoteBody(inputNote) });
+	const locked = lockable && !unlock.open;
 	const { mode: editingMode, toggle: changeEditingMode } = useNoteEditorMode(
 		stableNote?.id,
 		initialEditingMode,
@@ -108,7 +115,7 @@ export const TabletEditorPanel = (props: TabletEditorPanelProps) => {
 	const plainText = fileMode === "text";
 	const effectiveEditing = canEditCurrentNote(
 		fileMode,
-		initialEditing,
+		initialEditing && !locked,
 		noteRead,
 	);
 	const effectiveEditingMode = plainText ? "source" : editingMode;
@@ -147,6 +154,11 @@ export const TabletEditorPanel = (props: TabletEditorPanelProps) => {
 				renameFilename={props.renameFilename}
 				onOpenMoreActions={onOpenMoreActions}
 				onOpenTableOfContents={onOpenTableOfContents}
+				onToggleLock={
+					lockable && fileMode !== "binary"
+						? () => setUnlock({ id: note.id, open: locked })
+						: undefined
+				}
 				onToggleSourceMode={toggleSourceMode}
 				onToggleFavorite={onToggleFavorite}
 				typeDefinitions={typeDefinitions}
