@@ -27,8 +27,9 @@ export interface HeadingLinkRewrite extends HeadingRename {
 	splitTarget?: (target: HeadingLinkTarget) => WikilinkHeadingParts;
 }
 
-const MARKDOWN_HEADING_RE = /^ {0,3}#{1,6}\s+(.+?)(?:\s+#+)?\s*$/u;
-const HEADING_LINK_RE = /\[\[([^\]|]*#[^\]|]*)(\|[^\]]*)?\]\]/gu;
+const ATX_HEADING_OPENING_RE = /^ {0,3}#{1,6}\s+/u;
+const CLOSING_HASHES_RE = /#+$/u;
+const WIKILINK_RE = /\[\[([^\]]*)\]\]/gu;
 const WIKILINK_UNSAFE_CHARS_RE = /[#|^[\]]/gu;
 
 /** Split a wikilink target into its note part and its optional heading. */
@@ -65,9 +66,20 @@ export function headingLinkText(markdownHeading: MarkdownSource): HeadingText {
 		.trim();
 }
 
+/** Drop an ATX closing sequence (` ##`); hashes glued to the text stay. */
+function withoutClosingHashes(text: MarkdownLine): MarkdownLine {
+	const trimmed = text.trimEnd();
+	const stripped = trimmed.replace(CLOSING_HASHES_RE, "");
+	const isClosingSequence = stripped !== trimmed && /\s$/u.test(stripped);
+	return isClosingSequence ? stripped.trimEnd() : trimmed;
+}
+
 function headingFromLine(line: MarkdownLine): HeadingText | null {
-	const match = MARKDOWN_HEADING_RE.exec(line);
-	const text = match?.at(1) ? headingLinkText(match[1]) : "";
+	const opening = ATX_HEADING_OPENING_RE.exec(line);
+	if (!opening) return null;
+	const text = headingLinkText(
+		withoutClosingHashes(line.slice(opening[0].length)),
+	);
 	return text || null;
 }
 
@@ -110,7 +122,7 @@ function changedHeadingIndexes(
 	nextKeys: HeadingKey[],
 ): number[] {
 	return previousKeys.flatMap((key, index) =>
-		key === nextKeys[index] ? [] : [index],
+		key === nextKeys.at(index) ? [] : [index],
 	);
 }
 
@@ -126,12 +138,12 @@ export function detectHeadingRename(
 	const changed = changedHeadingIndexes(previousKeys, nextKeys);
 	if (changed.length !== 1) return null;
 
-	const index = changed[0];
-	const stillPresent = nextKeys.includes(previousKeys[index]);
-	const alreadyPresent = previousKeys.includes(nextKeys[index]);
-	return stillPresent || alreadyPresent
-		? null
-		: { from: previous[index], to: next[index] };
+	const index = changed.at(0) ?? 0;
+	const from = previous.at(index) ?? "";
+	const to = next.at(index) ?? "";
+	const stillPresent = nextKeys.includes(headingLinkKey(from));
+	const alreadyPresent = previousKeys.includes(headingLinkKey(to));
+	return stillPresent || alreadyPresent ? null : { from, to };
 }
 
 function rewriteHeadingLinksInLine(
@@ -141,17 +153,16 @@ function rewriteHeadingLinksInLine(
 	const fromKey = headingLinkKey(rewrite.from);
 	const splitTarget = rewrite.splitTarget ?? splitWikilinkHeading;
 	return line.replace(
-		HEADING_LINK_RE,
-		(
-			link: MarkdownLine,
-			target: HeadingLinkTarget,
-			label: MarkdownLine | undefined,
-		) => {
+		WIKILINK_RE,
+		(link: MarkdownLine, inner: MarkdownLine) => {
+			const labelStart = inner.indexOf("|");
+			const target = labelStart === -1 ? inner : inner.slice(0, labelStart);
+			const label = labelStart === -1 ? "" : inner.slice(labelStart);
 			const { noteTarget, heading } = splitTarget(target);
 			const isRenamedHeading =
 				heading !== null && headingLinkKey(heading) === fromKey;
 			if (!isRenamedHeading || !rewrite.isTargetNote(noteTarget)) return link;
-			return `[[${formatHeadingLinkTarget(noteTarget, rewrite.to)}${label ?? ""}]]`;
+			return `[[${formatHeadingLinkTarget(noteTarget, rewrite.to)}${label}]]`;
 		},
 	);
 }

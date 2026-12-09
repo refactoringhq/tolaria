@@ -58,15 +58,19 @@ async function readNoteMarkdown(note: HeadingNote): Promise<string> {
 	).content;
 }
 
-async function loadAndRememberHeadings(
-	note: HeadingNote,
-): Promise<HeadingText[]> {
-	try {
-		rememberNoteHeadings(note.path, await readNoteMarkdown(note));
-		return headingsByPath.get(note.path) ?? [];
-	} finally {
-		loadsInFlight.delete(note.path);
-	}
+function loadAndRememberHeadings(note: HeadingNote): Promise<HeadingText[]> {
+	return readNoteMarkdown(note)
+		.then((markdown) => {
+			rememberNoteHeadings(note.path, markdown);
+			return headingsByPath.get(note.path) ?? [];
+		})
+		.catch(
+			// An unreadable note has no known headings; the next request reads it again.
+			(): HeadingText[] => [],
+		)
+		.finally(() => {
+			loadsInFlight.delete(note.path);
+		});
 }
 
 /** Headings of a note, reading the note when they are not known yet. */
@@ -99,9 +103,7 @@ export function useNoteHeadings(
 	useSyncExternalStore(subscribeHeadingChanges, headingVersion, headingVersion);
 	useEffect(() => {
 		if (!note || knownNoteHeadings(note.path)) return;
-		loadNoteHeadings(note).catch(() => {
-			// An unreadable note simply has no known headings.
-		});
+		void loadNoteHeadings(note);
 	}, [note]);
 	return note ? knownNoteHeadings(note.path) : undefined;
 }

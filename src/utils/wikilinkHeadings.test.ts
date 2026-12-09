@@ -89,6 +89,18 @@ describe("extractMarkdownHeadings", () => {
 			"Deep",
 		]);
 	});
+
+	it("keeps hashes glued to the heading text and ignores non-headings", () => {
+		const markdown = [
+			"## Issue 42#",
+			"## Release ### ",
+			"#NoSpace",
+			"####### Seven",
+			"    # Indented code",
+		].join("\n");
+
+		expect(extractMarkdownHeadings(markdown)).toEqual(["Issue 42", "Release"]);
+	});
 });
 
 describe("findHeading", () => {
@@ -161,9 +173,12 @@ describe("rewriteHeadingLinks", () => {
 	});
 
 	it("leaves links to other notes and code blocks alone", () => {
-		const content = ["[[Other#Setup]]", "```", "[[Plan#Setup]]", "```"].join(
-			"\n",
-		);
+		const content = [
+			"[[Other#Setup]] [[Plan|see #Setup]]",
+			"```",
+			"[[Plan#Setup]]",
+			"```",
+		].join("\n");
 
 		expect(
 			rewriteHeadingLinks({

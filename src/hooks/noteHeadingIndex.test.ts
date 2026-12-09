@@ -51,4 +51,14 @@ describe("note heading index", () => {
 		]);
 		expect(read).not.toHaveBeenCalled();
 	});
+
+	it("treats an unreadable note as having no headings and reads it again later", async () => {
+		read.mockRejectedValueOnce(new Error("gone"));
+		read.mockResolvedValueOnce({ content: "## Back\n" });
+		const note = { path: "/vault/plan.md" };
+
+		expect(await loadNoteHeadings(note)).toEqual([]);
+		expect(knownNoteHeadings(note.path)).toBeUndefined();
+		expect(await loadNoteHeadings(note)).toEqual(["Back"]);
+	});
 });
