@@ -22,7 +22,7 @@ async function copyFile(directory: Directory, entry: StarterFile, resolveAsset: 
   target.parentDirectory.create({ intermediates: true, idempotent: true })
   if (target.exists) target.delete()
   if (entry.text !== undefined) target.write(entry.text)
-  else (await resolveAsset(entry.path)).copy(target)
+  else await (await resolveAsset(entry.path)).copy(target)
   if (await checksum(target) !== entry.sha256) throw new Error('starterVaultBundleInvalid')
 }
 
