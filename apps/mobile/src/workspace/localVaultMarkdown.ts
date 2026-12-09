@@ -88,12 +88,12 @@ export function localVaultLinkCount(body: MarkdownBody): number {
   return localVaultOutgoingLinks(body).length
 }
 
-export function localVaultEditorBlocks(body: MarkdownBody): MobileEditorBlock[] {
+export function localVaultEditorBlocks(body: MarkdownBody, maxBlocks = MAX_EDITOR_BLOCKS): MobileEditorBlock[] {
   const lines = stripInitialH1(body).split(/\r?\n/)
   const blocks: MobileEditorBlock[] = []
   let index = 0
 
-  while (index < lines.length && blocks.length < MAX_EDITOR_BLOCKS) {
+  while (index < lines.length && blocks.length < maxBlocks) {
     if (!lines[index].trim()) {
       index += 1
       continue

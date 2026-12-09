@@ -109,6 +109,12 @@ describe('localVaultMarkdown', () => {
     expect(localVaultEditorBlocks(['# ', '', ''].join('\n'))).toEqual([])
   })
 
+  it('caps preview blocks at 10 unless the reader asks for the whole note', () => {
+    const body = Array.from({ length: 12 }, (_, index) => `Paragraph ${index}`).join('\n\n')
+    expect(localVaultEditorBlocks(body)).toHaveLength(10)
+    expect(localVaultEditorBlocks(body, Number.POSITIVE_INFINITY)).toHaveLength(12)
+  })
+
   it('extracts desktop body wikilink targets while ignoring fenced code', () => {
     const body = [
       'Body with [[Target Note|display]] and [[Folder/Other Note]].',
