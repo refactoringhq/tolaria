@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { workspaceScenarioForId } from '../fixtures/workspaceFixtures'
 import { applyWorkspaceEditToWritableSnapshot } from '../screens/tabletWorkspacePersistence'
 import { applyMobileWorkspaceEditWithWrites } from './mobileWorkspaceEditing'
-import { mobileNoteNeedsRead, startMobileNoteRead } from './mobileNoteRead'
+import { mobileNoteNeedsRead, startMobileNoteRead, startValidatedMobileNoteRead } from './mobileNoteRead'
 
 function metadataSnapshot() {
   const snapshot = workspaceScenarioForId('default')
@@ -104,5 +104,27 @@ describe('selected note read recovery', () => {
     expect(result.snapshot.notes[0].rawContent).toBe('# Read only\n')
     expect(result.writes).toEqual([])
     expect(applyWorkspaceEditToWritableSnapshot(result.snapshot, { type: 'updateNoteContent', noteId, content: 'changed' }, 'host').writes).toEqual([])
+  })
+})
+
+describe('selected note disk validation', () => {
+  it('validates without hydrating when disk matches the loaded note', async () => {
+    const note = { ...workspaceScenarioForId('default').notes[0], rawContent: '# Same' }
+    const applyEdit = vi.fn()
+    const onValidated = vi.fn()
+    await startValidatedMobileNoteRead({ applyEdit, note, onError: vi.fn(), onValidated, read: async () => '# Same' }).finished
+
+    expect(applyEdit).not.toHaveBeenCalled()
+    expect(onValidated).toHaveBeenCalledOnce()
+  })
+
+  it('hydrates when disk differs from the loaded note', async () => {
+    const note = { ...workspaceScenarioForId('default').notes[0], rawContent: '# Old' }
+    const applyEdit = vi.fn(() => null)
+    const onValidated = vi.fn()
+    await startValidatedMobileNoteRead({ applyEdit, note, onError: vi.fn(), onValidated, read: async () => '# New' }).finished
+
+    expect(applyEdit).toHaveBeenCalledWith(expect.objectContaining({ rawContent: '# New', type: 'hydrateNoteContent' }))
+    expect(onValidated).not.toHaveBeenCalled()
   })
 })
