@@ -61,3 +61,16 @@ it('lets read-only task checkboxes toggle and exposes their checked state', asyn
 	await act(async () => checkbox?.click())
 	expect(onToggleTask).toHaveBeenCalledWith(4)
 })
+
+it('paints the first blocks of a long note at once and adds the rest on later frames', async () => {
+	const blocks = Array.from({ length: 150 }, (_, index) => ({ kind: 'paragraph' as const, content: [{ text: `Paragraph ${index};` }] }))
+	await act(async () => root.render(createElement(MobileEditorBlocks, {
+		blocks,
+		fallbackBullets: [],
+		interactions: { onNavigateWikilink: vi.fn() },
+	})))
+	const shown = () => host.textContent?.match(/Paragraph \d+;/g)?.length ?? 0
+	expect(shown()).toBeLessThan(150)
+	for (let frame = 0; frame < 5; frame += 1) await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
+	expect(shown()).toBe(150)
+})
