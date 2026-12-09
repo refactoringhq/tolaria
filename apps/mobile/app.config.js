@@ -7,11 +7,8 @@ module.exports = ({ config }) => withSentry({
   owner: 'refactoring',
   runtimeVersion: { policy: 'fingerprint' },
   updates: updateConfiguration(process.env.TOLARIA_BUILD_PROFILE, process.env.TOLARIA_UPDATE_CHANNEL),
-  plugins: [...(config.plugins || []), ['expo-build-properties', {
-    ios: { enableSceneSupport: true },
-    // Bundled starter-vault PNGs are checksummed after copy; crunching re-encodes them on Android release builds.
-    android: { enablePngCrunchInReleaseBuilds: false },
-  }]],
+  // Bundled starter-vault PNGs are checksummed after copy; crunching re-encodes them on Android release builds.
+  plugins: [...(config.plugins || []), ['expo-build-properties', { ios: { enableSceneSupport: true }, android: { enablePngCrunchInReleaseBuilds: false } }]],
   ios: iosBuildConfiguration(config.ios),
   android: androidBuildConfiguration(config.android),
   extra: {
