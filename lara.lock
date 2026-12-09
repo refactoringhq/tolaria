@@ -989,6 +989,9 @@ files:
     fileActions.error.openFile: 6c11a33d40baa77a4f1160a477dc5cb9
     fileActions.error.pathMissing: 29056211d592f32e4993f5da0de73952
     fileActions.error.revealPath: 70e1d29dabf529261d6d9195a3d81c7f
+    externalOpen.linkFailedCopied: fa55e5d7e8eb2d2983327021fd739e14
+    externalOpen.linkFailed: f3ca0533b7b7fbe6a20feab952250656
+    externalOpen.fileFailed: e2f5b088ac0cdcdc434146254cd2eeb6
     filePreview.copyDeepLink: b75833669968adbef634495636e3fe50
     deepLinks.copied: 6ada57681192daf3b4afa07ce7a30575
     deepLinks.error.ambiguousVault: 4365c6d5cf8c2c1165259b32d24a6274

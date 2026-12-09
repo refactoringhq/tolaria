@@ -1,8 +1,8 @@
 import {
 	normalizeExternalUrl,
 	openExternalUrl,
-	openLocalFile,
 } from "../utils/url";
+import { openLocalFileOrReport } from "../utils/openLocalFileOrReport";
 import {
 	isVaultAttachmentUrl,
 	resolveVaultAttachmentPath,
@@ -80,14 +80,8 @@ function fileBlockUrlFromTarget(options: {
 	);
 }
 
-function openLocalAttachment(options: {
-	localPath: string;
-	source: EditorUrlOpenRequest["source"];
-	vaultPath?: string;
-}) {
-	void openLocalFile(options.localPath, options.vaultPath).catch((error) => {
-		console.warn(`[${options.source}] Failed to open attachment:`, error);
-	});
+function openLocalAttachment(options: { localPath: string; vaultPath?: string }) {
+	void openLocalFileOrReport(options.localPath, options.vaultPath);
 }
 
 function openExternalLink(options: EditorUrlOpenRequest) {
