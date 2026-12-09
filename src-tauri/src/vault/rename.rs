@@ -1,14 +1,14 @@
-use regex::Regex;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
 use tempfile::NamedTempFile;
-use walkdir::WalkDir;
 
 use super::filename_rules::validate_filename_stem;
 use super::path_identity::vault_relative_markdown_stem;
+use super::rename_links::{
+    collect_legacy_wikilink_targets, update_wikilinks_in_vault, WikilinkUpdateSummary,
+};
 use super::rename_transaction::RenameWorkspace;
 use crate::frontmatter::{extract_frontmatter_title, update_frontmatter_content, FrontmatterValue};
 
@@ -60,12 +60,6 @@ pub struct AutoRenameUntitledRequest<'a> {
     pub note_path: &'a str,
 }
 
-#[derive(Debug, Default)]
-struct WikilinkUpdateSummary {
-    updated_files: usize,
-    failed_updates: usize,
-}
-
 /// Convert a title to a filename slug (lowercase, hyphens, Unicode letters/digits preserved).
 pub(super) fn title_to_slug(title: &str) -> String {
     let slug = title
@@ -82,109 +76,6 @@ pub(super) fn title_to_slug(title: &str) -> String {
     } else {
         slug
     }
-}
-
-/// Build a regex that matches wiki links referencing any of the provided targets.
-fn build_wikilink_pattern(targets: &[&str]) -> Option<Regex> {
-    let escaped_targets: Vec<String> = targets
-        .iter()
-        .filter(|target| !target.is_empty())
-        .map(|target| regex::escape(target))
-        .collect();
-    if escaped_targets.is_empty() {
-        return None;
-    }
-    let pattern_str = format!(r"\[\[(?:{})(\|[^\]]*?)?\]\]", escaped_targets.join("|"));
-    Regex::new(&pattern_str).ok()
-}
-
-/// Check if a path is a vault markdown file eligible for wikilink replacement.
-fn is_replaceable_md_file(path: &Path, exclude: &Path) -> bool {
-    path.is_file() && path != exclude && path.extension().is_some_and(|ext| ext == "md")
-}
-
-/// Replace wikilink references in a single file's content. Returns updated content if changed.
-fn replace_wikilinks_in_content(content: &str, re: &Regex, new_target: &str) -> Option<String> {
-    if !re.is_match(content) {
-        return None;
-    }
-    let replaced = re.replace_all(content, |caps: &regex::Captures| match caps.get(1) {
-        Some(pipe) => format!("[[{}{}]]", new_target, pipe.as_str()),
-        None => format!("[[{}]]", new_target),
-    });
-    if replaced != content {
-        Some(replaced.into_owned())
-    } else {
-        None
-    }
-}
-
-/// Collect all .md file paths in vault eligible for wikilink replacement.
-fn collect_md_files(vault_path: &Path, exclude: &Path) -> Vec<std::path::PathBuf> {
-    WalkDir::new(vault_path)
-        .follow_links(true)
-        .into_iter()
-        .filter_map(|e| e.ok())
-        .map(|e| e.into_path())
-        .filter(|p| is_replaceable_md_file(p, exclude))
-        .collect()
-}
-
-fn unique_wikilink_targets(targets: Vec<&str>) -> Vec<&str> {
-    let mut seen = HashSet::new();
-    targets
-        .into_iter()
-        .filter(|target| !target.is_empty())
-        .filter(|target| seen.insert(*target))
-        .collect()
-}
-
-fn collect_legacy_wikilink_targets<'a>(old_title: &'a str, old_path_stem: &'a str) -> Vec<&'a str> {
-    let old_filename_stem = old_path_stem.rsplit('/').next().unwrap_or(old_path_stem);
-    unique_wikilink_targets(vec![old_title, old_path_stem, old_filename_stem])
-}
-
-/// Replace wiki link references across all vault markdown files.
-fn update_wikilinks_in_vault(
-    vault_path: &Path,
-    old_targets: &[&str],
-    new_target: &str,
-    exclude_path: &Path,
-) -> WikilinkUpdateSummary {
-    let re = match build_wikilink_pattern(old_targets) {
-        Some(r) => r,
-        None => return WikilinkUpdateSummary::default(),
-    };
-    replace_wikilinks_in_files(collect_md_files(vault_path, exclude_path), &re, new_target)
-}
-
-fn replace_wikilinks_in_files(
-    files: Vec<std::path::PathBuf>,
-    re: &Regex,
-    replacement: &str,
-) -> WikilinkUpdateSummary {
-    let mut summary = WikilinkUpdateSummary::default();
-    for path in files.iter() {
-        match rewrite_wikilinks_in_file(path, re, replacement) {
-            Ok(true) => summary.updated_files += 1,
-            Ok(false) => {}
-            Err(_) => summary.failed_updates += 1,
-        }
-    }
-    summary
-}
-
-fn rewrite_wikilinks_in_file(path: &Path, re: &Regex, replacement: &str) -> Result<bool, String> {
-    let content = fs::read_to_string(path)
-        .map_err(|e| format!("Failed to read {}: {}", path.display(), e))?;
-
-    let Some(new_content) = replace_wikilinks_in_content(&content, re, replacement) else {
-        return Ok(false);
-    };
-
-    fs::write(path, &new_content)
-        .map(|_| true)
-        .map_err(|e| format!("Failed to write {}: {}", path.display(), e))
 }
 
 /// Update the `title:` frontmatter field in content.
@@ -600,25 +491,27 @@ pub fn detect_renames(vault: &Path) -> Result<Vec<DetectedRename>, String> {
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let renames: Vec<DetectedRename> = stdout
+    Ok(stdout
         .lines()
-        .filter_map(|line| {
-            let parts: Vec<&str> = line.split('\t').collect();
-            if parts.len() >= 3 && parts[0].starts_with('R') {
-                let old = workspace.vault_relative_path(parts[1])?;
-                let new = workspace.vault_relative_path(parts[2])?;
-                if old.ends_with(".md") && new.ends_with(".md") {
-                    return Some(DetectedRename {
-                        old_path: old,
-                        new_path: new,
-                    });
-                }
-            }
-            None
-        })
-        .collect();
+        .filter_map(|line| parse_detected_rename_line(&workspace, line))
+        .collect())
+}
 
-    Ok(renames)
+/// Parse one `git diff --name-status` line into a markdown rename, if it is one.
+fn parse_detected_rename_line(
+    workspace: &crate::git::GitWorkspace,
+    line: &str,
+) -> Option<DetectedRename> {
+    let mut parts = line.split('\t');
+    let status = parts.next()?;
+    let (old, new) = (parts.next()?, parts.next()?);
+    if !status.starts_with('R') {
+        return None;
+    }
+    let old_path = workspace.vault_relative_path(old)?;
+    let new_path = workspace.vault_relative_path(new)?;
+    let both_markdown = old_path.ends_with(".md") && new_path.ends_with(".md");
+    both_markdown.then_some(DetectedRename { old_path, new_path })
 }
 
 /// Update wikilinks across the vault for a list of detected renames.
@@ -1490,20 +1383,63 @@ mod tests {
     }
 
     #[test]
-    fn test_replace_wikilinks_in_files_reports_failed_updates() {
+    fn test_rename_note_keeps_links_to_notes_whose_title_has_a_hash() {
         let dir = TempDir::new().unwrap();
         let vault = dir.path();
-        create_test_file(vault, "note/ref.md", "See [[Old Note]] for details.\n");
-
-        let pattern = build_wikilink_pattern(&["Old Note"]).unwrap();
-        let summary = replace_wikilinks_in_files(
-            vec![vault.join("note/ref.md"), vault.join("note/missing.md")],
-            &pattern,
-            "note/new-note",
+        create_test_file(vault, "c-sharp.md", "# C# Notes\n\n## Setup\n");
+        create_test_file(vault, "issue-12.md", "---\ntitle: Issue#12\n---\nBody\n");
+        create_test_file(vault, "Issue.md", "# Issue\n");
+        create_test_file(
+            vault,
+            "ref.md",
+            "[[C# Notes]] [[C# Notes#Setup|setup]] [[c# notes]] [[Issue#12]] [[Issue#Intro]]\n",
         );
 
-        assert_eq!(summary.updated_files, 1);
-        assert_eq!(summary.failed_updates, 1);
+        let (_, result) = rename_test_note_file(
+            vault,
+            RenameTestRequest {
+                path: "C.md",
+                content: "# C\n",
+                new_title: "Language",
+                old_title_hint: None,
+            },
+        );
+        assert_eq!(result.updated_files, 0);
+
+        let issue = vault.join("Issue.md");
+        rename_note(RenameNoteRequest {
+            vault_path: vault.to_str().unwrap(),
+            old_path: issue.to_str().unwrap(),
+            new_title: "Ticket",
+            old_title_hint: None,
+        })
+        .unwrap();
+
+        assert_eq!(
+            fs::read_to_string(vault.join("ref.md")).unwrap(),
+            "[[C# Notes]] [[C# Notes#Setup|setup]] [[c# notes]] [[Issue#12]] [[ticket#Intro]]\n"
+        );
+    }
+
+    #[test]
+    fn test_update_wikilinks_for_renames_keeps_links_to_notes_whose_title_has_a_hash() {
+        let dir = TempDir::new().unwrap();
+        let vault = dir.path();
+        create_test_file(vault, "c-sharp.md", "# C# Notes\n");
+        create_test_file(vault, "language.md", "# Language\n");
+        create_test_file(vault, "ref.md", "[[c# notes]] [[c#Intro]]\n");
+        create_test_file(vault, "c.md", "");
+
+        let renames = [DetectedRename {
+            old_path: "c.md".to_string(),
+            new_path: "language.md".to_string(),
+        }];
+        assert_eq!(update_wikilinks_for_renames(vault, &renames).unwrap(), 1);
+
+        assert_eq!(
+            fs::read_to_string(vault.join("ref.md")).unwrap(),
+            "[[c# notes]] [[language#Intro]]\n"
+        );
     }
 
     #[test]
