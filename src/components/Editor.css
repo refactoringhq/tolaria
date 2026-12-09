@@ -22,6 +22,11 @@
 	opacity: 0.55;
 }
 
+/* Heading link whose note exists but whose heading does not */
+.wikilink--partly-broken {
+	text-decoration-style: dashed;
+}
+
 /* Breadcrumb bar: border can still react to the data attribute, but the
    breadcrumb filename/title stays visible at all times. */
 .breadcrumb-bar {

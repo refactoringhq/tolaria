@@ -17,7 +17,12 @@ export function SingleEditorView(options: SingleEditorViewOptions) {
 		locale = "en",
 	} = options;
 	const core = useSingleEditorViewCore(options);
-	useSingleEditorViewLifecycle(core, editor, entries);
+	useSingleEditorViewLifecycle(
+		core,
+		editor,
+		entries,
+		options.sourceEntry?.path ?? null,
+	);
 	const actions = useSingleEditorViewActions(core, editor, entries, editable);
 	const suggestionMenuItems = useSingleEditorSuggestionMenu(options, actions);
 	return (
