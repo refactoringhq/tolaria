@@ -318,3 +318,4 @@ proposed → active → superseded
 | [0326](0326-linux-render-latency-gate.md) | Linux render latency gate measures the real desktop app under Xvfb against a main build measured in the same run | active |
 | [0327](0327-members-guests-and-public-link-visitors.md) | Members take a paid seat, named guests are note-scoped and free, and public-link visitors are an anonymous link: subject on one note | active |
 | [0328](0328-gpu-based-linux-webkit-rendering-safeguards.md) | GPU-based Linux WebKit rendering safeguards | active |
+| [0329](0329-heading-wikilinks-and-settled-heading-rename-rewrites.md) | Heading wikilinks (`[[Note#Heading]]`) and settled heading-rename link rewrites | active |
