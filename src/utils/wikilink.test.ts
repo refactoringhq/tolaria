@@ -4,6 +4,7 @@ import {
   wikilinkTarget,
   wikilinkDisplay,
   resolveEntry,
+  wikilinkHeadingParts,
   relativePathStem,
   slugifyWikilinkTarget,
   canonicalWikilinkTargetForEntry,
@@ -69,6 +70,24 @@ describe('resolveEntry', () => {
   it('matches legacy path-style targets via last segment', () => {
     expect(resolveEntry(entries, 'person/alice')).toBe(alice)
     expect(resolveEntry(entries, 'project/my-project')).toBe(project)
+  })
+
+  it('ignores a #heading part when resolving the note', () => {
+    expect(resolveEntry(entries, 'My Project#Next steps')).toBe(project)
+    expect(resolveEntry(entries, 'person/alice#Contact|Reach Alice')).toBe(alice)
+    expect(resolveEntry(entries, '#Contact')).toBeUndefined()
+  })
+
+  it('keeps resolving note titles that contain #', () => {
+    const csharp = makeEntry({ path: '/vault/c-notes.md', filename: 'c-notes.md', title: 'C# Notes' })
+    const issue = makeEntry({ path: '/vault/issue-12.md', filename: 'issue-12.md', title: 'Issue #12' })
+    const withHashTitles = [...entries, csharp, issue]
+
+    expect(resolveEntry(withHashTitles, 'C# Notes')).toBe(csharp)
+    expect(resolveEntry(withHashTitles, 'Issue #12|the issue')).toBe(issue)
+    expect(wikilinkHeadingParts(withHashTitles, 'C# Notes')).toEqual({ noteTarget: 'C# Notes', heading: null })
+    expect(wikilinkHeadingParts(withHashTitles, 'C# Notes#Setup')).toEqual({ noteTarget: 'C# Notes', heading: 'Setup' })
+    expect(wikilinkHeadingParts(withHashTitles, 'My Project#Next steps')).toEqual({ noteTarget: 'My Project', heading: 'Next steps' })
   })
 
   it('handles pipe syntax: uses target part for lookup', () => {

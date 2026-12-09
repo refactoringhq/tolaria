@@ -24,6 +24,7 @@ import {
 import type { VaultEntry } from '../types'
 import type { WikilinkSuggestionItem } from './WikilinkSuggestionMenu'
 import { getTolariaSlashMenuItems } from './tolariaEditorFormattingConfig'
+import { useHeadingSuggestionItems } from './wikilinkHeadingSuggestions'
 
 const EMOJI_SHORTCODE_RESULT_LIMIT = 80
 const WIKILINK_AUTOCOMPLETE_RESULT_LIMIT = 20
@@ -325,9 +326,16 @@ export function useSuggestionMenuItems(options: SuggestionMenuItemsOptions) {
     [t],
   )
   const buildItems = useWikilinkSuggestionItems(options, createNoteLabel)
+  const { insertWikilink } = options
+  const insertHeadingLink = useCallback(
+    (target: string) => insertWikilink(target, '[['),
+    [insertWikilink],
+  )
+  const buildHeadingItems = useHeadingSuggestionItems({ ...options, insertHeadingLink })
   const getWikilinkItems = useCallback(
-    async (query: string): Promise<WikilinkSuggestionItem[]> => buildItems(query, '[[') ?? [],
-    [buildItems],
+    async (query: string): Promise<WikilinkSuggestionItem[]> =>
+      (await buildHeadingItems(query)) ?? buildItems(query, '[[') ?? [],
+    [buildHeadingItems, buildItems],
   )
   const getAtWikilinkItems = useCallback(
     async (query: string): Promise<WikilinkSuggestionItem[]> => buildItems(query, '@') ?? [],
