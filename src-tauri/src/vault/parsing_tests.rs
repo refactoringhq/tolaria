@@ -471,85 +471,6 @@ fn test_extract_outgoing_links_basic() {
 }
 
 #[test]
-fn test_extract_outgoing_links_includes_standard_markdown_destinations() {
-    let root = tempfile::tempdir().unwrap();
-    std::fs::create_dir(root.path().join("sub")).unwrap();
-    std::fs::write(root.path().join("b.md"), "").unwrap();
-    std::fs::write(root.path().join("sub/c.md"), "").unwrap();
-    std::fs::write(root.path().join("ignored.md"), "").unwrap();
-    let source = root.path().join("a.md");
-    let content = "See [[b]] and [B](b.md) and [C](sub/c.md#intro). ![image](ignored.png) [site](https://example.com) [mail](mailto:a@example.com) ` [code](ignored.md) `\n```md\n[x](ignored.md)\n```\n    [indented](ignored.md)";
-    let links = extract_outgoing_links_in_vault(content, &source, root.path());
-    assert_eq!(links, vec!["b", "sub/c"]);
-}
-
-#[test]
-fn test_extract_outgoing_links_ignores_unclosed_fenced_code_to_eof() {
-    let root = tempfile::tempdir().unwrap();
-    std::fs::write(root.path().join("real.md"), "").unwrap();
-    std::fs::write(root.path().join("fake.md"), "").unwrap();
-    let source = root.path().join("a.md");
-    let content = "[real](real.md)\n\n~~~md\n[fake](fake.md)";
-
-    assert_eq!(
-        extract_outgoing_links_in_vault(content, &source, root.path()),
-        vec!["real"]
-    );
-}
-
-#[test]
-fn test_extract_outgoing_links_normalizes_root_and_encoded_markdown_paths() {
-    let root = tempfile::tempdir().unwrap();
-    std::fs::create_dir(root.path().join("sub")).unwrap();
-    std::fs::write(root.path().join("sub/c.md"), "").unwrap();
-    std::fs::write(root.path().join("My Note.md"), "").unwrap();
-    std::fs::write(root.path().join("sub/part(2).md"), "").unwrap();
-    std::fs::write(root.path().join("sub/escaped(3).md"), "").unwrap();
-    std::fs::write(root.path().join("sub/mixed.Md"), "").unwrap();
-    let source = root.path().join("folder/a.md");
-    std::fs::create_dir(root.path().join("folder")).unwrap();
-    let links = extract_outgoing_links_in_vault(
-        r"[root](/sub/c.md) [space](<../My%20Note.md>) [paren](../sub/part(2).md) [escaped](../sub/escaped\(3\).md) [mixed](../sub/mixed.Md)",
-        &source,
-        root.path(),
-    );
-    assert_eq!(
-        links,
-        vec![
-            "My Note",
-            "sub/c",
-            "sub/escaped(3)",
-            "sub/mixed",
-            "sub/part(2)"
-        ]
-    );
-}
-
-#[test]
-fn test_extract_outgoing_links_resolves_parent_and_ignores_missing_or_outside_targets() {
-    let root = tempfile::tempdir().unwrap();
-    std::fs::create_dir(root.path().join("sub")).unwrap();
-    std::fs::create_dir(root.path().join("notes")).unwrap();
-    std::fs::write(root.path().join("parent.md"), "").unwrap();
-    std::fs::write(root.path().join("sub/2026:plan.md"), "").unwrap();
-    std::fs::write(root.path().join("sub/notes:plan.md"), "").unwrap();
-    std::fs::write(root.path().join("notes/2026:plan.md"), "").unwrap();
-    let outside = tempfile::tempdir().unwrap();
-    std::fs::write(outside.path().join("outside.md"), "").unwrap();
-    let source = root.path().join("sub/a.md");
-    let content = "[parent](../parent.md) [colon](../notes/2026:plan.md) [bare colon](2026:plan.md) [named colon](notes:plan.md) [missing](missing.md) [escape](../../outside.md)";
-    assert_eq!(
-        extract_outgoing_links_in_vault(content, &source, root.path()),
-        vec![
-            "notes/2026:plan",
-            "parent",
-            "sub/2026:plan",
-            "sub/notes:plan"
-        ]
-    );
-}
-
-#[test]
 fn test_extract_outgoing_links_pipe_syntax() {
     let content = "Link to [[project/alpha|Alpha Project]] here.";
     let links = extract_outgoing_links(content);
@@ -589,17 +510,4 @@ fn test_extract_outgoing_links_unclosed_bracket() {
     let content = "[[unclosed and [[valid]]";
     let links = extract_outgoing_links(content);
     assert_eq!(links, vec!["unclosed and [[valid"]);
-}
-
-#[test]
-fn test_extract_outgoing_links_ignores_unmatched_closing_label_bracket() {
-    let root = tempfile::tempdir().unwrap();
-    let source = root.path().join("a.md");
-    std::fs::write(root.path().join("b.md"), "# B").unwrap();
-    let content = "text](b.md) and [valid](b.md)";
-    assert_eq!(
-        extract_outgoing_links_in_vault(content, &source, root.path()),
-        vec!["b"]
-    );
-    assert!(extract_outgoing_links_in_vault("text](b.md)", &source, root.path()).is_empty());
 }

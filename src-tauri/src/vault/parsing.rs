@@ -524,5 +524,9 @@ mod tests;
 mod markdown_resolution_tests;
 
 #[cfg(test)]
+#[path = "parsing/markdown_links_tests.rs"]
+mod markdown_links_tests;
+
+#[cfg(test)]
 #[path = "word_count_tests.rs"]
 mod word_count_tests;
