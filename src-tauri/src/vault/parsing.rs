@@ -3,6 +3,7 @@
 
 use regex::Regex;
 use serde::Deserialize;
+use std::path::Path;
 use std::sync::OnceLock;
 
 const WORD_COUNT_CONTRACT_JSON: &str = include_str!("../../../src/shared/wordCountContract.json");
@@ -313,7 +314,16 @@ pub(super) fn contains_wikilink(s: &str) -> bool {
 /// Extract all outgoing wikilink targets from content.
 /// Finds `[[target]]` and `[[target|display]]` patterns, returning just the target part.
 /// Returns a sorted, deduplicated Vec of targets.
+#[cfg(test)]
 pub(super) fn extract_outgoing_links(content: &str) -> Vec<String> {
+    extract_outgoing_links_in_vault(content, Path::new(""), Path::new(""))
+}
+
+pub(super) fn extract_outgoing_links_in_vault(
+    content: &str,
+    source: &Path,
+    vault_root: &Path,
+) -> Vec<String> {
     let mut links = Vec::new();
     let mut search_from = 0;
     let bytes = content.as_bytes();
@@ -335,9 +345,184 @@ pub(super) fn extract_outgoing_links(content: &str) -> Vec<String> {
         }
         search_from = abs_start + end + 2;
     }
+    if !vault_root.as_os_str().is_empty() {
+        links.extend(extract_markdown_link_targets(content, source, vault_root));
+    }
     links.sort();
     links.dedup();
     links
+}
+
+fn extract_markdown_link_targets(content: &str, source: &Path, vault_root: &Path) -> Vec<String> {
+    static CODE_BLOCKS: OnceLock<Regex> = OnceLock::new();
+    static INDENTED_CODE: OnceLock<Regex> = OnceLock::new();
+    static INLINE_CODE: OnceLock<Regex> = OnceLock::new();
+    let without_blocks = CODE_BLOCKS
+        .get_or_init(|| Regex::new(r"(?ms)^\s*(```+|~~~+).*?^\s*(```+|~~~+)\s*$").unwrap())
+        .replace_all(content, "");
+    let without_indented_code = INDENTED_CODE
+        .get_or_init(|| Regex::new(r"(?m)^(?: {4}|\t)[^\n]*(?:\n|$)").unwrap())
+        .replace_all(&without_blocks, "");
+    let text = INLINE_CODE
+        .get_or_init(|| Regex::new(r"`+[^`]*`+").unwrap())
+        .replace_all(&without_indented_code, "");
+    let mut targets = Vec::new();
+    let mut cursor = 0;
+    while let Some(open) = text[cursor..].find("](") {
+        let label_start = cursor + open;
+        cursor = label_start + 2;
+        if is_markdown_image(TextSlice(&text), label_start) {
+            continue;
+        }
+        let Some((destination, end)) = markdown_destination(TextSlice(&text), label_start + 2)
+        else {
+            break;
+        };
+        if let Some(target) = resolve_markdown_target(TextSlice(destination), source, vault_root) {
+            targets.push(target);
+        }
+        cursor = end + 1;
+    }
+    targets
+}
+
+fn is_markdown_image(text: TextSlice<'_>, label_start: usize) -> bool {
+    let text = text.as_str();
+    text[..label_start]
+        .rfind('[')
+        .is_some_and(|open| open > 0 && text.as_bytes()[open - 1] == b'!')
+}
+
+fn markdown_destination(text: TextSlice<'_>, start: usize) -> Option<(&str, usize)> {
+    let text = text.as_str();
+    if text[start..].starts_with('<') {
+        let close = text[start + 1..].find('>')?;
+        Some((&text[start + 1..start + 1 + close], start + 2 + close))
+    } else {
+        let close = unbracketed_destination_close(&text[start..])?;
+        Some((
+            text[start..start + close].split_whitespace().next()?,
+            start + close,
+        ))
+    }
+}
+
+fn unbracketed_destination_close(text: &str) -> Option<usize> {
+    let mut depth = 0;
+    let mut characters = text.char_indices().peekable();
+    while let Some((offset, character)) = characters.next() {
+        if character == '\\' {
+            characters.next();
+            continue;
+        }
+        if advance_destination_depth(character, &mut depth) {
+            return Some(offset);
+        }
+    }
+    None
+}
+
+fn advance_destination_depth(character: char, depth: &mut usize) -> bool {
+    match character {
+        '(' => *depth += 1,
+        ')' if *depth == 0 => return true,
+        ')' => *depth -= 1,
+        _ => {}
+    }
+    false
+}
+
+fn resolve_markdown_target(
+    destination: TextSlice<'_>,
+    source: &Path,
+    vault_root: &Path,
+) -> Option<String> {
+    let (path, is_root_relative) = markdown_destination_path(destination)?;
+    let candidate = markdown_candidate(&path, is_root_relative, source, vault_root)?;
+    let root = vault_root.canonicalize().ok()?;
+    let target = candidate.canonicalize().ok()?;
+    if !is_vault_markdown_file(&target, &root) {
+        return None;
+    }
+    markdown_note_stem(&target, &root)
+}
+
+fn markdown_destination_path(destination: TextSlice<'_>) -> Option<(String, bool)> {
+    let path = destination.as_str().split(['#', '?']).next()?;
+    if is_external_markdown_target(path) {
+        return None;
+    }
+    Some((
+        unescape_markdown_path(path).replace("%20", " "),
+        path.starts_with('/'),
+    ))
+}
+
+fn unescape_markdown_path(path: &str) -> String {
+    let mut unescaped = String::with_capacity(path.len());
+    let mut characters = path.chars();
+    while let Some(character) = characters.next() {
+        if character != '\\' {
+            unescaped.push(character);
+            continue;
+        }
+        if let Some(next) = characters.next() {
+            append_markdown_escape(&mut unescaped, next);
+        } else {
+            unescaped.push('/');
+        }
+    }
+    unescaped
+}
+
+fn append_markdown_escape(path: &mut String, character: char) {
+    if "\\`*_{}[]<>()#+-.!|".contains(character) {
+        path.push(character);
+    } else {
+        path.push('/');
+        path.push(character);
+    }
+}
+
+fn markdown_candidate(
+    path: &str,
+    root_relative: bool,
+    source: &Path,
+    root: &Path,
+) -> Option<std::path::PathBuf> {
+    let relative = path.trim_start_matches('/');
+    let base = if root_relative {
+        root
+    } else {
+        source.parent()?
+    };
+    Some(base.join(relative))
+}
+
+fn is_vault_markdown_file(target: &Path, root: &Path) -> bool {
+    target.starts_with(root)
+        && target.is_file()
+        && target
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+}
+
+fn markdown_note_stem(target: &Path, root: &Path) -> Option<String> {
+    let relative = target
+        .strip_prefix(root)
+        .ok()?
+        .to_string_lossy()
+        .replace('\\', "/");
+    Some(
+        relative
+            .strip_suffix(".md")
+            .or_else(|| relative.strip_suffix(".MD"))?
+            .to_string(),
+    )
+}
+
+fn is_external_markdown_target(path: &str) -> bool {
+    path.is_empty() || path.contains(':') || path.starts_with("//")
 }
 
 #[cfg(test)]

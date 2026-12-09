@@ -109,7 +109,10 @@ pub(crate) fn reload_vault_entry_blocking(
         &raw_path,
         raw_vault_path.as_deref(),
         ValidatedPathMode::Existing,
-        |validated_path| vault::reload_entry(Path::new(validated_path)),
+        |validated_path| match resolved_vault_path.as_deref() {
+            Some(root) => vault::reload_entry_in_vault(Path::new(validated_path), root),
+            None => vault::reload_entry(Path::new(validated_path)),
+        },
     )
 }
 

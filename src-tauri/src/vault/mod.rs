@@ -19,8 +19,10 @@ mod frontmatter;
 mod getting_started;
 mod ignored;
 mod image;
+mod markdown_entry;
 mod migration;
 mod parsing;
+pub(super) use markdown_entry::parse_md_file_in_vault;
 pub(crate) mod path_identity;
 mod remote_image;
 mod rename;
@@ -77,7 +79,7 @@ use file::read_file_metadata;
 use frontmatter::{
     extract_fm_and_rels, resolve_is_a, resolve_note_display, resolve_note_width, Frontmatter,
 };
-use parsing::{count_body_words, extract_outgoing_links, extract_snippet, extract_title};
+use parsing::{count_body_words, extract_outgoing_links_in_vault, extract_snippet, extract_title};
 use type_templates::TypeTemplateSource;
 
 use gray_matter::engine::YAML;
@@ -91,11 +93,10 @@ fn preferred_relationship_refs(
     canonical_key: &str,
     legacy_key: &str,
 ) -> Vec<String> {
-    relationships
+    let refs = relationships
         .get(canonical_key)
-        .cloned()
-        .or_else(|| relationships.get(legacy_key).cloned())
-        .unwrap_or_default()
+        .or_else(|| relationships.get(legacy_key));
+    refs.cloned().unwrap_or_default()
 }
 
 pub(crate) fn derive_markdown_title_from_content(content: &str, filename: &str) -> String {
@@ -162,9 +163,9 @@ fn apply_markdown_frontmatter(entry: VaultEntry, frontmatter: Frontmatter) -> Va
 }
 
 fn filename_from_path(path: &Path) -> String {
-    path.file_name()
-        .map(|filename| filename.to_string_lossy().into_owned())
-        .unwrap_or_default()
+    path.file_name().map_or_else(String::new, |filename| {
+        filename.to_string_lossy().into_owned()
+    })
 }
 
 /// Parse a single markdown file into a VaultEntry.
@@ -174,59 +175,7 @@ fn filename_from_path(path: &Path) -> String {
 /// filesystem modified time. Pass `None` to use filesystem dates only
 /// (appropriate for non-git vaults).
 pub fn parse_md_file(path: &Path, git_dates: Option<(u64, u64)>) -> Result<VaultEntry, String> {
-    let content = fs::read_to_string(path)
-        .map_err(|e| format!("Failed to read {}: {}", path.display(), e))?;
-    let filename = filename_from_path(path);
-
-    let matter = Matter::<YAML>::new();
-    let parsed = matter.parse(&content);
-    let (frontmatter, mut relationships, properties) = extract_fm_and_rels(parsed.data, &content);
-
-    let title = derive_markdown_title_from_content(&content, &filename);
-    let has_h1 = parsing::extract_h1_title(&content).is_some();
-    let snippet = extract_snippet(&content);
-    let word_count = count_body_words(&content);
-    let outgoing_links = extract_outgoing_links(&parsed.content);
-    let (fs_modified, fs_created, file_size) = read_file_metadata(path)?;
-    let (modified_at, created_at) = resolve_entry_dates(fs_modified, fs_created, git_dates);
-    let is_a = resolve_is_a(frontmatter.is_a.clone());
-    let template = TypeTemplateSource {
-        explicit_template: frontmatter
-            .template
-            .clone()
-            .map(|value| value.into_scalar().unwrap_or_default()),
-        is_a: is_a.as_deref(),
-        title: &title,
-        body: &parsed.content,
-    }
-    .resolve();
-
-    insert_type_relationship(&mut relationships, is_a.as_deref());
-
-    let belongs_to = preferred_relationship_refs(&relationships, "belongs_to", "Belongs to");
-    let related_to = preferred_relationship_refs(&relationships, "related_to", "Related to");
-
-    let entry = VaultEntry {
-        path: path.to_string_lossy().to_string(),
-        filename,
-        title,
-        is_a,
-        snippet,
-        relationships,
-        belongs_to,
-        related_to,
-        modified_at,
-        created_at,
-        file_size,
-        template,
-        word_count,
-        outgoing_links,
-        properties,
-        has_h1,
-        file_kind: "markdown".to_string(),
-        ..VaultEntry::default()
-    };
-    Ok(apply_markdown_frontmatter(entry, frontmatter))
+    parse_md_file_in_vault(path, path.parent().unwrap_or(path), git_dates)
 }
 
 /// Parse a non-markdown file into a minimal VaultEntry.
@@ -270,11 +219,15 @@ fn extract_yml_name(path: &Path) -> Option<String> {
 /// Re-read a single file from disk and return a fresh VaultEntry.
 /// Uses filesystem dates (no git lookup) since the file was likely just saved.
 pub fn reload_entry(path: &Path) -> Result<VaultEntry, String> {
+    reload_entry_in_vault(path, path.parent().unwrap_or(path))
+}
+
+pub(crate) fn reload_entry_in_vault(path: &Path, vault_root: &Path) -> Result<VaultEntry, String> {
     if !path.exists() {
         return Err(format!("File does not exist: {}", path.display()));
     }
     if is_md_file(path) {
-        parse_md_file(path, None)
+        parse_md_file_in_vault(path, vault_root, None)
     } else {
         parse_non_md_file(path, None)
     }

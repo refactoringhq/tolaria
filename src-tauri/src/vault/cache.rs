@@ -8,11 +8,13 @@ use std::collections::HashMap;
 #[cfg(test)]
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
+#[cfg(test)]
+use super::parse_md_file;
 use super::path_identity::{
     normalize_path_for_identity, push_unique_relative_path, relative_path_key,
     vault_relative_path_string,
 };
-use super::{is_md_file, parse_md_file, parse_non_md_file, scan_vault, VaultEntry};
+use super::{is_md_file, parse_md_file_in_vault, parse_non_md_file, scan_vault, VaultEntry};
 
 #[path = "cache_io.rs"]
 mod cache_io;
@@ -30,7 +32,8 @@ use cache_io::{
 /// v12: fix gray_matter YAML sanitization (unquoted colons / hash comments in list items)
 /// v14: preserve scalar-array custom frontmatter properties in VaultEntry
 /// v15: preserve Type status fields as instance defaults
-const CACHE_VERSION: u32 = 15;
+/// v16: re-index outgoingLinks with standard Markdown note links
+const CACHE_VERSION: u32 = 16;
 const CACHE_WRITE_LOCK_STALE_SECS: u64 = 30;
 
 #[cfg(test)]
@@ -285,7 +288,7 @@ fn parse_files_at(
                     .get(rel.as_str())
                     .map(|d| (d.modified_at, d.created_at));
                 if is_md_file(&abs) {
-                    parse_md_file(&abs, dates).ok()
+                    parse_md_file_in_vault(&abs, vault, dates).ok()
                 } else {
                     parse_non_md_file(&abs, dates).ok()
                 }
@@ -414,13 +417,23 @@ fn update_same_commit(
 }
 
 /// Handle different-commit cache: incremental update via git diff.
-fn update_different_commit(
-    vault: &Path,
-    workspace: &GitWorkspace,
-    loaded_cache: LoadedCache,
+struct DifferentCommitUpdate<'a> {
+    vault: &'a Path,
+    workspace: &'a GitWorkspace,
     current_hash: String,
-    git_dates: &HashMap<String, GitDates>,
+    git_dates: &'a HashMap<String, GitDates>,
+}
+
+fn update_different_commit(
+    update: DifferentCommitUpdate<'_>,
+    loaded_cache: LoadedCache,
 ) -> Vec<VaultEntry> {
+    let DifferentCommitUpdate {
+        vault,
+        workspace,
+        current_hash,
+        git_dates,
+    } = update;
     let LoadedCache { cache, fingerprint } = loaded_cache;
     let changed_files = git_changed_files(vault, workspace, &cache.commit_hash, &current_hash);
     let changed_set: std::collections::HashSet<String> = changed_files
@@ -507,6 +520,14 @@ pub fn scan_vault_cached(vault_path: &Path) -> Result<Vec<VaultEntry>, String> {
         None => return scan_vault(vault_path, &HashMap::new()),
     };
 
+    scan_cached_workspace(vault_path, &workspace, current_hash)
+}
+
+fn scan_cached_workspace(
+    vault_path: &Path,
+    workspace: &GitWorkspace,
+    current_hash: String,
+) -> Result<Vec<VaultEntry>, String> {
     match load_cache(vault_path) {
         CacheLoadState::Missing => {}
         CacheLoadState::Unreadable(error) => log::warn!("{error}"),
@@ -529,11 +550,13 @@ pub fn scan_vault_cached(vault_path: &Path) -> Result<Vec<VaultEntry>, String> {
             } else {
                 let git_dates = load_git_dates(&workspace);
                 Ok(update_different_commit(
-                    vault_path,
-                    &workspace,
+                    DifferentCommitUpdate {
+                        vault: vault_path,
+                        workspace: &workspace,
+                        current_hash,
+                        git_dates: &git_dates,
+                    },
                     loaded_cache,
-                    current_hash,
-                    &git_dates,
                 ))
             };
         }

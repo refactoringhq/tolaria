@@ -471,6 +471,55 @@ fn test_extract_outgoing_links_basic() {
 }
 
 #[test]
+fn test_extract_outgoing_links_includes_standard_markdown_destinations() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir(root.path().join("sub")).unwrap();
+    std::fs::write(root.path().join("b.md"), "").unwrap();
+    std::fs::write(root.path().join("sub/c.md"), "").unwrap();
+    std::fs::write(root.path().join("ignored.md"), "").unwrap();
+    let source = root.path().join("a.md");
+    let content = "See [[b]] and [B](b.md) and [C](sub/c.md#intro). ![image](ignored.png) [site](https://example.com) [mail](mailto:a@example.com) ` [code](ignored.md) `\n```md\n[x](ignored.md)\n```\n    [indented](ignored.md)";
+    let links = extract_outgoing_links_in_vault(content, &source, root.path());
+    assert_eq!(links, vec!["b", "sub/c"]);
+}
+
+#[test]
+fn test_extract_outgoing_links_normalizes_root_and_encoded_markdown_paths() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir(root.path().join("sub")).unwrap();
+    std::fs::write(root.path().join("sub/c.md"), "").unwrap();
+    std::fs::write(root.path().join("My Note.md"), "").unwrap();
+    std::fs::write(root.path().join("sub/part(2).md"), "").unwrap();
+    std::fs::write(root.path().join("sub/escaped(3).md"), "").unwrap();
+    let source = root.path().join("folder/a.md");
+    std::fs::create_dir(root.path().join("folder")).unwrap();
+    let links = extract_outgoing_links_in_vault(
+        r"[root](/sub/c.md) [space](<../My%20Note.md>) [paren](../sub/part(2).md) [escaped](../sub/escaped\(3\).md)",
+        &source,
+        root.path(),
+    );
+    assert_eq!(
+        links,
+        vec!["My Note", "sub/c", "sub/escaped(3)", "sub/part(2)"]
+    );
+}
+
+#[test]
+fn test_extract_outgoing_links_resolves_parent_and_ignores_missing_or_outside_targets() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir(root.path().join("sub")).unwrap();
+    std::fs::write(root.path().join("parent.md"), "").unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(outside.path().join("outside.md"), "").unwrap();
+    let source = root.path().join("sub/a.md");
+    let content = "[parent](../parent.md) [missing](missing.md) [escape](../../outside.md)";
+    assert_eq!(
+        extract_outgoing_links_in_vault(content, &source, root.path()),
+        vec!["parent"]
+    );
+}
+
+#[test]
 fn test_extract_outgoing_links_pipe_syntax() {
     let content = "Link to [[project/alpha|Alpha Project]] here.";
     let links = extract_outgoing_links(content);
