@@ -512,6 +512,21 @@ fn test_extract_outgoing_links_normalizes_root_and_encoded_markdown_paths() {
 }
 
 #[test]
+fn test_extract_outgoing_links_preserves_delimiters_in_angle_paths_and_escaped_paths() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("a?b.md"), "").unwrap();
+    std::fs::write(root.path().join("c#d.md"), "").unwrap();
+    std::fs::write(root.path().join("e?f.md"), "").unwrap();
+    let source = root.path().join("source.md");
+    let content =
+        "[question](<a?b.md>) [hash](<c#d.md>) [escaped](e\\?f.md) [anchor](a?b.md#intro)";
+    assert_eq!(
+        extract_outgoing_links_in_vault(content, &source, root.path()),
+        vec!["a?b", "c#d", "e?f"]
+    );
+}
+
+#[test]
 fn test_extract_outgoing_links_resolves_parent_and_ignores_missing_or_outside_targets() {
     let root = tempfile::tempdir().unwrap();
     std::fs::create_dir(root.path().join("sub")).unwrap();

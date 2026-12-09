@@ -382,11 +382,14 @@ fn extract_markdown_link_targets(content: &str, source: &Path, vault_root: &Path
         if is_markdown_image(TextSlice(&text), label_start) {
             continue;
         }
-        let Some((destination, end)) = markdown_destination(TextSlice(&text), label_start + 2)
+        let Some((destination, end, angle_bracketed)) =
+            markdown_destination(TextSlice(&text), label_start + 2)
         else {
             break;
         };
-        if let Some(target) = resolve_markdown_target(TextSlice(destination), source, vault_root) {
+        if let Some(target) =
+            resolve_markdown_target(TextSlice(destination), angle_bracketed, source, vault_root)
+        {
             targets.push(target);
         }
         cursor = end + 1;
@@ -401,16 +404,17 @@ fn is_markdown_image(text: TextSlice<'_>, label_start: usize) -> bool {
         .is_some_and(|open| open > 0 && text.as_bytes()[open - 1] == b'!')
 }
 
-fn markdown_destination(text: TextSlice<'_>, start: usize) -> Option<(&str, usize)> {
+fn markdown_destination(text: TextSlice<'_>, start: usize) -> Option<(&str, usize, bool)> {
     let text = text.as_str();
     if text[start..].starts_with('<') {
         let close = text[start + 1..].find('>')?;
-        Some((&text[start + 1..start + 1 + close], start + 2 + close))
+        Some((&text[start + 1..start + 1 + close], start + 2 + close, true))
     } else {
         let close = unbracketed_destination_close(&text[start..])?;
         Some((
             text[start..start + close].split_whitespace().next()?,
             start + close,
+            false,
         ))
     }
 }
@@ -442,10 +446,11 @@ fn advance_destination_depth(character: char, depth: &mut usize) -> bool {
 
 fn resolve_markdown_target(
     destination: TextSlice<'_>,
+    angle_bracketed: bool,
     source: &Path,
     vault_root: &Path,
 ) -> Option<String> {
-    let (path, is_root_relative) = markdown_destination_path(destination)?;
+    let (path, is_root_relative) = markdown_destination_path(destination, angle_bracketed)?;
     let candidate = markdown_candidate(&path, is_root_relative, source, vault_root)?;
     let root = vault_root.canonicalize().ok()?;
     let target = candidate.canonicalize().ok()?;
@@ -455,8 +460,18 @@ fn resolve_markdown_target(
     markdown_note_stem(&target, &root)
 }
 
-fn markdown_destination_path(destination: TextSlice<'_>) -> Option<(String, bool)> {
-    let path = destination.as_str().split(['#', '?']).next()?;
+fn markdown_destination_path(
+    destination: TextSlice<'_>,
+    angle_bracketed: bool,
+) -> Option<(String, bool)> {
+    let raw = destination.as_str();
+    let path = if angle_bracketed {
+        raw
+    } else {
+        raw.char_indices()
+            .find(|(index, character)| matches!(character, '#' | '?') && !is_escaped(raw, *index))
+            .map_or(raw, |(index, _)| &raw[..index])
+    };
     if is_external_markdown_target(path) {
         return None;
     }
@@ -464,6 +479,16 @@ fn markdown_destination_path(destination: TextSlice<'_>) -> Option<(String, bool
         unescape_markdown_path(path).replace("%20", " "),
         path.starts_with('/'),
     ))
+}
+
+fn is_escaped(text: &str, index: usize) -> bool {
+    text[..index]
+        .bytes()
+        .rev()
+        .take_while(|byte| *byte == b'\\')
+        .count()
+        % 2
+        == 1
 }
 
 fn unescape_markdown_path(path: &str) -> String {
@@ -484,7 +509,7 @@ fn unescape_markdown_path(path: &str) -> String {
 }
 
 fn append_markdown_escape(path: &mut String, character: char) {
-    if "\\`*_{}[]<>()#+-.!|".contains(character) {
+    if "\\`*_{}[]<>()#+-.!|?".contains(character) {
         path.push(character);
     } else {
         path.push('/');
