@@ -356,11 +356,11 @@ function usePhoneAndroidBack({
 	"openEditor" | "openList" | "openSidebar" | "phoneState"
 >) {
 	useEffect(() => {
-		const back = {
-			editor: openList,
-			list: openSidebar,
-			properties: () => openEditor(),
-		}[phoneState as string];
+		const back = phoneBackAction(phoneState, {
+			openEditor,
+			openList,
+			openSidebar,
+		});
 		if (!back) return;
 		const subscription = BackHandler.addEventListener(
 			"hardwareBackPress",
@@ -371,6 +371,25 @@ function usePhoneAndroidBack({
 		);
 		return () => subscription.remove();
 	}, [openEditor, openList, openSidebar, phoneState]);
+}
+
+function phoneBackAction(
+	phoneState: PhoneWorkspaceStateViewProps["phoneState"],
+	actions: Pick<
+		PhoneWorkspaceStateViewProps,
+		"openEditor" | "openList" | "openSidebar"
+	>,
+): (() => void) | null {
+	switch (phoneState) {
+		case "editor":
+			return actions.openList;
+		case "list":
+			return actions.openSidebar;
+		case "properties":
+			return () => actions.openEditor();
+		default:
+			return null;
+	}
 }
 
 export function PhoneWorkspaceScreens(props: PhoneWorkspaceStateViewProps) {
