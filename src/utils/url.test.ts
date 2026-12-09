@@ -9,6 +9,7 @@ import {
   openLocalFile,
   revealLocalPath,
 } from './url'
+import { subscribeToExternalOpenFailures, type ExternalOpenFailure } from './externalOpenFailure'
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(),
@@ -61,17 +62,53 @@ describe('openExternalUrl', () => {
     vi.stubGlobal('isTauri', true)
     vi.mocked(openUrl).mockRejectedValueOnce(new Error('The operation was canceled by the user. (os error 1223)'))
 
-    await expect(openExternalUrl('https://example.com')).resolves.toBeUndefined()
+    await expect(openExternalUrl('https://example.com')).resolves.toBe('canceled')
 
     expect(openUrl).toHaveBeenCalledWith('https://example.com')
   })
 
-  it('keeps real native opener failures visible to callers', async () => {
+  it('catches a missing Linux opener, copies the link and announces the failure (TOL-538)', async () => {
     vi.stubGlobal('isTauri', true)
-    const failure = new Error('failed to open default browser')
-    vi.mocked(openUrl).mockRejectedValueOnce(failure)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    setClipboard(writeText)
+    const failures: ExternalOpenFailure[] = []
+    const unsubscribe = subscribeToExternalOpenFailures((failure) => failures.push(failure))
+    vi.mocked(openUrl).mockRejectedValueOnce('No such file or directory (os error 2)')
 
-    await expect(openExternalUrl('https://example.com')).rejects.toThrow(failure)
+    await expect(openExternalUrl('https://example.com')).resolves.toBe('failed')
+
+    unsubscribe()
+    expect(writeText).toHaveBeenCalledWith('https://example.com')
+    expect(failures).toEqual([{ target: 'link', copied: true }])
+  })
+
+  it('still announces the failure when the link cannot be copied', async () => {
+    vi.stubGlobal('isTauri', true)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    setClipboard(vi.fn().mockRejectedValue(new Error('denied')))
+    vi.mocked(invoke).mockRejectedValueOnce(new Error('no native clipboard'))
+    const failures: ExternalOpenFailure[] = []
+    const unsubscribe = subscribeToExternalOpenFailures((failure) => failures.push(failure))
+    vi.mocked(openUrl).mockRejectedValueOnce(new Error('failed to open default browser'))
+
+    await expect(openExternalUrl('https://example.com')).resolves.toBe('failed')
+
+    unsubscribe()
+    expect(failures).toEqual([{ target: 'link', copied: false }])
+  })
+
+  it('lets a caller with its own fallback skip the shared failure message', async () => {
+    vi.stubGlobal('isTauri', true)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const listener = vi.fn()
+    const unsubscribe = subscribeToExternalOpenFailures(listener)
+    vi.mocked(openUrl).mockRejectedValueOnce(new Error('failed to open default browser'))
+
+    await expect(openExternalUrl('https://example.com', { reportFailure: false })).resolves.toBe('failed')
+
+    unsubscribe()
+    expect(listener).not.toHaveBeenCalled()
   })
 })
 
