@@ -537,7 +537,7 @@ fn scan_cached_workspace(
         }
         CacheLoadState::Loaded(loaded_cache) => {
             if cache_requires_full_rescan(&loaded_cache.cache, vault_path) {
-                let git_dates = load_git_dates(&workspace);
+                let git_dates = load_git_dates(workspace);
                 return scan_and_cache_full(
                     vault_path,
                     &git_dates,
@@ -546,13 +546,13 @@ fn scan_cached_workspace(
                 );
             }
             return if loaded_cache.cache.commit_hash == current_hash {
-                Ok(update_same_commit(vault_path, &workspace, loaded_cache))
+                Ok(update_same_commit(vault_path, workspace, loaded_cache))
             } else {
-                let git_dates = load_git_dates(&workspace);
+                let git_dates = load_git_dates(workspace);
                 Ok(update_different_commit(
                     DifferentCommitUpdate {
                         vault: vault_path,
-                        workspace: &workspace,
+                        workspace,
                         current_hash,
                         git_dates: &git_dates,
                     },
@@ -563,7 +563,7 @@ fn scan_cached_workspace(
     }
 
     // No cache — full scan and write cache
-    let git_dates = load_git_dates(&workspace);
+    let git_dates = load_git_dates(workspace);
     scan_and_cache_full(vault_path, &git_dates, current_hash, None)
 }
 
