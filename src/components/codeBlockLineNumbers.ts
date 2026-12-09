@@ -71,15 +71,18 @@ function rangeTouchesCodeBlock(
 	from: number,
 	to: number,
 ): boolean {
-	return [from - 1, from, to - 1, to].some((position) =>
-		positionTouchesCodeBlock(doc, position),
+	return (
+		positionTouchesCodeBlock(doc, from - 1) ||
+		positionTouchesCodeBlock(doc, from) ||
+		positionTouchesCodeBlock(doc, to - 1) ||
+		positionTouchesCodeBlock(doc, to)
 	);
 }
 
 function transactionTouchesCodeBlock(transaction: Transaction): boolean {
 	return transaction.mapping.maps.some((stepMap, index) => {
-		const oldDoc = transaction.docs[index] ?? transaction.doc;
-		const newDoc = transaction.docs[index + 1] ?? transaction.doc;
+		const oldDoc = transaction.docs.at(index) ?? transaction.doc;
+		const newDoc = transaction.docs.at(index + 1) ?? transaction.doc;
 		let touchesCodeBlock = false;
 
 		stepMap.forEach((oldFrom, oldTo, newFrom, newTo) => {
