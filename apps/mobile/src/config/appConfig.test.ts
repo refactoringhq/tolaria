@@ -31,9 +31,11 @@ function testFlight(build = '1') {
 it('enables the supported scene lifecycle for native builds', () => {
   expect(configuredApp().plugins).toContainEqual(['expo-build-properties', {
     ios: { enableSceneSupport: true },
+    android: { enablePngCrunchInReleaseBuilds: false },
   }])
   expect(testFlight().plugins).toContainEqual(['expo-build-properties', {
     ios: { enableSceneSupport: true },
+    android: { enablePngCrunchInReleaseBuilds: false },
   }])
 })
 
