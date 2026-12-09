@@ -380,6 +380,9 @@ fn extract_markdown_link_targets(content: &str, source: &Path, vault_root: &Path
     while let Some(open) = text[cursor..].find("](") {
         let label_start = cursor + open;
         cursor = label_start + 2;
+        if !has_closed_markdown_label(TextSlice(&text), label_start) {
+            continue;
+        }
         if is_markdown_image(TextSlice(&text), label_start) {
             continue;
         }
@@ -396,6 +399,42 @@ fn extract_markdown_link_targets(content: &str, source: &Path, vault_root: &Path
         cursor = end + 1;
     }
     targets
+}
+
+fn has_closed_markdown_label(text: TextSlice<'_>, close: usize) -> bool {
+    let text = text.as_str();
+    let brackets = text[..close]
+        .char_indices()
+        .rev()
+        .filter(|(offset, character)| is_label_bracket(*character) && !is_escaped(text, *offset));
+    matching_label_open(brackets)
+}
+
+fn is_label_bracket(character: char) -> bool {
+    character == '[' || character == ']'
+}
+
+fn matching_label_open<'a>(brackets: impl Iterator<Item = (usize, char)> + 'a) -> bool {
+    let mut depth = 0usize;
+    for (_, bracket) in brackets {
+        match bracket {
+            ']' => depth += 1,
+            '[' if depth == 0 => return true,
+            '[' => depth -= 1,
+            _ => {}
+        }
+    }
+    false
+}
+
+fn is_escaped(text: &str, offset: usize) -> bool {
+    text[..offset]
+        .bytes()
+        .rev()
+        .take_while(|byte| *byte == b'\\')
+        .count()
+        % 2
+        == 1
 }
 
 fn is_markdown_image(text: TextSlice<'_>, label_start: usize) -> bool {

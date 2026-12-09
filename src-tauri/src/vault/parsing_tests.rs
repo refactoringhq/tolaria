@@ -590,3 +590,16 @@ fn test_extract_outgoing_links_unclosed_bracket() {
     let links = extract_outgoing_links(content);
     assert_eq!(links, vec!["unclosed and [[valid"]);
 }
+
+#[test]
+fn test_extract_outgoing_links_ignores_unmatched_closing_label_bracket() {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("a.md");
+    std::fs::write(root.path().join("b.md"), "# B").unwrap();
+    let content = "text](b.md) and [valid](b.md)";
+    assert_eq!(
+        extract_outgoing_links_in_vault(content, &source, root.path()),
+        vec!["b"]
+    );
+    assert!(extract_outgoing_links_in_vault("text](b.md)", &source, root.path()).is_empty());
+}
