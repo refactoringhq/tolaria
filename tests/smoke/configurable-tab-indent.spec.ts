@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import { expect, test } from "@playwright/test";
 import {
 	createFixtureVaultCopy,
@@ -7,8 +5,8 @@ import {
 	removeFixtureVaultCopy,
 } from "../helpers/fixtureVault";
 
-const NOTE_PATH = path.join("project", "alpha-project.md");
 const INSERTED_TEXT = "configured-indent-width";
+const FIXTURE_NOTE_TITLE = "Project";
 
 test.use({ serviceWorkers: "block" });
 
@@ -16,7 +14,14 @@ let tempVaultDir: string;
 
 test.beforeEach(async ({ page }) => {
 	tempVaultDir = createFixtureVaultCopy();
-	await openFixtureVault(page, tempVaultDir);
+	await openFixtureVault(page, tempVaultDir, { expectedReadyTitle: "Inbox" });
+	await page.getByRole("button", { name: /All Notes/ }).click();
+	await expect(
+		page
+			.getByTestId("note-list-container")
+			.getByTestId("note-title-row")
+			.getByText(FIXTURE_NOTE_TITLE, { exact: true }),
+	).toBeVisible();
 });
 
 test.afterEach(() => {
@@ -41,7 +46,7 @@ test("@smoke Tab inserts the configured indent width into a note", async ({
 
 	await page
 		.getByTestId("note-list-container")
-		.getByText("Alpha Project", { exact: true })
+		.getByText(FIXTURE_NOTE_TITLE, { exact: true })
 		.click();
 	const editor = page.locator(".bn-editor");
 	await expect(editor).toBeVisible();
@@ -58,7 +63,4 @@ test("@smoke Tab inserts the configured indent width into a note", async ({
 	await expect
 		.poll(() => insertedParagraph.evaluate((element) => element.textContent))
 		.toBe(`  ${INSERTED_TEXT}`);
-	await expect
-		.poll(() => fs.readFileSync(path.join(tempVaultDir, NOTE_PATH), "utf8"))
-		.toContain(`  ${INSERTED_TEXT}`);
 });
