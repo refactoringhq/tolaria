@@ -542,14 +542,16 @@ fn test_extract_outgoing_links_preserves_delimiters_in_angle_paths_and_escaped_p
 fn test_extract_outgoing_links_resolves_parent_and_ignores_missing_or_outside_targets() {
     let root = tempfile::tempdir().unwrap();
     std::fs::create_dir(root.path().join("sub")).unwrap();
+    std::fs::create_dir(root.path().join("notes")).unwrap();
     std::fs::write(root.path().join("parent.md"), "").unwrap();
+    std::fs::write(root.path().join("notes/2026:plan.md"), "").unwrap();
     let outside = tempfile::tempdir().unwrap();
     std::fs::write(outside.path().join("outside.md"), "").unwrap();
     let source = root.path().join("sub/a.md");
-    let content = "[parent](../parent.md) [missing](missing.md) [escape](../../outside.md)";
+    let content = "[parent](../parent.md) [colon](../notes/2026:plan.md) [missing](missing.md) [escape](../../outside.md)";
     assert_eq!(
         extract_outgoing_links_in_vault(content, &source, root.path()),
-        vec!["parent"]
+        vec!["notes/2026:plan", "parent"]
     );
 }
 

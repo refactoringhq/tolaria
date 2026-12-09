@@ -550,7 +550,20 @@ fn markdown_note_stem(target: &Path, root: &Path) -> Option<String> {
 }
 
 fn is_external_markdown_target(path: &str) -> bool {
-    path.is_empty() || path.contains(':') || path.starts_with("//")
+    path.is_empty() || path.starts_with("//") || has_markdown_uri_scheme(path)
+}
+
+fn has_markdown_uri_scheme(path: &str) -> bool {
+    let Some((scheme, _)) = path.split_once(':') else {
+        return false;
+    };
+    let mut characters = scheme.chars();
+    characters
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic())
+        && characters.all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '+' | '.' | '-')
+        })
 }
 
 #[cfg(test)]
