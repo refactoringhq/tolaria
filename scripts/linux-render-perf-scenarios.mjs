@@ -310,7 +310,7 @@ async function measureTyping(
 }
 
 async function measureCodeBlockTyping(app, codeBlockIndex) {
-	const codeBlockCase = CODE_BLOCK_CASES.at(codeBlockIndex);
+	const codeBlockCase = CODE_BLOCK_CASES[codeBlockIndex];
 	if (!codeBlockCase)
 		throw new Error(
 			`unknown code block performance case ${codeBlockIndex + 1}`,
