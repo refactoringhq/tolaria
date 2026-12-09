@@ -32,6 +32,7 @@ import { createRichEditorMarkdownInputTransformExtension } from "./richEditorInp
 import { createRichEditorListTabExtension } from "./richEditorListTabExtension";
 import { handleRemoteRichEditorPaste } from "./richEditorPaste";
 import { createRichEditorTextDirectionExtension } from "./richEditorTextDirection";
+import { createRichEditorTextTabExtension } from "./richEditorTextTabExtension";
 import { createRichEditorTransformErrorRecoveryExtension } from "./richEditorTransformErrorRecoveryExtension";
 import { createTodoBlockShortcutExtension } from "./todoBlockShortcutExtension";
 import type { ImageImportErrorHandler } from "./useEditorSetup";
@@ -49,7 +50,8 @@ function collaborationOptions(binding: CollabEditorBinding, locale: AppLocale) {
 		provider: binding.doc.provider,
 		user: localPresenceUser(binding.doc.doc.clientID),
 		showCursorLabels: "activity" as const,
-		renderCursor: (user: Record<string, unknown>) => renderCollabCursor(user, linkVisitor),
+		renderCursor: (user: Record<string, unknown>) =>
+			renderCollabCursor(user, linkVisitor),
 	};
 }
 
@@ -83,7 +85,10 @@ export function useEditorInstance({
 		schema,
 		domAttributes: EDITOR_BIDI_DOM_ATTRIBUTES,
 		dictionary: createBlockNoteDictionary(locale),
-		collaboration: collaborationOptions(collabBinding, locale ?? DEFAULT_APP_LOCALE),
+		collaboration: collaborationOptions(
+			collabBinding,
+			locale ?? DEFAULT_APP_LOCALE,
+		),
 		uploadFile: async (file: File) => {
 			try {
 				return await uploadImageFile(file, vaultPathRef.current);
@@ -116,6 +121,7 @@ export function useEditorInstance({
 			createRichEditorEmptyListNavigationExtension(),
 			createRichEditorCodeBlockTabExtension(),
 			createRichEditorListTabExtension(),
+			createRichEditorTextTabExtension(),
 			createRichEditorCodeBlockShortcutExtension(),
 			createMarkdownHighlightShortcutExtension(),
 			createTodoBlockShortcutExtension(),

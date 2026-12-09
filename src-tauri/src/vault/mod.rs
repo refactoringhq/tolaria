@@ -24,6 +24,7 @@ mod parsing;
 pub(crate) mod path_identity;
 mod remote_image;
 mod rename;
+mod rename_links;
 mod rename_transaction;
 mod title_sync;
 mod trash;
