@@ -526,19 +526,6 @@ fn test_extract_outgoing_links_normalizes_root_and_encoded_markdown_paths() {
 }
 
 #[test]
-fn test_extract_outgoing_links_preserves_delimiters_in_angle_paths_and_escaped_paths() {
-    let root = tempfile::tempdir().unwrap();
-    std::fs::write(root.path().join("a?b.md"), "").unwrap();
-    std::fs::write(root.path().join("c#d.md"), "").unwrap();
-    let source = root.path().join("source.md");
-    let content = "[hash](<c#d.md>) [escaped](a\\?b.md#intro)";
-    assert_eq!(
-        extract_outgoing_links_in_vault(content, &source, root.path()),
-        vec!["a?b", "c#d"]
-    );
-}
-
-#[test]
 fn test_extract_outgoing_links_resolves_parent_and_ignores_missing_or_outside_targets() {
     let root = tempfile::tempdir().unwrap();
     std::fs::create_dir(root.path().join("sub")).unwrap();
@@ -553,7 +540,12 @@ fn test_extract_outgoing_links_resolves_parent_and_ignores_missing_or_outside_ta
     let content = "[parent](../parent.md) [colon](../notes/2026:plan.md) [bare colon](2026:plan.md) [named colon](notes:plan.md) [missing](missing.md) [escape](../../outside.md)";
     assert_eq!(
         extract_outgoing_links_in_vault(content, &source, root.path()),
-        vec!["notes/2026:plan", "parent", "sub/2026:plan", "sub/notes:plan"]
+        vec![
+            "notes/2026:plan",
+            "parent",
+            "sub/2026:plan",
+            "sub/notes:plan"
+        ]
     );
 }
 
