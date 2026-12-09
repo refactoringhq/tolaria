@@ -115,6 +115,15 @@ describe('localVaultMarkdown', () => {
     expect(localVaultEditorBlocks(body, Number.POSITIVE_INFINITY)).toHaveLength(12)
   })
 
+  it('keeps numbers and dashes that start heading or inline text', () => {
+    expect(localVaultEditorBlocks('## 2. Induction hypnotique')).toEqual([
+      { kind: 'heading', level: 2, text: '2. Induction hypnotique' },
+    ])
+    expect(localVaultEditorBlocks('**Paris** - Lyon')[0]).toMatchObject({
+      content: [{ bold: true, text: 'Paris' }, { text: ' - Lyon' }],
+    })
+  })
+
   it('extracts desktop body wikilink targets while ignoring fenced code', () => {
     const body = [
       'Body with [[Target Note|display]] and [[Folder/Other Note]].',
