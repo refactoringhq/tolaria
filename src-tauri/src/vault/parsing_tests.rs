@@ -484,6 +484,20 @@ fn test_extract_outgoing_links_includes_standard_markdown_destinations() {
 }
 
 #[test]
+fn test_extract_outgoing_links_ignores_unclosed_fenced_code_to_eof() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("real.md"), "").unwrap();
+    std::fs::write(root.path().join("fake.md"), "").unwrap();
+    let source = root.path().join("a.md");
+    let content = "[real](real.md)\n\n~~~md\n[fake](fake.md)";
+
+    assert_eq!(
+        extract_outgoing_links_in_vault(content, &source, root.path()),
+        vec!["real"]
+    );
+}
+
+#[test]
 fn test_extract_outgoing_links_normalizes_root_and_encoded_markdown_paths() {
     let root = tempfile::tempdir().unwrap();
     std::fs::create_dir(root.path().join("sub")).unwrap();

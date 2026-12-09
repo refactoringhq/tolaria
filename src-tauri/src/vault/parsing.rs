@@ -362,12 +362,9 @@ pub(super) fn extract_outgoing_links_in_vault(
 }
 
 fn extract_markdown_link_targets(content: &str, source: &Path, vault_root: &Path) -> Vec<String> {
-    static CODE_BLOCKS: OnceLock<Regex> = OnceLock::new();
     static INDENTED_CODE: OnceLock<Regex> = OnceLock::new();
     static INLINE_CODE: OnceLock<Regex> = OnceLock::new();
-    let without_blocks = CODE_BLOCKS
-        .get_or_init(|| Regex::new(r"(?ms)^\s*(```+|~~~+).*?^\s*(```+|~~~+)\s*$").unwrap())
-        .replace_all(content, "");
+    let without_blocks = super::markdown_code::strip_fenced_code(content);
     let without_indented_code = INDENTED_CODE
         .get_or_init(|| Regex::new(r"(?m)^(?: {4}|\t)[^\n]*(?:\n|$)").unwrap())
         .replace_all(&without_blocks, "");

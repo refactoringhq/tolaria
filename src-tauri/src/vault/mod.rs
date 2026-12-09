@@ -19,6 +19,7 @@ mod frontmatter;
 mod getting_started;
 mod ignored;
 mod image;
+mod markdown_code;
 mod markdown_entry;
 mod migration;
 mod parsing;
