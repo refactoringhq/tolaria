@@ -6,7 +6,7 @@ import {
 	useEffect,
 	useRef,
 } from "react";
-import { View } from "react-native";
+import { BackHandler, View } from "react-native";
 import { MobileNoteListPanel } from "../components/workspace/MobileNoteListPanel";
 import { MobilePropertiesPanel } from "../components/workspace/MobilePropertiesPanel";
 import { MobileWorkspaceSidebar } from "../components/workspace/MobileWorkspaceSidebar";
@@ -345,8 +345,37 @@ function useSelectAndOpenList<Selection>(
 	);
 }
 
+// Android back gesture/button: step one panel left instead of leaving the app; exit only from the sidebar.
+function usePhoneAndroidBack({
+	openEditor,
+	openList,
+	openSidebar,
+	phoneState,
+}: Pick<
+	PhoneWorkspaceStateViewProps,
+	"openEditor" | "openList" | "openSidebar" | "phoneState"
+>) {
+	useEffect(() => {
+		const back = {
+			editor: openList,
+			list: openSidebar,
+			properties: () => openEditor(),
+		}[phoneState as string];
+		if (!back) return;
+		const subscription = BackHandler.addEventListener(
+			"hardwareBackPress",
+			() => {
+				back();
+				return true;
+			},
+		);
+		return () => subscription.remove();
+	}, [openEditor, openList, openSidebar, phoneState]);
+}
+
 export function PhoneWorkspaceScreens(props: PhoneWorkspaceStateViewProps) {
 	const width = usePhoneViewportWidth();
+	usePhoneAndroidBack(props);
 	return (
 		<Fragment>
 			<PhoneScreenLayer
