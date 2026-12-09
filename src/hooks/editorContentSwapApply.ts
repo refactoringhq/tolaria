@@ -8,6 +8,7 @@ import { EDITOR_CONTAINER_SELECTOR } from './editorDomSelection'
 import { resetTextSelectionBeforeContentSwap } from './editorTiptapSelection'
 import { repairMalformedEditorBlocks } from './editorBlockRepair'
 import { logEditorBlockApplyTrace } from '../utils/editorPerformanceTrace'
+import { markEditorContentApplied } from '../utils/wikilinkHeadingNavigation'
 
 type EditorBlocks = unknown[]
 
@@ -359,6 +360,7 @@ function commitAppliedEditorContent(
     if (scrollEl) scrollEl.scrollTop = scrollTop
     onCommitted?.()
     suppressChangeRef.current = false
+    markEditorContentApplied(targetPath)
   })
 }
 
