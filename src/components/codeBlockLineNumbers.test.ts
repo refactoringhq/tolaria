@@ -89,9 +89,8 @@ describe("code block line numbers", () => {
 
 		const after = Array.from(host.querySelectorAll("[data-code-line-number]"));
 		expect(after).toHaveLength(before.length);
-		const previousMarkers = [...before];
-		after.forEach((marker) => {
-			expect(marker).toBe(previousMarkers.shift());
+		after.forEach((marker, index) => {
+			expect(marker).toBe(before[index]);
 		});
 		view.destroy();
 	});
