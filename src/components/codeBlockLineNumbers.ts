@@ -1,35 +1,40 @@
 import type { Node as ProsemirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 const CODE_BLOCK_TYPE = "codeBlock";
-const LINE_NUMBER_CLASS = "editor__code-line-numbers";
+const LINE_NUMBER_CLASS = "editor__code-line-number";
 const lineNumberPluginKey = new PluginKey<DecorationSet>(
 	"tolariaCodeBlockLineNumbers",
 );
 
-function lineNumberText(source: string): string {
-	return source
-		.split("\n")
-		.map((_, index) => String(index + 1))
-		.join("\n");
+function lineStartOffsets(source: string): number[] {
+	const offsets = [0];
+	for (let offset = 0; offset < source.length; offset += 1) {
+		if (source.charCodeAt(offset) === 10) offsets.push(offset + 1);
+	}
+	return offsets;
 }
 
-function lineNumberGutter(position: number, node: ProsemirrorNode): Decoration {
-	const numbers = lineNumberText(node.textContent);
+function createLineNumberMarker(
+	view: EditorView,
+	lineNumber: number,
+): HTMLElement {
+	const marker = view.dom.ownerDocument.createElement("span");
+	marker.className = LINE_NUMBER_CLASS;
+	marker.dataset.codeLineNumber = String(lineNumber);
+	marker.setAttribute("aria-hidden", "true");
+	marker.setAttribute("contenteditable", "false");
+	return marker;
+}
+
+function lineNumberWidget(position: number, lineNumber: number): Decoration {
 	return Decoration.widget(
-		position + 1,
-		(view) => {
-			const gutter = view.dom.ownerDocument.createElement("span");
-			gutter.className = LINE_NUMBER_CLASS;
-			gutter.dataset.codeLineNumbers = numbers;
-			gutter.setAttribute("aria-hidden", "true");
-			gutter.setAttribute("contenteditable", "false");
-			return gutter;
-		},
+		position,
+		(view) => createLineNumberMarker(view, lineNumber),
 		{
 			ignoreSelection: true,
-			key: `code-line-gutter-${position}-${numbers}`,
+			key: `code-line-${position}-${lineNumber}`,
 			side: -1,
 		},
 	);
@@ -40,7 +45,9 @@ function buildLineNumberDecorations(doc: ProsemirrorNode): DecorationSet {
 	doc.descendants((node, position) => {
 		if (node.type.name !== CODE_BLOCK_TYPE) return true;
 
-		decorations.push(lineNumberGutter(position, node));
+		lineStartOffsets(node.textContent).forEach((offset, index) => {
+			decorations.push(lineNumberWidget(position + 1 + offset, index + 1));
+		});
 		return false;
 	});
 	return DecorationSet.create(doc, decorations);
