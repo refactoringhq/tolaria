@@ -521,12 +521,10 @@ fn markdown_note_stem(target: &Path, root: &Path) -> Option<String> {
         .ok()?
         .to_string_lossy()
         .replace('\\', "/");
-    Some(
-        relative
-            .strip_suffix(".md")
-            .or_else(|| relative.strip_suffix(".MD"))?
-            .to_string(),
-    )
+    let extension_start = relative.rfind('.')?;
+    relative[extension_start..]
+        .eq_ignore_ascii_case(".md")
+        .then(|| relative[..extension_start].to_string())
 }
 
 fn is_external_markdown_target(path: &str) -> bool {

@@ -491,16 +491,23 @@ fn test_extract_outgoing_links_normalizes_root_and_encoded_markdown_paths() {
     std::fs::write(root.path().join("My Note.md"), "").unwrap();
     std::fs::write(root.path().join("sub/part(2).md"), "").unwrap();
     std::fs::write(root.path().join("sub/escaped(3).md"), "").unwrap();
+    std::fs::write(root.path().join("sub/mixed.Md"), "").unwrap();
     let source = root.path().join("folder/a.md");
     std::fs::create_dir(root.path().join("folder")).unwrap();
     let links = extract_outgoing_links_in_vault(
-        r"[root](/sub/c.md) [space](<../My%20Note.md>) [paren](../sub/part(2).md) [escaped](../sub/escaped\(3\).md)",
+        r"[root](/sub/c.md) [space](<../My%20Note.md>) [paren](../sub/part(2).md) [escaped](../sub/escaped\(3\).md) [mixed](../sub/mixed.Md)",
         &source,
         root.path(),
     );
     assert_eq!(
         links,
-        vec!["My Note", "sub/c", "sub/escaped(3)", "sub/part(2)"]
+        vec![
+            "My Note",
+            "sub/c",
+            "sub/escaped(3)",
+            "sub/mixed",
+            "sub/part(2)"
+        ]
     );
 }
 
