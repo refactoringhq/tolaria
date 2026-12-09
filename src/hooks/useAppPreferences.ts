@@ -20,6 +20,7 @@ import { useThemeMode } from './useThemeMode'
 import { useLoadedLocale } from './useLoadedLocale'
 import { useScrollbarVisibility } from './useScrollbarVisibility'
 import { useEditorTypography } from './useEditorTypography'
+import { useExternalOpenFailureToast } from './useExternalOpenFailureToast'
 
 interface AppPreferencesConfig {
   aiAgentsStatus: AiAgentsStatus
@@ -123,6 +124,7 @@ export function useAppPreferences({
   })
 
   useTelemetry(settings, settingsLoaded)
+  useExternalOpenFailureToast(appLocale, onToast)
 
   return {
     aiAgentPreferences,
