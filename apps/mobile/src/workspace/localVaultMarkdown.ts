@@ -57,7 +57,7 @@ export function localVaultSnippet(body: MarkdownBody): SnippetText {
     return undefined
   })
 
-  return truncateSnippet(stripMarkdown(primary ?? fallback))
+  return truncateSnippet(stripMarkdown(stripLineMarkers(primary ?? fallback)))
 }
 
 export function localVaultOutgoingLinks(body: MarkdownBody): WikilinkTarget[] {
@@ -209,14 +209,20 @@ function stripMarkdown(text: MarkdownText): MarkdownText {
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/\*\*\*([^*]+)\*\*\*/g, '$1')
     .replace(/~~([^~]+)~~/g, '$1')
-    .replace(/^[\s>*-]+/g, '')
-    .replace(/^\[[ xX]\]\s+/g, '')
-    .replace(/^\d+[.)]\s+/g, '')
     .replace(/[*_`>#~]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
 
   return addSoftBreaks(stripped)
+}
+
+// Quote, bullet, task and numbered-list markers only mean something at the start of a raw line:
+// stripping them from heading or inline text turned "## 2. Induction" into "Induction".
+function stripLineMarkers(line: MarkdownLine): MarkdownLine {
+  return line
+    .replace(/^[\s>*-]+/g, '')
+    .replace(/^\[[ xX]\]\s+/g, '')
+    .replace(/^\d+[.)]\s+/g, '')
 }
 
 function stripInlineMarkdown(text: MarkdownText): MarkdownText {
