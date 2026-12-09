@@ -282,20 +282,28 @@ fn strip_markdown_chars(s: TextSlice<'_>) -> String {
     let mut result = String::with_capacity(value.len());
     let mut chars = value.chars().peekable();
     while let Some(ch) = chars.next() {
-        match ch {
-            '\\' if chars
-                .peek()
-                .is_some_and(|character| is_escaped_markdown_formatting(*character)) =>
-            {
-                result.push(chars.next().expect("peeked escaped character must exist"));
-            }
-            '_' if is_identifier_underscore(&result, chars.peek()) => result.push(ch),
-            '_' => {}
-            c if is_markdown_formatting(c) => {}
-            _ => result.push(ch),
-        }
+        append_stripped_markdown_char(ch, &mut chars, &mut result);
     }
     result
+}
+
+fn append_stripped_markdown_char(
+    ch: char,
+    chars: &mut std::iter::Peekable<std::str::Chars<'_>>,
+    result: &mut String,
+) {
+    match ch {
+        '\\' if chars
+            .peek()
+            .is_some_and(|character| is_escaped_markdown_formatting(*character)) =>
+        {
+            result.push(chars.next().expect("peeked escaped character must exist"));
+        }
+        '_' if is_identifier_underscore(result, chars.peek()) => result.push(ch),
+        '_' => {}
+        c if is_markdown_formatting(c) => {}
+        _ => result.push(ch),
+    }
 }
 
 fn strip_shared_inline_patterns(s: TextSlice<'_>) -> String {
