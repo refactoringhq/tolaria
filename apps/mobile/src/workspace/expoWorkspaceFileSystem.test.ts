@@ -46,15 +46,42 @@ it("treats text files with invalid UTF-8 as binary instead of failing the vault 
 	});
 });
 
+it("treats invalid UTF-8 that Android decoded to U+FFFD as binary", () => {
+	const bytes = new Uint8Array([0x50, 0x72, 0x61, 0x67, 0x75, 0x65, 0xe1]);
+	const file = {
+		bytesSync: () => bytes,
+		info: () => ({ creationTime: 1, modificationTime: 2, size: bytes.length }),
+		textSync: () => "Prague\uFFFD",
+		uri: "file:///vault/legacy.txt",
+	} as never;
+
+	expect(localVaultFile(file, "legacy.txt")).toMatchObject({ content: "", fileKind: "binary" });
+});
+
+it("keeps a real U+FFFD in valid UTF-8 text", () => {
+	const file = {
+		bytesSync: () => new TextEncoder().encode("a\uFFFDb"),
+		info: () => ({ creationTime: 1, modificationTime: 2, size: 5 }),
+		textSync: () => "a\uFFFDb",
+		uri: "file:///vault/replacement.md",
+	} as never;
+
+	expect(localVaultFile(file, "replacement.md")).toMatchObject({ content: "a\uFFFDb", fileKind: "text" });
+});
+
 it("preserves valid UTF-8 text and still propagates filesystem read failures", () => {
 	const file = {
-		bytesSync: () => new TextEncoder().encode("Praha áéí"),
+		bytesSync: vi.fn(() => new TextEncoder().encode("Praha áéí")),
 		info: () => ({ creationTime: 1, modificationTime: 2, size: 12 }),
+		textSync: () => "Praha áéí",
 		uri: "file:///vault/valid.txt",
 	};
 	const unreadable = {
 		...file,
 		bytesSync: () => {
+			throw new Error("provider download unavailable");
+		},
+		textSync: () => {
 			throw new Error("provider download unavailable");
 		},
 	};
@@ -63,6 +90,7 @@ it("preserves valid UTF-8 text and still propagates filesystem read failures", (
 		content: "Praha áéí",
 		fileKind: "text",
 	});
+	expect(file.bytesSync).not.toHaveBeenCalled();
 	expect(() => localVaultFile(unreadable as never, "valid.txt")).toThrow(
 		"provider download unavailable",
 	);
@@ -127,6 +155,10 @@ function createFakeVaultFileSystem(
 
 		bytesSync() {
 			return new TextEncoder().encode(files.get(this.uri) ?? "");
+		}
+
+		textSync() {
+			return files.get(this.uri) ?? "";
 		}
 	}
 	return {
