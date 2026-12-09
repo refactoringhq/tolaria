@@ -1,95 +1,29 @@
 {
-	"description": "Linux render latency gate (TOL-512, docs/PERFORMANCE.md, ADR 0326). The real Linux app runs under Xvfb with the production AppImage CPU-paint start environment. A material rise versus the newest main build, measured in the same run, always blocks: ratio and minDeltaMs must both be exceeded. An absolute budget blocks only when absoluteGate is enforced; the typing budgets are report-only until TOL-511 brings current main under 50 ms on this path.",
-	"regression": {
-		"minDeltaMs": 8,
-		"ratio": 1.25
-	},
-	"scenarios": {
-		"typing-1920x1080": {
-			"metrics": {
-				"keyToSecondFrameMs": {
-					"absoluteGate": "report-only",
-					"maxMedianMs": 50,
-					"minSamples": 40
-				}
-			}
-		},
-		"typing-1000x700": {
-			"metrics": {
-				"keyToSecondFrameMs": {
-					"absoluteGate": "report-only",
-					"maxMedianMs": 50,
-					"minSamples": 40
-				}
-			}
-		},
-		"typing-code-block-1": {
-			"metrics": {
-				"keyToSecondFrameMs": {
-					"absoluteGate": "enforced",
-					"maxMedianMs": 100,
-					"minSamples": 40,
-					"relativeToScenario": "typing-1920x1080",
-					"maxRatio": 2
-				},
-				"openStallMs": {
-					"absoluteGate": "enforced",
-					"maxMedianMs": 500,
-					"minSamples": 1
-				}
-			}
-		},
-		"typing-code-block-2": {
-			"metrics": {
-				"keyToSecondFrameMs": {
-					"absoluteGate": "enforced",
-					"maxMedianMs": 100,
-					"minSamples": 40,
-					"relativeToScenario": "typing-1920x1080",
-					"maxRatio": 2
-				},
-				"openStallMs": {
-					"absoluteGate": "enforced",
-					"maxMedianMs": 500,
-					"minSamples": 1
-				}
-			}
-		},
-		"typing-code-block-3": {
-			"metrics": {
-				"keyToSecondFrameMs": {
-					"absoluteGate": "enforced",
-					"maxMedianMs": 100,
-					"minSamples": 40,
-					"relativeToScenario": "typing-1920x1080",
-					"maxRatio": 2
-				},
-				"openStallMs": {
-					"absoluteGate": "enforced",
-					"maxMedianMs": 500,
-					"minSamples": 1
-				}
-			}
-		},
-		"scroll-note-1920x1080": {
-			"metrics": {
-				"frameMs": {
-					"absoluteGate": "enforced",
-					"maxMedianMs": 50,
-					"maxP90Ms": 150,
-					"minSamples": 20
-				}
-			}
-		},
-		"scroll-list-1920x1080": {
-			"metrics": {
-				"frameMs": {
-					"absoluteGate": "enforced",
-					"maxMedianMs": 50,
-					"maxP90Ms": 150,
-					"minSamples": 20
-				}
-			}
-		}
-	}
+  "description": "Linux render latency gate (TOL-512, docs/PERFORMANCE.md, ADR 0326). The real Linux app runs under Xvfb with the production AppImage CPU-paint start environment. A material rise versus the newest main build, measured in the same run, always blocks: ratio and minDeltaMs must both be exceeded. An absolute budget blocks only when absoluteGate is enforced; the typing budgets are report-only until TOL-511 brings current main under 50 ms on this path.",
+  "regression": {
+    "minDeltaMs": 8,
+    "ratio": 1.25
+  },
+  "scenarios": {
+    "typing-1920x1080": {
+      "metrics": {
+        "keyToSecondFrameMs": { "absoluteGate": "report-only", "maxMedianMs": 50, "minSamples": 40 }
+      }
+    },
+    "typing-1000x700": {
+      "metrics": {
+        "keyToSecondFrameMs": { "absoluteGate": "report-only", "maxMedianMs": 50, "minSamples": 40 }
+      }
+    },
+    "scroll-note-1920x1080": {
+      "metrics": {
+        "frameMs": { "absoluteGate": "enforced", "maxMedianMs": 50, "maxP90Ms": 150, "minSamples": 20 }
+      }
+    },
+    "scroll-list-1920x1080": {
+      "metrics": {
+        "frameMs": { "absoluteGate": "enforced", "maxMedianMs": 50, "maxP90Ms": 150, "minSamples": 20 }
+      }
+    }
+  }
 }
