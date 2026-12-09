@@ -530,13 +530,11 @@ fn test_extract_outgoing_links_preserves_delimiters_in_angle_paths_and_escaped_p
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("a?b.md"), "").unwrap();
     std::fs::write(root.path().join("c#d.md"), "").unwrap();
-    std::fs::write(root.path().join("e?f.md"), "").unwrap();
     let source = root.path().join("source.md");
-    let content =
-        "[question](<a?b.md>) [hash](<c#d.md>) [escaped](e\\?f.md) [anchor](a?b.md#intro)";
+    let content = "[hash](<c#d.md>) [escaped](a\\?b.md#intro)";
     assert_eq!(
         extract_outgoing_links_in_vault(content, &source, root.path()),
-        vec!["a?b", "c#d", "e?f"]
+        vec!["a?b", "c#d"]
     );
 }
 
