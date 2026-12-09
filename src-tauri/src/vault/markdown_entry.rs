@@ -18,6 +18,24 @@ struct MarkdownEntryData {
     has_h1: bool,
 }
 
+struct MarkdownBody {
+    title: String,
+    has_h1: bool,
+    snippet: String,
+    word_count: u32,
+}
+
+impl MarkdownBody {
+    fn from_content(content: &str, filename: &str) -> Self {
+        Self {
+            title: derive_markdown_title_from_content(content, filename),
+            has_h1: parsing::extract_h1_title(content).is_some(),
+            snippet: extract_snippet(content),
+            word_count: count_body_words(content),
+        }
+    }
+}
+
 pub(crate) fn parse_md_file_in_vault(
     path: &Path,
     vault_root: &Path,
@@ -31,15 +49,12 @@ pub(crate) fn parse_md_file_in_vault(
     let parsed = matter.parse(&content);
     let (frontmatter, mut relationships, properties) = extract_fm_and_rels(parsed.data, &content);
 
-    let title = derive_markdown_title_from_content(&content, &filename);
-    let has_h1 = parsing::extract_h1_title(&content).is_some();
-    let snippet = extract_snippet(&content);
-    let word_count = count_body_words(&content);
+    let body = MarkdownBody::from_content(&content, &filename);
     let outgoing_links = extract_outgoing_links_in_vault(&parsed.content, path, vault_root);
     let (fs_modified, fs_created, file_size) = read_file_metadata(path)?;
     let (modified_at, created_at) = resolve_entry_dates(fs_modified, fs_created, git_dates);
     let is_a = resolve_is_a(frontmatter.is_a.clone());
-    let template = resolve_template(&frontmatter, is_a.as_deref(), &title, &parsed.content);
+    let template = resolve_template(&frontmatter, is_a.as_deref(), &body.title, &parsed.content);
 
     insert_type_relationship(&mut relationships, is_a.as_deref());
 
@@ -51,9 +66,9 @@ pub(crate) fn parse_md_file_in_vault(
         frontmatter,
         MarkdownEntryData {
             filename,
-            title,
+            title: body.title,
             is_a,
-            snippet,
+            snippet: body.snippet,
             relationships,
             belongs_to,
             related_to,
@@ -61,10 +76,10 @@ pub(crate) fn parse_md_file_in_vault(
             created_at,
             file_size,
             template,
-            word_count,
+            word_count: body.word_count,
             outgoing_links,
             properties,
-            has_h1,
+            has_h1: body.has_h1,
         },
     )
 }
