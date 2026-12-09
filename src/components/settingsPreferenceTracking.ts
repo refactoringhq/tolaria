@@ -98,7 +98,7 @@ export function trackTelemetryConsentChange(
 	if (previousAnalytics && !nextAnalytics) trackEvent("telemetry_opted_out");
 }
 
-export function trackSettingsPreferenceChanges(
+function trackFeaturePreferenceChanges(
 	settings: Settings,
 	draft: SettingsPreferenceDraft,
 ): void {
@@ -122,6 +122,18 @@ export function trackSettingsPreferenceChanges(
 		draft.automaticUpdateChecksEnabled,
 		"automatic_update_checks_changed",
 	);
+	trackEnabledPreferenceChange(
+		settings.multi_workspace_enabled === true,
+		draft.multiWorkspaceEnabled,
+		"multi_workspace_mode_changed",
+	);
+}
+
+export function trackSettingsPreferenceChanges(
+	settings: Settings,
+	draft: SettingsPreferenceDraft,
+): void {
+	trackFeaturePreferenceChanges(settings, draft);
 	trackPreferenceChange(
 		normalizeDateDisplayFormat(settings.date_display_format) ??
 			DEFAULT_DATE_DISPLAY_FORMAT,
@@ -137,11 +149,6 @@ export function trackSettingsPreferenceChanges(
 		settings.sidebar_type_pluralization_enabled ?? true,
 		draft.sidebarTypePluralizationEnabled,
 		trackSidebarTypePluralizationChanged,
-	);
-	trackEnabledPreferenceChange(
-		settings.multi_workspace_enabled === true,
-		draft.multiWorkspaceEnabled,
-		"multi_workspace_mode_changed",
 	);
 	trackEnabledPreferenceChange(
 		isAlwaysShowScrollbarsEnabled(settings.always_show_scrollbars),
