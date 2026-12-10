@@ -148,6 +148,30 @@ fn test_extract_outgoing_links_ignores_malformed_multiline_label() {
 }
 
 #[test]
+fn test_extract_outgoing_links_resolves_labels_with_nested_brackets() {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("a.md");
+    std::fs::write(root.path().join("c.md"), "").unwrap();
+
+    assert_eq!(
+        extract_outgoing_links_in_vault("[outer [text]](c.md)", &source, root.path()),
+        vec!["c"]
+    );
+}
+
+#[test]
+fn test_extract_outgoing_links_malformed_destination_does_not_hide_later_link() {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("a.md");
+    std::fs::write(root.path().join("c.md"), "").unwrap();
+
+    assert_eq!(
+        extract_outgoing_links_in_vault("[broken](prefix [valid](c.md)", &source, root.path()),
+        vec!["c"]
+    );
+}
+
+#[test]
 fn test_extract_outgoing_links_accepts_link_followed_by_prose() {
     let root = tempfile::tempdir().unwrap();
     let source = root.path().join("a.md");

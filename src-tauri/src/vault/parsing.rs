@@ -379,24 +379,30 @@ fn extract_markdown_link_targets(content: &str, source: &Path, vault_root: &Path
     let mut cursor = 0;
     while let Some(open) = text[cursor..].find("](") {
         let label_start = cursor + open;
-        cursor = label_start + 2;
+        let next_candidate = label_start + 2;
         let Some(label_open) = matching_markdown_label_open(TextSlice(&text), label_start) else {
+            cursor = next_candidate;
             continue;
         };
         if is_markdown_image(TextSlice(&text), label_open) {
+            cursor = markdown_destination(TextSlice(&text), next_candidate)
+                .map_or(next_candidate, |(_, end, _)| end + 1);
             continue;
         }
         let Some((destination, end, angle_bracketed)) =
-            markdown_destination(TextSlice(&text), label_start + 2)
+            markdown_destination(TextSlice(&text), next_candidate)
         else {
-            break;
+            cursor = next_candidate;
+            continue;
         };
         if let Some(target) =
             resolve_markdown_target(TextSlice(destination), angle_bracketed, source, vault_root)
         {
             targets.push(target);
+            cursor = end + 1;
+        } else {
+            cursor = next_candidate;
         }
-        cursor = end + 1;
     }
     targets
 }
