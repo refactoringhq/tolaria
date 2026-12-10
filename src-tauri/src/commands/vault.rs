@@ -1,5 +1,6 @@
 mod attachment_cmds;
 mod boundary;
+mod byte_requests;
 mod file_cmds;
 mod frontmatter_cmds;
 mod layout_cmds;
