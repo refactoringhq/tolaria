@@ -1,7 +1,7 @@
 // User flows measured by the Linux render latency gate (TOL-512). Each launch starts the app
 // once with one window size and start environment, then runs its measurements in order.
 import { setTimeout as delay } from 'node:timers/promises'
-import { LONG_NOTE_TITLE, TYPING_NOTE_TITLE } from './linux-render-perf-fixture.mjs'
+import { CODE_BLOCK_CASES, LONG_NOTE_TITLE, TYPING_NOTE_TITLE } from './linux-render-perf-fixture.mjs'
 import { ACCELERATED_ENV, CPU_PAINT_ENV, scrollFrameIntervals, summarizeSamples } from './linux-render-perf-gate.mjs'
 
 export const TYPED_TEXT = 'the quick brown fox jumps over the lazy dog while we type'
@@ -13,9 +13,10 @@ const MIN_SCROLLED_PX = 300
 
 const LARGE = { height: 1080, width: 1920 }
 const SMALL = { height: 700, width: 1000 }
+const CODE_BLOCK_STEPS = CODE_BLOCK_CASES.map((_, index) => ['codeBlockTyping', `typing-code-block-${index + 1}`, index])
 
 export const LAUNCHES = [
-  { env: CPU_PAINT_ENV, name: 'large', scale: 1, steps: [['typing', 'typing-1920x1080'], ['scrollNote', 'scroll-note-1920x1080'], ['scrollList', 'scroll-list-1920x1080']], windowSize: LARGE },
+  { env: CPU_PAINT_ENV, name: 'large', scale: 1, steps: [['typing', 'typing-1920x1080'], ...CODE_BLOCK_STEPS, ['scrollNote', 'scroll-note-1920x1080'], ['scrollList', 'scroll-list-1920x1080']], windowSize: LARGE },
   { env: CPU_PAINT_ENV, name: 'small', scale: 1, steps: [['typing', 'typing-1000x700']], windowSize: SMALL },
   { diagnostic: true, env: CPU_PAINT_ENV, name: 'large-hidpi', scale: 2, steps: [['typing', 'typing-1920x1080-hidpi2']], windowSize: LARGE },
   { diagnostic: true, env: ACCELERATED_ENV, name: 'large-accelerated', scale: 1, steps: [['typing', 'typing-1920x1080-accelerated-env']], windowSize: LARGE },
@@ -147,7 +148,19 @@ async function quickOpenTitle(app, title) {
   })
 }
 
-async function openNote(app, { title, lastLine }) {
+// Records the longest gap between animation frames while a note opens: how long the UI froze.
+const OPEN_STALL_PROBE = `
+const state = { lastFrame: null, maxGapMs: 0, running: true };
+window.__tolariaOpenStall = state;
+const frame = (time) => {
+  if (state.lastFrame !== null) state.maxGapMs = Math.max(state.maxGapMs, time - state.lastFrame);
+  state.lastFrame = time;
+  if (state.running) requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
+return true;`
+
+async function openNote(app, { title, lastLine, measureUiStall = false }) {
   for (let attempt = 1; ; attempt += 1) {
     try {
       await quickOpenTitle(app, title)
@@ -156,9 +169,12 @@ async function openNote(app, { title, lastLine }) {
       if (attempt >= QUICK_OPEN_ATTEMPTS) throw error
     }
   }
+  if (measureUiStall) await app.js(OPEN_STALL_PROBE)
   app.key('Return')
   await waitForText({ app, selector: '.bn-editor', text: lastLine })
   await delay(1000)
+  if (!measureUiStall) return null
+  return app.js('window.__tolariaOpenStall.running = false; return window.__tolariaOpenStall.maxGapMs')
 }
 
 async function clickElementStartingWith(app, { selector, text, atEnd = false }) {
@@ -169,10 +185,23 @@ async function clickElementStartingWith(app, { selector, text, atEnd = false }) 
   await delay(400)
 }
 
-async function measureTyping(app) {
+async function prepareTypingNote(app) {
   await openNote(app, { lastLine: 'typing latency check', title: TYPING_NOTE_TITLE })
   await clickElementStartingWith(app, { atEnd: true, selector: '.bn-editor .bn-inline-content', text: 'A short note' })
   app.key('ctrl+End')
+}
+
+// Types into the heading above the long code block, outside the block (TOL-537).
+async function prepareCodeBlockNote(app, codeBlockCase) {
+  const note = CODE_BLOCK_CASES.at(codeBlockCase)
+  if (!note) throw new Error(`unknown code block performance case ${codeBlockCase + 1}`)
+  const heading = 'Long code block typing check'
+  const openStallMs = await openNote(app, { lastLine: heading, measureUiStall: true, title: note.title })
+  await clickElementStartingWith(app, { atEnd: true, selector: '.bn-editor .bn-inline-content', text: heading })
+  return openStallMs
+}
+
+async function measureTypingSamples(app) {
   await app.js(TYPING_PROBE)
   // One key at a time, each painted before the next, so every sample is independent
   // instead of measuring a growing input queue.
@@ -184,7 +213,17 @@ async function measureTyping(app) {
   const state = await app.js('return window.__tolariaRenderPerf')
   if (state.inputs < TYPED_TEXT.length) throw new Error(`only ${state.inputs} of ${TYPED_TEXT.length} keystrokes reached the editor`)
   await waitForText({ app, selector: '.bn-editor', text: TYPED_TEXT })
-  return { keyToSecondFrameMs: summarizeSamples(state.samples.slice(TYPING_WARMUPS)) }
+  return summarizeSamples(state.samples.slice(TYPING_WARMUPS))
+}
+
+async function measureTyping(app) {
+  await prepareTypingNote(app)
+  return { keyToSecondFrameMs: await measureTypingSamples(app) }
+}
+
+async function measureCodeBlockTyping(app, codeBlockCase) {
+  const openStallMs = await prepareCodeBlockNote(app, codeBlockCase)
+  return { keyToSecondFrameMs: await measureTypingSamples(app), openStallMs: summarizeSamples([openStallMs]) }
 }
 
 // Under load X wheel events arrive in bursts; scrolling back before the queue drains would
@@ -222,12 +261,17 @@ async function measureListScroll(app) {
   return measureScroll(app, selector)
 }
 
-const MEASUREMENTS = { scrollList: measureListScroll, scrollNote: measureNoteScroll, typing: measureTyping }
+const MEASUREMENTS = {
+  codeBlockTyping: measureCodeBlockTyping,
+  scrollList: measureListScroll,
+  scrollNote: measureNoteScroll,
+  typing: measureTyping,
+}
 
 export async function runLaunchSteps(app, launch) {
   const results = {}
-  for (const [step, scenarioName] of launch.steps) {
-    const metrics = await Reflect.get(MEASUREMENTS, step)(app)
+  for (const [step, scenarioName, ...args] of launch.steps) {
+    const metrics = await Reflect.get(MEASUREMENTS, step)(app, ...args)
     Reflect.set(results, scenarioName, {
       env: launch.env,
       metrics,
