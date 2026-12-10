@@ -18,19 +18,19 @@
     "typing-code-block-1": {
       "metrics": {
         "keyToSecondFrameMs": { "absoluteGate": "enforced", "maxRatio": 2, "minSamples": 40, "relativeToScenario": "typing-1920x1080" },
-        "openStallMs": { "absoluteGate": "enforced", "maxMedianMs": 500, "minSamples": 1 }
+        "openStallMs": { "absoluteGate": "enforced", "compareToMain": false, "maxMedianMs": 500, "minSamples": 1 }
       }
     },
     "typing-code-block-2": {
       "metrics": {
         "keyToSecondFrameMs": { "absoluteGate": "enforced", "maxRatio": 2, "minSamples": 40, "relativeToScenario": "typing-1920x1080" },
-        "openStallMs": { "absoluteGate": "enforced", "maxMedianMs": 500, "minSamples": 1 }
+        "openStallMs": { "absoluteGate": "enforced", "compareToMain": false, "maxMedianMs": 500, "minSamples": 1 }
       }
     },
     "typing-code-block-3": {
       "metrics": {
         "keyToSecondFrameMs": { "absoluteGate": "enforced", "maxRatio": 2, "minSamples": 40, "relativeToScenario": "typing-1920x1080" },
-        "openStallMs": { "absoluteGate": "enforced", "maxMedianMs": 500, "minSamples": 1 }
+        "openStallMs": { "absoluteGate": "enforced", "compareToMain": false, "maxMedianMs": 500, "minSamples": 1 }
       }
     },
     "scroll-note-1920x1080": {

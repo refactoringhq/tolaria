@@ -171,6 +171,28 @@ test('a re-measured scenario keeps its fastest attempt and counts attempts', () 
   assert.equal(kept['typing-1920x1080'].attempts, 3)
 })
 
+test('a re-measured scenario keeps the fastest attempt of each metric on its own', () => {
+  const first = { 'typing-code-block-1': scenario({ keyToSecondFrameMs: { count: 49, median: 40, p90: 50 }, openStallMs: { count: 1, median: 600, p90: 600 } }) }
+  const second = { 'typing-code-block-1': scenario({ keyToSecondFrameMs: { count: 49, median: 45, p90: 55 }, openStallMs: { count: 1, median: 200, p90: 200 } }) }
+  const merged = fastestAttempt(first, second)['typing-code-block-1']
+  assert.equal(merged.metrics.keyToSecondFrameMs.median, 40)
+  assert.equal(merged.metrics.openStallMs.median, 200)
+  assert.equal(merged.attempts, 2)
+})
+
+test('a metric with compareToMain false is held to its budget only, never to the main build', () => {
+  const stallBudgets = {
+    regression: budgets.regression,
+    scenarios: { 'typing-code-block-1': { metrics: { openStallMs: { absoluteGate: 'enforced', compareToMain: false, maxMedianMs: 500, minSamples: 1 } } } },
+  }
+  const measured = (median) => ({ ...report(), requestedScenarios: ['typing-code-block-1'], scenarios: { 'typing-code-block-1': scenario({ openStallMs: { count: 1, median, p90: median } }) } })
+  const baseline = measured(100)
+
+  assert.equal(blockingFindings(evaluateReport({ baseline, budgets: stallBudgets, report: measured(300) })).length, 0)
+  const overBudget = blockingFindings(evaluateReport({ baseline, budgets: stallBudgets, report: measured(501) }))
+  assert.deepEqual(overBudget.map(finding => finding.reason), ['median-over-budget'])
+})
+
 test('only scenarios with blocking findings are re-measured', () => {
   const findings = evaluateReport({ baseline: report({ sha: 'main', typing: 40 }), budgets, report: report({ typing: 80 }) })
   assert.deepEqual(scenariosToRemeasure(findings), ['typing-1920x1080'])

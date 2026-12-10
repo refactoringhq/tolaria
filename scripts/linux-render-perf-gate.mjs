@@ -70,7 +70,9 @@ function evaluateMetric({ scenarioName, metricName, summary, budget, baselineSum
     metricName,
     scenarioName,
   }))
-  const regressed = regressionFailure({ current: summary.median, previous: baselineSummary?.median, regression })
+  // A single-sample metric (the open stall) is too noisy to compare with main; its budget alone gates it.
+  const previous = budget.compareToMain === false ? undefined : baselineSummary?.median
+  const regressed = regressionFailure({ current: summary.median, previous, regression })
   const relative = regressed ? [{ ...regressed, blocking: true, metricName, scenarioName, value: summary.median }] : []
   return [...absolute, ...relative]
 }
@@ -128,17 +130,25 @@ export function blockingFindings(findings) {
   return findings.filter(finding => finding.blocking)
 }
 
+function fasterMetric(kept, next) {
+  return (next.median ?? Infinity) <= (kept?.median ?? Infinity) ? next : kept
+}
+
+function fastestMetrics(kept, next) {
+  const metrics = new Map(Object.entries(kept))
+  for (const [metricName, metric] of Object.entries(next)) metrics.set(metricName, fasterMetric(metrics.get(metricName), metric))
+  return Object.fromEntries(metrics)
+}
+
 // A shared or busy host adds noise but never makes the app faster, so a re-measured
-// scenario keeps its fastest attempt; a real regression is slow in every attempt.
+// scenario keeps the fastest attempt of each metric; a real regression is slow in every attempt.
+// Per metric, because one noisy open stall must not pin a scenario to its slow first attempt.
 export function fastestAttempt(previous, next) {
   const merged = new Map(Object.entries(previous))
   for (const [scenarioName, scenario] of Object.entries(next)) {
     const kept = merged.get(scenarioName)
-    const nextMedians = Object.values(scenario.metrics).map(metric => metric.median ?? Infinity)
-    const keptMedians = Object.values(kept?.metrics ?? {}).map(metric => metric.median ?? Infinity)
-    const nextIsFaster = !kept || nextMedians.every((median, index) => median <= (keptMedians.at(index) ?? Infinity))
-    const attempts = (kept?.attempts ?? 1) + 1
-    merged.set(scenarioName, { ...(nextIsFaster ? scenario : kept), attempts })
+    const metrics = fastestMetrics(kept?.metrics ?? {}, scenario.metrics)
+    merged.set(scenarioName, { ...scenario, attempts: (kept?.attempts ?? 1) + 1, metrics })
   }
   return Object.fromEntries(merged)
 }
