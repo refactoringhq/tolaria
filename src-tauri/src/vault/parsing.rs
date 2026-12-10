@@ -373,7 +373,7 @@ fn extract_markdown_link_targets(content: &str, source: &Path, vault_root: &Path
         .get_or_init(|| Regex::new(r"(?m)^(?: {4}|\t)[^\n]*(?:\n|$)").unwrap())
         .replace_all(&without_blocks, "");
     let text = INLINE_CODE
-        .get_or_init(|| Regex::new(r"`+[^`]*`+").unwrap())
+        .get_or_init(|| Regex::new(r"`+(?s:.*?)`+").unwrap())
         .replace_all(&without_indented_code, "");
     let mut targets = Vec::new();
     let mut cursor = 0;

@@ -19,12 +19,10 @@ fn test_extract_outgoing_links_ignores_nested_image_labels() {
     std::fs::write(root.path().join("note.md"), "").unwrap();
     let source = root.path().join("source.md");
 
-    assert!(extract_outgoing_links_in_vault(
-        "![alt [nested]](note.md)",
-        &source,
-        root.path()
-    )
-    .is_empty());
+    assert!(
+        extract_outgoing_links_in_vault("![alt [nested]](note.md)", &source, root.path())
+            .is_empty()
+    );
 }
 
 #[test]
@@ -32,8 +30,9 @@ fn test_extract_outgoing_links_ignores_unclosed_fenced_code_to_eof() {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("real.md"), "").unwrap();
     std::fs::write(root.path().join("fake.md"), "").unwrap();
+    std::fs::write(root.path().join("inline.md"), "").unwrap();
     let source = root.path().join("a.md");
-    let content = "[real](real.md)\n\n~~~md\n[fake](fake.md)";
+    let content = "[real](real.md)\n\n~~~md\n[fake](fake.md)\n~~~\n`code span starts\n[link](inline.md) and ends`";
 
     assert_eq!(
         extract_outgoing_links_in_vault(content, &source, root.path()),
