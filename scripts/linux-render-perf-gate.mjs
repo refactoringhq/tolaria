@@ -79,17 +79,49 @@ function scenarioMetrics(budgets, scenarioName) {
   return Object.entries(own(budgets.scenarios, scenarioName)?.metrics ?? {})
 }
 
+// A budget with relativeToScenario bounds the median by another scenario of the same run,
+// e.g. typing next to a long code block against typing in a short note (TOL-537).
+function relativeMetricFinding({ budget, metricName, report, scenarioName, summary }) {
+  if (!budget?.relativeToScenario || typeof summary?.median !== 'number') return null
+  const reference = metricOf({ metricName, scenarioName: budget.relativeToScenario, scenarios: report.scenarios })
+  if (typeof reference?.median !== 'number' || reference.count < 1) {
+    return missingResult(scenarioName, metricName, 'missing-reference-measurement')
+  }
+  const limit = reference.median * budget.maxRatio
+  if (summary.median <= limit) return null
+  return {
+    blocking: true,
+    limit: roundMs(limit),
+    metricName,
+    previous: reference.median,
+    ratio: budget.maxRatio,
+    reason: 'ratio-over-budget',
+    referenceScenario: budget.relativeToScenario,
+    scenarioName,
+    value: summary.median,
+  }
+}
+
+function evaluateScenarioMetric({ baseline, budgets, budget, metricName, report, scenarioName }) {
+  const summary = metricOf({ metricName, scenarioName, scenarios: report.scenarios })
+  const findings = evaluateMetric({
+    baselineSummary: metricOf({ metricName, scenarioName, scenarios: baseline?.scenarios }),
+    budget,
+    metricName,
+    regression: budgets.regression,
+    scenarioName,
+    summary,
+  })
+  const relative = relativeMetricFinding({ budget, metricName, report, scenarioName, summary })
+  return relative ? [...findings, relative] : findings
+}
+
 export function evaluateReport({ report, budgets, baseline }) {
   return Object.keys(budgets.scenarios)
     .filter(scenarioName => report.requestedScenarios.includes(scenarioName))
-    .flatMap(scenarioName => scenarioMetrics(budgets, scenarioName).flatMap(([metricName, budget]) => evaluateMetric({
-      baselineSummary: metricOf({ metricName, scenarioName, scenarios: baseline?.scenarios }),
-      budget,
-      metricName,
-      regression: budgets.regression,
-      scenarioName,
-      summary: metricOf({ metricName, scenarioName, scenarios: report.scenarios }),
-    })))
+    .flatMap(scenarioName => scenarioMetrics(budgets, scenarioName).flatMap(([metricName, budget]) => (
+      evaluateScenarioMetric({ baseline, budget, budgets, metricName, report, scenarioName })
+    )))
 }
 
 export function blockingFindings(findings) {
@@ -160,6 +192,9 @@ const formatMs = value => (typeof value === 'number' ? `${value} ms` : 'missing'
 
 function findingLine(finding) {
   const mode = finding.blocking ? 'FAIL' : 'report-only'
+  if (finding.reason === 'ratio-over-budget') {
+    return `${mode}: ${finding.scenarioName} ${finding.metricName} median ${formatMs(finding.value)} exceeds ${formatMs(finding.limit)} (${formatMs(finding.previous)} in ${finding.referenceScenario} × ${finding.ratio})`
+  }
   if (finding.reason === 'regressed-vs-main') {
     return `${mode}: ${finding.scenarioName} ${finding.metricName} median ${formatMs(finding.value)} rose versus main ${formatMs(finding.previous)} (limit ${formatMs(finding.limit)})`
   }

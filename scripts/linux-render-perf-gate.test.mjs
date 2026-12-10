@@ -80,6 +80,39 @@ test('ordinary jitter versus main does not block', () => {
   assert.equal(blockingFindings(findings).length, 0)
 })
 
+test('a code-block typing result is bounded by twice the normal-note median', () => {
+  const codeBlockBudget = { absoluteGate: 'enforced', maxRatio: 2, minSamples: 40, relativeToScenario: 'typing-1920x1080' }
+  const ratioBudgets = {
+    regression: budgets.regression,
+    scenarios: {
+      'typing-1920x1080': budgets.scenarios['typing-1920x1080'],
+      'typing-code-block-1': { metrics: { keyToSecondFrameMs: codeBlockBudget } },
+    },
+  }
+  const measured = report({ typing: 35 })
+  measured.requestedScenarios.push('typing-code-block-1')
+  measured.scenarios['typing-code-block-1'] = scenario({ keyToSecondFrameMs: { count: 40, median: 71, p90: 80 } })
+
+  const findings = blockingFindings(evaluateReport({ baseline: null, budgets: ratioBudgets, report: measured }))
+  assert.equal(findings.length, 1)
+  assert.equal(findings[0].reason, 'ratio-over-budget')
+  assert.equal(findings[0].limit, 70)
+  assert.match(renderMarkdown({ baseline: null, findings, report: measured }), /typing-code-block-1 keyToSecondFrameMs median 71 ms exceeds 70 ms/)
+
+  measured.scenarios['typing-code-block-1'] = scenario({ keyToSecondFrameMs: { count: 40, median: 70, p90: 80 } })
+  assert.equal(blockingFindings(evaluateReport({ baseline: null, budgets: ratioBudgets, report: measured })).length, 0)
+})
+
+test('a code-block typing result fails closed without the normal-note reference', () => {
+  const ratioBudgets = {
+    regression: budgets.regression,
+    scenarios: { 'typing-code-block-1': { metrics: { keyToSecondFrameMs: { absoluteGate: 'enforced', maxRatio: 2, minSamples: 40, relativeToScenario: 'typing-1920x1080' } } } },
+  }
+  const measured = { ...report(), requestedScenarios: ['typing-code-block-1'], scenarios: { 'typing-code-block-1': scenario({ keyToSecondFrameMs: { count: 40, median: 30, p90: 40 } }) } }
+  const findings = blockingFindings(evaluateReport({ baseline: null, budgets: ratioBudgets, report: measured }))
+  assert.deepEqual(findings.map(finding => finding.reason), ['missing-reference-measurement'])
+})
+
 test('an enforced scroll budget blocks on median or p90', () => {
   const findings = blockingFindings(evaluateReport({ baseline: null, budgets, report: report({ scroll: 30, scrollP90: 70 }) }))
   assert.deepEqual(findings.map(finding => finding.reason), ['p90-over-budget'])
