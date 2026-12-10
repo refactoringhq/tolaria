@@ -70,7 +70,9 @@ function evaluateMetric({ scenarioName, metricName, summary, budget, baselineSum
     metricName,
     scenarioName,
   }))
-  const regressed = regressionFailure({ current: summary.median, previous: baselineSummary?.median, regression })
+  // A single-sample metric (the open stall) is too noisy to compare with main; its budget alone gates it.
+  const previous = budget.compareToMain === false ? undefined : baselineSummary?.median
+  const regressed = regressionFailure({ current: summary.median, previous, regression })
   const relative = regressed ? [{ ...regressed, blocking: true, metricName, scenarioName, value: summary.median }] : []
   return [...absolute, ...relative]
 }
@@ -79,34 +81,74 @@ function scenarioMetrics(budgets, scenarioName) {
   return Object.entries(own(budgets.scenarios, scenarioName)?.metrics ?? {})
 }
 
+// A budget with relativeToScenario bounds the median by another scenario of the same run,
+// e.g. typing next to a long code block against typing in a short note (TOL-537).
+function relativeMetricFinding({ budget, metricName, report, scenarioName, summary }) {
+  if (!budget?.relativeToScenario || typeof summary?.median !== 'number') return null
+  const reference = metricOf({ metricName, scenarioName: budget.relativeToScenario, scenarios: report.scenarios })
+  if (typeof reference?.median !== 'number' || reference.count < 1) {
+    return missingResult(scenarioName, metricName, 'missing-reference-measurement')
+  }
+  const limit = reference.median * budget.maxRatio
+  if (summary.median <= limit) return null
+  return {
+    blocking: true,
+    limit: roundMs(limit),
+    metricName,
+    previous: reference.median,
+    ratio: budget.maxRatio,
+    reason: 'ratio-over-budget',
+    referenceScenario: budget.relativeToScenario,
+    scenarioName,
+    value: summary.median,
+  }
+}
+
+function evaluateScenarioMetric({ baseline, budgets, budget, metricName, report, scenarioName }) {
+  const summary = metricOf({ metricName, scenarioName, scenarios: report.scenarios })
+  const findings = evaluateMetric({
+    baselineSummary: metricOf({ metricName, scenarioName, scenarios: baseline?.scenarios }),
+    budget,
+    metricName,
+    regression: budgets.regression,
+    scenarioName,
+    summary,
+  })
+  const relative = relativeMetricFinding({ budget, metricName, report, scenarioName, summary })
+  return relative ? [...findings, relative] : findings
+}
+
 export function evaluateReport({ report, budgets, baseline }) {
   return Object.keys(budgets.scenarios)
     .filter(scenarioName => report.requestedScenarios.includes(scenarioName))
-    .flatMap(scenarioName => scenarioMetrics(budgets, scenarioName).flatMap(([metricName, budget]) => evaluateMetric({
-      baselineSummary: metricOf({ metricName, scenarioName, scenarios: baseline?.scenarios }),
-      budget,
-      metricName,
-      regression: budgets.regression,
-      scenarioName,
-      summary: metricOf({ metricName, scenarioName, scenarios: report.scenarios }),
-    })))
+    .flatMap(scenarioName => scenarioMetrics(budgets, scenarioName).flatMap(([metricName, budget]) => (
+      evaluateScenarioMetric({ baseline, budget, budgets, metricName, report, scenarioName })
+    )))
 }
 
 export function blockingFindings(findings) {
   return findings.filter(finding => finding.blocking)
 }
 
+function fasterMetric(kept, next) {
+  return (next.median ?? Infinity) <= (kept?.median ?? Infinity) ? next : kept
+}
+
+function fastestMetrics(kept, next) {
+  const metrics = new Map(Object.entries(kept))
+  for (const [metricName, metric] of Object.entries(next)) metrics.set(metricName, fasterMetric(metrics.get(metricName), metric))
+  return Object.fromEntries(metrics)
+}
+
 // A shared or busy host adds noise but never makes the app faster, so a re-measured
-// scenario keeps its fastest attempt; a real regression is slow in every attempt.
+// scenario keeps the fastest attempt of each metric; a real regression is slow in every attempt.
+// Per metric, because one noisy open stall must not pin a scenario to its slow first attempt.
 export function fastestAttempt(previous, next) {
   const merged = new Map(Object.entries(previous))
   for (const [scenarioName, scenario] of Object.entries(next)) {
     const kept = merged.get(scenarioName)
-    const nextMedians = Object.values(scenario.metrics).map(metric => metric.median ?? Infinity)
-    const keptMedians = Object.values(kept?.metrics ?? {}).map(metric => metric.median ?? Infinity)
-    const nextIsFaster = !kept || nextMedians.every((median, index) => median <= (keptMedians.at(index) ?? Infinity))
-    const attempts = (kept?.attempts ?? 1) + 1
-    merged.set(scenarioName, { ...(nextIsFaster ? scenario : kept), attempts })
+    const metrics = fastestMetrics(kept?.metrics ?? {}, scenario.metrics)
+    merged.set(scenarioName, { ...scenario, attempts: (kept?.attempts ?? 1) + 1, metrics })
   }
   return Object.fromEntries(merged)
 }
@@ -160,6 +202,9 @@ const formatMs = value => (typeof value === 'number' ? `${value} ms` : 'missing'
 
 function findingLine(finding) {
   const mode = finding.blocking ? 'FAIL' : 'report-only'
+  if (finding.reason === 'ratio-over-budget') {
+    return `${mode}: ${finding.scenarioName} ${finding.metricName} median ${formatMs(finding.value)} exceeds ${formatMs(finding.limit)} (${formatMs(finding.previous)} in ${finding.referenceScenario} × ${finding.ratio})`
+  }
   if (finding.reason === 'regressed-vs-main') {
     return `${mode}: ${finding.scenarioName} ${finding.metricName} median ${formatMs(finding.value)} rose versus main ${formatMs(finding.previous)} (limit ${formatMs(finding.limit)})`
   }
