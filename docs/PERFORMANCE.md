@@ -86,14 +86,21 @@ every required check for that reason. `scripts/linux-render-perf.mjs` closes the
   time, so every keystroke is painted before the next one (the GitHub #1375 method). 8 warmup
   keys are discarded and 49 are measured. Measured at 1920×1080 and at 1000×700 (the app grows
   that window to its three-pane minimum of 1030×700; the report shows the real size).
+- Long code blocks (TOL-537): three notes with one fenced block of 710 lines (about 34 KB),
+  fenced as `pine`, with no language and as `text`. Typing goes into the heading above the
+  block, measured like the short note at 1920×1080. Its median may be at most twice the
+  short-note median of the same run (`relativeToScenario` and `maxRatio`). Opening the note
+  records `openStallMs`, the longest gap between animation frames while it opens, with a
+  500 ms budget. It is one sample per open, too noisy to compare with `main`, so
+  `"compareToMain": false` leaves it to that budget alone.
 - Scrolling at 1920×1080: 40 wheel ticks down and 40 up over the long note and over the note
   list. Each sample is an animation-frame interval in which the view scrolled.
 - The gate fails when an enforced budget is missed, or when a median rises versus `main` by
   more than both 25% and 8 ms. The `main` side is the newest recorded build of a commit
   already on `main`, started in the same run and alternated launch by launch with the
   candidate, so a busy or different machine slows both alike. A scenario that fails is
-  measured up to three times and each build keeps its fastest attempt. Noise only slows a
-  run down, while a real regression is slow in every attempt.
+  measured up to three times and each build keeps the fastest attempt of each metric. Noise
+  only slows a run down, while a real regression is slow in every attempt.
 - If the stored `main` build cannot be launched or measured (it no longer starts on an
   updated host image, or the candidate's script needs a test id the old build lacks), its
   numbers are dropped, the report says "Main baseline: could not be measured (…)", and that
