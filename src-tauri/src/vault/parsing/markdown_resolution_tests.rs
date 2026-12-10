@@ -48,3 +48,19 @@ fn test_extract_outgoing_links_ignores_windows_drive_absolute_paths() {
             .is_empty()
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn test_extract_outgoing_links_does_not_map_existing_absolute_paths_into_vault() {
+    let root = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let external_note = outside.path().join("note.md");
+    std::fs::write(&external_note, "").unwrap();
+    let misleading_vault_note = root.path().join(external_note.strip_prefix("/").unwrap());
+    std::fs::create_dir_all(misleading_vault_note.parent().unwrap()).unwrap();
+    std::fs::write(misleading_vault_note, "").unwrap();
+    let source = root.path().join("source.md");
+    let content = format!("[outside]({})", external_note.display());
+
+    assert!(extract_outgoing_links_in_vault(&content, &source, root.path()).is_empty());
+}

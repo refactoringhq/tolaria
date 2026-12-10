@@ -99,6 +99,16 @@ fn markdown_candidate(
     source: &Path,
     root: &Path,
 ) -> Option<std::path::PathBuf> {
+    // A leading slash is Tolaria's vault-root-relative Markdown syntax. If it
+    // also names a real absolute filesystem path outside the vault, treat it
+    // as absolute instead of silently mapping it to an unrelated vault note.
+    if root_relative
+        && Path::new(path)
+            .canonicalize()
+            .is_ok_and(|absolute| !absolute.starts_with(root))
+    {
+        return None;
+    }
     let relative = path.trim_start_matches('/');
     let base = if root_relative {
         root
