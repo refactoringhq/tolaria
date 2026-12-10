@@ -319,5 +319,6 @@ proposed → active → superseded
 | [0327](0327-members-guests-and-public-link-visitors.md) | Members take a paid seat, named guests are note-scoped and free, and public-link visitors are an anonymous link: subject on one note | active |
 | [0328](0328-gpu-based-linux-webkit-rendering-safeguards.md) | GPU-based Linux WebKit rendering safeguards | active |
 | [0329](0329-heading-wikilinks-and-settled-heading-rename-rewrites.md) | Heading wikilinks (`[[Note#Heading]]`) and settled heading-rename link rewrites | active |
-| [0330](0330-macos-shortcut-overrides.md) | Commands can have their own macOS shortcut | active |
-| [0331](0331-macos-deletes-notes-to-trash.md) | macOS moves deleted notes to the system Trash (narrows [0045](0045-permanent-delete-no-trash.md) to other platforms) | active |
+| [0330](0330-editor-image-uploads-use-raw-byte-transport.md) | Editor image uploads use raw byte transport | active |
+| [0331](0331-macos-shortcut-overrides.md) | Commands can have their own macOS shortcut | active |
+| [0332](0332-macos-deletes-notes-to-trash.md) | macOS moves deleted notes to the system Trash (narrows [0045](0045-permanent-delete-no-trash.md) to other platforms) | active |

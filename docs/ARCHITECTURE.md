@@ -13,6 +13,13 @@ active-vault path validation and the existing off-thread atomic writer. This
 bounds the JSON note payload and avoids a full JSON copy of embedded image payloads; memory remains proportional
 to note length. Browser fixtures retain their JSON save API. See ADR 0278.
 
+Editor image uploads (paste, slash-menu upload, HTML5 file drop) use the same
+pattern: `uploadImageFile` sends the file's raw bytes to `save_image_bytes`, with
+the vault path and filename in base64 UTF-8 `x-tolaria-vault-path` /
+`x-tolaria-image-filename` headers (`encodeIpcHeaders`). The webview never builds
+a per-byte or base64 copy of the image, which ran large pastes out of memory
+(TOL-549). The JSON `save_image` command remains for other callers.
+
 Tolaria is a personal knowledge and life management desktop app. It reads a vault of markdown files with YAML frontmatter and presents them in a four-panel UI inspired by Bear Notes.
 
 ## Design Principles
@@ -995,7 +1002,7 @@ The vault backend (`src-tauri/src/vault/`) is split into focused submodules:
 | `filename_rules.rs` | Cross-platform validation for note filenames, folder names, and custom view filenames |
 | `rename.rs` | `rename_note` / `rename_note_filename` / `move_note_to_folder` — stage crash-safe file moves, update `title` frontmatter when needed, recover unfinished rename transactions, and report backlink rewrite failures |
 | `rename_links.rs` | Vault-wide wikilink rewrite for a note rename: keeps `#Heading` fragments and `\|label` parts, and leaves a link alone when its `#` belongs to another note's title (renaming `C` keeps `[[C# Notes]]`); symlinked folders are followed but only files whose real path is inside the vault are rewritten |
-| `image.rs` | `save_image` / `copy_image_to_vault` — save editor image attachments with sanitized filenames and a shared unique attachment-path owner |
+| `image.rs` | `save_image` / `save_image_bytes` / `copy_image_to_vault` — save editor image attachments with sanitized filenames and a shared unique attachment-path owner |
 | `attachment_rename.rs` | Portable, collision-safe attachment moves and vault-wide Markdown reference rewrites |
 | `remote_image.rs` | Public-network-only remote image download with redirect, MIME, timeout, and 15 MiB size enforcement |
 | `migration.rs` | `flatten_vault`, `vault_health_check`, `migrate_is_a_to_type` |
@@ -1129,6 +1136,7 @@ The desktop MCP WebSocket bridge is intentionally local-only. `mcp-server/ws-bri
 | `get_default_vault_path` | Get default vault path |
 | `get_build_number` | Get app build number |
 | `save_image` | Save base64 image to `attachments/` and ensure the vault root is in the runtime asset scope |
+| `save_image_bytes` | Save a raw-byte image upload (vault path and filename in base64 headers) to `attachments/` and ensure the vault root is in the runtime asset scope |
 | `copy_image_to_vault` | Copy image file to `attachments/` and ensure the vault root is in the runtime asset scope |
 | `rename_attachment` | Rename an existing global attachment and update every matching visible Markdown reference |
 | `download_remote_image_to_vault` | Download a public HTTP(S) raster image on the blocking pool, validate every redirect and response, then save it under `attachments/` |
