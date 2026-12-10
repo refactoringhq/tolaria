@@ -337,6 +337,7 @@ macro_rules! app_invoke_handler {
             commands::reveal_path_in_file_manager,
             commands::sync_note_title,
             commands::save_image,
+            commands::save_image_bytes,
             commands::copy_image_to_vault,
             commands::rename_attachment,
             commands::download_remote_image_to_vault,
