@@ -122,3 +122,27 @@ fn test_extract_outgoing_links_ignores_unmatched_closing_label_bracket() {
     );
     assert!(extract_outgoing_links_in_vault("text](b.md)", &source, root.path()).is_empty());
 }
+
+#[test]
+fn test_extract_outgoing_links_ignores_malformed_multiline_label() {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("a.md");
+    std::fs::write(root.path().join("note.md"), "").unwrap();
+
+    assert!(
+        extract_outgoing_links_in_vault("[label]\nprose](note.md)", &source, root.path())
+            .is_empty()
+    );
+}
+
+#[test]
+fn test_extract_outgoing_links_accepts_link_followed_by_prose() {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("a.md");
+    std::fs::write(root.path().join("note.md"), "").unwrap();
+
+    assert_eq!(
+        extract_outgoing_links_in_vault("[label](note.md) prose", &source, root.path()),
+        vec!["note"]
+    );
+}
