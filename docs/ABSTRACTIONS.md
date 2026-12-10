@@ -13,6 +13,13 @@ active-vault path validation and the existing off-thread atomic writer. This
 bounds the JSON note payload and avoids a full JSON copy of embedded image payloads; memory remains proportional
 to note length. Browser fixtures retain their JSON save API. See ADR 0278.
 
+Editor image uploads (paste, slash-menu upload, HTML5 file drop) use the same
+pattern: `uploadImageFile` sends the file's raw bytes to `save_image_bytes`, with
+the vault path and filename in base64 UTF-8 `x-tolaria-vault-path` /
+`x-tolaria-image-filename` headers (`encodeIpcHeaders`). The webview never builds
+a per-byte or base64 copy of the image, which ran large pastes out of memory
+(TOL-549). The JSON `save_image` command remains for other callers.
+
 Key abstractions and domain models in Tolaria.
 
 ## Shared Render Recovery Boundary
