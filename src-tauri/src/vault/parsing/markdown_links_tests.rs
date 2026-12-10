@@ -111,6 +111,18 @@ fn test_extract_outgoing_links_resolves_parent_and_ignores_missing_or_outside_ta
 }
 
 #[test]
+fn test_extract_outgoing_links_accepts_balanced_parentheses_in_bare_destinations() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("part(2).md"), "").unwrap();
+    let source = root.path().join("source.md");
+
+    assert_eq!(
+        extract_outgoing_links_in_vault("[part](part(2).md)", &source, root.path()),
+        vec!["part(2)"],
+    );
+}
+
+#[test]
 fn test_extract_outgoing_links_ignores_unmatched_closing_label_bracket() {
     let root = tempfile::tempdir().unwrap();
     let source = root.path().join("a.md");
