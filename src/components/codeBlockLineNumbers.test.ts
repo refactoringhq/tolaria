@@ -6,8 +6,9 @@ import { createCodeBlockLineNumberPlugin } from './codeBlockLineNumbers'
 
 const schema = new Schema({
   nodes: {
-    doc: { content: 'codeBlock+' },
+    doc: { content: '(paragraph | codeBlock)+' },
     text: { group: 'inline' },
+    paragraph: { content: 'text*', toDOM: () => ['p', 0] },
     codeBlock: {
       code: true,
       content: 'text*',
@@ -16,16 +17,34 @@ const schema = new Schema({
   },
 })
 
-function renderCodeBlock(source: string) {
+function codeBlock(source: string) {
+  return schema.node('codeBlock', null, source ? schema.text(source) : undefined)
+}
+
+function renderBlocks(blocks: ReturnType<typeof codeBlock>[]) {
   const host = document.createElement('div')
-  const content = source ? schema.text(source) : undefined
-  const doc = schema.node('doc', null, [schema.node('codeBlock', null, content)])
   const state = EditorState.create({
-    doc,
+    doc: schema.node('doc', null, blocks),
     plugins: [createCodeBlockLineNumberPlugin()],
   })
   const view = new EditorView(host, { state })
   return { host, view }
+}
+
+function renderCodeBlock(source: string) {
+  return renderBlocks([codeBlock(source)])
+}
+
+function renderNote(source: string) {
+  return renderBlocks([schema.node('paragraph', null, schema.text('Heading')), codeBlock(source)])
+}
+
+function lineMarkers(host: HTMLElement) {
+  return Array.from(host.querySelectorAll<HTMLElement>('[data-code-line-number]'))
+}
+
+function lineNumbers(host: HTMLElement) {
+  return lineMarkers(host).map((marker) => marker.dataset.codeLineNumber)
 }
 
 describe('code block line numbers', () => {
@@ -55,6 +74,43 @@ describe('code block line numbers', () => {
       (marker) => marker.dataset.codeLineNumber,
     )).toEqual(['1', '2', '3'])
     expect(host.querySelector('code')?.textContent).toBe('one\ntwo\nthree')
+
+    view.destroy()
+  })
+
+  it('keeps the rendered markers when typing outside a code block', () => {
+    const { host, view } = renderNote('one\ntwo\nthree')
+    const markersBefore = lineMarkers(host)
+
+    view.dispatch(view.state.tr.insertText('!', 2))
+
+    const markersAfter = lineMarkers(host)
+    expect(markersAfter).toHaveLength(3)
+    expect(markersAfter.every((marker, index) => marker === markersBefore.at(index))).toBe(true)
+    expect(lineNumbers(host)).toEqual(['1', '2', '3'])
+
+    view.destroy()
+  })
+
+  it('numbers a code block inserted as a whole block', () => {
+    const { host, view } = renderNote('one')
+
+    view.dispatch(view.state.tr.insert(view.state.doc.content.size, codeBlock('a\nb')))
+
+    expect(lineNumbers(host)).toEqual(['1', '1', '2'])
+
+    view.destroy()
+  })
+
+  it('drops the markers of a deleted code block and renumbers after edits inside one', () => {
+    const { host, view } = renderNote('one\ntwo')
+    const codeBlockStart = view.state.doc.child(0).nodeSize
+
+    view.dispatch(view.state.tr.insertText('\nzero', codeBlockStart + 1 + 3))
+    expect(lineNumbers(host)).toEqual(['1', '2', '3'])
+
+    view.dispatch(view.state.tr.delete(codeBlockStart, view.state.doc.content.size))
+    expect(lineNumbers(host)).toEqual([])
 
     view.destroy()
   })

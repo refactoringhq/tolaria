@@ -9,6 +9,13 @@ import { ensureDir, removeTree, writeFile } from './linux-render-perf-files.ts'
 export const TYPING_NOTE_TITLE = 'Perf Typing Probe'
 export const LONG_NOTE_TITLE = 'Perf Long Scroll Note'
 export const LIST_NOTE_COUNT = 1200
+// TOL-537: one fenced block of about 710 lines (about 34 KB) made every key outside it slow.
+export const CODE_BLOCK_LINE_COUNT = 710
+export const CODE_BLOCK_CASES = [
+  { language: 'pine', title: 'Perf Long Pine Block' },
+  { language: '', title: 'Perf Long Unlabeled Block' },
+  { language: 'text', title: 'Perf Long Text Block' },
+]
 
 function noteFile(title, body) {
   return `---\ntype: Note\n---\n\n# ${title}\n\n${body}\n`
@@ -16,6 +23,14 @@ function noteFile(title, body) {
 
 export function typingNote() {
   return noteFile(TYPING_NOTE_TITLE, 'A short note for the typing latency check.')
+}
+
+export function codeBlockNote({ language, title }) {
+  const lines = Array.from(
+    { length: CODE_BLOCK_LINE_COUNT },
+    (_, index) => `plot(close + ${index + 1}, title="P${index + 1}", color=color.blue)`,
+  )
+  return noteFile(title, `# Long code block typing check\n\n\`\`\`${language}\n${lines.join('\n')}\n\`\`\``)
 }
 
 function longNoteSection(index) {
@@ -65,6 +80,9 @@ export function createFixtureVault({ repoRoot, vaultDir }) {
     recursive: true,
   })
   writeFile({ file: path.join(vaultDir, 'perf-typing-probe.md'), content: typingNote() })
+  CODE_BLOCK_CASES.forEach((codeBlockCase, index) => {
+    writeFile({ file: path.join(vaultDir, `perf-long-code-${index + 1}.md`), content: codeBlockNote(codeBlockCase) })
+  })
   writeFile({ file: path.join(vaultDir, 'perf-long-scroll-note.md'), content: longNote() })
   const listDir = ensureDir({ dir: path.join(vaultDir, 'perf-list') })
   for (let index = 1; index <= LIST_NOTE_COUNT; index += 1) {
