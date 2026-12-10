@@ -21,10 +21,12 @@ pub(super) fn markdown_destination_path(
     if is_external_markdown_target(path) {
         return None;
     }
-    Some((
-        unescape_markdown_path(path).replace("%20", " "),
-        path.starts_with('/'),
-    ))
+    let unescaped_path = unescape_markdown_path(path);
+    let decoded_path = percent_encoding::percent_decode_str(&unescaped_path)
+        .decode_utf8()
+        .ok()?
+        .into_owned();
+    Some((decoded_path, path.starts_with('/')))
 }
 
 impl<'a> MarkdownResolution<'a> {
@@ -115,7 +117,18 @@ fn is_vault_markdown_file(target: &Path, root: &Path) -> bool {
 }
 
 fn is_external_markdown_target(path: &str) -> bool {
-    path.is_empty() || path.starts_with("//") || has_markdown_uri_scheme(path)
+    path.is_empty()
+        || path.starts_with("//")
+        || is_windows_drive_absolute_path(path)
+        || has_markdown_uri_scheme(path)
+}
+
+fn is_windows_drive_absolute_path(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'/' | b'\\')
 }
 
 fn has_markdown_uri_scheme(path: &str) -> bool {
