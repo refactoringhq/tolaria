@@ -380,10 +380,10 @@ fn extract_markdown_link_targets(content: &str, source: &Path, vault_root: &Path
     while let Some(open) = text[cursor..].find("](") {
         let label_start = cursor + open;
         cursor = label_start + 2;
-        if !has_closed_markdown_label(TextSlice(&text), label_start) {
+        let Some(label_open) = matching_markdown_label_open(TextSlice(&text), label_start) else {
             continue;
-        }
-        if is_markdown_image(TextSlice(&text), label_start) {
+        };
+        if is_markdown_image(TextSlice(&text), label_open) {
             continue;
         }
         let Some((destination, end, angle_bracketed)) =
@@ -401,7 +401,7 @@ fn extract_markdown_link_targets(content: &str, source: &Path, vault_root: &Path
     targets
 }
 
-fn has_closed_markdown_label(text: TextSlice<'_>, close: usize) -> bool {
+fn matching_markdown_label_open(text: TextSlice<'_>, close: usize) -> Option<usize> {
     let text = text.as_str();
     let brackets = text[..close]
         .char_indices()
@@ -414,17 +414,17 @@ fn is_label_bracket(character: char) -> bool {
     character == '[' || character == ']'
 }
 
-fn matching_label_open<'a>(brackets: impl Iterator<Item = (usize, char)> + 'a) -> bool {
+fn matching_label_open<'a>(brackets: impl Iterator<Item = (usize, char)> + 'a) -> Option<usize> {
     let mut depth = 0usize;
-    for (_, bracket) in brackets {
+    for (offset, bracket) in brackets {
         match bracket {
             ']' => depth += 1,
-            '[' if depth == 0 => return true,
+            '[' if depth == 0 => return Some(offset),
             '[' => depth -= 1,
             _ => {}
         }
     }
-    false
+    None
 }
 
 fn is_escaped(text: &str, offset: usize) -> bool {
@@ -437,11 +437,9 @@ fn is_escaped(text: &str, offset: usize) -> bool {
         == 1
 }
 
-fn is_markdown_image(text: TextSlice<'_>, label_start: usize) -> bool {
+fn is_markdown_image(text: TextSlice<'_>, label_open: usize) -> bool {
     let text = text.as_str();
-    text[..label_start]
-        .rfind('[')
-        .is_some_and(|open| open > 0 && text.as_bytes()[open - 1] == b'!')
+    label_open > 0 && text.as_bytes()[label_open - 1] == b'!'
 }
 
 fn markdown_destination(text: TextSlice<'_>, start: usize) -> Option<(&str, usize, bool)> {

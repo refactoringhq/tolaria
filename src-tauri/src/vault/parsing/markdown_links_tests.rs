@@ -14,6 +14,20 @@ fn test_extract_outgoing_links_includes_standard_markdown_destinations() {
 }
 
 #[test]
+fn test_extract_outgoing_links_ignores_nested_image_labels() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("note.md"), "").unwrap();
+    let source = root.path().join("source.md");
+
+    assert!(extract_outgoing_links_in_vault(
+        "![alt [nested]](note.md)",
+        &source,
+        root.path()
+    )
+    .is_empty());
+}
+
+#[test]
 fn test_extract_outgoing_links_ignores_unclosed_fenced_code_to_eof() {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("real.md"), "").unwrap();
