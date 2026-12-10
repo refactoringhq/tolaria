@@ -15,6 +15,24 @@
         "keyToSecondFrameMs": { "absoluteGate": "report-only", "maxMedianMs": 50, "minSamples": 40 }
       }
     },
+    "typing-code-block-1": {
+      "metrics": {
+        "keyToSecondFrameMs": { "absoluteGate": "enforced", "maxRatio": 2, "minSamples": 40, "relativeToScenario": "typing-1920x1080" },
+        "openStallMs": { "absoluteGate": "enforced", "compareToMain": false, "maxMedianMs": 500, "minSamples": 1 }
+      }
+    },
+    "typing-code-block-2": {
+      "metrics": {
+        "keyToSecondFrameMs": { "absoluteGate": "enforced", "maxRatio": 2, "minSamples": 40, "relativeToScenario": "typing-1920x1080" },
+        "openStallMs": { "absoluteGate": "enforced", "compareToMain": false, "maxMedianMs": 500, "minSamples": 1 }
+      }
+    },
+    "typing-code-block-3": {
+      "metrics": {
+        "keyToSecondFrameMs": { "absoluteGate": "enforced", "maxRatio": 2, "minSamples": 40, "relativeToScenario": "typing-1920x1080" },
+        "openStallMs": { "absoluteGate": "enforced", "compareToMain": false, "maxMedianMs": 500, "minSamples": 1 }
+      }
+    },
     "scroll-note-1920x1080": {
       "metrics": {
         "frameMs": { "absoluteGate": "enforced", "maxMedianMs": 50, "maxP90Ms": 150, "minSamples": 20 }
