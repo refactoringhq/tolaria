@@ -1442,7 +1442,8 @@ This enables arbitrary, extensible relationship types without code changes.
 
 ### Outgoing Links
 
-Wikilinks and inline Markdown links in the note body are stored in
+Wikilinks (`[[note]]`) and standard inline Markdown links (`[text](note.md)`)
+in the note body are stored in
 `outgoingLinks` for backlink detection and relationship graphs. Markdown link
 destinations resolve to their note path, so a heading anchor still links to the
 note. External links, images, and links inside code are ignored. Reference-style

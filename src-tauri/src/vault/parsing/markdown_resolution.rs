@@ -142,11 +142,13 @@ fn is_windows_drive_absolute_path(path: &str) -> bool {
 }
 
 fn has_markdown_uri_scheme(path: &str) -> bool {
-    let Some((scheme, _)) = path.split_once(':') else {
+    let first_segment = path.split('/').next().unwrap_or_default();
+    let Some((scheme, _)) = first_segment.split_once(':') else {
         return false;
     };
-    matches!(
-        scheme.to_ascii_lowercase().as_str(),
-        "http" | "https" | "mailto"
-    )
+    let mut characters = scheme.chars();
+    characters.next().is_some_and(|first| first.is_ascii_alphabetic())
+        && characters.all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '+' | '-' | '.')
+        })
 }

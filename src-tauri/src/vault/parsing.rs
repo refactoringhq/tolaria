@@ -409,10 +409,14 @@ fn extract_markdown_link_targets(content: &str, source: &Path, vault_root: &Path
 
 fn matching_markdown_label_open(text: TextSlice<'_>, close: usize) -> Option<usize> {
     let text = text.as_str();
-    let brackets = text[..close]
+    let line_start = text[..close].rfind('\n').map_or(0, |index| index + 1);
+    let brackets = text[line_start..close]
         .char_indices()
         .rev()
-        .filter(|(offset, character)| is_label_bracket(*character) && !is_escaped(text, *offset));
+        .filter(|(offset, character)| {
+            is_label_bracket(*character) && !is_escaped(text, line_start + *offset)
+        })
+        .map(|(offset, character)| (line_start + offset, character));
     matching_label_open(brackets)
 }
 

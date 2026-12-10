@@ -105,7 +105,6 @@ fn test_extract_outgoing_links_resolves_parent_and_ignores_missing_or_outside_ta
             "notes/2026:plan",
             "parent",
             "sub/2026:plan",
-            "sub/notes:plan"
         ]
     );
 }
@@ -145,6 +144,43 @@ fn test_extract_outgoing_links_ignores_malformed_multiline_label() {
         extract_outgoing_links_in_vault("[label]\nprose](note.md)", &source, root.path())
             .is_empty()
     );
+}
+
+#[test]
+fn test_extract_outgoing_links_does_not_pair_label_with_unmatched_bracket_on_prior_line() {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("a.md");
+    std::fs::write(root.path().join("note.md"), "").unwrap();
+
+    assert!(extract_outgoing_links_in_vault(
+        "Unmatched [ prose\nprose](note.md)",
+        &source,
+        root.path()
+    )
+    .is_empty());
+    assert_eq!(
+        extract_outgoing_links_in_vault(
+            "Unmatched [ prose\n[valid](note.md)",
+            &source,
+            root.path()
+        ),
+        vec!["note"]
+    );
+}
+
+#[test]
+fn test_extract_outgoing_links_ignores_all_uri_schemes() {
+    let root = tempfile::tempdir().unwrap();
+    for scheme in ["ftp", "tel", "data", "custom+v1"] {
+        std::fs::write(root.path().join(format!("{scheme}:target.md")), "").unwrap();
+        let content = format!("[external]({scheme}:target.md)");
+        assert!(extract_outgoing_links_in_vault(
+            &content,
+            &root.path().join("source.md"),
+            root.path()
+        )
+        .is_empty());
+    }
 }
 
 #[test]
