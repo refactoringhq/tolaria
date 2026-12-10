@@ -3,6 +3,8 @@ use crate::vault::filename_rules::validate_folder_name;
 use crate::vault::{self, FolderNode, VaultEntry};
 use std::path::{Path, PathBuf};
 
+use super::byte_requests::{decode_image_bytes_request, decode_note_bytes_request};
+
 use super::boundary::{
     with_boundary, with_existing_paths, with_requested_root, with_validated_path, ValidatedPathMode,
 };
@@ -242,29 +244,6 @@ pub async fn validate_note_content(
     super::off_main_thread(move || validate_note_content_blocking(path, content, vault_path)).await
 }
 
-// The path header is small; note/image bytes never pass through JSON serialization.
-fn decode_note_bytes_request(
-    body: &tauri::ipc::InvokeBody,
-    headers: &tauri::http::HeaderMap,
-) -> Result<(PathBuf, String), String> {
-    use base64::Engine;
-
-    let encoded_path = headers
-        .get("x-tolaria-note-path")
-        .ok_or("Missing note path")?
-        .to_str()
-        .map_err(|e| e.to_string())?;
-    let path_bytes = base64::engine::general_purpose::STANDARD
-        .decode(encoded_path)
-        .map_err(|e| e.to_string())?;
-    let path = String::from_utf8(path_bytes).map_err(|e| e.to_string())?;
-    let tauri::ipc::InvokeBody::Raw(bytes) = body else {
-        return Err("Note content must be UTF-8 bytes".to_string());
-    };
-    let content = String::from_utf8(bytes.clone()).map_err(|e| e.to_string())?;
-    Ok((PathBuf::from(path), content))
-}
-
 #[tauri::command]
 pub async fn save_note_content_bytes(request: tauri::ipc::Request<'_>) -> Result<(), String> {
     let (path, content) = decode_note_bytes_request(request.body(), request.headers())?;
@@ -426,6 +405,19 @@ pub fn save_image(
     })
 }
 
+/// Pasted or uploaded images arrive as raw bytes, so large files never become
+/// a base64 string in the webview (TOL-549).
+#[tauri::command]
+pub fn save_image_bytes(
+    app_handle: tauri::AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<String, String> {
+    let upload = decode_image_bytes_request(request.body(), request.headers())?;
+    with_image_asset_scope(&app_handle, upload.vault_path.as_path(), |requested_root| {
+        vault::save_image_bytes(requested_root, &upload.filename, upload.bytes)
+    })
+}
+
 #[tauri::command]
 pub fn copy_image_to_vault(
     app_handle: tauri::AppHandle,
@@ -483,44 +475,3 @@ pub async fn list_vault_folders(path: PathBuf) -> Result<Vec<FolderNode>, String
 #[cfg(test)]
 #[path = "file_cmds_tests.rs"]
 mod tests;
-
-#[cfg(test)]
-mod byte_save_tests {
-    use super::*;
-    use base64::Engine;
-    use tauri::http::HeaderMap;
-    use tauri::ipc::InvokeBody;
-
-    fn path_headers(path: &str) -> HeaderMap {
-        let mut headers = HeaderMap::new();
-        let encoded = base64::engine::general_purpose::STANDARD.encode(path);
-        headers.insert("x-tolaria-note-path", encoded.parse().unwrap());
-        headers
-    }
-
-    #[test]
-    fn embedded_image_bytes_and_unicode_path_roundtrip() {
-        let path = "/vault/日本語 🖼.md";
-        let content = format!(
-            "![photo](data:image/png;base64,{})\nTyped — 日本語",
-            "A".repeat(8 * 1024 * 1024)
-        );
-        let body = InvokeBody::Raw(content.as_bytes().to_vec());
-        let (decoded_path, decoded_content) =
-            decode_note_bytes_request(&body, &path_headers(path)).unwrap();
-        assert_eq!(decoded_path, PathBuf::from(path));
-        assert_eq!(decoded_content, content);
-    }
-
-    #[test]
-    fn malformed_byte_requests_fail_without_writing() {
-        let body = InvokeBody::Raw(vec![255]);
-        assert!(decode_note_bytes_request(&body, &path_headers("/vault/note.md")).is_err());
-        assert!(decode_note_bytes_request(&body, &HeaderMap::new()).is_err());
-        let json = InvokeBody::Json(serde_json::json!({"content": "draft"}));
-        assert!(decode_note_bytes_request(&json, &path_headers("/vault/note.md")).is_err());
-        let mut invalid_headers = HeaderMap::new();
-        invalid_headers.insert("x-tolaria-note-path", "%%%".parse().unwrap());
-        assert!(decode_note_bytes_request(&body, &invalid_headers).is_err());
-    }
-}

@@ -106,7 +106,7 @@ describe('uploadImageFile', () => {
     expect(url).toMatch(/^data:image\/png;base64,/)
   })
 
-  it('passes file to Tauri save_image in Tauri mode', async () => {
+  it('passes file bytes to Tauri save_image_bytes in Tauri mode', async () => {
     tauriMode = true
 
     const { invoke, convertFileSrc } = await import('@tauri-apps/api/core')
@@ -117,14 +117,45 @@ describe('uploadImageFile', () => {
     const file = new File([blob], 'test.png', { type: 'image/png' })
 
     const url = await uploadImageFile(file, '/vault')
-    expect(invoke).toHaveBeenCalledWith('save_image', {
-      vaultPath: '/vault',
-      filename: 'test.png',
-      data: expect.any(String),
+    expect(invoke).toHaveBeenCalledWith('save_image_bytes', expect.any(Uint8Array), {
+      headers: {
+        'x-tolaria-vault-path': btoa('/vault'),
+        'x-tolaria-image-filename': btoa('test.png'),
+      },
     })
     expect(url).toBe('asset://localhost/vault/attachments/123-test.png')
 
     tauriMode = false
+  })
+
+  it('sends large pasted images as raw bytes without building a base64 string (TOL-549)', async () => {
+    tauriMode = true
+    const { invoke } = await import('@tauri-apps/api/core')
+    vi.mocked(invoke).mockClear()
+    vi.mocked(invoke).mockResolvedValue('/vault/attachments/123-big.png')
+    const btoaSpy = vi.spyOn(globalThis, 'btoa')
+    const bytes = new Uint8Array(16 * 1024 * 1024)
+    bytes.set([0x89, 0x50, 0x4e, 0x47], 0)
+    bytes[bytes.length - 1] = 0xff
+
+    try {
+      await uploadImageFile(new File([bytes], '写真 big.png', { type: 'image/png' }), '/vault/日本')
+      const [command, body, options] = vi.mocked(invoke).mock.calls[0]
+      expect(command).toBe('save_image_bytes')
+      expect(body).toBeInstanceOf(Uint8Array)
+      expect(Buffer.from(body as Uint8Array).equals(Buffer.from(bytes))).toBe(true)
+      expect(options).toEqual({
+        headers: {
+          'x-tolaria-vault-path': expect.any(String),
+          'x-tolaria-image-filename': expect.any(String),
+        },
+      })
+      const longestEncoded = Math.max(...btoaSpy.mock.calls.map(([value]) => value.length))
+      expect(longestEncoded).toBeLessThan(1024)
+    } finally {
+      btoaSpy.mockRestore()
+      tauriMode = false
+    }
   })
 
   it('resolves native asset bridge failures to an empty upload state', async () => {
@@ -430,10 +461,11 @@ describe('useImageDrop — Tauri native drag-drop', () => {
     await waitFor(() => {
       expect(onImageUrl).toHaveBeenCalledWith('asset://localhost/vault/attachments/123-photo.png')
     })
-    expect(invoke).toHaveBeenCalledWith('save_image', {
-      vaultPath: '/vault',
-      filename: 'photo.png',
-      data: expect.any(String),
+    expect(invoke).toHaveBeenCalledWith('save_image_bytes', expect.any(Uint8Array), {
+      headers: {
+        'x-tolaria-vault-path': btoa('/vault'),
+        'x-tolaria-image-filename': btoa('photo.png'),
+      },
     })
     expect(invoke).toHaveBeenCalledTimes(1)
   })
