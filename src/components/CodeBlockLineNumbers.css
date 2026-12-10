@@ -1,0 +1,13 @@
+.editor__code-line-numbers::before {
+	color: var(--text-muted);
+	display: block;
+	content: attr(data-code-line-numbers);
+	inset-inline-start: 0;
+	pointer-events: none;
+	position: absolute;
+	text-align: right;
+	top: 0;
+	white-space: pre;
+	user-select: none;
+	width: 2rem;
+}
