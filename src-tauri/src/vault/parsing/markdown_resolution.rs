@@ -147,7 +147,9 @@ fn has_markdown_uri_scheme(path: &str) -> bool {
         return false;
     };
     let mut characters = scheme.chars();
-    characters.next().is_some_and(|first| first.is_ascii_alphabetic())
+    characters
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic())
         && characters.all(|character| {
             character.is_ascii_alphanumeric() || matches!(character, '+' | '-' | '.')
         })
