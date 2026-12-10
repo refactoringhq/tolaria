@@ -7,7 +7,7 @@ import test from 'node:test'
 import { appEnvironment, busAddressFromFdOutput, displayFromFdOutput, launchFailure, missingTools } from './linux-render-perf-app.mjs'
 import { findMainBuild, recordMainBuild } from './linux-render-perf-baseline.mjs'
 import { ensureDir, listDir, makeTempDir, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
-import { createFixtureVault, LIST_NOTE_COUNT, listNoteName, longNote, typingNote } from './linux-render-perf-fixture.mjs'
+import { CODE_BLOCK_CASES, CODE_BLOCK_LINE_COUNT, codeBlockNote, createFixtureVault, LIST_NOTE_COUNT, listNoteName, longNote, typingNote } from './linux-render-perf-fixture.mjs'
 import { ACCELERATED_ENV, CPU_PAINT_ENV } from './linux-render-perf-gate.mjs'
 import { LAUNCHES, quickOpenReady, requestedScenarios, screenSummary, selectLaunches, TYPED_TEXT, TYPING_WARMUPS } from './linux-render-perf-scenarios.mjs'
 
@@ -65,7 +65,15 @@ test('a failed launch reports the last lines the app and driver wrote', () => {
 test('the gated launches cover 1920x1080 typing and scrolling plus 1000x700 typing in the CPU-paint environment', () => {
   const gated = selectLaunches({ diagnostics: false })
   assert.ok(gated.every(launch => launch.env === CPU_PAINT_ENV && launch.scale === 1))
-  assert.deepEqual(requestedScenarios(gated), ['typing-1920x1080', 'scroll-note-1920x1080', 'scroll-list-1920x1080', 'typing-1000x700'])
+  assert.deepEqual(requestedScenarios(gated), [
+    'typing-1920x1080',
+    'typing-code-block-1',
+    'typing-code-block-2',
+    'typing-code-block-3',
+    'scroll-note-1920x1080',
+    'scroll-list-1920x1080',
+    'typing-1000x700',
+  ])
   assert.deepEqual(gated.map(launch => `${launch.windowSize.width}x${launch.windowSize.height}`), ['1920x1080', '1000x700'])
 })
 
@@ -80,6 +88,16 @@ test('diagnostics add HiDPI scale 2 and the accelerated override without gating 
 
 test('typing keeps at least 40 measured keystrokes after warmups', () => {
   assert.ok(TYPED_TEXT.length - TYPING_WARMUPS >= 40)
+})
+
+test('long code fixtures cover Pine, unlabeled and text fences with at least 710 lines', () => {
+  assert.deepEqual(CODE_BLOCK_CASES.map(({ language }) => language), ['pine', '', 'text'])
+  for (const codeBlockCase of CODE_BLOCK_CASES) {
+    const note = codeBlockNote(codeBlockCase)
+    const source = note.split('```')[1].split('\n').slice(1, -1)
+    assert.equal(source.length, CODE_BLOCK_LINE_COUNT)
+    assert.ok(Buffer.byteLength(note) > 30_000)
+  }
 })
 
 test('quick open is confirmed only once the typed title is the selected match', () => {
@@ -114,6 +132,9 @@ test('the fixture adds a short typing note, a long note and a scrollable list to
     const vaultDir = createFixtureVault({ repoRoot, vaultDir: path.join(workDir, 'vault') })
     assert.equal(listDir({ dir: path.join(vaultDir, 'perf-list') }).length, LIST_NOTE_COUNT)
     assert.equal(readText({ file: path.join(vaultDir, 'perf-typing-probe.md') }), typingNote())
+    CODE_BLOCK_CASES.forEach((codeBlockCase, index) => {
+      assert.equal(readText({ file: path.join(vaultDir, `perf-long-code-${index + 1}.md`) }), codeBlockNote(codeBlockCase))
+    })
     assert.ok(listDir({ dir: vaultDir }).includes('.git'))
     delete process.env.GIT_DIR
     assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }), repoHead)
