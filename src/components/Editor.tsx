@@ -56,6 +56,7 @@ import { useRightPanelExclusion } from "./useRightPanelExclusion";
 import { useTurnCurrentBlockIntoCommand } from "./useTurnCurrentBlockIntoCommand";
 import "./Editor.css";
 import "./EditorTheme.css";
+import "./CodeBlockLineNumbers.css";
 
 export interface EditorProps {
 	tabs: Tab[];
