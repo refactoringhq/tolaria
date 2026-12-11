@@ -283,7 +283,7 @@ test('a main build that cannot be launched falls back to the budgets instead of 
   assert.equal(measured.mainError, 'no element [data-testid="sidebar-top-nav"]')
   assert.deepEqual(measured.main, {}, 'partial main numbers are dropped, never compared')
   assert.deepEqual(Object.keys(measured.scenarios), ['typing-large', 'typing-small'])
-  assert.deepEqual(calls, ['main-large', 'candidate-large', 'main-small', 'candidate-small'])
+  assert.deepEqual(calls, ['main-large', 'candidate-large', 'candidate-small', 'main-small'])
 })
 
 test('after the main build fails once, it is not launched again in that run', async () => {
@@ -299,6 +299,39 @@ test('after the main build fails once, it is not launched again in that run', as
   })
   assert.equal(measured.mainError, 'the app did not start')
   assert.deepEqual(calls, ['main-large', 'candidate-large', 'candidate-small'])
+})
+
+test('the start order alternates by launch and by attempt, so neither build always starts second', async () => {
+  const order = async round => {
+    const calls = []
+    await measureAlternating({
+      binaries: { candidate: '/candidate', main: '/main' },
+      launches: fakeLaunches,
+      measure: async ({ label, launch }) => {
+        calls.push(`${label}-${launch.name}`)
+        return fakeResult(label, launch)
+      },
+      round,
+    })
+    return calls
+  }
+  assert.deepEqual(await order(0), ['main-large', 'candidate-large', 'candidate-small', 'main-small'])
+  assert.deepEqual(await order(1), ['candidate-large', 'main-large', 'main-small', 'candidate-small'])
+})
+
+test('a main build that fails after the candidate started first keeps the candidate numbers', async () => {
+  const measured = await measureAlternating({
+    binaries: { candidate: '/candidate', main: '/main' },
+    launches: fakeLaunches,
+    measure: async ({ label, launch }) => {
+      if (label === 'main') throw new Error('the app did not start')
+      return fakeResult(label, launch)
+    },
+    round: 1,
+  })
+  assert.equal(measured.mainError, 'the app did not start')
+  assert.deepEqual(measured.main, {})
+  assert.deepEqual(Object.keys(measured.scenarios), ['typing-large', 'typing-small'])
 })
 
 test('a candidate that cannot be launched still fails the run', async () => {

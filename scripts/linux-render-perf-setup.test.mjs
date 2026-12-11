@@ -5,7 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 
 import { appEnvironment, busAddressFromFdOutput, displayFromFdOutput, launchFailure, missingTools } from './linux-render-perf-app.mjs'
-import { findMainBuild, recordMainBuild } from './linux-render-perf-baseline.mjs'
+import { findMainBuild, recordMainBuild, snapshotBinary } from './linux-render-perf-baseline.mjs'
 import { ensureDir, listDir, makeTempDir, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
 import {
   CODE_BLOCK_CASES,
@@ -293,6 +293,20 @@ test('records passing builds and measures the newest one already on main, keepin
       }),
       null,
     )
+  } finally {
+    removeTree({ dir: workDir })
+  }
+})
+
+test('measures a private copy of the candidate, so a later build into the shared target dir cannot swap it', () => {
+  const workDir = makeTempDir({ parent: os.tmpdir(), prefix: 'perf-snapshot-test-' })
+  try {
+    const binary = path.join(workDir, 'fake-tolaria')
+    writeFile({ file: binary, content: 'candidate build' })
+    const snapshot = snapshotBinary({ binary, dir: path.join(workDir, 'candidate') })
+    writeFile({ file: binary, content: 'another worktree build' })
+    assert.notEqual(snapshot, binary)
+    assert.equal(readText({ file: snapshot }), 'candidate build')
   } finally {
     removeTree({ dir: workDir })
   }

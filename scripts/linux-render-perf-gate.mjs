@@ -222,22 +222,32 @@ export function touchesRenderInputs(changedPaths) {
   return changedPaths.some(changedPath => RENDER_INPUTS.test(changedPath))
 }
 
-// Main and the candidate alternate launch by launch so both see the same host load. A main
-// build that no longer starts, or no longer fits the candidate's script (a renamed test id, a
-// new host image), must not lock the gate: its launches stop, its partial numbers are dropped
-// and the run checks the budgets alone, then records the candidate as the next baseline.
-export async function measureAlternating({ binaries, launches, measure }) {
+async function measureMain({ binaries, launch, measure, measured }) {
+  if (!binaries.main || measured.mainError) return
+  try {
+    Object.assign(measured.main, await measure({ binary: binaries.main, label: 'main', launch }))
+  } catch (error) {
+    measured.mainError = error.message
+    measured.main = {}
+  }
+}
+
+async function measureCandidate({ binaries, launch, measure, measured }) {
+  Object.assign(measured.scenarios, await measure({ binary: binaries.candidate, label: 'candidate', launch }))
+}
+
+// Main and the candidate alternate launch by launch so both see the same host load, and the
+// build that starts first flips with every launch and every attempt (round): on a busy host
+// the second app of a pair can be slower, and that must not always be the candidate (TOL-541).
+// A main build that no longer starts, or no longer fits the candidate's script (a renamed test
+// id, a new host image), must not lock the gate: its launches stop, its partial numbers are
+// dropped and the run checks the budgets alone, then records the candidate as the next baseline.
+export async function measureAlternating({ binaries, launches, measure, round = 0 }) {
   const measured = { main: {}, mainError: null, scenarios: {} }
-  for (const launch of launches) {
-    if (binaries.main && !measured.mainError) {
-      try {
-        Object.assign(measured.main, await measure({ binary: binaries.main, label: 'main', launch }))
-      } catch (error) {
-        measured.mainError = error.message
-        measured.main = {}
-      }
-    }
-    Object.assign(measured.scenarios, await measure({ binary: binaries.candidate, label: 'candidate', launch }))
+  for (const [index, launch] of launches.entries()) {
+    const pair = { binaries, launch, measure, measured }
+    const order = (index + round) % 2 === 0 ? [measureMain, measureCandidate] : [measureCandidate, measureMain]
+    for (const step of order) await step(pair)
   }
   return measured
 }

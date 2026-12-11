@@ -9,7 +9,7 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { launchApp, missingTools } from './linux-render-perf-app.mjs'
-import { findMainBuild, recordMainBuild } from './linux-render-perf-baseline.mjs'
+import { findMainBuild, recordMainBuild, snapshotBinary } from './linux-render-perf-baseline.mjs'
 import { ensureDir, makeTempDir, pathExists, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
 import { createFixtureVault } from './linux-render-perf-fixture.mjs'
 import { blockingFindings, evaluateReport, fastestAttempt, measureAlternating, scenariosToRemeasure, touchesRenderInputs } from './linux-render-perf-gate.mjs'
@@ -144,7 +144,7 @@ async function measureWithRetries({ binaries, launches, outDir, evaluate }) {
   try {
     const context = { outDir, workDir }
     const measure = ({ binary, label, launch }) => measureLaunch({ binary, context, label, launch })
-    let measured = await measureAlternating({ binaries, launches, measure })
+    let measured = await measureAlternating({ binaries, launches, measure, round: 0 })
     if (measured.mainError) say(`The main build could not be measured, so only the budgets are checked: ${measured.mainError}`)
     const retryBinaries = measured.mainError ? { candidate: binaries.candidate } : binaries
     for (let attempt = 2; attempt <= MAX_ATTEMPTS; attempt += 1) {
@@ -155,6 +155,7 @@ async function measureWithRetries({ binaries, launches, outDir, evaluate }) {
         binaries: retryBinaries,
         launches: retry,
         measure,
+        round: attempt - 1,
       })
       measured = {
         ...measured,
@@ -262,9 +263,7 @@ function gatePlan({ sha }) {
   return { baselineFor, evaluate, launches, mainBuild, reportFor }
 }
 
-async function main() {
-  if (skippedForUnchangedInputs()) return
-  const binary = candidateBinary()
+async function measureAndJudge(binary) {
   const outDir = ensureDir({ dir: options['out-dir'] })
   const plan = gatePlan({ sha: commandOutput('git', ['rev-parse', 'HEAD']) })
 
@@ -296,6 +295,18 @@ async function main() {
       report,
       repoRoot,
     })
+}
+
+// The gate measures (and records) a private copy of the build: the shared target dir may be
+// rebuilt by another worktree while it runs (TOL-541).
+async function main() {
+  if (skippedForUnchangedInputs()) return
+  const snapshotDir = makeTempDir({ parent: os.tmpdir(), prefix: 'tolaria-linux-render-perf-candidate-' })
+  try {
+    await measureAndJudge(snapshotBinary({ binary: candidateBinary(), dir: snapshotDir }))
+  } finally {
+    removeTree({ dir: snapshotDir })
+  }
 }
 
 main().catch(error => {

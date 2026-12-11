@@ -98,7 +98,11 @@ every required check for that reason. `scripts/linux-render-perf.mjs` closes the
 - The gate fails when an enforced budget is missed, or when a median rises versus `main` by
   more than both 25% and 8 ms. The `main` side is the newest recorded build of a commit
   already on `main`, started in the same run and alternated launch by launch with the
-  candidate, so a busy or different machine slows both alike. A scenario that fails is
+  candidate, so a busy or different machine slows both alike. The build that starts first
+  flips with every launch and every attempt, because on a busy host the second app of a pair
+  can run slower, and that must not always be the candidate. The gate measures a private
+  stripped copy of the candidate, stripped like the stored `main` builds, so another worktree
+  that rebuilds into a shared `CARGO_TARGET_DIR` cannot swap it mid-run. A scenario that fails is
   measured up to three times and each build keeps the fastest attempt of each metric (a
   code-block case has two: typing and the note-open stall, ADR 0331). Noise only slows a
   run down, while a real regression is slow in every attempt.
