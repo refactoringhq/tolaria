@@ -1254,7 +1254,7 @@ Data flows unidirectionally: `App` passes data and callbacks as props to child c
 |----------|--------|
 | Cmd+K | Open command palette |
 | Cmd+P / Cmd+O | Open quick open palette |
-| Cmd+N | Create new note |
+| Cmd+N | Create new note in the selected sidebar folder (or with the selected type), like the note list + button |
 | Cmd+S | Save current note |
 | Cmd+F | Find in current note when the editor is focused; otherwise note-list search can claim it |
 | Cmd+Shift+F | Find in vault |
