@@ -18,6 +18,8 @@ use super::{is_md_file, parse_md_file_in_vault, parse_non_md_file, scan_vault, V
 
 #[path = "cache_io.rs"]
 mod cache_io;
+#[path = "cache_markdown.rs"]
+mod cache_markdown;
 
 #[cfg(test)]
 use cache_io::cache_lock_path;
@@ -25,6 +27,7 @@ use cache_io::{
     load_cache, read_cache_fingerprint, remove_cache_file, write_cache, CacheFileFingerprint,
     CacheLoadState, CacheWriteOutcome, LoadedCache,
 };
+use cache_markdown::markdown_paths_to_refresh;
 
 // --- Vault Cache ---
 
@@ -404,10 +407,13 @@ fn update_same_commit(
     let mut entries = cache.entries;
     if !changed.is_empty() {
         let git_dates = load_git_dates(workspace);
-        let changed_set: std::collections::HashSet<String> =
-            changed.iter().map(|path| relative_path_key(path)).collect();
+        let paths_to_refresh = markdown_paths_to_refresh(vault, &entries, &changed);
+        let changed_set: std::collections::HashSet<String> = paths_to_refresh
+            .iter()
+            .map(|path| relative_path_key(path))
+            .collect();
         entries.retain(|e| !changed_set.contains(&to_relative_path_key(&e.path, vault)));
-        entries.extend(parse_files_at(vault, &changed, &git_dates));
+        entries.extend(parse_files_at(vault, &paths_to_refresh, &git_dates));
     }
     let pruned = prune_stale_entries(vault, &mut entries);
     if changed.is_empty() && !pruned {
@@ -436,7 +442,8 @@ fn update_different_commit(
     } = update;
     let LoadedCache { cache, fingerprint } = loaded_cache;
     let changed_files = git_changed_files(vault, workspace, &cache.commit_hash, &current_hash);
-    let changed_set: std::collections::HashSet<String> = changed_files
+    let paths_to_refresh = markdown_paths_to_refresh(vault, &cache.entries, &changed_files);
+    let changed_set: std::collections::HashSet<String> = paths_to_refresh
         .iter()
         .map(|path| relative_path_key(path))
         .collect();
@@ -446,7 +453,7 @@ fn update_different_commit(
         .into_iter()
         .filter(|e| !changed_set.contains(&to_relative_path_key(&e.path, vault)))
         .collect();
-    entries.extend(parse_files_at(vault, &changed_files, git_dates));
+    entries.extend(parse_files_at(vault, &paths_to_refresh, git_dates));
 
     finalize_and_cache(vault, entries, current_hash, Some(fingerprint))
 }
