@@ -1318,6 +1318,8 @@ The renderer adapts this file format to an IronCalc workbook model when the note
 
 Tolaria guards IronCalc's workbook-model selection boundary before mounting the grid. Requests for row or column zero, non-integer coordinates, or coordinates past the supported sheet limits are ignored, so pointer and keyboard races at a table edge cannot escape as an uncaught WASM `Invalid row` or `Invalid column` error.
 
+The sheet editor never frees a workbook model it has handed to IronCalc. When a note switch, an external edit or closing the sheet replaces the model, the editor only drops its reference; wasm-bindgen's `FinalizationRegistry` frees the model once nothing can reach it. IronCalc's own DOM listeners (for example a column-resize drag) can outlive the grid, and Sentry reports a throwing listener before any window `error` handler can recover it, so a freed model would surface as `null pointer passed to rust` (TOL-556). Only a model built for a cancelled replacement, which IronCalc never received, is freed by hand.
+
 For import ergonomics, simple Markdown wrappers in non-formula CSV cells are interpreted as initial cell styles (`**bold**`, `_italic_`, `***bold italic***`, and `~~strike~~`). After the sheet is saved, those styles persist through `_sheet` metadata and the CSV body keeps the unwrapped cell text.
 
 ### Note Content Freshness
