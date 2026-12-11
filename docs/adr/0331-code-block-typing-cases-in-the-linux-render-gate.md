@@ -24,6 +24,7 @@ A Discord report (vendec, 2026-12-08) measured 35 ms per key in a normal note an
 
 - **A separate typing launch.** Rejected: it would duplicate the TOL-537 cases and start the app once more per build; the `large` launch already holds the reference note.
 - **Count long tasks with `PerformanceObserver`.** Not available in WebKitGTK. The Chromium harnesses (`pnpm perf`, `pnpm bench:web`) keep using it.
+- **A timer heartbeat in the page** (a 10 ms `setTimeout` whose late ticks are long tasks). Used first and rejected: it ran for the whole launch, every typing step added one more, and on a loaded box the extra main-thread work made the paired medians jumpy enough to fail the rise rule on a change with no app code.
 - **Absolute thresholds only.** Rejected as the only rule: host load moved the same build by 60% on the agent box (ADR 0326). The ratio to the normal note of the same run catches a code-block-only slowdown on any host.
 - **Type inside the block.** Rejected: the report is about typing elsewhere in a note that contains a long block.
 

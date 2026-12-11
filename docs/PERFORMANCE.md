@@ -194,7 +194,8 @@ the measurement cannot slow the keys it measures (TOL-541). Work outside a measu
 gaps is not counted. The
 count is gated on the three 710-line cases (`maxLongTasks`) and reported for every other case;
 `report.json` also has `longTasks.maxMs` and `longTasks.totalMs`. A typing key that takes
-660 ms shows as one long task per key, so the broken build counts 48–50 for 49 keys.
+about 1 s has at least one gap over 50 ms and often two, so the build with the TOL-537 fix
+reverted counts 84–89 for 49 keys.
 Each code-block case also reports `openStallMs`, the longest frame gap while the note opened.
 
 Each 710-line code-block case fails the gate when:
@@ -243,13 +244,23 @@ because this gate also runs on the shared agent box, where the first set shows l
 more than doubles p95. They still fail the build before the fix by a wide margin. The 100- and 1,500-line
 cases' numbers in the table below are kept for TOL-552.
 
-The long-task threshold of 40 is set the same way, from the long-task counts of the same two
-sets. On the loaded set the slowest repeat counted 28 (`pine`), 31 (no language) and 26
-(`text`) long tasks; on the quiet set at most 1, 2 and 4. The rule of the other thresholds
-(slowest plus the gap to the median repeat) gives 50–56 on the loaded set, more than the 49
-keys can show, so it would never fail; 40 is 9 to 14 above the slowest loaded repeat (about
-30%) and stays below the 48–50 long tasks of the build before the fix (and the 48–49 of the
-negative run with the fix reverted), so a return of the lag fails on this count too.
+The long-task threshold of 40 comes from 10 repeats of `--launch large` with the current
+count (callback gaps, no timer in the page; 2026-12-11) on the build of `main` with the TOL-537
+fix, at a load average of 11.6–22.3 on 8 vCPUs. The 710-line cases counted:
+
+| Case | Long tasks per repeat | Slowest | p50 over the repeats | p95 over the repeats |
+| --- | --- | --- | --- | --- |
+| `pine-710` | 7, 6, 4, 4, 2, 3, 2, 1, 1, 0 | 7 | 28–50 ms | 48.4–117.2 ms |
+| `none-710` | 10, 9, 4, 3, 4, 6, 6, 1, 1, 1 | 10 | 29–53 ms | 45.8–126.6 ms |
+| `text-710` | 14, 3, 6, 5, 3, 6, 33, 0, 3, 0 | 33 | 27–79 ms | 51.2–169.2 ms |
+
+The rule of the other thresholds (slowest plus the gap to the median repeat) gives 62 for
+`text`, which lets the broken build's count come close, so it is not used. 40 is 7 above the
+slowest repeat (the one `text` repeat whose p50 was 79 ms on a load spike) and 30 above every
+other repeat, and stays far below the 84–89 of the build with the fix reverted, measured with
+the same count on the same host (it also fails every p50, p95, ratio and rise rule). The
+same 10 repeats stay under every p50 and p95 threshold above. An earlier count, a 10 ms timer
+heartbeat in the page, was replaced because it added work to every typed key (ADR 0331).
 
 | Case (`typing-code-…-1920x1080`) | Relanded fix: p50 over 10 repeats (median – slowest) | Relanded fix: p95 (median – slowest) | First fix, loaded host: p50 / p95 slowest | Before the fix, p50 / p95 |
 | --- | --- | --- | --- | --- |
