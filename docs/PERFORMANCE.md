@@ -86,10 +86,10 @@ every required check for that reason. `scripts/linux-render-perf.mjs` closes the
   time, so every keystroke is painted before the next one (the GitHub #1375 method). 8 warmup
   keys are discarded and 49 are measured. Measured at 1920×1080 and at 1000×700 (the app grows
   that window to its three-pane minimum of 1030×700; the report shows the real size).
-- Long code blocks (TOL-537): three notes with one fenced block of 710 lines (about 34 KB),
-  fenced as `pine`, with no language and as `text`. Typing goes into the heading above the
-  block, measured like the short note at 1920×1080. Its median may be at most twice the
-  short-note median of the same run (`relativeToScenario` and `maxRatio`). Opening the note
+- Long code blocks and a long note (TOL-537, TOL-541): five generated notes with one fenced
+  block (710 lines as `pine`, with no language and as `text`, plus 100 and 1,500 lines of
+  `pine`) and the 120-section note, typed like the short note at 1920×1080. See "Typing next
+  to long code blocks and in a long note" below for the thresholds. Opening a code-block note
   records `openStallMs`, the longest gap between animation frames while it opens, with a
   500 ms budget. It is one sample per open, too noisy to compare with `main`, so
   `"compareToMain": false` leaves it to that budget alone.
@@ -99,8 +99,9 @@ every required check for that reason. `scripts/linux-render-perf.mjs` closes the
   more than both 25% and 8 ms. The `main` side is the newest recorded build of a commit
   already on `main`, started in the same run and alternated launch by launch with the
   candidate, so a busy or different machine slows both alike. A scenario that fails is
-  measured up to three times and each build keeps the fastest attempt of each metric. Noise
-  only slows a run down, while a real regression is slow in every attempt.
+  measured up to three times and each build keeps the fastest attempt of each metric (a
+  code-block case has two: typing and the note-open stall, ADR 0331). Noise only slows a
+  run down, while a real regression is slow in every attempt.
 - If the stored `main` build cannot be launched or measured (it no longer starts on an
   updated host image, or the candidate's script needs a test id the old build lacks), its
   numbers are dropped, the report says "Main baseline: could not be measured (…)", and that
@@ -157,6 +158,121 @@ is slower than CPU paint, so only a real Linux device can show the GPU path is f
 
 What Xvfb cannot prove: a real Wayland GPU session, the TOL-293 start crash, and fractional
 scaling. Check those on a Linux device.
+
+### Typing next to long code blocks and in a long note (TOL-537, TOL-541)
+
+A Discord report (vendec, 2026-12-08) measured 35 ms per key in a normal note but about
+713 ms next to one 710-line `pine` code block (about 34 KB), and about 5.3 s with no language
+or `text`. TOL-537 fixed it and added code-block cases to the `large` launch; TOL-541 made them
+a permanent gate with measured thresholds (ADR 0331). After the scroll checks of `large`
+(1920×1080, CPU paint), the gate opens generated notes one after the other and types the same
+49 measured keys in each (key-to-second-frame, one key at a time), always outside any code block:
+
+| Scenario | Note |
+| --- | --- |
+| `typing-1920x1080` | the short typing note: the reference for the ratio rule |
+| `typing-code-pine-710-1920x1080` | one 710-line `pine` block, typed in the heading above it |
+| `typing-code-none-710-1920x1080` | the same block with no language |
+| `typing-code-text-710-1920x1080` | the same block as `text` |
+| `typing-code-pine-100-1920x1080` | a 100-line `pine` block |
+| `typing-code-pine-1500-1920x1080` | a 1,500-line `pine` block |
+| `typing-long-note-1920x1080` | the 120-section note, typed at the end of the first paragraph (last in the launch, so its edit cannot change the scroll checks) |
+
+Every typing row reports p50 (the median column), p90 and p95 of key-to-second-frame time and
+the long tasks while the measured keys were typed. WebKitGTK has no Long Tasks API, so a 10 ms
+timer heartbeat stands in for it: a tick more than 50 ms late is one main-thread task over 50 ms
+(the threshold `pnpm perf` and `pnpm bench:web` use with Chromium's `longtask` entries). The
+count is gated on the three 710-line cases (`maxLongTasks`) and reported for every other case;
+`report.json` also has `longTasks.maxMs` and `longTasks.totalMs`. A typing key that takes
+660 ms shows as one long task per key, so the broken build counts 48–50 for 49 keys.
+Each code-block case also reports `openStallMs`, the longest frame gap while the note opened.
+
+Each 710-line code-block case fails the gate when:
+
+- its p50 (`maxMedianMs`), its p95 (`maxP95Ms`) or its long-task count (`maxLongTasks`)
+  passes its threshold (a missing count fails);
+- its p50 is more than 2 times the `typing-1920x1080` p50 of the same run
+  (`relativeToScenario` and `maxRatio`; a missing number always fails). Host load slows both
+  notes alike, so this rule holds on a busy or slower machine;
+- its p50 rises versus the newest `main` build, as for every other scenario;
+- opening the note stalls the UI longer than `openStallMs.maxMedianMs`.
+
+The 100- and 1,500-line blocks and the 120-section note are measured and reported with the
+same numbers but are report-only, never compared with `main`: TOL-552 sets their thresholds.
+
+Run it locally (Linux with the gate's tools, see above):
+
+```bash
+pnpm perf:linux:typing          # build, then measure only the large launch (about 2 minutes)
+node --experimental-strip-types scripts/linux-render-perf.mjs --binary <app> --launch large --out-dir <dir>
+```
+
+Read `report.md`: one row per scenario and metric, then one line per finding. `FAIL` blocks,
+`report-only` does not. "is over the 100 ms budget" is a threshold, "has 41 long tasks over
+50 ms, over the budget of 40" is the long-task threshold, "is over 2x the
+typing-1920x1080 median" is the ratio rule and "rose versus main" is the paired comparison.
+A build that brings the lag back takes about 20 minutes to fail, because each failing launch
+is measured three times and the 1,500-line block costs seconds per key.
+
+Current thresholds (2026-12-10): p50 100 ms for the three 710-line cases, the TOL-537 value;
+p95 260 ms (`pine` 710), 270 ms (no language 710) and 220 ms (`text` 710); 40 long tasks for
+each of the three; the 2× ratio to `typing-1920x1080`; the TOL-537
+open-stall budget of 500 ms on the three 710-line cases (the 100- and 1,500-line cases report
+their open stall without a budget: the single sample spread 142–593 ms over repeats and did not
+separate the build before the fix from the build after it).
+
+They come from two sets of 10 repeats of `--launch large` on the same host. The rule is: the
+slowest repeat plus the gap between the slowest and the median repeat, rounded up to 10 ms.
+The first set (build of the first TOL-537 fix, later reverted) ran at a load average of up to 16
+on 8 vCPUs; its slowest repeat exceeded the median one by up to 70% (p50) and 153% (p95), and
+the rule gave the p95 values above and at most 98.5 ms for p50. The second set (build of the
+relanded TOL-537 fix, the code on `main`) ran at a load average of 3–8; every repeat is far
+below the thresholds (slowest p50 49 ms, slowest p95 76 ms), and the rule on that quiet set
+alone would give p50 50–80 ms and p95 70–110 ms. The thresholds keep the loaded-host margin,
+because this gate also runs on the shared agent box, where the first set shows load alone
+more than doubles p95. They still fail the build before the fix by a wide margin. The 100- and 1,500-line
+cases' numbers in the table below are kept for TOL-552.
+
+The long-task threshold of 40 is set the same way, from the long-task counts of the same two
+sets. On the loaded set the slowest repeat counted 28 (`pine`), 31 (no language) and 26
+(`text`) long tasks; on the quiet set at most 1, 2 and 4. The rule of the other thresholds
+(slowest plus the gap to the median repeat) gives 50–56 on the loaded set, more than the 49
+keys can show, so it would never fail; 40 is 9 to 14 above the slowest loaded repeat (about
+30%) and stays below the 48–50 long tasks of the build before the fix (and the 48–49 of the
+negative run with the fix reverted), so a return of the lag fails on this count too.
+
+| Case (`typing-code-…-1920x1080`) | Relanded fix: p50 over 10 repeats (median – slowest) | Relanded fix: p95 (median – slowest) | First fix, loaded host: p50 / p95 slowest | Before the fix, p50 / p95 |
+| --- | --- | --- | --- | --- |
+| `pine-710` | 23–39 ms (32 – 39) | 35–54.6 ms (44.6 – 54.6) | 66 / 174.2 ms | 661–670 / 697–711 ms |
+| `none-710` | 22–39 ms (30.5 – 39) | 36.8–67.4 ms (45.3 – 67.4) | 65 / 171.4 ms | 660–662 / 690–709 ms |
+| `text-710` | 22–37 ms (26.5 – 37) | 35.2–76 ms (48.8 – 76) | 58 / 150.8 ms | 659–664 / 707–720 ms |
+| `pine-100` | 20–49 ms (22.5 – 49) | 34.8–69.6 ms (42.2 – 69.6) | 61 / 159.4 ms | 73–77 / 89–96 ms |
+| `pine-1500` | 22–39 ms (27.5 – 39) | 37.2–59.8 ms (46.2 – 59.8) | 70 / 168.2 ms | 2,578–2,627 / 2,752–2,804 ms |
+
+The normal note (`typing-1920x1080`) measured 51–66 ms p50 over the second set, and the
+120-section note 29–44 ms p50 / 50.6–68 ms p95; neither is gated on an absolute number.
+Measured on agent-claude (AMD EPYC-Genoa, 8 vCPUs, WebKitGTK 2.52.6, Xvfb, CPU paint): the
+build of the last TOL-537 fix commit and, before it, the build of the commit before the first
+TOL-537 fix, alternating the start order (before, after, after, before). The 100-line block
+was already near the normal note before the fix, so its thresholds guard against a new
+regression rather than the TOL-537 one (the rise versus `main` still catches the 73–77 ms it
+had); the 710- and 1,500-line cases fail both thresholds and the ratio before the fix. This
+host does not reproduce the vendec gap between `pine` and no language (all three 710-line
+cases took about 660 ms per key before the fix), and Xvfb cannot prove a real Wayland GPU
+session or the vendec CachyOS hardware.
+
+On CircleCI (Intel Xeon Platinum 8375C, 4 vCPUs, WebKitGTK 2.52.6), the `main` job of the
+last TOL-537 fix commit measured the three 710-line cases at 16–19 ms p50 next to 763–789 ms
+for the build before the fix, and the normal note at 53 ms, so the thresholds hold there with a
+wide margin. That job still failed: its single-sample open stall rose versus `main` in all three
+attempts because a re-measured scenario was kept only when every metric was faster. The retry
+rule now keeps the fastest attempt of each metric (ADR 0331).
+
+Changing a threshold: run `--launch large` at least 10 times on one commit and one host, take
+the slowest p50 and p95 of each case, and set the threshold above it with a margin you justify
+from the spread of the repeats. The commit that changes `.linux-render-perf-budgets.json` must
+carry those numbers in its message (each repeat's p50 and p95, the host and the commit). A
+threshold never changes without measured numbers, and never rises just to make `main` pass.
 
 ## Big-vault web bench (TOL-225)
 

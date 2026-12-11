@@ -6,14 +6,15 @@ import {
   evaluateReport,
   fastestAttempt,
   measureAlternating,
-  renderMarkdown,
   scenariosToRemeasure,
   scrollFrameIntervals,
   selectBaseline,
   staleCandidates,
+  summarizeLongTasks,
   summarizeSamples,
   touchesRenderInputs,
 } from './linux-render-perf-gate.mjs'
+import { renderMarkdown } from './linux-render-perf-report.mjs'
 
 const host = { cpuModel: 'Test CPU', display: 'Xvfb', gpu: 'none', kernel: '6.8', loadAverage: '1.0', logicalCpus: 8, wayland: 'no', webkitVersion: '2.52.6' }
 
@@ -42,9 +43,28 @@ function report({ sha = 'head', typing = 53, scroll = 30, scrollP90 = 45 } = {})
   }
 }
 
-test('summarizes samples as rounded median and p90', () => {
-  assert.deepEqual(summarizeSamples([50, 40, 60, 100, 45]), { count: 5, median: 50, p90: 84 })
-  assert.deepEqual(summarizeSamples([]), { count: 0, median: null, p90: null })
+test('summarizes samples as rounded median, p90 and p95', () => {
+  assert.deepEqual(summarizeSamples([50, 40, 60, 100, 45]), {
+    count: 5,
+    median: 50,
+    p90: 84,
+    p95: 92,
+  })
+  assert.deepEqual(summarizeSamples([]), {
+    count: 0,
+    median: null,
+    p90: null,
+    p95: null,
+  })
+})
+
+test('counts main-thread stalls over 50 ms as long tasks', () => {
+  assert.deepEqual(summarizeLongTasks([12, 50, 51, 700, 49]), {
+    count: 2,
+    maxMs: 700,
+    totalMs: 751,
+  })
+  assert.deepEqual(summarizeLongTasks([]), { count: 0, maxMs: 0, totalMs: 0 })
 })
 
 test('counts only frame intervals that overlap scrolling', () => {
@@ -80,42 +100,73 @@ test('ordinary jitter versus main does not block', () => {
   assert.equal(blockingFindings(findings).length, 0)
 })
 
-test('a code-block typing result is bounded by twice the normal-note median', () => {
-  const codeBlockBudget = { absoluteGate: 'enforced', maxRatio: 2, minSamples: 40, relativeToScenario: 'typing-1920x1080' }
-  const ratioBudgets = {
-    regression: budgets.regression,
-    scenarios: {
-      'typing-1920x1080': budgets.scenarios['typing-1920x1080'],
-      'typing-code-block-1': { metrics: { keyToSecondFrameMs: codeBlockBudget } },
-    },
-  }
+test('long-code typing blocks when it exceeds twice the normal-note latency', () => {
   const measured = report({ typing: 35 })
   measured.requestedScenarios.push('typing-code-block-1')
-  measured.scenarios['typing-code-block-1'] = scenario({ keyToSecondFrameMs: { count: 40, median: 71, p90: 80 } })
+  measured.scenarios['typing-code-block-1'] = scenario({
+    keyToSecondFrameMs: { count: 48, median: 70, p90: 80 },
+    openStallMs: { count: 1, median: 420, p90: 420 },
+  })
+  const configured = structuredClone(budgets)
+  configured.scenarios['typing-code-block-1'] = {
+    metrics: {
+      keyToSecondFrameMs: {
+        absoluteGate: 'enforced',
+        maxMedianMs: 100,
+        minSamples: 40,
+        relativeToScenario: 'typing-1920x1080',
+        maxRatio: 2,
+      },
+      openStallMs: {
+        absoluteGate: 'enforced',
+        maxMedianMs: 500,
+        minSamples: 1,
+      },
+    },
+  }
 
-  const findings = blockingFindings(evaluateReport({ baseline: null, budgets: ratioBudgets, report: measured }))
-  assert.equal(findings.length, 1)
-  assert.equal(findings[0].reason, 'ratio-over-budget')
-  assert.equal(findings[0].limit, 70)
-  assert.match(renderMarkdown({ baseline: null, findings, report: measured }), /typing-code-block-1 keyToSecondFrameMs median 71 ms exceeds 70 ms/)
-
-  measured.scenarios['typing-code-block-1'] = scenario({ keyToSecondFrameMs: { count: 40, median: 70, p90: 80 } })
-  assert.equal(blockingFindings(evaluateReport({ baseline: null, budgets: ratioBudgets, report: measured })).length, 0)
+  assert.deepEqual(blockingFindings(evaluateReport({ baseline: null, budgets: configured, report: measured })), [])
+  const overLimit = structuredClone(measured)
+  overLimit.scenarios['typing-code-block-1'].metrics.keyToSecondFrameMs.median = 71
+  assert.equal(
+    blockingFindings(
+      evaluateReport({
+        baseline: null,
+        budgets: configured,
+        report: overLimit,
+      }),
+    )[0]?.reason,
+    'relative-budget-exceeded',
+  )
 })
 
 test('a code-block typing result fails closed without the normal-note reference', () => {
   const ratioBudgets = {
     regression: budgets.regression,
-    scenarios: { 'typing-code-block-1': { metrics: { keyToSecondFrameMs: { absoluteGate: 'enforced', maxRatio: 2, minSamples: 40, relativeToScenario: 'typing-1920x1080' } } } },
+    scenarios: {
+      'typing-code-block-1': {
+        metrics: { keyToSecondFrameMs: { absoluteGate: 'enforced', maxRatio: 2, minSamples: 40, relativeToScenario: 'typing-1920x1080' } },
+      },
+    },
   }
-  const measured = { ...report(), requestedScenarios: ['typing-code-block-1'], scenarios: { 'typing-code-block-1': scenario({ keyToSecondFrameMs: { count: 40, median: 30, p90: 40 } }) } }
+  const measured = {
+    ...report(),
+    requestedScenarios: ['typing-code-block-1'],
+    scenarios: { 'typing-code-block-1': scenario({ keyToSecondFrameMs: { count: 40, median: 30, p90: 40 } }) },
+  }
   const findings = blockingFindings(evaluateReport({ baseline: null, budgets: ratioBudgets, report: measured }))
-  assert.deepEqual(findings.map(finding => finding.reason), ['missing-reference-measurement'])
+  assert.deepEqual(
+    findings.map(finding => finding.reason),
+    ['missing-relative-measurement'],
+  )
 })
 
 test('an enforced scroll budget blocks on median or p90', () => {
   const findings = blockingFindings(evaluateReport({ baseline: null, budgets, report: report({ scroll: 30, scrollP90: 70 }) }))
-  assert.deepEqual(findings.map(finding => finding.reason), ['p90-over-budget'])
+  assert.deepEqual(
+    findings.map(finding => finding.reason),
+    ['p90-over-budget'],
+  )
 })
 
 test('fails closed when a measurement or budget is missing', () => {
@@ -149,14 +200,20 @@ test('the baseline is the newest recorded main build, never HEAD or an unpushed 
 
 test('keeps only the newest recorded builds', () => {
   const candidates = [1, 5, 3, 4].map(depth => ({ depth, sha: `s${depth}` }))
-  assert.deepEqual(staleCandidates(candidates, 2).map(candidate => candidate.depth), [3, 1])
+  assert.deepEqual(
+    staleCandidates(candidates, 2).map(candidate => candidate.depth),
+    [3, 1],
+  )
 })
 
 test('the printed report names host facts, window, environment, median and p90', () => {
   const markdown = renderMarkdown({ baseline: report({ sha: 'main' }), findings: [], report: report() })
   assert.match(markdown, /Test CPU, 8 logical CPUs, WebKitGTK 2\.52\.6/)
   assert.match(markdown, /Display: Xvfb; GPU: none; Wayland: no/)
-  assert.match(markdown, /\| typing-1920x1080 \| 1920x1080 @1x \| keyToSecondFrameMs \| 53 ms \| 63 ms \| 40 \| 53 ms \| WEBKIT_DISABLE_COMPOSITING_MODE=1 \|/)
+  assert.match(
+    markdown,
+    /\| typing-1920x1080 \| 1920x1080 @1x \| keyToSecondFrameMs \| 53 ms \| 63 ms \| missing \| 40 \| not counted \| 53 ms \| WEBKIT_DISABLE_COMPOSITING_MODE=1 \|/,
+  )
   assert.match(markdown, /All budgets and main comparisons passed\./)
 })
 
@@ -172,8 +229,12 @@ test('a re-measured scenario keeps its fastest attempt and counts attempts', () 
 })
 
 test('a re-measured scenario keeps the fastest attempt of each metric on its own', () => {
-  const first = { 'typing-code-block-1': scenario({ keyToSecondFrameMs: { count: 49, median: 40, p90: 50 }, openStallMs: { count: 1, median: 600, p90: 600 } }) }
-  const second = { 'typing-code-block-1': scenario({ keyToSecondFrameMs: { count: 49, median: 45, p90: 55 }, openStallMs: { count: 1, median: 200, p90: 200 } }) }
+  const first = {
+    'typing-code-block-1': scenario({ keyToSecondFrameMs: { count: 49, median: 40, p90: 50 }, openStallMs: { count: 1, median: 600, p90: 600 } }),
+  }
+  const second = {
+    'typing-code-block-1': scenario({ keyToSecondFrameMs: { count: 49, median: 45, p90: 55 }, openStallMs: { count: 1, median: 200, p90: 200 } }),
+  }
   const merged = fastestAttempt(first, second)['typing-code-block-1']
   assert.equal(merged.metrics.keyToSecondFrameMs.median, 40)
   assert.equal(merged.metrics.openStallMs.median, 200)
@@ -185,12 +246,19 @@ test('a metric with compareToMain false is held to its budget only, never to the
     regression: budgets.regression,
     scenarios: { 'typing-code-block-1': { metrics: { openStallMs: { absoluteGate: 'enforced', compareToMain: false, maxMedianMs: 500, minSamples: 1 } } } },
   }
-  const measured = (median) => ({ ...report(), requestedScenarios: ['typing-code-block-1'], scenarios: { 'typing-code-block-1': scenario({ openStallMs: { count: 1, median, p90: median } }) } })
+  const measured = median => ({
+    ...report(),
+    requestedScenarios: ['typing-code-block-1'],
+    scenarios: { 'typing-code-block-1': scenario({ openStallMs: { count: 1, median, p90: median } }) },
+  })
   const baseline = measured(100)
 
   assert.equal(blockingFindings(evaluateReport({ baseline, budgets: stallBudgets, report: measured(300) })).length, 0)
   const overBudget = blockingFindings(evaluateReport({ baseline, budgets: stallBudgets, report: measured(501) }))
-  assert.deepEqual(overBudget.map(finding => finding.reason), ['median-over-budget'])
+  assert.deepEqual(
+    overBudget.map(finding => finding.reason),
+    ['median-over-budget'],
+  )
 })
 
 test('only scenarios with blocking findings are re-measured', () => {
@@ -234,21 +302,32 @@ test('after the main build fails once, it is not launched again in that run', as
 })
 
 test('a candidate that cannot be launched still fails the run', async () => {
-  await assert.rejects(measureAlternating({
-    binaries: { candidate: '/candidate', main: '/main' },
-    launches: fakeLaunches,
-    measure: async ({ label, launch }) => {
-      if (label === 'candidate') throw new Error('candidate broke')
-      return fakeResult(label, launch)
-    },
-  }), /candidate broke/)
+  await assert.rejects(
+    measureAlternating({
+      binaries: { candidate: '/candidate', main: '/main' },
+      launches: fakeLaunches,
+      measure: async ({ label, launch }) => {
+        if (label === 'candidate') throw new Error('candidate broke')
+        return fakeResult(label, launch)
+      },
+    }),
+    /candidate broke/,
+  )
 })
 
 test('the report says when the main baseline could not be measured', () => {
-  const report = { host: { cpuModel: 'cpu', display: 'Xvfb', gpu: 'none', kernel: 'k', loadAverage: '1.0', logicalCpus: 8, wayland: 'no', webkitVersion: '2.52' }, requestedScenarios: [], scenarios: {}, sha: 'abc' }
+  const report = {
+    host: { cpuModel: 'cpu', display: 'Xvfb', gpu: 'none', kernel: 'k', loadAverage: '1.0', logicalCpus: 8, wayland: 'no', webkitVersion: '2.52' },
+    requestedScenarios: [],
+    scenarios: {},
+    sha: 'abc',
+  }
   const markdown = renderMarkdown({ baseline: null, baselineError: 'the app did not start', findings: [], report })
   assert.match(markdown, /Main baseline: could not be measured \(the app did not start\); only the budgets were checked/)
-  assert.match(renderMarkdown({ baseline: null, baselineError: 'timeout\nold build panicked\n', findings: [], report }), /could not be measured \(timeout \| old build panicked\)/)
+  assert.match(
+    renderMarkdown({ baseline: null, baselineError: 'timeout\nold build panicked\n', findings: [], report }),
+    /could not be measured \(timeout \| old build panicked\)/,
+  )
   assert.match(renderMarkdown({ baseline: null, findings: [], report }), /no main build recorded on this host yet/)
 })
 
