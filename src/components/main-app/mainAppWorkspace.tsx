@@ -12,6 +12,7 @@ import { renderMainAppDialogs } from './mainAppDialogs'
 import { mainAppEditorProps } from './mainAppEditorProps'
 import { mainAppAiProps, mainAppListProps, mainAppNoteActionsProps, mainAppSidebarProps } from './mainAppPaneProps'
 import { mainAppStatusProps } from './mainAppStatusProps'
+import { aiVaultPathsForRun } from '../../utils/workspaces'
 
 type WorkspaceVaultMenu = ReturnType<typeof createWorkspaceVaultMenu>
 
@@ -44,7 +45,7 @@ function renderAiWorkspaceSurface(ctx: MainAppContext) {
       vaultAiGuidanceStatus={ctx.vaultAiGuidanceStatus}
       vaultAiAccessOff={ctx.aiAccessOffVaultPaths.includes(ctx.activeEditorVaultPath)}
       vaultPath={ctx.activeEditorVaultPath}
-      vaultPaths={ctx.aiVaultPaths}
+      vaultPaths={aiVaultPathsForRun(ctx, ctx.activeEditorVaultPath)}
       locale={ctx.appLocale}
     />
   )

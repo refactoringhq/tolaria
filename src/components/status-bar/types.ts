@@ -1,5 +1,9 @@
-/** Whether AI agents and MCP tools may use a vault (ADR 0329). */
-export type VaultAiAccess = 'shared' | 'off'
+/**
+ * Whether AI agents and MCP tools may use a vault (ADR 0329, ADR 0330).
+ * Isolated: AI started in the vault sees only that vault, and AI started
+ * elsewhere does not see it.
+ */
+export type VaultAiAccess = 'shared' | 'isolated' | 'off'
 
 export interface VaultOption {
   label: string

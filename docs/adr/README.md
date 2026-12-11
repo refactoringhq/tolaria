@@ -319,3 +319,4 @@ proposed → active → superseded
 | [0327](0327-members-guests-and-public-link-visitors.md) | Members take a paid seat, named guests are note-scoped and free, and public-link visitors are an anonymous link: subject on one note | active |
 | [0328](0328-gpu-based-linux-webkit-rendering-safeguards.md) | GPU-based Linux WebKit rendering safeguards | active |
 | [0329](0329-per-vault-ai-access.md) | Per-vault AI access | active |
+| [0330](0330-isolated-vault-ai-access.md) | Isolated vault AI access | active |

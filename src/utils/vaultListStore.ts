@@ -19,6 +19,11 @@ export interface PersistedVaultList {
   hidden_defaults: string[]
 }
 
+/** Shared is the default, so only isolated and off are written (ADR 0329, ADR 0330). */
+function persistedAiAccess(aiAccess: VaultAiAccess | null | undefined): { aiAccess?: VaultAiAccess } {
+  return aiAccess === 'off' || aiAccess === 'isolated' ? { aiAccess } : {}
+}
+
 function persistedVaultOption(v: PersistedVaultList['vaults'][number]): VaultOption {
   return {
     label: v.label,
@@ -28,7 +33,7 @@ function persistedVaultOption(v: PersistedVaultList['vaults'][number]): VaultOpt
     color: v.color ?? null,
     icon: v.icon ?? null,
     mounted: v.mounted !== false,
-    ...(v.aiAccess === 'off' ? { aiAccess: 'off' as const } : {}),
+    ...persistedAiAccess(v.aiAccess),
   }
 }
 
@@ -80,7 +85,7 @@ export function saveVaultList(
       color: v.color ?? null,
       icon: v.icon ?? null,
       mounted: v.mounted !== false,
-      ...(v.aiAccess === 'off' ? { aiAccess: 'off' as const } : {}),
+      ...persistedAiAccess(v.aiAccess),
     })),
     active_vault: activeVault,
     default_workspace_path: defaultWorkspacePath,

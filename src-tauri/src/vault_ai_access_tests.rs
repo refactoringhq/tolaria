@@ -26,11 +26,11 @@ fn work_and_personal() -> VaultList {
 fn scope_rejects_vaults_whose_ai_access_is_off() {
     let scope = AiVaultScope::from_list(&work_and_personal());
 
-    assert!(scope.allows("/vaults/Work"));
-    assert!(scope.allows("/vaults/Legacy"));
-    assert!(scope.allows("/vaults/Unregistered"));
-    assert!(!scope.allows("/vaults/Personal"));
-    assert!(!scope.allows("/vaults/Personal/"));
+    assert!(scope.shares("/vaults/Work"));
+    assert!(scope.shares("/vaults/Legacy"));
+    assert!(scope.shares("/vaults/Unregistered"));
+    assert!(!scope.shares("/vaults/Personal"));
+    assert!(!scope.shares("/vaults/Personal/"));
 }
 
 #[test]
@@ -92,4 +92,83 @@ fn require_allowed_reports_a_clear_error_for_off_vaults() {
         scope.require_allowed("/vaults/Personal"),
         Err(AI_ACCESS_OFF_ERROR.to_string()),
     );
+}
+
+fn with_isolated_research() -> VaultList {
+    let mut list = work_and_personal();
+    list.vaults
+        .push(vault("/vaults/Research", Some(AI_ACCESS_ISOLATED)));
+    list
+}
+
+#[test]
+fn isolated_vaults_are_not_shared_with_runs_started_elsewhere() {
+    let scope = AiVaultScope::from_list(&with_isolated_research());
+
+    assert!(!scope.shares("/vaults/Research"));
+    assert!(!scope.shares("/vaults/Research/"));
+    assert_eq!(
+        scope.filter_strings(vec![
+            "/vaults/Research".to_string(),
+            "/vaults/Work".to_string(),
+        ]),
+        vec!["/vaults/Work".to_string()],
+    );
+}
+
+#[test]
+fn a_run_started_in_an_isolated_vault_sees_only_that_vault() {
+    let scope = AiVaultScope::from_list(&with_isolated_research());
+
+    assert_eq!(
+        scope.run_vault_paths(
+            "/vaults/Research",
+            vec!["/vaults/Work".to_string(), "/vaults/Legacy".to_string()],
+        ),
+        Ok(vec!["/vaults/Research".to_string()]),
+    );
+}
+
+#[test]
+fn a_run_started_in_a_shared_vault_skips_isolated_and_off_vaults() {
+    let scope = AiVaultScope::from_list(&with_isolated_research());
+
+    assert_eq!(
+        scope.run_vault_paths(
+            "/vaults/Work",
+            vec![
+                "/vaults/Work".to_string(),
+                "/vaults/Research".to_string(),
+                "/vaults/Personal".to_string(),
+                "/vaults/Legacy".to_string(),
+            ],
+        ),
+        Ok(vec!["/vaults/Work".to_string(), "/vaults/Legacy".to_string()]),
+    );
+}
+
+#[test]
+fn a_run_started_in_an_off_vault_is_refused() {
+    let scope = AiVaultScope::from_list(&with_isolated_research());
+
+    assert_eq!(
+        scope.run_vault_paths("/vaults/Personal", vec!["/vaults/Work".to_string()]),
+        Err(AI_ACCESS_OFF_ERROR.to_string()),
+    );
+}
+
+#[test]
+fn bridge_paths_never_serve_isolated_vaults() {
+    let scope = AiVaultScope::from_list(&with_isolated_research());
+
+    let (primary, paths) = scope.bridge_paths(
+        Some(PathBuf::from("/vaults/Research")),
+        vec![
+            PathBuf::from("/vaults/Research"),
+            PathBuf::from("/vaults/Work"),
+        ],
+    );
+
+    assert_eq!(primary, Some(PathBuf::from("/vaults/Work")));
+    assert_eq!(paths, vec![PathBuf::from("/vaults/Work")]);
 }

@@ -584,6 +584,72 @@ describe('requireVaultPath', () => {
     }
   })
 
+  it('hides isolated vaults from the registry, including the active vault', async () => {
+    const configDir = await mkdtemp(path.join(os.tmpdir(), 'tolaria-mcp-ai-isolated-'))
+    const workVault = path.join(configDir, 'Work Vault')
+    const researchVault = path.join(configDir, 'Research Vault')
+    const configPath = path.join(configDir, 'com.tolaria.app', 'vaults.json')
+
+    await mkdir(path.dirname(configPath), { recursive: true })
+    await writeFile(configPath, JSON.stringify({
+      active_vault: researchVault,
+      vaults: [
+        { label: 'Research', path: researchVault, mounted: true, aiAccess: 'isolated' },
+        { label: 'Work', path: workVault, mounted: true },
+      ],
+    }), 'utf-8')
+
+    try {
+      assert.deepEqual(requireVaultPaths({}, { configDir }), [workVault])
+    } finally {
+      await rm(configDir, { recursive: true, force: true })
+    }
+  })
+
+  it('scopes env-supplied vault paths to an isolated primary vault and drops isolated extras', async () => {
+    const configDir = await mkdtemp(path.join(os.tmpdir(), 'tolaria-mcp-ai-isolated-env-'))
+    const workVault = path.join(configDir, 'Work Vault')
+    const researchVault = path.join(configDir, 'Research Vault')
+    const personalVault = path.join(configDir, 'Personal Vault')
+    const configPath = path.join(configDir, 'com.tolaria.app', 'vaults.json')
+
+    await mkdir(path.dirname(configPath), { recursive: true })
+    await writeFile(configPath, JSON.stringify({
+      active_vault: workVault,
+      vaults: [
+        { label: 'Research', path: `${researchVault}${path.sep}`, aiAccess: 'isolated' },
+        { label: 'Personal', path: personalVault, aiAccess: 'off' },
+        { label: 'Work', path: workVault },
+      ],
+    }), 'utf-8')
+
+    try {
+      assert.deepEqual(
+        requireVaultPaths({
+          VAULT_PATH: researchVault,
+          VAULT_PATHS: JSON.stringify([researchVault, workVault]),
+        }, { configDir }),
+        [researchVault],
+      )
+      assert.deepEqual(
+        requireVaultPaths({
+          VAULT_PATH: workVault,
+          VAULT_PATHS: JSON.stringify([workVault, researchVault]),
+        }, { configDir }),
+        [workVault],
+      )
+      assert.deepEqual(
+        requireVaultPaths({
+          VAULT_PATH: personalVault,
+          VAULT_PATHS: JSON.stringify([personalVault, researchVault, workVault]),
+        }, { configDir }),
+        [researchVault],
+      )
+    } finally {
+      await rm(configDir, { recursive: true, force: true })
+    }
+  })
+
   it('uses one app config resolver for settings and vault registry files', async () => {
     const configDir = await mkdtemp(path.join(os.tmpdir(), 'tolaria-mcp-shared-config-'))
     const files = ['settings.json', 'vaults.json']

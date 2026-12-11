@@ -197,8 +197,7 @@ fn scope_agent_request(
     mut request: AiAgentStreamRequest,
     scope: &crate::vault_ai_access::AiVaultScope,
 ) -> Result<AiAgentStreamRequest, String> {
-    scope.require_allowed(&request.vault_path)?;
-    request.vault_paths = scope.filter_strings(request.vault_paths);
+    request.vault_paths = scope.run_vault_paths(&request.vault_path, request.vault_paths)?;
     Ok(request)
 }
 
@@ -207,10 +206,10 @@ fn scope_model_request(
     mut request: AiModelStreamRequest,
     scope: &crate::vault_ai_access::AiVaultScope,
 ) -> Result<AiModelStreamRequest, String> {
-    if let Some(vault_path) = request.vault_path.as_deref() {
-        scope.require_allowed(vault_path)?;
-    }
-    request.vault_paths = scope.filter_strings(request.vault_paths);
+    request.vault_paths = match request.vault_path.as_deref() {
+        Some(vault_path) => scope.run_vault_paths(vault_path, request.vault_paths)?,
+        None => scope.filter_strings(request.vault_paths),
+    };
     Ok(request)
 }
 
@@ -496,6 +495,40 @@ mod tests {
     }
 
     #[cfg(desktop)]
+    fn research_isolated_scope() -> crate::vault_ai_access::AiVaultScope {
+        crate::vault_ai_access::AiVaultScope::from_list(&crate::vault_list::VaultList {
+            vaults: vec![crate::vault_list::VaultEntry {
+                label: "Research".into(),
+                path: "/vaults/Research".into(),
+                ai_access: Some("isolated".into()),
+                ..Default::default()
+            }],
+            ..Default::default()
+        })
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn scoped_agent_request_in_an_isolated_vault_sees_only_that_vault() {
+        let request = agent_request("/vaults/Research", &["/vaults/Research", "/vaults/Work"]);
+
+        let scoped = scope_agent_request(request, &research_isolated_scope()).unwrap();
+
+        assert_eq!(scoped.vault_path, "/vaults/Research");
+        assert_eq!(scoped.vault_paths, vec!["/vaults/Research".to_string()]);
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn scoped_agent_request_in_a_shared_vault_skips_isolated_vaults() {
+        let request = agent_request("/vaults/Work", &["/vaults/Work", "/vaults/Research"]);
+
+        let scoped = scope_agent_request(request, &research_isolated_scope()).unwrap();
+
+        assert_eq!(scoped.vault_paths, vec!["/vaults/Work".to_string()]);
+    }
+
+    #[cfg(desktop)]
     #[test]
     fn scoped_agent_request_drops_vaults_whose_ai_access_is_off() {
         let request = agent_request("/vaults/Work", &["/vaults/Work", "/vaults/Personal"]);
@@ -540,6 +573,16 @@ mod tests {
 
         let refused = scope_model_request(request(Some("/vaults/Personal")), &personal_off_scope());
         assert!(matches!(refused, Err(message) if message.contains("AI access is turned off")));
+
+        let isolated = scope_model_request(request(Some("/vaults/Research")), &research_isolated_scope()).unwrap();
+        assert_eq!(isolated.vault_paths, vec!["/vaults/Research".to_string()]);
+
+        let unscoped = scope_model_request(
+            AiModelStreamRequest { vault_paths: vec!["/vaults/Research".into(), "/vaults/Work".into()], ..request(None) },
+            &research_isolated_scope(),
+        )
+        .unwrap();
+        assert_eq!(unscoped.vault_paths, vec!["/vaults/Work".to_string()]);
     }
 
     #[cfg(desktop)]

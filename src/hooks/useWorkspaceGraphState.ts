@@ -24,6 +24,7 @@ interface WorkspaceGraphConfig {
 
 interface WorkspaceGraphState {
   aiAccessOffVaultPaths: string[]
+  aiIsolatedRunVaultPaths: ReadonlyMap<string, string[]>
   aiVaultPaths: string[]
   folderVaults?: VaultOption[]
   graphDefaultWorkspacePath: string
@@ -233,12 +234,13 @@ export function useWorkspaceGraphState({ allVaults, defaultWorkspacePath, resolv
     windowMode,
   })
 
-  const { aiAccessOffVaultPaths, aiVaultPaths } = useAiVaultScope(writableVaultPaths, allVaults)
+  const { aiAccessOffVaultPaths, aiIsolatedRunVaultPaths, aiVaultPaths } = useAiVaultScope(writableVaultPaths, allVaults)
 
   useBridgeVaultSync({ aiVaultPaths, vaultSwitcherLoaded, windowMode })
 
   return {
     aiAccessOffVaultPaths,
+    aiIsolatedRunVaultPaths,
     aiVaultPaths,
     folderVaults,
     graphDefaultWorkspacePath,

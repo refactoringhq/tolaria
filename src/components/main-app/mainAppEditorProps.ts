@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react'
 import type { MainAppContext } from '../../hooks/main-app/useMainAppPublishedContext'
 import type { AppWorkspacePanes } from '../AppWorkspacePanes'
+import { aiVaultPathsForRun } from '../../utils/workspaces'
 
 type EditorProps = ComponentProps<typeof AppWorkspacePanes>['editor']
 
@@ -45,7 +46,7 @@ function editorInspectorProps(ctx: MainAppContext, aiWorkspaceSurface: ReactNode
     showAIChat: ctx.effectiveShowAIChat,
     aiWorkspaceSurface,
     vaultPath: ctx.activeEditorVaultPath,
-    vaultPaths: ctx.aiVaultPaths,
+    vaultPaths: aiVaultPathsForRun(ctx, ctx.activeEditorVaultPath),
     noteList: ctx.aiNoteList,
     noteListFilter: ctx.aiNoteListFilter,
     onRevealFile: fileActions.revealFile,

@@ -170,7 +170,8 @@ function useAiPanelActions({
 export function useAiPanelController(options: UseAiPanelControllerArgs): AiPanelController {
   const { vaultPath, vaultPaths, defaultAiAgent, defaultAiTarget, defaultAiAgentReady, defaultAiAgentReadiness, activeEntry, activeNoteContent, entries, openTabs, noteList, noteListFilter, locale = 'en', model, onOpenNote, onFileCreated, onFileModified, onVaultChanged, sessionId } = options
   const [input, setInput] = useState('')
-  const { linkedEntries, contextPrompt } = useAiPanelContextSnapshot({ activeEntry, activeNoteContent, entries, input, openTabs, noteList, noteListFilter })
+  const contextVaultPaths = useMemo(() => [vaultPath, ...(vaultPaths ?? [])], [vaultPath, vaultPaths])
+  const { linkedEntries, contextPrompt } = useAiPanelContextSnapshot({ activeEntry, activeNoteContent, entries, input, openTabs, noteList, noteListFilter, vaultPaths: contextVaultPaths })
 
   const { agent, permissionMode } = usePanelAgent({
     vaultPath,

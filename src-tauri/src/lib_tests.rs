@@ -111,6 +111,36 @@ fn selected_mcp_bridge_vault_paths_skips_vaults_whose_ai_access_is_off() {
 
 #[cfg(desktop)]
 #[test]
+fn selected_mcp_bridge_vault_paths_skips_isolated_vaults() {
+    let list = VaultList {
+        vaults: vec![
+            VaultEntry {
+                label: "Research".to_string(),
+                path: "/tmp/Research Vault".to_string(),
+                mounted: Some(true),
+                ai_access: Some("isolated".to_string()),
+                ..VaultEntry::default()
+            },
+            VaultEntry {
+                label: "Work".to_string(),
+                path: "/tmp/Work Vault".to_string(),
+                mounted: Some(true),
+                ..VaultEntry::default()
+            },
+        ],
+        active_vault: Some("/tmp/Research Vault".to_string()),
+        default_workspace_path: None,
+        hidden_defaults: Vec::new(),
+    };
+
+    assert_eq!(
+        selected_mcp_bridge_vault_paths(&list),
+        vec![PathBuf::from("/tmp/Work Vault")]
+    );
+}
+
+#[cfg(desktop)]
+#[test]
 fn selected_mcp_bridge_vault_paths_ignores_blank_active_vault() {
     let list = VaultList {
         vaults: Vec::new(),

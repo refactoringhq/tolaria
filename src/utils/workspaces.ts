@@ -1,5 +1,5 @@
 import type { VaultEntry, WorkspaceIdentity } from '../types'
-import type { VaultOption } from '../components/status-bar/types'
+import type { VaultAiAccess, VaultOption } from '../components/status-bar/types'
 import { ACCENT_COLOR_PICKER_KEYS } from './typeColors'
 import {
   isNonBlankWorkspacePath,
@@ -204,24 +204,44 @@ export function writableWorkspacePaths<T extends { path: string; available?: boo
 }
 
 export interface AiVaultScope {
-  /** Vaults an AI run may use, in the order of the writable vault list. */
+  /** Shared vaults AI started anywhere may use, in the order of the writable vault list. */
   aiVaultPaths: string[]
   /** Vaults whose AI access is off (ADR 0329). */
   aiAccessOffVaultPaths: string[]
+  /** Vaults whose AI access is isolated (ADR 0330). */
+  aiIsolatedVaultPaths: string[]
+  /** For each isolated vault, the only vault list a run started there may use. */
+  aiIsolatedRunVaultPaths: ReadonlyMap<string, string[]>
+}
+
+function vaultPathsWithAiAccess(
+  vaults: ReadonlyArray<Pick<VaultOption, 'path' | 'aiAccess'>>,
+  aiAccess: VaultAiAccess,
+): string[] {
+  return vaults.filter((vault) => vault.aiAccess === aiAccess).map((vault) => vault.path)
 }
 
 export function aiVaultScope(
   writablePaths: readonly string[],
   vaults: ReadonlyArray<Pick<VaultOption, 'path' | 'aiAccess'>>,
 ): AiVaultScope {
-  const aiAccessOffVaultPaths = vaults
-    .filter((vault) => vault.aiAccess === 'off')
-    .map((vault) => vault.path)
-  const offPathSet = new Set(aiAccessOffVaultPaths)
+  const aiAccessOffVaultPaths = vaultPathsWithAiAccess(vaults, 'off')
+  const aiIsolatedVaultPaths = vaultPathsWithAiAccess(vaults, 'isolated')
+  const unsharedPaths = new Set([...aiAccessOffVaultPaths, ...aiIsolatedVaultPaths])
   return {
-    aiVaultPaths: writablePaths.filter((path) => !offPathSet.has(path)),
+    aiVaultPaths: writablePaths.filter((path) => !unsharedPaths.has(path)),
     aiAccessOffVaultPaths,
+    aiIsolatedVaultPaths,
+    aiIsolatedRunVaultPaths: new Map(aiIsolatedVaultPaths.map((path) => [path, [path]])),
   }
+}
+
+/** The vaults an AI run started in `vaultPath` may use: only that vault when it is isolated. */
+export function aiVaultPathsForRun(
+  scope: Pick<AiVaultScope, 'aiVaultPaths' | 'aiIsolatedRunVaultPaths'>,
+  vaultPath: string,
+): string[] {
+  return scope.aiIsolatedRunVaultPaths.get(vaultPath) ?? scope.aiVaultPaths
 }
 
 export function workspaceDisplayPrefix(entry: Pick<VaultEntry, 'workspace'>): string | null {

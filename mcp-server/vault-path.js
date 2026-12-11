@@ -145,18 +145,32 @@ function comparableVaultPath(path) {
 	return nodePath.resolve(path);
 }
 
-function aiAccessOffPaths(list, homeDir) {
-	const offPaths = new Set();
+// Per-vault AI access (ADR 0329, ADR 0330). "off" vaults never reach MCP.
+// "isolated" vaults are hidden from the registry and from other vaults' runs,
+// and a run whose primary vault is isolated sees only that vault.
+function aiAccessPaths(list, homeDir, level) {
+	const paths = new Set();
 	for (const vault of list?.vaults ?? []) {
-		if (vault?.aiAccess !== "off") continue;
+		if (vault?.aiAccess !== level) continue;
 		const path = expandHomePath(vault?.path, homeDir);
-		if (path) offPaths.add(comparableVaultPath(path));
+		if (path) paths.add(comparableVaultPath(path));
 	}
-	return offPaths;
+	return paths;
 }
 
-function withoutAiAccessOff(paths, offPaths) {
-	return paths.filter((path) => !offPaths.has(comparableVaultPath(path)));
+function aiAccessScope(list, homeDir) {
+	return {
+		off: aiAccessPaths(list, homeDir, "off"),
+		isolated: aiAccessPaths(list, homeDir, "isolated"),
+	};
+}
+
+function withoutAiAccess(paths, excluded) {
+	return paths.filter((path) => !excluded.has(comparableVaultPath(path)));
+}
+
+function sharedVaultPaths(paths, scope) {
+	return withoutAiAccess(withoutAiAccess(paths, scope.off), scope.isolated);
 }
 
 function activeVaultPathsFromList(list, homeDir) {
@@ -168,7 +182,7 @@ function activeVaultPathsFromList(list, homeDir) {
 		pushUniquePath(paths, expandHomePath(vault?.path, homeDir));
 	}
 
-	return withoutAiAccessOff(paths, aiAccessOffPaths(list, homeDir));
+	return sharedVaultPaths(paths, aiAccessScope(list, homeDir));
 }
 
 function readVaultList(options) {
@@ -188,11 +202,12 @@ function envVaultPathsWithAiAccess(envPaths, options) {
 	const list = readVaultList(options);
 	if (!list) return envPaths;
 
-	const allowed = withoutAiAccessOff(
-		envPaths,
-		aiAccessOffPaths(list, options.homeDir ?? os.homedir()),
-	);
-	if (allowed.length > 0) return allowed;
+	const scope = aiAccessScope(list, options.homeDir ?? os.homedir());
+	const allowed = withoutAiAccess(envPaths, scope.off);
+	const primary = allowed[0];
+	if (primary && scope.isolated.has(comparableVaultPath(primary)))
+		return [primary];
+	if (allowed.length > 0) return sharedVaultPaths(allowed, scope);
 	throw new Error(
 		"AI access is turned off for the requested vault. Change it in Tolaria Settings to use MCP tools there.",
 	);
