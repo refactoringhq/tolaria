@@ -31,13 +31,20 @@ export function summarizeSamples(samples) {
   }
 }
 
-// Main-thread stalls over LONG_TASK_MS seen while the measured keys were typed.
-export function summarizeLongTasks(stalls) {
-  const over = stalls.filter(stall => stall > LONG_TASK_MS)
+// WebKitGTK has no Long Tasks API. The typing probe records, for each measured key, the gaps
+// between the callbacks it already needs for the key-to-second-frame time: keydown to its
+// handler, handler to the first frame and first to second frame. A gap over LONG_TASK_MS means
+// the main thread could not run the next callback for that long, so it counts as one long
+// task. Nothing extra runs in the page while keys are typed (TOL-541).
+export function summarizeKeyLongTasks(keyGaps) {
+  const over = keyGaps
+    .flat()
+    .map(Math.round)
+    .filter(gap => gap > LONG_TASK_MS)
   return {
     count: over.length,
     maxMs: over.length ? Math.max(...over) : 0,
-    totalMs: over.reduce((sum, stall) => sum + stall, 0),
+    totalMs: over.reduce((sum, gap) => sum + gap, 0),
   }
 }
 

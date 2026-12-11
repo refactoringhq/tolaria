@@ -5,6 +5,7 @@ import test from 'node:test'
 import { CODE_BLOCK_CASES, CODE_BLOCK_LINE_COUNT, codeBlockScenario } from './linux-render-perf-fixture.mjs'
 import { blockingFindings, evaluateReport, fastestAttempt } from './linux-render-perf-gate.mjs'
 import { renderMarkdown } from './linux-render-perf-report.mjs'
+import { TYPING_PROBE } from './linux-render-perf-scenarios.mjs'
 
 const budgetsFile = createRequire(import.meta.url)('../.linux-render-perf-budgets.json')
 
@@ -215,4 +216,49 @@ test('a code-block open stall is one sample per open, so it is held to its budge
     assert.equal(stall.compareToMain, false, name)
     assert.equal(stall.absoluteGate, 'enforced', name)
   }
+})
+
+// A fake page for the typing probe: listeners, frames and a clock the test moves by hand.
+function fakePage() {
+  const listeners = new Map()
+  const frames = []
+  const target = {
+    addEventListener: (type, listener) => listeners.set(listener, type),
+    removeEventListener: (_type, listener) => listeners.delete(listener),
+  }
+  const page = { document: { ...target }, now: 0, window: { ...target } }
+  const noTimer = kind => () => assert.fail(`the typing probe started ${kind}`)
+  page.install = () =>
+    new Function('window', 'document', 'performance', 'requestAnimationFrame', 'setTimeout', 'setInterval', TYPING_PROBE)(
+      page.window,
+      page.document,
+      { now: () => page.now },
+      callback => frames.push(callback),
+      noTimer('a timeout'),
+      noTimer('an interval'),
+    )
+  page.listenerTypes = () => [...listeners.values()].sort()
+  page.keydown = event => [...listeners].find(([, type]) => type === 'keydown')[0](event)
+  page.runFrame = advanceMs => {
+    page.now += advanceMs
+    for (const callback of frames.splice(0)) callback()
+  }
+  return page
+}
+
+test('the typing probe runs no timer, keeps one probe per page and records the gaps of each key', () => {
+  const page = fakePage()
+  page.install()
+  page.install()
+  // The second install removed the first probe's listeners.
+  assert.deepEqual(page.listenerTypes(), ['input', 'keydown'])
+
+  page.now = 104
+  page.keydown({ key: 'a', timeStamp: 100 })
+  page.keydown({ key: 'Shift', timeStamp: 101 })
+  page.runFrame(60)
+  page.runFrame(16)
+  const state = page.window.__tolariaRenderPerf
+  assert.deepEqual(state.gaps, [[4, 60, 16]])
+  assert.deepEqual(state.samples, [80])
 })

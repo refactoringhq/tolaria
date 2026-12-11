@@ -183,9 +183,15 @@ a permanent gate with measured thresholds (ADR 0331). After the scroll checks of
 | `typing-long-note-1920x1080` | the 120-section note, typed at the end of the first paragraph (last in the launch, so its edit cannot change the scroll checks) |
 
 Every typing row reports p50 (the median column), p90 and p95 of key-to-second-frame time and
-the long tasks while the measured keys were typed. WebKitGTK has no Long Tasks API, so a 10 ms
-timer heartbeat stands in for it: a tick more than 50 ms late is one main-thread task over 50 ms
-(the threshold `pnpm perf` and `pnpm bench:web` use with Chromium's `longtask` entries). The
+the long tasks while the measured keys were typed. WebKitGTK has no Long Tasks API, so the
+typing probe counts them from the three callbacks it already needs for each measured key:
+`keydown` to its handler (the key waited in the queue), the handler to the first frame (the
+editor's work for the key) and the first to the second frame (the paint). A gap over 50 ms is
+one main-thread task over 50 ms (the threshold `pnpm perf` and `pnpm bench:web` use with
+Chromium's `longtask` entries). The probe starts no timer and adds nothing else that runs while
+keys are typed, and installing it for the next note removes the previous note's listeners, so
+the measurement cannot slow the keys it measures (TOL-541). Work outside a measured key's three
+gaps is not counted. The
 count is gated on the three 710-line cases (`maxLongTasks`) and reported for every other case;
 `report.json` also has `longTasks.maxMs` and `longTasks.totalMs`. A typing key that takes
 660 ms shows as one long task per key, so the broken build counts 48–50 for 49 keys.

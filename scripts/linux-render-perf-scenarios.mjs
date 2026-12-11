@@ -2,7 +2,7 @@
 // once with one window size and start environment, then runs its measurements in order.
 import { setTimeout as delay } from 'node:timers/promises'
 import { CODE_BLOCK_CASES, codeBlockScenario, LONG_NOTE_TITLE, TYPING_NOTE_TITLE } from './linux-render-perf-fixture.mjs'
-import { ACCELERATED_ENV, CPU_PAINT_ENV, LONG_TASK_MS, scrollFrameIntervals, summarizeLongTasks, summarizeSamples } from './linux-render-perf-gate.mjs'
+import { ACCELERATED_ENV, CPU_PAINT_ENV, scrollFrameIntervals, summarizeKeyLongTasks, summarizeSamples } from './linux-render-perf-gate.mjs'
 
 export const TYPED_TEXT = 'the quick brown fox jumps over the lazy dog while we type'
 export const TYPING_WARMUPS = 8
@@ -67,28 +67,33 @@ export function requestedScenarios(launches) {
   return launches.flatMap(launch => launch.steps.map(([, scenarioName]) => scenarioName))
 }
 
-// WebKitGTK has no Long Tasks API, so a timer heartbeat stands in for it (TOL-541): a tick
-// that arrives more than LONG_TASK_MS late means the main thread was busy that long. Only
-// stalls after countFrom (the first measured key) count.
-const TYPING_PROBE = `
-const state = { countFrom: Infinity, inputs: 0, samples: [], stalls: [] };
+// Per key: the key-to-second-frame sample and the gaps between its callbacks, from which the
+// gate counts long tasks (summarizeKeyLongTasks). No timer runs in the page, and a probe
+// installed for an earlier note removes its listeners first, so each key pays for one probe.
+export const TYPING_PROBE = `
+window.__tolariaTypingProbeOff?.();
+const state = { gaps: [], inputs: 0, samples: [] };
 window.__tolariaRenderPerf = state;
-const tickMs = 10;
-let last = performance.now();
-const beat = () => {
-  const now = performance.now();
-  const stall = now - last - tickMs;
-  if (stall > arguments[0] && last >= state.countFrom) state.stalls.push(Math.round(stall));
-  last = now;
-  setTimeout(beat, tickMs);
-};
-setTimeout(beat, tickMs);
-window.addEventListener('keydown', (event) => {
+const onKey = (event) => {
   if (event.key.length !== 1) return;
   const start = event.timeStamp;
-  requestAnimationFrame(() => requestAnimationFrame(() => state.samples.push(performance.now() - start)));
-}, true);
-document.addEventListener('input', () => { state.inputs += 1; }, true);
+  const handled = performance.now();
+  requestAnimationFrame(() => {
+    const first = performance.now();
+    requestAnimationFrame(() => {
+      const second = performance.now();
+      state.gaps.push([handled - start, first - handled, second - first]);
+      state.samples.push(second - start);
+    });
+  });
+};
+const onInput = () => { state.inputs += 1; };
+window.addEventListener('keydown', onKey, true);
+document.addEventListener('input', onInput, true);
+window.__tolariaTypingProbeOff = () => {
+  window.removeEventListener('keydown', onKey, true);
+  document.removeEventListener('input', onInput, true);
+};
 return true;`
 
 const SAMPLE_PAINTED = `
@@ -290,11 +295,10 @@ async function prepareTypingNote(app, note) {
 }
 
 // One key at a time, each painted before the next, so every sample is independent instead
-// of measuring a growing input queue. Long tasks count from the first measured key.
+// of measuring a growing input queue.
 async function typeMeasuredKeys(app) {
-  await app.js(TYPING_PROBE, [LONG_TASK_MS])
+  await app.js(TYPING_PROBE)
   for (const [index, character] of [...TYPED_TEXT].entries()) {
-    if (index === TYPING_WARMUPS) await app.js('window.__tolariaRenderPerf.countFrom = performance.now()')
     app.xdotool(['type', character])
     await app.js(SAMPLE_PAINTED, [index + 1, KEY_PAINT_TIMEOUT_MS])
     await delay(KEY_GAP_MS)
@@ -324,7 +328,7 @@ async function measureTyping(app, note = TYPING_NOTE) {
   return {
     keyToSecondFrameMs: summarizeSamples(state.samples.slice(TYPING_WARMUPS)),
     ...(note.measureUiStall ? openStallMetric(openStallMs) : {}),
-    longTasks: summarizeLongTasks(state.stalls),
+    longTasks: summarizeKeyLongTasks(state.gaps.slice(TYPING_WARMUPS)),
   }
 }
 

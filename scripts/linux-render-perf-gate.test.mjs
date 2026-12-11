@@ -10,7 +10,7 @@ import {
   scrollFrameIntervals,
   selectBaseline,
   staleCandidates,
-  summarizeLongTasks,
+  summarizeKeyLongTasks,
   summarizeSamples,
   touchesRenderInputs,
 } from './linux-render-perf-gate.mjs'
@@ -58,13 +58,20 @@ test('summarizes samples as rounded median, p90 and p95', () => {
   })
 })
 
-test('counts main-thread stalls over 50 ms as long tasks', () => {
-  assert.deepEqual(summarizeLongTasks([12, 50, 51, 700, 49]), {
-    count: 2,
-    maxMs: 700,
-    totalMs: 751,
+test('counts each gap over 50 ms inside a measured key as one long task', () => {
+  // Per key: keydown to its handler, handler to the first frame, first to second frame.
+  const keyGaps = [
+    [1, 12, 16],
+    [0.4, 50, 16],
+    [2, 50.6, 16.2],
+    [70, 640, 16],
+  ]
+  assert.deepEqual(summarizeKeyLongTasks(keyGaps), {
+    count: 3,
+    maxMs: 640,
+    totalMs: 761,
   })
-  assert.deepEqual(summarizeLongTasks([]), { count: 0, maxMs: 0, totalMs: 0 })
+  assert.deepEqual(summarizeKeyLongTasks([]), { count: 0, maxMs: 0, totalMs: 0 })
 })
 
 test('counts only frame intervals that overlap scrolling', () => {
