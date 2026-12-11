@@ -1,3 +1,4 @@
+import { createNoteCommandHandler } from '../../components/note-list/noteListCreate'
 import type { useAppCommands } from '../useAppCommands'
 import type { MainAppEditorState } from './useMainAppEditorState'
 
@@ -21,7 +22,7 @@ function navigationCommandOptions(ctx: MainAppEditorState) {
 function noteCommandOptions(ctx: MainAppEditorState) {
   const { notes, entryActions, commitFlow } = ctx
   return {
-    onCreateNote: ctx.createNoteInPinnedView,
+    onCreateNote: createNoteCommandHandler(ctx.createNoteInPinnedView, ctx.effectiveSelection),
     onCreateNoteOfType: notes.handleCreateNoteImmediate,
     onSave: ctx.appSave.handleSave,
     onUndo: ctx.undoCommand,
