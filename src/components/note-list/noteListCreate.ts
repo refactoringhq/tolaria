@@ -43,3 +43,19 @@ export function createNoteForSelection(
   }
   onCreateNote(request.type)
 }
+
+/**
+ * New Note from Cmd+N / Ctrl+N, the File menu and the command palette: the same note the
+ * note list + button makes for the selected sidebar folder or type. Explicit requests
+ * (New Sheet, a chosen folder) pass through unchanged.
+ */
+export function createNoteCommandHandler(onCreateNote: CreateNoteForList, selection: SidebarSelection): CreateNoteForList {
+  return (type, options) => {
+    if (type !== undefined || options !== undefined) {
+      onCreateNote(type, options)
+      return
+    }
+    const request = createNoteRequestForSelection(selection)
+    onCreateNote(request.type, { ...request.options, creationPath: 'cmd_n' })
+  }
+}
