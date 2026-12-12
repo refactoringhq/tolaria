@@ -62,6 +62,55 @@ fn test_update_same_commit_new_file_still_added() {
 }
 
 #[test]
+fn test_markdown_link_is_added_when_target_is_created() {
+    let (_lock, _cache_tmp, dir) = setup_git_vault();
+    let vault = dir.path();
+
+    create_test_file(vault, "a.md", "See [B](b.md).\n");
+    git_add_commit(vault, "source without target");
+
+    let initial = scan_vault_cached(vault).unwrap();
+    assert!(initial[0].outgoing_links.is_empty());
+
+    create_test_file(vault, "b.md", "# B\n");
+    git_add_commit(vault, "create target");
+
+    let refreshed = scan_vault_cached(vault).unwrap();
+    let source = refreshed
+        .iter()
+        .find(|entry| entry.filename == "a.md")
+        .unwrap();
+    assert_eq!(source.outgoing_links, vec!["b"]);
+}
+
+#[test]
+fn test_markdown_link_is_removed_when_target_is_deleted() {
+    let (_lock, _cache_tmp, dir) = setup_git_vault();
+    let vault = dir.path();
+
+    create_test_file(vault, "a.md", "See [B](b.md).\n");
+    create_test_file(vault, "b.md", "# B\n");
+    git_add_commit(vault, "source and target");
+
+    let initial = scan_vault_cached(vault).unwrap();
+    let source = initial
+        .iter()
+        .find(|entry| entry.filename == "a.md")
+        .unwrap();
+    assert_eq!(source.outgoing_links, vec!["b"]);
+
+    fs::remove_file(vault.join("b.md")).unwrap();
+    git_add_commit(vault, "delete target");
+
+    let refreshed = scan_vault_cached(vault).unwrap();
+    let source = refreshed
+        .iter()
+        .find(|entry| entry.filename == "a.md")
+        .unwrap();
+    assert!(source.outgoing_links.is_empty());
+}
+
+#[test]
 fn test_update_same_commit_new_files_in_new_subdirectory() {
     let (_lock, _cache_tmp, dir) = setup_git_vault();
     let vault = dir.path();
