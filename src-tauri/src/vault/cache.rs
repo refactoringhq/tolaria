@@ -8,14 +8,18 @@ use std::collections::HashMap;
 #[cfg(test)]
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
+#[cfg(test)]
+use super::parse_md_file;
 use super::path_identity::{
     normalize_path_for_identity, push_unique_relative_path, relative_path_key,
     vault_relative_path_string,
 };
-use super::{is_md_file, parse_md_file, parse_non_md_file, scan_vault, VaultEntry};
+use super::{is_md_file, parse_md_file_in_vault, parse_non_md_file, scan_vault, VaultEntry};
 
 #[path = "cache_io.rs"]
 mod cache_io;
+#[path = "cache_markdown.rs"]
+mod cache_markdown;
 
 #[cfg(test)]
 use cache_io::cache_lock_path;
@@ -23,6 +27,7 @@ use cache_io::{
     load_cache, read_cache_fingerprint, remove_cache_file, write_cache, CacheFileFingerprint,
     CacheLoadState, CacheWriteOutcome, LoadedCache,
 };
+use cache_markdown::markdown_paths_to_refresh;
 
 // --- Vault Cache ---
 
@@ -30,7 +35,8 @@ use cache_io::{
 /// v12: fix gray_matter YAML sanitization (unquoted colons / hash comments in list items)
 /// v14: preserve scalar-array custom frontmatter properties in VaultEntry
 /// v15: preserve Type status fields as instance defaults
-const CACHE_VERSION: u32 = 15;
+/// v16: re-index outgoingLinks with standard Markdown note links
+const CACHE_VERSION: u32 = 16;
 const CACHE_WRITE_LOCK_STALE_SECS: u64 = 30;
 
 #[cfg(test)]
@@ -285,7 +291,7 @@ fn parse_files_at(
                     .get(rel.as_str())
                     .map(|d| (d.modified_at, d.created_at));
                 if is_md_file(&abs) {
-                    parse_md_file(&abs, dates).ok()
+                    parse_md_file_in_vault(&abs, vault, dates).ok()
                 } else {
                     parse_non_md_file(&abs, dates).ok()
                 }
@@ -401,10 +407,13 @@ fn update_same_commit(
     let mut entries = cache.entries;
     if !changed.is_empty() {
         let git_dates = load_git_dates(workspace);
-        let changed_set: std::collections::HashSet<String> =
-            changed.iter().map(|path| relative_path_key(path)).collect();
+        let paths_to_refresh = markdown_paths_to_refresh(vault, &entries, &changed);
+        let changed_set: std::collections::HashSet<String> = paths_to_refresh
+            .iter()
+            .map(|path| relative_path_key(path))
+            .collect();
         entries.retain(|e| !changed_set.contains(&to_relative_path_key(&e.path, vault)));
-        entries.extend(parse_files_at(vault, &changed, &git_dates));
+        entries.extend(parse_files_at(vault, &paths_to_refresh, &git_dates));
     }
     let pruned = prune_stale_entries(vault, &mut entries);
     if changed.is_empty() && !pruned {
@@ -414,16 +423,27 @@ fn update_same_commit(
 }
 
 /// Handle different-commit cache: incremental update via git diff.
-fn update_different_commit(
-    vault: &Path,
-    workspace: &GitWorkspace,
-    loaded_cache: LoadedCache,
+struct DifferentCommitUpdate<'a> {
+    vault: &'a Path,
+    workspace: &'a GitWorkspace,
     current_hash: String,
-    git_dates: &HashMap<String, GitDates>,
+    git_dates: &'a HashMap<String, GitDates>,
+}
+
+fn update_different_commit(
+    update: DifferentCommitUpdate<'_>,
+    loaded_cache: LoadedCache,
 ) -> Vec<VaultEntry> {
+    let DifferentCommitUpdate {
+        vault,
+        workspace,
+        current_hash,
+        git_dates,
+    } = update;
     let LoadedCache { cache, fingerprint } = loaded_cache;
     let changed_files = git_changed_files(vault, workspace, &cache.commit_hash, &current_hash);
-    let changed_set: std::collections::HashSet<String> = changed_files
+    let paths_to_refresh = markdown_paths_to_refresh(vault, &cache.entries, &changed_files);
+    let changed_set: std::collections::HashSet<String> = paths_to_refresh
         .iter()
         .map(|path| relative_path_key(path))
         .collect();
@@ -433,7 +453,7 @@ fn update_different_commit(
         .into_iter()
         .filter(|e| !changed_set.contains(&to_relative_path_key(&e.path, vault)))
         .collect();
-    entries.extend(parse_files_at(vault, &changed_files, git_dates));
+    entries.extend(parse_files_at(vault, &paths_to_refresh, git_dates));
 
     finalize_and_cache(vault, entries, current_hash, Some(fingerprint))
 }
@@ -507,6 +527,14 @@ pub fn scan_vault_cached(vault_path: &Path) -> Result<Vec<VaultEntry>, String> {
         None => return scan_vault(vault_path, &HashMap::new()),
     };
 
+    scan_cached_workspace(vault_path, &workspace, current_hash)
+}
+
+fn scan_cached_workspace(
+    vault_path: &Path,
+    workspace: &GitWorkspace,
+    current_hash: String,
+) -> Result<Vec<VaultEntry>, String> {
     match load_cache(vault_path) {
         CacheLoadState::Missing => {}
         CacheLoadState::Unreadable(error) => log::warn!("{error}"),
@@ -516,7 +544,7 @@ pub fn scan_vault_cached(vault_path: &Path) -> Result<Vec<VaultEntry>, String> {
         }
         CacheLoadState::Loaded(loaded_cache) => {
             if cache_requires_full_rescan(&loaded_cache.cache, vault_path) {
-                let git_dates = load_git_dates(&workspace);
+                let git_dates = load_git_dates(workspace);
                 return scan_and_cache_full(
                     vault_path,
                     &git_dates,
@@ -525,22 +553,24 @@ pub fn scan_vault_cached(vault_path: &Path) -> Result<Vec<VaultEntry>, String> {
                 );
             }
             return if loaded_cache.cache.commit_hash == current_hash {
-                Ok(update_same_commit(vault_path, &workspace, loaded_cache))
+                Ok(update_same_commit(vault_path, workspace, loaded_cache))
             } else {
-                let git_dates = load_git_dates(&workspace);
+                let git_dates = load_git_dates(workspace);
                 Ok(update_different_commit(
-                    vault_path,
-                    &workspace,
+                    DifferentCommitUpdate {
+                        vault: vault_path,
+                        workspace,
+                        current_hash,
+                        git_dates: &git_dates,
+                    },
                     loaded_cache,
-                    current_hash,
-                    &git_dates,
                 ))
             };
         }
     }
 
     // No cache — full scan and write cache
-    let git_dates = load_git_dates(&workspace);
+    let git_dates = load_git_dates(workspace);
     scan_and_cache_full(vault_path, &git_dates, current_hash, None)
 }
 
