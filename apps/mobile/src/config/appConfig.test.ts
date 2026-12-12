@@ -29,11 +29,13 @@ function testFlight(build = '1') {
 }
 
 it('enables the supported scene lifecycle for native builds', () => {
+  expect(configuredApp().plugins).toContainEqual(['expo-build-properties', { ios: { enableSceneSupport: true } }])
+  expect(testFlight().plugins).toContainEqual(['expo-build-properties', { ios: { enableSceneSupport: true } }])
+})
+
+it.each(['android-preview', 'android-production'])('keeps Android-only build options on the %s profile', (profile) => {
+  vi.stubEnv('TOLARIA_BUILD_PROFILE', profile)
   expect(configuredApp().plugins).toContainEqual(['expo-build-properties', {
-    ios: { enableSceneSupport: true },
-    android: { enablePngCrunchInReleaseBuilds: false },
-  }])
-  expect(testFlight().plugins).toContainEqual(['expo-build-properties', {
     ios: { enableSceneSupport: true },
     android: { enablePngCrunchInReleaseBuilds: false },
   }])
