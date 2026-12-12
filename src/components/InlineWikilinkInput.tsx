@@ -37,7 +37,7 @@ import {
   hasUnsupportedClipboardPayload,
   submitInlineValue,
 } from './inlineWikilinkInputOperations'
-import { restorePendingRemountState } from './inlineWikilinkRemountState'
+import { restorePendingRemountState, useCaretScrollAfterEdit } from './inlineWikilinkRemountState'
 import { useNativePathDrop } from './useNativePathDrop'
 
 interface InlineWikilinkInputProps {
@@ -140,6 +140,7 @@ export function InlineWikilinkInput(options: InlineWikilinkInputProps) {
   const handledFileDropRef = useRef(false)
   const pendingFocusAfterRemountRef = useRef<InlineSelectionRange | null>(null)
   const pendingScrollTopAfterRemountRef = useRef<number | null>(null)
+  const pendingCaretScrollRef = useCaretScrollAfterEdit(editorRef, value)
   const {
     clearCompositionSettleWindow,
     hasPendingCompositionFlush,
@@ -185,6 +186,21 @@ export function InlineWikilinkInput(options: InlineWikilinkInputProps) {
       forceRender((current) => current + 1)
     },
     [editorRef, onChange, selectionRange, setSelectionRange, value],
+  )
+  // Typed characters were prevented before the browser touched the DOM, so React
+  // can patch the mounted editor in place. Remounting would force a focus() and a
+  // full-window layout per keystroke, which lags badly in WebKitGTK (Linux).
+  const insertTypedText = useCallback(
+    (text: string) => {
+      const editor = editorRef.current
+      const currentSelectionRange = editor ? readSelectionRange(editor) : selectionRange
+      const nextState = replaceInlineSelection(value, currentSelectionRange, text)
+
+      pendingCaretScrollRef.current = true
+      onChange(nextState.value)
+      setSelectionRange(nextState.selection)
+    },
+    [editorRef, onChange, pendingCaretScrollRef, selectionRange, setSelectionRange, value],
   )
   const insertNativePathDrop = (paths: string[]) => {
     const droppedPathText = formatDroppedPathList(paths)
@@ -281,7 +297,7 @@ export function InlineWikilinkInput(options: InlineWikilinkInputProps) {
 
       if (isPlainTextBeforeInput(nativeEvent)) {
         nativeEvent.preventDefault()
-        insertTransferText(nativeEvent.data)
+        insertTypedText(nativeEvent.data)
         return
       }
 
@@ -306,7 +322,7 @@ export function InlineWikilinkInput(options: InlineWikilinkInputProps) {
       nativeEvent.preventDefault()
       notifyUnsupportedPaste()
     },
-    [disabled, insertTransferText, isSettlingCompositionRef, notifyUnsupportedPaste],
+    [disabled, insertTransferText, insertTypedText, isSettlingCompositionRef, notifyUnsupportedPaste],
   )
   useLayoutEffect(() => {
     void renderVersion

@@ -71,4 +71,31 @@ describe('restorePendingRemountState', () => {
     expect(pendingFocusRef.current).toBeNull()
     expect(pendingScrollTopRef.current).toBeNull()
   })
+
+  it('measures the character before a collapsed caret when WebKit reports an empty caret rect', () => {
+    const editor = document.createElement('div')
+    const text = document.createTextNode('a long draft that wraps below the fold')
+    editor.append(text)
+    document.body.append(editor)
+    editor.scrollTop = 0
+    setElementRect(editor, rect({ top: 0, bottom: 40 }))
+    // jsdom has no Range geometry; mimic WebKit's empty rect for a collapsed caret.
+    Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+      configurable: true,
+      value(this: Range) {
+        return this.collapsed ? { ...rect({ top: 0, bottom: 0 }), width: 0 } : rect({ top: 70, bottom: 90 })
+      },
+    })
+    const caret = document.createRange()
+    caret.setStart(text, text.length)
+    caret.collapse(true)
+    window.getSelection()?.removeAllRanges()
+    window.getSelection()?.addRange(caret)
+
+    restorePendingRemountState(editor, vi.fn(), { current: { start: text.length, end: text.length } }, { current: null })
+
+    expect(editor.scrollTop).toBe(54)
+    editor.remove()
+    Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
+  })
 })
