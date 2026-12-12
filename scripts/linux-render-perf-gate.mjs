@@ -1,7 +1,7 @@
 // Pure logic for the Linux render latency gate (TOL-512): sample statistics, budget and
 // regression evaluation, baseline selection and the printed report. The process control
 // lives in linux-render-perf-app.mjs so this file stays deterministic and unit-tested.
-import { aggregateSamples } from './editor-performance-statistics.mjs'
+import { aggregateSamples, percentile } from './editor-performance-statistics.mjs'
 
 export const CPU_PAINT_ENV = Object.freeze({
   WEBKIT_DISABLE_COMPOSITING_MODE: '1',
@@ -13,14 +13,38 @@ export const ACCELERATED_ENV = Object.freeze({
   WEBKIT_DISABLE_DMABUF_RENDERER: '0',
 })
 
+// A main-thread task over 50 ms is a long task, as in the Long Tasks API that `pnpm perf`
+// and `pnpm bench:web` read in Chromium (TOL-541).
+export const LONG_TASK_MS = 50
+
 const roundMs = value => Math.round(value * 10) / 10
+const roundOrNull = value => (value === null ? null : roundMs(value))
 
 export function summarizeSamples(samples) {
   const { median, p90 } = aggregateSamples(samples)
+  const sorted = [...samples].sort((left, right) => left - right)
   return {
     count: samples.length,
-    median: median === null ? null : roundMs(median),
-    p90: p90 === null ? null : roundMs(p90),
+    median: roundOrNull(median),
+    p90: roundOrNull(p90),
+    p95: roundOrNull(percentile(sorted, 0.95)),
+  }
+}
+
+// WebKitGTK has no Long Tasks API. The typing probe records, for each measured key, the gaps
+// between the callbacks it already needs for the key-to-second-frame time: keydown to its
+// handler, handler to the first frame and first to second frame. A gap over LONG_TASK_MS means
+// the main thread could not run the next callback for that long, so it counts as one long
+// task. Nothing extra runs in the page while keys are typed (TOL-541).
+export function summarizeKeyLongTasks(keyGaps) {
+  const over = keyGaps
+    .flat()
+    .map(Math.round)
+    .filter(gap => gap > LONG_TASK_MS)
+  return {
+    count: over.length,
+    maxMs: over.length ? Math.max(...over) : 0,
+    totalMs: over.reduce((sum, gap) => sum + gap, 0),
   }
 }
 
@@ -43,28 +67,36 @@ function regressionFailure({ current, previous, regression }) {
 
 // Reads a key the report or budgets file defines, never an inherited property.
 const own = (record, key) => new Map(Object.entries(record ?? {})).get(key)
-const metricOf = ({ scenarios, scenarioName, metricName }) => own(own(scenarios, scenarioName)?.metrics, metricName)
+export const metricOf = ({ scenarios, scenarioName, metricName }) => own(own(scenarios, scenarioName)?.metrics, metricName)
 
-function budgetFailures(summary, budget) {
+// A typing budget may also cap the long tasks counted while its keys were typed (TOL-541).
+function budgetFailures({ summary, budget, longTasks }) {
   const checks = [
     { max: budget.maxMedianMs, stat: 'median', value: summary.median },
     { max: budget.maxP90Ms, stat: 'p90', value: summary.p90 },
+    { max: budget.maxP95Ms, stat: 'p95', value: summary.p95 },
+    { max: budget.maxLongTasks, stat: 'long-tasks', value: longTasks?.count },
   ]
   return checks
     .filter(({ max, value }) => typeof max === 'number' && value > max)
     .map(({ max, stat, value }) => ({ limit: max, reason: `${stat}-over-budget`, stat, value }))
 }
 
+function isMeasured({ summary, budget, longTasks }) {
+  if (typeof summary?.median !== 'number' || summary.count < budget.minSamples) return false
+  return typeof budget.maxLongTasks !== 'number' || typeof longTasks?.count === 'number'
+}
+
 function missingResult(scenarioName, metricName, reason) {
   return { blocking: true, metricName, reason, scenarioName }
 }
 
-function evaluateMetric({ scenarioName, metricName, summary, budget, baselineSummary, regression }) {
+function evaluateMetric({ scenarioName, metricName, summary, longTasks, budget, baselineSummary, regression }) {
   if (!budget) return [missingResult(scenarioName, metricName, 'missing-budget')]
-  if (typeof summary?.median !== 'number' || summary.count < budget.minSamples) {
+  if (!isMeasured({ budget, longTasks, summary })) {
     return [missingResult(scenarioName, metricName, 'missing-measurement')]
   }
-  const absolute = budgetFailures(summary, budget).map(failure => ({
+  const absolute = budgetFailures({ budget, longTasks, summary }).map(failure => ({
     ...failure,
     blocking: budget.absoluteGate === 'enforced',
     metricName,
@@ -81,102 +113,148 @@ function scenarioMetrics(budgets, scenarioName) {
   return Object.entries(own(budgets.scenarios, scenarioName)?.metrics ?? {})
 }
 
-// A budget with relativeToScenario bounds the median by another scenario of the same run,
-// e.g. typing next to a long code block against typing in a short note (TOL-537).
-function relativeMetricFinding({ budget, metricName, report, scenarioName, summary }) {
-  if (!budget?.relativeToScenario || typeof summary?.median !== 'number') return null
-  const reference = metricOf({ metricName, scenarioName: budget.relativeToScenario, scenarios: report.scenarios })
-  if (typeof reference?.median !== 'number' || reference.count < 1) {
-    return missingResult(scenarioName, metricName, 'missing-reference-measurement')
-  }
-  const limit = reference.median * budget.maxRatio
-  if (summary.median <= limit) return null
-  return {
-    blocking: true,
-    limit: roundMs(limit),
+function relativeMetricFindings({ budget, metricName, report, scenarioName }) {
+  if (!budget?.relativeToScenario || typeof budget.maxRatio !== 'number') return []
+  const current = metricOf({
     metricName,
-    previous: reference.median,
-    ratio: budget.maxRatio,
-    reason: 'ratio-over-budget',
-    referenceScenario: budget.relativeToScenario,
     scenarioName,
-    value: summary.median,
-  }
-}
-
-function evaluateScenarioMetric({ baseline, budgets, budget, metricName, report, scenarioName }) {
-  const summary = metricOf({ metricName, scenarioName, scenarios: report.scenarios })
-  const findings = evaluateMetric({
-    baselineSummary: metricOf({ metricName, scenarioName, scenarios: baseline?.scenarios }),
-    budget,
-    metricName,
-    regression: budgets.regression,
-    scenarioName,
-    summary,
+    scenarios: report.scenarios,
   })
-  const relative = relativeMetricFinding({ budget, metricName, report, scenarioName, summary })
-  return relative ? [...findings, relative] : findings
+  const reference = metricOf({
+    metricName,
+    scenarioName: budget.relativeToScenario,
+    scenarios: report.scenarios,
+  })
+  if (typeof current?.median !== 'number' || typeof reference?.median !== 'number') {
+    return [
+      {
+        blocking: true,
+        metricName,
+        reason: 'missing-relative-measurement',
+        scenarioName,
+      },
+    ]
+  }
+  if (current.median <= reference.median * budget.maxRatio) return []
+  return [
+    {
+      blocking: true,
+      limit: roundMs(reference.median * budget.maxRatio),
+      maxRatio: budget.maxRatio,
+      metricName,
+      previous: reference.median,
+      reason: 'relative-budget-exceeded',
+      reference: budget.relativeToScenario,
+      scenarioName,
+      value: current.median,
+    },
+  ]
 }
 
 export function evaluateReport({ report, budgets, baseline }) {
-  return Object.keys(budgets.scenarios)
+  const findings = Object.keys(budgets.scenarios)
     .filter(scenarioName => report.requestedScenarios.includes(scenarioName))
-    .flatMap(scenarioName => scenarioMetrics(budgets, scenarioName).flatMap(([metricName, budget]) => (
-      evaluateScenarioMetric({ baseline, budget, budgets, metricName, report, scenarioName })
-    )))
+    .flatMap(scenarioName =>
+      scenarioMetrics(budgets, scenarioName).flatMap(([metricName, budget]) =>
+        evaluateMetric({
+          baselineSummary: metricOf({
+            metricName,
+            scenarioName,
+            scenarios: baseline?.scenarios,
+          }),
+          budget,
+          longTasks: own(report.scenarios, scenarioName)?.longTasks,
+          metricName,
+          regression: budgets.regression,
+          scenarioName,
+          summary: metricOf({
+            metricName,
+            scenarioName,
+            scenarios: report.scenarios,
+          }),
+        }),
+      ),
+    )
+  return findings.concat(
+    report.requestedScenarios.flatMap(scenarioName =>
+      scenarioMetrics(budgets, scenarioName).flatMap(([metricName, budget]) => relativeMetricFindings({ budget, metricName, report, scenarioName })),
+    ),
+  )
 }
 
 export function blockingFindings(findings) {
   return findings.filter(finding => finding.blocking)
 }
 
-function fasterMetric(kept, next) {
-  return (next.median ?? Infinity) <= (kept?.median ?? Infinity) ? next : kept
-}
-
-function fastestMetrics(kept, next) {
-  const metrics = new Map(Object.entries(kept))
-  for (const [metricName, metric] of Object.entries(next)) metrics.set(metricName, fasterMetric(metrics.get(metricName), metric))
-  return Object.fromEntries(metrics)
-}
-
 // A shared or busy host adds noise but never makes the app faster, so a re-measured
-// scenario keeps the fastest attempt of each metric; a real regression is slow in every attempt.
-// Per metric, because one noisy open stall must not pin a scenario to its slow first attempt.
+// scenario keeps the fastest attempt of each metric; a real regression is slow in every
+// attempt. The scenario's other facts (long tasks) come from the attempt with the faster
+// first metric, the one the gate reads first.
+const medianOf = metric => metric?.median ?? Infinity
+
+function fasterMetrics(kept, next) {
+  const names = new Set([...Object.keys(kept), ...Object.keys(next)])
+  return Object.fromEntries(
+    [...names].map(name => {
+      const keptMetric = own(kept, name)
+      const nextMetric = own(next, name)
+      return [name, medianOf(nextMetric) < medianOf(keptMetric) ? nextMetric : keptMetric]
+    }),
+  )
+}
+
+function fasterScenario(kept, next) {
+  if (!kept) return next
+  const [firstName] = Object.keys(next.metrics)
+  const base = medianOf(own(next.metrics, firstName)) <= medianOf(own(kept.metrics, firstName)) ? next : kept
+  return { ...base, metrics: fasterMetrics(kept.metrics, next.metrics) }
+}
+
 export function fastestAttempt(previous, next) {
   const merged = new Map(Object.entries(previous))
   for (const [scenarioName, scenario] of Object.entries(next)) {
     const kept = merged.get(scenarioName)
-    const metrics = fastestMetrics(kept?.metrics ?? {}, scenario.metrics)
-    merged.set(scenarioName, { ...scenario, attempts: (kept?.attempts ?? 1) + 1, metrics })
+    const attempts = (kept?.attempts ?? 1) + 1
+    merged.set(scenarioName, { ...fasterScenario(kept, scenario), attempts })
   }
   return Object.fromEntries(merged)
 }
 
 // The paths whose changes can move typing or scrolling in the desktop app, matching the
 // CircleCI linux-render-perf job's skip_unless_changed paths (plus the hook that runs it).
-const RENDER_INPUTS = /^(src\/|src-tauri\/|public\/|index\.html|vite\.config\.ts|tsconfig|package\.json|pnpm-lock\.yaml|demo-vault-v2\/|scripts\/linux-render-perf|\.linux-render-perf-budgets\.json|\.husky\/pre-push)/
+const RENDER_INPUTS =
+  /^(src\/|src-tauri\/|public\/|index\.html|vite\.config\.ts|tsconfig|package\.json|pnpm-lock\.yaml|demo-vault-v2\/|scripts\/linux-render-perf|\.linux-render-perf-budgets\.json|\.husky\/pre-push)/
 
 export function touchesRenderInputs(changedPaths) {
   return changedPaths.some(changedPath => RENDER_INPUTS.test(changedPath))
 }
 
-// Main and the candidate alternate launch by launch so both see the same host load. A main
-// build that no longer starts, or no longer fits the candidate's script (a renamed test id, a
-// new host image), must not lock the gate: its launches stop, its partial numbers are dropped
-// and the run checks the budgets alone, then records the candidate as the next baseline.
-export async function measureAlternating({ binaries, launches, measure }) {
+async function measureMain({ binaries, launch, measure, measured }) {
+  if (!binaries.main || measured.mainError) return
+  try {
+    Object.assign(measured.main, await measure({ binary: binaries.main, label: 'main', launch }))
+  } catch (error) {
+    measured.mainError = error.message
+    measured.main = {}
+  }
+}
+
+async function measureCandidate({ binaries, launch, measure, measured }) {
+  Object.assign(measured.scenarios, await measure({ binary: binaries.candidate, label: 'candidate', launch }))
+}
+
+// Main and the candidate alternate launch by launch so both see the same host load, and the
+// build that starts first flips with every launch and every attempt (round): on a busy host
+// the second app of a pair can be slower, and that must not always be the candidate (TOL-541).
+// A main build that no longer starts, or no longer fits the candidate's script (a renamed test
+// id, a new host image), must not lock the gate: its launches stop, its partial numbers are
+// dropped and the run checks the budgets alone, then records the candidate as the next baseline.
+export async function measureAlternating({ binaries, launches, measure, round = 0 }) {
   const measured = { main: {}, mainError: null, scenarios: {} }
-  for (const launch of launches) {
-    if (binaries.main && !measured.mainError) {
-      try {
-        Object.assign(measured.main, await measure({ binary: binaries.main, label: 'main', launch }))
-      } catch (error) {
-        measured.mainError = error.message
-        measured.main = {}
-      }
-    }
-    Object.assign(measured.scenarios, await measure({ binary: binaries.candidate, label: 'candidate', launch }))
+  for (const [index, launch] of launches.entries()) {
+    const pair = { binaries, launch, measure, measured }
+    const order = (index + round) % 2 === 0 ? [measureMain, measureCandidate] : [measureCandidate, measureMain]
+    for (const step of order) await step(pair)
   }
   return measured
 }
@@ -188,72 +266,14 @@ export function scenariosToRemeasure(findings) {
 // Candidates are builds recorded by earlier passing runs. The baseline is the newest one
 // already on main (an ancestor of the baseline ref), never HEAD itself.
 export function selectBaseline({ candidates, headSha, isOnMain }) {
-  return candidates
-    .filter(candidate => candidate.sha !== headSha && isOnMain(candidate.sha))
-    .sort((left, right) => right.depth - left.depth)
-    .at(0) ?? null
+  return (
+    candidates
+      .filter(candidate => candidate.sha !== headSha && isOnMain(candidate.sha))
+      .sort((left, right) => right.depth - left.depth)
+      .at(0) ?? null
+  )
 }
 
 export function staleCandidates(candidates, keep) {
   return [...candidates].sort((left, right) => right.depth - left.depth).slice(keep)
-}
-
-const formatMs = value => (typeof value === 'number' ? `${value} ms` : 'missing')
-
-function findingLine(finding) {
-  const mode = finding.blocking ? 'FAIL' : 'report-only'
-  if (finding.reason === 'ratio-over-budget') {
-    return `${mode}: ${finding.scenarioName} ${finding.metricName} median ${formatMs(finding.value)} exceeds ${formatMs(finding.limit)} (${formatMs(finding.previous)} in ${finding.referenceScenario} × ${finding.ratio})`
-  }
-  if (finding.reason === 'regressed-vs-main') {
-    return `${mode}: ${finding.scenarioName} ${finding.metricName} median ${formatMs(finding.value)} rose versus main ${formatMs(finding.previous)} (limit ${formatMs(finding.limit)})`
-  }
-  if (finding.reason.endsWith('over-budget')) {
-    return `${mode}: ${finding.scenarioName} ${finding.metricName} ${finding.stat} ${formatMs(finding.value)} is over the ${formatMs(finding.limit)} budget`
-  }
-  return `${mode}: ${finding.scenarioName} ${finding.metricName} ${finding.reason}`
-}
-
-function metricRow({ scenarioName, scenario, metricName, metric, baseline }) {
-  const previous = metricOf({ metricName, scenarioName, scenarios: baseline?.scenarios })?.median
-  const env = Object.entries(scenario.env).map(([key, value]) => `${key}=${value}`).join(' ')
-  return `| ${scenarioName} | ${scenario.window} @${scenario.scale}x | ${metricName} | ${formatMs(metric.median)} | ${formatMs(metric.p90)} | ${metric.count} | ${formatMs(previous)} | ${env} |`
-}
-
-function scenarioRows(report, baseline) {
-  return Object.entries(report.scenarios).flatMap(([scenarioName, scenario]) => (
-    Object.entries(scenario.metrics).map(([metricName, metric]) => metricRow({ baseline, metric, metricName, scenario, scenarioName }))
-  ))
-}
-
-function baselineLine({ baseline, baselineError }) {
-  if (baseline) return `build of ${baseline.sha}, measured in this run on this host`
-  if (baselineError) return `could not be measured (${baselineError.trim().split(/\s*\n\s*/).join(' | ')}); only the budgets were checked`
-  return 'no main build recorded on this host yet'
-}
-
-function hostLines({ report, baseline, baselineError }) {
-  const { host } = report
-  return [
-    `- Commit: ${report.sha}`,
-    `- Host: ${host.cpuModel}, ${host.logicalCpus} logical CPUs, WebKitGTK ${host.webkitVersion}, kernel ${host.kernel}`,
-    `- Display: ${host.display}; GPU: ${host.gpu}; Wayland: ${host.wayland}`,
-    `- Load average at start: ${host.loadAverage}`,
-    `- Main baseline: ${baselineLine({ baseline, baselineError })}`,
-  ]
-}
-
-export function renderMarkdown({ report, baseline, baselineError = null, findings }) {
-  const lines = [
-    '# Linux render latency gate',
-    '',
-    ...hostLines({ baseline, baselineError, report }),
-    '',
-    '| Scenario | Window | Metric | Median | p90 | Samples | Main median | Environment |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- |',
-    ...scenarioRows(report, baseline),
-    '',
-    ...(findings.length ? findings.map(findingLine) : ['All budgets and main comparisons passed.']),
-  ]
-  return `${lines.join('\n')}\n`
 }

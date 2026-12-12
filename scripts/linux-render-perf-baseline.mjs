@@ -53,6 +53,14 @@ function copyStripped(source, destination) {
   }
 }
 
+// The gate measures a private stripped copy of the candidate, stripped like the stored main
+// builds: the shared CARGO_TARGET_DIR can be rebuilt by another worktree while the gate runs.
+export function snapshotBinary({ binary, dir }) {
+  const snapshot = path.join(ensureDir({ dir }), BINARY_NAME)
+  copyStripped(binary, snapshot)
+  return snapshot
+}
+
 export function recordMainBuild({ baselineDir, binary, report, repoRoot }) {
   const dir = ensureDir({ dir: path.join(baselineDir, report.sha) })
   copyStripped(binary, path.join(dir, BINARY_NAME))

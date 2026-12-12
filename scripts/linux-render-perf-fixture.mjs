@@ -1,5 +1,6 @@
 // Throwaway vault for the Linux render latency gate (TOL-512): a copy of demo-vault-v2
-// plus a short typing note, a long note and enough small notes to make the list scroll.
+// plus a short typing note, a long note, enough small notes to make the list scroll and notes
+// with one long code block (TOL-537, TOL-541). Every note is generated; none comes from a real vault.
 import { execFileSync } from 'node:child_process'
 import { cpSync } from 'node:fs'
 import path from 'node:path'
@@ -11,11 +12,23 @@ export const LONG_NOTE_TITLE = 'Perf Long Scroll Note'
 export const LIST_NOTE_COUNT = 1200
 // TOL-537: one fenced block of about 710 lines (about 34 KB) made every key outside it slow.
 export const CODE_BLOCK_LINE_COUNT = 710
+// The 710-line block of the vendec report (about 34 KB) as `pine`, with no language and as
+// `text`, plus a shorter and a longer `pine` block (TOL-541).
 export const CODE_BLOCK_CASES = [
   { language: 'pine', title: 'Perf Long Pine Block' },
   { language: '', title: 'Perf Long Unlabeled Block' },
   { language: 'text', title: 'Perf Long Text Block' },
+  { language: 'pine', lines: 100, title: 'Perf Short Pine Block' },
+  { language: 'pine', lines: 1500, title: 'Perf Huge Pine Block' },
 ]
+
+export function codeBlockLines({ lines = CODE_BLOCK_LINE_COUNT }) {
+  return lines
+}
+
+export function codeBlockScenario(codeBlockCase) {
+  return `typing-code-${codeBlockCase.language || 'none'}-${codeBlockLines(codeBlockCase)}-1920x1080`
+}
 
 function noteFile(title, body) {
   return `---\ntype: Note\n---\n\n# ${title}\n\n${body}\n`
@@ -25,25 +38,15 @@ export function typingNote() {
   return noteFile(TYPING_NOTE_TITLE, 'A short note for the typing latency check.')
 }
 
-export function codeBlockNote({ language, title }) {
-  const lines = Array.from(
-    { length: CODE_BLOCK_LINE_COUNT },
-    (_, index) => `plot(close + ${index + 1}, title="P${index + 1}", color=color.blue)`,
-  )
+export function codeBlockNote(codeBlockCase) {
+  const { language, title } = codeBlockCase
+  const lines = Array.from({ length: codeBlockLines(codeBlockCase) }, (_, index) => `plot(close + ${index + 1}, title="P${index + 1}", color=color.blue)`)
   return noteFile(title, `# Long code block typing check\n\n\`\`\`${language}\n${lines.join('\n')}\n\`\`\``)
 }
 
 function longNoteSection(index) {
   const sentence = `Section ${index} keeps a steady paragraph of ordinary prose so the editor has real text to paint while it scrolls.`
-  return [
-    `## Section ${index}`,
-    '',
-    `${sentence} ${sentence}`,
-    '',
-    `- First point for section ${index}`,
-    `- Second point for section ${index}`,
-    '',
-  ].join('\n')
+  return [`## Section ${index}`, '', `${sentence} ${sentence}`, '', `- First point for section ${index}`, `- Second point for section ${index}`, ''].join('\n')
 }
 
 export function longNote(sections = 120) {
@@ -68,7 +71,11 @@ function commitFixture(vaultDir) {
     GIT_COMMITTER_EMAIL: 'perf@localhost',
     GIT_COMMITTER_NAME: 'Perf',
   }
-  for (const args of [['init', '-q', '-b', 'main'], ['add', '-A'], ['commit', '-qm', 'perf fixture']]) {
+  for (const args of [
+    ['init', '-q', '-b', 'main'],
+    ['add', '-A'],
+    ['commit', '-qm', 'perf fixture'],
+  ]) {
     execFileSync('git', args, { cwd: vaultDir, env })
   }
 }

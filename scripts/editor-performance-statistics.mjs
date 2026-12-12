@@ -2,7 +2,7 @@ function numericSamples(values) {
   return values.filter(value => typeof value === 'number' && Number.isFinite(value))
 }
 
-function percentile(sortedValues, quantile) {
+export function percentile(sortedValues, quantile) {
   if (sortedValues.length === 0) return null
   if (sortedValues.length === 1) return sortedValues[0]
 
@@ -11,7 +11,7 @@ function percentile(sortedValues, quantile) {
   const upperIndex = Math.ceil(position)
   const lower = sortedValues.at(lowerIndex)
   const upper = sortedValues.at(upperIndex)
-  return lower + ((upper - lower) * (position - lowerIndex))
+  return lower + (upper - lower) * (position - lowerIndex)
 }
 
 export function aggregateSamples(values) {

@@ -1239,7 +1239,8 @@ interface VaultEntry {
   belongsTo: string[]       // Parent relationships (wikilinks)
   relatedTo: string[]       // Related entity links (wikilinks)
   relationships: Record<string, string[]>  // All frontmatter fields containing wikilinks
-  outgoingLinks: string[]   // All [[wikilinks]] found in note body
+  outgoingLinks: string[]   // Resolved note links from [[wikilinks]] and
+                            // inline Markdown links
   status: string | null     // Active, Done, Paused, Archived, Dropped
   noteWidth?: 'normal' | 'wide' | null // Rich-editor width mode from `_width`
   modifiedAt: number | null // Unix timestamp (seconds)
@@ -1330,7 +1331,7 @@ The renderer may cache recently opened or preloaded markdown content, but cached
 
 `scripts/editor-performance-benchmark.mjs` exercises stable perceived-latency boundaries without touching a real vault. Deterministic fixtures cover startup usability, 2,000-row virtualized-list scrolling, and small/large note opens. `startupPerformance` publishes `tolaria:<phase>` User Timing marks for browser measurement in addition to its native trace; existing note/editor trace helpers can be enabled only by the harness's page-local flag. One warmup is discarded, five measured runs produce median gates and p90 diagnostics, and missing measurements or budgets fail closed. `.editor-performance-thresholds.json` is a ratchet: normal runs fail when medians exceed stored `maxMs` values, while `pnpm perf:update` only tightens existing maxima. `docs/PERFORMANCE.md` owns the audit, extension rules, and explicit semantic-rebaseline policy.
 
-`scripts/linux-render-perf.mjs` is the desktop counterpart for Linux (ADR-0326). `linux-render-perf-app.mjs` starts the built app under Xvfb through `tauri-driver`, with an isolated XDG config, no credentials or `GIT_*` variables, and the CPU-paint `WEBKIT_DISABLE_*=1` values. `linux-render-perf-scenarios.mjs` drives real X11 typing and wheel scrolling. `linux-render-perf-gate.mjs` holds the pure statistics, budget and regression rules, and `linux-render-perf-baseline.mjs` stores stripped builds of passing commits, choosing the newest one already on `main` as the baseline that is measured next to the candidate.
+`scripts/linux-render-perf.mjs` is the desktop counterpart for Linux (ADR-0326). `linux-render-perf-app.mjs` starts the built app under Xvfb through `tauri-driver`, with an isolated XDG config, no credentials or `GIT_*` variables, and the CPU-paint `WEBKIT_DISABLE_*=1` values. `linux-render-perf-scenarios.mjs` drives real X11 typing and wheel scrolling. `linux-render-perf-fixture.mjs` generates the throwaway vault, including the code-block notes of ADR-0331. `linux-render-perf-gate.mjs` holds the pure statistics, budget, ratio and regression rules, `linux-render-perf-report.mjs` prints `report.md`, and `linux-render-perf-baseline.mjs` stores stripped builds of passing commits, choosing the newest one already on `main` as the baseline that is measured next to the candidate.
 
 ### Table of Contents Outline
 
@@ -1441,7 +1442,21 @@ This enables arbitrary, extensible relationship types without code changes.
 
 ### Outgoing Links
 
-All `[[wikilinks]]` in the note body (not frontmatter) are extracted by regex and stored in `outgoingLinks`. Used for backlink detection and relationship graphs.
+Wikilinks (`[[note]]`) and standard inline Markdown links (`[text](note.md)`)
+in the note body are stored in
+`outgoingLinks` for backlink detection and relationship graphs. Markdown link
+destinations resolve to their note path, so a heading anchor still links to the
+note. External links, images, and links inside code are ignored. Reference-style
+links are not included.
+
+While the user types, both link forms reach `outgoingLinks` on the same idle
+worker pass (`editorEntryMetadata.worker.ts`). The worker parses Markdown link
+destinations with a TypeScript port of the Rust rules
+(`src/utils/markdownLinkDestinations.ts`, `markdownLinkPath.ts`,
+`markdownCodeStripping.ts`); the main thread then keeps only destinations that
+name an existing note in the source note's vault (`markdownNoteLinkTargets.ts`,
+fed by `useMarkdownLinkVault`). Saving applies the same result, so live
+Backlinks match what the next vault scan stores.
 
 ### Title / Filename Sync
 
