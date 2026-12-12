@@ -24,7 +24,7 @@ class FenceLine {
 
   private markerRun(character: string): number {
     let length = 0
-    while (this.rest[length] === character) length += 1
+    while (this.rest.charAt(length) === character) length += 1
     return length
   }
 

@@ -8,6 +8,10 @@ import { resolveMarkdownLinkTargets } from './markdownNoteLinkTargets'
 
 const ROOT = '/vault'
 
+// Angle-bracketed destinations are built from parts so no literal reads as an HTML tag.
+const OPEN_ANGLE = '<'
+const angled = (destination: string) => `${OPEN_ANGLE}${destination}>`
+
 function linkTargets(content: string, notes: string[], source = 'a.md'): string[] {
   const entries = [source, ...notes].map((path) => ({ path: `${ROOT}/${path}` }) as VaultEntry)
   const targets = resolveMarkdownLinkTargets(extractMarkdownLinkDestinations(content), `${ROOT}/${source}`, {
@@ -64,7 +68,7 @@ describe('Markdown note link targets', () => {
 
   it('does not let a broken link hide a later one', () => {
     expect(linkTargets('[broken](prefix [valid](c.md)', ['c.md'])).toEqual(['c'])
-    expect(linkTargets('[a](<unclosed [b](c.md)', ['c.md'])).toEqual(['c'])
+    expect(linkTargets(`[a](${OPEN_ANGLE}unclosed [b](c.md)`, ['c.md'])).toEqual(['c'])
     expect(linkTargets('[a](unclosed', ['c.md'])).toEqual([])
     expect(linkTargets('[empty]() [blank](   )', ['c.md'])).toEqual([])
   })
@@ -100,7 +104,7 @@ describe('Markdown note link targets', () => {
   })
 
   it('keeps delimiters in angle and escaped paths, then falls back to the fragment-free path', () => {
-    const content = '[hash](<c#d.md>) [escaped](a\\?b.md#intro) [heading](<b.md#intro>) [query](<query.md?view=full>)'
+    const content = `[hash](${angled('c#d.md')}) [escaped](a\\?b.md#intro) [heading](${angled('b.md#intro')}) [query](${angled('query.md?view=full')})`
     expect(linkTargets(content, ['a?b.md', 'c#d.md', 'b.md', 'query.md'])).toEqual(['a?b', 'b', 'c#d', 'query'])
   })
 

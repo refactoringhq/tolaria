@@ -52,7 +52,7 @@ class MarkdownLinkScanner {
     const labelOpen = this.labelOpen(close)
     const parsed = labelOpen === null ? null : this.destination(close + 2)
     if (labelOpen === null || !parsed) return notALink
-    if (this.text[labelOpen - 1] === '!') return { ...notALink, resumeAt: parsed.end + 1 }
+    if (this.text.charAt(labelOpen - 1) === '!') return { ...notALink, resumeAt: parsed.end + 1 }
     return { ...notALink, candidates: destinationCandidates(parsed), end: parsed.end }
   }
 
@@ -69,13 +69,13 @@ class MarkdownLinkScanner {
   }
 
   private unescapedBracket(index: number): string | null {
-    const character = this.text[index]
+    const character = this.text.charAt(index)
     const isBracket = character === '[' || character === ']'
     return isBracket && !isEscapedAt(this.text, index) ? character : null
   }
 
   private destination(start: number): ParsedDestination | null {
-    if (this.text[start] === '<') return this.angleDestination(start)
+    if (this.text.charAt(start) === '<') return this.angleDestination(start)
 
     const close = this.unbracketedClose(start)
     if (close === null) return null
@@ -92,7 +92,7 @@ class MarkdownLinkScanner {
   private unbracketedClose(start: number): number | null {
     let depth = 0
     for (let index = start; index < this.text.length; index += 1) {
-      const character = this.text[index]
+      const character = this.text.charAt(index)
       if (character === '\\') index += 1
       else if (character === '(') depth += 1
       else if (character !== ')') continue

@@ -16,13 +16,14 @@ export interface MarkdownLinkPath {
 
 export function isEscapedAt(text: string, index: number): boolean {
   let backslashes = 0
-  for (let cursor = index - 1; cursor >= 0 && text[cursor] === '\\'; cursor -= 1) backslashes += 1
+  for (let cursor = index - 1; cursor >= 0 && text.charAt(cursor) === '\\'; cursor -= 1) backslashes += 1
   return backslashes % 2 === 1
 }
 
 function withoutUnescapedQueryOrFragment(raw: string): string {
   for (let index = 0; index < raw.length; index += 1) {
-    if ((raw[index] === '#' || raw[index] === '?') && !isEscapedAt(raw, index)) return raw.slice(0, index)
+    const character = raw.charAt(index)
+    if ((character === '#' || character === '?') && !isEscapedAt(raw, index)) return raw.slice(0, index)
   }
   return raw
 }
@@ -40,9 +41,9 @@ function isExternalTarget(path: string): boolean {
 function unescapeMarkdownPath(path: string): string {
   let result = ''
   for (let index = 0; index < path.length; index += 1) {
-    const character = path[index]
-    const next = path[index + 1]
-    if (character !== '\\' || next === undefined) {
+    const character = path.charAt(index)
+    const next = path.charAt(index + 1)
+    if (character !== '\\' || next === '') {
       result += character
       continue
     }
@@ -56,12 +57,13 @@ function percentDecodedBytes(value: string): number[] {
   const bytes = [...new TextEncoder().encode(value)]
   const decoded: number[] = []
   for (let index = 0; index < bytes.length; index += 1) {
-    const hex = String.fromCharCode(bytes[index + 1] ?? 0, bytes[index + 2] ?? 0)
-    if (bytes[index] === 0x25 && PERCENT_BYTE.test(hex)) {
+    const byte = bytes.at(index) ?? 0
+    const hex = String.fromCharCode(bytes.at(index + 1) ?? 0, bytes.at(index + 2) ?? 0)
+    if (byte === 0x25 && PERCENT_BYTE.test(hex)) {
       decoded.push(Number.parseInt(hex, 16))
       index += 2
     } else {
-      decoded.push(bytes[index])
+      decoded.push(byte)
     }
   }
   return decoded

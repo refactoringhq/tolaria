@@ -40,7 +40,7 @@ function normalizeAbsolutePath(path: string): string {
 }
 
 function hasSamePaths(index: NotePathIndex, entries: readonly VaultEntry[]): boolean {
-  return index.rawPaths.length === entries.length && entries.every((entry, position) => entry.path === index.rawPaths[position])
+  return index.rawPaths.length === entries.length && entries.every((entry, position) => entry.path === index.rawPaths.at(position))
 }
 
 /** Live edits replace the entries array on every sync; the index is only rebuilt when a path changes. */
