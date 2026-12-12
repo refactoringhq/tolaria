@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatDatePartsForDisplay,
   formatDateValueForDisplay,
+  formatTimestampForDateDisplay,
   normalizeDateDisplayFormat,
 } from './dateDisplay'
 
@@ -42,5 +43,12 @@ describe('dateDisplay', () => {
     expect(formatDatePartsForDisplay(today, 'short-current-year')).toBe('Nov 21')
     expect(formatDatePartsForDisplay({ ...today, year: year - 1 }, 'short-current-year')).toBe(`Nov 21, ${year - 1}`)
     expect(formatDatePartsForDisplay({ ...today, year: year + 1 }, 'short-current-year')).toBe(`Nov 21, ${year + 1}`)
+  })
+
+  it('formats a zero (Unix epoch) timestamp instead of treating it as missing', () => {
+    expect(formatTimestampForDateDisplay(0, 'iso')).toBe('1970-01-01')
+    expect(formatTimestampForDateDisplay(0, 'us')).toBe('1/1/1970')
+    expect(formatTimestampForDateDisplay(null, 'iso')).toBe('')
+    expect(formatTimestampForDateDisplay(undefined, 'iso')).toBe('')
   })
 })
