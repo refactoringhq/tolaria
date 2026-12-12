@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PhoneWorkspaceScreens } from "./PhoneWorkspaceScreens";
 import { createPhoneWorkspaceScreenProps } from "./PhoneWorkspaceScreens.testSupport";
 
+const back = vi.hoisted(() => ({ handlers: [] as (() => boolean)[] }));
 const calls = vi.hoisted(() => ({
 	sidebar: vi.fn(),
 	list: vi.fn(),
@@ -15,6 +16,12 @@ vi.mock("react-native", () => ({
 	View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
 		createElement("div", { "data-testid": testID }, children),
 	StyleSheet: { create: (styles: object) => styles, hairlineWidth: 1 },
+	BackHandler: {
+		addEventListener: (_: string, handler: () => boolean) => {
+			back.handlers.push(handler);
+			return { remove: () => back.handlers.splice(back.handlers.indexOf(handler), 1) };
+		},
+	},
 }));
 vi.mock("phosphor-react-native", () => ({ List: () => null }));
 vi.mock("../components/workspace/MobileNoteListPanel", () => ({
@@ -116,6 +123,7 @@ const openCommandPalette = vi.fn();
 beforeEach(() => {
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 	vi.clearAllMocks();
+	back.handlers.length = 0;
 	host = document.createElement("div");
 	root = createRoot(host);
 });
@@ -192,4 +200,36 @@ it("opens the sidebar from the phone note-list header", async () => {
 	expect(calls.list.mock.lastCall?.[0].scrollsToTop).toBe(false);
 	expect(calls.properties.mock.lastCall?.[0].scrollsToTop).toBe(false);
 	expect(calls.editor.mock.lastCall?.[0].scrollsToTop).toBeUndefined();
+});
+
+it.each([
+	["editor", "openList"],
+	["list", "openSidebar"],
+	["properties", "openEditor"],
+] as const)("Android back from %s calls %s instead of leaving the app", async (phoneState, action) => {
+	const props = {
+		...createPhoneWorkspaceScreenProps(openCommandPalette),
+		phoneState,
+		openEditor: vi.fn(),
+		openList: vi.fn(),
+		openSidebar: vi.fn(),
+	};
+	await act(async () => root.render(createElement(PhoneWorkspaceScreens, props)));
+
+	expect(back.handlers).toHaveLength(1);
+	expect(back.handlers[0]()).toBe(true);
+	expect(props[action]).toHaveBeenCalledOnce();
+});
+
+it("leaves Android back to the system on the sidebar", async () => {
+	await act(async () =>
+		root.render(
+			createElement(PhoneWorkspaceScreens, {
+				...createPhoneWorkspaceScreenProps(openCommandPalette),
+				phoneState: "sidebar",
+			}),
+		),
+	);
+
+	expect(back.handlers).toHaveLength(0);
 });
