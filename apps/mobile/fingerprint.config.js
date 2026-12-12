@@ -13,6 +13,9 @@ function fileHookTransform(source, chunk, isEndOfFile) {
 }
 
 module.exports = {
+  // eas.json only configures EAS cloud builds (Android store profiles); its build env reaches the
+  // runtime through the hashed Expo config. iOS binaries are not built from it.
+  ignorePaths: ['eas.json'],
   sourceSkips: ['ExpoConfigVersions', 'PackageJsonAndroidAndIosScriptsIfNotContainRun'],
   fileHookTransform,
 }

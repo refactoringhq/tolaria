@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 
-const { fileHookTransform, sourceSkips } = createRequire(import.meta.url)('../fingerprint.config.js')
+const { fileHookTransform, ignorePaths, sourceSkips } = createRequire(import.meta.url)('../fingerprint.config.js')
 const source = { type: 'contents', id: 'expoConfig' }
 function configuration(channel) {
   return { ios: { bundleIdentifier: 'md.tolaria.mobile', infoPlist: { UIFileSharingEnabled: true } },
@@ -21,6 +21,10 @@ test('Alpha and Stable routing share compatibility without changing app configur
 
 test('build versions use Expo’s supported skip while preserving its default script skip', () => {
   assert.deepEqual(sourceSkips, ['ExpoConfigVersions', 'PackageJsonAndroidAndIosScriptsIfNotContainRun'])
+})
+
+test('ignores only the EAS cloud build file, which iOS binaries are not built from', () => {
+  assert.deepEqual(ignorePaths, ['eas.json'])
 })
 
 for (const channel of ['ota-validation', 'development', 'unknown']) {
