@@ -1,6 +1,6 @@
 import type { VaultEntry } from '../types'
 import { extractMarkdownLinkDestinations, type MarkdownLinkDestination } from '../utils/markdownLinkDestinations'
-import { countWords, extractOutgoingLinks, extractSnippet } from '../utils/wikilinks'
+import { countWords, extractOutgoingLinks, extractSnippet, splitFrontmatter } from '../utils/wikilinks'
 
 export interface EditorEntryMetadataRequest {
   content: string
@@ -24,7 +24,7 @@ export function deriveEditorEntryContentMetadata(
   const { content, includeSavedMetadata } = request
   const metadata: EditorEntryMetadataResult & Pick<VaultEntry, 'outgoingLinks' | 'wordCount'> = {
     outgoingLinks: content.includes('[[') ? extractOutgoingLinks(content) : [],
-    markdownLinks: content.includes('](') ? extractMarkdownLinkDestinations(content) : [],
+    markdownLinks: content.includes('](') ? extractMarkdownLinkDestinations(splitFrontmatter(content)[1]) : [],
     wordCount: countWords(content),
   }
   if (!includeSavedMetadata) return metadata

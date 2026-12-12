@@ -75,6 +75,14 @@ describe('live Markdown note links (TOL-557)', () => {
     expect(lastOutgoingLinks()).toEqual(['sub/c'])
   })
 
+  it('ignores Markdown links in frontmatter, like the vault scan', () => {
+    const { lastOutgoingLinks, type } = renderLiveLinks()
+
+    type('---\nsource: "[B](b.md)"\n---\nBody [C](sub/c.md)')
+
+    expect(lastOutgoingLinks()).toEqual(['sub/c'])
+  })
+
   it('keeps Markdown links in Backlinks after the note saves', () => {
     const { lastOutgoingLinks, save } = renderLiveLinks()
 

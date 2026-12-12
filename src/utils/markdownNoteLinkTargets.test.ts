@@ -69,6 +69,27 @@ describe('Markdown note link targets', () => {
     expect(linkTargets('[empty]() [blank](   )', ['c.md'])).toEqual([])
   })
 
+  it('skips links inside the destination of a link that resolved, like the saved parser', () => {
+    expect(linkTargets('[a](b.md "see [x](c.md)")', ['b.md', 'c.md'])).toEqual(['b'])
+    expect(linkTargets('[a](b.md [x](c.md))', ['b.md', 'c.md'])).toEqual(['b'])
+    expect(linkTargets('[a](missing.md "see [x](c.md)")', ['b.md', 'c.md'])).toEqual(['c'])
+    expect(linkTargets('[a](b.md) [x](c.md)', ['b.md', 'c.md'])).toEqual(['b', 'c'])
+  })
+
+  it('finds notes added to the vault after an earlier lookup', () => {
+    const destinations = extractMarkdownLinkDestinations('[B](b.md) [C](c.md)')
+    const first = [{ path: '/vault/a.md' }, { path: '/vault/b.md' }] as VaultEntry[]
+    const vault = { defaultRoot: ROOT, entries: first }
+
+    expect(resolveMarkdownLinkTargets(destinations, '/vault/a.md', vault)).toEqual(['b'])
+    expect(resolveMarkdownLinkTargets(destinations, '/vault/a.md', { ...vault, entries: [...first] })).toEqual(['b'])
+    expect(resolveMarkdownLinkTargets(destinations, '/vault/a.md', {
+      ...vault,
+      entries: [...first, { path: '/vault/c.md' } as VaultEntry],
+    })).toEqual(['b', 'c'])
+    expect(resolveMarkdownLinkTargets(destinations, '/vault/a.md', { ...vault, entries: [first[0]] })).toEqual([])
+  })
+
   it('needs a label opened on the same line', () => {
     expect(linkTargets('text](b.md) and [valid](b.md)', ['b.md'])).toEqual(['b'])
     expect(linkTargets('text](b.md)', ['b.md'])).toEqual([])

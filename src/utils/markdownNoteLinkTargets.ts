@@ -17,7 +17,12 @@ interface MarkdownLinkSource {
   root: string
 }
 
-const notePathIndexes = new WeakMap<readonly VaultEntry[], Map<string, VaultEntry>>()
+interface NotePathIndex {
+  byPath: Map<string, VaultEntry>
+  rawPaths: string[]
+}
+
+let cachedIndex: NotePathIndex | null = null
 let publishedVault: MarkdownLinkVault | null = null
 
 const WINDOWS_PATH = /^(?:[A-Za-z]:[\\/]|\\\\)/
@@ -34,13 +39,19 @@ function normalizeAbsolutePath(path: string): string {
   return path.startsWith('/') ? `/${joined}` : joined
 }
 
-function notePathIndex(entries: readonly VaultEntry[]): Map<string, VaultEntry> {
-  const cached = notePathIndexes.get(entries)
-  if (cached) return cached
+function hasSamePaths(index: NotePathIndex, entries: readonly VaultEntry[]): boolean {
+  return index.rawPaths.length === entries.length && entries.every((entry, position) => entry.path === index.rawPaths[position])
+}
 
-  const index = new Map(entries.map((entry) => [normalizeAbsolutePath(entry.path), entry]))
-  notePathIndexes.set(entries, index)
-  return index
+/** Live edits replace the entries array on every sync; the index is only rebuilt when a path changes. */
+function notePathIndex(entries: readonly VaultEntry[]): Map<string, VaultEntry> {
+  if (cachedIndex && hasSamePaths(cachedIndex, entries)) return cachedIndex.byPath
+
+  cachedIndex = {
+    byPath: new Map(entries.map((entry) => [normalizeAbsolutePath(entry.path), entry])),
+    rawPaths: entries.map((entry) => entry.path),
+  }
+  return cachedIndex.byPath
 }
 
 function linkSource(sourcePath: string, vault: MarkdownLinkVault): MarkdownLinkSource {
@@ -68,9 +79,13 @@ export function resolveMarkdownLinkTargets(
   const index = notePathIndex(vault.entries)
   const source = linkSource(sourcePath, vault)
   const targets: string[] = []
-  for (const candidates of destinations) {
+  let resumeAt = 0
+  for (const { candidates, end, start } of destinations) {
+    if (start < resumeAt) continue
     const target = candidates.map((candidate) => noteTarget(candidate, source, index)).find((value) => value !== null)
-    if (target) targets.push(target)
+    if (!target) continue
+    targets.push(target)
+    resumeAt = end + 1
   }
   return targets
 }

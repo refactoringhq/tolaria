@@ -17,6 +17,7 @@ Obsidian and Logseq both update backlinks from their in-memory index after an ed
 - A typed Markdown link reaches Backlinks on the same idle worker pass as a typed `[[wikilink]]`. Nothing runs on the keystroke path.
 - The worker parses Markdown link destinations with a TypeScript port of the TOL-86 Rust rules (`markdownCodeStripping.ts`, `markdownLinkDestinations.ts`, `markdownLinkPath.ts`). It returns candidate paths only; it holds no vault state.
 - The main thread resolves candidates against the open vault's entries (`markdownNoteLinkTargets.ts`): the target must be an existing `.md` entry inside the source note's vault, and the stored target is its vault-relative path without the extension, exactly as Rust stores it. `useMarkdownLinkVault` publishes the entries and vault root from the main app; when nothing is published, Markdown links are dropped as before.
+- Like Rust, Markdown links are read from the body without frontmatter, and a link nested inside the destination of a link that resolved is skipped. The worker reports where each destination starts and ends so the main thread can apply that skip after resolving.
 - The TypeScript tests (`markdownNoteLinkTargets.test.ts`) repeat the Rust `markdown_links_tests.rs` and `markdown_resolution_tests.rs` cases. A change to either parser changes both, with the shared cases kept in step.
 
 ## Alternatives considered
@@ -27,4 +28,4 @@ Obsidian and Logseq both update backlinks from their in-memory index after an ed
 
 ## Consequences
 
-Two parsers must stay in step; the mirrored tests are the guard. The renderer cannot see symlinks, files outside the entry list, or macOS case-insensitive matches, so in those rare cases the live result can differ from Rust until the next scan.
+Two parsers must stay in step; the mirrored tests are the guard. The renderer cannot see symlinks, files outside the entry list, missing folders walked through with `..` (`missing/../b.md`), or macOS case-insensitive matches, so in those rare cases the live result can differ from Rust until the next scan. The path index is rebuilt only when a note path changes, not on each live entry update.

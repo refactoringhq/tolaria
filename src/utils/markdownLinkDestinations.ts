@@ -6,8 +6,16 @@
 import { markdownWithoutCode } from './markdownCodeStripping'
 import { isEscapedAt, markdownDestinationPath, type MarkdownLinkPath } from './markdownLinkPath'
 
-/** Candidate vault paths for one link, in the order the saved parser tries them. */
-export type MarkdownLinkDestination = MarkdownLinkPath[]
+/**
+ * One link: candidate vault paths in the order the saved parser tries them,
+ * plus where its `](` and destination end, so resolution can skip links nested
+ * inside a destination that resolved, as the saved parser does.
+ */
+export interface MarkdownLinkDestination {
+  candidates: MarkdownLinkPath[]
+  end: number
+  start: number
+}
 
 interface ParsedDestination {
   angleBracketed: boolean
@@ -16,11 +24,12 @@ interface ParsedDestination {
 }
 
 interface ScannedLink {
-  destination: MarkdownLinkDestination
+  candidates: MarkdownLinkPath[]
+  end: number
   resumeAt: number
 }
 
-function linkDestination(parsed: ParsedDestination): MarkdownLinkDestination {
+function destinationCandidates(parsed: ParsedDestination): MarkdownLinkPath[] {
   const candidates = [markdownDestinationPath(parsed.value, parsed.angleBracketed)]
   if (parsed.angleBracketed) candidates.push(markdownDestinationPath(parsed.value, false))
   return candidates.filter((candidate): candidate is MarkdownLinkPath => candidate !== null)
@@ -39,12 +48,12 @@ class MarkdownLinkScanner {
 
   /** The link whose label closes at `close`; images are skipped whole, like the saved parser. */
   linkAt(close: number): ScannedLink {
-    const notALink = { destination: [], resumeAt: close + 2 }
+    const notALink = { candidates: [], end: close, resumeAt: close + 2 }
     const labelOpen = this.labelOpen(close)
     const parsed = labelOpen === null ? null : this.destination(close + 2)
     if (labelOpen === null || !parsed) return notALink
-    if (this.text[labelOpen - 1] === '!') return { destination: [], resumeAt: parsed.end + 1 }
-    return { ...notALink, destination: linkDestination(parsed) }
+    if (this.text[labelOpen - 1] === '!') return { ...notALink, resumeAt: parsed.end + 1 }
+    return { ...notALink, candidates: destinationCandidates(parsed), end: parsed.end }
   }
 
   private labelOpen(close: number): number | null {
@@ -99,9 +108,9 @@ export function extractMarkdownLinkDestinations(content: string): MarkdownLinkDe
   const scanner = new MarkdownLinkScanner(markdownWithoutCode(content))
   const destinations: MarkdownLinkDestination[] = []
   for (let close = scanner.nextLabelClose(0); close >= 0;) {
-    const link = scanner.linkAt(close)
-    if (link.destination.length > 0) destinations.push(link.destination)
-    close = scanner.nextLabelClose(link.resumeAt)
+    const { candidates, end, resumeAt } = scanner.linkAt(close)
+    if (candidates.length > 0) destinations.push({ candidates, end, start: close })
+    close = scanner.nextLabelClose(resumeAt)
   }
   return destinations
 }
