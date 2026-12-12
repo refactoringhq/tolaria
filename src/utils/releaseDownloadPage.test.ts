@@ -76,7 +76,9 @@ describe('release workflow macOS artifact names', () => {
     expect(artifactWorkflow).not.toContain('required to Authenticode-sign Windows installers')
     expect(artifactWorkflow).toContain('./.github/scripts/configure-windows-authenticode.ps1')
     expect(artifactWorkflow).toContain('--config src-tauri/tauri.windows-signing.conf.json')
-    expect(artifactWorkflow).toContain('pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis')
+    expect(artifactWorkflow).toContain('pnpm tauri build --target ${{ matrix.target }} --bundles nsis')
+    expect(artifactWorkflow).toContain('target: x86_64-pc-windows-msvc')
+    expect(artifactWorkflow).toContain('target: aarch64-pc-windows-msvc')
     expect(artifactWorkflow).toContain(
       `if: ${githubExpression("steps.windows-signing.outputs.authenticode_available == 'true'")}`,
     )
