@@ -321,3 +321,4 @@ proposed → active → superseded
 | [0329](0329-heading-wikilinks-and-settled-heading-rename-rewrites.md) | Heading wikilinks (`[[Note#Heading]]`) and settled heading-rename link rewrites | active |
 | [0330](0330-editor-image-uploads-use-raw-byte-transport.md) | Editor image uploads use raw byte transport | active |
 | [0331](0331-code-block-typing-cases-in-the-linux-render-gate.md) | Code-block and long-note typing cases in the Linux render gate, with a ratio to the normal note of the same run | active |
+| [0332](0332-live-markdown-note-links-mirror-the-rust-parser.md) | Live Markdown note links use a TypeScript mirror of the Rust parser in the idle metadata worker | active |
