@@ -106,7 +106,7 @@
 		"fontStyle": "italic"
 	},
 	"table": {
-		"borderColor": "var(--border-primary)",
+		"borderColor": "var(--border-strong)",
 		"headerBackground": "var(--bg-card)",
 		"cellPaddingHorizontal": 12,
 		"cellPaddingVertical": 8,
