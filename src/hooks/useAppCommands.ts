@@ -289,6 +289,7 @@ function createKeyboardActions(
     onSearch: config.onSearch,
     onFindInNote: config.onFindInNote,
     onReplaceInNote: config.onReplaceInNote,
+    onExportNoteAsPdf: config.onExportNoteAsPdf,
     onPastePlainText: config.onPastePlainText,
     onCreateNote: config.onCreateNote,
     onSave: config.onSave,

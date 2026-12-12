@@ -291,7 +291,7 @@ describe('useAppKeyboard', () => {
     actions.onToggleFavorite = vi.fn()
     renderHook(() => useAppKeyboard(actions))
 
-    fireKey('e', { metaKey: true, code: 'KeyE' })
+    fireKey('e', { ctrlKey: true, metaKey: true, code: 'KeyE' })
     fireKey('d', { metaKey: true, code: 'KeyD' })
 
     expect(actions.onToggleOrganized).toHaveBeenCalledWith('/vault/test.md')

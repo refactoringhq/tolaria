@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import type { ConflictFileState } from '../hooks/useConflictResolver'
 import { cn } from '@/lib/utils'
+import { isMac } from '../utils/platform'
 
 type ConflictResolutionStrategy = 'ours' | 'theirs'
 type ConflictResolution = NonNullable<ConflictFileState['resolution']>
@@ -209,11 +210,13 @@ function hasCommandModifier(event: KeyboardEvent): boolean {
 
 function isNextRowKey(event: KeyboardEvent): boolean {
   if (event.key === 'ArrowDown') return true
+  if (isMac()) return false
   return event.key === 'Tab' && !event.shiftKey
 }
 
 function isPreviousRowKey(event: KeyboardEvent): boolean {
   if (event.key === 'ArrowUp') return true
+  if (isMac()) return false
   return event.key === 'Tab' && event.shiftKey
 }
 
@@ -259,6 +262,11 @@ function handleOpenShortcut(
   return true
 }
 
+/** On macOS Return presses the focused button, and commits only when no button has focus. */
+function focusedButtonOwnsReturn(event: KeyboardEvent): boolean {
+  return isMac() && event.target instanceof HTMLButtonElement
+}
+
 function handleCommitShortcut({
   allResolved,
   committing,
@@ -270,7 +278,7 @@ function handleCommitShortcut({
   event: KeyboardEvent
   onCommit: ConflictResolverModalProps['onCommit']
 }): boolean {
-  if (event.key !== 'Enter' || !allResolved || committing) return false
+  if (event.key !== 'Enter' || !allResolved || committing || focusedButtonOwnsReturn(event)) return false
 
   event.preventDefault()
   onCommit()

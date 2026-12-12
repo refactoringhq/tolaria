@@ -244,7 +244,7 @@ test.describe('Editor code block theme', () => {
     await expect(paragraph).toBeVisible()
     await paragraph.click()
     await page.keyboard.press(process.platform === 'darwin'
-      ? 'Meta+Shift+Backquote'
+      ? 'Alt+Meta+KeyC'
       : 'Control+Shift+Backquote')
 
     const createdCode = page.locator('[data-content-type="codeBlock"] pre code', { hasText: source })

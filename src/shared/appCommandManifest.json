@@ -57,6 +57,12 @@
         "display": "⌘P / ⌘O",
         "accelerator": "CmdOrCtrl+P",
         "requiresManualNativeAcceleratorQa": true
+      },
+      "macosShortcut": {
+        "key": "o",
+        "code": "KeyO",
+        "display": "⌘O",
+        "accelerator": "CmdOrCtrl+O"
       }
     },
     "fileSave": {
@@ -117,7 +123,14 @@
     "editReplaceInNote": {
       "id": "edit-replace-in-note",
       "route": { "kind": "handler", "handler": "onReplaceInNote" },
-      "menuOwned": true
+      "menuOwned": true,
+      "macosShortcut": {
+        "key": "f",
+        "code": "KeyF",
+        "altKey": true,
+        "display": "⌥⌘F",
+        "accelerator": "Alt+Cmd+F"
+      }
     },
     "editFindInVault": {
       "id": "edit-find-in-vault",
@@ -142,6 +155,9 @@
         "code": "KeyV",
         "display": "⌘⇧V",
         "accelerator": "CmdOrCtrl+Shift+V",
+        "macosAlternateEvents": [
+          { "key": "v", "code": "KeyV", "altKey": true, "ctrlKey": false, "metaKey": true, "shiftKey": true }
+        ],
         "requiresManualNativeAcceleratorQa": true
       }
     },
@@ -215,6 +231,13 @@
         "code": "KeyI",
         "display": "⌘⇧I",
         "accelerator": "CmdOrCtrl+Shift+I"
+      },
+      "macosShortcut": {
+        "key": "i",
+        "code": "KeyI",
+        "altKey": true,
+        "display": "⌥⌘I",
+        "accelerator": "Alt+Cmd+I"
       }
     },
     "viewToggleAiChat": {
@@ -305,6 +328,12 @@
         "code": "ArrowLeft",
         "display": "⌘←",
         "accelerator": "CmdOrCtrl+Left"
+      },
+      "macosShortcut": {
+        "key": "[",
+        "code": "BracketLeft",
+        "display": "⌘[",
+        "accelerator": "CmdOrCtrl+["
       }
     },
     "viewGoForward": {
@@ -317,6 +346,12 @@
         "code": "ArrowRight",
         "display": "⌘→",
         "accelerator": "CmdOrCtrl+Right"
+      },
+      "macosShortcut": {
+        "key": "]",
+        "code": "BracketRight",
+        "display": "⌘]",
+        "accelerator": "CmdOrCtrl+]"
       }
     },
     "goAllNotes": {
@@ -350,6 +385,13 @@
         "display": "⌘E",
         "accelerator": "CmdOrCtrl+E",
         "requiresManualNativeAcceleratorQa": true
+      },
+      "macosShortcut": {
+        "key": "e",
+        "code": "KeyE",
+        "ctrlKey": true,
+        "display": "⌃⌘E",
+        "accelerator": "Ctrl+Cmd+E"
       }
     },
     "noteToggleFavorite": {
@@ -397,7 +439,13 @@
     "noteExportPdf": {
       "id": "note-export-pdf",
       "route": { "kind": "handler", "handler": "onExportNoteAsPdf" },
-      "menuOwned": true
+      "menuOwned": true,
+      "macosShortcut": {
+        "key": "p",
+        "code": "KeyP",
+        "display": "⌘P",
+        "accelerator": "CmdOrCtrl+P"
+      }
     },
     "noteRestoreDeleted": {
       "id": "note-restore-deleted",
@@ -487,7 +535,8 @@
           "command": "fileQuickOpen",
           "id": "file-quick-open-alias",
           "label": { "macos": "Quick Open (Cmd+O)", "default": "Quick Open (Ctrl+O)" },
-          "accelerator": "CmdOrCtrl+O"
+          "accelerator": "CmdOrCtrl+O",
+          "platforms": ["windows", "linux"]
         },
         { "kind": "separator" },
         { "kind": "command", "command": "fileSave", "label": "Save" }
@@ -507,7 +556,7 @@
         {
           "kind": "menu-event",
           "id": "edit-toggle-note-list-search",
-          "label": "Toggle Note List Search",
+          "label": { "macos": "Search Note List", "default": "Toggle Note List Search" },
           "accelerator": "CmdOrCtrl+F",
           "enabled": false
         },

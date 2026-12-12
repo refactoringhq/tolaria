@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { Archive, ArrowCounterClockwise, CheckCircle, Trash, X } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
+import { movesDeletedNotesToTrash } from '../utils/noteTrash'
 
 interface BulkActionBarProps {
   count: number
@@ -50,6 +51,7 @@ function renderPrimaryActions(
   onUnarchive: (() => void) | undefined,
 ) {
   const archiveLabel = isArchivedView ? 'Unarchive selected notes' : 'Archive selected notes'
+  const deleteLabel = movesDeletedNotesToTrash() ? 'Move selected notes to Trash' : 'Permanently delete selected notes'
   const archiveIcon = isArchivedView ? <ArrowCounterClockwise size={16} /> : <Archive size={16} />
   const archiveHandler = isArchivedView ? onUnarchive : onArchive
 
@@ -61,7 +63,7 @@ function renderPrimaryActions(
       <BulkActionButton ariaLabel={archiveLabel} onClick={archiveHandler} testId={isArchivedView ? 'bulk-unarchive-btn' : 'bulk-archive-btn'}>
         {archiveIcon}
       </BulkActionButton>
-      <BulkActionButton ariaLabel="Permanently delete selected notes" destructive onClick={onDelete} testId="bulk-delete-btn">
+      <BulkActionButton ariaLabel={deleteLabel} destructive onClick={onDelete} testId="bulk-delete-btn">
         <Trash size={16} />
       </BulkActionButton>
     </>

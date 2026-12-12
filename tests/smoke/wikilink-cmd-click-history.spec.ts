@@ -7,6 +7,12 @@ import {
 } from "../helpers/fixtureVault";
 import { triggerMenuCommand } from "./testBridge";
 
+const IS_MACOS = process.platform === "darwin";
+const GO_BACK_SHORTCUT = IS_MACOS ? "Meta+BracketLeft" : "Meta+ArrowLeft";
+const GO_FORWARD_SHORTCUT = IS_MACOS
+	? "Meta+BracketRight"
+	: "Meta+ArrowRight";
+
 let tempVaultDir: string;
 
 type LinkErrorMessage = { message: string };
@@ -262,16 +268,16 @@ test("@smoke Cmd-clicking an existing wikilink preserves Back/Forward history", 
 	await wikilink.click({ modifiers: ["Meta"] });
 	await expectActiveHeading(page, "Note B");
 
-	await page.keyboard.press("Meta+ArrowLeft");
+	await page.keyboard.press(GO_BACK_SHORTCUT);
 	await expectActiveHeading(page, "Alpha Project");
 
-	await page.keyboard.press("Meta+ArrowRight");
+	await page.keyboard.press(GO_FORWARD_SHORTCUT);
 	await expectActiveHeading(page, "Note B");
 
 	await openNote(page, "Note C");
 	await expectActiveHeading(page, "Note C");
 
-	await page.keyboard.press("Meta+ArrowLeft");
+	await page.keyboard.press(GO_BACK_SHORTCUT);
 	await expectActiveHeading(page, "Note B");
 });
 

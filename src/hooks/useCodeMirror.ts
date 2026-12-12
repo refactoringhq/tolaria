@@ -25,6 +25,10 @@ import {
 } from "@codemirror/view";
 import { useEffect, useRef } from "react";
 import { editorFindHighlightExtension } from "../extensions/editorFindHighlight";
+import {
+	macosMarkdownKeymap,
+	macosTextKeymap,
+} from "../extensions/macosRawEditorKeymap";
 import { rawEditorLanguageExtensionsForPath } from "../extensions/rawEditorLanguage";
 import { zoomCursorFix } from "../extensions/zoomCursorFix";
 import {
@@ -35,7 +39,8 @@ import { rawEditorTextInputAttributes } from "../lib/nativeTextAssistance";
 import { RUNTIME_STYLE_NONCE } from "../lib/runtimeStyleNonce";
 import { resolveArrowLigatureInput } from "../utils/arrowLigatures";
 import { isInsideMarkdownFence } from "../utils/markdownFences";
-import { isWindows } from "../utils/platform";
+import { isMac, isWindows } from "../utils/platform";
+import { rawEditorLanguageIdForPath } from "../utils/rawEditorLanguage";
 import { applyRawMarkdownChanges } from "../utils/rawMarkdownSource";
 
 const FONT_FAMILY =
@@ -363,7 +368,14 @@ function windowsLineBoundaryKeymap(): KeyBinding[] {
 	];
 }
 
-function buildRawEditorKeymap() {
+function macosKeymap(sourcePath?: string | null): readonly KeyBinding[] {
+	if (!isMac()) return [];
+	return rawEditorLanguageIdForPath(sourcePath) === "markdown"
+		? [...macosTextKeymap, ...macosMarkdownKeymap]
+		: macosTextKeymap;
+}
+
+function buildRawEditorKeymap(sourcePath?: string | null) {
 	const defaultBindings = isWindows()
 		? defaultKeymap.filter(
 				(binding) => binding.key !== "Home" && binding.key !== "End",
@@ -372,6 +384,7 @@ function buildRawEditorKeymap() {
 
 	return keymap.of([
 		...windowsLineBoundaryKeymap(),
+		...macosKeymap(sourcePath),
 		...defaultBindings,
 		...historyKeymap,
 	]);
@@ -462,7 +475,7 @@ export function useCodeMirror(
 				buildAutoTextDirectionExtension(),
 				history(),
 				buildArrowLigaturesExtension(),
-				buildRawEditorKeymap(),
+				buildRawEditorKeymap(sourcePath),
 				buildApplicationKeymap(callbacksRef),
 				indentation.of(indentUnit.of(" ".repeat(getEditorTabIndentWidth()))),
 				buildBaseTheme(),

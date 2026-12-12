@@ -5,6 +5,7 @@ import {
   mountMarkdownHighlightControls,
   toggleDefaultMarkdownHighlight,
 } from './markdownHighlightControls'
+import { hasCommandModifier } from '../utils/commandModifier'
 
 type EditorLike = ReturnType<typeof useCreateBlockNote>
 type EditorViewLike = NonNullable<EditorLike['prosemirrorView']>
@@ -15,10 +16,6 @@ type ShortcutEvent = Pick<
   KeyboardEvent,
   'altKey' | 'code' | 'ctrlKey' | 'isComposing' | 'key' | 'keyCode' | 'metaKey' | 'shiftKey'
 >
-
-function hasCommandModifier(event: ShortcutEvent): boolean {
-  return event.metaKey || event.ctrlKey
-}
 
 function isMKey(event: ShortcutEvent): boolean {
   return event.code === 'KeyM' || event.key.toLowerCase() === 'm'

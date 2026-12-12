@@ -4,6 +4,12 @@ import {
   clearSelectedRangeContents,
   dirtyRowsForSelectedRange,
 } from '../../utils/sheetSelection'
+import {
+  dataEdgeCell,
+  extendSelectionTo,
+  scrollSheetToCell,
+  selectionFocusCell,
+} from '../../utils/sheetDataEdge'
 import type { SheetContextMenuState } from '../../utils/sheetContextMenuState'
 import {
   MAX_SHEET_COLUMNS,
@@ -25,6 +31,8 @@ import {
 } from './sheetEditorHelpers'
 import { canSheetClaimFocus } from './sheetEditorFocusOwnership'
 import { handleSheetSelectAll } from './sheetSelectAll'
+import { isMac } from '../../utils/platform'
+import { hasCommandModifier } from '../../utils/commandModifier'
 
 interface UseSheetKeyboardHandlersOptions {
   cancelScheduledSerialize: () => void
@@ -48,7 +56,7 @@ interface UseSheetKeyboardHandlersOptions {
 }
 
 function isSaveShortcut(event: ReactKeyboardEvent<HTMLDivElement>) {
-  return (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's'
+  return hasCommandModifier(event) && event.key.toLowerCase() === 's'
 }
 
 const PASSIVE_WORKBOOK_NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp'])
@@ -176,7 +184,7 @@ function commitEditableFormulaInput(
 }
 
 function sheetEdgeNavigationKey(event: ReactKeyboardEvent<HTMLDivElement>): SheetEdgeNavigationKey | null {
-  if (!event.metaKey && !event.ctrlKey) return null
+  if (!hasCommandModifier(event)) return null
   return SHEET_EDGE_NAVIGATION_KEYS.includes(event.key as SheetEdgeNavigationKey)
     ? event.key as SheetEdgeNavigationKey
     : null
@@ -213,6 +221,24 @@ function updateSheetEdgeSelection(
   options.scheduleSelectionChromePatch()
 }
 
+function updateSheetDataEdgeSelection(
+  current: SheetWorkbookState,
+  { extend, key }: { extend: boolean; key: SheetEdgeNavigationKey },
+  sheetElement: HTMLDivElement | null,
+  options: Pick<UseSheetKeyboardHandlersOptions,
+    | 'refreshWorkbook'
+    | 'scheduleSelectionChromePatch'
+  >,
+) {
+  const { model } = current
+  const target = dataEdgeCell(model, extend ? selectionFocusCell(model) : model.getSelectedView(), key)
+  if (extend) extendSelectionTo(model, target)
+  else model.setSelectedCell(target.row, target.column)
+  scrollSheetToCell(model, target, sheetElement?.querySelector('.sheet-container canvas') ?? null)
+  options.refreshWorkbook()
+  options.scheduleSelectionChromePatch()
+}
+
 function handleSheetEdgeNavigation(
   event: ReactKeyboardEvent<HTMLDivElement>,
   sheetElement: HTMLDivElement | null,
@@ -239,7 +265,36 @@ function handleSheetEdgeNavigation(
   options.setWikilinkAutocomplete(null)
 
   const current = options.workbookRef.current
-  if (current) updateSheetEdgeSelection(current, key, options)
+  if (!current) return true
+  if (isMac()) updateSheetDataEdgeSelection(current, { extend: event.shiftKey, key }, sheetElement, options)
+  else updateSheetEdgeSelection(current, key, options)
+  return true
+}
+
+function isMacosRedoShortcut(event: ReactKeyboardEvent<HTMLDivElement>) {
+  const hasRedoModifiers = event.metaKey && event.shiftKey && !event.ctrlKey && !event.altKey
+  return isMac() && hasRedoModifiers && event.key.toLowerCase() === 'z'
+}
+
+/** IronCalc ignores Shift and undoes again, because its own redo key is Y. */
+function redoSheetEdit(
+  event: ReactKeyboardEvent<HTMLDivElement>,
+  sheetElement: HTMLDivElement | null,
+  options: Pick<UseSheetKeyboardHandlersOptions,
+    | 'refreshWorkbook'
+    | 'scheduleSelectionChromePatch'
+    | 'scheduleSerialize'
+    | 'workbookRef'
+  >,
+) {
+  if (!isMacosRedoShortcut(event) || !isSheetCellKeyboardTarget(sheetElement, event.target)) return false
+
+  event.preventDefault()
+  event.stopPropagation()
+  options.workbookRef.current?.model.redo()
+  options.refreshWorkbook()
+  options.scheduleSelectionChromePatch()
+  options.scheduleSerialize({ bodyRows: 'all' })
   return true
 }
 
@@ -428,12 +483,22 @@ function stopWorkbookKeyPropagation(
   stopSpreadsheetKeyPropagation(event)
 }
 
+/** IronCalc treats Control like ⌘, so Control shortcuts must not reach it on macOS. */
+function ignoreMacosControlKey(event: ReactKeyboardEvent<HTMLDivElement>, sheetElement: HTMLDivElement | null) {
+  const isControlShortcut = isMac() && event.ctrlKey && !event.metaKey && event.key !== 'Control'
+  if (!isControlShortcut || !isSheetCellKeyboardTarget(sheetElement, event.target)) return false
+  event.stopPropagation()
+  return true
+}
+
 function handleWorkbookCommandKeyDown(
   event: ReactKeyboardEvent<HTMLDivElement>,
   sheetElement: HTMLDivElement | null,
   options: UseSheetKeyboardHandlersOptions,
 ): boolean {
+  if (ignoreMacosControlKey(event, sheetElement)) return true
   if (isSaveShortcut(event)) saveWorkbookNow(options)
+  if (redoSheetEdit(event, sheetElement, options)) return true
   if (handleSheetEdgeNavigation(event, sheetElement, options)) return true
   if (handleSheetSelectAll(event, sheetElement, options)) return true
   if (redirectPassiveWorkbookNavigation(event, sheetElement, options)) return true

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import fs from 'fs'
 import path from 'path'
 import { createFixtureVaultCopy, openFixtureVaultDesktopHarness, removeFixtureVaultCopy } from '../helpers/fixtureVault'
-import { sendShortcut } from './helpers'
+import { togglePropertiesPanel } from './helpers'
 
 let tempVaultDir: string
 
@@ -27,7 +27,7 @@ test.describe('Missing type warning', () => {
 
   test('lets keyboard users inspect, cancel, and create a missing type from the Properties panel', async ({ page }) => {
     await page.getByText('Hotel Guide', { exact: true }).click()
-    await sendShortcut(page, 'i', ['Control', 'Shift'])
+    await togglePropertiesPanel(page)
 
     const warning = page.getByTestId('missing-type-warning')
     await expect(warning).toBeVisible()

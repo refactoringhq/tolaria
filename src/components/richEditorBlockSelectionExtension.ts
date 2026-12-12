@@ -2,6 +2,7 @@ import { createExtension } from '@blocknote/core'
 import type { MarkType, Node as ProsemirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
+import { isMac } from '../utils/platform'
 import { editorBlockElement, type TolariaBlockNoteEditor } from './tolariaBlockNoteDom'
 import {
   type CollapsibleBlock,
@@ -32,6 +33,7 @@ import {
   type BlockSelectionState,
   type RichEditorBlockSelectionEditor,
 } from './richEditorBlockSelectionTypes'
+import { hasCommandModifier } from '../utils/commandModifier'
 
 export const RICH_EDITOR_BLOCK_SELECTION_CLASS = 'tolaria-rich-editor-block-selected'
 const RICH_EDITOR_BLOCK_SELECTION_META = 'tolariaRichEditorBlockSelection'
@@ -240,7 +242,7 @@ function isToggleCollapsedBlockKey(event: KeyboardEvent): boolean {
   return event.key === 'Enter'
     && !event.isComposing
     && !event.altKey
-    && (event.ctrlKey || event.metaKey)
+    && hasCommandModifier(event)
     && !event.shiftKey
 }
 
@@ -252,10 +254,6 @@ function isBlockNavigationArrow(event: KeyboardEvent): event is KeyboardEvent & 
     && !event.metaKey
 }
 
-function hasCommandModifier(event: KeyboardEvent): boolean {
-  return event.ctrlKey || event.metaKey
-}
-
 function isVerticalArrowKey(key: string): key is 'ArrowDown' | 'ArrowUp' {
   return key === 'ArrowDown' || key === 'ArrowUp'
 }
@@ -265,7 +263,28 @@ function isModifiedVerticalArrow(event: KeyboardEvent): event is KeyboardEvent &
 }
 
 function isBlockMoveArrow(event: KeyboardEvent): event is KeyboardEvent & { key: 'ArrowDown' | 'ArrowUp' } {
-  return isModifiedVerticalArrow(event) && hasCommandModifier(event) && event.shiftKey
+  if (!isModifiedVerticalArrow(event)) return false
+  if (isMac()) return event.ctrlKey && event.metaKey && !event.shiftKey
+  return hasCommandModifier(event) && event.shiftKey
+}
+
+/** ⌘⇧↑/⌘⇧↓ select to the start or end of the note on macOS, as they do in text. */
+function isExtendToEdgeArrow(event: KeyboardEvent): event is KeyboardEvent & { key: 'ArrowDown' | 'ArrowUp' } {
+  return isMac()
+    && isModifiedVerticalArrow(event)
+    && event.metaKey
+    && event.shiftKey
+    && !event.ctrlKey
+}
+
+function blockSelectionToEdge(
+  selectedBlockIds: readonly string[],
+  allBlockIds: readonly string[],
+  direction: 'down' | 'up',
+): string[] {
+  const selectedIndexes = selectedBlockIds.map((id) => allBlockIds.indexOf(id))
+  if (direction === 'up') return allBlockIds.slice(0, Math.max(...selectedIndexes) + 1)
+  return allBlockIds.slice(Math.min(...selectedIndexes))
 }
 
 function isDeleteKey(event: KeyboardEvent): boolean {
@@ -542,6 +561,20 @@ function handleActiveToggleCollapsedKey(
   return true
 }
 
+function handleActiveExtendToEdgeKey(
+  editor: RichEditorBlockSelectionEditor,
+  view: EditorView,
+  event: KeyboardEvent,
+  selection: BlockSelectionState,
+): boolean {
+  if (!isExtendToEdgeArrow(event)) return false
+
+  stopEditorKey(event)
+  const direction = event.key === 'ArrowUp' ? 'up' : 'down'
+  dispatchBlockSelection(view, blockSelectionToEdge(selection.blockIds, navigableDocumentBlockIds(editor), direction))
+  return true
+}
+
 function handleActiveMoveKey(
   editor: RichEditorBlockSelectionEditor,
   view: EditorView,
@@ -587,8 +620,28 @@ function handleActiveDeleteKey(
   return true
 }
 
-function handleActivePrintableKey(event: KeyboardEvent): boolean {
+/** Puts the cursor back in the text so the key types there. Blocks without text keep the selection. */
+function returnToTextForTyping(
+  editor: RichEditorBlockSelectionEditor,
+  view: EditorView,
+  selection: BlockSelectionState,
+): boolean {
+  const blockId = selection.blockIds[selection.blockIds.length - 1]
+  if (!blockPositionById(view.state.doc, blockId)?.node.firstChild?.inlineContent) return false
+
+  clearBlockSelection(view)
+  focusBlockForEditing(editor, view, blockId)
+  return true
+}
+
+function handleActivePrintableKey(
+  editor: RichEditorBlockSelectionEditor,
+  view: EditorView,
+  event: KeyboardEvent,
+  selection: BlockSelectionState,
+): boolean {
   if (!isPrintableTextKey(event)) return false
+  if (isMac() && returnToTextForTyping(editor, view, selection)) return false
 
   stopEditorKey(event)
   return true
@@ -603,11 +656,12 @@ function handleActiveBlockSelectionKey(
   return handleActiveFormattingKey(view, event, selection)
     || handleActiveEscapeKey(view, event)
     || handleActiveNavigationKey(editor, view, event, selection)
+    || handleActiveExtendToEdgeKey(editor, view, event, selection)
     || handleActiveMoveKey(editor, view, event, selection)
     || handleActiveToggleCollapsedKey(editor, view, event, selection)
     || handleActiveEnterKey(editor, view, event, selection)
     || handleActiveDeleteKey(editor, view, event, selection)
-    || handleActivePrintableKey(event)
+    || handleActivePrintableKey(editor, view, event, selection)
 }
 
 function handleInactiveBlockSelectionKey(

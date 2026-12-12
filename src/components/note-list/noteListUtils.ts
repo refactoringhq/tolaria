@@ -14,6 +14,8 @@ import {
 	vaultRelativePathLabel,
 } from "../../utils/notePathIdentity";
 import { filenameStemToTitle } from "../../utils/noteTitle";
+import { isMac } from "../../utils/platform";
+import { hasCommandModifier } from "../../utils/commandModifier";
 
 export interface DeletedNoteEntry extends VaultEntry {
 	__deletedNotePreview: true;
@@ -100,22 +102,17 @@ export interface ClickActions {
 	onEnterNeighborhood?: (entry: VaultEntry) => void;
 	onOpenInNewWindow?: (entry: VaultEntry) => void;
 	multiSelect: {
+		toggleWithActive: (path: string) => void;
 		selectRange: (path: string) => void;
 		clear: () => void;
 		setAnchor: (path: string) => void;
 	};
 }
 
-function usesCommandModifier(
-	event: Pick<React.MouseEvent, "metaKey" | "ctrlKey">,
-): boolean {
-	return event.metaKey || event.ctrlKey;
-}
-
 function isOpenInNewWindowClick(
 	event: Pick<React.MouseEvent, "metaKey" | "ctrlKey" | "shiftKey">,
 ): boolean {
-	return usesCommandModifier(event) && event.shiftKey;
+	return hasCommandModifier(event) && event.shiftKey;
 }
 
 function isRangeSelectionClick(
@@ -124,11 +121,19 @@ function isRangeSelectionClick(
 	return event.shiftKey;
 }
 
+/** macOS lists use ⌘-click to add or remove one item, so Neighborhood moves to ⌥-click there. */
 function isNeighborhoodClick(
-	event: Pick<React.MouseEvent, "metaKey" | "ctrlKey">,
+	event: Pick<React.MouseEvent, "altKey" | "metaKey" | "ctrlKey">,
 	actions: ClickActions,
 ): boolean {
-	return usesCommandModifier(event) && Boolean(actions.onEnterNeighborhood);
+	const hasModifier = isMac() ? event.altKey : hasCommandModifier(event);
+	return hasModifier && Boolean(actions.onEnterNeighborhood);
+}
+
+function isToggleSelectionClick(
+	event: Pick<React.MouseEvent, "metaKey">,
+): boolean {
+	return isMac() && event.metaKey;
 }
 
 export function routeNoteClick(
@@ -143,6 +148,11 @@ export function routeNoteClick(
 
 	if (isRangeSelectionClick(e)) {
 		actions.multiSelect.selectRange(entry.path);
+		return;
+	}
+
+	if (isToggleSelectionClick(e)) {
+		actions.multiSelect.toggleWithActive(entry.path);
 		return;
 	}
 

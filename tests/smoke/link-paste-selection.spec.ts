@@ -35,11 +35,11 @@ test.describe('rich-editor link paste regression', () => {
     removeFixtureVaultCopy(tempVaultDir)
   })
 
-  test('pasting a URL links selected text and Cmd+K edits that link @smoke', async ({ page, context }) => {
+  test('pasting a URL links selected text and the link shortcut edits that link @smoke', async ({ page, context }) => {
     const label = 'Selected link label'
     const url = 'https://example.com/docs?section=editor&mode=rich'
     const selectLine = process.platform === 'darwin' ? 'Meta+Shift+ArrowLeft' : 'Control+Shift+ArrowLeft'
-    const commandKey = process.platform === 'darwin' ? 'Meta+K' : 'Control+K'
+    const commandKey = process.platform === 'darwin' ? 'Meta+Shift+U' : 'Control+K'
 
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await openFixtureVaultTauri(page, tempVaultDir)

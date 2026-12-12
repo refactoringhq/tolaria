@@ -72,7 +72,7 @@ async function setRawEditorContent(page: Page, content: string) {
 
 async function openQuickOpen(page: Page) {
 	await page.locator("body").click();
-	await sendShortcut(page, "p", ["Control"]);
+	await sendShortcut(page, "o", ["Control"]);
 	await expect(
 		page.locator('input[placeholder="Search notes..."]'),
 	).toBeVisible({ timeout: 5_000 });

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { EditorView } from '@codemirror/view'
 import { setEditorFindHighlight } from '../extensions/editorFindHighlight'
+import { mockMacosPlatform } from '../test/macosPlatform'
 import { RawEditorFindBar } from './RawEditorFindBar'
 
 function lastHighlightValue(view: EditorView) {
@@ -68,6 +69,19 @@ describe('RawEditorFindBar', () => {
         selection: { anchor: 11, head: 16 },
       }))
     })
+  })
+
+  it('moves between matches with Cmd+G and Cmd+Shift+G on macOS', async () => {
+    mockMacosPlatform()
+    renderFindBar()
+    fireEvent.change(screen.getByTestId('raw-editor-find-input'), { target: { value: 'Alpha' } })
+
+    fireEvent.keyDown(document.body, { key: 'g', metaKey: true })
+    await waitFor(() => expect(screen.getByTestId('raw-editor-find-count')).toHaveTextContent('2 / 2'))
+
+    fireEvent.keyDown(document.body, { key: 'G', metaKey: true, shiftKey: true })
+    await waitFor(() => expect(screen.getByTestId('raw-editor-find-count')).toHaveTextContent('1 / 2'))
+    vi.restoreAllMocks()
   })
 
   it('opens replace mode and dispatches regex replacement changes', async () => {

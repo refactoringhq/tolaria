@@ -1,8 +1,15 @@
 import { CaretDown, CaretRight, CaretUp, X } from "@phosphor-icons/react";
-import type { ChangeEvent, KeyboardEvent, RefObject } from "react";
+import {
+	type ChangeEvent,
+	type KeyboardEvent,
+	type RefObject,
+	useEffect,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type AppLocale, translate } from "../lib/i18n";
+import { hasCommandModifier } from "../utils/commandModifier";
+import { isMac } from "../utils/platform";
 
 export interface EditorFindBarController {
 	caseSensitive: boolean;
@@ -32,8 +39,37 @@ type FindBarViewProps = {
 	replaceOpen: boolean;
 };
 
+function isMacosFindNextShortcut(event: globalThis.KeyboardEvent): boolean {
+	return (
+		isMac() &&
+		hasCommandModifier(event) &&
+		!event.altKey &&
+		event.key.toLowerCase() === "g"
+	);
+}
+
+/** ⌘G and ⇧⌘G on macOS, from the find bar or the note. */
+function useFindNextShortcuts({
+	hasMatches,
+	moveNext,
+	movePrevious,
+}: EditorFindBarController) {
+	useEffect(() => {
+		const onKeyDown = (event: globalThis.KeyboardEvent) => {
+			if (!isMacosFindNextShortcut(event)) return;
+			event.preventDefault();
+			if (!hasMatches) return;
+			if (event.shiftKey) movePrevious();
+			else moveNext();
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [hasMatches, moveNext, movePrevious]);
+}
+
 export function EditorFindBarView(props: FindBarViewProps) {
 	const { controller, id, locale, replaceOpen } = props;
+	useFindNextShortcuts(controller);
 	return (
 		<>
 			<FindToolbar {...props} />

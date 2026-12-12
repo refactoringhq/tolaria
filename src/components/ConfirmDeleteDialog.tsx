@@ -10,6 +10,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { isMac } from '../utils/platform'
 
 interface ConfirmDeleteDialogProps {
   open: boolean
@@ -26,6 +27,10 @@ function focusConfirmButton(confirmButton: HTMLButtonElement | null) {
 
 function focusPrimaryDeleteButton(root: ParentNode | null) {
   focusConfirmButton(root?.querySelector<HTMLButtonElement>('[data-confirm-delete-primary="true"]') ?? null)
+}
+
+function focusCancelButton(root: ParentNode | null) {
+  root?.querySelector<HTMLButtonElement>('[data-confirm-delete-cancel="true"]')?.focus()
 }
 
 function scheduleConfirmButtonFocus(root: ParentNode | null) {
@@ -75,11 +80,13 @@ function confirmKeyAction(event: ConfirmShortcutEvent): 'confirm' | 'cancel' | n
 export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({ open, title, message, confirmLabel = 'Delete permanently', onConfirm, onCancel }: ConfirmDeleteDialogProps) {
   const confirmingRef = useRef(false)
   const cancelFocusIsIntentionalRef = useRef(false)
+  // macOS alerts never make a destructive button the default: Return activates the focused button.
+  const cancelIsDefault = isMac()
 
   useEffect(() => {
     confirmingRef.current = false
     cancelFocusIsIntentionalRef.current = false
-    if (!open) {
+    if (!open || cancelIsDefault) {
       return
     }
 
@@ -91,7 +98,7 @@ export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({ open, tit
         window.clearTimeout(timeoutId)
       })
     }
-  }, [open])
+  }, [cancelIsDefault, open])
 
   const handleConfirm = useCallback(() => {
     if (confirmingRef.current) {
@@ -122,7 +129,7 @@ export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({ open, tit
   }, [handleConfirm])
 
   useEffect(() => {
-    if (!open) {
+    if (!open || cancelIsDefault) {
       return
     }
 
@@ -135,11 +142,15 @@ export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({ open, tit
     return () => {
       window.removeEventListener('keydown', handleWindowKeyDown, true)
     }
-  }, [handleConfirmKey, open])
+  }, [cancelIsDefault, handleConfirmKey, open])
 
   const handleKeyDown = useCallback((event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (cancelIsDefault) {
+      return
+    }
+
     handleConfirmKey(event)
-  }, [handleConfirmKey])
+  }, [cancelIsDefault, handleConfirmKey])
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen) onCancel() }}>
@@ -155,6 +166,10 @@ export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({ open, tit
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           const dialogRoot = event.currentTarget as ParentNode | null
+          if (cancelIsDefault) {
+            focusCancelButton(dialogRoot)
+            return
+          }
           focusPrimaryDeleteButton(dialogRoot)
           scheduleConfirmButtonFocus(dialogRoot)
         }}
@@ -168,7 +183,7 @@ export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({ open, tit
         </DialogHeader>
         <form onSubmit={handleSubmit}>
           <DialogFooter>
-            <Button type="submit" variant="destructive" data-testid="confirm-delete-btn" data-confirm-delete-primary="true" autoFocus>
+            <Button type="submit" variant="destructive" data-testid="confirm-delete-btn" data-confirm-delete-primary="true" autoFocus={!cancelIsDefault}>
               {confirmLabel}
             </Button>
             <Button
@@ -176,7 +191,7 @@ export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({ open, tit
               variant="outline"
               onClick={onCancel}
               onFocus={() => {
-                if (cancelFocusIsIntentionalRef.current) {
+                if (cancelIsDefault || cancelFocusIsIntentionalRef.current) {
                   return
                 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { VaultEntry } from '../types'
+import { hasCommandModifier } from '../utils/commandModifier'
 
 interface KeyboardNavigationOptions {
   activeTabPath: string | null
@@ -60,8 +61,7 @@ export function useKeyboardNavigation({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey
-      if (!mod) return
+      if (!hasCommandModifier(e)) return
       // Cmd+Alt+ArrowUp/Down: navigate notes in the current list
       const direction = noteNavigationDirection(e)
       if (direction === null) return

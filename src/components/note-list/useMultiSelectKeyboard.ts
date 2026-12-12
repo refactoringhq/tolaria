@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
 import type { RefObject } from 'react'
 import type { MultiSelectState } from '../../hooks/useMultiSelect'
+import { hasCommandModifier } from '../../utils/commandModifier'
 import { isEditingSurfaceFocused } from '../../utils/editingSurfaceFocus'
+import { isMac } from '../../utils/platform'
 
 interface UseMultiSelectKeyboardOptions {
   multiSelect: MultiSelectState
@@ -25,10 +27,6 @@ function isFocusOwnedByEditor(): boolean {
   return isInputHtmlElementFocused() || isEditingSurfaceFocused()
 }
 
-function usesCommandModifier(event: KeyboardEvent): boolean {
-  return event.metaKey || event.ctrlKey
-}
-
 function clearSelectionOnEscape(event: KeyboardEvent, multiSelect: MultiSelectState) {
   if (event.key !== 'Escape' || !multiSelect.isMultiSelecting) return
   event.preventDefault()
@@ -46,7 +44,7 @@ function canSelectVisibleNotes(
   options: Pick<UseMultiSelectKeyboardOptions, 'isEntityView' | 'containerRef'>,
 ): boolean {
   return event.key === 'a'
-    && usesCommandModifier(event)
+    && hasCommandModifier(event)
     && !options.isEntityView
     && !isInputHtmlElementFocused()
     && noteListHasFocus(options.containerRef)
@@ -69,17 +67,21 @@ function canRunBulkShortcut(
     options.enableActionShortcuts
     && !event.defaultPrevented
     && options.multiSelect.isMultiSelecting
-    && usesCommandModifier(event)
     && !isFocusOwnedByEditor(),
   )
 }
 
+/** ⌃⌘E on macOS, where ⌘E uses the selection for Find. */
+function hasOrganizeModifiers(event: KeyboardEvent): boolean {
+  return isMac() ? event.ctrlKey && event.metaKey : hasCommandModifier(event)
+}
+
 function isOrganizeShortcut(event: KeyboardEvent, onBulkOrganize: (() => void) | undefined): onBulkOrganize is () => void {
-  return event.key === 'e' && !!onBulkOrganize
+  return event.key === 'e' && hasOrganizeModifiers(event) && !!onBulkOrganize
 }
 
 function isDeleteShortcut(event: KeyboardEvent, onBulkDelete: (() => void) | undefined): onBulkDelete is () => void {
-  return (event.key === 'Backspace' || event.key === 'Delete') && !!onBulkDelete
+  return (event.key === 'Backspace' || event.key === 'Delete') && hasCommandModifier(event) && !!onBulkDelete
 }
 
 function runBulkShortcut(

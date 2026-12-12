@@ -43,12 +43,12 @@ async function focusNoteList(page: Page) {
   await expect(container).toBeFocused()
 }
 
-async function dispatchCommandShortcut(page: Page, key: string, code: string) {
+async function dispatchCommandShortcut(page: Page, key: string, code: string, macosControl = false) {
   await dispatchShortcutEvent(page, {
     key,
     code,
     metaKey: USE_META_SHORTCUTS,
-    ctrlKey: !USE_META_SHORTCUTS,
+    ctrlKey: !USE_META_SHORTCUTS || macosControl,
     shiftKey: false,
     altKey: false,
     bubbles: true,
@@ -83,23 +83,23 @@ test.describe('multi-selection shortcuts', () => {
     removeFixtureVaultCopy(tempVaultDir)
   })
 
-  test('Cmd/Ctrl+E organizes the full Inbox multi-selection @smoke', async ({ page }) => {
+  test('Ctrl+E or Control+Cmd+E organizes the full Inbox multi-selection @smoke', async ({ page }) => {
     await openFixtureVaultDesktopHarness(page, tempVaultDir)
     await selectVisibleInboxBatch(page)
 
-    await dispatchCommandShortcut(page, 'e', 'KeyE')
+    await dispatchCommandShortcut(page, 'e', 'KeyE', true)
 
     await expect(page.getByTestId('bulk-action-bar')).toHaveCount(0)
     await expect(page.getByText('All notes are organized')).toBeVisible({ timeout: 5_000 })
   })
 
-  test('Cmd/Ctrl+E organizes a CRLF Inbox note without duplicating frontmatter @smoke', async ({ page }) => {
+  test('Ctrl+E or Control+Cmd+E organizes a CRLF Inbox note without duplicating frontmatter @smoke', async ({ page }) => {
     seedCrlfInboxNote()
     await openFixtureVaultDesktopHarness(page, tempVaultDir)
     await openCrlfInboxNote(page)
 
     await page.locator('.bn-editor').click()
-    await dispatchCommandShortcut(page, 'e', 'KeyE')
+    await dispatchCommandShortcut(page, 'e', 'KeyE', true)
 
     await expect.poll(() => fs.readFileSync(crlfInboxNotePath(), 'utf8')).toContain('_organized: true')
     const organizedContent = fs.readFileSync(crlfInboxNotePath(), 'utf8')
@@ -121,10 +121,12 @@ test.describe('multi-selection shortcuts', () => {
     const dialog = page.getByTestId('confirm-delete-dialog')
     const confirmButton = page.getByTestId('confirm-delete-btn')
     await expect(dialog).toBeVisible({ timeout: 5_000 })
-    await expect(dialog).toContainText(/Delete \d+ notes permanently\?/)
+    await expect(dialog).toContainText(
+      USE_META_SHORTCUTS ? /Move \d+ notes to Trash\?/ : /Delete \d+ notes permanently\?/,
+    )
 
-    await expect(confirmButton).toBeFocused()
-    await page.keyboard.press('Enter')
+    if (!USE_META_SHORTCUTS) await expect(confirmButton).toBeFocused()
+    await confirmButton.press('Enter')
 
     await expect(dialog).toHaveCount(0)
     await expect(page.getByTestId('bulk-action-bar')).toHaveCount(0)

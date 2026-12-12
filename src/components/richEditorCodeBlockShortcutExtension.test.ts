@@ -1,5 +1,8 @@
+import { BlockNoteEditor } from '@blocknote/core'
+import { AllSelection, TextSelection } from '@tiptap/pm/state'
 import { describe, expect, it, vi } from 'vitest'
 import { trackEvent } from '../lib/telemetry'
+import { schema } from './editorSchema'
 import {
   createRichEditorCodeBlockShortcutExtension,
   isCodeBlockCreationShortcut,
@@ -38,7 +41,7 @@ function createFixture({ text = '```ts', blockType = 'paragraph' } = {}) {
     content: text ? [{ type: 'text', text, styles: {} }] : [],
   }
   const editor = {
-    _tiptapEditor: { view: { composing: false } },
+    _tiptapEditor: { view: { composing: false, state: { selection: { $from: { sameParent: () => false } } } } },
     focus: vi.fn(),
     getTextCursorPosition: vi.fn(() => ({ block })),
     isEditable: true,
@@ -81,9 +84,9 @@ describe('createRichEditorCodeBlockShortcutExtension', () => {
     fixture.controller.abort()
   })
 
-  it('converts the current paragraph with the cross-platform code block shortcut', () => {
+  it('converts the current paragraph with the code block shortcut', () => {
     const fixture = createFixture({ text: 'const answer = 42' })
-    const event = keyboardEvent({ code: 'Backquote', key: '`', metaKey: true, shiftKey: true })
+    const event = keyboardEvent({ altKey: true, code: 'KeyC', key: 'ç', metaKey: true })
 
     fixture.fire(event)
 
@@ -122,6 +125,32 @@ describe('createRichEditorCodeBlockShortcutExtension', () => {
     fixture.controller.abort()
   })
 
+  it('selects the whole note on a second Cmd+A on macOS', () => {
+    const mount = document.createElement('div')
+    document.body.appendChild(mount)
+    const editor = BlockNoteEditor.create({
+      schema,
+      extensions: [createRichEditorCodeBlockShortcutExtension()],
+      initialContent: [
+        { id: 'text', type: 'paragraph', content: 'text' },
+        { id: 'code', type: 'codeBlock', content: 'code' },
+      ],
+    })
+    editor.mount(mount)
+    editor.setTextCursorPosition('code', 'start')
+    const view = editor._tiptapEditor.view
+    const { $from, from } = view.state.selection
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, $from.end())))
+
+    view.dom.dispatchEvent(new KeyboardEvent('keydown', {
+      bubbles: true, cancelable: true, code: 'KeyA', key: 'a', metaKey: true,
+    }))
+
+    expect(view.state.selection).toBeInstanceOf(AllSelection)
+    editor.unmount()
+    mount.remove()
+  })
+
   it('does not intercept unrelated shortcuts or Enter outside a fence', () => {
     const fixture = createFixture({ text: 'ordinary text' })
     const event = fixture.fire()
@@ -133,10 +162,13 @@ describe('createRichEditorCodeBlockShortcutExtension', () => {
 })
 
 describe('isCodeBlockCreationShortcut', () => {
-  it('accepts the command-shift-backquote chord on both platforms', () => {
+  it('accepts Option+Cmd+C on macOS and Ctrl+Shift+Backquote elsewhere', () => {
+    expect(isCodeBlockCreationShortcut(keyboardEvent({
+      altKey: true, code: 'KeyC', key: 'ç', metaKey: true,
+    }), 'mac')).toBe(true)
     expect(isCodeBlockCreationShortcut(keyboardEvent({
       code: 'Backquote', key: '`', metaKey: true, shiftKey: true,
-    }), 'mac')).toBe(true)
+    }), 'mac')).toBe(false)
     expect(isCodeBlockCreationShortcut(keyboardEvent({
       code: 'Backquote', key: '`', ctrlKey: true, shiftKey: true,
     }), 'non-mac')).toBe(true)

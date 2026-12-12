@@ -35,6 +35,10 @@ test.describe('Note-list search keyboard toggle', () => {
     await expect(noteList.getByText('Team Meeting', { exact: true })).toBeVisible({ timeout: 5_000 })
 
     await page.keyboard.press(FIND_SHORTCUT)
+    if (process.platform === 'darwin') {
+      await expect(searchInput).toBeFocused()
+      await page.keyboard.press('Escape')
+    }
     await expect(searchInput).toHaveCount(0)
     await expect(noteList).toBeFocused()
   })

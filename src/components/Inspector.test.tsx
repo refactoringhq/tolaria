@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactElement } from 'react'
 import { render as rtlRender, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
+import { mockMacosPlatform } from '../test/macosPlatform'
 import { Inspector } from './Inspector'
 import type { VaultEntry, GitCommit, WorkspaceIdentity } from '../types'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -252,6 +253,13 @@ describe('Inspector', () => {
     render(<Inspector {...defaultProps} onToggle={onToggle} />)
     fireEvent.click(screen.getByRole('button', { name: 'Close Properties (⌘⇧I)' }))
     expect(onToggle).toHaveBeenCalledOnce()
+  })
+
+  it('shows the macOS shortcut on the close button', () => {
+    mockMacosPlatform()
+    render(<Inspector {...defaultProps} />)
+    expect(screen.getByRole('button', { name: 'Close Properties (⌥⌘I)' })).toBeInTheDocument()
+    vi.restoreAllMocks()
   })
 
   it('uses only the right-side close button while expanded', () => {
