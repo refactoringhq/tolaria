@@ -896,6 +896,8 @@
   "editor.placeholder": "Enter text or type '/' for commands",
   "editor.placeholder.title": "Title",
   "editor.toolbar.rawReturn": "Return to the editor",
+  "editor.toolbar.lock": "Lock the note (read-only)",
+  "editor.toolbar.unlock": "Unlock the note to edit",
   "editor.toolbar.rawOpen": "Open the raw editor",
   "editor.toolbar.noteWidthNormal": "Switch to normal note width",
   "editor.toolbar.noteWidthWide": "Switch to wide note width",

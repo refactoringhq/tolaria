@@ -56,6 +56,8 @@ vi.mock("phosphor-react-native", () => ({
 	DotsThree: () => null,
 	ListBullets: () => null,
 	Star: () => null,
+	LockSimple: () => null,
+	LockSimpleOpen: () => null,
 }));
 vi.mock("../components/ui/button", () => ({ Button: Control }));
 vi.mock("../components/ui/text", () => ({
@@ -208,16 +210,19 @@ it("keeps the rich editor mounted and clean when an opened note receives its dis
 	expect(h.button("editor-source-action")).toBe(control);
 });
 
-it("keeps the phone rich editor mounted across note opens without dirtying either note", async () => {
+it("opens phone notes read-only and relocks them on the next note", async () => {
 	const h = createPhoneHarness();
 	const originalDiskBytes = new Map(h.diskBytes);
 	await h.renderPhoneNote(0);
-	const editor = h.host.querySelector("[data-rich-note]");
-	expect(editor?.getAttribute("data-rich-note")).toBe(h.notes[0].id);
+	expect(h.host.querySelector("[data-rich-note]")).toBeNull();
+	await act(async () => h.button("editor-lock-action").click());
+	expect(
+		h.host.querySelector("[data-rich-note]")?.getAttribute("data-rich-note"),
+	).toBe(h.notes[0].id);
+
 	await h.renderPhoneNote(1);
 
-	expect(h.host.querySelector("[data-rich-note]")).toBe(editor);
-	expect(editor?.getAttribute("data-rich-note")).toBe(h.notes[1].id);
+	expect(h.host.querySelector("[data-rich-note]")).toBeNull();
 	expect(h.onUpdateContent).not.toHaveBeenCalled();
 	expect(h.diskBytes).toEqual(originalDiskBytes);
 });
@@ -225,10 +230,12 @@ it("keeps the phone rich editor mounted across note opens without dirtying eithe
 it("resets phone editing mode when moving from source mode to another note", async () => {
 	const h = createPhoneHarness();
 	await h.renderPhoneNote(0);
+	await act(async () => h.button("editor-lock-action").click());
 	await act(async () => h.button("editor-source-action").click());
 	expect(h.host.querySelector("[data-source-note]")).not.toBeNull();
 
 	await h.renderPhoneNote(1);
+	await act(async () => h.button("editor-lock-action").click());
 
 	expect(h.host.querySelector("[data-source-note]")).toBeNull();
 	expect(
