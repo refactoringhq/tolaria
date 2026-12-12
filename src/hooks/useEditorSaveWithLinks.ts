@@ -10,6 +10,7 @@ import type { VaultEntry } from '../types'
 import type { AppLocale } from '../lib/i18n'
 import type { EditorEntryContentMetadata } from './editorEntryMetadata'
 import { requestEditorEntryMetadata } from './editorEntryMetadataWorkerClient'
+import { withMarkdownNoteLinks } from './editorMarkdownNoteLinks'
 
 const EMPTY_DERIVED_ENTRY_STATE_KEY = JSON.stringify(deriveRawEditorEntryState(''))
 const DEFERRED_ENTRY_METADATA_FALLBACK_MS = 120
@@ -200,11 +201,11 @@ function useEditorMetadataSync(updateEntry: UpdateEntry) {
     cancelMetadataRequestRef.current?.()
     cancelMetadataRequestRef.current = requestEditorEntryMetadata(
       pending,
-      (metadata) => {
+      (result) => {
         cancelMetadataRequestRef.current = null
         syncDeferredEntryMetadata({
           ...pending,
-          metadata,
+          metadata: withMarkdownNoteLinks(result, pending.path),
           prevFmKeyRef,
           prevFmSourceRef,
           prevMetadataKeyRef,
