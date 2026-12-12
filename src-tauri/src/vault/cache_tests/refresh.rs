@@ -143,3 +143,37 @@ fn test_stale_cache_version_forces_rescan_of_archived_yes() {
         "stale cache with old version must be invalidated, re-parsing 'Archived: Yes' as true"
     );
 }
+
+#[test]
+fn test_v15_cache_is_rebuilt_to_index_markdown_links() {
+    let (_lock, _cache_tmp, dir) = setup_git_vault();
+    let vault = dir.path();
+
+    create_test_file(vault, "a.md", "# A\n\nSee [B](b.md).\n");
+    create_test_file(vault, "b.md", "# B\n");
+    git_add_commit(vault, "init");
+
+    let workspace = resolve_git_workspace(vault).unwrap();
+    let hash = git_head_hash(&workspace).unwrap();
+    let mut stale_source = parse_md_file(&vault.join("a.md"), None).unwrap();
+    stale_source.outgoing_links.clear();
+    let stale_target = parse_md_file(&vault.join("b.md"), None).unwrap();
+    write_cache(
+        vault,
+        &VaultCache {
+            version: 15,
+            vault_path: vault.to_string_lossy().to_string(),
+            commit_hash: hash,
+            entries: vec![stale_source, stale_target],
+        },
+        None,
+    )
+    .unwrap();
+
+    let entries = scan_vault_cached(vault).unwrap();
+    let source = entries
+        .iter()
+        .find(|entry| entry.filename == "a.md")
+        .unwrap();
+    assert_eq!(source.outgoing_links, vec!["b"]);
+}

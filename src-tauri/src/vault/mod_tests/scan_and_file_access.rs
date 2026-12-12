@@ -72,6 +72,25 @@ fn test_scan_vault_includes_subdirectory_notes() {
 }
 
 #[test]
+fn test_non_git_scan_resolves_nested_markdown_links_from_vault_root() {
+    let dir = TempDir::new().unwrap();
+    create_test_file(dir.path(), "root-target.md", "# Root Target\n");
+    create_test_file(dir.path(), "other/target.md", "# Other Target\n");
+    create_test_file(
+        dir.path(),
+        "nested/source.md",
+        "[parent](../root-target.md) [root](/other/target.md)",
+    );
+
+    let entries = scan_vault(dir.path(), &HashMap::new()).unwrap();
+    let source = entries
+        .iter()
+        .find(|entry| entry.filename == "source.md")
+        .unwrap();
+    assert_eq!(source.outgoing_links, vec!["other/target", "root-target"]);
+}
+
+#[test]
 fn test_scan_vault_includes_all_protected_folders() {
     let dir = TempDir::new().unwrap();
     create_test_file(dir.path(), "root.md", "# Root\n");
