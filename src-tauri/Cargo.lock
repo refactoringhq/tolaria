@@ -5324,6 +5324,7 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "percent-encoding",
  "png 0.17.16",
  "regex",
  "reqwest 0.12.28",
