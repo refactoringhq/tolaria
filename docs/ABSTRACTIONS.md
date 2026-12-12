@@ -1449,6 +1449,15 @@ destinations resolve to their note path, so a heading anchor still links to the
 note. External links, images, and links inside code are ignored. Reference-style
 links are not included.
 
+While the user types, both link forms reach `outgoingLinks` on the same idle
+worker pass (`editorEntryMetadata.worker.ts`). The worker parses Markdown link
+destinations with a TypeScript port of the Rust rules
+(`src/utils/markdownLinkDestinations.ts`, `markdownLinkPath.ts`,
+`markdownCodeStripping.ts`); the main thread then keeps only destinations that
+name an existing note in the source note's vault (`markdownNoteLinkTargets.ts`,
+fed by `useMarkdownLinkVault`). Saving applies the same result, so live
+Backlinks match what the next vault scan stores.
+
 ### Title / Filename Sync
 
 Tolaria separates **display title** from the file identifier:
