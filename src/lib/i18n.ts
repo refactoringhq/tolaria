@@ -26,6 +26,7 @@ export const APP_LOCALES = [
   'uk-UA',
   'sv-SE',
   'sk-SK',
+  'ar',
 ] as const
 
 export type AppLocale = typeof APP_LOCALES[number]
@@ -204,6 +205,13 @@ const LOCALE_DEFINITIONS: Record<AppLocale, LocaleDefinition> = {
     labelKey: 'locale.svSE',
     aliases: ['sv', 'sv-se'],
     searchKeywords: ['swedish', 'svenska', 'sverige', 'sv', 'sv-se'],
+  },
+  ar: {
+    code: 'ar',
+    dateLocale: 'ar',
+    labelKey: 'locale.ar',
+    aliases: ['ar', 'ar-sa', 'ar-eg', 'ar-ae', 'ar-ma', 'ar-dz', 'ar-iq', 'ar-jo', 'ar-kw', 'ar-lb', 'ar-ly', 'ar-om', 'ar-qa', 'ar-sy', 'ar-tn', 'ar-ye', 'ar-bh'],
+    searchKeywords: ['arabic', 'العربية', 'arabi', 'ar', 'ar-sa', 'ar-eg'],
   },
   'sk-SK': {
     code: 'sk-SK',

@@ -87,6 +87,23 @@ const SUPPORTED_UI_LANGUAGE_ALIASES: &[(&str, &str)] = &[
     ("id-id", "id-ID"),
     ("sk", "sk-SK"),
     ("sk-sk", "sk-SK"),
+    ("ar", "ar"),
+    ("ar-sa", "ar"),
+    ("ar-eg", "ar"),
+    ("ar-ae", "ar"),
+    ("ar-ma", "ar"),
+    ("ar-dz", "ar"),
+    ("ar-iq", "ar"),
+    ("ar-jo", "ar"),
+    ("ar-kw", "ar"),
+    ("ar-lb", "ar"),
+    ("ar-ly", "ar"),
+    ("ar-om", "ar"),
+    ("ar-qa", "ar"),
+    ("ar-sy", "ar"),
+    ("ar-tn", "ar"),
+    ("ar-ye", "ar"),
+    ("ar-bh", "ar"),
 ];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
