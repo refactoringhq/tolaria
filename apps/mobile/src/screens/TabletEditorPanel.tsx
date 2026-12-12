@@ -267,6 +267,8 @@ function renderReadOnlyNoteBody({
 	return (
 		<ScrollView
 			contentContainerStyle={readModeContentStyle(themeStyles, note, compact)}
+			// Android: without it the editor WebView keeps the swipe and a read-only note never scrolls.
+			nestedScrollEnabled
 			onScroll={onScroll}
 			ref={onScrollViewRef}
 			refreshControl={refreshControl}
