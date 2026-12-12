@@ -7,8 +7,7 @@ module.exports = ({ config }) => withSentry({
   owner: 'refactoring',
   runtimeVersion: { policy: 'fingerprint' },
   updates: updateConfiguration(process.env.TOLARIA_BUILD_PROFILE, process.env.TOLARIA_UPDATE_CHANNEL),
-  // Bundled starter-vault PNGs are checksummed after copy; crunching re-encodes them on Android release builds.
-  plugins: [...(config.plugins || []), ['expo-build-properties', { ios: { enableSceneSupport: true }, android: { enablePngCrunchInReleaseBuilds: false } }]],
+  plugins: [...(config.plugins || []), ['expo-build-properties', buildProperties()]],
   ios: iosBuildConfiguration(config.ios),
   android: androidBuildConfiguration(config.android),
   extra: {
@@ -25,6 +24,15 @@ module.exports = ({ config }) => withSentry({
 
 // Android store profiles (eas.json) build Android only, so they keep the iOS config unchanged.
 const ANDROID_RELEASE_PROFILES = ['android-preview', 'android-production']
+
+// Plugin options are part of every platform's runtime fingerprint, so Android-only options stay on the
+// Android store profiles; otherwise they would change the iOS runtime without any iOS native change.
+function buildProperties() {
+  const properties = { ios: { enableSceneSupport: true } }
+  if (!ANDROID_RELEASE_PROFILES.includes(process.env.TOLARIA_BUILD_PROFILE)) return properties
+  // Bundled starter-vault PNGs are checksummed after copy; crunching re-encodes them on Android release builds.
+  return { ...properties, android: { enablePngCrunchInReleaseBuilds: false } }
+}
 
 function iosBuildConfiguration(ios) {
   const profile = process.env.TOLARIA_BUILD_PROFILE
