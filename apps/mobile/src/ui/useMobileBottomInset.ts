@@ -28,3 +28,10 @@ export function useMobileKeyboardInset() {
   }, [])
   return { bottom: keyboardVisible ? 0 : bottom, keyboardVisible }
 }
+
+/** iOS keeps its home-indicator band above the keyboard (TOL-115); Android's navigation bar hides under it. */
+export function useMobileFormattingToolbarInset() {
+  const { bottom } = useSafeAreaInsets()
+  const keyboard = useMobileKeyboardInset()
+  return { bottom: Platform.OS === 'android' ? keyboard.bottom : bottom, keyboardVisible: keyboard.keyboardVisible }
+}
