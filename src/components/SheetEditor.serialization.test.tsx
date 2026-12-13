@@ -164,10 +164,10 @@ describe('SheetEditor serialization', () => {
     await expectNoSaveOnUnmount('---\n_display: sheet\n---\nMetric,January,,\nRevenue,1200,,')
   })
 
-  it('keeps a replaced workbook model alive until the replacement can commit', async () => {
+  it('leaves a replaced workbook model to garbage collection instead of freeing it', async () => {
     const rendered = await renderLoadedSheet('---\n_display: sheet\n---\nMetric,January')
     const firstModel = ironCalcMock.state.lastModel
-    expect(firstModel).not.toBeNull()
+    if (!firstModel) throw new Error('Expected the initial workbook model')
 
     vi.useFakeTimers()
     rendered.rerender(
@@ -183,15 +183,15 @@ describe('SheetEditor serialization', () => {
     })
 
     expect(ironCalcMock.state.modelConstructs).toBe(2)
-    expect(firstModel?.getSelectedSheet()).toBe(0)
-    expect(ironCalcMock.state.freedModels.has(firstModel!)).toBe(false)
+    expect(firstModel.getSelectedSheet()).toBe(0)
+    expect(ironCalcMock.state.freedModels.has(firstModel)).toBe(false)
 
     act(() => {
       vi.runOnlyPendingTimers()
     })
 
-    expect(ironCalcMock.state.freedModels.has(firstModel!)).toBe(true)
-    expect(() => firstModel?.getSelectedSheet()).toThrow('null pointer passed to rust')
+    expect(ironCalcMock.state.freedModels.has(firstModel)).toBe(false)
+    expect(firstModel.getSelectedSheet()).toBe(0)
   })
 
   it('keeps the displayed workbook model alive while its replacement is suspended', async () => {
@@ -242,34 +242,26 @@ describe('SheetEditor serialization', () => {
     act(() => {
       vi.runOnlyPendingTimers()
     })
-    expect(ironCalcMock.state.freedModels.has(firstModel)).toBe(true)
+    expect(ironCalcMock.state.freedModels.has(firstModel)).toBe(false)
   })
 
-  it('does not surface workbook release failures when a stale model is already freed', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  it('does not free the displayed workbook model when the sheet closes', async () => {
     const { unmount } = await renderLoadedSheet('---\n_display: sheet\n---\nMetric,January')
     const model = ironCalcMock.state.lastModel
-    expect(model).not.toBeNull()
-    vi.spyOn(model!, 'free').mockImplementation(() => {
-      throw new Error('null pointer passed to rust')
-    })
+    if (!model) throw new Error('Expected the displayed workbook model')
+    const free = vi.spyOn(model, 'free')
 
     vi.useFakeTimers()
     try {
       unmount()
+      act(() => {
+        vi.runAllTimers()
+      })
 
-      expect(() => {
-        act(() => {
-          vi.runOnlyPendingTimers()
-        })
-      }).not.toThrow()
-      expect(warn).toHaveBeenCalledWith(
-        '[sheet-editor] Failed to release workbook model:',
-        expect.any(Error),
-      )
+      expect(free).not.toHaveBeenCalled()
+      expect(model.getSelectedSheet()).toBe(0)
     } finally {
       vi.useRealTimers()
-      warn.mockRestore()
     }
   })
 

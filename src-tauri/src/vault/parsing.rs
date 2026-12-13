@@ -3,7 +3,12 @@
 
 use regex::Regex;
 use serde::Deserialize;
+use std::path::Path;
 use std::sync::OnceLock;
+
+#[path = "parsing/markdown_resolution.rs"]
+mod markdown_resolution;
+use markdown_resolution::{markdown_destination_path, MarkdownResolution};
 
 const WORD_COUNT_CONTRACT_JSON: &str = include_str!("../../../src/shared/wordCountContract.json");
 
@@ -281,20 +286,28 @@ fn strip_markdown_chars(s: TextSlice<'_>) -> String {
     let mut result = String::with_capacity(value.len());
     let mut chars = value.chars().peekable();
     while let Some(ch) = chars.next() {
-        match ch {
-            '\\' if chars
-                .peek()
-                .is_some_and(|character| is_escaped_markdown_formatting(*character)) =>
-            {
-                result.push(chars.next().expect("peeked escaped character must exist"));
-            }
-            '_' if is_identifier_underscore(&result, chars.peek()) => result.push(ch),
-            '_' => {}
-            c if is_markdown_formatting(c) => {}
-            _ => result.push(ch),
-        }
+        append_stripped_markdown_char(ch, &mut chars, &mut result);
     }
     result
+}
+
+fn append_stripped_markdown_char(
+    ch: char,
+    chars: &mut std::iter::Peekable<std::str::Chars<'_>>,
+    result: &mut String,
+) {
+    match ch {
+        '\\' if chars
+            .peek()
+            .is_some_and(|character| is_escaped_markdown_formatting(*character)) =>
+        {
+            result.push(chars.next().expect("peeked escaped character must exist"));
+        }
+        '_' if is_identifier_underscore(result, chars.peek()) => result.push(ch),
+        '_' => {}
+        c if is_markdown_formatting(c) => {}
+        _ => result.push(ch),
+    }
 }
 
 fn strip_shared_inline_patterns(s: TextSlice<'_>) -> String {
@@ -313,7 +326,16 @@ pub(super) fn contains_wikilink(s: &str) -> bool {
 /// Extract all outgoing wikilink targets from content.
 /// Finds `[[target]]` and `[[target|display]]` patterns, returning just the target part.
 /// Returns a sorted, deduplicated Vec of targets.
+#[cfg(test)]
 pub(super) fn extract_outgoing_links(content: &str) -> Vec<String> {
+    extract_outgoing_links_in_vault(content, Path::new(""), Path::new(""))
+}
+
+pub(super) fn extract_outgoing_links_in_vault(
+    content: &str,
+    source: &Path,
+    vault_root: &Path,
+) -> Vec<String> {
     let mut links = Vec::new();
     let mut search_from = 0;
     let bytes = content.as_bytes();
@@ -335,14 +357,185 @@ pub(super) fn extract_outgoing_links(content: &str) -> Vec<String> {
         }
         search_from = abs_start + end + 2;
     }
+    if !vault_root.as_os_str().is_empty() {
+        links.extend(extract_markdown_link_targets(content, source, vault_root));
+    }
     links.sort();
     links.dedup();
     links
 }
 
+fn extract_markdown_link_targets(content: &str, source: &Path, vault_root: &Path) -> Vec<String> {
+    static INDENTED_CODE: OnceLock<Regex> = OnceLock::new();
+    static INLINE_CODE: OnceLock<Regex> = OnceLock::new();
+    let without_blocks = super::markdown_code::strip_fenced_code(content);
+    let without_indented_code = INDENTED_CODE
+        .get_or_init(|| Regex::new(r"(?m)^(?: {4}|\t)[^\n]*(?:\n|$)").unwrap())
+        .replace_all(&without_blocks, "");
+    let text = INLINE_CODE
+        .get_or_init(|| Regex::new(r"`+(?s:.*?)`+").unwrap())
+        .replace_all(&without_indented_code, "");
+    let mut targets = Vec::new();
+    let mut cursor = 0;
+    while let Some(open) = text[cursor..].find("](") {
+        let label_start = cursor + open;
+        let next_candidate = label_start + 2;
+        let Some(label_open) = matching_markdown_label_open(TextSlice(&text), label_start) else {
+            cursor = next_candidate;
+            continue;
+        };
+        if is_markdown_image(TextSlice(&text), label_open) {
+            cursor = markdown_destination(TextSlice(&text), next_candidate)
+                .map_or(next_candidate, |(_, end, _)| end + 1);
+            continue;
+        }
+        let Some((destination, end, angle_bracketed)) =
+            markdown_destination(TextSlice(&text), next_candidate)
+        else {
+            cursor = next_candidate;
+            continue;
+        };
+        if let Some(target) =
+            resolve_markdown_target(TextSlice(destination), angle_bracketed, source, vault_root)
+        {
+            targets.push(target);
+            cursor = end + 1;
+        } else {
+            cursor = next_candidate;
+        }
+    }
+    targets
+}
+
+fn matching_markdown_label_open(text: TextSlice<'_>, close: usize) -> Option<usize> {
+    let text = text.as_str();
+    let line_start = text[..close].rfind('\n').map_or(0, |index| index + 1);
+    let brackets = text[line_start..close]
+        .char_indices()
+        .rev()
+        .filter(|(offset, character)| {
+            is_label_bracket(*character) && !is_escaped(text, line_start + *offset)
+        })
+        .map(|(offset, character)| (line_start + offset, character));
+    matching_label_open(brackets)
+}
+
+fn is_label_bracket(character: char) -> bool {
+    character == '[' || character == ']'
+}
+
+fn matching_label_open<'a>(brackets: impl Iterator<Item = (usize, char)> + 'a) -> Option<usize> {
+    let mut depth = 0usize;
+    for (offset, bracket) in brackets {
+        match bracket {
+            ']' => depth += 1,
+            '[' if depth == 0 => return Some(offset),
+            '[' => depth -= 1,
+            _ => {}
+        }
+    }
+    None
+}
+
+fn is_escaped(text: &str, offset: usize) -> bool {
+    text[..offset]
+        .bytes()
+        .rev()
+        .take_while(|byte| *byte == b'\\')
+        .count()
+        % 2
+        == 1
+}
+
+fn is_markdown_image(text: TextSlice<'_>, label_open: usize) -> bool {
+    let text = text.as_str();
+    label_open > 0 && text.as_bytes()[label_open - 1] == b'!'
+}
+
+fn markdown_destination(text: TextSlice<'_>, start: usize) -> Option<(&str, usize, bool)> {
+    let text = text.as_str();
+    if text[start..].starts_with('<') {
+        let close = text[start + 1..].find('>')?;
+        Some((&text[start + 1..start + 1 + close], start + 2 + close, true))
+    } else {
+        let close = unbracketed_destination_close(&text[start..])?;
+        Some((
+            text[start..start + close].split_whitespace().next()?,
+            start + close,
+            false,
+        ))
+    }
+}
+
+fn unbracketed_destination_close(text: &str) -> Option<usize> {
+    let mut depth = 0;
+    let mut characters = text.char_indices().peekable();
+    while let Some((offset, character)) = characters.next() {
+        if character == '\\' {
+            characters.next();
+            continue;
+        }
+        if advance_destination_depth(character, &mut depth) {
+            return Some(offset);
+        }
+    }
+    None
+}
+
+fn advance_destination_depth(character: char, depth: &mut usize) -> bool {
+    match character {
+        '(' => *depth += 1,
+        ')' if *depth == 0 => return true,
+        ')' => *depth -= 1,
+        _ => {}
+    }
+    false
+}
+
+fn resolve_markdown_target(
+    destination: TextSlice<'_>,
+    angle_bracketed: bool,
+    source: &Path,
+    vault_root: &Path,
+) -> Option<String> {
+    let (path, is_root_relative) = markdown_destination_path(destination, angle_bracketed)?;
+    let root = vault_root.canonicalize().ok()?;
+    let resolution = MarkdownResolution::new(source, vault_root, &root);
+    let target = resolution
+        .note_candidate(&path, is_root_relative)
+        .or_else(|| {
+            angle_bracketed
+                .then(|| resolution.angle_fragment_target(destination))
+                .flatten()
+        })?;
+    markdown_note_stem(&target, &root)
+}
+
+fn markdown_note_stem(target: &Path, root: &Path) -> Option<String> {
+    let relative = target
+        .strip_prefix(root)
+        .ok()?
+        .components()
+        .map(|component| component.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/");
+    let extension_start = relative.rfind('.')?;
+    relative[extension_start..]
+        .eq_ignore_ascii_case(".md")
+        .then(|| relative[..extension_start].to_string())
+}
+
 #[cfg(test)]
 #[path = "parsing_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "parsing/markdown_resolution_tests.rs"]
+mod markdown_resolution_tests;
+
+#[cfg(test)]
+#[path = "parsing/markdown_links_tests.rs"]
+mod markdown_links_tests;
 
 #[cfg(test)]
 #[path = "word_count_tests.rs"]

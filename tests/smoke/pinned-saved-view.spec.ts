@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
 	createFixtureVaultCopy,
 	openFixtureVault,
@@ -7,19 +7,52 @@ import {
 
 let tempVaultDir: string;
 
-test.beforeEach(async ({ page }, testInfo) => {
-	testInfo.setTimeout(90_000);
-	tempVaultDir = createFixtureVaultCopy();
-	await openFixtureVault(page, tempVaultDir);
-});
+function readPinnedRowLayout(element: Element) {
+	const labelRect = element
+		.querySelector("span.min-w-0")
+		?.getBoundingClientRect();
+	const rowRect = element.getBoundingClientRect();
+	return {
+		row: {
+			x: rowRect.x,
+			y: rowRect.y,
+			width: rowRect.width,
+			height: rowRect.height,
+		},
+		label: { x: labelRect?.x, y: labelRect?.y },
+	};
+}
 
-test.afterEach(() => {
-	removeFixtureVaultCopy(tempVaultDir);
-});
+function readElementRect(element: Element) {
+	const rect = element.getBoundingClientRect();
+	return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+}
 
-test("@smoke a pinned saved view moves to the header slot and can be unpinned", async ({
-	page,
-}) => {
+async function assertPinnedRowAlignmentAtZoom(page: Page, zoom: number) {
+	await page.evaluate((value) => {
+		document.documentElement.style.zoom = `${value}%`;
+	}, zoom);
+	await page.mouse.move(0, 0);
+	const row = page.locator(
+		"[data-testid='pinned-view-slot'] > button:first-child",
+	);
+	const pinIcon = row.locator('[aria-hidden="true"]');
+	const unpinButton = page.getByRole("button", { name: "Unpin view" });
+	const atRest = await row.evaluate(readPinnedRowLayout);
+	const pinRect = await pinIcon.evaluate(readElementRect);
+	await row.hover();
+	const xRect = await unpinButton.evaluate(readElementRect);
+	const afterHover = await row.evaluate(readPinnedRowLayout);
+	const pinCenterX = pinRect.x + pinRect.width / 2;
+	const pinCenterY = pinRect.y + pinRect.height / 2;
+	const xCenterX = xRect.x + xRect.width / 2;
+	const xCenterY = xRect.y + xRect.height / 2;
+	expect(Math.abs(pinCenterX - xCenterX)).toBeLessThanOrEqual(1);
+	expect(Math.abs(pinCenterY - xCenterY)).toBeLessThanOrEqual(1);
+	expect(afterHover).toEqual(atRest);
+}
+
+async function installProjectViewMock(page: Page) {
 	await page.addInitScript(() => {
 		const views = [
 			{
@@ -62,6 +95,22 @@ test("@smoke a pinned saved view moves to the header slot and can be unpinned", 
 			},
 		});
 	});
+}
+
+test.beforeEach(async ({ page }, testInfo) => {
+	testInfo.setTimeout(90_000);
+	tempVaultDir = createFixtureVaultCopy();
+	await openFixtureVault(page, tempVaultDir);
+});
+
+test.afterEach(() => {
+	removeFixtureVaultCopy(tempVaultDir);
+});
+
+test("@smoke a pinned saved view moves to the header slot and can be unpinned", async ({
+	page,
+}) => {
+	await installProjectViewMock(page);
 	await page.reload();
 	const sidebar = page.locator(".app__sidebar");
 
@@ -83,7 +132,12 @@ test("@smoke a pinned saved view moves to the header slot and can be unpinned", 
 		sidebar.getByRole("button", { name: "Unpin view" }),
 	).toBeAttached();
 
-	await sidebar.getByRole("button", { name: "Unpin view" }).click();
+	const unpinButton = sidebar.getByRole("button", { name: "Unpin view" });
+	for (const zoom of [100, 110]) {
+		await assertPinnedRowAlignmentAtZoom(page, zoom);
+	}
+
+	await unpinButton.click();
 	await expect(sidebar.getByTestId("pinned-view-slot")).toHaveCount(0);
 	await expect(
 		sidebar.getByText("Project View", { exact: true }),

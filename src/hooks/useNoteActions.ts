@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import type { VaultEntry, VaultPropertyValue } from '../types'
 import type { FrontmatterValue } from '../components/Inspector'
 import { cacheNoteContent, useTabManagement } from './useTabManagement'
@@ -6,8 +6,10 @@ import {
   GITIGNORED_VISIBILITY_APPLIED_EVENT,
   type GitignoredVisibilityAppliedEvent,
 } from '../lib/gitignoredVisibilityEvents'
-import { resolveEntry } from '../utils/wikilink'
+import { resolveEntry, wikilinkHeadingParts } from '../utils/wikilink'
+import { requestHeadingReveal } from '../utils/wikilinkHeadingNavigation'
 import { useNoteCreation } from './useNoteCreation'
+import { useVaultHeadingRenameLinks } from './useVaultHeadingRenameLinks'
 import {
   useNoteRename,
   performRename,
@@ -242,14 +244,22 @@ interface NavigateWikilinkParams {
   selectNote: (entry: VaultEntry) => Promise<void>
 }
 
+function wikilinkDestination({ entries, sourceEntry, target }: Pick<NavigateWikilinkParams, 'entries' | 'sourceEntry' | 'target'>) {
+  const { noteTarget, heading } = wikilinkHeadingParts(entries, target, sourceEntry)
+  const found = noteTarget ? resolveEntry(entries, noteTarget, sourceEntry) : sourceEntry
+  return { found, heading, noteTarget }
+}
+
 async function navigateWikilink({ createNote, entries, sourceEntry, target, selectNote }: NavigateWikilinkParams): Promise<void> {
-  const found = resolveEntry(entries, target, sourceEntry)
+  const { found, heading, noteTarget } = wikilinkDestination({ entries, sourceEntry, target })
   if (found) {
     await selectNote(found)
+    if (heading) requestHeadingReveal({ path: found.path, heading })
     return
   }
+  if (!noteTarget) return
   console.warn(`Navigation target not found: ${target}`)
-  await createNote(target, sourceEntry)
+  await createNote(heading ? noteTarget : target, sourceEntry)
 }
 
 interface MaybeRenameAfterFrontmatterUpdateParams {
@@ -508,7 +518,7 @@ function useGitignoredVisibilityTabCleanup({
   }, [activeTabPathRef, closeAllTabs, setToastMessage])
 }
 
-function useFrontmatterActionHandlers(functionOptions: {
+interface FrontmatterActionHandlerOptions {
   config: NoteActionsConfig
   onPathRenamed?: (oldPath: string, newPath: string) => void
   resolvePath: (path: string) => string
@@ -520,190 +530,208 @@ function useFrontmatterActionHandlers(functionOptions: {
   updateTabContent: (path: string, newContent: string) => void
   runFrontmatterOp: RunFrontmatterOp
   actionHistory: ActionHistoryController
-}) {
-  const {
-    config,
+}
+
+interface FrontmatterHistoryOptions {
+  actionHistory: ActionHistoryController
+  config: NoteActionsConfig
+  resolvePath: (path: string) => string
+  runFrontmatterOp: RunFrontmatterOp
+  titleRenameDeps: TitleRenameDeps
+}
+
+interface FrontmatterHistoryRecord {
+  path: string
+  key: string
+  before: FrontmatterSnapshot
+  after: FrontmatterSnapshot
+  label: string
+  options?: FrontmatterOpOptions
+}
+
+type RecordFrontmatterHistory = (record: FrontmatterHistoryRecord) => void
+
+interface GuardedFrontmatterMutation {
+  path: string
+  key: string
+  op: 'delete' | 'update'
+  value?: FrontmatterValue
+  options?: FrontmatterOpOptions
+  label: string
+  after: FrontmatterSnapshot
+}
+
+function frontmatterSnapshotBeforeMutation({
+  entries,
+  key,
+  path,
+  shouldRecordHistory,
+}: {
+  entries: VaultEntry[]
+  key: string
+  path: string
+  shouldRecordHistory: boolean
+}): FrontmatterSnapshot {
+  return shouldRecordHistory ? frontmatterSnapshotForMutation({ entries, path, key }) : ABSENT_FRONTMATTER
+}
+
+async function guardedMutationMayRun(
+  path: string,
+  activeTabPathRef: MutableRefObject<string | null>,
+  config: NoteActionsConfig,
+  options?: FrontmatterOpOptions,
+): Promise<boolean> {
+  if (!activePathGuardAllowsMutation(path, activeTabPathRef, options)) return false
+  const canFlush = await flushBeforeNoteMutation(path, config.flushBeforeNoteMutation)
+  return canFlush && activePathGuardAllowsMutation(path, activeTabPathRef, options)
+}
+
+function useTitleRenameDeps({
+  activeTabPathRef,
+  config,
+  handleSwitchTab,
+  onPathRenamed,
+  renameTabsRef,
+  setTabs,
+  setToastMessage,
+  updateTabContent,
+}: FrontmatterActionHandlerOptions): TitleRenameDeps {
+  const { onInternalVaultWrite, reloadVault, replaceEntry, vaultPath } = config
+  return useMemo(() => ({
+    vaultPath,
+    tabsRef: renameTabsRef,
+    reloadVault,
+    replaceEntry,
     onPathRenamed,
-    resolvePath,
-    renameTabsRef,
     setTabs,
     activeTabPathRef,
     handleSwitchTab,
     setToastMessage,
     updateTabContent,
-    runFrontmatterOp,
-    actionHistory,
-  } = functionOptions
+    onInternalVaultWrite,
+  }), [
+    activeTabPathRef,
+    handleSwitchTab,
+    onInternalVaultWrite,
+    onPathRenamed,
+    reloadVault,
+    renameTabsRef,
+    replaceEntry,
+    setTabs,
+    setToastMessage,
+    updateTabContent,
+    vaultPath,
+  ])
+}
+
+function useFrontmatterHistoryRecorder({
+  actionHistory,
+  config,
+  resolvePath,
+  runFrontmatterOp,
+  titleRenameDeps,
+}: FrontmatterHistoryOptions): RecordFrontmatterHistory {
   const applySnapshot = useCallback(
     async (path: string, key: string, snapshot: FrontmatterSnapshot, options?: FrontmatterOpOptions) => {
-    const currentPath = resolvePath(path)
-    if (snapshot.exists) {
-      await updateFrontmatterAndMaybeRename({
-        config,
-        deps: {
-          vaultPath: config.vaultPath,
-          tabsRef: renameTabsRef,
-          reloadVault: config.reloadVault,
-          replaceEntry: config.replaceEntry,
-          onPathRenamed,
-          setTabs,
-          activeTabPathRef,
-          handleSwitchTab,
-          setToastMessage,
-          updateTabContent,
-          onInternalVaultWrite: config.onInternalVaultWrite,
-        },
-        path: currentPath,
-        key,
-        value: snapshot.value ?? null,
-        options: { ...options, silent: true },
-        runFrontmatterOp,
-      })
-      return
-    }
+      const currentPath = resolvePath(path)
+      const silentOptions = { ...options, silent: true }
+      if (snapshot.exists) {
+        await updateFrontmatterAndMaybeRename({
+          config,
+          deps: titleRenameDeps,
+          path: currentPath,
+          key,
+          value: snapshot.value ?? null,
+          options: silentOptions,
+          runFrontmatterOp,
+        })
+        return
+      }
 
-    config.onInternalVaultWrite?.(currentPath)
-    const newContent = await runFrontmatterOp('delete', currentPath, key, undefined, { ...options, silent: true })
-    if (!applyFrontmatterCallbacks({ config, path: currentPath, newContent })) return
-    await notifyFrontmatterPersisted(config, key)
+      config.onInternalVaultWrite?.(currentPath)
+      const newContent = await runFrontmatterOp('delete', currentPath, key, undefined, silentOptions)
+      if (!applyFrontmatterCallbacks({ config, path: currentPath, newContent })) return
+      await notifyFrontmatterPersisted(config, key)
     },
-    [
-    activeTabPathRef,
-    config,
-    handleSwitchTab,
-    onPathRenamed,
-    renameTabsRef,
-    resolvePath,
-    runFrontmatterOp,
-    setTabs,
-    setToastMessage,
-    updateTabContent,
-    ],
+    [config, resolvePath, runFrontmatterOp, titleRenameDeps],
   )
 
-  const recordFrontmatterHistory = useCallback(
-    (
-    path: string,
-    key: string,
-    before: FrontmatterSnapshot,
-    after: FrontmatterSnapshot,
-    label: string,
-    options?: FrontmatterOpOptions,
-  ) => {
-    actionHistory.record({
-      label,
-      path,
-      undo: () => applySnapshot(path, key, before, options),
-      redo: () => applySnapshot(path, key, after, options),
-    })
+  return useCallback(
+    ({ path, key, before, after, label, options }: FrontmatterHistoryRecord) => {
+      actionHistory.record({
+        label,
+        path,
+        undo: () => applySnapshot(path, key, before, options),
+        redo: () => applySnapshot(path, key, after, options),
+      })
     },
     [actionHistory, applySnapshot],
   )
+}
+
+function useGuardedFrontmatterMutation(
+  { actionHistory, config, resolvePath, runFrontmatterOp, titleRenameDeps }: FrontmatterHistoryOptions,
+  recordFrontmatterHistory: RecordFrontmatterHistory,
+) {
+  return useCallback(
+    async ({ path, key, op, value, options, label, after }: GuardedFrontmatterMutation) => {
+      const currentPath = resolvePath(path)
+      const shouldRecordHistory = shouldRecordFrontmatterHistory(actionHistory, options)
+      const before = frontmatterSnapshotBeforeMutation({ entries: config.entries, path: currentPath, key, shouldRecordHistory })
+      if (!(await guardedMutationMayRun(currentPath, titleRenameDeps.activeTabPathRef, config, options))) return
+
+      config.onInternalVaultWrite?.(currentPath)
+      const newContent = await runFrontmatterOp(op, currentPath, key, value, options)
+      if (!applyFrontmatterCallbacks({ config, path: currentPath, newContent })) return
+      await notifyFrontmatterPersisted(config, key)
+      if (shouldRecordHistory) {
+        recordFrontmatterHistory({ path: currentPath, key, before, after, label, options })
+      }
+    },
+    [actionHistory, config, recordFrontmatterHistory, resolvePath, runFrontmatterOp, titleRenameDeps],
+  )
+}
+
+function useFrontmatterActionHandlers(functionOptions: FrontmatterActionHandlerOptions) {
+  const { config, resolvePath, runFrontmatterOp, actionHistory } = functionOptions
+  const titleRenameDeps = useTitleRenameDeps(functionOptions)
+  const historyOptions = { actionHistory, config, resolvePath, runFrontmatterOp, titleRenameDeps }
+  const recordFrontmatterHistory = useFrontmatterHistoryRecorder(historyOptions)
+  const mutateFrontmatter = useGuardedFrontmatterMutation(historyOptions, recordFrontmatterHistory)
 
   const handleUpdateFrontmatter = useCallback(
     async (path: string, key: string, value: FrontmatterValue, options?: FrontmatterOpOptions) => {
-    const currentPath = resolvePath(path)
-    const shouldRecordHistory = shouldRecordFrontmatterHistory(actionHistory, options)
-    const before = shouldRecordHistory
-        ? frontmatterSnapshotForMutation({
-            entries: config.entries,
-            path: currentPath,
-            key,
-          })
-      : ABSENT_FRONTMATTER
-    const updated = await updateFrontmatterAndMaybeRename({
-      config,
-      deps: {
-        vaultPath: config.vaultPath,
-        tabsRef: renameTabsRef,
-        reloadVault: config.reloadVault,
-        replaceEntry: config.replaceEntry,
-        onPathRenamed,
-        setTabs,
-        activeTabPathRef,
-        handleSwitchTab,
-        setToastMessage,
-        updateTabContent,
-        onInternalVaultWrite: config.onInternalVaultWrite,
-      },
-      path: currentPath,
-      key,
-      value,
-      options,
-      runFrontmatterOp,
-    })
-    if (updated && shouldRecordHistory) {
-      recordFrontmatterHistory(currentPath, key, before, { exists: true, value }, `Update ${key}`, options)
-    }
+      const currentPath = resolvePath(path)
+      const shouldRecordHistory = shouldRecordFrontmatterHistory(actionHistory, options)
+      const before = frontmatterSnapshotBeforeMutation({ entries: config.entries, path: currentPath, key, shouldRecordHistory })
+      const updated = await updateFrontmatterAndMaybeRename({
+        config,
+        deps: titleRenameDeps,
+        path: currentPath,
+        key,
+        value,
+        options,
+        runFrontmatterOp,
+      })
+      if (updated && shouldRecordHistory) {
+        recordFrontmatterHistory({ path: currentPath, key, before, after: { exists: true, value }, label: `Update ${key}`, options })
+      }
     },
-    [
-      actionHistory,
-      activeTabPathRef,
-      config,
-      handleSwitchTab,
-      onPathRenamed,
-      recordFrontmatterHistory,
-      renameTabsRef,
-      resolvePath,
-      runFrontmatterOp,
-      setTabs,
-      setToastMessage,
-      updateTabContent,
-    ],
+    [actionHistory, config, recordFrontmatterHistory, resolvePath, runFrontmatterOp, titleRenameDeps],
   )
 
   const handleDeleteProperty = useCallback(
-    async (path: string, key: string, options?: FrontmatterOpOptions) => {
-    const currentPath = resolvePath(path)
-    const shouldRecordHistory = shouldRecordFrontmatterHistory(actionHistory, options)
-    const before = shouldRecordHistory
-        ? frontmatterSnapshotForMutation({
-            entries: config.entries,
-            path: currentPath,
-            key,
-          })
-      : ABSENT_FRONTMATTER
-    if (!activePathGuardAllowsMutation(currentPath, activeTabPathRef, options)) return
-    const canFlush = await flushBeforeNoteMutation(currentPath, config.flushBeforeNoteMutation)
-    if (!canFlush) return
-    if (!activePathGuardAllowsMutation(currentPath, activeTabPathRef, options)) return
-
-    config.onInternalVaultWrite?.(currentPath)
-    const newContent = await runFrontmatterOp('delete', currentPath, key, undefined, options)
-    if (!applyFrontmatterCallbacks({ config, path: currentPath, newContent })) return
-    await notifyFrontmatterPersisted(config, key)
-    if (shouldRecordHistory) {
-      recordFrontmatterHistory(currentPath, key, before, ABSENT_FRONTMATTER, `Delete ${key}`, options)
-    }
-    },
-    [actionHistory, activeTabPathRef, config, recordFrontmatterHistory, resolvePath, runFrontmatterOp],
+    (path: string, key: string, options?: FrontmatterOpOptions) => mutateFrontmatter({
+      path, key, op: 'delete', options, label: `Delete ${key}`, after: ABSENT_FRONTMATTER,
+    }),
+    [mutateFrontmatter],
   )
 
   const handleAddProperty = useCallback(
-    async (path: string, key: string, value: FrontmatterValue, options?: FrontmatterOpOptions) => {
-    const currentPath = resolvePath(path)
-    const shouldRecordHistory = shouldRecordFrontmatterHistory(actionHistory, options)
-    const before = shouldRecordHistory
-        ? frontmatterSnapshotForMutation({
-            entries: config.entries,
-            path: currentPath,
-            key,
-          })
-      : ABSENT_FRONTMATTER
-    if (!activePathGuardAllowsMutation(currentPath, activeTabPathRef, options)) return
-    const canFlush = await flushBeforeNoteMutation(currentPath, config.flushBeforeNoteMutation)
-    if (!canFlush) return
-    if (!activePathGuardAllowsMutation(currentPath, activeTabPathRef, options)) return
-
-    config.onInternalVaultWrite?.(currentPath)
-    const newContent = await runFrontmatterOp('update', currentPath, key, value, options)
-    if (!applyFrontmatterCallbacks({ config, path: currentPath, newContent })) return
-    await notifyFrontmatterPersisted(config, key)
-    if (shouldRecordHistory) {
-      recordFrontmatterHistory(currentPath, key, before, { exists: true, value }, `Update ${key}`, options)
-    }
-    },
-    [actionHistory, activeTabPathRef, config, recordFrontmatterHistory, resolvePath, runFrontmatterOp],
+    (path: string, key: string, value: FrontmatterValue, options?: FrontmatterOpOptions) => mutateFrontmatter({
+      path, key, op: 'update', value, options, label: `Update ${key}`, after: { exists: true, value },
+    }),
+    [mutateFrontmatter],
   )
 
   return {
@@ -939,6 +967,7 @@ export function useNoteActions(config: NoteActionsConfig) {
   const creation = useNoteCreation(config, { openTabWithContent: tabMgmt.openTabWithContent })
   const rename = useConfiguredNoteRename({ config, handlePathRenamed, tabMgmt, updateTabContent })
   const handleNavigateWikilink = useWikilinkNavigation({ creation, entries, handleSelectNote, tabMgmt })
+  useVaultHeadingRenameLinks({ ...config, activePath: tabMgmt.activeTabPath, updateTabContent })
   const runFrontmatterOp = useFrontmatterRunner({
     activeTabPathRef: tabMgmt.activeTabPathRef,
     closeAllTabs: tabMgmt.closeAllTabs,

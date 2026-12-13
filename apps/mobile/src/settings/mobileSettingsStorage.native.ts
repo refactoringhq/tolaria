@@ -25,7 +25,7 @@ export async function writeMobileSettings(settings: MobileSettings) {
   pending.write(content)
   parseMobileSettings(await pending.text())
   if (current.exists) await preserveCurrentSettings(current)
-  pending.move(settingsFile())
+  await pending.move(settingsFile())
 }
 
 async function preserveCurrentSettings(current: File) {
@@ -38,5 +38,5 @@ async function preserveCurrentSettings(current: File) {
     return
   }
   if (backup.exists) backup.delete()
-  current.move(backup)
+  await current.move(backup)
 }

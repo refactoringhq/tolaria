@@ -1,93 +1,173 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Settings } from '../types'
-import { SettingsPanel } from './SettingsPanel'
+import type { Settings } from "../types";
+import { SettingsPanel } from "./SettingsPanel";
 
-const { trackEventMock } = vi.hoisted(() => ({ trackEventMock: vi.fn() }))
+const { trackEventMock } = vi.hoisted(() => ({ trackEventMock: vi.fn() }));
 
-vi.mock('../lib/telemetry', () => ({
-  trackEvent: trackEventMock,
-}))
+vi.mock("../lib/telemetry", () => ({
+	trackEvent: trackEventMock,
+}));
 
 const emptySettings: Settings = {
-  auto_pull_interval_minutes: null,
-  telemetry_consent: null,
-  crash_reporting_enabled: null,
-  analytics_enabled: null,
-  anonymous_id: null,
-  release_channel: null,
-}
+	auto_pull_interval_minutes: null,
+	telemetry_consent: null,
+	crash_reporting_enabled: null,
+	analytics_enabled: null,
+	anonymous_id: null,
+	release_channel: null,
+};
 
 function installPointerCapturePolyfill() {
-  HTMLElement.prototype.hasPointerCapture ??= () => false
-  HTMLElement.prototype.setPointerCapture ??= () => {}
-  HTMLElement.prototype.releasePointerCapture ??= () => {}
+	HTMLElement.prototype.hasPointerCapture ??= () => false;
+	HTMLElement.prototype.setPointerCapture ??= () => {};
+	HTMLElement.prototype.releasePointerCapture ??= () => {};
 }
 
 function renderSettings(settings: Settings) {
-  const onSave = vi.fn()
-  render(<SettingsPanel open={true} settings={settings} onSave={onSave} onClose={vi.fn()} />)
-  return onSave
+	const onSave = vi.fn();
+	render(
+		<SettingsPanel
+			open={true}
+			settings={settings}
+			onSave={onSave}
+			onClose={vi.fn()}
+		/>,
+	);
+	return onSave;
 }
 
 function chooseOption(testId: string, name: string) {
-  fireEvent.pointerDown(screen.getByTestId(testId), { button: 0, pointerType: 'mouse' })
-  fireEvent.click(screen.getByRole('option', { name }))
+	fireEvent.pointerDown(screen.getByTestId(testId), {
+		button: 0,
+		pointerType: "mouse",
+	});
+	fireEvent.click(screen.getByRole("option", { name }));
 }
 
-describe('SettingsPanel editor font and size', () => {
-  beforeEach(() => {
-    installPointerCapturePolyfill()
-    trackEventMock.mockClear()
-  })
+describe("SettingsPanel editor font and size", () => {
+	beforeEach(() => {
+		installPointerCapturePolyfill();
+		trackEventMock.mockClear();
+	});
 
-  it('shows both settings in Appearance with the default font and size', () => {
-    renderSettings(emptySettings)
+	it("shows both settings in Appearance with the default font and size", () => {
+		renderSettings(emptySettings);
 
-    const appearance = document.getElementById('settings-section-appearance')
-    expect(appearance).toContainElement(screen.getByTestId('settings-editor-font'))
-    expect(appearance).toContainElement(screen.getByTestId('settings-editor-font-size'))
-    expect(screen.getByTestId('settings-editor-font')).toHaveAttribute('data-value', 'default')
-    expect(screen.getByTestId('settings-editor-font-size')).toHaveAttribute('data-value', '15')
-    expect(screen.queryByTestId('settings-editor-custom-font')).not.toBeInTheDocument()
-  })
+		const appearance = document.getElementById("settings-section-appearance");
+		expect(appearance).toContainElement(
+			screen.getByTestId("settings-editor-font"),
+		);
+		expect(appearance).toContainElement(
+			screen.getByTestId("settings-editor-font-size"),
+		);
+		expect(appearance).toContainElement(
+			screen.getByTestId("settings-editor-tab-indent-width"),
+		);
+		expect(screen.getByTestId("settings-editor-font")).toHaveAttribute(
+			"data-value",
+			"default",
+		);
+		expect(screen.getByTestId("settings-editor-font-size")).toHaveAttribute(
+			"data-value",
+			"15",
+		);
+		expect(
+			screen.getByTestId("settings-editor-tab-indent-width"),
+		).toHaveAttribute("data-value", "4");
+		expect(
+			screen.queryByTestId("settings-editor-custom-font"),
+		).not.toBeInTheDocument();
+	});
 
-  it('saves a preset font and a new size, and tracks both without font names', () => {
-    const onSave = renderSettings(emptySettings)
+	it("saves the chosen tab indent width", () => {
+		const onSave = renderSettings(emptySettings);
 
-    chooseOption('settings-editor-font', 'Serif')
-    chooseOption('settings-editor-font-size', '18 px')
-    fireEvent.click(screen.getByTestId('settings-save'))
+		chooseOption("settings-editor-tab-indent-width", "2 spaces");
+		fireEvent.click(screen.getByTestId("settings-save"));
 
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ editor_font_family: 'serif', editor_font_size: 18 }))
-    expect(trackEventMock).toHaveBeenCalledWith('editor_font_changed', { font: 'serif' })
-    expect(trackEventMock).toHaveBeenCalledWith('editor_font_size_changed', { size: 18 })
-  })
+		expect(onSave).toHaveBeenCalledWith(
+			expect.objectContaining({ editor_tab_indent_width: 2 }),
+		);
+		expect(trackEventMock).toHaveBeenCalledWith(
+			"editor_tab_indent_width_changed",
+			{ width: 2 },
+		);
+	});
 
-  it('saves a custom installed font typed by name', () => {
-    const onSave = renderSettings(emptySettings)
+	it("saves a preset font and a new size, and tracks both without font names", () => {
+		const onSave = renderSettings(emptySettings);
 
-    chooseOption('settings-editor-font', 'Custom…')
-    fireEvent.change(screen.getByTestId('settings-editor-custom-font'), { target: { value: ' Georgia ' } })
-    fireEvent.click(screen.getByTestId('settings-save'))
+		chooseOption("settings-editor-font", "Serif");
+		chooseOption("settings-editor-font-size", "18 px");
+		fireEvent.click(screen.getByTestId("settings-save"));
 
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ editor_font_family: 'Georgia', editor_font_size: null }))
-    expect(trackEventMock).toHaveBeenCalledWith('editor_font_changed', { font: 'custom' })
-  })
+		expect(onSave).toHaveBeenCalledWith(
+			expect.objectContaining({
+				editor_font_family: "serif",
+				editor_font_size: 18,
+			}),
+		);
+		expect(trackEventMock).toHaveBeenCalledWith("editor_font_changed", {
+			font: "serif",
+		});
+		expect(trackEventMock).toHaveBeenCalledWith("editor_font_size_changed", {
+			size: 18,
+		});
+	});
 
-  it('shows saved choices and resets them to the defaults', () => {
-    const onSave = renderSettings({ ...emptySettings, editor_font_family: 'Georgia', editor_font_size: 19 })
+	it("saves a custom installed font typed by name", () => {
+		const onSave = renderSettings(emptySettings);
 
-    expect(screen.getByTestId('settings-editor-font')).toHaveAttribute('data-value', 'custom')
-    expect(screen.getByTestId('settings-editor-custom-font')).toHaveValue('Georgia')
-    expect(screen.getByTestId('settings-editor-font-size')).toHaveAttribute('data-value', '19')
+		chooseOption("settings-editor-font", "Custom…");
+		fireEvent.change(screen.getByTestId("settings-editor-custom-font"), {
+			target: { value: " Georgia " },
+		});
+		fireEvent.click(screen.getByTestId("settings-save"));
 
-    chooseOption('settings-editor-font', 'Default (Inter)')
-    chooseOption('settings-editor-font-size', '15 px')
-    fireEvent.click(screen.getByTestId('settings-save'))
+		expect(onSave).toHaveBeenCalledWith(
+			expect.objectContaining({
+				editor_font_family: "Georgia",
+				editor_font_size: null,
+			}),
+		);
+		expect(trackEventMock).toHaveBeenCalledWith("editor_font_changed", {
+			font: "custom",
+		});
+	});
 
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ editor_font_family: null, editor_font_size: null }))
-    expect(trackEventMock).toHaveBeenCalledWith('editor_font_changed', { font: 'default' })
-  })
-})
+	it("shows saved choices and resets them to the defaults", () => {
+		const onSave = renderSettings({
+			...emptySettings,
+			editor_font_family: "Georgia",
+			editor_font_size: 19,
+		});
+
+		expect(screen.getByTestId("settings-editor-font")).toHaveAttribute(
+			"data-value",
+			"custom",
+		);
+		expect(screen.getByTestId("settings-editor-custom-font")).toHaveValue(
+			"Georgia",
+		);
+		expect(screen.getByTestId("settings-editor-font-size")).toHaveAttribute(
+			"data-value",
+			"19",
+		);
+
+		chooseOption("settings-editor-font", "Default (Inter)");
+		chooseOption("settings-editor-font-size", "15 px");
+		fireEvent.click(screen.getByTestId("settings-save"));
+
+		expect(onSave).toHaveBeenCalledWith(
+			expect.objectContaining({
+				editor_font_family: null,
+				editor_font_size: null,
+			}),
+		);
+		expect(trackEventMock).toHaveBeenCalledWith("editor_font_changed", {
+			font: "default",
+		});
+	});
+});

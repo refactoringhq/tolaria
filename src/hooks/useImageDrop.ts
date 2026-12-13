@@ -7,6 +7,7 @@ import { hasRemoteVault } from '../lib/vaultBackend'
 import { cleanupTauriEventListeners } from '../utils/tauriEventCleanup'
 import { attachmentAssetUrlFromPath } from '../utils/vaultAttachments'
 import { createImageDropClaim } from '../utils/imageDropClaim'
+import { encodeIpcHeaders } from '../utils/ipcByteHeaders'
 
 const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif']
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'tiff']
@@ -190,16 +191,14 @@ async function uploadRemoteImageFile(file: File): Promise<string> {
   return uploadRemoteImage(file)
 }
 
+// Raw bytes skip the per-byte string, base64 copy and JSON payload that ran a large paste out of memory (TOL-549).
 async function saveImageWithTauri(file: File, vaultPath: string): Promise<UploadImageFileResult> {
-  const buf = await file.arrayBuffer()
-  const bytes = new Uint8Array(buf)
-  let binary = ''
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes.at(i) ?? 0)
-  const base64 = btoa(binary)
-  const savedPath = await invoke<string>('save_image', {
-    vaultPath,
-    filename: file.name,
-    data: base64,
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const savedPath = await invoke<string>('save_image_bytes', bytes, {
+    headers: encodeIpcHeaders({
+      'x-tolaria-vault-path': vaultPath,
+      'x-tolaria-image-filename': file.name,
+    }),
   })
   return uploadedImageAssetUrl(file, savedPath)
 }

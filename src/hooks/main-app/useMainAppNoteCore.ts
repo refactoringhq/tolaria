@@ -4,6 +4,7 @@ import { useAppSave } from '../useAppSave'
 import { useAutoSync } from '../useAutoSync'
 import { useConflictFlow } from '../useConflictFlow'
 import { useConflictResolver } from '../useConflictResolver'
+import { useMarkdownLinkVault } from '../useMarkdownLinkVault'
 import { useNoteActions } from '../useNoteActions'
 import { useMainAppNoteNavigation, useMainAppNoteTabs, useMainAppVaultRefresh } from './useMainAppNoteTabs'
 import type { MainAppGitRefresh } from './useMainAppPreferences'
@@ -154,6 +155,7 @@ function useMainAppSave(ctx: MainAppNavigation) {
     onInternalVaultWrite: ctx.markRecentVaultWrite,
     locale: ctx.appLocale,
   })
+  useMarkdownLinkVault(vault.entries, ctx.resolvedPath)
   const { appSaveFlushBeforeActionRef, appSavePendingForPathRef } = ctx
   useEffect(() => {
     appSaveFlushBeforeActionRef.current = appSave.flushBeforeAction

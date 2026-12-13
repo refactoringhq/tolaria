@@ -10,9 +10,19 @@ import { executeCommand, openCommandPalette } from './helpers'
 
 let tempVaultDir: string
 
+/** Vault-relative paths of every untitled note, in the root folder or any subfolder. */
+function untitledNotePaths(): string[] {
+  return fs.globSync('**/untitled-note-*.md', { cwd: tempVaultDir }).map((notePath) => notePath.split(path.sep).join('/'))
+}
+
+function untitledNotesIn(folder: string): string[] {
+  return untitledNotePaths()
+    .filter((notePath) => path.posix.dirname(notePath) === folder)
+    .map((notePath) => path.posix.basename(notePath))
+}
+
 function untitledNotesInProject(): string[] {
-  const projectDir = path.join(tempVaultDir, 'project')
-  return fs.readdirSync(projectDir).filter((name) => /^untitled-note-\d+(?:-\d+)?\.md$/.test(name))
+  return untitledNotesIn('project')
 }
 
 test.beforeEach(async ({ page }) => {
@@ -41,4 +51,12 @@ test('creates new notes inside the targeted folder @smoke', async ({ page }) => 
   for (const filename of untitledNotesInProject()) {
     expect(fs.readFileSync(path.join(tempVaultDir, 'project', filename), 'utf8')).toContain('type: Note')
   }
+})
+
+test('the New Note shortcut creates the note inside the selected sidebar folder @smoke', async ({ page }) => {
+  await page.getByTestId('folder-row:project').click()
+  await page.keyboard.press('ControlOrMeta+n')
+
+  await expect.poll(untitledNotesInProject, { timeout: 5_000 }).toHaveLength(1)
+  expect(untitledNotesIn('.')).toHaveLength(0)
 })

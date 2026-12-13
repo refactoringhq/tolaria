@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject
 import { invoke } from '@tauri-apps/api/core'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import type { VaultEntry } from '../types'
-import { openLocalFile } from '../utils/url'
+import { openLocalFileOrReport } from '../utils/openLocalFileOrReport'
 import { findByNotePath, joinVaultPath, normalizeNotePathForIdentity, notePathsMatch } from '../utils/notePathIdentity'
 
 function tauriCall<T>(cmd: string, args: Record<string, unknown>): Promise<T> {
@@ -84,7 +84,7 @@ function useOpenConflictFileRef({
         onSelectNote(entry)
         closeConflictResolver()
       } else {
-        openLocalFile(fullPath, vaultPath)
+        void openLocalFileOrReport(fullPath, vaultPath)
       }
     }
   }, [closeConflictResolver, dialogRef, entries, onManualOpen, onSelectNote])

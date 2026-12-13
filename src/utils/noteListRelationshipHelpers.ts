@@ -16,7 +16,11 @@ import {
 	type SortOption,
 	statusSortRank,
 } from "./noteSort";
-import { resolveEntry, wikilinkTarget } from "./wikilink";
+import {
+	resolveEntry,
+	wikilinkHeadingParts,
+	wikilinkTarget,
+} from "./wikilink";
 
 export interface RelationshipGroup {
 	label: string;
@@ -225,9 +229,13 @@ function findBacklinks(
 
 	return allEntries.filter((e) => {
 		if (e.path === entity.path) return false;
-		return e.outgoingLinks.some(
-			(link) => targets.has(link) || targets.has(link.split("/").pop() ?? ""),
-		);
+		return e.outgoingLinks.some((link) => {
+			const { noteTarget } = wikilinkHeadingParts(allEntries, link, e);
+			return (
+				targets.has(noteTarget) ||
+				targets.has(noteTarget.split("/").pop() ?? "")
+			);
+		});
 	});
 }
 

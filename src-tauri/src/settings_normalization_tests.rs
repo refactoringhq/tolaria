@@ -42,6 +42,7 @@ fn test_settings_json_roundtrip() {
         always_show_scrollbars: Some(true),
         editor_font_family: Some("Georgia".to_string()),
         editor_font_size: Some(18),
+        editor_tab_indent_width: Some(2),
         note_width_mode: Some("wide".to_string()),
         sidebar_type_pluralization_enabled: Some(false),
         initial_h1_auto_rename_enabled: Some(false),
@@ -59,6 +60,27 @@ fn test_settings_json_roundtrip() {
     let json = serde_json::to_string(&settings).unwrap();
     let parsed: Settings = serde_json::from_str(&json).unwrap();
     assert_eq!(parsed, settings);
+}
+
+#[test]
+fn test_editor_tab_indent_width_survives_restart_and_rejects_invalid_values() {
+    let loaded = save_and_reload(Settings {
+        editor_tab_indent_width: Some(8),
+        ..Default::default()
+    });
+    assert_eq!(loaded.editor_tab_indent_width, Some(8));
+
+    let invalid = save_and_reload(Settings {
+        editor_tab_indent_width: Some(0),
+        ..Default::default()
+    });
+    assert_eq!(invalid.editor_tab_indent_width, None);
+
+    let unsupported = save_and_reload(Settings {
+        editor_tab_indent_width: Some(3),
+        ..Default::default()
+    });
+    assert_eq!(unsupported.editor_tab_indent_width, None);
 }
 
 #[test]

@@ -132,6 +132,6 @@ async function importedVaultRecord(
 	const directory = `Local Vaults/${id}`;
 	const destination = new Directory(Paths.document, directory);
 	destination.parentDirectory.create({ intermediates: true, idempotent: true });
-	new Directory(selection.vaultRootUri).copy(destination);
+	await new Directory(selection.vaultRootUri).copy(destination);
 	return { id, label: selection.vaultLabel, directory };
 }

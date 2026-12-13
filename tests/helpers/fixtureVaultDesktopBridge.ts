@@ -17,19 +17,47 @@ export function installFixtureVaultDesktopBridgeInBrowser(): void {
 		},
 	};
 
+	type ByteInvokeOptions = { headers?: Record<string, string> };
+	const decoder = new TextDecoder("utf-8", { fatal: true });
+	const decodeHeader = (options: ByteInvokeOptions | undefined, name: string) =>
+		decoder.decode(
+			Uint8Array.from(atob(options?.headers?.[name] ?? ""), (character) =>
+				character.charCodeAt(0),
+			),
+		);
+
 	const decodeByteSave = (
 		args: Uint8Array,
-		options?: { headers?: Record<string, string> },
-	): Record<string, unknown> => {
-		const encodedPath = options?.headers?.["x-tolaria-note-path"] ?? "";
-		const pathBytes = Uint8Array.from(atob(encodedPath), (character) =>
-			character.charCodeAt(0),
-		);
-		const decoder = new TextDecoder("utf-8", { fatal: true });
-		return {
-			path: decoder.decode(pathBytes),
-			content: decoder.decode(args),
-		};
+		options?: ByteInvokeOptions,
+	): Record<string, unknown> => ({
+		path: decodeHeader(options, "x-tolaria-note-path"),
+		content: decoder.decode(args),
+	});
+
+	const decodeImageByteSave = (
+		args: Uint8Array,
+		options?: ByteInvokeOptions,
+	): Record<string, unknown> => ({
+		vaultPath: decodeHeader(options, "x-tolaria-vault-path"),
+		filename: decodeHeader(options, "x-tolaria-image-filename"),
+		data: btoa(Array.from(args, (byte) => String.fromCharCode(byte)).join("")),
+	});
+
+	const byteCommands: Record<
+		string,
+		{
+			command: string;
+			decode: (
+				args: Uint8Array,
+				options?: ByteInvokeOptions,
+			) => Record<string, unknown>;
+		}
+	> = {
+		save_note_content_bytes: {
+			command: "save_note_content",
+			decode: decodeByteSave,
+		},
+		save_image_bytes: { command: "save_image", decode: decodeImageByteSave },
 	};
 
 	const invoke = (
@@ -37,11 +65,11 @@ export function installFixtureVaultDesktopBridgeInBrowser(): void {
 		args?: Record<string, unknown> | Uint8Array,
 		options?: { headers?: Record<string, string> },
 	): unknown => {
-		if (command === "save_note_content_bytes" && args instanceof Uint8Array) {
-			return invoke("save_note_content", decodeByteSave(args, options));
+		if (args instanceof Uint8Array) {
+			const byteCommand = byteCommands[command];
+			if (!byteCommand) throw new Error(`Unexpected byte body: ${command}`);
+			return invoke(byteCommand.command, byteCommand.decode(args, options));
 		}
-		if (args instanceof Uint8Array)
-			throw new Error(`Unexpected byte body: ${command}`);
 		const handler =
 			specialHandlers[command] ?? window.__mockHandlers?.[command];
 		if (!handler) throw new Error(`Unhandled invoke: ${command}`);
