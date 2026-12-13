@@ -190,8 +190,7 @@ function DisplayFilters({ settings, locale, onChange }: GraphFilterMenuProps) {
 export function GraphFilterMenu(props: GraphFilterMenuProps) {
 	const label = translate(props.locale, "noteList.tooltip.graphFilters");
 	return (
-		// Non-modal like the other header menus: the modal scroll lock shifts the whole WebKitGTK window while open.
-		<DropdownMenu modal={false}>
+		<DropdownMenu>
 			<ActionTooltip copy={{ label }}>
 				<span className="inline-flex">
 					<DropdownMenuTrigger asChild>
