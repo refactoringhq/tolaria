@@ -758,6 +758,8 @@ flowchart TD
     G --> H([VaultEntry list ready])
 ```
 
+Markdown note links (`[label](note.md)`) resolve only to `.md` files that exist, so both incremental paths widen the re-parse set only when a note path appears or disappears (`vault/cache_markdown.rs`). A body edit re-parses just that note. A deleted note also re-parses the cached notes whose `outgoing_links` name it; a created note also re-parses the notes whose text, percent-decoded and case-folded, mentions its file name. Tests in `cache_tests/markdown_refresh.rs` count parsed files so one edited note can never again trigger a full parse (TOL-562).
+
 ## Styling
 
 The app uses internal app-owned light and dark themes with an optional System preference (see [ADR-0081](adr/0081-internal-light-dark-theme-runtime.md) and [ADR-0112](adr/0112-system-theme-mode.md)). This is not the old vault-authored theming system from ADR-0013: users choose a mode, but themes are owned by the app.
