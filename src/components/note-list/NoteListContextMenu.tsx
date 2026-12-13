@@ -7,7 +7,7 @@ import type { AppLocale } from "../../lib/i18n";
 import { trackEvent } from "../../lib/telemetry";
 import type { VaultEntry } from "../../types";
 import { isMarkdownEntry } from "../../utils/typeDefinitions";
-import { useSidebarContextMenu } from "../sidebar/sidebarHooks";
+import { useContextMenu } from "../useContextMenu";
 import {
 	NoteListContextMenuNode,
 	NoteListRenameDialog,
@@ -111,7 +111,7 @@ export function useNoteListContextMenu(options: NoteListContextMenuParams) {
 		contextMenu,
 		contextMenuRef: ctxMenuRef,
 		openContextMenuAt,
-	} = useSidebarContextMenu<VaultEntry>();
+	} = useContextMenu<VaultEntry>();
 	const { closeRenameDialog, renameEntry, requestRename, submitRename } =
 		useNoteListRename(onRenameFilename);
 	const ctxMenu = contextMenu

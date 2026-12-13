@@ -6,7 +6,7 @@ import {
 import type { AppLocale } from "../../lib/i18n";
 import type { ModifiedFile, VaultEntry } from "../../types";
 import type { ContextMenuPoint } from "../contextMenuPosition";
-import { useSidebarContextMenu } from "../sidebar/sidebarHooks";
+import { useContextMenu } from "../useContextMenu";
 import {
 	ChangeConfirmDialog,
 	ChangesContextMenuNode,
@@ -74,16 +74,17 @@ function useChangesContextMenuOpening(
 	return { handleNoteContextMenu, openContextMenuForEntry };
 }
 
-function useChangeConfirmHandler(
-	actionTarget: ChangeActionTarget | null,
+function useChangeActionConfirm(
 	onDiscardFile: ChangesContextMenuParams["onDiscardFile"],
-	setActionTarget: SetActionTarget,
-): () => Promise<void> {
-	return useCallback(async () => {
+) {
+	const [actionTarget, setActionTarget] = useState<ChangeActionState>(null);
+	const onConfirm = useCallback(async () => {
 		if (!actionTarget || !onDiscardFile) return;
 		await onDiscardFile(actionTarget.relativePath);
 		setActionTarget(null);
-	}, [actionTarget, onDiscardFile, setActionTarget]);
+	}, [actionTarget, onDiscardFile]);
+	const onCancel = useCallback(() => setActionTarget(null), []);
+	return { actionTarget, onCancel, onConfirm, setActionTarget };
 }
 
 function useMenuActionSelection(
@@ -104,22 +105,18 @@ export function useChangesContextMenu({
 	modifiedFiles,
 	locale = "en",
 }: ChangesContextMenuParams) {
-	const {
-		closeContextMenu: closeCtxMenu,
-		contextMenu,
-		contextMenuRef: ctxMenuRef,
-		openContextMenuAt,
-	} = useSidebarContextMenu<VaultEntry>();
-	const ctxMenu = contextMenu
-		? { ...contextMenu.pos, entry: contextMenu.target }
+	const menu = useContextMenu<VaultEntry>();
+	const ctxMenu = menu.contextMenu
+		? { ...menu.contextMenu.pos, entry: menu.contextMenu.target }
 		: null;
-	const [actionTarget, setActionTarget] = useState<ChangeActionState>(null);
+	const { actionTarget, onCancel, onConfirm, setActionTarget } =
+		useChangeActionConfirm(onDiscardFile);
 
 	const { handleNoteContextMenu, openContextMenuForEntry } =
 		useChangesContextMenuOpening(
 			isChangesView,
 			onDiscardFile,
-			openContextMenuAt,
+			menu.openContextMenuAt,
 		);
 
 	const menuActionTarget = ctxMenu
@@ -128,12 +125,7 @@ export function useChangesContextMenu({
 	const onSelect = useMenuActionSelection(
 		menuActionTarget,
 		setActionTarget,
-		closeCtxMenu,
-	);
-	const onConfirm = useChangeConfirmHandler(
-		actionTarget,
-		onDiscardFile,
-		setActionTarget,
+		menu.closeContextMenu,
 	);
 
 	return {
@@ -142,7 +134,7 @@ export function useChangesContextMenu({
 		contextMenuNode: (
 			<ChangesContextMenuNode
 				ctxMenu={ctxMenu}
-				ctxMenuRef={ctxMenuRef}
+				ctxMenuRef={menu.contextMenuRef}
 				actionTarget={menuActionTarget}
 				locale={locale}
 				onSelect={onSelect}
@@ -152,7 +144,7 @@ export function useChangesContextMenu({
 			<ChangeConfirmDialog
 				actionTarget={actionTarget}
 				locale={locale}
-				onCancel={() => setActionTarget(null)}
+				onCancel={onCancel}
 				onConfirm={onConfirm}
 			/>
 		),
