@@ -47,6 +47,21 @@ static GIT_WORKSPACE_RESOLUTION_COUNT: AtomicUsize = AtomicUsize::new(0);
 static CACHE_WRITE_COUNT: AtomicUsize = AtomicUsize::new(0);
 
 #[cfg(test)]
+thread_local! {
+    static PARSED_FILE_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn reset_parsed_file_count() {
+    PARSED_FILE_COUNT.with(|count| count.set(0));
+}
+
+#[cfg(test)]
+fn parsed_file_count() -> usize {
+    PARSED_FILE_COUNT.with(std::cell::Cell::get)
+}
+
+#[cfg(test)]
 struct GitDateLookupPanicGuard;
 
 #[cfg(test)]
@@ -287,6 +302,8 @@ fn parse_files_at(
         .filter_map(|rel| {
             let abs = vault.join(rel);
             if abs.is_file() {
+                #[cfg(test)]
+                PARSED_FILE_COUNT.with(|count| count.set(count.get() + 1));
                 let dates = git_dates
                     .get(rel.as_str())
                     .map(|d| (d.modified_at, d.created_at));
