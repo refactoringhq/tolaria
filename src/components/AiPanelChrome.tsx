@@ -75,6 +75,10 @@ function getComposerPlaceholder(
     return t('ai.panel.placeholder.missing', { agent: agentLabel })
   }
 
+  if (agentReadiness === 'vault_ai_off') {
+    return t('ai.panel.placeholder.vaultAiOff')
+  }
+
   return t('ai.panel.placeholder.ready', { agent: agentLabel })
 }
 
@@ -224,7 +228,39 @@ function headerStatusText({
 }): string {
   if (agentReadiness === 'checking') return t('ai.panel.status.checking')
   if (agentReadiness === 'missing') return t('ai.panel.status.missing', { agent: agentLabel })
+  if (agentReadiness === 'vault_ai_off') return t('ai.panel.status.vaultAiOff')
   return t('ai.panel.status.ready', { agent: agentLabel, mode: modeLabel })
+}
+
+function AiPanelEmptyMessage({ title, description }: { title: string; description: string }) {
+  return (
+    <div
+      className="flex flex-col items-center justify-center text-center text-muted-foreground"
+      style={{ paddingTop: 40 }}
+    >
+      <Sparkle size={24} style={{ marginBottom: 8, opacity: 0.5 }} />
+      <p style={{ fontSize: 13, margin: '0 0 4px' }}>{title}</p>
+      <p style={{ fontSize: 11, margin: 0, opacity: 0.6 }}>{description}</p>
+    </div>
+  )
+}
+
+function emptyStateCopy(
+  { agentLabel, agentReadiness, hasContext }: Pick<AiPanelMessageHistoryProps, 'agentLabel' | 'agentReadiness' | 'hasContext'>,
+  t: ReturnType<typeof createTranslator>,
+): { title: string; description: string } {
+  if (agentReadiness === 'checking') {
+    return { title: t('ai.panel.empty.checkingTitle'), description: t('ai.panel.empty.checkingDescription') }
+  }
+  if (agentReadiness === 'missing') {
+    return { title: t('ai.panel.empty.missingTitle', { agent: agentLabel }), description: t('ai.panel.empty.missingDescription') }
+  }
+  if (agentReadiness === 'vault_ai_off') {
+    return { title: t('ai.panel.empty.vaultAiOffTitle'), description: t('ai.panel.empty.vaultAiOffDescription') }
+  }
+  return hasContext
+    ? { title: t('ai.panel.empty.withContextTitle', { agent: agentLabel }), description: t('ai.panel.empty.withContextDescription') }
+    : { title: t('ai.panel.empty.noContextTitle', { agent: agentLabel }), description: t('ai.panel.empty.noContextDescription') }
 }
 
 function AiPanelEmptyState({
@@ -233,50 +269,8 @@ function AiPanelEmptyState({
   hasContext,
   locale = 'en',
 }: Pick<AiPanelMessageHistoryProps, 'agentLabel' | 'agentReadiness' | 'hasContext' | 'locale'>) {
-  const t = createTranslator(locale)
-
-  if (agentReadiness === 'checking') {
-    return (
-      <div
-        className="flex flex-col items-center justify-center text-center text-muted-foreground"
-        style={{ paddingTop: 40 }}
-      >
-        <Sparkle size={24} style={{ marginBottom: 8, opacity: 0.5 }} />
-        <p style={{ fontSize: 13, margin: '0 0 4px' }}>{t('ai.panel.empty.checkingTitle')}</p>
-        <p style={{ fontSize: 11, margin: 0, opacity: 0.6 }}>{t('ai.panel.empty.checkingDescription')}</p>
-      </div>
-    )
-  }
-
-  if (agentReadiness === 'missing') {
-    return (
-      <div
-        className="flex flex-col items-center justify-center text-center text-muted-foreground"
-        style={{ paddingTop: 40 }}
-      >
-        <Sparkle size={24} style={{ marginBottom: 8, opacity: 0.5 }} />
-        <p style={{ fontSize: 13, margin: '0 0 4px' }}>{t('ai.panel.empty.missingTitle', { agent: agentLabel })}</p>
-        <p style={{ fontSize: 11, margin: 0, opacity: 0.6 }}>{t('ai.panel.empty.missingDescription')}</p>
-      </div>
-    )
-  }
-
-  return (
-    <div
-      className="flex flex-col items-center justify-center text-center text-muted-foreground"
-      style={{ paddingTop: 40 }}
-    >
-      <Sparkle size={24} style={{ marginBottom: 8, opacity: 0.5 }} />
-      <p style={{ fontSize: 13, margin: '0 0 4px' }}>
-        {hasContext
-          ? t('ai.panel.empty.withContextTitle', { agent: agentLabel })
-          : t('ai.panel.empty.noContextTitle', { agent: agentLabel })}
-      </p>
-      <p style={{ fontSize: 11, margin: 0, opacity: 0.6 }}>
-        {hasContext ? t('ai.panel.empty.withContextDescription') : t('ai.panel.empty.noContextDescription')}
-      </p>
-    </div>
-  )
+  const copy = emptyStateCopy({ agentLabel, agentReadiness, hasContext }, createTranslator(locale))
+  return <AiPanelEmptyMessage title={copy.title} description={copy.description} />
 }
 
 export const AiPanelHeader = memo(function AiPanelHeader(options: AiPanelHeaderProps) {

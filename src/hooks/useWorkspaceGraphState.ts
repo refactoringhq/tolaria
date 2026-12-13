@@ -4,6 +4,7 @@ import { isTauri, mockInvoke } from '../mock-tauri'
 import type { Settings, VaultEntry } from '../types'
 import type { VaultOption } from '../components/status-bar/types'
 import {
+  aiVaultScope,
   filterEntriesToVisibleWorkspaces,
   graphWorkspaceVaultsForLoading,
   visibleWorkspacePaths,
@@ -22,6 +23,8 @@ interface WorkspaceGraphConfig {
 }
 
 interface WorkspaceGraphState {
+  aiAccessOffVaultPaths: string[]
+  aiVaultPaths: string[]
   folderVaults?: VaultOption[]
   graphDefaultWorkspacePath: string
   graphVaults?: VaultOption[]
@@ -61,9 +64,9 @@ interface FolderVaultParams {
 }
 
 interface BridgeVaultSyncParams {
+  aiVaultPaths: string[]
   vaultSwitcherLoaded: boolean
   windowMode: boolean
-  writableVaultPaths: string[]
 }
 
 function invokeAppCommand<T>(command: string, args: Record<string, unknown>): Promise<T> {
@@ -168,21 +171,25 @@ function useFolderVaults({
 }
 
 function useBridgeVaultSync({
+  aiVaultPaths,
   vaultSwitcherLoaded,
   windowMode,
-  writableVaultPaths,
 }: BridgeVaultSyncParams): void {
   useEffect(() => {
     if (windowMode || !vaultSwitcherLoaded) return
 
-    const bridgeVaultPath = writableVaultPaths[0] ?? null
+    const bridgeVaultPath = aiVaultPaths[0] ?? null
     void invokeAppCommand<string>('sync_mcp_bridge_vault', {
       vaultPath: bridgeVaultPath,
-      vaultPaths: writableVaultPaths,
+      vaultPaths: aiVaultPaths,
     }).catch((err) => {
       console.warn('Failed to sync MCP bridge vault scope:', err)
     })
-  }, [vaultSwitcherLoaded, windowMode, writableVaultPaths])
+  }, [aiVaultPaths, vaultSwitcherLoaded, windowMode])
+}
+
+function useAiVaultScope(writableVaultPaths: string[], allVaults: VaultOption[]) {
+  return useMemo(() => aiVaultScope(writableVaultPaths, allVaults), [allVaults, writableVaultPaths])
 }
 
 export function hideWorkspaceMetadata(entries: VaultEntry[]): VaultEntry[] {
@@ -226,9 +233,13 @@ export function useWorkspaceGraphState({ allVaults, defaultWorkspacePath, resolv
     windowMode,
   })
 
-  useBridgeVaultSync({ vaultSwitcherLoaded, windowMode, writableVaultPaths })
+  const { aiAccessOffVaultPaths, aiVaultPaths } = useAiVaultScope(writableVaultPaths, allVaults)
+
+  useBridgeVaultSync({ aiVaultPaths, vaultSwitcherLoaded, windowMode })
 
   return {
+    aiAccessOffVaultPaths,
+    aiVaultPaths,
     folderVaults,
     graphDefaultWorkspacePath,
     graphVaults,

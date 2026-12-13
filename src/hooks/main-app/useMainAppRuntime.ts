@@ -44,7 +44,7 @@ export function useMainAppRuntime(ctx: MainAppAiWorkspace) {
     gitAvailable: platformCapabilities.git,
     onToast: setToastMessage,
   })
-  const { graphDefaultWorkspacePath, inspectorWorkspaces, multiWorkspaceEnabled, visibleWorkspacePathList, writableVaultPaths } = graph
+  const { aiAccessOffVaultPaths, aiVaultPaths, graphDefaultWorkspacePath, inspectorWorkspaces, multiWorkspaceEnabled, visibleWorkspacePathList, writableVaultPaths } = graph
   const { setup, vaultConfig, updateConfig, gitFeaturesEnabled, automaticGitEnabled } = git
   const { noteCreationScope, noteLocationLoading } = noteWorkspaceContext({ graph, vault }, vaultSwitcher, resolvedPath)
   const { canAutoSync, automaticVaultPaths, isGitVault } = workspaceGitAvailability(git, activeGitRepositoryPaths)
@@ -64,7 +64,7 @@ export function useMainAppRuntime(ctx: MainAppAiWorkspace) {
     [pinnedSavedView.pinnedView, pinnedSavedView.scopedEntries, vault.folders],
   )
   return {
-    ...ctx, graphDefaultWorkspacePath, inspectorWorkspaces, multiWorkspaceEnabled, writableVaultPaths,
+    ...ctx, aiAccessOffVaultPaths, aiVaultPaths, graphDefaultWorkspacePath, inspectorWorkspaces, multiWorkspaceEnabled, writableVaultPaths,
     vaultConfig, updateConfig, gitFeaturesEnabled, automaticGitEnabled, gitSetup: setup, gitRepoState: setup.gitRepoState,
     vault, gitRepositories, activeGitRepositoryPaths, gitSurfaces,
     noteCreationScope, noteLocationLoading, canAutoSync, automaticVaultPaths, isGitVault, vaultWorkspaceOrder,

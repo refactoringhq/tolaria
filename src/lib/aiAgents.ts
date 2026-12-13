@@ -3,7 +3,7 @@ type LegacyAiAgentId = 'gemini'
 type AiAgentsStatusPayload = Partial<Record<AiAgentId | LegacyAiAgentId, { installed?: boolean | null; version?: string | null }>>
 
 export type AiAgentStatus = 'checking' | 'installed' | 'missing'
-export type AiAgentReadiness = 'checking' | 'ready' | 'missing'
+export type AiAgentReadiness = 'checking' | 'ready' | 'missing' | 'vault_ai_off'
 
 export interface AiAgentAvailability {
   status: AiAgentStatus

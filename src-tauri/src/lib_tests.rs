@@ -81,6 +81,36 @@ fn selected_mcp_bridge_vault_paths_puts_persisted_active_vault_first() {
 
 #[cfg(desktop)]
 #[test]
+fn selected_mcp_bridge_vault_paths_skips_vaults_whose_ai_access_is_off() {
+    let list = VaultList {
+        vaults: vec![
+            VaultEntry {
+                label: "Personal".to_string(),
+                path: "/tmp/Personal Vault".to_string(),
+                mounted: Some(true),
+                ai_access: Some("off".to_string()),
+                ..VaultEntry::default()
+            },
+            VaultEntry {
+                label: "Work".to_string(),
+                path: "/tmp/Work Vault".to_string(),
+                mounted: Some(true),
+                ..VaultEntry::default()
+            },
+        ],
+        active_vault: Some("/tmp/Personal Vault".to_string()),
+        default_workspace_path: None,
+        hidden_defaults: Vec::new(),
+    };
+
+    assert_eq!(
+        selected_mcp_bridge_vault_paths(&list),
+        vec![PathBuf::from("/tmp/Work Vault")]
+    );
+}
+
+#[cfg(desktop)]
+#[test]
 fn selected_mcp_bridge_vault_paths_ignores_blank_active_vault() {
     let list = VaultList {
         vaults: Vec::new(),

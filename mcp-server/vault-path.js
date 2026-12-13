@@ -141,6 +141,24 @@ function expandHomePath(value, homeDir) {
 	return path;
 }
 
+function comparableVaultPath(path) {
+	return nodePath.resolve(path);
+}
+
+function aiAccessOffPaths(list, homeDir) {
+	const offPaths = new Set();
+	for (const vault of list?.vaults ?? []) {
+		if (vault?.aiAccess !== "off") continue;
+		const path = expandHomePath(vault?.path, homeDir);
+		if (path) offPaths.add(comparableVaultPath(path));
+	}
+	return offPaths;
+}
+
+function withoutAiAccessOff(paths, offPaths) {
+	return paths.filter((path) => !offPaths.has(comparableVaultPath(path)));
+}
+
 function activeVaultPathsFromList(list, homeDir) {
 	const paths = [];
 	pushUniquePath(paths, expandHomePath(list?.active_vault, homeDir));
@@ -150,16 +168,33 @@ function activeVaultPathsFromList(list, homeDir) {
 		pushUniquePath(paths, expandHomePath(vault?.path, homeDir));
 	}
 
-	return paths;
+	return withoutAiAccessOff(paths, aiAccessOffPaths(list, homeDir));
+}
+
+function readVaultList(options) {
+	const filePath = vaultsJsonPath(options);
+	if (!existsSync(filePath)) return null;
+	return JSON.parse(readFileSync(filePath, "utf-8"));
 }
 
 export function configuredVaultPaths(options = {}) {
-	const filePath = vaultsJsonPath(options);
-	if (!existsSync(filePath)) return [];
+	const list = readVaultList(options);
+	if (!list) return [];
 
-	return activeVaultPathsFromList(
-		JSON.parse(readFileSync(filePath, "utf-8")),
-		options.homeDir ?? os.homedir(),
+	return activeVaultPathsFromList(list, options.homeDir ?? os.homedir());
+}
+
+function envVaultPathsWithAiAccess(envPaths, options) {
+	const list = readVaultList(options);
+	if (!list) return envPaths;
+
+	const allowed = withoutAiAccessOff(
+		envPaths,
+		aiAccessOffPaths(list, options.homeDir ?? os.homedir()),
+	);
+	if (allowed.length > 0) return allowed;
+	throw new Error(
+		"AI access is turned off for the requested vault. Change it in Tolaria Settings to use MCP tools there.",
 	);
 }
 
@@ -168,14 +203,14 @@ export function requireVaultPaths(env = process.env, options = {}) {
 		env.VAULT_PATH?.trim() ?? "",
 		...parseVaultPathList(env.VAULT_PATHS),
 	]);
-	if (vaultPaths.length === 0) {
-		const configuredPaths = configuredVaultPaths(options);
-		if (configuredPaths.length > 0) return configuredPaths;
-		throw new Error(
-			"VAULT_PATH is required. Open a vault in Tolaria before starting MCP tools.",
-		);
-	}
-	return vaultPaths;
+	if (vaultPaths.length > 0)
+		return envVaultPathsWithAiAccess(vaultPaths, options);
+
+	const configuredPaths = configuredVaultPaths(options);
+	if (configuredPaths.length > 0) return configuredPaths;
+	throw new Error(
+		"VAULT_PATH is required. Open a vault in Tolaria before starting MCP tools.",
+	);
 }
 
 export function requireVaultPath(env = process.env, options = {}) {
