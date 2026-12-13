@@ -6,7 +6,7 @@ import {
 	useMemo,
 	useState,
 } from "react";
-import { Dimensions, Platform, useWindowDimensions, View } from "react-native";
+import { View } from "react-native";
 import { MobileWorkspaceEditNotice } from "../components/workspace/MobileWorkspaceEditNotice";
 import { logNativeMobileCommandPaletteProof } from "../qa/nativeMobileCommandPaletteProbe";
 import {
@@ -43,7 +43,6 @@ import type {
 	TabletTableOfContentsTargetRequest,
 } from "./TabletWorkspacePanels";
 import { createTabletWorkspaceStyles as createThemeStyles } from "./TabletWorkspaceStyles";
-import { tabletScreenModeForWindow } from "./tabletWorkspaceScreenMode";
 import { useTabletTransitionProbe } from "./tabletWorkspaceTransitionProbe";
 import type {
 	MobileActionSheetQaTarget,
@@ -52,6 +51,7 @@ import type {
 } from "./tabletWorkspaceTypes";
 import { useInitialActionSheetQaTarget } from "./useInitialActionSheetQaTarget";
 import { useTabletPanelGestures } from "./useTabletPanelGestures";
+import { useTabletScreenMode } from "./useTabletScreenMode";
 import { useTabletWorkspaceController } from "./useTabletWorkspaceController";
 import { TabletWorkspaceChromeView } from "./WorkspaceChromeView";
 
@@ -123,11 +123,7 @@ export function TabletWorkspace(props: TabletWorkspaceProps) {
 		controller.onSelectNote,
 		props.onIncomingNavigationHandled,
 	);
-	const onCreateNote =
-		controller.snapshot.sync.kind === "noVault" ||
-		controller.snapshot.sync.kind === "readOnly"
-			? (onOpenNativeVault ?? controller.onOpenCreateNote)
-			: controller.onOpenCreateNote;
+	const onCreateNote = tabletCreateNoteHandler(controller, onOpenNativeVault);
 	const screenMode = useTabletScreenMode(forceDesktopPanels);
 	useInitialActionSheetQaTarget(
 		controller.onOpenActionSheetQaTarget,
@@ -158,19 +154,14 @@ export function TabletWorkspace(props: TabletWorkspaceProps) {
 	);
 }
 
-function useTabletScreenMode(forceDesktopPanels: boolean) {
-	const { height, width } = useWindowDimensions();
-	const screen = Dimensions.get("screen");
-	const nativeIpad = Platform.OS === "ios" && Platform.isPad;
-
-	return tabletScreenModeForWindow({
-		forceDesktopPanels,
-		height,
-		nativeIpad,
-		screenHeight: screen.height,
-		screenWidth: screen.width,
-		width,
-	});
+function tabletCreateNoteHandler(
+	controller: Pick<TabletWorkspaceChromeProps, "onOpenCreateNote" | "snapshot">,
+	onOpenNativeVault: (() => void) | undefined,
+) {
+	const { kind } = controller.snapshot.sync;
+	if (kind !== "noVault" && kind !== "readOnly")
+		return controller.onOpenCreateNote;
+	return onOpenNativeVault ?? controller.onOpenCreateNote;
 }
 
 function TabletWorkspaceChrome(props: TabletWorkspaceChromeProps) {
@@ -461,22 +452,30 @@ function tabletWorkspaceCorePresentationProps(props: TabletWorkspaceProps) {
 		initialCommandPaletteOpen = false,
 		initialEditorEditing = true,
 		initialEditorEditingMode = "wysiwyg",
-		commandPaletteProbe = false,
-		keyboardShortcutProbe = false,
-		layoutProbe = false,
 		onTableOfContentsScrollProof,
 		sourceIdleSave = true,
-		sourceSelectionProbe = false,
 	} = props;
 	return {
+		...tabletWorkspaceChromeProbeProps(props),
 		initialCommandPaletteOpen,
 		initialEditorEditing,
 		initialEditorEditingMode,
+		onTableOfContentsScrollProof,
+		sourceIdleSave,
+	};
+}
+
+function tabletWorkspaceChromeProbeProps(props: TabletWorkspaceProps) {
+	const {
+		commandPaletteProbe = false,
+		keyboardShortcutProbe = false,
+		layoutProbe = false,
+		sourceSelectionProbe = false,
+	} = props;
+	return {
 		commandPaletteProbe,
 		keyboardShortcutProbe,
 		layoutProbe,
-		onTableOfContentsScrollProof,
-		sourceIdleSave,
 		sourceSelectionProbe,
 	};
 }
