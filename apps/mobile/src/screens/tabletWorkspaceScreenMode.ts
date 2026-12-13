@@ -19,36 +19,41 @@ const tabletAllPanelsMinWidth =
 	mobileInspectorWidth +
 	tabletReadableEditorMinWidth;
 
+/** A native tablet sizes its panels to the window; browser previews keep the desktop panels. */
+export function isNativeTabletPlatform(platform: string, isPad: boolean) {
+	return platform === "ios" && isPad;
+}
+
 export function tabletScreenModeForWindow({
 	forceDesktopPanels = false,
 	height,
-	nativeIpad,
+	nativeTablet,
 	screenHeight,
 	screenWidth,
 	width,
 }: {
 	forceDesktopPanels?: boolean;
 	height: number;
-	nativeIpad: boolean;
+	nativeTablet: boolean;
 	screenHeight: number;
 	screenWidth: number;
 	width: number;
 }) {
-	const adaptiveIpad = nativeIpad && !forceDesktopPanels;
+	const adaptiveTablet = nativeTablet && !forceDesktopPanels;
 
 	return {
 		compactTablet: compactTabletForWindow({
 			forceDesktopPanels,
 			height,
-			nativeIpad,
+			nativeTablet,
 			screenHeight,
 			screenWidth,
 			width,
 		}),
 		...tabletPanelDefaults({
-			adaptiveIpad,
+			adaptiveTablet,
 			forceDesktopPanels,
-			nativeIpad,
+			nativeTablet,
 			width,
 		}),
 	};
@@ -57,21 +62,21 @@ export function tabletScreenModeForWindow({
 function compactTabletForWindow({
 	forceDesktopPanels,
 	height,
-	nativeIpad,
+	nativeTablet,
 	screenHeight,
 	screenWidth,
 	width,
 }: {
 	forceDesktopPanels: boolean;
 	height: number;
-	nativeIpad: boolean;
+	nativeTablet: boolean;
 	screenHeight: number;
 	screenWidth: number;
 	width: number;
 }) {
 	return (
 		!forceDesktopPanels &&
-		!nativeIpad &&
+		!nativeTablet &&
 		width < 1080 &&
 		width < height &&
 		screenWidth < screenHeight
@@ -79,22 +84,22 @@ function compactTabletForWindow({
 }
 
 function tabletPanelDefaults({
-	adaptiveIpad,
+	adaptiveTablet,
 	forceDesktopPanels,
-	nativeIpad,
+	nativeTablet,
 	width,
 }: {
-	adaptiveIpad: boolean;
+	adaptiveTablet: boolean;
 	forceDesktopPanels: boolean;
-	nativeIpad: boolean;
+	nativeTablet: boolean;
 	width: number;
 }) {
 	return {
 		defaultPropertiesVisible:
 			forceDesktopPanels ||
-			(nativeIpad ? width >= tabletAllPanelsMinWidth : true),
-		defaultSidebarVisible: !adaptiveIpad || width >= tabletLeftChromeMinWidth,
-		exclusiveSidePanels: adaptiveIpad && width < tabletSidePanelSwapMinWidth,
-		propertiesReplaceSidebar: adaptiveIpad && width < tabletAllPanelsMinWidth,
+			(nativeTablet ? width >= tabletAllPanelsMinWidth : true),
+		defaultSidebarVisible: !adaptiveTablet || width >= tabletLeftChromeMinWidth,
+		exclusiveSidePanels: adaptiveTablet && width < tabletSidePanelSwapMinWidth,
+		propertiesReplaceSidebar: adaptiveTablet && width < tabletAllPanelsMinWidth,
 	};
 }

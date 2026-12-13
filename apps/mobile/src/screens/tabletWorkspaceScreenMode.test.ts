@@ -27,7 +27,7 @@ const defaultScreenMode: ScreenMode = {
 function screenMode(width: number, overrides: Partial<ScreenModeInput> = {}) {
 	return tabletScreenModeForWindow({
 		height: 768,
-		nativeIpad: true,
+		nativeTablet: true,
 		screenHeight: 768,
 		screenWidth: width,
 		width,
@@ -89,7 +89,7 @@ describe("tabletScreenModeForWindow", () => {
 		expect(
 			screenMode(900, {
 				height: 1200,
-				nativeIpad: false,
+				nativeTablet: false,
 				screenHeight: 1200,
 			}),
 		).toEqual(
