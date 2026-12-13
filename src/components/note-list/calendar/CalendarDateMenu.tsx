@@ -107,22 +107,14 @@ function EndDateItems({
 
 /** The calendar's header control, next to the layout menu like Kanban's group-by. */
 export function CalendarDateMenu(props: CalendarDateMenuProps) {
-	const {
-		settings,
-		dateProperty,
-		dateOptions,
-		locale,
-		triggerClassName,
-		onChange,
-	} = props;
+	const { settings, dateProperty, locale, onChange } = props;
 	const label = dateProperty
 		? translate(locale, "calendar.dateMenu", {
 				property: datePropertyLabel(dateProperty, locale),
 			})
 		: translate(locale, "calendar.dateProperty");
 	return (
-		// Non-modal like the other header menus: the modal scroll lock shifts the whole WebKitGTK window while open.
-		<DropdownMenu modal={false}>
+		<DropdownMenu>
 			<ActionTooltip copy={{ label }}>
 				<span className="inline-flex">
 					<DropdownMenuTrigger asChild>
@@ -130,7 +122,7 @@ export function CalendarDateMenu(props: CalendarDateMenuProps) {
 							type="button"
 							variant="ghost"
 							size="icon-xs"
-							className={triggerClassName}
+							className={props.triggerClassName}
 							aria-label={label}
 							data-testid="calendar-date-menu-button"
 						>
@@ -152,7 +144,7 @@ export function CalendarDateMenu(props: CalendarDateMenuProps) {
 						})
 					}
 				>
-					{startOptions(dateProperty, dateOptions).map((property) => (
+					{startOptions(dateProperty, props.dateOptions).map((property) => (
 						<DropdownMenuRadioItem
 							key={property}
 							value={property}
