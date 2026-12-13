@@ -16,7 +16,7 @@ interface UseAiPanelContextSnapshotArgs {
   openTabs?: VaultEntry[]
   noteList?: NoteListItem[]
   noteListFilter?: { type: string | null; query: string }
-  /** The vaults the AI run may use. Context from other vaults is left out (ADR 0330). */
+  /** The vaults the AI run may use. Context from other vaults is left out (ADR 0334). */
   vaultPaths?: readonly string[]
 }
 

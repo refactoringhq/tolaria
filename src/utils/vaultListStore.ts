@@ -19,7 +19,7 @@ export interface PersistedVaultList {
   hidden_defaults: string[]
 }
 
-/** Shared is the default, so only isolated and off are written (ADR 0329, ADR 0330). */
+/** Shared is the default, so only isolated and off are written (ADR 0333, ADR 0334). */
 function persistedAiAccess(aiAccess: VaultAiAccess | null | undefined): { aiAccess?: VaultAiAccess } {
   return aiAccess === 'off' || aiAccess === 'isolated' ? { aiAccess } : {}
 }

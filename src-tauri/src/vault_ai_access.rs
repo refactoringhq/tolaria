@@ -1,4 +1,4 @@
-//! Per-vault AI access (ADR 0329, ADR 0330).
+//! Per-vault AI access (ADR 0333, ADR 0334).
 //!
 //! `vaults.json` can set `"aiAccess"` on a vault:
 //!

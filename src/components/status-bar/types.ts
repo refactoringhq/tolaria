@@ -1,5 +1,5 @@
 /**
- * Whether AI agents and MCP tools may use a vault (ADR 0329, ADR 0330).
+ * Whether AI agents and MCP tools may use a vault (ADR 0333, ADR 0334).
  * Isolated: AI started in the vault sees only that vault, and AI started
  * elsewhere does not see it.
  */

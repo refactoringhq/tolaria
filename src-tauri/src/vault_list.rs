@@ -20,7 +20,7 @@ pub struct VaultEntry {
     pub icon: Option<String>,
     #[serde(default)]
     pub mounted: Option<bool>,
-    /// AI access level (ADR 0329, ADR 0330): `"off"` keeps the vault away
+    /// AI access level (ADR 0333, ADR 0334): `"off"` keeps the vault away
     /// from every AI agent and the MCP server; `"isolated"` lets AI started in
     /// the vault see only that vault and hides it from AI started elsewhere.
     /// Missing means shared, the behavior before this setting.

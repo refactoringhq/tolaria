@@ -206,9 +206,9 @@ export function writableWorkspacePaths<T extends { path: string; available?: boo
 export interface AiVaultScope {
   /** Shared vaults AI started anywhere may use, in the order of the writable vault list. */
   aiVaultPaths: string[]
-  /** Vaults whose AI access is off (ADR 0329). */
+  /** Vaults whose AI access is off (ADR 0333). */
   aiAccessOffVaultPaths: string[]
-  /** Vaults whose AI access is isolated (ADR 0330). */
+  /** Vaults whose AI access is isolated (ADR 0334). */
   aiIsolatedVaultPaths: string[]
   /** For each isolated vault, the only vault list a run started there may use. */
   aiIsolatedRunVaultPaths: ReadonlyMap<string, string[]>

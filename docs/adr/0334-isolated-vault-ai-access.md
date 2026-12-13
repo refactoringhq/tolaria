@@ -1,6 +1,6 @@
 ---
 type: ADR
-id: "0330"
+id: "0334"
 title: "Isolated vault AI access"
 status: active
 date: 2026-12-08
@@ -8,7 +8,7 @@ date: 2026-12-08
 
 ## Context
 
-ADR 0329 added a per-vault AI access level in `vaults.json` with two values: shared (the default) and off. It reserved a third level for vaults that should work with AI on their own without being mixed with other vaults, the request behind "vault isolation": a client vault, a research vault, or a work vault that AI may help with, as long as an AI started there cannot reach the user's other vaults and an AI started elsewhere cannot reach it.
+ADR 0333 added a per-vault AI access level in `vaults.json` with two values: shared (the default) and off. It reserved a third level for vaults that should work with AI on their own without being mixed with other vaults, the request behind "vault isolation": a client vault, a research vault, or a work vault that AI may help with, as long as an AI started there cannot reach the user's other vaults and an AI started elsewhere cannot reach it.
 
 ## Decision
 
@@ -20,7 +20,7 @@ ADR 0329 added a per-vault AI access level in `vaults.json` with two values: sha
 - The renderer keeps `aiVaultPaths` to shared vaults and passes `[vault]` when the AI panel runs in an isolated vault (`aiVaultPathsForRun`). The context snapshot Tolaria adds to the prompt (open tabs, note list, linked notes and vault summary) is limited to the run's vaults, so titles from other vaults do not reach the prompt.
 - Settings → AI Agents → Vault access becomes a Shared / Isolated / Off choice per vault. `vault_ai_access_changed` reports the chosen level only.
 
-Off keeps its meaning from ADR 0329: no AI in or from that vault.
+Off keeps its meaning from ADR 0333: no AI in or from that vault.
 
 ## Options considered
 
@@ -33,4 +33,4 @@ Off keeps its meaning from ADR 0329: no AI in or from that vault.
 - External MCP clients configured without `VAULT_PATH` cannot reach an isolated vault. A user who points an MCP client at an isolated vault with `VAULT_PATH` gets that vault alone.
 - Text the user deliberately places in a prompt (pasted text, or a `[[note]]` from another vault typed into the composer) is still sent; isolation covers what Tolaria adds on its own.
 - Scoping the context snapshot to the run's vaults also applies to shared runs, so off and isolated vaults' note titles no longer reach prompts started in other vaults.
-- The detached AI workspace window keeps the limitation noted in ADR 0329: Rust still applies the scope to its runs.
+- The detached AI workspace window keeps the limitation noted in ADR 0333: Rust still applies the scope to its runs.

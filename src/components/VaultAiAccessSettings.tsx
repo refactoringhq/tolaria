@@ -37,7 +37,7 @@ function saveVaultAiAccess(
 	trackEvent("vault_ai_access_changed", { ai_access: aiAccess });
 }
 
-/** Per-vault AI access level: shared, isolated or off (ADR 0329, ADR 0330). */
+/** Per-vault AI access level: shared, isolated or off (ADR 0333, ADR 0334). */
 export function VaultAiAccessSettings({
 	t,
 	vaults,

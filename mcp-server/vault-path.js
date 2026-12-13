@@ -145,7 +145,7 @@ function comparableVaultPath(path) {
 	return nodePath.resolve(path);
 }
 
-// Per-vault AI access (ADR 0329, ADR 0330). "off" vaults never reach MCP.
+// Per-vault AI access (ADR 0333, ADR 0334). "off" vaults never reach MCP.
 // "isolated" vaults are hidden from the registry and from other vaults' runs,
 // and a run whose primary vault is isolated sees only that vault.
 function aiAccessPaths(list, homeDir, level) {
