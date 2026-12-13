@@ -1,13 +1,15 @@
-import * as React from "react"
 import { Popover as PopoverPrimitive } from "radix-ui"
+import * as React from "react"
 
 import { cn } from "@/lib/utils"
 import { useMacosDismissableEscapeSurfaceRef } from "@/utils/macosDismissableEscapeSurface"
+import { allowsOverlayScrollLock } from "./overlayScrollLock"
 
 function Popover({
+  modal = false,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+  return <PopoverPrimitive.Root data-slot="popover" modal={modal && allowsOverlayScrollLock()} {...props} />
 }
 
 function PopoverTrigger({
@@ -94,10 +96,10 @@ function PopoverDescription(props: React.ComponentProps<"p">) {
 
 export {
   Popover,
-  PopoverTrigger,
-  PopoverContent,
   PopoverAnchor,
+  PopoverContent,
+  PopoverDescription,
   PopoverHeader,
   PopoverTitle,
-  PopoverDescription,
+  PopoverTrigger,
 }

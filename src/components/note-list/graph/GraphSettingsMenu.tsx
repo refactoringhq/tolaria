@@ -149,8 +149,7 @@ export function GraphSettingsMenu({
 }: GraphSettingsMenuProps) {
 	const label = translate(props.locale, "graph.settings.label");
 	return (
-		// Non-modal like the other header menus: the modal scroll lock shifts the whole WebKitGTK window while open.
-		<Popover modal={false}>
+		<Popover>
 			<ActionTooltip copy={{ label }}>
 				<span className="inline-flex">
 					<PopoverTrigger asChild>
