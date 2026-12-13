@@ -26,7 +26,7 @@ function saveVaultAiAccess(
 	trackEvent("vault_ai_access_changed", { ai_access: aiAccess });
 }
 
-/** Per-vault switch that keeps AI agents and MCP tools out of a vault (ADR 0329). */
+/** Per-vault switch that keeps AI agents and MCP tools out of a vault (ADR 0333). */
 export function VaultAiAccessSettings({
 	t,
 	vaults,

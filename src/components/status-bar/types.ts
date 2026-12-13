@@ -1,4 +1,4 @@
-/** Whether AI agents and MCP tools may use a vault (ADR 0329). */
+/** Whether AI agents and MCP tools may use a vault (ADR 0333). */
 export type VaultAiAccess = 'shared' | 'off'
 
 export interface VaultOption {

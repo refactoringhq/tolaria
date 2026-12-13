@@ -1,6 +1,6 @@
 ---
 type: ADR
-id: "0329"
+id: "0333"
 title: "Per-vault AI access"
 status: active
 date: 2026-12-07

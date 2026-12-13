@@ -1,4 +1,4 @@
-//! Per-vault AI access (ADR 0329).
+//! Per-vault AI access (ADR 0333).
 //!
 //! `vaults.json` can mark a vault with `"aiAccess": "off"`. Such a vault is
 //! never handed to an AI agent, a direct model target, or the MCP bridge, even

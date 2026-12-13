@@ -224,7 +224,7 @@ export interface AiTargetReadinessOptions {
   tauri?: boolean
   readyFallbackTargetId?: string | null
   readyFallbackTargetReady?: boolean
-  /** The active vault's AI access is off (ADR 0329). */
+  /** The active vault's AI access is off (ADR 0333). */
   vaultAiAccessOff?: boolean
 }
 

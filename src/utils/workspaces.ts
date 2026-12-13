@@ -206,7 +206,7 @@ export function writableWorkspacePaths<T extends { path: string; available?: boo
 export interface AiVaultScope {
   /** Vaults an AI run may use, in the order of the writable vault list. */
   aiVaultPaths: string[]
-  /** Vaults whose AI access is off (ADR 0329). */
+  /** Vaults whose AI access is off (ADR 0333). */
   aiAccessOffVaultPaths: string[]
 }
 
