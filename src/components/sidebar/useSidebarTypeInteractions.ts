@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import type { VaultEntry } from '../../types'
-import { applyCustomization, useOutsideClick, useSidebarContextMenu } from './sidebarHooks'
+import { applyCustomization } from './sidebarHooks'
+import { useContextMenu, useOutsideClick } from '../useContextMenu'
 
 interface SidebarTypeGroup {
   type: string
@@ -29,7 +30,7 @@ function useSidebarTypeState() {
     contextMenu,
     contextMenuRef,
     openContextMenuFromPointer,
-  } = useSidebarContextMenu<string>()
+  } = useContextMenu<string>()
 
   const closeCustomizeTarget = useCallback(() => setCustomizeTarget(null), [])
   const closeCustomize = useCallback(() => setShowCustomize(false), [])
