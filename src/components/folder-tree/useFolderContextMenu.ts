@@ -2,7 +2,7 @@ import { useCallback, type MouseEvent as ReactMouseEvent } from 'react'
 import type { FolderNode } from '../../types'
 import type { FolderFileActions } from '../../hooks/useFileActions'
 import { requestCreateNoteInFolder } from '../../hooks/noteCreationRequests'
-import { useSidebarContextMenu } from '../sidebar/sidebarHooks'
+import { useContextMenu } from '../useContextMenu'
 
 interface UseFolderContextMenuInput {
   onDeleteFolder?: (folderPath: string, rootPath?: string) => void
@@ -24,7 +24,7 @@ export function useFolderContextMenu({
     contextMenu,
     contextMenuRef,
     openContextMenuFromPointer,
-  } = useSidebarContextMenu<{ path: string; rootPath?: string }>()
+  } = useContextMenu<{ path: string; rootPath?: string }>()
 
   const handleOpenMenu = useCallback((node: FolderNode, event: ReactMouseEvent<HTMLElement>) => {
     openContextMenuFromPointer({ path: node.path, rootPath: node.rootPath }, event)
