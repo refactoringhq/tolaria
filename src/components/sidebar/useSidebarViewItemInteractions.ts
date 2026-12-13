@@ -9,7 +9,8 @@ import {
   type SetStateAction,
 } from 'react'
 import type { ViewFile } from '../../types'
-import { getElementMenuPosition, useOutsideClick, useSidebarContextMenu } from './sidebarHooks'
+import { getElementMenuPosition } from './sidebarHooks'
+import { useContextMenu, useOutsideClick } from '../useContextMenu'
 import type { MenuPosition, ViewDefinitionPatchHandler } from './SidebarViewActions'
 
 interface SidebarViewItemInteractionInput {
@@ -58,7 +59,7 @@ function useViewInteractionState() {
   const customizeRef = useRef<HTMLDivElement>(null)
   const rowRef = useRef<HTMLElement>(null)
   const { closeContextMenu, contextMenu, contextMenuRef, openContextMenuAt, openContextMenuFromPointer } =
-    useSidebarContextMenu<string>()
+    useContextMenu<string>()
   const closeCustomize = useCallback(() => setCustomizePos(null), [])
 
   useOutsideClick(customizeRef, !!customizePos, closeCustomize)
