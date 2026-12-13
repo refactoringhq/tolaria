@@ -49,8 +49,7 @@ function HeaderRadioMenu({
 	children,
 }: HeaderMenuProps) {
 	return (
-		// Non-modal like the Linux menu bar: the modal scroll lock shifts the whole WebKitGTK window while open.
-		<DropdownMenu modal={false}>
+		<DropdownMenu>
 			<ActionTooltip copy={{ label }}>
 				<span className="inline-flex">
 					<DropdownMenuTrigger asChild>
@@ -192,17 +191,7 @@ export interface CollectionLayoutHeaderControlsProps {
 export function CollectionLayoutHeaderControls(
 	props: CollectionLayoutHeaderControlsProps,
 ) {
-	const {
-		layout,
-		groupBy,
-		groups,
-		calendar,
-		graph,
-		locale,
-		triggerClassName,
-		onLayoutChange,
-		onGroupByChange,
-	} = props;
+	const { layout, graph, locale, triggerClassName } = props;
 	const { controls } = getCollectionLayout(layout);
 	return (
 		<>
@@ -210,20 +199,20 @@ export function CollectionLayoutHeaderControls(
 				layout={layout}
 				locale={locale}
 				triggerClassName={triggerClassName}
-				onChange={onLayoutChange}
+				onChange={props.onLayoutChange}
 			/>
 			{controls.includes("groupBy") && (
 				<GroupByMenu
-					groupBy={groupBy}
-					groups={groups}
+					groupBy={props.groupBy}
+					groups={props.groups}
 					locale={locale}
 					triggerClassName={triggerClassName}
-					onChange={onGroupByChange}
+					onChange={props.onGroupByChange}
 				/>
 			)}
 			{controls.includes("dateProperty") && (
 				<CalendarDateMenu
-					{...calendar}
+					{...props.calendar}
 					locale={locale}
 					triggerClassName={triggerClassName}
 				/>

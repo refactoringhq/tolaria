@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { getAppCommandMenuSections } from '../hooks/appCommandCatalog'
-import { createTranslator, translate, type AppLocale } from '../lib/i18n'
+import { type AppLocale, createTranslator, translate } from '../lib/i18n'
 import { Button } from './ui/button'
 import {
   DropdownMenu,
@@ -154,6 +154,7 @@ function HorizontalMenuBar({ sections }: { sections: ReadonlyArray<MenuSection> 
       data-testid="desktop-horizontal-menu"
     >
       {sections.map((section) => (
+        // Non-modal so moving to an adjacent menu tab opens it with one click, like a native menu bar.
         <DropdownMenu key={section.label} modal={false}>
           <DropdownMenuTrigger asChild>
             <Button
