@@ -57,6 +57,15 @@ for (const change of [
   })
 }
 
+test('the Android launcher icon does not change the shared runtime configuration', () => {
+  const config = { ...configuration('alpha'), android: { package: 'md.tolaria.mobile' } }
+  const before = transformed(config)
+  const original = structuredClone(config)
+  config.android.adaptiveIcon = { foregroundImage: './assets/android-foreground.png', backgroundColor: '#FFFFFF' }
+  assert.equal(transformed(config), before)
+  assert.notEqual(transformed({ ...original, android: { package: 'different.app' } }), before)
+})
+
 test('does not normalize other source contents or file buffers', () => {
   const chunk = Buffer.from('native source')
   assert.equal(fileHookTransform({ type: 'file', filePath: 'ios/Native.swift' }, chunk, false), chunk)
