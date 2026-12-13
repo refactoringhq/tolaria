@@ -17,7 +17,7 @@ function Control(props: Props) {
   return createElement('button', { type: 'button', style: style(props.style), 'data-testid': props.testID,
     'aria-label': props.accessibilityLabel, disabled: props.disabled, onClick: props.onPress }, props.children)
 }
-vi.mock('react-native', () => ({ View: Surface, ActivityIndicator: () => null, StyleSheet: { create: (value: object) => value } }))
+vi.mock('react-native', () => ({ View: Surface, ActivityIndicator: () => null, StyleSheet: { create: (value: object) => value }, Platform: { OS: 'ios' } }))
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 34 }) }))
 vi.mock('../../settings/useMobileSettings', () => ({ useMobileSettings: () => preferences }))
 vi.mock('../../ui/theme/useMobileTheme', () => ({ useMobileColors: () => ({ control: '#eee', text: '#222', textMuted: '#777', danger: '#c22', yellow: '#eab308' }) }))
