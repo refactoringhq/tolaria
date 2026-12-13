@@ -711,6 +711,12 @@ Retained phone screens remain full-height independently of the active screen.
 Opening the sidebar therefore cannot resize the hidden list and clamp away its
 saved scroll offset. Bottom clearance belongs to each screen's controls/content.
 
+Native tablets (iPad, and Android screens whose short side is at least 600 dp)
+size their panels to the window through `isNativeTabletPlatform` and
+`tabletScreenModeForWindow`; only browser previews keep the compact/desktop
+panel defaults. Android tablets once used the browser defaults, which left an
+800 dp portrait editor about 70 points wide (TOL-559).
+
 When the adaptive iPad window cannot fit both left panes plus the 520-point
 editor minimum, the animated left strip is clipped to the 340-point list slot.
 Revealing the 260-point sidebar leaves an 80-point list preview rather than
