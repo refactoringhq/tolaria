@@ -204,11 +204,11 @@ it("keeps the development Android build free of release-only changes", () => {
 	expect(app.android?.blockedPermissions).toBeUndefined();
 });
 
-it("uses safe Android adaptive icon layers with a matching background", () => {
+it("uses safe Android adaptive icon layers on a white background", () => {
 	expect(manifest.expo.android?.adaptiveIcon).toEqual({
 		foregroundImage: "./assets/android-foreground.png",
 		monochromeImage: "./assets/android-monochrome.png",
-		backgroundColor: "#FAFBFF",
+		backgroundColor: "#FFFFFF",
 	});
 });
 
