@@ -6,7 +6,7 @@ import { trackFilePreviewAction, trackFilePreviewFailed, trackFilePreviewOpened 
 import { filePreviewKind, previewFileTypeLabel, type FilePreviewKind } from '../utils/filePreview'
 import { useExternalMediaPreview } from '../utils/mediaPreviewRuntime'
 import { focusNoteListContainer } from '../utils/neighborhoodHistory'
-import { openLocalFile } from '../utils/url'
+import { openLocalFileOrReport } from '../utils/openLocalFileOrReport'
 import { FilePreviewBody, FilePreviewHeader } from './FilePreviewContent'
 
 interface FilePreviewProps {
@@ -135,9 +135,7 @@ function useFilePreviewActions({
       return
     }
 
-    void openLocalFile(entryPath).catch((error) => {
-      console.warn('Failed to open file with default app:', error)
-    })
+    void openLocalFileOrReport(entryPath)
   }, [entryPath, onOpenExternalFile, previewKind])
 
   const handleRevealFile = useCallback(() => {

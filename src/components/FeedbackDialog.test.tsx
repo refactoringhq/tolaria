@@ -35,7 +35,7 @@ vi.mock("../lib/telemetry", () => ({
 }));
 
 vi.mock("../utils/url", () => ({
-	openExternalUrl: vi.fn().mockResolvedValue(undefined),
+	openExternalUrl: vi.fn().mockResolvedValue("opened"),
 }));
 
 const { openExternalUrl } = (await import(
@@ -125,9 +125,46 @@ function expectContributionActionsTracked() {
 	}
 }
 
+const CONTRIBUTION_PATH_TEXTS = [
+	"Contribute to Tolaria",
+	"Pick the path that fits what you want to do! Any type of help is appreciated",
+	"Join Refactoring",
+	"Sponsors",
+	"Feature requests",
+	"Join the Tolaria Discord",
+	"Contribute code",
+	"Report a bug",
+	/Refactoring is my newsletter and community/i,
+	/Tolaria is supported by a panel of tools/i,
+	"Search on the board first, upvote existing ideas, and create new posts when genuinely new!",
+	"Chat with the team and other users, get help, and try alpha and mobile builds.",
+	"Small, focused PRs are welcome. Check the board first so you build the right things!",
+	"Explain how to reproduce, what you expected, vs what happened. Attach the diagnostics please!",
+];
+
+const SPONSOR_BUTTON_NAMES = [
+	"Open Codacy",
+	"Open CodeScene",
+	"Open CircleCI",
+	"Open Unblocked",
+];
+
+function renderOpenFeedbackDialog() {
+	render(
+		<FeedbackDialog
+			open={true}
+			onClose={vi.fn()}
+			buildNumber="b281"
+			releaseChannel="alpha"
+		/>,
+	);
+}
+
 function expectContributionUrlsOpened() {
 	for (const [index, { url }] of CONTRIBUTION_BUTTON_ACTIONS.entries()) {
-		expect(openExternalUrl).toHaveBeenNthCalledWith(index + 1, url);
+		expect(openExternalUrl).toHaveBeenNthCalledWith(index + 1, url, {
+			reportFailure: false,
+		});
 	}
 }
 
@@ -142,78 +179,31 @@ describe("FeedbackDialog", () => {
 		});
 	});
 
-	it("renders the contribution paths when open", async () => {
-		render(
-			<FeedbackDialog
-				open={true}
-				onClose={vi.fn()}
-				buildNumber="b281"
-				releaseChannel="alpha"
-			/>,
-		);
+	it("renders the contribution paths when open", () => {
+		renderOpenFeedbackDialog();
 		expect(screen.getByTestId("feedback-dialog")).toBeInTheDocument();
-		expect(screen.getByText("Contribute to Tolaria")).toBeInTheDocument();
+		for (const text of CONTRIBUTION_PATH_TEXTS) {
+			expect(screen.getByText(text)).toBeInTheDocument();
+		}
 		expect(
-			screen.getByText(
-				"Pick the path that fits what you want to do! Any type of help is appreciated",
-			),
-		).toBeInTheDocument();
-		expect(screen.getByText("Join Refactoring")).toBeInTheDocument();
-		expect(screen.getByText("Sponsors")).toBeInTheDocument();
-		expect(screen.getByText("Feature requests")).toBeInTheDocument();
-		expect(screen.getByText("Join the Tolaria Discord")).toBeInTheDocument();
-		expect(screen.getByText("Contribute code")).toBeInTheDocument();
-		expect(screen.getByText("Report a bug")).toBeInTheDocument();
-		expect(
-			screen.getByText(/Refactoring is my newsletter and community/i),
-		).toBeInTheDocument();
-		expect(
-			screen.getByText(/Tolaria is supported by a panel of tools/i),
-		).toBeInTheDocument();
+			screen.queryByText(/Sanitized and optional/i),
+		).not.toBeInTheDocument();
+	});
+
+	it("lists the sponsor tools with their descriptions", async () => {
+		renderOpenFeedbackDialog();
 		expect(
 			screen.getByRole("button", { name: "how I develop Tolaria" }),
 		).toBeInTheDocument();
-		expect(
-			screen.getByRole("button", { name: "Open Codacy" }),
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("button", { name: "Open CodeScene" }),
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("button", { name: "Open CircleCI" }),
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("button", { name: "Open Unblocked" }),
-		).toBeInTheDocument();
+		for (const name of SPONSOR_BUTTON_NAMES) {
+			expect(screen.getByRole("button", { name })).toBeInTheDocument();
+		}
 		fireEvent.focus(screen.getByRole("button", { name: "Open Codacy" }));
 		expect(
 			await screen.findAllByText(
 				"I use Codacy to ensure code security and quality",
 			),
 		).not.toHaveLength(0);
-		expect(
-			screen.getByText(
-				"Search on the board first, upvote existing ideas, and create new posts when genuinely new!",
-			),
-		).toBeInTheDocument();
-		expect(
-			screen.getByText(
-				"Chat with the team and other users, get help, and try alpha and mobile builds.",
-			),
-		).toBeInTheDocument();
-		expect(
-			screen.getByText(
-				"Small, focused PRs are welcome. Check the board first so you build the right things!",
-			),
-		).toBeInTheDocument();
-		expect(
-			screen.getByText(
-				"Explain how to reproduce, what you expected, vs what happened. Attach the diagnostics please!",
-			),
-		).toBeInTheDocument();
-		expect(
-			screen.queryByText(/Sanitized and optional/i),
-		).not.toBeInTheDocument();
 	});
 
 	it("localizes the contribution dialog", () => {
@@ -307,7 +297,7 @@ describe("FeedbackDialog", () => {
 	});
 
 	it("shows a fallback message when a contribution link cannot be opened", async () => {
-		openExternalUrl.mockRejectedValueOnce(new Error("blocked"));
+		openExternalUrl.mockResolvedValueOnce("failed");
 
 		render(
 			<FeedbackDialog

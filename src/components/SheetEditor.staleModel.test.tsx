@@ -13,6 +13,18 @@ const ironCalcMock = getIronCalcMock()
 const sheetContent = '---\ntype: Sheet\n---\nMetric,January'
 const sheetPath = '/vault/budget.md'
 
+function listenLikeIronCalcResizeHandle(model: { getSelectedSheet: () => number }, signal: AbortSignal): unknown[] {
+  const errors: unknown[] = []
+  document.addEventListener('pointerup', () => {
+    try {
+      model.getSelectedSheet()
+    } catch (error) {
+      errors.push(error)
+    }
+  }, { signal })
+  return errors
+}
+
 function renderSheetEditor() {
   return render(
     <SheetEditor
@@ -141,6 +153,42 @@ describe('SheetEditor stale workbook model recovery', () => {
       warn.mockRestore()
       window.removeEventListener('error', sentryLikeListener)
     }
+  })
+
+  it('keeps workbook models usable by lingering IronCalc listeners after switching and closing sheets', async () => {
+    const listeners = new AbortController()
+    const rendered = renderSheetEditor()
+    await screen.findByTestId('ironcalc-workbook')
+    const firstModel = ironCalcMock.state.lastModel
+    if (!firstModel) throw new Error('Expected the first sheet workbook model')
+    const firstModelErrors = listenLikeIronCalcResizeHandle(firstModel, listeners.signal)
+
+    rendered.rerender(
+      <SheetEditor
+        content={'---\ntype: Sheet\n---\nMetric,February'}
+        path="/vault/forecast.md"
+        onContentChange={vi.fn()}
+      />,
+    )
+    await screen.findByTestId('ironcalc-workbook')
+    const secondModel = ironCalcMock.state.lastModel
+    if (!secondModel || secondModel === firstModel) throw new Error('Expected a replacement workbook model')
+    const secondModelErrors = listenLikeIronCalcResizeHandle(secondModel, listeners.signal)
+
+    vi.useFakeTimers()
+    try {
+      rendered.unmount()
+      act(() => {
+        vi.runAllTimers()
+      })
+      fireEvent.pointerUp(document)
+    } finally {
+      vi.useRealTimers()
+      listeners.abort()
+    }
+
+    expect(firstModelErrors).toEqual([])
+    expect(secondModelErrors).toEqual([])
   })
 
   it('does not intercept unrelated global errors', async () => {

@@ -1,6 +1,6 @@
 import {
   deriveEditorEntryContentMetadata,
-  type EditorEntryContentMetadata,
+  type EditorEntryMetadataResult,
   type EditorEntryMetadataRequest,
 } from './editorEntryMetadata'
 
@@ -10,13 +10,13 @@ interface WorkerRequest {
 }
 
 interface WorkerResponse {
-  metadata: Partial<EditorEntryContentMetadata>
+  metadata: EditorEntryMetadataResult
   requestId: number
 }
 
 interface PendingRequest {
   onError: (reason: unknown) => void
-  onResult: (metadata: Partial<EditorEntryContentMetadata>) => void
+  onResult: (metadata: EditorEntryMetadataResult) => void
 }
 
 let metadataWorker: Worker | null = null

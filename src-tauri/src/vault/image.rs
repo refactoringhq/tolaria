@@ -39,11 +39,17 @@ pub(super) fn prepare_attachment_path(
 pub fn save_image(vault_path: &str, filename: &str, data: &str) -> Result<String, String> {
     use base64::Engine;
 
-    let target_path = prepare_attachment_path(vault_path, filename)?;
-
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data)
         .map_err(|e| format!("Invalid base64 data: {}", e))?;
+
+    save_image_bytes(vault_path, filename, &bytes)
+}
+
+/// Save raw uploaded image bytes to the vault's attachments directory.
+/// Returns the absolute path to the saved file.
+pub fn save_image_bytes(vault_path: &str, filename: &str, bytes: &[u8]) -> Result<String, String> {
+    let target_path = prepare_attachment_path(vault_path, filename)?;
 
     fs::write(&target_path, bytes).map_err(|e| format!("Failed to write image: {}", e))?;
 
@@ -138,6 +144,18 @@ mod tests {
         let result = save_image(vault_path, "test.png", "not-valid-base64!!!");
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("Invalid base64"));
+    }
+
+    #[test]
+    fn test_save_image_bytes_writes_raw_bytes() {
+        let dir = TempDir::new().unwrap();
+        let vault_path = dir.path().to_str().unwrap();
+        let bytes = [0x89, b'P', b'N', b'G', 0x00, 0xff];
+
+        let saved = save_image_bytes(vault_path, "raw photo.png", &bytes).unwrap();
+
+        assert!(saved.ends_with("-raw_photo.png"));
+        assert_eq!(fs::read(&saved).unwrap(), bytes);
     }
 
     #[test]

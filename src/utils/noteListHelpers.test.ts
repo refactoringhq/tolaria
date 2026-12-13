@@ -338,6 +338,18 @@ describe('buildRelationshipGroups', () => {
     expect(groups.find((group) => group.label === 'Backlinks')?.entries).toEqual([backlink])
   })
 
+  it.each([
+    { title: 'Plan', link: 'Plan#Next steps' },
+    { title: 'C# Notes', link: 'C# Notes' },
+  ])('counts $link as a backlink to $title', ({ title, link }) => {
+    const target = makeEntry({ path: '/vault/target.md', filename: 'target.md', title })
+    const index = makeEntry({ path: '/vault/index.md', filename: 'index.md', title: 'Index', outgoingLinks: [link] })
+
+    const groups = buildRelationshipGroups(target, [target, index])
+
+    expect(groups.find((group) => group.label === 'Backlinks')?.entries).toEqual([index])
+  })
+
   it('allows the same note to appear in multiple relationship groups', () => {
     const parent = makeEntry({
       path: '/vault/parent.md',

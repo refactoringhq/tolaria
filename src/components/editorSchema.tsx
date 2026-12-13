@@ -25,7 +25,6 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type { VaultEntry } from "../types";
 import { HTML_BLOCK_TYPE as EMBEDDED_BLOCK_TYPE } from "../utils/htmlBlockMarkdown";
 import { MARKDOWN_HIGHLIGHT_STYLE } from "../utils/markdownHighlightMarkdown";
 import {
@@ -42,8 +41,6 @@ import {
 	TLDRAW_BLOCK_TYPE,
 	TLDRAW_DEFAULT_HEIGHT,
 } from "../utils/tldrawMarkdown";
-import { resolveEntry } from "../utils/wikilink";
-import { resolveWikilinkColor as resolveColor } from "../utils/wikilinkColors";
 import { CalloutBlockSpec } from "./CalloutBlock";
 import { createTolariaCodeBlockOptions } from "./codeBlockOptions";
 import { dispatchRichEditorExternalChange } from "./editorExternalChangeEvents";
@@ -53,7 +50,6 @@ import {
 } from "./embeddedBlockParsing";
 import { HtmlBlock } from "./HtmlBlock";
 import { MermaidDiagram } from "./MermaidDiagram";
-import { NoteTitleIcon } from "./NoteTitleIcon";
 import {
 	isStaleBlockReferenceError,
 	reportRecoveredEditorTransformError,
@@ -63,6 +59,7 @@ import { TldrawBlockView } from "./TldrawBlockView";
 import { tolariaFileBlock } from "./tolariaFileBlockSpec";
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/textarea";
+import { WikilinkInline } from "./WikilinkInline";
 
 type AudioBlockProps = ComponentProps<typeof AudioBlock>;
 type VideoBlockProps = ComponentProps<typeof VideoBlock>;
@@ -74,41 +71,6 @@ type MediaBlockPreviewProps = {
 	};
 };
 
-// Module-level cache so the WikiLink renderer (defined outside React) can access entries
-export const _wikilinkEntriesRef: { current: VaultEntry[] } = { current: [] };
-
-function resolveWikilinkColor(target: string) {
-	return resolveColor(_wikilinkEntriesRef.current, target);
-}
-
-/** Resolve the display text and optional note icon for a wikilink target.
- *  Priority: pipe display text → entry title → humanised path stem */
-function resolveDisplayInfo(target: string): {
-	text: string;
-	icon: string | null;
-} {
-	const pipeIdx = target.indexOf("|");
-	if (pipeIdx !== -1) return pipedDisplayInfo(target, pipeIdx);
-	const entry = resolveEntry(_wikilinkEntriesRef.current, target);
-	if (entry) return { text: entry.title, icon: entry.icon ?? null };
-	const last = target.split("/").pop() ?? target;
-	return {
-		text: last.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
-		icon: null,
-	};
-}
-
-function pipedDisplayInfo(
-	target: string,
-	pipeIndex: number,
-): { text: string; icon: string | null } {
-	const entry = resolveEntry(
-		_wikilinkEntriesRef.current,
-		target.slice(0, pipeIndex),
-	);
-	return { text: target.slice(pipeIndex + 1), icon: entry?.icon ?? null };
-}
-
 export const WikiLink = createReactInlineContentSpec(
 	{
 		type: "wikilink" as const,
@@ -118,21 +80,9 @@ export const WikiLink = createReactInlineContentSpec(
 		content: "none",
 	},
 	{
-		render: (props) => {
-			const target = props.inlineContent.props.target;
-			const { color, isBroken } = resolveWikilinkColor(target);
-			const { text, icon } = resolveDisplayInfo(target);
-			return (
-				<span
-					className={`wikilink${isBroken ? " wikilink--broken" : ""}`}
-					data-target={target}
-					style={{ color }}
-				>
-					<NoteTitleIcon icon={icon} size={14} className="mr-1 align-middle" />
-					{text}
-				</span>
-			);
-		},
+		render: (props) => (
+			<WikilinkInline target={props.inlineContent.props.target} />
+		),
 	},
 );
 
