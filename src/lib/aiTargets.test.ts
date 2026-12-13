@@ -118,6 +118,15 @@ describe('ai target provider contract', () => {
     })
   })
 
+  it('blocks every target, local models included, in a vault whose AI access is off', () => {
+    const blocked = { readiness: 'vault_ai_off', ready: false, canQueuePrompt: false }
+    const agent = resolveTarget({ default_ai_target: 'agent:claude_code' })
+    const installed = normalizeAiAgentsStatus({ claude_code: { installed: true, version: 'mock' } })
+
+    expect(resolveAiTargetReadiness(agent, installed, { vaultAiAccessOff: true })).toEqual(blocked)
+    expect(resolveAiTargetReadiness(agent, installed, { tauri: false, vaultAiAccessOff: true })).toEqual(blocked)
+  })
+
   it('resolves legacy and stale agent settings to the intended agent target', () => {
     const cases: Partial<Settings>[] = [
       { default_ai_agent: 'claude_code', default_ai_target: 'kiro' },

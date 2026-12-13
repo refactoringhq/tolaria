@@ -56,6 +56,7 @@ export interface AiWorkspaceProps {
   onVaultChanged?: () => void
   open: boolean
   openTabs?: VaultEntry[]
+  vaultAiAccessOff?: boolean
   vaultAiGuidanceStatus?: VaultAiGuidanceStatus
   vaultPath: string
   vaultPaths?: string[]

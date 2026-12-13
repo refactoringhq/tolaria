@@ -239,6 +239,24 @@ describe('AiWorkspace', () => {
     }))
   })
 
+  it('blocks the conversation when the active vault has AI access off', () => {
+    render(
+      <AiWorkspace
+        open
+        mode="docked"
+        aiAgentsStatus={installedStatuses()}
+        aiModelProviders={[]}
+        defaultAiAgentReady
+        vaultAiAccessOff
+        vaultPath="/tmp/vault"
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByTestId('ai-panel-view')).toHaveAttribute('data-agent-readiness', 'vault_ai_off')
+    expect(screen.getByTestId('ai-panel-view')).toHaveAttribute('data-agent-ready', 'false')
+  })
+
   it('creates chats from the sidebar and hides the legacy AI panel header', () => {
     render(<AiWorkspace open mode="docked" aiAgentsStatus={installedStatuses()} aiModelProviders={providers} vaultPath="/tmp/vault" onClose={vi.fn()} />)
 

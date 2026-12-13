@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import type { VaultOption } from '../components/StatusBar'
+import type { VaultAiAccess } from '../components/status-bar/types'
 
 export interface PersistedVaultList {
   vaults: Array<{
@@ -11,10 +12,16 @@ export interface PersistedVaultList {
     color?: string | null
     icon?: string | null
     mounted?: boolean | null
+    aiAccess?: VaultAiAccess | null
   }>
   active_vault: string | null
   default_workspace_path?: string | null
   hidden_defaults: string[]
+}
+
+/** Shared is the default, so only isolated and off are written (ADR 0333, ADR 0334). */
+function persistedAiAccess(aiAccess: VaultAiAccess | null | undefined): { aiAccess?: VaultAiAccess } {
+  return aiAccess === 'off' || aiAccess === 'isolated' ? { aiAccess } : {}
 }
 
 function persistedVaultOption(v: PersistedVaultList['vaults'][number]): VaultOption {
@@ -26,6 +33,7 @@ function persistedVaultOption(v: PersistedVaultList['vaults'][number]): VaultOpt
     color: v.color ?? null,
     icon: v.icon ?? null,
     mounted: v.mounted !== false,
+    ...persistedAiAccess(v.aiAccess),
   }
 }
 
@@ -77,6 +85,7 @@ export function saveVaultList(
       color: v.color ?? null,
       icon: v.icon ?? null,
       mounted: v.mounted !== false,
+      ...persistedAiAccess(v.aiAccess),
     })),
     active_vault: activeVault,
     default_workspace_path: defaultWorkspacePath,

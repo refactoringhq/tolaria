@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { VaultOption } from '../components/status-bar/types'
 import type { VaultEntry } from '../types'
 import {
+  aiVaultPathsForRun,
+  aiVaultScope,
   filterEntriesToVisibleWorkspaces,
   graphWorkspaceVaults,
   graphWorkspaceVaultsForLoading,
@@ -238,5 +240,34 @@ describe('writableWorkspacePaths', () => {
       defaultVaultPath: '/personal',
       graphVaults: vaultsWithMalformedPath(),
     })).toEqual(['/personal', '/team'])
+  })
+})
+
+describe('aiVaultScope', () => {
+  const vaultsWithAccess: VaultOption[] = [
+    { label: 'Work', path: '/work' },
+    { label: 'Personal', path: '/personal', aiAccess: 'off' },
+    { label: 'Archive', path: '/archive', aiAccess: 'shared' },
+    { label: 'Research', path: '/research', aiAccess: 'isolated' },
+  ]
+
+  it('keeps AI vault paths in order and drops vaults whose AI access is off or isolated', () => {
+    const scope = aiVaultScope(['/personal', '/work', '/research', '/archive'], vaultsWithAccess)
+
+    expect(scope.aiVaultPaths).toEqual(['/work', '/archive'])
+    expect(scope.aiAccessOffVaultPaths).toEqual(['/personal'])
+    expect(scope.aiIsolatedVaultPaths).toEqual(['/research'])
+  })
+
+  it('limits a run started in an isolated vault to that vault', () => {
+    const scope = aiVaultScope(['/work', '/research', '/archive'], vaultsWithAccess)
+
+    expect(aiVaultPathsForRun(scope, '/research')).toEqual(['/research'])
+    expect(aiVaultPathsForRun(scope, '/research')).toBe(aiVaultPathsForRun(scope, '/research'))
+    expect(aiVaultPathsForRun(scope, '/work')).toBe(scope.aiVaultPaths)
+  })
+
+  it('reports off vaults even when they are not in the writable set', () => {
+    expect(aiVaultScope(['/work'], vaultsWithAccess).aiAccessOffVaultPaths).toEqual(['/personal'])
   })
 })

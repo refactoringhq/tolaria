@@ -54,6 +54,7 @@ export type ConversationSessionProps = {
   target: AiTarget
   modelCatalog: AiAgentModelCatalog
   modelCatalogReady: boolean
+  vaultAiAccessOff?: boolean
   vaultAiGuidanceStatus?: VaultAiGuidanceStatus
   vaultPath: string
   vaultPaths?: string[]
@@ -236,6 +237,7 @@ function useConversationSessionRuntime(props: ConversationSessionProps) {
   const targetReadiness = resolveAiTargetReadiness(target, props.aiAgentsStatus, {
     readyFallbackTargetId: props.readyFallbackTargetId,
     readyFallbackTargetReady: props.defaultAiAgentReady,
+    vaultAiAccessOff: props.vaultAiAccessOff,
   })
   const modelSelection = resolveAgentModelSelection({
     agentId: target.kind === 'agent' ? target.agent : null,

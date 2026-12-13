@@ -158,6 +158,7 @@ export function SelectControl({
 	testId,
 	ariaLabel,
 	autoFocus = false,
+	disabled = false,
 }: {
 	id?: string;
 	value: string;
@@ -166,9 +167,10 @@ export function SelectControl({
 	testId: string;
 	ariaLabel: string;
 	autoFocus?: boolean;
+	disabled?: boolean;
 }) {
 	return (
-		<Select value={value} onValueChange={onValueChange}>
+		<Select value={value} onValueChange={onValueChange} disabled={disabled}>
 			<SelectTrigger
 				id={id}
 				className="w-full bg-transparent"
