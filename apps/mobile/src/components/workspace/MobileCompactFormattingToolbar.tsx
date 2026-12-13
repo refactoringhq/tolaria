@@ -10,13 +10,12 @@ import {
 } from "phosphor-react-native";
 import type { ReactNode } from "react";
 import { Keyboard, ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileText } from "../../i18n/mobileText";
 import { type MobileLayoutProbe, probeProps } from "../../qa/mobileLayoutProbe";
 import type { MobileMetrics } from "../../ui/mobileMetrics";
 import type { MobileColors } from "../../ui/theme/mobilePalette";
 import { useMobileStyles } from "../../ui/theme/useMobileTheme";
-import { useMobileKeyboardInset } from "../../ui/useMobileBottomInset";
+import { useMobileFormattingToolbarInset } from "../../ui/useMobileBottomInset";
 import type { MobileMarkdownFormatAction } from "../../workspace/mobileMarkdownFormatting";
 import { Button } from "../ui/button";
 import {
@@ -62,8 +61,7 @@ const commands = new Map(
 
 export function MobileCompactFormattingToolbar(props: Props) {
 	const { styles } = useMobileStyles(createThemeStyles);
-	const { bottom } = useSafeAreaInsets();
-	const { keyboardVisible } = useMobileKeyboardInset();
+	const { bottom, keyboardVisible } = useMobileFormattingToolbarInset();
 	const groups = formattingToolbarGroups(props.actions, props.inTable);
 	return (
 		<View
