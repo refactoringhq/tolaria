@@ -3,6 +3,7 @@ import {
 	useCallback,
 	useState,
 } from "react";
+import { useLatestRef } from "../../hooks/useLatestRef";
 import type { AppLocale } from "../../lib/i18n";
 import { trackEvent } from "../../lib/telemetry";
 import type { VaultEntry } from "../../types";
@@ -72,15 +73,18 @@ function useNoteListContextMenuOpening(
 	options: NoteListContextMenuParams,
 	openMenuAt: (entry: VaultEntry, point: { x: number; y: number }) => void,
 ) {
+	// Callers pass a fresh options object on every render; reading it through a
+	// ref keeps this handler stable so the note rows are not re-rendered.
+	const optionsRef = useLatestRef(options);
 	return useCallback(
 		(entry: VaultEntry, event: ReactMouseEvent) => {
-			if (!hasNoteListContextActions({ ...options, entry })) return;
+			if (!hasNoteListContextActions({ ...optionsRef.current, entry })) return;
 			event.preventDefault();
 			event.stopPropagation();
 			trackEvent("note_item_context_menu_opened");
 			openMenuAt(entry, { x: event.clientX, y: event.clientY });
 		},
-		[openMenuAt, options],
+		[openMenuAt, optionsRef],
 	);
 }
 
