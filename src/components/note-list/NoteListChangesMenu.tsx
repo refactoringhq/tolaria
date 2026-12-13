@@ -1,6 +1,5 @@
 import {
 	type MouseEvent as ReactMouseEvent,
-	type RefObject,
 	useCallback,
 	useState,
 } from "react";
@@ -99,56 +98,6 @@ function useMenuActionSelection(
 	}, [closeCtxMenu, menuActionTarget, setActionTarget]);
 }
 
-function useChangesContextMenuContent({
-	ctxMenu,
-	ctxMenuRef,
-	actionTarget,
-	menuActionTarget,
-	onDiscardFile,
-	setActionTarget,
-	closeContextMenu,
-	locale,
-}: {
-	ctxMenu: ChangesContextMenuState | null;
-	ctxMenuRef: RefObject<HTMLDivElement | null>;
-	actionTarget: ChangeActionTarget | null;
-	menuActionTarget: ChangeActionState;
-	onDiscardFile: ChangesContextMenuParams["onDiscardFile"];
-	setActionTarget: SetActionTarget;
-	closeContextMenu: () => void;
-	locale: AppLocale;
-}) {
-	const onSelect = useMenuActionSelection(
-		menuActionTarget,
-		setActionTarget,
-		closeContextMenu,
-	);
-	const onConfirm = useChangeConfirmHandler(
-		actionTarget,
-		onDiscardFile,
-		setActionTarget,
-	);
-	return {
-		contextMenuNode: (
-			<ChangesContextMenuNode
-				ctxMenu={ctxMenu}
-				ctxMenuRef={ctxMenuRef}
-				actionTarget={menuActionTarget}
-				locale={locale}
-				onSelect={onSelect}
-			/>
-		),
-		dialogNode: (
-			<ChangeConfirmDialog
-				actionTarget={actionTarget}
-				locale={locale}
-				onCancel={() => setActionTarget(null)}
-				onConfirm={onConfirm}
-			/>
-		),
-	};
-}
-
 export function useChangesContextMenu({
 	isChangesView,
 	onDiscardFile,
@@ -176,21 +125,36 @@ export function useChangesContextMenu({
 	const menuActionTarget = ctxMenu
 		? resolveChangeActionTarget(ctxMenu.entry, modifiedFiles)
 		: null;
-	const { contextMenuNode, dialogNode } = useChangesContextMenuContent({
-		ctxMenu,
-		ctxMenuRef,
-		actionTarget,
+	const onSelect = useMenuActionSelection(
 		menuActionTarget,
+		setActionTarget,
+		closeCtxMenu,
+	);
+	const onConfirm = useChangeConfirmHandler(
+		actionTarget,
 		onDiscardFile,
 		setActionTarget,
-		closeContextMenu: closeCtxMenu,
-		locale,
-	});
+	);
 
 	return {
 		handleNoteContextMenu,
 		openContextMenuForEntry,
-		contextMenuNode,
-		dialogNode,
+		contextMenuNode: (
+			<ChangesContextMenuNode
+				ctxMenu={ctxMenu}
+				ctxMenuRef={ctxMenuRef}
+				actionTarget={menuActionTarget}
+				locale={locale}
+				onSelect={onSelect}
+			/>
+		),
+		dialogNode: (
+			<ChangeConfirmDialog
+				actionTarget={actionTarget}
+				locale={locale}
+				onCancel={() => setActionTarget(null)}
+				onConfirm={onConfirm}
+			/>
+		),
 	};
 }
