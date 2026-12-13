@@ -8,7 +8,6 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import { type AppLocale, translate } from "../../lib/i18n";
-import { isWindows } from "../../utils/platform";
 import { workspaceLabelFromVault } from "../../utils/workspaces";
 import { ConfirmDeleteDialog } from "../ConfirmDeleteDialog";
 import type { VaultOption } from "./types";
@@ -339,7 +338,7 @@ function SidebarVaultMenuSurface({
 }: VaultMenuSurfaceProps) {
 	const { popup, confirmRemoval } = content;
 	return (
-		<Popover open={open} onOpenChange={setOpen} modal={!isWindows()}>
+		<Popover open={open} onOpenChange={setOpen} modal>
 			<PopoverTrigger asChild>
 				<Button
 					type="button"
