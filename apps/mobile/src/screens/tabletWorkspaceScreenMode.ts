@@ -19,9 +19,13 @@ const tabletAllPanelsMinWidth =
 	mobileInspectorWidth +
 	tabletReadableEditorMinWidth;
 
-/** A native tablet sizes its panels to the window; browser previews keep the desktop panels. */
+/**
+ * A native tablet sizes its panels to the window; browser previews keep the desktop panels.
+ * Android only renders the tablet workspace on a tablet-sized screen (see mobileDeviceLayout).
+ */
 export function isNativeTabletPlatform(platform: string, isPad: boolean) {
-	return platform === "ios" && isPad;
+	if (platform === "ios") return isPad;
+	return platform === "android";
 }
 
 export function tabletScreenModeForWindow({
