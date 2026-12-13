@@ -75,8 +75,29 @@ it('catches a keyboard that finishes appearing after the editor mounts', async (
   expect(padding(host)).toBe(0)
 })
 
-it.each(['android', 'web'])('leaves keyboard sizing to the platform on %s', async os => {
-  native.os = os
+it('keeps the editor above the Android keyboard, which edge-to-edge no longer resizes the window for', async () => {
+  native.os = 'android'
+  native.keyboardY = undefined
+  const host = await mount()
+  expect(padding(host)).toBe(0)
+  for (let round = 0; round < 5; round += 1) {
+    await emit('keyboardDidShow', 520)
+    expect(padding(host)).toBe(360)
+    await emit('keyboardDidHide', 880)
+    expect(padding(host)).toBe(0)
+  }
+})
+
+it('does not double the avoidance when the Android window already resized above the keyboard', async () => {
+  native.os = 'android'
+  native.height = 400
+  const host = await mount()
+  await emit('keyboardDidShow', 480)
+  expect(padding(host)).toBe(0)
+})
+
+it('leaves keyboard sizing to the platform on web', async () => {
+  native.os = 'web'
   const host = await mount()
   expect(padding(host)).toBe(0)
   expect(native.listeners.size).toBe(0)
