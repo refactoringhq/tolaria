@@ -12,6 +12,12 @@ export function createPhoneWorkspaceScreenProps(
 			...controllerState(),
 			...controllerActions(noop),
 		} as unknown as PhoneWorkspaceController,
+		editorBack: {
+			alwaysVisible: false,
+			back: noop,
+			historyLength: 0,
+			navigate: noop,
+		},
 		options: {} as PhoneWorkspaceStateViewProps["options"],
 		openEditor: noop,
 		openSourceEditor: noop,

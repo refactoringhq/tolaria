@@ -10,6 +10,7 @@ import {
 	WorkspaceSyncEditorsContext,
 } from "../workspace/workspaceSyncEditors";
 import { PhoneEditorScreen } from "./PhoneWorkspaceEditorScreen";
+import { phoneWorkspaceEditorOptions } from "./phoneWorkspaceEditorOptions";
 import { TabletEditorPanel } from "./TabletEditorPanel";
 
 const nativeAlert = vi.hoisted(() => ({ alert: vi.fn() }));
@@ -484,28 +485,19 @@ function createPhoneHarness() {
 							{ value: harness.editors },
 							createElement(PhoneEditorScreen, {
 								controller: controller as never,
+								editorBack: {
+									alwaysVisible: false,
+									back: vi.fn(),
+									historyLength: 0,
+									navigate: vi.fn(),
+								},
 								openEditor: vi.fn(),
 								openSourceEditor: vi.fn(),
 								openCommandPalette: vi.fn(),
 								openList: vi.fn(),
 								openProperties: vi.fn(),
 								openSidebar: vi.fn(),
-								options: {
-									initialEditorEditing: true,
-									initialEditorEditingMode: "wysiwyg",
-									layoutProbe: false,
-									sourceIdleSave: true,
-									sourceSelectionProbe: false,
-									wysiwygAutocompleteProbe: false,
-									wysiwygExternalLinkProbe: false,
-									wysiwygFormatCommandProbe: false,
-									wysiwygInputTransformProbe: false,
-									wysiwygMarkdownBlockProbe: false,
-									wysiwygMathEditProbe: false,
-									wysiwygTableCommandMutationProbe: false,
-									wysiwygWikilinkInsertProbe: false,
-									wysiwygMutationProbe: false,
-								},
+								options: phoneWorkspaceEditorOptions({}),
 								onRegisterEditorCommands: undefined,
 								phoneLayoutProbe: () => ({}),
 								phoneState: "editor",
