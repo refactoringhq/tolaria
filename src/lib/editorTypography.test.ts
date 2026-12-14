@@ -20,6 +20,8 @@ describe('editor typography settings', () => {
   afterEach(() => {
     root.style.removeProperty('--editor-user-font-family')
     root.style.removeProperty('--editor-font-scale')
+    root.style.removeProperty('--editor-code-block-user-font-family')
+    root.style.removeProperty('--editor-code-block-user-font-size')
     root.removeAttribute('data-code-block-typography-enabled')
   })
 
@@ -101,6 +103,16 @@ describe('editor typography settings', () => {
       codeBlockFontEnabled: true,
     })
     expect(root.style.getPropertyValue('--editor-code-block-user-font-family')).toBe('')
-    expect(root.style.getPropertyValue('--editor-code-block-user-font-size')).toBe('')
+    expect(root.style.getPropertyValue('--editor-code-block-user-font-size')).toBe('14px')
+  })
+
+  it('uses the code font size default in pixels when body text is larger', () => {
+    applyEditorTypography(document, {
+      fontFamily: 'serif',
+      fontSize: 18,
+      codeBlockFontEnabled: true,
+    })
+
+    expect(root.style.getPropertyValue('--editor-code-block-user-font-size')).toBe('14px')
   })
 })

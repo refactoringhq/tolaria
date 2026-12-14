@@ -112,8 +112,8 @@ export function applyEditorTypography(documentObject: Document, typography: Edit
   if (typography.codeBlockFontEnabled) {
     root.setAttribute('data-code-block-typography-enabled', '')
     setOrRemoveProperty(root, CODE_BLOCK_FONT_FAMILY_PROPERTY, codeBlockFontFamilyCss(typography.codeBlockFontFamily))
-    const codeBlockFontSize = normalizeEditorFontSize(typography.codeBlockFontSize)
-    setOrRemoveProperty(root, CODE_BLOCK_FONT_SIZE_PROPERTY, codeBlockFontSize === null ? null : `${codeBlockFontSize}px`)
+    const codeBlockFontSize = normalizeEditorFontSize(typography.codeBlockFontSize) ?? DEFAULT_CODE_BLOCK_FONT_SIZE
+    setOrRemoveProperty(root, CODE_BLOCK_FONT_SIZE_PROPERTY, `${codeBlockFontSize}px`)
   } else {
     root.removeAttribute('data-code-block-typography-enabled')
     setOrRemoveProperty(root, CODE_BLOCK_FONT_FAMILY_PROPERTY, null)
