@@ -93,7 +93,7 @@ function restoreUnchangedWikilink(
 	)
 		return null;
 
-	const node = state.schema.nodes[WIKILINK_NODE_TYPE]?.create({
+	const node = state.schema.nodes.wikilink?.create({
 		target: session.target,
 	});
 	if (!node) return null;
