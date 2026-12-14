@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { Platform } from "react-native";
 import { useMobileLayoutProbe } from "../qa/mobileLayoutProbe";
 import { logNativeMobileKeyboardShortcutActionProof } from "../qa/nativeMobileKeyboardShortcutProof";
 import {
@@ -18,12 +19,14 @@ import {
 	usePhoneWorkspaceNavigation,
 } from "./phoneWorkspaceScreenSupport";
 import type { PhoneWorkspaceState } from "./phoneWorkspaceTransitions";
+import { usePhoneAndroidBack } from "./usePhoneAndroidBack";
 import { usePhoneCommandPalette } from "./usePhoneCommandPalette";
 import { usePhoneCommandPaletteProof } from "./usePhoneCommandPaletteProof";
 import { usePhonePanelRail } from "./usePhonePanelRail";
 import { usePhoneSwipeHandlers } from "./usePhoneSwipeHandlers";
 import { usePhoneTableOfContentsTarget } from "./usePhoneTableOfContentsTarget";
 import { usePhoneViewportWidth } from "./usePhoneViewportWidth";
+import { usePhoneWikilinkHistory } from "./usePhoneWikilinkHistory";
 
 type IncomingNavigationProps = {
 	incomingNavigation?: MobileDeepLinkNavigationRequest | null;
@@ -98,13 +101,38 @@ export function usePhoneWorkspaceChromeNavigation({
 	);
 	const { selectNextNote, selectPreviousNote } =
 		usePhoneWorkspaceNoteSelection(controller);
+	const editorBack = usePhoneBackNavigation(controller, navigation, phoneState);
 	return {
+		editorBack,
 		navigation,
 		panelRail,
 		selectNextNote,
 		selectPreviousNote,
 		sourceModeRequest,
 	};
+}
+
+function usePhoneBackNavigation(
+	controller: PhoneWorkspaceController,
+	navigation: ReturnType<typeof usePhoneWorkspaceNavigation>,
+	phoneState: PhoneWorkspaceState,
+) {
+	const editorBack = usePhoneWikilinkHistory({
+		alwaysVisible: Platform.OS === "android",
+		controller,
+		phoneState,
+		suggestionNotes: controller.snapshot.allNotes ?? controller.snapshot.notes,
+	});
+	const { openEditor, openList } = navigation;
+	const showEditor = useCallback(() => openEditor(), [openEditor]);
+	usePhoneAndroidBack({
+		phoneState,
+		previousNote: editorBack.back,
+		showEditor,
+		showList: openList,
+		wikilinkHistoryLength: editorBack.historyLength,
+	});
+	return editorBack;
 }
 
 export function usePhoneWorkspaceChromeCommands(props: CommandStateProps) {
