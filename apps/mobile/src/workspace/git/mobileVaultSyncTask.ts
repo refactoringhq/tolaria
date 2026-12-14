@@ -59,6 +59,7 @@ export function createMobileVaultSyncTask(
 		const localAccess = createGitEditorAccess({
 			editors: options.editors,
 			rootUri: options.active.selection?.vaultRootUri,
+			refreshOnUnchanged: true,
 			deferWhileFocused: () => options.deferWhileFocused(signal),
 			refresh: (selectedNoteId) =>
 				options.workspaceRefresh.refresh(
