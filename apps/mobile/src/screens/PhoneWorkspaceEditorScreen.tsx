@@ -1,9 +1,7 @@
-import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { probeProps } from "../qa/mobileLayoutProbe";
 import { useMobileStyles } from "../ui/theme/useMobileTheme";
 import type { RegisterMobileEditorCommands } from "../workspace/mobileEditorCommands";
-import { mobileNoteIdForWikilinkTarget } from "../workspace/mobileWikilinks";
 import type { MobileNote } from "../workspace/mobileWorkspaceModel";
 import { PhoneBackButton, PhoneTopBar } from "./PhoneWorkspaceChrome";
 import type { PhoneWorkspaceEditorOptions } from "./phoneWorkspaceEditorOptions";
@@ -14,38 +12,45 @@ import type {
 } from "./phoneWorkspaceScreenSupport";
 import { createThemeStyles } from "./phoneWorkspaceStyles";
 import { TabletEditorPanel } from "./TabletEditorPanel";
+import { phoneEditorBackAction } from "./usePhoneWikilinkHistory";
 
 type PhoneEditorBodyProps = {
 	controller: PhoneWorkspaceController;
 	onEditorBodyReady?: () => void;
 	notes: MobileNote[];
 	onNavigateWikilink: (target: string) => void;
-	onBackFromWikilink: () => void;
-	hasWikilinkHistory: boolean;
+	onBack?: () => void;
 	onRegisterEditorCommands?: RegisterMobileEditorCommands;
 	options: PhoneWorkspaceEditorOptions;
 	sourceModeRequest: number;
 	tableOfContentsTarget: PhoneTableOfContentsTargetRequest | null;
 };
 
+function phoneEditorProbeOptions(options: PhoneWorkspaceEditorOptions) {
+	return {
+		layoutProbe: options.layoutProbe,
+		sourceIdleSave: options.sourceIdleSave,
+		sourceSelectionProbe: options.sourceSelectionProbe,
+		wysiwygAutocompleteProbe: options.wysiwygAutocompleteProbe,
+		wysiwygExternalLinkProbe: options.wysiwygExternalLinkProbe,
+		wysiwygFormatCommandProbe: options.wysiwygFormatCommandProbe,
+		wysiwygInputTransformProbe: options.wysiwygInputTransformProbe,
+		wysiwygMarkdownBlockProbe: options.wysiwygMarkdownBlockProbe,
+		wysiwygMathEditProbe: options.wysiwygMathEditProbe,
+		wysiwygTableCommandMutationProbe: options.wysiwygTableCommandMutationProbe,
+		wysiwygWikilinkInsertProbe: options.wysiwygWikilinkInsertProbe,
+		wysiwygMutationProbe: options.wysiwygMutationProbe,
+	};
+}
+
 function PhoneEditorBody(props: PhoneEditorBodyProps) {
-	const {
-		controller,
-		onEditorBodyReady,
-		hasWikilinkHistory,
-		notes,
-		onNavigateWikilink,
-		onBackFromWikilink,
-		onRegisterEditorCommands,
-		options,
-		sourceModeRequest,
-		tableOfContentsTarget,
-	} = props;
+	const { controller, notes, onBack, options, sourceModeRequest } = props;
 	const sourceModeRequested = sourceModeRequest > 0;
 
 	return (
 		<TabletEditorPanel
 			key={`phone-editor-${sourceModeRequest}`}
+			{...phoneEditorProbeOptions(options)}
 			blocks={controller.editorBlocks}
 			bullets={controller.editorBullets}
 			compact
@@ -53,19 +58,14 @@ function PhoneEditorBody(props: PhoneEditorBodyProps) {
 			initialEditingMode={
 				sourceModeRequested ? "source" : options.initialEditorEditingMode
 			}
-			leading={
-				hasWikilinkHistory ? (
-					<PhoneBackButton onBack={onBackFromWikilink} />
-				) : undefined
-			}
-			layoutProbe={options.layoutProbe}
+			leading={onBack ? <PhoneBackButton onBack={onBack} /> : undefined}
 			note={controller.selectedNote}
 			noteRead={controller.selectedNoteRead}
-			onEditorBodyReady={onEditorBodyReady}
+			onEditorBodyReady={props.onEditorBodyReady}
 			notes={notes}
-			onNavigateWikilink={onNavigateWikilink}
+			onNavigateWikilink={props.onNavigateWikilink}
 			onOpenMoreActions={controller.onOpenMoreActions}
-			onRegisterEditorCommands={onRegisterEditorCommands}
+			onRegisterEditorCommands={props.onRegisterEditorCommands}
 			onToggleFavorite={controller.onToggleFavorite}
 			onUpdateContent={controller.onUpdateNoteContent}
 			renameFilename={{
@@ -74,62 +74,17 @@ function PhoneEditorBody(props: PhoneEditorBodyProps) {
 				onChange: controller.onFilenameStemChange,
 				onSubmit: controller.onRenameNoteFile,
 			}}
-			sourceIdleSave={options.sourceIdleSave}
-			sourceSelectionProbe={options.sourceSelectionProbe}
-			tableOfContentsTarget={tableOfContentsTarget}
+			tableOfContentsTarget={props.tableOfContentsTarget}
 			typeDefinitions={controller.snapshot.typeDefinitions}
 			vaultRootUri={controller.vaultRootUri}
-			wysiwygAutocompleteProbe={options.wysiwygAutocompleteProbe}
-			wysiwygExternalLinkProbe={options.wysiwygExternalLinkProbe}
-			wysiwygFormatCommandProbe={options.wysiwygFormatCommandProbe}
-			wysiwygInputTransformProbe={options.wysiwygInputTransformProbe}
-			wysiwygMarkdownBlockProbe={options.wysiwygMarkdownBlockProbe}
-			wysiwygMathEditProbe={options.wysiwygMathEditProbe}
-			wysiwygTableCommandMutationProbe={
-				options.wysiwygTableCommandMutationProbe
-			}
-			wysiwygWikilinkInsertProbe={options.wysiwygWikilinkInsertProbe}
-			wysiwygMutationProbe={options.wysiwygMutationProbe}
 		/>
 	);
-}
-
-type UsePhoneWikilinkNavigationProps = {
-	controller: PhoneWorkspaceController;
-	suggestionNotes: MobileNote[];
-};
-
-function usePhoneWikilinkNavigation({
-	controller,
-	suggestionNotes,
-}: UsePhoneWikilinkNavigationProps) {
-	const [history, setHistory] = useState<string[]>([]);
-	const navigate = useCallback(
-		(target: string) => {
-			const noteId = mobileNoteIdForWikilinkTarget(suggestionNotes, target);
-			const sourceId = controller.selectedNote?.id;
-			if (!noteId) return;
-			if (!sourceId) return;
-			if (noteId === sourceId) return;
-
-			setHistory((current) => [...current, sourceId]);
-			controller.onSelectNote(noteId);
-		},
-		[controller, suggestionNotes],
-	);
-	const back = useCallback(() => {
-		const previousNoteId = history.at(-1);
-		if (!previousNoteId) return;
-
-		setHistory((current) => current.slice(0, -1));
-		controller.onSelectNote(previousNoteId);
-	}, [controller, history]);
-	return { back, hasHistory: history.length > 0, navigate };
 }
 
 export function PhoneEditorScreen(props: PhoneWorkspaceStateViewProps) {
 	const {
 		controller,
+		editorBack,
 		options,
 		openList,
 		onRegisterEditorCommands,
@@ -139,10 +94,6 @@ export function PhoneEditorScreen(props: PhoneWorkspaceStateViewProps) {
 		tableOfContentsTarget,
 	} = props;
 	const { styles } = useMobileStyles(createThemeStyles);
-	const wikilinkNavigation = usePhoneWikilinkNavigation({
-		controller,
-		suggestionNotes,
-	});
 	return (
 		<View
 			{...probeProps(phoneLayoutProbe, "phone.editor.screen")}
@@ -153,10 +104,9 @@ export function PhoneEditorScreen(props: PhoneWorkspaceStateViewProps) {
 			<PhoneEditorBody
 				controller={controller}
 				onEditorBodyReady={props.onEditorBodyReady}
-				hasWikilinkHistory={wikilinkNavigation.hasHistory}
 				notes={suggestionNotes}
-				onNavigateWikilink={wikilinkNavigation.navigate}
-				onBackFromWikilink={wikilinkNavigation.back}
+				onNavigateWikilink={editorBack.navigate}
+				onBack={phoneEditorBackAction(editorBack, openList)}
 				onRegisterEditorCommands={onRegisterEditorCommands}
 				options={options}
 				sourceModeRequest={sourceModeRequest}
