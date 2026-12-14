@@ -218,6 +218,10 @@ vi.mock('./tolariaEditorFormattingConfig', () => ({
   getTolariaSlashMenuItems: vi.fn(async () => []),
 }))
 
+vi.mock('./WikilinkEditController', () => ({
+  WikilinkEditController: () => null,
+}))
+
 vi.mock('./tolariaEditorFormatting', () => ({
   TolariaFormattingToolbar: () => <div data-testid="tolaria-formatting-toolbar" />,
   TolariaFormattingToolbarController: (props: Record<string, unknown>) => {
