@@ -1085,6 +1085,15 @@ The tablet workspace controller owns temporary interaction state: selected sideb
 chrome, styles, and editor options remain separate from navigation callbacks.
 The standalone phone inspector uses the editor's literal filename identity in
 its existing single header; tablet Properties chrome remains unchanged.
+On Android phones, `usePhoneAndroidBack` registers one `hardwareBackPress`
+listener for the phone workspace and reads the current panel and wikilink history
+from a ref. `phoneBackStep` decides each press: close the topmost
+`useMobileModalDismiss` sheet, properties to editor, editor to the previous
+wikilink note (`usePhoneWikilinkHistory`) or the note list, sidebar to the note
+list, and exit from the note list. Back never opens the sidebar. Sheets that
+register later stay on top of this listener. The Android phone editor header
+always shows a back arrow with the same action; iOS keeps its arrow only after a
+followed wikilink, and the tablet workspace does not register this listener.
 `usePhonePanelRail` owns one native gesture and the absolute offset of the real
 panels. `phoneNativePanGesture` recognizes intent and settles with Reanimated;
 an epoch rejects interrupted completion callbacks. `phonePanelRail` owns pure
