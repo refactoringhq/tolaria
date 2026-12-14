@@ -21,11 +21,13 @@ import type {
 import { createThemeStyles } from "./phoneWorkspaceStyles";
 import type { PhoneWorkspaceState } from "./phoneWorkspaceTransitions";
 import { WorkspaceActionSheetHost } from "./TabletWorkspace";
+import type { PhoneEditorBack } from "./usePhoneWikilinkHistory";
 
 type PhoneWorkspaceRootProps = {
 	commandPaletteElement: ReactNode;
 	controller: PhoneWorkspaceController;
 	createRelationshipTargetAndOpenEditor: () => void;
+	editorBack: PhoneEditorBack;
 	panelRail: PhonePanelRail;
 	editorCommandRegistry: ReturnType<typeof useMobileEditorCommandRegistry>;
 	navigation: PhoneWorkspaceNavigation;
@@ -82,6 +84,7 @@ function PhoneWorkspaceContent(props: PhoneWorkspaceRootProps) {
 		>
 			<PhoneWorkspaceScreens
 				controller={props.controller}
+				editorBack={props.editorBack}
 				options={props.options}
 				openEditor={props.navigation.openEditor}
 				openSourceEditor={props.navigation.openSourceEditor}
