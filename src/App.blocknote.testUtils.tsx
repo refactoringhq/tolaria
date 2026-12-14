@@ -26,6 +26,10 @@ vi.mock("@blocknote/core/extensions", () => ({
 	filterSuggestionItems: vi.fn(() => []),
 }));
 
+vi.mock("./components/WikilinkEditController", () => ({
+	WikilinkEditController: () => null,
+}));
+
 vi.mock("@blocknote/react", () => {
 	const blockNoteEditor = {
 		tryParseMarkdownToBlocks: async () => [],
