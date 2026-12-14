@@ -15,6 +15,9 @@ export interface WikilinkBeforeCursor {
 	target: string;
 }
 
+/** Rewrites the target of the link the user picked. */
+export type WikilinkTargetFormatter = (pickedTarget: string) => string;
+
 /** What the paragraph looked like when the user started editing a wikilink. */
 export interface WikilinkEditSession {
 	afterText: string;
@@ -102,29 +105,45 @@ function restoreUnchangedWikilink(
 	);
 }
 
-function removeDoubledSpaceAfterNewWikilink(
+function hasDoubledSpaceAfterPickedLink(
 	state: EditorState,
 	session: WikilinkEditSession,
-): Transaction | null {
-	if (!session.afterText.startsWith(" ")) return null;
-	if (state.doc.nodeAt(session.from)?.type.name !== WIKILINK_NODE_TYPE)
-		return null;
-	if (paragraphTextFrom(state, session.from + 1) !== ` ${session.afterText}`)
-		return null;
+): boolean {
+	return (
+		session.afterText.startsWith(" ") &&
+		paragraphTextFrom(state, session.from + 1) === ` ${session.afterText}`
+	);
+}
 
-	return state.tr.delete(session.from + 1, session.from + 2);
+function tidyPickedWikilink(
+	state: EditorState,
+	session: WikilinkEditSession,
+	formatTarget: WikilinkTargetFormatter,
+): Transaction | null {
+	const node = state.doc.nodeAt(session.from);
+	if (node?.type.name !== WIKILINK_NODE_TYPE) return null;
+
+	const tr = state.tr;
+	if (hasDoubledSpaceAfterPickedLink(state, session))
+		tr.delete(session.from + 1, session.from + 2);
+	const target = formatTarget(String(node.attrs.target));
+	if (target !== node.attrs.target)
+		tr.setNodeMarkup(session.from, undefined, { ...node.attrs, target });
+	return tr.docChanged ? tr : null;
 }
 
 /**
  * Runs once the note picker closes. A cancelled edit puts the original link back;
- * a picked note keeps the single space that followed the old link.
+ * a picked note keeps the single space that followed the old link, and
+ * `formatTarget` can rewrite its target (for example into the old link's form).
  */
 export function settleWikilinkEdit(
 	state: EditorState,
 	session: WikilinkEditSession,
+	formatTarget: WikilinkTargetFormatter = (target) => target,
 ): Transaction | null {
 	return (
 		restoreUnchangedWikilink(state, session) ??
-		removeDoubledSpaceAfterNewWikilink(state, session)
+		tidyPickedWikilink(state, session, formatTarget)
 	);
 }

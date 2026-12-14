@@ -8,6 +8,7 @@ import {
 	insertWikilinkEditQuery,
 	removeWikilinkForEdit,
 	settleWikilinkEdit,
+	type WikilinkTargetFormatter,
 } from "./wikilinkEditing";
 
 type InlineContent = Array<
@@ -70,6 +71,34 @@ function pickNote(
 	return next.apply(next.tr.insertText(" ", from + 1));
 }
 
+const SEE_PROJECT_PLAN: InlineContent = [
+	"See ",
+	{ type: "wikilink", props: { target: "Project Plan" } },
+	" today",
+];
+
+interface EditAndPickRequest {
+	content: InlineContent;
+	formatTarget?: WikilinkTargetFormatter;
+	picked: string;
+}
+
+/** Edits the link that ends the content's first inline items, picks a note, and settles. */
+function editAndPick({
+	content,
+	formatTarget,
+	picked,
+}: EditAndPickRequest): string {
+	const linkEnd = content[0] === "See " ? 5 : 1;
+	const editor = editorWith(content);
+	const { session, state } = startEdit(
+		withCursor(editor._tiptapEditor.state, linkEnd),
+	);
+	const pickedState = pickNote(state, session.from, picked);
+	const settle = settleWikilinkEdit(pickedState, session, formatTarget);
+	return paragraphText(settle ? pickedState.apply(settle) : pickedState);
+}
+
 describe("wikilink editing in the rich editor", () => {
 	it("finds the wikilink only when the cursor sits right after it", () => {
 		const editor = editorWith([
@@ -102,35 +131,29 @@ describe("wikilink editing in the rich editor", () => {
 	});
 
 	it("replaces the target with the picked note and keeps a single space after it", () => {
-		const editor = editorWith([
-			"See ",
-			{ type: "wikilink", props: { target: "Project Plan" } },
-			" today",
-		]);
-		const { session, state } = startEdit(
-			withCursor(editor._tiptapEditor.state, 5),
-		);
-		const picked = pickNote(state, session.from, "Meeting Notes");
+		expect(
+			editAndPick({ content: SEE_PROJECT_PLAN, picked: "Meeting Notes" }),
+		).toBe("See [[Meeting Notes]] today");
+	});
 
-		const settle = settleWikilinkEdit(picked, session);
-		const settled = settle ? picked.apply(settle) : picked;
-
-		expect(paragraphText(settled)).toBe("See [[Meeting Notes]] today");
+	it("rewrites the picked target with the formatter", () => {
+		expect(
+			editAndPick({
+				content: SEE_PROJECT_PLAN,
+				formatTarget: (target) =>
+					target === "meeting-notes" ? "Meeting Notes" : target,
+				picked: "meeting-notes",
+			}),
+		).toBe("See [[Meeting Notes]] today");
 	});
 
 	it("keeps heading links as they are picked", () => {
-		const editor = editorWith([
-			{ type: "wikilink", props: { target: "Project Plan" } },
-		]);
-		const { session, state } = startEdit(
-			withCursor(editor._tiptapEditor.state, 1),
-		);
-		const picked = pickNote(state, session.from, "Meeting Notes#Agenda");
-
-		const settle = settleWikilinkEdit(picked, session);
-		const settled = settle ? picked.apply(settle) : picked;
-
-		expect(paragraphText(settled)).toBe("[[Meeting Notes#Agenda]] ");
+		expect(
+			editAndPick({
+				content: [{ type: "wikilink", props: { target: "Project Plan" } }],
+				picked: "Meeting Notes#Agenda",
+			}),
+		).toBe("[[Meeting Notes#Agenda]] ");
 	});
 
 	it("puts the original link back when the picker closes without a change", () => {

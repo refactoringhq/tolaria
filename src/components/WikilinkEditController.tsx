@@ -18,6 +18,10 @@ import { PencilSimple } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { type AppLocale, createTranslator } from "../lib/i18n";
 import { trackEvent } from "../lib/telemetry";
+import { findByNotePath } from "../utils/notePathIdentity";
+import { wikilinkTargetInOriginalForm } from "../utils/wikilinkTargetForm";
+import { ActionTooltip } from "./ui/action-tooltip";
+import { Button } from "./ui/button";
 import {
 	createWikilinkEditSession,
 	findWikilinkBeforeCursor,
@@ -27,6 +31,10 @@ import {
 	type WikilinkBeforeCursor,
 	type WikilinkEditSession,
 } from "./wikilinkEditing";
+import {
+	_wikilinkEntriesRef,
+	_wikilinkSourcePathRef,
+} from "./wikilinkRenderContext";
 
 const WIKILINK_TRIGGER = "[[";
 const EDIT_POPOVER_OFFSET_PX = 6;
@@ -41,7 +49,10 @@ interface WikilinkEditControllerProps {
 	locale: AppLocale;
 }
 
-/** Keeps the editor focused, so the cursor stays after the link while the button is pressed. */
+/**
+ * Keeps the editor focused, so the cursor stays after the link while the button is pressed.
+ * BlockNote's own toolbar buttons focus themselves on mousedown in WebKit, so a plain Button is used.
+ */
 function keepEditorFocus(event: { preventDefault: () => void }) {
 	event.preventDefault();
 }
@@ -54,6 +65,19 @@ function editableWikilinkBeforeCursor(
 }
 
 /** Puts the original link back, or tidies the picked one, once the note picker closes. */
+function pickedTargetInEditedForm(
+	originalTarget: string,
+	pickedTarget: string,
+): string {
+	const entries = _wikilinkEntriesRef.current;
+	return wikilinkTargetInOriginalForm({
+		entries,
+		originalTarget,
+		pickedTarget,
+		sourceEntry: findByNotePath(entries, _wikilinkSourcePathRef.current),
+	});
+}
+
 function useSettleWikilinkEditOnMenuClose(
 	editor: EditorLike,
 	menuShown: boolean,
@@ -65,7 +89,11 @@ function useSettleWikilinkEditOnMenuClose(
 
 		sessionRef.current = null;
 		const view = editor.prosemirrorView;
-		const settle = view ? settleWikilinkEdit(view.state, session) : null;
+		const settle = view
+			? settleWikilinkEdit(view.state, session, (pickedTarget) =>
+					pickedTargetInEditedForm(session.target, pickedTarget),
+				)
+			: null;
 		if (settle) view?.dispatch(settle);
 	}, [editor, menuShown]);
 	return sessionRef;
@@ -133,18 +161,22 @@ export function WikilinkEditController({
 			}}
 			elementProps={{
 				onMouseDownCapture: keepEditorFocus,
+				onPointerDownCapture: keepEditorFocus,
 				style: { zIndex: 50 },
 			}}
 		>
 			<Components.LinkToolbar.Root className="bn-toolbar bn-link-toolbar">
-				<Components.LinkToolbar.Button
-					className="bn-button"
-					label={label}
-					mainTooltip={label}
-					isSelected={false}
-					onClick={startEdit}
-					icon={<PencilSimple size={16} />}
-				/>
+				<ActionTooltip copy={{ label }}>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						aria-label={label}
+						onClick={startEdit}
+					>
+						<PencilSimple size={16} />
+					</Button>
+				</ActionTooltip>
 			</Components.LinkToolbar.Root>
 		</PositionPopover>
 	);
