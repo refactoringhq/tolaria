@@ -193,3 +193,48 @@ it("opens the sidebar from the phone note-list header", async () => {
 	expect(calls.properties.mock.lastCall?.[0].scrollsToTop).toBe(false);
 	expect(calls.editor.mock.lastCall?.[0].scrollsToTop).toBeUndefined();
 });
+
+it("always shows the phone editor back arrow on Android and returns to the note list", async () => {
+	const props = createPhoneWorkspaceScreenProps(openCommandPalette);
+	const openList = vi.fn();
+	await act(async () =>
+		root.render(
+			createElement(PhoneWorkspaceScreens, {
+				...props,
+				editorBack: { ...props.editorBack, alwaysVisible: true },
+				openList,
+				phoneState: "editor",
+			}),
+		),
+	);
+	const leading = calls.editor.mock.lastCall?.[0].leading as {
+		props: { onBack: () => void };
+	};
+	leading.props.onBack();
+	expect(openList).toHaveBeenCalledOnce();
+});
+
+it("keeps the iOS editor header without a back arrow until a wikilink is followed", async () => {
+	const props = createPhoneWorkspaceScreenProps(openCommandPalette);
+	const back = vi.fn();
+	await act(async () =>
+		root.render(
+			createElement(PhoneWorkspaceScreens, { ...props, phoneState: "editor" }),
+		),
+	);
+	expect(calls.editor.mock.lastCall?.[0].leading).toBeUndefined();
+	await act(async () =>
+		root.render(
+			createElement(PhoneWorkspaceScreens, {
+				...props,
+				editorBack: { ...props.editorBack, back, historyLength: 1 },
+				phoneState: "editor",
+			}),
+		),
+	);
+	const leading = calls.editor.mock.lastCall?.[0].leading as {
+		props: { onBack: () => void };
+	};
+	leading.props.onBack();
+	expect(back).toHaveBeenCalledOnce();
+});
