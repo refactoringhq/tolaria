@@ -9,6 +9,7 @@ import { phonePanelDragSurface } from "./phonePanelDragSurface";
 import type { PhoneWorkspaceEditorOptions } from "./phoneWorkspaceEditorOptions";
 import type { PhoneWorkspaceState } from "./phoneWorkspaceTransitions";
 import type { usePhonePanelRail } from "./usePhonePanelRail";
+import type { PhoneEditorBack } from "./usePhoneWikilinkHistory";
 import type { useTabletWorkspaceController } from "./useTabletWorkspaceController";
 
 export type PhoneTableOfContentsTargetRequest = MobileTableOfContentsTarget & {
@@ -89,6 +90,7 @@ export function usePhoneWorkspaceNavigation({
 
 export type PhoneWorkspaceStateViewProps = {
 	controller: PhoneWorkspaceController;
+	editorBack: PhoneEditorBack;
 	options: PhoneWorkspaceEditorOptions;
 	openEditor: (noteId?: string) => void;
 	openSourceEditor: () => void;
