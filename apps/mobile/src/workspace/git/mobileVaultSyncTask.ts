@@ -59,6 +59,7 @@ export function createMobileVaultSyncTask(
 		const localAccess = createGitEditorAccess({
 			editors: options.editors,
 			rootUri: options.active.selection?.vaultRootUri,
+			refreshOnUnchanged: true,
 			deferWhileFocused: () => options.deferWhileFocused(signal),
 			refresh: (selectedNoteId) =>
 				options.workspaceRefresh.refresh(
@@ -85,14 +86,14 @@ export function createMobileVaultSyncTask(
 							options.setLastCommitId(oid.slice(0, 8));
 							options.setStatus("committed");
 						},
-						withLocalAccess: async (run) => {
+						withLocalAccess: async (run, purpose) => {
 							const value = await localAccess(async () => {
 								const pendingCheckpoint =
 									options.syncHistory.pendingCheckpoint();
 								const result = await run();
 								options.syncHistory.acknowledgePending(pendingCheckpoint);
 								return result;
-							});
+							}, purpose);
 							checkpointVersion = options.dirtyVersion.current;
 							return value;
 						},
