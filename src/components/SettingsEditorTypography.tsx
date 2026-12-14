@@ -80,20 +80,21 @@ function CustomFontInput({
 	);
 }
 
+interface EditorFontSettingsProps {
+	t: Translate;
+	fontChoice: EditorFontChoice;
+	setFontChoice: (choice: EditorFontChoice) => void;
+	customFont: string;
+	setCustomFont: (font: string) => void;
+}
+
 function EditorFontSettings({
 	t,
 	fontChoice,
 	setFontChoice,
 	customFont,
 	setCustomFont,
-}: Pick<
-	EditorTypographySettingsProps,
-	| "t"
-	| "editorFontChoice"
-	| "setEditorFontChoice"
-	| "editorCustomFont"
-	| "setEditorCustomFont"
->) {
+}: EditorFontSettingsProps) {
 	return (
 		<SettingsRow
 			label={t("settings.editorFont.label")}
@@ -183,20 +184,21 @@ function CodeBlockTypographySettings({
 }
 
 
+interface EditorLayoutSettingsProps {
+	t: Translate;
+	fontSize: number;
+	setFontSize: (size: number) => void;
+	tabIndentWidth: number;
+	setTabIndentWidth: (width: number) => void;
+}
+
 function EditorLayoutSettings({
 	t,
 	fontSize,
 	setFontSize,
 	tabIndentWidth,
 	setTabIndentWidth,
-}: Pick<
-	EditorTypographySettingsProps,
-	| "t"
-	| "editorFontSize"
-	| "setEditorFontSize"
-	| "editorTabIndentWidth"
-	| "setEditorTabIndentWidth"
->) {
+}: EditorLayoutSettingsProps) {
 	return (
 		<>
 			<SettingsRow
