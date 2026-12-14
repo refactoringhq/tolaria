@@ -78,7 +78,7 @@ test.describe("editing an existing wikilink in the rich editor", () => {
 		);
 	});
 
-	test("puts the original link back when the edit is cancelled", async ({
+	test("puts the original link back when an edited query is cancelled", async ({
 		page,
 	}) => {
 		await openFirstNote(page);
@@ -86,6 +86,9 @@ test.describe("editing an existing wikilink in the rich editor", () => {
 
 		await page.getByRole("button", { name: EDIT_LINK }).click();
 		await expect(page.locator(".wikilink-menu")).toBeVisible();
+		// Changing the query before cancelling must still bring the link back.
+		await page.keyboard.press("Backspace");
+		await page.keyboard.type("x");
 		await page.keyboard.press("Escape");
 
 		await expect(page.locator(".wikilink-menu")).toHaveCount(0);

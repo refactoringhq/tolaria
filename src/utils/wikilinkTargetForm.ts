@@ -3,6 +3,8 @@ import { resolveEntry, wikilinkHeadingParts } from "./wikilink";
 
 type WikilinkTarget = string;
 
+const LABEL_SEPARATOR = "|";
+
 /** The link being edited and the target the user picked in its place. */
 export interface WikilinkTargetFormRequest {
 	entries: VaultEntry[];
@@ -31,7 +33,7 @@ function originalUsesTitle({
 
 /** A title can stand in a wikilink when it is not empty and has no label separator. */
 function isLinkableTitle(title: string): boolean {
-	return title.length > 0 && !title.includes("|");
+	return title.length > 0 && !title.includes(LABEL_SEPARATOR);
 }
 
 /** The picked note's title, when a link written with that title opens the same note. */
@@ -49,9 +51,20 @@ function pickedTitle({
 /**
  * The note picker writes file stems (`[[meeting-notes]]`). When the edited link
  * was written with a note title (`[[Project Plan]]`), the new link keeps that
- * form (`[[Meeting Notes]]`), including a picked heading (`[[Meeting Notes#Agenda]]`).
+ * form (`[[Meeting Notes]]`), including a picked heading (`[[Meeting Notes#Agenda]]`)
+ * and the edited link's `|label`.
  */
 export function wikilinkTargetInOriginalForm(
+	request: WikilinkTargetFormRequest,
+): WikilinkTarget {
+	const [originalTarget = "", ...label] =
+		request.originalTarget.split(LABEL_SEPARATOR);
+	const target = pickedTargetInForm({ ...request, originalTarget });
+	if (label.length === 0 || target.includes(LABEL_SEPARATOR)) return target;
+	return [target, ...label].join(LABEL_SEPARATOR);
+}
+
+function pickedTargetInForm(
 	request: WikilinkTargetFormRequest,
 ): WikilinkTarget {
 	if (!originalUsesTitle(request)) return request.pickedTarget;

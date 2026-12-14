@@ -85,4 +85,24 @@ describe("wikilinkTargetInOriginalForm", () => {
 			}),
 		).toBe("meeting-notes");
 	});
+
+	it("keeps the edited link's label after a title", () => {
+		expect(
+			wikilinkTargetInOriginalForm({
+				entries,
+				originalTarget: "Project Plan|the plan",
+				pickedTarget: "meeting-notes",
+			}),
+		).toBe("Meeting Notes|the plan");
+	});
+
+	it("keeps the edited link's label after a file stem", () => {
+		expect(
+			wikilinkTargetInOriginalForm({
+				entries,
+				originalTarget: "project-plan|the plan",
+				pickedTarget: "meeting-notes#Agenda",
+			}),
+		).toBe("meeting-notes#Agenda|the plan");
+	});
 });

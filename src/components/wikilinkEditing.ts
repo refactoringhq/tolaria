@@ -8,6 +8,7 @@ import {
 const WIKILINK_NODE_TYPE = "wikilink";
 const WIKILINK_OPEN = "[[";
 const LEAF_PLACEHOLDER = "\uFFFC";
+const LABEL_SEPARATOR = "|";
 
 /** A wikilink that ends right where the collapsed cursor sits. */
 export interface WikilinkBeforeCursor {
@@ -74,12 +75,13 @@ export function removeWikilinkForEdit(
 	return tr.setSelection(TextSelection.create(tr.doc, link.pos));
 }
 
-/** Types the old target after the `[[` trigger so the picker starts filtered on it. */
+/** Types the old target, without its `|label`, after the `[[` trigger so the picker starts filtered on it. */
 export function insertWikilinkEditQuery(
 	state: EditorState,
 	target: string,
 ): Transaction {
-	return state.tr.insertText(target).scrollIntoView();
+	const [query = ""] = target.split(LABEL_SEPARATOR);
+	return state.tr.insertText(query).scrollIntoView();
 }
 
 function paragraphTextFrom(state: EditorState, from: number): string | null {
@@ -100,26 +102,48 @@ function isSameParagraph(
 	return $from.parent.isTextblock && textBefore($from) === session.beforeText;
 }
 
-function restoreUnchangedWikilink(
+/** Replaces the edit text up to `end` with the original link, keeping a cursor the user moved elsewhere. */
+function putOriginalLinkBack(
 	state: EditorState,
 	session: WikilinkEditSession,
+	end: number,
 ): Transaction | null {
-	const editText = `${WIKILINK_OPEN}${session.target}`;
-	if (
-		paragraphTextFrom(state, session.from) !== `${editText}${session.afterText}`
-	)
-		return null;
-
 	const node = state.schema.nodes.wikilink?.create({
 		target: session.target,
 	});
 	if (!node) return null;
 
-	const end = session.from + editText.length;
+	const cursor = state.selection.from;
+	const cursorInEdit = cursor >= session.from && cursor <= end;
 	const tr = state.tr.replaceWith(session.from, end, node);
-	return tr.setSelection(
-		TextSelection.create(tr.doc, session.from + node.nodeSize),
-	);
+	return cursorInEdit
+		? tr.setSelection(
+				TextSelection.create(tr.doc, session.from + node.nodeSize),
+			)
+		: tr;
+}
+
+/** Where the `[[query` text of a cancelled edit ends, while the rest of the paragraph is intact. */
+function cancelledEditEnd(
+	state: EditorState,
+	session: WikilinkEditSession,
+): number | null {
+	const text = paragraphTextFrom(state, session.from);
+	if (!text?.startsWith(WIKILINK_OPEN) || !text.endsWith(session.afterText))
+		return null;
+
+	const editText = text.slice(0, text.length - session.afterText.length);
+	if (editText.length < WIKILINK_OPEN.length) return null;
+	if (editText.includes(LEAF_PLACEHOLDER)) return null;
+	return session.from + editText.length;
+}
+
+function restoreCancelledWikilink(
+	state: EditorState,
+	session: WikilinkEditSession,
+): Transaction | null {
+	const end = cancelledEditEnd(state, session);
+	return end === null ? null : putOriginalLinkBack(state, session, end);
 }
 
 function hasDoubledSpaceAfterPickedLink(
@@ -159,7 +183,8 @@ function tidyPickedWikilink(
 }
 
 /**
- * Runs once the note picker closes. A cancelled edit puts the original link back;
+ * Runs once the note picker closes. A cancelled edit puts the original link back,
+ * even after the query was changed;
  * a picked note keeps the single space that followed the old link, and
  * `formatTarget` can rewrite its target (for example into the old link's form).
  */
@@ -170,7 +195,19 @@ export function settleWikilinkEdit(
 ): Transaction | null {
 	if (!isSameParagraph(state, session)) return null;
 	return (
-		restoreUnchangedWikilink(state, session) ??
+		restoreCancelledWikilink(state, session) ??
 		tidyPickedWikilink(state, session, formatTarget)
 	);
+}
+
+/** Puts the original link back right away when the note picker did not open for the edit. */
+export function abandonWikilinkEdit(
+	state: EditorState,
+	session: WikilinkEditSession,
+): Transaction | null {
+	const { selection } = state;
+	if (!selection.empty || selection.from < session.from) return null;
+	if (!isSameParagraph(state, session)) return null;
+	if (!selection.$from.sameParent(state.doc.resolve(session.from))) return null;
+	return putOriginalLinkBack(state, session, selection.from);
 }

@@ -3,6 +3,7 @@ import { type EditorState, TextSelection } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 import { schema } from "./editorSchema";
 import {
+	abandonWikilinkEdit,
 	createWikilinkEditSession,
 	findWikilinkBeforeCursor,
 	insertWikilinkEditQuery,
@@ -177,19 +178,86 @@ describe("wikilink editing in the rich editor", () => {
 		});
 	});
 
-	it("leaves typed text alone when the user changed the query and closed the picker", () => {
-		const editor = editorWith([
-			"See ",
-			{ type: "wikilink", props: { target: "Project Plan" } },
-			" today",
-		]);
+	it("puts the original link back when the user changed the query and cancelled", () => {
+		const editor = editorWith(SEE_PROJECT_PLAN);
 		const { session, state } = startEdit(
 			withCursor(editor._tiptapEditor.state, 5),
 		);
-		const typed = state.apply(state.tr.insertText(" v2"));
+		let typed = state.apply(
+			state.tr.delete(state.selection.from - 4, state.selection.from),
+		);
+		typed = typed.apply(typed.tr.insertText("Meet"));
 
-		expect(settleWikilinkEdit(typed, session)).toBeNull();
-		expect(paragraphText(typed)).toBe("See [[Project Plan v2 today");
+		const restore = settleWikilinkEdit(typed, session);
+		if (!restore) throw new Error("expected the original link to be restored");
+
+		expect(paragraphText(typed.apply(restore))).toBe(
+			"See [[Project Plan]] today",
+		);
+	});
+
+	it("keeps the cursor where the user clicked when the cancelled link comes back", () => {
+		const editor = editorWith(SEE_PROJECT_PLAN);
+		const { session, state } = startEdit(
+			withCursor(editor._tiptapEditor.state, 5),
+		);
+		const clickedAway = withCursor(state, "See [[Project Plan to".length);
+
+		const restore = settleWikilinkEdit(clickedAway, session);
+		if (!restore) throw new Error("expected the original link to be restored");
+		const restored = clickedAway.apply(restore);
+
+		expect(paragraphText(restored)).toBe("See [[Project Plan]] today");
+		expect(restored.selection.from).toBe(paragraphStart(restored) + 8);
+	});
+
+	it("leaves the text alone when the user deleted the [[ trigger", () => {
+		const editor = editorWith(SEE_PROJECT_PLAN);
+		const { session, state } = startEdit(
+			withCursor(editor._tiptapEditor.state, 5),
+		);
+		const removed = state.apply(
+			state.tr.delete(session.from, state.selection.from),
+		);
+
+		expect(settleWikilinkEdit(removed, session)).toBeNull();
+		expect(paragraphText(removed)).toBe("See  today");
+	});
+
+	it("starts the query on the note of a labelled link and keeps the label for the picked note", () => {
+		const content: InlineContent = [
+			"See ",
+			{ type: "wikilink", props: { target: "Project Plan|the plan" } },
+			" today",
+		];
+		const editor = editorWith(content);
+		const { state } = startEdit(withCursor(editor._tiptapEditor.state, 5));
+
+		expect(paragraphText(state)).toBe("See [[Project Plan today");
+		expect(
+			editAndPick({
+				content,
+				formatTarget: (target) => `${target}|the plan`,
+				picked: "Meeting Notes",
+			}),
+		).toBe("See [[Meeting Notes|the plan]] today");
+	});
+
+	it("restores the link right away when the note picker could not open", () => {
+		const editor = editorWith(SEE_PROJECT_PLAN);
+		const start = withCursor(editor._tiptapEditor.state, 5);
+		const link = findWikilinkBeforeCursor(start);
+		if (!link) throw new Error("expected a wikilink before the cursor");
+		const session = createWikilinkEditSession(start, link);
+		let state = start.apply(removeWikilinkForEdit(start, link));
+		state = state.apply(insertWikilinkEditQuery(state, link.target));
+
+		const restore = abandonWikilinkEdit(state, session);
+		if (!restore) throw new Error("expected the original link to be restored");
+
+		expect(paragraphText(state.apply(restore))).toBe(
+			"See [[Project Plan]] today",
+		);
 	});
 
 	it("leaves another note's wikilink alone when the picker closes after a note switch", () => {

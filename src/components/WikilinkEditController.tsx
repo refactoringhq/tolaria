@@ -23,6 +23,7 @@ import { wikilinkTargetInOriginalForm } from "../utils/wikilinkTargetForm";
 import { ActionTooltip } from "./ui/action-tooltip";
 import { Button } from "./ui/button";
 import {
+	abandonWikilinkEdit,
 	createWikilinkEditSession,
 	findWikilinkBeforeCursor,
 	insertWikilinkEditQuery,
@@ -110,6 +111,17 @@ function useSettleWikilinkEditOnMenuClose(
 	return sessionRef;
 }
 
+/** The picker can refuse to open (for example in code); the link must not stay removed then. */
+function abandonPendingWikilinkEdit(
+	view: NonNullable<EditorLike["prosemirrorView"]>,
+	sessionRef: SessionRef,
+) {
+	const session = sessionRef.current;
+	sessionRef.current = null;
+	const restore = session ? abandonWikilinkEdit(view.state, session) : null;
+	if (restore) view.dispatch(restore);
+}
+
 function useStartWikilinkEdit(editor: EditorLike, sessionRef: SessionRef) {
 	const suggestionMenu = useExtension(SuggestionMenu);
 	return useCallback(() => {
@@ -124,6 +136,10 @@ function useStartWikilinkEdit(editor: EditorLike, sessionRef: SessionRef) {
 			ignoreQueryLength: true,
 		});
 		view.dispatch(insertWikilinkEditQuery(view.state, link.target));
+		if (!suggestionMenu.shown()) {
+			abandonPendingWikilinkEdit(view, sessionRef);
+			return;
+		}
 		trackEvent("wikilink_edit_started", {
 			link_kind: link.target.includes("#") ? "heading" : "note",
 		});
