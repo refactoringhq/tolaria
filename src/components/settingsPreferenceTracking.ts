@@ -1,6 +1,7 @@
 import { areAiFeaturesEnabled } from "../lib/aiFeatures";
 import { areAutomaticUpdateChecksEnabled } from "../lib/automaticUpdateChecks";
 import {
+	DEFAULT_CODE_BLOCK_FONT_SIZE,
 	type EditorFontChoice,
 	editorFontChoice,
 	normalizeEditorFontFamily,
@@ -17,6 +18,7 @@ import {
 } from "../lib/productAnalytics";
 import { isAlwaysShowScrollbarsEnabled } from "../lib/scrollbarVisibility";
 import { trackEvent } from "../lib/telemetry";
+import { isTauri } from "../mock-tauri";
 import type { NoteWidthMode, Settings } from "../types";
 import {
 	type DateDisplayFormat,
@@ -35,6 +37,9 @@ export interface SettingsPreferenceDraft {
 	editorFontChoice: EditorFontChoice;
 	editorFontSize: number;
 	editorTabIndentWidth: number;
+	codeBlockFontChoice: EditorFontChoice;
+	codeBlockCustomFont: string;
+	codeBlockFontSize: number;
 	aiFeaturesEnabled: boolean;
 	autoGitAiCommitMessagesEnabled: boolean;
 	automaticUpdateChecksEnabled: boolean;
@@ -83,6 +88,21 @@ function trackEditorTypographyChanges(
 		draft.editorFontSize,
 		(size) => trackEvent("editor_font_size_changed", { size }),
 	);
+	if (isTauri()) {
+		trackPreferenceChange(
+			normalizeEditorFontFamily(settings.code_block_font_family),
+			serializeEditorFontFamily(draft.codeBlockFontChoice, draft.codeBlockCustomFont),
+			(fontFamily) =>
+				trackEvent("code_block_font_changed", {
+					font: editorFontChoice(fontFamily),
+				}),
+		);
+		trackPreferenceChange(
+			settings.code_block_font_size ?? DEFAULT_CODE_BLOCK_FONT_SIZE,
+			draft.codeBlockFontSize,
+			(size) => trackEvent("code_block_font_size_changed", { size }),
+		);
+	}
 	trackPreferenceChange(
 		settings.editor_tab_indent_width ?? 4,
 		draft.editorTabIndentWidth,

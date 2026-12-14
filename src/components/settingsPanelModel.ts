@@ -15,10 +15,12 @@ import {
 	resolveEditorTabIndentWidth,
 } from "../lib/editorTabIndentWidth";
 import {
+  DEFAULT_CODE_BLOCK_FONT_SIZE,
 	type EditorFontChoice,
 	editorFontChoice,
 	normalizeEditorFontFamily,
 	resolveEditorFontSize,
+	serializeCodeBlockFontSize,
 	serializeEditorFontFamily,
 	serializeEditorFontSize,
 } from "../lib/editorTypography";
@@ -45,6 +47,7 @@ import {
 	type ThemeMode,
 	writeStoredThemeMode,
 } from "../lib/themeMode";
+import { isTauri } from "../mock-tauri";
 import type { GitProviderId, NoteWidthMode, Settings } from "../types";
 import {
 	type AllNotesFileVisibility,
@@ -85,6 +88,9 @@ export interface SettingsDraft {
 	editorFontChoice: EditorFontChoice;
 	editorCustomFont: string;
 	editorFontSize: number;
+	codeBlockFontChoice: EditorFontChoice;
+	codeBlockCustomFont: string;
+	codeBlockFontSize: number;
 	editorTabIndentWidth: number;
 	defaultNoteWidth: NoteWidthMode;
 	sidebarTypePluralizationEnabled: boolean;
@@ -197,8 +203,12 @@ function createEditorTypographyDraft(
 	| "editorCustomFont"
 	| "editorFontSize"
 	| "editorTabIndentWidth"
+	| "codeBlockFontChoice"
+	| "codeBlockCustomFont"
+	| "codeBlockFontSize"
 > {
 	const fontChoice = editorFontChoice(settings.editor_font_family);
+	const codeBlockFontChoice = editorFontChoice(settings.code_block_font_family);
 	return {
 		editorFontChoice: fontChoice,
 		editorCustomFont:
@@ -209,6 +219,12 @@ function createEditorTypographyDraft(
 		editorTabIndentWidth: resolveEditorTabIndentWidth(
 			settings.editor_tab_indent_width,
 		),
+		codeBlockFontChoice,
+		codeBlockCustomFont:
+			codeBlockFontChoice === "custom"
+				? (normalizeEditorFontFamily(settings.code_block_font_family) ?? "")
+				: "",
+    codeBlockFontSize: resolveEditorFontSize(settings.code_block_font_size ?? DEFAULT_CODE_BLOCK_FONT_SIZE),
 	};
 }
 
@@ -319,11 +335,7 @@ export function buildSettingsFromDraft(
 		ui_language: serializeUiLanguagePreference(draft.uiLanguage),
 		date_display_format: draft.dateDisplayFormat,
 		always_show_scrollbars: draft.alwaysShowScrollbars,
-		editor_font_family: serializeEditorFontFamily(
-			draft.editorFontChoice,
-			draft.editorCustomFont,
-		),
-		editor_font_size: serializeEditorFontSize(draft.editorFontSize),
+		...buildTypographySettingsFromDraft(draft),
 		editor_tab_indent_width: resolveEditorTabIndentWidth(
 			draft.editorTabIndentWidth ?? DEFAULT_EDITOR_TAB_INDENT_WIDTH,
 		),
@@ -342,6 +354,35 @@ export function buildSettingsFromDraft(
 		nextSettings,
 		draft.allNotesFileVisibility,
 	);
+}
+
+function buildTypographySettingsFromDraft(
+	draft: SettingsDraft,
+): Partial<
+	Pick<
+		Settings,
+		| "editor_font_family"
+		| "editor_font_size"
+		| "code_block_font_family"
+		| "code_block_font_size"
+	>
+> {
+	const bodyTypography = {
+		editor_font_family: serializeEditorFontFamily(
+			draft.editorFontChoice,
+			draft.editorCustomFont,
+		),
+		editor_font_size: serializeEditorFontSize(draft.editorFontSize),
+	};
+	if (!isTauri()) return bodyTypography;
+	return {
+		...bodyTypography,
+		code_block_font_family: serializeEditorFontFamily(
+			draft.codeBlockFontChoice,
+			draft.codeBlockCustomFont,
+		),
+		code_block_font_size: serializeCodeBlockFontSize(draft.codeBlockFontSize),
+	};
 }
 
 function normalizeSettingsGitProvider(

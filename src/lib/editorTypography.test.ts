@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  DEFAULT_EDITOR_FONT_SIZE,
   applyEditorTypography,
+  codeBlockFontFamilyCss,
+  DEFAULT_CODE_BLOCK_FONT_SIZE,
+  DEFAULT_EDITOR_FONT_SIZE,
   editorFontChoice,
   editorFontFamilyCss,
   normalizeEditorFontFamily,
   normalizeEditorFontSize,
   resolveEditorFontSize,
+  serializeCodeBlockFontSize,
   serializeEditorFontFamily,
   serializeEditorFontSize,
 } from './editorTypography'
@@ -17,6 +20,7 @@ describe('editor typography settings', () => {
   afterEach(() => {
     root.style.removeProperty('--editor-user-font-family')
     root.style.removeProperty('--editor-font-scale')
+    root.removeAttribute('data-code-block-typography-enabled')
   })
 
   it('keeps typed font names safe for a quoted CSS value', () => {
@@ -49,6 +53,12 @@ describe('editor typography settings', () => {
     expect(editorFontFamilyCss('Liberation Serif')).toMatch(/^"Liberation Serif", 'Inter'/)
   })
 
+  it('builds a code font stack that falls back to the existing code font', () => {
+    expect(codeBlockFontFamilyCss(null)).toBeNull()
+    expect(codeBlockFontFamilyCss('serif')).toContain('Georgia')
+    expect(codeBlockFontFamilyCss('Liberation Mono')).toContain('Liberation Mono')
+  })
+
   it('serializes the Settings draft back to stored values', () => {
     expect(serializeEditorFontFamily('default', 'Georgia')).toBeNull()
     expect(serializeEditorFontFamily('mono', '')).toBe('mono')
@@ -56,6 +66,8 @@ describe('editor typography settings', () => {
     expect(serializeEditorFontFamily('custom', '  ')).toBeNull()
     expect(serializeEditorFontSize(DEFAULT_EDITOR_FONT_SIZE)).toBeNull()
     expect(serializeEditorFontSize(18)).toBe(18)
+    expect(serializeCodeBlockFontSize(DEFAULT_CODE_BLOCK_FONT_SIZE)).toBeNull()
+    expect(serializeCodeBlockFontSize(15)).toBe(15)
   })
 
   it('applies and clears the editor font on the document root', () => {
@@ -66,5 +78,29 @@ describe('editor typography settings', () => {
     applyEditorTypography(document, { fontFamily: null, fontSize: null })
     expect(root.style.getPropertyValue('--editor-user-font-family')).toBe('')
     expect(root.style.getPropertyValue('--editor-font-scale')).toBe('')
+  })
+
+  it('applies code block typography independently from body typography', () => {
+    applyEditorTypography(document, {
+      fontFamily: 'serif',
+      fontSize: 18,
+      codeBlockFontFamily: 'Liberation Mono',
+      codeBlockFontSize: 14,
+      codeBlockFontEnabled: true,
+    })
+    expect(root.style.getPropertyValue('--editor-user-font-family')).toContain('Georgia')
+    expect(root.style.getPropertyValue('--editor-font-scale')).toBe('1.2')
+    expect(root.style.getPropertyValue('--editor-code-block-user-font-family')).toContain('Liberation Mono')
+    expect(root.style.getPropertyValue('--editor-code-block-user-font-size')).toBe('14px')
+
+    applyEditorTypography(document, {
+      fontFamily: 'serif',
+      fontSize: 18,
+      codeBlockFontFamily: null,
+      codeBlockFontSize: null,
+      codeBlockFontEnabled: true,
+    })
+    expect(root.style.getPropertyValue('--editor-code-block-user-font-family')).toBe('')
+    expect(root.style.getPropertyValue('--editor-code-block-user-font-size')).toBe('')
   })
 })

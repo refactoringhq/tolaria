@@ -1,26 +1,27 @@
-import { createContext, createElement, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react'
-import type { Settings } from '../types'
-import type { ThemeMode } from '../lib/themeMode'
+import { createContext, createElement, type ReactNode, useCallback, useContext, useEffect, useMemo } from 'react'
+import type { AiAgentsStatus } from '../lib/aiAgents'
 import {
+  type AppLocale,
   DEFAULT_APP_LOCALE,
-  SYSTEM_UI_LANGUAGE,
   getBrowserLanguagePreferences,
   resolveEffectiveLocale,
+  SYSTEM_UI_LANGUAGE,
   serializeUiLanguagePreference,
   type UiLanguagePreference,
-  type AppLocale,
 } from '../lib/i18n'
-import { DEFAULT_DATE_DISPLAY_FORMAT, isShortDateDisplayFormat, normalizeDateDisplayFormat, type DateDisplayFormat } from '../utils/dateDisplay'
+import type { ThemeMode } from '../lib/themeMode'
+import { isTauri } from '../mock-tauri'
+import type { Settings } from '../types'
 import { resolveAllNotesFileVisibility } from '../utils/allNotesFileVisibility'
+import { type DateDisplayFormat, DEFAULT_DATE_DISPLAY_FORMAT, isShortDateDisplayFormat, normalizeDateDisplayFormat } from '../utils/dateDisplay'
 import { useAiAgentPreferences } from './useAiAgentPreferences'
-import type { AiAgentsStatus } from '../lib/aiAgents'
 import { useDocumentThemeMode } from './useDocumentThemeMode'
-import { useTelemetry } from './useTelemetry'
-import { useThemeMode } from './useThemeMode'
-import { useLoadedLocale } from './useLoadedLocale'
-import { useScrollbarVisibility } from './useScrollbarVisibility'
 import { useEditorTypography } from './useEditorTypography'
 import { useExternalOpenFailureToast } from './useExternalOpenFailureToast'
+import { useLoadedLocale } from './useLoadedLocale'
+import { useScrollbarVisibility } from './useScrollbarVisibility'
+import { useTelemetry } from './useTelemetry'
+import { useThemeMode } from './useThemeMode'
 
 interface AppPreferencesConfig {
   aiAgentsStatus: AiAgentsStatus
@@ -82,6 +83,16 @@ function useAppLanguage(language: Settings['ui_language']) {
   return { appLocale, systemLocale }
 }
 
+function useSettingsEditorTypography(settings: Settings) {
+  useEditorTypography({
+    fontFamily: settings.editor_font_family,
+    fontSize: settings.editor_font_size,
+    codeBlockFontFamily: settings.code_block_font_family,
+    codeBlockFontSize: settings.code_block_font_size,
+    codeBlockFontEnabled: isTauri(),
+  })
+}
+
 export function useAppPreferences({
   aiAgentsStatus,
   onToast,
@@ -103,7 +114,7 @@ export function useAppPreferences({
   useThemeMode(settings.theme_mode, settingsLoaded)
   const documentThemeMode = useDocumentThemeMode()
   useScrollbarVisibility(settings.always_show_scrollbars, `${settings.theme_mode ?? ''}:${documentThemeMode}`)
-  useEditorTypography(settings.editor_font_family, settings.editor_font_size)
+  useSettingsEditorTypography(settings)
   const handleToggleThemeMode = useCallback(() => {
     const theme_mode = documentThemeMode === 'dark' ? 'light' : 'dark'
     void saveSettings({ ...settings, theme_mode })

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Settings } from '../types'
-import { createSettingsDraft, createSettingsDraftSetters } from './settingsPanelModel'
+import { buildSettingsFromDraft, createSettingsDraft, createSettingsDraftSetters } from './settingsPanelModel'
 
 const settings = {
   auto_pull_interval_minutes: 10,
@@ -27,5 +27,16 @@ describe('createSettingsDraftSetters', () => {
       ['autoGitAiCommitMessagesEnabled', true],
       ['explicitOrganization', true],
     ])
+  })
+
+  it('does not save code block typography from the web Settings panel', () => {
+    vi.stubGlobal('isTauri', false)
+    const draft = createSettingsDraft(settings, false)
+
+    const saved = buildSettingsFromDraft(settings, draft)
+
+    expect(saved).not.toHaveProperty('code_block_font_family')
+    expect(saved).not.toHaveProperty('code_block_font_size')
+    vi.unstubAllGlobals()
   })
 })
