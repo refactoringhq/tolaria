@@ -21,6 +21,7 @@ export type WikilinkTargetFormatter = (pickedTarget: string) => string;
 /** What the paragraph looked like when the user started editing a wikilink. */
 export interface WikilinkEditSession {
 	afterText: string;
+	beforeText: string;
 	from: number;
 	target: string;
 }
@@ -39,6 +40,10 @@ export function findWikilinkBeforeCursor(
 	return { pos: selection.from - node.nodeSize, target };
 }
 
+function textBefore($pos: ResolvedPos): string {
+	return $pos.parent.textBetween(0, $pos.parentOffset, "", LEAF_PLACEHOLDER);
+}
+
 function textAfter($pos: ResolvedPos): string {
 	return $pos.parent.textBetween(
 		$pos.parentOffset,
@@ -54,6 +59,7 @@ export function createWikilinkEditSession(
 ): WikilinkEditSession {
 	return {
 		afterText: textAfter(state.doc.resolve(link.pos + 1)),
+		beforeText: textBefore(state.doc.resolve(link.pos)),
 		from: link.pos,
 		target: link.target,
 	};
@@ -81,6 +87,17 @@ function paragraphTextFrom(state: EditorState, from: number): string | null {
 
 	const $from = state.doc.resolve(from);
 	return $from.parent.isTextblock ? textAfter($from) : null;
+}
+
+/** False once the editor shows another note, so a late settle never touches it. */
+function isSameParagraph(
+	state: EditorState,
+	session: WikilinkEditSession,
+): boolean {
+	if (session.from > state.doc.content.size) return false;
+
+	const $from = state.doc.resolve(session.from);
+	return $from.parent.isTextblock && textBefore($from) === session.beforeText;
 }
 
 function restoreUnchangedWikilink(
@@ -115,6 +132,14 @@ function hasDoubledSpaceAfterPickedLink(
 	);
 }
 
+function isPickedWikilinkInPlace(
+	state: EditorState,
+	session: WikilinkEditSession,
+): boolean {
+	const after = paragraphTextFrom(state, session.from + 1);
+	return after === session.afterText || after === ` ${session.afterText}`;
+}
+
 function tidyPickedWikilink(
 	state: EditorState,
 	session: WikilinkEditSession,
@@ -122,6 +147,7 @@ function tidyPickedWikilink(
 ): Transaction | null {
 	const node = state.doc.nodeAt(session.from);
 	if (node?.type.name !== WIKILINK_NODE_TYPE) return null;
+	if (!isPickedWikilinkInPlace(state, session)) return null;
 
 	const tr = state.tr;
 	if (hasDoubledSpaceAfterPickedLink(state, session))
@@ -142,6 +168,7 @@ export function settleWikilinkEdit(
 	session: WikilinkEditSession,
 	formatTarget: WikilinkTargetFormatter = (target) => target,
 ): Transaction | null {
+	if (!isSameParagraph(state, session)) return null;
 	return (
 		restoreUnchangedWikilink(state, session) ??
 		tidyPickedWikilink(state, session, formatTarget)

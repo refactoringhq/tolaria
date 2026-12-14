@@ -191,4 +191,18 @@ describe("wikilink editing in the rich editor", () => {
 		expect(settleWikilinkEdit(typed, session)).toBeNull();
 		expect(paragraphText(typed)).toBe("See [[Project Plan v2 today");
 	});
+
+	it("leaves another note's wikilink alone when the picker closes after a note switch", () => {
+		const editor = editorWith(SEE_PROJECT_PLAN);
+		const { session } = startEdit(withCursor(editor._tiptapEditor.state, 5));
+		const otherNote = editorWith([
+			"Saw ",
+			{ type: "wikilink", props: { target: "other-note" } },
+			"  later",
+		])._tiptapEditor.state;
+
+		expect(
+			settleWikilinkEdit(otherNote, session, () => "Rewritten"),
+		).toBeNull();
+	});
 });

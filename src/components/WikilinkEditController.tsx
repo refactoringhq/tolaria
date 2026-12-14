@@ -78,31 +78,39 @@ function pickedTargetInEditedForm(
 	});
 }
 
+type SessionRef = { current: WikilinkEditSession | null };
+
+function settlePendingWikilinkEdit(editor: EditorLike, sessionRef: SessionRef) {
+	const session = sessionRef.current;
+	if (!session) return;
+
+	sessionRef.current = null;
+	const view = editor.prosemirrorView;
+	const settle = view
+		? settleWikilinkEdit(view.state, session, (pickedTarget) =>
+				pickedTargetInEditedForm(session.target, pickedTarget),
+			)
+		: null;
+	if (settle) view?.dispatch(settle);
+}
+
 function useSettleWikilinkEditOnMenuClose(
 	editor: EditorLike,
 	menuShown: boolean,
 ) {
 	const sessionRef = useRef<WikilinkEditSession | null>(null);
 	useEffect(() => {
-		const session = sessionRef.current;
-		if (menuShown || !session) return;
-
-		sessionRef.current = null;
-		const view = editor.prosemirrorView;
-		const settle = view
-			? settleWikilinkEdit(view.state, session, (pickedTarget) =>
-					pickedTargetInEditedForm(session.target, pickedTarget),
-				)
-			: null;
-		if (settle) view?.dispatch(settle);
+		if (!menuShown) settlePendingWikilinkEdit(editor, sessionRef);
 	}, [editor, menuShown]);
+	// An editor that goes away mid-edit still gets its link back.
+	useEffect(
+		() => () => settlePendingWikilinkEdit(editor, sessionRef),
+		[editor],
+	);
 	return sessionRef;
 }
 
-function useStartWikilinkEdit(
-	editor: EditorLike,
-	sessionRef: { current: WikilinkEditSession | null },
-) {
+function useStartWikilinkEdit(editor: EditorLike, sessionRef: SessionRef) {
 	const suggestionMenu = useExtension(SuggestionMenu);
 	return useCallback(() => {
 		const view = editor.prosemirrorView;
