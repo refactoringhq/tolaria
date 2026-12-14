@@ -185,6 +185,10 @@ vi.mock('@blocknote/mantine', () => ({
 
 vi.mock('@blocknote/mantine/style.css', () => ({}))
 
+vi.mock('./WikilinkEditController', () => ({
+  WikilinkEditController: () => null,
+}))
+
 vi.mock('./tolariaEditorFormatting', () => ({
   TolariaFormattingToolbar: ({ children }: PropsWithChildren) => <>{children}</>,
   TolariaFormattingToolbarController: () => null,

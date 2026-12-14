@@ -18,6 +18,7 @@ import { TolariaSlashMenu } from './TolariaSlashMenu'
 import { TolariaTableHandlesController } from './TolariaTableHandles'
 import { TolariaCollapsedHeadingsController, TolariaSideMenu } from './tolariaBlockNoteSideMenu'
 import { TolariaFormattingToolbar, TolariaFormattingToolbarController } from './tolariaEditorFormatting'
+import { WikilinkEditController } from './WikilinkEditController'
 import { type WikilinkSuggestionItem, WikilinkSuggestionMenu } from './WikilinkSuggestionMenu'
 
 type EditorInteractionControllersProps = ReturnType<typeof useSuggestionMenuItems> & {
@@ -97,6 +98,7 @@ function EditorToolbarControllers({
         linkToolbar={linkToolbar}
         floatingUIOptions={floatingUIOptions}
       />
+      <WikilinkEditController locale={locale} />
       <TolariaFilePanelController />
       <TolariaTableHandlesController locale={locale} />
     </>
