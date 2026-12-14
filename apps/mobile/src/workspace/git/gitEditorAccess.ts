@@ -1,5 +1,5 @@
 import type { createWorkspaceSyncEditors } from "../workspaceSyncEditors";
-import type { GitLocalAccess } from "./gitRemote";
+import type { GitLocalAccess, GitLocalAccessPurpose } from "./gitRemote";
 import { runSavedVaultOperation } from "./savedVaultOperation";
 
 export function createGitEditorAccess(options: {
@@ -9,7 +9,7 @@ export function createGitEditorAccess(options: {
 	deferWhileFocused?: () => boolean;
 	refreshOnUnchanged?: boolean;
 }): GitLocalAccess {
-	return async (operation) => {
+	return async (operation, purpose?: GitLocalAccessPurpose) => {
 		const wasBlocked = options.editors.isBlocked();
 		options.editors.setBlocked(true);
 		try {
@@ -18,7 +18,8 @@ export function createGitEditorAccess(options: {
 				...options,
 				run: async () => {
 					result = await operation();
-					return result.workspaceChanged || options.refreshOnUnchanged
+					return result.workspaceChanged ||
+						(options.refreshOnUnchanged && purpose === "integration")
 						? undefined
 						: "unchanged";
 				},
