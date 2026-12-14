@@ -18,8 +18,10 @@ import { withWorkspaceOperation } from "./workspaceOperationQueue";
 import { withSavedWorkspace } from "./workspaceWriteQueue";
 
 export type GitSyncPhase = "checkpoint" | "fetch" | "checkout" | "push";
+export type GitLocalAccessPurpose = "checkpoint" | "integration";
 export type GitLocalAccess = <T>(
 	operation: () => Promise<{ value: T; workspaceChanged: boolean }>,
+	purpose?: GitLocalAccessPurpose,
 ) => Promise<T>;
 export type GitRemoteOptions = GitVaultContext & {
 	checkpoint?: boolean;
@@ -89,10 +91,14 @@ async function syncUnlocked(options: GitRemoteOptions, author: GitAuthor) {
 	const ref = await git.currentBranch(context);
 	if (!ref) throw new Error("detachedHead");
 	emitPhase(options, "checkpoint");
-	const checkpoint = await localAccess(options, async () => {
-		const value = await checkpointLocal(options, context, author);
-		return { value, workspaceChanged: value.workspaceChanged };
-	});
+	const checkpoint = await localAccess(
+		options,
+		async () => {
+			const value = await checkpointLocal(options, context, author);
+			return { value, workspaceChanged: value.workspaceChanged };
+		},
+		"checkpoint",
+	);
 	requireActiveSync(options.signal);
 	const token = options.getToken ? await options.getToken() : options.token;
 	const connection = transport(
@@ -163,22 +169,26 @@ async function fetchAndIntegrate(
 		},
 	);
 	emitPhase(options, "checkout");
-	return localAccess(options, async () => {
-		requireActiveSync(options.signal);
-		// Edits may have arrived while fetching; checkpoint them before replacement.
-		const checkpoint = await checkpointLocal(options, connection, author);
-		// Recovery can replace files even when the fresh checkpoint now matches remote.
-		const kind =
-			checkpoint.oid === remoteOid
-				? "equal"
-				: await createGitVault(connection).integrateVerifiedCleanWorkspace(
-						remoteOid,
-						author,
-					);
-		const workspaceChanged =
-			checkpoint.workspaceChanged || ["updated", "merged"].includes(kind);
-		return { value: { kind, workspaceChanged }, workspaceChanged };
-	});
+	return localAccess(
+		options,
+		async () => {
+			requireActiveSync(options.signal);
+			// Edits may have arrived while fetching; checkpoint them before replacement.
+			const checkpoint = await checkpointLocal(options, connection, author);
+			// Recovery can replace files even when the fresh checkpoint now matches remote.
+			const kind =
+				checkpoint.oid === remoteOid
+					? "equal"
+					: await createGitVault(connection).integrateVerifiedCleanWorkspace(
+							remoteOid,
+							author,
+						);
+			const workspaceChanged =
+				checkpoint.workspaceChanged || ["updated", "merged"].includes(kind);
+			return { value: { kind, workspaceChanged }, workspaceChanged };
+		},
+		"integration",
+	);
 }
 
 async function checkpointLocal(
@@ -197,11 +207,12 @@ async function checkpointLocal(
 async function localAccess<T>(
 	options: GitRemoteOptions,
 	operation: () => Promise<{ value: T; workspaceChanged: boolean }>,
+	purpose: GitLocalAccessPurpose,
 ) {
 	const run = () =>
 		withSavedWorkspace(options.operationKey ?? options.dir, operation);
 	return options.withLocalAccess
-		? options.withLocalAccess(run)
+		? options.withLocalAccess(run, purpose)
 		: (await run()).value;
 }
 
