@@ -679,6 +679,8 @@
   "sidebar.action.editView": "Modifier la vue",
   "sidebar.action.pinView": "Épingler la vue",
   "sidebar.action.unpinView": "Désépingler la vue",
+  "sidebar.action.pinFavorite": "Épingler un favori",
+  "sidebar.action.unpinFavorite": "Désépingler le favori",
   "sidebar.action.renameView": "Renommer la vue…",
   "sidebar.action.deleteView": "Supprimer la vue",
   "sidebar.action.reorderView": "Réorganiser la vue",
