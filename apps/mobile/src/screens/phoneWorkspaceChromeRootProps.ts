@@ -29,6 +29,7 @@ export function buildPhoneWorkspaceChromeRootProps(
 		controller: input.controller,
 		createRelationshipTargetAndOpenEditor:
 			input.panelState.createRelationshipTargetAndOpenEditor,
+		editorBack: input.navigationState.editorBack,
 		panelRail: input.navigationState.panelRail,
 		editorCommandRegistry: input.commandState.editorCommandRegistry,
 		navigation: input.navigationState.navigation,
