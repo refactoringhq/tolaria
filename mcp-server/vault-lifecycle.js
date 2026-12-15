@@ -67,24 +67,30 @@ export async function cloneVault(args = {}, options = {}) {
 }
 
 function registryPaths(options) {
-	if (options.configPath) {
-		return {
-			readPath: options.configPath,
-			writePath: options.configPath,
-			allowedRootsPath:
-				options.allowedRootsPath ??
-				path.join(path.dirname(options.configPath), "mcp-allowed-roots.json"),
-		};
-	}
-	return {
-		readPath: vaultsJsonPath(),
-		writePath: preferredVaultsJsonPath(),
-		allowedRootsPath: appConfigFilePath("mcp-allowed-roots.json"),
-	};
+	const paths = options.configPath
+		? [
+				["readPath", options.configPath],
+				["writePath", options.configPath],
+				[
+					"allowedRootsPath",
+					options.allowedRootsPath ??
+						path.join(
+							path.dirname(options.configPath),
+							"mcp-allowed-roots.json",
+						),
+				],
+			]
+		: [
+				["readPath", vaultsJsonPath()],
+				["writePath", preferredVaultsJsonPath()],
+				["allowedRootsPath", appConfigFilePath("mcp-allowed-roots.json")],
+			];
+	return Object.fromEntries(paths);
 }
 
 async function updateRegistry(vaultPath, requestedLabel, paths, options) {
-	const { readPath, writePath } = paths;
+	const readPath = paths.readPath;
+	const writePath = paths.writePath;
 	const operation = registryWrite.then(async () => {
 		const registry = await readRegistry(readPath);
 		await assertAllowedPath(vaultPath, paths, options);
@@ -130,14 +136,20 @@ async function assertAllowedPath(candidatePath, paths, options) {
 	}
 }
 
+function parseAllowedRoots(content) {
+	const parsed = JSON.parse(content);
+	return Array.isArray(parsed) ? parsed : [];
+}
+
+function mapAllowedRootsReadError(error) {
+	if (error.code === "ENOENT") return [];
+	throw new Error(`Could not read MCP allowed folders: ${error.message}`);
+}
+
 async function readAllowedRoots(configPath) {
-	try {
-		const parsed = JSON.parse(await readFile(configPath, "utf-8"));
-		return Array.isArray(parsed) ? parsed : [];
-	} catch (error) {
-		if (error.code === "ENOENT") return [];
-		throw new Error(`Could not read MCP allowed folders: ${error.message}`);
-	}
+	return readFile(configPath, "utf-8")
+		.then(parseAllowedRoots)
+		.catch(mapAllowedRootsReadError);
 }
 
 async function canonicalNewPath(candidatePath) {
@@ -157,21 +169,35 @@ async function canonicalNewPath(candidatePath) {
 	}
 }
 
+function normalizeRegistry(parsed) {
+	return Object.fromEntries([
+		...Object.entries(parsed),
+		["vaults", Array.isArray(parsed.vaults) ? parsed.vaults : []],
+		[
+			"hidden_defaults",
+			Array.isArray(parsed.hidden_defaults) ? parsed.hidden_defaults : [],
+		],
+	]);
+}
+
+function emptyRegistry() {
+	return Object.fromEntries([
+		["vaults", []],
+		["active_vault", null],
+		["hidden_defaults", []],
+	]);
+}
+
+function mapRegistryReadError(error) {
+	if (error.code === "ENOENT") return emptyRegistry();
+	throw new Error(`Could not read Tolaria vault registry: ${error.message}`);
+}
+
 async function readRegistry(configPath) {
-	try {
-		const parsed = JSON.parse(await readFile(configPath, "utf-8"));
-		return {
-			...parsed,
-			vaults: Array.isArray(parsed.vaults) ? parsed.vaults : [],
-			hidden_defaults: Array.isArray(parsed.hidden_defaults)
-				? parsed.hidden_defaults
-				: [],
-		};
-	} catch (error) {
-		if (error.code === "ENOENT")
-			return { vaults: [], active_vault: null, hidden_defaults: [] };
-		throw new Error(`Could not read Tolaria vault registry: ${error.message}`);
-	}
+	return readFile(configPath, "utf-8")
+		.then((content) => JSON.parse(content))
+		.then(normalizeRegistry)
+		.catch(mapRegistryReadError);
 }
 
 async function writeRegistry(configPath, registry) {
@@ -202,11 +228,7 @@ async function assertNotNested(vaultPath, entries) {
 }
 
 async function canonicalPath(value) {
-	try {
-		return await realpath(value);
-	} catch {
-		return normalizedPath(value);
-	}
+	return realpath(value).catch(() => normalizedPath(value));
 }
 
 function isInside(parentPath, candidatePath) {
@@ -229,25 +251,35 @@ function normalizedPath(value) {
 	return path.resolve(value);
 }
 
-async function assertDirectory(vaultPath) {
-	try {
-		const info = await stat(vaultPath);
-		if (!info.isDirectory()) throw new Error("not a directory");
-		await access(vaultPath, constants.R_OK);
-	} catch (error) {
-		throw new Error(
-			`Vault folder is not an accessible directory: ${error.message}`,
+function assertDirectory(vaultPath) {
+	return stat(vaultPath)
+		.then((info) =>
+			info.isDirectory()
+				? access(vaultPath, constants.R_OK)
+				: Promise.reject(new Error("not a directory")),
+		)
+		.catch((error) =>
+			Promise.reject(
+				new Error(
+					`Vault folder is not an accessible directory: ${error.message}`,
+				),
+			),
 		);
-	}
+}
+
+function rejectExistingCloneDestination(destinationPath) {
+	throw new Error(`Clone destination already exists: ${destinationPath}`);
+}
+
+function ignoreMissingCloneDestination(error) {
+	return error.code === "ENOENT" ? undefined : Promise.reject(error);
 }
 
 async function assertCloneDestinationAvailable(destinationPath) {
-	try {
-		await lstat(destinationPath);
-		throw new Error(`Clone destination already exists: ${destinationPath}`);
-	} catch (error) {
-		if (error.code !== "ENOENT") throw error;
-	}
+	await lstat(destinationPath).then(
+		() => rejectExistingCloneDestination(destinationPath),
+		ignoreMissingCloneDestination,
+	);
 }
 
 function cloneWithSystemGit(remoteUrl, destinationPath) {
