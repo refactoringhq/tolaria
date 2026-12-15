@@ -158,6 +158,8 @@ export interface Settings {
 	always_show_scrollbars?: boolean | null;
 	editor_font_family?: string | null;
 	editor_font_size?: number | null;
+	code_block_font_family?: string | null;
+	code_block_font_size?: number | null;
 	editor_tab_indent_width?: number | null;
 	note_width_mode?: NoteWidthMode | null;
 	sidebar_type_pluralization_enabled?: boolean | null;

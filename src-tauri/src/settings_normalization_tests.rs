@@ -42,6 +42,8 @@ fn test_settings_json_roundtrip() {
         always_show_scrollbars: Some(true),
         editor_font_family: Some("Georgia".to_string()),
         editor_font_size: Some(18),
+        code_block_font_family: Some("Liberation Mono".to_string()),
+        code_block_font_size: Some(14),
         editor_tab_indent_width: Some(2),
         note_width_mode: Some("wide".to_string()),
         sidebar_type_pluralization_enabled: Some(false),
@@ -111,6 +113,28 @@ fn test_editor_font_settings_drop_blank_long_and_out_of_range_values() {
     });
     assert_eq!(long.editor_font_family.map(|font| font.len()), Some(100));
     assert_eq!(long.editor_font_size, None);
+}
+
+#[test]
+fn test_code_block_typography_survives_restart_and_rejects_invalid_values() {
+    let loaded = save_and_reload(Settings {
+        code_block_font_family: Some("  Liberation Mono  ".to_string()),
+        code_block_font_size: Some(14),
+        ..Default::default()
+    });
+    assert_eq!(
+        loaded.code_block_font_family.as_deref(),
+        Some("Liberation Mono")
+    );
+    assert_eq!(loaded.code_block_font_size, Some(14));
+
+    let invalid = save_and_reload(Settings {
+        code_block_font_family: Some("   ".to_string()),
+        code_block_font_size: Some(99),
+        ..Default::default()
+    });
+    assert_eq!(invalid.code_block_font_family, None);
+    assert_eq!(invalid.code_block_font_size, None);
 }
 
 #[test]
