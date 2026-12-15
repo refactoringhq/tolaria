@@ -144,24 +144,24 @@ function adjacentWikilinkElement(
 	anchorOffset: number,
 ): HTMLElement | null {
 	return (
-		linkInNode(previousWikilinkSibling(anchorNode, anchorOffset)) ??
-		linkInNode(nextWikilinkSibling(anchorNode, anchorOffset))
+		wikilinkElementInNode(previousWikilinkSibling(anchorNode, anchorOffset)) ??
+		wikilinkElementInNode(nextWikilinkSibling(anchorNode, anchorOffset))
 	);
 }
 
 function previousWikilinkSibling(node: Node, offset: number): Node | null {
-	if (node instanceof Element) return node.childNodes[offset - 1] ?? null;
+	if (node instanceof Element) return node.childNodes.item(offset - 1);
 	if ((node.textContent ?? "").slice(0, offset).trim()) return null;
 	return node.previousSibling;
 }
 
 function nextWikilinkSibling(node: Node, offset: number): Node | null {
-	if (node instanceof Element) return node.childNodes[offset] ?? null;
+	if (node instanceof Element) return node.childNodes.item(offset);
 	if ((node.textContent ?? "").slice(offset).trim()) return null;
 	return node.nextSibling;
 }
 
-function linkInNode(node: Node | null): HTMLElement | null {
+function wikilinkElementInNode(node: Node | null): HTMLElement | null {
 	if (!(node instanceof Element)) return null;
 	if (node.matches(".wikilink[data-target]")) return node as HTMLElement;
 	return node.querySelector<HTMLElement>(".wikilink[data-target]");
