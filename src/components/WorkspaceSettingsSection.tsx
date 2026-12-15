@@ -49,7 +49,8 @@ function McpAllowedRoots({ locale }: { locale: AppLocale }) {
 			setRoots(nextRoots);
 			setError("");
 			trackEvent("mcp_allowed_roots_updated", { root_count: nextRoots.length });
-		} catch {
+		} catch (error) {
+			void error;
 			setError(t("settings.workspaces.allowedRootsSaveError"));
 		}
 	}

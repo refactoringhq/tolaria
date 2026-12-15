@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
 
 use crate::app_config::{preferred_app_config_path, resolve_existing_or_preferred_app_config_path};
@@ -146,11 +147,31 @@ pub fn save_mcp_allowed_roots(roots: Vec<String>) -> Result<(), String> {
 }
 
 fn save_mcp_allowed_roots_at(path: &PathBuf, roots: &[String]) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-    }
     let content = serde_json::to_string_pretty(roots).map_err(|error| error.to_string())?;
-    fs::write(path, content).map_err(|error| error.to_string())
+    atomic_write_with(path, |temporary_file| {
+        temporary_file.write_all(content.as_bytes())
+    })
+    .map_err(|error| error.to_string())
+}
+
+fn atomic_write_with(
+    path: &PathBuf,
+    write_content: impl FnOnce(&mut fs::File) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let parent = path.parent().ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "path has no parent directory",
+        )
+    })?;
+    fs::create_dir_all(parent)?;
+    let mut temporary_file = tempfile::NamedTempFile::new_in(parent)?;
+    write_content(temporary_file.as_file_mut())?;
+    temporary_file.as_file().sync_all()?;
+    temporary_file
+        .persist(path)
+        .map_err(|persist_error| persist_error.error)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -165,6 +186,36 @@ mod tests {
         assert!(load_mcp_allowed_roots_at(&path).unwrap().is_empty());
         save_mcp_allowed_roots_at(&path, &["/home/user/notes".to_string()]).unwrap();
 
+        assert_eq!(
+            load_mcp_allowed_roots_at(&path).unwrap(),
+            vec!["/home/user/notes"]
+        );
+
+        save_mcp_allowed_roots_at(&path, &["/home/user/updated-notes".to_string()]).unwrap();
+        assert_eq!(
+            load_mcp_allowed_roots_at(&path).unwrap(),
+            vec!["/home/user/updated-notes"]
+        );
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn interrupted_mcp_allowed_roots_write_preserves_the_saved_list() {
+        use std::io::{self, Write};
+
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("mcp-allowed-roots.json");
+        save_mcp_allowed_roots_at(&path, &["/home/user/notes".to_string()]).unwrap();
+
+        let result = atomic_write_with(&path, |temporary_file| {
+            temporary_file.write_all(b"partial json")?;
+            Err(io::Error::new(
+                io::ErrorKind::Other,
+                "simulated interrupted write",
+            ))
+        });
+
+        assert!(result.is_err());
         assert_eq!(
             load_mcp_allowed_roots_at(&path).unwrap(),
             vec!["/home/user/notes"]
