@@ -78,8 +78,7 @@ describe('useSavedViewOrdering', () => {
   })
 
   it('shows the new order within 100ms while saved-view writes are pending', async () => {
-    const finishWrites: Array<() => void> = []
-    mockInvokeFn.mockImplementation(() => new Promise<void>((resolve) => { finishWrites.push(resolve) }))
+    mockInvokeFn.mockImplementation(() => new Promise<void>((resolve) => { setTimeout(resolve, 150) }))
     const { result } = renderOrdering()
     let startedAt = 0
     let reorder!: Promise<void>
@@ -93,7 +92,6 @@ describe('useSavedViewOrdering', () => {
       'alpha.yml', 'gamma.yml', 'beta.yml',
     ])
     expect(performance.now() - startedAt).toBeLessThanOrEqual(100)
-    finishWrites.forEach((finish) => { finish() })
     await act(async () => { await reorder })
   })
 
@@ -107,6 +105,44 @@ describe('useSavedViewOrdering', () => {
       'alpha.yml', 'beta.yml', 'gamma.yml',
     ])
     expect(mockInvokeFn).toHaveBeenCalledTimes(6)
+    expect(onToast).toHaveBeenCalledWith('Failed to reorder saved views — rolled back')
+  })
+
+  it('settles each saved-view write before starting the next write or rollback', async () => {
+    const storedOrder = new Map([['alpha.yml', 0], ['beta.yml', 1], ['gamma.yml', 2]])
+    let activeWrites = 0
+    let maximumActiveWrites = 0
+    let writeIndex = 0
+    let releaseFirstWrite!: () => void
+    const firstWrite = new Promise<void>((resolve) => { releaseFirstWrite = resolve })
+    mockInvokeFn.mockImplementation(async (_command: string, args: { filename: string; definition: { order: number } }) => {
+      const currentWrite = writeIndex
+      writeIndex += 1
+      activeWrites += 1
+      maximumActiveWrites = Math.max(maximumActiveWrites, activeWrites)
+      try {
+        if (currentWrite === 0) await firstWrite
+        if (currentWrite === 1) throw new Error('initial write failed')
+        storedOrder.set(args.filename, args.definition.order)
+      } finally {
+        activeWrites -= 1
+      }
+    })
+    const { result, onToast } = renderOrdering()
+    let reorder!: Promise<void>
+
+    act(() => { reorder = result.current.onMoveView('beta.yml', 'down') })
+    await act(async () => { await Promise.resolve() })
+
+    const callsWhileFirstWriteIsPending = mockInvokeFn.mock.calls.length
+    releaseFirstWrite()
+    await act(async () => { await reorder })
+
+    expect(callsWhileFirstWriteIsPending).toBe(1)
+    expect(maximumActiveWrites).toBe(1)
+    expect([...storedOrder.entries()].filter(([filename]) => filename.endsWith('.yml'))).toEqual([
+      ['alpha.yml', 0], ['beta.yml', 1], ['gamma.yml', 2],
+    ])
     expect(onToast).toHaveBeenCalledWith('Failed to reorder saved views — rolled back')
   })
 

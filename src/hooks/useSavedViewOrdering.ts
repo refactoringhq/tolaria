@@ -48,10 +48,15 @@ async function saveViewUpdates(
   vaultPath: string,
   views: ViewFile[],
 ): Promise<boolean> {
-  const writes = await Promise.allSettled(writableViewUpdates(views).map(({ filename, definition }) => (
-    target('save_view_cmd', { vaultPath, filename, definition })
-  )))
-  return writes.every((write) => write.status === 'fulfilled')
+  let succeeded = true
+  for (const { filename, definition } of writableViewUpdates(views)) {
+    try {
+      await target('save_view_cmd', { vaultPath, filename, definition })
+    } catch {
+      succeeded = false
+    }
+  }
+  return succeeded
 }
 
 function rollbackViewOrder(target: SaveView, vaultPath: string, views: ViewFile[]): Promise<boolean> {
