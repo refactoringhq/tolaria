@@ -8,7 +8,7 @@ const formatMs = value => (typeof value === 'number' ? `${value} ms` : 'missing'
 function findingLine(finding) {
   const mode = finding.blocking ? 'FAIL' : 'report-only'
   if (finding.reason === 'regressed-vs-main') {
-    return `${mode}: ${finding.scenarioName} ${finding.metricName} median ${formatMs(finding.value)} rose versus main ${formatMs(finding.previous)} (limit ${formatMs(finding.limit)})`
+    return `${mode}: ${finding.scenarioName} ${finding.metricName} median ${formatMs(finding.value)} rose versus main ${formatMs(finding.previous)} (limit ${formatMs(finding.limit)})${finding.attempts > 1 ? `, in all ${finding.attempts} back-to-back attempts (the mildest is shown)` : ''}`
   }
   if (finding.reason === 'relative-budget-exceeded') {
     return `${mode}: ${finding.scenarioName} ${finding.metricName} median ${formatMs(finding.value)} is over ${finding.maxRatio}x the ${finding.reference} median ${formatMs(finding.previous)} (limit ${formatMs(finding.limit)})`

@@ -311,3 +311,16 @@ test('measures a private copy of the candidate, so a later build into the shared
     removeTree({ dir: workDir })
   }
 })
+
+test('a screenshot still lands when another step removed the output folder mid-run (TOL-574 push)', () => {
+  const workDir = makeTempDir({ parent: os.tmpdir(), prefix: 'perf-outdir-test-' })
+  try {
+    const outDir = ensureDir({ dir: path.join(workDir, 'test-results', 'linux-render-perf') })
+    removeTree({ dir: path.join(workDir, 'test-results') })
+    const file = path.join(outDir, 'candidate-large.png')
+    writeFile({ file, content: 'png bytes' })
+    assert.equal(readText({ file }), 'png bytes')
+  } finally {
+    removeTree({ dir: workDir })
+  }
+})
