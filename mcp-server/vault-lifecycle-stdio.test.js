@@ -138,7 +138,13 @@ async function startNoOriginBridge() {
 		},
 		stdio: "ignore",
 	});
-	return { bridge, configPath, linkPath, outsideVault, port };
+	return Object.fromEntries([
+		["bridge", bridge],
+		["configPath", configPath],
+		["linkPath", linkPath],
+		["outsideVault", outsideVault],
+		["port", port],
+	]);
 }
 
 async function allocatePort() {
@@ -167,13 +173,20 @@ async function assertBridgeFolderAccessRejected(socket, bridgeState) {
 	assert.match(outsideResult.error, /outside the allowed roots/i);
 	assert.match(symlinkResult.error, /outside the allowed roots/i);
 	assert.match(readResult.error, /not active|available vault/i);
+	const vaults = JSON.parse(
+		await readFile(bridgeState.configPath, "utf-8"),
+	).vaults;
+	assert.equal(vaults.length, 2);
 	assert.deepEqual(
-		JSON.parse(await readFile(bridgeState.configPath, "utf-8")).vaults,
+		vaults.map((vault) => [vault.label, vault.path, vault.mounted]),
 		[
-			{ label: "Active", path: activeVault, mounted: true },
-			{ label: "Attached Through MCP", path: attachedVault, mounted: true },
+			["Active", activeVault, true],
+			["Attached Through MCP", attachedVault, true],
 		],
 	);
+	for (const vault of vaults) {
+		assert.deepEqual(Object.keys(vault).sort(), ["label", "mounted", "path"]);
+	}
 }
 
 async function stopBridge(bridge) {
