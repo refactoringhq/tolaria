@@ -103,6 +103,8 @@ const EMPTY_SETTINGS: Settings = {
 	always_show_scrollbars: null,
 	editor_font_family: null,
 	editor_font_size: null,
+	code_block_font_family: null,
+	code_block_font_size: null,
 	editor_tab_indent_width: DEFAULT_EDITOR_TAB_INDENT_WIDTH,
 	note_width_mode: null,
 	sidebar_type_pluralization_enabled: null,
@@ -124,6 +126,27 @@ function nullableBoolean(value: boolean | null | undefined): boolean | null {
 
 function nonEmptyArrayOrNull<T>(items: T[]): T[] | null {
 	return items.length > 0 ? items : null;
+}
+
+function normalizeEditorTypographySettings(
+	settings: Settings,
+): Pick<
+	Settings,
+	| "editor_font_family"
+	| "editor_font_size"
+	| "code_block_font_family"
+	| "code_block_font_size"
+> {
+	return {
+		editor_font_family: normalizeEditorFontFamily(settings.editor_font_family),
+		editor_font_size: normalizeEditorFontSize(settings.editor_font_size),
+		code_block_font_family: normalizeEditorFontFamily(
+			settings.code_block_font_family,
+		),
+		code_block_font_size: normalizeEditorFontSize(
+			settings.code_block_font_size,
+		),
+	};
 }
 
 function normalizeSettings(settings: Settings): Settings {
@@ -152,8 +175,7 @@ function normalizeSettings(settings: Settings): Settings {
 			settings.date_display_format,
 		),
 		always_show_scrollbars: nullableBoolean(settings.always_show_scrollbars),
-		editor_font_family: normalizeEditorFontFamily(settings.editor_font_family),
-		editor_font_size: normalizeEditorFontSize(settings.editor_font_size),
+		...normalizeEditorTypographySettings(settings),
 		editor_tab_indent_width: resolveEditorTabIndentWidth(
 			settings.editor_tab_indent_width,
 		),
