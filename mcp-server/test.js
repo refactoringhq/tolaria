@@ -1,6 +1,6 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import childProcess from 'node:child_process'
 import {
   access, mkdtemp, mkdir, open, readFile, rm, writeFile,
 } from 'node:fs/promises'
@@ -22,7 +22,7 @@ import {
   requireVaultPaths,
 } from './vault-path.js'
 import { vaultContextWithInstructions } from './agent-instructions.js'
-import { evaluateBridgeRequest } from './ws-bridge.js'
+import * as wsBridge from './ws-bridge.js'
 
 let tmpDir
 const ACTIVE_VAULT_ERROR = 'Note path must stay inside the active vault'
@@ -442,20 +442,48 @@ describe('vaultContext', () => {
 })
 
 describe('evaluateBridgeRequest', () => {
-  it('accepts loopback UI requests from trusted origins', () => {
+  it('accepts loopback UI requests from trusted origins with the bridge token', () => {
     assert.deepEqual(
-      evaluateBridgeRequest({
+      wsBridge.evaluateBridgeRequest({
         bridgeType: 'ui',
         origin: 'http://localhost:5202',
         remoteAddress: '127.0.0.1',
+        token: 'launch-token',
+        expectedToken: 'launch-token',
       }),
       { ok: true, reason: null },
     )
   })
 
+  it('rejects trusted origins without the bridge token', () => {
+    assert.deepEqual(
+      wsBridge.evaluateBridgeRequest({
+        bridgeType: 'ui',
+        origin: 'http://localhost:3000',
+        remoteAddress: '127.0.0.1',
+        token: null,
+        expectedToken: 'launch-token',
+      }),
+      { ok: false, reason: 'missing or invalid bridge token' },
+    )
+  })
+
+  it('rejects every client when the bridge has no token configured', () => {
+    assert.deepEqual(
+      wsBridge.evaluateBridgeRequest({
+        bridgeType: 'tool',
+        origin: undefined,
+        remoteAddress: '127.0.0.1',
+        token: '',
+        expectedToken: null,
+      }),
+      { ok: false, reason: 'missing or invalid bridge token' },
+    )
+  })
+
   it('rejects browser origins on the tool bridge', () => {
     assert.deepEqual(
-      evaluateBridgeRequest({
+      wsBridge.evaluateBridgeRequest({
         bridgeType: 'tool',
         origin: 'https://evil.example',
         remoteAddress: '127.0.0.1',
@@ -466,7 +494,7 @@ describe('evaluateBridgeRequest', () => {
 
   it('rejects non-loopback clients even without an origin', () => {
     assert.deepEqual(
-      evaluateBridgeRequest({
+      wsBridge.evaluateBridgeRequest({
         bridgeType: 'ui',
         origin: undefined,
         remoteAddress: '192.168.1.10',
@@ -702,7 +730,7 @@ type: Note
   })
 
   it('exits when the MCP client closes stdin', async () => {
-    const child = spawn(process.execPath, ['index.js'], {
+    const child = childProcess.spawn(process.execPath, ['index.js'], {
       cwd: MCP_SERVER_DIR,
       env: { ...process.env, VAULT_PATH: tmpDir, WS_UI_PORT: '65534' },
       stdio: ['pipe', 'ignore', 'pipe'],

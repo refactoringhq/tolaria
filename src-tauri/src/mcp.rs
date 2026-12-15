@@ -2,6 +2,7 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::Child;
 
+mod bridge_token;
 #[cfg(any(test, all(desktop, target_os = "linux")))]
 mod extraction;
 mod opencode;
@@ -9,6 +10,7 @@ mod paths;
 mod runtime;
 mod subprocess;
 
+pub use bridge_token::{bridge_token, publish_bridge_token, BRIDGE_TOKEN_ENV};
 #[cfg(all(desktop, target_os = "linux"))]
 pub(crate) use extraction::extract_mcp_server_to_stable_dir;
 pub(crate) use runtime::{find_mcp_runtime, find_node};
@@ -205,6 +207,7 @@ pub fn spawn_ws_bridge_with_paths(
         .env("VAULT_PATHS", active_vault_paths)
         .env("WS_PORT", "9710")
         .env("WS_UI_PORT", "9711")
+        .env(BRIDGE_TOKEN_ENV, bridge_token())
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
@@ -456,11 +459,27 @@ fn remove_mcp_from_config(config_path: &Path) -> Result<bool, String> {
         return Ok(false);
     }
 
+    let mut config = read_json_config(config_path)?;
+    if !remove_managed_mcp_servers_from_config(&mut config)? {
+        return Ok(false);
+    }
+
+    let json = serde_json::to_string_pretty(&config)
+        .map_err(|e| format!("Failed to serialize config: {e}"))?;
+    std::fs::write(config_path, json)
+        .map_err(|e| format!("Cannot write {}: {e}", config_path.display()))?;
+
+    Ok(true)
+}
+
+fn read_json_config(config_path: &Path) -> Result<serde_json::Value, String> {
     let raw = std::fs::read_to_string(config_path)
         .map_err(|e| format!("Cannot read {}: {e}", config_path.display()))?;
-    let mut config: serde_json::Value = serde_json::from_str(&raw)
-        .map_err(|e| format!("Invalid JSON in {}: {e}", config_path.display()))?;
+    serde_json::from_str(&raw)
+        .map_err(|e| format!("Invalid JSON in {}: {e}", config_path.display()))
+}
 
+fn remove_managed_mcp_servers_from_config(config: &mut serde_json::Value) -> Result<bool, String> {
     let Some(config_object) = config.as_object_mut() else {
         return Err("Config is not a JSON object".into());
     };
@@ -480,12 +499,6 @@ fn remove_mcp_from_config(config_path: &Path) -> Result<bool, String> {
     if servers.is_empty() {
         config_object.remove("mcpServers");
     }
-
-    let json = serde_json::to_string_pretty(&config)
-        .map_err(|e| format!("Failed to serialize config: {e}"))?;
-    std::fs::write(config_path, json)
-        .map_err(|e| format!("Cannot write {}: {e}", config_path.display()))?;
-
     Ok(true)
 }
 
