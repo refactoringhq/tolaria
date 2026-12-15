@@ -105,7 +105,13 @@ every required check for that reason. `scripts/linux-render-perf.mjs` closes the
   that rebuilds into a shared `CARGO_TARGET_DIR` cannot swap it mid-run. A scenario that fails is
   measured up to three times and each build keeps the fastest attempt of each metric (a
   code-block case has two: typing and the note-open stall, ADR 0331). Noise only slows a
-  run down, while a real regression is slow in every attempt.
+  run down, while a real regression is slow in every attempt. The budgets read those fastest
+  attempts. The rise versus `main` compares the two builds of the same attempt, which ran back
+  to back under the same load, and blocks only when the candidate rose in every attempt that
+  measured both; the report then shows the mildest attempt. Comparing the fastest candidate
+  attempt with the fastest `main` attempt paired numbers from different minutes: on a runner
+  at load 16 one quiet `main` launch made a test-only change look twice as slow (TOL-575,
+  2026-12-15), while the same builds measured 35 ms against 32 ms back to back.
 - If the stored `main` build cannot be launched or measured (it no longer starts on an
   updated host image, or the candidate's script needs a test id the old build lacks), its
   numbers are dropped, the report says "Main baseline: could not be measured (…)", and that
