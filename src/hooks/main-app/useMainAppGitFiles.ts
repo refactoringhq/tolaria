@@ -18,15 +18,15 @@ function useMainAppModifiedFiles(ctx: MainAppWorkspaceActions) {
   )
   const selectedChangesModifiedFiles = gitSurfaces.changesModifiedFiles
   const scopedChangesModifiedFiles = useMemo(
-    () => filterModifiedFilesToEntries(selectedChangesModifiedFiles, pinnedSavedView.scopedEntries, resolvedPath, !!pinnedSavedView.pinnedView),
-    [pinnedSavedView.pinnedView, pinnedSavedView.scopedEntries, resolvedPath, selectedChangesModifiedFiles],
+    () => filterModifiedFilesToEntries(selectedChangesModifiedFiles, pinnedSavedView.scopedEntries, resolvedPath, pinnedSavedView.isPinned),
+    [pinnedSavedView.isPinned, pinnedSavedView.scopedEntries, resolvedPath, selectedChangesModifiedFiles],
   )
   const gitModifiedCount = countVisibleModifiedFiles({
     files: allGitModifiedFiles,
     entries: pinnedSavedView.scopedEntries,
     fallbackVaultPath: resolvedPath,
     enabled: ctx.gitFeaturesEnabled,
-    shouldScope: !!pinnedSavedView.pinnedView,
+    shouldScope: pinnedSavedView.isPinned,
   })
   return {
     ...ctx, allGitModifiedFiles, selectedChangesModifiedFiles, scopedChangesModifiedFiles, gitModifiedCount,
