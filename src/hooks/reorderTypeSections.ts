@@ -28,14 +28,11 @@ async function findOrCreateType(deps: TypeSectionOrderDeps, typeName: string): P
   }
 }
 
-async function writeTypeSectionOrders(deps: TypeSectionOrderDeps, updates: TypeSectionOrderUpdate[]): Promise<boolean> {
-  try {
-    const writes = await Promise.allSettled(updates.map(({ entry, order }) =>
-      deps.handleUpdateFrontmatter(entry.path, 'order', order)))
-    return writes.every((write) => write.status === 'fulfilled')
-  } catch {
-    return false
-  }
+function writeTypeSectionOrders(deps: TypeSectionOrderDeps, updates: TypeSectionOrderUpdate[]): Promise<boolean> {
+  return Promise.resolve()
+    .then(() => Promise.allSettled(updates.map(({ entry, order }) =>
+      deps.handleUpdateFrontmatter(entry.path, 'order', order))))
+    .then((writes) => writes.every((write) => write.status === 'fulfilled'), () => false)
 }
 
 async function rollbackTypeSectionOrders(deps: TypeSectionOrderDeps, updates: TypeSectionOrderUpdate[]): Promise<void> {

@@ -687,6 +687,7 @@
   "sidebar.reorder.typeFailed": "Falha ao reordenar as seções de tipo — revertido",
   "sidebar.reorder.favoritesFailed": "Falha ao reordenar os favoritos — revertido",
   "savedViews.reorderFailed": "Falha ao reordenar as visualizações salvas — revertido",
+  "savedViews.reorderRollbackFailed": "Não foi possível restaurar a ordem de visualização salva. A barra lateral foi atualizada; verifique a ordem e tente novamente.",
   "sidebar.group.views": "VISUALIZAÇÕES",
   "sidebar.group.types": "TIPOS",
   "sidebar.group.folders": "PASTAS",

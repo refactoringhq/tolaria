@@ -54,19 +54,19 @@ async function saveViewUpdates(
   return writes.every((write) => write.status === 'fulfilled')
 }
 
-async function rollbackViewOrder(target: SaveView, vaultPath: string, views: ViewFile[]): Promise<void> {
-  await saveViewUpdates(target, vaultPath, views)
+function rollbackViewOrder(target: SaveView, vaultPath: string, views: ViewFile[]): Promise<boolean> {
+  return saveViewUpdates(target, vaultPath, views)
 }
 
 interface PersistViewOrderArgs {
   nextViews: ViewFile[]
   previousViews: ViewFile[]
   sourceViews: ViewFile[]
-  setOptimisticOrder: (value: { source: ViewFile[]; ordered: ViewFile[] }) => void
+  setOptimisticOrder: (value: { source: ViewFile[]; ordered: ViewFile[] } | null) => void
   target: SaveView
   vaultPath: string
   onToast: (message: string) => void
-  translateMessage: (key: 'savedViews.reorderFailed' | 'savedViews.reordered') => string
+  translateMessage: (key: 'savedViews.reorderFailed' | 'savedViews.reorderRollbackFailed' | 'savedViews.reordered') => string
   reloadViews: () => Promise<unknown>
   loadModifiedFiles: () => Promise<void>
 }
@@ -75,8 +75,19 @@ async function persistOrderedViews(args: PersistViewOrderArgs): Promise<void> {
   args.setOptimisticOrder({ source: args.sourceViews, ordered: args.nextViews })
   const saved = await saveViewUpdates(args.target, args.vaultPath, args.nextViews)
   if (!saved) {
-    await rollbackViewOrder(args.target, args.vaultPath, args.previousViews)
-    args.setOptimisticOrder({ source: args.sourceViews, ordered: args.previousViews })
+    const rolledBack = await rollbackViewOrder(args.target, args.vaultPath, args.previousViews)
+    if (rolledBack) {
+      args.setOptimisticOrder({ source: args.sourceViews, ordered: args.previousViews })
+    } else {
+      args.setOptimisticOrder(null)
+      try {
+        await args.reloadViews()
+      } catch {
+        // Keep the rollback failure visible even if refreshing also fails.
+      }
+      args.onToast(args.translateMessage('savedViews.reorderRollbackFailed'))
+      return
+    }
     args.onToast(args.translateMessage('savedViews.reorderFailed'))
     return
   }
@@ -119,8 +130,8 @@ export function useSavedViewOrdering({
   locale = 'en',
 }: SavedViewOrderingConfig): SavedViewOrdering {
   const t = useMemo(() => createTranslator(locale), [locale])
-  const [optimisticOrder, setOptimisticOrder] = useState({ source: views, ordered: views })
-  const orderedViews = optimisticOrder.source === views ? optimisticOrder.ordered : views
+  const [optimisticOrder, setOptimisticOrder] = useState<{ source: ViewFile[]; ordered: ViewFile[] } | null>({ source: views, ordered: views })
+  const orderedViews = optimisticOrder?.source === views ? optimisticOrder.ordered : views
 
   const persistViewOrder = useCallback(async (nextViews: ViewFile[]) => {
     await persistOrderedViews({

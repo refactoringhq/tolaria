@@ -687,6 +687,7 @@
   "sidebar.reorder.typeFailed": "Не вдалося змінити порядок розділів типів — виконано відкат",
   "sidebar.reorder.favoritesFailed": "Не вдалося змінити порядок вибраного – виконано відкат",
   "savedViews.reorderFailed": "Не вдалося змінити порядок збережених переглядів — виконано відкат",
+  "savedViews.reorderRollbackFailed": "Не вдалося відновити збережений порядок перегляду. Бічну панель оновлено; перевірте порядок і спробуйте ще раз.",
   "sidebar.group.views": "ПОДАННЯ",
   "sidebar.group.types": "ТИПИ",
   "sidebar.group.folders": "ТЕКИ",

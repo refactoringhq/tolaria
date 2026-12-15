@@ -1637,5 +1637,6 @@
   "graph.settings.restoreDefaults": "Adnavić nalady pa zmaŭčanni",
   "sidebar.reorder.typeFailed": "Nie ŭdalosia zmianić paradak razdzielaŭ typaŭ — adkručana nazad",
   "sidebar.reorder.favoritesFailed": "Nie ŭdalosia zmianić paradak abranaha — adkručana nazad",
-  "savedViews.reorderFailed": "Nie ŭdalosia zmianić paradak vyhliadaŭ — adkručana nazad"
+  "savedViews.reorderFailed": "Nie ŭdalosia zmianić paradak vyhliadaŭ — adkručana nazad",
+  "savedViews.reorderRollbackFailed": "Nie ŭdalosia adnavić paradak zahavanykh vyhliadaŭ. Bakavaja panel abnoŭlena; praverytse paradak i pasprabuytse znoŭ."
 }

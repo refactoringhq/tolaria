@@ -687,6 +687,7 @@
   "sidebar.reorder.typeFailed": "Не удалось изменить порядок разделов типов — выполнено откат",
   "sidebar.reorder.favoritesFailed": "Не удалось изменить порядок избранного — выполнено откат",
   "savedViews.reorderFailed": "Не удалось изменить порядок сохранённых представлений — выполнено откат",
+  "savedViews.reorderRollbackFailed": "Не удалось восстановить сохранённый порядок отображения. Боковая панель была обновлена; проверьте порядок и повторите попытку.",
   "sidebar.group.views": "ПРОСМОТРЫ",
   "sidebar.group.types": "ТИПЫ",
   "sidebar.group.folders": "ПАПКИ",

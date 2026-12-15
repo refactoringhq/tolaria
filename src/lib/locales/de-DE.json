@@ -687,6 +687,7 @@
   "sidebar.reorder.typeFailed": "Fehler beim Neuanordnen der Typabschnitte – Rollback durchgeführt",
   "sidebar.reorder.favoritesFailed": "Favoriten konnten nicht neu geordnet werden – Rollback durchgeführt",
   "savedViews.reorderFailed": "Die Reihenfolge der gespeicherten Ansichten konnte nicht geändert werden – Rollback durchgeführt",
+  "savedViews.reorderRollbackFailed": "Die gespeicherte Ansichtsreihenfolge konnte nicht wiederhergestellt werden. Die Seitenleiste wurde aktualisiert. Überprüfen Sie die Reihenfolge und versuchen Sie es erneut.",
   "sidebar.group.views": "ANSICHTEN",
   "sidebar.group.types": "TYPEN",
   "sidebar.group.folders": "ORDNER",

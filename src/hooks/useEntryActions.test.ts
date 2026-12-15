@@ -50,7 +50,8 @@ describe('useEntryActions', () => {
   ) {
     const positionChanges: number[] = []
     updateEntry.mockImplementation((_path: string, patch: Partial<VaultEntry>) => {
-      if (patch[positionField] !== undefined) positionChanges.push(performance.now())
+      const position = positionField === 'order' ? patch.order : patch.favoriteIndex
+      if (position !== undefined) positionChanges.push(performance.now())
     })
     handleUpdateFrontmatter.mockImplementation(() => new Promise<void>((resolve) => setTimeout(resolve, 150)))
     const started = performance.now()

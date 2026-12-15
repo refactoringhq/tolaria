@@ -687,6 +687,7 @@
   "sidebar.reorder.typeFailed": "Nie udało się zmienić kolejności sekcji typów — przywrócono poprzedni stan",
   "sidebar.reorder.favoritesFailed": "Nie udało się zmienić kolejności ulubionych – przywrócono poprzedni stan",
   "savedViews.reorderFailed": "Nie udało się zmienić kolejności zapisanych widoków – przywrócono poprzedni stan",
+  "savedViews.reorderRollbackFailed": "Nie udało się przywrócić zapisanej kolejności widoków. Pasek boczny został odświeżony; sprawdź kolejność i spróbuj ponownie.",
   "sidebar.group.views": "WIDOKI",
   "sidebar.group.types": "TYPY",
   "sidebar.group.folders": "FOLDERY",

@@ -687,6 +687,7 @@
   "sidebar.reorder.typeFailed": "Det gick inte att ändra ordningen på typsektionerna – återställt",
   "sidebar.reorder.favoritesFailed": "Det gick inte att ändra ordningen på favoriter – återställt",
   "savedViews.reorderFailed": "Det gick inte att ändra ordningen på sparade vyer – återställt",
+  "savedViews.reorderRollbackFailed": "Det gick inte att återställa den sparade visningsordningen. Sidofältet har uppdaterats. Kontrollera ordningen och försök igen.",
   "sidebar.group.views": "VYER",
   "sidebar.group.types": "TYPER",
   "sidebar.group.folders": "MAPPAR",

@@ -689,6 +689,7 @@ files:
     sidebar.reorder.typeFailed: 522ee12f220f8d9f964e06938d9c35df
     sidebar.reorder.favoritesFailed: 75adbab2c4a677e8b0173a2b9a2300b4
     savedViews.reorderFailed: 107ce36d303797776775eb248253791a
+    savedViews.reorderRollbackFailed: 2c581dcb55971c3d6f280d32e8e0ab74
     sidebar.group.views: 8f56a72923a6ca8ff53462533d89e567
     sidebar.group.types: 6b20155008db90cf7589c07baa7334e9
     sidebar.group.folders: d86e2756f698bea5aac3e2276639f042

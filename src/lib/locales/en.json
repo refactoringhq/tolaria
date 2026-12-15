@@ -687,6 +687,7 @@
   "sidebar.reorder.typeFailed": "Failed to reorder type sections — rolled back",
   "sidebar.reorder.favoritesFailed": "Failed to reorder favorites — rolled back",
   "savedViews.reorderFailed": "Failed to reorder saved views — rolled back",
+  "savedViews.reorderRollbackFailed": "Could not restore the saved view order. The sidebar was refreshed; check the order and try again.",
   "sidebar.group.views": "VIEWS",
   "sidebar.group.types": "TYPES",
   "sidebar.group.folders": "FOLDERS",

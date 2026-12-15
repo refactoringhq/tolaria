@@ -687,6 +687,7 @@
   "sidebar.reorder.typeFailed": "Nepodarilo sa zoradiť sekcie typov — vykonaný návrat do predchádzajúceho stavu",
   "sidebar.reorder.favoritesFailed": "Nepodarilo sa zoradiť obľúbené položky — vykonaný návrat do predchádzajúceho stavu",
   "savedViews.reorderFailed": "Nepodarilo sa zoradiť uložené zobrazenia — došlo k obnoveniu pôvodného stavu",
+  "savedViews.reorderRollbackFailed": "Nepodarilo sa obnoviť uložené poradie zobrazenia. Bočný panel bol obnovený; skontrolujte poradie a skúste to znova.",
   "sidebar.group.views": "ZOBRAZENIA",
   "sidebar.group.types": "TYPY",
   "sidebar.group.folders": "PRIEČINKY",

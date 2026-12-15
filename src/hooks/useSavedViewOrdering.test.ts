@@ -110,6 +110,47 @@ describe('useSavedViewOrdering', () => {
     expect(onToast).toHaveBeenCalledWith('Failed to reorder saved views — rolled back')
   })
 
+  it('reloads persisted views and reports when restoring a failed reorder also fails', async () => {
+    const previousViews = [
+      makeView('alpha.yml', 'Alpha', 0),
+      makeView('beta.yml', 'Beta', 1),
+      makeView('gamma.yml', 'Gamma', 2),
+    ]
+    const persistedViews = [
+      makeView('gamma.yml', 'Gamma', 0),
+      makeView('alpha.yml', 'Alpha', 1),
+      makeView('beta.yml', 'Beta', 2),
+    ]
+    const reloadViews = vi.fn().mockResolvedValue(persistedViews)
+    const onToast = vi.fn()
+    mockInvokeFn
+      .mockRejectedValueOnce(new Error('initial write failed'))
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error('rollback write failed'))
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+    const hook = renderHook(({ views }) => useSavedViewOrdering({
+      views,
+      selection: { kind: 'view', filename: 'beta.yml' },
+      vaultPath: '/vault',
+      reloadViews,
+      loadModifiedFiles: vi.fn().mockResolvedValue(undefined),
+      onToast,
+    }), { initialProps: { views: previousViews } })
+
+    await act(async () => { await hook.result.current.onMoveView('beta.yml', 'down') })
+
+    expect(reloadViews).toHaveBeenCalledOnce()
+    expect(onToast).toHaveBeenCalledWith(
+      'Could not restore the saved view order. The sidebar was refreshed; check the order and try again.',
+    )
+    hook.rerender({ views: persistedViews })
+    expect(hook.result.current.orderedViews.map(({ filename }) => filename)).toEqual([
+      'gamma.yml', 'alpha.yml', 'beta.yml',
+    ])
+  })
+
   it('exposes command state for the selected saved view', () => {
     const { result } = renderOrdering()
 
