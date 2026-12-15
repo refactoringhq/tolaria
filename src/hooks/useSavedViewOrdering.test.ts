@@ -77,6 +77,39 @@ describe('useSavedViewOrdering', () => {
     expect(onToast).toHaveBeenCalledWith('Views reordered')
   })
 
+  it('shows the new order within 100ms while saved-view writes are pending', async () => {
+    const finishWrites: Array<() => void> = []
+    mockInvokeFn.mockImplementation(() => new Promise<void>((resolve) => { finishWrites.push(resolve) }))
+    const { result } = renderOrdering()
+    let startedAt = 0
+    let reorder!: Promise<void>
+
+    act(() => {
+      startedAt = performance.now()
+      reorder = result.current.onMoveView('beta.yml', 'down')
+    })
+
+    expect(result.current.orderedViews.map(({ filename }) => filename)).toEqual([
+      'alpha.yml', 'gamma.yml', 'beta.yml',
+    ])
+    expect(performance.now() - startedAt).toBeLessThanOrEqual(100)
+    finishWrites.forEach((finish) => { finish() })
+    await act(async () => { await reorder })
+  })
+
+  it('restores saved-view order and reports a failed write', async () => {
+    mockInvokeFn.mockRejectedValueOnce(new Error('write failed')).mockResolvedValue(null)
+    const { result, onToast } = renderOrdering()
+
+    await act(async () => { await result.current.onMoveView('beta.yml', 'down') })
+
+    expect(result.current.orderedViews.map(({ filename }) => filename)).toEqual([
+      'alpha.yml', 'beta.yml', 'gamma.yml',
+    ])
+    expect(mockInvokeFn).toHaveBeenCalledTimes(6)
+    expect(onToast).toHaveBeenCalledWith('Failed to reorder saved views — rolled back')
+  })
+
   it('exposes command state for the selected saved view', () => {
     const { result } = renderOrdering()
 

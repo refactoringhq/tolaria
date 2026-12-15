@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import type { SidebarSelection, ViewFile } from '../types'
@@ -26,6 +26,7 @@ interface SavedViewOrderingConfig {
 }
 
 interface SavedViewOrdering {
+  orderedViews: ViewFile[]
   onReorderViews: ViewReorderHandler
   onMoveView: ViewMoveHandler
   selectedViewName?: string
@@ -34,6 +35,54 @@ interface SavedViewOrdering {
   onMoveSelectedViewDown?: () => void
   canMoveSelectedViewUp: boolean
   canMoveSelectedViewDown: boolean
+}
+
+type SaveView = (command: string, args: { vaultPath: string; filename: string; definition: ViewFile['definition'] }) => Promise<unknown>
+
+function writableViewUpdates(views: ViewFile[]) {
+  return buildViewOrderUpdates(views).filter(({ filename }) => !isBaseViewFilename(filename))
+}
+
+async function saveViewUpdates(
+  target: SaveView,
+  vaultPath: string,
+  views: ViewFile[],
+): Promise<boolean> {
+  const writes = await Promise.allSettled(writableViewUpdates(views).map(({ filename, definition }) => (
+    target('save_view_cmd', { vaultPath, filename, definition })
+  )))
+  return writes.every((write) => write.status === 'fulfilled')
+}
+
+async function rollbackViewOrder(target: SaveView, vaultPath: string, views: ViewFile[]): Promise<void> {
+  await saveViewUpdates(target, vaultPath, views)
+}
+
+interface PersistViewOrderArgs {
+  nextViews: ViewFile[]
+  previousViews: ViewFile[]
+  sourceViews: ViewFile[]
+  setOptimisticOrder: (value: { source: ViewFile[]; ordered: ViewFile[] }) => void
+  target: SaveView
+  vaultPath: string
+  onToast: (message: string) => void
+  translateMessage: (key: 'savedViews.reorderFailed' | 'savedViews.reordered') => string
+  reloadViews: () => Promise<unknown>
+  loadModifiedFiles: () => Promise<void>
+}
+
+async function persistOrderedViews(args: PersistViewOrderArgs): Promise<void> {
+  args.setOptimisticOrder({ source: args.sourceViews, ordered: args.nextViews })
+  const saved = await saveViewUpdates(args.target, args.vaultPath, args.nextViews)
+  if (!saved) {
+    await rollbackViewOrder(args.target, args.vaultPath, args.previousViews)
+    args.setOptimisticOrder({ source: args.sourceViews, ordered: args.previousViews })
+    args.onToast(args.translateMessage('savedViews.reorderFailed'))
+    return
+  }
+  await args.reloadViews()
+  await args.loadModifiedFiles()
+  args.onToast(args.translateMessage('savedViews.reordered'))
 }
 
 function selectedSavedView(views: ViewFile[], selection: SidebarSelection): ViewFile | null {
@@ -56,6 +105,10 @@ function viewMoveCommand(
   return () => { void onMoveView(filename, direction) }
 }
 
+function canMoveSelectedView(views: ViewFile[], filename: string | null, direction: ViewMoveDirection): boolean {
+  return filename !== null && canMoveView(views, filename, direction)
+}
+
 export function useSavedViewOrdering({
   views,
   selection,
@@ -66,33 +119,39 @@ export function useSavedViewOrdering({
   locale = 'en',
 }: SavedViewOrderingConfig): SavedViewOrdering {
   const t = useMemo(() => createTranslator(locale), [locale])
+  const [optimisticOrder, setOptimisticOrder] = useState({ source: views, ordered: views })
+  const orderedViews = optimisticOrder.source === views ? optimisticOrder.ordered : views
 
-  const persistViewOrder = useCallback(async (orderedViews: ViewFile[]) => {
-    const target = isTauri() ? invoke : mockInvoke
-    const writableUpdates = buildViewOrderUpdates(orderedViews).filter(({ filename }) => !isBaseViewFilename(filename))
-    await Promise.all(writableUpdates.map(({ filename, definition }) => (
-      target('save_view_cmd', { vaultPath, filename, definition })
-    )))
-    await reloadViews()
-    await loadModifiedFiles()
-    onToast(t('savedViews.reordered'))
-  }, [loadModifiedFiles, onToast, reloadViews, t, vaultPath])
+  const persistViewOrder = useCallback(async (nextViews: ViewFile[]) => {
+    await persistOrderedViews({
+      nextViews,
+      previousViews: orderedViews,
+      sourceViews: views,
+      setOptimisticOrder,
+      target: isTauri() ? invoke : mockInvoke,
+      vaultPath,
+      onToast,
+      translateMessage: t,
+      reloadViews,
+      loadModifiedFiles,
+    })
+  }, [loadModifiedFiles, onToast, orderedViews, reloadViews, t, vaultPath, views])
 
   const onReorderViews = useCallback<ViewReorderHandler>(async (orderedFilenames) => {
-    const orderedViews = orderViewsByFilename(views, orderedFilenames)
-    if (!orderedViews) return
-    await persistViewOrder(orderedViews)
-  }, [persistViewOrder, views])
+    const reorderedViews = orderViewsByFilename(orderedViews, orderedFilenames)
+    if (!reorderedViews) return
+    await persistViewOrder(reorderedViews)
+  }, [orderedViews, persistViewOrder])
 
   const onMoveView = useCallback<ViewMoveHandler>(async (filename, direction) => {
-    const orderedViews = moveView(views, filename, direction)
-    if (!orderedViews) return
-    await persistViewOrder(orderedViews)
-  }, [persistViewOrder, views])
+    const reorderedViews = moveView(orderedViews, filename, direction)
+    if (!reorderedViews) return
+    await persistViewOrder(reorderedViews)
+  }, [orderedViews, persistViewOrder])
 
   const selectedView = useMemo(
-    () => selectedSavedView(views, selection),
-    [selection, views],
+    () => selectedSavedView(orderedViews, selection),
+    [orderedViews, selection],
   )
   const movableSelectedView = movableSavedView(selectedView)
   const selectedViewFilename = movableSelectedView?.filename ?? null
@@ -104,7 +163,8 @@ export function useSavedViewOrdering({
     selectedViewFilename,
     onMoveSelectedViewUp: viewMoveCommand(movableSelectedView, 'up', onMoveView),
     onMoveSelectedViewDown: viewMoveCommand(movableSelectedView, 'down', onMoveView),
-    canMoveSelectedViewUp: selectedViewFilename ? canMoveView(views, selectedViewFilename, 'up') : false,
-    canMoveSelectedViewDown: selectedViewFilename ? canMoveView(views, selectedViewFilename, 'down') : false,
+    orderedViews,
+    canMoveSelectedViewUp: canMoveSelectedView(orderedViews, selectedViewFilename, 'up'),
+    canMoveSelectedViewDown: canMoveSelectedView(orderedViews, selectedViewFilename, 'down'),
   }
 }

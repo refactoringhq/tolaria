@@ -76,6 +76,27 @@ describe('useEntryActions', () => {
     })
   }
 
+  async function expectReorderWithin100ms(
+    reorder: () => Promise<unknown>,
+    positionField: 'order' | 'favoriteIndex',
+  ) {
+    const positionChanges: number[] = []
+    updateEntry.mockImplementation((_path: string, patch: Partial<VaultEntry>) => {
+      if (patch[positionField] !== undefined) positionChanges.push(performance.now())
+    })
+    handleUpdateFrontmatter.mockImplementation(() => new Promise<void>((resolve) => setTimeout(resolve, 150)))
+    const started = performance.now()
+
+    await runAction(reorder)
+
+    const reorderMs = Math.max(...positionChanges) - started
+    console.info(`[TOL-573] ${positionField} positions settled in ${reorderMs.toFixed(1)} ms`)
+    expect(positionChanges).toHaveLength(2)
+    expect(reorderMs).toBeLessThanOrEqual(100)
+    updateEntry.mockReset()
+    handleUpdateFrontmatter.mockReset().mockResolvedValue(undefined)
+  }
+
   function expectFrontmatterUpdate(path: string, key: string, value: unknown, options?: unknown) {
     if (options === undefined) {
       expect(handleUpdateFrontmatter).toHaveBeenCalledWith(path, key, value)
@@ -262,6 +283,36 @@ describe('useEntryActions', () => {
       expect(handleUpdateFrontmatter).toHaveBeenCalledTimes(2)
       expectFrontmatterUpdate('/vault/note.md', 'order', 0)
       expectFrontmatterUpdate('/vault/missing.md', 'order', 1)
+    })
+
+    it('updates all section positions within 100ms while persistence is pending', async () => {
+      const { result } = setup([makeTypeEntry('Note'), makeTypeEntry('Project')])
+      await expectReorderWithin100ms(
+        () => result.current.handleReorderSections([
+          { typeName: 'Note', order: 1 },
+          { typeName: 'Project', order: 0 },
+        ]),
+        'order',
+      )
+    })
+
+    it('restores all section orders and reports failed persistence', async () => {
+      handleUpdateFrontmatter.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('disk full'))
+      const { result } = setup([
+        makeTypeEntry('Note', { order: 0 }),
+        makeTypeEntry('Project', { order: 1 }),
+      ])
+
+      await runAction(() => result.current.handleReorderSections([
+        { typeName: 'Note', order: 1 },
+        { typeName: 'Project', order: 0 },
+      ]))
+
+      expect(updateEntry).toHaveBeenCalledWith('/vault/note.md', { order: 0 })
+      expect(updateEntry).toHaveBeenCalledWith('/vault/project.md', { order: 1 })
+      expectFrontmatterUpdate('/vault/note.md', 'order', 0)
+      expectFrontmatterUpdate('/vault/project.md', 'order', 1)
+      expect(setToastMessage).toHaveBeenCalledWith('Failed to reorder type sections — rolled back')
     })
   })
 
@@ -535,6 +586,29 @@ describe('useEntryActions', () => {
       expectEntryUpdate('/vault/b.md', { favoriteIndex: 1 })
       expectEntryUpdate('/vault/c.md', { favoriteIndex: 2 })
       expect(onFrontmatterPersisted).toHaveBeenCalledTimes(1)
+    })
+
+    it('updates favorite positions within 100ms while persistence is pending', async () => {
+      const entries = ['/vault/a.md', '/vault/b.md'].map((path, favoriteIndex) => makeEntry({ path, favorite: true, favoriteIndex }))
+      const { result } = setup(entries)
+      await expectReorderWithin100ms(
+        () => result.current.handleReorderFavorites(['/vault/b.md', '/vault/a.md']),
+        'favoriteIndex',
+      )
+    })
+
+    it('restores favorite positions and reports failed persistence', async () => {
+      handleUpdateFrontmatter.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('disk full'))
+      const entries = ['/vault/a.md', '/vault/b.md'].map((path, favoriteIndex) => makeEntry({ path, favorite: true, favoriteIndex }))
+      const { result } = setup(entries)
+
+      await runAction(() => result.current.handleReorderFavorites(['/vault/b.md', '/vault/a.md']))
+
+      expect(updateEntry).toHaveBeenCalledWith('/vault/a.md', { favoriteIndex: 0 })
+      expect(updateEntry).toHaveBeenCalledWith('/vault/b.md', { favoriteIndex: 1 })
+      expectFrontmatterUpdate('/vault/a.md', '_favorite_index', 0, { silent: true })
+      expectFrontmatterUpdate('/vault/b.md', '_favorite_index', 1, { silent: true })
+      expect(setToastMessage).toHaveBeenCalledWith('Failed to reorder favorites — rolled back')
     })
   })
 

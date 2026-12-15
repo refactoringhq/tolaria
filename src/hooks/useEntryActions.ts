@@ -2,11 +2,13 @@ import { useCallback, useMemo } from 'react'
 import type { VaultEntry } from '../types'
 import { isMissingFrontmatterTargetError, type FrontmatterOpOptions } from './frontmatterOps'
 import { trackEvent } from '../lib/telemetry'
+import { translate, type AppLocale } from '../lib/i18n'
 import { findTypeDefinition } from '../utils/typeDefinitions'
 import type { ActionHistoryController, ActionHistoryEntry } from './useActionHistory'
 
 interface EntryActionsConfig {
   entries: VaultEntry[]
+  locale?: AppLocale
   updateEntry: (path: string, updates: Partial<VaultEntry>) => void
   handleUpdateFrontmatter: (
     path: string,
@@ -38,9 +40,11 @@ type ArchiveActionDeps = Pick<
 type TypeActionDeps = Pick<
   EntryActionsConfig,
   | 'entries'
+  | 'locale'
   | 'updateEntry'
   | 'handleUpdateFrontmatter'
   | 'handleDeleteProperty'
+  | 'setToastMessage'
   | 'createTypeEntry'
   | 'onFrontmatterPersisted'
 >
@@ -67,7 +71,7 @@ type FavoriteActionDeps = Pick<
 
 type ReorderFavoritesDeps = Pick<
   EntryActionsConfig,
-  'updateEntry' | 'handleUpdateFrontmatter' | 'onFrontmatterPersisted'
+  'entries' | 'locale' | 'updateEntry' | 'handleUpdateFrontmatter' | 'handleDeleteProperty' | 'setToastMessage' | 'onFrontmatterPersisted'
 >
 type FavoriteState = Pick<VaultEntry, 'favorite' | 'favoriteIndex'>
 type FavoriteReplay = (path: string, favorite: boolean, favoriteIndex: number | null) => Promise<void>
@@ -222,13 +226,42 @@ async function customizeTypeEntry(deps: TypeActionDeps, args: CustomizeTypeArgs)
 }
 
 async function reorderTypeSections(deps: TypeActionDeps, args: ReorderTypeSectionsArgs): Promise<void> {
+  const updates: Array<{ entry: VaultEntry; order: number }> = []
   for (const { typeName, order } of args.orderedTypes) {
     const typeEntry = await findOrCreateType(deps, typeName)
     if (!typeEntry) return
-    await deps.handleUpdateFrontmatter(typeEntry.path, 'order', order)
-    deps.updateEntry(typeEntry.path, { order })
+    updates.push({ entry: typeEntry, order })
+  }
+  for (const { entry, order } of updates) deps.updateEntry(entry.path, { order })
+  if (!(await writeTypeSectionOrders(deps, updates))) {
+    await rollbackTypeSectionOrders(deps, updates)
+    deps.setToastMessage(translate(deps.locale ?? 'en', 'sidebar.reorder.typeFailed'))
+    return
   }
   deps.onFrontmatterPersisted?.()
+}
+
+async function writeTypeSectionOrders(
+  deps: TypeActionDeps,
+  updates: Array<{ entry: VaultEntry; order: number }>,
+): Promise<boolean> {
+  try {
+    const writes = await Promise.allSettled(updates.map(({ entry, order }) =>
+      deps.handleUpdateFrontmatter(entry.path, 'order', order)))
+    return writes.every((write) => write.status === 'fulfilled')
+  } catch {
+    return false
+  }
+}
+
+async function rollbackTypeSectionOrders(
+  deps: TypeActionDeps,
+  updates: Array<{ entry: VaultEntry; order: number }>,
+): Promise<void> {
+  await Promise.allSettled(updates.map(({ entry }) => entry.order == null
+    ? deps.handleDeleteProperty(entry.path, 'order')
+    : deps.handleUpdateFrontmatter(entry.path, 'order', entry.order)))
+  for (const { entry } of updates) deps.updateEntry(entry.path, { order: entry.order })
 }
 
 async function updateTypeTemplate(deps: TypeActionDeps, args: UpdateTypeTemplateArgs): Promise<void> {
@@ -286,10 +319,10 @@ function useArchiveActions(options: ArchiveActionDeps) {
     actionHistory,
     entries,
     handleDeleteProperty,
+    setToastMessage,
     handleUpdateFrontmatter,
     onBeforeAction,
     onFrontmatterPersisted,
-    setToastMessage,
     updateEntry,
     ],
   )
@@ -410,22 +443,26 @@ function recordArchiveHistory(
 function useTypeActions(deps: TypeActionDeps) {
   const {
     entries,
+    locale,
     updateEntry,
     handleUpdateFrontmatter,
     handleDeleteProperty,
+    setToastMessage,
     createTypeEntry,
     onFrontmatterPersisted,
   } = deps
   const typeActionDeps = useMemo(
     () => ({
     entries,
+    locale,
     updateEntry,
     handleUpdateFrontmatter,
     handleDeleteProperty,
+    setToastMessage,
     createTypeEntry,
     onFrontmatterPersisted,
     }),
-    [entries, updateEntry, handleUpdateFrontmatter, handleDeleteProperty, createTypeEntry, onFrontmatterPersisted],
+    [entries, locale, updateEntry, handleUpdateFrontmatter, handleDeleteProperty, setToastMessage, createTypeEntry, onFrontmatterPersisted],
   )
 
   const handleCustomizeType = useCallback(
@@ -704,23 +741,38 @@ function createOrganizedTransition(transition: StateTransitionInput) {
 }
 
 function useReorderFavoritesAction({
+  entries,
+  locale,
   updateEntry,
   handleUpdateFrontmatter,
+  handleDeleteProperty,
+  setToastMessage,
   onFrontmatterPersisted,
 }: ReorderFavoritesDeps) {
   return useCallback(
     async (orderedPaths: string[]) => {
-    for (let i = 0; i < orderedPaths.length; i++) {
-      const orderedPath = orderedPaths.at(i)
-      if (!orderedPath) continue
-      updateEntry(orderedPath, { favoriteIndex: i })
-        await handleUpdateFrontmatter(orderedPath, '_favorite_index', i, {
+    const updates = orderedPaths.map((path, index) => ({
+      path,
+      index,
+      previousIndex: entries.find((candidate) => candidate.path === path)?.favoriteIndex ?? null,
+    }))
+    for (const { path, index } of updates) updateEntry(path, { favoriteIndex: index })
+    try {
+      const writes = await Promise.allSettled(updates.map(({ path, index }) => handleUpdateFrontmatter(path, '_favorite_index', index, {
           silent: true,
-        })
+        })))
+      if (writes.some((write) => write.status === 'rejected')) throw new Error('Favorite order write failed')
+    } catch {
+      await Promise.allSettled(updates.map(({ path, previousIndex }) => previousIndex == null
+        ? handleDeleteProperty(path, '_favorite_index', { silent: true })
+        : handleUpdateFrontmatter(path, '_favorite_index', previousIndex, { silent: true })))
+      for (const { path, previousIndex } of updates) updateEntry(path, { favoriteIndex: previousIndex })
+      setToastMessage(translate(locale ?? 'en', 'sidebar.reorder.favoritesFailed'))
+      return
     }
     onFrontmatterPersisted?.()
     },
-    [updateEntry, handleUpdateFrontmatter, onFrontmatterPersisted],
+    [entries, locale, updateEntry, handleUpdateFrontmatter, handleDeleteProperty, setToastMessage, onFrontmatterPersisted],
   )
 }
 

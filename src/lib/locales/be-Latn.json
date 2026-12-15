@@ -1634,5 +1634,8 @@
   "graph.settings.repelForce": "Sila adšturchvannia",
   "graph.settings.linkForce": "Sila suviazi",
   "graph.settings.linkDistance": "Adliehlasć suviazi",
-  "graph.settings.restoreDefaults": "Adnavić nalady pa zmaŭčanni"
+  "graph.settings.restoreDefaults": "Adnavić nalady pa zmaŭčanni",
+  "sidebar.reorder.typeFailed": "Nie ŭdalosia zmianić paradak razdzielaŭ typaŭ — adkručana nazad",
+  "sidebar.reorder.favoritesFailed": "Nie ŭdalosia zmianić paradak abranaha — adkručana nazad",
+  "savedViews.reorderFailed": "Nie ŭdalosia zmianić paradak vyhliadaŭ — adkručana nazad"
 }
