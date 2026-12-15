@@ -1,16 +1,19 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { expect, type Page } from '@playwright/test'
-import fs from 'fs'
-import os from 'os'
-import path from 'path'
 import type { FolderNode } from '../../src/types'
 import { installFixtureVaultDesktopBridgeInBrowser } from './fixtureVaultDesktopBridge'
 
 const FIXTURE_VAULT = path.resolve('tests/fixtures/test-vault')
-const FIXTURE_VAULT_READY_TIMEOUT = 30_000
 const FIXTURE_VAULT_REMOVE_RETRIES = 10
 const FIXTURE_VAULT_REMOVE_RETRY_DELAY_MS = 100
 const CLAUDE_CODE_ONBOARDING_DISMISSED_KEY = 'tolaria:claude-code-onboarding-dismissed'
 type FixtureCommandArgs = Record<string, unknown> | undefined
+/** A Tauri command argument name, e.g. `path` or `vaultPath`. */
+type FixtureCommandKey = string
+/** A frontmatter property name as written or as the app sends it, e.g. `Status` or `is_a`. */
+type FrontmatterKey = string
 
 interface FixtureVaultPageArgs {
   page: Page
@@ -212,21 +215,21 @@ async function installFixtureVaultInitScript({ page, vaultPath, isGitRepo, folde
       }
     }
 
-    const normalizeFrontmatterKey = (key: string) => key
+    const normalizeFrontmatterKey = (key: FrontmatterKey) => key
       .trim()
       .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
       .toLowerCase()
       .replace(/\s+/g, '_')
 
-    const canonicalFrontmatterKey = (key: string) =>
+    const canonicalFrontmatterKey = (key: FrontmatterKey) =>
       canonicalFrontmatterAliases.get(normalizeFrontmatterKey(key)) ?? normalizeFrontmatterKey(key)
 
-    const canonicalFrontmatterWriteKey = (key: string) => {
+    const canonicalFrontmatterWriteKey = (key: FrontmatterKey) => {
       const canonicalKey = canonicalFrontmatterKey(key)
       return canonicalWriteKeys.has(canonicalKey) ? canonicalKey : key
     }
 
-    const frontmatterKeysMatch = (left: string, right: string) =>
+    const frontmatterKeysMatch = (left: FrontmatterKey, right: FrontmatterKey) =>
       canonicalFrontmatterKey(left) === canonicalFrontmatterKey(right)
 
     const serializeFrontmatterValue = (value: unknown): string[] => {
@@ -319,14 +322,14 @@ async function installFixtureVaultInitScript({ page, vaultPath, isGitRepo, folde
         : null
     }
 
-    const readCommandValue = (commandArgs: FixtureCommandArgs, key: string, fallback?: unknown) => {
+    const readCommandValue = (commandArgs: FixtureCommandArgs, key: FixtureCommandKey, fallback?: unknown) => {
       const directValue = commandArgs?.[key]
       if (directValue !== undefined) return directValue
       const nestedValue = readNestedCommandArgs(commandArgs)?.[key]
       return nestedValue ?? fallback
     }
 
-    const readCommandString = (commandArgs: FixtureCommandArgs, key: string, fallback = '') =>
+    const readCommandString = (commandArgs: FixtureCommandArgs, key: FixtureCommandKey, fallback = '') =>
       String(readCommandValue(commandArgs, key, fallback))
 
     const buildFixtureStateHandlers = () => ({
@@ -533,10 +536,10 @@ async function installFixtureVaultInitScript({ page, vaultPath, isGitRepo, folde
 async function waitForFixtureVaultReady({ page, expectedTitle }: FixturePageArgs & { expectedTitle: string }): Promise<void> {
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => Boolean(window.__mockHandlers?.list_vault))
-  await page.locator('[data-testid="note-list-container"]').waitFor({ timeout: FIXTURE_VAULT_READY_TIMEOUT })
-  await expect(page.getByText(expectedTitle, { exact: true }).first()).toBeVisible({
-    timeout: FIXTURE_VAULT_READY_TIMEOUT,
-  })
+  // Booting is bounded by the caller's budget (the test, or a boot fixture with a budget of
+  // its own), not a fixed timeout that a loaded runner can outlast (TOL-575).
+  await page.locator('[data-testid="note-list-container"]').waitFor({ timeout: 0 })
+  await expect(page.getByText(expectedTitle, { exact: true }).first()).toBeVisible({ timeout: 0 })
 }
 
 export async function openFixtureVault(

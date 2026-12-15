@@ -113,9 +113,12 @@ run_playwright_lane() {
 
   export PLAYWRIGHT_SHARED_SERVER="${PLAYWRIGHT_SHARED_SERVER:-1}"
   export PLAYWRIGHT_CONCURRENCY="${PLAYWRIGHT_CONCURRENCY:-4}"
+  # Compile the app once before the first shards start, as CircleCI does: on a loaded runner a
+  # cold server compiling for four booting browsers stretches every boot (TOL-575).
+  export PLAYWRIGHT_WARM_SERVER="${PLAYWRIGHT_WARM_SERVER:-1}"
   local shards="${PLAYWRIGHT_SHARDS:-8}"
 
-  log_lane "shards=${shards}; concurrency=${PLAYWRIGHT_CONCURRENCY}; shared server=${PLAYWRIGHT_SHARED_SERVER}"
+  log_lane "shards=${shards}; concurrency=${PLAYWRIGHT_CONCURRENCY}; shared server=${PLAYWRIGHT_SHARED_SERVER}; warm server=${PLAYWRIGHT_WARM_SERVER}"
   bash .chunk/run-playwright-shards.sh "$shards"
 }
 
