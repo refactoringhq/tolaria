@@ -385,6 +385,14 @@ not change merely because environment variables changed. Build-number ordering
 against App Store Connect is a release preflight responsibility. This separation
 does not migrate or remove development vaults (ADR 0227).
 
+Android release builds use the same consent-bound PostHog and Sentry setup as iOS
+(ADR 0225). The EAS `preview` and `production` build profiles name their EAS
+environment explicitly, and that environment supplies the public
+`EXPO_PUBLIC_POSTHOG_*` / `EXPO_PUBLIC_SENTRY_DSN` values; a build without them
+keeps both Privacy switches inert. Events and reports carry `distribution=play` or
+`android-preview`, and native crash capture stays off on Android (the
+`TolariaCrashReporting` module is Apple-only).
+
 ## System Overview
 
 ```mermaid
