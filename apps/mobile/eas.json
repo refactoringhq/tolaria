@@ -1,53 +1,53 @@
 {
-  "cli": {
-    "version": ">= 16.0.0",
-    "appVersionSource": "remote"
-  },
-  "build": {
-    "base": {
-      "pnpm": "10.34.6",
-      "env": {
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
-      }
-    },
-    "development": {
-      "extends": "base",
-      "distribution": "internal",
-      "android": {
-        "buildType": "apk",
-        "gradleCommand": ":app:assembleDebug"
-      },
-      "env": {
-        "TOLARIA_BUILD_PROFILE": "development"
-      }
-    },
-    "preview": {
-      "extends": "base",
-      "distribution": "internal",
-      "environment": "preview",
-      "autoIncrement": true,
-      "android": {
-        "buildType": "apk"
-      },
-      "env": {
-        "TOLARIA_BUILD_PROFILE": "android-preview",
-        "EXPO_PUBLIC_DISTRIBUTION": "android-preview",
-        "EXPO_PUBLIC_RELEASE_CHANNEL": "alpha"
-      }
-    },
-    "production": {
-      "extends": "base",
-      "distribution": "store",
-      "environment": "production",
-      "autoIncrement": true,
-      "android": {
-        "buildType": "app-bundle"
-      },
-      "env": {
-        "TOLARIA_BUILD_PROFILE": "android-production",
-        "EXPO_PUBLIC_DISTRIBUTION": "play",
-        "EXPO_PUBLIC_RELEASE_CHANNEL": "stable"
-      }
-    }
-  }
+	"cli": {
+		"version": ">= 16.0.0",
+		"appVersionSource": "remote"
+	},
+	"build": {
+		"base": {
+			"pnpm": "10.34.6",
+			"env": {
+				"SENTRY_DISABLE_AUTO_UPLOAD": "true"
+			}
+		},
+		"development": {
+			"extends": "base",
+			"distribution": "internal",
+			"android": {
+				"buildType": "apk",
+				"gradleCommand": ":app:assembleDebug"
+			},
+			"env": {
+				"TOLARIA_BUILD_PROFILE": "development"
+			}
+		},
+		"preview": {
+			"extends": "base",
+			"distribution": "internal",
+			"environment": "preview",
+			"autoIncrement": true,
+			"android": {
+				"buildType": "apk"
+			},
+			"env": {
+				"TOLARIA_BUILD_PROFILE": "android-preview",
+				"EXPO_PUBLIC_DISTRIBUTION": "android-preview",
+				"EXPO_PUBLIC_RELEASE_CHANNEL": "alpha"
+			}
+		},
+		"production": {
+			"extends": "base",
+			"distribution": "store",
+			"environment": "production",
+			"autoIncrement": true,
+			"android": {
+				"buildType": "app-bundle"
+			},
+			"env": {
+				"TOLARIA_BUILD_PROFILE": "android-production",
+				"EXPO_PUBLIC_DISTRIBUTION": "play",
+				"EXPO_PUBLIC_RELEASE_CHANNEL": "stable"
+			}
+		}
+	}
 }
