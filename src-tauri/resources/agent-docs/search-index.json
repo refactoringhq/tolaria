@@ -7,6 +7,24 @@
     "headings": []
   },
   {
+    "title": "Tolaria Privacy Policy",
+    "path": "pages/privacy.md",
+    "url": "/privacy",
+    "section": "privacy",
+    "headings": [
+      "The short version",
+      "Your notes",
+      "GitHub sign-in",
+      "Analytics and crash reports",
+      "What Tolaria does not do",
+      "Your choices",
+      "The Tolaria website",
+      "Children",
+      "Changes",
+      "Contact"
+    ]
+  },
+  {
     "title": "First Launch",
     "path": "pages/start/first-launch.md",
     "url": "/start/first-launch",

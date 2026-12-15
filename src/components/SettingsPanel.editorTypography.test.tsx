@@ -48,8 +48,13 @@ function chooseOption(testId: string, name: string) {
 
 describe("SettingsPanel editor font and size", () => {
 	beforeEach(() => {
+		vi.stubGlobal("isTauri", true);
 		installPointerCapturePolyfill();
 		trackEventMock.mockClear();
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
 	});
 
 	it("shows both settings in Appearance with the default font and size", () => {
@@ -63,6 +68,12 @@ describe("SettingsPanel editor font and size", () => {
 			screen.getByTestId("settings-editor-font-size"),
 		);
 		expect(appearance).toContainElement(
+			screen.getByTestId("settings-code-block-font"),
+		);
+		expect(appearance).toContainElement(
+			screen.getByTestId("settings-code-block-font-size"),
+		);
+		expect(appearance).toContainElement(
 			screen.getByTestId("settings-editor-tab-indent-width"),
 		);
 		expect(screen.getByTestId("settings-editor-font")).toHaveAttribute(
@@ -73,12 +84,61 @@ describe("SettingsPanel editor font and size", () => {
 			"data-value",
 			"15",
 		);
+		expect(screen.getByTestId("settings-code-block-font")).toHaveAttribute(
+			"data-value",
+			"default",
+		);
+		expect(screen.getByTestId("settings-code-block-font-size")).toHaveAttribute(
+			"data-value",
+			"14",
+		);
 		expect(
 			screen.getByTestId("settings-editor-tab-indent-width"),
 		).toHaveAttribute("data-value", "4");
 		expect(
 			screen.queryByTestId("settings-editor-custom-font"),
 		).not.toBeInTheDocument();
+	});
+
+	it("keeps code block controls out of the web Settings panel", () => {
+		vi.stubGlobal("isTauri", false);
+		renderSettings(emptySettings);
+
+		expect(screen.getByTestId("settings-editor-font")).toBeInTheDocument();
+		expect(
+			screen.queryByTestId("settings-code-block-font"),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByTestId("settings-code-block-font-size"),
+		).not.toBeInTheDocument();
+	});
+
+	it("saves code block typography independently from body typography", () => {
+		const onSave = renderSettings(emptySettings);
+
+		chooseOption("settings-editor-font", "Serif");
+		chooseOption("settings-editor-font-size", "18 px");
+		chooseOption("settings-code-block-font", "Serif");
+		chooseOption("settings-code-block-font-size", "15 px");
+		fireEvent.click(screen.getByTestId("settings-save"));
+
+		expect(onSave).toHaveBeenCalledWith(
+			expect.objectContaining({
+				editor_font_family: "serif",
+				editor_font_size: 18,
+				code_block_font_family: "serif",
+				code_block_font_size: 15,
+			}),
+		);
+		expect(trackEventMock).toHaveBeenCalledWith("code_block_font_changed", {
+			font: "serif",
+		});
+		expect(trackEventMock).toHaveBeenCalledWith(
+			"code_block_font_size_changed",
+			{
+				size: 15,
+			},
+		);
 	});
 
 	it("saves the chosen tab indent width", () => {
