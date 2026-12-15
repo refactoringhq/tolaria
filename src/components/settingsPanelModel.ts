@@ -15,7 +15,7 @@ import {
 	resolveEditorTabIndentWidth,
 } from "../lib/editorTabIndentWidth";
 import {
-  DEFAULT_CODE_BLOCK_FONT_SIZE,
+	DEFAULT_CODE_BLOCK_FONT_SIZE,
 	type EditorFontChoice,
 	editorFontChoice,
 	normalizeEditorFontFamily,
@@ -224,7 +224,9 @@ function createEditorTypographyDraft(
 			codeBlockFontChoice === "custom"
 				? (normalizeEditorFontFamily(settings.code_block_font_family) ?? "")
 				: "",
-    codeBlockFontSize: resolveEditorFontSize(settings.code_block_font_size ?? DEFAULT_CODE_BLOCK_FONT_SIZE),
+		codeBlockFontSize: resolveEditorFontSize(
+			settings.code_block_font_size ?? DEFAULT_CODE_BLOCK_FONT_SIZE,
+		),
 	};
 }
 

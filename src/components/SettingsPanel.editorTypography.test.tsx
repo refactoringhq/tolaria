@@ -64,7 +64,7 @@ describe("SettingsPanel editor font and size", () => {
 		expect(appearance).toContainElement(
 			screen.getByTestId("settings-editor-font"),
 		);
-			expect(appearance).toContainElement(
+		expect(appearance).toContainElement(
 			screen.getByTestId("settings-editor-font-size"),
 		);
 		expect(appearance).toContainElement(
@@ -105,7 +105,9 @@ describe("SettingsPanel editor font and size", () => {
 		renderSettings(emptySettings);
 
 		expect(screen.getByTestId("settings-editor-font")).toBeInTheDocument();
-		expect(screen.queryByTestId("settings-code-block-font")).not.toBeInTheDocument();
+		expect(
+			screen.queryByTestId("settings-code-block-font"),
+		).not.toBeInTheDocument();
 		expect(
 			screen.queryByTestId("settings-code-block-font-size"),
 		).not.toBeInTheDocument();
@@ -120,7 +122,7 @@ describe("SettingsPanel editor font and size", () => {
 		chooseOption("settings-code-block-font-size", "15 px");
 		fireEvent.click(screen.getByTestId("settings-save"));
 
-			expect(onSave).toHaveBeenCalledWith(
+		expect(onSave).toHaveBeenCalledWith(
 			expect.objectContaining({
 				editor_font_family: "serif",
 				editor_font_size: 18,
@@ -131,9 +133,12 @@ describe("SettingsPanel editor font and size", () => {
 		expect(trackEventMock).toHaveBeenCalledWith("code_block_font_changed", {
 			font: "serif",
 		});
-		expect(trackEventMock).toHaveBeenCalledWith("code_block_font_size_changed", {
-			size: 15,
-		});
+		expect(trackEventMock).toHaveBeenCalledWith(
+			"code_block_font_size_changed",
+			{
+				size: 15,
+			},
+		);
 	});
 
 	it("saves the chosen tab indent width", () => {

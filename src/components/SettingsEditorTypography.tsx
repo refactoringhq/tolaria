@@ -183,7 +183,6 @@ function CodeBlockTypographySettings({
 	);
 }
 
-
 interface EditorLayoutSettingsProps {
 	t: Translate;
 	fontSize: number;

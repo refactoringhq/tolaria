@@ -128,7 +128,9 @@ function nonEmptyArrayOrNull<T>(items: T[]): T[] | null {
 	return items.length > 0 ? items : null;
 }
 
-function normalizeEditorTypographySettings(settings: Settings): Pick<
+function normalizeEditorTypographySettings(
+	settings: Settings,
+): Pick<
 	Settings,
 	| "editor_font_family"
 	| "editor_font_size"
@@ -141,7 +143,9 @@ function normalizeEditorTypographySettings(settings: Settings): Pick<
 		code_block_font_family: normalizeEditorFontFamily(
 			settings.code_block_font_family,
 		),
-		code_block_font_size: normalizeEditorFontSize(settings.code_block_font_size),
+		code_block_font_size: normalizeEditorFontSize(
+			settings.code_block_font_size,
+		),
 	};
 }
 

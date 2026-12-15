@@ -91,7 +91,10 @@ function trackEditorTypographyChanges(
 	if (isTauri()) {
 		trackPreferenceChange(
 			normalizeEditorFontFamily(settings.code_block_font_family),
-			serializeEditorFontFamily(draft.codeBlockFontChoice, draft.codeBlockCustomFont),
+			serializeEditorFontFamily(
+				draft.codeBlockFontChoice,
+				draft.codeBlockCustomFont,
+			),
 			(fontFamily) =>
 				trackEvent("code_block_font_changed", {
 					font: editorFontChoice(fontFamily),
