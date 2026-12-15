@@ -19,6 +19,29 @@ const SAVED_CONTENT = [
 
 type FixtureNote = { page: Page; vaultPath: string };
 
+type WikilinkCaretPlacement = "inside" | "after";
+
+interface PlaceCaretRequest {
+	placement: WikilinkCaretPlacement;
+}
+
+async function placeCaretOnWikilink(
+	link: Locator,
+	{ placement }: PlaceCaretRequest,
+): Promise<void> {
+	await link.evaluate((element, position) => {
+		const selection = window.getSelection();
+		if (!selection) throw new Error("Editor selection is unavailable");
+		element.closest<HTMLElement>(".bn-editor")?.focus();
+		const range = document.createRange();
+		if (position === "inside") range.setStart(element, 0);
+		else range.setStartAfter(element);
+		range.collapse(true);
+		selection.removeAllRanges();
+		selection.addRange(range);
+	}, placement);
+}
+
 async function seedHoverEditNote({
 	page,
 	vaultPath,
@@ -92,40 +115,25 @@ async function saveAndExpectSerializedNote({ page, vaultPath }: FixtureNote) {
 		.toBe(true);
 }
 
-async function gotoApp(page: Page): Promise<void> {
-	for (let attempt = 0; attempt < 4; attempt += 1) {
-		try {
-			await page.goto("/", { waitUntil: "domcontentloaded", timeout: 15_000 });
-			return;
-		} catch (error) {
-			if (attempt === 3) throw error;
-			await page.waitForTimeout(250);
-		}
-	}
-}
-
 test("@smoke edit action appears on a hovered rich-editor wikilink", async ({
 	page,
 }) => {
 	test.setTimeout(70_000);
-	await page.route("**/api/vault/ping", (route) =>
-		route.fulfill({ status: 503 }),
-	);
-	await gotoApp(page);
-	await page.getByRole("button", { name: /All Notes/ }).click({ force: true });
-	const noteList = page.getByTestId("note-list-container");
-	await expect(noteList).toBeVisible({ timeout: 30_000 });
-	await noteList
-		.getByText("Grow Newsletter", { exact: true })
-		.click({ force: true });
-	const editor = page.locator(".bn-editor");
-	await expect(editor).toBeVisible({ timeout: 5_000 });
-	const wikilink = editor.locator(".wikilink[data-target]").first();
-	await expect(wikilink).toBeVisible({ timeout: 5_000 });
-	await wikilink.hover();
-	await expect(page.getByRole("button", { name: "Edit link" })).toBeVisible({
-		timeout: 1_000,
-	});
+	const vaultPath = createFixtureVaultCopy();
+	try {
+		await seedHoverEditNote({ page, vaultPath });
+		const editor = page.locator(".bn-editor");
+		const wikilink = editor
+			.locator(".wikilink[data-target]")
+			.filter({ hasText: "Alpha Project" });
+		await expect(wikilink).toBeVisible();
+		await wikilink.hover();
+		await expect(page.getByRole("button", { name: "Edit link" })).toBeVisible({
+			timeout: 1_000,
+		});
+	} finally {
+		removeFixtureVaultCopy(vaultPath);
+	}
 });
 
 test("@smoke edits the hovered link and saves its surrounding note content", async ({
@@ -159,6 +167,31 @@ test("@smoke edits the hovered link and saves its surrounding note content", asy
 			.getByText(HOVER_NOTE_TITLE, { exact: true })
 			.click();
 		await expectEditedNote(editor);
+	} finally {
+		removeFixtureVaultCopy(vaultPath);
+	}
+});
+
+test("@smoke opens the edit picker from the keyboard inside or after a wikilink", async ({
+	page,
+}) => {
+	test.setTimeout(70_000);
+	const vaultPath = createFixtureVaultCopy();
+	try {
+		await seedHoverEditNote({ page, vaultPath });
+		const firstLink = page
+			.locator(".bn-editor .wikilink[data-target]")
+			.filter({ hasText: "Note B" });
+		for (const placement of ["inside", "after"] as const) {
+			await placeCaretOnWikilink(firstLink, { placement });
+			await page.keyboard.press("Control+Shift+K");
+			await expect(page.locator(".wikilink-menu")).toBeVisible();
+			await expect(
+				page.locator(".wikilink-menu span.truncate").first(),
+			).toHaveText("Note B");
+			await page.keyboard.press("Escape");
+			await expect(firstLink).toHaveText("Note B");
+		}
 	} finally {
 		removeFixtureVaultCopy(vaultPath);
 	}

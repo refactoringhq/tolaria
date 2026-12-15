@@ -144,8 +144,10 @@ function adjacentWikilinkElement(
 	anchorOffset: number,
 ): HTMLElement | null {
 	return (
-		wikilinkElementInNode(previousWikilinkSibling(anchorNode, anchorOffset)) ??
-		wikilinkElementInNode(nextWikilinkSibling(anchorNode, anchorOffset))
+		wikilinkHtmlElementFromNode(
+			previousWikilinkSibling(anchorNode, anchorOffset),
+		) ??
+		wikilinkHtmlElementFromNode(nextWikilinkSibling(anchorNode, anchorOffset))
 	);
 }
 
@@ -161,7 +163,7 @@ function nextWikilinkSibling(node: Node, offset: number): Node | null {
 	return node.nextSibling;
 }
 
-function wikilinkElementInNode(node: Node | null): HTMLElement | null {
+function wikilinkHtmlElementFromNode(node: Node | null): HTMLElement | null {
 	if (!(node instanceof Element)) return null;
 	if (node.matches(".wikilink[data-target]")) return node as HTMLElement;
 	return node.querySelector<HTMLElement>(".wikilink[data-target]");
