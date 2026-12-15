@@ -35,19 +35,22 @@ export async function cloneVault(args = {}, options = {}) {
 		"destinationPath",
 	);
 	const cloneRepository = options.cloneRepository ?? cloneWithSystemGit;
+	const createDirectory = options.createDirectory ?? mkdir;
 	const paths = registryPaths(options);
+	const allowedRoots = await canonicalAllowedRoots(paths, options);
 	const canonicalDestination = await canonicalNewPath(destinationPath);
-	await assertAllowedPath(canonicalDestination, paths, options);
+	assertPathWithinAllowedRoots(canonicalDestination, allowedRoots);
 	await assertCloneDestinationAvailable(destinationPath);
 	const canonicalParent = await canonicalNewPath(path.dirname(destinationPath));
-	await assertAllowedPath(canonicalParent, paths, options);
-	await mkdir(canonicalParent, { recursive: true });
+	assertPathWithinAllowedRoots(canonicalParent, allowedRoots);
+	await createDirectory(canonicalParent, { recursive: true });
 	const actualParent = await realpath(canonicalParent);
+	assertPathWithinAllowedRoots(actualParent, allowedRoots);
 	const actualDestination = path.join(
 		actualParent,
 		path.basename(destinationPath),
 	);
-	await assertAllowedPath(actualDestination, paths, options);
+	assertPathWithinAllowedRoots(actualDestination, allowedRoots);
 	const temporaryPath = await mkdtemp(
 		path.join(
 			actualParent,
@@ -120,15 +123,23 @@ async function updateRegistry(vaultPath, requestedLabel, paths, options) {
 }
 
 async function assertAllowedPath(candidatePath, paths, options) {
+	const canonicalRoots = await canonicalAllowedRoots(paths, options);
+	assertPathWithinAllowedRoots(candidatePath, canonicalRoots);
+}
+
+async function canonicalAllowedRoots(paths, options) {
 	const configuredRoots = Array.isArray(options.allowedRoots)
 		? options.allowedRoots
 		: await readAllowedRoots(paths.allowedRootsPath);
 	const roots = Array.isArray(configuredRoots) ? configuredRoots : [];
-	const canonicalRoots = await Promise.all(
+	return Promise.all(
 		roots
 			.filter((root) => typeof root === "string" && path.isAbsolute(root))
 			.map(canonicalPath),
 	);
+}
+
+function assertPathWithinAllowedRoots(candidatePath, canonicalRoots) {
 	if (!canonicalRoots.some((root) => isSameOrInside(root, candidatePath))) {
 		throw new Error(
 			`Vault path is outside the allowed roots: ${candidatePath}`,

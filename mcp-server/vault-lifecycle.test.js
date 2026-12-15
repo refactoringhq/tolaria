@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
 	mkdir,
 	mkdtemp,
+	readdir,
 	readFile,
 	readlink,
 	realpath,
@@ -308,6 +309,49 @@ describe("vault lifecycle", () => {
 			await assert.rejects(() => stat(path.join(outsideRoot, "new")), {
 				code: "ENOENT",
 			});
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
+	});
+
+	it("rejects a missing allowed root that becomes an outside symlink", async () => {
+		const root = await mkdtemp(
+			path.join(os.tmpdir(), "tolaria-vault-clone-missing-root-link-"),
+		);
+		const allowedRoot = path.join(root, "allowed");
+		const outsideRoot = path.join(root, "outside");
+		const destinationPath = path.join(allowedRoot, "nested", "Vault");
+		let cloneCalled = false;
+
+		try {
+			await mkdir(outsideRoot);
+			await assert.rejects(
+				() =>
+					cloneVault(
+						{
+							remoteUrl: "https://example.com/team/vault.git",
+							destinationPath,
+						},
+						{
+							configPath: path.join(root, "config", "vaults.json"),
+							allowedRoots: [allowedRoot],
+							createDirectory: async (targetPath, options) => {
+								await symlink(outsideRoot, allowedRoot);
+								await mkdir(targetPath, options);
+							},
+							cloneRepository: async () => {
+								cloneCalled = true;
+							},
+						},
+					),
+				/outside the allowed roots/i,
+			);
+			assert.equal(cloneCalled, false);
+			assert.deepEqual(await readdir(path.join(outsideRoot, "nested")), []);
+			await assert.rejects(
+				() => stat(path.join(outsideRoot, "nested", "Vault")),
+				{ code: "ENOENT" },
+			);
 		} finally {
 			await rm(root, { recursive: true, force: true });
 		}
