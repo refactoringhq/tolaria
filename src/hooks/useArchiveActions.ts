@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react'
-import type { VaultEntry } from '../types'
-import { isMissingFrontmatterTargetError, type FrontmatterOpOptions } from './frontmatterOps'
 import { trackEvent } from '../lib/telemetry'
-import type { ActionHistoryController } from './useActionHistory'
+import type { VaultEntry } from '../types'
 import { persistBooleanProperty, recordBooleanStateHistory } from './entryActionPersistence'
+import { type FrontmatterOpOptions, isMissingFrontmatterTargetError } from './frontmatterOps'
+import type { ActionHistoryController } from './useActionHistory'
 
 interface ArchiveActionDeps {
   entries: VaultEntry[]

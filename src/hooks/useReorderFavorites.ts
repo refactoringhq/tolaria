@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
+import { type AppLocale, translate } from '../lib/i18n'
 import type { VaultEntry } from '../types'
-import { translate, type AppLocale } from '../lib/i18n'
 
 interface ReorderFavoritesDeps {
   entries: VaultEntry[]
@@ -10,6 +10,23 @@ interface ReorderFavoritesDeps {
   handleDeleteProperty: (path: string, key: string, options?: { silent?: boolean }) => Promise<void>
   setToastMessage: (message: string | null) => void
   onFrontmatterPersisted?: () => void
+}
+
+interface FavoriteOrderUpdate {
+  path: string
+  index: number
+  previousIndex: number | null
+}
+
+async function restoreFavoriteOrder(
+  updates: FavoriteOrderUpdate[],
+  deps: Pick<ReorderFavoritesDeps, 'updateEntry' | 'handleUpdateFrontmatter' | 'handleDeleteProperty'>,
+): Promise<boolean> {
+  const writes = await Promise.allSettled(updates.map(({ path, previousIndex }) => previousIndex == null
+    ? deps.handleDeleteProperty(path, '_favorite_index', { silent: true })
+    : deps.handleUpdateFrontmatter(path, '_favorite_index', previousIndex, { silent: true })))
+  for (const { path, previousIndex } of updates) deps.updateEntry(path, { favoriteIndex: previousIndex })
+  return writes.every((write) => write.status === 'fulfilled')
 }
 
 export function useReorderFavoritesAction({
@@ -22,7 +39,7 @@ export function useReorderFavoritesAction({
   onFrontmatterPersisted,
 }: ReorderFavoritesDeps) {
   return useCallback(async (orderedPaths: string[]) => {
-    const updates = orderedPaths.map((path, index) => ({
+      const updates: FavoriteOrderUpdate[] = orderedPaths.map((path, index) => ({
       path,
       index,
       previousIndex: entries.find((candidate) => candidate.path === path)?.favoriteIndex ?? null,
@@ -32,11 +49,11 @@ export function useReorderFavoritesAction({
       const writes = await Promise.allSettled(updates.map(({ path, index }) => handleUpdateFrontmatter(path, '_favorite_index', index, { silent: true })))
       if (writes.some((write) => write.status === 'rejected')) throw new Error('Favorite order write failed')
     } catch {
-      await Promise.allSettled(updates.map(({ path, previousIndex }) => previousIndex == null
-        ? handleDeleteProperty(path, '_favorite_index', { silent: true })
-        : handleUpdateFrontmatter(path, '_favorite_index', previousIndex, { silent: true })))
-      for (const { path, previousIndex } of updates) updateEntry(path, { favoriteIndex: previousIndex })
-      setToastMessage(translate(locale ?? 'en', 'sidebar.reorder.favoritesFailed'))
+      const rollbackSucceeded = await restoreFavoriteOrder(updates, { updateEntry, handleUpdateFrontmatter, handleDeleteProperty })
+      const messageKey = !rollbackSucceeded
+        ? 'sidebar.reorder.favoritesRollbackFailed'
+        : 'sidebar.reorder.favoritesFailed'
+      setToastMessage(translate(locale ?? 'en', messageKey))
       return
     }
     onFrontmatterPersisted?.()

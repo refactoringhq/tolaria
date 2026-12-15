@@ -1,8 +1,10 @@
-import { useCallback, useMemo, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
+import { useCallback, useMemo, useState } from 'react'
+import { type AppLocale, createTranslator } from '../lib/i18n'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import type { SidebarSelection, ViewFile } from '../types'
-import { createTranslator, type AppLocale } from '../lib/i18n'
+import { isBaseViewFilename } from '../utils/baseViews'
+import { viewMatchesSelection } from '../utils/viewIdentity'
 import {
   buildViewOrderUpdates,
   canMoveView,
@@ -12,8 +14,6 @@ import {
   type ViewMoveHandler,
   type ViewReorderHandler,
 } from '../utils/viewOrdering'
-import { viewMatchesSelection } from '../utils/viewIdentity'
-import { isBaseViewFilename } from '../utils/baseViews'
 
 interface SavedViewOrderingConfig {
   views: ViewFile[]
@@ -73,26 +73,33 @@ interface PersistViewOrderArgs {
 
 async function persistOrderedViews(args: PersistViewOrderArgs): Promise<void> {
   args.setOptimisticOrder({ source: args.sourceViews, ordered: args.nextViews })
-  const saved = await saveViewUpdates(args.target, args.vaultPath, args.nextViews)
-  if (!saved) {
+  try {
+    const saved = await saveViewUpdates(args.target, args.vaultPath, args.nextViews)
+    if (!saved) throw new Error('Could not save reordered views')
+    await args.reloadViews()
+    await args.loadModifiedFiles()
+  } catch {
     const rolledBack = await rollbackViewOrder(args.target, args.vaultPath, args.previousViews)
     if (rolledBack) {
       args.setOptimisticOrder({ source: args.sourceViews, ordered: args.previousViews })
-    } else {
-      args.setOptimisticOrder(null)
       try {
         await args.reloadViews()
       } catch {
-        // Keep the rollback failure visible even if refreshing also fails.
+        // Keep the optimistic previous order visible if refresh also fails.
       }
-      args.onToast(args.translateMessage('savedViews.reorderRollbackFailed'))
+      args.onToast(args.translateMessage('savedViews.reorderFailed'))
       return
     }
-    args.onToast(args.translateMessage('savedViews.reorderFailed'))
+
+    args.setOptimisticOrder(null)
+    try {
+      await args.reloadViews()
+    } catch {
+      // Keep the rollback failure visible even if refreshing also fails.
+    }
+    args.onToast(args.translateMessage('savedViews.reorderRollbackFailed'))
     return
   }
-  await args.reloadViews()
-  await args.loadModifiedFiles()
   args.onToast(args.translateMessage('savedViews.reordered'))
 }
 

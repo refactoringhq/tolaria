@@ -1,6 +1,6 @@
+import { type AppLocale, translate } from '../lib/i18n'
 import type { VaultEntry } from '../types'
 import { findTypeDefinition } from '../utils/typeDefinitions'
-import { translate, type AppLocale } from '../lib/i18n'
 
 interface TypeSectionOrderDeps {
   entries: VaultEntry[]
@@ -36,10 +36,15 @@ function writeTypeSectionOrders(deps: TypeSectionOrderDeps, updates: TypeSection
 }
 
 async function rollbackTypeSectionOrders(deps: TypeSectionOrderDeps, updates: TypeSectionOrderUpdate[]): Promise<void> {
-  await Promise.allSettled(updates.map(({ entry }) => entry.order == null
+  const rollbackWrites = await Promise.allSettled(updates.map(({ entry }) => entry.order == null
     ? deps.handleDeleteProperty(entry.path, 'order')
     : deps.handleUpdateFrontmatter(entry.path, 'order', entry.order)))
   for (const { entry } of updates) deps.updateEntry(entry.path, { order: entry.order })
+  if (rollbackWrites.some((write) => write.status === 'rejected')) {
+    deps.setToastMessage(translate(deps.locale ?? 'en', 'sidebar.reorder.typeRollbackFailed'))
+    return
+  }
+  deps.setToastMessage(translate(deps.locale ?? 'en', 'sidebar.reorder.typeFailed'))
 }
 
 export async function reorderTypeSections(
@@ -56,7 +61,6 @@ export async function reorderTypeSections(
   for (const { entry, order } of updates) deps.updateEntry(entry.path, { order })
   if (!(await writeTypeSectionOrders(deps, updates))) {
     await rollbackTypeSectionOrders(deps, updates)
-    deps.setToastMessage(translate(deps.locale ?? 'en', 'sidebar.reorder.typeFailed'))
     return
   }
   deps.onFrontmatterPersisted?.()

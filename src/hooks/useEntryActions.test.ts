@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, act } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VaultEntry } from '../types'
 import { useEntryActions } from './useEntryActions'
 import { makeEntry, makeTypeEntry } from './useEntryActions.testFixtures'
@@ -286,6 +286,20 @@ describe('useEntryActions', () => {
         ['/vault/project.md', 'order', 1],
       ])
       expect(setToastMessage).toHaveBeenCalledWith('Failed to reorder type sections — rolled back')
+    })
+
+    it('reports when a section order rollback write also fails', async () => {
+      handleUpdateFrontmatter.mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('disk full'))
+        .mockRejectedValueOnce(new Error('disk full'))
+        .mockResolvedValueOnce(undefined)
+      const { result } = setup([makeTypeEntry('Note', { order: 0 }), makeTypeEntry('Project', { order: 1 })])
+
+      await runAction(() => result.current.handleReorderSections([
+        { typeName: 'Note', order: 1 }, { typeName: 'Project', order: 0 },
+      ]))
+
+      expect(setToastMessage).toHaveBeenCalledWith('Could not restore the type section order. Check the order in your sidebar.')
     })
   })
 
@@ -582,6 +596,19 @@ describe('useEntryActions', () => {
       expectFrontmatterUpdate('/vault/a.md', '_favorite_index', 0, { silent: true })
       expectFrontmatterUpdate('/vault/b.md', '_favorite_index', 1, { silent: true })
       expect(setToastMessage).toHaveBeenCalledWith('Failed to reorder favorites — rolled back')
+    })
+
+    it('reports when a favorite order rollback write also fails', async () => {
+      handleUpdateFrontmatter.mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('disk full'))
+        .mockRejectedValueOnce(new Error('disk full'))
+        .mockResolvedValueOnce(undefined)
+      const entries = ['/vault/a.md', '/vault/b.md'].map((path, favoriteIndex) => makeEntry({ path, favorite: true, favoriteIndex }))
+      const { result } = setup(entries)
+
+      await runAction(() => result.current.handleReorderFavorites(['/vault/b.md', '/vault/a.md']))
+
+      expect(setToastMessage).toHaveBeenCalledWith('Could not restore the favorites order. Check your sidebar.')
     })
   })
 

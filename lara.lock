@@ -687,7 +687,9 @@ files:
     sidebar.nav.archive: e727b00944f81e1d0a95c12886ac4641
     sidebar.group.favorites: 953bf4d5e8a1807c15dec4e255384b1d
     sidebar.reorder.typeFailed: 522ee12f220f8d9f964e06938d9c35df
+    sidebar.reorder.typeRollbackFailed: 8fea76a8209d9dd9dee0ce4f5fce0e6b
     sidebar.reorder.favoritesFailed: 75adbab2c4a677e8b0173a2b9a2300b4
+    sidebar.reorder.favoritesRollbackFailed: 2d0fd78fd7aa36f827047e792d4107c4
     savedViews.reorderFailed: 107ce36d303797776775eb248253791a
     savedViews.reorderRollbackFailed: 9cebc6b0512794ed22cb225a453e84aa
     sidebar.group.views: 8f56a72923a6ca8ff53462533d89e567

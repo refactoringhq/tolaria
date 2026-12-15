@@ -110,6 +110,35 @@ describe('useSavedViewOrdering', () => {
     expect(onToast).toHaveBeenCalledWith('Failed to reorder saved views — rolled back')
   })
 
+  it.each(['view refresh', 'modified-file refresh'] as const)(
+    'rolls back persisted order when %s rejects', async (failingRefresh) => {
+      const reloadViews = vi.fn().mockImplementation(failingRefresh === 'view refresh'
+        ? () => Promise.reject(new Error('refresh failed'))
+        : () => Promise.resolve([]))
+      const loadModifiedFiles = vi.fn().mockImplementation(failingRefresh === 'modified-file refresh'
+        ? () => Promise.reject(new Error('modified-file refresh failed'))
+        : () => Promise.resolve())
+      const onToast = vi.fn()
+      const hook = renderHook(() => useSavedViewOrdering({
+        views: [makeView('alpha.yml', 'Alpha', 0), makeView('beta.yml', 'Beta', 1), makeView('gamma.yml', 'Gamma', 2)],
+        selection: { kind: 'view', filename: 'beta.yml' },
+        vaultPath: '/vault',
+        reloadViews,
+        loadModifiedFiles,
+        onToast,
+      }))
+
+      await act(async () => { await hook.result.current.onMoveView('beta.yml', 'down') })
+
+      expect(mockInvokeFn).toHaveBeenCalledTimes(6)
+      expect(reloadViews).toHaveBeenCalledTimes(2)
+      expect(hook.result.current.orderedViews.map(({ filename }) => filename)).toEqual([
+        'alpha.yml', 'beta.yml', 'gamma.yml',
+      ])
+      expect(onToast).toHaveBeenCalledWith('Failed to reorder saved views — rolled back')
+    },
+  )
+
   it('reloads persisted views and reports when restoring a failed reorder also fails', async () => {
     const previousViews = [
       makeView('alpha.yml', 'Alpha', 0),
