@@ -30,5 +30,7 @@ Platform: desktop
 
 - Processes of other users cannot read the token file, so they cannot use either bridge. Processes of the same user can read it, as they can already read the vault directly; the boundary is the user account.
 - Local web pages (any `http://localhost:<port>` origin) can no longer send UI actions or receive relayed ones without the token.
+- The bridge exits when its stdin pipe from Tolaria closes, so a crashed launch cannot leave a bridge holding the ports with an old token.
+- A dev build and the installed app write separate token files (different config namespaces) but share the ports; whichever starts second has no working UI bridge, as before.
 - Running `node mcp-server/ws-bridge.js` by hand now requires `TOLARIA_BRIDGE_TOKEN`, and hand-written clients of port 9710 must send the token read from the token file.
 - A stdio MCP server started before Tolaria keeps retrying every three seconds and picks up the new token once the app writes it.

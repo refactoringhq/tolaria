@@ -208,7 +208,8 @@ pub fn spawn_ws_bridge_with_paths(
         .env("WS_PORT", "9710")
         .env("WS_UI_PORT", "9711")
         .env(BRIDGE_TOKEN_ENV, bridge_token())
-        .stdin(std::process::Stdio::null())
+        // The bridge exits when this pipe closes, i.e. when Tolaria quits or crashes.
+        .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
         .spawn()

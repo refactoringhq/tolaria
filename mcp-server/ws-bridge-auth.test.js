@@ -4,6 +4,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import url from 'node:url'
+import childProcess from 'node:child_process'
 import * as mcpClient from '@modelcontextprotocol/sdk/client/index.js'
 import * as mcpStdio from '@modelcontextprotocol/sdk/client/stdio.js'
 import WebSocket from 'ws'
@@ -159,6 +160,40 @@ describe('MCP WebSocket bridge authentication', () => {
       await client.close()
       windowClient.close()
     }
+  })
+})
+
+function spawnBridge(env) {
+  return childProcess.spawn(process.execPath, [path.join(SERVER_DIR, 'ws-bridge.js')], {
+    env: { ...process.env, VAULT_PATH: tmpDir, VAULT_PATHS: '', WS_PORT: '0', WS_UI_PORT: '0', ...env },
+    stdio: ['pipe', 'ignore', 'ignore'],
+  })
+}
+
+function exitCode(child) {
+  return new Promise(resolve => child.once('exit', code => resolve(code)))
+}
+
+describe('ws-bridge process', () => {
+  before(async () => {
+    tmpDir = await mkdtemp(path.join(os.tmpdir(), 'tolaria-bridge-process-'))
+  })
+
+  after(async () => {
+    await rm(tmpDir, { recursive: true, force: true })
+  })
+
+  it('refuses to start without the token Tolaria passes in', async () => {
+    const child = spawnBridge({ TOLARIA_BRIDGE_TOKEN: '' })
+    assert.equal(await exitCode(child), 1)
+  })
+
+  it('exits when Tolaria goes away, so a crashed launch leaves no bridge holding the ports', async () => {
+    const child = spawnBridge({ TOLARIA_BRIDGE_TOKEN: TOKEN })
+    const exited = exitCode(child)
+    await new Promise(resolve => setTimeout(resolve, 300))
+    child.stdin.end()
+    assert.equal(await exited, 0)
   })
 })
 

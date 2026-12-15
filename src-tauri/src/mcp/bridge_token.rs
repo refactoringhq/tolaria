@@ -40,7 +40,7 @@ fn write_private_file(path: &Path, contents: &str) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let staging = path.with_extension("tmp");
+    let staging = path.with_extension(format!("{}.tmp", std::process::id()));
     let _ = fs::remove_file(&staging);
     let mut file = private_file_options().open(&staging)?;
     file.write_all(contents.as_bytes())?;
@@ -90,7 +90,8 @@ mod tests {
         write_private_file(&path, "new-launch").unwrap();
 
         assert_eq!(fs::read_to_string(&path).unwrap(), "new-launch");
-        assert!(!path.with_extension("tmp").exists());
+        let leftovers = fs::read_dir(path.parent().unwrap()).unwrap().count();
+        assert_eq!(leftovers, 1, "only the token file should remain");
     }
 
     #[cfg(unix)]

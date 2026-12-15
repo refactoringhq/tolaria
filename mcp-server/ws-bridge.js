@@ -268,12 +268,20 @@ export function startBridge(port = WS_PORT, { token = BRIDGE_TOKEN } = {}) {
   return wss
 }
 
+// Tolaria keeps the bridge's stdin open for as long as it runs. End of input
+// means the app is gone (even after a crash), so free the ports for the next launch.
+function exitWhenTolariaCloses() {
+  process.stdin.on('end', () => process.exit(0))
+  process.stdin.resume()
+}
+
 // Run directly if invoked as main module
 const isMain = process.argv[1]?.endsWith('ws-bridge.js')
 if (isMain) {
   try {
     toolService.activeVaultPaths()
     if (!BRIDGE_TOKEN) throw new Error(`${BRIDGE_TOKEN_ENV} is required; Tolaria sets it when it starts the bridge`)
+    exitWhenTolariaCloses()
     startUiBridge().then(() => startBridge())
   } catch (err) {
     console.error(`[ws-bridge] ${err.message}`)
