@@ -12,6 +12,7 @@ vi.mock('@sentry/react', () => sentryMocks)
 import {
   _scrubPathsForTest as scrubPaths,
   initSentry,
+  isAlphaBuild,
   isFeatureEnabled,
   setReleaseChannel,
   teardownSentry,
@@ -457,10 +458,23 @@ describe('isFeatureEnabled', () => {
     expect(isFeatureEnabled('nonexistent_flag')).toBe(true)
   })
 
-  it('keeps graph_layout off on every channel, including alpha', () => {
-    for (const channel of ['alpha', 'stable', 'beta'] as const) {
+  it('keeps graph_layout and obsidian_bases off in Stable builds, even on the alpha channel', () => {
+    for (const version of ['2026.12.15', '0.1.0', undefined]) {
+      vi.stubEnv('VITE_SENTRY_RELEASE', version)
+      for (const channel of ['alpha', 'stable', 'beta'] as const) {
+        setReleaseChannel(channel)
+        expect(isFeatureEnabled('graph_layout')).toBe(false)
+        expect(isFeatureEnabled('obsidian_bases')).toBe(false)
+      }
+    }
+  })
+
+  it('turns graph_layout and obsidian_bases on in Alpha builds, whatever the channel', () => {
+    vi.stubEnv('VITE_SENTRY_RELEASE', '2026.12.15-alpha.3')
+    for (const channel of ['alpha', 'stable'] as const) {
       setReleaseChannel(channel)
-      expect(isFeatureEnabled('graph_layout')).toBe(false)
+      expect(isFeatureEnabled('graph_layout')).toBe(true)
+      expect(isFeatureEnabled('obsidian_bases')).toBe(true)
     }
   })
 
@@ -472,5 +486,19 @@ describe('isFeatureEnabled', () => {
   it('returns false for beta channel when PostHog is not initialized', () => {
     setReleaseChannel('beta')
     expect(isFeatureEnabled('some_flag')).toBe(false)
+  })
+})
+
+describe('isAlphaBuild', () => {
+  it('detects Alpha builds from the baked build version', () => {
+    expect(isAlphaBuild('2026.12.15-alpha.3')).toBe(true)
+    expect(isAlphaBuild(' 2026.12.15-alpha.12 ')).toBe(true)
+  })
+
+  it('treats Stable, dev and missing versions as not Alpha', () => {
+    expect(isAlphaBuild('2026.12.15')).toBe(false)
+    expect(isAlphaBuild('0.1.0')).toBe(false)
+    expect(isAlphaBuild('')).toBe(false)
+    expect(isAlphaBuild(undefined)).toBe(false)
   })
 })
