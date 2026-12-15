@@ -632,6 +632,18 @@ jobs:
             PLAYWRIGHT_FIRST_SHARD="$first" \
             PLAYWRIGHT_LAST_SHARD=$((first + per_node - 1)) \
               bash .chunk/run-playwright-shards.sh $((per_node * CIRCLE_NODE_TOTAL))
+      - run:
+          # TOL-575: the palette and new-note title smokes must pass on a loaded machine with
+          # no retry: 4 Playwright processes at once and a busy loop on every core. One failed
+          # try fails the job. Runs on one container only.
+          name: Palette and new-note title smokes under CPU load
+          no_output_timeout: 10m
+          command: |
+            if [[ "$CIRCLE_NODE_INDEX" != "0" ]]; then
+              echo "Load smoke runs on container 0 only."
+              exit 0
+            fi
+            bash scripts/playwright-load-smoke.sh 2
       - store_test_results:
           path: test-results
       - store_artifacts:
