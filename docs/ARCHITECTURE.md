@@ -770,7 +770,17 @@ The app uses internal app-owned light and dark themes with an optional System pr
 
 Scrollbars are hidden app-wide by default; the regular note editor keeps a thin scrollbar. Settings > Appearance > Always show scrollbars (`settings.always_show_scrollbars`) sets `data-always-show-scrollbars` on `<html>`, and the attribute-scoped rules in `src/index.css` give every scroll area that same draggable scrollbar; `watchScrollbarPaint` repaints containers that first overflow after start-up or after a window resize, which WebKitGTK otherwise leaves unpainted. The always-on rules keep `scrollbar-width` at `auto` so WebKit draws the `::-webkit-scrollbar` styles instead of native overlay scrollbars that fade out, and move panel-edge resize handles off the scrollbars beside them ([ADR-0322](adr/0322-always-show-scrollbars-setting.md)).
 
-Settings > Appearance > Editor font and Editor font size (`settings.editor_font_family`, `settings.editor_font_size`) set `--editor-user-font-family` and `--editor-font-scale` on `<html>` through `useEditorTypography`. `useEditorTheme` wraps the `theme.json` font family and every `*-font-size` variable around those two properties, so the rich editor scales as one while whole-app zoom stays native webview zoom on top ([ADR-0324](adr/0324-editor-font-and-size-settings.md)).
+Settings > Appearance > Editor font and Editor font size
+(`settings.editor_font_family`, `settings.editor_font_size`) set
+`--editor-user-font-family` and `--editor-font-scale` on `<html>` through
+`useEditorTypography`. `useEditorTheme` wraps the `theme.json` font family and
+every `*-font-size` variable around those two properties, so the rich editor
+scales as one while whole-app zoom stays native webview zoom on top
+([ADR-0324](adr/0324-editor-font-and-size-settings.md)). Code block font and
+size (`settings.code_block_font_family`, `settings.code_block_font_size`) use
+separate root properties consumed only by fenced code block content. Their
+defaults retain the current theme code font and 14 px size; whole-app zoom
+continues to scale them with the rest of the app.
 
 Settings > Appearance > Tab indent width (`settings.editor_tab_indent_width`) is installation-local and accepts 2, 4 (default), or 8 spaces. Rich prose and code blocks read the live value for Tab/Shift+Tab; raw CodeMirror indentation is reconfigured when the preference changes. List indentation remains structural, so existing note indentation is never rewritten.
 
