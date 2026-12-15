@@ -15,7 +15,7 @@ import {
 } from "@blocknote/react";
 import { flip, offset } from "@floating-ui/dom";
 import { PencilSimple } from "@phosphor-icons/react";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type AppLocale, createTranslator } from "../lib/i18n";
 import { trackEvent } from "../lib/telemetry";
 import { findByNotePath } from "../utils/notePathIdentity";
@@ -25,6 +25,7 @@ import { Button } from "./ui/button";
 import {
 	abandonWikilinkEdit,
 	createWikilinkEditSession,
+	findWikilinkAtCursor,
 	findWikilinkBeforeCursor,
 	insertWikilinkEditQuery,
 	removeWikilinkForEdit,
@@ -50,6 +51,17 @@ interface WikilinkEditControllerProps {
 	locale: AppLocale;
 }
 
+type EditorComponents = NonNullable<ReturnType<typeof useComponentsContext>>;
+
+interface WikilinkEditToolbarProps {
+	Components: EditorComponents;
+	activeLink: WikilinkBeforeCursor | null;
+	label: string;
+	open: boolean;
+	position: { from: number; to: number } | undefined;
+	startEdit: (link: WikilinkBeforeCursor) => void;
+}
+
 /**
  * Keeps the editor focused, so the cursor stays after the link while the button is pressed.
  * BlockNote's own toolbar buttons focus themselves on mousedown in WebKit, so a plain Button is used.
@@ -63,6 +75,165 @@ function editableWikilinkBeforeCursor(
 ): WikilinkBeforeCursor | null {
 	if (!editor.isEditable || !editor.isFocused()) return null;
 	return findWikilinkBeforeCursor(editor.prosemirrorState);
+}
+
+function wikilinkAtPointer(editor: EditorLike, target: EventTarget | null) {
+	if (!(target instanceof Element)) return null;
+	const element = target.closest<HTMLElement>(".wikilink[data-target]");
+	const view = editor.prosemirrorView;
+	if (!element) return null;
+	if (!view) return null;
+	if (!editor.isEditable) return null;
+	try {
+		return wikilinkAtPosition(view, view.posAtDOM(element, 0));
+	} catch {
+		return null;
+	}
+}
+
+function wikilinkAtPosition(
+	view: NonNullable<EditorLike["prosemirrorView"]>,
+	pos: number,
+) {
+	const $pos = view.state.doc.resolve(pos);
+	const nodeAfter = $pos.nodeAfter;
+	if (nodeAfter?.type.name === "wikilink") {
+		const target = String(nodeAfter.attrs.target ?? "");
+		if (target) return { pos, target };
+	}
+	const nodeBefore = $pos.nodeBefore;
+	if (nodeBefore?.type.name !== "wikilink") return null;
+	const target = String(nodeBefore.attrs.target ?? "");
+	return target ? { pos: pos - nodeBefore.nodeSize, target } : null;
+}
+
+function wikilinkAtDomSelection(editor: EditorLike) {
+	const view = editor.prosemirrorView;
+	if (!view) return null;
+	const selection = window.getSelection();
+	if (!selection) return null;
+	if (!selection.isCollapsed) return null;
+	const { anchorNode } = selection;
+	if (!anchorNode) return null;
+	try {
+		const pos = view.posAtDOM(anchorNode, selection.anchorOffset);
+		return (
+			wikilinkAtPosition(view, pos) ??
+			wikilinkAtAdjacentSelection(editor, anchorNode, selection.anchorOffset)
+		);
+	} catch {
+		return wikilinkAtAdjacentSelection(
+			editor,
+			anchorNode,
+			selection.anchorOffset,
+		);
+	}
+}
+
+function wikilinkAtAdjacentSelection(
+	editor: EditorLike,
+	anchorNode: Node,
+	anchorOffset: number,
+) {
+	const element = adjacentWikilinkElement(anchorNode, anchorOffset);
+	return element ? wikilinkAtPointer(editor, element) : null;
+}
+
+function adjacentWikilinkElement(
+	anchorNode: Node,
+	anchorOffset: number,
+): HTMLElement | null {
+	return (
+		linkInNode(previousWikilinkSibling(anchorNode, anchorOffset)) ??
+		linkInNode(nextWikilinkSibling(anchorNode, anchorOffset))
+	);
+}
+
+function previousWikilinkSibling(node: Node, offset: number): Node | null {
+	if (node instanceof Element) return node.childNodes[offset - 1] ?? null;
+	if ((node.textContent ?? "").slice(0, offset).trim()) return null;
+	return node.previousSibling;
+}
+
+function nextWikilinkSibling(node: Node, offset: number): Node | null {
+	if (node instanceof Element) return node.childNodes[offset] ?? null;
+	if ((node.textContent ?? "").slice(offset).trim()) return null;
+	return node.nextSibling;
+}
+
+function linkInNode(node: Node | null): HTMLElement | null {
+	if (!(node instanceof Element)) return null;
+	if (node.matches(".wikilink[data-target]")) return node as HTMLElement;
+	return node.querySelector<HTMLElement>(".wikilink[data-target]");
+}
+
+function isWikilinkEditShortcut(event: KeyboardEvent) {
+	if (!event.metaKey && !event.ctrlKey) return false;
+	if (!event.shiftKey) return false;
+	return event.key.toLowerCase() === "k";
+}
+
+function pointerIsOverToolbar(target: EventTarget | null) {
+	return (
+		target instanceof Element && Boolean(target.closest(".bn-link-toolbar"))
+	);
+}
+
+function handleEditorPointerMove(
+	event: PointerEvent,
+	editor: EditorLike,
+	setHoveredLink: (link: WikilinkBeforeCursor | null) => void,
+) {
+	const pointedLink = wikilinkAtPointer(editor, event.target);
+	if (pointedLink) {
+		setHoveredLink(pointedLink);
+		return;
+	}
+	if (!pointerIsOverToolbar(event.target)) setHoveredLink(null);
+}
+
+interface EditorKeyDownContext {
+	dom: HTMLElement;
+	editor: EditorLike;
+	startEdit: (link: WikilinkBeforeCursor) => void;
+	view: NonNullable<EditorLike["prosemirrorView"]>;
+}
+
+function handleEditorKeyDown(
+	event: KeyboardEvent,
+	context: EditorKeyDownContext,
+) {
+	const { dom, editor, startEdit, view } = context;
+	if (!(event.target instanceof Node)) return;
+	if (!dom.contains(event.target)) return;
+	if (!isWikilinkEditShortcut(event)) return;
+	const candidate =
+		findWikilinkAtCursor(view.state) ?? wikilinkAtDomSelection(editor);
+	if (!candidate) return;
+	event.preventDefault();
+	startEdit(candidate);
+}
+
+function useWikilinkInteraction(
+	editor: EditorLike,
+	startEdit: (link: WikilinkBeforeCursor) => void,
+	setHoveredLink: (link: WikilinkBeforeCursor | null) => void,
+) {
+	useEffect(() => {
+		const view = editor.prosemirrorView;
+		const dom = view?.dom;
+		if (!view || !dom) return;
+		const onPointerMove = (event: PointerEvent) =>
+			handleEditorPointerMove(event, editor, setHoveredLink);
+		const onKeyDown = (event: KeyboardEvent) =>
+			handleEditorKeyDown(event, { dom, view, editor, startEdit });
+		document.addEventListener("pointermove", onPointerMove);
+		document.addEventListener("keydown", onKeyDown, true);
+		return () => {
+			document.removeEventListener("pointermove", onPointerMove);
+			document.removeEventListener("keydown", onKeyDown, true);
+		};
+	}, [editor, startEdit, setHoveredLink]);
 }
 
 /** Puts the original link back, or tidies the picked one, once the note picker closes. */
@@ -124,26 +295,69 @@ function abandonPendingWikilinkEdit(
 
 function useStartWikilinkEdit(editor: EditorLike, sessionRef: SessionRef) {
 	const suggestionMenu = useExtension(SuggestionMenu);
-	return useCallback(() => {
-		const view = editor.prosemirrorView;
-		const link = view ? findWikilinkBeforeCursor(view.state) : null;
-		if (!view || !link) return;
+	return useCallback(
+		(requestedLink?: WikilinkBeforeCursor) => {
+			const view = editor.prosemirrorView;
+			const link =
+				requestedLink ?? (view ? findWikilinkAtCursor(view.state) : null);
+			if (!view || !link) return;
 
-		sessionRef.current = createWikilinkEditSession(view.state, link);
-		view.dispatch(removeWikilinkForEdit(view.state, link));
-		suggestionMenu.openSuggestionMenu(WIKILINK_TRIGGER, {
-			deleteTriggerCharacter: true,
-			ignoreQueryLength: true,
-		});
-		view.dispatch(insertWikilinkEditQuery(view.state, link.target));
-		if (!suggestionMenu.shown()) {
-			abandonPendingWikilinkEdit(view, sessionRef);
-			return;
-		}
-		trackEvent("wikilink_edit_started", {
-			link_kind: link.target.includes("#") ? "heading" : "note",
-		});
-	}, [editor, sessionRef, suggestionMenu]);
+			sessionRef.current = createWikilinkEditSession(view.state, link);
+			view.dispatch(removeWikilinkForEdit(view.state, link));
+			suggestionMenu.openSuggestionMenu(WIKILINK_TRIGGER, {
+				deleteTriggerCharacter: true,
+				ignoreQueryLength: true,
+			});
+			view.dispatch(insertWikilinkEditQuery(view.state, link.target));
+			if (!suggestionMenu.shown()) {
+				abandonPendingWikilinkEdit(view, sessionRef);
+				return;
+			}
+			trackEvent("wikilink_edit_started", {
+				link_kind: link.target.includes("#") ? "heading" : "note",
+			});
+		},
+		[editor, sessionRef, suggestionMenu],
+	);
+}
+
+function WikilinkEditToolbar({
+	Components,
+	activeLink,
+	label,
+	open,
+	position,
+	startEdit,
+}: WikilinkEditToolbarProps) {
+	return (
+		<PositionPopover
+			position={position}
+			useFloatingOptions={{
+				open,
+				placement: "top-start",
+				middleware: [offset(EDIT_POPOVER_OFFSET_PX), flip()],
+			}}
+			elementProps={{
+				onMouseDownCapture: keepEditorFocus,
+				onPointerDownCapture: keepEditorFocus,
+				style: { zIndex: 50 },
+			}}
+		>
+			<Components.LinkToolbar.Root className="bn-toolbar bn-link-toolbar">
+				<ActionTooltip copy={{ label }}>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						aria-label={label}
+						onClick={() => activeLink && startEdit(activeLink)}
+					>
+						<PencilSimple size={16} />
+					</Button>
+				</ActionTooltip>
+			</Components.LinkToolbar.Root>
+		</PositionPopover>
+	);
 }
 
 /** Shows an "Edit link" action while the cursor sits right after a wikilink (TOL-566). */
@@ -169,39 +383,27 @@ export function WikilinkEditController({
 	});
 	const sessionRef = useSettleWikilinkEditOnMenuClose(editor, menuShown);
 	const startEdit = useStartWikilinkEdit(editor, sessionRef);
-	const open = Boolean(link) && !menuShown;
+	const [hoveredLink, setHoveredLink] = useState<WikilinkBeforeCursor | null>(
+		null,
+	);
+	const activeLink = hoveredLink ?? link;
+	const open = Boolean(activeLink) && !menuShown;
 	const position =
-		open && link ? { from: link.pos, to: link.pos + 1 } : undefined;
+		open && activeLink
+			? { from: activeLink.pos, to: activeLink.pos + 1 }
+			: undefined;
+	useWikilinkInteraction(editor, startEdit, setHoveredLink);
 
 	if (!Components) return null;
 
 	return (
-		<PositionPopover
+		<WikilinkEditToolbar
+			Components={Components}
+			activeLink={activeLink}
+			label={label}
+			open={open}
 			position={position}
-			useFloatingOptions={{
-				open,
-				placement: "top-start",
-				middleware: [offset(EDIT_POPOVER_OFFSET_PX), flip()],
-			}}
-			elementProps={{
-				onMouseDownCapture: keepEditorFocus,
-				onPointerDownCapture: keepEditorFocus,
-				style: { zIndex: 50 },
-			}}
-		>
-			<Components.LinkToolbar.Root className="bn-toolbar bn-link-toolbar">
-				<ActionTooltip copy={{ label }}>
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon-sm"
-						aria-label={label}
-						onClick={startEdit}
-					>
-						<PencilSimple size={16} />
-					</Button>
-				</ActionTooltip>
-			</Components.LinkToolbar.Root>
-		</PositionPopover>
+			startEdit={startEdit}
+		/>
 	);
 }
