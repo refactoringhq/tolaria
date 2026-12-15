@@ -272,4 +272,44 @@ describe("vault lifecycle", () => {
 			await rm(root, { recursive: true, force: true });
 		}
 	});
+
+	it("does not create clone parents through a symlink outside allowed roots", async () => {
+		const root = await mkdtemp(
+			path.join(os.tmpdir(), "tolaria-vault-clone-parent-link-"),
+		);
+		const allowedRoot = path.join(root, "safe");
+		const outsideRoot = path.join(root, "outside");
+		const linkedParent = path.join(root, "safe-link");
+		const destinationPath = path.join(linkedParent, "new", "Vault");
+		let cloneCalled = false;
+
+		try {
+			await mkdir(allowedRoot);
+			await mkdir(outsideRoot);
+			await symlink(outsideRoot, linkedParent);
+			await assert.rejects(
+				() =>
+					cloneVault(
+						{
+							remoteUrl: "https://example.com/team/vault.git",
+							destinationPath,
+						},
+						{
+							configPath: path.join(root, "config", "vaults.json"),
+							allowedRoots: [allowedRoot],
+							cloneRepository: async () => {
+								cloneCalled = true;
+							},
+						},
+					),
+				/outside the allowed roots/i,
+			);
+			assert.equal(cloneCalled, false);
+			await assert.rejects(() => stat(path.join(outsideRoot, "new")), {
+				code: "ENOENT",
+			});
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
+	});
 });

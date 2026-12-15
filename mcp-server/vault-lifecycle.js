@@ -39,21 +39,29 @@ export async function cloneVault(args = {}, options = {}) {
 	const canonicalDestination = await canonicalNewPath(destinationPath);
 	await assertAllowedPath(canonicalDestination, paths, options);
 	await assertCloneDestinationAvailable(destinationPath);
-	await mkdir(path.dirname(destinationPath), { recursive: true });
+	const canonicalParent = await canonicalNewPath(path.dirname(destinationPath));
+	await assertAllowedPath(canonicalParent, paths, options);
+	await mkdir(canonicalParent, { recursive: true });
+	const actualParent = await realpath(canonicalParent);
+	const actualDestination = path.join(
+		actualParent,
+		path.basename(destinationPath),
+	);
+	await assertAllowedPath(actualDestination, paths, options);
 	const temporaryPath = await mkdtemp(
 		path.join(
-			path.dirname(destinationPath),
+			actualParent,
 			`.${path.basename(destinationPath)}.tolaria-clone-`,
 		),
 	);
 	try {
 		await cloneRepository(remoteUrl, temporaryPath);
-		await rename(temporaryPath, destinationPath);
+		await rename(temporaryPath, actualDestination);
 	} catch (error) {
 		await rm(temporaryPath, { recursive: true, force: true });
 		throw error;
 	}
-	const realDestination = await realpath(destinationPath);
+	const realDestination = await realpath(actualDestination);
 	await assertAllowedPath(realDestination, paths, options);
 	return updateRegistry(realDestination, args.label, paths, options);
 }
