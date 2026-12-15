@@ -47,6 +47,7 @@ export interface SettingsPreferenceDraft {
 	defaultNoteWidth: NoteWidthMode;
 	gitFeaturesEnabled: boolean;
 	multiWorkspaceEnabled: boolean;
+	mcpAllowedRoots: string[];
 	sidebarTypePluralizationEnabled: boolean;
 }
 
@@ -149,6 +150,22 @@ function trackFeaturePreferenceChanges(
 		settings.multi_workspace_enabled === true,
 		draft.multiWorkspaceEnabled,
 		"multi_workspace_mode_changed",
+	);
+	trackMcpAllowedRootsChange(settings, draft);
+}
+
+/** Reports how many roots are set, never the folder paths. */
+function trackMcpAllowedRootsChange(
+	settings: Settings,
+	draft: SettingsPreferenceDraft,
+): void {
+	trackPreferenceChange(
+		(settings.mcp_allowed_roots ?? []).join("\n"),
+		draft.mcpAllowedRoots.join("\n"),
+		() =>
+			trackEvent("mcp_allowed_roots_changed", {
+				root_count: draft.mcpAllowedRoots.length,
+			}),
 	);
 }
 
