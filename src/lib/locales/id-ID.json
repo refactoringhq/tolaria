@@ -679,6 +679,8 @@
   "sidebar.action.editView": "Edit tampilan",
   "sidebar.action.pinView": "Sematkan tampilan",
   "sidebar.action.unpinView": "Lepas sematan tampilan",
+  "sidebar.action.pinFavorite": "Sematkan favorit",
+  "sidebar.action.unpinFavorite": "Lepas sematan favorit",
   "sidebar.action.renameView": "Ganti nama tampilan…",
   "sidebar.action.deleteView": "Hapus tampilan",
   "sidebar.action.reorderView": "Urutkan ulang tampilan",
