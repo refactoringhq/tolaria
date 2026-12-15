@@ -187,18 +187,42 @@ function pointerIsOverToolbar(target: EventTarget | null) {
 	);
 }
 
+function pointerIsInToolbarGap(
+	event: PointerEvent,
+	link: HTMLElement | null,
+): boolean {
+	const linkBounds = link?.getBoundingClientRect();
+	const toolbar = document.querySelector<HTMLElement>(".bn-link-toolbar");
+	const toolbarBounds = toolbar?.getBoundingClientRect();
+	if (!linkBounds || !toolbarBounds) return false;
+	return (
+		event.clientY >= toolbarBounds.bottom &&
+		event.clientY <= linkBounds.top &&
+		event.clientX >= Math.min(linkBounds.left, toolbarBounds.left) &&
+		event.clientX <= Math.max(linkBounds.right, toolbarBounds.right)
+	);
+}
+
 function handleEditorPointerMove(
 	event: PointerEvent,
 	editor: EditorLike,
 	setHoveredLink: (link: HoveredWikilink | null) => void,
+	hoveredElement: { current: HTMLElement | null },
 ) {
 	const pointedLink = wikilinkAtPointer(editor, event.target);
 	const view = editor.prosemirrorView;
 	if (pointedLink && view) {
+		hoveredElement.current = (event.target as Element).closest<HTMLElement>(
+			".wikilink[data-target]",
+		);
 		setHoveredLink({ link: pointedLink, document: view.state.doc });
 		return;
 	}
-	if (!pointerIsOverToolbar(event.target)) setHoveredLink(null);
+	if (pointerIsOverToolbar(event.target)) return;
+	if (!pointerIsInToolbarGap(event, hoveredElement.current)) {
+		hoveredElement.current = null;
+		setHoveredLink(null);
+	}
 }
 
 function currentHoveredWikilink(
@@ -272,12 +296,13 @@ function useWikilinkInteraction(
 	startEdit: (link: WikilinkBeforeCursor) => void,
 	setHoveredLink: (link: HoveredWikilink | null) => void,
 ) {
+	const hoveredElement = useRef<HTMLElement | null>(null);
 	useEffect(() => {
 		const view = editor.prosemirrorView;
 		const dom = view?.dom;
 		if (!view || !dom) return;
 		const onPointerMove = (event: PointerEvent) =>
-			handleEditorPointerMove(event, editor, setHoveredLink);
+			handleEditorPointerMove(event, editor, setHoveredLink, hoveredElement);
 		const onKeyDown = (event: KeyboardEvent) =>
 			handleEditorKeyDown(event, { dom, view, editor, startEdit });
 		document.addEventListener("pointermove", onPointerMove);

@@ -147,6 +147,45 @@ test("@smoke edit action appears on a hovered rich-editor wikilink", async ({
 	}
 });
 
+test("@smoke keeps the edit action open while the pointer crosses the gap", async ({
+	page,
+}) => {
+	test.setTimeout(70_000);
+	const vaultPath = createFixtureVaultCopy();
+	try {
+		await seedHoverEditNote({ page, vaultPath });
+		const editor = page.locator(".bn-editor");
+		const link = editor
+			.locator(".wikilink[data-target]")
+			.filter({ hasText: "Alpha Project" });
+		await link.hover();
+		const action = page.getByRole("button", { name: "Edit link" });
+		await expect(action).toBeVisible({ timeout: 1_000 });
+
+		const linkBox = await link.boundingBox();
+		const actionBox = await action.boundingBox();
+		if (!linkBox || !actionBox)
+			throw new Error("expected link and action bounds");
+		const startX = linkBox.x + linkBox.width / 2;
+		const startY = linkBox.y;
+		const endX = actionBox.x + actionBox.width / 2;
+		const endY = actionBox.y + actionBox.height;
+		const gapSteps = 8;
+		for (let step = 1; step <= gapSteps; step += 1) {
+			const progress = step / (gapSteps + 1);
+			await page.mouse.move(
+				startX + (endX - startX) * progress,
+				startY + (endY - startY) * progress,
+			);
+			await expect(action).toBeVisible();
+		}
+		await action.click();
+		await expect(page.locator(".wikilink-menu")).toBeVisible();
+	} finally {
+		removeFixtureVaultCopy(vaultPath);
+	}
+});
+
 test("@smoke edits the hovered link and saves its surrounding note content", async ({
 	page,
 }) => {
