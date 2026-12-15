@@ -24,6 +24,7 @@
     "preview": {
       "extends": "base",
       "distribution": "internal",
+      "environment": "preview",
       "autoIncrement": true,
       "android": {
         "buildType": "apk"
@@ -37,6 +38,7 @@
     "production": {
       "extends": "base",
       "distribution": "store",
+      "environment": "production",
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
