@@ -13,6 +13,7 @@ import type { Settings } from '../types'
 import { AccountAiModelSettings } from './AccountAiModelSettings'
 import { AiAgentIcon } from './AiAgentIcon'
 import { AiProviderSettings } from './AiProviderSettings'
+import { McpAllowedRootsSettings } from './McpAllowedRootsSettings'
 import { SectionHeading, SelectControl, SettingsGroup, SettingsRow, SettingsSwitchRow } from './SettingsControls'
 import type { SettingsBodyProps, Translate } from './settingsPanelModel'
 import { Button } from './ui/button'
@@ -55,6 +56,8 @@ type AiAgentSettingsSectionProps = Pick<
   | 'setAiModelProviders'
   | 'onCopyMcpConfig'
   | 'platformCapabilities'
+  | 'mcpAllowedRoots'
+  | 'setMcpAllowedRoots'
 >
 
 function DefaultAiTargetRow({
@@ -65,7 +68,7 @@ function DefaultAiTargetRow({
   defaultAiTarget,
   setDefaultAiTarget,
   aiModelProviders,
-}: Omit<AiAgentSettingsSectionProps, 'aiFeaturesEnabled' | 'setAiFeaturesEnabled' | 'setAiModelProviders'>) {
+}: Omit<AiAgentSettingsSectionProps, 'aiFeaturesEnabled' | 'setAiFeaturesEnabled' | 'setAiModelProviders' | 'mcpAllowedRoots' | 'setMcpAllowedRoots'>) {
   const selectedTarget = resolveAiTarget({
     default_ai_agent: defaultAiAgent,
     default_ai_target: defaultAiTarget,
@@ -115,6 +118,9 @@ export function AiAgentSettingsSection(options: AiAgentSettingsSectionProps) {
       </SettingsGroup>
 
       {aiFeaturesEnabled ? <AiTargetSettings {...options} /> : null}
+      {accountAiActive() || options.platformCapabilities?.mcp === false ? null : (
+        <McpAllowedRootsSettings t={t} roots={options.mcpAllowedRoots} onChange={options.setMcpAllowedRoots} />
+      )}
     </>
   )
 }

@@ -58,6 +58,7 @@ fn test_settings_json_roundtrip() {
         all_notes_show_pdfs: Some(true),
         all_notes_show_images: Some(true),
         all_notes_show_unsupported: Some(false),
+        mcp_allowed_roots: Some(vec!["/Users/luca/Vaults".to_string()]),
     };
     let json = serde_json::to_string(&settings).unwrap();
     let parsed: Settings = serde_json::from_str(&json).unwrap();
@@ -268,6 +269,33 @@ fn test_save_trims_whitespace() {
     assert_eq!(loaded.date_display_format.as_deref(), Some("iso"));
     assert_eq!(loaded.note_width_mode.as_deref(), Some("wide"));
     assert_eq!(loaded.default_ai_agent.as_deref(), Some("codex"));
+}
+
+#[test]
+fn test_mcp_allowed_roots_survive_restart_and_drop_blank_relative_and_duplicate_paths() {
+    let loaded = save_and_reload(Settings {
+        mcp_allowed_roots: Some(vec![
+            " /Users/luca/Vaults ".to_string(),
+            "".to_string(),
+            "relative/folder".to_string(),
+            "/Users/luca/Vaults".to_string(),
+            "~/Notes".to_string(),
+        ]),
+        ..Default::default()
+    });
+    assert_eq!(
+        loaded.mcp_allowed_roots,
+        Some(vec![
+            "/Users/luca/Vaults".to_string(),
+            "~/Notes".to_string()
+        ])
+    );
+
+    let blank = save_and_reload(Settings {
+        mcp_allowed_roots: Some(vec!["  ".to_string()]),
+        ..Default::default()
+    });
+    assert!(blank.mcp_allowed_roots.is_none());
 }
 
 #[test]

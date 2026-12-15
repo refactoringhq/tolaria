@@ -98,6 +98,7 @@ export interface SettingsDraft {
 	hideGitignoredFiles: boolean;
 	allNotesFileVisibility: AllNotesFileVisibility;
 	multiWorkspaceEnabled: boolean;
+	mcpAllowedRoots: string[];
 	crashReporting: boolean;
 	analytics: boolean;
 	explicitOrganization: boolean;
@@ -192,6 +193,7 @@ function createAgentAndUpdateDraft(settings: Settings) {
 		aiModelProviders: normalizeAiModelProviders(settings.ai_model_providers),
 		releaseChannel: normalizeReleaseChannel(settings.release_channel),
 		automaticUpdateChecksEnabled: areAutomaticUpdateChecksEnabled(settings),
+		mcpAllowedRoots: settings.mcp_allowed_roots ?? [],
 	};
 }
 
@@ -351,6 +353,8 @@ export function buildSettingsFromDraft(
 			draft.aiModelProviders.length > 0 ? draft.aiModelProviders : null,
 		hide_gitignored_files: draft.hideGitignoredFiles,
 		multi_workspace_enabled: draft.multiWorkspaceEnabled,
+		mcp_allowed_roots:
+			draft.mcpAllowedRoots.length > 0 ? draft.mcpAllowedRoots : null,
 	};
 	return settingsWithAllNotesFileVisibility(
 		nextSettings,

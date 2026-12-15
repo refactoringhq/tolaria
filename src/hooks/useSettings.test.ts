@@ -47,6 +47,7 @@ const defaultSettings: Settings = {
 	ai_workspace_conversations: null,
 	hide_gitignored_files: null,
 	multi_workspace_enabled: null,
+	mcp_allowed_roots: null,
 	all_notes_show_pdfs: null,
 	all_notes_show_images: null,
 	all_notes_show_unsupported: null,
@@ -85,6 +86,7 @@ const savedSettings: Settings = {
 	ai_workspace_conversations: null,
 	hide_gitignored_files: null,
 	multi_workspace_enabled: null,
+	mcp_allowed_roots: null,
 	all_notes_show_pdfs: null,
 	all_notes_show_images: null,
 	all_notes_show_unsupported: null,
@@ -166,6 +168,7 @@ function changedSettings(): Settings {
 		ai_workspace_conversations: null,
 		hide_gitignored_files: false,
 		multi_workspace_enabled: null,
+		mcp_allowed_roots: null,
 		all_notes_show_pdfs: true,
 		all_notes_show_images: false,
 		all_notes_show_unsupported: true,
@@ -258,6 +261,16 @@ describe("useSettings", () => {
 
 		const settings = await renderLoadedSettings();
 		expect(settings.note_width_mode).toBeNull();
+	});
+
+	it("trims, dedupes and drops blank MCP allowed roots on load", async () => {
+		mockSettingsStore = {
+			...savedSettings,
+			mcp_allowed_roots: [" /Users/luca/Vaults ", "", "/Users/luca/Vaults"],
+		};
+
+		const settings = await renderLoadedSettings();
+		expect(settings.mcp_allowed_roots).toEqual(["/Users/luca/Vaults"]);
 	});
 
 	it("normalizes unsupported date display formats on load", async () => {
