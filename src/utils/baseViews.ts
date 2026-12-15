@@ -3,7 +3,7 @@ import type { VaultChromeOps } from '../lib/vaultBackend/types'
 import type { SavedViewWarning, ViewFile } from '../types'
 import { normalizeViewFiles } from './vaultMetadataNormalization'
 
-/** Obsidian `.base` files read as saved Views (ADR 0317). Off by default on every channel. */
+/** Obsidian `.base` files read as saved Views (ADR 0317). On in Alpha builds, off in Stable builds. */
 export const OBSIDIAN_BASES_FLAG = 'obsidian_bases'
 
 const BASE_VIEW_EXTENSION = '.base'
