@@ -122,7 +122,10 @@ fn test_code_block_typography_survives_restart_and_rejects_invalid_values() {
         code_block_font_size: Some(14),
         ..Default::default()
     });
-    assert_eq!(loaded.code_block_font_family.as_deref(), Some("Liberation Mono"));
+    assert_eq!(
+        loaded.code_block_font_family.as_deref(),
+        Some("Liberation Mono")
+    );
     assert_eq!(loaded.code_block_font_size, Some(14));
 
     let invalid = save_and_reload(Settings {
