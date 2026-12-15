@@ -106,11 +106,14 @@ function writeEditorJsonToMarkdown(
 	const nextContent = nativeWysiwygDocumentContentFromJson({
 		currentContent: options.refs.contentRef.current,
 		initialBodyHasContent: options.initialBodyHasContent,
+		initialSerializedMarkdown: options.refs.initialSerializedMarkdownRef.current,
 		isFirstSerialization: options.refs.firstEditorSerializationRef.current,
 		json,
 		vaultRootUri: options.vaultRootUri,
 	});
-	options.refs.firstEditorSerializationRef.current = false;
+	if (!nextContent.skipped) {
+		options.refs.firstEditorSerializationRef.current = false;
+	}
 	publishContentChange(options, json, nextContent);
 	publishMutationProof(options, json, nextContent);
 	publishTableMutationProof(options, json, nextContent);

@@ -47,6 +47,46 @@ it('becomes ready on acknowledgement instead of waiting 1250ms', async () => {
   expect(editor.setContentSilently).toHaveBeenCalledTimes(1)
 })
 
+it('reports the acknowledged hydrated document only while untouched and active', async () => {
+  const flags = { ready: true, interrupted: false }
+  const reply = deferred()
+  const onInitialDocument = vi.fn()
+  const editor = {
+    setContentSilently: vi.fn(),
+    getJSON: vi.fn(() => reply.promise),
+  }
+  const sync = beginNativeInitialContentSync({
+    content: '<h1>Initial</h1>',
+    editor: () => editor,
+    isReady: () => flags.ready,
+    shouldSync: () => !flags.interrupted,
+    onInitialDocument,
+    onError: vi.fn(),
+  })
+  active.push(sync)
+  const doc = { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Initial' }] }] }
+  reply.resolve(doc)
+  await sync.settled
+  expect(onInitialDocument).toHaveBeenCalledExactlyOnceWith(doc)
+
+  const interruptedReply = deferred()
+  const onInterruptedDocument = vi.fn()
+  editor.getJSON.mockReturnValueOnce(interruptedReply.promise)
+  const sync2 = beginNativeInitialContentSync({
+    content: '<h1>Initial</h1>',
+    editor: () => editor,
+    isReady: () => flags.ready,
+    shouldSync: () => !flags.interrupted,
+    onInitialDocument: onInterruptedDocument,
+    onError: vi.fn(),
+  })
+  active.push(sync2)
+  flags.interrupted = true
+  interruptedReply.resolve(doc)
+  await sync2.settled
+  expect(onInterruptedDocument).not.toHaveBeenCalled()
+})
+
 it('waits for a cold bridge and only then sends content and its read acknowledgement', async () => {
   const { start, flags, editor, reply } = harness()
   flags.ready = false

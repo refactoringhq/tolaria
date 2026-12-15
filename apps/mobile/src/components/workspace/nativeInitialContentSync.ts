@@ -10,6 +10,7 @@ type InitialContentOptions = {
   editor: () => InitialContentEditor | null
   isReady: () => boolean
   shouldSync: () => boolean
+  onInitialDocument?: (json: unknown) => void
   onError: (error: unknown) => void
 }
 export type NativeInitialContentSync = {
@@ -58,7 +59,10 @@ class InitialContentSync implements NativeInitialContentSync {
     const editor = this.options.editor()
     if (!editor || !this.options.isReady()) return false
     editor.setContentSilently(this.options.content)
-    await editor.getJSON()
+    const initialDocument = await editor.getJSON()
+    if (this.active && this.options.shouldSync()) {
+      this.options.onInitialDocument?.(initialDocument)
+    }
     return true
   }
 }
