@@ -139,6 +139,8 @@ pub struct Settings {
     pub always_show_scrollbars: Option<bool>,
     pub editor_font_family: Option<String>,
     pub editor_font_size: Option<u32>,
+    pub code_block_font_family: Option<String>,
+    pub code_block_font_size: Option<u32>,
     pub editor_tab_indent_width: Option<u32>,
     pub note_width_mode: Option<String>,
     pub sidebar_type_pluralization_enabled: Option<bool>,
@@ -290,6 +292,8 @@ fn normalize_settings(settings: Settings) -> Settings {
         always_show_scrollbars: settings.always_show_scrollbars,
         editor_font_family: normalize_editor_font_family(settings.editor_font_family),
         editor_font_size: normalize_editor_font_size(settings.editor_font_size),
+        code_block_font_family: normalize_editor_font_family(settings.code_block_font_family),
+        code_block_font_size: normalize_editor_font_size(settings.code_block_font_size),
         editor_tab_indent_width: normalize_editor_tab_indent_width(
             settings.editor_tab_indent_width,
         ),
