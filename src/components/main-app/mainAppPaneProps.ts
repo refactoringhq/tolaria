@@ -12,7 +12,7 @@ function sidebarNavigationProps(ctx: MainAppContext) {
     typeDefinitions: ctx.visibleEntries.filter((entry) => entry.isA === 'Type'),
     isPinnedView: pinnedSavedView.isPinned,
     folders: ctx.sidebarFolders,
-    views: ctx.vault.views,
+    views: ctx.viewOrdering.orderedViews,
     pinnedView: pinnedSavedView.pinnedView,
     onPinView: pinnedSavedView.pinView,
     onUnpinView: pinnedSavedView.unpinView,
