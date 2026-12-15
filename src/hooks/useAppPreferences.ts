@@ -141,10 +141,12 @@ function useSettingsDisplayPreferences(settings: Settings) {
 		() => resolveAllNotesFileVisibility(settings),
 		[settings],
 	);
+	const selectedUiLanguage: UiLanguagePreference =
+		settings.ui_language ?? SYSTEM_UI_LANGUAGE;
 	return {
 		allNotesFileVisibility,
 		dateDisplayFormat,
-		selectedUiLanguage: settings.ui_language ?? SYSTEM_UI_LANGUAGE,
+		selectedUiLanguage,
 	};
 }
 
