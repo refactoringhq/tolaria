@@ -687,7 +687,7 @@
   "sidebar.reorder.typeFailed": "Gagal mengurutkan ulang bagian tipe — dikembalikan ke semula",
   "sidebar.reorder.favoritesFailed": "Gagal mengurutkan ulang favorit — dikembalikan ke semula",
   "savedViews.reorderFailed": "Gagal mengatur ulang tampilan tersimpan — dikembalikan ke keadaan semula",
-  "savedViews.reorderRollbackFailed": "Tidak dapat memulihkan urutan tampilan yang disimpan. Bilah sisi telah dimuat ulang; periksa urutannya dan coba lagi.",
+  "savedViews.reorderRollbackFailed": "Tidak dapat memulihkan urutan tampilan yang disimpan. Periksa urutannya dan coba lagi.",
   "sidebar.group.views": "TAMPILAN",
   "sidebar.group.types": "TIPE",
   "sidebar.group.folders": "FOLDER",

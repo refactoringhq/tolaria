@@ -687,7 +687,7 @@
   "sidebar.reorder.typeFailed": "タイプセクションの並べ替えに失敗しました — ロールバックされました",
   "sidebar.reorder.favoritesFailed": "お気に入りの並べ替えに失敗しました — ロールバックされました",
   "savedViews.reorderFailed": "保存済みビューの並べ替えに失敗しました — ロールバックされました",
-  "savedViews.reorderRollbackFailed": "保存されたビューの順序を復元できませんでした。サイドバーが更新されました。順序を確認して、もう一度お試しください。",
+  "savedViews.reorderRollbackFailed": "保存されたビューの順序を復元できませんでした。順序を確認して、もう一度お試しください。",
   "sidebar.group.views": "閲覧数",
   "sidebar.group.types": "タイプ",
   "sidebar.group.folders": "フォルダー",

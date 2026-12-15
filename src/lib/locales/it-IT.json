@@ -687,7 +687,7 @@
   "sidebar.reorder.typeFailed": "Impossibile riordinare le sezioni dei tipi — ripristino eseguito",
   "sidebar.reorder.favoritesFailed": "Impossibile riordinare i preferiti — ripristino eseguito",
   "savedViews.reorderFailed": "Impossibile riordinare le viste salvate — ripristino eseguito",
-  "savedViews.reorderRollbackFailed": "Impossibile ripristinare l'ordine di visualizzazione salvato. La barra laterale è stata aggiornata; controlla l'ordine e riprova.",
+  "savedViews.reorderRollbackFailed": "Impossibile ripristinare l'ordine di visualizzazione salvato. Controlla l'ordine e riprova.",
   "sidebar.group.views": "VISTE",
   "sidebar.group.types": "TIPI",
   "sidebar.group.folders": "CARTELLE",

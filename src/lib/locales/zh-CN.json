@@ -687,7 +687,7 @@
   "sidebar.reorder.typeFailed": "重新排序类型区块失败 — 已回滚",
   "sidebar.reorder.favoritesFailed": "重新排序收藏夹失败 — 已回滚",
   "savedViews.reorderFailed": "重新排序已保存视图失败 — 已回滚",
-  "savedViews.reorderRollbackFailed": "无法恢复已保存的视图顺序。侧边栏已刷新；请检查顺序，然后重试。",
+  "savedViews.reorderRollbackFailed": "无法恢复已保存的视图顺序。请检查顺序，然后重试。",
   "sidebar.group.views": "视图",
   "sidebar.group.types": "类型",
   "sidebar.group.folders": "文件夹",

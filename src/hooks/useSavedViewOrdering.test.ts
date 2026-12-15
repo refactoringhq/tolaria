@@ -143,7 +143,7 @@ describe('useSavedViewOrdering', () => {
 
     expect(reloadViews).toHaveBeenCalledOnce()
     expect(onToast).toHaveBeenCalledWith(
-      'Could not restore the saved view order. The sidebar was refreshed; check the order and try again.',
+      'Could not restore the saved view order. Check the order and try again.',
     )
     hook.rerender({ views: persistedViews })
     expect(hook.result.current.orderedViews.map(({ filename }) => filename)).toEqual([

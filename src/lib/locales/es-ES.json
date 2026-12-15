@@ -687,7 +687,7 @@
   "sidebar.reorder.typeFailed": "Error al reordenar las secciones de tipos — se ha revertido",
   "sidebar.reorder.favoritesFailed": "Error al reordenar los favoritos — se ha revertido el cambio",
   "savedViews.reorderFailed": "No se han podido reordenar las vistas guardadas — se ha revertido el cambio",
-  "savedViews.reorderRollbackFailed": "No se ha podido restaurar el orden de visualización guardado. Se ha actualizado la barra lateral; comprueba el orden e inténtalo de nuevo.",
+  "savedViews.reorderRollbackFailed": "No se ha podido restaurar el orden de las vistas guardado. Comprueba el orden e inténtalo de nuevo.",
   "sidebar.group.views": "VISUALIZACIONES",
   "sidebar.group.types": "TIPOS",
   "sidebar.group.folders": "CARPETAS",

@@ -687,7 +687,7 @@
   "sidebar.reorder.typeFailed": "Échec du réarrangement des sections de type — restauration effectuée",
   "sidebar.reorder.favoritesFailed": "Échec du réarrangement des favoris — restauration effectuée",
   "savedViews.reorderFailed": "Échec du réarrangement des vues enregistrées — restauration effectuée",
-  "savedViews.reorderRollbackFailed": "Impossible de restaurer l’ordre d’affichage enregistré. La barre latérale a été actualisée ; vérifiez l’ordre et réessayez.",
+  "savedViews.reorderRollbackFailed": "Impossible de restaurer l’ordre d’affichage enregistré. Vérifiez l’ordre et réessayez.",
   "sidebar.group.views": "VUES",
   "sidebar.group.types": "TYPES",
   "sidebar.group.folders": "DOSSIERS",

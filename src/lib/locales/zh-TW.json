@@ -687,7 +687,7 @@
   "sidebar.reorder.typeFailed": "無法重新排序類型區段 — 已復原",
   "sidebar.reorder.favoritesFailed": "無法重新排序我的最愛 — 已復原",
   "savedViews.reorderFailed": "無法重新排序已儲存的檢視 — 已復原",
-  "savedViews.reorderRollbackFailed": "無法還原已儲存的檢視順序。側邊欄已重新整理；請檢查順序，然後再試一次。",
+  "savedViews.reorderRollbackFailed": "無法還原已儲存的檢視順序。請檢查順序，然後再試一次。",
   "sidebar.group.views": "檢視",
   "sidebar.group.types": "型別",
   "sidebar.group.folders": "資料夾",

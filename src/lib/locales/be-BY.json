@@ -687,7 +687,7 @@
   "sidebar.reorder.typeFailed": "Не ўдалося змяніць парадак раздзелаў тыпаў — адкачана назад",
   "sidebar.reorder.favoritesFailed": "Не атрымалася змяніць парадак абраных — адкачана назад",
   "savedViews.reorderFailed": "Не ўдалося змяніць парадак захаваных праглядаў — адкачана назад",
-  "savedViews.reorderRollbackFailed": "Не ўдалося аднавіць захаваны парадак прагляду. Бакавая панэль была абноўлена; праверце парадак і паспрабуйце яшчэ раз.",
+  "savedViews.reorderRollbackFailed": "Не ўдалося аднавіць захаваны парадак прагляду. Праверце парадак і паспрабуйце яшчэ раз.",
   "sidebar.group.views": "АГЛЯДЫ",
   "sidebar.group.types": "ТЫПЫ",
   "sidebar.group.folders": "ПАПКІ",
