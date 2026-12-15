@@ -9,6 +9,11 @@ test("new-note title updates settle while sidebar tooltips and the note list rer
 	vaultApp,
 }) => {
 	const { page, vaultPath } = vaultApp;
+	// The flow waits on three of the app's own debounce timers (two saves and the untitled
+	// rename, about 8 s on an idle machine) besides typing and two note switches. Every wait
+	// ends on an app signal; slow() only keeps the test's hang guard above that floor once a
+	// loaded runner stretches the rest (TOL-575).
+	test.slow();
 	const errors: string[] = [];
 	const collect = (message: string) => {
 		if (/Maximum update depth|#185/.test(message)) errors.push(message);
