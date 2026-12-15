@@ -1,10 +1,14 @@
 import { useCallback, useMemo } from 'react'
 import type { VaultEntry } from '../types'
-import { isMissingFrontmatterTargetError, type FrontmatterOpOptions } from './frontmatterOps'
+import type { FrontmatterOpOptions } from './frontmatterOps'
 import { trackEvent } from '../lib/telemetry'
-import { translate, type AppLocale } from '../lib/i18n'
+import type { AppLocale } from '../lib/i18n'
 import { findTypeDefinition } from '../utils/typeDefinitions'
-import type { ActionHistoryController, ActionHistoryEntry } from './useActionHistory'
+import type { ActionHistoryController } from './useActionHistory'
+import { reorderTypeSections as reorderTypeSectionEntries } from './reorderTypeSections'
+import { persistBooleanProperty, recordBooleanStateHistory, recordEntryActionHistory } from './entryActionPersistence'
+import { useArchiveActions } from './useArchiveActions'
+import { useReorderFavoritesAction } from './useReorderFavorites'
 
 interface EntryActionsConfig {
   entries: VaultEntry[]
@@ -24,18 +28,6 @@ interface EntryActionsConfig {
   onBeforeAction?: (path: string) => Promise<void>
   actionHistory?: ActionHistoryController
 }
-
-type ArchiveActionDeps = Pick<
-  EntryActionsConfig,
-  | 'entries'
-  | 'updateEntry'
-  | 'handleUpdateFrontmatter'
-  | 'handleDeleteProperty'
-  | 'setToastMessage'
-  | 'onFrontmatterPersisted'
-  | 'onBeforeAction'
-  | 'actionHistory'
->
 
 type TypeActionDeps = Pick<
   EntryActionsConfig,
@@ -69,23 +61,8 @@ type FavoriteActionDeps = Pick<
   | 'actionHistory'
 >
 
-type ReorderFavoritesDeps = Pick<
-  EntryActionsConfig,
-  'entries' | 'locale' | 'updateEntry' | 'handleUpdateFrontmatter' | 'handleDeleteProperty' | 'setToastMessage' | 'onFrontmatterPersisted'
->
 type FavoriteState = Pick<VaultEntry, 'favorite' | 'favoriteIndex'>
 type FavoriteReplay = (path: string, favorite: boolean, favoriteIndex: number | null) => Promise<void>
-
-interface ArchiveTransition {
-  path: string
-  before: boolean
-  after: boolean
-  eventName: string
-  label: string
-  toast: string
-  rollbackToast: string
-  rollbackLog: string
-}
 
 interface FavoriteTransition {
   path: string
@@ -110,10 +87,6 @@ interface CustomizeTypeArgs {
   color: string
 }
 
-interface ReorderTypeSectionsArgs {
-  orderedTypes: { typeName: string; order: number }[]
-}
-
 interface UpdateTypeTemplateArgs {
   typeName: string
   template: string
@@ -122,79 +95,6 @@ interface UpdateTypeTemplateArgs {
 interface RenameTypeSectionArgs {
   typeName: string
   label: string
-}
-
-function logOptimisticRollback(label: string, error: unknown): void {
-  if (isMissingFrontmatterTargetError(error)) {
-    console.warn(label, error)
-    return
-  }
-  console.error(label, error)
-}
-
-function recordEntryActionHistory(
-  actionHistory: ActionHistoryController | undefined,
-  entry: ActionHistoryEntry,
-): (() => void) | undefined {
-  return actionHistory?.record(entry)
-}
-
-async function persistBooleanProperty(
-  deps: Pick<EntryStateActionDeps, 'handleUpdateFrontmatter' | 'handleDeleteProperty' | 'onFrontmatterPersisted'>,
-  path: string,
-  key: string,
-  enabled: boolean,
-): Promise<void> {
-  if (enabled) {
-    await deps.handleUpdateFrontmatter(path, key, true, { silent: true })
-  } else {
-    await deps.handleDeleteProperty(path, key, { silent: true })
-  }
-  deps.onFrontmatterPersisted?.()
-}
-
-async function applyEntryBooleanState(
-  deps: Pick<
-    EntryStateActionDeps,
-    'updateEntry' | 'handleUpdateFrontmatter' | 'handleDeleteProperty' | 'onFrontmatterPersisted'
-  >,
-  path: string,
-  key: string,
-  patchKey: keyof Pick<VaultEntry, 'archived' | 'organized'>,
-  enabled: boolean,
-): Promise<void> {
-  await persistBooleanProperty(deps, path, key, enabled)
-  deps.updateEntry(path, { [patchKey]: enabled })
-}
-
-function recordBooleanStateHistory(
-  deps: Pick<
-    EntryStateActionDeps,
-    'actionHistory' | 'updateEntry' | 'handleUpdateFrontmatter' | 'handleDeleteProperty' | 'onFrontmatterPersisted'
-  >,
-  params: {
-    id: string
-    label: string
-    path: string
-    key: string
-    patchKey: keyof Pick<VaultEntry, 'archived' | 'organized'>
-    before: boolean
-    after: boolean
-    waitForPersist?: Promise<void>
-  },
-): (() => void) | undefined {
-  const applyState = async (enabled: boolean) => {
-    await params.waitForPersist
-    await applyEntryBooleanState(deps, params.path, params.key, params.patchKey, enabled)
-  }
-
-  return recordEntryActionHistory(deps.actionHistory, {
-    id: params.id,
-    label: params.label,
-    path: params.path,
-    undo: () => applyState(params.before),
-    redo: () => applyState(params.after),
-  })
 }
 
 async function findOrCreateType(
@@ -223,45 +123,6 @@ async function customizeTypeEntry(deps: TypeActionDeps, args: CustomizeTypeArgs)
   await deps.handleUpdateFrontmatter(typeEntry.path, 'color', args.color)
   deps.updateEntry(typeEntry.path, { icon: args.icon, color: args.color })
   deps.onFrontmatterPersisted?.()
-}
-
-async function reorderTypeSections(deps: TypeActionDeps, args: ReorderTypeSectionsArgs): Promise<void> {
-  const updates: Array<{ entry: VaultEntry; order: number }> = []
-  for (const { typeName, order } of args.orderedTypes) {
-    const typeEntry = await findOrCreateType(deps, typeName)
-    if (!typeEntry) return
-    updates.push({ entry: typeEntry, order })
-  }
-  for (const { entry, order } of updates) deps.updateEntry(entry.path, { order })
-  if (!(await writeTypeSectionOrders(deps, updates))) {
-    await rollbackTypeSectionOrders(deps, updates)
-    deps.setToastMessage(translate(deps.locale ?? 'en', 'sidebar.reorder.typeFailed'))
-    return
-  }
-  deps.onFrontmatterPersisted?.()
-}
-
-async function writeTypeSectionOrders(
-  deps: TypeActionDeps,
-  updates: Array<{ entry: VaultEntry; order: number }>,
-): Promise<boolean> {
-  try {
-    const writes = await Promise.allSettled(updates.map(({ entry, order }) =>
-      deps.handleUpdateFrontmatter(entry.path, 'order', order)))
-    return writes.every((write) => write.status === 'fulfilled')
-  } catch {
-    return false
-  }
-}
-
-async function rollbackTypeSectionOrders(
-  deps: TypeActionDeps,
-  updates: Array<{ entry: VaultEntry; order: number }>,
-): Promise<void> {
-  await Promise.allSettled(updates.map(({ entry }) => entry.order == null
-    ? deps.handleDeleteProperty(entry.path, 'order')
-    : deps.handleUpdateFrontmatter(entry.path, 'order', entry.order)))
-  for (const { entry } of updates) deps.updateEntry(entry.path, { order: entry.order })
 }
 
 async function updateTypeTemplate(deps: TypeActionDeps, args: UpdateTypeTemplateArgs): Promise<void> {
@@ -298,148 +159,6 @@ async function toggleTypeVisibility(deps: TypeActionDeps, typeName: string, type
   deps.onFrontmatterPersisted?.()
 }
 
-function useArchiveActions(options: ArchiveActionDeps) {
-  const { entries, updateEntry, handleUpdateFrontmatter, handleDeleteProperty, setToastMessage, onFrontmatterPersisted, onBeforeAction, actionHistory } = options
-  const handleArchiveNote = useCallback(
-    (path: string) =>
-      archiveNote(
-        {
-    entries,
-    updateEntry,
-    handleUpdateFrontmatter,
-    handleDeleteProperty,
-    setToastMessage,
-    onFrontmatterPersisted,
-    onBeforeAction,
-    actionHistory,
-        },
-        path,
-      ),
-    [
-    actionHistory,
-    entries,
-    handleDeleteProperty,
-    setToastMessage,
-    handleUpdateFrontmatter,
-    onBeforeAction,
-    onFrontmatterPersisted,
-    updateEntry,
-    ],
-  )
-  const handleUnarchiveNote = useCallback(
-    (path: string) =>
-      unarchiveNote(
-        {
-    entries,
-    updateEntry,
-    handleUpdateFrontmatter,
-    handleDeleteProperty,
-    setToastMessage,
-    onFrontmatterPersisted,
-    onBeforeAction,
-    actionHistory,
-        },
-        path,
-      ),
-    [
-    actionHistory,
-    entries,
-    handleDeleteProperty,
-    handleUpdateFrontmatter,
-    onBeforeAction,
-    onFrontmatterPersisted,
-    setToastMessage,
-    updateEntry,
-    ],
-  )
-
-  return { handleArchiveNote, handleUnarchiveNote }
-}
-
-async function archiveNote(deps: ArchiveActionDeps, path: string): Promise<void> {
-  const entry = deps.entries.find((candidate) => candidate.path === path)
-  await deps.onBeforeAction?.(path)
-  await runArchiveTransition(
-    deps,
-    createArchiveTransition({
-      path,
-      before: entry?.archived ?? false,
-      after: true,
-    }),
-  )
-}
-
-async function unarchiveNote(deps: ArchiveActionDeps, path: string): Promise<void> {
-  const entry = deps.entries.find((candidate) => candidate.path === path)
-  await runArchiveTransition(
-    deps,
-    createArchiveTransition({
-      path,
-      before: entry?.archived ?? true,
-      after: false,
-    }),
-  )
-}
-
-function createArchiveTransition(input: StateTransitionInput): ArchiveTransition {
-  if (input.after) {
-    return {
-      path: input.path,
-      before: input.before,
-      after: input.after,
-      eventName: 'note_archived',
-      label: 'Archive Note',
-      toast: 'Note archived',
-      rollbackToast: 'Failed to archive note — rolled back',
-      rollbackLog: 'Optimistic archive rollback:',
-    }
-  }
-
-  return {
-    path: input.path,
-    before: input.before,
-    after: input.after,
-    eventName: 'note_unarchived',
-    label: 'Unarchive Note',
-    toast: 'Note unarchived',
-    rollbackToast: 'Failed to unarchive note — rolled back',
-    rollbackLog: 'Optimistic unarchive rollback:',
-  }
-}
-
-async function runArchiveTransition(deps: ArchiveActionDeps, transition: ArchiveTransition): Promise<void> {
-  deps.updateEntry(transition.path, { archived: transition.after })
-  trackEvent(transition.eventName)
-  deps.setToastMessage(transition.toast)
-  const persistPromise = persistBooleanProperty(deps, transition.path, '_archived', transition.after)
-  const cleanupHistory = recordArchiveHistory(deps, transition, persistPromise)
-  try {
-    await persistPromise
-  } catch (err) {
-    cleanupHistory?.()
-    deps.updateEntry(transition.path, { archived: transition.before })
-    deps.setToastMessage(transition.rollbackToast)
-    logOptimisticRollback(transition.rollbackLog, err)
-  }
-}
-
-function recordArchiveHistory(
-  deps: ArchiveActionDeps,
-  transition: ArchiveTransition,
-  waitForPersist: Promise<void>,
-): (() => void) | undefined {
-  return recordBooleanStateHistory(deps, {
-    id: `${transition.after ? 'archive' : 'unarchive'}:${transition.path}:${Date.now()}`,
-    label: transition.label,
-    path: transition.path,
-    key: '_archived',
-    patchKey: 'archived',
-    before: transition.before,
-    after: transition.after,
-    waitForPersist,
-  })
-}
-
 function useTypeActions(deps: TypeActionDeps) {
   const {
     entries,
@@ -474,7 +193,7 @@ function useTypeActions(deps: TypeActionDeps) {
 
   const handleReorderSections = useCallback(
     async (orderedTypes: { typeName: string; order: number }[]) => {
-    await reorderTypeSections(typeActionDeps, { orderedTypes })
+    await reorderTypeSectionEntries(typeActionDeps, orderedTypes)
     },
     [typeActionDeps],
   )
@@ -738,42 +457,6 @@ function createOrganizedTransition(transition: StateTransitionInput) {
       label: 'Mark as Unorganized',
       rollbackToast: 'Failed to unorganize — rolled back',
     }
-}
-
-function useReorderFavoritesAction({
-  entries,
-  locale,
-  updateEntry,
-  handleUpdateFrontmatter,
-  handleDeleteProperty,
-  setToastMessage,
-  onFrontmatterPersisted,
-}: ReorderFavoritesDeps) {
-  return useCallback(
-    async (orderedPaths: string[]) => {
-    const updates = orderedPaths.map((path, index) => ({
-      path,
-      index,
-      previousIndex: entries.find((candidate) => candidate.path === path)?.favoriteIndex ?? null,
-    }))
-    for (const { path, index } of updates) updateEntry(path, { favoriteIndex: index })
-    try {
-      const writes = await Promise.allSettled(updates.map(({ path, index }) => handleUpdateFrontmatter(path, '_favorite_index', index, {
-          silent: true,
-        })))
-      if (writes.some((write) => write.status === 'rejected')) throw new Error('Favorite order write failed')
-    } catch {
-      await Promise.allSettled(updates.map(({ path, previousIndex }) => previousIndex == null
-        ? handleDeleteProperty(path, '_favorite_index', { silent: true })
-        : handleUpdateFrontmatter(path, '_favorite_index', previousIndex, { silent: true })))
-      for (const { path, previousIndex } of updates) updateEntry(path, { favoriteIndex: previousIndex })
-      setToastMessage(translate(locale ?? 'en', 'sidebar.reorder.favoritesFailed'))
-      return
-    }
-    onFrontmatterPersisted?.()
-    },
-    [entries, locale, updateEntry, handleUpdateFrontmatter, handleDeleteProperty, setToastMessage, onFrontmatterPersisted],
-  )
 }
 
 export function useEntryActions(config: EntryActionsConfig) {

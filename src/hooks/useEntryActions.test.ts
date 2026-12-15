@@ -2,44 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import type { VaultEntry } from '../types'
 import { useEntryActions } from './useEntryActions'
+import { makeEntry, makeTypeEntry } from './useEntryActions.testFixtures'
 
 const NOTE_PATH = '/vault/note/test.md'
 const PROJECT_TEMPLATE = '## Objective\n\n## Notes'
 
-const makeEntry = (overrides: Partial<VaultEntry> = {}): VaultEntry => ({
-  path: NOTE_PATH,
-  filename: 'test.md',
-  title: 'Test Note',
-  isA: 'Note',
-  aliases: [],
-  belongsTo: [],
-  relatedTo: [],
-  status: 'Active',
-  archived: false,
-  modifiedAt: 1700000000,
-  createdAt: 1700000000,
-  fileSize: 100,
-  snippet: '',
-  wordCount: 0,
-  relationships: {},
-  icon: null,
-  color: null,
-  order: null, sidebarLabel: null,
-  template: null, sort: null, view: null, visible: null,
-  outgoingLinks: [],
-  properties: {},
-  ...overrides,
-})
-
 type EntryActions = ReturnType<typeof useEntryActions>
-
-const makeTypeEntry = (title: string, overrides: Partial<VaultEntry> = {}): VaultEntry =>
-  makeEntry({
-    isA: 'Type',
-    title,
-    path: `/vault/${title.toLowerCase()}.md`,
-    ...overrides,
-  })
 
 describe('useEntryActions', () => {
   const updateEntry = vi.fn()
@@ -312,6 +280,10 @@ describe('useEntryActions', () => {
       expect(updateEntry).toHaveBeenCalledWith('/vault/project.md', { order: 1 })
       expectFrontmatterUpdate('/vault/note.md', 'order', 0)
       expectFrontmatterUpdate('/vault/project.md', 'order', 1)
+      expect(handleUpdateFrontmatter.mock.calls.slice(-2)).toEqual([
+        ['/vault/note.md', 'order', 0],
+        ['/vault/project.md', 'order', 1],
+      ])
       expect(setToastMessage).toHaveBeenCalledWith('Failed to reorder type sections — rolled back')
     })
   })
