@@ -1,9 +1,20 @@
-import { describe, it } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { attachVault, cloneVault } from './vault-lifecycle.js'
+import * as lifecycle from './vault-lifecycle.js'
+
+const describe = test.describe
+const it = test.it
+const mkdir = fs.mkdir
+const mkdtemp = fs.mkdtemp
+const readFile = fs.readFile
+const realpath = fs.realpath
+const rm = fs.rm
+const writeFile = fs.writeFile
+const attachVault = lifecycle.attachVault
+const cloneVault = lifecycle.cloneVault
 
 describe('vault lifecycle', () => {
   it('attaches an existing folder without changing the active vault', async () => {
@@ -22,7 +33,7 @@ describe('vault lifecycle', () => {
     }))
 
     try {
-      const entry = await attachVault({ path: attachedPath, label: 'Attached' }, { configPath })
+      const entry = await attachVault({ path: attachedPath, label: 'Attached' }, { configPath, allowedRoots: [root] })
       const registry = JSON.parse(await readFile(configPath, 'utf-8'))
       const canonicalAttachedPath = await realpath(attachedPath)
       assert.deepEqual(entry, { label: 'Attached', path: canonicalAttachedPath, mounted: true })
@@ -46,7 +57,7 @@ describe('vault lifecycle', () => {
 
     try {
       await assert.rejects(
-        () => attachVault({ path: nestedPath }, { configPath }),
+        () => attachVault({ path: nestedPath }, { configPath, allowedRoots: [root] }),
         /inside registered vault/i,
       )
     } finally {
@@ -55,7 +66,7 @@ describe('vault lifecycle', () => {
   })
 
   it('registers a cloned repository only after clone succeeds', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'tolaria-vault-clone-'))
+    const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'tolaria-vault-clone-')))
     const configPath = path.join(root, 'config', 'vaults.json')
     const destinationPath = path.join(root, 'Cloned')
     const cloneRepository = async (_remoteUrl, targetPath) => {
@@ -66,7 +77,7 @@ describe('vault lifecycle', () => {
       const entry = await cloneVault({
         remoteUrl: 'https://example.com/team/vault.git',
         destinationPath,
-      }, { configPath, cloneRepository })
+      }, { configPath, cloneRepository, allowedRoots: [root], lookupHost: async () => [{ address: '93.184.215.14', family: 4 }] })
       const registry = JSON.parse(await readFile(configPath, 'utf-8'))
       assert.equal(entry.label, 'Cloned')
       assert.equal(entry.path, destinationPath)
