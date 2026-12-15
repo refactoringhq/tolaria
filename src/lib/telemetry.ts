@@ -347,11 +347,24 @@ export function setReleaseChannel(channel: ReleaseChannel): void {
   currentReleaseChannel = channel
 }
 
-/** Flags kept off on every channel, including Alpha. `ff_<name>=true` in localStorage still turns them on. */
+/**
+ * Flags kept off in Stable builds. Alpha builds turn them on.
+ * `ff_<name>` in localStorage still overrides both.
+ */
 const DISABLED_FEATURE_FLAGS = new Set<FeatureFlagKey>(['graph_layout', 'obsidian_bases'])
 
+/**
+ * Release builds bake their version into `VITE_SENTRY_RELEASE`
+ * (Alpha: `2026.12.15-alpha.3`, Stable: `2026.12.15`). Dev builds leave it unset.
+ */
+export function isAlphaBuild(
+  buildVersion: string | undefined = (import.meta.env as { VITE_SENTRY_RELEASE?: string }).VITE_SENTRY_RELEASE,
+): boolean {
+  return typeof buildVersion === 'string' && /-alpha\.\d+/.test(buildVersion.trim())
+}
+
 export function isFeatureEnabled(flagKey: FeatureFlagKey): boolean {
-  if (DISABLED_FEATURE_FLAGS.has(flagKey)) return false
+  if (DISABLED_FEATURE_FLAGS.has(flagKey)) return isAlphaBuild()
   if (currentReleaseChannel === 'alpha') return true
   return posthogInstance?.isFeatureEnabled(flagKey) ?? (Reflect.get(FEATURE_DEFAULTS, flagKey) as boolean | undefined) ?? false
 }

@@ -65,7 +65,7 @@ views:
 
 ### Feature flag
 
-`obsidian_bases` is listed in `DISABLED_FEATURE_FLAGS`, so it is off on every channel, Alpha included; `ff_obsidian_bases=true` in localStorage turns it on for QA. With the flag off no `.base` file is read.
+`obsidian_bases` is listed in `DISABLED_FEATURE_FLAGS`, so it is off in Stable builds and, since 2026-12-15, on in Alpha builds; `ff_obsidian_bases` in localStorage overrides both for QA. With the flag off no `.base` file is read.
 
 ## Consequences
 
