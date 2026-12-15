@@ -18,6 +18,8 @@ const APP_READY_MARKS = [
  * timeout covers only the behavior it checks (TOL-575).
  */
 const APP_BOOT_TIMEOUT_MS = 240_000;
+/** Leaves the fixture time to report the boot state before its own timeout. */
+const BOOT_REPORT_MARGIN_MS = 15_000;
 
 interface FixtureVaultApp {
 	page: Page;
@@ -32,14 +34,31 @@ interface SavedHeadingArgs {
 	heading: string;
 }
 
+/** The startup marks and the screen so far, for a boot that never got ready. */
+async function bootState(page: Page): Promise<string> {
+	return page.evaluate(() => {
+		const marks = performance
+			.getEntriesByType("mark")
+			.map((mark) => `${mark.name}@${Math.round(mark.startTime)}`);
+		const screen = document.body.innerText.replace(/\s+/g, " ").slice(0, 300);
+		return `marks: ${marks.join(" ")}; screen: ${screen}`;
+	});
+}
+
 /** Waits until the app reports that the shell is interactive and the editor is loaded. */
 export async function waitForAppReady(page: Page): Promise<void> {
-	await page.waitForFunction(
-		(marks) =>
-			marks.every((mark) => performance.getEntriesByName(mark).length > 0),
-		APP_READY_MARKS,
-		{ polling: 100, timeout: 0 },
-	);
+	try {
+		await page.waitForFunction(
+			(marks) =>
+				marks.every((mark) => performance.getEntriesByName(mark).length > 0),
+			APP_READY_MARKS,
+			{ polling: 100, timeout: APP_BOOT_TIMEOUT_MS - BOOT_REPORT_MARGIN_MS },
+		);
+	} catch (error) {
+		throw new Error(`App never got ready (${await bootState(page)})`, {
+			cause: error,
+		});
+	}
 }
 
 /**
@@ -48,7 +67,9 @@ export async function waitForAppReady(page: Page): Promise<void> {
  * would land outside the title (TOL-575).
  */
 export async function waitForCaretInTitle(page: Page): Promise<void> {
-	const title = page.locator('.bn-editor [data-content-type="heading"]').first();
+	const title = page
+		.locator('.bn-editor [data-content-type="heading"]')
+		.first();
 	await expect(async () => {
 		const caretInTitle = await title.evaluate((element) =>
 			element.contains(window.getSelection()?.anchorNode ?? null),
@@ -87,30 +108,40 @@ export async function waitForSavedHeading(
 	}).toPass({ intervals: [100, 250] });
 }
 
-/** The app opened at `/` with the default mock vault, booted until it reports ready. */
+/** Boots the app on a throwaway copy of the fixture vault and hands it to the test. */
+async function withBootedFixtureVault(
+	page: Page,
+	provide: (app: FixtureVaultApp) => Promise<void>,
+): Promise<void> {
+	const vaultPath = createFixtureVaultCopy();
+	try {
+		await openFixtureVaultTauri(page, vaultPath);
+		await waitForAppReady(page);
+		await provide({ page, vaultPath });
+	} finally {
+		removeFixtureVaultCopy(vaultPath);
+	}
+}
+
+/**
+ * The app on the small fixture vault, booted until it reports ready. Not the default browser
+ * mock: its 9,000 generated notes keep a loaded runner's renderer busy for tens of seconds
+ * after boot, which is not what app-wide checks such as the palettes are for (TOL-575).
+ */
 export const appTest = base.extend({
 	page: [
 		async ({ page }, provide) => {
-			await page.goto("/", { waitUntil: "domcontentloaded" });
-			await waitForAppReady(page);
-			await provide(page);
+			await withBootedFixtureVault(page, ({ page: booted }) => provide(booted));
 		},
 		{ timeout: APP_BOOT_TIMEOUT_MS },
 	],
 });
 
-/** The app opened on a throwaway copy of the fixture vault, booted until it reports ready. */
+/** The app on a throwaway copy of the fixture vault, with the vault's path for disk checks. */
 export const fixtureVaultTest = base.extend<{ vaultApp: FixtureVaultApp }>({
 	vaultApp: [
 		async ({ page }, provide) => {
-			const vaultPath = createFixtureVaultCopy();
-			try {
-				await openFixtureVaultTauri(page, vaultPath);
-				await waitForAppReady(page);
-				await provide({ page, vaultPath });
-			} finally {
-				removeFixtureVaultCopy(vaultPath);
-			}
+			await withBootedFixtureVault(page, provide);
 		},
 		{ timeout: APP_BOOT_TIMEOUT_MS },
 	],
