@@ -3,8 +3,10 @@ import {
 	mkdir,
 	mkdtemp,
 	readFile,
+	readlink,
 	realpath,
 	rm,
+	stat,
 	symlink,
 	writeFile,
 } from "node:fs/promises";
@@ -223,6 +225,49 @@ describe("vault lifecycle", () => {
 			assert.equal(entry.label, "Cloned");
 			assert.equal(entry.path, destinationPath);
 			assert.deepEqual(registry.vaults, [entry]);
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
+	});
+
+	it("rejects dangling symlink clone destinations before cloning", async () => {
+		const root = await mkdtemp(
+			path.join(os.tmpdir(), "tolaria-vault-clone-link-"),
+		);
+		const allowedRoot = path.join(root, "allowed");
+		const outsideRoot = path.join(root, "outside");
+		const configPath = path.join(root, "config", "vaults.json");
+		const destinationPath = path.join(allowedRoot, "Vault");
+		const outsideTarget = path.join(outsideRoot, "missing-vault");
+		let cloneCalled = false;
+
+		try {
+			await mkdir(allowedRoot);
+			await mkdir(outsideRoot);
+			await symlink(outsideTarget, destinationPath);
+			await assert.rejects(
+				() =>
+					cloneVault(
+						{
+							remoteUrl: "https://example.com/team/vault.git",
+							destinationPath,
+						},
+						{
+							configPath,
+							allowedRoots: [allowedRoot],
+							cloneRepository: async () => {
+								cloneCalled = true;
+							},
+						},
+					),
+				/outside the allowed roots|symlink|already exists/i,
+			);
+			assert.equal(cloneCalled, false);
+			assert.equal(await readlink(destinationPath), outsideTarget);
+			await assert.rejects(() => readFile(configPath, "utf-8"), {
+				code: "ENOENT",
+			});
+			await assert.rejects(() => stat(outsideTarget), { code: "ENOENT" });
 		} finally {
 			await rm(root, { recursive: true, force: true });
 		}

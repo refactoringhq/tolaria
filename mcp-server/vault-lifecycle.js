@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { constants } from "node:fs";
 import {
 	access,
+	lstat,
 	mkdir,
 	mkdtemp,
 	readFile,
@@ -234,7 +235,7 @@ async function assertDirectory(vaultPath) {
 
 async function assertCloneDestinationAvailable(destinationPath) {
 	try {
-		await access(destinationPath);
+		await lstat(destinationPath);
 		throw new Error(`Clone destination already exists: ${destinationPath}`);
 	} catch (error) {
 		if (error.code !== "ENOENT") throw error;
