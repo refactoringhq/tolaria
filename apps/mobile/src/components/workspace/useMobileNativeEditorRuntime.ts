@@ -156,7 +156,8 @@ export function useNativeTentapEditorRuntime(options: NativeTentapEditorBridgeOp
     compact,
     initialContent,
     noteWidth: note.noteWidth,
-    refs
+    refs,
+    vaultRootUri
   })
   return {
     refs,
@@ -251,7 +252,8 @@ function useNativeTentapEditorLifecycle(
     initialContent,
     noteId: note.id,
     onInitialContentSyncFailure: options.onInitialContentSyncFailure,
-    refs
+    refs,
+    vaultRootUri: options.vaultRootUri
   })
 }
 
@@ -265,6 +267,7 @@ function useNativeTentapEditorRefs(
   const firstEditorSerializationRef = useRef(true)
   const hasAcceptedEditorChangeRef = useRef(false)
   const initialContentSyncRef = useRef<NativeInitialContentSync | null>(null)
+  const initialSerializedMarkdownRef = useRef<string | null>(null)
   const inlineAutocompleteTimerRef = useRef<TimerHandle | null>(null)
   const markdownBlockProofReadyRef = useRef(false)
   const markdownBlockRenderProofRef = useRef(false)
@@ -281,6 +284,7 @@ function useNativeTentapEditorRefs(
       firstEditorSerializationRef,
       hasAcceptedEditorChangeRef,
       initialContentSyncRef,
+      initialSerializedMarkdownRef,
       inlineAutocompleteTimerRef,
       markdownBlockProofReadyRef,
       markdownBlockRenderProofRef,

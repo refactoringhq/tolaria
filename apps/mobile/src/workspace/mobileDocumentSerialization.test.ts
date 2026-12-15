@@ -257,6 +257,20 @@ describe('mobile document content', () => {
     expect(tiptapJsonToMobileMarkdown(document)).toBe('Keep (No highlights) and ¯\\_(ツ)\\_/¯')
   })
 
+  it('does not backslash-escape intraword underscores when serializing plain text (#1400)', () => {
+    expect(tiptapJsonToMobileMarkdown(paragraphDocument(
+      '/Users/me/outputs/run-2026-10-07/unified_companies_candidate.csv',
+    ))).toBe('/Users/me/outputs/run-2026-10-07/unified_companies_candidate.csv')
+
+    expect(tiptapJsonToMobileMarkdown(paragraphDocument(
+      'city, state_or_region, country and partnership_count > 0 and foo__bar',
+    ))).toBe('city, state_or_region, country and partnership_count > 0 and foo__bar')
+
+    expect(tiptapJsonToMobileMarkdown(paragraphDocument(
+      'Keep _literal_ and a _ b and foo_ escaped',
+    ))).toBe('Keep \\_literal\\_ and a \\_ b and foo\\_ escaped')
+  })
+
   it('serializes display math hard breaks back to durable markdown source', () => {
     const document = paragraphDocument('$$', '\\int_0^1 x\\,dx', '$$')
 

@@ -17,6 +17,7 @@ it('rejects dead-session reads without serializing an empty document over confir
       firstEditorSerializationRef: { current: false },
       hasAcceptedEditorChangeRef: { current: true },
       initialContentSyncRef: { current: { cancel, isReady: () => true, settled: Promise.resolve() } },
+      initialSerializedMarkdownRef: { current: '# Saved content' },
       inlineAutocompleteTimerRef: { current: setTimeout(() => { save() }, 80) },
       markdownBlockProofReadyRef: { current: false },
       markdownBlockRenderProofRef: { current: false },
