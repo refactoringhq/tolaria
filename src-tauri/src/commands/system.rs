@@ -83,22 +83,33 @@ fn parse_defaults_read_output(output: std::process::Output) -> Option<String> {
 }
 
 #[cfg(desktop)]
-fn apply_title_bar_double_click_action(
+struct TitleBarWindowActions<IsMaximized, Maximize, Unmaximize, Minimize> {
+    is_maximized: IsMaximized,
+    maximize: Maximize,
+    unmaximize: Unmaximize,
+    minimize: Minimize,
+}
+
+#[cfg(desktop)]
+fn apply_title_bar_double_click_action<IsMaximized, Maximize, Unmaximize, Minimize>(
     action: TitleBarDoubleClickAction,
-    is_maximized: impl FnOnce() -> Result<bool, String>,
-    maximize: impl FnOnce() -> Result<(), String>,
-    unmaximize: impl FnOnce() -> Result<(), String>,
-    minimize: impl FnOnce() -> Result<(), String>,
-) -> Result<(), String> {
+    window_actions: TitleBarWindowActions<IsMaximized, Maximize, Unmaximize, Minimize>,
+) -> Result<(), String>
+where
+    IsMaximized: FnOnce() -> Result<bool, String>,
+    Maximize: FnOnce() -> Result<(), String>,
+    Unmaximize: FnOnce() -> Result<(), String>,
+    Minimize: FnOnce() -> Result<(), String>,
+{
     match action {
         TitleBarDoubleClickAction::Fill => {
-            if is_maximized()? {
-                unmaximize()
+            if (window_actions.is_maximized)()? {
+                (window_actions.unmaximize)()
             } else {
-                maximize()
+                (window_actions.maximize)()
             }
         }
-        TitleBarDoubleClickAction::Minimize => minimize(),
+        TitleBarDoubleClickAction::Minimize => (window_actions.minimize)(),
         TitleBarDoubleClickAction::None => Ok(()),
     }
 }
@@ -370,10 +381,12 @@ pub fn perform_current_window_titlebar_double_click(window: Window) -> Result<()
 
     apply_title_bar_double_click_action(
         action,
-        || window.is_maximized().map_err(|e| e.to_string()),
-        || window.maximize().map_err(|e| e.to_string()),
-        || window.unmaximize().map_err(|e| e.to_string()),
-        || window.minimize().map_err(|e| e.to_string()),
+        TitleBarWindowActions {
+            is_maximized: || window.is_maximized().map_err(|e| e.to_string()),
+            maximize: || window.maximize().map_err(|e| e.to_string()),
+            unmaximize: || window.unmaximize().map_err(|e| e.to_string()),
+            minimize: || window.minimize().map_err(|e| e.to_string()),
+        },
     )
 }
 
@@ -481,6 +494,16 @@ pub fn load_vault_list() -> Result<VaultList, String> {
 #[tauri::command]
 pub fn save_vault_list(list: VaultList) -> Result<(), String> {
     vault_list::save_vault_list(&list)
+}
+
+#[tauri::command]
+pub fn load_mcp_allowed_roots() -> Result<Vec<String>, String> {
+    vault_list::load_mcp_allowed_roots()
+}
+
+#[tauri::command]
+pub fn save_mcp_allowed_roots(roots: Vec<String>) -> Result<(), String> {
+    vault_list::save_mcp_allowed_roots(roots)
 }
 
 #[cfg(test)]

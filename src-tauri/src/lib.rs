@@ -365,6 +365,8 @@ macro_rules! app_invoke_handler {
             commands::download_and_install_app_update,
             commands::load_vault_list,
             commands::save_vault_list,
+            commands::load_mcp_allowed_roots,
+            commands::save_mcp_allowed_roots,
             commands::git_clone::clone_git_repo,
             commands::search_vault,
             commands::create_empty_vault,

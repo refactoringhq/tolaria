@@ -1132,8 +1132,11 @@ The vault backend (`src-tauri/src/vault/`) is split into focused submodules:
 | `copy_text_to_clipboard` | Copy text through the native desktop clipboard path; macOS forces a UTF-8 locale for `pbcopy` so non-ASCII paths and snippets survive GUI launches |
 | `read_text_from_clipboard` | Read current desktop clipboard text for command-driven plain-text paste; macOS forces the matching UTF-8 `pbpaste` locale |
 | `sync_mcp_bridge_vault` | Sync the desktop WebSocket bridge process to the selected vault, or stop it when no vault is selected |
+| `load_mcp_allowed_roots` / `save_mcp_allowed_roots` | Read or update the user's MCP folder allowlist in installation-local app configuration |
 
 The desktop MCP WebSocket bridge is intentionally local-only. `mcp-server/ws-bridge.js` binds both bridge ports to loopback, rejects non-loopback clients, accepts browser/Tauri origins only on the UI bridge, and rejects browser-origin requests on the tool bridge so remote pages cannot drive vault tools directly.
+
+MCP `attach_vault` and `clone_vault` additionally require the real destination path to be inside a user-managed root from Settings → Workspaces. The list is stored in `mcp-allowed-roots.json`; an empty list denies all attachments and clones. The MCP tools cannot modify the list.
 
 ### Settings & Config
 

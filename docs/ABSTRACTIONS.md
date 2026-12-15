@@ -2363,3 +2363,5 @@ The editor schema reuses the durable embedded-HTML codec through `embeddedBlockP
 
 
 Calendar collection views support persisted month, week, quarter and year modes. Quarter and year provide compact date overviews, and `showIcons` controls note icons independently of the selected card properties.
+
+The `load_mcp_allowed_roots` and `save_mcp_allowed_roots` commands persist MCP folder permissions separately from the vault registry. Settings → Workspaces edits this list, and `mcp-server/vault-lifecycle.js` resolves each candidate's real path before requiring it to be equal to or nested under an allowed root. An empty list denies attach and clone; MCP has no operation to change the list.

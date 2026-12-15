@@ -122,9 +122,54 @@ pub fn save_vault_list(list: &VaultList) -> Result<(), String> {
     )
 }
 
+pub fn load_mcp_allowed_roots() -> Result<Vec<String>, String> {
+    let path = resolve_existing_or_preferred_app_config_path("mcp-allowed-roots.json")?;
+    load_mcp_allowed_roots_at(&path)
+}
+
+fn load_mcp_allowed_roots_at(path: &PathBuf) -> Result<Vec<String>, String> {
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let content = fs::read_to_string(path).map_err(|error| error.to_string())?;
+    serde_json::from_str(&content).map_err(|error| error.to_string())
+}
+
+pub fn save_mcp_allowed_roots(roots: Vec<String>) -> Result<(), String> {
+    let roots: Vec<String> = roots
+        .into_iter()
+        .map(|root| root.trim().to_string())
+        .filter(|root| !root.is_empty())
+        .collect();
+    let path = preferred_app_config_path("mcp-allowed-roots.json")?;
+    save_mcp_allowed_roots_at(&path, &roots)
+}
+
+fn save_mcp_allowed_roots_at(path: &PathBuf, roots: &[String]) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    let content = serde_json::to_string_pretty(roots).map_err(|error| error.to_string())?;
+    fs::write(path, content).map_err(|error| error.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mcp_allowed_roots_are_empty_by_default_and_roundtrip() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("mcp-allowed-roots.json");
+
+        assert!(load_mcp_allowed_roots_at(&path).unwrap().is_empty());
+        save_mcp_allowed_roots_at(&path, &["/home/user/notes".to_string()]).unwrap();
+
+        assert_eq!(
+            load_mcp_allowed_roots_at(&path).unwrap(),
+            vec!["/home/user/notes"]
+        );
+    }
 
     fn save_and_reload(list: &VaultList) -> VaultList {
         let dir = tempfile::TempDir::new().unwrap();
