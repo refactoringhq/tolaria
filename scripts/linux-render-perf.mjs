@@ -145,6 +145,7 @@ async function measureWithRetries({ binaries, launches, outDir, evaluate }) {
     const context = { outDir, workDir }
     const measure = ({ binary, label, launch }) => measureLaunch({ binary, context, label, launch })
     let measured = await measureAlternating({ binaries, launches, measure, round: 0 })
+    measured.pairs = [{ main: measured.main, scenarios: measured.scenarios }]
     if (measured.mainError) say(`The main build could not be measured, so only the budgets are checked: ${measured.mainError}`)
     const retryBinaries = measured.mainError ? { candidate: binaries.candidate } : binaries
     for (let attempt = 2; attempt <= MAX_ATTEMPTS; attempt += 1) {
@@ -160,6 +161,7 @@ async function measureWithRetries({ binaries, launches, outDir, evaluate }) {
       measured = {
         ...measured,
         main: fastestAttempt(measured.main, next.main),
+        pairs: next.mainError ? measured.pairs : [...measured.pairs, { main: next.main, scenarios: next.scenarios }],
         scenarios: fastestAttempt(measured.scenarios, next.scenarios),
       }
     }
@@ -258,6 +260,7 @@ function gatePlan({ sha }) {
     evaluateReport({
       baseline: baselineFor(measured),
       budgets,
+      pairs: measured.pairs,
       report: reportFor(measured.scenarios),
     })
   return { baselineFor, evaluate, launches, mainBuild, reportFor }
@@ -309,7 +312,15 @@ async function main() {
   }
 }
 
+// A runner that kills a timed-out push and removes its worktree can leave this process running;
+// say so instead of reporting the missing file it trips over next (TOL-574 push, 2026-12-15).
+function vanishedCheckout() {
+  return pathExists({ target: path.join(repoRoot, 'package.json') })
+    ? ''
+    : ` (the checkout at ${repoRoot} was removed while the gate ran; did a push timeout kill the hook and clean its worktree?)`
+}
+
 main().catch(error => {
-  console.error(`Linux render latency gate could not measure: ${error.message}`)
+  console.error(`Linux render latency gate could not measure: ${error.message}${vanishedCheckout()}`)
   process.exitCode = 1
 })
