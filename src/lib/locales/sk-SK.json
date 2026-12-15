@@ -679,6 +679,8 @@
   "sidebar.action.editView": "Upraviť zobrazenie",
   "sidebar.action.pinView": "Pripnúť zobrazenie",
   "sidebar.action.unpinView": "Zrušiť pripnutie zobrazenia",
+  "sidebar.action.pinFavorite": "Pripnúť obľúbenú položku",
+  "sidebar.action.unpinFavorite": "Zrušiť pripnutie obľúbeného",
   "sidebar.action.renameView": "Premenovať zobrazenie…",
   "sidebar.action.deleteView": "Odstrániť zobrazenie",
   "sidebar.action.reorderView": "Zmeniť poradie zobrazenia",
