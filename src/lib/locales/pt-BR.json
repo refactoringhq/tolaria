@@ -679,6 +679,8 @@
   "sidebar.action.editView": "Editar visualização",
   "sidebar.action.pinView": "Fixar visualização",
   "sidebar.action.unpinView": "Desafixar visualização",
+  "sidebar.action.pinFavorite": "Fixar favorito",
+  "sidebar.action.unpinFavorite": "Desafixar favorito",
   "sidebar.action.renameView": "Renomear visualização…",
   "sidebar.action.deleteView": "Excluir visualização",
   "sidebar.action.reorderView": "Reordenar visualização",

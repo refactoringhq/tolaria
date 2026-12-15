@@ -5,15 +5,15 @@ import { viewIdentityKey } from "../utils/viewIdentity";
 import { FolderTree } from "./FolderTree";
 import { PhoneNavigationBar } from "./phone/PhoneNavigationBar";
 import { usePhoneSidebarSelection } from "./phone/usePhoneSidebarSelection";
-import { SidebarPinnedViewSlot } from "./SidebarPinnedViewSlot";
+import { SidebarPinnedSlot } from "./SidebarPinnedViewSlot";
+import { isAllNotesSelection } from "./sidebar/allNotesSelection";
+import { SidebarFavoritesNavigation } from "./sidebar/SidebarFavoritesNavigation";
 import { SidebarInteractionOverlays } from "./sidebar/SidebarInteractionOverlays";
 import {
 	SidebarCreatableLoadingSection,
-	SidebarFavoritesLoadingSection,
 	SidebarTypesLoadingSection,
 } from "./sidebar/SidebarLoadingSections";
 import {
-	FavoritesSection,
 	type SidebarSectionProps,
 	SidebarTitleBar,
 	SidebarTopNav,
@@ -36,6 +36,9 @@ interface SidebarNavigationProps
 		| "onSelect"
 		| "onSelectFavorite"
 		| "onReorderFavorites"
+		| "favoriteEntries"
+		| "pinnedFavorite"
+		| "onPinFavorite"
 		| "views"
 		| "pinnedView"
 		| "isPinnedView"
@@ -78,19 +81,6 @@ interface SidebarNavigationProps
 	isSectionVisible: (type: string) => boolean;
 	toggleVisibility: (type: string, typeEntryPath?: string) => void;
 }
-
-type SidebarFavoritesNavigationProps = Pick<
-	SidebarNavigationProps,
-	| "loading"
-	| "entries"
-	| "selection"
-	| "onSelect"
-	| "onSelectFavorite"
-	| "onReorderFavorites"
-	| "groupCollapsed"
-	| "toggleGroup"
-	| "locale"
->;
 
 type SidebarViewsNavigationProps = Pick<
 	SidebarNavigationProps,
@@ -152,44 +142,6 @@ type SidebarFoldersNavigationProps = Pick<
 	| "locale"
 >;
 
-function SidebarFavoritesNavigation(options: SidebarFavoritesNavigationProps) {
-	const {
-		loading,
-		entries,
-		selection,
-		onSelect,
-		onSelectFavorite,
-		onReorderFavorites,
-		groupCollapsed,
-		toggleGroup,
-		locale,
-	} = options;
-	if (loading) {
-		return (
-			<SidebarFavoritesLoadingSection
-				collapsed={groupCollapsed.favorites}
-				locale={locale}
-				onToggle={() => toggleGroup("favorites")}
-			/>
-		);
-	}
-
-	return (
-		<div className="border-b border-border">
-			<FavoritesSection
-				entries={entries}
-				selection={selection}
-				onSelect={onSelect}
-				onSelectNote={onSelectFavorite}
-				onReorder={onReorderFavorites}
-				collapsed={groupCollapsed.favorites}
-				locale={locale}
-				onToggle={() => toggleGroup("favorites")}
-			/>
-		</div>
-	);
-}
-
 function SidebarViewsNavigation(options: SidebarViewsNavigationProps) {
 	const {
 		loading,
@@ -210,7 +162,7 @@ function SidebarViewsNavigation(options: SidebarViewsNavigationProps) {
 	} = options;
 	const handlePinView = (filename: string, rootPath?: string) => {
 		onPinView?.(filename, rootPath);
-		if (selection.kind === "filter" && selection.filter === "all") {
+		if (isAllNotesSelection(selection)) {
 			onSelect({ kind: "view", filename, rootPath });
 		}
 	};
@@ -388,22 +340,20 @@ function SidebarTopNavigation(props: SidebarNavigationProps) {
 				locale={locale}
 				loading={loading}
 				hideEmpty={props.isPinnedView}
-				hideAllNotes={!!props.pinnedView}
+				hideAllNotes={!!props.pinnedView || !!props.pinnedFavorite}
 			/>
-			{(props.loading ||
-				props.entries.some((entry) => entry.favorite && !entry.archived)) && (
-				<SidebarFavoritesNavigation
-					loading={props.loading}
-					entries={props.entries}
-					selection={props.selection}
-					onSelect={props.onSelect}
-					onSelectFavorite={props.onSelectFavorite}
-					onReorderFavorites={props.onReorderFavorites}
-					groupCollapsed={props.groupCollapsed}
-					toggleGroup={props.toggleGroup}
-					locale={props.locale}
-				/>
-			)}
+			<SidebarFavoritesNavigation
+				loading={props.loading}
+				entries={props.favoriteEntries ?? props.entries}
+				selection={props.selection}
+				onSelect={props.onSelect}
+				onSelectFavorite={props.onSelectFavorite}
+				onReorderFavorites={props.onReorderFavorites}
+				onPinFavorite={props.onPinFavorite}
+				collapsed={props.groupCollapsed.favorites}
+				onToggle={() => props.toggleGroup("favorites")}
+				locale={props.locale}
+			/>
 		</>
 	);
 }
@@ -527,15 +477,16 @@ export const Sidebar = memo(function Sidebar(props: SidebarProps) {
 				/>
 				{props.workspaceHeader}
 			</div>
-			{props.pinnedView && (
-				<SidebarPinnedViewSlot
-					view={props.pinnedView}
-					locale={locale}
-					selection={props.selection}
-					onSelect={props.onSelect}
-					onUnpin={props.onUnpinView}
-				/>
-			)}
+			<SidebarPinnedSlot
+				pinnedView={props.pinnedView}
+				pinnedFavorite={props.pinnedFavorite}
+				entries={props.favoriteEntries ?? props.entries}
+				locale={locale}
+				selection={props.selection}
+				onSelect={props.onSelect}
+				onSelectFavorite={props.onSelectFavorite}
+				onUnpin={props.onUnpinView}
+			/>
 			<SidebarRuntimeNavigation props={navigationProps} runtime={runtime} />
 			{props.utilities}
 			<SidebarInteractionOverlays locale={locale} runtime={runtime} />

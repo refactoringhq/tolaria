@@ -27,13 +27,13 @@ export function useMainAppPublishedContext(ctx: MainAppEditorState) {
     inboxCount,
     pinnedSavedView.scopedEntries,
     inboxPeriod,
-    !!pinnedSavedView.pinnedView,
+    pinnedSavedView.isPinned,
   )
   const noteListEntries = noteListEntriesForScope(
     effectiveSelection,
     visibleEntries,
     pinnedSavedView.scopedEntries,
-    !!pinnedSavedView.pinnedView,
+    pinnedSavedView.isPinned,
   )
   return { ...ctx, commands, aiNoteList, aiNoteListFilter, sidebarInboxCount, noteListEntries }
 }
