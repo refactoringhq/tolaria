@@ -58,7 +58,11 @@ export function copyFile({ from, to }: FileCopy): void {
 	copyFileSync(from, to);
 }
 
+// Creates the parent folder first: another step in the same worktree (a Playwright run, a
+// cleanup) can remove test-results/ while the gate runs, and a lost screenshot folder must not
+// throw away a finished measurement (TOL-574 push, 2026-12-15).
 export function writeFile({ file, content }: FileContents): void {
+	mkdirSync(path.dirname(file), { recursive: true });
 	const fd = openSync(file, "w");
 	try {
 		writeFileSync(fd, content);
