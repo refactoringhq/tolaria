@@ -12,11 +12,12 @@ const APP_READY_MARKS = [
 ];
 /**
  * A hang guard for booting the dev build, not a wait: booting ends as soon as the app sets
- * its ready marks. On a loaded runner, compiling and evaluating the unbundled module graph
- * can take longer than a whole test, so booting runs in a fixture with this budget of its
- * own and the test's timeout covers only the behavior it checks (TOL-575).
+ * its ready marks. On a loaded runner, evaluating the unbundled module graph can take longer
+ * than a whole test (17-60 s measured with a busy loop on every core, past 120 s when other
+ * jobs pile on), so booting runs in a fixture with this budget of its own and the test's
+ * timeout covers only the behavior it checks (TOL-575).
  */
-const APP_BOOT_TIMEOUT_MS = 120_000;
+const APP_BOOT_TIMEOUT_MS = 240_000;
 
 interface FixtureVaultApp {
 	page: Page;
