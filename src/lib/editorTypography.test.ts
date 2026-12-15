@@ -96,6 +96,23 @@ describe("editor typography settings", () => {
 
 	it("applies code block typography independently from body typography", () => {
 		applyEditorTypography(document, {
+			fontFamily: null,
+			fontSize: null,
+			codeBlockFontFamily: "Liberation Mono",
+			codeBlockFontSize: 14,
+			codeBlockFontEnabled: true,
+		});
+		expect(root.style.getPropertyValue("--editor-user-font-family")).toBe("");
+		expect(root.style.getPropertyValue("--editor-font-scale")).toBe("");
+		expect(
+			root.style.getPropertyValue("--editor-code-block-user-font-family"),
+		).toContain("Liberation Mono");
+		expect(
+			root.style.getPropertyValue("--editor-code-block-user-font-size"),
+		).toBe("14px");
+
+		// Changing the body font must leave the selected code font and size intact.
+		applyEditorTypography(document, {
 			fontFamily: "serif",
 			fontSize: 18,
 			codeBlockFontFamily: "Liberation Mono",
