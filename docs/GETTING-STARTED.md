@@ -168,6 +168,8 @@ The smoke server scans `index.html` for desktop dependencies. Keep the separate 
 chunk sidecar ssh --sidecar-id <playwright-sidecar-id> -- 'cd /home/user/tolaria && PLAYWRIGHT_CONCURRENCY=4 bash .chunk/run-playwright-shards.sh 8'
 ```
 
+Smoke tests must hold on a loaded runner, where booting the unbundled dev build alone can outlast a 30 s test. Boot the app through the fixtures in `tests/helpers/appReadiness.ts` (`appTest`, `fixtureVaultTest`): they wait for the app's own startup marks (`tolaria:app_interactive`, `tolaria:editor_module_loaded`) with a boot budget of their own, so the test timeout covers only the behavior it checks. Wait for real app signals rather than longer timeouts: `waitForCaretInTitle` before typing into a new note, `waitForSavedHeading` for a save (or an untitled-note rename) on disk. The sidecar lane and CircleCI warm the shared server before the first shards. `pnpm playwright:load-smoke [tries]` runs the palette and new-note title smokes with four Playwright processes, no retries and a busy loop on every core; CircleCI runs it twice in `playwright-smoke` and fails on any failed try (TOL-575).
+
 The pre-push hook uses the faster sidecar path automatically when Chunk is available. It syncs the checkout to three independent sidecars and fans out the automatic gates:
 
 - `tolaria-hooks-frontend-2`: lint and build first, then frontend coverage.
