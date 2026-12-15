@@ -4,7 +4,7 @@
  * Flags are resolved in order:
  *   1. localStorage override (`ff_<name>`) — for dev/QA testing
  *   2. PostHog feature flags (evaluated by release channel)
- *   3. Alpha channel always returns true (sees all features), except flags listed in `DISABLED_FEATURE_FLAGS` (`graph_layout` and `obsidian_bases` are off for now)
+ *   3. Alpha channel always returns true (sees all features). Flags in `DISABLED_FEATURE_FLAGS` (`graph_layout` and `obsidian_bases`) ignore the channel: they are on in Alpha builds and off in Stable builds
  */
 
 import { isFeatureEnabled } from '../lib/telemetry'
