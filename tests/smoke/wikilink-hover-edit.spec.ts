@@ -9,13 +9,8 @@ import {
 const HOVER_NOTE_TITLE = "Hover Link Edit QA";
 const HOVER_NOTE_PATH = path.join("note", "hover-link-edit-qa.md");
 const NOTE_CONTENT = `---\ntype: note\n---\n\n# ${HOVER_NOTE_TITLE}\n\nLeft context [[Note B]] middle context [[Alpha Project]] right context\n`;
-const SAVED_CONTENT = [
-	"Left context",
-	"[[Note B]]",
-	"middle context",
-	"[[Note C]]",
-	"right context",
-];
+const SAVED_NOTE_CONTENT = `---\ntype: note\n---\n\n# ${HOVER_NOTE_TITLE}\n\nLeft context [[Note B]] middle context [[Note C]] right context\n`;
+const SAVED_NOTE_WITH_INSERTION = `---\ntype: note\n---\n\n# ${HOVER_NOTE_TITLE}\n\nAdded Left context [[Note B]] middle context [[Note C]] right context\n`;
 
 type FixtureNote = { page: Page; vaultPath: string };
 
@@ -107,12 +102,28 @@ async function saveAndExpectSerializedNote({ page, vaultPath }: FixtureNote) {
 				},
 				path.join(vaultPath, HOVER_NOTE_PATH),
 			);
-			return (
-				typeof saved === "string" &&
-				SAVED_CONTENT.every((part) => saved.includes(part))
-			);
+			return saved;
 		})
-		.toBe(true);
+		.toBe(SAVED_NOTE_CONTENT);
+}
+
+async function insertTextAtNoteBodyStart(page: Page): Promise<void> {
+	await page.locator(".bn-editor").evaluate((editor) => {
+		const firstParagraph = editor.querySelector("p");
+		const firstText = firstParagraph?.firstChild;
+		if (!(firstText instanceof Text)) {
+			throw new Error("Note body text is unavailable");
+		}
+		const selection = window.getSelection();
+		if (!selection) throw new Error("Editor selection is unavailable");
+		const range = document.createRange();
+		range.setStart(firstText, 0);
+		range.collapse(true);
+		selection.removeAllRanges();
+		selection.addRange(range);
+		(editor as HTMLElement).focus();
+	});
+	await page.keyboard.type("Added ");
 }
 
 test("@smoke edit action appears on a hovered rich-editor wikilink", async ({
@@ -156,7 +167,6 @@ test("@smoke edits the hovered link and saves its surrounding note content", asy
 
 		await replaceHoveredTarget(page);
 		await expectEditedNote(editor);
-		await saveAndExpectSerializedNote({ page, vaultPath });
 
 		await page
 			.getByTestId("note-list-container")
@@ -167,6 +177,52 @@ test("@smoke edits the hovered link and saves its surrounding note content", asy
 			.getByText(HOVER_NOTE_TITLE, { exact: true })
 			.click();
 		await expectEditedNote(editor);
+		await saveAndExpectSerializedNote({ page, vaultPath });
+	} finally {
+		removeFixtureVaultCopy(vaultPath);
+	}
+});
+
+test("@smoke discards a hovered position after the document changes", async ({
+	page,
+}) => {
+	test.setTimeout(70_000);
+	const vaultPath = createFixtureVaultCopy();
+	try {
+		await seedHoverEditNote({ page, vaultPath });
+		const editor = page.locator(".bn-editor");
+		const hoveredLink = editor
+			.locator(".wikilink")
+			.filter({ hasText: "Alpha Project" });
+		await hoveredLink.hover();
+		await expect(page.getByRole("button", { name: "Edit link" })).toBeVisible();
+
+		await insertTextAtNoteBodyStart(page);
+		await expect(page.getByRole("button", { name: "Edit link" })).toBeHidden();
+		await expect(editor).toContainText("Added Left context");
+
+		const currentLink = editor
+			.locator(".wikilink")
+			.filter({ hasText: "Alpha Project" });
+		await currentLink.hover();
+		await page.getByRole("button", { name: "Edit link" }).click();
+		await replaceHoveredTarget(page);
+		await expectEditedNote(editor);
+		await expect(editor).toContainText("Added Left context");
+		await page.keyboard.press("Control+s");
+		await expect
+			.poll(async () => {
+				return page.evaluate(
+					async (notePath) => {
+						const readNote = window.__mockHandlers?.get_note_content;
+						return typeof readNote === "function"
+							? readNote({ path: notePath })
+							: null;
+					},
+					path.join(vaultPath, HOVER_NOTE_PATH),
+				);
+			})
+			.toBe(SAVED_NOTE_WITH_INSERTION);
 	} finally {
 		removeFixtureVaultCopy(vaultPath);
 	}

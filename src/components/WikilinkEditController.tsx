@@ -52,6 +52,12 @@ interface WikilinkEditControllerProps {
 }
 
 type EditorComponents = NonNullable<ReturnType<typeof useComponentsContext>>;
+type EditorDocument = EditorLike["prosemirrorState"]["doc"];
+
+interface HoveredWikilink {
+	link: WikilinkBeforeCursor;
+	document: EditorDocument;
+}
 
 interface WikilinkEditToolbarProps {
 	Components: EditorComponents;
@@ -184,14 +190,59 @@ function pointerIsOverToolbar(target: EventTarget | null) {
 function handleEditorPointerMove(
 	event: PointerEvent,
 	editor: EditorLike,
-	setHoveredLink: (link: WikilinkBeforeCursor | null) => void,
+	setHoveredLink: (link: HoveredWikilink | null) => void,
 ) {
 	const pointedLink = wikilinkAtPointer(editor, event.target);
-	if (pointedLink) {
-		setHoveredLink(pointedLink);
+	const view = editor.prosemirrorView;
+	if (pointedLink && view) {
+		setHoveredLink({ link: pointedLink, document: view.state.doc });
 		return;
 	}
 	if (!pointerIsOverToolbar(event.target)) setHoveredLink(null);
+}
+
+function currentHoveredWikilink(
+	editor: EditorLike,
+	hovered: HoveredWikilink | null,
+): WikilinkBeforeCursor | null {
+	const view = editor.prosemirrorView;
+	if (!view) return null;
+	if (!hovered) return null;
+	if (view.state.doc !== hovered.document) return null;
+	return wikilinkMatchesAtPosition(
+		view.state.doc,
+		hovered.link.pos,
+		hovered.link.target,
+	)
+		? hovered.link
+		: null;
+}
+
+function wikilinkMatchesAtPosition(
+	document: EditorDocument,
+	pos: number,
+	target: string,
+): boolean {
+	const node = document.nodeAt(pos);
+	if (!node) return false;
+	if (node.type.name !== "wikilink") return false;
+	return String(node.attrs.target ?? "") === target;
+}
+
+function requestedWikilinkInCurrentDocument(
+	view: NonNullable<EditorLike["prosemirrorView"]>,
+	requestedLink: WikilinkBeforeCursor | undefined,
+	expectedDocument: EditorDocument | undefined,
+): WikilinkBeforeCursor | null {
+	if (expectedDocument && view.state.doc !== expectedDocument) return null;
+	if (!requestedLink) return findWikilinkAtCursor(view.state);
+	return wikilinkMatchesAtPosition(
+		view.state.doc,
+		requestedLink.pos,
+		requestedLink.target,
+	)
+		? requestedLink
+		: null;
 }
 
 interface EditorKeyDownContext {
@@ -219,7 +270,7 @@ function handleEditorKeyDown(
 function useWikilinkInteraction(
 	editor: EditorLike,
 	startEdit: (link: WikilinkBeforeCursor) => void,
-	setHoveredLink: (link: WikilinkBeforeCursor | null) => void,
+	setHoveredLink: (link: HoveredWikilink | null) => void,
 ) {
 	useEffect(() => {
 		const view = editor.prosemirrorView;
@@ -298,11 +349,18 @@ function abandonPendingWikilinkEdit(
 function useStartWikilinkEdit(editor: EditorLike, sessionRef: SessionRef) {
 	const suggestionMenu = useExtension(SuggestionMenu);
 	return useCallback(
-		(requestedLink?: WikilinkBeforeCursor) => {
+		(
+			requestedLink?: WikilinkBeforeCursor,
+			expectedDocument?: EditorDocument,
+		) => {
 			const view = editor.prosemirrorView;
-			const link =
-				requestedLink ?? (view ? findWikilinkAtCursor(view.state) : null);
-			if (!view || !link) return;
+			if (!view) return;
+			const link = requestedWikilinkInCurrentDocument(
+				view,
+				requestedLink,
+				expectedDocument,
+			);
+			if (!link) return;
 
 			sessionRef.current = createWikilinkEditSession(view.state, link);
 			view.dispatch(removeWikilinkForEdit(view.state, link));
@@ -385,10 +443,19 @@ export function WikilinkEditController({
 	});
 	const sessionRef = useSettleWikilinkEditOnMenuClose(editor, menuShown);
 	const startEdit = useStartWikilinkEdit(editor, sessionRef);
-	const [hoveredLink, setHoveredLink] = useState<WikilinkBeforeCursor | null>(
-		null,
+	const [hoveredLink, setHoveredLink] = useState<HoveredWikilink | null>(null);
+	const currentHoveredLink = currentHoveredWikilink(editor, hoveredLink);
+	const activeLink = currentHoveredLink ?? link;
+	const startActiveEdit = useCallback(
+		(requestedLink: WikilinkBeforeCursor) => {
+			const expectedDocument =
+				currentHoveredLink === requestedLink
+					? hoveredLink?.document
+					: undefined;
+			startEdit(requestedLink, expectedDocument);
+		},
+		[currentHoveredLink, hoveredLink, startEdit],
 	);
-	const activeLink = hoveredLink ?? link;
 	const open = Boolean(activeLink) && !menuShown;
 	const position =
 		open && activeLink
@@ -405,7 +472,7 @@ export function WikilinkEditController({
 			label={label}
 			open={open}
 			position={position}
-			startEdit={startEdit}
+			startEdit={startActiveEdit}
 		/>
 	);
 }
