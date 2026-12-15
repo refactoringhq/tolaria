@@ -8,15 +8,13 @@ const BRIDGE_TOKEN_PARAM = 'token'
  * The per-launch secret the local MCP WebSocket bridges require from every
  * client. Null when the app cannot provide one (browser mode, mobile).
  */
-export async function loadMcpBridgeToken(): Promise<string | null> {
-  try {
-    const token = isTauri()
-      ? await invoke<string>(BRIDGE_TOKEN_COMMAND)
-      : await mockInvoke<string | null>(BRIDGE_TOKEN_COMMAND)
-    return token || null
-  } catch {
-    return null
-  }
+export function loadMcpBridgeToken(): Promise<string | null> {
+  const request = isTauri()
+    ? invoke<string>(BRIDGE_TOKEN_COMMAND)
+    : mockInvoke<string | null>(BRIDGE_TOKEN_COMMAND)
+  return Promise.resolve(request)
+    .then((token) => token || null)
+    .catch(() => null)
 }
 
 export function mcpBridgeUrl(baseUrl: string, token: string | null): string {
