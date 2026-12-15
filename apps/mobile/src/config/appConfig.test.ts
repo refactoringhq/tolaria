@@ -232,3 +232,17 @@ it("defines EAS Android profiles with a remote auto-incremented versionCode", ()
 	);
 	expect(eas.build.development.env.TOLARIA_BUILD_PROFILE).toBe("development");
 });
+
+it("reads the Android telemetry keys from the matching EAS environment", () => {
+	const eas = require("../../eas.json");
+	expect(eas.build.preview.environment).toBe("preview");
+	expect(eas.build.production.environment).toBe("production");
+	vi.stubEnv("EXPO_PUBLIC_POSTHOG_KEY", "phc_test");
+	vi.stubEnv("EXPO_PUBLIC_POSTHOG_HOST", "https://capture.test");
+	vi.stubEnv("EXPO_PUBLIC_SENTRY_DSN", "https://public@capture.test/1");
+	expect(androidRelease("android-production").extra?.telemetry).toEqual({
+		posthogKey: "phc_test",
+		posthogHost: "https://capture.test",
+		sentryDsn: "https://public@capture.test/1",
+	});
+});
