@@ -429,7 +429,7 @@ function SettingsContentSections(options: SettingsBodyProps) {
 }
 
 function SettingsAgentWorkflowSections(options: SettingsBodyProps) {
-  const { t, autoAdvanceInboxAfterOrganize, setAutoAdvanceInboxAfterOrganize, aiFeaturesEnabled, setAiFeaturesEnabled, aiAgentsStatus, defaultAiAgent, setDefaultAiAgent, defaultAiTarget, setDefaultAiTarget, aiModelProviders, setAiModelProviders, onCopyMcpConfig, explicitOrganization, setExplicitOrganization, crashReporting, setCrashReporting, analytics, setAnalytics } = options
+  const { t, autoAdvanceInboxAfterOrganize, setAutoAdvanceInboxAfterOrganize, aiFeaturesEnabled, setAiFeaturesEnabled, aiAgentsStatus, defaultAiAgent, setDefaultAiAgent, defaultAiTarget, setDefaultAiTarget, aiModelProviders, setAiModelProviders, onCopyMcpConfig, mcpAllowedRoots, setMcpAllowedRoots, explicitOrganization, setExplicitOrganization, crashReporting, setCrashReporting, analytics, setAnalytics } = options
   return (
     <>
       <SettingsSection id={SETTINGS_SECTION_IDS.ai}>
@@ -445,6 +445,8 @@ function SettingsAgentWorkflowSections(options: SettingsBodyProps) {
           aiModelProviders={aiModelProviders}
           setAiModelProviders={setAiModelProviders}
           onCopyMcpConfig={onCopyMcpConfig}
+          mcpAllowedRoots={mcpAllowedRoots}
+          setMcpAllowedRoots={setMcpAllowedRoots}
         />
       </SettingsSection>
 
