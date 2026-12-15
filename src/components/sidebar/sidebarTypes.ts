@@ -23,6 +23,10 @@ export interface SidebarProps {
   onToggleTypeVisibility?: (typeName: string, typeEntryPath?: string) => void
   onSelectFavorite?: (entry: VaultEntry) => void
   onReorderFavorites?: (orderedPaths: string[]) => void
+  /** Every favorite of the vault, so any of them can be pinned while another item is pinned. */
+  favoriteEntries?: VaultEntry[]
+  pinnedFavorite?: VaultEntry | null
+  onPinFavorite?: (path: string) => void
   views?: ViewFile[]
   onCreateView?: () => void
   onEditView?: (filename: string, rootPath?: string) => void
