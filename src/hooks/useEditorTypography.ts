@@ -1,14 +1,35 @@
-import { useEffect } from 'react'
-import { applyEditorTypography, normalizeEditorFontFamily, normalizeEditorFontSize } from '../lib/editorTypography'
+import { useEffect } from "react";
+import {
+	applyEditorTypography,
+	type EditorTypography,
+	normalizeEditorFontFamily,
+	normalizeEditorFontSize,
+} from "../lib/editorTypography";
 
-export function useEditorTypography(
-  fontFamily: string | null | undefined,
-  fontSize: number | null | undefined,
-): void {
-  const normalizedFontFamily = normalizeEditorFontFamily(fontFamily)
-  const normalizedFontSize = normalizeEditorFontSize(fontSize)
+export function useEditorTypography(typography: EditorTypography): void {
+	const normalizedFontFamily = normalizeEditorFontFamily(typography.fontFamily);
+	const normalizedFontSize = normalizeEditorFontSize(typography.fontSize);
+	const normalizedCodeBlockFontFamily = normalizeEditorFontFamily(
+		typography.codeBlockFontFamily,
+	);
+	const normalizedCodeBlockFontSize = normalizeEditorFontSize(
+		typography.codeBlockFontSize,
+	);
+	const codeBlockFontEnabled = typography.codeBlockFontEnabled ?? false;
 
-  useEffect(() => {
-    applyEditorTypography(document, { fontFamily: normalizedFontFamily, fontSize: normalizedFontSize })
-  }, [normalizedFontFamily, normalizedFontSize])
+	useEffect(() => {
+		applyEditorTypography(document, {
+			fontFamily: normalizedFontFamily,
+			fontSize: normalizedFontSize,
+			codeBlockFontFamily: normalizedCodeBlockFontFamily,
+			codeBlockFontSize: normalizedCodeBlockFontSize,
+			codeBlockFontEnabled,
+		});
+	}, [
+		normalizedFontFamily,
+		normalizedFontSize,
+		normalizedCodeBlockFontFamily,
+		normalizedCodeBlockFontSize,
+		codeBlockFontEnabled,
+	]);
 }
