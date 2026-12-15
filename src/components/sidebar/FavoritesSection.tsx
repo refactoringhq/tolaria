@@ -1,14 +1,17 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, type MouseEvent } from 'react'
 import type { VaultEntry, SidebarSelection } from '../../types'
 import { DndContext, PointerSensor, closestCenter, type DragEndEvent, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { buildTypeEntryMap, getTypeColor } from '../../utils/typeColors'
+import { buildTypeEntryMap } from '../../utils/typeColors'
+import { favoriteIconStyle } from './favoriteIcon'
 import { NoteTitleIcon } from '../NoteTitleIcon'
 import { isSelectionActive } from '../../utils/sidebarSelection'
 import { SidebarGroupHeader } from './SidebarGroupHeader'
 import { SIDEBAR_ITEM_HOVER_CLASS, SIDEBAR_ITEM_PADDING, SIDEBAR_SECTION_CONTENT_PADDING_BOTTOM, type SidebarItemStyle } from './sidebarStyles'
 import { translate, type AppLocale } from '../../lib/i18n'
+import { useContextMenu } from '../useContextMenu'
+import { FavoriteContextMenu } from './FavoriteContextMenu'
 
 interface FavoritesSectionProps {
   entries: VaultEntry[]
@@ -16,50 +19,27 @@ interface FavoritesSectionProps {
   onSelect: (selection: SidebarSelection) => void
   onSelectNote?: (entry: VaultEntry) => void
   onReorder?: (orderedPaths: string[]) => void
+  onPin?: (path: string) => void
   collapsed: boolean
   locale?: AppLocale
   onToggle: () => void
-}
-
-const FAVORITE_TYPE_ICON_MAP: Record<string, string> = {
-  Project: 'wrench',
-  project: 'wrench',
-  Experiment: 'flask',
-  experiment: 'flask',
-  Responsibility: 'target',
-  responsibility: 'target',
-  Procedure: 'arrows-clockwise',
-  procedure: 'arrows-clockwise',
-  Person: 'users',
-  person: 'users',
-  Event: 'calendar-blank',
-  event: 'calendar-blank',
-  Topic: 'tag',
-  topic: 'tag',
-  Type: 'stack-simple',
-  type: 'stack-simple',
-}
-
-function getFavoriteIcon(entry: VaultEntry, typeEntryMap: Record<string, VaultEntry>) {
-  const typeEntry = entry.isA ? typeEntryMap[entry.isA] : undefined
-  return entry.icon ?? typeEntry?.icon ?? FAVORITE_TYPE_ICON_MAP[entry.isA ?? ''] ?? 'file-text'
 }
 
 function SortableFavoriteItem({
   entry,
   isActive,
   onSelect,
+  onContextMenu,
   typeEntryMap,
 }: {
   entry: VaultEntry
   isActive: boolean
   onSelect: () => void
+  onContextMenu?: (event: MouseEvent) => void
   typeEntryMap: Record<string, VaultEntry>
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: entry.path })
-  const typeEntry = entry.isA ? typeEntryMap[entry.isA] : undefined
-  const icon = getFavoriteIcon(entry, typeEntryMap)
-  const typeColor = getTypeColor(entry.isA ?? null, typeEntry?.color)
+  const { icon, color: typeColor } = favoriteIconStyle(entry, typeEntryMap)
   const rowStyle: SidebarItemStyle = {
     padding: SIDEBAR_ITEM_PADDING.withCount,
     borderRadius: 'var(--radius-xl)',
@@ -83,6 +63,7 @@ function SortableFavoriteItem({
         className={`group/section group/sidebar-row flex cursor-pointer select-none items-center justify-between rounded transition-colors ${SIDEBAR_ITEM_HOVER_CLASS} w-full`}
         style={rowStyle}
         onClick={onSelect}
+        onContextMenu={onContextMenu}
       >
         <div className="flex min-w-0 flex-1 items-center" style={{ gap: 4 }}>
           <NoteTitleIcon icon={icon} size={16} color={typeColor} />
@@ -114,12 +95,28 @@ function reorderFavoriteIds(favoriteIds: string[], event: DragEndEvent) {
 }
 
 
+function useFavoritePinMenu(onPin?: (path: string) => void) {
+  const { closeContextMenu, contextMenu, contextMenuRef, openContextMenuFromPointer } = useContextMenu<string>()
+  const openMenu = useCallback(
+    (path: string, event: MouseEvent) => {
+      if (onPin) openContextMenuFromPointer(path, event)
+    },
+    [onPin, openContextMenuFromPointer],
+  )
+  const pinTarget = useCallback(() => {
+    if (contextMenu) onPin?.(contextMenu.target)
+    closeContextMenu()
+  }, [closeContextMenu, contextMenu, onPin])
+  return { contextMenuPos: contextMenu?.pos ?? null, contextMenuRef, openMenu, pinTarget }
+}
+
 export function FavoritesSection(options: FavoritesSectionProps) {
-  const { entries, selection, onSelect, onSelectNote, onReorder, collapsed, locale = 'en', onToggle } = options
+  const { entries, selection, onSelect, onSelectNote, onReorder, onPin, collapsed, locale = 'en', onToggle } = options
   const favorites = useMemo(() => sortFavorites(entries), [entries])
   const favoriteIds = useMemo(() => favorites.map((entry) => entry.path), [favorites])
   const typeEntryMap = useMemo(() => buildTypeEntryMap(entries), [entries])
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+  const pinMenu = useFavoritePinMenu(onPin)
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
@@ -172,12 +169,19 @@ export function FavoritesSection(options: FavoritesSectionProps) {
                   })}
                   typeEntryMap={typeEntryMap}
                   onSelect={() => handleFavoriteSelect(entry)}
+                  onContextMenu={(event) => pinMenu.openMenu(entry.path, event)}
                 />
               ))}
             </div>
           </SortableContext>
         </DndContext>
       )}
+      <FavoriteContextMenu
+        pos={pinMenu.contextMenuPos}
+        locale={locale}
+        innerRef={pinMenu.contextMenuRef}
+        onPin={pinMenu.pinTarget}
+      />
     </div>
   )
 }
