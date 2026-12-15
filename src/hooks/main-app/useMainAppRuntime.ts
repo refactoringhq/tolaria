@@ -60,8 +60,8 @@ export function useMainAppRuntime(ctx: MainAppAiWorkspace) {
   })
   const pinnedSavedView = usePinnedSavedView(resolvedPath, vault.views, visibleEntries)
   const sidebarFolders = useMemo(
-    () => foldersForSidebar(vault.folders, pinnedSavedView.scopedEntries, !!pinnedSavedView.pinnedView),
-    [pinnedSavedView.pinnedView, pinnedSavedView.scopedEntries, vault.folders],
+    () => foldersForSidebar(vault.folders, pinnedSavedView.scopedEntries, pinnedSavedView.isPinned),
+    [pinnedSavedView.isPinned, pinnedSavedView.scopedEntries, vault.folders],
   )
   return {
     ...ctx, graphDefaultWorkspacePath, inspectorWorkspaces, multiWorkspaceEnabled, writableVaultPaths,
