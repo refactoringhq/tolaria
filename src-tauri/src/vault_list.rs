@@ -137,12 +137,21 @@ fn load_mcp_allowed_roots_at(path: &PathBuf) -> Result<Vec<String>, String> {
 }
 
 pub fn save_mcp_allowed_roots(roots: Vec<String>) -> Result<(), String> {
+    save_mcp_allowed_roots_with_resolver(roots, || {
+        resolve_existing_or_preferred_app_config_path("mcp-allowed-roots.json")
+    })
+}
+
+fn save_mcp_allowed_roots_with_resolver(
+    roots: Vec<String>,
+    resolve_path: impl FnOnce() -> Result<PathBuf, String>,
+) -> Result<(), String> {
     let roots: Vec<String> = roots
         .into_iter()
         .map(|root| root.trim().to_string())
         .filter(|root| !root.is_empty())
         .collect();
-    let path = preferred_app_config_path("mcp-allowed-roots.json")?;
+    let path = resolve_path()?;
     save_mcp_allowed_roots_at(&path, &roots)
 }
 
@@ -197,6 +206,25 @@ mod tests {
             vec!["/home/user/updated-notes"]
         );
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn saving_mcp_allowed_roots_updates_the_existing_legacy_file() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let preferred_path = dir.path().join("preferred/mcp-allowed-roots.json");
+        let legacy_path = dir.path().join("legacy/mcp-allowed-roots.json");
+        save_mcp_allowed_roots_at(&legacy_path, &["/home/user/old".to_string()]).unwrap();
+
+        save_mcp_allowed_roots_with_resolver(vec!["/home/user/new".to_string()], || {
+            Ok(legacy_path.clone())
+        })
+        .unwrap();
+
+        assert_eq!(
+            load_mcp_allowed_roots_at(&legacy_path).unwrap(),
+            vec!["/home/user/new"]
+        );
+        assert!(!preferred_path.exists());
     }
 
     #[test]
