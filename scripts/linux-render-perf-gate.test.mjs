@@ -379,3 +379,32 @@ test('the pre-push gate runs only when the push changes what the desktop app ren
   assert.equal(touchesRenderInputs(['apps/mobile/src/App.tsx', 'docs/PERFORMANCE.md', 'site/landing/src/App.tsx']), false)
   assert.equal(touchesRenderInputs([]), false)
 })
+
+// TOL-575 (2026-12-15): unchanged code failed at load 16 because a quiet main launch in one
+// attempt was compared with candidate launches from busier attempts.
+const pairOf = (mainTyping, candidateTyping) => ({ main: report({ sha: 'main', typing: mainTyping }).scenarios, scenarios: report({ typing: candidateTyping }).scenarios })
+
+test('a rise versus main that is gone in one back-to-back attempt does not block', () => {
+  const pairs = [pairOf(21, 42), pairOf(45, 44), pairOf(30, 41)]
+  const findings = evaluateReport({ baseline: report({ sha: 'main', typing: 21 }), budgets, pairs, report: report({ typing: 41 }) })
+  assert.deepEqual(blockingFindings(findings), [])
+})
+
+test('a rise versus main in every back-to-back attempt still blocks, with the mildest attempt reported', () => {
+  const pairs = [pairOf(21, 42), pairOf(45, 70), pairOf(30, 48)]
+  const blocking = blockingFindings(evaluateReport({ baseline: report({ sha: 'main', typing: 21 }), budgets, pairs, report: report({ typing: 42 }) }))
+  assert.equal(blocking.length, 1)
+  assert.equal(blocking[0].reason, 'regressed-vs-main')
+  assert.equal(blocking[0].attempts, 3)
+  assert.equal(blocking[0].previous, 45)
+  assert.equal(blocking[0].value, 70)
+  assert.match(renderMarkdown({ baseline: report({ sha: 'main' }), findings: blocking, report: report() }), /in all 3 back-to-back attempts/)
+})
+
+test('the paired rule never relaxes the absolute budgets', () => {
+  const enforced = structuredClone(budgets)
+  enforced.scenarios['typing-1920x1080'].metrics.keyToSecondFrameMs.absoluteGate = 'enforced'
+  const pairs = [pairOf(60, 61), pairOf(55, 56)]
+  const blocking = blockingFindings(evaluateReport({ baseline: report({ sha: 'main', typing: 55 }), budgets: enforced, pairs, report: report({ typing: 56 }) }))
+  assert.deepEqual(blocking.map(finding => finding.reason), ['median-over-budget'])
+})

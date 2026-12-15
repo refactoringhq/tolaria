@@ -91,7 +91,29 @@ function missingResult(scenarioName, metricName, reason) {
   return { blocking: true, metricName, reason, scenarioName }
 }
 
-function evaluateMetric({ scenarioName, metricName, summary, longTasks, budget, baselineSummary, regression }) {
+// Each attempt measures main and the candidate back to back, so one host-load burst slows both
+// builds of that attempt. Comparing the fastest candidate attempt with the fastest main attempt
+// pairs numbers from different moments: on a runner with load 15-30 one quiet main launch made
+// unchanged code look twice as slow (TOL-575, 2026-12-15). A rise blocks only when the candidate
+// rose in every attempt that measured both builds; a real regression is slow in every attempt.
+// The limit (ratio and minDeltaMs) is the same in every attempt.
+function pairedRegressionFailure({ pairs, previous, current, regression }) {
+  if (!pairs?.length) return regressionFailure({ current, previous, regression })
+  const checked = pairs.map(pair => ({ failure: regressionFailure({ current: pair.current, previous: pair.previous, regression }), pair }))
+  if (checked.some(({ failure }) => failure === null)) return null
+  const [mildest] = checked.sort((left, right) => left.pair.current / left.failure.limit - right.pair.current / right.failure.limit)
+  return { ...mildest.failure, attempts: pairs.length, value: mildest.pair.current }
+}
+
+function attemptPairs({ pairs, scenarioName, metricName }) {
+  return (pairs ?? []).flatMap(pair => {
+    const current = metricOf({ metricName, scenarioName, scenarios: pair.scenarios })?.median
+    const previous = metricOf({ metricName, scenarioName, scenarios: pair.main })?.median
+    return typeof current === 'number' && typeof previous === 'number' ? [{ current, previous }] : []
+  })
+}
+
+function evaluateMetric({ scenarioName, metricName, summary, longTasks, budget, baselineSummary, regression, pairs }) {
   if (!budget) return [missingResult(scenarioName, metricName, 'missing-budget')]
   if (!isMeasured({ budget, longTasks, summary })) {
     return [missingResult(scenarioName, metricName, 'missing-measurement')]
@@ -104,8 +126,9 @@ function evaluateMetric({ scenarioName, metricName, summary, longTasks, budget, 
   }))
   // A single-sample metric (the open stall) is too noisy to compare with main; its budget alone gates it.
   const previous = budget.compareToMain === false ? undefined : baselineSummary?.median
-  const regressed = regressionFailure({ current: summary.median, previous, regression })
-  const relative = regressed ? [{ ...regressed, blocking: true, metricName, scenarioName, value: summary.median }] : []
+  const regressed =
+    typeof previous === 'number' ? pairedRegressionFailure({ current: summary.median, pairs, previous, regression }) : null
+  const relative = regressed ? [{ value: summary.median, ...regressed, blocking: true, metricName, scenarioName }] : []
   return [...absolute, ...relative]
 }
 
@@ -151,7 +174,9 @@ function relativeMetricFindings({ budget, metricName, report, scenarioName }) {
   ]
 }
 
-export function evaluateReport({ report, budgets, baseline }) {
+// pairs (optional): one { main, scenarios } entry per attempt, the two builds measured back to
+// back in that attempt. Without it the fastest attempts in baseline and report are compared.
+export function evaluateReport({ report, budgets, baseline, pairs }) {
   const findings = Object.keys(budgets.scenarios)
     .filter(scenarioName => report.requestedScenarios.includes(scenarioName))
     .flatMap(scenarioName =>
@@ -165,6 +190,7 @@ export function evaluateReport({ report, budgets, baseline }) {
           budget,
           longTasks: own(report.scenarios, scenarioName)?.longTasks,
           metricName,
+          pairs: baseline ? attemptPairs({ metricName, pairs, scenarioName }) : [],
           regression: budgets.regression,
           scenarioName,
           summary: metricOf({
