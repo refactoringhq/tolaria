@@ -680,6 +680,8 @@
   "sidebar.action.editView": "Ansicht bearbeiten",
   "sidebar.action.pinView": "Ansicht anheften",
   "sidebar.action.unpinView": "Ansicht loslösen",
+  "sidebar.action.pinFavorite": "Favorit anheften",
+  "sidebar.action.unpinFavorite": "Favorit lösen",
   "sidebar.action.renameView": "Ansicht umbenennen …",
   "sidebar.action.deleteView": "Ansicht löschen",
   "sidebar.action.reorderView": "Ansicht neu anordnen",

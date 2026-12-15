@@ -680,6 +680,8 @@
   "sidebar.action.editView": "Редактировать представление",
   "sidebar.action.pinView": "Закрепить представление",
   "sidebar.action.unpinView": "Открепить вид",
+  "sidebar.action.pinFavorite": "Закрепить избранное",
+  "sidebar.action.unpinFavorite": "Открепить избранное",
   "sidebar.action.renameView": "Переименовать представление…",
   "sidebar.action.deleteView": "Удалить представление",
   "sidebar.action.reorderView": "Изменить порядок представлений",

@@ -680,6 +680,8 @@
   "sidebar.action.editView": "Edytuj widok",
   "sidebar.action.pinView": "Przypnij widok",
   "sidebar.action.unpinView": "Odczep widok",
+  "sidebar.action.pinFavorite": "Przypnij ulubioną",
+  "sidebar.action.unpinFavorite": "Odepnij ulubioną",
   "sidebar.action.renameView": "Zmień nazwę widoku…",
   "sidebar.action.deleteView": "Usuń widok",
   "sidebar.action.reorderView": "Zmień kolejność widoku",

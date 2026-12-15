@@ -680,6 +680,8 @@
   "sidebar.action.editView": "Рэдагаваць агляд",
   "sidebar.action.pinView": "Закрэпіць выгляд",
   "sidebar.action.unpinView": "Адлучыць выгляд",
+  "sidebar.action.pinFavorite": "Закрэпіць абранае",
+  "sidebar.action.unpinFavorite": "Адлучыць абранае",
   "sidebar.action.renameView": "Перайменаваць агляд…",
   "sidebar.action.deleteView": "Выдаліць агляд",
   "sidebar.action.reorderView": "Змяніць парадак",

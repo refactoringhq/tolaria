@@ -680,6 +680,8 @@
   "sidebar.action.editView": "Redigera vy",
   "sidebar.action.pinView": "Fäst vy",
   "sidebar.action.unpinView": "Lossa vyn",
+  "sidebar.action.pinFavorite": "Fäst favorit",
+  "sidebar.action.unpinFavorite": "Lossa favorit",
   "sidebar.action.renameView": "Byt namn på vy…",
   "sidebar.action.deleteView": "Radera vy",
   "sidebar.action.reorderView": "Ändra ordning på vy",

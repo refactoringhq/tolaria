@@ -680,6 +680,8 @@
   "sidebar.action.editView": "Editar vista",
   "sidebar.action.pinView": "Anclar vista",
   "sidebar.action.unpinView": "Desanclar vista",
+  "sidebar.action.pinFavorite": "Anclar favorito",
+  "sidebar.action.unpinFavorite": "Desanclar favorito",
   "sidebar.action.renameView": "Cambiar el nombre de la vista…",
   "sidebar.action.deleteView": "Eliminar vista",
   "sidebar.action.reorderView": "Reordenar vista",
