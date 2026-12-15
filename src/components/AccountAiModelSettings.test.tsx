@@ -127,6 +127,7 @@ describe('the web AI model settings', () => {
     expect(screen.queryByTestId('settings-default-ai-agent')).toBeNull()
     expect(screen.queryByTestId('settings-copy-mcp-config')).toBeNull()
     expect(screen.queryByRole('tab')).toBeNull()
+    expect(screen.queryByTestId('settings-mcp-allowed-roots')).toBeNull()
   })
 })
 
@@ -146,9 +147,12 @@ describe('the desktop AI settings', () => {
         setDefaultAiTarget={vi.fn()}
         aiModelProviders={[]}
         setAiModelProviders={vi.fn()}
+        mcpAllowedRoots={[]}
+        setMcpAllowedRoots={vi.fn()}
       />,
     )
     await waitFor(() => expect(screen.getByTestId('settings-default-ai-agent')).toBeInTheDocument())
     expect(screen.queryByTestId('account-ai-settings')).toBeNull()
+    expect(screen.getByTestId('settings-mcp-allowed-roots')).toBeInTheDocument()
   })
 })
