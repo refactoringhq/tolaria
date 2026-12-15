@@ -155,7 +155,7 @@ const TOOLS = [
   },
   {
     name: 'attach_vault',
-    description: 'Register an existing accessible local folder as a mounted Tolaria vault. This does not initialize Git or change the active vault.',
+    description: 'Register an existing accessible local folder as a mounted Tolaria vault. The folder must be inside a root the user allows in Tolaria Settings (the Documents folder when none are set). This does not initialize Git or change the active vault.',
     annotations: LOCAL_CREATE_TOOL_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -168,13 +168,13 @@ const TOOLS = [
   },
   {
     name: 'clone_vault',
-    description: 'Clone a Git repository with the system Git configuration, then register the resulting folder as a mounted Tolaria vault. Existing destinations are rejected.',
+    description: 'Clone a Git repository with the system Git configuration, then register the resulting folder as a mounted Tolaria vault. Only https and ssh remotes on public hosts are accepted. The destination must be inside a root the user allows in Tolaria Settings (the Documents folder when none are set). Existing destinations are rejected.',
     annotations: LOCAL_OPEN_WORLD_CREATE_TOOL_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
-        remoteUrl: { type: 'string', description: 'Git remote URL understood by the system Git client.' },
-        destinationPath: { type: 'string', description: 'Absolute path for the new clone. It must not already exist.' },
+        remoteUrl: { type: 'string', description: 'https:// or ssh Git remote URL on a public host. Local paths, file:// URLs and local or private network addresses are rejected.' },
+        destinationPath: { type: 'string', description: 'Absolute path for the new clone inside an allowed root. It must not already exist.' },
         label: { type: 'string', description: 'Optional display label. Defaults to the destination folder name.' },
       },
       required: ['remoteUrl', 'destinationPath'],
