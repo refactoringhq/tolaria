@@ -70,7 +70,7 @@ function viewActionOptions(ctx: MainAppTrackedEditing): Parameters<typeof useApp
 export function useMainAppEntryActions(ctx: MainAppTrackedEditing) {
   const { notes, vault, layout, effectiveShowAIChat, visibleEntries, setToastMessage } = ctx
   const entryActions = useEntryActions({
-    entries: visibleEntries, updateEntry: vault.updateEntry,
+    entries: visibleEntries, locale: ctx.appLocale, updateEntry: vault.updateEntry,
     handleUpdateFrontmatter: notes.handleUpdateFrontmatter,
     handleDeleteProperty: notes.handleDeleteProperty, setToastMessage,
     createTypeEntry: notes.createTypeEntrySilent,
