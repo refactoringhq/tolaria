@@ -48,7 +48,12 @@ import {
 	writeStoredThemeMode,
 } from "../lib/themeMode";
 import { isTauri } from "../mock-tauri";
-import type { GitProviderId, NoteWidthMode, Settings } from "../types";
+import type {
+	FirstDayOfWeek,
+	GitProviderId,
+	NoteWidthMode,
+	Settings,
+} from "../types";
 import {
 	type AllNotesFileVisibility,
 	resolveAllNotesFileVisibility,
@@ -84,6 +89,7 @@ export interface SettingsDraft {
 	themeMode: ThemeMode;
 	uiLanguage: UiLanguagePreference;
 	dateDisplayFormat: DateDisplayFormat;
+	firstDayOfWeek: FirstDayOfWeek;
 	alwaysShowScrollbars: boolean;
 	editorFontChoice: EditorFontChoice;
 	editorCustomFont: string;
@@ -239,6 +245,7 @@ function createAppearanceDraft(
 	| "themeMode"
 	| "uiLanguage"
 	| "dateDisplayFormat"
+	| "firstDayOfWeek"
 	| "alwaysShowScrollbars"
 	| "defaultNoteWidth"
 > {
@@ -248,6 +255,8 @@ function createAppearanceDraft(
 		dateDisplayFormat:
 			normalizeDateDisplayFormat(settings.date_display_format) ??
 			DEFAULT_DATE_DISPLAY_FORMAT,
+		firstDayOfWeek:
+			settings.first_day_of_week === "monday" ? "monday" : "sunday",
 		alwaysShowScrollbars: isAlwaysShowScrollbarsEnabled(
 			settings.always_show_scrollbars,
 		),
@@ -338,6 +347,7 @@ export function buildSettingsFromDraft(
 		theme_mode: draft.themeMode,
 		ui_language: serializeUiLanguagePreference(draft.uiLanguage),
 		date_display_format: draft.dateDisplayFormat,
+		first_day_of_week: draft.firstDayOfWeek,
 		always_show_scrollbars: draft.alwaysShowScrollbars,
 		...buildTypographySettingsFromDraft(draft),
 		editor_tab_indent_width: resolveEditorTabIndentWidth(

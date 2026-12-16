@@ -39,6 +39,7 @@ fn test_settings_json_roundtrip() {
         theme_mode: Some("dark".to_string()),
         ui_language: Some("zh-Hans".to_string()),
         date_display_format: Some("iso".to_string()),
+        first_day_of_week: Some("monday".to_string()),
         always_show_scrollbars: Some(true),
         editor_font_family: Some("Georgia".to_string()),
         editor_font_size: Some(18),
@@ -433,6 +434,21 @@ fn test_invalid_date_display_format_is_filtered() {
         ..Default::default()
     });
     assert!(loaded.date_display_format.is_none());
+}
+
+#[test]
+fn test_first_day_of_week_is_persisted_and_invalid_values_are_filtered() {
+    let loaded = save_and_reload(Settings {
+        first_day_of_week: Some("monday".to_string()),
+        ..Default::default()
+    });
+    assert_eq!(loaded.first_day_of_week.as_deref(), Some("monday"));
+
+    let loaded = save_and_reload(Settings {
+        first_day_of_week: Some("tuesday".to_string()),
+        ..Default::default()
+    });
+    assert!(loaded.first_day_of_week.is_none());
 }
 
 #[test]
