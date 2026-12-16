@@ -2,6 +2,7 @@ import { phoneBack } from './mobile-panel-navigation'
 import { expect, test, type Page } from '@playwright/test'
 import { MOBILE_ATTACHMENT_IMPORTS_GLOBAL_KEY } from '../src/workspace/mobileAttachmentImport'
 import { createTitledNoteFromQuickOpen } from './mobile-note-create-actions'
+import { toggleEditorRawMode } from './mobile-editor-header-actions'
 
 test.describe('phone editor command parity', () => {
   test('exercises phone source editor autocomplete and formatting commands', async ({ page }, testInfo) => {
@@ -21,7 +22,7 @@ test.describe('phone editor command parity', () => {
 
 async function createPhonePersonNote(page: Page) {
   await createPhoneNote(page, 'Phone Person Target')
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   const input = page.getByTestId('editor-markdown-input')
   await input.fill('---\ntype: Person\n---\n\n# Phone Person Target')
   await expect(input).toHaveValue(/type: Person/u)
@@ -40,7 +41,7 @@ async function assertPhoneSourceFrontmatterWarning(page: Page) {
 
 async function createPhoneCommandDraft(page: Page) {
   await createPhoneNote(page, 'Phone Editor Commands')
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   await expect(page.getByTestId('editor-markdown-input')).toBeVisible()
   await expect(page.getByTestId('editor-formatting-toolbar')).toBeVisible()
 }
@@ -75,22 +76,8 @@ async function insertPhoneEmojiShortcode(page: Page) {
   await expect(page.getByTestId('editor-markdown-input')).toHaveValue('# Phone Editor Commands\n\nShip 🚀')
 }
 
-async function applyPhoneFormattingCommands(page: Page) {
+async function applyPhoneClipboardAndAttachmentCommands(page: Page) {
   const input = page.getByTestId('editor-markdown-input')
-
-  await input.fill('# Phone Editor Commands\n\n')
-  await page.getByTestId('editor-format-bold').click()
-  await expect(input).toHaveValue(/\*\*bold text\*\*/u)
-
-  await input.fill('# Phone Editor Commands\n\nSection title')
-  await page.getByLabel('Headings').click()
-  await page.getByTestId('editor-format-heading-2').click()
-  await expect(input).toHaveValue(/## Section title/u)
-
-  await input.fill('# Phone Editor Commands\n\n')
-  await page.getByTestId('editor-format-link').scrollIntoViewIfNeeded()
-  await page.getByTestId('editor-format-link').click()
-  await expect(input).toHaveValue('# Phone Editor Commands\n\n[link text](https://)')
 
   await input.fill('# Phone Editor Commands\n\nPaste: ')
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
@@ -111,6 +98,26 @@ async function applyPhoneFormattingCommands(page: Page) {
   await page.getByTestId('editor-format-menu-insert').click()
   await page.getByTestId('editor-format-attachment').click()
   await expect(input).toHaveValue('# Phone Editor Commands\n\nAttachment: \n\n[Project Brief.pdf](<attachments/project brief.pdf>)')
+}
+
+async function applyPhoneFormattingCommands(page: Page) {
+  const input = page.getByTestId('editor-markdown-input')
+
+  await input.fill('# Phone Editor Commands\n\n')
+  await page.getByTestId('editor-format-bold').click()
+  await expect(input).toHaveValue(/\*\*bold text\*\*/u)
+
+  await input.fill('# Phone Editor Commands\n\nSection title')
+  await page.getByLabel('Headings').click()
+  await page.getByTestId('editor-format-heading-2').click()
+  await expect(input).toHaveValue(/## Section title/u)
+
+  await input.fill('# Phone Editor Commands\n\n')
+  await page.getByTestId('editor-format-link').scrollIntoViewIfNeeded()
+  await page.getByTestId('editor-format-link').click()
+  await expect(input).toHaveValue('# Phone Editor Commands\n\n[link text](https://)')
+
+  await applyPhoneClipboardAndAttachmentCommands(page)
 
   await input.fill('# Phone Editor Commands\n\nFollow up')
   await page.getByTestId('editor-format-menu-lists').click()

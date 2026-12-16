@@ -1091,9 +1091,16 @@ from a ref. `phoneBackStep` decides each press: close the topmost
 `useMobileModalDismiss` sheet, properties to editor, editor to the previous
 wikilink note (`usePhoneWikilinkHistory`) or the note list, sidebar to the note
 list, and exit from the note list. Back never opens the sidebar. Sheets that
-register later stay on top of this listener. The Android phone editor header
-always shows a back arrow with the same action; iOS keeps its arrow only after a
-followed wikilink, and the tablet workspace does not register this listener.
+register later stay on top of this listener. On iOS and Android the phone editor
+header shows four items: a left sidebar button (`openList`, the same action as a
+rightward swipe or Back), the filename, a right sidebar button (`openProperties`,
+the same action as a leftward swipe) and the More menu, built by
+`PhoneEditorHeaderActions` from `TabletEditorPanel`'s `phoneHeader` prop. A back
+arrow appears before them only after a followed wikilink. Star and the raw editor
+live in the phone More menu (`MobileRawEditorAction` carries the raw editor state
+reported by `useEditorPanelSourceMode`); the tablet header keeps its type icon,
+Star and raw editor buttons, and the tablet workspace does not register this
+listener.
 `usePhonePanelRail` owns one native gesture and the absolute offset of the real
 panels. `phoneNativePanGesture` recognizes intent and settles with Reanimated;
 an epoch rejects interrupted completion callbacks. `phonePanelRail` owns pure
