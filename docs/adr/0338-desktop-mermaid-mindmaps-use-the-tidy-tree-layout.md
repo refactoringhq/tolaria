@@ -1,6 +1,6 @@
 ---
 type: ADR
-id: "0337"
+id: "0338"
 title: "Desktop Mermaid mindmaps use the tidy-tree layout"
 status: active
 date: 2026-12-16

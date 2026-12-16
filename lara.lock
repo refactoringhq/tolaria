@@ -416,6 +416,10 @@ files:
     settings.vaultContent.description: a53487bf1c7898a1459dc1510e216f7d
     settings.dateDisplay.default: 915e8ca934abe6625e17695ee7ae266a
     settings.dateDisplay.defaultDescription: e286107c4a43a06a0a4fbb1ecd7c7a91
+    settings.firstDayOfWeek: 6a4bb3d78eae10076729e0a34d8a9bc6
+    settings.firstDayOfWeekDescription: f94fd7fd71041c324e38338bd3c72535
+    settings.firstDayOfWeek.sunday: 9d1a0949c39e66a0cd65240bc0ac9177
+    settings.firstDayOfWeek.monday: 6f8522e0610541f1ef215a22ffa66ff6
     settings.dateDisplay.us: abe1c573145c4419ba8bb158cf0068d6
     settings.dateDisplay.european: 0b4f509278b2919973c5d1ae906c162b
     settings.dateDisplay.friendly: 422ab130f4dcdb155094712e459a19eb
