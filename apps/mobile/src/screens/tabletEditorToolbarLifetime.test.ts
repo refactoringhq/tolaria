@@ -1,17 +1,12 @@
 // @vitest-environment jsdom
 import { act, createElement, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { workspaceScenarioForId } from "../fixtures/workspaceFixtures";
 import type { MobileNote } from "../workspace/mobileWorkspaceModel";
 import {
-	createWorkspaceSyncEditors,
-	WorkspaceSnapshotRevisionContext,
-	WorkspaceSyncEditorsContext,
-} from "../workspace/workspaceSyncEditors";
-import { PhoneEditorScreen } from "./PhoneWorkspaceEditorScreen";
-import { phoneWorkspaceEditorOptions } from "./phoneWorkspaceEditorOptions";
-import { TabletEditorPanel } from "./TabletEditorPanel";
+	createHarness,
+	createPhoneHarness,
+	harnessRoot,
+} from "./tabletEditorToolbarLifetime.testSupport";
 
 const nativeAlert = vi.hoisted(() => ({ alert: vi.fn() }));
 
@@ -56,6 +51,7 @@ vi.mock("phosphor-react-native", () => ({
 	Code: () => null,
 	DotsThree: () => null,
 	ListBullets: () => null,
+	SidebarSimple: () => null,
 	Star: () => null,
 }));
 vi.mock("../components/ui/button", () => ({ Button: Control }));
@@ -80,7 +76,8 @@ vi.mock("../workspace/useMobileModalDismiss", () => ({
 }));
 vi.mock("../components/workspace/MobileWorkspaceIcons", () => ({
 	MobileNoteIcon: () => null,
-	MobileTypeIcon: () => null,
+	MobileTypeIcon: () =>
+		createElement("span", { "data-testid": "editor-toolbar-type-icon" }),
 }));
 vi.mock("../ui/MobilePanel", () => ({
 	MobilePanel: Surface,
@@ -165,12 +162,11 @@ vi.mock("./PhoneWorkspaceChrome", () => ({
 	PhoneTopBar: () => null,
 }));
 
-let root: ReturnType<typeof createRoot> | undefined;
 beforeEach(() => {
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 });
 afterEach(async () => {
-	await act(async () => root?.unmount());
+	await act(async () => harnessRoot.current?.unmount());
 	vi.unstubAllGlobals();
 });
 
@@ -226,7 +222,7 @@ it("keeps the phone rich editor mounted across note opens without dirtying eithe
 it("resets phone editing mode when moving from source mode to another note", async () => {
 	const h = createPhoneHarness();
 	await h.renderPhoneNote(0);
-	await act(async () => h.button("editor-source-action").click());
+	await act(async () => h.commands().toggleRawEditor?.());
 	expect(h.host.querySelector("[data-source-note]")).not.toBeNull();
 
 	await h.renderPhoneNote(1);
@@ -235,6 +231,55 @@ it("resets phone editing mode when moving from source mode to another note", asy
 	expect(
 		h.host.querySelector("[data-rich-note]")?.getAttribute("data-rich-note"),
 	).toBe(h.notes[1].id);
+});
+
+it("shows only the note-list, title, Properties and more buttons in the phone editor header", async () => {
+	const h = createPhoneHarness();
+	await h.renderPhoneNote(0);
+	const toolbar = h.host.querySelector('[data-testid="editor-toolbar"]');
+	const controls = [...(toolbar?.querySelectorAll("[data-testid]") ?? [])]
+		.map((element) => element.getAttribute("data-testid"))
+		.filter((testID) => testID !== "editor-toolbar-title");
+	expect(controls).toEqual([
+		"editor-note-list-action",
+		"editor-filename-action",
+		"editor-properties-action",
+		"editor-more-action",
+	]);
+	await act(async () => h.button("editor-note-list-action").click());
+	expect(h.openList).toHaveBeenCalledOnce();
+	await act(async () => h.button("editor-properties-action").click());
+	expect(h.openProperties).toHaveBeenCalledOnce();
+	await act(async () => h.button("editor-more-action").click());
+	expect(h.controller.onOpenMoreActions).toHaveBeenCalledOnce();
+});
+
+it("reports the phone raw editor state for the more-actions menu", async () => {
+	const h = createPhoneHarness();
+	await h.renderPhoneNote(0);
+	expect(h.onRawEditorActiveChange).toHaveBeenLastCalledWith(false);
+	await act(async () => h.commands().toggleRawEditor?.());
+	expect(h.onRawEditorActiveChange).toHaveBeenLastCalledWith(true);
+	await act(async () => h.commands().toggleRawEditor?.());
+	expect(h.onRawEditorActiveChange).toHaveBeenLastCalledWith(false);
+});
+
+it("keeps the tablet editor header with its type icon, star and raw editor buttons", async () => {
+	const h = createHarness();
+	await h.select(0);
+	for (const testID of [
+		"editor-toolbar-type-icon",
+		"editor-favorite-action",
+		"editor-source-action",
+		"editor-more-action",
+	])
+		expect(h.host.querySelector(`[data-testid="${testID}"]`)).not.toBeNull();
+	expect(
+		h.host.querySelector('[data-testid="editor-note-list-action"]'),
+	).toBeNull();
+	expect(
+		h.host.querySelector('[data-testid="editor-properties-action"]'),
+	).toBeNull();
 });
 
 it("replaces a raw document on a new revision without resetting source mode or chrome", async () => {
@@ -359,148 +404,3 @@ it("does not switch a different note when an older mode request completes", asyn
 	expect(harness.host.querySelector("[data-source-note]")).toBeNull();
 	expect(resume).toHaveBeenCalledOnce();
 });
-
-function createHarness() {
-	const host = document.createElement("div");
-	root = createRoot(host);
-	const fixture = createHarnessFixture();
-	return {
-		host,
-		...fixture,
-		...createHarnessActions(host, fixture),
-	};
-}
-
-function createHarnessFixture() {
-	const notes = workspaceScenarioForId("default")
-		.notes.slice(0, 2)
-		.map((note, index) =>
-			index === 0
-				? { ...note, rawContent: "# Cached note", editorBlocks: [] }
-				: note,
-		);
-	const editors = createWorkspaceSyncEditors();
-	const diskBytes = new Map(
-		notes.map((note) => [note.id, note.rawContent ?? ""]),
-	);
-	const onUpdateContent = vi.fn((noteId: string, content: string) => {
-		diskBytes.set(noteId, content);
-	});
-	return {
-		notes,
-		editors,
-		diskBytes,
-		onUpdateContent,
-		publishDiskRead: (index: number, content: string) => {
-			diskBytes.set(notes[index].id, content);
-			notes[index] = { ...notes[index], rawContent: content };
-		},
-	};
-}
-
-function createHarnessActions(
-	host: HTMLDivElement,
-	fixture: ReturnType<typeof createHarnessFixture>,
-) {
-	const { editors, notes, onUpdateContent } = fixture;
-	return {
-		button: (testID: string) => {
-			const button = host.querySelector<HTMLButtonElement>(
-				`[data-testid="${testID}"]`,
-			);
-			if (!button) throw new Error(`Missing ${testID}`);
-			return button;
-		},
-		select: (
-			index: number,
-			revision = 0,
-			noteRead?: { status: "loading"; retry: () => void },
-		) =>
-			act(async () => {
-				root?.render(
-					createElement(
-						WorkspaceSnapshotRevisionContext.Provider,
-						{ value: revision },
-						createElement(
-							WorkspaceSyncEditorsContext.Provider,
-							{ value: editors },
-							createElement(TabletEditorPanel, {
-								blocks: [],
-								bullets: [],
-								compact: false,
-								notes,
-								note: notes[index],
-								noteRead,
-								onUpdateContent,
-								onToggleFavorite: vi.fn(),
-								onOpenMoreActions: vi.fn(),
-								onNavigateWikilink: vi.fn(),
-								renameFilename: {
-									value: "renamed.md",
-									notes,
-									onChange: vi.fn(),
-									onSubmit: vi.fn(),
-								},
-							}),
-						),
-					),
-				);
-			}),
-	};
-}
-
-function createPhoneHarness() {
-	const harness = createHarness();
-	const controller = {
-		editorBlocks: [],
-		editorBullets: [],
-		onOpenMoreActions: vi.fn(),
-		onSelectNote: vi.fn(),
-		onToggleFavorite: vi.fn(),
-		onUpdateNoteContent: harness.onUpdateContent,
-		readOnlyForm: { filenameStem: "note" },
-		selectedNote: harness.notes[0],
-		selectedNoteRead: { status: "ready" },
-		snapshot: { typeDefinitions: null },
-		vaultRootUri: "file:///fixture-vault",
-	};
-	return {
-		...harness,
-		renderPhoneNote: (index: number) =>
-			act(async () => {
-				controller.selectedNote = harness.notes[index];
-				root?.render(
-					createElement(
-						WorkspaceSnapshotRevisionContext.Provider,
-						{ value: 0 },
-						createElement(
-							WorkspaceSyncEditorsContext.Provider,
-							{ value: harness.editors },
-							createElement(PhoneEditorScreen, {
-								controller: controller as never,
-								editorBack: {
-									alwaysVisible: false,
-									back: vi.fn(),
-									historyLength: 0,
-									navigate: vi.fn(),
-								},
-								openEditor: vi.fn(),
-								openSourceEditor: vi.fn(),
-								openCommandPalette: vi.fn(),
-								openList: vi.fn(),
-								openProperties: vi.fn(),
-								openSidebar: vi.fn(),
-								options: phoneWorkspaceEditorOptions({}),
-								onRegisterEditorCommands: undefined,
-								phoneLayoutProbe: () => ({}),
-								phoneState: "editor",
-								sourceModeRequest: 0,
-								suggestionNotes: harness.notes,
-								tableOfContentsTarget: null,
-							}),
-						),
-					),
-				);
-			}),
-	};
-}
