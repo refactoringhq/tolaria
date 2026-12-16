@@ -1,6 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { useAiActivity } from './useAiActivity'
+import { useAiActivity, type AiActivityCallbacks } from './useAiActivity'
+
+const bridgeToken = vi.hoisted(() => ({ value: 'launch-token' as string | null }))
+
+vi.mock('../mock-tauri', () => ({
+  isTauri: () => false,
+  mockInvoke: vi.fn(async (command: string) => (
+    command === 'get_mcp_bridge_token' ? bridgeToken.value : null
+  )),
+}))
 
 class MockWebSocket {
   static latest: MockWebSocket | null = null
@@ -17,6 +26,7 @@ class MockWebSocket {
 }
 
 beforeEach(() => {
+  bridgeToken.value = 'launch-token'
   MockWebSocket.latest = null
   vi.stubGlobal('WebSocket', MockWebSocket)
   vi.useFakeTimers()
@@ -27,25 +37,37 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+async function renderAiActivity(callbacks?: AiActivityCallbacks) {
+  const rendered = renderHook(() => useAiActivity(callbacks))
+  await act(async () => { await Promise.resolve() })
+  return rendered
+}
+
 function sendWsMessage(data: Record<string, unknown>) {
   MockWebSocket.latest?.onmessage?.(new MessageEvent('message', { data: JSON.stringify(data) }))
 }
 
 describe('useAiActivity', () => {
-  it('initializes with null highlight', () => {
-    const { result } = renderHook(() => useAiActivity())
+  it('initializes with null highlight', async () => {
+    const { result } = await renderAiActivity()
     expect(result.current.highlightElement).toBeNull()
     expect(result.current.highlightPath).toBeNull()
   })
 
-  it('connects to ws://localhost:9711', () => {
-    renderHook(() => useAiActivity())
+  it('connects to ws://localhost:9711 with the bridge token Tolaria created', async () => {
+    await renderAiActivity()
     expect(MockWebSocket.latest).not.toBeNull()
+    expect(MockWebSocket.latest?.url).toBe('ws://localhost:9711/?token=launch-token')
+  })
+
+  it('connects without a token when the app has none (browser mode)', async () => {
+    bridgeToken.value = null
+    await renderAiActivity()
     expect(MockWebSocket.latest?.url).toBe('ws://localhost:9711')
   })
 
-  it('sets highlight on ui_action highlight message', () => {
-    const { result } = renderHook(() => useAiActivity())
+  it('sets highlight on ui_action highlight message', async () => {
+    const { result } = await renderAiActivity()
     act(() => {
       sendWsMessage({ type: 'ui_action', action: 'highlight', element: 'editor', path: '/vault/test.md' })
     })
@@ -53,8 +75,8 @@ describe('useAiActivity', () => {
     expect(result.current.highlightPath).toBe('/vault/test.md')
   })
 
-  it('auto-clears highlight after 800ms', () => {
-    const { result } = renderHook(() => useAiActivity())
+  it('auto-clears highlight after 800ms', async () => {
+    const { result } = await renderAiActivity()
     act(() => {
       sendWsMessage({ type: 'ui_action', action: 'highlight', element: 'tab', path: '/vault/note.md' })
     })
@@ -64,8 +86,8 @@ describe('useAiActivity', () => {
     expect(result.current.highlightPath).toBeNull()
   })
 
-  it('resets timer on repeated highlight messages', () => {
-    const { result } = renderHook(() => useAiActivity())
+  it('resets timer on repeated highlight messages', async () => {
+    const { result } = await renderAiActivity()
     act(() => {
       sendWsMessage({ type: 'ui_action', action: 'highlight', element: 'editor' })
     })
@@ -82,30 +104,30 @@ describe('useAiActivity', () => {
     expect(result.current.highlightElement).toBeNull()
   })
 
-  it('ignores non-ui_action messages', () => {
-    const { result } = renderHook(() => useAiActivity())
+  it('ignores non-ui_action messages', async () => {
+    const { result } = await renderAiActivity()
     act(() => {
       sendWsMessage({ type: 'other', action: 'highlight', element: 'editor' })
     })
     expect(result.current.highlightElement).toBeNull()
   })
 
-  it('ignores malformed JSON', () => {
-    const { result } = renderHook(() => useAiActivity())
+  it('ignores malformed JSON', async () => {
+    const { result } = await renderAiActivity()
     act(() => {
       MockWebSocket.latest?.onmessage?.(new MessageEvent('message', { data: 'not json' }))
     })
     expect(result.current.highlightElement).toBeNull()
   })
 
-  it('closes WebSocket on unmount', () => {
-    const { unmount } = renderHook(() => useAiActivity())
+  it('closes WebSocket on unmount', async () => {
+    const { unmount } = await renderAiActivity()
     unmount()
     expect(MockWebSocket.latest?.close).toHaveBeenCalled()
   })
 
-  it('handles highlight with no path', () => {
-    const { result } = renderHook(() => useAiActivity())
+  it('handles highlight with no path', async () => {
+    const { result } = await renderAiActivity()
     act(() => {
       sendWsMessage({ type: 'ui_action', action: 'highlight', element: 'properties' })
     })
@@ -113,65 +135,69 @@ describe('useAiActivity', () => {
     expect(result.current.highlightPath).toBeNull()
   })
 
-  it('calls onOpenNote callback on open_note action', () => {
+  it('calls onOpenNote callback on open_note action', async () => {
     const onOpenNote = vi.fn()
-    renderHook(() => useAiActivity({ onOpenNote }))
+    await renderAiActivity({ onOpenNote })
     act(() => {
       sendWsMessage({ type: 'ui_action', action: 'open_note', path: 'project/foo.md' })
     })
     expect(onOpenNote).toHaveBeenCalledWith('project/foo.md')
   })
 
-  it('calls onOpenTab callback on open_tab action', () => {
+  it('calls onOpenTab callback on open_tab action', async () => {
     const onOpenTab = vi.fn()
-    renderHook(() => useAiActivity({ onOpenTab }))
+    await renderAiActivity({ onOpenTab })
     act(() => {
       sendWsMessage({ type: 'ui_action', action: 'open_tab', path: 'note/bar.md' })
     })
     expect(onOpenTab).toHaveBeenCalledWith('note/bar.md')
   })
 
-  it('calls onSetFilter callback on set_filter action', () => {
+  it('calls onSetFilter callback on set_filter action', async () => {
     const onSetFilter = vi.fn()
-    renderHook(() => useAiActivity({ onSetFilter }))
+    await renderAiActivity({ onSetFilter })
     act(() => {
       sendWsMessage({ type: 'ui_action', action: 'set_filter', filterType: 'Project' })
     })
     expect(onSetFilter).toHaveBeenCalledWith('Project')
   })
 
-  it('calls onVaultChanged callback on vault_changed action', () => {
+  it('calls onVaultChanged callback on vault_changed action', async () => {
     const onVaultChanged = vi.fn()
-    renderHook(() => useAiActivity({ onVaultChanged }))
+    await renderAiActivity({ onVaultChanged })
     act(() => {
       sendWsMessage({ type: 'ui_action', action: 'vault_changed', path: 'note/new.md' })
     })
     expect(onVaultChanged).toHaveBeenCalledWith('note/new.md')
   })
 
-  it('calls onVaultRegistryChanged on vault_registry_changed action', () => {
+  it('calls onVaultRegistryChanged on vault_registry_changed action', async () => {
     const onVaultRegistryChanged = vi.fn()
-    renderHook(() => useAiActivity({ onVaultRegistryChanged }))
+    await renderAiActivity({ onVaultRegistryChanged })
     act(() => {
       sendWsMessage({ type: 'ui_action', action: 'vault_registry_changed', path: '/vault/new', registrationType: 'attach' })
     })
     expect(onVaultRegistryChanged).toHaveBeenCalledWith('/vault/new')
   })
 
-  it('does not call onOpenNote when path is missing', () => {
+  it('does not call onOpenNote when path is missing', async () => {
     const onOpenNote = vi.fn()
-    renderHook(() => useAiActivity({ onOpenNote }))
+    await renderAiActivity({ onOpenNote })
     act(() => {
       sendWsMessage({ type: 'ui_action', action: 'open_note' })
     })
     expect(onOpenNote).not.toHaveBeenCalled()
   })
 
-  it('reconnects on close after delay', () => {
-    renderHook(() => useAiActivity())
+  it('reconnects on close after delay', async () => {
+    await renderAiActivity()
     const firstWs = MockWebSocket.latest
     act(() => { firstWs?.onclose?.() })
-    act(() => { vi.advanceTimersByTime(3000) })
+    await act(async () => {
+      vi.advanceTimersByTime(3000)
+      await Promise.resolve()
+    })
     expect(MockWebSocket.latest).not.toBe(firstWs)
+    expect(MockWebSocket.latest?.url).toBe('ws://localhost:9711/?token=launch-token')
   })
 })

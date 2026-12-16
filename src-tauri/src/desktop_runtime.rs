@@ -116,6 +116,9 @@ pub(crate) fn sync_ws_bridge_for_vault(
         .iter()
         .filter_map(|path| validate_mcp_bridge_vault_path(path).ok())
         .collect::<Vec<_>>();
+    if let Err(error) = crate::mcp::publish_bridge_token() {
+        log::warn!("{error}; external MCP clients cannot reach the Tolaria window");
+    }
     let child =
         crate::mcp::spawn_ws_bridge_with_paths(&resolved_vault_path, &resolved_active_vault_paths)?;
 
