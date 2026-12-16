@@ -16,6 +16,7 @@ import { MobileEditorToolbar } from "./MobileEditorToolbar";
 import type {
 	EditorFileMode,
 	EditorPanelBodyProps,
+	EditorToolbarProps,
 	TabletEditorPanelProps,
 } from "./TabletEditorPanel.types";
 import {
@@ -51,127 +52,141 @@ type EditorPanelBodyRenderer = (
 ) => ReactElement | null;
 
 export const TabletEditorPanel = (props: TabletEditorPanelProps) => {
-	const themeStyles = useMobileStyles(createEditorPanelStyles);
-	const { panelStyles } = themeStyles;
-	const refreshControl = useMobilePullToSync();
-	const {
-		compact,
-		initialEditing = true,
-		initialEditingMode = "wysiwyg",
-		layoutProbe: layoutProbeEnabled = false,
-		leading,
-		trailing,
-		note: inputNote,
-		noteRead,
-		notes,
-		onNavigateWikilink,
-		onOpenMoreActions,
-		onOpenTableOfContents,
-		onRegisterEditorCommands,
-		onTableOfContentsScrollProof,
-		onToggleFavorite,
-		phoneHeader,
-		tableOfContentsTarget = null,
-		typeDefinitions,
-		vaultRootUri = null,
-	} = props;
-	const stableNote = inputNote;
-	const updateContent = useStableMobileEditorCallback(props.onUpdateContent);
-	const {
-		editingMode,
-		failed: modeSwitchFailed,
-		toggle: toggleSourceMode,
-	} = useEditorPanelSourceMode({
-		initialEditingMode,
-		note: stableNote,
-		onRawEditorActiveChange: phoneHeader?.onRawEditorActiveChange,
-		onRegisterEditorCommands,
-	});
-	const { onScroll, onTargetLayout, setScrollViewNode } =
-		useTableOfContentsScroll(
-			tableOfContentsTarget,
-			onTableOfContentsScrollProof,
-		);
-	const importAttachment = useMobileAttachmentImporter(vaultRootUri);
-	const openLink = useMobileAttachmentLinkOpener(vaultRootUri);
-	const { navigateWikilink, notice: missingWikilinkNotice } =
-		useMobileWikilinkNavigation(notes, onNavigateWikilink);
-	const layoutProbe = useMobileLayoutProbe(layoutProbeEnabled);
-
-	if (!stableNote) {
-		return <EmptyEditorPanel />;
-	}
-
-	const note = stableNote;
-	const fileMode = editorFileMode(note);
-	const plainText = fileMode === "text";
-	const effectiveEditing = canEditCurrentNote(
-		fileMode,
-		initialEditing,
-		noteRead,
+	const services = useEditorPanelServices(props);
+	if (!props.note) return <EmptyEditorPanel />;
+	return (
+		<NoteEditorPanel note={props.note} props={props} services={services} />
 	);
-	const effectiveEditingMode = plainText ? "source" : editingMode;
-	const contentProps = createEditorContentProps(
-		{
-			...props,
-			note,
-			onNavigateWikilink: navigateWikilink,
-			onUpdateContent: updateContent,
-		},
-		note,
-		{
-			editing: effectiveEditing,
-			editingMode: effectiveEditingMode,
-			layoutProbe: layoutProbe.probe,
-			onImportAttachment: importAttachment,
-			onOpenLink: openLink,
-			onTableOfContentsTargetLayout: onTargetLayout,
-			plainText,
-		},
-	);
+};
 
+type EditorPanelServices = ReturnType<typeof useEditorPanelServices>;
+
+type NoteEditorPanelProps = {
+	note: MobileNote;
+	props: TabletEditorPanelProps;
+	services: EditorPanelServices;
+};
+
+type EditorPanelView = ReturnType<typeof createEditorPanelView>;
+
+function useEditorPanelServices(props: TabletEditorPanelProps) {
+	const vaultRootUri = props.vaultRootUri ?? null;
+	return {
+		importAttachment: useMobileAttachmentImporter(vaultRootUri),
+		layoutProbe: useMobileLayoutProbe(props.layoutProbe ?? false),
+		openLink: useMobileAttachmentLinkOpener(vaultRootUri),
+		refreshControl: useMobilePullToSync(),
+		sourceMode: useEditorPanelSourceMode({
+			initialEditingMode: props.initialEditingMode ?? "wysiwyg",
+			note: props.note,
+			onRawEditorActiveChange: props.phoneHeader?.onRawEditorActiveChange,
+			onRegisterEditorCommands: props.onRegisterEditorCommands,
+		}),
+		tableOfContents: useTableOfContentsScroll(
+			props.tableOfContentsTarget ?? null,
+			props.onTableOfContentsScrollProof,
+		),
+		updateContent: useStableMobileEditorCallback(props.onUpdateContent),
+		wikilinks: useMobileWikilinkNavigation(
+			props.notes,
+			props.onNavigateWikilink,
+		),
+	};
+}
+
+function NoteEditorPanel({ note, props, services }: NoteEditorPanelProps) {
+	const { panelStyles } = useMobileStyles(createEditorPanelStyles);
+	const view = createEditorPanelView(note, props, services);
 	return (
 		<MobilePanel
-			{...layoutProbe.probe("editor.panel")}
+			{...services.layoutProbe.probe("editor.panel")}
 			style={panelStyles.panel}
 			testID="editor-panel"
 		>
-			<MobileEditorToolbar
-				editingMode={effectiveEditingMode}
-				editing={effectiveEditing}
-				fileMode={fileMode}
-				leading={leading}
-				trailing={trailing}
-				note={note}
-				renameFilename={props.renameFilename}
-				onOpenMoreActions={onOpenMoreActions}
-				onOpenTableOfContents={onOpenTableOfContents}
-				onToggleSourceMode={toggleSourceMode}
-				onToggleFavorite={onToggleFavorite}
-				phoneHeader={phoneHeader}
-				typeDefinitions={typeDefinitions}
-			/>
-			<EditorModeFailure failed={modeSwitchFailed} />
+			<MobileEditorToolbar {...createEditorToolbarProps(note, props, view)} />
+			<EditorModeFailure failed={services.sourceMode.failed} />
 			<EditorPanelBody
-				compact={compact}
-				contentProps={contentProps}
-				fileMode={fileMode}
+				compact={props.compact}
+				contentProps={view.contentProps}
+				fileMode={view.fileMode}
 				note={note}
-				noteRead={noteRead}
-				onScroll={onScroll}
-				onScrollViewRef={setScrollViewNode}
-				refreshControl={refreshControl}
+				noteRead={props.noteRead}
+				onScroll={services.tableOfContents.onScroll}
+				onScrollViewRef={services.tableOfContents.setScrollViewNode}
+				refreshControl={services.refreshControl}
 			/>
-			{missingWikilinkNotice}
-			{layoutProbeEnabled ? (
+			{services.wikilinks.notice}
+			{props.layoutProbe ? (
 				<MobileLayoutProbeReadout
-					metrics={layoutProbe.metrics}
+					metrics={services.layoutProbe.metrics}
 					testID="editor-layout-metrics"
 				/>
 			) : null}
 		</MobilePanel>
 	);
-};
+}
+
+function createEditorPanelView(
+	note: MobileNote,
+	props: TabletEditorPanelProps,
+	services: EditorPanelServices,
+) {
+	const fileMode = editorFileMode(note);
+	const plainText = fileMode === "text";
+	const editing = canEditCurrentNote(
+		fileMode,
+		props.initialEditing ?? true,
+		props.noteRead,
+	);
+	const editingMode = plainText ? "source" : services.sourceMode.editingMode;
+	const contentProps = createEditorContentProps(
+		{
+			...props,
+			note,
+			onNavigateWikilink: services.wikilinks.navigateWikilink,
+			onUpdateContent: services.updateContent,
+		},
+		note,
+		{
+			editing,
+			editingMode,
+			layoutProbe: services.layoutProbe.probe,
+			onImportAttachment: services.importAttachment,
+			onOpenLink: services.openLink,
+			onTableOfContentsTargetLayout: services.tableOfContents.onTargetLayout,
+			plainText,
+		},
+	);
+	return {
+		contentProps,
+		editing,
+		editingMode,
+		fileMode,
+		toggleSourceMode: services.sourceMode.toggle,
+	};
+}
+
+function createEditorToolbarProps(
+	note: MobileNote,
+	props: TabletEditorPanelProps,
+	view: EditorPanelView,
+): EditorToolbarProps {
+	return {
+		editing: view.editing,
+		editingMode: view.editingMode,
+		fileMode: view.fileMode,
+		leading: props.leading,
+		note,
+		onOpenMoreActions: props.onOpenMoreActions,
+		onOpenTableOfContents: props.onOpenTableOfContents,
+		onToggleFavorite: props.onToggleFavorite,
+		onToggleSourceMode: view.toggleSourceMode,
+		phoneHeader: props.phoneHeader,
+		renameFilename: props.renameFilename,
+		trailing: props.trailing,
+		typeDefinitions: props.typeDefinitions,
+	};
+}
 
 function EditorPanelBody(props: EditorPanelBodyViewProps) {
 	const themeStyles = useMobileStyles(createEditorPanelStyles);

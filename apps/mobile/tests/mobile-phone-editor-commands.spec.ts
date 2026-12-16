@@ -76,22 +76,8 @@ async function insertPhoneEmojiShortcode(page: Page) {
   await expect(page.getByTestId('editor-markdown-input')).toHaveValue('# Phone Editor Commands\n\nShip 🚀')
 }
 
-async function applyPhoneFormattingCommands(page: Page) {
+async function applyPhoneClipboardAndAttachmentCommands(page: Page) {
   const input = page.getByTestId('editor-markdown-input')
-
-  await input.fill('# Phone Editor Commands\n\n')
-  await page.getByTestId('editor-format-bold').click()
-  await expect(input).toHaveValue(/\*\*bold text\*\*/u)
-
-  await input.fill('# Phone Editor Commands\n\nSection title')
-  await page.getByLabel('Headings').click()
-  await page.getByTestId('editor-format-heading-2').click()
-  await expect(input).toHaveValue(/## Section title/u)
-
-  await input.fill('# Phone Editor Commands\n\n')
-  await page.getByTestId('editor-format-link').scrollIntoViewIfNeeded()
-  await page.getByTestId('editor-format-link').click()
-  await expect(input).toHaveValue('# Phone Editor Commands\n\n[link text](https://)')
 
   await input.fill('# Phone Editor Commands\n\nPaste: ')
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
@@ -112,6 +98,26 @@ async function applyPhoneFormattingCommands(page: Page) {
   await page.getByTestId('editor-format-menu-insert').click()
   await page.getByTestId('editor-format-attachment').click()
   await expect(input).toHaveValue('# Phone Editor Commands\n\nAttachment: \n\n[Project Brief.pdf](<attachments/project brief.pdf>)')
+}
+
+async function applyPhoneFormattingCommands(page: Page) {
+  const input = page.getByTestId('editor-markdown-input')
+
+  await input.fill('# Phone Editor Commands\n\n')
+  await page.getByTestId('editor-format-bold').click()
+  await expect(input).toHaveValue(/\*\*bold text\*\*/u)
+
+  await input.fill('# Phone Editor Commands\n\nSection title')
+  await page.getByLabel('Headings').click()
+  await page.getByTestId('editor-format-heading-2').click()
+  await expect(input).toHaveValue(/## Section title/u)
+
+  await input.fill('# Phone Editor Commands\n\n')
+  await page.getByTestId('editor-format-link').scrollIntoViewIfNeeded()
+  await page.getByTestId('editor-format-link').click()
+  await expect(input).toHaveValue('# Phone Editor Commands\n\n[link text](https://)')
+
+  await applyPhoneClipboardAndAttachmentCommands(page)
 
   await input.fill('# Phone Editor Commands\n\nFollow up')
   await page.getByTestId('editor-format-menu-lists').click()
