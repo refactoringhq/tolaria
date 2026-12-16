@@ -87,15 +87,7 @@ fn routes_title_bar_actions_to_expected_window_calls() {
         ),
         (TitleBarDoubleClickAction::None, Ok(false), Vec::new()),
     ] {
-        let (result, calls) = run_action(
-            action,
-            MockWindowActionResults {
-                state,
-                maximize: Ok(()),
-                unmaximize: Ok(()),
-                minimize: Ok(()),
-            },
-        );
+        let (result, calls) = run_action(action, state, Ok(()), Ok(()), Ok(()));
         assert_eq!(result, Ok(()));
         assert_eq!(calls, expected_calls);
     }
@@ -124,12 +116,10 @@ fn propagates_title_bar_action_errors() {
     ] {
         let (result, _) = run_action(
             TitleBarDoubleClickAction::Fill,
-            MockWindowActionResults {
-                state,
-                maximize,
-                unmaximize,
-                minimize: Ok(()),
-            },
+            state,
+            maximize,
+            unmaximize,
+            Ok(()),
         );
         assert_eq!(result, Err(expected.to_string()));
     }
@@ -156,47 +146,35 @@ fn resolve_with(values: &[(&str, &str)]) -> TitleBarDoubleClickAction {
     })
 }
 
-struct MockWindowActionResults {
+fn run_action(
+    action: TitleBarDoubleClickAction,
     state: Result<bool, &'static str>,
     maximize: Result<(), &'static str>,
     unmaximize: Result<(), &'static str>,
     minimize: Result<(), &'static str>,
-}
-
-fn run_action(
-    action: TitleBarDoubleClickAction,
-    results: MockWindowActionResults,
 ) -> (Result<(), String>, Vec<&'static str>) {
     let calls = Rc::new(RefCell::new(Vec::new()));
     let state_calls = Rc::clone(&calls);
     let maximize_calls = Rc::clone(&calls);
     let unmaximize_calls = Rc::clone(&calls);
     let minimize_calls = Rc::clone(&calls);
-    let MockWindowActionResults {
-        state,
-        maximize,
-        unmaximize,
-        minimize,
-    } = results;
     let result = apply_title_bar_double_click_action(
         action,
-        TitleBarWindowActions {
-            is_maximized: move || {
-                state_calls.borrow_mut().push("is_maximized");
-                state.map_err(str::to_string)
-            },
-            maximize: move || {
-                maximize_calls.borrow_mut().push("maximize");
-                maximize.map_err(str::to_string)
-            },
-            unmaximize: move || {
-                unmaximize_calls.borrow_mut().push("unmaximize");
-                unmaximize.map_err(str::to_string)
-            },
-            minimize: move || {
-                minimize_calls.borrow_mut().push("minimize");
-                minimize.map_err(str::to_string)
-            },
+        move || {
+            state_calls.borrow_mut().push("is_maximized");
+            state.map_err(str::to_string)
+        },
+        move || {
+            maximize_calls.borrow_mut().push("maximize");
+            maximize.map_err(str::to_string)
+        },
+        move || {
+            unmaximize_calls.borrow_mut().push("unmaximize");
+            unmaximize.map_err(str::to_string)
+        },
+        move || {
+            minimize_calls.borrow_mut().push("minimize");
+            minimize.map_err(str::to_string)
         },
     );
     let call_log = calls.borrow().clone();

@@ -355,14 +355,6 @@ files:
     settings.workspaces.title: 10075fec14fcc45a489d02bedf972e97
     settings.workspaces.enable: f418b797fc4d13ca6b59333326ac3246
     settings.workspaces.enableDescription: 1487bd26586b773c77c01746399cc4cd
-    settings.workspaces.allowedRootsTitle: dc025370608f42e36f8474596c867f35
-    settings.workspaces.allowedRootsDescription: 9ce174c4580aa09eddfc123f43e2b99c
-    settings.workspaces.allowedRootPath: 47c6923c3a23a4499df9554213c7c2f6
-    settings.workspaces.allowedRootPlaceholder: 86712e1d6f9e1902c462328891362e65
-    settings.workspaces.addAllowedRoot: b60bc90c77f58812129670659f977dbe
-    settings.workspaces.removeAllowedRoot: b28578e82e2de945a0b4a5dd75b31c89
-    settings.workspaces.allowedRootsLoadError: 4bf0b236621510ea6a070e7ad667e912
-    settings.workspaces.allowedRootsSaveError: 455b1464ee4a78a4f008e79c3870d858
     settings.workspaces.name: 49ee3087348e8d44e1feda1917443987
     settings.workspaces.label: b021df6aac4654c454f46c77646e745f
     settings.workspaces.slug: 0c908588520b3ef787bce443fc2b507c

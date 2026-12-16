@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::io::Write;
 use std::path::PathBuf;
 
 use crate::app_config::{preferred_app_config_path, resolve_existing_or_preferred_app_config_path};
@@ -123,132 +122,9 @@ pub fn save_vault_list(list: &VaultList) -> Result<(), String> {
     )
 }
 
-pub fn load_mcp_allowed_roots() -> Result<Vec<String>, String> {
-    let path = resolve_existing_or_preferred_app_config_path("mcp-allowed-roots.json")?;
-    load_mcp_allowed_roots_at(&path)
-}
-
-fn load_mcp_allowed_roots_at(path: &PathBuf) -> Result<Vec<String>, String> {
-    if !path.exists() {
-        return Ok(Vec::new());
-    }
-    let content = fs::read_to_string(path).map_err(|error| error.to_string())?;
-    serde_json::from_str(&content).map_err(|error| error.to_string())
-}
-
-pub fn save_mcp_allowed_roots(roots: Vec<String>) -> Result<(), String> {
-    save_mcp_allowed_roots_with_resolver(roots, || {
-        resolve_existing_or_preferred_app_config_path("mcp-allowed-roots.json")
-    })
-}
-
-fn save_mcp_allowed_roots_with_resolver(
-    roots: Vec<String>,
-    resolve_path: impl FnOnce() -> Result<PathBuf, String>,
-) -> Result<(), String> {
-    let roots: Vec<String> = roots
-        .into_iter()
-        .map(|root| root.trim().to_string())
-        .filter(|root| !root.is_empty())
-        .collect();
-    let path = resolve_path()?;
-    save_mcp_allowed_roots_at(&path, &roots)
-}
-
-fn save_mcp_allowed_roots_at(path: &PathBuf, roots: &[String]) -> Result<(), String> {
-    let content = serde_json::to_string_pretty(roots).map_err(|error| error.to_string())?;
-    atomic_write_with(path, |temporary_file| {
-        temporary_file.write_all(content.as_bytes())
-    })
-    .map_err(|error| error.to_string())
-}
-
-fn atomic_write_with(
-    path: &PathBuf,
-    write_content: impl FnOnce(&mut fs::File) -> std::io::Result<()>,
-) -> std::io::Result<()> {
-    let parent = path.parent().ok_or_else(|| {
-        std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "path has no parent directory",
-        )
-    })?;
-    fs::create_dir_all(parent)?;
-    let mut temporary_file = tempfile::NamedTempFile::new_in(parent)?;
-    write_content(temporary_file.as_file_mut())?;
-    temporary_file.as_file().sync_all()?;
-    temporary_file
-        .persist(path)
-        .map_err(|persist_error| persist_error.error)?;
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn mcp_allowed_roots_are_empty_by_default_and_roundtrip() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let path = dir.path().join("mcp-allowed-roots.json");
-
-        assert!(load_mcp_allowed_roots_at(&path).unwrap().is_empty());
-        save_mcp_allowed_roots_at(&path, &["/home/user/notes".to_string()]).unwrap();
-
-        assert_eq!(
-            load_mcp_allowed_roots_at(&path).unwrap(),
-            vec!["/home/user/notes"]
-        );
-
-        save_mcp_allowed_roots_at(&path, &["/home/user/updated-notes".to_string()]).unwrap();
-        assert_eq!(
-            load_mcp_allowed_roots_at(&path).unwrap(),
-            vec!["/home/user/updated-notes"]
-        );
-        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
-    }
-
-    #[test]
-    fn saving_mcp_allowed_roots_updates_the_existing_legacy_file() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let preferred_path = dir.path().join("preferred/mcp-allowed-roots.json");
-        let legacy_path = dir.path().join("legacy/mcp-allowed-roots.json");
-        save_mcp_allowed_roots_at(&legacy_path, &["/home/user/old".to_string()]).unwrap();
-
-        save_mcp_allowed_roots_with_resolver(vec!["/home/user/new".to_string()], || {
-            Ok(legacy_path.clone())
-        })
-        .unwrap();
-
-        assert_eq!(
-            load_mcp_allowed_roots_at(&legacy_path).unwrap(),
-            vec!["/home/user/new"]
-        );
-        assert!(!preferred_path.exists());
-    }
-
-    #[test]
-    fn interrupted_mcp_allowed_roots_write_preserves_the_saved_list() {
-        use std::io::{self, Write};
-
-        let dir = tempfile::TempDir::new().unwrap();
-        let path = dir.path().join("mcp-allowed-roots.json");
-        save_mcp_allowed_roots_at(&path, &["/home/user/notes".to_string()]).unwrap();
-
-        let result = atomic_write_with(&path, |temporary_file| {
-            temporary_file.write_all(b"partial json")?;
-            Err(io::Error::new(
-                io::ErrorKind::Other,
-                "simulated interrupted write",
-            ))
-        });
-
-        assert!(result.is_err());
-        assert_eq!(
-            load_mcp_allowed_roots_at(&path).unwrap(),
-            vec!["/home/user/notes"]
-        );
-    }
 
     fn save_and_reload(list: &VaultList) -> VaultList {
         let dir = tempfile::TempDir::new().unwrap();
