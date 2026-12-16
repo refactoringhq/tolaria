@@ -2,6 +2,7 @@ import { openPhoneProperties, openPhoneSidebar, phoneBack } from './mobile-panel
 import { expect } from '@playwright/test'
 import type { Page as PageLike } from '@playwright/test'
 import { ensureMarkdownInput } from './mobile-workspace-property-flows'
+import { addOpenNoteToFavorites } from './mobile-editor-header-actions'
 
 export async function navigatePhoneSidebarSection(page: PageLike) {
   await expect(page.getByTestId('phone-note-list-screen')).toBeVisible()
@@ -31,8 +32,7 @@ export async function openPhoneEditorAndProperties(page: PageLike) {
 async function openPhoneFavoriteNeighborhood(page: PageLike) {
   await page.getByTestId('note-row-open-source-project').click()
   await expect(page.getByTestId('phone-editor-screen')).toBeVisible()
-  await page.getByTestId('editor-favorite-action').click()
-  await expect(page.getByTestId('editor-favorite-action')).toHaveAccessibleName('Remove from Favorites')
+  await addOpenNoteToFavorites(page)
   await phoneBack(page)
   await expect(page.getByTestId('phone-note-list-screen')).toBeVisible()
 

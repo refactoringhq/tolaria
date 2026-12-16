@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { createTitledNoteFromQuickOpen, noteRowSlug } from './mobile-note-create-actions'
+import { toggleEditorRawMode } from './mobile-editor-header-actions'
 
 test.describe('phone source block action parity', () => {
   test('edits desktop-compatible source blocks from phone More actions', async ({ page }, testInfo) => {
@@ -23,7 +24,7 @@ async function createPhoneNote(page: Page, title: string) {
 }
 
 async function writeSourceBlocks(page: Page) {
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   await expect(page.getByTestId('editor-markdown-input')).toBeVisible()
   await page.getByTestId('editor-markdown-input').fill([
     '# Phone Source Blocks',
@@ -41,7 +42,7 @@ async function writeSourceBlocks(page: Page) {
     '  A --> B',
     '```',
   ].join('\n'))
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   await expect(page.getByTestId('editor-toolbar-title')).toHaveText('phone-source-blocks.md')
 }
 
@@ -85,7 +86,7 @@ async function saveSourceBlock(page: Page) {
 }
 
 async function assertSourceBlocks(page: Page) {
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   await expect(page.getByTestId('editor-markdown-input')).toHaveValue(/```ts title="Typed phone code"\nconst phoneAnswer: number = 42\n```/u)
   await expect(page.getByTestId('editor-markdown-input')).toHaveValue(/\$\$\nE = mc\^2\n\$\$/u)
   await expect(page.getByTestId('editor-markdown-input')).toHaveValue(/```mermaid title="Updated phone graph"\nflowchart TD\n {2}Start --> Done\n```/u)
