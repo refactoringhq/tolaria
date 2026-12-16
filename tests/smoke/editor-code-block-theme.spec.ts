@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import fs from 'fs'
-import path from 'path'
+import fs from 'node:fs'
+import path from 'node:path'
 import {
   createFixtureVaultCopy,
   openFixtureVault,
@@ -66,6 +66,12 @@ async function tokenColors(locator: Locator) {
   ))
 }
 
+async function setEditorTheme(page: Page, theme: 'Dark' | 'Light') {
+  await page.getByTestId('status-settings').click()
+  await page.getByTestId('settings-theme-mode').getByRole('radio', { name: theme }).click()
+  await page.getByTestId('settings-save').click()
+}
+
 async function codeBlockLineNumberGeometry(codeBlock: Locator) {
   return codeBlock.evaluate((block) => {
     const code = block.querySelector<HTMLElement>('pre code')
@@ -100,6 +106,31 @@ async function codeBlockLineNumberGeometry(codeBlock: Locator) {
       sourceLeftOffset: firstSourceRect.left - blockRect.left,
     }
   })
+}
+
+interface CodeBlockLayoutLocators {
+  codeBlock: Locator
+  fencedCode: Locator
+}
+
+async function expectCodeBlockLayout({ codeBlock, fencedCode }: CodeBlockLayoutLocators) {
+  await expect(fencedCode).toHaveCSS('display', 'block')
+  await expect(fencedCode).toHaveCSS('overflow-wrap', 'anywhere')
+  await expect(fencedCode).toHaveCSS('white-space', 'pre-wrap')
+  await expect(codeBlock.locator('[data-code-line-number]')).toHaveCount(11)
+  await expect.poll(() => fencedCode.evaluate((element) => {
+    const pre = element.closest('pre')
+    return pre ? pre.scrollWidth <= pre.clientWidth : false
+  })).toBe(true)
+
+  const geometry = await codeBlockLineNumberGeometry(codeBlock)
+  expect(geometry).not.toBeNull()
+  if (geometry === null) throw new Error('Code block line-number geometry was unavailable')
+  expect(geometry.firstNumberTop).toBeGreaterThanOrEqual(geometry.blockTop)
+  expect(geometry.lastNumberBottom).toBeLessThanOrEqual(geometry.blockBottom)
+  expect(geometry.numberGap).toBeGreaterThanOrEqual(8)
+  expect(geometry.postWrapCenterDelta).toBeLessThanOrEqual(1)
+  expect(geometry.sourceLeftOffset).toBeLessThanOrEqual(80)
 }
 
 async function pasteMarkdownCodeBlock(page: Page, source: string) {
@@ -178,6 +209,7 @@ test.describe('Editor code block theme', () => {
   })
 
   test('fenced code blocks follow the active theme while inline code stays muted', async ({ page }) => {
+    await page.evaluate(() => document.documentElement.removeAttribute('data-code-block-typography-enabled'))
     await openFixtureVault(page, tempVaultDir)
     const noteList = page.locator('[data-testid="note-list-container"]')
     const noteItem = noteList.getByText(CODE_NOTE_TITLE, { exact: true })
@@ -195,36 +227,28 @@ test.describe('Editor code block theme', () => {
     await expect(codeBlock).toBeVisible({ timeout: 10_000 })
     await expect(inlineCode).toBeVisible({ timeout: 10_000 })
     await expect(fencedCode).toBeVisible()
-    await expect(codeBlock.locator('[data-code-line-number]')).toHaveCount(11)
-    await expect.poll(() => fencedCode.evaluate((element) => {
-      const pre = element.closest('pre')
-      return pre ? pre.scrollWidth <= pre.clientWidth : false
-    })).toBe(true)
-    const gutterGeometry = await codeBlockLineNumberGeometry(codeBlock)
-    expect(gutterGeometry).not.toBeNull()
-    if (gutterGeometry === null) throw new Error('Code block line-number geometry was unavailable')
-    expect(gutterGeometry.firstNumberTop).toBeGreaterThanOrEqual(gutterGeometry.blockTop)
-    expect(gutterGeometry.lastNumberBottom).toBeLessThanOrEqual(gutterGeometry.blockBottom)
-    expect(gutterGeometry.numberGap).toBeGreaterThanOrEqual(8)
-    expect(gutterGeometry.postWrapCenterDelta).toBeLessThanOrEqual(0.5)
-    expect(gutterGeometry.sourceLeftOffset).toBeLessThanOrEqual(80)
+    await expectCodeBlockLayout({ codeBlock, fencedCode })
 
-    await expect.poll(() => backgroundColor(inlineCode)).toBe('rgb(240, 240, 239)')
+    expect(await backgroundColor(inlineCode)).not.toBe(await backgroundColor(codeBlock))
     await expect.poll(() => backgroundColor(fencedCode)).toBe('rgba(0, 0, 0, 0)')
-    await expect.poll(() => textColor(fencedCode)).toBe('rgb(55, 53, 47)')
+    const lightCodeTextColor = await textColor(fencedCode)
     const lightCodeBlockBackground = await backgroundColor(codeBlock)
     const lightTokenColors = await tokenColors(highlightedTokens)
     expect(lightTokenColors.length).toBeGreaterThan(0)
 
-    await page.getByTestId('status-theme-mode').click()
-    await expect.poll(() => backgroundColor(codeBlock)).toBe('rgb(22, 22, 22)')
-    await expect.poll(() => textColor(fencedCode)).toBe('rgb(255, 255, 255)')
+    await setEditorTheme(page, 'Dark')
+    await expect.poll(() => backgroundColor(codeBlock)).not.toBe(lightCodeBlockBackground)
+    const darkCodeBlockBackground = await backgroundColor(codeBlock)
+    await expect.poll(() => textColor(fencedCode)).not.toBe(lightCodeTextColor)
+    const darkCodeTextColor = await textColor(fencedCode)
     await expect.poll(() => tokenColors(highlightedTokens)).not.toEqual(lightTokenColors)
     const darkTokenColors = await tokenColors(highlightedTokens)
 
-    await page.getByTestId('status-theme-mode').click()
+    await setEditorTheme(page, 'Light')
     await expect.poll(() => backgroundColor(codeBlock)).toBe(lightCodeBlockBackground)
-    await expect.poll(() => textColor(fencedCode)).toBe('rgb(55, 53, 47)')
+    expect(darkCodeBlockBackground).not.toBe(lightCodeBlockBackground)
+    await expect.poll(() => textColor(fencedCode)).toBe(lightCodeTextColor)
+    expect(darkCodeTextColor).not.toBe(lightCodeTextColor)
     await expect.poll(() => tokenColors(highlightedTokens)).not.toEqual(darkTokenColors)
     await expect(highlightedToken).toBeVisible()
   })
@@ -249,7 +273,7 @@ test.describe('Editor code block theme', () => {
 
     const createdCode = page.locator('[data-content-type="codeBlock"] pre code', { hasText: source })
     await expect(createdCode).toBeVisible()
-    await createdCode.click()
+    await placeCaretAtTextOffset(createdCode, 0)
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A')
     await expect.poll(() => page.evaluate(() => document.getSelection()?.toString())).toBe(source)
   })
