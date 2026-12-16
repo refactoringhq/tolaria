@@ -1640,5 +1640,14 @@
   "sidebar.chrome.syncRepository": "仓库",
   "sidebar.chrome.viewChanges": "查看更改",
   "sidebar.chrome.viewHistory": "查看历史记录",
-  "noteList.properties.computed": "计算字段"
+  "noteList.properties.computed": "计算字段",
+  "settings.featureFlags.title": "功能标志",
+  "settings.featureFlags.on": "开启",
+  "settings.featureFlags.off": "关闭",
+  "settings.featureFlags.toggle": "切换 {name}",
+  "settings.featureFlags.reset": "将{name}重置为其默认值",
+  "settings.featureFlags.resetLabel": "重置",
+  "settings.featureFlags.example_flag.description": "用于测试功能标志控制的示例标志。",
+  "settings.featureFlags.graph_layout.description": "显示笔记的“图”布局。",
+  "settings.featureFlags.obsidian_bases.description": "将 Obsidian .base 文件显示为已保存的视图。"
 }
