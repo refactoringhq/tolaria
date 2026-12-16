@@ -1,21 +1,18 @@
 import { StyleSheet, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileText } from "../../i18n/mobileText";
 import { type MobileLayoutProbe, probeProps } from "../../qa/mobileLayoutProbe";
 import type { MobileMetrics } from "../../ui/mobileMetrics";
 import type { MobileColors } from "../../ui/theme/mobilePalette";
 import { useMobileStyles } from "../../ui/theme/useMobileTheme";
+import { useMobileFormattingToolbarInset } from "../../ui/useMobileBottomInset";
 import { useMobileDeviceLayout } from "../../ui/useMobileDeviceLayout";
 import type { MobileMarkdownFormatAction } from "../../workspace/mobileMarkdownFormatting";
 import { Button } from "../ui/button";
 import { MobileCompactFormattingToolbar } from "./MobileCompactFormattingToolbar";
 import { formattingCommands } from "./mobileFormattingCommands";
 import { formattingToolbarTouchSize } from "./mobileFormattingToolbarModel";
-import {
-	mobilePaneFooterFrame,
-	mobilePaneFooterRowHeight,
-} from "./mobilePaneFooterLayout";
+import { mobilePaneFooterScroller } from "./mobilePaneFooterLayout";
 
 const nativeOnlyFormattingActions = new Set<MobileMarkdownFormatAction>([
 	"tableAddColumnAfter",
@@ -61,7 +58,9 @@ function WideFormattingToolbar({
 	inTable = false,
 }: FormattingToolbarProps) {
 	const { styles, mobileColors } = useMobileStyles(createThemeStyles);
-	const { bottom } = useSafeAreaInsets();
+	const footer = mobilePaneFooterScroller(
+		useMobileFormattingToolbarInset().bottom,
+	);
 	const visibleActions = new Set(
 		(actions ?? sourceMarkdownFormattingActions).filter(
 			(action) => inTable || !nativeOnlyFormattingActions.has(action),
@@ -72,18 +71,12 @@ function WideFormattingToolbar({
 		<ScrollView
 			accessibilityLabel={mobileText("editor.formatting.toolbar")}
 			alwaysBounceHorizontal={false}
-			contentContainerStyle={[
-				styles.toolbarContent,
-				mobilePaneFooterFrame(bottom),
-			]}
+			contentContainerStyle={[styles.toolbarContent, footer.content]}
 			horizontal
 			keyboardShouldPersistTaps="always"
 			{...formattingProbeProps(layoutProbe, metricId)}
 			showsHorizontalScrollIndicator={false}
-			style={[
-				styles.toolbarViewport,
-				{ height: mobilePaneFooterRowHeight + bottom },
-			]}
+			style={[styles.toolbarViewport, footer.viewport]}
 			testID="editor-formatting-toolbar"
 		>
 			{formattingCommands
