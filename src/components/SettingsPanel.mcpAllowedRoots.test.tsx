@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { SettingsPanel } from './SettingsPanel'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Settings } from '../types'
+import { SettingsPanel } from './SettingsPanel'
 
 const { pickFolderMock, trackEventMock } = vi.hoisted(() => ({
   pickFolderMock: vi.fn(),
@@ -9,7 +9,7 @@ const { pickFolderMock, trackEventMock } = vi.hoisted(() => ({
 }))
 
 vi.mock('../utils/vault-dialog', () => ({ pickFolder: pickFolderMock }))
-vi.mock('../lib/telemetry', () => ({ trackEvent: trackEventMock }))
+vi.mock('../lib/telemetry', () => ({ trackEvent: trackEventMock, isAlphaBuild: () => false, isFeatureEnabled: () => false }))
 
 const baseSettings: Settings = {
   auto_pull_interval_minutes: null,
