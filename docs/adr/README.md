@@ -328,3 +328,4 @@ proposed → active → superseded
 | [0336](0336-mcp-websocket-bridges-require-a-per-launch-token.md) | The local MCP WebSocket bridges require a per-launch token | active |
 | [0337](0337-android-phone-back-moves-up-one-screen.md) | Android phone Back moves up one screen through one workspace listener | active |
 | [0338](0338-desktop-mermaid-mindmaps-use-the-tidy-tree-layout.md) | Desktop Mermaid mindmaps use the tidy-tree layout | active |
+| [0339](0339-linux-render-gate-compares-main-and-candidate-within-one-attempt.md) | Linux render gate compares main and candidate within one attempt | active |
