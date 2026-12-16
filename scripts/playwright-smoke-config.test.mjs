@@ -3,9 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 test("Corepack uses the repository pnpm version", async () => {
-	const packageJson = JSON.parse(
-		await readFile(new URL("../package.json", import.meta.url), "utf8"),
-	);
+	const packageJson = JSON.parse(await readFile("package.json", "utf8"));
 
 	assert.equal(packageJson.packageManager, "pnpm@10.33.0");
 });
