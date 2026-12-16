@@ -5,6 +5,7 @@ import { schema } from "./editorSchema";
 import {
 	abandonWikilinkEdit,
 	createWikilinkEditSession,
+	findWikilinkAtCursor,
 	findWikilinkBeforeCursor,
 	insertWikilinkEditQuery,
 	removeWikilinkForEdit,
@@ -115,6 +116,24 @@ describe("wikilink editing in the rich editor", () => {
 		});
 		expect(findWikilinkBeforeCursor(withCursor(state, 4))).toBeNull();
 		expect(findWikilinkBeforeCursor(withCursor(state, 6))).toBeNull();
+	});
+
+	it("finds a wikilink on either side of the cursor for keyboard editing", () => {
+		const editor = editorWith([
+			"See ",
+			{ type: "wikilink", props: { target: "Project Plan|Plan" } },
+			" today",
+		]);
+		const state = editor._tiptapEditor.state;
+		expect(findWikilinkAtCursor(withCursor(state, 5))).toEqual({
+			pos: paragraphStart(state) + 4,
+			target: "Project Plan|Plan",
+		});
+		expect(findWikilinkAtCursor(withCursor(state, 4))).toEqual({
+			pos: paragraphStart(state) + 4,
+			target: "Project Plan|Plan",
+		});
+		expect(findWikilinkAtCursor(withCursor(state, 6))).toBeNull();
 	});
 
 	it("turns the link into the [[ query text with the cursor at its end", () => {
