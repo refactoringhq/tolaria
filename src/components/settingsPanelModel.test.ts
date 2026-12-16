@@ -44,3 +44,18 @@ describe("createSettingsDraftSetters", () => {
 		vi.unstubAllGlobals();
 	});
 });
+
+describe("first day of the week preference", () => {
+	it("defaults to Sunday and preserves the selected day when saving settings", () => {
+		const initialDraft = createSettingsDraft(settings, false);
+		expect(initialDraft.firstDayOfWeek).toBe("sunday");
+
+		const saved = buildSettingsFromDraft(settings, {
+			...initialDraft,
+			firstDayOfWeek: "monday",
+		});
+
+		expect(saved.first_day_of_week).toBe("monday");
+		expect(saved.date_display_format).toBe("friendly");
+	});
+});

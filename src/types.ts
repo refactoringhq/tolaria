@@ -135,6 +135,8 @@ export interface ModifiedFile {
 	binary?: boolean;
 }
 
+export type FirstDayOfWeek = "sunday" | "monday";
+
 export interface Settings {
 	auto_pull_interval_minutes: number | null;
 	git_enabled?: boolean | null;
@@ -155,6 +157,7 @@ export interface Settings {
 	theme_mode?: ThemeMode | null;
 	ui_language?: AppLocale | null;
 	date_display_format?: DateDisplayFormat | null;
+	first_day_of_week?: FirstDayOfWeek | null;
 	always_show_scrollbars?: boolean | null;
 	editor_font_family?: string | null;
 	editor_font_size?: number | null;

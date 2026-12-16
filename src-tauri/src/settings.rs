@@ -26,6 +26,7 @@ const SUPPORTED_DATE_DISPLAY_FORMATS: &[&str] = &[
     "short",
     "short-current-year",
 ];
+const SUPPORTED_FIRST_DAYS_OF_WEEK: &[&str] = &["sunday", "monday"];
 const SUPPORTED_UI_LANGUAGE_ALIASES: &[(&str, &str)] = &[
     ("en", "en"),
     ("en-us", "en"),
@@ -136,6 +137,7 @@ pub struct Settings {
     pub theme_mode: Option<String>,
     pub ui_language: Option<String>,
     pub date_display_format: Option<String>,
+    pub first_day_of_week: Option<String>,
     pub always_show_scrollbars: Option<bool>,
     pub editor_font_family: Option<String>,
     pub editor_font_size: Option<u32>,
@@ -246,6 +248,13 @@ pub fn normalize_date_display_format(value: Option<&str>) -> Option<String> {
     }
 }
 
+pub fn normalize_first_day_of_week(value: Option<&str>) -> Option<String> {
+    match value.map(|candidate| candidate.trim().to_ascii_lowercase()) {
+        Some(day) if SUPPORTED_FIRST_DAYS_OF_WEEK.contains(&day.as_str()) => Some(day),
+        _ => None,
+    }
+}
+
 pub fn should_hide_gitignored_files(settings: &Settings) -> bool {
     settings
         .hide_gitignored_files
@@ -297,6 +306,7 @@ fn normalize_settings(settings: Settings) -> Settings {
         theme_mode: normalize_theme_mode(settings.theme_mode.as_deref()),
         ui_language: normalize_ui_language(settings.ui_language.as_deref()),
         date_display_format: normalize_date_display_format(settings.date_display_format.as_deref()),
+        first_day_of_week: normalize_first_day_of_week(settings.first_day_of_week.as_deref()),
         editor_font_family: normalize_editor_font_family(settings.editor_font_family),
         editor_font_size: normalize_editor_font_size(settings.editor_font_size),
         code_block_font_family: normalize_editor_font_family(settings.code_block_font_family),
