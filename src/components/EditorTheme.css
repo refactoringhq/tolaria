@@ -871,16 +871,19 @@ body.tldraw-whiteboard-fullscreen-open {
   outline: 2px solid transparent;
 }
 
-html[data-code-block-typography-enabled] .editor__blocknote-container .bn-block-content[data-content-type="codeBlock"] pre code {
+.editor__blocknote-container .bn-block-content[data-content-type="codeBlock"] pre code {
   background-color: transparent;
   color: inherit;
   border-radius: 0;
   display: block;
-  font-family: var(--editor-code-block-user-font-family, var(--inline-styles-code-font-family));
-  font-size: var(--editor-code-block-user-font-size, var(--inline-styles-code-font-size));
   overflow-wrap: anywhere;
   padding: 0 0 0 2.75rem;
   white-space: pre-wrap;
+}
+
+html[data-code-block-typography-enabled] .editor__blocknote-container .bn-block-content[data-content-type="codeBlock"] pre code {
+  font-family: var(--editor-code-block-user-font-family, var(--inline-styles-code-font-family));
+  font-size: var(--editor-code-block-user-font-size, var(--inline-styles-code-font-size));
 }
 
 .editor__code-line-number {
