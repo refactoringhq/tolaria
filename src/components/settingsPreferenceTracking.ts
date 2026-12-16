@@ -19,7 +19,7 @@ import {
 import { isAlwaysShowScrollbarsEnabled } from "../lib/scrollbarVisibility";
 import { trackEvent } from "../lib/telemetry";
 import { isTauri } from "../mock-tauri";
-import type { NoteWidthMode, Settings } from "../types";
+import type { FirstDayOfWeek, NoteWidthMode, Settings } from "../types";
 import {
 	type DateDisplayFormat,
 	DEFAULT_DATE_DISPLAY_FORMAT,
@@ -44,6 +44,7 @@ export interface SettingsPreferenceDraft {
 	autoGitAiCommitMessagesEnabled: boolean;
 	automaticUpdateChecksEnabled: boolean;
 	dateDisplayFormat: DateDisplayFormat;
+	firstDayOfWeek: FirstDayOfWeek;
 	defaultNoteWidth: NoteWidthMode;
 	gitFeaturesEnabled: boolean;
 	multiWorkspaceEnabled: boolean;
@@ -179,6 +180,14 @@ export function trackSettingsPreferenceChanges(
 			DEFAULT_DATE_DISPLAY_FORMAT,
 		draft.dateDisplayFormat,
 		trackDateDisplayFormatChanged,
+	);
+	trackPreferenceChange(
+		settings.first_day_of_week === "monday" ? "monday" : "sunday",
+		draft.firstDayOfWeek,
+		(firstDayOfWeek) =>
+			trackEvent("first_day_of_week_changed", {
+				first_day_of_week: firstDayOfWeek,
+			}),
 	);
 	trackPreferenceChange(
 		normalizeNoteWidthMode(settings.note_width_mode) ?? DEFAULT_NOTE_WIDTH_MODE,
