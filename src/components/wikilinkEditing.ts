@@ -41,6 +41,28 @@ export function findWikilinkBeforeCursor(
 	return { pos: selection.from - node.nodeSize, target };
 }
 
+/** Finds a wikilink touching a collapsed cursor for keyboard editing. */
+export function findWikilinkAtCursor(
+	state: EditorState,
+): WikilinkBeforeCursor | null {
+	const { selection } = state;
+	if (!selection.empty) return null;
+	const $cursor = selection.$from;
+	const node = [$cursor.nodeAfter, $cursor.nodeBefore].find(
+		(candidate) => candidate?.type.name === WIKILINK_NODE_TYPE,
+	);
+	if (!node) return null;
+	const target: unknown = node.attrs.target;
+	if (typeof target !== "string" || target.length === 0) return null;
+	return {
+		pos:
+			node === $cursor.nodeAfter
+				? selection.from
+				: selection.from - node.nodeSize,
+		target,
+	};
+}
+
 function textBefore($pos: ResolvedPos): string {
 	return $pos.parent.textBetween(0, $pos.parentOffset, "", LEAF_PLACEHOLDER);
 }

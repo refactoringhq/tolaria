@@ -174,6 +174,8 @@ export interface Settings {
 	all_notes_show_images?: boolean | null;
 	all_notes_show_unsupported?: boolean | null;
 	multi_workspace_enabled?: boolean | null;
+	/** Folders AI clients may attach or clone vaults into; empty means Documents only. */
+	mcp_allowed_roots?: string[] | null;
 }
 
 export interface AiWorkspaceConversationSetting {

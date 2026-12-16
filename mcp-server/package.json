@@ -6,7 +6,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "test": "node --test test.js tool-service.test.js vault-lifecycle.test.js vault-lifecycle-stdio.test.js vault-path.test.js type-instance-defaults.test.mjs"
+    "test": "node --test test.js tool-service.test.js vault-lifecycle.test.js vault-lifecycle-policy.test.js vault-lifecycle-stdio.test.js vault-path.test.js type-instance-defaults.test.mjs bridge-auth.test.js ws-bridge-auth.test.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.31.0",

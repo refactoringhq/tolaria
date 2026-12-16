@@ -464,6 +464,12 @@ files:
     settings.aiAgents.installedTitle: 0de6536215f76c44351ba4d809804c7a
     settings.aiAgents.installedDescription: 27c8ed48439ac4a613409f5303fbca84
     settings.aiAgents.noVersion: 89831adb7114946e916b9c31d57a1e33
+    settings.aiAgents.allowedRoots.title: 4220ecd93d433f02d82cafb9b199375c
+    settings.aiAgents.allowedRoots.description: a82bfd4e3518d82992ddd806779edca6
+    settings.aiAgents.allowedRoots.empty: 9871a45db73b804d39975f3393b940c9
+    settings.aiAgents.allowedRoots.add: b60bc90c77f58812129670659f977dbe
+    settings.aiAgents.allowedRoots.pick: fb43427647d9feef757f397818d07608
+    settings.aiAgents.allowedRoots.remove: ffe9c2cc6c2d7a594f405be3375f770e
     settings.aiProviders.title: 63eb84d8510f9f086d282ec7d47adaa1
     settings.aiProviders.description: d29dfa440713d15de311d29a64a27767
     settings.aiProviders.localTitle: c7c20443d8aaf04271df9d713f5c02ce
@@ -688,6 +694,12 @@ files:
     sidebar.nav.allNotes: cd76cf851b08a9d2feafaf255bc1f4d5
     sidebar.nav.archive: e727b00944f81e1d0a95c12886ac4641
     sidebar.group.favorites: 953bf4d5e8a1807c15dec4e255384b1d
+    sidebar.reorder.typeFailed: 522ee12f220f8d9f964e06938d9c35df
+    sidebar.reorder.typeRollbackFailed: 8fea76a8209d9dd9dee0ce4f5fce0e6b
+    sidebar.reorder.favoritesFailed: 75adbab2c4a677e8b0173a2b9a2300b4
+    sidebar.reorder.favoritesRollbackFailed: 2d0fd78fd7aa36f827047e792d4107c4
+    savedViews.reorderFailed: 107ce36d303797776775eb248253791a
+    savedViews.reorderRollbackFailed: 9cebc6b0512794ed22cb225a453e84aa
     sidebar.group.views: 8f56a72923a6ca8ff53462533d89e567
     sidebar.group.types: 6b20155008db90cf7589c07baa7334e9
     sidebar.group.folders: d86e2756f698bea5aac3e2276639f042
