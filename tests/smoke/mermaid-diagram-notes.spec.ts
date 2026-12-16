@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import fs from 'fs'
-import path from 'path'
+import fs from 'node:fs'
+import path from 'node:path'
 import { createFixtureVaultCopy, openFixtureVault, removeFixtureVaultCopy } from '../helpers/fixtureVault'
 import { executeCommand, openCommandPalette } from './helpers'
 import { RUNTIME_STYLE_NONCE } from '../../src/lib/runtimeStyleNonce'
@@ -63,6 +63,30 @@ const REPORTED_TIMELINE_DIAGRAM = [
   '    08:00 : Wake up',
   '    09:30 : Focus block',
   '    12:15 : Lunch',
+  '```',
+].join('\n')
+const REPORTED_MINDMAP_LABELS = [
+  'Look Below the Event',
+  'What a System Is',
+  'Stocks and Flows',
+  'Reinforcing Loops',
+  'Balancing Loops',
+  'Delays',
+  'Limits to Growth',
+  'Bottlenecks',
+  'Leverage Points',
+  'Systems Over Goals',
+  'Setup Produces Behaviour',
+  'Fixes That Fail',
+  'Slack',
+  'Drawing a System',
+  'Four Places to Push',
+]
+const REPORTED_MINDMAP_DIAGRAM = [
+  '```mermaid',
+  'mindmap',
+  '  root((Systems Thinking))',
+  ...REPORTED_MINDMAP_LABELS.map(label => `    ${label}`),
   '```',
 ].join('\n')
 const SYSTEM_OVERVIEW_DIAGRAM = [
@@ -150,65 +174,40 @@ const MEASURED_MERMAID_DIAGRAM_CASES = [
   },
 ] as const
 
+// The Mermaid notes push fixture titles below the fold of the default-height note list.
+test.use({ viewport: { width: 1280, height: 1200 } })
+
+interface MermaidNoteFixture {
+  fileName: string
+  title: string
+  date: string
+  diagram: string
+}
+
+const MERMAID_NOTE_FIXTURES: MermaidNoteFixture[] = [
+  { fileName: 'mermaid-reported.md', title: 'Mermaid Reported', date: '2026-04-29', diagram: REPORTED_THEME_DIAGRAM },
+  { fileName: 'mermaid-database.md', title: 'Mermaid Database', date: '2026-06-21', diagram: REPORTED_DATABASE_DIAGRAM },
+  { fileName: 'mermaid-gantt.md', title: 'Mermaid Gantt', date: '2026-06-24', diagram: REPORTED_GANTT_DIAGRAM },
+  { fileName: 'mermaid-timeline.md', title: 'Mermaid Timeline', date: '2026-07-07', diagram: REPORTED_TIMELINE_DIAGRAM },
+]
+const MINDMAP_NOTE_FIXTURE: MermaidNoteFixture = {
+  fileName: 'mermaid-mindmap.md',
+  title: 'Mermaid Mindmap',
+  date: '2026-12-15',
+  diagram: REPORTED_MINDMAP_DIAGRAM,
+}
+
+function writeMermaidNote({ fileName, title, date, diagram }: MermaidNoteFixture): void {
+  fs.writeFileSync(
+    path.join(tempVaultDir, 'note', fileName),
+    ['---', 'Status: Active', `Date: ${date}T00:00:00`, '---', '', `# ${title}`, '', diagram, ''].join('\n'),
+  )
+}
+
 test.beforeEach(async ({ page }, testInfo) => {
   testInfo.setTimeout(90_000)
   tempVaultDir = createFixtureVaultCopy()
-  fs.writeFileSync(
-    path.join(tempVaultDir, 'note', 'mermaid-reported.md'),
-    [
-      '---',
-      'Status: Active',
-      'Date: 2026-04-29T00:00:00',
-      '---',
-      '',
-      '# Mermaid Reported',
-      '',
-      REPORTED_THEME_DIAGRAM,
-      '',
-    ].join('\n'),
-  )
-  fs.writeFileSync(
-    path.join(tempVaultDir, 'note', 'mermaid-database.md'),
-    [
-      '---',
-      'Status: Active',
-      'Date: 2026-06-21T00:00:00',
-      '---',
-      '',
-      '# Mermaid Database',
-      '',
-      REPORTED_DATABASE_DIAGRAM,
-      '',
-    ].join('\n'),
-  )
-  fs.writeFileSync(
-    path.join(tempVaultDir, 'note', 'mermaid-gantt.md'),
-    [
-      '---',
-      'Status: Active',
-      'Date: 2026-06-24T00:00:00',
-      '---',
-      '',
-      '# Mermaid Gantt',
-      '',
-      REPORTED_GANTT_DIAGRAM,
-      '',
-    ].join('\n'),
-  )
-  fs.writeFileSync(
-    path.join(tempVaultDir, 'note', 'mermaid-timeline.md'),
-    [
-      '---',
-      'Status: Active',
-      'Date: 2026-07-07T00:00:00',
-      '---',
-      '',
-      '# Mermaid Timeline',
-      '',
-      REPORTED_TIMELINE_DIAGRAM,
-      '',
-    ].join('\n'),
-  )
+  MERMAID_NOTE_FIXTURES.forEach(writeMermaidNote)
   await openFixtureVault(page, tempVaultDir, { installedAiAgents: ['claude_code'] })
 })
 
@@ -376,8 +375,9 @@ async function readStyleNonce(svg: Locator): Promise<string | null> {
 
 async function labelFitsNode(node: Locator): Promise<boolean> {
   return node.evaluate((element) => {
-    const shape = element.querySelector<SVGGraphicsElement>('rect, polygon, circle, ellipse, path')!
-    const label = element.querySelector<SVGGraphicsElement | HTMLElement>('.nodeLabel, text')!
+    const shape = element.querySelector<SVGGraphicsElement>('rect, polygon, circle, ellipse, path')
+    const label = element.querySelector<SVGGraphicsElement | HTMLElement>('.nodeLabel, text')
+    if (!shape || !label) return false
     const shapeBox = shape.getBoundingClientRect()
     const labelBox = label.getBoundingClientRect()
     return [
@@ -389,8 +389,9 @@ async function labelFitsNode(node: Locator): Promise<boolean> {
 
 async function labelIsHorizontallyCenteredInNode(node: Locator): Promise<boolean> {
   return node.evaluate((element) => {
-    const shape = element.querySelector<SVGGraphicsElement>('rect, polygon, circle, ellipse, path')!
-    const label = element.querySelector<SVGGraphicsElement | HTMLElement>('.nodeLabel, text')!
+    const shape = element.querySelector<SVGGraphicsElement>('rect, polygon, circle, ellipse, path')
+    const label = element.querySelector<SVGGraphicsElement | HTMLElement>('.nodeLabel, text')
+    if (!shape || !label) return false
     const shapeBox = shape.getBoundingClientRect()
     const labelBox = label.getBoundingClientRect()
     const shapeCenter = shapeBox.left + shapeBox.width / 2
@@ -475,6 +476,51 @@ async function expectMermaidDiagramMetrics({
   expect((await readMermaidDiagramMetrics(page, 0, nodeSelector)).width).toBeGreaterThan(0)
 }
 
+async function addMindmapNote(page: Page): Promise<void> {
+  // Written after the vault opens: one more note at boot pushes fixture titles out of the note list.
+  writeMermaidNote(MINDMAP_NOTE_FIXTURE)
+  await reloadVault(page)
+}
+
+async function readMindmapLayout(page: Page, diagramIndex: number) {
+  return mermaidSvg(page, diagramIndex).evaluate((svg) => {
+    const svgBox = svg.getBoundingClientRect()
+    const nodes = Array.from(svg.querySelectorAll<SVGTextElement>('.node text')).map((text) => {
+      const node = text.closest('.node') ?? text
+      const nodeBox = node.getBoundingClientRect()
+      const textBox = text.getBoundingClientRect()
+      return {
+        centerX: nodeBox.left + nodeBox.width / 2,
+        left: nodeBox.left,
+        right: nodeBox.right,
+        labelCenterOffset: Math.abs((textBox.left + textBox.right) / 2 - (nodeBox.left + nodeBox.right) / 2),
+        isRoot: node.classList.contains('section-root'),
+        label: Array.from(node.querySelectorAll('text > tspan'), row => (row.textContent ?? '').trim()).join(' '),
+        labelInsideSvg: textBox.left >= svgBox.left - 1 && textBox.right <= svgBox.right + 1,
+        labelInsideNode: textBox.left >= nodeBox.left - 1 && textBox.right <= nodeBox.right + 1,
+      }
+    })
+    const missingRoot = { centerX: Number.NaN, label: '', labelCenterOffset: Number.POSITIVE_INFINITY }
+    const root = nodes.find(node => node.isRoot) ?? missingRoot
+    const branches = nodes.filter(node => !node.isRoot)
+    const left = branches.filter(node => node.centerX < root.centerX)
+    const right = branches.filter(node => node.centerX > root.centerX)
+    const spread = (edges: number[]) => (edges.length === 0 ? Infinity : Math.max(...edges) - Math.min(...edges))
+    return {
+      rootLabel: root.label,
+      rootCentered: Math.abs(root.centerX - (svgBox.left + svgBox.width / 2)) <= svgBox.width * 0.1,
+      rootLabelCentered: root.labelCenterOffset <= 2,
+      labels: branches.map(node => node.label).sort(),
+      clippedLabels: nodes.filter(node => !node.labelInsideSvg || !node.labelInsideNode).map(node => node.label),
+      leftCount: left.length,
+      rightCount: right.length,
+      // Edges facing the root line up when branches form a tree instead of spokes.
+      leftColumnSpread: spread(left.map(node => node.right)),
+      rightColumnSpread: spread(right.map(node => node.left)),
+    }
+  })
+}
+
 function readNoteBFile(): string {
   return fs.readFileSync(path.join(tempVaultDir, 'note', 'note-b.md'), 'utf8')
 }
@@ -505,6 +551,24 @@ test('Mermaid database node labels stay centered inside cylinders', async ({ pag
     foreignObjectCount: 0,
     text: expect.stringContaining('DB Type'),
   })
+})
+
+test('Mermaid mindmaps show full labels on branches left and right of a centered root', async ({ page }) => {
+  await addMindmapNote(page)
+  await openNote(page, 'Mermaid Mindmap')
+  await expectRenderedDiagramCount(page, 1)
+  await expect.poll(() => readMindmapLayout(page, 0), { timeout: 15_000 }).toMatchObject({
+    rootLabel: 'Systems Thinking',
+    rootCentered: true,
+    rootLabelCentered: true,
+    labels: [...REPORTED_MINDMAP_LABELS].sort(),
+    clippedLabels: [],
+  })
+  const layout = await readMindmapLayout(page, 0)
+  expect(layout.leftCount + layout.rightCount).toBe(REPORTED_MINDMAP_LABELS.length)
+  expect(Math.abs(layout.leftCount - layout.rightCount)).toBeLessThanOrEqual(1)
+  expect(layout.leftColumnSpread).toBeLessThanOrEqual(2)
+  expect(layout.rightColumnSpread).toBeLessThanOrEqual(2)
 })
 
 for (const diagramCase of MEASURED_MERMAID_DIAGRAM_CASES) {
