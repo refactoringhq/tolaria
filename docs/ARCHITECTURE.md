@@ -177,7 +177,7 @@ Large-vault reproduction and keyboard QA steps live in [LARGE-VAULT-LOADING-QA.m
 
 The registered vault list can act as a mounted-workspace set. `useVaultSwitcher` persists each workspace's installation-local identity (`label`, stable `alias`, color, mount flag) and the default destination for newly created notes in `vaults.json` under Tolaria's app config directory (`$XDG_CONFIG_HOME/com.tolaria.app/`, defaulting to `$HOME/.config/com.tolaria.app/` on Unix platforms). If the native app cannot write that XDG target, it falls back to the platform config directory for both the write and the first subsequent read. `useVaultLoader` scans every available mounted workspace and annotates each `VaultEntry` with provenance before React consumes the combined graph. The default workspace is the write target for new notes and Type documents; it is not the only active vault when multiple workspaces are enabled.
 
-External MCP clients share that registry boundary. `attach_vault` registers an existing canonical directory without initializing Git, while `clone_vault` uses non-interactive system Git in a temporary sibling and publishes the destination only after clone success. Both preserve the current active vault, add the new root to the calling MCP process immediately, and broadcast a registry-change intent so running renderers reload mounted-workspace metadata without relaunching or switching focus. See [ADR-0175](./adr/0175-mcp-vault-lifecycle-uses-app-registry.md).
+External MCP clients share that registry boundary. `attach_vault` registers an existing canonical directory without initializing Git, while `clone_vault` uses non-interactive system Git in a temporary sibling and publishes the destination only after clone success. Both preserve the current active vault, add the new root to the calling MCP process immediately, and broadcast a registry-change intent so running renderers reload mounted-workspace metadata without relaunching or switching focus. See [ADR-0175](./adr/0175-mcp-vault-lifecycle-uses-app-registry.md). Both tools work only inside the folders the user allows in Settings > AI Agents (`mcp_allowed_roots` in `settings.json`, `~/Documents` when none are set), and `clone_vault` accepts only https/ssh remotes on public hosts, checked before Git starts. See [ADR-0335](./adr/0335-mcp-vault-lifecycle-allowed-roots-and-public-remotes.md).
 
 The status-bar vault menu can open a registered vault as an independent desktop application instance. `VaultMenu` owns rendering, while `vaultMenuInteractions`, `vaultMenuActions`, and `vaultMenuTrigger` isolate mounted-workspace behavior, action construction, and trigger styling. Ordinary launches still register the single-instance plugin, while an explicit vault-instance launch bypasses it and scopes that process's active vault without changing the shared registry's ordinary startup selection. Packaged macOS builds use Launch Services `open -n` so each vault receives its own Dock tile and Command-Tab entry. `src/shared/workspaceColorContract.json` is the cross-runtime source for renderer picker keys, launch validation, persisted vault-color normalization, and light/dark native icon tints. Each process's AppKit icon is generated from the bundled Tolaria icon by recoloring its droplet with the launched or active vault's declared native tint; renderer-only `pink` and `gray` colors explicitly fall back to the contract's default blue tint. See [ADR-0171](./adr/0171-separate-vault-application-instances.md).
 
@@ -216,7 +216,7 @@ Core perceived latency is protected by a synthetic production-browser benchmark.
 | Editor render extensions | @tiptap/pm | ProseMirror decorations for rich-editor node presentation |
 | Code block highlighting | @blocknote/code-block | 0.46.2 |
 | Additional code grammars | @shikijs/langs | 3.23.0 |
-| Diagram rendering | Mermaid | 11.14.0 |
+| Diagram rendering | Mermaid + @mermaid-js/layout-tidy-tree (mindmaps) | 11.17.2 / 1.0.1 |
 | Whiteboard rendering | tldraw | 4.5.10 |
 | Raw editor | CodeMirror 6 + official language packages | Markdown, standalone/fenced HTML, YAML, JSON, Python, SQL, JS/TS |
 | Spreadsheet editor | IronCalc workbook + WASM | 0.5.x |
@@ -384,6 +384,14 @@ Run prebuild and archive with the same environment; existing native projects do
 not change merely because environment variables changed. Build-number ordering
 against App Store Connect is a release preflight responsibility. This separation
 does not migrate or remove development vaults (ADR 0227).
+
+Android release builds use the same consent-bound PostHog and Sentry setup as iOS
+(ADR 0225). The EAS `preview` and `production` build profiles name their EAS
+environment explicitly, and that environment supplies the public
+`EXPO_PUBLIC_POSTHOG_*` / `EXPO_PUBLIC_SENTRY_DSN` values; a build without them
+keeps both Privacy switches inert. Events and reports carry `distribution=play` or
+`android-preview`, and native crash capture stays off on Android (the
+`TolariaCrashReporting` module is Apple-only).
 
 ## System Overview
 
@@ -699,7 +707,7 @@ flowchart LR
 
 | Function | Purpose |
 |----------|---------|
-| `spawn_ws_bridge(vault_path)` | Spawns `ws-bridge.js` as child process with `VAULT_PATH`/`VAULT_PATHS` env |
+| `spawn_ws_bridge(vault_path)` | Spawns `ws-bridge.js` as child process with `VAULT_PATH`/`VAULT_PATHS` and the per-launch `TOLARIA_BRIDGE_TOKEN` env |
 | `sync_mcp_bridge_vault(vault_path?)` | Starts, restarts, or stops the desktop WebSocket bridge as the selected vault changes |
 | `extract_mcp_server_to_stable_dir(app_version)` | On Linux AppImage launches, copies bundled MCP files to `~/.local/share/tolaria/mcp-server/` with version-gated replacement so external clients can keep a stable `index.js` path |
 | `register_mcp(vault_path)` | Resolves an MCP runtime (Node.js 18+ preferred, Bun 1+ fallback), resolves the packaged or stable extracted `mcp-server/`, and writes Tolaria's vault-neutral entry to Claude Code, Antigravity CLI, Cursor, OpenCode, and generic MCP configs on user request |
@@ -1132,8 +1140,9 @@ The vault backend (`src-tauri/src/vault/`) is split into focused submodules:
 | `copy_text_to_clipboard` | Copy text through the native desktop clipboard path; macOS forces a UTF-8 locale for `pbcopy` so non-ASCII paths and snippets survive GUI launches |
 | `read_text_from_clipboard` | Read current desktop clipboard text for command-driven plain-text paste; macOS forces the matching UTF-8 `pbpaste` locale |
 | `sync_mcp_bridge_vault` | Sync the desktop WebSocket bridge process to the selected vault, or stop it when no vault is selected |
+| `get_mcp_bridge_token` | Return the per-launch token the window sends to the local MCP WebSocket bridges |
 
-The desktop MCP WebSocket bridge is intentionally local-only. `mcp-server/ws-bridge.js` binds both bridge ports to loopback, rejects non-loopback clients, accepts browser/Tauri origins only on the UI bridge, and rejects browser-origin requests on the tool bridge so remote pages cannot drive vault tools directly.
+The desktop MCP WebSocket bridge is intentionally local-only. `mcp-server/ws-bridge.js` binds both bridge ports to loopback, rejects non-loopback clients, accepts browser/Tauri origins only on the UI bridge, and rejects browser-origin requests on the tool bridge so remote pages cannot drive vault tools directly. Both bridges also require the per-launch token Tolaria creates (ADR-0336): the app passes it to the bridge as `TOLARIA_BRIDGE_TOKEN`, the window fetches it with `get_mcp_bridge_token`, and external stdio MCP servers read it from the user-only `mcp-bridge-token` file in Tolaria's config folder; a handshake without the matching `token` query parameter gets HTTP 403, so other local processes, other local users and `http://localhost` pages cannot call tools or send UI actions.
 
 ### Settings & Config
 
@@ -1478,6 +1487,8 @@ const enabled = useFeatureFlag('example_flag') // boolean
 **Resolution order:**
 1. `localStorage` override: key `ff_<name>` with value `"true"` or `"false"`
 2. `isFeatureEnabled(flag)` in `telemetry.ts` → Alpha short-circuit, then PostHog, then hardcoded defaults
+
+Alpha desktop builds include a Feature flags section in Settings that lists every flag in `FEATURE_FLAGS`. Each switch writes the existing `ff_<name>` localStorage override immediately; Reset removes it to restore the build default. Stable builds omit the section and its navigation item. Override changes reload saved views so Obsidian `.base` views reflect their flag immediately. Changes emit `feature_flag_override_changed` or `feature_flag_override_reset` with the flag key and enabled state only.
 
 **How to add a new flag:**
 1. Add the flag name to the `FeatureFlagName` union type in `src/hooks/useFeatureFlag.ts`

@@ -1,41 +1,73 @@
-import { constants } from 'node:fs'
-import { access, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import fsPromises from 'node:fs/promises'
+import childProcess from 'node:child_process'
 import path from 'node:path'
-import { preferredVaultsJsonPath, vaultsJsonPath } from './vault-path.js'
+import * as remotePolicy from './clone-remote-policy.js'
+import * as allowedRoots from './vault-allowed-roots.js'
+import * as vaultPaths from './vault-path.js'
 
+const access = fsPromises.access
+const mkdir = fsPromises.mkdir
+const mkdtemp = fsPromises.mkdtemp
+const readFile = fsPromises.readFile
+const realpath = fsPromises.realpath
+const rename = fsPromises.rename
+const rm = fsPromises.rm
+const stat = fsPromises.stat
+const writeFile = fsPromises.writeFile
+
+const NO_PINNING = Object.freeze({ config: [], env: {} })
 let registryWrite = Promise.resolve()
 
 export async function attachVault(args = {}, options = {}) {
   let vaultPath = requiredAbsolutePath(args.path, 'path')
   await assertDirectory(vaultPath)
-  vaultPath = await realpath(vaultPath)
+  vaultPath = await allowedRoots.requireAllowedVaultPath(await realpath(vaultPath), options)
   return updateRegistry(vaultPath, args.label, registryPaths(options))
 }
 
 export async function cloneVault(args = {}, options = {}) {
-  const remoteUrl = requiredString(args.remoteUrl, 'remoteUrl')
-  const destinationPath = requiredAbsolutePath(args.destinationPath, 'destinationPath')
+  const destinationPath = await allowedRoots.requireAllowedVaultPath(
+    requiredAbsolutePath(args.destinationPath, 'destinationPath'),
+    options,
+  )
+  const remote = await remotePolicy.approvedCloneRemote(requiredString(args.remoteUrl, 'remoteUrl'), options)
   const cloneRepository = options.cloneRepository ?? cloneWithSystemGit
+  const parentPath = path.dirname(destinationPath)
   await assertCloneDestinationAvailable(destinationPath)
-  await mkdir(path.dirname(destinationPath), { recursive: true })
-  const temporaryPath = await mkdtemp(path.join(
-    path.dirname(destinationPath),
-    `.${path.basename(destinationPath)}.tolaria-clone-`,
-  ))
+  await mkdir(parentPath, { recursive: true })
+  await assertParentUnchanged(parentPath, options)
+  const temporaryPath = await mkdtemp(path.join(parentPath, `.${path.basename(destinationPath)}.tolaria-clone-`))
   try {
-    await cloneRepository(remoteUrl, temporaryPath)
+    await cloneRepository(remote.url, temporaryPath, remote.pinning)
+    await assertParentUnchanged(parentPath, options)
     await rename(temporaryPath, destinationPath)
   } catch (error) {
     await rm(temporaryPath, { recursive: true, force: true })
     throw error
   }
+  await assertPublishedAt(destinationPath)
   return updateRegistry(destinationPath, args.label, registryPaths(options))
+}
+
+// The parent was resolved before any folder existed; a symlink swapped in since then must not redirect the clone.
+async function assertParentUnchanged(parentPath, options) {
+  const resolvedPath = await realpath(parentPath)
+  if (resolvedPath !== parentPath) throw new Error(`Clone destination folder changed while cloning: ${parentPath}`)
+  await allowedRoots.requireAllowedVaultPath(resolvedPath, options)
+}
+
+// Fails closed if a swap between the last check and the rename moved the clone elsewhere.
+async function assertPublishedAt(destinationPath) {
+  const publishedPath = await realpath(destinationPath)
+  if (publishedPath === destinationPath) return
+  await rm(publishedPath, { recursive: true, force: true })
+  throw new Error(`Clone destination folder changed while cloning: ${destinationPath}`)
 }
 
 function registryPaths(options) {
   if (options.configPath) return { readPath: options.configPath, writePath: options.configPath }
-  return { readPath: vaultsJsonPath(), writePath: preferredVaultsJsonPath() }
+  return { readPath: vaultPaths.vaultsJsonPath(), writePath: vaultPaths.preferredVaultsJsonPath() }
 }
 
 async function updateRegistry(vaultPath, requestedLabel, { readPath, writePath }) {
@@ -111,7 +143,7 @@ async function assertDirectory(vaultPath) {
   try {
     const info = await stat(vaultPath)
     if (!info.isDirectory()) throw new Error('not a directory')
-    await access(vaultPath, constants.R_OK)
+    await access(vaultPath, fs.constants.R_OK)
   } catch (error) {
     throw new Error(`Vault folder is not an accessible directory: ${error.message}`)
   }
@@ -126,10 +158,35 @@ async function assertCloneDestinationAvailable(destinationPath) {
   }
 }
 
-function cloneWithSystemGit(remoteUrl, destinationPath) {
+// Redirects could lead Git to a private address that the remote check never saw.
+function gitCloneArgs(remoteUrl, destinationPath, pinning) {
+  const config = ['http.followRedirects=false', ...pinning.config]
+  return [...config.flatMap(entry => ['-c', entry]), 'clone', '--', remoteUrl, destinationPath]
+}
+
+async function cloneWithSystemGit(remoteUrl, destinationPath, pinning = NO_PINNING) {
+  if (pinning.config.length > 0 && !remotePolicy.gitHonorsAddressPinning(await systemGitVersion())) {
+    throw new Error('Cloning over https needs Git 2.37 or later, so Tolaria can pin the checked address. Update Git, or use an ssh remote.')
+  }
+  return runGitClone(remoteUrl, destinationPath, pinning)
+}
+
+function systemGitVersion() {
+  return new Promise(resolve => {
+    childProcess.execFile('git', ['--version'], { windowsHide: true }, (error, stdout) => resolve(error ? '' : stdout))
+  })
+}
+
+function runGitClone(remoteUrl, destinationPath, pinning) {
   return new Promise((resolve, reject) => {
-    const child = spawn('git', ['clone', '--', remoteUrl, destinationPath], {
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', SSH_ASKPASS_REQUIRE: 'never' },
+    const child = childProcess.spawn('git', gitCloneArgs(remoteUrl, destinationPath, pinning), {
+      env: {
+        ...process.env,
+        ...pinning.env,
+        GIT_ALLOW_PROTOCOL: 'https:ssh',
+        GIT_TERMINAL_PROMPT: '0',
+        SSH_ASKPASS_REQUIRE: 'never',
+      },
       stdio: ['ignore', 'ignore', 'pipe'],
       windowsHide: true,
     })

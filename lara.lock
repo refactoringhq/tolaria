@@ -416,6 +416,10 @@ files:
     settings.vaultContent.description: a53487bf1c7898a1459dc1510e216f7d
     settings.dateDisplay.default: 915e8ca934abe6625e17695ee7ae266a
     settings.dateDisplay.defaultDescription: e286107c4a43a06a0a4fbb1ecd7c7a91
+    settings.firstDayOfWeek: 6a4bb3d78eae10076729e0a34d8a9bc6
+    settings.firstDayOfWeekDescription: f94fd7fd71041c324e38338bd3c72535
+    settings.firstDayOfWeek.sunday: 9d1a0949c39e66a0cd65240bc0ac9177
+    settings.firstDayOfWeek.monday: 6f8522e0610541f1ef215a22ffa66ff6
     settings.dateDisplay.us: abe1c573145c4419ba8bb158cf0068d6
     settings.dateDisplay.european: 0b4f509278b2919973c5d1ae906c162b
     settings.dateDisplay.friendly: 422ab130f4dcdb155094712e459a19eb
@@ -456,6 +460,12 @@ files:
     settings.aiAgents.installedTitle: 0de6536215f76c44351ba4d809804c7a
     settings.aiAgents.installedDescription: 27c8ed48439ac4a613409f5303fbca84
     settings.aiAgents.noVersion: 89831adb7114946e916b9c31d57a1e33
+    settings.aiAgents.allowedRoots.title: 4220ecd93d433f02d82cafb9b199375c
+    settings.aiAgents.allowedRoots.description: a82bfd4e3518d82992ddd806779edca6
+    settings.aiAgents.allowedRoots.empty: 9871a45db73b804d39975f3393b940c9
+    settings.aiAgents.allowedRoots.add: b60bc90c77f58812129670659f977dbe
+    settings.aiAgents.allowedRoots.pick: fb43427647d9feef757f397818d07608
+    settings.aiAgents.allowedRoots.remove: ffe9c2cc6c2d7a594f405be3375f770e
     settings.aiProviders.title: 63eb84d8510f9f086d282ec7d47adaa1
     settings.aiProviders.description: d29dfa440713d15de311d29a64a27767
     settings.aiProviders.localTitle: c7c20443d8aaf04271df9d713f5c02ce
@@ -680,6 +690,12 @@ files:
     sidebar.nav.allNotes: cd76cf851b08a9d2feafaf255bc1f4d5
     sidebar.nav.archive: e727b00944f81e1d0a95c12886ac4641
     sidebar.group.favorites: 953bf4d5e8a1807c15dec4e255384b1d
+    sidebar.reorder.typeFailed: 522ee12f220f8d9f964e06938d9c35df
+    sidebar.reorder.typeRollbackFailed: 8fea76a8209d9dd9dee0ce4f5fce0e6b
+    sidebar.reorder.favoritesFailed: 75adbab2c4a677e8b0173a2b9a2300b4
+    sidebar.reorder.favoritesRollbackFailed: 2d0fd78fd7aa36f827047e792d4107c4
+    savedViews.reorderFailed: 107ce36d303797776775eb248253791a
+    savedViews.reorderRollbackFailed: 9cebc6b0512794ed22cb225a453e84aa
     sidebar.group.views: 8f56a72923a6ca8ff53462533d89e567
     sidebar.group.types: 6b20155008db90cf7589c07baa7334e9
     sidebar.group.folders: d86e2756f698bea5aac3e2276639f042
@@ -1631,3 +1647,12 @@ files:
     sidebar.chrome.viewChanges: c72561c9203a41e4596a9d4b76c919a1
     sidebar.chrome.viewHistory: dbda87480bc504af285e7ed4b775df61
     noteList.properties.computed: 0cb1e143177c235742c288f5a895e8ea
+    settings.featureFlags.title: eb4782082f7047b4866ea3b22b5a262c
+    settings.featureFlags.on: 521c36a31c2762741cf0f8890cbe05e3
+    settings.featureFlags.off: d15305d7a4e34e02489c74a5ef542f36
+    settings.featureFlags.toggle: 24b484d8c0c67e60756e16822b73d80b
+    settings.featureFlags.reset: c0d1b5b48d246662e033ed64d36c9836
+    settings.featureFlags.resetLabel: 526d688f37a86d3c3f27d0c5016eb71d
+    settings.featureFlags.example_flag.description: b877aa7e7336da28cf20cc70834caf87
+    settings.featureFlags.graph_layout.description: 4a411e466dc5dd46943985f4d20f2398
+    settings.featureFlags.obsidian_bases.description: 3d77d26e1bad7b4982a60f7761e5a6f3

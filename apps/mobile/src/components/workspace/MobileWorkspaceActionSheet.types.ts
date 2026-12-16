@@ -28,6 +28,12 @@ export type MobileWorkspaceAction =
   | 'setNoteIcon'
   | 'tableOfContents'
 
+// Phone-only ⋯ menu row: the raw editor toggle that the phone header no longer shows.
+export type MobileRawEditorAction = {
+  active: boolean
+  onToggle: () => void
+}
+
 export type MobileWorkspaceActionSheetProps = {
   action: MobileWorkspaceAction
   allNotesShowImages: boolean
@@ -139,6 +145,7 @@ export type MobileWorkspaceActionSheetProps = {
   onViewToneChange: (value: MobileTone) => void
   propertyName: string
   propertyValue: string
+  rawEditor?: MobileRawEditorAction
   propertyValueKind: MobilePropertyValueKind
   relationshipName: string
   relationshipNoteTitle: string

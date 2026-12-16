@@ -26,6 +26,7 @@ const SUPPORTED_DATE_DISPLAY_FORMATS: &[&str] = &[
     "short",
     "short-current-year",
 ];
+const SUPPORTED_FIRST_DAYS_OF_WEEK: &[&str] = &["sunday", "monday"];
 const SUPPORTED_UI_LANGUAGE_ALIASES: &[(&str, &str)] = &[
     ("en", "en"),
     ("en-us", "en"),
@@ -119,6 +120,7 @@ pub struct Settings {
     pub theme_mode: Option<String>,
     pub ui_language: Option<String>,
     pub date_display_format: Option<String>,
+    pub first_day_of_week: Option<String>,
     pub always_show_scrollbars: Option<bool>,
     pub editor_font_family: Option<String>,
     pub editor_font_size: Option<u32>,
@@ -138,12 +140,29 @@ pub struct Settings {
     pub all_notes_show_images: Option<bool>,
     pub all_notes_show_unsupported: Option<bool>,
     pub multi_workspace_enabled: Option<bool>,
+    pub mcp_allowed_roots: Option<Vec<String>>,
 }
 
 fn normalize_optional_string(value: Option<String>) -> Option<String> {
     value
         .map(|candidate| candidate.trim().to_string())
         .filter(|candidate| !candidate.is_empty())
+}
+
+fn is_allowed_root_path(path: &str) -> bool {
+    path.starts_with('/') || path.starts_with('~') || std::path::Path::new(path).is_absolute()
+}
+
+/// Folders AI clients may attach or clone vaults into (read by the MCP server).
+fn normalize_mcp_allowed_roots(value: Option<Vec<String>>) -> Option<Vec<String>> {
+    let mut roots: Vec<String> = Vec::new();
+    for root in value.unwrap_or_default() {
+        let root = root.trim().to_string();
+        if is_allowed_root_path(&root) && !roots.contains(&root) {
+            roots.push(root);
+        }
+    }
+    (!roots.is_empty()).then_some(roots)
 }
 
 fn normalize_editor_font_family(value: Option<String>) -> Option<String> {
@@ -212,6 +231,13 @@ pub fn normalize_date_display_format(value: Option<&str>) -> Option<String> {
     }
 }
 
+pub fn normalize_first_day_of_week(value: Option<&str>) -> Option<String> {
+    match value.map(|candidate| candidate.trim().to_ascii_lowercase()) {
+        Some(day) if SUPPORTED_FIRST_DAYS_OF_WEEK.contains(&day.as_str()) => Some(day),
+        _ => None,
+    }
+}
+
 pub fn should_hide_gitignored_files(settings: &Settings) -> bool {
     settings
         .hide_gitignored_files
@@ -249,30 +275,21 @@ pub fn normalize_ui_language(value: Option<&str>) -> Option<String> {
 
 fn normalize_settings(settings: Settings) -> Settings {
     Settings {
-        auto_pull_interval_minutes: settings.auto_pull_interval_minutes,
-        git_enabled: settings.git_enabled,
         git_path: normalize_optional_string(settings.git_path),
         git_provider: normalize_git_provider(settings.git_provider.as_deref()),
         git_wsl_distro: normalize_optional_string(settings.git_wsl_distro),
-        autogit_enabled: settings.autogit_enabled,
-        autogit_use_ai_commit_messages: settings.autogit_use_ai_commit_messages,
         autogit_idle_threshold_seconds: normalize_optional_positive_u32(
             settings.autogit_idle_threshold_seconds,
         ),
         autogit_inactive_threshold_seconds: normalize_optional_positive_u32(
             settings.autogit_inactive_threshold_seconds,
         ),
-        auto_advance_inbox_after_organize: settings.auto_advance_inbox_after_organize,
-        telemetry_consent: settings.telemetry_consent,
-        crash_reporting_enabled: settings.crash_reporting_enabled,
-        analytics_enabled: settings.analytics_enabled,
         anonymous_id: normalize_optional_string(settings.anonymous_id),
         release_channel: normalize_release_channel(settings.release_channel.as_deref()),
-        automatic_update_checks_enabled: settings.automatic_update_checks_enabled,
         theme_mode: normalize_theme_mode(settings.theme_mode.as_deref()),
         ui_language: normalize_ui_language(settings.ui_language.as_deref()),
         date_display_format: normalize_date_display_format(settings.date_display_format.as_deref()),
-        always_show_scrollbars: settings.always_show_scrollbars,
+        first_day_of_week: normalize_first_day_of_week(settings.first_day_of_week.as_deref()),
         editor_font_family: normalize_editor_font_family(settings.editor_font_family),
         editor_font_size: normalize_editor_font_size(settings.editor_font_size),
         code_block_font_family: normalize_editor_font_family(settings.code_block_font_family),
@@ -281,20 +298,15 @@ fn normalize_settings(settings: Settings) -> Settings {
             settings.editor_tab_indent_width,
         ),
         note_width_mode: normalize_note_width_mode(settings.note_width_mode.as_deref()),
-        sidebar_type_pluralization_enabled: settings.sidebar_type_pluralization_enabled,
-        initial_h1_auto_rename_enabled: settings.initial_h1_auto_rename_enabled,
-        ai_features_enabled: settings.ai_features_enabled,
         default_ai_agent: normalize_default_ai_agent(settings.default_ai_agent.as_deref()),
         default_ai_target: normalize_optional_string(settings.default_ai_target),
         ai_model_providers: normalize_ai_model_providers(settings.ai_model_providers),
         ai_workspace_conversations: normalize_ai_workspace_conversations(
             settings.ai_workspace_conversations,
         ),
-        hide_gitignored_files: settings.hide_gitignored_files,
-        all_notes_show_pdfs: settings.all_notes_show_pdfs,
-        all_notes_show_images: settings.all_notes_show_images,
-        all_notes_show_unsupported: settings.all_notes_show_unsupported,
-        multi_workspace_enabled: settings.multi_workspace_enabled,
+        mcp_allowed_roots: normalize_mcp_allowed_roots(settings.mcp_allowed_roots),
+        // Booleans and counters are stored as they are.
+        ..settings
     }
 }
 

@@ -1,6 +1,6 @@
 ---
 type: ADR
-id: "0336"
+id: "0341"
 title: "macOS moves deleted notes to the Trash"
 status: active
 date: 2026-12-02

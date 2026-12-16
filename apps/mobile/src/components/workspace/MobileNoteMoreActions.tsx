@@ -11,6 +11,7 @@ import {
   ArrowsOutLineHorizontal,
   CheckCircle,
   ClipboardText,
+  Code,
   FolderOpen,
   MagnifyingGlass,
   MapTrifold,
@@ -27,6 +28,7 @@ import { mobileText } from '../../i18n/mobileText'
 import { desktopToolbarActionParity } from '../../ui/desktopParity'
 
 import type { MobileNote } from '../../workspace/mobileWorkspaceModel'
+import type { MobileRawEditorAction } from './MobileWorkspaceActionSheet.types'
 import {
   isMobileMarkdownActionNote,
   isMobileTextLikeActionNote,
@@ -51,6 +53,7 @@ type NoteMoreActionRowsProps = {
   onRenameNoteFileToTitle: () => void
   onRedoWorkspaceEdit: () => void
   onRemoveNoteIcon: () => void
+  rawEditor?: MobileRawEditorAction
   onSetArchived: (archived: boolean) => void
   onSetOrganized: (organized: boolean) => void
   onToggleFavorite: () => void
@@ -68,6 +71,7 @@ export function NoteMoreActionRows(props: NoteMoreActionRowsProps) {
   return (
     <>
       <NoteStateActionRows {...props} />
+      {props.rawEditor ? <RawEditorActionRow onClose={props.onClose} rawEditor={props.rawEditor} /> : null}
       <NoteNavigationActionRows {...props} />
       <NoteIconActionRows {...props} />
       <NoteWidthActionRow noteWide={note.noteWidth === 'wide'} onClose={props.onClose} onToggleNoteWidth={props.onToggleNoteWidth} />
@@ -209,6 +213,28 @@ function NoteStateActionRows({
         }}
       />
     </>
+  )
+}
+
+function RawEditorActionRow({
+  onClose,
+  rawEditor,
+}: {
+  onClose: () => void
+  rawEditor: MobileRawEditorAction
+}) {
+  const { mobileColors } = useMobileStyles(createThemeStyles)
+  return (
+    <ActionRow
+      icon={<Code color={rawEditor.active ? mobileColors.primary : mobileColors.textMuted} size={desktopToolbarActionParity.iconSize} />}
+      label={mobileText(rawEditor.active ? 'editor.toolbar.rawReturn' : 'editor.toolbar.rawOpen')}
+      selected={rawEditor.active}
+      testID="workspace-action-toggle-raw-editor"
+      onPress={() => {
+        rawEditor.onToggle()
+        onClose()
+      }}
+    />
   )
 }
 
@@ -414,17 +440,20 @@ function ActionRow({
   destructive = false,
   label,
   onPress,
+  selected,
   testID,
 }: {
   destructive?: boolean
   icon: ReactNode
   label: string
   onPress: () => void
+  selected?: boolean
   testID?: string
 }) {
   const { styles } = useMobileStyles(createThemeStyles)
   return (
-    <Button accessibilityLabel={label} variant="ghost" style={styles.actionRow} testID={testID} onPress={onPress}>
+    <Button accessibilityLabel={label} accessibilityState={selected === undefined ? undefined : { selected }}
+      variant="ghost" style={styles.actionRow} testID={testID} onPress={onPress}>
       <View style={styles.actionRowContent}>
         <View style={styles.actionIcon}>{icon}</View>
         <Text numberOfLines={1} style={[styles.actionText, destructive ? styles.actionTextDestructive : null]}>{label}</Text>
