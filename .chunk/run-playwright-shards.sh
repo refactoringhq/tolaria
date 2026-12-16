@@ -9,7 +9,9 @@ last_shard="${PLAYWRIGHT_LAST_SHARD:-$total_shards}"
 log_dir="${TMPDIR:-/tmp}/tolaria-playwright-shards-$$"
 batch_pids=()
 shared_server="${PLAYWRIGHT_SHARED_SERVER:-1}"
-server_port="${PLAYWRIGHT_SMOKE_PORT:-41741}"
+default_port="$(node -e 'const { createHash } = require("node:crypto"); console.log(42000 + createHash("sha256").update(process.cwd()).digest().readUInt16BE(0) % 12000)')"
+checkout_hash="$(node -e 'const { createHash } = require("node:crypto"); console.log(createHash("sha256").update(process.cwd()).digest("hex").slice(0, 12))')"
+server_port="${PLAYWRIGHT_SMOKE_PORT:-$default_port}"
 base_url="${BASE_URL:-http://127.0.0.1:${server_port}}"
 server_port="$(node -e 'console.log(new URL(process.argv[1]).port || "41741")' "$base_url")"
 server_pid=""
@@ -144,7 +146,7 @@ start_shared_server() {
   fi
 
   printf '[chunk-playwright] starting shared server at %s\n' "$base_url"
-  TOLARIA_VITE_CACHE_DIR="${TOLARIA_VITE_CACHE_DIR:-${TMPDIR:-/tmp}/tolaria-vite-smoke-shared}" \
+  TOLARIA_VITE_CACHE_DIR="${TOLARIA_VITE_CACHE_DIR:-${TMPDIR:-/tmp}/tolaria-vite-smoke-shared-$(id -u)-${checkout_hash}}" \
     "${session_cmd[@]}" node scripts/playwright-smoke-server.mjs "$server_port" >"${log_dir}/shared-server.log" 2>&1 &
   server_pid="$!"
   wait_for_shared_server
