@@ -11,9 +11,12 @@ import {
 import { APP_COMMAND_EVENT_NAME, APP_COMMAND_IDS } from '../hooks/appCommandDispatcher'
 import { translate } from '../lib/i18n'
 import { trackEvent } from '../lib/telemetry'
+import { isWebBuild } from '../utils/webBuild'
 import { SafeSvgDiv } from './SafeMarkup'
+import { prepareMermaidSourceForRender } from './mermaidRenderSource'
 
 type MermaidApi = typeof import('mermaid')['default']
+type MermaidLayoutLoaders = typeof import('@mermaid-js/layout-tidy-tree')['default']
 
 interface MermaidDiagramProps {
   diagram: string
@@ -36,10 +39,6 @@ interface RenderState {
 let initialized = false
 let renderQueue = Promise.resolve()
 
-const TIMELINE_HEADER_PATTERN = /^\s*timeline(?:\s+(?:LR|TD))?\b/iu
-const TIMELINE_PERIOD_DELIMITER_PATTERN = /^(\s*)(.*?)(:\s+.*)$/u
-const TIMELINE_NON_PERIOD_LINE_PATTERN = /^\s*(?:$|%%|#|title\b|section\b|accTitle\s*:|accDescr\s*:|accDescr\s*\{|\})/iu
-
 const MERMAID_RENDER_HOST_STYLE = [
   'position:absolute',
   'left:-10000px',
@@ -55,9 +54,10 @@ function renderIdFromReactId(reactId: string): string {
   return `tolaria-mermaid-${safeId || 'diagram'}`
 }
 
-function initializeMermaid(mermaid: MermaidApi) {
+function initializeMermaid(mermaid: MermaidApi, treeLayouts: MermaidLayoutLoaders) {
   if (initialized) return
 
+  mermaid.registerLayoutLoaders(treeLayouts)
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict',
@@ -69,34 +69,6 @@ function initializeMermaid(mermaid: MermaidApi) {
     },
   })
   initialized = true
-}
-
-function isTimelineDiagram(diagram: string): boolean {
-  const firstStatement = diagram
-    .split(/\r?\n/u)
-    .map(line => line.trim())
-    .find(line => line.length > 0 && !line.startsWith('%%'))
-
-  return typeof firstStatement === 'string' && TIMELINE_HEADER_PATTERN.test(firstStatement)
-}
-
-function encodeTimelinePeriodLabelColons(line: string): string {
-  if (TIMELINE_NON_PERIOD_LINE_PATTERN.test(line)) return line
-
-  const match = TIMELINE_PERIOD_DELIMITER_PATTERN.exec(line)
-  if (!match) return line
-
-  const [, indent, periodLabel, rest] = match
-  if (!periodLabel.trim().includes(':')) return line
-
-  // Mermaid timeline uses ":" as a field separator, so clock labels need entity colons for rendering.
-  return `${indent}${periodLabel.replaceAll(':', '&#58;')}${rest}`
-}
-
-function normalizeTimelinePeriodLabelsForRender(diagram: string): string {
-  if (!isTimelineDiagram(diagram)) return diagram
-
-  return diagram.split('\n').map(encodeTimelinePeriodLabelColons).join('\n')
 }
 
 function appendMermaidRenderHost(): HTMLDivElement {
@@ -118,11 +90,22 @@ function hasSvgParseError(document: Document): boolean {
   return document.getElementsByTagName('parsererror').length > 0
 }
 
+// The web app keeps its current mindmap rendering until it gets its own change.
+function desktopMindmapLayoutEnabled(): boolean {
+  return !isWebBuild()
+}
+
+// Mindmap branch labels are already placed inside their node; re-anchoring them shifts them out of it.
+function isPlacedMindmapBranchLabel(label: Element): boolean {
+  return desktopMindmapLayoutEnabled() && label.closest('.mindmap-node:not(.section-root)') !== null
+}
+
 function centerMermaidNodeLabels(svg: string): string {
   const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml')
   if (hasSvgParseError(parsed)) return svg
 
-  parsed.querySelectorAll('.node .label text, .node text').forEach((label) => {
+  parsed.querySelectorAll('.node text').forEach((label) => {
+    if (isPlacedMindmapBranchLabel(label)) return
     label.setAttribute('text-anchor', 'middle')
     label.querySelectorAll('tspan').forEach((row) => {
       row.setAttribute('text-anchor', 'middle')
@@ -140,11 +123,16 @@ async function renderMermaidDiagram({
   renderId: string
 }): Promise<string> {
   const render = async () => {
-    const mermaid = (await import('mermaid')).default
-    initializeMermaid(mermaid)
+    const [{ default: mermaid }, { default: treeLayouts }] = await Promise.all([
+      import('mermaid'),
+      import('@mermaid-js/layout-tidy-tree'),
+    ])
+    initializeMermaid(mermaid, treeLayouts)
     const renderHost = appendMermaidRenderHost()
     try {
-      const result = await mermaid.render(renderId, normalizeTimelinePeriodLabelsForRender(diagram), renderHost)
+      const result = await mermaid.render(renderId, prepareMermaidSourceForRender(diagram, {
+        mindmapTreeLayout: desktopMindmapLayoutEnabled(),
+      }), renderHost)
       return centerMermaidNodeLabels(result.svg)
     } finally {
       removeMermaidRenderArtifacts(renderId, renderHost)
