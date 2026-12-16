@@ -22,6 +22,7 @@ import {
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js'
 import WebSocket from 'ws'
+import { bridgeUrlWithToken, readBridgeToken } from './bridge-auth.js'
 import { createMcpToolService } from './tool-service.js'
 import { attachVault, cloneVault } from './vault-lifecycle.js'
 
@@ -47,6 +48,7 @@ const LOCAL_OPEN_WORLD_CREATE_TOOL_ANNOTATIONS = Object.freeze({
 
 // Connect as a WebSocket CLIENT to the UI bridge (run by ws-bridge.js).
 // The bridge relays messages to all other clients (the React frontend).
+// Tolaria writes a new bridge token on each launch, so read it on every attempt.
 let uiSocket = null
 let reconnectTimer = null
 let shutdownStarted = false
@@ -56,7 +58,7 @@ function connectUiBridge() {
   if (shutdownStarted) return
 
   try {
-    const ws = new WebSocket(WS_UI_URL)
+    const ws = new WebSocket(bridgeUrlWithToken(WS_UI_URL, readBridgeToken()))
     uiSocket = ws
     ws.on('open', () => {
       if (shutdownStarted) {
