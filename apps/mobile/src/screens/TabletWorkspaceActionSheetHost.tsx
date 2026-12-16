@@ -1,4 +1,5 @@
 import { MobileWorkspaceActionSheet } from '../components/workspace/MobileWorkspaceActionSheet'
+import type { MobileRawEditorAction } from '../components/workspace/MobileWorkspaceActionSheet.types'
 import { MobileEditorActionRedirect } from '../components/workspace/MobileEditorActionRedirect'
 import type { MobileEditorCommands } from '../workspace/mobileEditorCommands'
 import type { MobileNote } from '../workspace/mobileWorkspaceModel'
@@ -8,6 +9,7 @@ import type { TabletWorkspaceChromeProps } from './tabletWorkspaceTypes'
 type ActionSheetHostProps = TabletWorkspaceChromeProps & {
   editorCommands?: MobileEditorCommands
   onSelectTableOfContentsTarget?: (target: MobileTableOfContentsTarget) => void
+  rawEditor?: MobileRawEditorAction
   suggestionNotes: MobileNote[]
 }
 
@@ -60,6 +62,7 @@ function actionSheetValues(props: ActionSheetHostProps) {
     editorBullets: props.editorBullets,
     folderPaths: props.snapshot.folderPaths,
     notes: suggestionNotes,
+    rawEditor: props.rawEditor,
     searchQuery,
     selectedNote,
     ...actionSheetFormValues(readOnlyForm),

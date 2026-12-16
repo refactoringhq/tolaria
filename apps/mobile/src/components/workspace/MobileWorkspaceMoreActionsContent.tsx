@@ -96,6 +96,7 @@ function SelectedNoteActionRows({
       onOpenMoveNoteToFolder={props.onOpenMoveNoteToFolder}
       onOpenReplaceInNote={props.onOpenReplaceInNote}
       onOpenRenameNoteFile={props.onOpenRenameNoteFile}
+      rawEditor={props.rawEditor}
       onRenameNoteFileToTitle={props.onRenameNoteFileToTitle}
       onRedoWorkspaceEdit={props.onRedoWorkspaceEdit}
       onRemoveNoteIcon={props.onRemoveNoteIcon}

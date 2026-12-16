@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MobileWorkspaceEditNotice } from "../components/workspace/MobileWorkspaceEditNotice";
@@ -45,8 +45,15 @@ type PhoneWorkspaceRootProps = {
 	onOpenNativeVault?: () => void;
 };
 
+type PhoneRawEditorState = {
+	rawEditorActive: boolean;
+	setRawEditorActive: (active: boolean) => void;
+};
+
 export function PhoneWorkspaceRoot(props: PhoneWorkspaceRootProps) {
 	const { styles, mobileColors } = useMobileStyles(createThemeStyles);
+	const [rawEditorActive, setRawEditorActive] = useState(false);
+	const rawEditor = { rawEditorActive, setRawEditorActive };
 	const insets = useSafeAreaInsets();
 	const topColor =
 		props.phoneState === "sidebar" ? mobileColors.sidebar : mobileColors.card;
@@ -56,7 +63,7 @@ export function PhoneWorkspaceRoot(props: PhoneWorkspaceRootProps) {
 				testID="phone-top-inset"
 				style={{ height: insets.top, backgroundColor: topColor }}
 			/>
-			<PhoneWorkspaceContent {...props} />
+			<PhoneWorkspaceContent {...props} {...rawEditor} />
 			<MobileWorkspaceEditNotice
 				failedAction={props.controller.failedWorkspaceAction}
 				retry={props.controller.retryFailedEdit}
@@ -64,13 +71,15 @@ export function PhoneWorkspaceRoot(props: PhoneWorkspaceRootProps) {
 				undo={props.controller.onUndoWorkspaceEdit}
 				undoFeedback={props.controller.latestUndoFeedback}
 			/>
-			<PhoneWorkspaceActions {...props} />
+			<PhoneWorkspaceActions {...props} {...rawEditor} />
 			{props.commandPaletteElement}
 		</View>
 	);
 }
 
-function PhoneWorkspaceContent(props: PhoneWorkspaceRootProps) {
+function PhoneWorkspaceContent(
+	props: PhoneWorkspaceRootProps & PhoneRawEditorState,
+) {
 	return (
 		<PhoneWorkspaceTransition
 			motionProbeEnabled={
@@ -96,6 +105,7 @@ function PhoneWorkspaceContent(props: PhoneWorkspaceRootProps) {
 				phoneState={props.phoneState}
 				prepareNewNoteEditor={props.prepareNewNoteEditor}
 				onEditorBodyReady={props.onEditorBodyReady}
+				onRawEditorActiveChange={props.setRawEditorActive}
 				onRegisterEditorCommands={props.editorCommandRegistry.register}
 				sourceModeRequest={props.sourceModeRequest}
 				suggestionNotes={props.suggestionNotes}
@@ -105,7 +115,10 @@ function PhoneWorkspaceContent(props: PhoneWorkspaceRootProps) {
 	);
 }
 
-function PhoneWorkspaceActions(props: PhoneWorkspaceRootProps) {
+function PhoneWorkspaceActions(
+	props: PhoneWorkspaceRootProps & PhoneRawEditorState,
+) {
+	const toggleRawEditor = props.editorCommandRegistry.commands.toggleRawEditor;
 	return (
 		<WorkspaceActionSheetHost
 			{...props.controller}
@@ -119,6 +132,11 @@ function PhoneWorkspaceActions(props: PhoneWorkspaceRootProps) {
 			onCreateRelationshipTarget={props.createRelationshipTargetAndOpenEditor}
 			onEnterNeighborhood={props.navigation.openNeighborhoodList}
 			onSelectTableOfContentsTarget={props.selectTableOfContentsTarget}
+			rawEditor={
+				toggleRawEditor
+					? { active: props.rawEditorActive, onToggle: toggleRawEditor }
+					: undefined
+			}
 		/>
 	);
 }
