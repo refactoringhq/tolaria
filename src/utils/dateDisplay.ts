@@ -71,7 +71,7 @@ export function formatTimestampForDateDisplay(
   format: DateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
   locale: AppLocale = DEFAULT_DATE_LOCALE,
 ): string {
-  if (!timestampSeconds) return ''
+  if (timestampSeconds == null) return ''
   return formatDateForDisplay(new Date(timestampSeconds * 1000), format, locale)
 }
 
