@@ -1,9 +1,10 @@
-const TIMELINE_HEADER_PATTERN = /^timeline(?:\s+(?:LR|TD))?\b/iu
 const TIMELINE_PERIOD_DELIMITER_PATTERN = /^(\s*)(.*?)(:\s+.*)$/u
 const TIMELINE_NON_PERIOD_LINE_PATTERN = /^\s*(?:$|%%|#|title\b|section\b|accTitle\s*:|accDescr\s*:|accDescr\s*\{|\})/iu
-const MINDMAP_HEADER_PATTERN = /^mindmap\b/iu
 const LAYOUT_CONFIG_KEY_PATTERN = /(?:^|[\s{,'"])layout['"]?\s*:/mu
 const FRONTMATTER_FENCE = '---'
+const TIMELINE_KEYWORD = 'timeline'
+const MINDMAP_KEYWORD = 'mindmap'
+const STATEMENT_WORD_SEPARATOR = /\s/u
 
 // Mermaid lays mindmaps out on spokes by default; the tidy tree puts branches left and right of the root.
 const MINDMAP_TREE_LAYOUT = 'tidy-tree'
@@ -23,6 +24,10 @@ function firstStatementIndex(lines: string[]): number {
     return trimmed.length > 0 && !trimmed.startsWith('%%')
   })
   return offset === -1 ? -1 : bodyStart + offset
+}
+
+function diagramKeyword(statement: string): string {
+  return statement.split(STATEMENT_WORD_SEPARATOR, 1)[0].toLowerCase()
 }
 
 function encodeTimelinePeriodLabelColons(line: string): string {
@@ -56,9 +61,10 @@ export function prepareMermaidSourceForRender(
 ): string {
   const lines = diagram.split('\n')
   const headerIndex = firstStatementIndex(lines)
-  const header = headerIndex === -1 ? '' : lines[headerIndex].trim()
+  const header = headerIndex === -1 ? '' : lines.at(headerIndex) ?? ''
+  const keyword = diagramKeyword(header.trim())
 
-  if (TIMELINE_HEADER_PATTERN.test(header)) return lines.map(encodeTimelinePeriodLabelColons).join('\n')
-  if (mindmapTreeLayout && MINDMAP_HEADER_PATTERN.test(header)) return withMindmapTreeLayout(lines, headerIndex).join('\n')
+  if (keyword === TIMELINE_KEYWORD) return lines.map(encodeTimelinePeriodLabelColons).join('\n')
+  if (mindmapTreeLayout && keyword === MINDMAP_KEYWORD) return withMindmapTreeLayout(lines, headerIndex).join('\n')
   return diagram
 }

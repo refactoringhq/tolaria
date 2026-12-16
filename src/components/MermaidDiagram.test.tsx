@@ -31,6 +31,27 @@ vi.mock('@mermaid-js/layout-tidy-tree', () => ({
   default: treeLayoutsMock,
 }))
 
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
+
+function appendSvgChild(parent: Element, tagName: string, className?: string): Element {
+  const child = parent.appendChild(document.createElementNS(SVG_NAMESPACE, tagName))
+  if (className) child.setAttribute('class', className)
+  return child
+}
+
+// Builds Mermaid's mindmap node markup: each node keeps its label in g.label > text > tspan.
+function renderedMindmap(nodes: Array<{ section: string, label: string }>): { svg: string } {
+  const root = document.createElementNS(SVG_NAMESPACE, 'svg')
+  root.setAttribute('aria-label', 'Rendered Mermaid')
+  root.setAttribute('aria-roledescription', 'mindmap')
+  nodes.forEach(({ section, label }) => {
+    const node = appendSvgChild(root, 'g', `node mindmap-node ${section}`)
+    const text = appendSvgChild(appendSvgChild(node, 'g', 'label'), 'text')
+    appendSvgChild(text, 'tspan').textContent = label
+  })
+  return { svg: new XMLSerializer().serializeToString(root) }
+}
+
 describe('MermaidDiagram', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -209,14 +230,10 @@ describe('MermaidDiagram', () => {
   })
 
   it('keeps mindmap branch labels where Mermaid placed them inside their node', async () => {
-    mermaidMock.render.mockResolvedValueOnce({
-      svg: [
-        '<svg aria-label="Rendered Mermaid" aria-roledescription="mindmap">',
-        '<g class="node mindmap-node section-root section--1"><g class="label"><text><tspan>Systems Thinking</tspan></text></g></g>',
-        '<g class="node mindmap-node section-0"><g class="label"><text><tspan>Look Below the Event</tspan></text></g></g>',
-        '</svg>',
-      ].join(''),
-    })
+    mermaidMock.render.mockResolvedValueOnce(renderedMindmap([
+      { section: 'section-root section--1', label: 'Systems Thinking' },
+      { section: 'section-0', label: 'Look Below the Event' },
+    ]))
 
     render(
       <MermaidDiagram
@@ -249,15 +266,13 @@ describe('MermaidDiagram', () => {
     expect(mermaidMock.render).toHaveBeenCalledWith(
       expect.stringMatching(/^tolaria-mermaid-/),
       '%%{init: {"layout": "tidy-tree"}}%%\nmindmap\n  root((Systems Thinking))\n    Slack',
-      expect.any(HTMLElement),
+      expect.any(Element),
     )
   })
 
   it('keeps the current mindmap rendering in the web build', async () => {
     vi.stubEnv('VITE_TOLARIA_WEB_BUILD', 'true')
-    mermaidMock.render.mockResolvedValueOnce({
-      svg: '<svg aria-label="Rendered Mermaid"><g class="node mindmap-node section-0"><text>Slack</text></g></svg>',
-    })
+    mermaidMock.render.mockResolvedValueOnce(renderedMindmap([{ section: 'section-0', label: 'Slack' }]))
 
     try {
       render(
@@ -273,7 +288,7 @@ describe('MermaidDiagram', () => {
       expect(mermaidMock.render).toHaveBeenCalledWith(
         expect.stringMatching(/^tolaria-mermaid-/),
         'mindmap\n  root((Systems Thinking))\n    Slack',
-        expect.any(HTMLElement),
+        expect.any(Element),
       )
       expect(screen.getByText('Slack')).toHaveAttribute('text-anchor', 'middle')
     } finally {

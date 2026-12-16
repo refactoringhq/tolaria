@@ -54,4 +54,11 @@ describe('prepareMermaidSourceForRender', () => {
     const source = '---\nmindmap'
     expect(prepareMermaidSourceForRender(source)).toBe(source)
   })
+
+  it('reads the diagram keyword as a whole word in any case', () => {
+    expect(prepareMermaidSourceForRender('timeline LR\n    08:00 : Wake up')).toBe('timeline LR\n    08&#58;00 : Wake up')
+    expect(prepareMermaidSourceForRender('  MINDMAP\n  root')).toBe(`${TREE_LAYOUT}\n  MINDMAP\n  root`)
+    expect(prepareMermaidSourceForRender('mindmaps\n  root')).toBe('mindmaps\n  root')
+    expect(prepareMermaidSourceForRender('%% only a comment')).toBe('%% only a comment')
+  })
 })
