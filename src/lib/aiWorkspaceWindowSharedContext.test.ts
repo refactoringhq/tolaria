@@ -38,15 +38,15 @@ const makeEntry = (overrides: Partial<VaultEntry> = {}): VaultEntry => ({
 });
 
 describe("aiWorkspaceWindowSharedContext", () => {
-	let store: Record<string, string>;
+	let store: Map<string, string>;
 
 	beforeEach(() => {
 		vi.resetModules();
-		store = {};
+		store = new Map();
 		vi.stubGlobal("localStorage", {
-			getItem: vi.fn((key: string) => store[key] ?? null),
+			getItem: vi.fn((key: string) => store.get(key) ?? null),
 			setItem: vi.fn((key: string, value: string) => {
-				store[key] = value;
+				store.set(key, value);
 			}),
 		});
 		vi.stubGlobal(
@@ -68,7 +68,7 @@ describe("aiWorkspaceWindowSharedContext", () => {
 			activeNoteContent: "Unchanged",
 		};
 		publishAiWorkspaceWindowSharedContext(snapshot);
-		const previous = store[STORAGE_KEY];
+		const previous = store.get(STORAGE_KEY);
 		vi.resetModules();
 		const { aiWorkspaceWindowSharedContextSnapshot } = await import(
 			"./aiWorkspaceWindowSharedContext"
@@ -78,11 +78,11 @@ describe("aiWorkspaceWindowSharedContext", () => {
 		).toBeUndefined();
 		publishAiWorkspaceWindowSharedContext(snapshot);
 		// Browsers fire a storage event only for a different serialized value.
-		expect(store[STORAGE_KEY]).not.toBe(previous);
+		expect(store.get(STORAGE_KEY)).not.toBe(previous);
 		window.dispatchEvent(
 			new StorageEvent("storage", {
 				key: STORAGE_KEY,
-				newValue: store[STORAGE_KEY],
+				newValue: store.get(STORAGE_KEY),
 			}),
 		);
 		expect(aiWorkspaceWindowSharedContextSnapshot().activeNoteContent).toBe(
@@ -126,7 +126,7 @@ describe("aiWorkspaceWindowSharedContext", () => {
 		expect(snapshot.activeEntry?.properties).toEqual({ Owner: "Alice" });
 		expect(snapshot.activeEntry?.wordCount).toBe(128);
 
-		const stored = JSON.parse(store[STORAGE_KEY]);
+		const stored = JSON.parse(store.get(STORAGE_KEY) ?? "null");
 		expect(stored.activeEntry.outgoingLinks).toEqual(["Linked"]);
 		expect(stored.activeEntry.relationships).toEqual({ People: ["[[Alice]]"] });
 	});
