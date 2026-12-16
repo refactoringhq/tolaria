@@ -1,30 +1,30 @@
 import { Cube, X } from '@phosphor-icons/react'
-import { createMissingAiAgentsStatus, type AiAgentsStatus } from '../lib/aiAgents'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Settings } from '../types'
-import { createTranslator, resolveEffectiveLocale, type AppLocale } from '../lib/i18n'
-import type { ThemeMode } from '../lib/themeMode'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { FEATURE_FLAGS, readFeatureFlag, resetFeatureFlag, setFeatureFlagOverride } from '../hooks/useFeatureFlag'
+import { type AiAgentsStatus, createMissingAiAgentsStatus } from '../lib/aiAgents'
+import { type AppLocale, createTranslator, resolveEffectiveLocale } from '../lib/i18n'
+import type { PlatformCapabilities } from '../lib/platformCapabilities'
 import { trackAllNotesVisibilityChanged } from '../lib/productAnalytics'
+import { isAlphaBuild, trackEvent } from '../lib/telemetry'
+import type { ThemeMode } from '../lib/themeMode'
+import type { Settings } from '../types'
+import { type AllNotesFileVisibility, settingsWithAllNotesFileVisibility } from '../utils/allNotesFileVisibility'
+import { registerMacosDismissableEscapeSurface } from '../utils/macosDismissableEscapeSurface'
+import { AiAgentSettingsSection } from './AiAgentSettingsSection'
 import { GitSettingsSection } from './GitSettingsSection'
 import { PrivacySettingsSection } from './PrivacySettingsSection'
+import { AppearanceSettingsSection, LanguageSettingsSection, SyncAndUpdatesSection } from './SettingsAppearanceSections'
 import { SettingsBodyNav } from './SettingsBodyNav'
 import {
   SectionHeading,
   SettingsGroup,
+  SettingsRow,
   SettingsSection,
+  SettingsSwitchControl,
   SettingsSwitchRow,
 } from './SettingsControls'
-import { SettingsFooter } from './SettingsFooter'
-import { VaultContentSettingsSection } from './VaultContentSettingsSection'
-import { WorkspaceSettingsSection } from './WorkspaceSettingsSection'
-import type { PlatformCapabilities } from '../lib/platformCapabilities'
-import { settingsWithAllNotesFileVisibility, type AllNotesFileVisibility } from '../utils/allNotesFileVisibility'
-import { Button } from './ui/button'
-import type { VaultOption } from './status-bar/types'
-import { SETTINGS_SECTION_IDS } from './settingsSectionIds'
-import { AiAgentSettingsSection } from './AiAgentSettingsSection'
-import { AppearanceSettingsSection, LanguageSettingsSection, SyncAndUpdatesSection } from './SettingsAppearanceSections'
 import { EditorTypographySettings } from './SettingsEditorTypography'
+import { SettingsFooter } from './SettingsFooter'
 import {
   applyThemeModeSelection,
   buildSettingsFromDraft,
@@ -38,8 +38,12 @@ import {
   type Translate,
 } from './settingsPanelModel'
 import { trackSettingsPreferenceChanges, trackTelemetryConsentChange } from './settingsPreferenceTracking'
+import { SETTINGS_SECTION_IDS } from './settingsSectionIds'
+import type { VaultOption } from './status-bar/types'
+import { Button } from './ui/button'
 import { useSettingsPanelAutofocus, useSettingsPanelFocusTrap } from './useSettingsPanelFocus'
-import { registerMacosDismissableEscapeSurface } from '../utils/macosDismissableEscapeSurface'
+import { VaultContentSettingsSection } from './VaultContentSettingsSection'
+import { WorkspaceSettingsSection } from './WorkspaceSettingsSection'
 
 interface SettingsPanelProps {
   open: boolean
@@ -49,6 +53,7 @@ interface SettingsPanelProps {
   locale?: AppLocale
   systemLocale?: AppLocale
   onSave: (settings: Settings) => void
+  onFeatureFlagsChanged?: () => void
   onCopyMcpConfig?: () => void
   vaults?: VaultOption[]
   defaultWorkspacePath?: string | null
@@ -205,7 +210,7 @@ function useSettingsPanelInteractions(options: {
 }
 
 function SettingsPanelInner(options: SettingsPanelInnerProps) {
-  const { settings, aiAgentsStatus, initialDraft, initialSectionId, systemLocale, onSave, onCopyMcpConfig, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, isGitVault, vaultPath, onSaveExplicitOrganization, platformCapabilities, onClose } = options
+  const { settings, aiAgentsStatus, initialDraft, initialSectionId, systemLocale, onSave, onFeatureFlagsChanged, onCopyMcpConfig, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, isGitVault, vaultPath, onSaveExplicitOrganization, platformCapabilities, onClose } = options
   const backdropRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const { draft, updateDraft, handleGitignoredVisibilityChange, handleAllNotesFileVisibilityChange, handleThemeModeChange, handleSave } = useSettingsDraftActions({ initialDraft, onClose, onSave, onSaveExplicitOrganization, settings })
@@ -217,6 +222,7 @@ function SettingsPanelInner(options: SettingsPanelInnerProps) {
     <SettingsPanelFrame {...{ backdropRef, handleSave, onClose, panelRef, t }}>
       <SettingsBodyFromDraft
         t={t}
+        onFeatureFlagsChanged={onFeatureFlagsChanged}
         draft={draft}
         locale={draftLocale}
         systemLocale={systemLocale}
@@ -317,6 +323,7 @@ type SettingsBodyFromDraftProps = Omit<SettingsBodyProps, keyof SettingsDraft | 
   Pick<SettingsBodyProps, 'setThemeMode' | 'setHideGitignoredFiles' | 'setAllNotesFileVisibility'> & {
     draft: SettingsDraft
     updateDraft: SettingsDraftUpdater
+    onFeatureFlagsChanged?: () => void
   }
 
 function SettingsBodyFromDraft({
@@ -325,11 +332,13 @@ function SettingsBodyFromDraft({
   setThemeMode,
   setHideGitignoredFiles,
   setAllNotesFileVisibility,
+  onFeatureFlagsChanged,
   ...bodyProps
 }: SettingsBodyFromDraftProps) {
   return (
     <SettingsBody
       {...bodyProps}
+      onFeatureFlagsChanged={onFeatureFlagsChanged}
       {...draft}
       {...createSettingsDraftSetters(draft, updateDraft)}
       setThemeMode={setThemeMode}
@@ -339,16 +348,56 @@ function SettingsBodyFromDraft({
   )
 }
 
-function SettingsBody(props: SettingsBodyProps) {
+function SettingsBody(props: SettingsBodyProps & { onFeatureFlagsChanged?: () => void }) {
+  const showFeatureFlags = typeof isAlphaBuild === 'function' && isAlphaBuild()
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">
-      <SettingsBodyNav t={props.t} />
+      <SettingsBodyNav t={props.t} showFeatureFlags={showFeatureFlags} />
       <div className="min-w-0 flex-1 overflow-auto px-6 py-4" data-testid="settings-scroll-area">
         <SettingsSyncAndAppearanceSections {...props} />
         <SettingsContentSections {...props} />
         <SettingsAgentWorkflowSections {...props} />
+        {showFeatureFlags && <SettingsFeatureFlagsSection t={props.t} onFeatureFlagsChanged={props.onFeatureFlagsChanged} />}
       </div>
     </div>
+  )
+}
+
+function SettingsFeatureFlagsSection({ t, onFeatureFlagsChanged }: { t: SettingsBodyProps['t']; onFeatureFlagsChanged?: () => void }) {
+  const [, refresh] = useState(0)
+  return (
+    <SettingsSection id={SETTINGS_SECTION_IDS.featureFlags}>
+      <SectionHeading title={t('settings.featureFlags.title')} />
+      <SettingsGroup>
+        {FEATURE_FLAGS.map((flag) => (
+          <SettingsRow key={flag.name} label={flag.name} description={t(flag.descriptionKey)} controlWidth="auto">
+            <div className="flex items-center justify-between gap-3 lg:justify-end">
+              <span className="min-w-10 text-xs text-muted-foreground" aria-live="polite">
+                {readFeatureFlag(flag.name) ? t('settings.featureFlags.on') : t('settings.featureFlags.off')}
+              </span>
+              <SettingsSwitchControl label={t('settings.featureFlags.toggle', { name: flag.name })}
+                checked={readFeatureFlag(flag.name)}
+                onChange={(enabled) => {
+                  setFeatureFlagOverride(flag.name, enabled)
+                  onFeatureFlagsChanged?.()
+                  trackEvent('feature_flag_override_changed', { flag: flag.name, enabled: Number(enabled) })
+                  refresh((value) => value + 1)
+                }} />
+              <Button type="button" variant="ghost" size="sm"
+                onClick={() => {
+                  resetFeatureFlag(flag.name)
+                  onFeatureFlagsChanged?.()
+                  trackEvent('feature_flag_override_reset', { flag: flag.name })
+                  refresh((value) => value + 1)
+                }}
+                aria-label={t('settings.featureFlags.reset', { name: flag.name })}>
+                {t('settings.featureFlags.resetLabel')}
+              </Button>
+            </div>
+          </SettingsRow>
+        ))}
+      </SettingsGroup>
+    </SettingsSection>
   )
 }
 
