@@ -13,6 +13,9 @@ import { COLLAB_TOKEN, REMOTE_GIT_DIR } from "../playwright.config";
  * through that rename, and is deleted from the server and the remote.
  */
 
+// Not about offline: in WebKit a reload just as the offline worker takes over can stall
+// every later load of the page (TOL-230, TOL-587), so the worker stays out of this spec.
+test.use({ serviceWorkers: "block" });
 test.describe.configure({ retries: 0 });
 
 const AUTH = { authorization: `Bearer ${COLLAB_TOKEN}` };
@@ -78,6 +81,60 @@ async function showNoteList(page: Page): Promise<boolean> {
 	return true;
 }
 
+/** Creates a note with one click and returns its fresh untitled path, once it reached the remote. */
+async function createUntitledNote(
+	page: Page,
+	request: APIRequestContext,
+	before: string[],
+): Promise<string> {
+	await page.getByRole("button", { name: "Create new note" }).first().click();
+
+	// Created on the server with a fresh untitled name: one click, one note.
+	await expect
+		.poll(async () => addedUntitledPaths(request, before))
+		.toHaveLength(1);
+	const [untitledPath] = await addedUntitledPaths(request, before);
+	await expect
+		.poll(() => remotePaths(), { timeout: 10_000 })
+		.toContain(untitledPath);
+	return untitledPath;
+}
+
+/** Deletes the open note from its menu and waits until the server and the remote drop it. */
+async function deleteNote(
+	page: Page,
+	request: APIRequestContext,
+	path: string,
+): Promise<void> {
+	await page.getByRole("button", { name: "More note actions" }).click();
+	await page.getByRole("menuitem", { name: "Delete this note" }).click();
+	await page.getByTestId("confirm-delete-btn").click();
+
+	await expect
+		.poll(async () => serverPaths(request), { timeout: 10_000 })
+		.not.toContain(path);
+	await expect
+		.poll(() => remotePaths(), { timeout: 10_000 })
+		.not.toContain(path);
+}
+
+/** Still gone after a reload: the list comes from the server. */
+async function expectGoneAfterReload(
+	page: Page,
+	title: string,
+	phone: boolean,
+): Promise<void> {
+	const noteList = page.getByTestId("note-list-container");
+	await page.reload({ waitUntil: "load" });
+	// Like the desktop, the phone opened the next note in the deleted one's place.
+	if (phone)
+		await page.getByTestId("phone-back-to-notes").click({ timeout: 10_000 });
+	await expect(noteList.getByText("Welcome", { exact: true })).toBeVisible({
+		timeout: 10_000,
+	});
+	await expect(noteList.getByText(title, { exact: true })).toHaveCount(0);
+}
+
 test("a note created on the web is renamed after its heading and deleted", async ({
 	page,
 	request,
@@ -94,16 +151,7 @@ test("a note created on the web is renamed after its heading and deleted", async
 		timeout: 10_000,
 	});
 
-	await page.getByRole("button", { name: "Create new note" }).first().click();
-
-	// Created on the server with a fresh untitled name: one click, one note.
-	await expect
-		.poll(async () => addedUntitledPaths(request, before))
-		.toHaveLength(1);
-	const [untitledPath] = await addedUntitledPaths(request, before);
-	await expect
-		.poll(() => remotePaths(), { timeout: 10_000 })
-		.toContain(untitledPath);
+	await createUntitledNote(page, request, before);
 
 	// The new note's heading is focused: typing names the note. The caret lands once the
 	// note's live document is open.
@@ -138,25 +186,8 @@ test("a note created on the web is renamed after its heading and deleted", async
 		"the note list shows the renamed note by its title",
 	).toBeVisible();
 	if (phone) await noteList.getByText(title, { exact: true }).click();
-	await page.getByRole("button", { name: "More note actions" }).click();
-	await page.getByRole("menuitem", { name: "Delete this note" }).click();
-	await page.getByTestId("confirm-delete-btn").click();
-
-	await expect
-		.poll(async () => serverPaths(request), { timeout: 10_000 })
-		.not.toContain(renamedPath);
-	await expect
-		.poll(() => remotePaths(), { timeout: 10_000 })
-		.not.toContain(renamedPath);
+	await deleteNote(page, request, renamedPath);
 	await expect(noteList.getByText(title, { exact: true })).toHaveCount(0);
 
-	// Still gone after a reload: the list comes from the server.
-	await page.reload({ waitUntil: "load" });
-	// Like the desktop, the phone opened the next note in the deleted one's place.
-	if (phone)
-		await page.getByTestId("phone-back-to-notes").click({ timeout: 10_000 });
-	await expect(noteList.getByText("Welcome", { exact: true })).toBeVisible({
-		timeout: 10_000,
-	});
-	await expect(noteList.getByText(title, { exact: true })).toHaveCount(0);
+	await expectGoneAfterReload(page, title, phone);
 });
