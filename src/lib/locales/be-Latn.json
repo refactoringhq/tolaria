@@ -1641,5 +1641,14 @@
   "sidebar.reorder.favoritesFailed": "Nie ŭdalosia zmianić paradak abranaha — adkručana nazad",
   "sidebar.reorder.favoritesRollbackFailed": "Nie ŭdalosia adnavić paradak abranaha. Praviare paradak u bakavoi paneli.",
   "savedViews.reorderFailed": "Nie ŭdalosia zmianić paradak vyhliadaŭ — adkručana nazad",
-  "savedViews.reorderRollbackFailed": "Nie ŭdalosia adnavić paradak zahavanykh vyhliadaŭ. Praverytse paradak i pasprabuytse znoŭ."
+  "savedViews.reorderRollbackFailed": "Nie ŭdalosia adnavić paradak zahavanykh vyhliadaŭ. Praverytse paradak i pasprabuytse znoŭ.",
+  "settings.featureFlags.title": "Флажкі функцый",
+  "settings.featureFlags.on": "Уключана",
+  "settings.featureFlags.off": "Выкл.",
+  "settings.featureFlags.toggle": "Пераключыць {name}",
+  "settings.featureFlags.reset": "Скінуць {name} да значэння па змаўчанні",
+  "settings.featureFlags.resetLabel": "Скінуць",
+  "settings.featureFlags.example_flag.description": "Прыклад флага для тэставання элементаў кіравання флагамі функцый.",
+  "settings.featureFlags.graph_layout.description": "Паказваць макет графа для нататак.",
+  "settings.featureFlags.obsidian_bases.description": "Паказваць файлы Obsidian .base як захаваныя віды."
 }

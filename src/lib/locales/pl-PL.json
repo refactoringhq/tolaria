@@ -1641,5 +1641,14 @@
   "sidebar.chrome.syncRepository": "Repozytorium",
   "sidebar.chrome.viewChanges": "Wyświetl zmiany",
   "sidebar.chrome.viewHistory": "Wyświetl historię",
-  "noteList.properties.computed": "Pola obliczane"
+  "noteList.properties.computed": "Pola obliczane",
+  "settings.featureFlags.title": "Flagi funkcji",
+  "settings.featureFlags.on": "Włączone",
+  "settings.featureFlags.off": "Wyłączone",
+  "settings.featureFlags.toggle": "Przełącz {name}",
+  "settings.featureFlags.reset": "Przywróć {name} do wartości domyślnej",
+  "settings.featureFlags.resetLabel": "Zresetuj",
+  "settings.featureFlags.example_flag.description": "Przykładowa flaga do testowania elementów sterujących flagami funkcji.",
+  "settings.featureFlags.graph_layout.description": "Pokaż układ grafu dla notatek.",
+  "settings.featureFlags.obsidian_bases.description": "Pokaż pliki .base programu Obsidian jako zapisane widoki."
 }

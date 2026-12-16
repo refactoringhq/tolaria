@@ -1641,5 +1641,14 @@
   "sidebar.chrome.syncRepository": "Lagringsplats",
   "sidebar.chrome.viewChanges": "Visa ändringar",
   "sidebar.chrome.viewHistory": "Visa historik",
-  "noteList.properties.computed": "Beräknade fält"
+  "noteList.properties.computed": "Beräknade fält",
+  "settings.featureFlags.title": "Funktionsflaggor",
+  "settings.featureFlags.on": "På",
+  "settings.featureFlags.off": "Av",
+  "settings.featureFlags.toggle": "Växla {name}",
+  "settings.featureFlags.reset": "Återställ {name} till standardinställningen",
+  "settings.featureFlags.resetLabel": "Återställ",
+  "settings.featureFlags.example_flag.description": "Exempel på en flagga för att testa kontroller för funktionsflaggor.",
+  "settings.featureFlags.graph_layout.description": "Visa graflayouten för anteckningar.",
+  "settings.featureFlags.obsidian_bases.description": "Visa Obsidian .base-filer som sparade vyer."
 }

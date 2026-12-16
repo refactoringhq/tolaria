@@ -1641,5 +1641,14 @@
   "sidebar.chrome.syncRepository": "リポジトリ",
   "sidebar.chrome.viewChanges": "変更を表示",
   "sidebar.chrome.viewHistory": "履歴を表示",
-  "noteList.properties.computed": "計算フィールド"
+  "noteList.properties.computed": "計算フィールド",
+  "settings.featureFlags.title": "機能フラグ",
+  "settings.featureFlags.on": "オン",
+  "settings.featureFlags.off": "オフ",
+  "settings.featureFlags.toggle": "{name}を切り替え",
+  "settings.featureFlags.reset": "{name}をデフォルトに戻す",
+  "settings.featureFlags.resetLabel": "リセット",
+  "settings.featureFlags.example_flag.description": "機能フラグのコントロールをテストするためのサンプルフラグ。",
+  "settings.featureFlags.graph_layout.description": "ノートのグラフレイアウトを表示します。",
+  "settings.featureFlags.obsidian_bases.description": "Obsidianの.baseファイルを保存されたビューとして表示します。"
 }

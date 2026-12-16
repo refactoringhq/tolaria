@@ -1641,5 +1641,14 @@
   "sidebar.chrome.syncRepository": "Kho lưu trữ",
   "sidebar.chrome.viewChanges": "Xem các thay đổi",
   "sidebar.chrome.viewHistory": "Xem lịch sử",
-  "noteList.properties.computed": "Các trường được tính toán"
+  "noteList.properties.computed": "Các trường được tính toán",
+  "settings.featureFlags.title": "Cờ tính năng",
+  "settings.featureFlags.on": "Bật",
+  "settings.featureFlags.off": "Tắt",
+  "settings.featureFlags.toggle": "Bật/tắt {name}",
+  "settings.featureFlags.reset": "Đặt lại {name} về giá trị mặc định",
+  "settings.featureFlags.resetLabel": "Đặt lại",
+  "settings.featureFlags.example_flag.description": "Cờ ví dụ để kiểm thử các điều khiển cờ tính năng.",
+  "settings.featureFlags.graph_layout.description": "Hiển thị bố cục Đồ thị cho các ghi chú.",
+  "settings.featureFlags.obsidian_bases.description": "Hiển thị các tệp .base của Obsidian dưới dạng Chế độ xem đã lưu."
 }

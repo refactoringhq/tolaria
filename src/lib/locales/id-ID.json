@@ -1641,5 +1641,14 @@
   "sidebar.chrome.syncRepository": "Repositori",
   "sidebar.chrome.viewChanges": "Lihat perubahan",
   "sidebar.chrome.viewHistory": "Lihat riwayat",
-  "noteList.properties.computed": "Field terhitung"
+  "noteList.properties.computed": "Field terhitung",
+  "settings.featureFlags.title": "Feature flags",
+  "settings.featureFlags.on": "Aktif",
+  "settings.featureFlags.off": "Nonaktif",
+  "settings.featureFlags.toggle": "Aktifkan/nonaktifkan {name}",
+  "settings.featureFlags.reset": "Atur ulang {name} ke pengaturan defaultnya",
+  "settings.featureFlags.resetLabel": "Atur ulang",
+  "settings.featureFlags.example_flag.description": "Contoh flag untuk menguji kontrol flag fitur.",
+  "settings.featureFlags.graph_layout.description": "Tampilkan tata letak Grafik untuk catatan.",
+  "settings.featureFlags.obsidian_bases.description": "Tampilkan file .base Obsidian sebagai Tampilan tersimpan."
 }
