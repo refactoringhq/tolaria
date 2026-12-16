@@ -1641,5 +1641,14 @@
   "sidebar.chrome.syncRepository": "Repository",
   "sidebar.chrome.viewChanges": "View changes",
   "sidebar.chrome.viewHistory": "View history",
-  "noteList.properties.computed": "Computed fields"
+  "noteList.properties.computed": "Computed fields",
+  "settings.featureFlags.title": "Feature flags",
+  "settings.featureFlags.on": "On",
+  "settings.featureFlags.off": "Off",
+  "settings.featureFlags.toggle": "Toggle {name}",
+  "settings.featureFlags.reset": "Reset {name} to its default",
+  "settings.featureFlags.resetLabel": "Reset",
+  "settings.featureFlags.example_flag.description": "Example flag for testing feature flag controls.",
+  "settings.featureFlags.graph_layout.description": "Show the Graph layout for notes.",
+  "settings.featureFlags.obsidian_bases.description": "Show Obsidian .base files as saved Views."
 }
