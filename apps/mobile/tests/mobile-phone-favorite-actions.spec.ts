@@ -1,6 +1,7 @@
 import { openPhoneSidebar, phoneBack } from './mobile-panel-navigation'
 import { expect, test, type Page } from '@playwright/test'
 import { longPressMouseTestId } from './mobile-phone-test-gestures'
+import { addOpenNoteToFavorites } from './mobile-editor-header-actions'
 
 test.describe('phone favorite action parity', () => {
   test('reorders favorite rows from the phone sidebar', async ({ page }, testInfo) => {
@@ -24,8 +25,7 @@ async function addOpenSourceProjectToFavorites(page: Page) {
   await page.getByTestId('sidebar-item-all-notes').click()
   await page.getByTestId('note-row-open-source-project').click()
   await expect(page.getByTestId('phone-editor-screen')).toBeVisible()
-  await page.getByTestId('editor-favorite-action').click()
-  await expect(page.getByTestId('editor-favorite-action')).toHaveAccessibleName('Remove from Favorites')
+  await addOpenNoteToFavorites(page)
   await phoneBack(page)
 }
 
