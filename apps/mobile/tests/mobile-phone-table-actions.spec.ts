@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { createTitledNoteFromQuickOpen, noteRowSlug } from './mobile-note-create-actions'
+import { toggleEditorRawMode } from './mobile-editor-header-actions'
 
 test.describe('phone table action parity', () => {
   test('edits desktop-compatible markdown tables from phone More actions', async ({ page }, testInfo) => {
@@ -21,7 +22,7 @@ async function createPhoneNote(page: Page, title: string) {
 }
 
 async function writeMarkdownTable(page: Page) {
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   await expect(page.getByTestId('editor-markdown-input')).toBeVisible()
   await page.getByTestId('editor-markdown-input').fill([
     '# Phone Table Source',
@@ -30,7 +31,7 @@ async function writeMarkdownTable(page: Page) {
     '| :--- | ---: |',
     '| Editor | Phone |',
   ].join('\n'))
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   await expect(page.getByTestId('editor-toolbar-title')).toHaveText('phone-table-source.md')
 }
 
@@ -57,7 +58,7 @@ async function editMarkdownTable(page: Page) {
 }
 
 async function assertMarkdownTableSource(page: Page) {
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   await expect(page.getByTestId('editor-markdown-input')).toHaveValue(/\| Surface \| Desktop \| Status \|/u)
   await expect(page.getByTestId('editor-markdown-input')).toHaveValue(/\| :--- \| :---: \| :--- \|/u)
   await expect(page.getByTestId('editor-markdown-input')).toHaveValue(/\| Editor \| Native \| Covered \|/u)

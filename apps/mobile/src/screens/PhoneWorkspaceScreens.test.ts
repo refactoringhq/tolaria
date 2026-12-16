@@ -194,24 +194,32 @@ it("opens the sidebar from the phone note-list header", async () => {
 	expect(calls.editor.mock.lastCall?.[0].scrollsToTop).toBeUndefined();
 });
 
-it("always shows the phone editor back arrow on Android and returns to the note list", async () => {
+it("gives the phone editor header note-list and Properties buttons instead of the Android back arrow", async () => {
 	const props = createPhoneWorkspaceScreenProps(openCommandPalette);
 	const openList = vi.fn();
+	const openProperties = vi.fn();
+	const onRawEditorActiveChange = vi.fn();
 	await act(async () =>
 		root.render(
 			createElement(PhoneWorkspaceScreens, {
 				...props,
 				editorBack: { ...props.editorBack, alwaysVisible: true },
+				onRawEditorActiveChange,
 				openList,
+				openProperties,
 				phoneState: "editor",
 			}),
 		),
 	);
-	const leading = calls.editor.mock.lastCall?.[0].leading as {
-		props: { onBack: () => void };
-	};
-	leading.props.onBack();
+	const editorProps = calls.editor.mock.lastCall?.[0];
+	expect(editorProps.leading).toBeUndefined();
+	editorProps.phoneHeader.onOpenNoteList();
 	expect(openList).toHaveBeenCalledOnce();
+	editorProps.phoneHeader.onOpenProperties();
+	expect(openProperties).toHaveBeenCalledOnce();
+	expect(editorProps.phoneHeader.onRawEditorActiveChange).toBe(
+		onRawEditorActiveChange,
+	);
 });
 
 it("keeps the iOS editor header without a back arrow until a wikilink is followed", async () => {
