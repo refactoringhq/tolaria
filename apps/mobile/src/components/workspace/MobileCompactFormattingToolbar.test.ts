@@ -93,25 +93,42 @@ afterEach(async () => {
 	vi.unstubAllGlobals();
 });
 
-it("keeps the Android formatting bar above the navigation bar and flush on the keyboard", async () => {
-	const toolbar = await mountToolbar();
-	expect(frame(toolbar)).toEqual({ height: "96px", paddingBottom: "48px" });
-	for (let round = 0; round < 5; round += 1) {
-		await keyboardEvent("keyboardDidShow");
-		expect(frame(toolbar)).toEqual({ height: "48px", paddingBottom: "0px" });
-		await keyboardEvent("keyboardDidHide");
-		expect(frame(toolbar)).toEqual({ height: "96px", paddingBottom: "48px" });
-	}
-});
+it.each([
+	["3-button", 48],
+	["gesture", 24],
+])(
+	"keeps the Android formatting bar above the %s navigation bar and flush on the keyboard",
+	async (_mode, bottom) => {
+		native.bottom = bottom;
+		const toolbar = await mountToolbar();
+		const aboveBar = {
+			height: "48px",
+			paddingBottom: "0px",
+			marginBottom: `${bottom}px`,
+		};
+		expect(frame(toolbar)).toEqual(aboveBar);
+		for (let round = 0; round < 5; round += 1) {
+			await keyboardEvent("keyboardDidShow");
+			expect(frame(toolbar)).toEqual({
+				height: "48px",
+				paddingBottom: "0px",
+				marginBottom: "0px",
+			});
+			await keyboardEvent("keyboardDidHide");
+			expect(frame(toolbar)).toEqual(aboveBar);
+		}
+	},
+);
 
 it("keeps the iPhone formatting bar height through keyboard changes", async () => {
 	Object.assign(native, { os: "ios", bottom: 34 });
 	const toolbar = await mountToolbar();
-	expect(frame(toolbar)).toEqual({ height: "82px", paddingBottom: "0px" });
+	const centered = { height: "82px", paddingBottom: "0px", marginBottom: "" };
+	expect(frame(toolbar)).toEqual(centered);
 	await keyboardEvent("keyboardWillShow");
-	expect(frame(toolbar)).toEqual({ height: "82px", paddingBottom: "0px" });
+	expect(frame(toolbar)).toEqual(centered);
 	await keyboardEvent("keyboardWillHide");
-	expect(frame(toolbar)).toEqual({ height: "82px", paddingBottom: "0px" });
+	expect(frame(toolbar)).toEqual(centered);
 });
 
 async function mountToolbar() {
@@ -139,6 +156,7 @@ function frame(toolbar: HTMLElement) {
 	return {
 		height: toolbar.style.height,
 		paddingBottom: toolbar.style.paddingBottom,
+		marginBottom: toolbar.style.marginBottom,
 	};
 }
 
