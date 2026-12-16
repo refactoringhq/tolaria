@@ -12,6 +12,7 @@ import type {
 } from "./phoneWorkspaceScreenSupport";
 import { createThemeStyles } from "./phoneWorkspaceStyles";
 import { TabletEditorPanel } from "./TabletEditorPanel";
+import type { PhoneEditorHeader } from "./TabletEditorPanel.types";
 import { phoneEditorBackAction } from "./usePhoneWikilinkHistory";
 
 type PhoneEditorBodyProps = {
@@ -22,6 +23,7 @@ type PhoneEditorBodyProps = {
 	onBack?: () => void;
 	onRegisterEditorCommands?: RegisterMobileEditorCommands;
 	options: PhoneWorkspaceEditorOptions;
+	phoneHeader: PhoneEditorHeader;
 	sourceModeRequest: number;
 	tableOfContentsTarget: PhoneTableOfContentsTargetRequest | null;
 };
@@ -68,6 +70,7 @@ function PhoneEditorBody(props: PhoneEditorBodyProps) {
 			onRegisterEditorCommands={props.onRegisterEditorCommands}
 			onToggleFavorite={controller.onToggleFavorite}
 			onUpdateContent={controller.onUpdateNoteContent}
+			phoneHeader={props.phoneHeader}
 			renameFilename={{
 				value: controller.readOnlyForm.filenameStem,
 				notes,
@@ -88,6 +91,7 @@ export function PhoneEditorScreen(props: PhoneWorkspaceStateViewProps) {
 		options,
 		openList,
 		onRegisterEditorCommands,
+		openProperties,
 		phoneLayoutProbe,
 		sourceModeRequest,
 		suggestionNotes,
@@ -106,9 +110,14 @@ export function PhoneEditorScreen(props: PhoneWorkspaceStateViewProps) {
 				onEditorBodyReady={props.onEditorBodyReady}
 				notes={suggestionNotes}
 				onNavigateWikilink={editorBack.navigate}
-				onBack={phoneEditorBackAction(editorBack, openList)}
+				onBack={phoneEditorBackAction(editorBack)}
 				onRegisterEditorCommands={onRegisterEditorCommands}
 				options={options}
+				phoneHeader={{
+					onOpenNoteList: openList,
+					onOpenProperties: openProperties,
+					onRawEditorActiveChange: props.onRawEditorActiveChange,
+				}}
 				sourceModeRequest={sourceModeRequest}
 				tableOfContentsTarget={tableOfContentsTarget}
 			/>
