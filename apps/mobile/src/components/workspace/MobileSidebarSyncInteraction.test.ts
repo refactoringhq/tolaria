@@ -6,6 +6,7 @@ import { MobileSidebarSettings } from './MobileSidebarSettings'
 import { MobileVaultControlsContext, MobileVaultDisplayContext } from '../../workspace/MobileVaultContext'
 
 const preferences = vi.hoisted(() => ({ open: vi.fn(), settings: { autoGit: true } }))
+const device = vi.hoisted(() => ({ os: 'ios', bottom: 34 }))
 type Props = { children?: ReactNode; style?: CSSProperties | CSSProperties[]; testID?: string; accessibilityLabel?: string;
   disabled?: boolean; onPress?: () => void; numberOfLines?: number }
 const style = (value: Props['style']) => Object.assign({}, ...[value].flat())
@@ -17,8 +18,9 @@ function Control(props: Props) {
   return createElement('button', { type: 'button', style: style(props.style), 'data-testid': props.testID,
     'aria-label': props.accessibilityLabel, disabled: props.disabled, onClick: props.onPress }, props.children)
 }
-vi.mock('react-native', () => ({ View: Surface, ActivityIndicator: () => null, StyleSheet: { create: (value: object) => value }, Platform: { OS: 'ios' } }))
-vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 34 }) }))
+vi.mock('react-native', () => ({ View: Surface, ActivityIndicator: () => null, StyleSheet: { create: (value: object) => value },
+  Platform: { get OS() { return device.os } } }))
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: device.bottom }) }))
 vi.mock('../../settings/useMobileSettings', () => ({ useMobileSettings: () => preferences }))
 vi.mock('../../ui/theme/useMobileTheme', () => ({ useMobileColors: () => ({ control: '#eee', text: '#222', textMuted: '#777', danger: '#c22', yellow: '#eab308' }) }))
 vi.mock('../ui/button', () => ({ Button: Control }))
@@ -37,6 +39,7 @@ beforeEach(() => {
   vi.setSystemTime(now)
   vi.clearAllMocks()
   preferences.settings.autoGit = true
+  Object.assign(device, { os: 'ios', bottom: 34 })
   host = document.createElement('div')
   root = createRoot(host)
 })
@@ -119,3 +122,19 @@ function render(controls: Controls, rootUri = defaults.rootUri) {
 function click(id: string) {
   return act(async () => host.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)?.click())
 }
+it.each([
+  ['3-button', 48],
+  ['gesture', 24],
+])('keeps the sync row and both buttons above the Android %s navigation bar', async (_mode, bottom) => {
+  Object.assign(device, { os: 'android', bottom })
+  await render(defaults)
+  const footer = host.querySelector<HTMLElement>('[data-testid="sidebar-settings"]')
+  expect(footer?.style).toMatchObject({ height: '48px', marginBottom: `${bottom}px`, paddingBottom: '0px', alignItems: 'center' })
+  await click('open-mobile-settings')
+  expect(preferences.open).toHaveBeenCalledOnce()
+})
+it('keeps the iPhone sidebar footer centered across the home indicator', async () => {
+  await render(defaults)
+  const footer = host.querySelector<HTMLElement>('[data-testid="sidebar-settings"]')
+  expect(footer?.style).toMatchObject({ height: '82px', marginBottom: '', paddingBottom: '0px', alignItems: 'center' })
+})
