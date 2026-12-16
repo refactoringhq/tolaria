@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import { offerWorkspaceContext } from "../lib/aiWorkspaceContextSignals";
 import { publishAiWorkspaceWindowSharedContext } from "../lib/aiWorkspaceWindowSharedContext";
 import type {
 	InboxPeriod,
@@ -10,6 +11,7 @@ import type { NoteListItem } from "../utils/ai-context";
 import type { AllNotesFileVisibility } from "../utils/allNotesFileVisibility";
 import { filterEntries, filterInboxEntries } from "../utils/noteListHelpers";
 import type { AiWorkspaceWindowContext } from "../utils/openAiWorkspaceWindow";
+import { isNoteWindow } from "../utils/windowMode";
 import type { Tab } from "./useTabManagement";
 
 interface UseAiWorkspacePublishedContextParams {
@@ -108,10 +110,10 @@ export function useAiWorkspacePublishedContext(
 		[effectiveSelection],
 	);
 
-	// Publishing clones every entry and writes the JSON to localStorage synchronously,
-	// and one edit cycle changes tabs, entries and the note list several times.
+	// Only a live pop-out needs a copy. The sidebar and dock use the values below directly.
 	useEffect(() => {
-		const timer = setTimeout(() => {
+		if (isNoteWindow()) return;
+		return offerWorkspaceContext(() => {
 			publishAiWorkspaceWindowSharedContext({
 				...context,
 				activeEntry: activeTab?.entry ?? null,
@@ -122,7 +124,6 @@ export function useAiWorkspacePublishedContext(
 				noteListFilter,
 			});
 		}, AI_WORKSPACE_CONTEXT_PUBLISH_DELAY_MS);
-		return () => clearTimeout(timer);
 	}, [
 		activeTab?.content,
 		activeTab?.entry,
