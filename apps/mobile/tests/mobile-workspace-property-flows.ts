@@ -3,6 +3,7 @@ import { MOBILE_PDF_EXPORT_ATTEMPTS_GLOBAL_KEY } from '../src/workspace/mobilePd
 import { createTitledNoteFromQuickOpen, noteRowSlug } from './mobile-note-create-actions'
 import type { Page as PageLike } from '@playwright/test'
 import { latestClipboardAttempt } from './mobile-browser-attempts'
+import { addOpenNoteToFavorites, toggleEditorRawMode } from './mobile-editor-header-actions'
 
 export async function searchAndSelectRelease(page: PageLike) {
   await page.getByTestId('note-list-search-action').click()
@@ -20,8 +21,7 @@ export async function searchAndSelectRelease(page: PageLike) {
 }
 
 export async function toggleFavorite(page: PageLike) {
-  await page.getByTestId('editor-favorite-action').click()
-  await expect(page.getByTestId('editor-favorite-action')).toHaveAccessibleName('Remove from Favorites')
+  await addOpenNoteToFavorites(page)
 }
 
 export async function retargetSelectedRelease(page: PageLike) {
@@ -220,7 +220,7 @@ export async function ensureMarkdownInput(page: PageLike) {
   const input = page.getByTestId('editor-markdown-input')
   if (await input.isVisible().catch(() => false)) return input
 
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   await expect(input).toBeVisible()
   return input
 }

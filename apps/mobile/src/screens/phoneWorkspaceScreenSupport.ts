@@ -102,6 +102,7 @@ export type PhoneWorkspaceStateViewProps = {
 	phoneState: PhoneWorkspaceState;
 	prepareNewNoteEditor?: boolean;
 	onEditorBodyReady?: () => void;
+	onRawEditorActiveChange?: (active: boolean) => void;
 	onRegisterEditorCommands?: RegisterMobileEditorCommands;
 	sourceModeRequest: number;
 	suggestionNotes: MobileNote[];
