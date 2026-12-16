@@ -63,10 +63,9 @@ export function usePhoneWikilinkHistory({
 	return { alwaysVisible, back, historyLength: history.length, navigate };
 }
 
+// The phone header's note-list button opens the list, so the arrow only walks back through followed wikilinks.
 export function phoneEditorBackAction(
 	editorBack: PhoneEditorBack,
-	openList: () => void,
 ): (() => void) | undefined {
-	if (editorBack.historyLength > 0) return editorBack.back;
-	return editorBack.alwaysVisible ? openList : undefined;
+	return editorBack.historyLength > 0 ? editorBack.back : undefined;
 }
