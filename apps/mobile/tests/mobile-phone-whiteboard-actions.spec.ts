@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { createTitledNoteFromQuickOpen, noteRowSlug } from './mobile-note-create-actions'
+import { toggleEditorRawMode } from './mobile-editor-header-actions'
 
 test.describe('phone whiteboard action parity', () => {
   test('edits desktop-compatible tldraw fences from phone More actions', async ({ page }, testInfo) => {
@@ -21,7 +22,7 @@ async function createPhoneNote(page: Page, title: string) {
 }
 
 async function writeWhiteboardFence(page: Page) {
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   await expect(page.getByTestId('editor-markdown-input')).toBeVisible()
   await page.getByTestId('editor-markdown-input').fill([
     '# Phone Whiteboard Source',
@@ -30,7 +31,7 @@ async function writeWhiteboardFence(page: Page) {
     '{}',
     '```',
   ].join('\n'))
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   await expect(page.getByTestId('editor-toolbar-title')).toHaveText('phone-whiteboard-source.md')
 }
 
@@ -57,7 +58,7 @@ async function editWhiteboardFence(page: Page) {
 }
 
 async function assertWhiteboardFenceSource(page: Page) {
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   await expect(page.getByTestId('editor-markdown-input')).toHaveValue(/```tldraw id="phone-board" height="640" width="900"/u)
   await expect(page.getByTestId('editor-markdown-input')).toHaveValue(/"schemaVersion": 2/u)
   await expect(page.getByTestId('editor-markdown-input')).toHaveValue(/Edited phone board note/u)
