@@ -248,6 +248,15 @@ describe('UrlValue', () => {
     expect(screen.getByTestId('url-link')).toHaveClass('justify-start', 'text-left')
   })
 
+  it('starts URL values at the same left edge as text values', () => {
+    const leftInsetClasses = (element: HTMLElement) =>
+      Array.from(element.classList).filter((name) => /^(p|px|pl|ps|m|mx|ml|ms)-/.test(name))
+    render(<EditableValue value="Granola" onSave={onSave} onCancel={onCancel} isEditing={false} onStartEdit={onStartEdit} />)
+    const textButton = screen.getByTitle('Granola')
+    render(<UrlValue value="https://example.com" onSave={onSave} onCancel={onCancel} isEditing={false} onStartEdit={onStartEdit} />)
+    expect(leftInsetClasses(screen.getByTestId('url-link'))).toEqual(leftInsetClasses(textButton))
+  })
+
   it('opens URL via openExternalUrl on click', () => {
     render(<UrlValue value="https://example.com" onSave={onSave} onCancel={onCancel} isEditing={false} onStartEdit={onStartEdit} />)
     fireEvent.click(screen.getByTestId('url-link'))
