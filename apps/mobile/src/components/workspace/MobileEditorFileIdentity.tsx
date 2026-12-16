@@ -26,6 +26,7 @@ export type MobileFilenameRename = {
 
 type MobileEditorFileIdentityProps = {
   children?: ReactNode
+  hideIcon?: boolean
   note: MobileNote
   rename?: MobileFilenameRename
   typeDefinitions?: MobileTypeDefinitions
@@ -49,7 +50,7 @@ export function MobileEditorFileIdentity(props: MobileEditorFileIdentityProps) {
 
   return (
     <>
-      <EditorFileIcon {...props} />
+      {props.hideIcon ? null : <EditorFileIcon {...props} />}
       <FilenameTitle filename={filename} onPress={rename ? begin : undefined} />
       {props.children}
     </>

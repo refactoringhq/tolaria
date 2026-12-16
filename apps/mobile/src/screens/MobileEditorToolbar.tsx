@@ -3,22 +3,28 @@ import { MobileEditorFileIdentity } from '../components/workspace/MobileEditorFi
 import { MobileChip } from '../ui/MobileChip'
 import { MobileToolbar, MobileToolbarSpacer } from '../ui/MobilePanel'
 import { MobileEditorToolbarActions } from './MobileEditorToolbarActions'
+import { PhoneEditorHeaderActions, PhoneEditorNoteListButton } from './PhoneEditorHeaderActions'
 import type { EditorFileMode, EditorToolbarProps } from './TabletEditorPanel.types'
 
 export function MobileEditorToolbar(props: EditorToolbarProps) {
   const chipLabel = editorToolbarChipLabel(props.fileMode)
+  const { phoneHeader } = props
 
   return (
     <MobileToolbar testID="editor-toolbar">
       {props.leading}
+      {phoneHeader ? <PhoneEditorNoteListButton header={phoneHeader} /> : null}
       <MobileEditorFileIdentity
+        hideIcon={phoneHeader !== undefined}
         note={props.note}
         rename={props.renameFilename}
         typeDefinitions={props.typeDefinitions}
       >
         {chipLabel ? <MobileChip label={chipLabel} tone="gray" /> : null}
         <MobileToolbarSpacer />
-        <MobileEditorToolbarActions {...props} />
+        {phoneHeader
+          ? <PhoneEditorHeaderActions {...props} header={phoneHeader} />
+          : <MobileEditorToolbarActions {...props} />}
         {props.trailing}
       </MobileEditorFileIdentity>
     </MobileToolbar>
