@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { loadMcpBridgeToken, mcpBridgeUrl } from '../lib/mcpBridgeToken'
 import { trackEvent } from '../lib/telemetry'
 
 export type HighlightElement = 'editor' | 'tab' | 'properties' | 'notelist' | null
@@ -155,18 +156,24 @@ function useUiActionSocket(handleMessage: (event: MessageEvent) => void, clearHi
     let mounted = true
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 
-    function connect() {
+    function scheduleReconnect() {
+      if (mounted) reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS)
+    }
+
+    function open(token: string | null) {
       if (!mounted) return
       try {
-        ws = new WebSocket(WS_UI_URL)
+        ws = new WebSocket(mcpBridgeUrl(WS_UI_URL, token))
         ws.onmessage = handleMessage
-        ws.onclose = () => {
-          if (mounted) reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS)
-        }
+        ws.onclose = scheduleReconnect
         ws.onerror = () => { /* Silent — bridge may not be running */ }
       } catch {
-        if (mounted) reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS)
+        scheduleReconnect()
       }
+    }
+
+    function connect() {
+      if (mounted) void loadMcpBridgeToken().then(open)
     }
 
     connect()
@@ -181,7 +188,8 @@ function useUiActionSocket(handleMessage: (event: MessageEvent) => void, clearHi
 }
 
 /**
- * Listens on the UI WebSocket bridge (port 9711) for UI action events
+ * Listens on the UI WebSocket bridge (port 9711), sending the bridge token
+ * Tolaria created for this launch, for UI action events
  * from the MCP server. Handles highlight, open_note, open_tab, set_filter,
  * and vault_changed actions.
  */
