@@ -216,7 +216,7 @@ Core perceived latency is protected by a synthetic production-browser benchmark.
 | Editor render extensions | @tiptap/pm | ProseMirror decorations for rich-editor node presentation |
 | Code block highlighting | @blocknote/code-block | 0.46.2 |
 | Additional code grammars | @shikijs/langs | 3.23.0 |
-| Diagram rendering | Mermaid | 11.14.0 |
+| Diagram rendering | Mermaid + @mermaid-js/layout-tidy-tree (mindmaps) | 11.17.2 / 1.0.1 |
 | Whiteboard rendering | tldraw | 4.5.10 |
 | Raw editor | CodeMirror 6 + official language packages | Markdown, standalone/fenced HTML, YAML, JSON, Python, SQL, JS/TS |
 | Spreadsheet editor | IronCalc workbook + WASM | 0.5.x |
