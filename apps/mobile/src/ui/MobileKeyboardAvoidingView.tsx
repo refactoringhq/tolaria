@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View, type KeyboardEvent, type KeyboardEventName, type LayoutChangeEvent, type ViewProps } from 'react-native'
+import { Dimensions, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View, type KeyboardEvent, type KeyboardEventName, type KeyboardMetrics, type LayoutChangeEvent, type ViewProps } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 /** Keep nested tablet surfaces in the keyboard's screen-coordinate space. */
@@ -7,9 +7,10 @@ export function MobileKeyboardAvoidingView({ children, onLayout, ...props }: Vie
   const host = useRef<View>(null)
   const [frame, setFrame] = useState({ top: 0, height: 0 })
   const keyboard = useKeyboardFrame()
-  const overlap = keyboard?.screenY
-    ? Math.min(frame.height, Math.max(0, frame.top + frame.height - keyboard.screenY)) : 0
   const insets = useSafeAreaInsets()
+  const keyboardTop = keyboardTopEdge(keyboard, insets.bottom)
+  const overlap = keyboardTop === undefined
+    ? 0 : Math.min(frame.height, Math.max(0, frame.top + frame.height - keyboardTop))
   const measureOrigin = useCallback((event: LayoutChangeEvent) => {
     host.current?.measureInWindow((_x, top, _width, height) => setFrame({ top, height }))
     onLayout?.(event)
@@ -52,6 +53,17 @@ function useKeyboardFrame() {
     return () => { for (const listener of listeners) listener.remove() }
   }, [])
   return keyboard
+}
+
+/**
+ * The keyboard's top edge in window coordinates. Android measures the keyboard height from its window insets
+ * and the keyboard rests on the navigation bar; an edge-to-edge window's visible frame does not shrink for the
+ * keyboard, so `screenY` can still report the bottom of the window (TOL-582).
+ */
+function keyboardTopEdge(keyboard: KeyboardMetrics | undefined, navigationBar: number) {
+  if (Platform.OS !== 'android') return keyboard?.screenY || undefined
+  if (!keyboard || !(keyboard.height > 0)) return undefined
+  return Dimensions.get('screen').height - keyboard.height - navigationBar
 }
 
 const keyboardEvents: Partial<Record<typeof Platform.OS, { show: KeyboardEventName[]; hide: KeyboardEventName }>> = {
