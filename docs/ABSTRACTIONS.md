@@ -882,7 +882,7 @@ Current primitives:
 | `MobileIconButton` | Toolbar and compact icon actions |
 | `MobileTextInput` | Tolaria-styled text entry over the local RNR-style input primitive |
 | `MobilePanel` / `MobileToolbar` | Sidebar, note-list, editor, and properties structure |
-| `MobileKeyboardAvoidingView` | Keyboard avoidance for nested surfaces, using measured screen coordinates rather than guessed safe-area/header offsets. On iOS, public keyboard metrics and frame/show/hide events drive bounded inner padding, covering a keyboard already visible or appearing during mount without double-applying React Native avoidance. Other platforms keep native sizing. |
+| `MobileKeyboardAvoidingView` | Keyboard avoidance for nested surfaces, using measured screen coordinates rather than guessed safe-area/header offsets. On iOS, public keyboard metrics and frame/show/hide events drive bounded inner padding, covering a keyboard already visible or appearing during mount without double-applying React Native avoidance. On edge-to-edge Android, completed show/hide events give the keyboard's inset-measured height; the keyboard top is the screen height minus that height and the navigation-bar inset, because the window's visible frame (and so `screenY`) need not shrink for the keyboard. Web keeps native sizing. |
 | `MobileListRow` | Dense note-list rows with selected state, metadata, and chips |
 | `MobileChip` | Type, tag, and relationship labels |
 | `MobilePropertyRow` | Properties panel label/value rows |
@@ -1129,7 +1129,11 @@ destination geometry rather than activating removed toolbar controls.
 Mobile pane footers share `mobilePaneFooterLayout.ts`: a 48-point control row
 centers the sidebar utilities, note-list filters and compact/wide formatting
 actions. Safe-bottom clearance is added once, by the list pane or the owning
-sidebar/editor footer; editor hosts add no second vertical padding. Sidebar
+sidebar/editor footer; editor hosts add no second vertical padding. On iOS the
+row is centered across the row plus the thin home indicator; on Android the row
+box stays one row tall and the navigation-bar inset is reserved below it as
+margin (`mobilePaneFooterScroller` does the same for the wide scrolling
+formatting strip), so the 48 dp 3-button bar never covers the controls. Sidebar
 utilities remain transparent and floating over scrollable content.
 Mobile Settings keeps Auto Git inside the active vault's Git controls and the
 local-folder action inside Available Vaults, including the empty catalog state.
