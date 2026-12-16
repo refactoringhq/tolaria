@@ -8,6 +8,8 @@ const { trackEventMock } = vi.hoisted(() => ({ trackEventMock: vi.fn() }))
 
 vi.mock('../lib/telemetry', () => ({
   trackEvent: trackEventMock,
+  isAlphaBuild: () => false,
+  isFeatureEnabled: () => false,
 }))
 
 const emptySettings: Settings = {

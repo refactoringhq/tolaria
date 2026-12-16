@@ -2340,6 +2340,7 @@ Managed by `useSettings` hook and `SettingsPanel` component. `theme_mode` is ins
 ### Update Hooks
 - **`useUpdater(releaseChannel, automaticChecksEnabled)`** — Channel-aware updater state machine. When automatic checks are enabled, it checks the selected feed after startup; manual checks always remain available. It surfaces checking/available/downloading/ready states and delegates install work to Rust.
 - **`useFeatureFlag(flag)`** — Returns boolean for a named feature flag. Checks `localStorage` override (`ff_<name>`), then falls back to telemetry-backed evaluation. Type-safe via `FeatureFlagName` union.
+- **Alpha Settings feature flags** — `SettingsFeatureFlagsSection` lists the `FEATURE_FLAGS` registry, stores switch overrides in `ff_<name>`, and removes the key to reset to the build default. The section and navigation item are hidden unless the baked build version is Alpha.
 
 ### Frontend helpers
 - **`src/lib/releaseChannel.ts`** — Normalizes persisted channel values so legacy or invalid settings fall back to Stable, while Stable serializes back to `null`.

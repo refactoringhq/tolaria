@@ -1643,3 +1643,12 @@ files:
     sidebar.chrome.viewChanges: c72561c9203a41e4596a9d4b76c919a1
     sidebar.chrome.viewHistory: dbda87480bc504af285e7ed4b775df61
     noteList.properties.computed: 0cb1e143177c235742c288f5a895e8ea
+    settings.featureFlags.title: eb4782082f7047b4866ea3b22b5a262c
+    settings.featureFlags.on: 521c36a31c2762741cf0f8890cbe05e3
+    settings.featureFlags.off: d15305d7a4e34e02489c74a5ef542f36
+    settings.featureFlags.toggle: 24b484d8c0c67e60756e16822b73d80b
+    settings.featureFlags.reset: c0d1b5b48d246662e033ed64d36c9836
+    settings.featureFlags.resetLabel: 526d688f37a86d3c3f27d0c5016eb71d
+    settings.featureFlags.example_flag.description: b877aa7e7336da28cf20cc70834caf87
+    settings.featureFlags.graph_layout.description: 4a411e466dc5dd46943985f4d20f2398
+    settings.featureFlags.obsidian_bases.description: 3d77d26e1bad7b4982a60f7761e5a6f3
