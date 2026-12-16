@@ -4,7 +4,8 @@ set -euo pipefail
 shard="${1:-}"
 shard_label="all"
 base_url="${BASE_URL:-}"
-port="${PLAYWRIGHT_SMOKE_PORT:-41741}"
+default_port="$(node -e 'const { createHash } = require("node:crypto"); console.log(42000 + createHash("sha256").update(process.cwd()).digest().readUInt16BE(0) % 12000)')"
+port="${PLAYWRIGHT_SMOKE_PORT:-$default_port}"
 
 if [[ -n "$shard" ]]; then
   if [[ ! "$shard" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]]; then
@@ -15,7 +16,7 @@ if [[ -n "$shard" ]]; then
   shard_index="${shard%%/*}"
   shard_label="${shard//\//-}"
   if [[ -z "$base_url" ]]; then
-    port=$((41740 + shard_index))
+    port=$((default_port + shard_index))
   fi
 fi
 
@@ -24,19 +25,18 @@ port="$(node -e 'console.log(new URL(process.argv[1]).port || "41741")' "$base_u
 
 log_file="${TMPDIR:-/tmp}/tolaria-playwright-smoke-${shard_label}.log"
 playwright_pid=""
+session_cmd=()
+if command -v setsid >/dev/null 2>&1; then
+  session_cmd=(setsid)
+fi
 
 cleanup() {
   local status=$?
 
   if [[ -n "$playwright_pid" ]]; then
-    kill -TERM "$playwright_pid" 2>/dev/null || true
+    kill -TERM -- "-${playwright_pid}" 2>/dev/null || kill -TERM "$playwright_pid" 2>/dev/null || true
     sleep 2
-    kill -KILL "$playwright_pid" 2>/dev/null || true
-  fi
-
-  if [[ "${PLAYWRIGHT_REUSE_SERVER:-}" != "1" ]]; then
-    pkill -TERM -f "playwright-smoke-server.mjs ${port}" 2>/dev/null || true
-    pkill -TERM -f "vite.js --host 127.0.0.1 --port ${port}" 2>/dev/null || true
+    kill -KILL -- "-${playwright_pid}" 2>/dev/null || kill -KILL "$playwright_pid" 2>/dev/null || true
   fi
 
   exit "$status"
@@ -85,7 +85,7 @@ fi
 printf '\n'
 
 set +e
-env CI=true BASE_URL="$base_url" PLAYWRIGHT_REUSE_SERVER="${PLAYWRIGHT_REUSE_SERVER:-}" pnpm exec playwright "${playwright_args[@]}" \
+"${session_cmd[@]}" env CI=true BASE_URL="$base_url" PLAYWRIGHT_REUSE_SERVER="${PLAYWRIGHT_REUSE_SERVER:-}" pnpm exec playwright "${playwright_args[@]}" \
   > >(tee "$log_file") 2>&1 &
 playwright_pid=$!
 wait "$playwright_pid"
