@@ -135,6 +135,7 @@
     "@ironcalc/workbook": "0.5.7",
     "@lezer/highlight": "^1.2.3",
     "@mantine/core": "^8.3.14",
+    "@mermaid-js/layout-tidy-tree": "^1.0.1",
     "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-dropdown-menu": "^2.1.16",
