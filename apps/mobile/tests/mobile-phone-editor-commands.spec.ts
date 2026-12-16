@@ -2,6 +2,7 @@ import { phoneBack } from './mobile-panel-navigation'
 import { expect, test, type Page } from '@playwright/test'
 import { MOBILE_ATTACHMENT_IMPORTS_GLOBAL_KEY } from '../src/workspace/mobileAttachmentImport'
 import { createTitledNoteFromQuickOpen } from './mobile-note-create-actions'
+import { toggleEditorRawMode } from './mobile-editor-header-actions'
 
 test.describe('phone editor command parity', () => {
   test('exercises phone source editor autocomplete and formatting commands', async ({ page }, testInfo) => {
@@ -21,7 +22,7 @@ test.describe('phone editor command parity', () => {
 
 async function createPhonePersonNote(page: Page) {
   await createPhoneNote(page, 'Phone Person Target')
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   const input = page.getByTestId('editor-markdown-input')
   await input.fill('---\ntype: Person\n---\n\n# Phone Person Target')
   await expect(input).toHaveValue(/type: Person/u)
@@ -40,7 +41,7 @@ async function assertPhoneSourceFrontmatterWarning(page: Page) {
 
 async function createPhoneCommandDraft(page: Page) {
   await createPhoneNote(page, 'Phone Editor Commands')
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   await expect(page.getByTestId('editor-markdown-input')).toBeVisible()
   await expect(page.getByTestId('editor-formatting-toolbar')).toBeVisible()
 }

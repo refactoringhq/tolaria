@@ -7,8 +7,6 @@ import { MobilePanel } from "../ui/MobilePanel";
 import { useMobileStyles } from "../ui/theme/useMobileTheme";
 import { useMobileAttachmentImporter } from "../workspace/mobileAttachmentImport";
 import { useMobileAttachmentLinkOpener } from "../workspace/mobileAttachmentOpen";
-import { useRegisteredMobileEditorCommands } from "../workspace/mobileEditorCommands";
-import { mobileNoteActionMode } from "../workspace/mobileNoteActionMode";
 import type { MobileNoteReadState } from "../workspace/mobileNoteRead";
 import { mobileSpreadsheetNeedsFallback } from "../workspace/mobileSpreadsheetFormat";
 import type { MobileNote } from "../workspace/mobileWorkspaceModel";
@@ -30,8 +28,10 @@ import {
 } from "./TabletEditorPanelChrome";
 import { createEditorContentProps } from "./TabletEditorPanelPropsBuilder";
 import { createEditorPanelStyles } from "./TabletEditorPanelStyles";
-import { useEditorModeSwitch } from "./useEditorModeSwitch";
-import { useNoteEditorMode } from "./useNoteEditorMode";
+import {
+	editorFileMode,
+	useEditorPanelSourceMode,
+} from "./useEditorPanelSourceMode";
 import { useStableMobileEditorCallback } from "./useStableMobileEditorCallback";
 import { useTableOfContentsScroll } from "./useTableOfContentsScroll";
 
@@ -70,16 +70,23 @@ export const TabletEditorPanel = (props: TabletEditorPanelProps) => {
 		onRegisterEditorCommands,
 		onTableOfContentsScrollProof,
 		onToggleFavorite,
+		phoneHeader,
 		tableOfContentsTarget = null,
 		typeDefinitions,
 		vaultRootUri = null,
 	} = props;
 	const stableNote = inputNote;
 	const updateContent = useStableMobileEditorCallback(props.onUpdateContent);
-	const { mode: editingMode, toggle: changeEditingMode } = useNoteEditorMode(
-		stableNote?.id,
+	const {
+		editingMode,
+		failed: modeSwitchFailed,
+		toggle: toggleSourceMode,
+	} = useEditorPanelSourceMode({
 		initialEditingMode,
-	);
+		note: stableNote,
+		onRawEditorActiveChange: phoneHeader?.onRawEditorActiveChange,
+		onRegisterEditorCommands,
+	});
 	const { onScroll, onTargetLayout, setScrollViewNode } =
 		useTableOfContentsScroll(
 			tableOfContentsTarget,
@@ -90,14 +97,6 @@ export const TabletEditorPanel = (props: TabletEditorPanelProps) => {
 	const { navigateWikilink, notice: missingWikilinkNotice } =
 		useMobileWikilinkNavigation(notes, onNavigateWikilink);
 	const layoutProbe = useMobileLayoutProbe(layoutProbeEnabled);
-	const { toggle: toggleSourceMode, failed: modeSwitchFailed } =
-		useEditorModeSwitch(stableNote?.id, changeEditingMode);
-	useRegisteredMobileEditorCommands(onRegisterEditorCommands, {
-		toggleRawEditor:
-			stableNote && editorFileMode(stableNote) === "markdown"
-				? toggleSourceMode
-				: undefined,
-	});
 
 	if (!stableNote) {
 		return <EmptyEditorPanel />;
@@ -149,6 +148,7 @@ export const TabletEditorPanel = (props: TabletEditorPanelProps) => {
 				onOpenTableOfContents={onOpenTableOfContents}
 				onToggleSourceMode={toggleSourceMode}
 				onToggleFavorite={onToggleFavorite}
+				phoneHeader={phoneHeader}
 				typeDefinitions={typeDefinitions}
 			/>
 			<EditorModeFailure failed={modeSwitchFailed} />
@@ -291,12 +291,6 @@ function canEditCurrentNote(
 function noteReadFallbackState(noteRead: MobileNoteReadState | undefined) {
 	if (!noteRead || noteRead.status === "ready") return null;
 	return noteRead;
-}
-
-function editorFileMode(note: MobileNote): EditorFileMode {
-	const actionMode = mobileNoteActionMode(note);
-	if (actionMode === "binary-file") return "binary";
-	return actionMode === "text-file" ? "text" : "markdown";
 }
 
 function readModeContentStyle(

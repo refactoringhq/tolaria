@@ -58,8 +58,7 @@ it("keeps iOS wikilink history when the note list shows", async () => {
 	expect(probe.current().historyLength).toBe(1);
 });
 
-it("picks the editor back arrow action", () => {
-	const openList = vi.fn();
+it("shows the editor back arrow only to walk back through followed wikilinks", () => {
 	const back = vi.fn();
 	const base: PhoneEditorBack = {
 		alwaysVisible: false,
@@ -67,13 +66,9 @@ it("picks the editor back arrow action", () => {
 		historyLength: 0,
 		navigate: vi.fn(),
 	};
-	expect(phoneEditorBackAction(base, openList)).toBeUndefined();
-	expect(
-		phoneEditorBackAction({ ...base, alwaysVisible: true }, openList),
-	).toBe(openList);
-	expect(phoneEditorBackAction({ ...base, historyLength: 2 }, openList)).toBe(
-		back,
-	);
+	expect(phoneEditorBackAction(base)).toBeUndefined();
+	expect(phoneEditorBackAction({ ...base, alwaysVisible: true })).toBeUndefined();
+	expect(phoneEditorBackAction({ ...base, historyLength: 2 })).toBe(back);
 });
 
 function harness(alwaysVisible: boolean) {

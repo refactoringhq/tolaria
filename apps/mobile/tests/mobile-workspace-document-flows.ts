@@ -4,6 +4,7 @@ import type { Page as PageLike } from '@playwright/test'
 import { expectSelectedBodyOnlyNoteTitle, ensureMarkdownInput } from './mobile-workspace-property-flows'
 import { longPressRoleButton } from './mobile-workspace-navigation-flows'
 import { latestClipboardAttempt } from './mobile-browser-attempts'
+import { toggleEditorRawMode } from './mobile-editor-header-actions'
 
 export async function addDatePropertyFromSuggestion(page: PageLike) {
   await expect(page.getByTestId('property-placeholder-suggested-date')).toBeVisible()
@@ -61,7 +62,7 @@ export async function addRelationshipFromSuggestion(page: PageLike) {
 }
 
 export async function editMarkdownWithWikilink(page: PageLike) {
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   await expect(page.getByTestId('editor-markdown-input')).toBeVisible()
   await expect(page.getByTestId('editor-formatting-toolbar')).toBeVisible()
   await page.getByTestId('editor-markdown-input').fill('# Mobile QA Draft Revised\n\nDraft body referencing ')
@@ -135,7 +136,7 @@ export async function editorScrollTop(page: PageLike) {
 }
 
 export async function editRawFrontmatterContract(page: PageLike) {
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
   await expect(page.getByTestId('editor-markdown-input')).toBeVisible()
   await page.getByTestId('editor-markdown-input').fill([
     '---',
@@ -153,7 +154,7 @@ export async function editRawFrontmatterContract(page: PageLike) {
     'Body with [[Release Notes]].',
     '',
   ].join('\n'))
-  await page.getByTestId('editor-source-action').click()
+  await toggleEditorRawMode(page)
 
   await expect(page.getByTestId('editor-toolbar-title')).toHaveText('Workflow Orchestration Essay.md')
   await expect(page.getByTestId('note-row-workflow-orchestration')).toContainText('Raw Frontmatter Contract')
