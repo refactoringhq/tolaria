@@ -11,6 +11,10 @@
  * Usage:
  *   VAULT_PATH=/path/to/vault WS_PORT=9710 WS_UI_PORT=9711 node ws-bridge.js
  *
+ * Every client must send the token Tolaria created for this launch as the
+ * `token` query parameter (see bridge-auth.js); clients without it are
+ * rejected during the WebSocket handshake.
+ *
  * Protocol (tool bridge):
  *   Client sends:  { "id": "req-1", "tool": "search_notes", "args": { "query": "test" } }
  *   Server sends:  { "id": "req-1", "result": { ... } }
@@ -21,12 +25,14 @@
  */
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
+import { BRIDGE_TOKEN_ENV, bridgeRequestToken, bridgeTokensMatch } from './bridge-auth.js'
 import { createMcpToolService } from './tool-service.js'
 import { attachVault, cloneVault } from './vault-lifecycle.js'
 
 const WS_PORT = parseInt(process.env.WS_PORT || '9710', 10)
 const WS_UI_PORT = parseInt(process.env.WS_UI_PORT || '9711', 10)
 const LOOPBACK_HOST = 'localhost'
+const BRIDGE_TOKEN = process.env[BRIDGE_TOKEN_ENV]?.trim() || null
 const TRUSTED_UI_ORIGINS = new Set([
   'tauri://localhost',
   'http://tauri.localhost',
@@ -160,28 +166,29 @@ export function isTrustedUiOrigin(origin) {
   return /^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/u.test(origin)
 }
 
-export function evaluateBridgeRequest({ bridgeType, origin, remoteAddress }) {
-  if (!isLoopbackAddress(remoteAddress)) {
-    return { ok: false, reason: 'non-local client' }
-  }
+const BRIDGE_REQUEST_CHECKS = [
+  [request => isLoopbackAddress(request.remoteAddress), 'non-local client'],
+  [
+    request => request.bridgeType !== 'tool' || !request.origin,
+    'browser origins are not allowed on the tool bridge',
+  ],
+  [request => request.bridgeType !== 'ui' || isTrustedUiOrigin(request.origin), 'untrusted UI origin'],
+  [request => bridgeTokensMatch(request.expectedToken, request.token), 'missing or invalid bridge token'],
+]
 
-  if (bridgeType === 'tool' && origin) {
-    return { ok: false, reason: 'browser origins are not allowed on the tool bridge' }
-  }
-
-  if (bridgeType === 'ui' && !isTrustedUiOrigin(origin)) {
-    return { ok: false, reason: 'untrusted UI origin' }
-  }
-
-  return { ok: true, reason: null }
+export function evaluateBridgeRequest(request) {
+  const failed = BRIDGE_REQUEST_CHECKS.find(([passes]) => !passes(request))
+  return failed ? { ok: false, reason: failed[1] } : { ok: true, reason: null }
 }
 
-function verifyBridgeRequest(bridgeType) {
+function verifyBridgeRequest(bridgeType, expectedToken) {
   return (info, done) => {
     const verdict = evaluateBridgeRequest({
       bridgeType,
       origin: info.origin,
       remoteAddress: info.req.socket.remoteAddress,
+      token: bridgeRequestToken(info.req.url),
+      expectedToken,
     })
 
     if (!verdict.ok) {
@@ -199,7 +206,7 @@ function verifyBridgeRequest(bridgeType) {
  * Returns a Promise that resolves to the WebSocketServer or null if the port
  * is unavailable (e.g. another Tolaria instance owns it).
  */
-export function startUiBridge(port = WS_UI_PORT) {
+export function startUiBridge(port = WS_UI_PORT, { token = BRIDGE_TOKEN } = {}) {
   return new Promise((resolve) => {
     const httpServer = createServer()
 
@@ -215,7 +222,7 @@ export function startUiBridge(port = WS_UI_PORT) {
     httpServer.listen(port, LOOPBACK_HOST, () => {
       const wss = new WebSocketServer({
         server: httpServer,
-        verifyClient: verifyBridgeRequest('ui'),
+        verifyClient: verifyBridgeRequest('ui', token),
       })
       wss.on('connection', (ws) => {
         console.error(`[ws-bridge] UI client connected on port ${port}`)
@@ -234,12 +241,12 @@ export function startUiBridge(port = WS_UI_PORT) {
   })
 }
 
-export function startBridge(port = WS_PORT) {
+export function startBridge(port = WS_PORT, { token = BRIDGE_TOKEN } = {}) {
   const currentVaultPaths = toolService.activeVaultPaths()
   const wss = new WebSocketServer({
     port,
     host: LOOPBACK_HOST,
-    verifyClient: verifyBridgeRequest('tool'),
+    verifyClient: verifyBridgeRequest('tool', token),
   })
 
   wss.on('connection', (ws) => {
@@ -261,11 +268,20 @@ export function startBridge(port = WS_PORT) {
   return wss
 }
 
+// Tolaria keeps the bridge's stdin open for as long as it runs. End of input
+// means the app is gone (even after a crash), so free the ports for the next launch.
+function exitWhenTolariaCloses() {
+  process.stdin.on('end', () => process.exit(0))
+  process.stdin.resume()
+}
+
 // Run directly if invoked as main module
 const isMain = process.argv[1]?.endsWith('ws-bridge.js')
 if (isMain) {
   try {
     toolService.activeVaultPaths()
+    if (!BRIDGE_TOKEN) throw new Error(`${BRIDGE_TOKEN_ENV} is required; Tolaria sets it when it starts the bridge`)
+    exitWhenTolariaCloses()
     startUiBridge().then(() => startBridge())
   } catch (err) {
     console.error(`[ws-bridge] ${err.message}`)
