@@ -1640,5 +1640,14 @@
   "sidebar.chrome.syncRepository": "Repository",
   "sidebar.chrome.viewChanges": "Änderungen anzeigen",
   "sidebar.chrome.viewHistory": "Verlauf anzeigen",
-  "noteList.properties.computed": "Berechnete Felder"
+  "noteList.properties.computed": "Berechnete Felder",
+  "settings.featureFlags.title": "Feature-Flags",
+  "settings.featureFlags.on": "Ein",
+  "settings.featureFlags.off": "Aus",
+  "settings.featureFlags.toggle": "{name} umschalten",
+  "settings.featureFlags.reset": "{name} auf die Standardeinstellung zurücksetzen",
+  "settings.featureFlags.resetLabel": "Zurücksetzen",
+  "settings.featureFlags.example_flag.description": "Beispielflag zum Testen der Steuerung von Feature-Flags.",
+  "settings.featureFlags.graph_layout.description": "Das Graphen-Layout für Notizen anzeigen.",
+  "settings.featureFlags.obsidian_bases.description": "Obsidian-.base-Dateien als gespeicherte Ansichten anzeigen."
 }

@@ -1640,5 +1640,14 @@
   "sidebar.chrome.syncRepository": "Репозиторій",
   "sidebar.chrome.viewChanges": "Переглянути зміни",
   "sidebar.chrome.viewHistory": "Переглянути історію",
-  "noteList.properties.computed": "Обчислювані поля"
+  "noteList.properties.computed": "Обчислювані поля",
+  "settings.featureFlags.title": "Прапорці функцій",
+  "settings.featureFlags.on": "Увімкнено",
+  "settings.featureFlags.off": "Вимкнено",
+  "settings.featureFlags.toggle": "Перемкнути {name}",
+  "settings.featureFlags.reset": "Скинути {name} до стандартних налаштувань",
+  "settings.featureFlags.resetLabel": "Скинути",
+  "settings.featureFlags.example_flag.description": "Приклад прапорця для тестування елементів керування прапорцями функцій.",
+  "settings.featureFlags.graph_layout.description": "Показати макет графа для нотаток.",
+  "settings.featureFlags.obsidian_bases.description": "Показувати файли Obsidian .base як збережені перегляди."
 }

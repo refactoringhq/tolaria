@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { SettingsPanel } from './SettingsPanel'
-import type { Settings } from '../types'
-import { THEME_MODE_STORAGE_KEY } from '../lib/themeMode'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AiAgentsStatus } from '../lib/aiAgents'
+import { THEME_MODE_STORAGE_KEY } from '../lib/themeMode'
+import type { Settings } from '../types'
+import { SettingsPanel } from './SettingsPanel'
 import type { VaultOption } from './StatusBar'
 
 const { trackEventMock, registerEscapeSurfaceMock, unregisterEscapeSurfaceMock } = vi.hoisted(() => ({
@@ -14,6 +14,8 @@ const { trackEventMock, registerEscapeSurfaceMock, unregisterEscapeSurfaceMock }
 
 vi.mock('../lib/telemetry', () => ({
   trackEvent: trackEventMock,
+  isAlphaBuild: () => false,
+  isFeatureEnabled: () => false,
 }))
 
 vi.mock('../utils/macosDismissableEscapeSurface', () => ({
@@ -124,68 +126,60 @@ function editWorkspaceSlug(onUpdateWorkspaceIdentity: ReturnType<typeof vi.fn>) 
   expect(onUpdateWorkspaceIdentity).toHaveBeenCalledWith('/personal', { alias: 'laputa-main' })
 }
 
-describe('SettingsPanel', () => {
-  const onSave = vi.fn()
-  const onClose = vi.fn()
-  const localStorageMock = createStorageMock()
+const onSave = vi.fn()
+const onClose = vi.fn()
+const localStorageMock = createStorageMock()
 
+function renderOpenSettings(settings: Settings = emptySettings) {
+  return render(<SettingsPanel open={true} settings={settings} onSave={onSave} onClose={onClose} />)
+}
+
+function saveSettingsPanel() {
+  fireEvent.click(screen.getByTestId('settings-save'))
+}
+
+function expectSettingsSaved(partial: Partial<Settings>) {
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining(partial))
+}
+
+function selectThemeMode(label: string) {
+  fireEvent.click(screen.getByRole('radio', { name: label }))
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  trackEventMock.mockClear()
+  Object.defineProperty(window, 'localStorage', { value: localStorageMock, configurable: true })
+  installMatchMedia(false)
+  window.localStorage.clear()
+  document.documentElement.removeAttribute('data-theme')
+  document.documentElement.classList.remove('dark')
+  installPointerCapturePolyfill()
+})
+
+describe('SettingsPanel visibility', () => {
   it('registers only while the Settings surface is visible', () => {
     registerEscapeSurfaceMock.mockReturnValue(unregisterEscapeSurfaceMock)
-    const view = render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
+    const view = render(<SettingsPanel open settings={emptySettings} onSave={onSave} onClose={onClose} />)
     expect(registerEscapeSurfaceMock).toHaveBeenCalledOnce()
-
-    view.rerender(
-      <SettingsPanel open={false} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
+    view.rerender(<SettingsPanel open={false} settings={emptySettings} onSave={onSave} onClose={onClose} />)
     expect(unregisterEscapeSurfaceMock).toHaveBeenCalledOnce()
   })
 
-  function renderOpenSettings(settings: Settings = emptySettings) {
-    return render(
-      <SettingsPanel open={true} settings={settings} onSave={onSave} onClose={onClose} />
-    )
-  }
-
-  function saveSettingsPanel() {
-    fireEvent.click(screen.getByTestId('settings-save'))
-  }
-
-  function expectSettingsSaved(partial: Partial<Settings>) {
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining(partial))
-  }
-
-  function selectThemeMode(label: string) {
-    fireEvent.click(screen.getByRole('radio', { name: label }))
-  }
-
-  beforeEach(() => {
-    vi.clearAllMocks()
-    trackEventMock.mockClear()
-    Object.defineProperty(window, 'localStorage', { value: localStorageMock, configurable: true })
-    installMatchMedia(false)
-    window.localStorage.clear()
-    document.documentElement.removeAttribute('data-theme')
-    document.documentElement.classList.remove('dark')
-    installPointerCapturePolyfill()
-  })
-
   it('renders nothing when not open', () => {
-    const { container } = render(
-      <SettingsPanel open={false} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
+    const { container } = render(<SettingsPanel open={false} settings={emptySettings} onSave={onSave} onClose={onClose} />)
     expect(container.innerHTML).toBe('')
   })
 
   it('renders modal when open', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
+    render(<SettingsPanel open settings={emptySettings} onSave={onSave} onClose={onClose} />)
     expect(screen.getByText('Settings')).toBeInTheDocument()
     expect(screen.getAllByText('Sync & Updates').length).toBeGreaterThan(0)
   })
+})
+
+describe('SettingsPanel', () => {
+  describe('settings and vault preferences', () => {
 
   it('separates local agents, local models, and API models in AI settings', async () => {
     const aiAgentsStatus: AiAgentsStatus = {
@@ -482,6 +476,7 @@ describe('SettingsPanel', () => {
       expect.any(String),
       expect.objectContaining({ path: expect.any(String) }),
     )
+  })
   })
 
   it('defaults the color mode control to light', () => {
