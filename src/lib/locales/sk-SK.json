@@ -1640,5 +1640,14 @@
   "sidebar.chrome.syncRepository": "Úložisko",
   "sidebar.chrome.viewChanges": "Zobraziť zmeny",
   "sidebar.chrome.viewHistory": "Zobraziť históriu",
-  "noteList.properties.computed": "Vypočítavané polia"
+  "noteList.properties.computed": "Vypočítavané polia",
+  "settings.featureFlags.title": "Vlajky funkcií",
+  "settings.featureFlags.on": "Zapnuté",
+  "settings.featureFlags.off": "Vypnuté",
+  "settings.featureFlags.toggle": "Prepnúť {name}",
+  "settings.featureFlags.reset": "Obnoviť {name} na predvolené nastavenie",
+  "settings.featureFlags.resetLabel": "Obnoviť",
+  "settings.featureFlags.example_flag.description": "Príklad príznaku na testovanie ovládacích prvkov príznakov funkcií.",
+  "settings.featureFlags.graph_layout.description": "Zobraziť rozloženie grafu pre poznámky.",
+  "settings.featureFlags.obsidian_bases.description": "Zobraziť súbory Obsidian .base ako uložené zobrazenia."
 }

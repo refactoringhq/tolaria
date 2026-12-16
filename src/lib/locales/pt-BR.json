@@ -1640,5 +1640,14 @@
   "sidebar.chrome.syncRepository": "Repositório",
   "sidebar.chrome.viewChanges": "Ver alterações",
   "sidebar.chrome.viewHistory": "Ver histórico",
-  "noteList.properties.computed": "Campos calculados"
+  "noteList.properties.computed": "Campos calculados",
+  "settings.featureFlags.title": "Feature flags",
+  "settings.featureFlags.on": "Ativado",
+  "settings.featureFlags.off": "Desativado",
+  "settings.featureFlags.toggle": "Alternar {name}",
+  "settings.featureFlags.reset": "Redefinir {name} para o padrão",
+  "settings.featureFlags.resetLabel": "Redefinir",
+  "settings.featureFlags.example_flag.description": "Exemplo de flag para testar os controles de flags de recursos.",
+  "settings.featureFlags.graph_layout.description": "Mostrar o layout do Grafo para as notas.",
+  "settings.featureFlags.obsidian_bases.description": "Mostrar arquivos .base do Obsidian como Visualizações salvas."
 }
