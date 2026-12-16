@@ -20,7 +20,16 @@ import type {
 } from "../workspace/mobileWorkspaceModel";
 
 export type EditorEditingMode = "source" | "wysiwyg";
+
+// Phone-only header: sidebar buttons replace the type icon, star and raw-editor buttons.
+export type PhoneEditorHeader = {
+	onOpenNoteList: () => void;
+	onOpenProperties: () => void;
+	onRawEditorActiveChange?: (active: boolean) => void;
+};
 export type EditorFileMode = "binary" | "markdown" | "text";
+type NavigateWikilink = (target: string) => void;
+type UpdateNoteContent = (noteId: string, content: string) => void;
 
 export type TabletEditorPanelProps = {
 	blocks: MobileEditorBlock[];
@@ -34,15 +43,16 @@ export type TabletEditorPanelProps = {
 	note: MobileNote | null;
 	noteRead?: MobileNoteReadState;
 	notes: MobileNote[];
-	onNavigateWikilink: (target: string) => void;
+	onNavigateWikilink: NavigateWikilink;
 	onOpenMoreActions: () => void;
 	onOpenTableOfContents?: () => void;
 	onRegisterEditorCommands?: RegisterMobileEditorCommands;
 	onTableOfContentsScrollProof?: (proof: NativeTableOfContentsProof) => void;
 	onToggleProperties?: () => void;
 	onToggleFavorite: () => void;
-	onUpdateContent: (noteId: string, content: string) => void;
+	onUpdateContent: UpdateNoteContent;
 	onEditorBodyReady?: () => void;
+	phoneHeader?: PhoneEditorHeader;
 	propertiesVisible?: boolean;
 	renameFilename?: MobileFilenameRename;
 	sourceIdleSave?: boolean;
@@ -73,6 +83,7 @@ export type EditorToolbarProps = {
 	onToggleProperties?: () => void;
 	onToggleSourceMode: () => void;
 	onToggleFavorite: () => void;
+	phoneHeader?: PhoneEditorHeader;
 	propertiesVisible?: boolean;
 	renameFilename?: MobileFilenameRename;
 	typeDefinitions?: MobileTypeDefinitions;
@@ -99,12 +110,12 @@ export type EditorContentProps = {
 	layoutProbe: MobileLayoutProbe;
 	plainText: boolean;
 	typeDefinitions?: MobileTypeDefinitions;
-	onNavigateWikilink: (target: string) => void;
+	onNavigateWikilink: NavigateWikilink;
 	onImportAttachment?: MobileAttachmentImporter;
 	onOpenLink: MobileAttachmentLinkOpener;
 	onRegisterEditorCommands?: RegisterMobileEditorCommands;
 	onTableOfContentsScrollProof?: (proof: NativeTableOfContentsProof) => void;
-	onUpdateContent: (noteId: string, content: string) => void;
+	onUpdateContent: UpdateNoteContent;
 	onEditorBodyReady?: () => void;
 	onTableOfContentsTargetLayout: (
 		targetId: string,
