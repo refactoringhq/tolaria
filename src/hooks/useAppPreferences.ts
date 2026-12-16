@@ -19,7 +19,7 @@ import {
 } from "../lib/i18n";
 import type { ThemeMode } from "../lib/themeMode";
 import { isTauri } from "../mock-tauri";
-import type { Settings } from "../types";
+import type { FirstDayOfWeek, Settings } from "../types";
 import { resolveAllNotesFileVisibility } from "../utils/allNotesFileVisibility";
 import {
 	type DateDisplayFormat,
@@ -47,11 +47,13 @@ interface AppPreferencesConfig {
 interface AppPreferenceValues {
 	appLocale: AppLocale;
 	dateDisplayFormat: DateDisplayFormat;
+	firstDayOfWeek: FirstDayOfWeek;
 }
 
 const DEFAULT_APP_PREFERENCES: AppPreferenceValues = {
 	appLocale: DEFAULT_APP_LOCALE,
 	dateDisplayFormat: DEFAULT_DATE_DISPLAY_FORMAT,
+	firstDayOfWeek: "sunday",
 };
 
 const AppPreferencesContext = createContext<AppPreferenceValues>(
@@ -62,14 +64,16 @@ export function AppPreferencesProvider({
 	appLocale = DEFAULT_APP_LOCALE,
 	children,
 	dateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
+	firstDayOfWeek = "sunday",
 }: {
 	children: ReactNode;
 	appLocale?: AppLocale;
 	dateDisplayFormat?: DateDisplayFormat;
+	firstDayOfWeek?: FirstDayOfWeek;
 }) {
 	const value = useMemo(
-		() => ({ appLocale, dateDisplayFormat }),
-		[appLocale, dateDisplayFormat],
+		() => ({ appLocale, dateDisplayFormat, firstDayOfWeek }),
+		[appLocale, dateDisplayFormat, firstDayOfWeek],
 	);
 	return createElement(AppPreferencesContext.Provider, { value }, children);
 }
@@ -83,6 +87,10 @@ export function useDateDisplayFormat(scope?: "note-list"): DateDisplayFormat {
 	return scope !== "note-list" && isShortDateDisplayFormat(dateDisplayFormat)
 		? DEFAULT_DATE_DISPLAY_FORMAT
 		: dateDisplayFormat;
+}
+
+export function useFirstDayOfWeek(): FirstDayOfWeek {
+	return useContext(AppPreferencesContext).firstDayOfWeek;
 }
 
 function useAppLanguage(language: Settings["ui_language"]) {
@@ -143,9 +151,12 @@ function useSettingsDisplayPreferences(settings: Settings) {
 	);
 	const selectedUiLanguage: UiLanguagePreference =
 		settings.ui_language ?? SYSTEM_UI_LANGUAGE;
+	const firstDayOfWeek: FirstDayOfWeek =
+		settings.first_day_of_week === "monday" ? "monday" : "sunday";
 	return {
 		allNotesFileVisibility,
 		dateDisplayFormat,
+		firstDayOfWeek,
 		selectedUiLanguage,
 	};
 }
@@ -177,6 +188,21 @@ function useThemeModePreferences({
 	return { handleSetThemeMode, handleToggleThemeMode };
 }
 
+function useUiLanguagePreference(
+	settings: Settings,
+	saveSettings: AppPreferencesConfig["saveSettings"],
+) {
+	return useCallback(
+		(uiLanguage: UiLanguagePreference) => {
+			void saveSettings({
+				...settings,
+				ui_language: serializeUiLanguagePreference(uiLanguage),
+			});
+		},
+		[saveSettings, settings],
+	);
+}
+
 export function useAppPreferences({
 	aiAgentsStatus,
 	onToast,
@@ -185,8 +211,7 @@ export function useAppPreferences({
 	settingsLoaded,
 }: AppPreferencesConfig) {
 	const { appLocale, systemLocale } = useAppLanguage(settings.ui_language);
-	const { allNotesFileVisibility, dateDisplayFormat, selectedUiLanguage } =
-		useSettingsDisplayPreferences(settings);
+	const displayPreferences = useSettingsDisplayPreferences(settings);
 
 	const documentThemeMode = useDocumentThemePreferences(
 		settings,
@@ -201,15 +226,7 @@ export function useAppPreferences({
 			settingsLoaded,
 		},
 	);
-	const handleSetUiLanguage = useCallback(
-		(uiLanguage: UiLanguagePreference) => {
-			void saveSettings({
-				...settings,
-				ui_language: serializeUiLanguagePreference(uiLanguage),
-			});
-		},
-		[saveSettings, settings],
-	);
+	const handleSetUiLanguage = useUiLanguagePreference(settings, saveSettings);
 	const aiAgentPreferences = useAiAgentPreferences({
 		settings,
 		settingsLoaded,
@@ -223,14 +240,12 @@ export function useAppPreferences({
 
 	return {
 		aiAgentPreferences,
-		allNotesFileVisibility,
+		...displayPreferences,
 		appLocale,
-		dateDisplayFormat,
 		documentThemeMode,
 		handleSetThemeMode,
 		handleSetUiLanguage,
 		handleToggleThemeMode,
-		selectedUiLanguage,
 		systemLocale,
 	};
 }
