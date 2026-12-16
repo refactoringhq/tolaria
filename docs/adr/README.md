@@ -326,3 +326,4 @@ proposed → active → superseded
 | [0334](0334-a-pinned-favorite-scopes-the-sidebar-like-a-pinned-view.md) | A pinned favorite scopes the sidebar like a pinned view | active |
 | [0335](0335-mcp-vault-lifecycle-allowed-roots-and-public-remotes.md) | MCP vault lifecycle is limited to user-allowed roots and public https/ssh remotes | active |
 | [0336](0336-mcp-websocket-bridges-require-a-per-launch-token.md) | The local MCP WebSocket bridges require a per-launch token | active |
+| [0337](0337-desktop-mermaid-mindmaps-use-the-tidy-tree-layout.md) | Desktop Mermaid mindmaps use the tidy-tree layout | active |
