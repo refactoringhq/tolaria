@@ -27,6 +27,8 @@ export type TabletEditorPanelProps = {
 	bullets: string[];
 	compact: boolean;
 	initialEditing?: boolean;
+	/* Phone: notes open read-only until the toolbar lock is toggled. */
+	lockable?: boolean;
 	initialEditingMode?: EditorEditingMode;
 	layoutProbe?: boolean;
 	leading?: ReactNode;
@@ -62,6 +64,7 @@ export type TabletEditorPanelProps = {
 };
 
 export type EditorToolbarProps = {
+	onToggleLock?: () => void;
 	editing: boolean;
 	editingMode: EditorEditingMode;
 	fileMode: EditorFileMode;

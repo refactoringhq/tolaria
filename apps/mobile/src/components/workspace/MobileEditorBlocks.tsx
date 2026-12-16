@@ -1,4 +1,5 @@
 import { CheckSquare, Square } from 'phosphor-react-native'
+import { useEffect, useState } from 'react'
 import { type LayoutChangeEvent, Pressable, type TextStyle, View } from 'react-native'
 import { useMobileAnalytics } from '../../analytics/useMobileAnalytics'
 import type { MobileMetrics } from '../../ui/mobileMetrics'
@@ -65,8 +66,22 @@ export function MobileEditorBlocks({
   onTableOfContentsTargetLayout,
   interactions,
 }: MobileEditorBlocksProps) {
+  const renderedCount = useProgressiveBlockCount(blocks)
   if (blocks.length === 0) {
-    return <FallbackBullets bullets={fallbackBullets} />
+    // A note holding only its H1 has no body blocks: still show the title.
+    const emptyBodyTitle = renderTitleBlock ? tableOfContentsTitle.trim() : ''
+    return (
+      <>
+        {emptyBodyTitle ? (
+          <EditorTitleBlock
+            text={emptyBodyTitle}
+            tableOfContentsTargetId={mobileTableOfContentsTitleTargetId}
+            onTableOfContentsTargetLayout={onTableOfContentsTargetLayout}
+          />
+        ) : null}
+        <FallbackBullets bullets={fallbackBullets} />
+      </>
+    )
   }
 
   const tableOfContentsTargetIds = mobileTableOfContentsTargetIdsForBlocks({
@@ -85,7 +100,7 @@ export function MobileEditorBlocks({
           onTableOfContentsTargetLayout={onTableOfContentsTargetLayout}
         />
       ) : null}
-      {blocks.map((block, index) => {
+      {blocks.slice(0, renderedCount).map((block, index) => {
         return (
           <EditorBlock
             block={block}
@@ -100,6 +115,24 @@ export function MobileEditorBlocks({
       })}
     </>
   )
+}
+
+const INITIAL_BLOCKS = 30
+const BLOCKS_PER_FRAME = 100
+
+// A long note (900+ blocks) takes ~0.6 s to mount at once on Android: paint the first screen, then add the rest frame by frame.
+function useProgressiveBlockCount(blocks: MobileEditorBlock[]) {
+  const [rendered, setRendered] = useState({ blocks, count: Math.min(blocks.length, INITIAL_BLOCKS) })
+  const current = rendered.blocks === blocks ? rendered : { blocks, count: Math.min(blocks.length, INITIAL_BLOCKS) }
+  if (current !== rendered) setRendered(current)
+  useEffect(() => {
+    if (current.count >= blocks.length) return
+    const frame = requestAnimationFrame(() => setRendered(previous => previous.blocks === blocks
+      ? { blocks, count: Math.min(blocks.length, previous.count + BLOCKS_PER_FRAME) }
+      : previous))
+    return () => cancelAnimationFrame(frame)
+  }, [blocks, current.count])
+  return current.count
 }
 
 function FallbackBullets({ bullets }: { bullets: string[] }) {
