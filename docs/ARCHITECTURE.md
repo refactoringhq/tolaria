@@ -1488,6 +1488,8 @@ const enabled = useFeatureFlag('example_flag') // boolean
 1. `localStorage` override: key `ff_<name>` with value `"true"` or `"false"`
 2. `isFeatureEnabled(flag)` in `telemetry.ts` → Alpha short-circuit, then PostHog, then hardcoded defaults
 
+Alpha desktop builds include a Feature flags section in Settings that lists every flag in `FEATURE_FLAGS`. Each switch writes the existing `ff_<name>` localStorage override immediately; Reset removes it to restore the build default. Stable builds omit the section and its navigation item. Override changes reload saved views so Obsidian `.base` views reflect their flag immediately. Changes emit `feature_flag_override_changed` or `feature_flag_override_reset` with the flag key and enabled state only.
+
 **How to add a new flag:**
 1. Add the flag name to the `FeatureFlagName` union type in `src/hooks/useFeatureFlag.ts`
 2. Create the flag on PostHog with Stable rollout rules and any optional beta-cohort targeting

@@ -1640,5 +1640,14 @@
   "sidebar.chrome.syncRepository": "Репозиторий",
   "sidebar.chrome.viewChanges": "Просмотреть изменения",
   "sidebar.chrome.viewHistory": "Просмотреть историю",
-  "noteList.properties.computed": "Вычисляемые поля"
+  "noteList.properties.computed": "Вычисляемые поля",
+  "settings.featureFlags.title": "Флаги функций",
+  "settings.featureFlags.on": "Вкл.",
+  "settings.featureFlags.off": "Выкл.",
+  "settings.featureFlags.toggle": "Переключить {name}",
+  "settings.featureFlags.reset": "Сбросить {name} до значений по умолчанию",
+  "settings.featureFlags.resetLabel": "Сбросить",
+  "settings.featureFlags.example_flag.description": "Пример флага для тестирования элементов управления флагами функций.",
+  "settings.featureFlags.graph_layout.description": "Показать макет графа для заметок.",
+  "settings.featureFlags.obsidian_bases.description": "Показывать файлы Obsidian .base как сохранённые представления."
 }

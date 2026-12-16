@@ -1,11 +1,12 @@
-import { Article, ArrowsClockwise as RefreshCw, Cube, GitBranch, ListChecks, Palette, Robot as Bot, ShieldCheck, type IconProps } from '@phosphor-icons/react'
+import { Article, Robot as Bot, Cube, Flag, GitBranch, type IconProps, ListChecks, Palette, ArrowsClockwise as RefreshCw, ShieldCheck } from '@phosphor-icons/react'
 import type { ComponentType } from 'react'
 import type { TranslationKey } from '../lib/i18n'
-import { Button } from './ui/button'
 import { SETTINGS_SECTION_IDS } from './settingsSectionIds'
+import { Button } from './ui/button'
 
 interface SettingsBodyNavProps {
   t: (key: TranslationKey) => string
+  showFeatureFlags?: boolean
 }
 
 interface SettingsNavItem {
@@ -14,7 +15,7 @@ interface SettingsNavItem {
   Icon: ComponentType<IconProps>
 }
 
-export function SettingsBodyNav({ t }: SettingsBodyNavProps) {
+export function SettingsBodyNav({ t, showFeatureFlags = false }: SettingsBodyNavProps) {
   const items: SettingsNavItem[] = [
     { id: SETTINGS_SECTION_IDS.sync, label: t('settings.sync.title'), Icon: RefreshCw },
     { id: SETTINGS_SECTION_IDS.workspaces, label: t('settings.workspaces.title'), Icon: Cube },
@@ -24,6 +25,7 @@ export function SettingsBodyNav({ t }: SettingsBodyNavProps) {
     { id: SETTINGS_SECTION_IDS.ai, label: t('settings.aiAgents.title'), Icon: Bot },
     { id: SETTINGS_SECTION_IDS.workflow, label: t('settings.workflow.title'), Icon: ListChecks },
     { id: SETTINGS_SECTION_IDS.privacy, label: t('settings.privacy.title'), Icon: ShieldCheck },
+    ...(showFeatureFlags ? [{ id: SETTINGS_SECTION_IDS.featureFlags, label: t('settings.featureFlags.title'), Icon: Flag }] : []),
   ]
 
   return (

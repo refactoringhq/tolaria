@@ -1640,5 +1640,14 @@
   "sidebar.chrome.syncRepository": "儲存庫",
   "sidebar.chrome.viewChanges": "檢視變更",
   "sidebar.chrome.viewHistory": "檢視歷史紀錄",
-  "noteList.properties.computed": "運算欄位"
+  "noteList.properties.computed": "運算欄位",
+  "settings.featureFlags.title": "功能旗標",
+  "settings.featureFlags.on": "開啟",
+  "settings.featureFlags.off": "關閉",
+  "settings.featureFlags.toggle": "切換 {name}",
+  "settings.featureFlags.reset": "將 {name} 重設為預設值",
+  "settings.featureFlags.resetLabel": "重設",
+  "settings.featureFlags.example_flag.description": "用於測試功能旗標控制的範例旗標。",
+  "settings.featureFlags.graph_layout.description": "顯示筆記的圖表版面配置。",
+  "settings.featureFlags.obsidian_bases.description": "將 Obsidian .base 檔案顯示為已儲存的檢視。"
 }
