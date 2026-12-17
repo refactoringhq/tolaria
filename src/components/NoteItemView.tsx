@@ -10,7 +10,7 @@ import {
 import type { ComponentType, ReactNode, SVGAttributes } from "react";
 import { cn } from "@/lib/utils";
 import { useAppLocale, useDateDisplayFormat } from "../hooks/useAppPreferences";
-import { translate } from "../lib/i18n";
+import { type TranslationKey, translate } from "../lib/i18n";
 import type { NoteStatus, VaultEntry } from "../types";
 import { formatTimestampForDateDisplay } from "../utils/dateDisplay";
 import type { FilePreviewKind } from "../utils/filePreview";
@@ -40,29 +40,32 @@ import { WorkspaceInitialsBadge } from "./WorkspaceInitialsBadge";
 
 type VisibleNoteStatus = Exclude<NoteStatus, "clean">;
 
-const NOTE_STATUS_DOT: Record<
-	VisibleNoteStatus,
-	{ color: string; testId: string; title: string }
-> = {
+type StatusDotAppearance = {
+	color: string;
+	testId: string;
+	titleKey: TranslationKey;
+};
+
+const NOTE_STATUS_DOT: Record<VisibleNoteStatus, StatusDotAppearance> = {
 	pendingSave: {
 		color: "var(--accent-green)",
 		testId: "pending-save-indicator",
-		title: "Saving to disk…",
+		titleKey: "noteList.statusDot.saving",
 	},
 	unsaved: {
 		color: "var(--accent-green)",
 		testId: "unsaved-indicator",
-		title: "Saving to disk…",
+		titleKey: "noteList.statusDot.saving",
 	},
 	new: {
 		color: "var(--accent-green)",
 		testId: "new-indicator",
-		title: "New (uncommitted)",
+		titleKey: "noteList.statusDot.new",
 	},
 	modified: {
 		color: "var(--accent-orange)",
 		testId: "modified-indicator",
-		title: "Modified (uncommitted)",
+		titleKey: "noteList.statusDot.modified",
 	},
 };
 
@@ -71,11 +74,8 @@ function hasStatusDot(noteStatus: NoteStatus): noteStatus is VisibleNoteStatus {
 }
 
 function StatusDot({ noteStatus }: { noteStatus: VisibleNoteStatus }) {
-	const dot = Reflect.get(NOTE_STATUS_DOT, noteStatus) as {
-		color: string;
-		testId: string;
-		title: string;
-	};
+	const locale = useAppLocale();
+	const dot = Reflect.get(NOTE_STATUS_DOT, noteStatus) as StatusDotAppearance;
 	return (
 		<span
 			className="mr-1.5 inline-block align-middle"
@@ -87,7 +87,7 @@ function StatusDot({ noteStatus }: { noteStatus: VisibleNoteStatus }) {
 				verticalAlign: "middle",
 			}}
 			data-testid={dot.testId}
-			title={dot.title}
+			title={translate(locale, dot.titleKey)}
 		/>
 	);
 }
