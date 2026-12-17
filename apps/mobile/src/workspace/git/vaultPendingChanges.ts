@@ -13,7 +13,7 @@ export async function gitVaultHasPendingChanges(context: GitVaultContext): Promi
     const branch = await git.currentBranch(context)
     if (!branch) return true
     const head = await git.resolveRef({ ...context, ref: 'HEAD' })
-    const remote = await git.resolveRef({ ...context, ref: 'refs/remotes/origin/' + branch })
+    const remote = await git.resolveRef({ ...context, ref: `refs/remotes/origin/${branch}` })
     if (head === remote) return false
     // HEAD already inside the remote history means the remote is ahead, not us.
     return !(await git.isDescendent({ ...context, oid: remote, ancestor: head }))
