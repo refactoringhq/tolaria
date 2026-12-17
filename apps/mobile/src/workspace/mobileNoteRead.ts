@@ -56,6 +56,8 @@ export function startValidatedMobileNoteRead({ applyEdit, note, onError, onValid
     read,
     onError,
     onContent: async rawContent => {
+      // Disk already matches the snapshot: hydrating would only rebuild it and re-render the whole workspace at launch.
+      if (rawContent === note.rawContent) return onValidated()
       const applied = await applyEdit(mobileDiskHydration(note, rawContent))
       if (containsDiskContent(applied, note, rawContent)) onValidated()
     },
