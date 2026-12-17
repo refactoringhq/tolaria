@@ -347,6 +347,13 @@ where
 }
 
 #[cfg(all(desktop, target_os = "linux"))]
+fn report_startup_warning(message: impl std::fmt::Display) {
+    use std::io::Write;
+
+    let _ = writeln!(std::io::stderr().lock(), "{message}");
+}
+
+#[cfg(all(desktop, target_os = "linux"))]
 pub(crate) fn apply_startup_env_overrides() {
     apply_wayland_client_preload();
     apply_colrv1_emoji_font_guard();
@@ -360,7 +367,9 @@ pub(crate) fn apply_startup_env_overrides() {
 #[cfg(all(desktop, target_os = "linux"))]
 fn apply_fcitx_gtk_im_module_file() {
     let Some(cache_path) = fcitx_immodules_cache_file_path() else {
-        eprintln!("Tolaria AppImage fcitx GTK module skipped: failed to resolve cache directory");
+        report_startup_warning(
+            "Tolaria AppImage fcitx GTK module skipped: failed to resolve cache directory",
+        );
         return;
     };
     let Some(env_override) = fcitx_gtk_im_module_file_override_with(
@@ -375,12 +384,16 @@ fn apply_fcitx_gtk_im_module_file() {
     };
 
     if let Err(error) = std::fs::create_dir_all(parent) {
-        eprintln!("Tolaria AppImage fcitx GTK module skipped: failed to prepare cache ({error})");
+        report_startup_warning(format!(
+            "Tolaria AppImage fcitx GTK module skipped: failed to prepare cache ({error})"
+        ));
         return;
     }
 
     if let Err(error) = std::fs::write(&env_override.cache_path, env_override.cache_contents) {
-        eprintln!("Tolaria AppImage fcitx GTK module skipped: failed to write cache ({error})");
+        report_startup_warning(format!(
+            "Tolaria AppImage fcitx GTK module skipped: failed to write cache ({error})"
+        ));
         return;
     }
 
@@ -395,7 +408,9 @@ fn apply_colrv1_emoji_font_guard() {
         return;
     };
     let Some(config_path) = colrv1_fontconfig_file_path() else {
-        eprintln!("Tolaria AppImage COLRv1 font guard skipped: failed to resolve cache directory");
+        report_startup_warning(
+            "Tolaria AppImage COLRv1 font guard skipped: failed to resolve cache directory",
+        );
         return;
     };
     let Some(parent) = config_path.parent() else {
@@ -403,12 +418,16 @@ fn apply_colrv1_emoji_font_guard() {
     };
 
     if let Err(error) = std::fs::create_dir_all(parent) {
-        eprintln!("Tolaria AppImage COLRv1 font guard skipped: failed to prepare cache ({error})");
+        report_startup_warning(format!(
+            "Tolaria AppImage COLRv1 font guard skipped: failed to prepare cache ({error})"
+        ));
         return;
     }
 
     if let Err(error) = std::fs::write(&config_path, colrv1_emoji_fontconfig_contents(&font_path)) {
-        eprintln!("Tolaria AppImage COLRv1 font guard skipped: failed to write config ({error})");
+        report_startup_warning(format!(
+            "Tolaria AppImage COLRv1 font guard skipped: failed to write config ({error})"
+        ));
         return;
     }
 
@@ -497,7 +516,7 @@ fn apply_wayland_client_preload() {
     let exe = match launched_appimage_path() {
         Ok(exe) => exe,
         Err(e) => {
-            eprintln!("Tolaria AppImage Wayland preload skipped: {e}");
+            report_startup_warning(format!("Tolaria AppImage Wayland preload skipped: {e}"));
             return;
         }
     };
@@ -507,7 +526,9 @@ fn apply_wayland_client_preload() {
         .env("LD_PRELOAD", preload_path)
         .env("TOLARIA_APPIMAGE_WAYLAND_PRELOAD_ATTEMPTED", "1")
         .exec();
-    eprintln!("Tolaria AppImage Wayland preload skipped: failed to re-exec ({error})");
+    report_startup_warning(format!(
+        "Tolaria AppImage Wayland preload skipped: failed to re-exec ({error})"
+    ));
 }
 
 #[cfg(test)]
