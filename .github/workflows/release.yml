@@ -266,8 +266,6 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
-        with:
-          version: 10
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
