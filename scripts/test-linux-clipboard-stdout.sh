@@ -41,11 +41,11 @@ if [[ "$version" != "0.3.6" ]]; then
 fi
 source_files=("${CARGO_HOME:-$HOME/.cargo}"/registry/src/index.crates.io-*/clipboard-rs-"$version"/src/platform/x11.rs)
 source_file="${source_files[0]}"
-if [[ ! -f "$source_file" ]] || ! rg -q 'log::error!\("process_server_req error:' $source_file; then
+if [[ ! -f "$source_file" ]] || ! rg -q 'log::error!\("process_server_req error:' "$source_file"; then
     echo "clipboard-rs X11 request errors must use the logging facade" >&2
     exit 1
 fi
-if rg -q 'println!\("process_server_req error:' $source_file; then
+if rg -q 'println!\("process_server_req error:' "$source_file"; then
     echo "clipboard-rs X11 request errors still print to stdout" >&2
     exit 1
 fi
