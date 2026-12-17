@@ -7,17 +7,18 @@
 #   bash scripts/playwright-load-smoke.sh [tries]
 #
 # Env: LOAD_SMOKE_CONCURRENCY (4), LOAD_SMOKE_STRESS (1 = stress every core, 0 = no load),
-# LOAD_SMOKE_WARM (1 = warm the server first, 0 = cold), LOAD_SMOKE_PORT (41790),
-# LOAD_SMOKE_FILES (space-separated spec files).
+# LOAD_SMOKE_WARM (1 = warm the server first, 0 = cold), LOAD_SMOKE_PORT (default: a free
+# port the OS picks for each try), LOAD_SMOKE_FILES (space-separated spec files).
 set -euo pipefail
 
 tries="${1:-${LOAD_SMOKE_TRIES:-1}}"
 concurrency="${LOAD_SMOKE_CONCURRENCY:-4}"
 stress="${LOAD_SMOKE_STRESS:-1}"
 warm="${LOAD_SMOKE_WARM:-1}"
-port="${LOAD_SMOKE_PORT:-41790}"
+fixed_port="${LOAD_SMOKE_PORT:-}"
+port=""
+base_url=""
 files="${LOAD_SMOKE_FILES:-tests/smoke/example.spec.ts tests/smoke/create-edit-update-depth.spec.ts}"
-base_url="http://127.0.0.1:${port}"
 log_dir="$(mktemp -d "${TMPDIR:-/tmp}/tolaria-load-smoke-XXXXXX")"
 stress_pids=()
 server_pid=""
@@ -77,13 +78,32 @@ start_stress() {
   printf '[load-smoke] CPU stress on %s cores\n' "$cores"
 }
 
+# A fixed port can already be held on a busy runner (an outgoing connection's ephemeral port),
+# so unless LOAD_SMOKE_PORT pins one, every try asks the OS for a free port.
+choose_port() {
+  if [[ -n "$fixed_port" ]]; then
+    port="$fixed_port"
+  else
+    port="$(node -e '
+      const server = require("node:net").createServer()
+      server.listen(0, "127.0.0.1", () => {
+        console.log(server.address().port)
+        server.close()
+      })
+    ')"
+  fi
+  base_url="http://127.0.0.1:${port}"
+  printf '[load-smoke] server on port %s\n' "$port"
+}
+
 # A fresh server per try, so every try compiles the module graph cold, as the first shards do.
 start_server() {
   local deadline=$((SECONDS + 60))
-  TOLARIA_VITE_CACHE_DIR="${TMPDIR:-/tmp}/tolaria-vite-load-smoke-${port}" \
+  choose_port
+  TOLARIA_VITE_CACHE_DIR="${log_dir}/vite-cache" \
     setsid node scripts/playwright-smoke-server.mjs "$port" >"${log_dir}/server.log" 2>&1 &
   server_pid="$!"
-  until curl -fsS "$base_url" >/dev/null 2>&1; do
+  until curl -fsS --max-time 5 "$base_url" >/dev/null 2>&1; do
     if ! kill -0 "$server_pid" 2>/dev/null || [[ "$SECONDS" -ge "$deadline" ]]; then
       printf '[load-smoke] server did not start at %s\n' "$base_url" >&2
       cat "${log_dir}/server.log" >&2
@@ -107,7 +127,12 @@ run_try() {
   local try="$1"
   local pids=()
   local failed=0
-  start_server
+  # run_try is called from an `if`, where `set -e` does not apply: stop here explicitly so no
+  # lane runs against a server that never started.
+  if ! start_server; then
+    stop_server
+    return 1
+  fi
   for lane in $(seq "$concurrency"); do
     # shellcheck disable=SC2086
     env CI=true BASE_URL="$base_url" PLAYWRIGHT_REUSE_SERVER=1 pnpm exec playwright test \
