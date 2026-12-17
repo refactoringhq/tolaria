@@ -1482,6 +1482,10 @@ files:
     mobile.vaults.authFailed: 6c6512798939546ee12e8d906339906f
     mobile.vaults.networkFailed: 5ba0a318cc021d75cadd3013a8b38249
     mobile.vaults.requestTimeout: d477ed8c8eb3ee1e9cd774f05ffc4282
+    mobile.vaults.removeCopyConfirmMessage: 94fc321090db0c213be60e63438a7a2f
+    mobile.vaults.removeCopyPendingMessage: f9a32c41547d0ed6adb9aa77d192da09
+    mobile.vaults.removeLocalCopyMessage: 96f8eef3a2a0e57318d0c38d4aa2f1af
+    mobile.vaults.removeCopyPendingAction: 529f40f8daca6da871f20b33db06985a
     mobile.vaults.credentialFailed: 4eba5a7232ecd752be47dc911e50b528
     mobile.vaults.saveFailed: 842e9ec5582d70d26c2838f147d7049e
     mobile.vaults.connectedAs: 4b5043f870431a18a158664675e94cc6
