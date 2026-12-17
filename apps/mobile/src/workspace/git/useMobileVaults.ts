@@ -15,7 +15,7 @@ import { linkedFolderSyncBlocked } from '../workspaceSyncReadiness'
 import { gitFileWriteFailurePath } from './expoGitFileSystem'
 import { githubFailure } from './githubFailure'
 import type { GitAuthor } from './gitVault'
-import { managedGitConnection } from './managedGitStorage'
+import { managedGitConnection, managedVaultForgetImpact } from './managedGitStorage'
 import type { ManagedGitVault } from './managedGitVaults'
 import type { ManagedLocalVault } from './managedLocalVaults'
 import { createMobileGitCommitTask } from './mobileGitCheckpoint'
@@ -185,6 +185,7 @@ function useMobileVaultActions(state: MobileVaultState) {
     select: (vault: ManagedGitVault, present = true) => catalogActions(present).select(vault),
     selectLocal: (vault: ManagedLocalVault, present = true) => catalogActions(present).selectLocal(vault),
     forget: (id: string) => catalogActions().forget(id),
+    forgetImpact: (id: string) => managedVaultForgetImpact(id),
     clone: (url: string) => catalogActions().clone(url),
     sync: async () => {
       await perform(() => syncTask(state.preferences.settings.autoGit), false, 'sync')

@@ -10,6 +10,7 @@ import { isManagedVaultId, type ManagedGitVault, type ManagedGitVaultCatalog } f
 import { readManagedCatalogFile, writeManagedCatalogFile } from './managedCatalogFile.native'
 import { withWorkspaceOperation } from './workspaceOperationQueue'
 import type { GitRemoteOptions } from './gitRemote'
+import { gitVaultHasPendingChanges } from './vaultPendingChanges'
 
 const catalogOperation = 'managed-git-catalog'
 
@@ -23,14 +24,30 @@ export function updateManagedGitCatalog(update: (catalog: ManagedGitVaultCatalog
   })
 }
 
+export type ManagedForgetImpact = { deletesCopy: boolean; pending: boolean; kind: 'git' | 'local' }
+
+// Only copies the app made itself; a linked folder (any other directory) is never touched.
+function managedCopy(catalog: ManagedGitVaultCatalog, id: string) {
+  const git = catalog.vaults.find(vault => vault.id === id)
+  if (git) return { kind: 'git' as const, directory: managedDirectory(git), git }
+  const local = catalog.localVaults?.find(vault => vault.id === id)
+  const owned = local && /^Local Vaults\/local-[0-9a-f-]+$/u.test(local.directory)
+  return { kind: 'local' as const, directory: owned ? new Directory(Paths.document, local.directory) : null, git: null }
+}
+
+/** What removing this vault would do, read before the confirmation so unsaved work is named, never silently deleted. */
+export async function managedVaultForgetImpact(id: string): Promise<ManagedForgetImpact> {
+  const { kind, directory, git } = managedCopy(await readManagedGitCatalog(), id)
+  if (!directory?.exists) return { kind, deletesCopy: false, pending: false }
+  // An imported copy has no remote to compare with, so edits made in it cannot be proven saved elsewhere.
+  if (!git) return { kind, deletesCopy: true, pending: true }
+  return { kind, deletesCopy: true, pending: await gitVaultHasPendingChanges(managedGitConnection(git)) }
+}
+
 export async function forgetManagedVault(id: string) {
   let copy = null as Directory | null
   const next = await updateManagedGitCatalog(catalog => {
-    const git = catalog.vaults.find(vault => vault.id === id)
-    const local = catalog.localVaults?.find(vault => vault.id === id)
-    // Only copies the app made itself; a linked folder (any other directory) is never touched.
-    copy = git ? managedDirectory(git)
-      : local && /^Local Vaults\/local-[0-9a-f-]+$/u.test(local.directory) ? new Directory(Paths.document, local.directory) : null
+    copy = managedCopy(catalog, id).directory
     return {
       ...catalog,
       vaults: catalog.vaults.filter(vault => vault.id !== id),
@@ -40,7 +57,7 @@ export async function forgetManagedVault(id: string) {
     }
   })
   // The copy lives in the app sandbox where the user cannot see it: keeping it only leaks storage.
-  // shortcut: unpushed commits in the copy are lost with it, the confirmation text says so; no pending-changes check yet.
+  // The caller asks managedVaultForgetImpact first and confirms before any copy holding unsaved work goes.
   if (copy?.exists) copy.delete()
   return next
 }
