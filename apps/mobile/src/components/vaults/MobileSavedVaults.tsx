@@ -19,10 +19,13 @@ type SavedVaultsManager = Pick<Manager, 'active' | 'busy' | 'openFolder' | 'sele
 }
 type SavedVault = { id: string; label: string; alias?: string; kind: 'local' | 'git'; select: () => Promise<unknown> }
 
+// Git clones and imported copies live in the app sandbox and are deleted with the entry; linked folders (iOS) are never touched.
+const deletesCopy = (kind: SavedVault['kind']) => kind === 'git' || !optionalNativeWorkspaceAccessModule()?.syncLinkedWorkspace
+
 export function MobileSavedVaults({ manager }: { manager: SavedVaultsManager }) {
   const styles = useMobileStyles(createVaultManagerStyles)
   const colors = useMobileColors()
-  const [removing, setRemoving] = useState<{ id: string; label: string } | null>(null)
+  const [removing, setRemoving] = useState<{ id: string; label: string; kind: SavedVault['kind'] } | null>(null)
   const vaults: SavedVault[] = [
     ...manager.catalog.localVaults.map(vault => ({ ...vault, kind: 'local' as const, select: () => manager.selectLocal(vault) })),
     ...manager.catalog.vaults.map(vault => ({ ...vault, kind: 'git' as const, select: () => manager.select(vault) })),
@@ -36,7 +39,7 @@ export function MobileSavedVaults({ manager }: { manager: SavedVaultsManager }) 
       icon={<FolderOpen size={16} color={colors.text} />} onPress={() => { void manager.openFolder() }} testID="open-local-vault" />
     <Text style={styles.detail}>{mobileText(optionalNativeWorkspaceAccessModule()?.syncLinkedWorkspace ? 'mobile.vaults.folderOpenHint' : 'mobile.vaults.localCopy')}</Text>
     {removing && <View style={styles.section} testID="forget-vault-confirmation">
-      <Text style={styles.detail}>{mobileText('status.vault.removeConfirmMessage').replace('{label}', removing.label)}</Text>
+      <Text style={styles.detail}>{mobileText(deletesCopy(removing.kind) ? 'mobile.vaults.removeCopyConfirmMessage' : 'status.vault.removeConfirmMessage').replace('{label}', removing.label)}</Text>
       <View style={styles.row}>
         <MobileButton disabled={manager.busy} label={mobileText('common.cancel')} variant="ghost" onPress={() => setRemoving(null)} />
         <MobileButton disabled={manager.busy} label={mobileText('status.vault.removeConfirmAction')} tone="danger"
