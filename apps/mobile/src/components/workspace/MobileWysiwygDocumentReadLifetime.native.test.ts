@@ -22,6 +22,7 @@ function references() {
     firstEditorSerializationRef: { current: false },
     hasAcceptedEditorChangeRef: { current: true },
     initialContentSyncRef: { current: null },
+    initialSerializedMarkdownRef: { current: null },
     inlineAutocompleteTimerRef: { current: null },
     markdownBlockProofReadyRef: { current: false },
     markdownBlockRenderProofRef: { current: false },

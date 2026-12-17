@@ -41,7 +41,7 @@ it.each([false, true])('keeps Open local folder inside Available Vaults, includi
   const openFolder = vi.fn(async () => undefined)
   const manager: ComponentProps<typeof MobileSavedVaults>['manager'] = { busy, openFolder,
     catalog: { localVaults: [], vaults: [], updateAlias: vi.fn(async () => 'laputa') }, active: { selection: null, git: null },
-    select: vi.fn(async () => undefined), selectLocal: vi.fn(async () => undefined), forget: vi.fn(async () => undefined) }
+    select: vi.fn(async () => undefined), selectLocal: vi.fn(async () => undefined), forget: vi.fn(async () => undefined), forgetImpact: vi.fn(async () => ({ kind: 'git' as const, deletesCopy: true, pending: false })) }
   await act(async () => root.render(createElement(MobileSavedVaults, { manager })))
   const section = host.querySelector('[data-testid="saved-vaults"]')
   expect(section?.textContent).toContain('Available vaults')
@@ -57,7 +57,7 @@ it('saves the edited slug without sending it to analytics', async () => {
   const manager: ComponentProps<typeof MobileSavedVaults>['manager'] = { busy: false, openFolder: vi.fn(),
     catalog: { localVaults: [], vaults: [{ id: 'stable-id', label: 'Personal Vault', repositoryUrl: 'https://github.com/example/vault' }], updateAlias },
     active: { selection: null, git: null }, select: vi.fn(async () => undefined), selectLocal: vi.fn(async () => undefined),
-    forget: vi.fn(async () => undefined) }
+    forget: vi.fn(async () => undefined), forgetImpact: vi.fn(async () => ({ kind: 'git' as const, deletesCopy: true, pending: false })) }
   await act(async () => root.render(createElement(MobileSavedVaults, { manager })))
   const input = host.querySelector<HTMLInputElement>('[data-testid="vault-slug-stable-id"]')
   if (!input) throw new Error('Vault slug input was not rendered')
@@ -69,4 +69,44 @@ it('saves the edited slug without sending it to analytics', async () => {
   expect(updateAlias).toHaveBeenCalledWith('stable-id', 'Laputa')
   expect(analytics.capture).toHaveBeenCalledWith({ name: 'mobile_setting_changed', setting: 'vaultSlug' })
   expect(JSON.stringify(analytics.capture.mock.calls)).not.toContain('Laputa')
+})
+
+type Impact = { kind: 'git' | 'local'; deletesCopy: boolean; pending: boolean }
+async function removeFlow(impact: Impact) {
+  const forget = vi.fn(async () => undefined)
+  const forgetImpact = vi.fn(async () => impact)
+  const manager: ComponentProps<typeof MobileSavedVaults>['manager'] = { busy: false, openFolder: vi.fn(),
+    catalog: { localVaults: [], vaults: [{ id: 'vault-one', label: 'Notes', repositoryUrl: 'https://github.com/team/notes' }], updateAlias: vi.fn(async () => 'notes') },
+    active: { selection: null, git: null }, select: vi.fn(async () => undefined), selectLocal: vi.fn(async () => undefined), forget, forgetImpact }
+  await act(async () => root.render(createElement(MobileSavedVaults, { manager })))
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="forget-vault-vault-one"]')?.click())
+  return { forget, forgetImpact, message: host.querySelector('[data-testid="forget-vault-message"]')?.textContent ?? '',
+    confirm: host.querySelector<HTMLButtonElement>('[data-testid="confirm-forget-vault"]') }
+}
+
+it('names the unsynced work and the loss before deleting a Git copy that has pending changes', async () => {
+  const { forget, forgetImpact, message, confirm } = await removeFlow({ kind: 'git', deletesCopy: true, pending: true })
+  expect(forgetImpact).toHaveBeenCalledWith('vault-one')
+  expect(message).toContain('Notes has changes that are not on GitHub yet')
+  expect(message).toContain('lost for good')
+  expect(confirm?.textContent).toBe('Delete changes and remove vault')
+  expect(forget).not.toHaveBeenCalled()
+  await act(async () => confirm?.click())
+  expect(forget).toHaveBeenCalledExactlyOnceWith('vault-one')
+})
+
+it('uses the plain copy wording when nothing is pending and the list wording when no copy is deleted', async () => {
+  const clean = await removeFlow({ kind: 'git', deletesCopy: true, pending: false })
+  expect(clean.message).toContain('deletes its copy on this phone')
+  expect(clean.message).not.toContain('lost for good')
+  expect(clean.confirm?.textContent).toBe('Remove vault')
+  await act(async () => root.unmount()); root = createRoot(host)
+  const linked = await removeFlow({ kind: 'local', deletesCopy: false, pending: false })
+  expect(linked.message).toContain('Files on disk are not deleted')
+})
+
+it('warns that an imported local copy lives only on the phone', async () => {
+  const { message, confirm } = await removeFlow({ kind: 'local', deletesCopy: true, pending: true })
+  expect(message).toContain('lives only on this phone')
+  expect(confirm?.textContent).toBe('Delete changes and remove vault')
 })

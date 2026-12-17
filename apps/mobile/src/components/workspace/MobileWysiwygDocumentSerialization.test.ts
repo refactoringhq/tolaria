@@ -215,6 +215,34 @@ describe("native WYSIWYG document serialization", () => {
 		},
 	);
 
+	it("skips rewriting when initial serialization matches the hydrated baseline despite raw formatting differences (#1400)", () => {
+		const rawNote = "# Test\n\n- [ ] a task\nfirst plain line\nsecond plain line\n";
+		const initialSerializedMarkdown = "# Test\n\n- [ ] a task\n\nfirst plain line second plain line";
+
+		const untouched = nativeWysiwygDocumentContentFromJson({
+			currentContent: rawNote,
+			initialBodyHasContent: true,
+			initialSerializedMarkdown,
+			isFirstSerialization: true,
+			json: taskListDocument("first plain line second plain line"),
+		});
+		expect(untouched).toEqual({
+			content: rawNote,
+			markdown: initialSerializedMarkdown,
+			skipped: true,
+		});
+
+		const edited = nativeWysiwygDocumentContentFromJson({
+			currentContent: rawNote,
+			initialBodyHasContent: true,
+			initialSerializedMarkdown,
+			isFirstSerialization: true,
+			json: taskListDocument("first plain line edited"),
+		});
+		expect(edited.skipped).toBe(false);
+		expect(edited.content).toContain("first plain line edited");
+	});
+
 	it("publishes mutation QA proofs for every non-skipped serialization", () => {
 		expect(
 			nativeWysiwygShouldPublishMutationProof({
@@ -285,4 +313,21 @@ function alignedTableDocumentSource(): string {
 		"| Editor | WYSIWYG |",
 		"",
 	].join("\n");
+}
+
+function taskListDocument(paragraph: string): TiptapJsonNode {
+	return documentNode(
+		headingNode(1, "Test"),
+		{
+			type: "taskList",
+			content: [
+				{
+					attrs: { checked: false },
+					type: "taskItem",
+					content: [paragraphNode("a task")],
+				},
+			],
+		},
+		paragraphNode(paragraph),
+	);
 }

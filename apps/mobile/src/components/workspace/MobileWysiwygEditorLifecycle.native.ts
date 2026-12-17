@@ -1,6 +1,6 @@
 import type { EditorBridge } from '@10play/tentap-editor'
 import { type MutableRefObject, useCallback, useContext, useEffect, useRef } from 'react'
-import { mobileNoteEditableContent } from '../../workspace/mobileDocumentContent'
+import { mobileNoteEditableContent, tiptapJsonToMobileMarkdown } from '../../workspace/mobileDocumentContent'
 import type { MobileEditorBlock, MobileNote } from '../../workspace/mobileWorkspaceModel'
 import { injectMobileEditorAppearance, useEditorAppearance } from './useEditorAppearance'
 import { WorkspaceSyncEditorsContext } from '../../workspace/workspaceSyncEditors'
@@ -17,6 +17,7 @@ export type NativeTentapEditorRefs = {
   firstEditorSerializationRef: MutableRefObject<boolean>
   hasAcceptedEditorChangeRef: MutableRefObject<boolean>
   initialContentSyncRef: MutableRefObject<NativeInitialContentSync | null>
+  initialSerializedMarkdownRef: MutableRefObject<string | null>
   inlineAutocompleteTimerRef: MutableRefObject<TimerHandle | null>
   markdownBlockProofReadyRef: MutableRefObject<boolean>
   markdownBlockRenderProofRef: MutableRefObject<boolean>
@@ -38,11 +39,13 @@ export function useEditorCssInjection({
   initialContent,
   noteWidth,
   refs,
+  vaultRootUri = null,
 }: {
   compact: boolean
   initialContent: string
   noteWidth: MobileNote['noteWidth']
   refs: NativeTentapEditorRefs
+  vaultRootUri?: string | null
 }) {
   const { editorRef, webViewLoadedRef } = refs
   const css = useEditorAppearance({ compact, noteWidth, editorRef })
@@ -50,8 +53,8 @@ export function useEditorCssInjection({
   return useCallback(() => {
     webViewLoadedRef.current = true
     injectMobileEditorAppearance(editorRef.current, css)
-    syncNativeInitialEditorContent(initialContent, refs)
-  }, [css, editorRef, initialContent, refs, webViewLoadedRef])
+    syncNativeInitialEditorContent(initialContent, refs, undefined, vaultRootUri)
+  }, [css, editorRef, initialContent, refs, vaultRootUri, webViewLoadedRef])
 }
 
 export function useEditorBridgeRef(editorRef: MutableRefObject<EditorBridge | null>, editor: EditorBridge) {
@@ -91,11 +94,13 @@ export function useSyncInitialEditorContent({
   noteId,
   onInitialContentSyncFailure,
   refs,
+  vaultRootUri = null,
 }: {
   initialContent: string
   noteId: string
   onInitialContentSyncFailure?: () => void
   refs: NativeTentapEditorRefs
+  vaultRootUri?: string | null
 }) {
   const syncedContentRef = useRef<{ content: string; noteId: string } | null>(null)
   const editors = useContext(WorkspaceSyncEditorsContext)
@@ -107,8 +112,9 @@ export function useSyncInitialEditorContent({
       onInitialContentSyncFailure,
       refs,
       syncedContentRef,
+      vaultRootUri,
     })
-  }, [initialContent, noteId, onInitialContentSyncFailure, refs])
+  }, [initialContent, noteId, onInitialContentSyncFailure, refs, vaultRootUri])
   useEffect(() => {
     if (!editors) return
     return scheduleNativeCreatedNoteFocus({
@@ -146,6 +152,7 @@ export function retireNativeEditorSession(refs: NativeTentapEditorRefs) {
   clearTimer(refs.saveTimerRef.current)
   refs.acceptsEditorChangesRef.current = false
   refs.hasAcceptedEditorChangeRef.current = false
+  refs.initialSerializedMarkdownRef.current = null
   refs.webViewLoadedRef.current = false
   refs.editorRef.current = null
   refs.documentReads.requests.dispose()
@@ -155,10 +162,16 @@ export function isContentSettableEditorBridge(editor: EditorBridge | null): edit
   return typeof (editor as Partial<ContentSettableEditorBridge> | null)?.setContent === 'function'
 }
 
-function syncNativeInitialEditorContent(initialContent: string, refs: NativeTentapEditorRefs, onInitialContentSyncFailure?: () => void) {
+function syncNativeInitialEditorContent(
+  initialContent: string,
+  refs: NativeTentapEditorRefs,
+  onInitialContentSyncFailure?: () => void,
+  vaultRootUri: string | null = null,
+) {
   if (!canSyncInitialContent(refs)) return
   cancelNativeInitialContentSync(refs)
   refs.acceptsEditorChangesRef.current = false
+  refs.initialSerializedMarkdownRef.current = null
   refs.initialContentSyncRef.current = beginNativeInitialContentSync({
     content: initialContent,
     isReady: refs.documentReads.isReady,
@@ -167,6 +180,9 @@ function syncNativeInitialEditorContent(initialContent: string, refs: NativeTent
       return isSilentContentSettableEditorBridge(editor) ? editor : null
     },
     shouldSync: () => canSyncInitialContent(refs),
+    onInitialDocument: (json) => {
+      refs.initialSerializedMarkdownRef.current = tiptapJsonToMobileMarkdown(json, { vaultRootUri })
+    },
     onError: () => {
       console.warn('[mobile-editor] Initial content acknowledgement failed')
       recoverUntouchedEditorAfterInitialSyncFailure({
@@ -208,6 +224,7 @@ function resetEditorChangeGate(_noteId: string, refs: NativeTentapEditorRefs) {
   refs.acceptsEditorChangesRef.current = false
   refs.firstEditorSerializationRef.current = true
   refs.hasAcceptedEditorChangeRef.current = false
+  refs.initialSerializedMarkdownRef.current = null
   refs.markdownBlockProofReadyRef.current = false
   refs.markdownBlockRenderProofRef.current = false
   refs.tableCommandMutationProofReadyRef.current = false
@@ -219,6 +236,7 @@ function syncInitialEditorContent({
   onInitialContentSyncFailure,
   refs,
   syncedContentRef,
+  vaultRootUri,
 }: {
   initialContent: string
   noteId: string
@@ -228,12 +246,13 @@ function syncInitialEditorContent({
     content: string
     noteId: string
   } | null>
+  vaultRootUri: string | null
 }) {
   if (!shouldSyncInitialContent(initialContent, noteId, refs, syncedContentRef.current)) return
 
   clearTimer(refs.saveTimerRef.current)
   refs.firstEditorSerializationRef.current = true
-  syncNativeInitialEditorContent(initialContent, refs, onInitialContentSyncFailure)
+  syncNativeInitialEditorContent(initialContent, refs, onInitialContentSyncFailure, vaultRootUri)
   syncedContentRef.current = { content: initialContent, noteId }
 }
 

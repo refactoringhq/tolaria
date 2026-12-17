@@ -25,6 +25,7 @@ vi.mock('expo-file-system', () => ({
     }
     get exists() { return disk.directories.has(this.uri) }
     get parentDirectory() { return { create: () => {} } }
+    delete() { disk.directories.delete(this.uri) }
     copy(destination: { uri: string }) { disk.copies.push(destination.uri); disk.directories.add(destination.uri) }
   },
 }))
@@ -82,4 +83,21 @@ it('refuses a missing local directory without replacing the active selection', a
   const before = structuredClone(disk.catalog)
   await expect(activateManagedLocalVault({ id: 'missing', label: 'Missing', directory: 'Local Vaults/missing' })).rejects.toThrow('vaultNotFound')
   expect(disk.catalog).toEqual(before)
+})
+
+it('deletes the app-managed copy of a forgotten Git vault or imported local vault, never an in-place import', async () => {
+  disk.catalog = {
+    vaults: [{ id: 'git-one', label: 'Git', repositoryUrl: 'https://github.com/team/notes.git' }], activeId: null,
+    localVaults: [
+      { id: 'local-0a1b-2c3d', label: 'Copy', directory: 'Local Vaults/local-0a1b-2c3d' },
+      { id: 'local-legacy', label: 'Legacy', directory: 'Tolaria Vault' },
+    ],
+  }
+  disk.directories = new Set(['file:///documents/Git Vaults/git-one', 'file:///documents/Local Vaults/local-0a1b-2c3d', 'file:///documents/Tolaria Vault'])
+  await forgetManagedVault('git-one')
+  await forgetManagedVault('local-0a1b-2c3d')
+  await forgetManagedVault('local-legacy')
+  expect([...disk.directories]).toEqual(['file:///documents/Tolaria Vault'])
+  expect(disk.catalog.vaults).toEqual([])
+  expect(disk.catalog.localVaults).toEqual([])
 })

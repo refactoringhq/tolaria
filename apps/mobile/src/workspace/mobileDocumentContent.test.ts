@@ -188,6 +188,29 @@ Updated body.
 		expect(html).not.toContain("<em>");
 	});
 
+	it("preserves intraword underscores in paths and identifiers without turning them into emphasis (#1400)", () => {
+		const html = mobileMarkdownBodyToTentapHtml(
+			[
+				"/Users/me/outputs/run-2026-10-07/unified_companies_candidate.csv",
+				"",
+				"city, state_or_region, country",
+				"",
+				"partnership_count > 0 and foo__bar__baz",
+				"",
+				"Keep _italic_, __bold__, _foo_bar_, __foo_bar__, (_wrapped_), and [the _guide_](https://example.com/_a_b_).",
+			].join("\n"),
+		);
+
+		expect(html).toBe(
+			[
+				"<p>/Users/me/outputs/run-2026-10-07/unified_companies_candidate.csv</p>",
+				"<p>city, state_or_region, country</p>",
+				"<p>partnership_count &gt; 0 and foo__bar__baz</p>",
+				'<p>Keep <em>italic</em>, <strong>bold</strong>, <em>foo_bar</em>, <strong>foo_bar</strong>, (<em>wrapped</em>), and <a href="https://example.com/_a_b_">the <em>guide</em></a>.</p>',
+			].join("\n"),
+		);
+	});
+
 	it("hydrates simple markdown tables as native TenTap table HTML", () => {
 		const html = mobileMarkdownBodyToTentapHtml(
 			"| Surface | **Target** |\n| --- | --- |\n| Editor | WYSIWYG |\n",
