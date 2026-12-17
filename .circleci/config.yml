@@ -643,6 +643,7 @@ jobs:
               echo "Load smoke runs on container 0 only."
               exit 0
             fi
+            node --test scripts/playwright-load-smoke.test.mjs
             bash scripts/playwright-load-smoke.sh 2
       - store_test_results:
           path: test-results
