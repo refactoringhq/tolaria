@@ -21,6 +21,7 @@ vi.mock("./mobileVaultConfig", () => ({
 	serializeMobileVaultConfig: () => "",
 }));
 
+import { parseLocalVaultDocument } from "./localVaultFrontmatter";
 import {
 	localVaultFile,
 	readWorkspaceFileIndex,
@@ -67,6 +68,22 @@ it("keeps a real U+FFFD in valid UTF-8 text", () => {
 	} as never;
 
 	expect(localVaultFile(file, "replacement.md")).toMatchObject({ content: "a\uFFFDb", fileKind: "text" });
+});
+
+it("drops a leading BOM that the native decoder keeps so frontmatter still parses", () => {
+	const text = "\uFEFF---\ntitle: Bom note\n---\nBody";
+	const file = {
+		bytesSync: vi.fn(() => new TextEncoder().encode(text)),
+		info: () => ({ creationTime: 1, modificationTime: 2, size: 20 }),
+		textSync: () => text,
+		uri: "file:///vault/bom.md",
+	};
+
+	const { content } = localVaultFile(file as never, "bom.md");
+
+	expect(content).toBe("---\ntitle: Bom note\n---\nBody");
+	expect(parseLocalVaultDocument(content).frontmatter).toEqual({ title: "Bom note" });
+	expect(parseLocalVaultDocument(text).frontmatter).toEqual({});
 });
 
 it("preserves valid UTF-8 text and still propagates filesystem read failures", () => {

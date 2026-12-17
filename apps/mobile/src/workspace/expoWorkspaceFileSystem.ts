@@ -293,7 +293,8 @@ function readUtf8Text(file: File): string | null {
 	// Android swaps invalid bytes for U+FFFD and iOS throws, so both cases go back to the strict decoder.
 	try {
 		const text = file.textSync();
-		if (!text.includes("\uFFFD")) return text;
+		// The strict TextDecoder drops a leading BOM; the native decoder keeps it, and "---" must open the frontmatter.
+		if (!text.includes("\uFFFD")) return text.startsWith("\uFEFF") ? text.slice(1) : text;
 	} catch {
 		// Fall through: the byte read below reports real read failures.
 	}
