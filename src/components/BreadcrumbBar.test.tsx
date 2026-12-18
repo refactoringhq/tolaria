@@ -498,8 +498,9 @@ describe('BreadcrumbBar — title in breadcrumb (always rendered, CSS-toggled)',
 
   it('separator visibility is controlled by data-title-hidden while using the shared border chrome', () => {
     const { container } = render(<BreadcrumbBar entry={baseEntry} {...defaultProps} />)
-    expect(container.querySelector('.breadcrumb-bar')).toHaveClass('border-b', 'border-transparent')
-    expect(container.querySelector('.breadcrumb-bar')).toHaveAttribute('data-title-hidden')
+    const bar = container.querySelector('.breadcrumb-bar')!
+    expect(bar).toHaveClass('border-b', 'border-transparent')
+    expect(bar).toHaveAttribute('data-title-hidden')
   })
 
   it('keeps the breadcrumb title visible in raw mode', () => {
