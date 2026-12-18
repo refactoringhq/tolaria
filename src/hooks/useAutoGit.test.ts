@@ -12,6 +12,7 @@ function defaultAutoGitOptions(onCheckpoint: AutoGitOptions['onCheckpoint']): Au
     isGitVault: true,
     hasPendingChanges: true,
     hasUnsavedChanges: false,
+    refreshPendingChanges: vi.fn().mockResolvedValue(undefined),
     onCheckpoint,
   }
 }
@@ -107,6 +108,26 @@ describe('useAutoGit', () => {
     await advanceAutoGitBy(1)
     expect(onCheckpoint).toHaveBeenCalledTimes(1)
     expect(onCheckpoint).toHaveBeenCalledWith('idle')
+  })
+
+  it('refreshes Git status periodically while AutoGit is enabled', async () => {
+    const refreshPendingChanges = vi.fn().mockResolvedValue(undefined)
+    renderAutoGit({ refreshPendingChanges })
+
+    await advanceAutoGitBy(4_999)
+    expect(refreshPendingChanges).not.toHaveBeenCalled()
+
+    await advanceAutoGitBy(1)
+    expect(refreshPendingChanges).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not refresh Git status while AutoGit is disabled', async () => {
+    const refreshPendingChanges = vi.fn().mockResolvedValue(undefined)
+    renderAutoGit({ enabled: false, refreshPendingChanges })
+
+    await advanceAutoGitBy(5_000)
+
+    expect(refreshPendingChanges).not.toHaveBeenCalled()
   })
 
   it('only triggers once per activity burst until activity is recorded again', async () => {
