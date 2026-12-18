@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Premenovať názov súboru",
   "editor.filename.renameToTitle": "Premenujte súbor tak, aby zodpovedal názvu",
   "editor.filename.trigger": "Názov súboru {filename}. Stlačte kláves Enter na premenovanie",
+  "editor.folder.label": "Priečinok: {name}",
+  "editor.folder.root": "Koreň trezora",
   "editor.banner.archived": "Archivované",
   "editor.banner.unarchive": "Zrušiť archiváciu",
   "editor.banner.conflict": "Táto poznámka má konflikt zlúčenia",

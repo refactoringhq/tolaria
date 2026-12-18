@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Перейменувати файл",
   "editor.filename.renameToTitle": "Перейменувати файл відповідно до заголовка",
   "editor.filename.trigger": "Ім'я файлу {filename}. Натисніть Enter, щоб перейменувати",
+  "editor.folder.label": "Папка: {name}",
+  "editor.folder.root": "Корінь сховища",
   "editor.banner.archived": "Архівовано",
   "editor.banner.unarchive": "Вилучити з архіву",
   "editor.banner.conflict": "Ця нотатка має конфлікт злиття",

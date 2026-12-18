@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Đổi tên tệp",
   "editor.filename.renameToTitle": "Đổi tên tệp cho khớp với tiêu đề",
   "editor.filename.trigger": "Tên tệp {filename}. Nhấn Enter để đổi tên",
+  "editor.folder.label": "Thư mục: {name}",
+  "editor.folder.root": "Thư mục gốc của Vault",
   "editor.banner.archived": "Đã lưu trữ",
   "editor.banner.unarchive": "Bỏ lưu trữ",
   "editor.banner.conflict": "Ghi chú này có xung đột hợp nhất",

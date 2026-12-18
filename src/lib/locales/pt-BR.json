@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Renomear nome do arquivo",
   "editor.filename.renameToTitle": "Renomear o arquivo para corresponder ao título",
   "editor.filename.trigger": "Nome do arquivo {filename}. Pressione Enter para renomear",
+  "editor.folder.label": "Pasta: {name}",
+  "editor.folder.root": "Raiz do Vault",
   "editor.banner.archived": "Arquivado",
   "editor.banner.unarchive": "Desarquivar",
   "editor.banner.conflict": "Esta nota tem um conflito de mesclagem",

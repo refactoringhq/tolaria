@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "ファイル名を変更",
   "editor.filename.renameToTitle": "タイトルと一致するようにファイル名を変更する",
   "editor.filename.trigger": "ファイル名：{filename}。名前を変更するにはEnterキーを押してください。",
+  "editor.folder.label": "フォルダ：{name}",
+  "editor.folder.root": "Vaultルート",
   "editor.banner.archived": "アーカイブ済み",
   "editor.banner.unarchive": "アーカイブから復元",
   "editor.banner.conflict": "このノートにはマージの競合があります",

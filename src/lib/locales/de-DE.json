@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Dateinamen umbenennen",
   "editor.filename.renameToTitle": "Datei entsprechend dem Titel umbenennen",
   "editor.filename.trigger": "Dateiname {filename}. Zum Umbenennen die Eingabetaste drücken",
+  "editor.folder.label": "Ordner: {name}",
+  "editor.folder.root": "Vault-Stammverzeichnis",
   "editor.banner.archived": "Archiviert",
   "editor.banner.unarchive": "Aus dem Archiv holen",
   "editor.banner.conflict": "Diese Notiz weist einen Merge-Konflikt auf",

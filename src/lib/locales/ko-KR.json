@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "파일 이름 변경",
   "editor.filename.renameToTitle": "파일 이름을 제목과 일치하도록 변경",
   "editor.filename.trigger": "파일 이름 {filename}. 이름을 바꾸려면 Enter 키를 누르세요.",
+  "editor.folder.label": "폴더: {name}",
+  "editor.folder.root": "볼트 루트",
   "editor.banner.archived": "보관됨",
   "editor.banner.unarchive": "보관 해제",
   "editor.banner.conflict": "이 노트에는 병합 충돌이 있습니다.",

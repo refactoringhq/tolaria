@@ -1507,6 +1507,7 @@ The BlockNote body is the only title editing surface:
 - Notes without an H1 show the editor body and placeholder only.
 - Legacy no-H1 notes whose display title differs from the filename show that title as read-only breadcrumb context beside the editable filename, so referenced notes remain identifiable without raw mode.
 - Filename changes are explicit breadcrumb actions, not a dedicated title-input side effect.
+- `FolderCrumb` (`src/components/breadcrumb-bar/FolderCrumb.tsx`) shows the folder that holds the open note between its type and its filename, from the vault root (`Projects / 2026`) or `Vault root`. `noteFolderSegments` (`src/utils/noteFolderPath.ts`) derives it from the note path and the note's workspace path (falling back to the active vault). The web build hides it (TOL-598).
 
 ### Sidebar Selection
 

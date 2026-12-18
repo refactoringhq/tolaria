@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Byt namn på filnamn",
   "editor.filename.renameToTitle": "Byt namn på filen så att den matchar titeln",
   "editor.filename.trigger": "Filnamn {filename}. Tryck på Enter för att byta namn",
+  "editor.folder.label": "Mapp: {name}",
+  "editor.folder.root": "Valvrot",
   "editor.banner.archived": "Arkiverad",
   "editor.banner.unarchive": "Avarkivera",
   "editor.banner.conflict": "Den här anteckningen har en sammanslagningskonflikt",

@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Перайменаваць файл",
   "editor.filename.renameToTitle": "Перайменаваць файл па загалоўку",
   "editor.filename.trigger": "Імя файла {filename}. Націсніце Enter для змены",
+  "editor.folder.label": "Папка: {name}",
+  "editor.folder.root": "Каранёвы каталог сховішча",
   "editor.banner.archived": "У архіве",
   "editor.banner.unarchive": "Аднавіць",
   "editor.banner.conflict": "Канфлікт версій",
