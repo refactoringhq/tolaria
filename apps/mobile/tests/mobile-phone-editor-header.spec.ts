@@ -22,8 +22,8 @@ test.describe('phone editor header', () => {
     expect(await headerControls(page)).toEqual([
       'editor-note-list-action',
       'editor-filename-action',
-      'editor-properties-action',
       'editor-more-action',
+      'editor-properties-action',
     ])
     await expect(page.getByTestId('editor-note-list-action')).toHaveAccessibleName('Back to notes')
     await expect(page.getByTestId('editor-properties-action')).toHaveAccessibleName('Open the properties panel')

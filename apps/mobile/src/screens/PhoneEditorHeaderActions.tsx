@@ -35,13 +35,13 @@ export function PhoneEditorNoteListButton({ header }: { header: PhoneEditorHeade
 export function PhoneEditorHeaderActions({ header, ...props }: EditorToolbarProps & { header: PhoneEditorHeader }) {
   return (
     <>
+      <MobileEditorToolbarFileActions {...props} />
       <PhoneEditorSidebarButton
         label={mobileText('editor.toolbar.openProperties')}
         mirrored
         onPress={header.onOpenProperties}
         testID="editor-properties-action"
       />
-      <MobileEditorToolbarFileActions {...props} />
     </>
   )
 }
