@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "重命名文件名",
   "editor.filename.renameToTitle": "将文件重命名为匹配标题",
   "editor.filename.trigger": "文件名 {filename}。按 Enter 重命名",
+  "editor.folder.label": "文件夹：{name}",
+  "editor.folder.root": "知识库根目录",
   "editor.banner.archived": "已归档",
   "editor.banner.unarchive": "取消归档",
   "editor.banner.conflict": "这条笔记存在合并冲突",

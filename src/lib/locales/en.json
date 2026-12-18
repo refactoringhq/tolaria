@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Rename filename",
   "editor.filename.renameToTitle": "Rename the file to match the title",
   "editor.filename.trigger": "Filename {filename}. Press Enter to rename",
+  "editor.folder.label": "Folder: {name}",
+  "editor.folder.root": "Vault root",
   "editor.banner.archived": "Archived",
   "editor.banner.unarchive": "Unarchive",
   "editor.banner.conflict": "This note has a merge conflict",

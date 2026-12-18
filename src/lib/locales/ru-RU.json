@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Переименовать файл",
   "editor.filename.renameToTitle": "Переименовать файл в соответствии с заголовком",
   "editor.filename.trigger": "Имя файла: {filename}. Нажмите Enter, чтобы переименовать.",
+  "editor.folder.label": "Папка: {name}",
+  "editor.folder.root": "Корень хранилища",
   "editor.banner.archived": "Архивировано",
   "editor.banner.unarchive": "Разархивировать",
   "editor.banner.conflict": "В этой заметке есть конфликт при объединении",

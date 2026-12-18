@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Ganti nama file",
   "editor.filename.renameToTitle": "Ganti nama file agar sesuai dengan judul",
   "editor.filename.trigger": "Nama file {filename}. Tekan Enter untuk mengubah nama",
+  "editor.folder.label": "Folder: {name}",
+  "editor.folder.root": "Root vault",
   "editor.banner.archived": "Terarsip",
   "editor.banner.unarchive": "Batalkan arsip",
   "editor.banner.conflict": "Catatan ini memiliki konflik penggabungan",

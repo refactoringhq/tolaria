@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "重新命名檔名",
   "editor.filename.renameToTitle": "將檔案重新命名為匹配標題",
   "editor.filename.trigger": "檔名 {filename}。按 Enter 重新命名",
+  "editor.folder.label": "資料夾：{name}",
+  "editor.folder.root": "知識庫根目錄",
   "editor.banner.archived": "已歸檔",
   "editor.banner.unarchive": "取消歸檔",
   "editor.banner.conflict": "這條筆記存在合併衝突",

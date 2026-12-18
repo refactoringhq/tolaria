@@ -6,8 +6,8 @@ import { EditorContentLayout } from './EditorContentLayout'
 import { useEditorContentModel } from './useEditorContentModel'
 
 vi.mock('../BreadcrumbBar', () => ({
-  BreadcrumbBar: ({ content, noteWidth }: { content?: string; noteWidth?: string }) => (
-    <div data-testid="breadcrumb-bar" data-content={content} data-note-width={noteWidth} />
+  BreadcrumbBar: ({ content, noteWidth, vaultPath }: { content?: string; noteWidth?: string; vaultPath?: string }) => (
+    <div data-testid="breadcrumb-bar" data-content={content} data-note-width={noteWidth} data-vault-path={vaultPath} />
   ),
 }))
 
@@ -127,6 +127,12 @@ describe('EditorContentLayout', () => {
     expect(container.querySelector('.title-section')).toBeNull()
     expect(screen.queryByTestId('title-field-input')).not.toBeInTheDocument()
     expect(screen.getByTestId('single-editor-view')).toBeInTheDocument()
+  })
+
+  it('gives the breadcrumb bar the vault root so it can show the note folder', () => {
+    render(<EditorContentLayout {...createModel()} />)
+
+    expect(screen.getByTestId('breadcrumb-bar')).toHaveAttribute('data-vault-path', '/vault')
   })
 
   it('switches to raw mode when rich-editor recovery is exhausted', () => {

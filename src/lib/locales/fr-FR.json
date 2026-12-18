@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Renommer le fichier",
   "editor.filename.renameToTitle": "Renommer le fichier pour qu'il corresponde au titre",
   "editor.filename.trigger": "Nom de fichier {filename}. Appuyez sur Entrée pour le renommer",
+  "editor.folder.label": "Dossier : {name}",
+  "editor.folder.root": "Racine du coffre-fort",
   "editor.banner.archived": "Archivé",
   "editor.banner.unarchive": "Désarchiver",
   "editor.banner.conflict": "Cette note présente un conflit de fusion",

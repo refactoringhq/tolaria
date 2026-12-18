@@ -949,6 +949,8 @@
   "editor.filename.rename": "Pierajmienavać fajl",
   "editor.filename.renameToTitle": "Pierajmienavać fajl pa zahaloŭku",
   "editor.filename.trigger": "Imia fajla {filename}. Nacisnicie Enter dlia zmieny",
+  "editor.folder.label": "Papka: {name}",
+  "editor.folder.root": "Karanievy katałoh schovišča",
   "editor.banner.archived": "U archivie",
   "editor.banner.unarchive": "Adnavić",
   "editor.banner.conflict": "Kanflikt viersij",

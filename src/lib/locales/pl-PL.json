@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Zmień nazwę pliku",
   "editor.filename.renameToTitle": "Zmień nazwę pliku na zgodną z tytułem",
   "editor.filename.trigger": "Nazwa pliku {filename}. Naciśnij Enter, aby zmienić nazwę",
+  "editor.folder.label": "Folder: {name}",
+  "editor.folder.root": "Katalog główny repozytorium",
   "editor.banner.archived": "Zarchiwizowano",
   "editor.banner.unarchive": "Przywróć z archiwum",
   "editor.banner.conflict": "Ta notatka ma konflikt scalania",

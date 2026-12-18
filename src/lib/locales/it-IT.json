@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Rinomina nome file",
   "editor.filename.renameToTitle": "Rinomina il file in modo che corrisponda al titolo",
   "editor.filename.trigger": "Nome file {filename}. Premi Invio per rinominarlo",
+  "editor.folder.label": "Cartella: {name}",
+  "editor.folder.root": "Radice del vault",
   "editor.banner.archived": "Archiviato",
   "editor.banner.unarchive": "Annulla archiviazione",
   "editor.banner.conflict": "Questa nota presenta un conflitto di unione",

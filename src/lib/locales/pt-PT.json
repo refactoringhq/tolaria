@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Mudar o nome do ficheiro",
   "editor.filename.renameToTitle": "Mudar o nome do ficheiro para corresponder ao título",
   "editor.filename.trigger": "Nome do ficheiro {filename}. Prima Enter para mudar o nome",
+  "editor.folder.label": "Pasta: {name}",
+  "editor.folder.root": "Raiz do vault",
   "editor.banner.archived": "Arquivado",
   "editor.banner.unarchive": "Desarquivar",
   "editor.banner.conflict": "Esta nota tem um conflito de fusão",

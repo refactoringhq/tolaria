@@ -1079,6 +1079,8 @@ files:
     editor.filename.rename: c31c2b468229232ad6287e734fe67d96
     editor.filename.renameToTitle: bff34a6a2dd1eb87c59403946679237f
     editor.filename.trigger: 4e9739c2f937c828bbf5d1f935fe7fb9
+    editor.folder.label: 0a9bcd9f728c990e23230924ca7febd6
+    editor.folder.root: cebcea371e605c49bd34d849fbe9e315
     editor.banner.archived: 7d69b3cb4cada18ae61811304f8fbcb5
     editor.banner.unarchive: 9fd02d2eb5ce348a74372eea202a0aec
     editor.banner.conflict: 384fc5a4b31c662b1e3426a7ef56441e

@@ -1077,6 +1077,8 @@
   "editor.filename.rename": "Cambiar el nombre del archivo",
   "editor.filename.renameToTitle": "Cambiar el nombre del archivo para que coincida con el título",
   "editor.filename.trigger": "Nombre de archivo {filename}. Presione Entrar para cambiar el nombre.",
+  "editor.folder.label": "Carpeta: {name}",
+  "editor.folder.root": "Raíz del vault",
   "editor.banner.archived": "Archivada",
   "editor.banner.unarchive": "Desarchivar",
   "editor.banner.conflict": "Esta nota tiene un conflicto de fusión",

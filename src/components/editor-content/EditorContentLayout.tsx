@@ -45,6 +45,7 @@ type BreadcrumbActions = Pick<
   | 'onRenameFilename'
   | 'noteWidth'
   | 'onToggleNoteWidth'
+  | 'vaultPath'
 >
 
 const LOADING_BREADCRUMB_ENTRY: VaultEntry = {
@@ -282,6 +283,7 @@ function ActiveTabBreadcrumb({
       onRenameFilename={actions.onRenameFilename}
       noteWidth={actions.noteWidth}
       onToggleNoteWidth={actions.onToggleNoteWidth}
+      vaultPath={actions.vaultPath}
       locale={locale}
     />
   )
@@ -350,6 +352,7 @@ function buildBreadcrumbActions(model: EditorContentModel): BreadcrumbActions {
     onRenameFilename: model.onRenameFilename,
     noteWidth: model.noteWidth,
     onToggleNoteWidth: model.onToggleNoteWidth,
+    vaultPath: model.vaultPath,
   }
 }
 
@@ -470,48 +473,50 @@ function EditorCanvas(props: EditorCanvasProps) {
   return <StandardEditorCanvas {...props} />
 }
 
-function StandardEditorCanvas(options: EditorCanvasProps) {
-  const {
-    isSheet,
-    richEditorContentReady,
-    cssVars,
-    editor,
-    activeTab,
-    entries,
-    onNavigateWikilink,
-    onEditorChange,
-    onToggleRaw,
-    onRawContentChange,
-    sheetFlushRef,
-    isDeletedPreview,
-    readOnly,
-    vaultPath,
-    locale,
-    onImageImportError,
-  } = options
-  if (!isSheet && !richEditorContentReady) return null
+function SheetEditorCanvas({
+  activeTab,
+  cssVars,
+  entries,
+  locale,
+  onNavigateWikilink,
+  onRawContentChange,
+  sheetFlushRef,
+  vaultPath,
+}: EditorCanvasProps & { activeTab: NonNullable<EditorCanvasProps['activeTab']> }) {
+  return (
+    <EditorFindScope className="editor-scroll-area editor-scroll-area--sheet" style={cssVars as React.CSSProperties}>
+      <Suspense fallback={<SheetEditorLoading locale={locale} />}>
+        <LazySheetEditor
+          key={activeTab.entry.path}
+          content={activeTab.content}
+          entries={entries}
+          flushContentRef={sheetFlushRef}
+          locale={locale}
+          path={activeTab.entry.path}
+          onContentChange={onRawContentChange ?? (() => {})}
+          onNavigateWikilink={onNavigateWikilink}
+          sourceEntry={activeTab.entry}
+          vaultPath={vaultPath}
+        />
+      </Suspense>
+    </EditorFindScope>
+  )
+}
 
-  if (isSheet && activeTab) {
-    return (
-      <EditorFindScope className="editor-scroll-area editor-scroll-area--sheet" style={cssVars as React.CSSProperties}>
-        <Suspense fallback={<SheetEditorLoading locale={locale} />}>
-          <LazySheetEditor
-            key={activeTab.entry.path}
-            content={activeTab.content}
-            entries={entries}
-            flushContentRef={sheetFlushRef}
-            locale={locale}
-            path={activeTab.entry.path}
-            onContentChange={onRawContentChange ?? (() => {})}
-            onNavigateWikilink={onNavigateWikilink}
-            sourceEntry={activeTab.entry}
-            vaultPath={vaultPath}
-          />
-        </Suspense>
-      </EditorFindScope>
-    )
-  }
-
+function RichEditorCanvas({
+  activeTab,
+  cssVars,
+  editor,
+  entries,
+  isDeletedPreview,
+  locale,
+  onEditorChange,
+  onImageImportError,
+  onNavigateWikilink,
+  onToggleRaw,
+  readOnly,
+  vaultPath,
+}: EditorCanvasProps) {
   return (
     <EditorFindScope className="editor-scroll-area" style={cssVars as React.CSSProperties}>
       <div className="editor-content-wrapper" data-note-pdf-export-root="true">
@@ -531,6 +536,13 @@ function StandardEditorCanvas(options: EditorCanvasProps) {
       </div>
     </EditorFindScope>
   )
+}
+
+function StandardEditorCanvas(options: EditorCanvasProps) {
+  const { isSheet, richEditorContentReady, activeTab } = options
+  if (isSheet && activeTab) return <SheetEditorCanvas {...options} activeTab={activeTab} />
+  if (isSheet || richEditorContentReady) return <RichEditorCanvas {...options} />
+  return null
 }
 
 function EditorFindScope({
