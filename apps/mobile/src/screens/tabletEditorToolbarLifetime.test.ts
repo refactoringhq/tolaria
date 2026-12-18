@@ -243,8 +243,8 @@ it("shows only the note-list, title, Properties and more buttons in the phone ed
 	expect(controls).toEqual([
 		"editor-note-list-action",
 		"editor-filename-action",
-		"editor-properties-action",
 		"editor-more-action",
+		"editor-properties-action",
 	]);
 	await act(async () => h.button("editor-note-list-action").click());
 	expect(h.openList).toHaveBeenCalledOnce();
