@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { vaultApiPlugin } from "./scripts/vault-api-plugin";
+import { patchIronCalcCanvasResolution } from "./src/utils/ironCalcCanvasResolution";
 
 const vitestCoverageDirectory =
 	process.env.VITEST_COVERAGE_DIR ??
@@ -38,9 +39,25 @@ function mcpBridgeInfoPlugin(): Plugin {
 	};
 }
 
+function ironCalcCanvasResolutionPlugin(): Plugin {
+	return {
+		name: "ironcalc-linux-canvas-resolution",
+		enforce: "pre",
+		transform(code, id) {
+			return patchIronCalcCanvasResolution({ code, moduleId: id });
+		},
+	};
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-	plugins: [react(), tailwindcss(), vaultApiPlugin(), mcpBridgeInfoPlugin()],
+	plugins: [
+		ironCalcCanvasResolutionPlugin(),
+		react(),
+		tailwindcss(),
+		vaultApiPlugin(),
+		mcpBridgeInfoPlugin(),
+	],
 	cacheDir: process.env.TOLARIA_VITE_CACHE_DIR,
 
 	resolve: {
