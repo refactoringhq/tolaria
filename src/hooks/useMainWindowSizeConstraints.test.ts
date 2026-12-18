@@ -53,16 +53,13 @@ describe('getMainWindowMinWidth', () => {
       expectedWidth: 720,
     },
     {
-      name: 'uses restored pane widths when they exceed the minimum allowances',
+      name: 'stays at the pane minimums with every pane open, whatever their saved widths (TOL-601)',
       visibility: {
         sidebarVisible: true,
         noteListVisible: true,
         inspectorCollapsed: false,
-        sidebarWidth: 360,
-        noteListWidth: 340,
-        inspectorWidth: 320,
       },
-      expectedWidth: 1500,
+      expectedWidth: 1160,
     },
   ] as const
 

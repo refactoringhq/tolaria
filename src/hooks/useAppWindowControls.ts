@@ -77,20 +77,11 @@ function useMainWindowConstraintUpdater(
       sidebarVisible: nextSidebarVisible,
       noteListVisible: nextNoteListVisible,
       inspectorCollapsed: nextInspectorCollapsed,
-      sidebarWidth: layout.sidebarWidth,
-      noteListWidth: layout.noteListWidth,
-      inspectorWidth: layout.inspectorWidth,
     })
 
     void applyMainWindowSizeConstraints(minWidth, { growToFit: !isWindows() })
       .catch((err: unknown) => { console.warn('[window] Size constraints failed:', err); })
-  }, [
-    layout.inspectorCollapsed,
-    layout.inspectorWidth,
-    layout.noteListWidth,
-    layout.sidebarWidth,
-    windowMode,
-  ])
+  }, [layout.inspectorCollapsed, windowMode])
 }
 
 function useWindowViewMode(windowMode: boolean, updateMainWindowConstraints: WindowConstraintUpdater) {
@@ -136,9 +127,6 @@ function useWindowSizeConstraints(
     sidebarVisible,
     noteListVisible,
     inspectorCollapsed: layout.inspectorCollapsed,
-    sidebarWidth: layout.sidebarWidth,
-    noteListWidth: layout.noteListWidth,
-    inspectorWidth: layout.inspectorWidth,
   })
 }
 
