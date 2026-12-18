@@ -403,6 +403,8 @@ describe("App.navigation", () => {
 	});
 
 	it("updates the main-window size constraints when the view mode changes", async () => {
+		// TOL-601: the floor uses each pane's minimum, not its saved width, so the
+		// window can be resized between that floor and full screen on smaller screens.
 		const { invoke } = (await import("@tauri-apps/api/core")) as {
 			invoke: ReturnType<typeof vi.fn>;
 		};
@@ -428,7 +430,7 @@ describe("App.navigation", () => {
 		fireEvent.keyDown(window, { key: "3", metaKey: true });
 		await waitFor(() => {
 			expect(invoke).toHaveBeenCalledWith("update_current_window_min_size", {
-				minWidth: 1030,
+				minWidth: 920,
 				minHeight: 400,
 				growToFit: true,
 			});
