@@ -9,8 +9,11 @@ interface UseAutoGitOptions {
   isGitVault: boolean
   hasPendingChanges: boolean
   hasUnsavedChanges: boolean
+  refreshPendingChanges: () => Promise<unknown>
   onCheckpoint: (trigger: AutoGitTrigger) => Promise<boolean>
 }
+
+const PENDING_CHANGE_REFRESH_MS = 5_000
 
 interface TriggerState {
   idle: number | null
@@ -87,6 +90,7 @@ export function useAutoGit({
   isGitVault,
   hasPendingChanges,
   hasUnsavedChanges,
+  refreshPendingChanges,
   onCheckpoint,
 }: UseAutoGitOptions): AutoGitState {
   const lastActivityAtRef = useRef(0)
@@ -172,12 +176,18 @@ export function useAutoGit({
   useEffect(() => {
     if (!enabled) return
 
+    const refreshId = window.setInterval(() => {
+      void refreshPendingChanges()
+    }, PENDING_CHANGE_REFRESH_MS)
     const id = window.setInterval(() => {
       maybeTriggerCheckpoint(appActiveRef.current ? 'idle' : 'inactive')
     }, 1000)
 
-    return () => window.clearInterval(id)
-  }, [enabled])
+    return () => {
+      window.clearInterval(refreshId)
+      window.clearInterval(id)
+    }
+  }, [enabled, refreshPendingChanges])
 
   return { recordActivity }
 }
