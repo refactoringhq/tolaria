@@ -54,11 +54,7 @@ function isCheckpointEligible({
   return enabled && isGitVault && hasPendingChanges && !hasUnsavedChanges
 }
 
-function markTriggerAsHandled(
-  target: TriggerState,
-  trigger: AutoGitTrigger,
-  activityAt: number,
-): void {
+function markTriggerAsHandled(target: TriggerState, trigger: AutoGitTrigger, activityAt: number): void {
   Reflect.set(target, trigger, activityAt)
 }
 
@@ -80,11 +76,7 @@ function shouldTriggerCheckpoint({
   if (!isCheckpointEligible(eligibility)) return false
   if (lastTriggeredAt === lastActivityAt) return false
 
-  const thresholdMs = thresholdMsForTrigger(
-    trigger,
-    idleThresholdSeconds,
-    inactiveThresholdSeconds,
-  )
+  const thresholdMs = thresholdMsForTrigger(trigger, idleThresholdSeconds, inactiveThresholdSeconds)
   return Date.now() - lastActivityAt >= thresholdMs
 }
 
@@ -98,6 +90,7 @@ export function useAutoGit({
   onCheckpoint,
 }: UseAutoGitOptions): AutoGitState {
   const lastActivityAtRef = useRef(0)
+  const hadPendingChangesRef = useRef(hasPendingChanges)
   const lastTriggeredRef = useRef<TriggerState>({ idle: null, inactive: null })
   const appActiveRef = useRef(true)
 
@@ -108,27 +101,27 @@ export function useAutoGit({
 
   const maybeTriggerCheckpoint = useEffectEvent((trigger: AutoGitTrigger) => {
     const lastActivityAt = lastActivityAtRef.current
-    const eligibility = {
-      enabled,
-      isGitVault,
-      hasPendingChanges,
-      hasUnsavedChanges,
-    }
-    if (!shouldTriggerCheckpoint({
-      eligibility,
-      trigger,
-      lastTriggeredAt: Reflect.get(lastTriggeredRef.current, trigger) as number | null,
-      lastActivityAt,
-      idleThresholdSeconds,
-      inactiveThresholdSeconds,
-    })) return
+    const eligibility = { enabled, isGitVault, hasPendingChanges, hasUnsavedChanges }
+    if (
+      !shouldTriggerCheckpoint({
+        eligibility,
+        trigger,
+        lastTriggeredAt: Reflect.get(lastTriggeredRef.current, trigger) as number | null,
+        lastActivityAt,
+        idleThresholdSeconds,
+        inactiveThresholdSeconds,
+      })
+    )
+      return
 
-    void onCheckpoint(trigger).then((didRun) => {
-      if (didRun) markTriggerAsHandled(lastTriggeredRef.current, trigger, lastActivityAt)
-    }).catch((err) => {
-      markTriggerAsHandled(lastTriggeredRef.current, trigger, lastActivityAt)
-      console.warn('[git] Auto-commit failed:', err)
-    })
+    void onCheckpoint(trigger)
+      .then((didRun) => {
+        if (didRun) markTriggerAsHandled(lastTriggeredRef.current, trigger, lastActivityAt)
+      })
+      .catch((err) => {
+        markTriggerAsHandled(lastTriggeredRef.current, trigger, lastActivityAt)
+        console.warn('[git] Auto-commit failed:', err)
+      })
   })
 
   const updateAppActivity = useEffectEvent((active: boolean) => {
@@ -148,9 +141,15 @@ export function useAutoGit({
     lastActivityAtRef.current = Date.now()
     appActiveRef.current = isDocumentActive()
 
-    const handleFocus = () => { updateAppActivity(true) }
-    const handleBlur = () => { updateAppActivity(false) }
-    const handleVisibilityChange = () => { updateAppActivity(isDocumentActive()) }
+    const handleFocus = () => {
+      updateAppActivity(true)
+    }
+    const handleBlur = () => {
+      updateAppActivity(false)
+    }
+    const handleVisibilityChange = () => {
+      updateAppActivity(isDocumentActive())
+    }
 
     window.addEventListener('focus', handleFocus)
     window.addEventListener('blur', handleBlur)
@@ -162,6 +161,13 @@ export function useAutoGit({
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [])
+
+  useEffect(() => {
+    if (hasPendingChanges && !hadPendingChangesRef.current) {
+      recordActivity()
+    }
+    hadPendingChangesRef.current = hasPendingChanges
+  }, [hasPendingChanges, recordActivity])
 
   useEffect(() => {
     if (!enabled) return

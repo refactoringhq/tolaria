@@ -43,6 +43,26 @@
 		},
 		{
 			"includes": [
+				"src/hooks/useAutoGit.ts",
+				"src/hooks/useAutoGit.test.ts"
+			],
+			"formatter": {
+				"indentStyle": "space",
+				"indentWidth": 2,
+				"lineWidth": 120
+			},
+			"javascript": {
+				"formatter": {
+					"arrowParentheses": "always",
+					"expand": "never",
+					"quoteStyle": "single",
+					"semicolons": "asNeeded",
+					"trailingCommas": "all"
+				}
+			}
+		},
+		{
+			"includes": [
 				"src/App.tsx",
 				"src/hooks/useGitFileWorkflows.ts",
 				"apps/mobile/src/workspace/git/useMobileVaults.ts"
