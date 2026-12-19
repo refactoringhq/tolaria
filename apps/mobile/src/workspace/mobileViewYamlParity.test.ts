@@ -39,6 +39,7 @@ describe("desktop YAML view interoperability", () => {
 			columnOrder: ["Done"],
 			collapsedColumns: ["Todo"],
 			hiddenColumns: ["Archived"],
+			showEmptyColumns: false,
 		});
 	});
 
