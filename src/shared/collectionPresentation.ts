@@ -99,6 +99,7 @@ export function parseKanbanPresentation(
 		columnOrder: presentation.columnOrder ?? [],
 		collapsedColumns: presentation.collapsedColumns ?? [],
 		hiddenColumns: presentation.hiddenColumns ?? [],
+		showEmptyColumns: presentation.showEmptyColumns ?? false,
 	};
 }
 

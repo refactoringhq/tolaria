@@ -146,14 +146,51 @@ function useKanbanColumns({
 	return { grouped, columns, shownColumns };
 }
 
-function useDisplayedKanbanColumns(
-	columns: string[],
-	columnOrder: string[],
-	hiddenColumns: string[],
-	showEmptyColumns: boolean,
-) {
+interface EmptyStageToggleProps {
+	columns: string[];
+	locale: AppLocale;
+	showEmptyColumns: boolean;
+	onChange: (show: boolean, columns: string[]) => void;
+}
+
+function EmptyStageToggle({
+	columns,
+	locale,
+	showEmptyColumns,
+	onChange,
+}: EmptyStageToggleProps) {
+	const label = translate(locale, "layout.showEmptyStages");
+	return (
+		<div className="inline-flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
+			<span>{label}</span>
+			<Switch
+				aria-label={label}
+				data-testid="kanban-show-empty-stages"
+				checked={showEmptyColumns}
+				touchTarget
+				onCheckedChange={(show) => onChange(show, columns)}
+			/>
+		</div>
+	);
+}
+
+interface DisplayedKanbanColumnsInput {
+	columns: string[];
+	discoveredColumns: Iterable<string>;
+	columnOrder: string[];
+	hiddenColumns: string[];
+	showEmptyColumns: boolean;
+}
+
+function useDisplayedKanbanColumns({
+	columns,
+	discoveredColumns,
+	columnOrder,
+	hiddenColumns,
+	showEmptyColumns,
+}: DisplayedKanbanColumnsInput) {
 	const displayColumns = showEmptyColumns
-		? allStageColumns(columns, columnOrder)
+		? allStageColumns([...columns, ...discoveredColumns], columnOrder)
 		: columns;
 	return {
 		displayColumns,
@@ -193,6 +230,10 @@ function useKanbanBoardColumns(
 ) {
 	const { entries, groupBy, columnOrder, hiddenColumns, showEmptyColumns } =
 		props;
+	const discoveredColumns = useMemo(
+		() => Array.from(groupEntries(props.allEntries, groupBy).keys()),
+		[props.allEntries, groupBy],
+	);
 	const state = useKanbanColumns({
 		entries,
 		groupBy,
@@ -202,12 +243,13 @@ function useKanbanBoardColumns(
 	});
 	return {
 		grouped: state.grouped,
-		...useDisplayedKanbanColumns(
-			state.columns,
+		...useDisplayedKanbanColumns({
+			columns: state.columns,
+			discoveredColumns,
 			columnOrder,
 			hiddenColumns,
 			showEmptyColumns,
-		),
+		}),
 	};
 }
 
@@ -245,19 +287,6 @@ function KanbanBoard(props: KanbanBoardProps) {
 		showEmptyColumns,
 		onShowEmptyColumnsChange,
 	} = props;
-	const stageToggle = (
-		<div className="inline-flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
-			<span>{translate(locale, "layout.showEmptyStages")}</span>
-			<Switch
-				aria-label={translate(locale, "layout.showEmptyStages")}
-				data-testid="kanban-show-empty-stages"
-				checked={showEmptyColumns}
-				onCheckedChange={(show) => {
-					onShowEmptyColumnsChange(show, columns);
-				}}
-			/>
-		</div>
-	);
 	const boardRef = useRef<HTMLElement>(null);
 	const trackRef = useRef<HTMLDivElement>(null);
 	useKanbanColumnStack(boardRef, trackRef, shownColumns);
@@ -276,7 +305,12 @@ function KanbanBoard(props: KanbanBoardProps) {
 			>
 				<div className="pointer-events-auto sticky left-0 top-0 z-20 w-0 shrink-0">
 					<div className="absolute left-2 top-0 rounded-lg bg-background shadow-sm">
-						{stageToggle}
+						<EmptyStageToggle
+							columns={columns}
+							locale={locale}
+							showEmptyColumns={showEmptyColumns}
+							onChange={onShowEmptyColumnsChange}
+						/>
 					</div>
 				</div>
 				<SortableContext

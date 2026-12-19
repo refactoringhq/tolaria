@@ -49,8 +49,11 @@ export function mobileKanbanColumns(
 	const grouped = groupByValue(notes, (note) =>
 		mobileKanbanGroupValue(note, property),
 	);
+	const columnValues = presentation.showEmptyColumns
+		? [...grouped.keys(), ...(presentation.columnOrder ?? [])]
+		: grouped.keys();
 	const ordered = orderGroupValues(
-		grouped.keys(),
+		columnValues,
 		presentation.columnOrder ?? [],
 	);
 	const hidden = new Set(presentation.hiddenColumns ?? []);

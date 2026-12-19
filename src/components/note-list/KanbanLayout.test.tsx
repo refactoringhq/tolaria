@@ -79,6 +79,28 @@ describe("KanbanLayout", () => {
 		).toHaveAttribute("aria-checked", "true");
 	});
 
+	it("discovers empty stages from cards outside the current collection", () => {
+		const outsideCollection = makeEntry({
+			path: "/vault/review.md",
+			title: "Review card",
+			status: "Review",
+		});
+		renderBoard({
+			entries: [entries[0]],
+			allEntries: [entries[0], outsideCollection],
+			showEmptyColumns: true,
+		});
+
+		expect(
+			screen
+				.getAllByTestId("kanban-column")
+				.map((column) => column.dataset.kanbanColumn),
+		).toEqual(["Doing", "Review", ""]);
+		expect(
+			screen.queryByRole("button", { name: "Review card" }),
+		).not.toBeInTheDocument();
+	});
+
 	it("saves the visible stages when enabling empty columns", () => {
 		const props = renderBoard();
 		fireEvent.click(screen.getByRole("switch", { name: "Show empty stages" }));
