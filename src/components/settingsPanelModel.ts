@@ -59,6 +59,7 @@ import {
 	resolveAllNotesFileVisibility,
 	settingsWithAllNotesFileVisibility,
 } from "../utils/allNotesFileVisibility";
+import { hasCommandModifier } from "../utils/commandModifier";
 import {
 	type DateDisplayFormat,
 	DEFAULT_DATE_DISPLAY_FORMAT,
@@ -168,7 +169,7 @@ export function isSaveShortcut(event: {
 	key: string;
 	metaKey: boolean;
 }): boolean {
-	return event.key === "Enter" && (event.metaKey || event.ctrlKey);
+	return event.key === "Enter" && hasCommandModifier(event);
 }
 
 function createSyncDraft(settings: Settings) {

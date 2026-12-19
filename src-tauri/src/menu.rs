@@ -41,9 +41,23 @@ struct AppCommandManifest {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct ManifestCommand {
     id: String,
     shortcut: Option<ManifestShortcut>,
+    macos_shortcut: Option<ManifestShortcut>,
+}
+
+impl ManifestCommand {
+    fn accelerator(&self, target_os: &str) -> Option<&str> {
+        let macos_shortcut = self
+            .macos_shortcut
+            .as_ref()
+            .filter(|_| target_os == "macos");
+        macos_shortcut
+            .or(self.shortcut.as_ref())
+            .map(|shortcut| shortcut.accelerator.as_str())
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -70,6 +84,7 @@ enum ManifestMenuItem {
         #[serde(default, deserialize_with = "deserialize_accelerator")]
         accelerator: ManifestAccelerator,
         enabled: Option<bool>,
+        platforms: Option<Vec<String>>,
     },
     #[serde(rename = "menu-event")]
     MenuEvent {
@@ -171,7 +186,11 @@ impl ManifestMenuItem {
         }
     }
 
-    fn accelerator<'a>(&'a self, manifest: &'a AppCommandManifest) -> Option<&'a str> {
+    fn accelerator<'a>(
+        &'a self,
+        manifest: &'a AppCommandManifest,
+        target_os: &str,
+    ) -> Option<&'a str> {
         match self {
             Self::Command {
                 command,
@@ -183,14 +202,23 @@ impl ManifestMenuItem {
                 ManifestAccelerator::Inherit => manifest
                     .commands
                     .get(command)
-                    .and_then(|command| command.shortcut.as_ref())
-                    .map(|shortcut| shortcut.accelerator.as_str()),
+                    .and_then(|command| command.accelerator(target_os)),
             },
             Self::MenuEvent { accelerator, .. } => match accelerator {
                 ManifestAccelerator::Explicit(accelerator) => Some(accelerator.as_str()),
                 ManifestAccelerator::Suppressed | ManifestAccelerator::Inherit => None,
             },
             Self::Separator => None,
+        }
+    }
+
+    fn is_available_on(&self, target_os: &str) -> bool {
+        match self {
+            Self::Command {
+                platforms: Some(platforms),
+                ..
+            } => platforms.iter().any(|platform| platform == target_os),
+            _ => true,
         }
     }
 
@@ -283,7 +311,7 @@ fn build_manifest_menu_item(
     let mut builder = MenuItemBuilder::new(label.as_ref())
         .id(id)
         .enabled(item.enabled());
-    if let Some(accelerator) = item.accelerator(manifest()) {
+    if let Some(accelerator) = item.accelerator(manifest(), std::env::consts::OS) {
         builder = builder.accelerator(accelerator);
     }
     Ok(Some(builder.build(app)?))
@@ -294,6 +322,9 @@ fn append_manifest_item<'a>(
     builder: AppSubmenuBuilder<'a>,
     item: &ManifestMenuItem,
 ) -> Result<AppSubmenuBuilder<'a>, Box<dyn Error>> {
+    if !item.is_available_on(std::env::consts::OS) {
+        return Ok(builder);
+    }
     if matches!(item, ManifestMenuItem::Separator) {
         return Ok(builder.separator());
     }
@@ -614,7 +645,7 @@ mod tests {
     fn view_toggle_properties_keeps_renderer_owned_accelerator() {
         let item = menu_item_by_id("view-toggle-properties");
 
-        assert_eq!(item.accelerator(manifest()), None);
+        assert_eq!(item.accelerator(manifest(), "macos"), None);
     }
 
     #[test]
@@ -628,7 +659,36 @@ mod tests {
 
         assert_eq!(item.menu_item_id(manifest()), Some("view-toggle-ai-chat"));
         assert_eq!(item.label("macos"), Some("Toggle AI Panel"));
-        assert_eq!(item.accelerator(manifest()), Some("CmdOrCtrl+Shift+L"));
+        assert_eq!(
+            item.accelerator(manifest(), "macos"),
+            Some("CmdOrCtrl+Shift+L")
+        );
+    }
+
+    #[test]
+    fn macos_shortcuts_replace_accelerators_on_macos_only() {
+        let item = menu_item_by_id("note-toggle-organized");
+
+        assert_eq!(item.accelerator(manifest(), "macos"), Some("Ctrl+Cmd+E"));
+        assert_eq!(item.accelerator(manifest(), "windows"), Some("CmdOrCtrl+E"));
+        assert_eq!(item.accelerator(manifest(), "linux"), Some("CmdOrCtrl+E"));
+    }
+
+    #[test]
+    fn quick_open_alias_is_hidden_on_macos() {
+        let alias = menu_item_by_id("file-quick-open-alias");
+
+        assert!(!alias.is_available_on("macos"));
+        assert!(alias.is_available_on("windows"));
+        assert!(alias.is_available_on("linux"));
+        assert_eq!(
+            menu_item_by_id("file-quick-open").accelerator(manifest(), "macos"),
+            Some("CmdOrCtrl+O")
+        );
+        assert_eq!(
+            menu_item_by_id("note-export-pdf").accelerator(manifest(), "windows"),
+            None
+        );
     }
 
     #[test]
@@ -691,6 +751,6 @@ mod tests {
 
         assert_eq!(label, "Commit & Push");
         assert_eq!(native_menu_label(label), "Commit && Push");
-        assert_eq!(item.accelerator(manifest()), None);
+        assert_eq!(item.accelerator(manifest(), "macos"), None);
     }
 }

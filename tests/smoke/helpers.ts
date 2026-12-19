@@ -105,6 +105,12 @@ export async function verifyFocusable(
 	await expect(el).toBeFocused();
 }
 
+export async function togglePropertiesPanel(page: Page): Promise<void> {
+	await page.keyboard.press(
+		process.platform === "darwin" ? "Alt+Meta+I" : "Control+Shift+I",
+	);
+}
+
 export async function sendShortcut(
 	page: Page,
 	key: string,

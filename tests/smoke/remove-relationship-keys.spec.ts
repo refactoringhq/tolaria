@@ -4,7 +4,7 @@ import { sendShortcut } from './helpers'
 
 async function openNoteViaQuickOpen(page: Page, query: string) {
   await page.locator('body').click()
-  await sendShortcut(page, 'p', ['Control'])
+  await sendShortcut(page, 'o', ['Control'])
   const searchInput = page.locator('input[placeholder="Search notes..."]')
   await expect(searchInput).toBeVisible()
   await searchInput.fill(query)

@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import { trackEvent } from '../lib/telemetry'
 import { deleteRemoteNotes, hasRemoteVault } from '../lib/remoteNotes'
+import { movesDeletedNotesToTrash } from '../utils/noteTrash'
 
 interface ConfirmDeleteState {
   title: string
@@ -158,7 +159,34 @@ function useDeleteRunner({
 }
 
 function buildDeleteSuccessMessage(count: number): string {
+  if (movesDeletedNotesToTrash()) return count === 1 ? 'Note moved to Trash' : `${count} notes moved to Trash`
   return count === 1 ? 'Note permanently deleted' : `${count} notes permanently deleted`
+}
+
+type DeleteConfirmationCopy = Omit<ConfirmDeleteState, 'onConfirm'>
+
+function trashConfirmationCopy(count: number): DeleteConfirmationCopy {
+  return {
+    title: count === 1 ? 'Move note to Trash?' : `Move ${count} notes to Trash?`,
+    message: `You can restore ${count === 1 ? 'it' : 'them'} from the Trash in Finder.`,
+    confirmLabel: 'Move to Trash',
+  }
+}
+
+function noteDeleteCopy(): DeleteConfirmationCopy {
+  if (movesDeletedNotesToTrash()) return trashConfirmationCopy(1)
+  return {
+    title: 'Delete permanently?',
+    message: 'Delete permanently? This cannot be undone. You can recover it from Git history.',
+  }
+}
+
+function bulkDeleteCopy(count: number): DeleteConfirmationCopy {
+  if (movesDeletedNotesToTrash()) return trashConfirmationCopy(count)
+  return {
+    title: `Delete ${count} ${count === 1 ? 'note' : 'notes'} permanently?`,
+    message: `${count === 1 ? 'This note' : `These ${count} notes`} will be permanently deleted. This cannot be undone.`,
+  }
 }
 
 export function useDeleteActions({
@@ -187,8 +215,7 @@ export function useDeleteActions({
 
   const handleDeleteNote = useCallback(async (path: string) => {
     setConfirmDelete({
-      title: 'Delete permanently?',
-      message: 'Delete permanently? This cannot be undone. You can recover it from Git history.',
+      ...noteDeleteCopy(),
       onConfirm: async () => {
         setConfirmDelete(null)
         await deleteNoteFromDisk(path)
@@ -197,10 +224,8 @@ export function useDeleteActions({
   }, [deleteNoteFromDisk])
 
   const handleBulkDeletePermanently = useCallback((paths: string[]) => {
-    const count = paths.length
     setConfirmDelete({
-      title: `Delete ${count} ${count === 1 ? 'note' : 'notes'} permanently?`,
-      message: `${count === 1 ? 'This note' : `These ${count} notes`} will be permanently deleted. This cannot be undone.`,
+      ...bulkDeleteCopy(paths.length),
       onConfirm: async () => {
         setConfirmDelete(null)
         await deleteNotesFromDisk(paths)

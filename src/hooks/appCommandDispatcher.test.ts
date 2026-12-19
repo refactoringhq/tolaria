@@ -262,7 +262,7 @@ describe('appCommandDispatcher', () => {
     expectShortcutEventCommand({ key: 'n', code: 'KeyN', ctrlKey: true }, null)
     expectShortcutEventCommand({ key: 'p', code: 'KeyP', ctrlKey: true }, null)
     expectShortcutEventCommand({ key: 'd', code: 'KeyD', ctrlKey: true }, null)
-    expectShortcutEventCommand({ key: 'e', code: 'KeyE', metaKey: true }, APP_COMMAND_IDS.noteToggleOrganized)
+    expectShortcutEventCommand({ key: 'd', code: 'KeyD', metaKey: true }, APP_COMMAND_IDS.noteToggleFavorite)
   })
 
   it('dispatches create note through the shared command path', () => {

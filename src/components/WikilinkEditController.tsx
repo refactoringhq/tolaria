@@ -18,6 +18,7 @@ import { PencilSimple } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type AppLocale, createTranslator } from "../lib/i18n";
 import { trackEvent } from "../lib/telemetry";
+import { hasCommandModifier } from "../utils/commandModifier";
 import { findByNotePath } from "../utils/notePathIdentity";
 import { wikilinkTargetInOriginalForm } from "../utils/wikilinkTargetForm";
 import { ActionTooltip } from "./ui/action-tooltip";
@@ -176,7 +177,7 @@ function wikilinkHtmlElementFromNode(node: Node | null): HTMLElement | null {
 }
 
 function isWikilinkEditShortcut(event: KeyboardEvent) {
-	if (!event.metaKey && !event.ctrlKey) return false;
+	if (!hasCommandModifier(event)) return false;
 	if (!event.shiftKey) return false;
 	return event.key.toLowerCase() === "k";
 }

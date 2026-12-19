@@ -329,3 +329,5 @@ proposed → active → superseded
 | [0337](0337-android-phone-back-moves-up-one-screen.md) | Android phone Back moves up one screen through one workspace listener | active |
 | [0338](0338-desktop-mermaid-mindmaps-use-the-tidy-tree-layout.md) | Desktop Mermaid mindmaps use the tidy-tree layout | active |
 | [0339](0339-linux-render-gate-compares-main-and-candidate-within-one-attempt.md) | Linux render gate compares main and candidate within one attempt | active |
+| [0340](0340-macos-shortcut-overrides.md) | Commands can have their own macOS shortcut | active |
+| [0341](0341-macos-deletes-notes-to-trash.md) | macOS moves deleted notes to the system Trash (narrows [0045](0045-permanent-delete-no-trash.md) to other platforms) | active |

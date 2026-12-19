@@ -3,6 +3,7 @@ import { ActionTooltip } from '@/components/ui/action-tooltip'
 import { Button } from '@/components/ui/button'
 import { useDragRegion } from '../../hooks/useDragRegion'
 import { translate, type AppLocale } from '../../lib/i18n'
+import { withPlatformPropertiesShortcut } from '../../utils/propertiesShortcutLabel'
 import { hasFrontmatterWarnings, type FrontmatterWarnings } from '../../utils/frontmatter'
 
 function FrontmatterWarningsButton({ locale, onOpenRawEditor }: { locale: AppLocale; onOpenRawEditor: () => void }) {
@@ -46,7 +47,9 @@ export function InspectorHeader({ collapsed, frontmatterWarnings, locale = 'en',
   const { dragRegionRef } = useDragRegion<HTMLDivElement>()
   const propertiesTitle = translate(locale, 'inspector.title.properties')
   const showWarnings = Boolean(frontmatterWarnings && hasFrontmatterWarnings(frontmatterWarnings) && onOpenRawEditor)
-  const toggleLabel = translate(locale, collapsed ? 'inspector.title.propertiesShortcut' : 'inspector.title.closePropertiesShortcut')
+  const toggleLabel = withPlatformPropertiesShortcut(
+    translate(locale, collapsed ? 'inspector.title.propertiesShortcut' : 'inspector.title.closePropertiesShortcut'),
+  )
 
   return (
     <div

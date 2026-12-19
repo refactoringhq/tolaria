@@ -18,6 +18,8 @@ export type ComposingEditorView = {
   composing?: boolean
 }
 
+type ShortcutNameEvent = Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'key' | 'metaKey' | 'shiftKey'>
+
 type ConsumableKeyboardEvent = Pick<KeyboardEvent, 'preventDefault'> & Partial<
   Pick<KeyboardEvent, 'stopImmediatePropagation' | 'stopPropagation'>
 >
@@ -31,6 +33,17 @@ export function isComposingKeyboardEvent(
   view?: ComposingEditorView | null,
 ): boolean {
   return event.isComposing || event.keyCode === 229 || Boolean(view?.composing)
+}
+
+/** For example `Shift-Cmd-ArrowDown`. */
+export function keyboardShortcutName(event: ShortcutNameEvent): string {
+  return [
+    event.ctrlKey && 'Ctrl',
+    event.altKey && 'Alt',
+    event.shiftKey && 'Shift',
+    event.metaKey && 'Cmd',
+    event.key.length === 1 ? event.key.toLowerCase() : event.key,
+  ].filter(Boolean).join('-')
 }
 
 export function consumeKeyboardEvent(

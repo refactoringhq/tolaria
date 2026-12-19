@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test'
 import fs from 'fs'
 import path from 'path'
 import { createFixtureVaultCopy, openFixtureVaultDesktopHarness, removeFixtureVaultCopy } from '../helpers/fixtureVault'
-import { openCommandPalette, sendShortcut } from './helpers'
+import { openCommandPalette, togglePropertiesPanel } from './helpers'
 
 let tempVaultDir: string
 
@@ -55,7 +55,7 @@ test.describe('Collision-safe create flows', () => {
 
     await openFixtureVaultDesktopHarness(page, tempVaultDir)
     await page.getByText('Hotel Guide', { exact: true }).click()
-    await sendShortcut(page, 'i', ['Control', 'Shift'])
+    await togglePropertiesPanel(page)
 
     const warning = page.getByTestId('missing-type-warning')
     await expect(warning).toBeVisible()
@@ -81,7 +81,7 @@ test.describe('Collision-safe create flows', () => {
 
     await openFixtureVaultDesktopHarness(page, tempVaultDir)
     await page.getByText('Team Meeting', { exact: true }).click()
-    await sendShortcut(page, 'i', ['Control', 'Shift'])
+    await togglePropertiesPanel(page)
 
     const addButton = page.getByTestId('add-relation-ref').first()
     await expect(addButton).toBeVisible()

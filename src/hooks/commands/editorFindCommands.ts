@@ -51,6 +51,7 @@ export function buildEditorFindCommands(config: EditorFindCommandsConfig): Comma
     createEditorFindCommand({
       id: 'replace-in-note',
       label: 'Replace in Note',
+      shortcut: getAppCommandShortcutDisplay(APP_COMMAND_IDS.editReplaceInNote),
       keywords: ['find', 'replace', 'regex', 'current', 'editor'],
       searchEnabled,
       execute: config.onReplaceInNote,

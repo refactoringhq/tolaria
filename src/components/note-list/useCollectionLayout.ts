@@ -16,6 +16,7 @@ import {
 } from "../../collections/layoutRegistry";
 import { trackEvent } from "../../lib/telemetry";
 import type { SidebarSelection, VaultEntry } from "../../types";
+import { isMac } from "../../utils/platform";
 import {
 	availableDateProperties,
 	resolveDateProperty,
@@ -81,11 +82,17 @@ function isFormField(target: HTMLElement): boolean {
 function isLayoutToggleShortcut(event: KeyboardEvent): boolean {
 	if (event.target instanceof HTMLElement && isFormField(event.target))
 		return false;
-	return (
-		(event.ctrlKey || event.metaKey) &&
-		event.shiftKey &&
-		event.key.toLowerCase() === "g"
-	);
+	const key = event.key.toLowerCase();
+	// ⌘⇧G is Find Previous on macOS.
+	if (isMac())
+		return (
+			event.ctrlKey &&
+			event.metaKey &&
+			!event.altKey &&
+			!event.shiftKey &&
+			key === "k"
+		);
+	return (event.ctrlKey || event.metaKey) && event.shiftKey && key === "g";
 }
 
 function requestedLayout(event: Event): CollectionPresentationType | undefined {

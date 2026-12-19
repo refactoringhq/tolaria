@@ -95,19 +95,20 @@ async function openNote(page: Page, title: string) {
 }
 
 async function dispatchModifiedLinkActivation(link: ReturnType<Page['locator']>): Promise<void> {
-  await link.evaluate((element) => {
+  const isMacos = process.platform === 'darwin'
+  await link.evaluate((element, modifiers) => {
     const target = element.firstChild ?? element
     target.dispatchEvent(new MouseEvent('mousedown', {
       bubbles: true,
       cancelable: true,
-      ctrlKey: true,
+      ...modifiers,
     }))
     target.dispatchEvent(new MouseEvent('click', {
       bubbles: true,
       cancelable: true,
-      ctrlKey: true,
+      ...modifiers,
     }))
-  })
+  }, { ctrlKey: !isMacos, metaKey: isMacos })
 }
 
 test.describe('Wikilink insertion and navigation', () => {
@@ -167,7 +168,7 @@ test.describe('Standard markdown link navigation', () => {
     tempVaultDir = null
   })
 
-  test('@smoke Windows Ctrl+clicking standard markdown links jumps within and across notes', async ({ page }) => {
+  test('@smoke Cmd/Ctrl+clicking standard markdown links jumps within and across notes', async ({ page }) => {
     await openNote(page, MARKDOWN_LINK_NOTE_TITLE)
 
     const scrollArea = page.locator('.editor-scroll-area').first()

@@ -25,6 +25,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { hasCommandModifier } from "../utils/commandModifier";
 import { HTML_BLOCK_TYPE as EMBEDDED_BLOCK_TYPE } from "../utils/htmlBlockMarkdown";
 import { MARKDOWN_HIGHLIGHT_STYLE } from "../utils/markdownHighlightMarkdown";
 import {
@@ -127,16 +128,10 @@ function stopMathEditorEvent(event: { stopPropagation: () => void }) {
 	event.stopPropagation();
 }
 
-function isCommandModifierPressed(
-	event: KeyboardEvent<HTMLTextAreaElement>,
-): boolean {
-	return event.metaKey || event.ctrlKey;
-}
-
 function isCommitMathEditShortcut(
 	event: KeyboardEvent<HTMLTextAreaElement>,
 ): boolean {
-	return event.key === "Enter" && isCommandModifierPressed(event);
+	return event.key === "Enter" && hasCommandModifier(event);
 }
 
 function updateMathBlockLatexSafely(

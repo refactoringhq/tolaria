@@ -136,6 +136,7 @@ interface MockSheetModel {
   pauseEvaluation(): void
   rangeClearContents(...rangeArgs: SheetRangeArgs): void
   rangeClearFormatting(...rangeArgs: SheetRangeArgs): void
+  redo(): void
   resumeEvaluation(): void
   setAreaWithBorder(
     range: { column: ColumnIndex; row: RowIndex },
@@ -167,6 +168,7 @@ interface SheetEditorMockState {
   lastModel: MockSheetModel | null
   lastPointer: PointerSnapshot | null
   modelConstructs: number
+  redos: number
   rowsWithDataCalls: number
   selectedView: SelectedView
   workbookRenderGate: Promise<void> | null
@@ -218,6 +220,7 @@ const ironCalcMock = vi.hoisted(() => {
     lastModel: null,
     lastPointer: null,
     modelConstructs: 0,
+    redos: 0,
     rowsWithDataCalls: 0,
     selectedView: defaultSelectedView(),
     workbookRenderGate: null,
@@ -259,6 +262,9 @@ const ironCalcMock = vi.hoisted(() => {
     }
 
     pauseEvaluation(): void {}
+    redo(): void {
+      state.redos += 1
+    }
     resumeEvaluation(): void {}
     evaluate(): void {}
     setSelectedSheet(): void {}
@@ -742,6 +748,7 @@ export function resetSheetEditorTestState(): void {
   ironCalcMock.state.lastModel = null
   ironCalcMock.state.lastPointer = null
   ironCalcMock.state.modelConstructs = 0
+  ironCalcMock.state.redos = 0
   ironCalcMock.state.rowsWithDataCalls = 0
   ironCalcMock.state.selectedView = ironCalcMock.defaultSelectedView()
   ironCalcMock.state.workbookRenderGate = null

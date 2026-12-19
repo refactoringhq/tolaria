@@ -179,7 +179,7 @@ async function installMountedWorkspaceMocks(page: Page): Promise<void> {
 
 async function openQuickOpen(page: Page): Promise<void> {
   await page.locator('body').click()
-  await sendShortcut(page, 'p', ['Control'])
+  await sendShortcut(page, 'o', ['Control'])
   await expect(page.locator(QUICK_OPEN_INPUT)).toBeVisible()
 }
 

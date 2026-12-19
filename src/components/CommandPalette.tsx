@@ -10,6 +10,7 @@ import { groupSortKey } from '../hooks/useCommandRegistry'
 import { localizeCommandGroup } from '../hooks/commands/localizeCommands'
 import { rememberFeedbackDialogOpener } from '../lib/feedbackDialogOpener'
 import { createTranslator, type AppLocale } from '../lib/i18n'
+import { isMacosCompositionKey } from '../utils/macosComposition'
 import { formatDroppedPathList } from './inlineWikilinkDropText'
 import { CommandPaletteAiMode } from './CommandPaletteAiMode'
 import { Input } from './ui/input'
@@ -324,6 +325,7 @@ function OpenCommandPalette(options: Omit<CommandPaletteProps, 'open'>) {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (isMacosCompositionKey(event)) return
       if (event.key === 'Escape') {
         event.preventDefault()
         onClose()

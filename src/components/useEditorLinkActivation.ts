@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from 'react'
 import { relativePathStem } from '../utils/wikilink'
 import { openEditorAttachmentOrUrl } from './editorAttachmentActions'
+import { hasCommandModifier } from '../utils/commandModifier'
 
 const CODE_BLOCK_CONTEXT_SELECTOR = '[data-content-type="codeBlock"], pre'
 const INLINE_CODE_SELECTOR = 'code'
@@ -69,10 +70,6 @@ type HrefResolutionRequest = {
 }
 type WikilinkEventRequest = LinkEventRequest & {
   wikilinkTarget: string
-}
-
-function hasFollowModifier(event: KeyboardEvent | MouseEvent) {
-  return event.metaKey || event.ctrlKey
 }
 
 function isInsideCodeContext(target: HTMLElement) {
@@ -229,7 +226,7 @@ function markdownNoteTargetFromHref({ href, sourceEntryPath, sourceVaultPath }: 
 
 function runModifiedLinkAction({ action, context, event }: ModifiedLinkActionRequest) {
   consumeEditorLinkEvent(event)
-  if (!hasFollowModifier(event)) return
+  if (!hasCommandModifier(event)) return
 
   blurActiveEditable(context.container)
   action()
@@ -271,7 +268,7 @@ function linkEventTarget(event: MouseEvent): HTMLElement | null {
 
 function handleWikilinkEvent({ context, event, phase, wikilinkTarget }: WikilinkEventRequest): null {
   consumeEditorLinkEvent(event)
-  if (phase === 'click' && hasFollowModifier(event)) {
+  if (phase === 'click' && hasCommandModifier(event)) {
     blurActiveEditable(context.container)
     navigateNoteTarget({ context, target: wikilinkTarget })
   }
@@ -282,7 +279,7 @@ function handleWikilinkEvent({ context, event, phase, wikilinkTarget }: Wikilink
 function hrefForLinkEvent({ event, phase, target }: HrefResolutionRequest): string | null {
   const href = resolveAnchorHref(target)
   if (!href) return null
-  if (phase === 'mousedown' && !hasFollowModifier(event)) return null
+  if (phase === 'mousedown' && !hasCommandModifier(event)) return null
 
   return href
 }
@@ -302,7 +299,7 @@ function handleEditorLinkEvent(request: LinkEventRequest): string | null {
 }
 
 function followedAnchorHrefFromEvent(event: MouseEvent, fallback: HTMLElement) {
-  if (!hasFollowModifier(event)) return null
+  if (!hasCommandModifier(event)) return null
 
   return resolveAnchorHref(elementFromEventTarget(event.target) ?? fallback)
 }
@@ -320,7 +317,7 @@ export function useEditorLinkActivation(
 
     const resetModifierState = () => setFollowLinksActive({ active: false, container })
     const handleModifierChange = (event: KeyboardEvent) => {
-      setFollowLinksActive({ active: hasFollowModifier(event), container })
+      setFollowLinksActive({ active: hasCommandModifier(event), container })
     }
     const handleVisibilityChange = () => {
       if (document.visibilityState !== 'visible') resetModifierState()

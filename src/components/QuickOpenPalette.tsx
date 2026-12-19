@@ -9,6 +9,7 @@ import {
 import type { NoteSearchResult } from "../hooks/useNoteSearch";
 import { useNoteSearch } from "../hooks/useNoteSearch";
 import type { AppLocale } from "../lib/i18n";
+import { isMacosCompositionKey } from "../utils/macosComposition";
 import type { VaultEntry } from "../types";
 import {
 	QuickOpenPaletteDialog,
@@ -108,6 +109,7 @@ function useQuickOpenKeyboard({
 	createFromQuery: () => void | Promise<void>;
 }) {
 	const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+		if (isMacosCompositionKey(e)) return;
 		handleKeyDown(e);
 		if (e.key === "Escape") {
 			e.preventDefault();

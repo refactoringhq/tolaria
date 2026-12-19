@@ -1,5 +1,6 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { Model } from '@ironcalc/workbook'
+import { hasCommandModifier } from '../../utils/commandModifier'
 import { DEFAULT_SERIALIZATION_SCAN_COLUMNS, SHEET_INDEX } from '../../utils/sheetWorkbook'
 import { isSheetCellKeyboardTarget } from './sheetEditorKeyboardFocus'
 import type { SheetWorkbookState } from './sheetEditorTypes'
@@ -12,7 +13,7 @@ interface SheetSelectAllOptions {
 }
 
 function isSelectAllShortcut(event: ReactKeyboardEvent<HTMLDivElement>): boolean {
-  return (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'a'
+  return hasCommandModifier(event) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'a'
 }
 
 function largestRow(rows: Int32Array, currentLargest: number): number {

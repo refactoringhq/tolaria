@@ -61,7 +61,7 @@ describe("NoteList search keyboard behavior", () => {
 		vi.unstubAllGlobals();
 	});
 
-	it("toggles note-list search with Cmd+F while the note list is active", () => {
+	it("opens note-list search with Cmd+F on macOS and selects its text when pressed again", () => {
 		withUserAgent(MAC_USER_AGENT, () => {
 			renderNoteList();
 			const noteList = screen.getByTestId("note-list-container");
@@ -72,21 +72,24 @@ describe("NoteList search keyboard behavior", () => {
 				fireEvent.keyDown(window, { key: "f", code: "KeyF", metaKey: true });
 			});
 
-			const searchInput = screen.getByPlaceholderText("Search notes...");
+			const searchInput =
+				screen.getByPlaceholderText<HTMLInputElement>("Search notes...");
 			act(() => {
 				flushAnimationFrame();
 			});
 			expect(searchInput).toHaveFocus();
 
+			fireEvent.change(searchInput, { target: { value: "plan" } });
+			searchInput.setSelectionRange(4, 4);
 			act(() => {
 				fireEvent.keyDown(window, { key: "f", code: "KeyF", metaKey: true });
 				flushAnimationFrame();
 			});
 
-			expect(
-				screen.queryByPlaceholderText("Search notes..."),
-			).not.toBeInTheDocument();
-			expect(noteList).toHaveFocus();
+			expect(searchInput).toHaveFocus();
+			expect([searchInput.selectionStart, searchInput.selectionEnd]).toEqual([
+				0, 4,
+			]);
 		});
 	});
 

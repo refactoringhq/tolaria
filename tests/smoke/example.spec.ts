@@ -44,9 +44,9 @@ test.describe("Command Palette smoke tests", () => {
 });
 
 test.describe("Keyboard shortcuts smoke tests", () => {
-	test("Cmd+P opens quick open palette @smoke", async ({ page }) => {
+	test("Cmd+O opens quick open palette @smoke", async ({ page }) => {
 		await page.locator("body").click();
-		await sendShortcut(page, "p", ["Control"]);
+		await sendShortcut(page, "o", ["Control"]);
 		await expect(
 			page.locator('input[placeholder="Search notes..."]'),
 		).toBeVisible();

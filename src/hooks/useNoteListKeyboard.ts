@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { VirtuosoHandle } from 'react-virtuoso'
 import type { VaultEntry } from '../types'
 import { logKeyboardNavigationTrace } from '../utils/noteOpenPerformance'
+import { isMac } from '../utils/platform'
 import {
   getItemIndex,
   isEditableElement,
@@ -23,6 +24,8 @@ interface NoteListKeyboardOptions {
   selectedNotePath: string | null
   onOpen: (entry: VaultEntry) => void
   onEnterNeighborhood?: (entry: VaultEntry) => void | Promise<void>
+  /** macOS Shift+arrow: selects notes instead of opening them. */
+  onExtendSelection?: (from: VaultEntry, to: VaultEntry) => void
   onPrefetch?: (entry: VaultEntry) => void
   searchVisible?: boolean
   toggleSearch?: () => void
@@ -134,12 +137,24 @@ function useScheduledOpen(onOpen: (entry: VaultEntry) => void, enabled: boolean)
   return { cancelOpen, flushOpen, scheduleOpen }
 }
 
+/** Grows the selection towards the next note instead of opening it. */
+function extendHighlight(
+  from: VaultEntry | undefined,
+  to: VaultEntry,
+  onExtendSelection: ((from: VaultEntry, to: VaultEntry) => void) | undefined,
+): boolean {
+  if (!onExtendSelection) return false
+  onExtendSelection(from ?? to, to)
+  return true
+}
+
 function useMoveHighlight({
   items,
   selectedNotePath,
   highlightedPathRef,
   syncHighlightedPath,
   virtuosoRef,
+  onExtendSelection,
   onPrefetch,
   scheduleOpen,
 }: {
@@ -148,11 +163,12 @@ function useMoveHighlight({
   highlightedPathRef: React.RefObject<string | null>
   syncHighlightedPath: (nextPath: string | null) => void
   virtuosoRef: React.RefObject<VirtuosoHandle | null>
+  onExtendSelection?: (from: VaultEntry, to: VaultEntry) => void
   onPrefetch?: (entry: VaultEntry) => void
   scheduleOpen: (entry: VaultEntry) => void
 }) {
   return useCallback(
-    (direction: 1 | -1) => {
+    (direction: 1 | -1, extendSelection = false) => {
     const startedAt = performance.now()
     const currentIndex = resolveCurrentIndex(items, highlightedPathRef.current, selectedNotePath)
     const nextIndex = moveHighlightIndex(currentIndex, direction, items.length)
@@ -165,11 +181,12 @@ function useMoveHighlight({
         index: nextIndex,
         behavior: 'auto',
       })
+    if (extendSelection && extendHighlight(items.at(currentIndex), nextItem, onExtendSelection)) return
     scheduleOpen(nextItem)
     onPrefetch?.(nextItem)
     logKeyboardNavigationTrace(direction === 1 ? 'down' : 'up', items.length, performance.now() - startedAt)
     },
-    [highlightedPathRef, items, onPrefetch, scheduleOpen, selectedNotePath, syncHighlightedPath, virtuosoRef],
+    [highlightedPathRef, items, onExtendSelection, onPrefetch, scheduleOpen, selectedNotePath, syncHighlightedPath, virtuosoRef],
   )
 }
 
@@ -199,18 +216,19 @@ function handleNeighborhoodActivation(options: {
 }
 
 function handleArrowNavigation(
-  event: Pick<KeyboardEvent, 'key' | 'preventDefault'>,
-  moveHighlight: (direction: 1 | -1) => void,
+  event: Pick<KeyboardEvent, 'key' | 'preventDefault' | 'shiftKey'>,
+  moveHighlight: (direction: 1 | -1, extendSelection?: boolean) => void,
 ): boolean {
+  const extendSelection = event.shiftKey && isMac()
   if (event.key === 'ArrowDown') {
     event.preventDefault()
-    moveHighlight(1)
+    moveHighlight(1, extendSelection)
     return true
   }
 
   if (event.key === 'ArrowUp') {
     event.preventDefault()
-    moveHighlight(-1)
+    moveHighlight(-1, extendSelection)
     return true
   }
 
@@ -237,7 +255,7 @@ function useProcessKeyDown(options: {
   enabled: boolean
   items: VaultEntry[]
   highlightedPathRef: React.RefObject<string | null>
-  moveHighlight: (direction: 1 | -1) => void
+  moveHighlight: (direction: 1 | -1, extendSelection?: boolean) => void
   flushOpen: (entry?: VaultEntry) => void
   cancelOpen: () => void
   onEnterNeighborhood?: (entry: VaultEntry) => void | Promise<void>
@@ -344,6 +362,8 @@ function useGlobalKeyboardHandling({
   const shouldSkipGlobalKeyDown = useCallback(
     (activeElement: Element | null) => {
     if (isEditableElement(activeElement)) return true
+    // macOS lists only respond to the keyboard while they have focus.
+    if (isMac() && !isListActive(containerRef.current)) return true
     return Boolean(
         activeElement !== containerRef.current &&
           containerRef.current?.contains(activeElement) &&
@@ -375,7 +395,7 @@ function useSearchToggleShortcut({
     if (!toggleSearch) return
 
     toggleSearch()
-    if (!searchVisible) return
+    if (!searchVisible || isMac()) return
 
     requestAnimationFrame(() => {
       focusList()
@@ -482,7 +502,7 @@ function useSyncKeyboardSelection(
 }
 
 export function useNoteListKeyboard(options: NoteListKeyboardOptions) {
-  const { items, selectedNotePath, onOpen, onEnterNeighborhood, onPrefetch, enabled } = options
+  const { items, selectedNotePath, onOpen, onEnterNeighborhood, onExtendSelection, onPrefetch, enabled } = options
   const virtuosoRef = useRef<VirtuosoHandle>(null)
   const { highlightedPathRef, highlightedPathState, syncHighlightedPath } = useHighlightedPath()
   const focus = useKeyboardFocus(options, syncHighlightedPath)
@@ -493,6 +513,7 @@ export function useNoteListKeyboard(options: NoteListKeyboardOptions) {
     highlightedPathRef,
     syncHighlightedPath,
     virtuosoRef,
+    onExtendSelection,
     onPrefetch,
     scheduleOpen,
   })

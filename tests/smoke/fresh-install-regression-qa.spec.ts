@@ -129,9 +129,9 @@ test.describe('Fresh-install regression: search and command palette', () => {
     await page.waitForTimeout(500)
   })
 
-  test('search UI renders and is accessible via Cmd+P', async ({ page }) => {
-    // Cmd+P should open search/note switcher
-    await sendShortcut(page, 'p', ['Control'])
+  test('search UI renders and is accessible via Cmd+O', async ({ page }) => {
+    // Cmd+O should open search/note switcher
+    await sendShortcut(page, 'o', ['Control'])
     await page.waitForTimeout(500)
 
     // Search input should be visible
