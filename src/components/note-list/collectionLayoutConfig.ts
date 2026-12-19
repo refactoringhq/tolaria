@@ -24,6 +24,7 @@ import type {
 	ViewFile,
 } from "../../types";
 import { writeLayout } from "./collectionLayoutStorage";
+import { type StagesByGroup, storedStagesByGroup } from "./kanbanGroupStages";
 
 export interface LayoutSettings {
 	layout: CollectionPresentationType;
@@ -33,6 +34,8 @@ export interface LayoutSettings {
 	collapsedColumns: string[];
 	hiddenColumns: string[];
 	showEmptyColumns: boolean;
+	/** Stages remembered for the grouping properties the board is not grouped by right now. */
+	stagesByGroup?: StagesByGroup;
 	calendar: CalendarSettings;
 	graph: GraphSettings;
 }
@@ -45,6 +48,7 @@ type KanbanColumnSettings = Pick<
 	| "collapsedColumns"
 	| "hiddenColumns"
 	| "showEmptyColumns"
+	| "stagesByGroup"
 >;
 
 export interface LayoutPersistenceTarget {
@@ -88,6 +92,7 @@ function kanbanColumnSettings(
 		collapsedColumns: stringArray(source.collapsedColumns),
 		hiddenColumns: stringArray(source.hiddenColumns),
 		showEmptyColumns: source.showEmptyColumns === true,
+		...storedStagesByGroup(source.stagesByGroup),
 	};
 }
 
@@ -112,6 +117,8 @@ function mergedViewPresentation(
 		merged.kanbanConfig = storedKanbanConfig(existing);
 	} else if (next?.type === COLLECTION_PRESENTATION_KANBAN) {
 		delete merged.kanbanConfig;
+		// Stages put away for other grouping properties are dropped once none are left.
+		if (!next.stagesByGroup) delete merged.stagesByGroup;
 	}
 	return merged;
 }

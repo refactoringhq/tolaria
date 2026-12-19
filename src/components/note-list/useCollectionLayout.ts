@@ -33,6 +33,7 @@ import {
 } from "./collectionLayoutConfig";
 import { readLayouts } from "./collectionLayoutStorage";
 import { buildGraphData } from "./graph/graphModel";
+import { groupByChange } from "./kanbanGroupStages";
 import { toggleColumnValue } from "./kanbanModel";
 
 export interface CollectionLayoutSource extends LayoutPersistenceTarget {
@@ -275,7 +276,7 @@ function useLayoutActions({
 	useLayoutShortcut(enabled, current.layout, changeLayout);
 	return {
 		changeLayout,
-		changeGroupBy: (groupBy: string) => update({ groupBy }),
+		changeGroupBy: (groupBy: string) => update(groupByChange(current, groupBy)),
 		changeCardProperties: (properties: string[] | null) =>
 			update({ properties: properties ?? [] }),
 		changeColumnOrder: (columnOrder: string[]) => update({ columnOrder }),

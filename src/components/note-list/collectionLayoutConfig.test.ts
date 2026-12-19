@@ -51,6 +51,39 @@ describe("collectionLayoutConfig", () => {
 		});
 	});
 
+	it("round-trips the stages a vault layout file keeps for other grouping properties", async () => {
+		const stagesByGroup = {
+			status: {
+				columnOrder: ["Doing", "Paused", "Done"],
+				collapsedColumns: [],
+				hiddenColumns: ["Done"],
+			},
+		};
+		persistLayoutSettings(
+			{
+				selection: { kind: "filter", filter: "all" },
+				vaultPath: "/vault",
+				presentation: { type: "list", sort: null, properties: [] },
+			},
+			{
+				layout: "kanban",
+				groupBy: "Category",
+				properties: [],
+				columnOrder: [],
+				collapsedColumns: [],
+				hiddenColumns: [],
+				showEmptyColumns: true,
+				stagesByGroup,
+				calendar: DEFAULT_CALENDAR_SETTINGS,
+				graph: DEFAULT_GRAPH_SETTINGS,
+			},
+		);
+
+		const stored = (await readLayouts())["builtin:all"];
+		expect(stored).toEqual(expect.objectContaining({ stagesByGroup }));
+		expect(readStoredLayout(stored)?.stagesByGroup).toEqual(stagesByGroup);
+	});
+
 	it("only writes Kanban drops to single-line keys the board notes already carry", () => {
 		expect(isWritableGroupKey("status", ["status", "owner"])).toBe(true);
 		expect(isWritableGroupKey("priority", ["status"])).toBe(false);
