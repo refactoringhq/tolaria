@@ -12,8 +12,13 @@ import themeConfig from "../theme.json";
 const indexCss = readFileSync("src/index.css", "utf8");
 const sources = [readFileSync("src/styles/palette.css", "utf8"), indexCss];
 
-// A `---` divider must read as a grey line, not vanish into the page (TOL-528).
-const MIN_DIVIDER_CONTRAST = 1.35;
+// Editor lines must read as grey lines, not vanish into the page: the `---`
+// divider (TOL-528) and the table grid.
+const MIN_LINE_CONTRAST = 1.35;
+const EDITOR_LINES = {
+	divider: themeConfig.horizontalRule.color,
+	"table border": themeConfig.table.borderColor,
+};
 const VAR_REFERENCE = /^var\((--[\w-]+)\)$/u;
 const DARK_WORKSPACE_EDITOR_SURFACE =
 	/:where\(:root\.dark\) \.app \{\s*--surface-editor: var\((--[\w-]+)\);/u;
@@ -32,27 +37,26 @@ function editorSurfaces(theme: ThemeName): string[] {
 	return ["--surface-editor", workspaceSurface];
 }
 
-function dividerContrasts(theme: ThemeName): number[] {
+function lineContrasts(lineColor: string, theme: ThemeName): number[] {
 	const tokens = themeTokens(sources, theme);
-	const divider = resolveToken(
-		tokens,
-		tokenName(themeConfig.horizontalRule.color),
-	);
+	const line = resolveToken(tokens, tokenName(lineColor));
 	return editorSurfaces(theme).map((surface) => {
 		const background = resolveToken(tokens, surface);
-		if (!divider || !background)
-			throw new Error(`Unresolved divider ${divider} on ${surface}`);
-		return contrastRatio(divider, background);
+		if (!line || !background)
+			throw new Error(`Unresolved line ${line} on ${surface}`);
+		return contrastRatio(line, background);
 	});
 }
 
-describe("editor divider color", () => {
-	it.each(["light", "dark"] as const)(
-		"stays visible on every %s editor surface",
-		(theme) => {
-			expect(Math.min(...dividerContrasts(theme))).toBeGreaterThanOrEqual(
-				MIN_DIVIDER_CONTRAST,
-			);
-		},
-	);
+describe("editor line colors", () => {
+	describe.each(Object.entries(EDITOR_LINES))("%s", (_name, lineColor) => {
+		it.each(["light", "dark"] as const)(
+			"stays visible on every %s editor surface",
+			(theme) => {
+				expect(
+					Math.min(...lineContrasts(lineColor, theme)),
+				).toBeGreaterThanOrEqual(MIN_LINE_CONTRAST);
+			},
+		);
+	});
 });
