@@ -98,6 +98,7 @@ describe("collectionLayoutConfig", () => {
 			columnOrder: [],
 			collapsedColumns: [],
 			hiddenColumns: [],
+			showEmptyColumns: false,
 			graph: DEFAULT_GRAPH_SETTINGS,
 			calendar: {
 				dateProperty: null,

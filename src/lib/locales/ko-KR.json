@@ -85,6 +85,7 @@
   "layout.hideColumn": "{column} 숨기기",
   "layout.showColumn": "{column} 표시",
   "layout.hiddenColumns": "숨겨진 열",
+  "layout.showEmptyStages": "빈 스테이지 표시",
   "command.palettePlaceholder": "명령어를 입력하세요...",
   "command.footerNavigate": "↑↓ 탐색",
   "command.footerSelect": "↵ 선택",

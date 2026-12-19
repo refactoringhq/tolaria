@@ -39,6 +39,7 @@ export interface ViewDefinition {
 		columnOrder?: string[];
 		collapsedColumns?: string[];
 		hiddenColumns?: string[];
+		showEmptyColumns?: boolean;
 		dateProperty?: string | null;
 		endDateProperty?: string | null;
 		view?: "month" | "week" | "quarter" | "year";

@@ -85,6 +85,7 @@
   "layout.hideColumn": "{column}を非表示にする",
   "layout.showColumn": "{column}を表示",
   "layout.hiddenColumns": "非表示の列",
+  "layout.showEmptyStages": "空のステージを表示",
   "command.palettePlaceholder": "コマンドを入力…",
   "command.footerNavigate": "↑↓ 移動",
   "command.footerSelect": "↵ 選択",

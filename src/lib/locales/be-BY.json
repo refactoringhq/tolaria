@@ -85,6 +85,7 @@
   "layout.hideColumn": "Схаваць {column}",
   "layout.showColumn": "Паказаць {column}",
   "layout.hiddenColumns": "Схаваныя слупкі",
+  "layout.showEmptyStages": "Паказаць пустыя этапы",
   "command.palettePlaceholder": "Увядзіце каманду...",
   "command.footerNavigate": "↑↓ навігацыя",
   "command.footerSelect": "↵ выбраць",

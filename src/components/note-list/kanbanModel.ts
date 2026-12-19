@@ -48,6 +48,14 @@ export function groupEntries(
 
 export const orderColumns = orderGroupValues;
 
+/** Includes previously ordered stages when the board is configured to show empty columns. */
+export function allStageColumns(
+	values: Iterable<ColumnValue>,
+	savedOrder: readonly ColumnValue[],
+): ColumnValue[] {
+	return orderGroupValues([...values, ...savedOrder], savedOrder);
+}
+
 export function toggleColumnValue(
 	values: readonly ColumnValue[],
 	group: ColumnValue,

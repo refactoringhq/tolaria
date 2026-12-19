@@ -85,6 +85,7 @@
   "layout.hideColumn": "Hide {column}",
   "layout.showColumn": "Show {column}",
   "layout.hiddenColumns": "Hidden columns",
+  "layout.showEmptyStages": "Show empty stages",
   "command.palettePlaceholder": "Type a command...",
   "command.footerNavigate": "↑↓ navigate",
   "command.footerSelect": "↵ select",

@@ -89,6 +89,8 @@ function rendererProps(
 		},
 		kanban: {
 			groupBy: layout.groupBy,
+			showEmptyColumns: layout.showEmptyColumns,
+			onShowEmptyColumnsChange: layout.changeShowEmptyColumns,
 			columnOrder: layout.columnOrder,
 			onColumnOrderChange: layout.changeColumnOrder,
 			collapsedColumns: layout.collapsedColumns,

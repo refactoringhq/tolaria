@@ -3,9 +3,9 @@ import { setReleaseChannel } from "../lib/telemetry";
 import { makeEntry } from "../test-utils/noteListTestUtils";
 import type { ViewDefinition, ViewFile } from "../types";
 import { collectionFromSelection } from "./collectionFromSelection";
+import { DEFAULT_GRAPH_SETTINGS } from "./graphSettings";
 import { getCollectionLayout, getCollectionLayouts } from "./layoutRegistry";
 import { presentationFromViewDefinition } from "./presentationConfig";
-import { DEFAULT_GRAPH_SETTINGS } from "./graphSettings";
 
 function emptyFilters(): ViewDefinition["filters"] {
 	return { all: [] };
@@ -258,6 +258,7 @@ describe("collectionFromSelection", () => {
 			columnOrder: ["Doing", "Todo"],
 			collapsedColumns: [],
 			hiddenColumns: [],
+			showEmptyColumns: false,
 		});
 	});
 });
