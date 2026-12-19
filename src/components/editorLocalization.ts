@@ -1,5 +1,6 @@
 import type { Dictionary } from "@blocknote/core";
 import {
+	ar,
 	de,
 	en,
 	es,
@@ -19,6 +20,7 @@ import {
 import { type AppLocale, translate } from "../lib/i18n";
 
 const BLOCKNOTE_DICTIONARIES: Partial<Record<AppLocale, Dictionary>> = {
+	ar: ar,
 	"de-DE": de,
 	"es-ES": es,
 	"es-419": es,

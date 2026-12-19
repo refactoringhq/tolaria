@@ -25,6 +25,7 @@ describe('i18n', () => {
     expect(normalizeUiLanguagePreference('zh-Hant')).toBe('zh-TW')
     expect(normalizeUiLanguagePreference('zh-HK')).toBe('zh-TW')
     expect(normalizeUiLanguagePreference('fr-FR')).toBe('fr-FR')
+    expect(normalizeUiLanguagePreference('ar-EG')).toBe('ar')
     expect(normalizeUiLanguagePreference('auto')).toBe('system')
     expect(normalizeUiLanguagePreference('xx-ZZ')).toBeNull()
   })
@@ -51,6 +52,7 @@ describe('i18n', () => {
     expect(localeDisplayName('uk-UA', 'uk-UA')).toBe('Українська')
     expect(localeDisplayName('sv-SE', 'sv-SE')).toBe('Svenska')
     expect(localeDisplayName('sk-SK', 'sk-SK')).toBe('Slovenčina')
+    expect(localeDisplayName('ar', 'ar')).toBe('العربية')
   })
 
   it('keeps locale label keys present in English', () => {
@@ -60,6 +62,7 @@ describe('i18n', () => {
     expect(EN_TRANSLATIONS['locale.ukUA']).toBe('Ukrainian')
     expect(EN_TRANSLATIONS['locale.svSE']).toBe('Swedish')
     expect(EN_TRANSLATIONS['locale.skSK']).toBe('Slovak')
+    expect(EN_TRANSLATIONS['locale.ar']).toBe('Arabic')
   })
 
   it('loads a translation catalog for every configured locale', () => {
