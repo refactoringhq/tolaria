@@ -46,6 +46,8 @@ export interface CollectionLayoutSharedProps {
 
 export interface KanbanLayoutBindings {
 	groupBy: string;
+	showEmptyColumns: boolean;
+	onShowEmptyColumnsChange: (show: boolean, currentColumns: string[]) => void;
 	columnOrder: string[];
 	onColumnOrderChange: (order: string[]) => void;
 	collapsedColumns: string[];

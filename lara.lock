@@ -87,6 +87,7 @@ files:
     layout.hideColumn: a6a275268775b705be350b64a85089c6
     layout.showColumn: 0824b42050584f99fb755b9c2595976c
     layout.hiddenColumns: f354a31c1adce1922564e25c077c828c
+    layout.showEmptyStages: bbf51e300e7d4b48f7fa3497f1f66db5
     command.palettePlaceholder: 6d6b61b4c08ed382ad7ba406a9ba395d
     command.footerNavigate: e3808db59d29bcfc91532d6539c4f9ae
     command.footerSelect: 6d73339906ed42e20f6be91bf7f5f4a9

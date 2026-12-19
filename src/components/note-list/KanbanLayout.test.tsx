@@ -20,6 +20,8 @@ function createBoardProps(
 		entries,
 		allEntries: entries,
 		groupBy: "status",
+		showEmptyColumns: false,
+		onShowEmptyColumnsChange: vi.fn(),
 		properties: ["owner"],
 		columnOrder: [],
 		onColumnOrderChange: vi.fn(),
@@ -54,6 +56,36 @@ describe("KanbanLayout", () => {
 		]);
 		expect(within(columns[1]).getByText("No value")).toBeInTheDocument();
 		expect(within(columns[1]).getByText("Beta")).toBeInTheDocument();
+	});
+
+	it("shows remembered empty stages when enabled", () => {
+		const props = renderBoard({
+			entries: [entries[0]],
+			allEntries: [entries[0]],
+			columnOrder: ["Doing", "Review", "Done"],
+			showEmptyColumns: true,
+		});
+		const columns = screen.getAllByTestId("kanban-column");
+		expect(columns.map((column) => column.dataset.kanbanColumn)).toEqual([
+			"Doing",
+			"Review",
+			"Done",
+			"",
+		]);
+		expect(columns[1]).toHaveAttribute("data-kanban-column", "Review");
+		expect(props.onMove).not.toHaveBeenCalled();
+		expect(
+			screen.getByRole("switch", { name: "Show empty stages" }),
+		).toHaveAttribute("aria-checked", "true");
+	});
+
+	it("saves the visible stages when enabling empty columns", () => {
+		const props = renderBoard();
+		fireEvent.click(screen.getByRole("switch", { name: "Show empty stages" }));
+		expect(props.onShowEmptyColumnsChange).toHaveBeenCalledWith(true, [
+			"Doing",
+			"",
+		]);
 	});
 
 	it("renders card fields with the note-list property chips", () => {

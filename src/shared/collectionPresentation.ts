@@ -83,6 +83,7 @@ export function parseCollectionPresentation(
 		columnOrder: textList(value.columnOrder),
 		collapsedColumns: textList(value.collapsedColumns),
 		hiddenColumns: textList(value.hiddenColumns),
+		showEmptyColumns: value.showEmptyColumns === true,
 	};
 }
 

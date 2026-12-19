@@ -85,6 +85,7 @@
   "layout.hideColumn": "Приховати {column}",
   "layout.showColumn": "Показати {column}",
   "layout.hiddenColumns": "Приховані стовпці",
+  "layout.showEmptyStages": "Показати порожні етапи",
   "command.palettePlaceholder": "Введіть команду...",
   "command.footerNavigate": "↑↓ навігація",
   "command.footerSelect": "↵ вибрати",

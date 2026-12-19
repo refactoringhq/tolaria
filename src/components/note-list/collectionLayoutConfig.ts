@@ -32,6 +32,7 @@ export interface LayoutSettings {
 	columnOrder: string[];
 	collapsedColumns: string[];
 	hiddenColumns: string[];
+	showEmptyColumns: boolean;
 	calendar: CalendarSettings;
 	graph: GraphSettings;
 }
@@ -39,7 +40,11 @@ export interface LayoutSettings {
 /** The Kanban-only part of the layout settings that a View keeps while it shows as List. */
 type KanbanColumnSettings = Pick<
 	LayoutSettings,
-	"properties" | "columnOrder" | "collapsedColumns" | "hiddenColumns"
+	| "properties"
+	| "columnOrder"
+	| "collapsedColumns"
+	| "hiddenColumns"
+	| "showEmptyColumns"
 >;
 
 export interface LayoutPersistenceTarget {
@@ -56,6 +61,7 @@ export interface LayoutPersistenceTarget {
 
 type StoredKanbanConfig = KanbanColumnSettings & {
 	groupBy: string | null;
+	showEmptyColumns?: boolean;
 };
 type ViewPresentation = NonNullable<ViewDefinition["presentation"]> & {
 	kanbanConfig?: StoredKanbanConfig;
@@ -81,6 +87,7 @@ function kanbanColumnSettings(
 		columnOrder: stringArray(source.columnOrder),
 		collapsedColumns: stringArray(source.collapsedColumns),
 		hiddenColumns: stringArray(source.hiddenColumns),
+		showEmptyColumns: source.showEmptyColumns === true,
 	};
 }
 
@@ -151,10 +158,13 @@ function saveVaultLayoutFile(
 }
 
 function storedLayoutRecord(settings: LayoutSettings) {
+	const { showEmptyColumns, ...columnSettings } =
+		kanbanColumnSettings(settings);
 	return {
 		type: settings.layout,
 		groupBy: settings.groupBy,
-		...kanbanColumnSettings(settings),
+		...columnSettings,
+		...(showEmptyColumns ? { showEmptyColumns } : {}),
 		...storedCalendarSettings(settings),
 		...storedGraphSettings(settings),
 	};

@@ -85,6 +85,7 @@
   "layout.hideColumn": "Ẩn {column}",
   "layout.showColumn": "Hiển thị {column}",
   "layout.hiddenColumns": "Các cột bị ẩn",
+  "layout.showEmptyStages": "Hiển thị các giai đoạn trống",
   "command.palettePlaceholder": "Nhập một lệnh...",
   "command.footerNavigate": "↑↓ điều hướng",
   "command.footerSelect": "↵ chọn",

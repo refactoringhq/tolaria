@@ -85,6 +85,7 @@
   "layout.hideColumn": "Skryť {column}",
   "layout.showColumn": "Zobraziť {column}",
   "layout.hiddenColumns": "Skryté stĺpce",
+  "layout.showEmptyStages": "Zobraziť prázdne fázy",
   "command.palettePlaceholder": "Zadajte príkaz...",
   "command.footerNavigate": "↑↓ navigácia",
   "command.footerSelect": "↵ vybrať",

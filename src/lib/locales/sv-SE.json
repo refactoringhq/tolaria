@@ -85,6 +85,7 @@
   "layout.hideColumn": "Dölj {column}",
   "layout.showColumn": "Visa {column}",
   "layout.hiddenColumns": "Dolda kolumner",
+  "layout.showEmptyStages": "Visa tomma steg",
   "command.palettePlaceholder": "Skriv ett kommando...",
   "command.footerNavigate": "↑↓ navigera",
   "command.footerSelect": "↵ välj",

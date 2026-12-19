@@ -1633,6 +1633,7 @@
   "layout.clickToCollapse": "<strong>Naciśnicie</strong>, kab zharnuć",
   "layout.showColumn": "Pakazać {column}",
   "layout.hiddenColumns": "Schavanyja kalonki",
+  "layout.showEmptyStages": "Pakazvać pustyja etapy",
   "calendar.quarter": "Kvartal",
   "calendar.year": "Rok",
   "calendar.showIcons": "Pakazvać znački natatak",

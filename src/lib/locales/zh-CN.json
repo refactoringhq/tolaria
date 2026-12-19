@@ -85,6 +85,7 @@
   "layout.hideColumn": "隐藏{column}",
   "layout.showColumn": "显示 {column}",
   "layout.hiddenColumns": "隐藏的列",
+  "layout.showEmptyStages": "显示空阶段",
   "command.palettePlaceholder": "输入命令...",
   "command.footerNavigate": "↑↓ 导航",
   "command.footerSelect": "↵ 选择",

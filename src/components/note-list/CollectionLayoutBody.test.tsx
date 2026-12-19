@@ -38,6 +38,9 @@ vi.mock("../../lib/telemetry", () => ({ trackEvent }));
 vi.mock("./KanbanLayout", () => ({
 	KanbanLayout: ({
 		entries,
+		columnOrder,
+		showEmptyColumns,
+		onShowEmptyColumnsChange,
 		onMove,
 		onOpen,
 		collapsedColumns,
@@ -49,7 +52,14 @@ vi.mock("./KanbanLayout", () => ({
 			data-testid="kanban-board"
 			data-collapsed-columns={JSON.stringify(collapsedColumns)}
 			data-hidden-columns={JSON.stringify(hiddenColumns)}
+			data-show-empty-columns={String(showEmptyColumns)}
 		>
+			<button
+				type="button"
+				onClick={() => onShowEmptyColumnsChange(!showEmptyColumns, columnOrder)}
+			>
+				toggle empty stages
+			</button>
 			<button type="button" onClick={() => onMove(entries[0], null)}>
 				drop first card in No value
 			</button>
@@ -68,6 +78,9 @@ vi.mock("./KanbanLayout", () => ({
 
 type MockKanbanProps = {
 	entries: VaultEntry[];
+	columnOrder: string[];
+	showEmptyColumns: boolean;
+	onShowEmptyColumnsChange: (show: boolean, currentColumns: string[]) => void;
 	onMove: (entry: VaultEntry, value: string | null) => void;
 	onOpen: (entry: VaultEntry, event: React.MouseEvent) => void;
 	collapsedColumns: string[];
@@ -347,6 +360,7 @@ describe("collection layouts", () => {
 					columnOrder: ["Done", "Doing"],
 					collapsedColumns: ["Done"],
 					hiddenColumns: [""],
+					showEmptyColumns: false,
 				},
 			}),
 		);
@@ -372,6 +386,21 @@ describe("collection layouts", () => {
 			await chooseMenuOption("layout-menu-button", "layout-option-list");
 			mount.unmount();
 		}
+	});
+
+	it("keeps remembered stages when re-enabling empty stages", async () => {
+		const state = createUpdatingView();
+		render(<Harness {...state.props()} />);
+		await waitFor(() =>
+			expect(screen.getByTestId("kanban-board")).toBeInTheDocument(),
+		);
+		fireEvent.click(screen.getByText("toggle empty stages"));
+		expect(state.current.definition.presentation).toEqual(
+			expect.objectContaining({
+				showEmptyColumns: true,
+				columnOrder: ["Done", "Doing"],
+			}),
+		);
 	});
 
 	it("uses list properties as card fields until the board has its own", () => {

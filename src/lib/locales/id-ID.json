@@ -85,6 +85,7 @@
   "layout.hideColumn": "Sembunyikan {column}",
   "layout.showColumn": "Tampilkan {column}",
   "layout.hiddenColumns": "Kolom tersembunyi",
+  "layout.showEmptyStages": "Tampilkan tahap yang kosong",
   "command.palettePlaceholder": "Ketik perintah...",
   "command.footerNavigate": "↑↓ navigasi",
   "command.footerSelect": "↵ pilih",
