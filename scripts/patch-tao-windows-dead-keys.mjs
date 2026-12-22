@@ -1,9 +1,10 @@
-import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 // Every path below is built by this script; the shared helpers are the one place that touches disk.
-import { ensureDir, pathExists, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
+import { ensureDir, listDir, pathExists, readBytes, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
 
 // TOL-607: tao 0.35 (which Tauri 2.11 ships) crashes Tolaria on Windows with
 // "called `Option::unwrap()` on a `None` value" when a system command (moving,
@@ -11,9 +12,9 @@ import { ensureDir, pathExists, readText, removeTree, writeFile } from './linux-
 // char: the WM_DEADCHAR / WM_SYSDEADCHAR arm of `KeyEventBuilder::process_message`
 // in platform_impl/windows/keyboard.rs unwraps the missing key event. Upstream
 // tao fixed it with a `let ... else` after 0.38.0, in no released version yet.
-// The Windows release job runs this before `pnpm tauri build`: it fetches the
-// locked tao crate, checks it against Cargo.lock, applies upstream's guard and
-// points Cargo at the patched copy.
+// The Windows release job runs this before `pnpm tauri build`: it has Cargo
+// download the locked tao crate, checks it against Cargo.lock, applies
+// upstream's guard and points Cargo at the patched copy.
 
 export const TAO_KEYBOARD_FILE = join('src', 'platform_impl', 'windows', 'keyboard.rs')
 const DEAD_CHAR_ARM = 'win32wm::WM_DEADCHAR | win32wm::WM_SYSDEADCHAR => {'
@@ -89,10 +90,23 @@ export function mergedCargoConfig(existing, patchConfig) {
   return existing + patchConfig
 }
 
-async function downloadCrate({ version, checksum }) {
-  const response = await fetch(`https://static.crates.io/crates/tao/tao-${version}.crate`)
-  if (!response.ok) throw new Error(`Downloading tao ${version} failed with HTTP ${response.status}`)
-  const bytes = Buffer.from(await response.arrayBuffer())
+/** Where `cargo fetch` left `name-version.crate`, under whichever registry index cached it. */
+export function cachedCratePath({ cargoHome, name, version }) {
+  const cacheDir = join(cargoHome, 'registry', 'cache')
+  const fileName = `${name}-${version}.crate`
+  const crate = listDir({ dir: cacheDir })
+    .map((index) => join(cacheDir, index, fileName))
+    .find((candidate) => pathExists({ target: candidate }))
+  if (!crate) throw new Error(`Cargo did not download ${fileName} into ${cacheDir}`)
+  return crate
+}
+
+// Cargo downloads from the registry in Cargo.lock and checks the lockfile checksum itself.
+function downloadCrate(tauriDir, { version, checksum }) {
+  const manifest = join(tauriDir, 'Cargo.toml')
+  execFileSync('cargo', ['fetch', '--locked', '--manifest-path', manifest], { stdio: 'inherit' })
+  const cargoHome = process.env.CARGO_HOME || join(homedir(), '.cargo')
+  const bytes = readBytes({ file: cachedCratePath({ cargoHome, name: 'tao', version }) })
   verifyChecksum(bytes, checksum)
   return bytes
 }
@@ -112,9 +126,9 @@ function writeCargoPatch(tauriDir, crateDir) {
   if (config !== null) writeFile({ file, content: config })
 }
 
-async function main(tauriDir = resolve('src-tauri')) {
+function main(tauriDir = resolve('src-tauri')) {
   const locked = lockedPackage(readText({ file: join(tauriDir, 'Cargo.lock') }), 'tao')
-  const crateDir = extractCrate(await downloadCrate(locked), locked.version, join(tauriDir, 'target', 'tol-607-tao'))
+  const crateDir = extractCrate(downloadCrate(tauriDir, locked), locked.version, join(tauriDir, 'target', 'tol-607-tao'))
   const keyboardFile = join(crateDir, TAO_KEYBOARD_FILE)
   const result = patchDeadCharUnwrap(readText({ file: keyboardFile }))
   if (result.status === 'already-fixed') {
@@ -127,5 +141,5 @@ async function main(tauriDir = resolve('src-tauri')) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await main(process.argv[2])
+  main(process.argv[2])
 }
