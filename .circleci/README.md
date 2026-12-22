@@ -84,6 +84,8 @@ Create three restricted CircleCI contexts.
 | `APPLE_TEAM_ID` | Select the Apple developer team. |
 | `VITE_SENTRY_DSN` | Configure frontend crash reporting in packaged builds. |
 | `SENTRY_DSN` | Configure native crash reporting in packaged builds. |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` | Upload Windows debug symbols (`tolaria.exe`, `tolaria.pdb`) so native crashes show file and function names. |
+| `SENTRY_DESKTOP_PROJECT` | Optional Sentry project for those symbols; defaults to `javascript-react`, where desktop crashes land. |
 | `VITE_POSTHOG_KEY` | Configure packaged-build analytics. |
 | `VITE_POSTHOG_HOST` | Select the PostHog endpoint. |
 

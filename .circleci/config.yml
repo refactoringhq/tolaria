@@ -1498,6 +1498,11 @@ jobs:
             $env:Path = "C:\Program Files\nodejs;$env:USERPROFILE\.cargo\bin;$env:Path"
             $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $env:TAURI_KEY_PASSWORD
             $env:VITE_SENTRY_RELEASE = $release["VERSION"]
+            # File and line names for native crashes in Sentry (TOL-607); they live in the PDB, not the installer.
+            $env:CARGO_PROFILE_RELEASE_DEBUG = "line-tables-only"
+            # tao 0.35 panics on a dead key swallowed by a window move/resize/menu loop (TOL-607).
+            node scripts/patch-tao-windows-dead-keys.mjs
+            if ($LASTEXITCODE -ne 0) { throw "Patching tao for TOL-607 failed." }
             corepack prepare pnpm@10.33.0 --activate
             $authenticodeAvailable = (Get-Content "C:\tmp\tolaria-release\authenticode.txt").Trim()
             if ($authenticodeAvailable -eq "true") {
@@ -1505,6 +1510,12 @@ jobs:
             } else {
               pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis
             }
+      - run:
+          name: Upload Windows debug symbols to Sentry
+          command: |
+            $env:Path = "C:\Program Files\nodejs;$env:Path"
+            node scripts/upload-windows-debug-symbols.mjs
+            if ($LASTEXITCODE -ne 0) { throw "Windows debug symbol upload failed." }
       - run:
           name: Validate and collect Windows bundles
           command: |
