@@ -992,23 +992,21 @@ body.custom-window-chrome {
     margin: 0 -0.75rem calc(0.75rem - 1rem - var(--scroll-shadow-height));
   }
 
-  /* Keep the fallback shadow and cover inside each pane's vertical seam. */
-  @supports not ((animation-timeline: scroll(nearest block)) and (animation-range: 0px 6px)) {
-    .app__note-list:has(~ .app__editor) [data-virtuoso-scroller]::before {
-      margin-right: 8px;
-    }
+  /* Keep the shadow and cover inside each pane's vertical seam. */
+  .app__note-list:has(~ .app__editor) [data-virtuoso-scroller]::before {
+    margin-right: 8px;
+  }
 
-    .app__note-list:has(~ .app__editor) [data-virtuoso-scroller]::after {
-      right: 8px;
-    }
+  .app__note-list:has(~ .app__editor) [data-virtuoso-scroller]::after {
+    right: 8px;
+  }
 
-    .app__editor aside:has(> .border-b [data-testid="properties-panel-icon"]) > .overflow-y-auto::before {
-      margin-left: calc(8px - 0.75rem);
-    }
+  .app__editor aside:has(> .border-b [data-testid="properties-panel-icon"]) > .overflow-y-auto::before {
+    margin-left: calc(8px - 0.75rem);
+  }
 
-    .app__editor aside:has(> .border-b [data-testid="properties-panel-icon"]) > .overflow-y-auto::after {
-      left: 8px;
-    }
+  .app__editor aside:has(> .border-b [data-testid="properties-panel-icon"]) > .overflow-y-auto::after {
+    left: 8px;
   }
 
   /* At the top, the cover should blend into the first row's current fill. */
@@ -1019,29 +1017,6 @@ body.custom-window-chrome {
   .app__note-list [data-virtuoso-scroller]:has([data-item-index="0"] [data-note-path].cursor-pointer[aria-selected="false"]:hover)::after {
     background: var(--note-item-hover);
   }
-
-  @supports (animation-timeline: scroll(nearest block)) and (animation-range: 0px 6px) {
-    .app__editor .editor-scroll-area:not(.editor-scroll-area--sheet)::before,
-    .app__note-list [data-virtuoso-scroller]::before,
-    .app__editor aside:where(:has(> .border-b [data-testid="properties-panel-icon"])) > .overflow-y-auto::before {
-      opacity: 0;
-      animation: pane-scroll-shadow linear both;
-      animation-timeline: scroll(nearest block);
-      animation-range: 0px var(--scroll-shadow-height);
-    }
-
-    /* Scroll-linked opacity replaces the cover, so the first row stays exposed. */
-    .app__editor .editor-scroll-area:not(.editor-scroll-area--sheet)::after,
-    .app__note-list [data-virtuoso-scroller]::after,
-    .app__editor aside:where(:has(> .border-b [data-testid="properties-panel-icon"])) > .overflow-y-auto::after {
-      content: none;
-    }
-  }
-}
-
-@keyframes pane-scroll-shadow {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 
 .app .app__note-list {
