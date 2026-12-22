@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import {
+  cachedCratePath,
   cargoPatchConfig,
   lockedPackage,
   mergedCargoConfig,
@@ -82,6 +85,21 @@ describe('tao dead-char patch for Windows releases', () => {
 
     assert.doesNotThrow(() => verifyChecksum(bytes, checksum))
     assert.throws(() => verifyChecksum(Buffer.from('tampered'), checksum), /does not match Cargo\.lock/)
+  })
+
+  it("takes the crate from Cargo's own checksum-checked download, never a hand-built URL", () => {
+    const cargoHome = mkdtempSync(join(tmpdir(), 'tol-607-cargo-'))
+    try {
+      const crate = join(cargoHome, 'registry', 'cache', 'index.crates.io-1949cf8c6b5b557f', 'tao-0.35.3.crate')
+      mkdirSync(join(crate, '..'), { recursive: true })
+      writeFileSync(crate, 'tao crate bytes')
+
+      assert.equal(cachedCratePath({ cargoHome, name: 'tao', version: '0.35.3' }), crate)
+      assert.throws(() => cachedCratePath({ cargoHome, name: 'tao', version: '0.36.0' }), /Cargo did not download tao-0\.36\.0\.crate/)
+    } finally {
+      rmSync(cargoHome, { recursive: true, force: true })
+    }
+    assert.doesNotMatch(readFileSync('scripts/patch-tao-windows-dead-keys.mjs', 'utf8'), /\bfetch\(/)
   })
 
   it('points Cargo at the patched crate with forward slashes', () => {

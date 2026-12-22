@@ -72,9 +72,13 @@ export function writeFile({ file, content }: FileContents): void {
 }
 
 export function readText({ file }: FileRef): string {
+	return readBytes({ file }).toString("utf8");
+}
+
+export function readBytes({ file }: FileRef): Buffer {
 	const fd = openSync(file, "r");
 	try {
-		return readFileSync(fd, "utf8");
+		return readFileSync(fd);
 	} finally {
 		closeSync(fd);
 	}
