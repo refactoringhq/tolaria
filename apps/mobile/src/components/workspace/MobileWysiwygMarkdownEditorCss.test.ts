@@ -26,6 +26,15 @@ describe('mobile TenTap editor CSS', () => {
   it('reveals the editor only after its appearance stylesheet is injected', () => {
     expect(cssBlock(mobileTentapEditorCss(false), '#root')).toContain('visibility: visible;')
   })
+
+  it('keeps table columns at their content width inside a horizontal scroller', () => {
+    const css = mobileTentapEditorCss(false)
+
+    expect(cssBlock(css, '.ProseMirror .tableWrapper')).toContain('overflow-x: auto;')
+    expect(cssBlock(css, '.ProseMirror table')).toContain('width: max-content;')
+    expect(cssBlock(css, '.ProseMirror table')).toContain('min-width: 100%;')
+    expect(cssBlock(css, '.ProseMirror th, .ProseMirror td')).toContain('overflow-wrap: normal;')
+  })
 })
 
 function cssBlock(css: string, selector: string): string {
