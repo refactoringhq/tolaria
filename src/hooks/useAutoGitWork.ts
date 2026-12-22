@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { GitRemoteStatus, ModifiedFile } from '../types'
-import { autoGitWorkSignature, hasAutoGitWork } from '../utils/autoGitWork'
+import { autoGitWorkSignature, modifiedFileSignature } from '../utils/autoGitWork'
 
 interface UseAutoGitWorkOptions {
   activeRemoteStatus: GitRemoteStatus | null
@@ -10,9 +10,10 @@ interface UseAutoGitWorkOptions {
   remoteStatusForRepository: (path: string) => GitRemoteStatus | null
 }
 
-interface AutoGitWorkState {
+export interface AutoGitWorkState {
   activitySignature: string
-  hasPendingWork: boolean
+  scope: string
+  files: ReadonlySet<string>
 }
 
 export function useAutoGitWork({
@@ -38,6 +39,7 @@ export function useAutoGitWork({
 
   return useMemo(() => ({
     activitySignature: autoGitWorkSignature(input),
-    hasPendingWork: hasAutoGitWork(input),
+    scope: JSON.stringify([input.activeVaultPath, ...input.repositoryPaths]),
+    files: new Set(input.modifiedFiles.map(modifiedFileSignature)),
   }), [input])
 }

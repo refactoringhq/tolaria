@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef } from 'react'
+import type { CheckpointOutcome, PushRetryTarget } from '../utils/autoGitWork'
+import type { AutoGitWorkState } from './useAutoGitWork'
 
 export type AutoGitTrigger = 'idle' | 'inactive'
 
@@ -8,12 +10,21 @@ interface UseAutoGitOptions {
   inactiveThresholdSeconds: number
   isGitVault: boolean
   hasPendingChanges: boolean
+  pendingWork?: AutoGitWorkState
   hasUnsavedChanges: boolean
   refreshPendingChanges: () => Promise<unknown>
-  onCheckpoint: (trigger: AutoGitTrigger) => Promise<boolean>
+  onCheckpoint: (trigger: AutoGitTrigger, retryPush?: PushRetryTarget[]) => Promise<CheckpointOutcome>
 }
 
 const PENDING_CHANGE_REFRESH_MS = 5_000
+const FIRST_RETRY_MS = 30_000
+const MAX_RETRY_MS = 5 * 60_000
+
+interface PushRetry {
+  targets: PushRetryTarget[]
+  delay: number
+  dueAt: number
+}
 
 interface TriggerState {
   idle: number | null
@@ -89,21 +100,25 @@ export function useAutoGit({
   inactiveThresholdSeconds,
   isGitVault,
   hasPendingChanges,
+  pendingWork,
   hasUnsavedChanges,
   refreshPendingChanges,
   onCheckpoint,
 }: UseAutoGitOptions): AutoGitState {
   const lastActivityAtRef = useRef(0)
-  const hadPendingChangesRef = useRef(hasPendingChanges)
+  const inFlightRef = useRef(false)
+  const previousWorkRef = useRef<AutoGitWorkState | undefined>(undefined)
   const lastTriggeredRef = useRef<TriggerState>({ idle: null, inactive: null })
   const appActiveRef = useRef(true)
+  const retryRef = useRef<PushRetry | null>(null)
 
   const recordActivity = useCallback(() => {
     lastActivityAtRef.current = Date.now()
+    retryRef.current = null
     resetTriggerState(lastTriggeredRef.current)
   }, [])
 
-  const maybeTriggerCheckpoint = useEffectEvent((trigger: AutoGitTrigger) => {
+  const maybeTriggerCheckpoint = useEffectEvent(async (trigger: AutoGitTrigger) => {
     const lastActivityAt = lastActivityAtRef.current
     const eligibility = { enabled, isGitVault, hasPendingChanges, hasUnsavedChanges }
     if (
@@ -118,14 +133,28 @@ export function useAutoGit({
     )
       return
 
-    void onCheckpoint(trigger)
-      .then((didRun) => {
-        if (didRun) markTriggerAsHandled(lastTriggeredRef.current, trigger, lastActivityAt)
-      })
-      .catch((err) => {
-        markTriggerAsHandled(lastTriggeredRef.current, trigger, lastActivityAt)
-        console.warn('[git] Auto-commit failed:', err)
-      })
+    const retry = retryRef.current
+    if (inFlightRef.current || (retry && Date.now() < retry.dueAt)) return
+
+    inFlightRef.current = true
+    let outcome: CheckpointOutcome
+    try {
+      outcome = await (retry ? onCheckpoint(trigger, retry.targets) : onCheckpoint(trigger))
+    } catch (err) {
+      console.warn('[git] Auto-commit failed:', err)
+      outcome = true
+    } finally {
+      inFlightRef.current = false
+    }
+
+    if (!outcome || lastActivityAt !== lastActivityAtRef.current) return
+    if (outcome !== true) {
+      const delay = retry ? Math.min(retry.delay * 2, MAX_RETRY_MS) : FIRST_RETRY_MS
+      retryRef.current = { targets: outcome.retryPush, delay, dueAt: Date.now() + delay }
+      return
+    }
+    retryRef.current = null
+    markTriggerAsHandled(lastTriggeredRef.current, trigger, lastActivityAt)
   })
 
   const updateAppActivity = useEffectEvent((active: boolean) => {
@@ -138,7 +167,7 @@ export function useAutoGit({
       lastTriggeredRef.current.idle = null
     }
 
-    maybeTriggerCheckpoint(active ? 'idle' : 'inactive')
+    void maybeTriggerCheckpoint(active ? 'idle' : 'inactive')
   })
 
   useEffect(() => {
@@ -167,11 +196,19 @@ export function useAutoGit({
   }, [])
 
   useEffect(() => {
-    if (hasPendingChanges && !hadPendingChangesRef.current) {
-      recordActivity()
+    const previous = previousWorkRef.current
+    previousWorkRef.current = pendingWork
+    if (pendingWork && previous?.scope === pendingWork.scope) {
+      if (pendingWork.activitySignature === previous.activitySignature) return
+      // A checkpoint clears files one repository at a time, and updated ahead counts
+      // can arrive after it resolves. Neither should rearm an entire batch.
+      const continuing = previous.activitySignature.length > 0 || inFlightRef.current || retryRef.current !== null
+      const addedFile = [...pendingWork.files].some(file => !previous.files.has(file))
+      if (continuing && !addedFile) return
     }
-    hadPendingChangesRef.current = hasPendingChanges
-  }, [hasPendingChanges, recordActivity])
+    if (!hasPendingChanges && previous?.scope === pendingWork?.scope) return
+    recordActivity()
+  }, [hasPendingChanges, pendingWork, recordActivity])
 
   useEffect(() => {
     if (!enabled) return
@@ -180,7 +217,7 @@ export function useAutoGit({
       void refreshPendingChanges()
     }, PENDING_CHANGE_REFRESH_MS)
     const id = window.setInterval(() => {
-      maybeTriggerCheckpoint(appActiveRef.current ? 'idle' : 'inactive')
+      void maybeTriggerCheckpoint(appActiveRef.current ? 'idle' : 'inactive')
     }, 1000)
 
     return () => {

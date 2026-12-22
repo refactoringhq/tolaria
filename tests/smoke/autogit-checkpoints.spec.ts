@@ -10,6 +10,8 @@ function installAutoGitMocks() {
     __gitCommitAttempts?: number
     __gitCommitMessages?: string[]
     __gitPushCalls?: number
+    __refreshedPushCount?: number
+    __networkFailures?: number
     __mockHandlers?: Record<string, MockHandler>
     __setMockAppActive?: (active: boolean) => void
     __setMockGitCommitFailure?: (message: string | null) => void
@@ -57,16 +59,18 @@ function installAutoGitMocks() {
 
     handlers.git_push = () => {
       browserWindow.__gitPushCalls = (browserWindow.__gitPushCalls ?? 0) + 1
+      if (browserWindow.__networkFailures) {
+        browserWindow.__networkFailures -= 1
+        return { status: 'network_error', message: 'Network unavailable' }
+      }
       ahead = 0
       return { status: 'ok', message: 'Pushed to remote' }
     }
 
-    handlers.git_remote_status = () => ({
-      branch: 'main',
-      ahead,
-      behind: 0,
-      hasRemote: true,
-    })
+    handlers.git_remote_status = () => {
+      browserWindow.__refreshedPushCount = browserWindow.__gitPushCalls
+      return { branch: 'main', ahead, behind: 0, hasRemote: true }
+    }
   }
 
   const markPatched = (handlers: Record<string, MockHandler>) => {
@@ -174,6 +178,12 @@ async function expectCheckpoint(page: Page, count: number) {
   await expectPushCount(page, count)
 }
 
+async function waitForPushRefresh(page: Page, count: number) {
+  // The backoff starts after the asynchronous post-push status refresh.
+  await page.waitForFunction(expected =>
+    (window as Window & { __refreshedPushCount?: number }).__refreshedPushCount === expected, count)
+}
+
 async function seedSavedChange(page: Page) {
   await seedAutoGitSavedChange(page)
   await expectDirtyPathCount(page, 1)
@@ -228,6 +238,28 @@ test('AutoGit checkpoints when the app is inactive', async ({ page }) => {
 
   await seedSavedChange(page)
   await expectCheckpoint(page, 1)
+})
+
+test('@smoke AutoGit retries a network failure without another edit or commit', async ({ page }) => {
+  await page.clock.install()
+  await page.addInitScript(installAutoGitMocks)
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await openAutoGitSettings(page)
+  await openFirstNote(page)
+  await page.evaluate(() => {
+    ;(window as Window & { __networkFailures?: number }).__networkFailures = 2
+  })
+
+  await seedSavedChange(page)
+  await waitForPushRefresh(page, 1)
+  await page.clock.fastForward(31_000)
+  await waitForPushRefresh(page, 2)
+  await page.clock.fastForward(61_000)
+  await waitForPushRefresh(page, 3)
+  await page.clock.fastForward(300_000)
+  await expectPushCount(page, 3)
+  await expectCommitAttemptCount(page, 1)
 })
 
 test('AutoGit does not retry a failed checkpoint until the next saved change', async ({ page }) => {

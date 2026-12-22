@@ -18,6 +18,7 @@ import type { AiTarget } from '../lib/aiTargets'
 import { trackCommitMessageGenerated } from '../lib/productAnalytics'
 import { generateCommitMessageDraft } from '../utils/commitMessageDraft'
 import { errorMessage } from '../utils/vaultErrors'
+import type { CheckpointOutcome, PushRetryTarget } from '../utils/autoGitWork'
 
 export type CommitMode = 'push' | 'local'
 
@@ -31,6 +32,7 @@ type CheckpointAction = 'commit' | 'push_only'
 
 interface AutomaticCheckpointOptions {
   savePendingBeforeCommit?: boolean
+  retryPush?: PushRetryTarget[]
 }
 
 interface LoadModifiedFilesOptions {
@@ -131,7 +133,7 @@ type AutomaticCheckpointRunConfig = Pick<
   | 'resolveRemoteStatusForVaultPath'
   | 'setToastMessage'
   | 'vaultPath'
->
+> & Pick<AutomaticCheckpointOptions, 'retryPush'>
 
 type FinalizeCheckpointConfig = Pick<
   CommitFlowConfig,
@@ -363,26 +365,40 @@ async function automaticCheckpointMessage(
   return result
 }
 
-async function checkpointRepository(
+function checkpointOutcome(results: RepositoryCheckpointResult[], retrying: boolean): CheckpointOutcome {
+  const retryPush: PushRetryTarget[] = []
+  for (const { result, vaultPath, remoteStatus } of results) {
+    if (result?.status === 'network_error' && remoteStatus?.hasRemote) {
+      retryPush.push({ vaultPath, branch: remoteStatus.branch, upstream: remoteStatus.upstream })
+    }
+  }
+  if (retryPush.length > 0) return { retryPush }
+  return retrying || results.some(({ status }) => status !== 'skipped')
+}
+
+async function checkpointCommand(
   vaultPath: string,
-  config: Pick<
-    CommitFlowConfig,
-    | 'aiFeaturesEnabled'
-    | 'autoGitAiCommitMessagesEnabled'
-    | 'commitMessageTarget'
-    | 'commitMessageTargetReady'
-    | 'loadModifiedFilesForVaultPath'
-    | 'resolveRemoteStatusForVaultPath'
-  >,
-): Promise<RepositoryCheckpointResult> {
-  const remoteStatus = await config.resolveRemoteStatusForVaultPath(vaultPath)
+  remoteStatus: GitRemoteStatus | null,
+  config: AutomaticCheckpointRunConfig,
+): Promise<AutomaticCheckpointCommand | null> {
+  if (config.retryPush) {
+    const target = config.retryPush.find(item => item.vaultPath === vaultPath)
+    if (!target || !remoteStatus?.hasRemote || remoteStatus.behind !== 0) return null
+    if (target.branch !== remoteStatus.branch || target.upstream !== remoteStatus.upstream) return null
+    // A delayed retry must never create a commit from edits made in the meantime.
+    return createAutomaticCheckpointCommand({ remoteStatus, vaultPath, message: '' })
+  }
   const modifiedFiles = await loadCheckpointModifiedFiles(vaultPath, config)
   const draft = await automaticCheckpointMessage(modifiedFiles, vaultPath, config)
-  const command = createAutomaticCheckpointCommand({
-    remoteStatus,
-    vaultPath,
-    message: draft.message,
-  })
+  return createAutomaticCheckpointCommand({ remoteStatus, vaultPath, message: draft.message })
+}
+
+async function checkpointRepository(
+  vaultPath: string,
+  config: AutomaticCheckpointRunConfig,
+): Promise<RepositoryCheckpointResult> {
+  const remoteStatus = await config.resolveRemoteStatusForVaultPath(vaultPath)
+  const command = await checkpointCommand(vaultPath, remoteStatus, config)
 
   if (!command) {
     return { remoteStatus, status: 'skipped', vaultPath }
@@ -447,22 +463,14 @@ async function finalizeCheckpoint(args: FinalizeCheckpointArgs): Promise<void> {
     async function runSingleRepositoryCheckpoint(
       targetVaultPath: string,
       config: AutomaticCheckpointRunConfig,
-    ): Promise<boolean> {
-      const remoteStatus = await config.resolveRemoteStatusForVaultPath(targetVaultPath)
-      const modifiedFiles = await loadCheckpointModifiedFiles(targetVaultPath, config)
-      const draft = await automaticCheckpointMessage(modifiedFiles, targetVaultPath, config)
-      const command = createAutomaticCheckpointCommand({
-        remoteStatus,
-        vaultPath: targetVaultPath,
-        message: draft.message,
-      })
-
-      if (!command) {
-        config.setToastMessage(nothingToCommitToast(remoteStatus))
-        return false
+    ): Promise<CheckpointOutcome> {
+      const checkpoint = await checkpointRepository(targetVaultPath, config)
+      const { action, result, remoteStatus } = checkpoint
+      if (!action || !result) {
+        if (!config.retryPush) config.setToastMessage(nothingToCommitToast(remoteStatus))
+        return Boolean(config.retryPush)
       }
 
-      const { action, result } = await executeAutomaticCheckpoint(command)
       await finalizeCheckpoint({
         result,
         toastMessage: checkpointToastMessage(result, action),
@@ -472,7 +480,7 @@ async function finalizeCheckpoint(args: FinalizeCheckpointArgs): Promise<void> {
         onPushRejected: config.onPushRejected,
         vaultPaths: [targetVaultPath],
       })
-      return true
+      return checkpointOutcome([checkpoint], Boolean(config.retryPush))
     }
 
     async function checkpointRepositories(
@@ -499,7 +507,7 @@ async function finalizeCheckpoint(args: FinalizeCheckpointArgs): Promise<void> {
       targetVaultPaths: string[],
       config: AutomaticCheckpointRunConfig,
       t: Translator,
-    ): Promise<boolean> {
+    ): Promise<CheckpointOutcome> {
       const results = await checkpointRepositories(targetVaultPaths, config)
 
       if (results.some((result) => result.result && isPushRejected(result.result))) {
@@ -512,7 +520,7 @@ async function finalizeCheckpoint(args: FinalizeCheckpointArgs): Promise<void> {
         resolveRemoteStatusForVaultPath: config.resolveRemoteStatusForVaultPath,
         vaultPaths: targetVaultPaths,
       })
-      return results.some((result) => result.status === 'executed' || result.status === 'failed')
+      return checkpointOutcome(results, Boolean(config.retryPush))
     }
 
     function useAutomaticCheckpointAction(
@@ -523,7 +531,7 @@ async function finalizeCheckpoint(args: FinalizeCheckpointArgs): Promise<void> {
     ) {
       const { aiFeaturesEnabled, autoGitAiCommitMessagesEnabled, commitMessageTarget, commitMessageTargetReady, checkpointInFlightRef, savePending, loadModifiedFiles, loadModifiedFilesForVaultPath, resolveRemoteStatusForVaultPath, setToastMessage, onPushRejected, automaticVaultPaths, vaultPath, t } = options
   return useCallback(
-    async ({ savePendingBeforeCommit = false }: AutomaticCheckpointOptions = {}): Promise<boolean> => {
+    async ({ savePendingBeforeCommit = false, retryPush }: AutomaticCheckpointOptions = {}): Promise<CheckpointOutcome> => {
     if (checkpointInFlightRef.current) return false
     checkpointInFlightRef.current = true
 
@@ -532,11 +540,13 @@ async function finalizeCheckpoint(args: FinalizeCheckpointArgs): Promise<void> {
         await savePending()
       }
 
-        const targetVaultPaths = checkpointVaultPaths({
-          automaticVaultPaths,
-          vaultPath,
-        })
+      const activePaths = checkpointVaultPaths({ automaticVaultPaths, vaultPath })
+      const targetVaultPaths = retryPush
+        ? activePaths.filter(path => retryPush.some(target => target.vaultPath === path))
+        : activePaths
+      if (targetVaultPaths.length === 0) return true
       const runConfig = {
+        retryPush,
         aiFeaturesEnabled,
         autoGitAiCommitMessagesEnabled,
         commitMessageTarget,

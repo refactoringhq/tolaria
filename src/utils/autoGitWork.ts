@@ -1,5 +1,13 @@
 import type { GitRemoteStatus, ModifiedFile } from '../types'
 
+export interface PushRetryTarget {
+  vaultPath: string
+  branch: string
+  upstream?: string | null
+}
+
+export type CheckpointOutcome = boolean | { retryPush: PushRetryTarget[] }
+
 interface AutoGitWorkInput {
   activeRemoteStatus?: GitRemoteStatus | null
   activeVaultPath: string
@@ -12,7 +20,7 @@ function pushableAhead(status: GitRemoteStatus | null | undefined): number | nul
   return status?.hasRemote === true && status.ahead > 0 ? status.ahead : null
 }
 
-function modifiedFileSignature(file: ModifiedFile): string {
+export function modifiedFileSignature(file: ModifiedFile): string {
   return `${file.vaultPath ?? ''}:${file.relativePath}:${file.status}`
 }
 

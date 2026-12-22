@@ -43,10 +43,7 @@ function useMainAppCheckpointing(ctx: MainAppGitFiles) {
 		() => generateCommitMessage(commitModifiedFiles),
 		[commitModifiedFiles],
 	);
-	const {
-		activitySignature: autoGitActivitySignature,
-		recordActivity: recordAutoGitActivity,
-	} = useAppCheckpointing(
+	const { recordActivity: recordAutoGitActivity } = useAppCheckpointing(
 		{
 			activeRemoteStatus: ctx.autoSync.remoteStatus,
 			activeVaultPath: ctx.resolvedPath,
@@ -60,14 +57,13 @@ function useMainAppCheckpointing(ctx: MainAppGitFiles) {
 			isGitVault: ctx.isGitVault,
 			hasUnsavedChanges: ctx.vault.unsavedPaths.size > 0,
 			refreshPendingChanges: refreshAutoGitPendingChanges,
-			onCheckpoint: () => commitFlow.runAutomaticCheckpoint(),
+			onCheckpoint: (_, retryPush) => commitFlow.runAutomaticCheckpoint({ retryPush }),
 		},
 	);
 	return {
 		...ctx,
 		commitFlow,
 		suggestedCommitMessage,
-		autoGitActivitySignature,
 		recordAutoGitActivity,
 	};
 }
@@ -78,8 +74,6 @@ function useMainAppCheckpointEffects(ctx: MainAppCheckpointing) {
 		gitFeaturesEnabled,
 		isChangesSelection,
 		loadModifiedFilesForRepository,
-		autoGitActivitySignature,
-		recordAutoGitActivity,
 	} = ctx;
 	useEffect(() => {
 		if (!gitFeaturesEnabled) return;
@@ -93,11 +87,6 @@ function useMainAppCheckpointEffects(ctx: MainAppCheckpointing) {
 		isChangesSelection,
 		loadModifiedFilesForRepository,
 	]);
-
-	useEffect(() => {
-		if (autoGitActivitySignature.length === 0) return;
-		recordAutoGitActivity();
-	}, [autoGitActivitySignature, recordAutoGitActivity]);
 }
 
 export function useMainAppCommitFlow(ctx: MainAppGitFiles) {
