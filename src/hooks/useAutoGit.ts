@@ -72,8 +72,28 @@ function markTriggerAsHandled(target: TriggerState, trigger: AutoGitTrigger, act
   Reflect.set(target, trigger, activityAt)
 }
 
+function nextPushRetry(targets: PushRetryTarget[], previous: PushRetry | null): PushRetry {
+  const delay = previous ? Math.min(previous.delay * 2, MAX_RETRY_MS) : FIRST_RETRY_MS
+  return { targets, delay, dueAt: Date.now() + delay }
+}
+
+function startsNewActivity(
+  previous: AutoGitWorkState | undefined,
+  current: AutoGitWorkState,
+  checkpointActive: boolean,
+): boolean {
+  if (previous?.scope !== current.scope) return true
+  if (previous.activitySignature === current.activitySignature) return false
+  if (!previous.activitySignature && !checkpointActive) return true
+  // A checkpoint clears files one repository at a time, and updated ahead counts
+  // can arrive after it resolves. Neither should rearm an entire batch.
+  return [...current.files].some(file => !previous.files.has(file))
+}
+
 function shouldTriggerCheckpoint({
   eligibility,
+  inFlight,
+  retry,
   trigger,
   lastTriggeredAt,
   lastActivityAt,
@@ -81,13 +101,16 @@ function shouldTriggerCheckpoint({
   inactiveThresholdSeconds,
 }: {
   eligibility: CheckpointEligibility
+  inFlight: boolean
+  retry: PushRetry | null
   trigger: AutoGitTrigger
   lastTriggeredAt: number | null
   lastActivityAt: number
   idleThresholdSeconds: number
   inactiveThresholdSeconds: number
 }): boolean {
-  if (!isCheckpointEligible(eligibility)) return false
+  if (inFlight || !isCheckpointEligible(eligibility)) return false
+  if (retry && Date.now() < retry.dueAt) return false
   if (lastTriggeredAt === lastActivityAt) return false
 
   const thresholdMs = thresholdMsForTrigger(trigger, idleThresholdSeconds, inactiveThresholdSeconds)
@@ -120,10 +143,13 @@ export function useAutoGit({
 
   const maybeTriggerCheckpoint = useEffectEvent(async (trigger: AutoGitTrigger) => {
     const lastActivityAt = lastActivityAtRef.current
+    const retry = retryRef.current
     const eligibility = { enabled, isGitVault, hasPendingChanges, hasUnsavedChanges }
     if (
       !shouldTriggerCheckpoint({
         eligibility,
+        inFlight: inFlightRef.current,
+        retry,
         trigger,
         lastTriggeredAt: Reflect.get(lastTriggeredRef.current, trigger) as number | null,
         lastActivityAt,
@@ -132,9 +158,6 @@ export function useAutoGit({
       })
     )
       return
-
-    const retry = retryRef.current
-    if (inFlightRef.current || (retry && Date.now() < retry.dueAt)) return
 
     inFlightRef.current = true
     let outcome: CheckpointOutcome
@@ -149,8 +172,7 @@ export function useAutoGit({
 
     if (!outcome || lastActivityAt !== lastActivityAtRef.current) return
     if (outcome !== true) {
-      const delay = retry ? Math.min(retry.delay * 2, MAX_RETRY_MS) : FIRST_RETRY_MS
-      retryRef.current = { targets: outcome.retryPush, delay, dueAt: Date.now() + delay }
+      retryRef.current = nextPushRetry(outcome.retryPush, retry)
       return
     }
     retryRef.current = null
@@ -198,16 +220,9 @@ export function useAutoGit({
   useEffect(() => {
     const previous = previousWorkRef.current
     previousWorkRef.current = pendingWork
-    if (pendingWork && previous?.scope === pendingWork.scope) {
-      if (pendingWork.activitySignature === previous.activitySignature) return
-      // A checkpoint clears files one repository at a time, and updated ahead counts
-      // can arrive after it resolves. Neither should rearm an entire batch.
-      const continuing = previous.activitySignature.length > 0 || inFlightRef.current || retryRef.current !== null
-      const addedFile = [...pendingWork.files].some(file => !previous.files.has(file))
-      if (continuing && !addedFile) return
-    }
-    if (!hasPendingChanges && previous?.scope === pendingWork?.scope) return
-    recordActivity()
+    const checkpointActive = inFlightRef.current || retryRef.current !== null
+    const changed = pendingWork ? startsNewActivity(previous, pendingWork, checkpointActive) : hasPendingChanges
+    if (changed) recordActivity()
   }, [hasPendingChanges, pendingWork, recordActivity])
 
   useEffect(() => {

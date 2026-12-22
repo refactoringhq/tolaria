@@ -317,10 +317,13 @@ function uniqueVaultPaths(paths: string[]): string[] {
 function checkpointVaultPaths({
   automaticVaultPaths,
   vaultPath,
-}: Pick<CommitFlowConfig, 'automaticVaultPaths' | 'vaultPath'>): string[] {
-  const configuredPaths = automaticVaultPaths && automaticVaultPaths.length > 0 ? automaticVaultPaths : [vaultPath]
-  const paths = uniqueVaultPaths(configuredPaths)
-  return paths.length > 0 ? paths : [vaultPath]
+  retryPush,
+}: Pick<CommitFlowConfig, 'automaticVaultPaths' | 'vaultPath'> & Pick<AutomaticCheckpointOptions, 'retryPush'>): string[] {
+  const paths = uniqueVaultPaths(automaticVaultPaths ?? [])
+  const activePaths = paths.length > 0 ? paths : [vaultPath]
+  if (!retryPush) return activePaths
+  const failedPaths = new Set(retryPush.map(target => target.vaultPath))
+  return activePaths.filter(path => failedPaths.has(path))
 }
 
 function checkpointLoadOptions(config: Pick<CommitFlowConfig, 'autoGitAiCommitMessagesEnabled'>) {
@@ -531,7 +534,7 @@ async function finalizeCheckpoint(args: FinalizeCheckpointArgs): Promise<void> {
     ) {
       const { aiFeaturesEnabled, autoGitAiCommitMessagesEnabled, commitMessageTarget, commitMessageTargetReady, checkpointInFlightRef, savePending, loadModifiedFiles, loadModifiedFilesForVaultPath, resolveRemoteStatusForVaultPath, setToastMessage, onPushRejected, automaticVaultPaths, vaultPath, t } = options
   return useCallback(
-    async ({ savePendingBeforeCommit = false, retryPush }: AutomaticCheckpointOptions = {}): Promise<CheckpointOutcome> => {
+    async ({ savePendingBeforeCommit, retryPush }: AutomaticCheckpointOptions = {}): Promise<CheckpointOutcome> => {
     if (checkpointInFlightRef.current) return false
     checkpointInFlightRef.current = true
 
@@ -540,10 +543,7 @@ async function finalizeCheckpoint(args: FinalizeCheckpointArgs): Promise<void> {
         await savePending()
       }
 
-      const activePaths = checkpointVaultPaths({ automaticVaultPaths, vaultPath })
-      const targetVaultPaths = retryPush
-        ? activePaths.filter(path => retryPush.some(target => target.vaultPath === path))
-        : activePaths
+      const targetVaultPaths = checkpointVaultPaths({ automaticVaultPaths, vaultPath, retryPush })
       if (targetVaultPaths.length === 0) return true
       const runConfig = {
         retryPush,

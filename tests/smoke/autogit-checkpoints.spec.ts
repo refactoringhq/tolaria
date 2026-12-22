@@ -180,8 +180,9 @@ async function expectCheckpoint(page: Page, count: number) {
 
 async function waitForPushRefresh(page: Page, count: number) {
   // The backoff starts after the asynchronous post-push status refresh.
-  await page.waitForFunction(expected =>
-    (window as Window & { __refreshedPushCount?: number }).__refreshedPushCount === expected, count)
+  await expect.poll(() => page.evaluate(() =>
+    (window as Window & { __refreshedPushCount?: number }).__refreshedPushCount,
+  )).toBe(count)
 }
 
 async function seedSavedChange(page: Page) {
@@ -241,7 +242,6 @@ test('AutoGit checkpoints when the app is inactive', async ({ page }) => {
 })
 
 test('@smoke AutoGit retries a network failure without another edit or commit', async ({ page }) => {
-  await page.clock.install()
   await page.addInitScript(installAutoGitMocks)
   await page.goto('/')
   await page.waitForLoadState('networkidle')
@@ -253,11 +253,12 @@ test('@smoke AutoGit retries a network failure without another edit or commit', 
 
   await seedSavedChange(page)
   await waitForPushRefresh(page, 1)
-  await page.clock.fastForward(31_000)
+  // Only advance the wall clock. Keep the renderer and mock IPC timers running.
+  const start = await page.evaluate(() => Date.now())
+  await page.clock.setFixedTime(new Date(start + 31_000))
   await waitForPushRefresh(page, 2)
-  await page.clock.fastForward(61_000)
+  await page.clock.setFixedTime(new Date(start + 92_000))
   await waitForPushRefresh(page, 3)
-  await page.clock.fastForward(300_000)
   await expectPushCount(page, 3)
   await expectCommitAttemptCount(page, 1)
 })
