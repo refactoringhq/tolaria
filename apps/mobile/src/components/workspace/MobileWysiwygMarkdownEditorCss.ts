@@ -157,10 +157,12 @@ function tableRules(mobileColors: MobileColors, metrics: MobileMetrics): string[
       ['border-collapse', 'collapse'],
       ['font-size', `${desktopEditorParity.tableFontSize}px`],
       ['margin', `${mobileSpace.md}px 0`],
-      ['width', '100%'],
+      ['min-width', '100%'],
+      ['width', 'max-content'],
     ]),
     cssRule('.ProseMirror th, .ProseMirror td', [
       ['border', `1px solid ${mobileColors.border}`],
+      ['overflow-wrap', 'normal'],
       ['padding', `${desktopEditorParity.tableCellPaddingVertical}px ${desktopEditorParity.tableCellPaddingHorizontal}px`],
       ['text-align', 'left'],
     ]),
