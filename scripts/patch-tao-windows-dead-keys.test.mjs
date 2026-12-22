@@ -5,6 +5,7 @@ import { describe, it } from 'node:test'
 import {
   cargoPatchConfig,
   lockedPackage,
+  mergedCargoConfig,
   patchDeadCharUnwrap,
   verifyChecksum,
 } from './patch-tao-windows-dead-keys.mjs'
@@ -88,6 +89,15 @@ describe('tao dead-char patch for Windows releases', () => {
       cargoPatchConfig('C:\\project\\src-tauri\\target\\tol-607-tao\\tao-0.35.3'),
       '[patch.crates-io]\ntao = { path = "C:/project/src-tauri/target/tol-607-tao/tao-0.35.3" }\n',
     )
+  })
+
+  it('writes the Cargo patch once, even when the release step runs again', () => {
+    const patch = cargoPatchConfig('C:/tao-0.35.3')
+
+    assert.equal(mergedCargoConfig('', patch), patch)
+    assert.equal(mergedCargoConfig('[net]\nretry = 3\n', patch), `[net]\nretry = 3\n${patch}`)
+    assert.equal(mergedCargoConfig(patch, patch), null)
+    assert.throws(() => mergedCargoConfig('[patch.crates-io]\nwry = { path = "x" }\n', patch), /merge the TOL-607 tao patch/)
   })
 
   it('patches tao before every Windows release build', () => {

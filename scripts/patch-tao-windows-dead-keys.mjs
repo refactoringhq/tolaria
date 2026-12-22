@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -79,6 +79,15 @@ export function cargoPatchConfig(crateDir) {
   return `[patch.crates-io]\ntao = { path = ${JSON.stringify(path)} }\n`
 }
 
+/** The Cargo config to write, or null when it already points at this patch. */
+export function mergedCargoConfig(existing, patchConfig) {
+  if (existing.includes(patchConfig)) return null
+  if (existing.includes('[patch.crates-io]')) {
+    throw new Error('src-tauri/.cargo/config.toml already patches crates; merge the TOL-607 tao patch by hand')
+  }
+  return existing + patchConfig
+}
+
 async function downloadCrate({ version, checksum }) {
   const response = await fetch(`https://static.crates.io/crates/tao/tao-${version}.crate`)
   if (!response.ok) throw new Error(`Downloading tao ${version} failed with HTTP ${response.status}`)
@@ -108,7 +117,9 @@ async function main(tauriDir = resolve('src-tauri')) {
   writeFileSync(keyboardFile, result.source)
   const configFile = join(tauriDir, '.cargo', 'config.toml')
   mkdirSync(dirname(configFile), { recursive: true })
-  writeFileSync(configFile, cargoPatchConfig(crateDir), { flag: 'a' })
+  const existing = existsSync(configFile) ? readFileSync(configFile, 'utf8') : ''
+  const config = mergedCargoConfig(existing, cargoPatchConfig(crateDir))
+  if (config !== null) writeFileSync(configFile, config)
   console.log(`Patched tao ${locked.version} for unpaired dead chars (TOL-607).`)
 }
 
