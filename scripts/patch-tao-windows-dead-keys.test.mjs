@@ -102,7 +102,7 @@ describe('tao dead-char patch for Windows releases', () => {
 
   it('patches tao before every Windows release build', () => {
     const job = windowsReleaseJob()
-    const patch = job.indexOf('node scripts/patch-tao-windows-dead-keys.mjs')
+    const patch = job.indexOf('node --experimental-strip-types scripts/patch-tao-windows-dead-keys.mjs')
     const build = job.indexOf('pnpm tauri build --target x86_64-pc-windows-msvc')
 
     assert.ok(patch > 0 && patch < build, 'tao must be patched before the build')

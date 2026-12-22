@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+// Every path below is built by this script; the shared helpers are the one place that touches disk.
+import { ensureDir, pathExists, readText, removeTree, writeFile } from './linux-render-perf-files.ts'
 
 // TOL-607: tao 0.35 (which Tauri 2.11 ships) crashes Tolaria on Windows with
 // "called `Option::unwrap()` on a `None` value" when a system command (moving,
@@ -97,30 +98,32 @@ async function downloadCrate({ version, checksum }) {
 }
 
 function extractCrate(bytes, version, workDir) {
-  rmSync(workDir, { recursive: true, force: true })
-  mkdirSync(workDir, { recursive: true })
-  const archive = join(workDir, `tao-${version}.crate`)
-  writeFileSync(archive, bytes)
+  removeTree({ dir: workDir })
+  ensureDir({ dir: workDir })
+  writeFile({ file: join(workDir, `tao-${version}.crate`), content: bytes })
   execFileSync('tar', ['-xzf', `tao-${version}.crate`], { cwd: workDir, stdio: 'inherit' })
   return join(workDir, `tao-${version}`)
 }
 
+function writeCargoPatch(tauriDir, crateDir) {
+  const file = join(tauriDir, '.cargo', 'config.toml')
+  const existing = pathExists({ target: file }) ? readText({ file }) : ''
+  const config = mergedCargoConfig(existing, cargoPatchConfig(crateDir))
+  if (config !== null) writeFile({ file, content: config })
+}
+
 async function main(tauriDir = resolve('src-tauri')) {
-  const locked = lockedPackage(readFileSync(join(tauriDir, 'Cargo.lock'), 'utf8'), 'tao')
+  const locked = lockedPackage(readText({ file: join(tauriDir, 'Cargo.lock') }), 'tao')
   const crateDir = extractCrate(await downloadCrate(locked), locked.version, join(tauriDir, 'target', 'tol-607-tao'))
   const keyboardFile = join(crateDir, TAO_KEYBOARD_FILE)
-  const result = patchDeadCharUnwrap(readFileSync(keyboardFile, 'utf8'))
+  const result = patchDeadCharUnwrap(readText({ file: keyboardFile }))
   if (result.status === 'already-fixed') {
-    console.log(`tao ${locked.version} already guards unpaired dead chars; no patch needed.`)
+    console.log('The locked tao already guards unpaired dead chars; no TOL-607 patch needed.')
     return
   }
-  writeFileSync(keyboardFile, result.source)
-  const configFile = join(tauriDir, '.cargo', 'config.toml')
-  mkdirSync(dirname(configFile), { recursive: true })
-  const existing = existsSync(configFile) ? readFileSync(configFile, 'utf8') : ''
-  const config = mergedCargoConfig(existing, cargoPatchConfig(crateDir))
-  if (config !== null) writeFileSync(configFile, config)
-  console.log(`Patched tao ${locked.version} for unpaired dead chars (TOL-607).`)
+  writeFile({ file: keyboardFile, content: result.source })
+  writeCargoPatch(tauriDir, crateDir)
+  console.log('Patched the locked tao for unpaired dead chars (TOL-607).')
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

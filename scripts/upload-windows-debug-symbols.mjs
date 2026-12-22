@@ -13,8 +13,8 @@ export const DEFAULT_DESKTOP_PROJECT = 'javascript-react'
 export const WINDOWS_RELEASE_DIR = join('src-tauri', 'target', 'x86_64-pc-windows-msvc', 'release')
 export const WINDOWS_DEBUG_FILES = ['tolaria.exe', 'tolaria.pdb']
 
-function trimmed(env, name) {
-  return (env[name] ?? '').trim()
+function trimmed(value) {
+  return (value ?? '').trim()
 }
 
 function requiredDebugFiles(releaseDir, fileExists) {
@@ -28,10 +28,10 @@ function requiredDebugFiles(releaseDir, fileExists) {
 
 /** `{ skip }` without an upload token, otherwise the `npx` arguments for the upload. */
 export function planDebugSymbolUpload({ env, releaseDir, fileExists }) {
-  if (!trimmed(env, 'SENTRY_AUTH_TOKEN')) return { skip: 'SENTRY_AUTH_TOKEN is not set' }
-  const org = trimmed(env, 'SENTRY_ORG')
+  if (!trimmed(env.SENTRY_AUTH_TOKEN)) return { skip: 'SENTRY_AUTH_TOKEN is not set' }
+  const org = trimmed(env.SENTRY_ORG)
   if (!org) throw new Error('SENTRY_ORG is not set (needed with SENTRY_AUTH_TOKEN)')
-  const project = trimmed(env, 'SENTRY_DESKTOP_PROJECT') || DEFAULT_DESKTOP_PROJECT
+  const project = trimmed(env.SENTRY_DESKTOP_PROJECT) || DEFAULT_DESKTOP_PROJECT
   const files = requiredDebugFiles(releaseDir, fileExists)
   return {
     args: ['--yes', SENTRY_CLI_PACKAGE, 'debug-files', 'upload', '--org', org, '--project', project, '--wait', ...files],
