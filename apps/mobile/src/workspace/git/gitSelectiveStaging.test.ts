@@ -174,6 +174,49 @@ it("keeps a clean scan of a large indexed vault from rereading every note", asyn
 	await expect(git.listFiles(context)).resolves.toHaveLength(2_000);
 }, 15_000);
 
+it("scans vault entries concurrently with bounded stats and preserves changes", async () => {
+	const dir = await mkdtemp(join(tmpdir(), "tolaria-bounded-git-scan-"));
+	roots.push(dir);
+	await git.init({ fs, dir, defaultBranch: "main" });
+	await mkdir(join(dir, "notes"));
+	await Promise.all(
+		Array.from({ length: 48 }, (_, index) =>
+			writeFile(join(dir, "notes", `${index}.md`), `# Note ${index}\n`),
+		),
+	);
+	await git.add({ fs, dir, filepath: "." });
+	await git.commit({ fs, dir, author, message: "Concurrent scan fixture" });
+	await writeFile(join(dir, "notes", "17.md"), "# Changed note\n");
+
+	let activeStats = 0;
+	let peakStats = 0;
+	const delayedFs = {
+		reliableSubsecondCtime: true,
+		promises: {
+			...fs.promises,
+			lstat: async (path: fs.PathLike) => {
+				if (!String(path).startsWith(`${join(dir, "notes")}/`))
+					return fs.promises.lstat(path);
+				activeStats++;
+				peakStats = Math.max(peakStats, activeStats);
+				try {
+					await new Promise((resolve) => setTimeout(resolve, 2));
+					return await fs.promises.lstat(path);
+				} finally {
+					activeStats--;
+				}
+			},
+		},
+	};
+
+	const scan = await scanChangedPaths({ fs: delayedFs, dir });
+
+	expect(scan?.clean).toBe(false);
+	expect(scan?.files).toEqual(["notes/17.md"]);
+	expect(peakStats).toBeGreaterThan(1);
+	expect(peakStats).toBeLessThanOrEqual(8);
+}, 15_000);
+
 it("maps native subsecond ctime to a stat-cache field isomorphic-git compares", async () => {
 	let ctimeMs = 1_000_000.1;
 	const nativeInfo = (uri: string) => ({
