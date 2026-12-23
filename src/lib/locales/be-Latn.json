@@ -1375,6 +1375,8 @@
   "mobile.vaults.githubAppMigration": "Dostup da GitHub pierachodzic na ŭstalavanni aplikacyi. Vaša dziejučaje padklučeńnie pracuje da pavačnaga ŭvachodu.",
   "mobile.vaults.githubAppReconnect": "Paŭtaryć padklučeńnie praz GitHub App",
   "mobile.vaults.configureRepositories": "Naladzić repazitoryi na GitHub",
+  "mobile.vaults.githubNoAccessibleRepositories": "Dla Tolaria niama dastupnych repazitoryiaŭ. Ustaluitse z GitHub pryladańnie Tolaria abo dazvolce iamu dostup da repazitoryia ŭ naladach GitHub, a zatym pasprabujce znoŭ.",
+  "mobile.vaults.noRepositoryMatches": "U pošuku nia znojdzieny repazitoryi.",
   "mobile.vaults.privateRepository": "Pryvatny repazitoryj",
   "mobile.vaults.publicRepository": "Publičny repazitoryj",
   "mobile.vaults.requestFailed": "Aperacyja nie atrymalasia. Vašy lakaĺnyja fajly zachavany. Praviercie svajo złučennie i dazvoly dla schovišča, a zatym paŭtarycie sprobu.",

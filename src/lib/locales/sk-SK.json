@@ -1440,6 +1440,8 @@
   "mobile.vaults.githubAppMigration": "Prístup k GitHubu sa presúva na inštalácie aplikácií. Vaše aktuálne pripojenie bude fungovať, kým sa znova nepripojíte.",
   "mobile.vaults.githubAppReconnect": "Znova sa pripojte pomocou aplikácie GitHub",
   "mobile.vaults.configureRepositories": "Konfigurácia repozitárov na GitHub-e",
+  "mobile.vaults.githubNoAccessibleRepositories": "Pre Tolariu nie sú k dispozícii žiadne repozitáre. Nainštalujte aplikáciu Tolaria GitHub App alebo jej v nastaveniach GitHubu udelte prístup k repozitáru a potom to skúste znova.",
+  "mobile.vaults.noRepositoryMatches": "Vášmu vyhľadávaniu nezodpovedajú žiadne úložiská.",
   "mobile.vaults.signOut": "Odhlásiť sa",
   "mobile.vaults.notConfigured": "Prihlásenie cez GitHub nie je v tejto zostave nakonfigurované. Verejné úložiská je stále možné klonovať pomocou adresy URL.",
   "mobile.vaults.repositoryUrl": "Adresa URL repozitára GitHub",

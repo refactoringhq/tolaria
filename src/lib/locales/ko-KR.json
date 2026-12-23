@@ -1440,6 +1440,8 @@
   "mobile.vaults.githubAppMigration": "GitHub 액세스가 앱 설치로 전환됩니다. 현재 연결은 다시 연결할 때까지 계속 작동합니다.",
   "mobile.vaults.githubAppReconnect": "GitHub 앱으로 다시 연결",
   "mobile.vaults.configureRepositories": "GitHub에서 리포지토리 구성",
+  "mobile.vaults.githubNoAccessibleRepositories": "Tolaria에서 사용할 수 있는 리포지토리가 없습니다. Tolaria GitHub 앱을 설치하거나 GitHub 설정에서 해당 앱에 리포지토리에 대한 액세스 권한을 부여한 다음 다시 시도하세요.",
+  "mobile.vaults.noRepositoryMatches": "검색 조건에 맞는 리포지토리가 없습니다.",
   "mobile.vaults.signOut": "로그아웃",
   "mobile.vaults.notConfigured": "이 빌드에서는 GitHub 로그인이 구성되어 있지 않습니다. 공개 리포지토리는 여전히 URL로 클론할 수 있습니다.",
   "mobile.vaults.repositoryUrl": "GitHub 저장소 URL",

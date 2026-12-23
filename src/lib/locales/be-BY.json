@@ -1440,6 +1440,8 @@
   "mobile.vaults.githubAppMigration": "Доступ да GitHub пераходзіць на ўсталёўкі праграм. Ваша бягучае злучэнне будзе працаваць, пакуль вы не падключыцеся зноў.",
   "mobile.vaults.githubAppReconnect": "Паўторна падключыцца з дапамогай праграмы GitHub",
   "mobile.vaults.configureRepositories": "Наладзіць сховішчы на GitHub",
+  "mobile.vaults.githubNoAccessibleRepositories": "Для Tolaria няма даступных сховішчаў. Усталюйце прыкладанне Tolaria GitHub або дайце яму доступ да сховішча ў наладах GitHub, а затым паспрабуйце яшчэ раз.",
+  "mobile.vaults.noRepositoryMatches": "Няма сховішчаў, якія адпавядаюць вашаму пошуку.",
   "mobile.vaults.signOut": "Выйсці",
   "mobile.vaults.notConfigured": "У гэтай зборцы не наладжаны ўваход праз GitHub. Публічныя сховішчы ўсё роўна можна кланаваць па URL-адрасе.",
   "mobile.vaults.repositoryUrl": "URL-адрас сховішча GitHub",
