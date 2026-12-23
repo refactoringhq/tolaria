@@ -1440,6 +1440,8 @@
   "mobile.vaults.githubAppMigration": "GitHub 访问权限正在迁移至应用安装。在您重新连接之前，您当前的连接将继续工作。",
   "mobile.vaults.githubAppReconnect": "使用 GitHub App 重新连接",
   "mobile.vaults.configureRepositories": "在 GitHub 上配置仓库",
+  "mobile.vaults.githubNoAccessibleRepositories": "Tolaria 无法访问任何仓库。请安装 Tolaria GitHub App，或在 GitHub 设置中授予其对某个仓库的访问权限，然后重试。",
+  "mobile.vaults.noRepositoryMatches": "没有与您的搜索匹配的仓库。",
   "mobile.vaults.signOut": "退出登录",
   "mobile.vaults.notConfigured": "此版本未配置 GitHub 登录。仍然可以通过 URL 克隆公开仓库。",
   "mobile.vaults.repositoryUrl": "GitHub 仓库 URL",

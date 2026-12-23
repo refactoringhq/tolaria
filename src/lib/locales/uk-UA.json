@@ -1440,6 +1440,8 @@
   "mobile.vaults.githubAppMigration": "Доступ до GitHub переходить на використання встановлених застосунків. Ваше поточне з’єднання працюватиме, доки ви не встановите нове з’єднання.",
   "mobile.vaults.githubAppReconnect": "Повторно під’єднатися за допомогою застосунку GitHub",
   "mobile.vaults.configureRepositories": "Налаштування репозиторіїв на GitHub",
+  "mobile.vaults.githubNoAccessibleRepositories": "Для Tolaria немає доступних репозиторіїв. Встановіть застосунок Tolaria для GitHub або надайте йому доступ до репозиторія в налаштуваннях GitHub, а потім спробуйте ще раз.",
+  "mobile.vaults.noRepositoryMatches": "Немає сховищ, які б відповідали вашому пошуковому запиту.",
   "mobile.vaults.signOut": "Вийти",
   "mobile.vaults.notConfigured": "У цій збірці не налаштовано вхід через GitHub. Загальнодоступні репозиторії все одно можна клонувати за URL-адресою.",
   "mobile.vaults.repositoryUrl": "URL-адреса репозиторію GitHub",

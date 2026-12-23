@@ -1440,6 +1440,8 @@
   "mobile.vaults.githubAppMigration": "L’accès à GitHub passe désormais par les installations d’applications. Votre connexion actuelle continue de fonctionner jusqu’à ce que vous vous reconnectiez.",
   "mobile.vaults.githubAppReconnect": "Se reconnecter avec l’application GitHub",
   "mobile.vaults.configureRepositories": "Configurer les dépôts sur GitHub",
+  "mobile.vaults.githubNoAccessibleRepositories": "Aucun dépôt n’est disponible pour Tolaria. Installez l’application GitHub Tolaria ou accordez-lui l’accès à un dépôt dans les paramètres GitHub, puis réessayez.",
+  "mobile.vaults.noRepositoryMatches": "Aucun dépôt ne correspond à votre recherche.",
   "mobile.vaults.signOut": "Se déconnecter",
   "mobile.vaults.notConfigured": "La connexion à GitHub n'est pas configurée dans cette version. Les dépôts publics peuvent toujours être clonés par URL.",
   "mobile.vaults.repositoryUrl": "URL du dépôt GitHub",

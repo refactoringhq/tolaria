@@ -1440,6 +1440,8 @@
   "mobile.vaults.githubAppMigration": "Quyền truy cập GitHub đang chuyển sang hình thức cài đặt ứng dụng. Kết nối hiện tại của bạn vẫn hoạt động cho đến khi bạn kết nối lại.",
   "mobile.vaults.githubAppReconnect": "Kết nối lại với ứng dụng GitHub",
   "mobile.vaults.configureRepositories": "Cấu hình các kho lưu trữ trên GitHub",
+  "mobile.vaults.githubNoAccessibleRepositories": "Không có kho lưu trữ nào khả dụng cho Tolaria. Hãy cài đặt ứng dụng GitHub của Tolaria hoặc cấp cho ứng dụng quyền truy cập vào một kho lưu trữ trong phần cài đặt GitHub, sau đó thử lại.",
+  "mobile.vaults.noRepositoryMatches": "Không có kho lưu trữ nào khớp với tìm kiếm của bạn.",
   "mobile.vaults.signOut": "Đăng xuất",
   "mobile.vaults.notConfigured": "Tính năng đăng nhập GitHub chưa được cấu hình trong bản dựng này. Các kho lưu trữ công khai vẫn có thể được sao chép bằng URL.",
   "mobile.vaults.repositoryUrl": "URL kho lưu trữ GitHub",
