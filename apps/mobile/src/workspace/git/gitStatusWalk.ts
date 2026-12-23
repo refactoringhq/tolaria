@@ -13,6 +13,7 @@ export type GitStatusEntry = {
 
 type GitStatusOptions = {
 	refresh?: boolean;
+	concurrency?: number;
 	stopIf: () => boolean;
 	visit: (entry: GitStatusEntry) => Promise<void> | void;
 };
@@ -24,13 +25,13 @@ type GitWalkRecord = {
 
 export async function walkGitStatus(
 	context: GitVaultContext,
-	{ refresh = false, stopIf, visit }: GitStatusOptions,
+	{ refresh = false, concurrency = 1, stopIf, visit }: GitStatusOptions,
 ) {
 	const unicodeEntries: GitWalkRecord[] = [];
 	await git.walk({
 		...context,
 		trees: [git.TREE({ ref: "HEAD" }), git.WORKDIR({ refresh }), git.STAGE()],
-		iterate: serially(stopIf),
+		iterate: inBatches(concurrency, stopIf),
 		map: async (filepath, entries) => {
 			const record = await toGitStatusEntry(filepath, entries);
 			if (await isIgnoredUntracked(context, record)) return null;
@@ -119,13 +120,15 @@ function containsUnicode(filepath: string) {
 	return [...filepath].some((character) => character.charCodeAt(0) > 0x7f);
 }
 
-const serially =
-	(stopIf: () => boolean): WalkerIterate =>
+const inBatches =
+	(concurrency: number, stopIf: () => boolean): WalkerIterate =>
 	async (walk, children) => {
 		const results: unknown[] = [];
-		for (const child of children) {
+		const entries = [...children];
+		for (let index = 0; index < entries.length; index += concurrency) {
 			if (stopIf()) break;
-			results.push(await walk(child));
+			const batch = entries.slice(index, index + concurrency);
+			results.push(...(await Promise.all(batch.map((child) => walk(child)))));
 		}
 		return results;
 	};
