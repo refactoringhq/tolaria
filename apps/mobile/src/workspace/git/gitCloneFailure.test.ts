@@ -36,6 +36,28 @@ it("updates the clone UI as soon as server compression completes", async () => {
 	});
 });
 
+it("supplies GitHub credentials for smart HTTP repository endpoints", async () => {
+	const onAuth = vi.fn();
+	clone.mockImplementation(async (options) => {
+		onAuth(
+			options.onAuth(
+				"https://github.com/team/vault.git/info/refs?service=git-upload-pack",
+			),
+			options.onAuth(
+				"https://github.com/team/other.git/info/refs?service=git-upload-pack",
+			),
+		);
+	});
+	await cloneGitVault(
+		{ ...context, token: "test" },
+		"https://github.com/team/vault",
+	);
+	expect(onAuth).toHaveBeenCalledExactlyOnceWith(
+		{ username: "x-access-token", password: "test" },
+		{ cancel: true },
+	);
+});
+
 it.each([
 	[
 		"pack-download",

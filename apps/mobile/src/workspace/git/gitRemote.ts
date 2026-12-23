@@ -264,10 +264,24 @@ function transport(
 				requireActiveSync(signal);
 			}),
 		onAuth: (url: string) => {
-			if (githubRepositoryUrl(url) !== repositoryUrl || !token)
+			if (!isRepositoryRequest(url, repositoryUrl) || !token)
 				return { cancel: true as const };
 			return { username: "x-access-token", password: token };
 		},
 		onAuthFailure: () => ({ cancel: true as const }),
 	};
+}
+
+function isRepositoryRequest(requestUrl: string, repositoryUrl: string) {
+	try {
+		const request = new URL(requestUrl);
+		const repository = new URL(repositoryUrl);
+		return (
+			request.origin === repository.origin &&
+			(request.pathname === repository.pathname ||
+				request.pathname.startsWith(`${repository.pathname}/`))
+		);
+	} catch {
+		return false;
+	}
 }

@@ -1440,6 +1440,8 @@
   "mobile.vaults.githubAppMigration": "GitHubへのアクセスがアプリのインストールに移行します。現在の接続は、再接続するまで引き続き機能します。",
   "mobile.vaults.githubAppReconnect": "GitHubアプリで再接続する",
   "mobile.vaults.configureRepositories": "GitHubでリポジトリを設定する",
+  "mobile.vaults.githubNoAccessibleRepositories": "Tolariaで利用できるリポジトリがありません。Tolaria GitHub Appをインストールするか、GitHubの設定でリポジトリへのアクセス権を付与してから、もう一度お試しください。",
+  "mobile.vaults.noRepositoryMatches": "検索に一致するリポジトリはありません。",
   "mobile.vaults.signOut": "サインアウト",
   "mobile.vaults.notConfigured": "このビルドではGitHubサインインが設定されていません。公開リポジトリは引き続きURLでクローンできます。",
   "mobile.vaults.repositoryUrl": "GitHubリポジトリのURL",
