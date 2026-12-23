@@ -37,7 +37,7 @@ describe("repository picker search", () => {
 	it("does not replace an empty result with unrelated repositories", () => {
 		expect(filterGitHubRepositories(repositories, "missing")).toEqual([]);
 	});
-	it("distinguishes an empty GitHub access list from a search with no matches", () => {
+	it("distinguishes an empty access list from an unmatched search", () => {
 		expect(
 			githubRepositoryEmptyState({
 				repositoryCount: 0,
@@ -65,32 +65,18 @@ describe("repository picker search", () => {
 				hasError: false,
 			}),
 		).toBe("no-search-results");
-		expect(
+	});
+	it("omits the empty state while loading, on error, or with results", () => {
+		const state = (repositoryCount: number, busy = false, hasError = false) =>
 			githubRepositoryEmptyState({
-				repositoryCount: 0,
+				repositoryCount,
 				query: "",
 				hasSession: true,
-				busy: true,
-				hasError: false,
-			}),
-		).toBeNull();
-		expect(
-			githubRepositoryEmptyState({
-				repositoryCount: 0,
-				query: "",
-				hasSession: true,
-				busy: false,
-				hasError: true,
-			}),
-		).toBeNull();
-		expect(
-			githubRepositoryEmptyState({
-				repositoryCount: 1,
-				query: "",
-				hasSession: true,
-				busy: false,
-				hasError: false,
-			}),
-		).toBeNull();
+				busy,
+				hasError,
+			});
+		expect(state(0, true)).toBeNull();
+		expect(state(0, false, true)).toBeNull();
+		expect(state(1)).toBeNull();
 	});
 });
