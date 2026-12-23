@@ -1,4 +1,4 @@
-#[cfg(desktop)]
+#[cfg(all(desktop, not(target_os = "windows")))]
 use std::io::Write;
 #[cfg(desktop)]
 use std::process::{Child, Command, Output, Stdio};
@@ -35,14 +35,14 @@ fn clipboard_read_command() -> Command {
 }
 
 #[cfg(target_os = "windows")]
-fn clipboard_command() -> Command {
-    crate::hidden_command("clip.exe")
-}
-
-#[cfg(target_os = "windows")]
 fn clipboard_read_command() -> Command {
     let mut command = crate::hidden_command("powershell.exe");
-    command.args(["-NoProfile", "-Command", "Get-Clipboard -Raw"]);
+    // PowerShell writes piped output in the console's legacy code page by default.
+    command.args([
+        "-NoProfile",
+        "-Command",
+        "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; Get-Clipboard -Raw",
+    ]);
     command
 }
 
@@ -105,7 +105,7 @@ fn wait_for_native_clipboard_output(mut child: Child, timeout: Duration) -> Resu
     }
 }
 
-#[cfg(desktop)]
+#[cfg(all(desktop, not(target_os = "windows")))]
 fn write_native_clipboard_with_timeout(
     mut command: Command,
     text: &str,
@@ -135,9 +135,23 @@ fn write_native_clipboard_with_timeout(
     }
 }
 
-#[cfg(desktop)]
-fn write_native_clipboard(command: Command, text: &str) -> Result<(), String> {
-    write_native_clipboard_with_timeout(command, text, NATIVE_CLIPBOARD_COMMAND_TIMEOUT)
+#[cfg(all(desktop, not(target_os = "windows")))]
+fn write_plain_clipboard(text: &str) -> Result<(), String> {
+    write_native_clipboard_with_timeout(clipboard_command(), text, NATIVE_CLIPBOARD_COMMAND_TIMEOUT)
+}
+
+/// `clip.exe` decodes its input in the console's legacy code page, so Windows
+/// writes through the clipboard API instead.
+#[cfg(target_os = "windows")]
+fn write_plain_clipboard(text: &str) -> Result<(), String> {
+    ClipboardContext::new()
+        .and_then(|context| context.set_text(windows_line_endings(text)))
+        .map_err(|error| format!("Failed to write native clipboard text: {error}"))
+}
+
+#[cfg(target_os = "windows")]
+fn windows_line_endings(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\n', "\r\n")
 }
 
 #[cfg(desktop)]
@@ -168,7 +182,7 @@ fn read_native_clipboard(command: Command) -> Result<String, String> {
 #[tauri::command]
 pub async fn copy_text_to_clipboard(text: String) -> Result<(), String> {
     crate::commands::blocking::run_blocking_labeled("Native clipboard task failed", move || {
-        write_native_clipboard(clipboard_command(), &text)
+        write_plain_clipboard(&text)
     })
     .await?
 }
@@ -284,6 +298,23 @@ mod tests {
 
             assert_eq!(locale, Some(std::ffi::OsStr::new("en_US.UTF-8")));
         }
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn windows_clipboard_read_command_outputs_utf8() {
+        let command = clipboard_read_command();
+        let script = command.get_args().last().unwrap().to_string_lossy();
+
+        assert!(script.starts_with(
+            "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false;"
+        ));
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn windows_clipboard_text_uses_windows_line_endings() {
+        assert_eq!(windows_line_endings("é\nb\r\n"), "é\r\nb\r\n");
     }
 
     #[cfg(all(desktop, unix))]
