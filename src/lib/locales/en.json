@@ -1440,6 +1440,8 @@
   "mobile.vaults.githubAppMigration": "GitHub access is moving to app installations. Your current connection keeps working until you reconnect.",
   "mobile.vaults.githubAppReconnect": "Reconnect with GitHub App",
   "mobile.vaults.configureRepositories": "Configure repositories on GitHub",
+  "mobile.vaults.githubNoAccessibleRepositories": "No repositories are available to Tolaria. Install the Tolaria GitHub App or grant it access to a repository in GitHub settings, then try again.",
+  "mobile.vaults.noRepositoryMatches": "No repositories match your search.",
   "mobile.vaults.signOut": "Sign out",
   "mobile.vaults.notConfigured": "GitHub sign-in is not configured in this build. Public repositories can still be cloned by URL.",
   "mobile.vaults.repositoryUrl": "GitHub repository URL",
