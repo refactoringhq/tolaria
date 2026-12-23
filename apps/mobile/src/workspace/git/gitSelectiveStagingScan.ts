@@ -4,6 +4,7 @@ import { type GitStatusEntry, walkGitStatus } from "./gitStatusWalk";
 import type { GitVaultContext } from "./gitVault";
 
 const smallBatchLimit = 16;
+const scanConcurrency = 8;
 type Scan = {
 	context: GitVaultContext;
 	files: string[];
@@ -43,6 +44,7 @@ async function usesAutocrlf(context: GitVaultContext) {
 async function collectChangedPaths(context: GitVaultContext, scan: Scan) {
 	await walkGitStatus(context, {
 		refresh: hasReliableSubsecondCtime(context),
+		concurrency: hasReliableSubsecondCtime(context) ? scanConcurrency : 1,
 		stopIf: () => scan.fallback,
 		visit: async (entry) => {
 			await inspectEntry(scan, entry);
@@ -80,7 +82,7 @@ async function inspectWorktree(
 	)
 		scan.executable.add(filepath);
 	recordChange(scan, filepath, await blobDiffers(scan, entry));
-	scan.clean &&= await matchesHead(head, stage);
+	if (!(await matchesHead(head, stage))) scan.clean = false;
 }
 
 async function incompatibleDirectory(stage: WalkerEntry | null) {
