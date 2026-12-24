@@ -25,6 +25,7 @@
 			"extends": "base",
 			"distribution": "internal",
 			"environment": "preview",
+			"channel": "alpha",
 			"autoIncrement": true,
 			"android": {
 				"buildType": "apk"
@@ -39,6 +40,7 @@
 			"extends": "base",
 			"distribution": "store",
 			"environment": "production",
+			"channel": "stable",
 			"autoIncrement": true,
 			"android": {
 				"buildType": "app-bundle"
