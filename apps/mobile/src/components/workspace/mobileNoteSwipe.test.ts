@@ -36,6 +36,11 @@ describe("note row full swipe", () => {
 		expect(fullSwipeNoteAction(-260, 340, "organize")).toBe("organize");
 	});
 
+	it("keeps Android actions selectable until a near-full swipe", () => {
+		expect(fullSwipeNoteAction(-260, 340, "archive", 0.9)).toBeNull();
+		expect(fullSwipeNoteAction(-310, 340, "archive", 0.9)).toBe("archive");
+	});
+
 	it("selects organize only for the Inbox list", () => {
 		expect(mobileNoteListPrimarySwipeAction("inbox", null)).toBe("organize");
 		expect(mobileNoteListPrimarySwipeAction("inbox", "folder-1")).toBe(
@@ -90,12 +95,28 @@ describe("note row full swipe", () => {
 	it("finishes a committed swipe by following the exit offset, without popping the trailing buttons", () => {
 		// Release past the threshold, then the exit animation carries the row to
 		// the edge in small steps. Each step must stay small for both widths.
-		let previousSecondary = mobileNoteSwipeSecondaryActionWidth(-280, 340, "organize");
-		let previousPrimary = mobileNoteSwipePrimaryActionWidth(-280, 340, "organize");
+		let previousSecondary = mobileNoteSwipeSecondaryActionWidth(
+			-280,
+			340,
+			"organize",
+		);
+		let previousPrimary = mobileNoteSwipePrimaryActionWidth(
+			-280,
+			340,
+			"organize",
+		);
 		expect(previousSecondary).toBeGreaterThan(0);
 		for (let offset = 284; offset <= 340; offset += 4) {
-			const secondary = mobileNoteSwipeSecondaryActionWidth(-offset, 340, "organize");
-			const primary = mobileNoteSwipePrimaryActionWidth(-offset, 340, "organize");
+			const secondary = mobileNoteSwipeSecondaryActionWidth(
+				-offset,
+				340,
+				"organize",
+			);
+			const primary = mobileNoteSwipePrimaryActionWidth(
+				-offset,
+				340,
+				"organize",
+			);
 			expect(previousSecondary - secondary).toBeLessThanOrEqual(12);
 			expect(secondary).toBeLessThanOrEqual(previousSecondary);
 			expect(primary - previousPrimary).toBeLessThanOrEqual(24);
