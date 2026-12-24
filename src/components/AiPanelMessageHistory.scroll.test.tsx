@@ -4,7 +4,12 @@ import { AiPanelMessageHistory } from './AiPanelChrome'
 import type { AiAgentMessage } from '../hooks/useCliAiAgent'
 
 vi.mock('./AiMessage', () => ({
-  AiMessage: (props: { response?: string }) => <div data-testid="ai-message">{props.response}</div>,
+  AiMessage: (props: { response?: string }) => (
+    <div data-testid="ai-message">
+      {props.response}
+      <button type="button">Copy</button>
+    </div>
+  ),
 }))
 
 const CLIENT_HEIGHT = 300
@@ -89,10 +94,12 @@ describe('AiPanelMessageHistory scroll position (TOL-619)', () => {
     expect(viewport.element.scrollTop).toBe(700)
   })
 
-  it('stops following when the reader pages up with the keyboard', () => {
+  it('stops following when the reader pages up from a focused control in the transcript', () => {
     const { viewport, stream } = renderHistory()
     stream(1_000, 'Hello world')
-    fireEvent.keyDown(viewport.element, { key: 'PageUp' })
+    const copyButton = screen.getByRole('button', { name: 'Copy' })
+    copyButton.focus()
+    fireEvent.keyDown(copyButton, { key: 'PageUp' })
     stream(1_400, 'Hello world, more text')
     expect(viewport.element.scrollTop).toBe(700)
   })
