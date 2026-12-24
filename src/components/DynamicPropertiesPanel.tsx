@@ -38,7 +38,16 @@ export function containsWikilinks(value: FrontmatterValue): boolean {
 const PROPERTY_ROW_CLASS_NAME =
   'group/prop grid min-h-7 min-w-0 grid-cols-2 items-center gap-2 rounded px-1.5 outline-none transition-colors hover:bg-muted focus:bg-muted focus:ring-1 focus:ring-primary'
 
-function PropertyRow(options: {
+type PropertyRowHandlers = {
+  onStartEdit: (key: string | null) => void
+  onSave: (key: string, value: string) => void
+  onSaveList: (key: string, items: string[]) => void
+  onUpdate?: (key: string, value: FrontmatterValue) => void
+  onDelete?: (key: string) => void
+  onDisplayModeChange: (key: string, mode: PropertyDisplayMode | null) => void
+}
+
+type PropertyRowProps = PropertyRowHandlers & {
   propKey: string
   value: FrontmatterValue
   editingKey: string | null
@@ -46,64 +55,51 @@ function PropertyRow(options: {
   autoMode: PropertyDisplayMode
   vaultStatuses: string[]
   vaultTags: string[]
-  onStartEdit: (key: string | null) => void
-  onSave: (key: string, value: string) => void
-  onSaveList: (key: string, items: string[]) => void
-  onUpdate?: (key: string, value: FrontmatterValue) => void
-  onDelete?: (key: string) => void
-  onDisplayModeChange: (key: string, mode: PropertyDisplayMode | null) => void
   locale: AppLocale
-}) {
-  const {
-    propKey,
-    value,
-    editingKey,
-    displayMode,
-    autoMode,
-    vaultStatuses,
-    vaultTags,
-    locale,
-    onStartEdit,
-    onSave,
-    onSaveList,
-    onUpdate,
-    onDelete,
-    onDisplayModeChange,
-  } = options
+}
+
+function PropertyRowLabel(props: PropertyRowProps) {
+  const { propKey, onDelete } = props
+  return (
+    <span className={PROPERTY_PANEL_LABEL_CLASS_NAME}>
+      <DisplayModeSelector
+        propKey={propKey}
+        currentMode={props.displayMode}
+        autoMode={props.autoMode}
+        onSelect={props.onDisplayModeChange}
+      />
+      <span className="min-w-0 flex-1 truncate">{humanizePropertyKey(propKey)}</span>
+      {onDelete && (
+        <button
+          type="button"
+          className="border-none bg-transparent p-0 text-sm leading-none text-muted-foreground opacity-0 transition-all hover:text-[var(--accent-red)] group-hover/prop:opacity-100"
+          onClick={() => onDelete(propKey)}
+          title={translate(props.locale, 'inspector.properties.deleteProperty')}
+        >
+          &times;
+        </button>
+      )}
+    </span>
+  )
+}
+
+function PropertyRow(props: PropertyRowProps) {
   return (
     <div className={PROPERTY_ROW_CLASS_NAME} style={PROPERTY_PANEL_ROW_STYLE} data-testid="editable-property">
-      <span className={PROPERTY_PANEL_LABEL_CLASS_NAME}>
-        <DisplayModeSelector
-          propKey={propKey}
-          currentMode={displayMode}
-          autoMode={autoMode}
-          onSelect={onDisplayModeChange}
-        />
-        <span className="min-w-0 flex-1 truncate">{humanizePropertyKey(propKey)}</span>
-        {onDelete && (
-          <button
-            type="button"
-            className="border-none bg-transparent p-0 text-sm leading-none text-muted-foreground opacity-0 transition-all hover:text-[var(--accent-red)] group-hover/prop:opacity-100"
-            onClick={() => onDelete(propKey)}
-            title={translate(locale, 'inspector.properties.deleteProperty')}
-          >
-            &times;
-          </button>
-        )}
-      </span>
+      <PropertyRowLabel {...props} />
       <div className="min-w-0">
         <SmartPropertyValueCell
-          propKey={propKey}
-          value={value}
-          displayMode={displayMode}
-          isEditing={editingKey === propKey}
-          locale={locale}
-          vaultStatuses={vaultStatuses}
-          vaultTags={vaultTags}
-          onStartEdit={onStartEdit}
-          onSave={onSave}
-          onSaveList={onSaveList}
-          onUpdate={onUpdate}
+          propKey={props.propKey}
+          value={props.value}
+          displayMode={props.displayMode}
+          isEditing={props.editingKey === props.propKey}
+          locale={props.locale}
+          vaultStatuses={props.vaultStatuses}
+          vaultTags={props.vaultTags}
+          onStartEdit={props.onStartEdit}
+          onSave={props.onSave}
+          onSaveList={props.onSaveList}
+          onUpdate={props.onUpdate}
         />
       </div>
     </div>
@@ -195,20 +191,9 @@ function SuggestedPropertySlot({
   )
 }
 
-function TypeDerivedPropertySlot(options: {
-  propKey: string
-  editingKey: string | null
-  displayMode: PropertyDisplayMode
-  autoMode: PropertyDisplayMode
-  vaultStatuses: string[]
-  vaultTags: string[]
-  onStartEdit: (key: string | null) => void
-  onSave: (key: string, value: string) => void
-  onSaveList: (key: string, items: string[]) => void
-  onUpdate?: (key: string, value: FrontmatterValue) => void
-  onDisplayModeChange: (key: string, mode: PropertyDisplayMode | null) => void
-  locale: AppLocale
-}) {
+type TypeDerivedPropertySlotProps = Omit<PropertyRowProps, 'value' | 'onDelete'>
+
+function TypeDerivedPropertySlot(options: TypeDerivedPropertySlotProps) {
   const { propKey, editingKey, displayMode, onStartEdit, onUpdate } = options
   if (editingKey === propKey) return <PropertyRow {...options} value="" />
 
@@ -329,122 +314,79 @@ function useSuggestedPropertyActions({
   }
 }
 
-function PropertyEntryRows(options: {
-  source: 'frontmatter' | 'type-derived'
-  entries: [string, FrontmatterValue][]
+type PropertyRowsContext = PropertyRowHandlers & {
   editingKey: string | null
-  displayOverrides: Record<string, PropertyDisplayMode>
   vaultStatuses: string[]
   vaultTagsByKey: Record<string, string[]>
   locale: AppLocale
-  onStartEdit: (key: string | null) => void
-  onSave: (key: string, value: string) => void
-  onSaveList: (key: string, items: string[]) => void
-  onUpdate?: (key: string, value: FrontmatterValue) => void
-  onDelete?: (key: string) => void
-  onDisplayModeChange: (key: string, mode: PropertyDisplayMode | null) => void
-}) {
-  const {
-    source,
-    entries,
-    editingKey,
-    displayOverrides,
-    vaultStatuses,
-    vaultTagsByKey,
-    locale,
-    onStartEdit,
-    onSave,
-    onSaveList,
-    onUpdate,
-    onDelete,
-    onDisplayModeChange,
-  } = options
+}
+
+type PropertyEntryRowsProps = PropertyRowsContext & {
+  source: 'frontmatter' | 'type-derived'
+  entries: [string, FrontmatterValue][]
+  displayOverrides: Record<string, PropertyDisplayMode>
+}
+
+function vaultTagsForKey(vaultTagsByKey: Record<string, string[]>, key: string): string[] {
+  return (Reflect.get(vaultTagsByKey, key) as string[] | undefined) ?? []
+}
+
+function buildRowProps(context: PropertyRowsContext, propKey: string, modes: { displayMode: PropertyDisplayMode; autoMode: PropertyDisplayMode }) {
+  return {
+    propKey,
+    editingKey: context.editingKey,
+    displayMode: modes.displayMode,
+    autoMode: modes.autoMode,
+    vaultStatuses: context.vaultStatuses,
+    vaultTags: vaultTagsForKey(context.vaultTagsByKey, propKey),
+    onStartEdit: context.onStartEdit,
+    onSave: context.onSave,
+    onSaveList: context.onSaveList,
+    onUpdate: context.onUpdate,
+    onDisplayModeChange: context.onDisplayModeChange,
+    locale: context.locale,
+  }
+}
+
+function PropertyEntryRow({ options, propKey, value }: { options: PropertyEntryRowsProps; propKey: string; value: FrontmatterValue }) {
+  const rowProps = buildRowProps(options, propKey, {
+    displayMode: getEffectiveDisplayMode(propKey, value, options.displayOverrides),
+    autoMode: detectPropertyType(propKey, value),
+  })
+  if (options.source === 'type-derived') return <TypeDerivedPropertySlot {...rowProps} />
+  return <PropertyRow {...rowProps} value={value} onDelete={options.onDelete} />
+}
+
+function PropertyEntryRows(options: PropertyEntryRowsProps) {
+  const keyPrefix = options.source === 'type-derived' ? 'type-derived:' : ''
   return (
     <>
-      {entries.map(([key, value]) =>
-        source === 'type-derived' ? (
-          <TypeDerivedPropertySlot
-            key={`type-derived:${key}`}
-            propKey={key}
-            editingKey={editingKey}
-            displayMode={getEffectiveDisplayMode(key, value, displayOverrides)}
-            autoMode={detectPropertyType(key, value)}
-            vaultStatuses={vaultStatuses}
-            vaultTags={(Reflect.get(vaultTagsByKey, key) as string[] | undefined) ?? []}
-            onStartEdit={onStartEdit}
-            onSave={onSave}
-            onSaveList={onSaveList}
-            onUpdate={onUpdate}
-            onDisplayModeChange={onDisplayModeChange}
-            locale={locale}
-          />
-        ) : (
-          <PropertyRow
-            key={key}
-            propKey={key}
-            value={value}
-            editingKey={editingKey}
-            displayMode={getEffectiveDisplayMode(key, value, displayOverrides)}
-            autoMode={detectPropertyType(key, value)}
-            vaultStatuses={vaultStatuses}
-            vaultTags={(Reflect.get(vaultTagsByKey, key) as string[] | undefined) ?? []}
-            onStartEdit={onStartEdit}
-            onSave={onSave}
-            onSaveList={onSaveList}
-            onUpdate={onUpdate}
-            onDelete={onDelete}
-            onDisplayModeChange={onDisplayModeChange}
-            locale={locale}
-          />
-        ),
-      )}
+      {options.entries.map(([key, value]) => (
+        <PropertyEntryRow key={`${keyPrefix}${key}`} options={options} propKey={key} value={value} />
+      ))}
     </>
   )
 }
 
-function PendingSuggestedPropertyRow(options: {
+type PendingSuggestedPropertyRowProps = Omit<PropertyRowsContext, 'onUpdate' | 'onDelete'> & {
   pendingSuggestedKey: string | null
-  editingKey: string | null
-  vaultStatuses: string[]
-  vaultTagsByKey: Record<string, string[]>
-  locale: AppLocale
-  onStartEdit: (key: string | null) => void
-  onSave: (key: string, value: string) => void
-  onSaveList: (key: string, items: string[]) => void
-  onDisplayModeChange: (key: string, mode: PropertyDisplayMode | null) => void
-}) {
-  const {
-    pendingSuggestedKey,
-    editingKey,
-    vaultStatuses,
-    vaultTagsByKey,
-    locale,
-    onStartEdit,
-    onSave,
-    onSaveList,
-    onDisplayModeChange,
-  } = options
+}
+
+function PendingSuggestedPropertyRow(options: PendingSuggestedPropertyRowProps) {
+  const { pendingSuggestedKey, editingKey } = options
   if (!pendingSuggestedKey || editingKey !== pendingSuggestedKey) {
     return null
   }
 
+  const suggestedMode = getSuggestedDisplayMode(pendingSuggestedKey)
+  const rowProps = buildRowProps(options, pendingSuggestedKey, { displayMode: suggestedMode, autoMode: suggestedMode })
   return (
     <PropertyRow
       key={`pending:${pendingSuggestedKey}`}
-      propKey={pendingSuggestedKey}
+      {...rowProps}
       value=""
-      editingKey={editingKey}
-      displayMode={getSuggestedDisplayMode(pendingSuggestedKey)}
-      autoMode={getSuggestedDisplayMode(pendingSuggestedKey)}
-      vaultStatuses={vaultStatuses}
-      vaultTags={(Reflect.get(vaultTagsByKey, pendingSuggestedKey) as string[] | undefined) ?? []}
-      onStartEdit={onStartEdit}
-      onSave={onSave}
-      onSaveList={onSaveList}
       onUpdate={undefined}
       onDelete={undefined}
-      onDisplayModeChange={onDisplayModeChange}
-      locale={locale}
     />
   )
 }
@@ -472,247 +414,160 @@ function SuggestedPropertyRows({
 
 type PropertyPanelState = ReturnType<typeof usePropertyPanelState>
 
-function MetadataSelectors(options: {
-  availableTypes: string[]
-  customColorKey?: string | null
+type MissingTypeCreator = (typeName: string) => boolean | undefined | Promise<boolean | undefined>
+type WorkspaceChangeHandler = (workspace: WorkspaceIdentity) => void | Promise<void>
+
+type PanelCallbacks = {
+  onUpdateProperty?: (key: string, value: FrontmatterValue) => void
+  onDeleteProperty?: (key: string) => void
+  onAddProperty?: (key: string, value: FrontmatterValue) => void
+  onNavigate?: (target: string) => void
+  onCreateMissingType?: MissingTypeCreator
+  onChangeWorkspace?: WorkspaceChangeHandler
+}
+
+type MetadataSelectorsProps = PanelCallbacks & {
   entry: VaultEntry
+  propertyState: PropertyPanelState
   format: NoteFormat
   locale: AppLocale
-  missingTypeName?: string | null
-  onChangeWorkspace?: (workspace: WorkspaceIdentity) => void | Promise<void>
-  onCreateMissingType?: (typeName: string) => boolean | undefined | Promise<boolean | undefined>
-  onDeleteProperty?: (key: string) => void
-  onNavigate?: (target: string) => void
-  onUpdateProperty?: (key: string, value: FrontmatterValue) => void
-  typeColorKeys: Record<string, string | null>
-  typeIconKeys: Record<string, string | null>
+  missingTypeName: string | null
   workspaces?: WorkspaceIdentity[]
-}) {
-  const {
-    availableTypes,
-    customColorKey,
-    entry,
-    format,
-    locale,
-    missingTypeName,
-    onChangeWorkspace,
-    onCreateMissingType,
-    onDeleteProperty,
-    onNavigate,
-    onUpdateProperty,
-    typeColorKeys,
-    typeIconKeys,
-    workspaces,
-  } = options
+}
+
+function MetadataSelectors(props: MetadataSelectorsProps) {
+  const { entry, propertyState, locale, onUpdateProperty } = props
   return (
     <>
       <WorkspaceSelector
         currentWorkspace={entry.workspace}
-        workspaces={workspaces ?? []}
-        onChangeWorkspace={onChangeWorkspace}
+        workspaces={props.workspaces ?? []}
+        onChangeWorkspace={props.onChangeWorkspace}
         locale={locale}
       />
       <TypeSelector
         isA={entry.isA}
-        customColorKey={customColorKey}
-        availableTypes={availableTypes}
-        typeColorKeys={typeColorKeys}
-        typeIconKeys={typeIconKeys}
+        customColorKey={propertyState.customColorKey}
+        availableTypes={propertyState.availableTypes}
+        typeColorKeys={propertyState.typeColorKeys}
+        typeIconKeys={propertyState.typeIconKeys}
         onUpdateProperty={onUpdateProperty}
-        onNavigate={onNavigate}
-        missingTypeName={missingTypeName}
-        onCreateMissingType={onCreateMissingType}
+        onNavigate={props.onNavigate}
+        missingTypeName={props.missingTypeName}
+        onCreateMissingType={props.onCreateMissingType}
         locale={locale}
       />
       <FormatSelector
-        format={format}
+        format={props.format}
         locale={locale}
-        onDeleteProperty={onDeleteProperty}
+        onDeleteProperty={props.onDeleteProperty}
         onUpdateProperty={onUpdateProperty}
       />
     </>
   )
 }
 
-function DynamicPropertiesPanelContent(options: {
-  entry: VaultEntry
-  propertyState: PropertyPanelState
+type PanelContentProps = MetadataSelectorsProps & {
   pendingSuggestedKey: string | null
   missingSuggested: Array<{ key: string; label: string }>
-  missingTypeName: string | null
-  format: NoteFormat
-  locale: AppLocale
-  workspaces?: WorkspaceIdentity[]
-  onUpdateProperty?: (key: string, value: FrontmatterValue) => void
-  onDeleteProperty?: (key: string) => void
-  onAddProperty?: (key: string, value: FrontmatterValue) => void
-  onNavigate?: (target: string) => void
-  onCreateMissingType?: (typeName: string) => boolean | undefined | Promise<boolean | undefined>
-  onChangeWorkspace?: (workspace: WorkspaceIdentity) => void | Promise<void>
   onStartPendingSuggestedEdit: (key: string | null) => void
   onSaveSuggestedValue: (key: string, newValue: string) => void
   onAddSuggestedProperty: (key: string) => void
-}) {
-  const {
-    entry,
-    propertyState,
-    pendingSuggestedKey,
-    missingSuggested,
-    missingTypeName,
-    format,
-    locale,
-    workspaces,
-    onUpdateProperty,
-    onDeleteProperty,
-    onAddProperty,
-    onNavigate,
-    onCreateMissingType,
-    onChangeWorkspace,
-    onStartPendingSuggestedEdit,
-    onSaveSuggestedValue,
-    onAddSuggestedProperty,
-  } = options
-  const {
-        editingKey,
-        setEditingKey,
-        showAddDialog,
-        setShowAddDialog,
-        displayOverrides,
-        availableTypes,
-        customColorKey,
-        typeColorKeys,
-        typeIconKeys,
-        vaultStatuses,
-        vaultTagsByKey,
-        propertyEntries,
-        typeDerivedPropertyEntries,
-        handleSaveValue,
-        handleSaveTypeDerivedValue,
-        handleSaveList,
-        handleAdd,
-        handleDisplayModeChange,
-      } = propertyState
+}
 
-      return (
-        <div className="flex flex-col gap-3">
-          <div className="grid min-w-0 gap-x-2 gap-y-1.5" style={PROPERTY_PANEL_GRID_STYLE}>
-            <MetadataSelectors
-              availableTypes={availableTypes}
-              customColorKey={customColorKey}
-              entry={entry}
-              format={format}
-              locale={locale}
-              missingTypeName={missingTypeName}
-              onChangeWorkspace={onChangeWorkspace}
-              onCreateMissingType={onCreateMissingType}
-              onDeleteProperty={onDeleteProperty}
-              onNavigate={onNavigate}
-              onUpdateProperty={onUpdateProperty}
-              typeColorKeys={typeColorKeys}
-              typeIconKeys={typeIconKeys}
-              workspaces={workspaces}
-            />
-            <PropertyEntryRows
-              source="frontmatter"
-              entries={propertyEntries}
-              editingKey={editingKey}
-              displayOverrides={displayOverrides}
-              vaultStatuses={vaultStatuses}
-              vaultTagsByKey={vaultTagsByKey}
-              locale={locale}
-              onStartEdit={setEditingKey}
-              onSave={handleSaveValue}
-              onSaveList={handleSaveList}
-              onUpdate={onUpdateProperty}
-              onDelete={onDeleteProperty}
-              onDisplayModeChange={handleDisplayModeChange}
-            />
-            <PropertyEntryRows
-              source="type-derived"
-              entries={typeDerivedPropertyEntries}
-              editingKey={editingKey}
-              displayOverrides={displayOverrides}
-              vaultStatuses={vaultStatuses}
-              vaultTagsByKey={vaultTagsByKey}
-              locale={locale}
-              onStartEdit={setEditingKey}
-              onSave={handleSaveTypeDerivedValue}
-              onSaveList={handleSaveList}
-              onUpdate={onUpdateProperty}
-              onDisplayModeChange={handleDisplayModeChange}
-            />
-            <PendingSuggestedPropertyRow
-              pendingSuggestedKey={pendingSuggestedKey}
-              editingKey={editingKey}
-              vaultStatuses={vaultStatuses}
-              vaultTagsByKey={vaultTagsByKey}
-              locale={locale}
-              onStartEdit={onStartPendingSuggestedEdit}
-              onSave={onSaveSuggestedValue}
-              onSaveList={handleSaveList}
-              onDisplayModeChange={handleDisplayModeChange}
-            />
-            <SuggestedPropertyRows properties={missingSuggested} onAdd={onAddSuggestedProperty} />
-            {!showAddDialog && (
-              <AddPropertyButton locale={locale} onClick={() => setShowAddDialog(true)} disabled={!onAddProperty} />
-            )}
-          </div>
-          {showAddDialog && (
-            <AddPropertyForm
-              onAdd={handleAdd}
-              onCancel={() => setShowAddDialog(false)}
-              vaultStatuses={vaultStatuses}
-              locale={locale}
-            />
-          )}
-        </div>
-      )
-    }
+function sharedRowsContext(props: PanelContentProps) {
+  const { propertyState } = props
+  return {
+    editingKey: propertyState.editingKey,
+    vaultStatuses: propertyState.vaultStatuses,
+    vaultTagsByKey: propertyState.vaultTagsByKey,
+    locale: props.locale,
+    onSaveList: propertyState.handleSaveList,
+    onDisplayModeChange: propertyState.handleDisplayModeChange,
+  }
+}
 
-    interface DynamicPropertiesPanelProps {
-      entry: VaultEntry
-      content?: string | null
-      frontmatter: ParsedFrontmatter
-      entries?: VaultEntry[]
-      workspaces?: WorkspaceIdentity[]
-      onUpdateProperty?: (key: string, value: FrontmatterValue) => void
-      onDeleteProperty?: (key: string) => void
-      onAddProperty?: (key: string, value: FrontmatterValue) => void
-      onNavigate?: (target: string) => void
-      onCreateMissingType?: (typeName: string) => boolean | undefined | Promise<boolean | undefined>
-      onChangeWorkspace?: (workspace: WorkspaceIdentity) => void | Promise<void>
-      locale?: AppLocale
-    }
-
-    export function DynamicPropertiesPanel(options: DynamicPropertiesPanelProps) {
-      const {
-        entry,
-        frontmatter,
-        entries,
-        onUpdateProperty,
-        onDeleteProperty,
-        onAddProperty,
-        onNavigate,
-        onCreateMissingType,
-        onChangeWorkspace,
-        workspaces,
-      locale = 'en',
-  } = options
-  const propertyState = usePropertyPanelState({
-    entries,
-    entryIsA: entry.isA,
-    frontmatter,
-    onUpdateProperty,
-    onDeleteProperty,
-    onAddProperty,
-  })
-  const [pendingSuggestedKey, setPendingSuggestedKey] = useState<string | null>(null)
-  const missingTypeName = useMemo(
-    () => resolveMissingTypeName(entry.isA, propertyState.availableTypes),
-    [entry.isA, propertyState.availableTypes],
+function PropertyEntrySections(props: PanelContentProps) {
+  const { propertyState, onUpdateProperty } = props
+  const context = sharedRowsContext(props)
+  return (
+    <>
+      <PropertyEntryRows
+        {...context}
+        source="frontmatter"
+        entries={propertyState.propertyEntries}
+        displayOverrides={propertyState.displayOverrides}
+        onStartEdit={propertyState.setEditingKey}
+        onSave={propertyState.handleSaveValue}
+        onUpdate={onUpdateProperty}
+        onDelete={props.onDeleteProperty}
+      />
+      <PropertyEntryRows
+        {...context}
+        source="type-derived"
+        entries={propertyState.typeDerivedPropertyEntries}
+        displayOverrides={propertyState.displayOverrides}
+        onStartEdit={propertyState.setEditingKey}
+        onSave={propertyState.handleSaveTypeDerivedValue}
+        onUpdate={onUpdateProperty}
+      />
+      <PendingSuggestedPropertyRow
+        {...context}
+        pendingSuggestedKey={props.pendingSuggestedKey}
+        onStartEdit={props.onStartPendingSuggestedEdit}
+        onSave={props.onSaveSuggestedValue}
+      />
+    </>
   )
-  const format = useMemo(() => noteFormatFromFrontmatter(frontmatter), [frontmatter])
+}
 
+function PropertiesGrid(props: PanelContentProps) {
+  const { propertyState } = props
+  return (
+    <div className="grid min-w-0 gap-x-2 gap-y-1.5" style={PROPERTY_PANEL_GRID_STYLE}>
+      <MetadataSelectors {...props} />
+      <PropertyEntrySections {...props} />
+      <SuggestedPropertyRows properties={props.missingSuggested} onAdd={props.onAddSuggestedProperty} />
+      {!propertyState.showAddDialog && (
+        <AddPropertyButton
+          locale={props.locale}
+          onClick={() => propertyState.setShowAddDialog(true)}
+          disabled={!props.onAddProperty}
+        />
+      )}
+    </div>
+  )
+}
+
+function DynamicPropertiesPanelContent(props: PanelContentProps) {
+  const { propertyState } = props
+  return (
+    <div className="flex flex-col gap-3">
+      <PropertiesGrid {...props} />
+      {propertyState.showAddDialog && (
+        <AddPropertyForm
+          onAdd={propertyState.handleAdd}
+          onCancel={() => propertyState.setShowAddDialog(false)}
+          vaultStatuses={propertyState.vaultStatuses}
+          locale={props.locale}
+        />
+      )}
+    </div>
+  )
+}
+
+interface DynamicPropertiesPanelProps extends PanelCallbacks {
+  entry: VaultEntry
+  content?: string | null
+  frontmatter: ParsedFrontmatter
+  entries?: VaultEntry[]
+  workspaces?: WorkspaceIdentity[]
+  locale?: AppLocale
+}
+
+function useSuggestedPropertyKeys(options: DynamicPropertiesPanelProps, propertyState: PropertyPanelState) {
+  const { frontmatter, onAddProperty } = options
+  const [pendingSuggestedKey, setPendingSuggestedKey] = useState<string | null>(null)
   const existingKeys = useMemo(
     () =>
       getExistingPropertyKeys(
@@ -725,7 +580,13 @@ function DynamicPropertiesPanelContent(options: {
     () => getMissingSuggestedProperties(Boolean(onAddProperty), existingKeys, pendingSuggestedKey),
     [existingKeys, onAddProperty, pendingSuggestedKey],
   )
-  const { handlePendingSuggestedEdit, handleSaveSuggestedValue, handleSuggestedAdd } = useSuggestedPropertyActions({
+  return { pendingSuggestedKey, setPendingSuggestedKey, missingSuggested }
+}
+
+function useSuggestedPropertyFlow(options: DynamicPropertiesPanelProps, propertyState: PropertyPanelState) {
+  const { onAddProperty } = options
+  const { pendingSuggestedKey, setPendingSuggestedKey, missingSuggested } = useSuggestedPropertyKeys(options, propertyState)
+  const actions = useSuggestedPropertyActions({
     onAddProperty,
     setEditingKey: propertyState.setEditingKey,
     setPendingSuggestedKey,
@@ -737,25 +598,47 @@ function DynamicPropertiesPanelContent(options: {
     setPendingSuggestedKey,
   })
 
+  return {
+    pendingSuggestedKey,
+    missingSuggested,
+    onStartPendingSuggestedEdit: actions.handlePendingSuggestedEdit,
+    onSaveSuggestedValue: actions.handleSaveSuggestedValue,
+    onAddSuggestedProperty: actions.handleSuggestedAdd,
+  }
+}
+
+export function DynamicPropertiesPanel(options: DynamicPropertiesPanelProps) {
+  const { entry, frontmatter } = options
+  const propertyState = usePropertyPanelState({
+    entries: options.entries,
+    entryIsA: entry.isA,
+    frontmatter,
+    onUpdateProperty: options.onUpdateProperty,
+    onDeleteProperty: options.onDeleteProperty,
+    onAddProperty: options.onAddProperty,
+  })
+  const missingTypeName = useMemo(
+    () => resolveMissingTypeName(entry.isA, propertyState.availableTypes),
+    [entry.isA, propertyState.availableTypes],
+  )
+  const format = useMemo(() => noteFormatFromFrontmatter(frontmatter), [frontmatter])
+  const suggestedFlow = useSuggestedPropertyFlow(options, propertyState)
+
   return (
     <DynamicPropertiesPanelContent
       entry={entry}
       propertyState={propertyState}
-      pendingSuggestedKey={pendingSuggestedKey}
-      missingSuggested={missingSuggested}
       missingTypeName={missingTypeName}
       format={format}
-      locale={locale}
-      workspaces={workspaces}
-      onUpdateProperty={onUpdateProperty}
-      onDeleteProperty={onDeleteProperty}
-      onAddProperty={onAddProperty}
-      onNavigate={onNavigate}
-      onCreateMissingType={onCreateMissingType}
-      onChangeWorkspace={onChangeWorkspace}
-      onStartPendingSuggestedEdit={handlePendingSuggestedEdit}
-      onSaveSuggestedValue={handleSaveSuggestedValue}
-      onAddSuggestedProperty={handleSuggestedAdd}
+      locale={options.locale ?? 'en'}
+      workspaces={options.workspaces}
+      onUpdateProperty={options.onUpdateProperty}
+      onDeleteProperty={options.onDeleteProperty}
+      onAddProperty={options.onAddProperty}
+      onNavigate={options.onNavigate}
+      onCreateMissingType={options.onCreateMissingType}
+      onChangeWorkspace={options.onChangeWorkspace}
+      {...suggestedFlow}
     />
   )
 }
