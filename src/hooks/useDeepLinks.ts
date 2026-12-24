@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type { AppLocale } from '../lib/i18n'
 import { translate } from '../lib/i18n'
 import { trackEvent } from '../lib/telemetry'
@@ -200,6 +200,84 @@ interface DeepLinkResolverConfig {
   vaultListLoaded: boolean
 }
 
+interface OpenResolvedDeepLinkContext {
+  currentVaultPath: string
+  onSwitchVault: (path: string) => void
+  peerRouteRef: MutableRefObject<PendingPeerRoute | null>
+  setPendingNavigation: (request: PendingNavigation | null) => void
+}
+
+function openResolvedDeepLinkWith(
+  context: OpenResolvedDeepLinkContext,
+  request: Extract<ResolvedTolariaDeepLink, { ok: true }>,
+) {
+  const { currentVaultPath, onSwitchVault, peerRouteRef, setPendingNavigation } = context
+  const nextNavigation = {
+    absolutePath: request.absolutePath,
+    relativePath: request.relativePath,
+    vault: request.vault,
+  }
+  setPendingNavigation(nextNavigation)
+  if (notePathsMatch(currentVaultPath, request.vault.path)) return
+
+  peerRouteRef.current?.cancel()
+  peerRouteRef.current = requestPeerDeepLinkRoute({
+    onClaimed: () => {
+      setPendingNavigation(null)
+      peerRouteRef.current = null
+    },
+    onUnclaimed: () => {
+      onSwitchVault(request.vault.path)
+      peerRouteRef.current = null
+    },
+    request: nextNavigation,
+  })
+}
+
+interface PendingDeepLinkUrlResolution {
+  knownVaults: DeepLinkVault[]
+  locale: AppLocale
+  openResolvedDeepLink: (request: Extract<ResolvedTolariaDeepLink, { ok: true }>) => void
+  pendingUrl: string
+  setPendingUrl: (url: string | null) => void
+  setToastMessage: (message: string) => void
+}
+
+function resolvePendingDeepLinkUrl({
+  knownVaults,
+  locale,
+  openResolvedDeepLink,
+  pendingUrl,
+  setPendingUrl,
+  setToastMessage,
+}: PendingDeepLinkUrlResolution) {
+  const resolved = resolveTolariaDeepLink({
+    rawUrl: pendingUrl,
+    vaults: knownVaults,
+  })
+  setPendingUrl(null)
+  if (!resolved.ok) {
+    setToastMessage(deepLinkOpenErrorMessage(resolved.error, locale))
+    trackEvent('deep_link_opened', {
+      outcome: 'failed',
+      reason: resolved.error,
+    })
+    return
+  }
+
+  openResolvedDeepLink(resolved)
+}
+
+function usePeerRouteCleanup(peerRouteRef: MutableRefObject<PendingPeerRoute | null>) {
+  useEffect(
+    () => () => {
+      peerRouteRef.current?.cancel()
+      peerRouteRef.current = null
+    },
+    [peerRouteRef],
+  )
+}
+
 function useDeepLinkResolver(options: DeepLinkResolverConfig) {
   const {
     currentVaultPath,
@@ -216,56 +294,16 @@ function useDeepLinkResolver(options: DeepLinkResolverConfig) {
   const peerRouteRef = useRef<PendingPeerRoute | null>(null)
   const openResolvedDeepLink = useCallback(
     (request: Extract<ResolvedTolariaDeepLink, { ok: true }>) => {
-    const nextNavigation = {
-      absolutePath: request.absolutePath,
-      relativePath: request.relativePath,
-      vault: request.vault,
-    }
-    setPendingNavigation(nextNavigation)
-    if (notePathsMatch(currentVaultPath, request.vault.path)) return
-
-    peerRouteRef.current?.cancel()
-    peerRouteRef.current = requestPeerDeepLinkRoute({
-      onClaimed: () => {
-        setPendingNavigation(null)
-        peerRouteRef.current = null
-      },
-      onUnclaimed: () => {
-        onSwitchVault(request.vault.path)
-        peerRouteRef.current = null
-      },
-      request: nextNavigation,
-    })
+      openResolvedDeepLinkWith({ currentVaultPath, onSwitchVault, peerRouteRef, setPendingNavigation }, request)
     },
     [currentVaultPath, onSwitchVault, setPendingNavigation],
   )
 
-  useEffect(
-    () => () => {
-    peerRouteRef.current?.cancel()
-    peerRouteRef.current = null
-    },
-    [],
-  )
+  usePeerRouteCleanup(peerRouteRef)
 
   useEffect(() => {
     if (!enabled || !pendingUrl || !vaultListLoaded) return
-
-    const resolved = resolveTolariaDeepLink({
-      rawUrl: pendingUrl,
-      vaults: knownVaults,
-    })
-    setPendingUrl(null)
-    if (!resolved.ok) {
-      setToastMessage(deepLinkOpenErrorMessage(resolved.error, locale))
-      trackEvent('deep_link_opened', {
-        outcome: 'failed',
-        reason: resolved.error,
-      })
-      return
-    }
-
-    openResolvedDeepLink(resolved)
+    resolvePendingDeepLinkUrl({ knownVaults, locale, openResolvedDeepLink, pendingUrl, setPendingUrl, setToastMessage })
   }, [enabled, knownVaults, locale, openResolvedDeepLink, pendingUrl, setPendingUrl, setToastMessage, vaultListLoaded])
 }
 
@@ -526,6 +564,50 @@ interface DeepLinkCopyActionsConfig {
   setToastMessage: (message: string) => void
 }
 
+interface CopyEntryDeepLinkContext {
+  currentVaultPath: string
+  knownVaults: DeepLinkVault[]
+  locale: AppLocale
+  setToastMessage: (message: string) => void
+}
+
+function reportDeepLinkCopyFailure(context: CopyEntryDeepLinkContext, error: unknown) {
+  context.setToastMessage(
+    translate(context.locale, 'deepLinks.error.copyFailed', {
+      detail: errorDetail(error),
+    }),
+  )
+  trackEvent('deep_link_copied', {
+    outcome: 'failed',
+    reason: 'clipboard_failed',
+  })
+}
+
+function copyEntryDeepLinkWith(context: CopyEntryDeepLinkContext, entry: VaultEntry) {
+  const { currentVaultPath, knownVaults, locale, setToastMessage } = context
+  const vaultPath = vaultPathForEntry(entry, currentVaultPath)
+  const result = buildTolariaDeepLinkForEntry({
+    entry,
+    vaultPath,
+    vaults: knownVaults,
+  })
+  if (!result.ok) {
+    setToastMessage(deepLinkBuildErrorMessage(result.error, locale))
+    trackEvent('deep_link_copied', {
+      outcome: 'failed',
+      reason: result.error,
+    })
+    return
+  }
+
+  void writeClipboardText(result.url)
+    .then(() => {
+      setToastMessage(translate(locale, 'deepLinks.copied'))
+      trackEvent('deep_link_copied', { outcome: 'success' })
+    })
+    .catch((error) => reportDeepLinkCopyFailure(context, error))
+}
+
 function useDeepLinkCopyActions({
   activeEntry,
   currentVaultPath,
@@ -536,49 +618,19 @@ function useDeepLinkCopyActions({
 }: DeepLinkCopyActionsConfig) {
   const copyEntryDeepLink = useCallback(
     (entry: VaultEntry) => {
-    const vaultPath = vaultPathForEntry(entry, currentVaultPath)
-      const result = buildTolariaDeepLinkForEntry({
-        entry,
-        vaultPath,
-        vaults: knownVaults,
-      })
-    if (!result.ok) {
-      setToastMessage(deepLinkBuildErrorMessage(result.error, locale))
-        trackEvent('deep_link_copied', {
-          outcome: 'failed',
-          reason: result.error,
-        })
-      return
-    }
-
-    void writeClipboardText(result.url)
-      .then(() => {
-        setToastMessage(translate(locale, 'deepLinks.copied'))
-        trackEvent('deep_link_copied', { outcome: 'success' })
-      })
-      .catch((error) => {
-          setToastMessage(
-            translate(locale, 'deepLinks.error.copyFailed', {
-              detail: errorDetail(error),
-            }),
-          )
-          trackEvent('deep_link_copied', {
-            outcome: 'failed',
-            reason: 'clipboard_failed',
-          })
-      })
+      copyEntryDeepLinkWith({ currentVaultPath, knownVaults, locale, setToastMessage }, entry)
     },
     [currentVaultPath, knownVaults, locale, setToastMessage],
   )
 
   const copyPathDeepLink = useCallback(
     (path: string) => {
-    const entry = entries.find((candidate) => notePathsMatch(candidate.path, path))
-    if (!entry) {
-      setToastMessage(deepLinkOpenErrorMessage('missing_file', locale))
-      return
-    }
-    copyEntryDeepLink(entry)
+      const entry = entries.find((candidate) => notePathsMatch(candidate.path, path))
+      if (!entry) {
+        setToastMessage(deepLinkOpenErrorMessage('missing_file', locale))
+        return
+      }
+      copyEntryDeepLink(entry)
     },
     [copyEntryDeepLink, entries, locale, setToastMessage],
   )
@@ -626,11 +678,7 @@ export function useDeepLinks(options: UseDeepLinksConfig) {
     setToastMessage,
     vaultListLoaded,
   })
-  useDeepLinkPeerRouteListener({
-    currentVaultPath,
-    enabled,
-    setPendingNavigation,
-  })
+  useDeepLinkPeerRouteListener({ currentVaultPath, enabled, setPendingNavigation })
   useDeepLinkNavigation({
     currentVaultPath,
     enabled,
@@ -649,14 +697,7 @@ export function useDeepLinks(options: UseDeepLinksConfig) {
   useDeepLinkTestBridge({ enabled, openDeepLink })
 
   return {
-    ...useDeepLinkCopyActions({
-      activeEntry,
-      currentVaultPath,
-      entries,
-      knownVaults,
-      locale,
-      setToastMessage,
-    }),
+    ...useDeepLinkCopyActions({ activeEntry, currentVaultPath, entries, knownVaults, locale, setToastMessage }),
     openDeepLink,
   }
 }

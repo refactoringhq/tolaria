@@ -263,6 +263,102 @@ function useOpenFolderHandler(
   }, [options])
 }
 
+interface InitialOnboardingCheckOptions {
+  initialVaultPath: string
+  isCancelled: () => boolean
+  setState: Dispatch<SetStateAction<OnboardingState>>
+}
+
+async function resolveInitialOnboardingState(
+  initialVaultPath: string,
+  isCancelled: () => boolean,
+): Promise<OnboardingState | null> {
+  const defaultPath = await tauriCall<string>('get_default_vault_path', {})
+  const exists = await tauriCall<boolean>('check_vault_exists', { path: initialVaultPath })
+
+  if (isCancelled()) return null
+
+  if (exists) {
+    return { status: 'ready', vaultPath: initialVaultPath }
+  }
+
+  const missingWasPersistedActiveVault = await clearMissingActiveVault(initialVaultPath)
+  if (isCancelled()) return null
+
+  if (wasDismissed() && missingWasPersistedActiveVault) {
+    // Only show vault-missing when a previously selected vault path truly disappeared.
+    return { status: 'vault-missing', vaultPath: initialVaultPath, defaultPath }
+  }
+  return { status: 'welcome', defaultPath }
+}
+
+async function checkInitialOnboardingState({
+  initialVaultPath,
+  isCancelled,
+  setState,
+}: InitialOnboardingCheckOptions): Promise<void> {
+  try {
+    const nextState = await resolveInitialOnboardingState(initialVaultPath, isCancelled)
+    if (nextState && !isCancelled()) setState(nextState)
+  } catch (error) {
+    void error
+    // If commands fail (e.g. mock mode), just proceed
+    if (!isCancelled()) setState({ status: 'ready', vaultPath: initialVaultPath })
+  }
+}
+
+function useInitialOnboardingCheck(
+  initialVaultPath: string,
+  initialVaultResolved: boolean,
+  setState: Dispatch<SetStateAction<OnboardingState>>,
+) {
+  useEffect(() => {
+    let cancelled = false
+
+    if (initialVaultResolved) {
+      void checkInitialOnboardingState({
+        initialVaultPath,
+        isCancelled: () => cancelled,
+        setState,
+      })
+    }
+
+    return () => { cancelled = true }
+  }, [initialVaultPath, initialVaultResolved, setState])
+}
+
+function useRetryCreateVault(
+  createTemplateVault: (targetPath: string) => Promise<void>,
+  lastTemplatePath: string | null,
+) {
+  return useCallback(async () => {
+    if (!lastTemplatePath) return
+    await createTemplateVault(lastTemplatePath)
+  }, [createTemplateVault, lastTemplatePath])
+}
+
+function useDismissOnboarding(
+  initialVaultPath: string,
+  setState: Dispatch<SetStateAction<OnboardingState>>,
+) {
+  return useCallback(() => {
+    markDismissed()
+    setState({ status: 'ready', vaultPath: initialVaultPath })
+  }, [initialVaultPath, setState])
+}
+
+function canRetryTemplateCreation(
+  error: string | null,
+  lastTemplatePath: string | null,
+  creatingAction: CreatingAction,
+): boolean {
+  return !!error && !!lastTemplatePath && creatingAction === null
+}
+
+function visibleOnboardingState(state: OnboardingState, initialVaultResolved: boolean): OnboardingState {
+  return initialVaultResolved ? state : { status: 'loading' as const }
+}
+
 export function useOnboarding(
   initialVaultPath: string,
   options: OnboardingOptions = {},
@@ -273,44 +369,7 @@ export function useOnboarding(
   const [error, setError] = useState<string | null>(null)
   const [lastTemplatePath, setLastTemplatePath] = useState<string | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-
-    if (!initialVaultResolved) {
-      return () => { cancelled = true }
-    }
-
-    async function check() {
-      try {
-        const defaultPath = await tauriCall<string>('get_default_vault_path', {})
-        const exists = await tauriCall<boolean>('check_vault_exists', { path: initialVaultPath })
-
-        if (cancelled) return
-
-        if (exists) {
-          setState({ status: 'ready', vaultPath: initialVaultPath })
-          return
-        }
-
-        const missingWasPersistedActiveVault = await clearMissingActiveVault(initialVaultPath)
-        if (cancelled) return
-
-        if (wasDismissed() && missingWasPersistedActiveVault) {
-          // Only show vault-missing when a previously selected vault path truly disappeared.
-          setState({ status: 'vault-missing', vaultPath: initialVaultPath, defaultPath })
-        } else {
-          setState({ status: 'welcome', defaultPath })
-        }
-      } catch (error) {
-        void error
-        // If commands fail (e.g. mock mode), just proceed
-        if (!cancelled) setState({ status: 'ready', vaultPath: initialVaultPath })
-      }
-    }
-
-    check()
-    return () => { cancelled = true }
-  }, [initialVaultPath, initialVaultResolved])
+  useInitialOnboardingCheck(initialVaultPath, initialVaultResolved, setState)
 
   const createTemplateVault = useTemplateVaultCreation({
     setState,
@@ -322,11 +381,7 @@ export function useOnboarding(
   })
 
   const handleCreateVault = useCreateVaultHandler(createTemplateVault, setError)
-
-  const retryCreateVault = useCallback(async () => {
-    if (!lastTemplatePath) return
-    await createTemplateVault(lastTemplatePath)
-  }, [createTemplateVault, lastTemplatePath])
+  const retryCreateVault = useRetryCreateVault(createTemplateVault, lastTemplatePath)
 
   const handleCreateEmptyVault = useCreateEmptyVaultHandler({
     onVaultReady: options.onVaultReady,
@@ -343,19 +398,14 @@ export function useOnboarding(
     setState,
   })
 
-  const handleDismiss = useCallback(() => {
-    markDismissed()
-    setState({ status: 'ready', vaultPath: initialVaultPath })
-  }, [initialVaultPath])
-
-  const resolvedState = initialVaultResolved ? state : { status: 'loading' as const }
+  const handleDismiss = useDismissOnboarding(initialVaultPath, setState)
 
   return {
-    state: resolvedState,
+    state: visibleOnboardingState(state, initialVaultResolved),
     creating: creatingAction !== null,
     creatingAction,
     error,
-    canRetryTemplate: !!error && !!lastTemplatePath && creatingAction === null,
+    canRetryTemplate: canRetryTemplateCreation(error, lastTemplatePath, creatingAction),
     handleCreateVault,
     retryCreateVault,
     handleCreateEmptyVault,
