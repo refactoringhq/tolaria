@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from "react"
+import { useEffect, useRef } from "react"
 import { CaretRightIcon, CodeIcon, DotsThreeIcon, FileTextIcon, GitCommitIcon, StarIcon } from "@phosphor-icons/react"
 import { ESSAY, ESSAY_RAW, NoteTable, MermaidFlow, CodeBlock, TypeChip } from "./mock-notes"
 import { PhoneWindow } from "./PhoneWindow"
@@ -18,81 +18,43 @@ const MOTION = "(min-width: 768px) and (prefers-reduced-motion: no-preference)"
 const ease = (t: number) => 1 - (1 - t) ** 3
 const seg = (p: number, a: number, b: number) => ease(Math.min(1, Math.max(0, (p - a) / (b - a))))
 
-type PeelRefs = {
-  runway: RefObject<HTMLDivElement | null>
-  stage: RefObject<HTMLDivElement | null>
-  label: RefObject<HTMLSpanElement | null>
-}
-type PeelState = { fixed: string | null; resolved: boolean; raf: number }
-
-function peelProgress(fixed: string | null, pinTop: number, runwayTop: number) {
-  if (fixed !== null) return Math.min(1, Math.max(0, +fixed || 0))
-  return Math.min(1, Math.max(0, (pinTop - runwayTop) / RUN))
-}
-
-function peelStep(a: number, c: number) {
-  if (c > 0.5) return 3
-  return a > 0.5 ? 2 : 1
-}
-
-function updatePeel(refs: PeelRefs, state: PeelState) {
-  state.raf = 0
-  const stageEl = refs.stage.current, runwayEl = refs.runway.current
-  if (!stageEl || !runwayEl) return
-  // The stage is only as tall as its content and pins centred in the viewport (top = T), so the section starts
-  // right after the showcase instead of after half a screen of empty sticky box. Pinned for exactly RUN px.
-  const h = stageEl.offsetHeight, T = Math.max(88, (innerHeight - h) / 2)
-  const st = stageEl.style
-  st.top = `${T}px`; runwayEl.style.height = `${h + RUN}px`
-  const r = runwayEl.getBoundingClientRect()
-  const p = peelProgress(state.fixed, T, r.top)
-  const a = seg(p, 0.12, 0.45), b = seg(p, 0.45, 0.6), c = seg(p, 0.6, 0.88)
-  st.setProperty("--a", a.toFixed(4)); st.setProperty("--b", b.toFixed(4)); st.setProperty("--c", c.toFixed(4))
-  stageEl.dataset.step = String(peelStep(a, c))
-  if (b > 0.3 && !state.resolved) resolveLabel(refs, state)
-}
-
-function resolveLabel(refs: PeelRefs, state: PeelState) {
-  const labelEl = refs.label.current
-  if (!labelEl) return
-  state.resolved = true
-  glyph(labelEl)
-}
-
-function mountPeelScroll(refs: PeelRefs) {
-  // Review aid (website-motion recipe 16): ?p=0.6 freezes the stage at that progress for screenshots.
-  const state: PeelState = { fixed: new URLSearchParams(location.search).get("p"), resolved: false, raf: 0 }
-  const mq = matchMedia(MOTION)
-  const update = () => updatePeel(refs, state)
-  const onScroll = () => { if (!state.raf) state.raf = requestAnimationFrame(update) }
-  const unbind = () => { removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll) }
-  const bind = () => {
-    unbind()
-    if (!mq.matches) return
-    addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll, { passive: true }); update()
-  }
-  bind(); mq.addEventListener("change", bind)
-  return () => { mq.removeEventListener("change", bind); unbind(); cancelAnimationFrame(state.raf) }
-}
-
 export function Peel() {
   const runway = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const label = useRef<HTMLSpanElement>(null)
-  useEffect(() => mountPeelScroll({ runway, stage, label }), [])
+  useEffect(() => {
+    // Review aid (website-motion recipe 16): ?p=0.6 freezes the stage at that progress for screenshots.
+    const fixed = new URLSearchParams(location.search).get("p")
+    let resolved = false
+    const mq = matchMedia(MOTION)
+    let raf = 0
+    const update = () => {
+      raf = 0
+      // The stage is only as tall as its content and pins centred in the viewport (top = T), so the section starts
+      // right after the showcase instead of after half a screen of empty sticky box. Pinned for exactly RUN px.
+      const h = stage.current!.offsetHeight, T = Math.max(88, (innerHeight - h) / 2)
+      const st = stage.current!.style
+      st.top = `${T}px`; runway.current!.style.height = `${h + RUN}px`
+      const r = runway.current!.getBoundingClientRect()
+      const p = fixed !== null ? Math.min(1, Math.max(0, +fixed || 0)) : Math.min(1, Math.max(0, (T - r.top) / RUN))
+      const a = seg(p, 0.12, 0.45), b = seg(p, 0.45, 0.6), c = seg(p, 0.6, 0.88)
+      st.setProperty("--a", a.toFixed(4)); st.setProperty("--b", b.toFixed(4)); st.setProperty("--c", c.toFixed(4))
+      stage.current!.dataset.step = String(c > 0.5 ? 3 : a > 0.5 ? 2 : 1)
+      if (b > 0.3 && !resolved) { resolved = true; glyph(label.current!) }
+    }
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update) }
+    const bind = () => {
+      removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll)
+      if (!mq.matches) return
+      addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll, { passive: true }); update()
+    }
+    bind(); mq.addEventListener("change", bind)
+    return () => { mq.removeEventListener("change", bind); removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); cancelAnimationFrame(raf) }
+  }, [])
 
   return (
     <section id="peel" aria-labelledby="peel-h" className="mx-auto max-w-6xl px-4 pt-24 sm:px-6 sm:pt-28">
       {/* pinned version (md+, motion allowed) */}
-      <PinnedPeel refs={{ runway, stage, label }} />
-      {/* static version (phones, reduced motion) */}
-      <StaticPeel />
-    </section>
-  )
-}
-
-function PinnedPeel({ refs: { runway, stage, label } }: { refs: PeelRefs }) {
-  return (
       <div ref={runway} className="hidden overflow-x-clip md:motion-safe:block" style={{ height: "calc(100dvh + 1200px)" }}>
         <div ref={stage} data-step="1" className="peel sticky top-[88px] flex items-center" style={{ ["--a" as string]: 0, ["--b" as string]: 0, ["--c" as string]: 0 }}>
           <div className="grid w-full items-center gap-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-12">
@@ -121,28 +83,18 @@ function PinnedPeel({ refs: { runway, stage, label } }: { refs: PeelRefs }) {
           </div>
         </div>
       </div>
-  )
-}
-
-function StaticStepVisual({ i }: { i: number }) {
-  return (
-              <div aria-hidden className="relative h-64 overflow-hidden rounded-xl bg-app-tint p-4">
-                {i === 0 && <div className="h-full overflow-hidden rounded-xl shadow-sm"><Rendered small /></div>}
-                {i === 1 && <RawFile small />}
-                {i === 2 && <div className="flex h-full items-start justify-center"><PhoneWindow screen="note" className="w-[132px]" /></div>}
-              </div>
-  )
-}
-
-function StaticPeel() {
-  return (
+      {/* static version (phones, reduced motion) */}
       <div className="md:motion-safe:hidden">
         <Head />
         {/* below 768px: a swipeable scroll-snap rail (website-motion recipe 11) so the steps don't add three screens */}
         <ol aria-label="Three steps" tabIndex={0} className="-mx-4 mt-8 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 outline-none [scrollbar-width:none] focus-visible:ring-3 focus-visible:ring-ring/50 md:mx-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0">
           {STEPS.map(([t, b], i) => (
             <li key={t} className="reveal flex w-[85%] shrink-0 snap-start flex-col rounded-2xl border bg-card p-2 md:w-auto" style={{ ["--i" as string]: i }}>
-              <StaticStepVisual i={i} />
+              <div aria-hidden className="relative h-64 overflow-hidden rounded-xl bg-app-tint p-4">
+                {i === 0 && <div className="h-full overflow-hidden rounded-xl shadow-sm"><Rendered small /></div>}
+                {i === 1 && <RawFile small />}
+                {i === 2 && <div className="flex h-full items-start justify-center"><PhoneWindow screen="note" className="w-[132px]" /></div>}
+              </div>
               <div className="p-4">
                 <span className="flex items-center gap-2 font-heading text-lg font-bold"><Num n={i + 1} />{t}</span>
                 <p className="mt-1 text-base text-pretty text-muted-foreground">{b}</p>
@@ -151,6 +103,7 @@ function StaticPeel() {
           ))}
         </ol>
       </div>
+    </section>
   )
 }
 

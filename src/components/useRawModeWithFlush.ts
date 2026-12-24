@@ -334,68 +334,97 @@ export type RawModeWithFlushOptions = {
   entryContent?: RawEntryContent
 }
 
-/**
- * `entryContent`, when given, turns the tab's content into the content the raw editor opens
- * on: a note bound to a live document takes its properties from the document.
- */
-export function useRawModeWithFlush({
-  editor,
-  activeTabPath,
-  activeTabContent,
-  onContentChange,
-  vaultPath,
-  flushPendingEditorChangeRef,
-  entryContent,
-}: RawModeWithFlushOptions) {
-  const { path: editorContentPath } = useEditorContentPathSignal()
+type SetPendingRawExitContent = React.Dispatch<React.SetStateAction<PendingRawExitContent | null>>
+
+function useRawBufferRefs() {
   const rawLatestContentRef = useRef<string | null>(null)
   const rawInitialContentRef = useRef<string | null>(null)
   const rawBufferPathRef = useRef<string | null>(null)
   const rawSourceContentRef = useRef<string | null>(null)
   const restoreTransitionRef = useRef(createEditorModeRestoreTransition())
+  return {
+    rawBufferPathRef,
+    rawInitialContentRef,
+    rawLatestContentRef,
+    rawSourceContentRef,
+    restoreTransitionRef,
+  }
+}
+
+type RawBufferRefs = ReturnType<typeof useRawBufferRefs>
+
+function useRawModeContentTransition() {
   const [contentTransition, setContentTransition] = useState(createRawModeContentTransition)
-  const setPendingRawExitContent = useCallback<React.Dispatch<React.SetStateAction<PendingRawExitContent | null>>>(
+  const setPendingRawExitContent = useCallback<SetPendingRawExitContent>(
     (action) => {
       setContentTransition((transition) => withPendingRawExitContent(transition, action))
     },
     [],
   )
-  const setRawModeContentOverride = useCallback<React.Dispatch<React.SetStateAction<PendingRawExitContent | null>>>(
+  const setRawModeContentOverride = useCallback<SetPendingRawExitContent>(
     (action) => {
       setContentTransition((transition) => withRawModeContentOverride(transition, action))
     },
     [],
   )
-  const effectiveActiveTabContent = resolveActiveTabContent({
+  return { contentTransition, setPendingRawExitContent, setRawModeContentOverride }
+}
+
+interface RawBufferSyncOptions {
+  activeTabContent: string | null
+  activeTabPath: string | null
+  refs: RawBufferRefs
+  setRawModeContentOverride: SetPendingRawExitContent
+}
+
+function useRawBufferSync({ activeTabContent, activeTabPath, refs, setRawModeContentOverride }: RawBufferSyncOptions) {
+  useTrackRawBuffer({
     activeTabContent,
     activeTabPath,
-    pendingRawExitContent: contentTransition.pendingExitContent,
-  })
-  useTrackRawBuffer({
-    activeTabContent: effectiveActiveTabContent,
-    activeTabPath,
-    rawInitialContentRef,
-    rawBufferPathRef,
-    rawLatestContentRef,
-    rawSourceContentRef,
+    rawInitialContentRef: refs.rawInitialContentRef,
+    rawBufferPathRef: refs.rawBufferPathRef,
+    rawLatestContentRef: refs.rawLatestContentRef,
+    rawSourceContentRef: refs.rawSourceContentRef,
   })
   useSyncRawModeContentOverride({
-    activeTabContent: effectiveActiveTabContent,
+    activeTabContent,
     activeTabPath,
-    rawSourceContentRef,
+    rawSourceContentRef: refs.rawSourceContentRef,
     setRawModeContentOverride,
   })
+}
 
+interface RawModeHandlersOptions extends Omit<RawModeWithFlushOptions, 'activeTabContent'> {
+  effectiveActiveTabContent: string | null
+  editorContentPath: string | null
+  refs: RawBufferRefs
+  setPendingRawExitContent: SetPendingRawExitContent
+  setRawModeContentOverride: SetPendingRawExitContent
+}
+
+function useRawModeHandlers({
+  editor,
+  activeTabPath,
+  effectiveActiveTabContent,
+  editorContentPath,
+  onContentChange,
+  refs,
+  setPendingRawExitContent,
+  setRawModeContentOverride,
+  vaultPath,
+  flushPendingEditorChangeRef,
+  entryContent,
+}: RawModeHandlersOptions) {
   const handleFlushPending = useHandleFlushPending({
     editor,
     activeTabPath,
     activeTabContent: effectiveActiveTabContent,
     editorContentPath,
-    rawInitialContentRef,
-    rawLatestContentRef,
-    rawSourceContentRef,
+    rawInitialContentRef: refs.rawInitialContentRef,
+    rawLatestContentRef: refs.rawLatestContentRef,
+    rawSourceContentRef: refs.rawSourceContentRef,
     flushPendingEditorChangeRef,
-    restoreTransitionRef,
+    restoreTransitionRef: refs.restoreTransitionRef,
     setRawModeContentOverride,
     vaultPath,
     entryContent,
@@ -404,15 +433,20 @@ export function useRawModeWithFlush({
     activeTabPath,
     activeTabContent: effectiveActiveTabContent,
     onContentChange,
-    rawInitialContentRef,
-    rawBufferPathRef,
-    rawLatestContentRef,
-    rawSourceContentRef,
-    restoreTransitionRef,
+    rawInitialContentRef: refs.rawInitialContentRef,
+    rawBufferPathRef: refs.rawBufferPathRef,
+    rawLatestContentRef: refs.rawLatestContentRef,
+    rawSourceContentRef: refs.rawSourceContentRef,
+    restoreTransitionRef: refs.restoreTransitionRef,
     setPendingRawExitContent,
     setRawModeContentOverride,
   })
+  return { handleBeforeRawEnd, handleFlushPending }
+}
 
+function useRawModeToggle(options: RawModeHandlersOptions) {
+  const { activeTabPath, editor, refs } = options
+  const { handleBeforeRawEnd, handleFlushPending } = useRawModeHandlers(options)
   const { rawMode, handleToggleRaw } = useRawMode({
     activeTabPath,
     onFlushPending: handleFlushPending,
@@ -421,14 +455,41 @@ export function useRawModeWithFlush({
   useEditorModePositionSync({
     activeTabPath,
     editor,
-    restoreTransitionRef,
+    restoreTransitionRef: refs.restoreTransitionRef,
     rawMode,
+  })
+  return { rawMode, handleToggleRaw }
+}
+
+/**
+ * `entryContent`, when given, turns the tab's content into the content the raw editor opens
+ * on: a note bound to a live document takes its properties from the document.
+ */
+export function useRawModeWithFlush(options: RawModeWithFlushOptions) {
+  const { activeTabContent, activeTabPath } = options
+  const { path: editorContentPath } = useEditorContentPathSignal()
+  const refs = useRawBufferRefs()
+  const { contentTransition, setPendingRawExitContent, setRawModeContentOverride } = useRawModeContentTransition()
+  const effectiveActiveTabContent = resolveActiveTabContent({
+    activeTabContent,
+    activeTabPath,
+    pendingRawExitContent: contentTransition.pendingExitContent,
+  })
+  useRawBufferSync({ activeTabContent: effectiveActiveTabContent, activeTabPath, refs, setRawModeContentOverride })
+
+  const { rawMode, handleToggleRaw } = useRawModeToggle({
+    ...options,
+    effectiveActiveTabContent,
+    editorContentPath,
+    refs,
+    setPendingRawExitContent,
+    setRawModeContentOverride,
   })
 
   return {
     rawMode,
     handleToggleRaw,
-    rawLatestContentRef,
+    rawLatestContentRef: refs.rawLatestContentRef,
     pendingRawExitContent: contentTransition.pendingExitContent,
     setPendingRawExitContent,
     rawModeContentOverride: contentTransition.rawModeContentOverride,

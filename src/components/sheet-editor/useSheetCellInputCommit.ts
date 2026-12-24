@@ -4,15 +4,18 @@ import { notePathsMatch } from '../../utils/notePathIdentity'
 import { isExternalFormulaInput } from '../../utils/sheetExternalReferences'
 import { metadataCellAddress } from '../../utils/sheetMetadata'
 import { selectedCellIndexes } from '../../utils/sheetSelection'
-import { resolveExternalFormulaInput, SHEET_INDEX, type SheetExternalFormulaContext } from '../../utils/sheetWorkbook'
+import { SHEET_INDEX } from '../../utils/sheetWorkbook'
 import { visibleSheetTextInput } from './sheetEditorHelpers'
 import type { ScheduleSheetSerializeOptions, SheetWorkbookState } from './sheetEditorTypes'
 import { skipIfReleasedWorkbookModel } from './sheetReleasedModel'
-
-interface SheetCellInputResult {
-  applied: boolean
-  pendingLoads: Promise<unknown>[]
-}
+import {
+  type BuildLiveExternalFormulaContext,
+  nextPendingCommitId,
+  retryCommitAfterLoads,
+  type SheetCellInputResult,
+  writeExternalFormulaInput,
+  writePlainCellInput,
+} from './sheetCellInputWrites'
 
 interface SheetCellInputTarget {
   column: number
@@ -43,10 +46,7 @@ type CommitSheetCellInput = (
 ) => boolean
 
 interface UseSheetCellInputCommitOptions {
-  buildLiveExternalFormulaContext: (input: string) => {
-    context?: SheetExternalFormulaContext
-    pendingLoads: Promise<unknown>[]
-  }
+  buildLiveExternalFormulaContext: BuildLiveExternalFormulaContext
   cancelScheduledSerialize: () => void
   flushContentRef?: MutableRefObject<((path: string) => void) | null>
   pendingExternalFormulaCommitRef: MutableRefObject<number>
@@ -180,79 +180,6 @@ function useSheetTextInputTargetTracker(workbookRef: MutableRefObject<SheetWorkb
   }
 }
 
-type ExternalFormulaCellWrite = {
-  buildLiveExternalFormulaContext: UseSheetCellInputCommitOptions['buildLiveExternalFormulaContext']
-  column: number
-  current: SheetWorkbookState
-  input: string
-  row: number
-}
-
-function writeExternalFormulaInput({
-  buildLiveExternalFormulaContext,
-  column,
-  current,
-  input,
-  row,
-}: ExternalFormulaCellWrite): SheetCellInputResult {
-  const address = metadataCellAddress(row, column)
-  const { context, pendingLoads } = buildLiveExternalFormulaContext(input)
-  const externalFormula = resolveExternalFormulaInput(input, context)
-  if (!externalFormula) {
-    if (pendingLoads.length === 0) return { applied: false, pendingLoads }
-    current.model.setUserInput(SHEET_INDEX, row, column, input)
-    current.externalFormulaInputs.set(address, {
-      evaluated: input,
-      source: input,
-    })
-    return { applied: true, pendingLoads }
-  }
-
-  current.model.setUserInput(SHEET_INDEX, row, column, externalFormula.evaluated)
-  current.externalFormulaInputs.set(address, externalFormula)
-  return { applied: true, pendingLoads: [] }
-}
-
-function writePlainCellInput(
-  current: SheetWorkbookState,
-  row: number,
-  column: number,
-  input: string,
-): SheetCellInputResult {
-  current.model.setUserInput(SHEET_INDEX, row, column, input)
-  current.externalFormulaInputs.delete(metadataCellAddress(row, column))
-  return { applied: true, pendingLoads: [] }
-}
-
-function nextPendingCommitId(pendingExternalFormulaCommitRef: MutableRefObject<number>) {
-  const pendingCommitId = pendingExternalFormulaCommitRef.current + 1
-  pendingExternalFormulaCommitRef.current = pendingCommitId
-  return pendingCommitId
-}
-
-function retryCommitAfterLoads({
-  commitCellInputAtRef,
-  column,
-  input,
-  pendingCommitId,
-  pendingExternalFormulaCommitRef,
-  pendingLoads,
-  row,
-}: {
-  column: number
-  commitCellInputAtRef: MutableRefObject<(row: number, column: number, input: string) => boolean>
-  input: string
-  pendingCommitId: number
-  pendingExternalFormulaCommitRef: MutableRefObject<number>
-  pendingLoads: Promise<unknown>[]
-  row: number
-}) {
-  void Promise.allSettled(pendingLoads).then(() => {
-    if (pendingExternalFormulaCommitRef.current !== pendingCommitId) return
-    commitCellInputAtRef.current(row, column, input)
-  })
-}
-
 function useCellInputWriter(
   buildLiveExternalFormulaContext: UseSheetCellInputCommitOptions['buildLiveExternalFormulaContext'],
 ) {
@@ -325,49 +252,79 @@ function useCommitCellInputAt({
   return { commitCellInputAt, commitCellInputAtRef }
 }
 
+type CommitSelectedCellInputContext = Pick<
+  UseSheetCellInputCommitOptions,
+  'buildLiveExternalFormulaContext' | 'pendingExternalFormulaCommitRef' | 'workbookRef'
+> & {
+  commitCellInputAt: (row: number, column: number, input: string) => boolean
+  commitCellInputAtRef: MutableRefObject<(row: number, column: number, input: string) => boolean>
+}
+
+type CommitSelectedCellInputOptions = NonNullable<Parameters<CommitSheetCellInput>[1]>
+
+function resolveCommitTarget(
+  context: CommitSelectedCellInputContext,
+  options: CommitSelectedCellInputOptions,
+): SheetCellInputTarget | null {
+  const current = context.workbookRef.current
+  if (!current) return null
+  return options.target ?? selectedCellInputTarget(current)
+}
+
+function schedulePendingExternalCommit(
+  context: CommitSelectedCellInputContext,
+  cell: SheetCellInputTarget,
+  input: string,
+): boolean {
+  const { pendingLoads } = context.buildLiveExternalFormulaContext(input)
+  if (pendingLoads.length === 0) return false
+
+  retryCommitAfterLoads({
+    column: cell.column,
+    commitCellInputAtRef: context.commitCellInputAtRef,
+    input,
+    pendingCommitId: nextPendingCommitId(context.pendingExternalFormulaCommitRef),
+    pendingExternalFormulaCommitRef: context.pendingExternalFormulaCommitRef,
+    pendingLoads,
+    row: cell.row,
+  })
+  return true
+}
+
+function commitSelectedCellInputWith(
+  context: CommitSelectedCellInputContext,
+  input: string,
+  options: CommitSelectedCellInputOptions,
+): boolean {
+  const cell = resolveCommitTarget(context, options)
+  if (!cell) return false
+
+  if (context.commitCellInputAt(cell.row, cell.column, input)) return true
+  if (!options.allowPendingExternal || !isExternalFormulaInput(input)) return false
+
+  return schedulePendingExternalCommit(context, cell, input)
+}
+
 function useCommitSelectedCellInput({
   buildLiveExternalFormulaContext,
   commitCellInputAt,
   commitCellInputAtRef,
   pendingExternalFormulaCommitRef,
   workbookRef,
-}: Pick<
-  UseSheetCellInputCommitOptions,
-  'buildLiveExternalFormulaContext' | 'pendingExternalFormulaCommitRef' | 'workbookRef'
-> & {
-  commitCellInputAt: (row: number, column: number, input: string) => boolean
-  commitCellInputAtRef: MutableRefObject<(row: number, column: number, input: string) => boolean>
-}) {
+}: CommitSelectedCellInputContext): CommitSheetCellInput {
   return useCallback(
-    (
-      input: string,
-      options: {
-        allowPendingExternal?: boolean
-        target?: SheetCellInputTarget | null
-      } = {},
-    ) => {
-      const current = workbookRef.current
-      if (!current) return false
-      const cell = options.target ?? selectedCellInputTarget(current)
-      if (!cell) return false
-
-      if (commitCellInputAt(cell.row, cell.column, input)) return true
-      if (!options.allowPendingExternal || !isExternalFormulaInput(input)) return false
-
-      const { pendingLoads } = buildLiveExternalFormulaContext(input)
-      if (pendingLoads.length === 0) return false
-
-      retryCommitAfterLoads({
-        column: cell.column,
-        commitCellInputAtRef,
+    (input: string, options: CommitSelectedCellInputOptions = {}) =>
+      commitSelectedCellInputWith(
+        {
+          buildLiveExternalFormulaContext,
+          commitCellInputAt,
+          commitCellInputAtRef,
+          pendingExternalFormulaCommitRef,
+          workbookRef,
+        },
         input,
-        pendingCommitId: nextPendingCommitId(pendingExternalFormulaCommitRef),
-        pendingExternalFormulaCommitRef,
-        pendingLoads,
-        row: cell.row,
-      })
-      return true
-    },
+        options,
+      ),
     [
       buildLiveExternalFormulaContext,
       commitCellInputAt,

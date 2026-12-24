@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import path from "node:path";
 import {
 	expect,
@@ -23,6 +22,22 @@ interface EditorSwapProbeWindow {
 async function openNote(page: Page, title: string) {
 	const noteList = page.getByTestId("note-list-container");
 	await noteList.getByText(title, { exact: true }).click();
+}
+
+/** Writes a note through the dev server's vault API, standing in for the pulled change on disk. */
+async function writeVaultNote(page: Page, notePath: string, content: string) {
+	const response = await page.request.post("/api/vault/save", {
+		data: { path: notePath, content },
+	});
+	expect(response.ok()).toBe(true);
+}
+
+async function readVaultNote(page: Page, notePath: string): Promise<string> {
+	const response = await page.request.get(
+		`/api/vault/content?path=${encodeURIComponent(notePath)}`,
+	);
+	const { content } = (await response.json()) as { content: string };
+	return content;
 }
 
 async function stubUpdatedPull(page: Page, updatedFile: string) {
@@ -157,10 +172,10 @@ async function openPullRefreshFixtureVault(
 	testInfo.setTimeout(60_000);
 	tempVaultDir = createFixtureVaultCopy();
 	if (testInfo.title.includes("frontmatter-only pull")) {
-		fs.writeFileSync(
+		await writeVaultNote(
+			page,
 			path.join(tempVaultDir, "note", "note-b.md"),
 			FRONTMATTER_ONLY_NOTE_CONTENT,
-			"utf8",
 		);
 	}
 	await openFixtureVaultDesktopHarness(page, tempVaultDir);
@@ -181,7 +196,8 @@ async function successfulPullRefreshesOpenEditor({ page }: PlaywrightTestArgs): 
 	await placeCaretAtEndOfBlock(page, 1);
 	await expectEditorFocused(page);
 
-	fs.writeFileSync(
+	await writeVaultNote(
+		page,
 		notePath,
 		`---
 Is A: Note
@@ -192,7 +208,6 @@ Status: Active
 
 ${pulledBody}
 `,
-		"utf8",
 	);
 	await stubUpdatedPull(page, notePath);
 
@@ -230,16 +245,16 @@ async function unrelatedPullKeepsEditorMounted({ page }: PlaywrightTestArgs): Pr
 	await placeCaretAtEndOfBlock(page, 1);
 	await page.keyboard.type(` ${marker}`, { delay: 20 });
 	await expect(async () => {
-		expect(fs.readFileSync(noteBPath, "utf8")).toContain(marker);
+		expect(await readVaultNote(page, noteBPath)).toContain(marker);
 	}).toPass({ timeout: 10_000 });
 
 	await installEditorSwapProbe(page);
 	await expectEditorFocused(page);
 
-	fs.appendFileSync(
+	await writeVaultNote(
+		page,
 		noteCPath,
-		`\n\nUnrelated pulled change ${Date.now()}\n`,
-		"utf8",
+		`${await readVaultNote(page, noteCPath)}\n\nUnrelated pulled change ${Date.now()}\n`,
 	);
 	await stubUpdatedPull(page, noteCPath);
 
@@ -278,10 +293,10 @@ async function frontmatterOnlyPullPreservesCaretAndScroll({ page }: PlaywrightTe
 		.toContain(finalParagraph);
 	await installEditorSwapProbe(page);
 
-	fs.writeFileSync(
+	await writeVaultNote(
+		page,
 		notePath,
 		noteContent.replace("Status: Active", "Status: Reviewed"),
-		"utf8",
 	);
 	await stubUpdatedPull(page, notePath);
 	await triggerPullCommand(page);

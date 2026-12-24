@@ -741,7 +741,7 @@ interface UseListPropertyPickerParams {
   views?: ViewFile[]
 }
 
-function resolvePropertyPicker(options: {
+interface ResolvePropertyPickerOptions {
   selectedView: ViewFile | null
   viewAvailableProperties: string[]
   viewDefaultDisplay: string[]
@@ -762,15 +762,10 @@ function resolvePropertyPicker(options: {
   typeDocument: VaultEntry | null
   onUpdateTypeSort?: (path: string, key: string, value: string | number | boolean | string[] | null) => void
   typeAvailableProperties: string[]
-}) {
-  return (
-    buildViewPropertyPicker({
-    selectedView: options.selectedView,
-    availableProperties: options.viewAvailableProperties,
-    defaultDisplay: options.viewDefaultDisplay,
-    onUpdateViewDefinition: options.onUpdateViewDefinition,
-    }) ??
-    buildFilterPropertyPicker({
+}
+
+function buildAllNotesPropertyPicker(options: ResolvePropertyPickerOptions) {
+  return buildFilterPropertyPicker({
     scope: 'all',
     isActive: options.isAllNotesView,
     availableProperties: options.allNotesAvailableProperties,
@@ -779,8 +774,11 @@ function resolvePropertyPicker(options: {
     defaultDisplay: options.allNotesDefaultDisplay,
     onSave: options.onUpdateAllNotesNoteListProperties,
     triggerTitle: 'Customize All Notes columns',
-    }) ??
-    buildFilterPropertyPicker({
+  })
+}
+
+function buildInboxPropertyPicker(options: ResolvePropertyPickerOptions) {
+  return buildFilterPropertyPicker({
     scope: 'inbox',
     isActive: options.isInboxView,
     availableProperties: options.inboxAvailableProperties,
@@ -789,17 +787,27 @@ function resolvePropertyPicker(options: {
     defaultDisplay: options.inboxDefaultDisplay,
     onSave: options.onUpdateInboxNoteListProperties,
     triggerTitle: 'Customize Inbox columns',
-    }) ??
-    buildTypePropertyPicker({
-    isSectionGroup: options.isSectionGroup,
-    typeDocument: options.typeDocument,
-    onUpdateTypeSort: options.onUpdateTypeSort,
-    typeAvailableProperties: options.typeAvailableProperties,
   })
-  )
 }
 
-type ResolvePropertyPickerOptions = Parameters<typeof resolvePropertyPicker>[0]
+function resolvePropertyPicker(options: ResolvePropertyPickerOptions) {
+  return (
+    buildViewPropertyPicker({
+      selectedView: options.selectedView,
+      availableProperties: options.viewAvailableProperties,
+      defaultDisplay: options.viewDefaultDisplay,
+      onUpdateViewDefinition: options.onUpdateViewDefinition,
+    }) ??
+    buildAllNotesPropertyPicker(options) ??
+    buildInboxPropertyPicker(options) ??
+    buildTypePropertyPicker({
+      isSectionGroup: options.isSectionGroup,
+      typeDocument: options.typeDocument,
+      onUpdateTypeSort: options.onUpdateTypeSort,
+      typeAvailableProperties: options.typeAvailableProperties,
+    })
+  )
+}
 
 function useResolvedPropertyPicker(options: ResolvePropertyPickerOptions) {
   const { selectedView, viewAvailableProperties, viewDefaultDisplay, onUpdateViewDefinition, isAllNotesView, allNotesAvailableProperties, hasCustomAllNotesProperties, allNotesNoteListProperties, allNotesDefaultDisplay, onUpdateAllNotesNoteListProperties, isInboxView, inboxAvailableProperties, hasCustomInboxProperties, inboxNoteListProperties, inboxDefaultDisplay, onUpdateInboxNoteListProperties, isSectionGroup, typeDocument, onUpdateTypeSort, typeAvailableProperties } = options

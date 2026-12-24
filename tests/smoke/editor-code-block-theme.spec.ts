@@ -1,5 +1,11 @@
-import { expect, test, type Locator, type Page, type PlaywrightTestArgs } from '@playwright/test'
-import fs from 'node:fs'
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+  type PlaywrightTestArgs,
+} from '@playwright/test'
 import path from 'node:path'
 import {
   createFixtureVaultCopy,
@@ -14,10 +20,7 @@ const NAVIGATION_SNIPPET = 'alpha\nbravo\ncharlie'
 const NAVIGATION_AFTER_TEXT = 'Navigation boundary after.'
 const LONG_SOURCE_LINE = 'This deliberately long source line must wrap inside the narrow editor. '.repeat(8)
 
-function writeCodeThemeFixtureNote(tempVaultDir: string) {
-  const notePath = path.join(tempVaultDir, CODE_NOTE_RELATIVE_PATH)
-  fs.mkdirSync(path.dirname(notePath), { recursive: true })
-  fs.writeFileSync(notePath, `---
+const CODE_NOTE_CONTENT = `---
 Is A: Note
 Status: Active
 ---
@@ -49,7 +52,20 @@ ${NAVIGATION_SNIPPET}
 \`\`\`
 
 ${NAVIGATION_AFTER_TEXT}
-`)
+`
+
+/** Writes the note through the dev server's vault API, which creates missing folders. */
+async function writeCodeThemeFixtureNote(request: APIRequestContext, notePath: string): Promise<void> {
+  const response = await request.post('/api/vault/save', {
+    data: { path: notePath, content: CODE_NOTE_CONTENT },
+  })
+  expect(response.ok()).toBe(true)
+}
+
+async function readSavedNote(request: APIRequestContext, notePath: string): Promise<string> {
+  const response = await request.get(`/api/vault/content?path=${encodeURIComponent(notePath)}`)
+  const { content } = (await response.json()) as { content: string }
+  return content
 }
 
 async function backgroundColor(locator: Locator) {
@@ -321,7 +337,7 @@ async function pastedCodeBlocksKeepEditableLanguage({ context, page }: Playwrigh
   await languageSelect.click()
   await page.getByRole('option', { name: 'C++' }).click()
   await expect(languageSelect).toContainText('C++')
-  await expect.poll(() => fs.readFileSync(path.join(tempVaultDir, CODE_NOTE_RELATIVE_PATH), 'utf8'), {
+  await expect.poll(() => readSavedNote(page.request, path.join(tempVaultDir, CODE_NOTE_RELATIVE_PATH)), {
     timeout: 10_000,
   }).toContain(`\`\`\`cpp\n${PASTED_CPP_SNIPPET}\n\`\`\``)
 }
@@ -361,9 +377,9 @@ async function arrowDownExitsOnlyAtFinalLogicalLine({ page }: PlaywrightTestArgs
 test.describe('Editor code block theme', () => {
   test.setTimeout(60_000)
 
-  test.beforeEach(() => {
+  test.beforeEach(async ({ request }) => {
     tempVaultDir = createFixtureVaultCopy()
-    writeCodeThemeFixtureNote(tempVaultDir)
+    await writeCodeThemeFixtureNote(request, path.join(tempVaultDir, CODE_NOTE_RELATIVE_PATH))
   })
 
   test.afterEach(() => {

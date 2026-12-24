@@ -101,26 +101,26 @@ function mockUntitledRenameInvoke(
     resolveUntitledRenameCommand(command, args, autoRenameResult, diskContent))
 }
 
-describe('useAppSave', () => {
-  const deps = {
-    updateEntry: vi.fn(),
-    setTabs: vi.fn(),
-    handleSwitchTab: vi.fn(),
-    setToastMessage: vi.fn(),
-    loadModifiedFiles: vi.fn(),
-    onInternalVaultWrite: vi.fn(),
-    trackUnsaved: vi.fn(),
-    clearUnsaved: vi.fn(),
-    unsavedPaths: new Set<string>(),
-    tabs: [] as Array<{ entry: VaultEntry; content: string }>,
-    activeTabPath: null as string | null,
-    handleRenameNote: vi.fn().mockResolvedValue(undefined),
-    handleRenameFilename: vi.fn().mockResolvedValue(undefined),
-    replaceEntry: vi.fn(),
-    resolvedPath: '/vault',
-    initialH1AutoRenameEnabled: true,
-  }
+const deps = {
+  updateEntry: vi.fn(),
+  setTabs: vi.fn(),
+  handleSwitchTab: vi.fn(),
+  setToastMessage: vi.fn(),
+  loadModifiedFiles: vi.fn(),
+  onInternalVaultWrite: vi.fn(),
+  trackUnsaved: vi.fn(),
+  clearUnsaved: vi.fn(),
+  unsavedPaths: new Set<string>(),
+  tabs: [] as Array<{ entry: VaultEntry; content: string }>,
+  activeTabPath: null as string | null,
+  handleRenameNote: vi.fn().mockResolvedValue(undefined),
+  handleRenameFilename: vi.fn().mockResolvedValue(undefined),
+  replaceEntry: vi.fn(),
+  resolvedPath: '/vault',
+  initialH1AutoRenameEnabled: true,
+}
 
+function registerUseAppSaveHooks() {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.useRealTimers()
@@ -138,110 +138,114 @@ describe('useAppSave', () => {
   afterEach(() => {
     vi.useRealTimers()
   })
+}
 
-  function renderSave(overrides = {}) {
-    return renderHook(() => useAppSave({ ...deps, ...overrides }))
+function renderSave(overrides = {}) {
+  return renderHook(() => useAppSave({ ...deps, ...overrides }))
+}
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((res) => { resolve = res })
+  return { promise, resolve }
+}
+
+function setupUntitledRenameHarness(options?: UntitledRenameHarnessOptions) {
+  vi.useFakeTimers()
+  vi.mocked(isTauri).mockReturnValue(true)
+
+  const initialContent = options?.initialContent ?? '# Fresh Title\n\nBody'
+  const entry = makeEntry(UNTITLED_OLD_PATH, 'Untitled Note 123', 'untitled-note-123.md')
+  const tabsStore = createTabsStore([{ entry, content: initialContent }])
+  mockUntitledRenameInvoke(options?.autoRenameResult, options?.diskContent ?? initialContent)
+
+  return {
+    ...renderUntitledRenameHarness(tabsStore, options?.render),
+    entry,
+    oldPath: UNTITLED_OLD_PATH,
+    newPath: UNTITLED_NEW_PATH,
+    setTabs: tabsStore.setTabs,
+    getTabs: tabsStore.getTabs,
+    setTabsState: tabsStore.setTabsState,
   }
+}
 
-  function createDeferred<T>() {
-    let resolve!: (value: T) => void
-    const promise = new Promise<T>((res) => { resolve = res })
-    return { promise, resolve }
+function renderUntitledRenameHarness(tabsStore: TabsStore, render?: boolean) {
+  if (render === false) return {}
+  return renderSave({
+    setTabs: tabsStore.setTabs,
+    tabs: tabsStore.getTabs(),
+    activeTabPath: UNTITLED_OLD_PATH,
+    unsavedPaths: new Set([UNTITLED_OLD_PATH]),
+  })
+}
+
+function renderMissingVaultDraft(path = 'C:\\Users\\Luca\\Notes\\draft.md') {
+  vi.mocked(isTauri).mockReturnValue(true)
+  const entry = makeEntry(path, 'Draft', 'draft.md')
+
+  return {
+    path,
+    ...renderSave({
+      resolvedPath: '',
+      tabs: [{ entry, content: '# Draft\n\nBody' }],
+      activeTabPath: path,
+      unsavedPaths: new Set([path]),
+    }),
   }
+}
 
-  function setupUntitledRenameHarness(options?: UntitledRenameHarnessOptions) {
-    vi.useFakeTimers()
-    vi.mocked(isTauri).mockReturnValue(true)
+function renderAutoSaveScopeDraft({
+  initialVaultPath,
+  notePath,
+}: {
+  initialVaultPath: string
+  notePath: string
+}) {
+  vi.useFakeTimers()
+  vi.mocked(isTauri).mockReturnValue(true)
+  const entry = makeEntry(notePath, 'Draft', 'draft.md')
+  const tabs = [{ entry, content: '# Draft' }]
 
-    const initialContent = options?.initialContent ?? '# Fresh Title\n\nBody'
-    const entry = makeEntry(UNTITLED_OLD_PATH, 'Untitled Note 123', 'untitled-note-123.md')
-    const tabsStore = createTabsStore([{ entry, content: initialContent }])
-    mockUntitledRenameInvoke(options?.autoRenameResult, options?.diskContent ?? initialContent)
-
-    return {
-      ...renderUntitledRenameHarness(tabsStore, options?.render),
-      entry,
-      oldPath: UNTITLED_OLD_PATH,
-      newPath: UNTITLED_NEW_PATH,
-      setTabs: tabsStore.setTabs,
-      getTabs: tabsStore.getTabs,
-      setTabsState: tabsStore.setTabsState,
-    }
-  }
-
-  function renderUntitledRenameHarness(tabsStore: TabsStore, render?: boolean) {
-    if (render === false) return {}
-    return renderSave({
-      setTabs: tabsStore.setTabs,
-      tabs: tabsStore.getTabs(),
-      activeTabPath: UNTITLED_OLD_PATH,
-      unsavedPaths: new Set([UNTITLED_OLD_PATH]),
-    })
-  }
-
-  function renderMissingVaultDraft(path = 'C:\\Users\\Luca\\Notes\\draft.md') {
-    vi.mocked(isTauri).mockReturnValue(true)
-    const entry = makeEntry(path, 'Draft', 'draft.md')
-
-    return {
-      path,
-      ...renderSave({
-        resolvedPath: '',
-        tabs: [{ entry, content: '# Draft\n\nBody' }],
-        activeTabPath: path,
-        unsavedPaths: new Set([path]),
+  return {
+    entry,
+    ...renderHook(
+      ({ vaultPath }: { vaultPath: string }) => useAppSave({
+        ...deps,
+        resolvedPath: vaultPath,
+        tabs,
+        activeTabPath: entry.path,
+        unsavedPaths: new Set([entry.path]),
       }),
-    }
+      { initialProps: { vaultPath: initialVaultPath } },
+    ),
   }
+}
 
-  function renderAutoSaveScopeDraft({
-    initialVaultPath,
-    notePath,
-  }: {
-    initialVaultPath: string
-    notePath: string
-  }) {
-    vi.useFakeTimers()
-    vi.mocked(isTauri).mockReturnValue(true)
-    const entry = makeEntry(notePath, 'Draft', 'draft.md')
-    const tabs = [{ entry, content: '# Draft' }]
+function expectNoSaveNoteContent() {
+  expect(vi.mocked(invoke)).not.toHaveBeenCalledWith('save_note_content', expect.anything())
+  expect(deps.clearUnsaved).not.toHaveBeenCalled()
+}
 
-    return {
-      entry,
-      ...renderHook(
-        ({ vaultPath }: { vaultPath: string }) => useAppSave({
-          ...deps,
-          resolvedPath: vaultPath,
-          tabs,
-          activeTabPath: entry.path,
-          unsavedPaths: new Set([entry.path]),
-        }),
-        { initialProps: { vaultPath: initialVaultPath } },
-      ),
-    }
-  }
+async function expectPendingAutosaveDroppedAfterVaultChange(
+  hook: ReturnType<typeof renderAutoSaveScopeDraft>,
+  nextVaultPath: string,
+) {
+  act(() => {
+    hook.result.current.handleContentChange(hook.entry.path, '# Draft\n\nUnsaved')
+  })
 
-  function expectNoSaveNoteContent() {
-    expect(vi.mocked(invoke)).not.toHaveBeenCalledWith('save_note_content', expect.anything())
-    expect(deps.clearUnsaved).not.toHaveBeenCalled()
-  }
+  hook.rerender({ vaultPath: nextVaultPath })
 
-  async function expectPendingAutosaveDroppedAfterVaultChange(
-    hook: ReturnType<typeof renderAutoSaveScopeDraft>,
-    nextVaultPath: string,
-  ) {
-    act(() => {
-      hook.result.current.handleContentChange(hook.entry.path, '# Draft\n\nUnsaved')
-    })
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_DEBOUNCE_MS)
+  })
 
-    hook.rerender({ vaultPath: nextVaultPath })
+  expectNoSaveNoteContent()
+}
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(AUTO_SAVE_DEBOUNCE_MS)
-    })
-
-    expectNoSaveNoteContent()
-  }
+describe('useAppSave', () => {
+  registerUseAppSaveHooks()
 
   it('exposes contentChangeRef', () => {
     const { result } = renderSave()
@@ -373,6 +377,10 @@ describe('useAppSave', () => {
     expect(deps.setToastMessage).toHaveBeenCalledWith('Select or restore a vault before saving.')
     expectNoSaveNoteContent()
   })
+})
+
+describe('useAppSave', () => {
+  registerUseAppSaveHooks()
 
   it('handleContentChange is a function', () => {
     const { result } = renderSave()
@@ -643,6 +651,10 @@ describe('useAppSave', () => {
 
     expect(vi.mocked(invoke)).not.toHaveBeenCalledWith('auto_rename_untitled', expect.anything())
   })
+})
+
+describe('useAppSave', () => {
+  registerUseAppSaveHooks()
 
   it('redirects stale editor saves to the latest renamed path', async () => {
     const { result, oldPath, newPath } = setupUntitledRenameHarness()

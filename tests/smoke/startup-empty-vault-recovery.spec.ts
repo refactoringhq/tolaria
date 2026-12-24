@@ -14,7 +14,7 @@ interface TauriInternals {
 type StartupWindow = Window & typeof globalThis & {
   __mockHandlers?: HandlerMap
   __startupReloadCount?: () => number
-  __startupHandlers?: HandlerMap
+  __startupHandlers?: Map<string, CommandHandler>
   __TAURI_INTERNALS__?: TauriInternals
 }
 
@@ -102,7 +102,7 @@ function installStartupHandlersInBrowser({ defaultPath, vaultPath, noteEntry, se
   }
 
   startupWindow.__startupReloadCount = () => reloadCount
-  startupWindow.__startupHandlers = {
+  const handlers: HandlerMap = {
     load_vault_list: () => ({
       vaults: [
         { label: 'Recovered Vault', path: vaultPath },
@@ -134,19 +134,22 @@ function installStartupHandlersInBrowser({ defaultPath, vaultPath, noteEntry, se
     stop_vault_watcher: () => null,
     update_menu_state: () => null,
   }
+  startupWindow.__startupHandlers = new Map(Object.entries(handlers))
 }
 
 function installStartupTauriBridgeInBrowser() {
   const startupWindow = window as StartupWindow
-  const handlers = startupWindow.__startupHandlers as HandlerMap
+  const handlers = startupWindow.__startupHandlers as Map<string, CommandHandler>
+  const fallbackHandler = (command: string): CommandHandler | undefined =>
+    Reflect.get(startupWindow.__mockHandlers ?? {}, command) as CommandHandler | undefined
   startupWindow.__TAURI_INTERNALS__ = {
     transformCallback: () => crypto.randomUUID(),
     unregisterCallback: () => {},
     invoke: async (command, args) => {
       if (command === 'plugin:event|listen') return 1
       if (command === 'plugin:event|unlisten') return null
-      const handler = handlers[command]
-      return handler ? handler(args) : startupWindow.__mockHandlers?.[command]?.(args) ?? null
+      const handler = handlers.get(command)
+      return handler ? handler(args) : fallbackHandler(command)?.(args) ?? null
     },
   }
   startupWindow.isTauri = true

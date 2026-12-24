@@ -647,22 +647,24 @@ function useDeepLinkCopyActions({
   }
 }
 
-export function useDeepLinks(options: UseDeepLinksConfig) {
-  const {
-    activeEntry,
-    currentVaultPath,
-    enabled,
-    entries,
-    isVaultContentLoading,
-    locale = 'en',
-    onSelectNote,
-    onSwitchVault,
-    reloadVault,
-    setToastMessage,
-    vaultListLoaded,
-    vaults,
-  } = options
-  const knownVaults = useDeepLinkVaults(vaults, currentVaultPath)
+interface DeepLinkPendingRoutesConfig extends Omit<UseDeepLinksConfig, 'activeEntry' | 'locale' | 'vaults'> {
+  knownVaults: DeepLinkVault[]
+  locale: AppLocale
+}
+
+function useDeepLinkPendingRoutes({
+  currentVaultPath,
+  enabled,
+  entries,
+  isVaultContentLoading,
+  knownVaults,
+  locale,
+  onSelectNote,
+  onSwitchVault,
+  reloadVault,
+  setToastMessage,
+  vaultListLoaded,
+}: DeepLinkPendingRoutesConfig) {
   const [pendingUrl, setPendingUrl] = useState<string | null>(null)
   const [pendingNavigation, setPendingNavigation] = useState<PendingNavigation | null>(null)
 
@@ -691,6 +693,14 @@ export function useDeepLinks(options: UseDeepLinksConfig) {
     setPendingNavigation,
     setToastMessage,
   })
+
+  return setPendingUrl
+}
+
+export function useDeepLinks(options: UseDeepLinksConfig) {
+  const { activeEntry, currentVaultPath, enabled, entries, locale = 'en', setToastMessage, vaults } = options
+  const knownVaults = useDeepLinkVaults(vaults, currentVaultPath)
+  const setPendingUrl = useDeepLinkPendingRoutes({ ...options, knownVaults, locale })
 
   const openDeepLink = usePendingDeepLinkUrl(setPendingUrl)
   useTauriDeepLinkListener({ enabled, setPendingUrl })
