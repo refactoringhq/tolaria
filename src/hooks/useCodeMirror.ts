@@ -1,28 +1,22 @@
-import {
-	defaultKeymap,
-	history,
-	historyKeymap,
-	indentLess,
-} from "@codemirror/commands";
+import { history, indentLess } from "@codemirror/commands";
 import { indentUnit } from "@codemirror/language";
 import {
 	Compartment,
 	EditorSelection,
 	EditorState,
 	Prec,
-	type SelectionRange,
 } from "@codemirror/state";
 import {
 	Decoration,
 	type DecorationSet,
 	EditorView,
 	highlightActiveLine,
-	type KeyBinding,
 	keymap,
 	lineNumbers,
 	ViewPlugin,
 	type ViewUpdate,
 } from "@codemirror/view";
+
 import { useEffect, useRef } from "react";
 import { editorFindHighlightExtension } from "../extensions/editorFindHighlight";
 import { rawEditorLanguageExtensionsForPath } from "../extensions/rawEditorLanguage";
@@ -35,8 +29,8 @@ import { rawEditorTextInputAttributes } from "../lib/nativeTextAssistance";
 import { RUNTIME_STYLE_NONCE } from "../lib/runtimeStyleNonce";
 import { resolveArrowLigatureInput } from "../utils/arrowLigatures";
 import { isInsideMarkdownFence } from "../utils/markdownFences";
-import { isWindows } from "../utils/platform";
 import { applyRawMarkdownChanges } from "../utils/rawMarkdownSource";
+import { buildRawEditorKeymap } from "./useCodeMirrorKeymap";
 
 const FONT_FAMILY =
 	'"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
@@ -52,34 +46,6 @@ const RAW_EDITOR_COLORS = {
 const AUTO_TEXT_DIRECTION_LINE = Decoration.line({
 	attributes: { dir: "auto" },
 });
-type LineBlock = ReturnType<EditorView["lineBlockAt"]>;
-
-interface LineBoundaryDirection {
-	assoc: -1 | 1;
-	edge: (line: LineBlock) => number;
-}
-
-interface BoundarySelectionMode {
-	extend: boolean;
-}
-
-interface LineBoundaryContext {
-	view: EditorView;
-	line: LineBlock;
-	range: SelectionRange;
-	direction: LineBoundaryDirection;
-}
-
-const START_BOUNDARY: LineBoundaryDirection = {
-	assoc: 1,
-	edge: (line) => line.from,
-};
-const END_BOUNDARY: LineBoundaryDirection = {
-	assoc: -1,
-	edge: (line) => line.to,
-};
-const MOVE_SELECTION: BoundarySelectionMode = { extend: false };
-const EXTEND_SELECTION: BoundarySelectionMode = { extend: true };
 
 export interface CodeMirrorCallbacks {
 	onDocChange: (doc: string) => void;
@@ -213,170 +179,6 @@ function insertConfiguredTab(view: EditorView): boolean {
 	return true;
 }
 
-function lineIndentBoundary({
-	view,
-	line,
-	head,
-}: {
-	view: EditorView;
-	line: LineBlock;
-	head: number;
-}): number {
-	const leadingWhitespace =
-		/^\s*/u.exec(
-			view.state.sliceDoc(line.from, Math.min(line.from + 100, line.to)),
-		)?.[0].length ?? 0;
-	const indentationEnd = line.from + leadingWhitespace;
-	return leadingWhitespace > 0 && head !== indentationEnd
-		? indentationEnd
-		: line.from;
-}
-
-function logicalLineBoundary({
-	view,
-	line,
-	range,
-	direction,
-}: LineBoundaryContext): number {
-	return direction === END_BOUNDARY
-		? line.to
-		: lineIndentBoundary({ view, line, head: range.head });
-}
-
-function middleY(rect: { top: number; bottom: number }): number {
-	return (rect.top + rect.bottom) / 2;
-}
-
-function staysOnVisualRow(view: EditorView, from: number, to: number): boolean {
-	const startCoords = view.coordsAtPos(from);
-	const targetCoords = view.coordsAtPos(to);
-	if (!startCoords || !targetCoords) return true;
-
-	const tolerance = Math.max(2, view.defaultLineHeight * 0.75);
-	return Math.abs(middleY(startCoords) - middleY(targetCoords)) <= tolerance;
-}
-
-function shouldRetryLogicalBoundary(
-	context: LineBoundaryContext & { movedHead: number },
-): boolean {
-	return (
-		context.movedHead === context.range.head &&
-		context.movedHead !== context.direction.edge(context.line)
-	);
-}
-
-function readCodeMirrorLineBoundary(context: LineBoundaryContext): number {
-	const forward = context.direction === END_BOUNDARY;
-	const moved = context.view.moveToLineBoundary(context.range, forward);
-	if (shouldRetryLogicalBoundary({ ...context, movedHead: moved.head })) {
-		return context.view.moveToLineBoundary(context.range, forward, false).head;
-	}
-	return moved.head;
-}
-
-function isSafeLineBoundary({
-	view,
-	line,
-	from,
-	to,
-}: {
-	view: EditorView;
-	line: LineBlock;
-	from: number;
-	to: number;
-}): boolean {
-	if (to < line.from || to > line.to) return false;
-	return staysOnVisualRow(view, from, to);
-}
-
-function normalizeBackwardBoundary(
-	context: LineBoundaryContext & { boundary: number },
-): number {
-	if (context.direction === END_BOUNDARY) return context.boundary;
-	return context.boundary === context.line.from && context.line.length
-		? lineIndentBoundary({
-				view: context.view,
-				line: context.line,
-				head: context.range.head,
-			})
-		: context.boundary;
-}
-
-function readSafeLineBoundary(
-	view: EditorView,
-	range: SelectionRange,
-	direction: LineBoundaryDirection,
-): number {
-	const line = view.lineBlockAt(range.head);
-	const context = { view, line, range, direction };
-	const boundary = readCodeMirrorLineBoundary(context);
-	if (!isSafeLineBoundary({ view, line, from: range.head, to: boundary })) {
-		return logicalLineBoundary(context);
-	}
-	return normalizeBackwardBoundary({ ...context, boundary });
-}
-
-function moveWindowsLineBoundary(
-	view: EditorView,
-	direction: LineBoundaryDirection,
-	selectionMode: BoundarySelectionMode,
-): boolean {
-	const selection = EditorSelection.create(
-		view.state.selection.ranges.map((range) => {
-			const boundary = readSafeLineBoundary(view, range, direction);
-			return selectionMode.extend
-				? EditorSelection.range(range.anchor, boundary)
-				: EditorSelection.cursor(boundary, direction.assoc);
-		}),
-		view.state.selection.mainIndex,
-	);
-
-	if (!selection.eq(view.state.selection, true)) {
-		view.dispatch({
-			selection,
-			scrollIntoView: true,
-			userEvent: "select",
-		});
-	}
-	return true;
-}
-
-function windowsLineBoundaryKeymap(): KeyBinding[] {
-	if (!isWindows()) return [];
-	return [
-		{
-			key: "Home",
-			run: (view) =>
-				moveWindowsLineBoundary(view, START_BOUNDARY, MOVE_SELECTION),
-			shift: (view) =>
-				moveWindowsLineBoundary(view, START_BOUNDARY, EXTEND_SELECTION),
-			preventDefault: true,
-		},
-		{
-			key: "End",
-			run: (view) =>
-				moveWindowsLineBoundary(view, END_BOUNDARY, MOVE_SELECTION),
-			shift: (view) =>
-				moveWindowsLineBoundary(view, END_BOUNDARY, EXTEND_SELECTION),
-			preventDefault: true,
-		},
-	];
-}
-
-function buildRawEditorKeymap() {
-	const defaultBindings = isWindows()
-		? defaultKeymap.filter(
-				(binding) => binding.key !== "Home" && binding.key !== "End",
-			)
-		: defaultKeymap;
-
-	return keymap.of([
-		...windowsLineBoundaryKeymap(),
-		...defaultBindings,
-		...historyKeymap,
-	]);
-}
-
 function buildArrowLigaturesExtension() {
 	let literalAsciiCursor: number | null = null;
 
@@ -418,6 +220,138 @@ function readRefCurrent<T>(ref: React.RefObject<T>): T | null {
 	return ref.current;
 }
 
+type RawEditorRefs = {
+	callbacksRef: { current: CodeMirrorCallbacks };
+	externalSyncRef: { current: boolean };
+	sourceContentRef: { current: string };
+};
+
+function buildRawEditorUpdateListener({
+	callbacksRef,
+	externalSyncRef,
+	sourceContentRef,
+}: RawEditorRefs) {
+	return EditorView.updateListener.of((update) => {
+		if (update.docChanged && !externalSyncRef.current) {
+			sourceContentRef.current = applyRawMarkdownChanges(
+				sourceContentRef.current,
+				update.changes,
+			);
+			callbacksRef.current.onDocChange(sourceContentRef.current);
+		}
+		if (update.selectionSet || update.docChanged) {
+			callbacksRef.current.onCursorActivity(update.view);
+		}
+	});
+}
+
+type RawEditorStateOptions = {
+	doc: string;
+	indentation: Compartment;
+	refs: RawEditorRefs;
+	sourcePath?: string | null;
+};
+
+function createRawEditorState({
+	doc,
+	indentation,
+	refs,
+	sourcePath,
+}: RawEditorStateOptions) {
+	return EditorState.create({
+		doc,
+		extensions: [
+			lineNumbers(),
+			highlightActiveLine(),
+			EditorView.lineWrapping,
+			buildAutoTextDirectionExtension(),
+			history(),
+			buildArrowLigaturesExtension(),
+			buildRawEditorKeymap(),
+			buildApplicationKeymap(refs.callbacksRef),
+			indentation.of(indentUnit.of(" ".repeat(getEditorTabIndentWidth()))),
+			buildBaseTheme(),
+			editorFindHighlightExtension,
+			EditorView.cspNonce.of(RUNTIME_STYLE_NONCE),
+			EditorView.contentAttributes.of(rawEditorTextInputAttributes),
+			rawEditorLanguageExtensionsForPath(sourcePath),
+			zoomCursorFix(),
+			buildRawEditorUpdateListener(refs),
+		],
+	});
+}
+
+type RawEditorMountOptions = {
+	parent: HTMLElement;
+	doc: string;
+	refs: RawEditorRefs;
+	sourcePath?: string | null;
+	viewRef: { current: EditorView | null };
+};
+
+function mountRawEditorView({
+	parent,
+	doc,
+	refs,
+	sourcePath,
+	viewRef,
+}: RawEditorMountOptions) {
+	const indentation = new Compartment();
+	const state = createRawEditorState({ doc, indentation, refs, sourcePath });
+
+	const view = new EditorView({ state, parent });
+	viewRef.current = view;
+	const unsubscribeIndentWidth = subscribeEditorTabIndentWidth((width) => {
+		view.dispatch({
+			effects: indentation.reconfigure(indentUnit.of(" ".repeat(width))),
+		});
+	});
+	// Expose EditorView on the parent DOM for Playwright test access
+	Reflect.set(parent, "__cmView", view);
+
+	// When CSS zoom changes on the document, CodeMirror's cached measurements
+	// (scaleX/scaleY, line heights, character widths) become stale because
+	// ResizeObserver doesn't fire for ancestor zoom changes. Force a re-measure
+	// so cursor placement stays accurate at any zoom level.
+	const handleZoomChange = () => {
+		view.requestMeasure();
+	};
+	window.addEventListener("laputa-zoom-change", handleZoomChange);
+
+	return () => {
+		unsubscribeIndentWidth();
+		window.removeEventListener("laputa-zoom-change", handleZoomChange);
+		Reflect.deleteProperty(parent, "__cmView");
+		view.destroy();
+		viewRef.current = null;
+	};
+}
+
+type ExternalContentSyncOptions = {
+	content: string;
+	externalSyncRef: { current: boolean };
+	sourceContentRef: { current: string };
+	viewRef: { current: EditorView | null };
+};
+
+function syncExternalContent({
+	content,
+	externalSyncRef,
+	sourceContentRef,
+	viewRef,
+}: ExternalContentSyncOptions) {
+	const view = viewRef.current;
+	if (!view) return;
+	const current = view.state.doc.toString();
+	sourceContentRef.current = content;
+	if (current === content.replace(/\r\n?|\n/g, "\n")) return;
+	externalSyncRef.current = true;
+	view.dispatch({
+		changes: { from: 0, to: current.length, insert: content },
+	});
+	externalSyncRef.current = false;
+}
+
 export function useCodeMirror(
 	containerRef: React.RefObject<HTMLElement | null>,
 	content: string,
@@ -436,82 +370,19 @@ export function useCodeMirror(
 
 	// Sync content prop changes to the editor (e.g. after frontmatter update on disk)
 	useEffect(() => {
-		const view = viewRef.current;
-		if (!view) return;
-		const current = view.state.doc.toString();
-		sourceContentRef.current = content;
-		if (current === content.replace(/\r\n?|\n/g, "\n")) return;
-		externalSyncRef.current = true;
-		view.dispatch({
-			changes: { from: 0, to: current.length, insert: content },
-		});
-		externalSyncRef.current = false;
+		syncExternalContent({ content, externalSyncRef, sourceContentRef, viewRef });
 	}, [content]);
 
 	useEffect(() => {
 		const parent = readRefCurrent(containerRef);
 		if (!parent) return;
-		const indentation = new Compartment();
-
-		const state = EditorState.create({
+		return mountRawEditorView({
+			parent,
 			doc: initialContentRef.current,
-			extensions: [
-				lineNumbers(),
-				highlightActiveLine(),
-				EditorView.lineWrapping,
-				buildAutoTextDirectionExtension(),
-				history(),
-				buildArrowLigaturesExtension(),
-				buildRawEditorKeymap(),
-				buildApplicationKeymap(callbacksRef),
-				indentation.of(indentUnit.of(" ".repeat(getEditorTabIndentWidth()))),
-				buildBaseTheme(),
-				editorFindHighlightExtension,
-				EditorView.cspNonce.of(RUNTIME_STYLE_NONCE),
-				EditorView.contentAttributes.of(rawEditorTextInputAttributes),
-				rawEditorLanguageExtensionsForPath(sourcePath),
-				zoomCursorFix(),
-				EditorView.updateListener.of((update) => {
-					if (update.docChanged && !externalSyncRef.current) {
-						sourceContentRef.current = applyRawMarkdownChanges(
-							sourceContentRef.current,
-							update.changes,
-						);
-						callbacksRef.current.onDocChange(sourceContentRef.current);
-					}
-					if (update.selectionSet || update.docChanged) {
-						callbacksRef.current.onCursorActivity(update.view);
-					}
-				}),
-			],
+			refs: { callbacksRef, externalSyncRef, sourceContentRef },
+			sourcePath,
+			viewRef,
 		});
-
-		const view = new EditorView({ state, parent });
-		viewRef.current = view;
-		const unsubscribeIndentWidth = subscribeEditorTabIndentWidth((width) => {
-			view.dispatch({
-				effects: indentation.reconfigure(indentUnit.of(" ".repeat(width))),
-			});
-		});
-		// Expose EditorView on the parent DOM for Playwright test access
-		Reflect.set(parent, "__cmView", view);
-
-		// When CSS zoom changes on the document, CodeMirror's cached measurements
-		// (scaleX/scaleY, line heights, character widths) become stale because
-		// ResizeObserver doesn't fire for ancestor zoom changes. Force a re-measure
-		// so cursor placement stays accurate at any zoom level.
-		const handleZoomChange = () => {
-			view.requestMeasure();
-		};
-		window.addEventListener("laputa-zoom-change", handleZoomChange);
-
-		return () => {
-			unsubscribeIndentWidth();
-			window.removeEventListener("laputa-zoom-change", handleZoomChange);
-			Reflect.deleteProperty(parent, "__cmView");
-			view.destroy();
-			viewRef.current = null;
-		};
 	}, [containerRef, sourcePath]);
 
 	return viewRef;

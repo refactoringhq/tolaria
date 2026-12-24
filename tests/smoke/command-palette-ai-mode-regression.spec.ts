@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type PlaywrightTestArgs } from '@playwright/test'
 import { installMockAiAgent, openCommandPalette } from './helpers'
 import {
   expectEditorSelectionRange,
@@ -35,6 +35,131 @@ async function expectCaretAfterChip(page: Page) {
   await expect.poll(() => readCaretGapAfterChip(page)).toBeLessThan(24)
 }
 
+async function keepsFocusWithInlineChipEdits({ page }: PlaywrightTestArgs): Promise<void> {
+  const pageErrors = trackPageErrors(page)
+  await openCommandPalette(page)
+  await page.locator('input[placeholder="Type a command..."]').pressSequentially(' ')
+
+  const aiInput = page.getByTestId('command-palette-ai-input')
+  await expect(aiInput).toBeVisible()
+  await expect(aiInput).toBeFocused()
+
+  await page.keyboard.type('a')
+  await expect(aiInput).toBeVisible()
+  await expect(aiInput).toBeFocused()
+  await expect(page.locator('input[placeholder="Type a command..."]')).toHaveCount(0)
+  await expectNormalizedEditorText(aiInput, 'a')
+  await page.keyboard.press('Backspace')
+
+  await page.keyboard.type('edit my [[b')
+  await expect(page.getByTestId('wikilink-menu')).toContainText('Build Laputa App')
+
+  await page.getByTestId('wikilink-menu').getByText('Build Laputa App').click()
+  await expect(aiInput.getByTestId('inline-wikilink-chip')).toContainText('Build Laputa App')
+  await expectCaretAfterChip(page)
+
+  await page.keyboard.type(' essay')
+  await expectNormalizedEditorText(aiInput, 'edit my Build Laputa App essay')
+
+  await selectEditorTextRange(page, 'command-palette-ai-input', 5)
+  await page.keyboard.press('Backspace')
+
+  await expect(aiInput).toBeVisible()
+  await expectNoPageErrors(pageErrors)
+}
+
+async function submitsArbitraryPromptToAiWorkspace({ page }: PlaywrightTestArgs): Promise<void> {
+  const pageErrors = trackPageErrors(page)
+  await openCommandPalette(page)
+  await page.locator('input[placeholder="Type a command..."]').pressSequentially(' ')
+
+  const aiInput = page.getByTestId('command-palette-ai-input')
+  await expect(aiInput).toBeVisible()
+  await expect(aiInput).toBeFocused()
+
+  await aiInput.pressSequentially('random prompt')
+  await expectNormalizedEditorText(aiInput, 'random prompt')
+  await page.keyboard.press('Enter')
+
+  await expect(page.locator('[data-command-palette="true"]')).toHaveCount(0)
+  await expect(page.getByTestId('ai-workspace')).toBeVisible()
+  await expectNoPageErrors(pageErrors)
+}
+
+async function keepsPastedTextAndSelectionStable({ page }: PlaywrightTestArgs): Promise<void> {
+  const pageErrors = trackPageErrors(page)
+  const aiInputTarget = { dataTestId: 'command-palette-ai-input' }
+  await openCommandPalette(page)
+  await page.locator('input[placeholder="Type a command..."]').pressSequentially(' ')
+
+  const aiInput = page.getByTestId('command-palette-ai-input')
+  await expect(aiInput).toBeVisible()
+  await expect(aiInput).toBeFocused()
+
+  await writeClipboardText(page, { text: 'hello world' })
+  await page.keyboard.press('Meta+V')
+  await expectNormalizedEditorText(aiInput, 'hello world')
+  await expectEditorSelectionRange(page, {
+    expectedRange: { start: 12, end: 12 },
+    target: aiInputTarget,
+  })
+
+  for (let i = 0; i < 5; i += 1) {
+    await page.keyboard.press('ArrowLeft')
+  }
+  await expectEditorSelectionRange(page, {
+    expectedRange: { start: 7, end: 7 },
+    target: aiInputTarget,
+  })
+
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('Shift+ArrowRight')
+  await expectEditorSelectionRange(page, {
+    expectedRange: { start: 7, end: 9 },
+    target: aiInputTarget,
+  })
+
+  await page.keyboard.type('XY')
+  await expectNormalizedEditorText(aiInput, 'hello XYrld')
+  await expectEditorSelectionRange(page, {
+    expectedRange: { start: 9, end: 9 },
+    target: aiInputTarget,
+  })
+
+  for (let i = 0; i < 3; i += 1) {
+    await page.keyboard.press('ArrowRight')
+  }
+  await expectEditorSelectionRange(page, {
+    expectedRange: { start: 12, end: 12 },
+    target: aiInputTarget,
+  })
+
+  await page.keyboard.press('Backspace')
+  await expectNormalizedEditorText(aiInput, 'hello XYrl')
+  await expectNoPageErrors(pageErrors)
+}
+
+async function submitsQuickPromptToAiWorkspace({ page }: PlaywrightTestArgs): Promise<void> {
+  const pageErrors = trackPageErrors(page)
+  await openCommandPalette(page)
+  await page.locator('input[placeholder="Type a command..."]').pressSequentially(' ')
+
+  const aiInput = page.getByTestId('command-palette-ai-input')
+  await expect(aiInput).toBeVisible()
+  await expect(aiInput).toBeFocused()
+
+  await page.keyboard.type('summarize the active note')
+  await page.keyboard.press('Enter')
+
+  await expect(page.getByTestId('ai-workspace')).toBeVisible({ timeout: 5_000 })
+  await expect(page.getByTestId('ai-panel')).toBeVisible()
+  await expect(page.getByTestId('ai-message').first()).toContainText(
+    'summarize the active note',
+    { timeout: 5_000 },
+  )
+  await expectNoPageErrors(pageErrors)
+}
+
 test.describe('Command palette AI mode regression', () => {
   test.beforeEach(async ({ page }) => {
     await installMockAiAgent(page)
@@ -43,128 +168,11 @@ test.describe('Command palette AI mode regression', () => {
     await expect(page.getByTestId('note-list-container')).toBeVisible({ timeout: 5_000 })
   })
 
-  test('keeps focus, supports inline chip edits, and survives selection deletion', async ({ page }) => {
-    const pageErrors = trackPageErrors(page)
-    await openCommandPalette(page)
-    await page.locator('input[placeholder="Type a command..."]').pressSequentially(' ')
+  test('keeps focus, supports inline chip edits, and survives selection deletion', keepsFocusWithInlineChipEdits)
 
-    const aiInput = page.getByTestId('command-palette-ai-input')
-    await expect(aiInput).toBeVisible()
-    await expect(aiInput).toBeFocused()
+  test('submits an arbitrary prompt and opens the AI workspace without a render error', submitsArbitraryPromptToAiWorkspace)
 
-    await page.keyboard.type('a')
-    await expect(aiInput).toBeVisible()
-    await expect(aiInput).toBeFocused()
-    await expect(page.locator('input[placeholder="Type a command..."]')).toHaveCount(0)
-    await expectNormalizedEditorText(aiInput, 'a')
-    await page.keyboard.press('Backspace')
+  test('keeps pasted text, caret movement, and selection replacement stable in AI mode', keepsPastedTextAndSelectionStable)
 
-    await page.keyboard.type('edit my [[b')
-    await expect(page.getByTestId('wikilink-menu')).toContainText('Build Laputa App')
-
-    await page.getByTestId('wikilink-menu').getByText('Build Laputa App').click()
-    await expect(aiInput.getByTestId('inline-wikilink-chip')).toContainText('Build Laputa App')
-    await expectCaretAfterChip(page)
-
-    await page.keyboard.type(' essay')
-    await expectNormalizedEditorText(aiInput, 'edit my Build Laputa App essay')
-
-    await selectEditorTextRange(page, 'command-palette-ai-input', 5)
-    await page.keyboard.press('Backspace')
-
-    await expect(aiInput).toBeVisible()
-    await expectNoPageErrors(pageErrors)
-  })
-
-  test('submits an arbitrary prompt and opens the AI workspace without a render error', async ({ page }) => {
-    const pageErrors = trackPageErrors(page)
-    await openCommandPalette(page)
-    await page.locator('input[placeholder="Type a command..."]').pressSequentially(' ')
-
-    const aiInput = page.getByTestId('command-palette-ai-input')
-    await expect(aiInput).toBeVisible()
-    await expect(aiInput).toBeFocused()
-
-    await aiInput.pressSequentially('random prompt')
-    await expectNormalizedEditorText(aiInput, 'random prompt')
-    await page.keyboard.press('Enter')
-
-    await expect(page.locator('[data-command-palette="true"]')).toHaveCount(0)
-    await expect(page.getByTestId('ai-workspace')).toBeVisible()
-    await expectNoPageErrors(pageErrors)
-  })
-
-  test('keeps pasted text, caret movement, and selection replacement stable in AI mode', async ({ page }) => {
-    const pageErrors = trackPageErrors(page)
-    const aiInputTarget = { dataTestId: 'command-palette-ai-input' }
-    await openCommandPalette(page)
-    await page.locator('input[placeholder="Type a command..."]').pressSequentially(' ')
-
-    const aiInput = page.getByTestId('command-palette-ai-input')
-    await expect(aiInput).toBeVisible()
-    await expect(aiInput).toBeFocused()
-
-    await writeClipboardText(page, { text: 'hello world' })
-    await page.keyboard.press('Meta+V')
-    await expectNormalizedEditorText(aiInput, 'hello world')
-    await expectEditorSelectionRange(page, {
-      expectedRange: { start: 12, end: 12 },
-      target: aiInputTarget,
-    })
-
-    for (let i = 0; i < 5; i += 1) {
-      await page.keyboard.press('ArrowLeft')
-    }
-    await expectEditorSelectionRange(page, {
-      expectedRange: { start: 7, end: 7 },
-      target: aiInputTarget,
-    })
-
-    await page.keyboard.press('Shift+ArrowRight')
-    await page.keyboard.press('Shift+ArrowRight')
-    await expectEditorSelectionRange(page, {
-      expectedRange: { start: 7, end: 9 },
-      target: aiInputTarget,
-    })
-
-    await page.keyboard.type('XY')
-    await expectNormalizedEditorText(aiInput, 'hello XYrld')
-    await expectEditorSelectionRange(page, {
-      expectedRange: { start: 9, end: 9 },
-      target: aiInputTarget,
-    })
-
-    for (let i = 0; i < 3; i += 1) {
-      await page.keyboard.press('ArrowRight')
-    }
-    await expectEditorSelectionRange(page, {
-      expectedRange: { start: 12, end: 12 },
-      target: aiInputTarget,
-    })
-
-    await page.keyboard.press('Backspace')
-    await expectNormalizedEditorText(aiInput, 'hello XYrl')
-    await expectNoPageErrors(pageErrors)
-  })
-
-  test('submits a quick prompt and opens the AI workspace without render errors', async ({ page }) => {
-    const pageErrors = trackPageErrors(page)
-    await openCommandPalette(page)
-    await page.locator('input[placeholder="Type a command..."]').pressSequentially(' ')
-
-    const aiInput = page.getByTestId('command-palette-ai-input')
-    await expect(aiInput).toBeVisible()
-    await expect(aiInput).toBeFocused()
-
-    await page.keyboard.type('summarize the active note')
-    await page.keyboard.press('Enter')
-
-    await expect(page.getByTestId('ai-workspace')).toBeVisible({ timeout: 5_000 })
-    await expect(page.getByTestId('ai-panel')).toBeVisible()
-    await expect(page.getByTestId('ai-message').first()).toContainText(
-      'summarize the active note',
-      { timeout: 5_000 },
-    )
-    await expectNoPageErrors(pageErrors)
-  })
+  test('submits a quick prompt and opens the AI workspace without render errors', submitsQuickPromptToAiWorkspace)
 })

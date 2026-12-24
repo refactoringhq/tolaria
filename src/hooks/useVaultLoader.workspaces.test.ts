@@ -3,79 +3,56 @@ import { renderHook, act, waitFor } from '@testing-library/react'
 import type { VaultEntry } from '../types'
 import { useVaultLoader } from './useVaultLoader'
 import { workspaceIdentityFromVault } from '../utils/workspaces'
-
-const mockEntries: VaultEntry[] = [
-  {
-    path: '/vault/note/hello.md', filename: 'hello.md', title: 'Hello',
-    isA: 'Note', aliases: [], belongsTo: [], relatedTo: [],
-    status: 'Active',
-    archived: false,
-    modifiedAt: 1700000000, createdAt: 1700000000, fileSize: 100,
-    snippet: '', wordCount: 0, relationships: {}, icon: null, color: null, order: null, template: null, sort: null, outgoingLinks: [],
-    sidebarLabel: null, view: null, visible: null, organized: false, favorite: false, favoriteIndex: null,
-    listPropertiesDisplay: [], properties: {}, hasH1: false,
-  },
-]
-
-type MockCommandHandler = (args?: Record<string, unknown>) => unknown
-
-const defaultMockHandlers: Record<string, MockCommandHandler> = {
-  list_vault: () => mockEntries,
-  reload_vault: () => mockEntries,
-  get_modified_files: () => [],
-  list_vault_folders: () => [],
-  list_views: () => [],
-}
-
-function defaultMockInvoke(cmd: string, args?: Record<string, unknown>) {
-  const handler = Reflect.get(defaultMockHandlers, cmd) as ((args?: Record<string, unknown>) => unknown) | undefined
-  return Promise.resolve(handler ? handler(args) : null)
-}
-
-let mockIsTauri = false
-const backendInvokeFn = vi.fn(defaultMockInvoke)
-
-function isVaultLoadCommand(cmd: string) {
-  return cmd === 'list_vault' || cmd === 'reload_vault'
-}
-
-function createDeferred<T>() {
-  let resolve!: (value: T | PromiseLike<T>) => void
-  let reject!: (reason?: unknown) => void
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res
-    reject = rej
-  })
-  return { promise, resolve, reject }
-}
+import {
+  backendInvokeFn,
+  commandMock,
+  createDeferred,
+  enableTauriMode,
+  isVaultLoadCommand,
+  mockEntries,
+  resetVaultLoaderBackend,
+  resolved,
+  tauriMockState,
+  waitForEntries,
+} from './useVaultLoader.testFixtures'
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(),
 }))
 
 vi.mock('../mock-tauri', () => ({
-  isTauri: () => mockIsTauri,
+  isTauri: () => tauriMockState.isTauri,
   mockInvoke: (cmd: string, args?: Record<string, unknown>) => backendInvokeFn(cmd, args),
 }))
 
-async function waitForEntries(
-  result: ReturnType<typeof renderHook<ReturnType<typeof useVaultLoader>, undefined>>['result'],
-  length = 1,
-) {
-  await waitFor(() => {
-    expect(result.current.entries).toHaveLength(length)
-  })
-}
-
-async function enableTauriMode() {
-  mockIsTauri = true
-  const tauri = await import('@tauri-apps/api/core')
-  vi.mocked(tauri.invoke).mockImplementation((command: string, args?: Record<string, unknown>) =>
-    backendInvokeFn(command, args),
-  )
-}
+const workspaceDefaultInvoke = commandMock([
+  ['list_vault', resolved(mockEntries)],
+  ['reload_vault', resolved(mockEntries)],
+  ['get_modified_files', resolved([])],
+  ['list_vault_folders', resolved([])],
+  ['list_views', resolved([])],
+])
 
 type EntryLoad = VaultEntry[] | Promise<VaultEntry[]>
+type BackendFolder = ReturnType<typeof backendFolder>
+type ViewFileFixture = ReturnType<typeof viewFile>
+
+interface MountedFolderRootFixture {
+  childName: string
+  label: string
+  rootPath: string
+}
+
+interface ViewFileOptions {
+  filename: string
+  name: string
+}
+
+interface WorkspaceBackendOptions {
+  entriesByPath?: Record<string, EntryLoad>
+  foldersByPath?: Record<string, BackendFolder[]>
+  viewsByVaultPath?: Record<string, ViewFileFixture[]>
+}
 
 function entryForPath(path: string): VaultEntry {
   return {
@@ -89,7 +66,7 @@ function backendFolder(name: string) {
   return { name, path: 'projects', children: [] }
 }
 
-function mountedFolderRoot(label: string, rootPath: string, childName: string) {
+function mountedFolderRoot({ label, rootPath, childName }: MountedFolderRootFixture) {
   return {
     name: label,
     path: '',
@@ -98,43 +75,44 @@ function mountedFolderRoot(label: string, rootPath: string, childName: string) {
   }
 }
 
-function viewFile(filename: string, name: string) {
+function viewFile({ filename, name }: ViewFileOptions) {
   return {
     filename,
     definition: { name, icon: null, color: null, sort: null, filters: { all: [] } },
   }
 }
 
-function mockWorkspaceBackend(options: {
-  entriesByPath?: Record<string, EntryLoad>
-  foldersByPath?: Record<string, ReturnType<typeof backendFolder>[]>
-  viewsByVaultPath?: Record<string, ReturnType<typeof viewFile>[]>
-} = {}) {
-  backendInvokeFn.mockImplementation(((cmd: string, args?: Record<string, unknown>) => {
-    const path = typeof args?.path === 'string' ? args.path : ''
-    const vaultPath = typeof args?.vaultPath === 'string' ? args.vaultPath : ''
+function lookup<T>(record: Record<string, T> | undefined, key: string): T | undefined {
+  return new Map(Object.entries(record ?? {})).get(key)
+}
 
-    if (isVaultLoadCommand(cmd)) {
-      return Promise.resolve(options.entriesByPath?.[path] ?? [entryForPath(path)])
-    }
-    if (cmd === 'list_vault_folders') {
-      return Promise.resolve(options.foldersByPath?.[path] ?? [])
-    }
-    if (cmd === 'list_views') {
-      return Promise.resolve(options.viewsByVaultPath?.[vaultPath] ?? [])
-    }
-    if (cmd === 'get_modified_files') {
-      return Promise.resolve([])
-    }
-    return Promise.resolve(null)
-  }) as typeof defaultMockInvoke)
+function stringArg(args: Record<string, unknown> | undefined, key: 'path' | 'vaultPath'): string {
+  const value: unknown = args ? Reflect.get(args, key) : undefined
+  return typeof value === 'string' ? value : ''
+}
+
+function workspaceResponses(options: WorkspaceBackendOptions, args?: Record<string, unknown>) {
+  const path = stringArg(args, 'path')
+  const loadEntries = () => Promise.resolve(lookup(options.entriesByPath, path) ?? [entryForPath(path)])
+  return new Map<string, () => Promise<unknown>>([
+    ['list_vault', loadEntries],
+    ['reload_vault', loadEntries],
+    ['list_vault_folders', () => Promise.resolve(lookup(options.foldersByPath, path) ?? [])],
+    ['list_views', () => Promise.resolve(lookup(options.viewsByVaultPath, stringArg(args, 'vaultPath')) ?? [])],
+    ['get_modified_files', () => Promise.resolve([])],
+  ])
+}
+
+function mockWorkspaceBackend(options: WorkspaceBackendOptions = {}) {
+  backendInvokeFn.mockImplementation((cmd: string, args?: Record<string, unknown>) => {
+    const response = workspaceResponses(options, args).get(cmd)
+    return response ? response() : Promise.resolve(null)
+  })
 }
 
 describe('useVaultLoader workspaces', () => {
   beforeEach(() => {
-    mockIsTauri = false
-    backendInvokeFn.mockReset()
-    backendInvokeFn.mockImplementation(defaultMockInvoke)
+    resetVaultLoaderBackend(workspaceDefaultInvoke)
   })
 
   it('loads entries from every mounted workspace and annotates provenance', async () => {
@@ -169,8 +147,8 @@ describe('useVaultLoader workspaces', () => {
     await waitForEntries(result, 2)
     await waitFor(() => {
       expect(result.current.folders).toEqual([
-        mountedFolderRoot('Personal', '/personal', 'personal-projects'),
-        mountedFolderRoot('Team', '/team', 'team-projects'),
+        mountedFolderRoot({ label: 'Personal', rootPath: '/personal', childName: 'personal-projects' }),
+        mountedFolderRoot({ label: 'Team', rootPath: '/team', childName: 'team-projects' }),
       ])
     })
   })
@@ -193,8 +171,8 @@ describe('useVaultLoader workspaces', () => {
     await waitForEntries(result, 2)
     await waitFor(() => {
       expect(result.current.folders).toEqual([
-        mountedFolderRoot('Laputa', '/laputa', 'laputa-projects'),
-        mountedFolderRoot('brian', '/brian', 'brian-projects'),
+        mountedFolderRoot({ label: 'Laputa', rootPath: '/laputa', childName: 'laputa-projects' }),
+        mountedFolderRoot({ label: 'brian', rootPath: '/brian', childName: 'brian-projects' }),
       ])
     })
   })
@@ -399,7 +377,7 @@ describe('useVaultLoader workspaces', () => {
   it('clears stale views immediately when switching to another preloaded workspace', async () => {
     mockWorkspaceBackend({
       viewsByVaultPath: {
-        '/brian': [viewFile('brian.yml', 'Brian View')],
+        '/brian': [viewFile({ filename: 'brian.yml', name: 'Brian View' })],
       },
     })
     const brian = { label: 'Brian', path: '/brian', alias: 'brian', available: true, mounted: true }

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type PlaywrightTestArgs } from '@playwright/test'
 import { APP_COMMAND_IDS } from '../../src/hooks/appCommandCatalog'
 import { RUNTIME_STYLE_NONCE } from '../../src/lib/runtimeStyleNonce'
 import {
@@ -119,6 +119,183 @@ async function expectSelectedSearchResult(page: Page, title: string): Promise<vo
   await expect(searchResultRow(page, title)).toHaveClass(/bg-accent/)
 }
 
+async function menuCommandCreatesNote({ page }: PlaywrightTestArgs): Promise<void> {
+  const runtimeStyleCspSignals = collectRuntimeStyleCspSignals(page)
+
+  await openFixtureVaultDesktopHarness(page, tempVaultDir)
+  await triggerMenuCommand(page, APP_COMMAND_IDS.fileNewNote)
+
+  await expect(page.getByTestId('breadcrumb-filename-trigger')).toContainText(/untitled-note-\d+/i, { timeout: 5_000 })
+  await expectRuntimeStyleNonce(page)
+  expect(runtimeStyleCspSignals).toEqual([])
+}
+
+async function menuCommandTogglesPropertiesPanel({ page }: PlaywrightTestArgs): Promise<void> {
+  await openAlphaProjectInEditor(page)
+  await expectPropertiesPanelToggle(page, async () => {
+    await triggerMenuCommand(page, APP_COMMAND_IDS.viewToggleProperties)
+  })
+}
+
+async function shortcutTogglesPropertiesPanel({ page }: PlaywrightTestArgs): Promise<void> {
+  await openAlphaProjectInEditor(page)
+  await expectPropertiesPanelToggle(page, async () => {
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+I' : 'Control+Shift+I')
+  })
+}
+
+async function shortcutBridgeOpensQuickOpen({ page }: PlaywrightTestArgs): Promise<void> {
+  await openFixtureVaultDesktopHarness(page, tempVaultDir)
+
+  await openQuickOpenFromKeyboard(page)
+  await expect(page.locator('input[placeholder="Search notes..."]')).toBeFocused()
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('quick-open-palette')).not.toBeVisible({ timeout: 5_000 })
+
+  await dispatchShortcutEvent(page, {
+    key: 'o',
+    code: 'KeyO',
+    ctrlKey: false,
+    metaKey: true,
+    shiftKey: false,
+    altKey: false,
+    bubbles: true,
+    cancelable: true,
+  })
+  await expect(page.getByTestId('quick-open-palette')).toBeVisible({ timeout: 5_000 })
+  await expect(page.locator('input[placeholder="Search notes..."]')).toBeFocused()
+}
+
+async function quickOpenIgnoresStationaryPointer({ page }: PlaywrightTestArgs): Promise<void> {
+  await openFixtureVaultDesktopHarness(page, tempVaultDir)
+  await openQuickOpenFromKeyboard(page)
+
+  const initialTitle = await selectedQuickOpenTitle(page).textContent()
+  const secondTitle = quickOpenTitleAt(page, 1)
+  const targetTitle = await secondTitle.textContent()
+  const secondTitleBox = await secondTitle.boundingBox()
+  if (!initialTitle) throw new Error('Quick open did not select an initial note')
+  if (!targetTitle) throw new Error('Quick open did not render a second note title')
+  if (!secondTitleBox) throw new Error('Quick open did not render a second note box')
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('quick-open-palette')).not.toBeVisible({ timeout: 5_000 })
+  await page.mouse.move(
+    secondTitleBox.x + secondTitleBox.width / 2,
+    secondTitleBox.y + secondTitleBox.height / 2,
+  )
+
+  await openQuickOpenFromKeyboard(page)
+  await expect(selectedQuickOpenTitle(page)).toHaveText(initialTitle)
+  await page.keyboard.press('ArrowDown')
+  await expect(selectedQuickOpenTitle(page)).toHaveText(targetTitle)
+}
+
+async function globalSearchArrowKeysMoveOneResult({ page }: PlaywrightTestArgs): Promise<void> {
+  await openFixtureVaultDesktopHarness(page, tempVaultDir)
+  await installGlobalSearchResultsHarness(page)
+
+  await page.locator('body').click()
+  await dispatchShortcutEvent(page, {
+    key: 'f',
+    code: 'KeyF',
+    ctrlKey: false,
+    metaKey: true,
+    shiftKey: true,
+    altKey: false,
+    bubbles: true,
+    cancelable: true,
+  })
+  const input = page.locator(GLOBAL_SEARCH_INPUT)
+  await expect(input).toBeVisible({ timeout: 5_000 })
+  await input.fill('search')
+  await expect(searchResultRow(page, 'Third Search Result')).toBeVisible({ timeout: 5_000 })
+
+  await expectSelectedSearchResult(page, 'First Search Result')
+  await page.keyboard.press('ArrowDown')
+  await expectSelectedSearchResult(page, 'Second Search Result')
+  await page.waitForTimeout(550)
+  await page.keyboard.press('ArrowDown')
+  await expectSelectedSearchResult(page, 'Third Search Result')
+  await page.waitForTimeout(550)
+  await page.keyboard.press('ArrowUp')
+  await expectSelectedSearchResult(page, 'Second Search Result')
+}
+
+async function menuCommandTogglesOrganizedState({ page }: PlaywrightTestArgs): Promise<void> {
+  await openAlphaProjectInEditor(page)
+
+  await expect(page.getByRole('button', { name: 'Set note as organized' })).toBeVisible({ timeout: 5_000 })
+
+  await triggerMenuCommand(page, APP_COMMAND_IDS.noteToggleOrganized)
+  await expect(page.getByRole('button', { name: 'Set note as not organized' })).toBeVisible({ timeout: 5_000 })
+
+  await triggerMenuCommand(page, APP_COMMAND_IDS.noteToggleOrganized)
+  await expect(page.getByRole('button', { name: 'Set note as organized' })).toBeVisible({ timeout: 5_000 })
+}
+
+async function appCommandUndoesAndRedoesOrganizedState({ page }: PlaywrightTestArgs): Promise<void> {
+  await openAlphaProjectInEditor(page)
+
+  await triggerMenuCommand(page, APP_COMMAND_IDS.noteToggleOrganized)
+  await expect(page.getByRole('button', { name: 'Set note as not organized' })).toBeVisible({ timeout: 5_000 })
+
+  await dispatchAppCommand(page, APP_COMMAND_IDS.editUndo)
+  await expect(page.getByRole('button', { name: 'Set note as organized' })).toBeVisible({ timeout: 5_000 })
+
+  await dispatchAppCommand(page, APP_COMMAND_IDS.editRedo)
+  await expect(page.getByRole('button', { name: 'Set note as not organized' })).toBeVisible({ timeout: 5_000 })
+}
+
+async function rendererAcceptsLayoutBackslashForRawEditor({ page }: PlaywrightTestArgs): Promise<void> {
+  const runtimeStyleCspSignals = collectRuntimeStyleCspSignals(page)
+
+  await openAlphaProjectInEditor(page)
+
+  await dispatchShortcutEvent(page, {
+    key: '\\',
+    code: 'Digit7',
+    ctrlKey: false,
+    metaKey: true,
+    shiftKey: true,
+    altKey: true,
+    bubbles: true,
+    cancelable: true,
+  })
+  await expect(page.getByTestId('raw-editor-codemirror')).toBeVisible({ timeout: 5_000 })
+  await expectRuntimeStyleNonce(page)
+
+  await triggerShortcutCommand(page, APP_COMMAND_IDS.editToggleRawEditor)
+  await expect(page.getByTestId('raw-editor-codemirror')).not.toBeVisible({ timeout: 5_000 })
+  await expect(page.locator('.bn-editor')).toBeVisible({ timeout: 5_000 })
+  expect(runtimeStyleCspSignals).toEqual([])
+}
+
+async function menuCommandTogglesAiPanel({ page }: PlaywrightTestArgs): Promise<void> {
+  await openAlphaProjectInEditor(page)
+
+  await dispatchShortcutEvent(page, {
+    key: 'l',
+    code: 'KeyL',
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: true,
+    altKey: true,
+    bubbles: true,
+    cancelable: true,
+  })
+  await page.waitForTimeout(200)
+  await expect(page.getByTestId('ai-panel')).not.toBeVisible()
+
+  await triggerMenuCommand(page, APP_COMMAND_IDS.viewToggleAiChat)
+  await expect(page.getByTestId('ai-panel')).toBeVisible({ timeout: 5_000 })
+  await expect(page.getByTitle('Close AI workspace')).toBeVisible()
+
+  await triggerMenuCommand(page, APP_COMMAND_IDS.viewToggleAiChat)
+  await expect(page.getByTestId('ai-panel')).not.toBeVisible({ timeout: 5_000 })
+}
+
 test.describe('keyboard command routing', () => {
   test.beforeEach(() => {
     tempVaultDir = createFixtureVaultCopy()
@@ -128,180 +305,23 @@ test.describe('keyboard command routing', () => {
     removeFixtureVaultCopy(tempVaultDir)
   })
 
-  test('desktop menu-command bridge creates a note through the shared command path @smoke', async ({ page }) => {
-    const runtimeStyleCspSignals = collectRuntimeStyleCspSignals(page)
+  test('desktop menu-command bridge creates a note through the shared command path @smoke', menuCommandCreatesNote)
 
-    await openFixtureVaultDesktopHarness(page, tempVaultDir)
-    await triggerMenuCommand(page, APP_COMMAND_IDS.fileNewNote)
+  test('desktop menu-command bridge toggles the properties panel through the shared command path', menuCommandTogglesPropertiesPanel)
 
-    await expect(page.getByTestId('breadcrumb-filename-trigger')).toContainText(/untitled-note-\d+/i, { timeout: 5_000 })
-    await expectRuntimeStyleNonce(page)
-    expect(runtimeStyleCspSignals).toEqual([])
-  })
+  test('desktop keyboard shortcut toggles the properties panel through the renderer shortcut path', shortcutTogglesPropertiesPanel)
 
-  test('desktop menu-command bridge toggles the properties panel through the shared command path', async ({ page }) => {
-    await openAlphaProjectInEditor(page)
-    await expectPropertiesPanelToggle(page, async () => {
-      await triggerMenuCommand(page, APP_COMMAND_IDS.viewToggleProperties)
-    })
-  })
+  test('desktop shortcut bridge opens quick open through both Cmd+P and Cmd+O @smoke', shortcutBridgeOpensQuickOpen)
 
-  test('desktop keyboard shortcut toggles the properties panel through the renderer shortcut path', async ({ page }) => {
-    await openAlphaProjectInEditor(page)
-    await expectPropertiesPanelToggle(page, async () => {
-      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+I' : 'Control+Shift+I')
-    })
-  })
+  test('quick open ignores a stationary pointer until it moves', quickOpenIgnoresStationaryPointer)
 
-  test('desktop shortcut bridge opens quick open through both Cmd+P and Cmd+O @smoke', async ({ page }) => {
-    await openFixtureVaultDesktopHarness(page, tempVaultDir)
+  test('global search arrow keys move one result at a time @smoke', globalSearchArrowKeysMoveOneResult)
 
-    await openQuickOpenFromKeyboard(page)
-    await expect(page.locator('input[placeholder="Search notes..."]')).toBeFocused()
+  test('desktop menu-command bridge toggles organized state through the shared command path', menuCommandTogglesOrganizedState)
 
-    await page.keyboard.press('Escape')
-    await expect(page.getByTestId('quick-open-palette')).not.toBeVisible({ timeout: 5_000 })
+  test('app command bridge undoes and redoes organized state through action history', appCommandUndoesAndRedoesOrganizedState)
 
-    await dispatchShortcutEvent(page, {
-      key: 'o',
-      code: 'KeyO',
-      ctrlKey: false,
-      metaKey: true,
-      shiftKey: false,
-      altKey: false,
-      bubbles: true,
-      cancelable: true,
-    })
-    await expect(page.getByTestId('quick-open-palette')).toBeVisible({ timeout: 5_000 })
-    await expect(page.locator('input[placeholder="Search notes..."]')).toBeFocused()
-  })
+  test('renderer accepts a layout-produced backslash for the raw editor shortcut', rendererAcceptsLayoutBackslashForRawEditor)
 
-  test('quick open ignores a stationary pointer until it moves', async ({ page }) => {
-    await openFixtureVaultDesktopHarness(page, tempVaultDir)
-    await openQuickOpenFromKeyboard(page)
-
-    const initialTitle = await selectedQuickOpenTitle(page).textContent()
-    const secondTitle = quickOpenTitleAt(page, 1)
-    const targetTitle = await secondTitle.textContent()
-    const secondTitleBox = await secondTitle.boundingBox()
-    if (!initialTitle) throw new Error('Quick open did not select an initial note')
-    if (!targetTitle) throw new Error('Quick open did not render a second note title')
-    if (!secondTitleBox) throw new Error('Quick open did not render a second note box')
-
-    await page.keyboard.press('Escape')
-    await expect(page.getByTestId('quick-open-palette')).not.toBeVisible({ timeout: 5_000 })
-    await page.mouse.move(
-      secondTitleBox.x + secondTitleBox.width / 2,
-      secondTitleBox.y + secondTitleBox.height / 2,
-    )
-
-    await openQuickOpenFromKeyboard(page)
-    await expect(selectedQuickOpenTitle(page)).toHaveText(initialTitle)
-    await page.keyboard.press('ArrowDown')
-    await expect(selectedQuickOpenTitle(page)).toHaveText(targetTitle)
-  })
-
-  test('global search arrow keys move one result at a time @smoke', async ({ page }) => {
-    await openFixtureVaultDesktopHarness(page, tempVaultDir)
-    await installGlobalSearchResultsHarness(page)
-
-    await page.locator('body').click()
-    await dispatchShortcutEvent(page, {
-      key: 'f',
-      code: 'KeyF',
-      ctrlKey: false,
-      metaKey: true,
-      shiftKey: true,
-      altKey: false,
-      bubbles: true,
-      cancelable: true,
-    })
-    const input = page.locator(GLOBAL_SEARCH_INPUT)
-    await expect(input).toBeVisible({ timeout: 5_000 })
-    await input.fill('search')
-    await expect(searchResultRow(page, 'Third Search Result')).toBeVisible({ timeout: 5_000 })
-
-    await expectSelectedSearchResult(page, 'First Search Result')
-    await page.keyboard.press('ArrowDown')
-    await expectSelectedSearchResult(page, 'Second Search Result')
-    await page.waitForTimeout(550)
-    await page.keyboard.press('ArrowDown')
-    await expectSelectedSearchResult(page, 'Third Search Result')
-    await page.waitForTimeout(550)
-    await page.keyboard.press('ArrowUp')
-    await expectSelectedSearchResult(page, 'Second Search Result')
-  })
-
-  test('desktop menu-command bridge toggles organized state through the shared command path', async ({ page }) => {
-    await openAlphaProjectInEditor(page)
-
-    await expect(page.getByRole('button', { name: 'Set note as organized' })).toBeVisible({ timeout: 5_000 })
-
-    await triggerMenuCommand(page, APP_COMMAND_IDS.noteToggleOrganized)
-    await expect(page.getByRole('button', { name: 'Set note as not organized' })).toBeVisible({ timeout: 5_000 })
-
-    await triggerMenuCommand(page, APP_COMMAND_IDS.noteToggleOrganized)
-    await expect(page.getByRole('button', { name: 'Set note as organized' })).toBeVisible({ timeout: 5_000 })
-  })
-
-  test('app command bridge undoes and redoes organized state through action history', async ({ page }) => {
-    await openAlphaProjectInEditor(page)
-
-    await triggerMenuCommand(page, APP_COMMAND_IDS.noteToggleOrganized)
-    await expect(page.getByRole('button', { name: 'Set note as not organized' })).toBeVisible({ timeout: 5_000 })
-
-    await dispatchAppCommand(page, APP_COMMAND_IDS.editUndo)
-    await expect(page.getByRole('button', { name: 'Set note as organized' })).toBeVisible({ timeout: 5_000 })
-
-    await dispatchAppCommand(page, APP_COMMAND_IDS.editRedo)
-    await expect(page.getByRole('button', { name: 'Set note as not organized' })).toBeVisible({ timeout: 5_000 })
-  })
-
-  test('renderer accepts a layout-produced backslash for the raw editor shortcut', async ({ page }) => {
-    const runtimeStyleCspSignals = collectRuntimeStyleCspSignals(page)
-
-    await openAlphaProjectInEditor(page)
-
-    await dispatchShortcutEvent(page, {
-      key: '\\',
-      code: 'Digit7',
-      ctrlKey: false,
-      metaKey: true,
-      shiftKey: true,
-      altKey: true,
-      bubbles: true,
-      cancelable: true,
-    })
-    await expect(page.getByTestId('raw-editor-codemirror')).toBeVisible({ timeout: 5_000 })
-    await expectRuntimeStyleNonce(page)
-
-    await triggerShortcutCommand(page, APP_COMMAND_IDS.editToggleRawEditor)
-    await expect(page.getByTestId('raw-editor-codemirror')).not.toBeVisible({ timeout: 5_000 })
-    await expect(page.locator('.bn-editor')).toBeVisible({ timeout: 5_000 })
-    expect(runtimeStyleCspSignals).toEqual([])
-  })
-
-  test('desktop menu-command bridge toggles the AI panel, while the wrong modifier event does not', async ({ page }) => {
-    await openAlphaProjectInEditor(page)
-
-    await dispatchShortcutEvent(page, {
-      key: 'l',
-      code: 'KeyL',
-      ctrlKey: false,
-      metaKey: false,
-      shiftKey: true,
-      altKey: true,
-      bubbles: true,
-      cancelable: true,
-    })
-    await page.waitForTimeout(200)
-    await expect(page.getByTestId('ai-panel')).not.toBeVisible()
-
-    await triggerMenuCommand(page, APP_COMMAND_IDS.viewToggleAiChat)
-    await expect(page.getByTestId('ai-panel')).toBeVisible({ timeout: 5_000 })
-    await expect(page.getByTitle('Close AI workspace')).toBeVisible()
-
-    await triggerMenuCommand(page, APP_COMMAND_IDS.viewToggleAiChat)
-    await expect(page.getByTestId('ai-panel')).not.toBeVisible({ timeout: 5_000 })
-  })
+  test('desktop menu-command bridge toggles the AI panel, while the wrong modifier event does not', menuCommandTogglesAiPanel)
 })

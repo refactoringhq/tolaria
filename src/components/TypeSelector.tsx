@@ -1,9 +1,7 @@
-import { CaretUpDown, Check, StackSimple, WarningCircle } from '@phosphor-icons/react'
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { StackSimple, WarningCircle } from '@phosphor-icons/react'
+import { useCallback, useState, type CSSProperties, type ReactNode } from 'react'
 import type { FrontmatterValue } from './Inspector'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { getTypeColor, getTypeLightColor, getTypeTextColor } from '../utils/typeColors'
@@ -16,9 +14,10 @@ import {
   PROPERTY_PANEL_ROW_STYLE,
 } from './propertyPanelLayout'
 import { translate, type AppLocale } from '../lib/i18n'
+import { PropertySearchCombobox } from './PropertySearchCombobox'
+import type { PropertySearchComboboxConfig } from './usePropertySearchCombobox'
 
 const TYPE_NONE = '__none__'
-const MIN_POPOVER_WIDTH = 220
 const OPEN_COMBOBOX_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Enter', ' '])
 
 interface TypeSelectorItemProps {
@@ -53,16 +52,6 @@ function initialHighlightedIndex({ options, currentValue }: { options: string[];
   if (options.length === 0) return -1
   const currentIndex = options.indexOf(currentValue)
   return currentIndex >= 0 ? currentIndex : 0
-}
-
-function stepHighlightedIndex(current: number, optionsLength: number, direction: 'next' | 'previous') {
-  if (optionsLength === 0) return -1
-  if (current < 0) return direction === 'next' ? 0 : optionsLength - 1
-  return direction === 'next' ? (current + 1) % optionsLength : (current - 1 + optionsLength) % optionsLength
-}
-
-function shouldOpenCombobox(event: KeyboardEvent<HTMLButtonElement>) {
-  return OPEN_COMBOBOX_KEYS.has(event.key)
 }
 
 function typeMetadataValue({
@@ -265,138 +254,54 @@ export function TypeSelector({ onUpdateProperty, ...props }: TypeSelectorProps) 
   return <EditableTypeSelector {...props} onUpdateProperty={onUpdateProperty} />
 }
 
-function EditableTypeSelector(
-  functionOptions: Omit<TypeSelectorProps, 'onUpdateProperty'> & {
-    onUpdateProperty: (key: string, value: FrontmatterValue) => void
-  },
-) {
-  const {
-    isA,
-    customColorKey,
-    availableTypes,
-    typeColorKeys,
-    typeIconKeys,
-    missingTypeName,
-    locale = 'en',
-    onCreateMissingType,
-    onUpdateProperty,
-  } = functionOptions
+type EditableTypeSelectorProps = Omit<TypeSelectorProps, 'onUpdateProperty'> & {
+  onUpdateProperty: (key: string, value: FrontmatterValue) => void
+}
+
+function useTypeComboboxConfig({
+  availableTypes,
+  isA,
+  onUpdateProperty,
+}: EditableTypeSelectorProps): PropertySearchComboboxConfig<string> {
   const currentValue = isA ?? TYPE_NONE
-  const currentTypeColorKey = typeMetadataValue({ type: isA, metadata: typeColorKeys }) ?? customColorKey
-  const typeColor = isA ? getTypeTextColor(isA, currentTypeColorKey) : undefined
-  const typeLightColor = isA ? getTypeLightColor(isA, currentTypeColorKey) : undefined
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const [highlightedIndex, setHighlightedIndex] = useState(-1)
-  const [contentWidth, setContentWidth] = useState(MIN_POPOVER_WIDTH)
-  const rootRef = useRef<HTMLButtonElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
-  const listboxId = useId()
-  const options = useMemo(
-    () => buildTypeOptions({ availableTypes, currentType: isA, query }),
-    [availableTypes, isA, query],
+  const buildOptions = useCallback(
+    (query: string) => buildTypeOptions({ availableTypes, currentType: isA, query }),
+    [availableTypes, isA],
   )
-
-  useEffect(() => {
-    if (!open) return
-
-    const updateWidth = () => {
-      const nextWidth = rootRef.current?.getBoundingClientRect().width ?? MIN_POPOVER_WIDTH
-      setContentWidth(Math.max(nextWidth, MIN_POPOVER_WIDTH))
-    }
-
-    updateWidth()
-    const frame = requestAnimationFrame(() => inputRef.current?.focus())
-    window.addEventListener('resize', updateWidth)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('resize', updateWidth)
-    }
-  }, [open])
-
-  const openCombobox = () => {
-    const nextOptions = buildTypeOptions({
-      availableTypes,
-      currentType: isA,
-      query: '',
-    })
-    setQuery('')
-    setHighlightedIndex(initialHighlightedIndex({ options: nextOptions, currentValue }))
-    setOpen(true)
+  return {
+    buildOptions,
+    initialIndex: (options) => initialHighlightedIndex({ options, currentValue }),
+    onSelect: (value) => onUpdateProperty('type', value === TYPE_NONE ? null : value),
+    openKeys: OPEN_COMBOBOX_KEYS,
   }
+}
 
-  const closeCombobox = () => {
-    setOpen(false)
-    setQuery('')
-    setHighlightedIndex(-1)
+function TypeOptionLabel({ type, props }: { type: string; props: EditableTypeSelectorProps }) {
+  if (type === TYPE_NONE) {
+    return <span className="truncate text-muted-foreground">{translate(props.locale ?? 'en', 'inspector.properties.none')}</span>
   }
+  return (
+    <span className="flex min-w-0 items-center gap-2 truncate">
+      <TypeSelectorItem type={type} typeColorKeys={props.typeColorKeys} typeIconKeys={props.typeIconKeys} />
+    </span>
+  )
+}
 
-  const selectType = (value: string) => {
-    onUpdateProperty('type', value === TYPE_NONE ? null : value)
-    closeCombobox()
+function typeTriggerStyle({ isA, typeColorKeys, customColorKey }: EditableTypeSelectorProps): CSSProperties {
+  if (!isA) return { ...PROPERTY_CHIP_STYLE, background: undefined, color: undefined }
+  const colorKey = typeMetadataValue({ type: isA, metadata: typeColorKeys }) ?? customColorKey
+  return {
+    ...PROPERTY_CHIP_STYLE,
+    background: getTypeLightColor(isA, colorKey) ?? undefined,
+    color: getTypeTextColor(isA, colorKey) ?? undefined,
   }
+}
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (nextOpen) {
-      openCombobox()
-      return
-    }
-    closeCombobox()
-  }
-
-  const scrollHighlightedOptionIntoView = (index: number) => {
-    if (index < 0) return
-    listRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`)?.scrollIntoView({ block: 'nearest' })
-  }
-
-  const moveHighlight = (direction: 'next' | 'previous') => {
-    setHighlightedIndex((current) => {
-      const nextIndex = stepHighlightedIndex(current, options.length, direction)
-      scrollHighlightedOptionIntoView(nextIndex)
-      return nextIndex
-    })
-  }
-
-  const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (!shouldOpenCombobox(event)) return
-    event.preventDefault()
-    openCombobox()
-  }
-
-  const handleSearchChange = (query: string) => {
-    const nextOptions = buildTypeOptions({
-      availableTypes,
-      currentType: isA,
-      query,
-    })
-    setQuery(query)
-    setHighlightedIndex(nextOptions.length > 0 ? 0 : -1)
-  }
-
-  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault()
-        moveHighlight('next')
-        return
-      case 'ArrowUp':
-        event.preventDefault()
-        moveHighlight('previous')
-        return
-      case 'Enter':
-        if (highlightedIndex < 0 || options.at(highlightedIndex) === undefined) return
-        event.preventDefault()
-        selectType(options.at(highlightedIndex) ?? TYPE_NONE)
-        return
-      case 'Escape':
-        event.preventDefault()
-        closeCombobox()
-        return
-      default:
-        return
-    }
-  }
+function EditableTypeSelector(props: EditableTypeSelectorProps) {
+  const { isA, locale = 'en' } = props
+  const currentValue = isA ?? TYPE_NONE
+  const comboboxConfig = useTypeComboboxConfig(props)
+  const searchLabel = translate(locale, 'inspector.properties.searchTypes')
 
   return (
     <div
@@ -405,106 +310,31 @@ function EditableTypeSelector(
       data-testid="type-selector"
     >
       <TypeRowLabel />
-      <TypeRowValue missingTypeName={missingTypeName} locale={locale} onCreateMissingType={onCreateMissingType}>
-        <Popover open={open} onOpenChange={handleOpenChange}>
-          <PopoverTrigger asChild>
-            <Button
-              ref={rootRef}
-              type="button"
-              variant="ghost"
-              size="sm"
-              role="combobox"
-              aria-controls={listboxId}
-              aria-expanded={open}
-              aria-haspopup="listbox"
-              className={cn(
-                'h-auto max-w-full justify-between gap-1 border-none px-2 shadow-none ring-inset [&_svg]:text-current',
-                isA ? 'hover:ring-1 hover:ring-current' : 'bg-muted hover:bg-accent',
-              )}
-              style={{
-                ...PROPERTY_CHIP_STYLE,
-                background: typeLightColor ?? undefined,
-                color: typeColor ?? undefined,
-              }}
-              onKeyDown={handleTriggerKeyDown}
-            >
-              <span className="flex min-w-0 items-center gap-1 truncate">
-                <TypeSelectorValue
-                  isA={isA}
-                  typeColorKeys={typeColorKeys}
-                  typeIconKeys={typeIconKeys}
-                  locale={locale}
-                />
-              </span>
-              <CaretUpDown size={14} aria-hidden="true" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="start"
-            side="left"
-            sideOffset={4}
-            className="overflow-hidden p-1"
-            style={{ width: contentWidth }}
-            onOpenAutoFocus={(event) => event.preventDefault()}
-            onCloseAutoFocus={(event) => event.preventDefault()}
-          >
-            <div className="border-b border-border p-1">
-              <Input
-                ref={inputRef}
-                value={query}
-                placeholder={translate(locale, 'inspector.properties.searchTypes')}
-                autoComplete="off"
-                aria-label={translate(locale, 'inspector.properties.searchTypes')}
-                className="h-8 text-sm"
-                data-testid="type-selector-search-input"
-                onChange={(event) => handleSearchChange(event.target.value)}
-                onKeyDown={handleSearchKeyDown}
+      <TypeRowValue missingTypeName={props.missingTypeName} locale={locale} onCreateMissingType={props.onCreateMissingType}>
+        <PropertySearchCombobox
+          {...comboboxConfig}
+          triggerClassName={cn(
+            'h-auto max-w-full justify-between gap-1 border-none px-2 shadow-none ring-inset [&_svg]:text-current',
+            isA ? 'hover:ring-1 hover:ring-current' : 'bg-muted hover:bg-accent',
+          )}
+          triggerStyle={typeTriggerStyle(props)}
+          triggerContent={
+            <span className="flex min-w-0 items-center gap-1 truncate">
+              <TypeSelectorValue
+                isA={isA}
+                typeColorKeys={props.typeColorKeys}
+                typeIconKeys={props.typeIconKeys}
+                locale={locale}
               />
-            </div>
-            <div ref={listRef} className="max-h-60 overflow-y-auto p-1">
-              {options.length === 0 ? (
-                <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-                  {translate(locale, 'inspector.properties.noMatchingTypes')}
-                </div>
-              ) : (
-                <div id={listboxId} role="listbox">
-                  {options.map((type, index) => {
-                    const selected = type === currentValue
-                    const highlighted = index === highlightedIndex
-                    return (
-                      <Button
-                        key={type}
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        role="option"
-                        aria-selected={selected}
-                        data-index={index}
-                        className={cn(
-                          'h-auto w-full justify-between px-2 py-1.5 text-left font-normal',
-                          highlighted && 'bg-muted',
-                        )}
-                        onMouseEnter={() => setHighlightedIndex(index)}
-                        onClick={() => selectType(type)}
-                      >
-                        {type === TYPE_NONE ? (
-                          <span className="truncate text-muted-foreground">
-                            {translate(locale, 'inspector.properties.none')}
-                          </span>
-                        ) : (
-                          <span className="flex min-w-0 items-center gap-2 truncate">
-                            <TypeSelectorItem type={type} typeColorKeys={typeColorKeys} typeIconKeys={typeIconKeys} />
-                          </span>
-                        )}
-                        {selected ? <Check size={14} aria-hidden="true" /> : null}
-                      </Button>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          </PopoverContent>
-        </Popover>
+            </span>
+          }
+          searchLabel={searchLabel}
+          searchTestId="type-selector-search-input"
+          emptyLabel={translate(locale, 'inspector.properties.noMatchingTypes')}
+          getOptionKey={(type) => type}
+          isOptionSelected={(type) => type === currentValue}
+          renderOption={(type) => <TypeOptionLabel type={type} props={props} />}
+        />
       </TypeRowValue>
     </div>
   )

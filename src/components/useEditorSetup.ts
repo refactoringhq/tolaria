@@ -257,15 +257,15 @@ function useRawEditorState(options: EditorContentStateOptions) {
 			onContentChange,
 			vaultPath,
 		});
-	const rawState = useRawModeWithFlush(
+	const rawState = useRawModeWithFlush({
 		editor,
 		activeTabPath,
-		activeTab?.content ?? null,
-		rawContentChange,
+		activeTabContent: activeTab?.content ?? null,
+		onContentChange: rawContentChange,
 		vaultPath,
 		flushPendingEditorChangeRef,
-		rawEntryContent,
-	);
+		entryContent: rawEntryContent,
+	});
 	return {
 		activeTab,
 		rawContentChange,

@@ -1,19 +1,27 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import type { VaultEntry } from '../types'
 import { fuzzyMatch } from '../utils/fuzzyMatch'
 import { detectIntentionalMouseMovement, type MouseMovementSnapshot } from '../utils/mouseMovement'
-import { queueAiPrompt, requestOpenAiChat } from '../utils/aiPromptBridge'
 import type { NoteReference } from '../utils/ai-context'
 import type { CommandAction, CommandGroup } from '../hooks/useCommandRegistry'
 import { groupSortKey } from '../hooks/useCommandRegistry'
 import { localizeCommandGroup } from '../hooks/commands/localizeCommands'
-import { rememberFeedbackDialogOpener } from '../lib/feedbackDialogOpener'
 import { createTranslator, type AppLocale } from '../lib/i18n'
 import { formatDroppedPathList } from './inlineWikilinkDropText'
 import { CommandPaletteAiMode } from './CommandPaletteAiMode'
 import { Input } from './ui/input'
 import { useNativePathDrop } from './useNativePathDrop'
+import {
+  runPaletteCommand,
+  submitPaletteAiPrompt,
+  usePaletteFocus,
+  usePaletteInputState,
+  usePaletteKeyboard,
+  usePaletteRefs,
+  useRootClickClose,
+  useSelectedRowScroll,
+} from './commandPaletteHooks'
 
 interface CommandPaletteProps {
   open: boolean
@@ -28,26 +36,14 @@ interface CommandPaletteProps {
   onClose: () => void
 }
 
+interface CommandGroupResult {
+  group: CommandGroup
+  items: CommandAction[]
+}
+
 interface ScoredCommand {
   command: CommandAction
   score: number
-}
-
-function focusPaletteTarget(target: HTMLInputElement | HTMLDivElement | null) {
-  if (!target) return
-
-  target.focus()
-
-  if (!(target instanceof HTMLDivElement)) return
-
-  const selection = window.getSelection()
-  if (!selection) return
-
-  const range = document.createRange()
-  range.selectNodeContents(target)
-  range.collapse(false)
-  selection.removeAllRanges()
-  selection.addRange(range)
 }
 
 function matchCommand(query: string, command: CommandAction): ScoredCommand | null {
@@ -68,7 +64,7 @@ function matchCommand(query: string, command: CommandAction): ScoredCommand | nu
 function groupResults(
   commands: CommandAction[],
   byRelevance: boolean,
-): { group: CommandGroup; items: CommandAction[] }[] {
+): CommandGroupResult[] {
   const groupedCommands = new Map<CommandGroup, CommandAction[]>()
 
   for (const command of commands) {
@@ -109,11 +105,6 @@ function usePaletteResults(commands: CommandAction[], query: string) {
   }
 }
 
-function rememberCommandOpener(command: CommandAction, target: HTMLInputElement | HTMLDivElement | null) {
-  if (command.id !== 'open-contribute') return
-  rememberFeedbackDialogOpener(target instanceof HTMLElement ? target : null)
-}
-
 function inputSelectionRange(input: HTMLInputElement, fallbackIndex: number) {
   const start = input.selectionStart ?? fallbackIndex
   const end = input.selectionEnd ?? start
@@ -123,17 +114,19 @@ function inputSelectionRange(input: HTMLInputElement, fallbackIndex: number) {
   }
 }
 
+interface CommandPaletteInputProps {
+  inputRef: React.RefObject<HTMLInputElement | null>
+  query: string
+  onChange: (value: string) => void
+  placeholder: string
+}
+
 function CommandPaletteInput({
   inputRef,
   query,
   onChange,
   placeholder,
-}: {
-  inputRef: React.RefObject<HTMLInputElement | null>
-  query: string
-  onChange: (value: string) => void
-  placeholder: string
-}) {
+}: CommandPaletteInputProps) {
   const insertNativePathDrop = (paths: string[]) => {
     const droppedPathText = formatDroppedPathList(paths)
     const input = inputRef.current
@@ -169,6 +162,16 @@ function CommandPaletteInput({
   )
 }
 
+interface CommandPaletteResultsProps {
+  groups: CommandGroupResult[]
+  selectedIndex: number
+  listRef: React.RefObject<HTMLDivElement | null>
+  emptyText: string
+  locale: AppLocale
+  onHover: (index: number) => void
+  onSelect: (command: CommandAction) => void
+}
+
 function CommandPaletteResults({
   groups,
   selectedIndex,
@@ -177,15 +180,7 @@ function CommandPaletteResults({
   locale,
   onHover,
   onSelect,
-}: {
-  groups: { group: CommandGroup; items: CommandAction[] }[]
-  selectedIndex: number
-  listRef: React.RefObject<HTMLDivElement | null>
-  emptyText: string
-  locale: AppLocale
-  onHover: (index: number) => void
-  onSelect: (command: CommandAction) => void
-}) {
+}: CommandPaletteResultsProps) {
   const flatList = groups.flatMap((group) => group.items)
   const lastMouseMoveRef = useRef<MouseMovementSnapshot | null>(null)
 
@@ -242,21 +237,25 @@ function CommandPaletteResults({
   )
 }
 
+interface CommandPaletteFooterText {
+  aiMode: string
+  navigate: string
+  select: string
+  send: string
+  close: string
+}
+
+interface CommandPaletteFooterProps {
+  aiMode: boolean
+  aiAgentLabel?: string
+  footerText: CommandPaletteFooterText
+}
+
 function CommandPaletteFooter({
   aiMode,
   aiAgentLabel = 'Claude Code',
   footerText,
-}: {
-  aiMode: boolean
-  aiAgentLabel?: string
-  footerText: {
-    aiMode: string
-    navigate: string
-    select: string
-    send: string
-    close: string
-  }
-}) {
+}: CommandPaletteFooterProps) {
   return (
     <div className="flex items-center gap-4 border-t border-border px-4 py-1.5 text-[11px] text-muted-foreground">
       <span>{aiMode ? footerText.aiMode.replace('{agent}', aiAgentLabel) : footerText.navigate}</span>
@@ -271,7 +270,19 @@ export function CommandPalette({ open, ...props }: CommandPaletteProps) {
   return <OpenCommandPalette {...props} />
 }
 
-function OpenCommandPalette(options: Omit<CommandPaletteProps, 'open'>) {
+function commandPaletteFooterText(t: ReturnType<typeof createTranslator>): CommandPaletteFooterText {
+  return {
+    aiMode: t('command.aiMode', { agent: '{agent}' }),
+    navigate: t('command.footerNavigate'),
+    select: t('command.footerSelect'),
+    send: t('command.footerSend'),
+    close: t('command.footerClose'),
+  }
+}
+
+type OpenCommandPaletteProps = Omit<CommandPaletteProps, 'open'>
+
+function OpenCommandPalette(options: OpenCommandPaletteProps) {
   const {
     commands,
     entries = [],
@@ -283,135 +294,70 @@ function OpenCommandPalette(options: Omit<CommandPaletteProps, 'open'>) {
     locale = 'en',
     onClose,
   } = options
-  const [query, setQuery] = useState('')
-  const [aiValue, setAiValue] = useState('')
-  const [selectedIndex, setSelectedIndex] = useState(0)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const aiInputRef = useRef<HTMLDivElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const aiMode = aiModeEnabled && aiValue.startsWith(' ')
+  const refs = usePaletteRefs()
+  const inputState = usePaletteInputState(aiModeEnabled)
+  const { aiMode, selectedIndex, setSelectedIndex } = inputState
   const resolvedAiAgentReady = aiAgentReady ?? claudeCodeReady
-  const { groups, flatList } = usePaletteResults(commands, query)
+  const { groups, flatList } = usePaletteResults(commands, inputState.query)
   const t = createTranslator(locale)
-  const footerText = {
-    aiMode: t('command.aiMode', { agent: '{agent}' }),
-    navigate: t('command.footerNavigate'),
-    select: t('command.footerSelect'),
-    send: t('command.footerSend'),
-    close: t('command.footerClose'),
-  }
 
-  useLayoutEffect(() => {
-    const target = aiMode ? aiInputRef.current : inputRef.current
-    if (!target) return
+  usePaletteFocus(aiMode, refs)
+  useSelectedRowScroll(aiMode, selectedIndex, refs.listRef)
+  usePaletteKeyboard({ aiMode, flatList, selectedIndex, setSelectedIndex, inputRef: refs.inputRef, onClose })
+  useRootClickClose(refs.rootRef, onClose)
 
-    focusPaletteTarget(target)
-    if (document.activeElement === target) return
+  const handleSelectCommand = (command: CommandAction) => runPaletteCommand(command, refs.inputRef.current, onClose)
+  const handleSubmitAiPrompt = (text: string, references: NoteReference[]) => submitPaletteAiPrompt(text, references, {
+    aiAgentReady: resolvedAiAgentReady,
+    aiPromptTargetId,
+    onClose,
+  })
 
-    const focusRetry = window.requestAnimationFrame(() => {
-      focusPaletteTarget(target)
-    })
-    return () => window.cancelAnimationFrame(focusRetry)
-  }, [aiMode])
+  return (
+    <CommandPaletteShell rootRef={refs.rootRef} aiMode={aiMode} onClose={onClose}>
+      {aiMode ? (
+        <CommandPaletteAiMode
+          entries={entries}
+          value={inputState.aiValue}
+          claudeCodeReady={claudeCodeReady}
+          aiAgentReady={resolvedAiAgentReady}
+          aiAgentLabel={aiAgentLabel}
+          inputRef={refs.aiInputRef}
+          onChange={inputState.handleAiValueChange}
+          onSubmit={handleSubmitAiPrompt}
+        />
+      ) : (
+        <>
+          <CommandPaletteInput
+            inputRef={refs.inputRef}
+            query={inputState.query}
+            placeholder={t('command.palettePlaceholder')}
+            onChange={inputState.handleQueryChange}
+          />
+          <CommandPaletteResults
+            groups={groups}
+            selectedIndex={selectedIndex}
+            listRef={refs.listRef}
+            emptyText={t('command.noMatches')}
+            locale={locale}
+            onHover={setSelectedIndex}
+            onSelect={handleSelectCommand}
+          />
+          <CommandPaletteFooter aiMode={false} aiAgentLabel={aiAgentLabel} footerText={commandPaletteFooterText(t)} />
+        </>
+      )}
+    </CommandPaletteShell>
+  )
+}
 
-  useEffect(() => {
-    void selectedIndex
-    if (aiMode || !listRef.current) return
-    const selectedHTMLElement = listRef.current.querySelector('[data-selected="true"]') as HTMLElement | null
-    selectedHTMLElement?.scrollIntoView({ block: 'nearest' })
-  }, [aiMode, selectedIndex])
+interface CommandPaletteShellProps {
+  rootRef: React.RefObject<HTMLDivElement | null>
+  aiMode: boolean
+  onClose: () => void
+  children: React.ReactNode
+}
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
-        return
-      }
-
-      if (aiMode) return
-
-      if (event.key === 'ArrowDown') {
-        event.preventDefault()
-        setSelectedIndex((current) => Math.min(current + 1, flatList.length - 1))
-        return
-      }
-
-      if (event.key === 'ArrowUp') {
-        event.preventDefault()
-        setSelectedIndex((current) => Math.max(current - 1, 0))
-        return
-      }
-
-      if (event.key === 'Enter') {
-        event.preventDefault()
-        const command = flatList.at(selectedIndex)
-        if (!command) return
-        rememberCommandOpener(command, inputRef.current)
-        onClose()
-        command.execute()
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [aiMode, flatList, onClose, selectedIndex])
-
-  useEffect(() => {
-    const root = rootRef.current
-    if (!root) return
-
-    const handleRootClick = (event: MouseEvent) => {
-      if (event.target === root) onClose()
-    }
-
-    root.addEventListener('click', handleRootClick)
-    return () => root.removeEventListener('click', handleRootClick)
-  }, [onClose])
-
-  const handleQueryChange = (nextQuery: string) => {
-    setSelectedIndex(0)
-    if (aiModeEnabled && nextQuery.startsWith(' ')) {
-      setAiValue(nextQuery)
-      setQuery('')
-      return
-    }
-
-    setQuery(nextQuery)
-  }
-
-  const handleAiValueChange = (nextValue: string) => {
-    setSelectedIndex(0)
-    if (nextValue.startsWith(' ')) {
-      setAiValue(nextValue)
-      return
-    }
-
-    setAiValue('')
-    setQuery(nextValue)
-  }
-
-  const handleSelectCommand = (command: CommandAction) => {
-    rememberCommandOpener(command, inputRef.current)
-    onClose()
-    command.execute()
-  }
-
-  const handleSubmitAiPrompt = (text: string, references: NoteReference[]) => {
-    if (!text.trim()) {
-      onClose()
-      return
-    }
-
-    if (!resolvedAiAgentReady) return
-
-    if (aiPromptTargetId) queueAiPrompt(text, references, aiPromptTargetId)
-    else queueAiPrompt(text, references)
-    requestOpenAiChat()
-    onClose()
-  }
-
+function CommandPaletteShell({ rootRef, aiMode, onClose, children }: CommandPaletteShellProps) {
   return (
     <div
       ref={rootRef}
@@ -430,37 +376,7 @@ function OpenCommandPalette(options: Omit<CommandPaletteProps, 'open'>) {
           aiMode && 'min-h-[220px]',
         )}
       >
-        {aiMode ? (
-          <CommandPaletteAiMode
-            entries={entries}
-            value={aiValue}
-            claudeCodeReady={claudeCodeReady}
-            aiAgentReady={resolvedAiAgentReady}
-            aiAgentLabel={aiAgentLabel}
-            inputRef={aiInputRef}
-            onChange={handleAiValueChange}
-            onSubmit={handleSubmitAiPrompt}
-          />
-        ) : (
-          <>
-            <CommandPaletteInput
-              inputRef={inputRef}
-              query={query}
-              placeholder={t('command.palettePlaceholder')}
-              onChange={handleQueryChange}
-            />
-            <CommandPaletteResults
-              groups={groups}
-              selectedIndex={selectedIndex}
-              listRef={listRef}
-              emptyText={t('command.noMatches')}
-              locale={locale}
-              onHover={setSelectedIndex}
-              onSelect={handleSelectCommand}
-            />
-            <CommandPaletteFooter aiMode={false} aiAgentLabel={aiAgentLabel} footerText={footerText} />
-          </>
-        )}
+        {children}
       </div>
     </div>
   )

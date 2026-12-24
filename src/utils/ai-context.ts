@@ -138,54 +138,60 @@ function unavailableBodyInstruction(activeEntry: VaultEntry): string {
   return `[Content not available in editor context — use get_note("${activeEntry.path}") to read the full note (${activeEntry.wordCount} words)]`
 }
 
-function truncatedBodyInstruction(path: string, omittedChars: number): string {
+interface BodyCompactionLimits {
+  label: 'Active' | 'Referenced'
+  maxChars: number
+  headChars: number
+  tailChars: number
+}
+
+interface NoteBodySource {
+  body: string
+  path: string
+}
+
+interface TruncatedBodyDetails {
+  label: BodyCompactionLimits['label']
+  path: string
+  omittedChars: number
+}
+
+const ACTIVE_NOTE_BODY_LIMITS: BodyCompactionLimits = {
+  label: 'Active',
+  maxChars: MAX_ACTIVE_NOTE_BODY_CHARS,
+  headChars: ACTIVE_NOTE_BODY_HEAD_CHARS,
+  tailChars: ACTIVE_NOTE_BODY_TAIL_CHARS,
+}
+
+const REFERENCED_NOTE_BODY_LIMITS: BodyCompactionLimits = {
+  label: 'Referenced',
+  maxChars: MAX_REFERENCED_NOTE_BODY_CHARS,
+  headChars: REFERENCED_NOTE_BODY_HEAD_CHARS,
+  tailChars: REFERENCED_NOTE_BODY_TAIL_CHARS,
+}
+
+function truncatedBodyInstruction({ label, path, omittedChars }: TruncatedBodyDetails): string {
   return [
-    '[Active note body truncated by Tolaria to keep CLI agent context within provider limits.',
+    `[${label} note body truncated by Tolaria to keep CLI agent context within provider limits.`,
     `Omitted approximately ${omittedChars} characters from the middle.`,
     `Use get_note("${path}") to read the full note before making content-sensitive edits or summaries.]`,
   ].join(' ')
 }
 
-function truncatedReferencedBodyInstruction(path: string, omittedChars: number): string {
-  return [
-    '[Referenced note body truncated by Tolaria to keep CLI agent context within provider limits.',
-    `Omitted approximately ${omittedChars} characters from the middle.`,
-    `Use get_note("${path}") to read the full note before making content-sensitive edits or summaries.]`,
-  ].join(' ')
-}
-
-function compactActiveNoteBody(body: string, path: string): ActiveNoteBody {
-  if (body.length <= MAX_ACTIVE_NOTE_BODY_CHARS) {
+function compactNoteBody({ body, path }: NoteBodySource, limits: BodyCompactionLimits): ActiveNoteBody {
+  const { label, maxChars, headChars, tailChars } = limits
+  if (body.length <= maxChars) {
     return { body }
   }
 
-  const head = body.slice(0, ACTIVE_NOTE_BODY_HEAD_CHARS).trimEnd()
-  const tail = body.slice(-ACTIVE_NOTE_BODY_TAIL_CHARS).trimStart()
-  const omittedChars = Math.max(0, body.length - ACTIVE_NOTE_BODY_HEAD_CHARS - ACTIVE_NOTE_BODY_TAIL_CHARS)
+  const head = body.slice(0, headChars).trimEnd()
+  const tail = body.slice(-tailChars).trimStart()
+  const omittedChars = Math.max(0, body.length - headChars - tailChars)
 
   return {
-    body: `${head}\n\n${truncatedBodyInstruction(path, omittedChars)}\n\n${tail}`,
+    body: `${head}\n\n${truncatedBodyInstruction({ label, path, omittedChars })}\n\n${tail}`,
     bodyTruncated: {
-      shownChars: ACTIVE_NOTE_BODY_HEAD_CHARS + ACTIVE_NOTE_BODY_TAIL_CHARS,
-      totalChars: body.length,
-      strategy: 'head-tail',
-    },
-  }
-}
-
-function compactReferencedNoteBody(body: string, path: string): ActiveNoteBody {
-  if (body.length <= MAX_REFERENCED_NOTE_BODY_CHARS) {
-    return { body }
-  }
-
-  const head = body.slice(0, REFERENCED_NOTE_BODY_HEAD_CHARS).trimEnd()
-  const tail = body.slice(-REFERENCED_NOTE_BODY_TAIL_CHARS).trimStart()
-  const omittedChars = Math.max(0, body.length - REFERENCED_NOTE_BODY_HEAD_CHARS - REFERENCED_NOTE_BODY_TAIL_CHARS)
-
-  return {
-    body: `${head}\n\n${truncatedReferencedBodyInstruction(path, omittedChars)}\n\n${tail}`,
-    bodyTruncated: {
-      shownChars: REFERENCED_NOTE_BODY_HEAD_CHARS + REFERENCED_NOTE_BODY_TAIL_CHARS,
+      shownChars: headChars + tailChars,
       totalChars: body.length,
       strategy: 'head-tail',
     },
@@ -197,7 +203,7 @@ function activeNoteBody(activeEntry: VaultEntry, activeNoteContent?: string): Ac
   if (!body && activeEntry.wordCount > 0) {
     return { body: unavailableBodyInstruction(activeEntry) }
   }
-  return compactActiveNoteBody(body, activeEntry.path)
+  return compactNoteBody({ body, path: activeEntry.path }, ACTIVE_NOTE_BODY_LIMITS)
 }
 
 function activeNoteSnapshot(activeEntry: VaultEntry, activeNoteContent?: string): Record<string, unknown> {
@@ -251,7 +257,7 @@ function referencedNoteSnapshot(ref: NoteReference): Record<string, unknown> {
     return note
   }
 
-  const bodySnapshot = compactReferencedNoteBody(extractBody(ref.content), ref.path)
+  const bodySnapshot = compactNoteBody({ body: extractBody(ref.content), path: ref.path }, REFERENCED_NOTE_BODY_LIMITS)
   note.body = bodySnapshot.body
   assignIfPresent(note, 'bodyTruncated', bodySnapshot.bodyTruncated)
   return note

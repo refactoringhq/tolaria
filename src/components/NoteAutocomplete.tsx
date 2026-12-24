@@ -55,6 +55,18 @@ interface MatchedEntry {
   workspace?: WorkspaceIdentity | null
 }
 
+interface AutocompleteKeyDownContext {
+  event: KeyboardEvent<HTMLInputElement>
+  matches: MatchedEntry[]
+  onEscape: (() => void) | undefined
+  onSelect: (noteTitle: string) => void
+  open: boolean
+  selectedIndex: number
+  setOpen: Dispatch<SetStateAction<boolean>>
+  setSelectedIndex: Dispatch<SetStateAction<number>>
+  value: string
+}
+
 interface OpenAutocompleteKeyContext {
   action: AutocompleteKeyAction
   matches: MatchedEntry[]
@@ -105,7 +117,13 @@ function matchedEntryType(
   }
 }
 
-function matchEntries(entries: VaultEntry[], typeEntryMap: Record<string, VaultEntry>, query: string): MatchedEntry[] {
+interface MatchEntriesArgs {
+  entries: VaultEntry[]
+  typeEntryMap: Record<string, VaultEntry>
+  query: string
+}
+
+function matchEntries({ entries, typeEntryMap, query }: MatchEntriesArgs): MatchedEntry[] {
   if (query.length < MIN_QUERY_LENGTH) return []
   const lowerQuery = query.toLowerCase()
   const showWorkspace = shouldShowWorkspaceBadge(entries)
@@ -115,40 +133,21 @@ function matchEntries(entries: VaultEntry[], typeEntryMap: Record<string, VaultE
     .map((entry) => buildMatchedEntry(entry, typeEntryMap, showWorkspace))
 }
 
-function resolveOpenAutocompleteKeyAction(key: string): AutocompleteKeyAction | null {
-  switch (key) {
-    case 'ArrowDown':
-      return 'next'
-    case 'ArrowUp':
-      return 'previous'
-    case 'Enter':
-      return 'select'
-    case 'Escape':
-      return 'close'
-    default:
-      return null
-  }
-}
+const OPEN_AUTOCOMPLETE_KEY_ACTIONS = new Map<string, AutocompleteKeyAction>([
+  ['ArrowDown', 'next'],
+  ['ArrowUp', 'previous'],
+  ['Enter', 'select'],
+  ['Escape', 'close'],
+])
 
-function nextAutocompleteSelectionIndex(currentIndex: number, matchCount: number): number {
-  return (currentIndex + 1) % matchCount
-}
+type ClosedAutocompleteKeyContext = Pick<AutocompleteKeyDownContext, 'event' | 'value' | 'onSelect' | 'onEscape'>
 
-function previousAutocompleteSelectionIndex(currentIndex: number, matchCount: number): number {
-  return currentIndex <= 0 ? matchCount - 1 : currentIndex - 1
-}
-
-function handleClosedAutocompleteKey(
-  key: string,
-  value: string,
-  onSelect: (noteTitle: string) => void,
-  onEscape: (() => void) | undefined,
-): void {
-  if (key === 'Enter') {
+function handleClosedAutocompleteKey({ event, value, onSelect, onEscape }: ClosedAutocompleteKeyContext): void {
+  if (event.key === 'Enter') {
     onSelect(value)
     return
   }
-  if (key === 'Escape') onEscape?.()
+  if (event.key === 'Escape') onEscape?.()
 }
 
 function preventAutocompleteMouseDown(event: React.MouseEvent): void {
@@ -158,11 +157,11 @@ function preventAutocompleteMouseDown(event: React.MouseEvent): void {
 function handleOpenAutocompleteKey(options: OpenAutocompleteKeyContext): void {
   const { action, matches, onEscape, onSelect, selectedIndex, setOpen, setSelectedIndex, value } = options
   if (action === 'next') {
-    setSelectedIndex((i) => nextAutocompleteSelectionIndex(i, matches.length))
+    setSelectedIndex((i) => (i + 1) % matches.length)
     return
   }
   if (action === 'previous') {
-    setSelectedIndex((i) => previousAutocompleteSelectionIndex(i, matches.length))
+    setSelectedIndex((i) => (i <= 0 ? matches.length - 1 : i - 1))
     return
   }
   if (action === 'close') {
@@ -175,37 +174,18 @@ function handleOpenAutocompleteKey(options: OpenAutocompleteKeyContext): void {
   onSelect(match?.title ?? value)
 }
 
-function handleAutocompleteKeyDown(options: {
-  event: KeyboardEvent<HTMLInputElement>
-  matches: MatchedEntry[]
-  onEscape: (() => void) | undefined
-  onSelect: (noteTitle: string) => void
-  open: boolean
-  selectedIndex: number
-  setOpen: Dispatch<SetStateAction<boolean>>
-  setSelectedIndex: Dispatch<SetStateAction<number>>
-  value: string
-}): void {
-  const { event, matches, onEscape, onSelect, open, selectedIndex, setOpen, setSelectedIndex, value } = options
+function handleAutocompleteKeyDown(options: AutocompleteKeyDownContext): void {
+  const { event, matches, open } = options
   if (!open || matches.length === 0) {
-    handleClosedAutocompleteKey(event.key, value, onSelect, onEscape)
+    handleClosedAutocompleteKey(options)
     return
   }
 
-  const action = resolveOpenAutocompleteKeyAction(event.key)
+  const action = OPEN_AUTOCOMPLETE_KEY_ACTIONS.get(event.key)
   if (!action) return
 
   event.preventDefault()
-  handleOpenAutocompleteKey({
-    action,
-    matches,
-    onEscape,
-    onSelect,
-    selectedIndex,
-    setOpen,
-    setSelectedIndex,
-    value,
-  })
+  handleOpenAutocompleteKey({ ...options, action })
 }
 
 interface NoteAutocompleteMenuItemProps {
@@ -330,7 +310,7 @@ export function NoteAutocomplete(options: NoteAutocompleteProps) {
   const menuRef = useRef<HTMLDivElement>(null)
 
   const matches = useMemo(
-    () => (open ? matchEntries(entries, typeEntryMap, value) : []),
+    () => (open ? matchEntries({ entries, typeEntryMap, query: value }) : []),
     [entries, typeEntryMap, value, open],
   )
 

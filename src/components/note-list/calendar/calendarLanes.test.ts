@@ -17,7 +17,12 @@ const WEDNESDAY = 2;
 /** The day number row and the week row's bottom border. */
 const ROW_CHROME_PX = DAY_HEADER_PX + 1;
 
-function note(name: string, start: string, end?: string) {
+/** A note title, also used as its file name. */
+type NoteName = string;
+/** A `YYYY-MM-DD` calendar day. */
+type Day = string;
+
+function note(name: NoteName, start: Day, end?: Day) {
 	return makeEntry({
 		path: `/v/${name}.md`,
 		title: name,
@@ -25,7 +30,7 @@ function note(name: string, start: string, end?: string) {
 	});
 }
 
-function notesOn(day: string, prefix: string, count: number) {
+function notesOn(day: Day, prefix: NoteName, count: number) {
 	return Array.from({ length: count }, (_, index) =>
 		note(`${prefix} ${index}`, day),
 	);
@@ -34,7 +39,7 @@ function notesOn(day: string, prefix: string, count: number) {
 function stack(
 	entries: ReturnType<typeof note>[],
 	available: number,
-	heights: Record<string, number> = {},
+	heights: Record<NoteName, number> = {},
 ) {
 	const { items } = partitionEntries(entries, sources, new Map());
 	const measure: StackMeasure = {
