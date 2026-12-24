@@ -431,7 +431,13 @@ export const AiPanelMessageHistory = memo(function AiPanelMessageHistory(options
   const { containerRef, handleScroll } = useTranscriptFollow(messages, onScrollStateChange)
 
   return (
-    <div ref={containerRef} className="flex-1 overflow-y-auto" style={{ padding: 12 }} onScroll={handleScroll}>
+    <div
+      ref={containerRef}
+      className="flex-1 overflow-y-auto"
+      style={{ padding: 12 }}
+      onScroll={handleScroll}
+      data-testid="ai-message-history"
+    >
       {messages.length === 0 && !isActive && (
         <AiPanelEmptyState
           agentLabel={agentLabel}

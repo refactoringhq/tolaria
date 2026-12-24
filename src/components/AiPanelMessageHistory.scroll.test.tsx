@@ -57,7 +57,7 @@ function renderHistory() {
     hasContext: true,
   }
   const view = render(<AiPanelMessageHistory {...props} messages={streamingMessages('Hello')} />)
-  const viewport = fakeViewport(screen.getByTestId('ai-message').parentElement as HTMLElement)
+  const viewport = fakeViewport(screen.getByTestId('ai-message-history'))
   const stream = (height: number, response: string, isStreaming = true) => {
     viewport.setContentHeight(height)
     view.rerender(<AiPanelMessageHistory {...props} messages={streamingMessages(response, isStreaming)} />)
