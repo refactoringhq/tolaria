@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "Змінити агента ШІ за замовчуванням",
   "command.ai.switchDefaultWithAgent": "Змінити агента ШІ за замовчуванням ({agent})",
   "settings.title": "Налаштування",
+  "settings.version.title": "Про Tolaria",
+  "settings.version.label": "Версія Tolaria",
   "settings.close": "Закрити налаштування",
   "settings.sync.title": "Синхронізація та оновлення",
   "settings.sync.description": "Налаштуйте фонове отримання змін і канал оновлень, якому слідує Tolaria. Stable отримує лише підвищені вручну випуски, тоді як Alpha слідує за кожним надсиланням до main.",

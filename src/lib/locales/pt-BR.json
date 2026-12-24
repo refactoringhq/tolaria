@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "Trocar agente de IA padrão",
   "command.ai.switchDefaultWithAgent": "Trocar agente de IA padrão ({agent})",
   "settings.title": "Configurações",
+  "settings.version.title": "Sobre o Tolaria",
+  "settings.version.label": "Versão do Tolaria",
   "settings.close": "Fechar configurações",
   "settings.sync.title": "Sincronização e atualizações",
   "settings.sync.description": "Configure o pull em segundo plano e qual feed de atualizações o Tolaria segue. O canal Stable recebe apenas versões promovidas manualmente, enquanto o canal Alpha acompanha todos os pushes para o main.",

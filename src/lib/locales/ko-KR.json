@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "기본 AI 에이전트 전환",
   "command.ai.switchDefaultWithAgent": "기본 AI 에이전트({agent})로 전환",
   "settings.title": "설정",
+  "settings.version.title": "Tolaria 소개",
+  "settings.version.label": "Tolaria 버전",
   "settings.close": "설정 닫기",
   "settings.sync.title": "동기화 및 업데이트",
   "settings.sync.description": "백그라운드 풀링 및 Tolaria가 팔로우하는 업데이트 피드를 구성하세요. Stable은 수동으로 승격된 릴리스만 받으며, Alpha는 main으로의 모든 푸시를 따릅니다.",

@@ -231,6 +231,8 @@
   "command.ai.switchDefault": "Zmianić standartnaha ŠI ahienta",
   "command.ai.switchDefaultWithAgent": "Zmianić standartnaha ŠI ahienta ({agent})",
   "settings.title": "Nalady",
+  "settings.version.title": "Pra Tolaria",
+  "settings.version.label": "Versija Tolaria",
   "settings.close": "Zakryć nalady",
   "settings.sync.title": "Sinchranizacyja i Abnaŭlienni",
   "settings.sync.description": "Naladka fonavaj zahruzki i kanala abnaŭlienniaŭ Tolaria.",
