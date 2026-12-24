@@ -45,14 +45,21 @@ async function expectFreshVaultSeedEntries(page: Page) {
   await expect(page.getByText('Config', { exact: true })).toHaveCount(0)
 }
 
-async function installEmptyVaultMocks(
-  page: Page,
-  config: {
-    createdVaultPath: string
-    initialVaults: VaultSeed[]
-    activeVault: string | null
-  },
-) {
+interface EmptyVaultMockConfig {
+  createdVaultPath: string
+  initialVaults: VaultSeed[]
+  activeVault: string | null
+}
+
+interface SaveVaultListArgs {
+  list: {
+    vaults: Array<{ label: string; path: string }>
+    active_vault: string | null
+    hidden_defaults?: string[]
+  }
+}
+
+async function installEmptyVaultMocks(page: Page, config: EmptyVaultMockConfig) {
   await page.addInitScript((mockConfig) => {
     const gettingStartedPath = '/Users/mock/Documents/Getting Started'
 
@@ -131,13 +138,7 @@ async function installEmptyVaultMocks(
           active_vault: activeVault,
           hidden_defaults: [...hiddenDefaults],
         })
-        ref.save_vault_list = (args: {
-          list: {
-            vaults: Array<{ label: string; path: string }>
-            active_vault: string | null
-            hidden_defaults?: string[]
-          }
-        }) => {
+        ref.save_vault_list = (args: SaveVaultListArgs) => {
           savedVaults = [...args.list.vaults]
           activeVault = args.list.active_vault
           hiddenDefaults = [...(args.list.hidden_defaults ?? [])]

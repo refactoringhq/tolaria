@@ -14,6 +14,7 @@ interface TauriInternals {
 type StartupWindow = Window & typeof globalThis & {
   __mockHandlers?: HandlerMap
   __startupReloadCount?: () => number
+  __startupHandlers?: HandlerMap
   __TAURI_INTERNALS__?: TauriInternals
 }
 
@@ -54,90 +55,111 @@ const recoveredEntry = {
   fileKind: 'markdown',
 }
 
+const STARTUP_SETTINGS = {
+  auto_pull_interval_minutes: null,
+  autogit_enabled: false,
+  autogit_idle_threshold_seconds: 90,
+  autogit_inactive_threshold_seconds: 30,
+  auto_advance_inbox_after_organize: null,
+  telemetry_consent: true,
+  crash_reporting_enabled: null,
+  analytics_enabled: null,
+  anonymous_id: null,
+  release_channel: null,
+  theme_mode: null,
+  ui_language: null,
+  note_width_mode: null,
+  sidebar_type_pluralization_enabled: null,
+  default_ai_agent: null,
+  default_ai_target: null,
+  ai_model_providers: [],
+}
+
+interface StartupRecoveryMockData {
+  defaultPath: string
+  vaultPath: string
+  noteEntry: typeof recoveredEntry
+  settings: typeof STARTUP_SETTINGS
+}
+
+function installStartupHandlersInBrowser({ defaultPath, vaultPath, noteEntry, settings }: StartupRecoveryMockData) {
+  localStorage.setItem('tolaria_welcome_dismissed', '1')
+  localStorage.setItem('tolaria:ai-agents-onboarding-dismissed', '1')
+  localStorage.setItem('tolaria:claude-code-onboarding-dismissed', '1')
+
+  const startupWindow = window as StartupWindow
+  const noteContent = {
+    [noteEntry.path]: '# Recovered Startup Note\n\nRecovered content.',
+  }
+  let reloadCount = 0
+
+  function emptyArray(): unknown[] {
+    return []
+  }
+
+  function commandPath(args: CommandArgs): string {
+    return typeof args?.path === 'string' ? args.path : ''
+  }
+
+  startupWindow.__startupReloadCount = () => reloadCount
+  startupWindow.__startupHandlers = {
+    load_vault_list: () => ({
+      vaults: [
+        { label: 'Recovered Vault', path: vaultPath },
+        { label: 'Secondary Vault', path: `${vaultPath}-secondary` },
+      ],
+      active_vault: vaultPath,
+      default_workspace_path: vaultPath,
+      hidden_defaults: [],
+    }),
+    check_vault_exists: () => true,
+    get_default_vault_path: () => defaultPath,
+    get_settings: () => structuredClone(settings),
+    get_vault_settings: () => ({ theme: null }),
+    read_vault_snapshot: () => null,
+    reload_vault: (args) => {
+      if (commandPath(args) !== vaultPath) return emptyArray()
+      reloadCount += 1
+      return reloadCount === 1 ? emptyArray() : [noteEntry]
+    },
+    list_vault: emptyArray,
+    list_vault_folders: emptyArray,
+    list_views: emptyArray,
+    get_modified_files: emptyArray,
+    get_all_content: () => noteContent,
+    get_note_content: (args) => noteContent[commandPath(args) as keyof typeof noteContent] ?? '',
+    is_git_repo: () => true,
+    sync_mcp_bridge_vault: () => null,
+    start_vault_watcher: () => null,
+    stop_vault_watcher: () => null,
+    update_menu_state: () => null,
+  }
+}
+
+function installStartupTauriBridgeInBrowser() {
+  const startupWindow = window as StartupWindow
+  const handlers = startupWindow.__startupHandlers as HandlerMap
+  startupWindow.__TAURI_INTERNALS__ = {
+    transformCallback: () => crypto.randomUUID(),
+    unregisterCallback: () => {},
+    invoke: async (command, args) => {
+      if (command === 'plugin:event|listen') return 1
+      if (command === 'plugin:event|unlisten') return null
+      const handler = handlers[command]
+      return handler ? handler(args) : startupWindow.__mockHandlers?.[command]?.(args) ?? null
+    },
+  }
+  startupWindow.isTauri = true
+}
+
 async function installStartupRecoveryMock(page: Page): Promise<void> {
-  await page.addInitScript(({ defaultPath, vaultPath, noteEntry }) => {
-    localStorage.setItem('tolaria_welcome_dismissed', '1')
-    localStorage.setItem('tolaria:ai-agents-onboarding-dismissed', '1')
-    localStorage.setItem('tolaria:claude-code-onboarding-dismissed', '1')
-
-    const startupWindow = window as StartupWindow
-    const noteContent = {
-      [noteEntry.path]: '# Recovered Startup Note\n\nRecovered content.',
-    }
-    let reloadCount = 0
-
-    function emptyArray(): unknown[] {
-      return []
-    }
-
-    function commandPath(args: CommandArgs): string {
-      return typeof args?.path === 'string' ? args.path : ''
-    }
-
-    const handlers: HandlerMap = {
-      load_vault_list: () => ({
-        vaults: [
-          { label: 'Recovered Vault', path: vaultPath },
-          { label: 'Secondary Vault', path: `${vaultPath}-secondary` },
-        ],
-        active_vault: vaultPath,
-        default_workspace_path: vaultPath,
-        hidden_defaults: [],
-      }),
-      check_vault_exists: () => true,
-      get_default_vault_path: () => defaultPath,
-      get_settings: () => ({
-        auto_pull_interval_minutes: null,
-        autogit_enabled: false,
-        autogit_idle_threshold_seconds: 90,
-        autogit_inactive_threshold_seconds: 30,
-        auto_advance_inbox_after_organize: null,
-        telemetry_consent: true,
-        crash_reporting_enabled: null,
-        analytics_enabled: null,
-        anonymous_id: null,
-        release_channel: null,
-        theme_mode: null,
-        ui_language: null,
-        note_width_mode: null,
-        sidebar_type_pluralization_enabled: null,
-        default_ai_agent: null,
-        default_ai_target: null,
-        ai_model_providers: [],
-      }),
-      get_vault_settings: () => ({ theme: null }),
-      read_vault_snapshot: () => null,
-      reload_vault: (args) => {
-        if (commandPath(args) !== vaultPath) return emptyArray()
-        reloadCount += 1
-        return reloadCount === 1 ? emptyArray() : [noteEntry]
-      },
-      list_vault: emptyArray,
-      list_vault_folders: emptyArray,
-      list_views: emptyArray,
-      get_modified_files: emptyArray,
-      get_all_content: () => noteContent,
-      get_note_content: (args) => noteContent[commandPath(args) as keyof typeof noteContent] ?? '',
-      is_git_repo: () => true,
-      sync_mcp_bridge_vault: () => null,
-      start_vault_watcher: () => null,
-      stop_vault_watcher: () => null,
-      update_menu_state: () => null,
-    }
-
-    startupWindow.__startupReloadCount = () => reloadCount
-    startupWindow.__TAURI_INTERNALS__ = {
-      transformCallback: () => crypto.randomUUID(),
-      unregisterCallback: () => {},
-      invoke: async (command, args) => {
-        if (command === 'plugin:event|listen') return 1
-        if (command === 'plugin:event|unlisten') return null
-        const handler = handlers[command]
-        return handler ? handler(args) : startupWindow.__mockHandlers?.[command]?.(args) ?? null
-      },
-    }
-    startupWindow.isTauri = true
-  }, { defaultPath: starterVaultPath, vaultPath: activeVaultPath, noteEntry: recoveredEntry })
+  await page.addInitScript(installStartupHandlersInBrowser, {
+    defaultPath: starterVaultPath,
+    vaultPath: activeVaultPath,
+    noteEntry: recoveredEntry,
+    settings: STARTUP_SETTINGS,
+  })
+  await page.addInitScript(installStartupTauriBridgeInBrowser)
 }
 
 async function startupReloadCount(page: Page): Promise<number> {

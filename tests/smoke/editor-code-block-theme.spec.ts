@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page, type PlaywrightTestArgs } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 import {
@@ -195,9 +195,171 @@ async function caretTextOffset(locator: Locator) {
   })
 }
 
+let tempVaultDir: string
+
+async function openCodeThemeNote(page: Page): Promise<void> {
+  await openFixtureVault(page, tempVaultDir)
+  const noteItem = page.locator('[data-testid="note-list-container"]')
+    .getByText(CODE_NOTE_TITLE, { exact: true })
+  await expect(noteItem).toBeVisible({ timeout: 10_000 })
+  await noteItem.click()
+}
+
+async function fencedCodeFollowsActiveTheme({ page }: PlaywrightTestArgs): Promise<void> {
+  await page.evaluate(() => document.documentElement.removeAttribute('data-code-block-typography-enabled'))
+  await openCodeThemeNote(page)
+
+  const inlineCode = page
+    .locator('[data-content-type="paragraph"] [data-style-type="code"], [data-content-type="paragraph"] code')
+    .first()
+  const codeBlock = page.locator('.bn-block-content[data-content-type="codeBlock"]').first()
+  const fencedCode = codeBlock.locator('pre code').first()
+  const highlightedToken = codeBlock.locator('.shiki').first()
+  const highlightedTokens = codeBlock.locator('.shiki')
+
+  await expect(codeBlock).toBeVisible({ timeout: 10_000 })
+  await expect(inlineCode).toBeVisible({ timeout: 10_000 })
+  await expect(fencedCode).toBeVisible()
+  await expectCodeBlockLayout({ codeBlock, fencedCode })
+
+  expect(await backgroundColor(inlineCode)).not.toBe(await backgroundColor(codeBlock))
+  await expect.poll(() => backgroundColor(fencedCode)).toBe('rgba(0, 0, 0, 0)')
+  const lightCodeTextColor = await textColor(fencedCode)
+  const lightCodeBlockBackground = await backgroundColor(codeBlock)
+  const lightTokenColors = await tokenColors(highlightedTokens)
+  expect(lightTokenColors.length).toBeGreaterThan(0)
+
+  await setEditorTheme(page, 'Dark')
+  await expect.poll(() => backgroundColor(codeBlock)).not.toBe(lightCodeBlockBackground)
+  const darkCodeBlockBackground = await backgroundColor(codeBlock)
+  await expect.poll(() => textColor(fencedCode)).not.toBe(lightCodeTextColor)
+  const darkCodeTextColor = await textColor(fencedCode)
+  await expect.poll(() => tokenColors(highlightedTokens)).not.toEqual(lightTokenColors)
+  const darkTokenColors = await tokenColors(highlightedTokens)
+
+  await setEditorTheme(page, 'Light')
+  await expect.poll(() => backgroundColor(codeBlock)).toBe(lightCodeBlockBackground)
+  expect(darkCodeBlockBackground).not.toBe(lightCodeBlockBackground)
+  await expect.poll(() => textColor(fencedCode)).toBe(lightCodeTextColor)
+  expect(darkCodeTextColor).not.toBe(lightCodeTextColor)
+  await expect.poll(() => tokenColors(highlightedTokens)).not.toEqual(darkTokenColors)
+  await expect(highlightedToken).toBeVisible()
+}
+
+async function shortcutCreatesCodeBlockWithScopedSelectAll({ page }: PlaywrightTestArgs): Promise<void> {
+  await openCodeThemeNote(page)
+
+  const source = 'Convert this paragraph with the shortcut.'
+  await expect(page.locator('.bn-editor')).toContainText(source, { timeout: 10_000 })
+  const paragraph = page.locator('.bn-editor [data-content-type="paragraph"]')
+    .filter({ hasText: source })
+    .last()
+  await expect(paragraph).toBeVisible()
+  await paragraph.click()
+  await page.keyboard.press(process.platform === 'darwin'
+    ? 'Meta+Shift+Backquote'
+    : 'Control+Shift+Backquote')
+
+  const createdCode = page.locator('[data-content-type="codeBlock"] pre code', { hasText: source })
+  await expect(createdCode).toBeVisible()
+  await placeCaretAtTextOffset(createdCode, 0)
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A')
+  await expect.poll(() => page.evaluate(() => document.getSelection()?.toString())).toBe(source)
+}
+
+async function pasteCppCodeBlock(page: Page): Promise<Locator> {
+  const pasteTarget = page.locator('.bn-editor [data-content-type="paragraph"]')
+    .filter({ hasText: 'Convert this paragraph with the shortcut.' })
+    .last()
+  await expect(pasteTarget).toBeVisible()
+  await pasteTarget.click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await pasteMarkdownCodeBlock(page, PASTED_CPP_SNIPPET)
+
+  const pastedCodeBlock = page
+    .locator('.bn-block-content[data-content-type="codeBlock"]')
+    .filter({ hasText: '#include <iostream>' })
+    .last()
+  await expect(pastedCodeBlock).toBeVisible({ timeout: 10_000 })
+  return pastedCodeBlock
+}
+
+async function expectInteractiveLanguageSelect(nativeLanguageSelect: Locator, languageSelect: Locator): Promise<void> {
+  await expect(languageSelect).toBeVisible()
+  await expect(languageSelect).toBeEnabled()
+  await expect(languageSelect).toContainText('Plain Text')
+  await expect.poll(() => nativeLanguageSelect.evaluate((select) => (
+    getComputedStyle(select).visibility
+  ))).toBe('hidden')
+  await expect.poll(() => languageSelect.evaluate((select) => {
+    const style = getComputedStyle(select)
+    return {
+      cursor: style.cursor,
+      height: select.getBoundingClientRect().height,
+    }
+  })).toEqual({
+    cursor: 'pointer',
+    height: 28,
+  })
+}
+
+async function pastedCodeBlocksKeepEditableLanguage({ context, page }: PlaywrightTestArgs): Promise<void> {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await openCodeThemeNote(page)
+  const pastedCodeBlock = await pasteCppCodeBlock(page)
+
+  const blockId = await pastedCodeBlock.locator('xpath=ancestor::*[@data-id][1]')
+    .getAttribute('data-id')
+  expect(blockId).toBeTruthy()
+  const nativeLanguageSelect = pastedCodeBlock.locator('select').first()
+  const languageSelect = page.locator(
+    `.editor__code-block-language-overlay[data-code-block-id="${blockId}"] [data-slot="select-trigger"]`,
+  )
+  await expectInteractiveLanguageSelect(nativeLanguageSelect, languageSelect)
+
+  await languageSelect.click()
+  await page.getByRole('option', { name: 'C++' }).click()
+  await expect(languageSelect).toContainText('C++')
+  await expect.poll(() => fs.readFileSync(path.join(tempVaultDir, CODE_NOTE_RELATIVE_PATH), 'utf8'), {
+    timeout: 10_000,
+  }).toContain(`\`\`\`cpp\n${PASTED_CPP_SNIPPET}\n\`\`\``)
+}
+
+async function arrowDownExitsOnlyAtFinalLogicalLine({ page }: PlaywrightTestArgs): Promise<void> {
+  await openCodeThemeNote(page)
+
+  const code = page.locator('[data-content-type="codeBlock"] pre code')
+    .filter({ hasText: NAVIGATION_SNIPPET })
+  await expect(code).toBeVisible({ timeout: 10_000 })
+
+  await placeCaretAtTextOffset(code, NAVIGATION_SNIPPET.indexOf('bravo'))
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => caretBlockContext(page)).toEqual({
+    text: NAVIGATION_SNIPPET,
+    type: 'codeBlock',
+  })
+
+  const wrappedCode = page.locator('[data-content-type="codeBlock"] pre code')
+    .filter({ hasText: LONG_SOURCE_LINE })
+  const wrappedSource = await wrappedCode.textContent()
+  const wrappedStart = wrappedSource.indexOf(LONG_SOURCE_LINE)
+  const wrappedEnd = wrappedStart + LONG_SOURCE_LINE.length
+  await placeCaretAtTextOffset(wrappedCode, wrappedStart + 20)
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => caretTextOffset(wrappedCode)).toBeGreaterThan(wrappedStart + 20)
+  await expect.poll(() => caretTextOffset(wrappedCode)).toBeLessThan(wrappedEnd)
+
+  await placeCaretAtTextOffset(code, NAVIGATION_SNIPPET.length)
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => caretBlockContext(page)).toEqual({
+    text: NAVIGATION_AFTER_TEXT,
+    type: 'paragraph',
+  })
+}
+
 test.describe('Editor code block theme', () => {
   test.setTimeout(60_000)
-  let tempVaultDir: string
 
   test.beforeEach(() => {
     tempVaultDir = createFixtureVaultCopy()
@@ -208,164 +370,8 @@ test.describe('Editor code block theme', () => {
     removeFixtureVaultCopy(tempVaultDir)
   })
 
-  test('fenced code blocks follow the active theme while inline code stays muted', async ({ page }) => {
-    await page.evaluate(() => document.documentElement.removeAttribute('data-code-block-typography-enabled'))
-    await openFixtureVault(page, tempVaultDir)
-    const noteList = page.locator('[data-testid="note-list-container"]')
-    const noteItem = noteList.getByText(CODE_NOTE_TITLE, { exact: true })
-    await expect(noteItem).toBeVisible({ timeout: 10_000 })
-    await noteItem.click()
-
-    const inlineCode = page
-      .locator('[data-content-type="paragraph"] [data-style-type="code"], [data-content-type="paragraph"] code')
-      .first()
-    const codeBlock = page.locator('.bn-block-content[data-content-type="codeBlock"]').first()
-    const fencedCode = codeBlock.locator('pre code').first()
-    const highlightedToken = codeBlock.locator('.shiki').first()
-    const highlightedTokens = codeBlock.locator('.shiki')
-
-    await expect(codeBlock).toBeVisible({ timeout: 10_000 })
-    await expect(inlineCode).toBeVisible({ timeout: 10_000 })
-    await expect(fencedCode).toBeVisible()
-    await expectCodeBlockLayout({ codeBlock, fencedCode })
-
-    expect(await backgroundColor(inlineCode)).not.toBe(await backgroundColor(codeBlock))
-    await expect.poll(() => backgroundColor(fencedCode)).toBe('rgba(0, 0, 0, 0)')
-    const lightCodeTextColor = await textColor(fencedCode)
-    const lightCodeBlockBackground = await backgroundColor(codeBlock)
-    const lightTokenColors = await tokenColors(highlightedTokens)
-    expect(lightTokenColors.length).toBeGreaterThan(0)
-
-    await setEditorTheme(page, 'Dark')
-    await expect.poll(() => backgroundColor(codeBlock)).not.toBe(lightCodeBlockBackground)
-    const darkCodeBlockBackground = await backgroundColor(codeBlock)
-    await expect.poll(() => textColor(fencedCode)).not.toBe(lightCodeTextColor)
-    const darkCodeTextColor = await textColor(fencedCode)
-    await expect.poll(() => tokenColors(highlightedTokens)).not.toEqual(lightTokenColors)
-    const darkTokenColors = await tokenColors(highlightedTokens)
-
-    await setEditorTheme(page, 'Light')
-    await expect.poll(() => backgroundColor(codeBlock)).toBe(lightCodeBlockBackground)
-    expect(darkCodeBlockBackground).not.toBe(lightCodeBlockBackground)
-    await expect.poll(() => textColor(fencedCode)).toBe(lightCodeTextColor)
-    expect(darkCodeTextColor).not.toBe(lightCodeTextColor)
-    await expect.poll(() => tokenColors(highlightedTokens)).not.toEqual(darkTokenColors)
-    await expect(highlightedToken).toBeVisible()
-  })
-
-  test('creates a code block by shortcut and scopes select-all to its source', async ({ page }) => {
-    await openFixtureVault(page, tempVaultDir)
-    const noteItem = page.locator('[data-testid="note-list-container"]')
-      .getByText(CODE_NOTE_TITLE, { exact: true })
-    await expect(noteItem).toBeVisible({ timeout: 10_000 })
-    await noteItem.click()
-
-    const source = 'Convert this paragraph with the shortcut.'
-    await expect(page.locator('.bn-editor')).toContainText(source, { timeout: 10_000 })
-    const paragraph = page.locator('.bn-editor [data-content-type="paragraph"]')
-      .filter({ hasText: source })
-      .last()
-    await expect(paragraph).toBeVisible()
-    await paragraph.click()
-    await page.keyboard.press(process.platform === 'darwin'
-      ? 'Meta+Shift+Backquote'
-      : 'Control+Shift+Backquote')
-
-    const createdCode = page.locator('[data-content-type="codeBlock"] pre code', { hasText: source })
-    await expect(createdCode).toBeVisible()
-    await placeCaretAtTextOffset(createdCode, 0)
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A')
-    await expect.poll(() => page.evaluate(() => document.getSelection()?.toString())).toBe(source)
-  })
-
-  test('pasted code blocks keep an editable language selector', async ({ context, page }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await openFixtureVault(page, tempVaultDir)
-    const noteItem = page.locator('[data-testid="note-list-container"]')
-      .getByText(CODE_NOTE_TITLE, { exact: true })
-    await expect(noteItem).toBeVisible({ timeout: 10_000 })
-    await noteItem.click()
-
-    const pasteTarget = page.locator('.bn-editor [data-content-type="paragraph"]')
-      .filter({ hasText: 'Convert this paragraph with the shortcut.' })
-      .last()
-    await expect(pasteTarget).toBeVisible()
-    await pasteTarget.click()
-    await page.keyboard.press('End')
-    await page.keyboard.press('Enter')
-    await pasteMarkdownCodeBlock(page, PASTED_CPP_SNIPPET)
-
-    const pastedCodeBlock = page
-      .locator('.bn-block-content[data-content-type="codeBlock"]')
-      .filter({ hasText: '#include <iostream>' })
-      .last()
-    await expect(pastedCodeBlock).toBeVisible({ timeout: 10_000 })
-
-    const blockId = await pastedCodeBlock.locator('xpath=ancestor::*[@data-id][1]')
-      .getAttribute('data-id')
-    expect(blockId).toBeTruthy()
-    const nativeLanguageSelect = pastedCodeBlock.locator('select').first()
-    const languageSelect = page.locator(
-      `.editor__code-block-language-overlay[data-code-block-id="${blockId}"] [data-slot="select-trigger"]`,
-    )
-    await expect(languageSelect).toBeVisible()
-    await expect(languageSelect).toBeEnabled()
-    await expect(languageSelect).toContainText('Plain Text')
-    await expect.poll(() => nativeLanguageSelect.evaluate((select) => (
-      getComputedStyle(select).visibility
-    ))).toBe('hidden')
-    await expect.poll(() => languageSelect.evaluate((select) => {
-      const style = getComputedStyle(select)
-      return {
-        cursor: style.cursor,
-        height: select.getBoundingClientRect().height,
-      }
-    })).toEqual({
-      cursor: 'pointer',
-      height: 28,
-    })
-
-    await languageSelect.click()
-    await page.getByRole('option', { name: 'C++' }).click()
-    await expect(languageSelect).toContainText('C++')
-    await expect.poll(() => fs.readFileSync(path.join(tempVaultDir, CODE_NOTE_RELATIVE_PATH), 'utf8'), {
-      timeout: 10_000,
-    }).toContain(`\`\`\`cpp\n${PASTED_CPP_SNIPPET}\n\`\`\``)
-  })
-
-  test('moves down within code and exits only at the final logical line', async ({ page }) => {
-    await openFixtureVault(page, tempVaultDir)
-    const noteItem = page.locator('[data-testid="note-list-container"]')
-      .getByText(CODE_NOTE_TITLE, { exact: true })
-    await expect(noteItem).toBeVisible({ timeout: 10_000 })
-    await noteItem.click()
-
-    const code = page.locator('[data-content-type="codeBlock"] pre code')
-      .filter({ hasText: NAVIGATION_SNIPPET })
-    await expect(code).toBeVisible({ timeout: 10_000 })
-
-    await placeCaretAtTextOffset(code, NAVIGATION_SNIPPET.indexOf('bravo'))
-    await page.keyboard.press('ArrowDown')
-    await expect.poll(() => caretBlockContext(page)).toEqual({
-      text: NAVIGATION_SNIPPET,
-      type: 'codeBlock',
-    })
-
-    const wrappedCode = page.locator('[data-content-type="codeBlock"] pre code')
-      .filter({ hasText: LONG_SOURCE_LINE })
-    const wrappedSource = await wrappedCode.textContent()
-    const wrappedStart = wrappedSource.indexOf(LONG_SOURCE_LINE)
-    const wrappedEnd = wrappedStart + LONG_SOURCE_LINE.length
-    await placeCaretAtTextOffset(wrappedCode, wrappedStart + 20)
-    await page.keyboard.press('ArrowDown')
-    await expect.poll(() => caretTextOffset(wrappedCode)).toBeGreaterThan(wrappedStart + 20)
-    await expect.poll(() => caretTextOffset(wrappedCode)).toBeLessThan(wrappedEnd)
-
-    await placeCaretAtTextOffset(code, NAVIGATION_SNIPPET.length)
-    await page.keyboard.press('ArrowDown')
-    await expect.poll(() => caretBlockContext(page)).toEqual({
-      text: NAVIGATION_AFTER_TEXT,
-      type: 'paragraph',
-    })
-  })
+  test('fenced code blocks follow the active theme while inline code stays muted', fencedCodeFollowsActiveTheme)
+  test('creates a code block by shortcut and scopes select-all to its source', shortcutCreatesCodeBlockWithScopedSelectAll)
+  test('pasted code blocks keep an editable language selector', pastedCodeBlocksKeepEditableLanguage)
+  test('moves down within code and exits only at the final logical line', arrowDownExitsOnlyAtFinalLogicalLine)
 })

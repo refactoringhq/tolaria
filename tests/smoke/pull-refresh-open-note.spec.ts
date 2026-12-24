@@ -1,6 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import {
+	expect,
+	type Page,
+	type PlaywrightTestArgs,
+	test,
+	type TestInfo,
+} from "@playwright/test";
 import {
 	createFixtureVaultCopy,
 	openFixtureVaultDesktopHarness,
@@ -144,44 +150,40 @@ Status: Active
 ${makeLongNoteBody(FRONTMATTER_ONLY_PARAGRAPH_COUNT)}
 `;
 
-test.describe("Pull refreshes the open note immediately", () => {
-	test.beforeEach(async ({ page }, testInfo) => {
-		testInfo.setTimeout(60_000);
-		tempVaultDir = createFixtureVaultCopy();
-		if (testInfo.title.includes("frontmatter-only pull")) {
-			fs.writeFileSync(
-				path.join(tempVaultDir, "note", "note-b.md"),
-				FRONTMATTER_ONLY_NOTE_CONTENT,
-				"utf8",
-			);
-		}
-		await openFixtureVaultDesktopHarness(page, tempVaultDir);
-		await page.setViewportSize({ width: 1600, height: 900 });
-	});
-
-	test.afterEach(() => {
-		removeFixtureVaultCopy(tempVaultDir);
-	});
-
-	test("successful pull refreshes the open editor and note list title immediately", async ({
-		page,
-	}) => {
-		const originalTitle = "Note B";
-		const pulledTitle = `Pulled Note B ${Date.now()}`;
-		const pulledBody = `Pulled change ${Date.now()}`;
-		const notePath = path.join(tempVaultDir, "note", "note-b.md");
-
-		await openNote(page, originalTitle);
-		await expect(page.locator(".bn-editor h1").first()).toHaveText(
-			originalTitle,
-			{ timeout: 5_000 },
-		);
-		await placeCaretAtEndOfBlock(page, 1);
-		await expectEditorFocused(page);
-
+async function openPullRefreshFixtureVault(
+	{ page }: PlaywrightTestArgs,
+	testInfo: TestInfo,
+): Promise<void> {
+	testInfo.setTimeout(60_000);
+	tempVaultDir = createFixtureVaultCopy();
+	if (testInfo.title.includes("frontmatter-only pull")) {
 		fs.writeFileSync(
-			notePath,
-			`---
+			path.join(tempVaultDir, "note", "note-b.md"),
+			FRONTMATTER_ONLY_NOTE_CONTENT,
+			"utf8",
+		);
+	}
+	await openFixtureVaultDesktopHarness(page, tempVaultDir);
+	await page.setViewportSize({ width: 1600, height: 900 });
+}
+
+async function successfulPullRefreshesOpenEditor({ page }: PlaywrightTestArgs): Promise<void> {
+	const originalTitle = "Note B";
+	const pulledTitle = `Pulled Note B ${Date.now()}`;
+	const pulledBody = `Pulled change ${Date.now()}`;
+	const notePath = path.join(tempVaultDir, "note", "note-b.md");
+
+	await openNote(page, originalTitle);
+	await expect(page.locator(".bn-editor h1").first()).toHaveText(
+		originalTitle,
+		{ timeout: 5_000 },
+	);
+	await placeCaretAtEndOfBlock(page, 1);
+	await expectEditorFocused(page);
+
+	fs.writeFileSync(
+		notePath,
+		`---
 Is A: Note
 Status: Active
 ---
@@ -190,115 +192,124 @@ Status: Active
 
 ${pulledBody}
 `,
-			"utf8",
-		);
-		await stubUpdatedPull(page, notePath);
+		"utf8",
+	);
+	await stubUpdatedPull(page, notePath);
 
-		await pullFromRemote(page);
+	await pullFromRemote(page);
 
-		await expect(page.getByText("Pulled 1 update(s) from remote")).toBeVisible({
-			timeout: 5_000,
-		});
-		await expect(page.locator(".bn-editor h1").first()).toHaveText(
-			pulledTitle,
-			{ timeout: 5_000 },
-		);
-		await expect(page.locator(".bn-editor")).toContainText(pulledBody, {
-			timeout: 5_000,
-		});
-
-		const noteList = page.getByTestId("note-list-container");
-		await expect(noteList.getByText(pulledTitle, { exact: true })).toBeVisible({
-			timeout: 5_000,
-		});
-		await expect(
-			noteList.getByText(originalTitle, { exact: true }),
-		).toHaveCount(0);
+	await expect(page.getByText("Pulled 1 update(s) from remote")).toBeVisible({
+		timeout: 5_000,
+	});
+	await expect(page.locator(".bn-editor h1").first()).toHaveText(
+		pulledTitle,
+		{ timeout: 5_000 },
+	);
+	await expect(page.locator(".bn-editor")).toContainText(pulledBody, {
+		timeout: 5_000,
 	});
 
-	test("@smoke unrelated pull keeps the active editor mounted with selection in place", async ({
-		page,
-	}) => {
-		const marker = `typing before unrelated pull ${Date.now()}`;
-		const noteBPath = path.join(tempVaultDir, "note", "note-b.md");
-		const noteCPath = path.join(tempVaultDir, "note", "note-c.md");
+	const noteList = page.getByTestId("note-list-container");
+	await expect(noteList.getByText(pulledTitle, { exact: true })).toBeVisible({
+		timeout: 5_000,
+	});
+	await expect(
+		noteList.getByText(originalTitle, { exact: true }),
+	).toHaveCount(0);
+}
 
-		await openNote(page, "Note B");
-		await expect(page.locator(".bn-editor h1").first()).toHaveText("Note B", {
-			timeout: 5_000,
-		});
-		await placeCaretAtEndOfBlock(page, 1);
-		await page.keyboard.type(` ${marker}`, { delay: 20 });
-		await expect(async () => {
-			expect(fs.readFileSync(noteBPath, "utf8")).toContain(marker);
-		}).toPass({ timeout: 10_000 });
+async function unrelatedPullKeepsEditorMounted({ page }: PlaywrightTestArgs): Promise<void> {
+	const marker = `typing before unrelated pull ${Date.now()}`;
+	const noteBPath = path.join(tempVaultDir, "note", "note-b.md");
+	const noteCPath = path.join(tempVaultDir, "note", "note-c.md");
 
-		await installEditorSwapProbe(page);
-		await expectEditorFocused(page);
+	await openNote(page, "Note B");
+	await expect(page.locator(".bn-editor h1").first()).toHaveText("Note B", {
+		timeout: 5_000,
+	});
+	await placeCaretAtEndOfBlock(page, 1);
+	await page.keyboard.type(` ${marker}`, { delay: 20 });
+	await expect(async () => {
+		expect(fs.readFileSync(noteBPath, "utf8")).toContain(marker);
+	}).toPass({ timeout: 10_000 });
 
-		fs.appendFileSync(
-			noteCPath,
-			`\n\nUnrelated pulled change ${Date.now()}\n`,
-			"utf8",
-		);
-		await stubUpdatedPull(page, noteCPath);
+	await installEditorSwapProbe(page);
+	await expectEditorFocused(page);
 
-		await triggerPullCommand(page);
+	fs.appendFileSync(
+		noteCPath,
+		`\n\nUnrelated pulled change ${Date.now()}\n`,
+		"utf8",
+	);
+	await stubUpdatedPull(page, noteCPath);
 
-		await expect(page.getByText("Pulled 1 update(s) from remote")).toBeVisible({
-			timeout: 5_000,
-		});
-		await page.waitForTimeout(500);
-		expect(await readEditorSwapCount(page)).toBe(0);
-		await expect
-			.poll(() => activeSelectionBlockType(page), { timeout: 5_000 })
-			.toBe("paragraph");
-		await expectEditorFocused(page);
+	await triggerPullCommand(page);
+
+	await expect(page.getByText("Pulled 1 update(s) from remote")).toBeVisible({
+		timeout: 5_000,
+	});
+	await page.waitForTimeout(500);
+	expect(await readEditorSwapCount(page)).toBe(0);
+	await expect
+		.poll(() => activeSelectionBlockType(page), { timeout: 5_000 })
+		.toBe("paragraph");
+	await expectEditorFocused(page);
+}
+
+async function frontmatterOnlyPullPreservesCaretAndScroll({ page }: PlaywrightTestArgs): Promise<void> {
+	const finalParagraph = `Pull refresh paragraph ${FRONTMATTER_ONLY_PARAGRAPH_COUNT}.`;
+	const notePath = path.join(tempVaultDir, "note", "note-b.md");
+	const noteContent = FRONTMATTER_ONLY_NOTE_CONTENT;
+	await openNote(page, "Note B");
+	await expect(page.locator(".bn-editor h1").first()).toHaveText("Note B", {
+		timeout: 5_000,
+	});
+	const finalBlock = page
+		.locator(".bn-block-content")
+		.filter({ hasText: finalParagraph })
+		.last();
+	await finalBlock.scrollIntoViewIfNeeded();
+	await placeCaretAtEndOfBlock(page, FRONTMATTER_ONLY_PARAGRAPH_COUNT);
+	await expectEditorFocused(page);
+	const scrollTopBeforePull = await readEditorScrollTop(page);
+	expect(scrollTopBeforePull).toBeGreaterThan(0);
+	await expect
+		.poll(() => activeSelectionText(page))
+		.toContain(finalParagraph);
+	await installEditorSwapProbe(page);
+
+	fs.writeFileSync(
+		notePath,
+		noteContent.replace("Status: Active", "Status: Reviewed"),
+		"utf8",
+	);
+	await stubUpdatedPull(page, notePath);
+	await triggerPullCommand(page);
+
+	await expect(page.getByText("Pulled 1 update(s) from remote")).toBeVisible({
+		timeout: 5_000,
+	});
+	await page.waitForTimeout(500);
+	expect(await readEditorSwapCount(page)).toBe(0);
+	await expect
+		.poll(() => readEditorScrollTop(page))
+		.toBe(scrollTopBeforePull);
+	await expect
+		.poll(() => activeSelectionText(page))
+		.toContain(finalParagraph);
+	await expectEditorFocused(page);
+}
+
+test.describe("Pull refreshes the open note immediately", () => {
+	test.beforeEach(openPullRefreshFixtureVault);
+
+	test.afterEach(() => {
+		removeFixtureVaultCopy(tempVaultDir);
 	});
 
-	test("@smoke frontmatter-only pull preserves the active caret and scroll position", async ({
-		page,
-	}) => {
-		const finalParagraph = `Pull refresh paragraph ${FRONTMATTER_ONLY_PARAGRAPH_COUNT}.`;
-		const notePath = path.join(tempVaultDir, "note", "note-b.md");
-		const noteContent = FRONTMATTER_ONLY_NOTE_CONTENT;
-		await openNote(page, "Note B");
-		await expect(page.locator(".bn-editor h1").first()).toHaveText("Note B", {
-			timeout: 5_000,
-		});
-		const finalBlock = page
-			.locator(".bn-block-content")
-			.filter({ hasText: finalParagraph })
-			.last();
-		await finalBlock.scrollIntoViewIfNeeded();
-		await placeCaretAtEndOfBlock(page, FRONTMATTER_ONLY_PARAGRAPH_COUNT);
-		await expectEditorFocused(page);
-		const scrollTopBeforePull = await readEditorScrollTop(page);
-		expect(scrollTopBeforePull).toBeGreaterThan(0);
-		await expect
-			.poll(() => activeSelectionText(page))
-			.toContain(finalParagraph);
-		await installEditorSwapProbe(page);
+	test("successful pull refreshes the open editor and note list title immediately", successfulPullRefreshesOpenEditor);
 
-		fs.writeFileSync(
-			notePath,
-			noteContent.replace("Status: Active", "Status: Reviewed"),
-			"utf8",
-		);
-		await stubUpdatedPull(page, notePath);
-		await triggerPullCommand(page);
+	test("@smoke unrelated pull keeps the active editor mounted with selection in place", unrelatedPullKeepsEditorMounted);
 
-		await expect(page.getByText("Pulled 1 update(s) from remote")).toBeVisible({
-			timeout: 5_000,
-		});
-		await page.waitForTimeout(500);
-		expect(await readEditorSwapCount(page)).toBe(0);
-		await expect
-			.poll(() => readEditorScrollTop(page))
-			.toBe(scrollTopBeforePull);
-		await expect
-			.poll(() => activeSelectionText(page))
-			.toContain(finalParagraph);
-		await expectEditorFocused(page);
-	});
+	test("@smoke frontmatter-only pull preserves the active caret and scroll position", frontmatterOnlyPullPreservesCaretAndScroll);
 });

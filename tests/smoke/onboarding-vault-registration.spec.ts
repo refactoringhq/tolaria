@@ -24,175 +24,227 @@ interface PersistedState {
 const GETTING_STARTED_PATH = "/Users/mock/Documents/Getting Started";
 const STATE_KEY = "tolaria:test-vault-state";
 
-async function installOnboardingVaultMocks(page: Page, config: MockConfig) {
-	await page.addInitScript((mockConfig) => {
-		const stateKey = "tolaria:test-vault-state";
-		const defaultSettings = {
-			auto_pull_interval_minutes: null,
-			telemetry_consent: true,
-			crash_reporting_enabled: null,
-			analytics_enabled: null,
-			anonymous_id: null,
-			release_channel: null,
-		};
-		const buildEntries = (vaultPath: string) => {
-			if (!vaultPath) {
-				return [];
-			}
+type MockHandlers = Record<string, unknown>;
 
-			return [
-				{
-					path: `${vaultPath}/welcome.md`,
-					filename: "welcome.md",
-					title: "Welcome",
-					isA: "Note",
-					aliases: [],
-					belongsTo: [],
-					relatedTo: [],
-					status: null,
-					archived: false,
-					modifiedAt: 1700000000,
-					createdAt: null,
-					fileSize: 256,
-					snippet: "Welcome note",
-					wordCount: 3,
-					relationships: {},
-					properties: {},
-					template: null,
-					sort: null,
-					outgoingLinks: [],
-				},
-			];
-		};
-		const defaultState = {
-			vaults: [],
-			active_vault: null,
-			default_workspace_path: null,
-			hidden_defaults: [],
-			availablePaths: [...mockConfig.availablePaths],
-		};
+interface BrowserMockConfig extends MockConfig {
+	defaultSettings: Record<string, unknown>;
+	welcomeEntry: Record<string, unknown>;
+}
 
-		const readState = (): PersistedState => {
-			const raw = localStorage.getItem(stateKey);
-			return raw ? (JSON.parse(raw) as PersistedState) : defaultState;
-		};
+interface OnboardingMockKit {
+	config: BrowserMockConfig;
+	readState: () => PersistedState;
+	writeState: (state: PersistedState) => void;
+	buildEntries: (vaultPath: string) => Array<Record<string, unknown>>;
+	installers: Array<(handlers: MockHandlers) => void>;
+}
 
-		const writeState = (state: PersistedState) => {
-			localStorage.setItem(stateKey, JSON.stringify(state));
-		};
+declare global {
+	interface Window {
+		__onboardingVaultMock?: OnboardingMockKit;
+	}
+}
 
-		if (!mockConfig.hangAgentProbe) {
-			localStorage.setItem("tolaria:ai-agents-onboarding-dismissed", "1");
-			localStorage.setItem("tolaria:claude-code-onboarding-dismissed", "1");
-		} else {
-			localStorage.removeItem("tolaria:ai-agents-onboarding-dismissed");
-			localStorage.removeItem("tolaria:claude-code-onboarding-dismissed");
-		}
-		if (!localStorage.getItem(stateKey)) {
-			writeState(defaultState);
-		}
+const WELCOME_ENTRY = {
+	filename: "welcome.md",
+	title: "Welcome",
+	isA: "Note",
+	aliases: [],
+	belongsTo: [],
+	relatedTo: [],
+	status: null,
+	archived: false,
+	modifiedAt: 1700000000,
+	createdAt: null,
+	fileSize: 256,
+	snippet: "Welcome note",
+	wordCount: 3,
+	relationships: {},
+	properties: {},
+	template: null,
+	sort: null,
+	outgoingLinks: [],
+};
 
-		Object.defineProperty(window, "prompt", {
-			configurable: true,
-			value: () => mockConfig.promptPath,
-		});
+const DEFAULT_SETTINGS = {
+	auto_pull_interval_minutes: null,
+	telemetry_consent: true,
+	crash_reporting_enabled: null,
+	analytics_enabled: null,
+	anonymous_id: null,
+	release_channel: null,
+};
 
-		function installVaultListHandlers(handlers: Record<string, unknown>) {
-			handlers.load_vault_list = () => {
-				const state = readState();
-				return {
-					vaults: [...state.vaults],
-					active_vault: state.active_vault,
-					default_workspace_path: state.default_workspace_path,
-					hidden_defaults: [...state.hidden_defaults],
-				};
+function installOnboardingStateInBrowser(mockConfig: BrowserMockConfig) {
+	const stateKey = "tolaria:test-vault-state";
+	const defaultState = {
+		vaults: [],
+		active_vault: null,
+		default_workspace_path: null,
+		hidden_defaults: [],
+		availablePaths: [...mockConfig.availablePaths],
+	};
+
+	const readState = (): PersistedState => {
+		const raw = localStorage.getItem(stateKey);
+		return raw ? (JSON.parse(raw) as PersistedState) : defaultState;
+	};
+
+	const writeState = (state: PersistedState) => {
+		localStorage.setItem(stateKey, JSON.stringify(state));
+	};
+
+	window.__onboardingVaultMock = {
+		config: mockConfig,
+		readState,
+		writeState,
+		buildEntries: (vaultPath) =>
+			vaultPath
+				? [{ path: `${vaultPath}/welcome.md`, ...mockConfig.welcomeEntry }]
+				: [],
+		installers: [],
+	};
+
+	if (!localStorage.getItem(stateKey)) {
+		writeState(defaultState);
+	}
+}
+
+function installOnboardingStorageFlagsInBrowser() {
+	const { config } = window.__onboardingVaultMock as OnboardingMockKit;
+	if (!config.hangAgentProbe) {
+		localStorage.setItem("tolaria:ai-agents-onboarding-dismissed", "1");
+		localStorage.setItem("tolaria:claude-code-onboarding-dismissed", "1");
+	} else {
+		localStorage.removeItem("tolaria:ai-agents-onboarding-dismissed");
+		localStorage.removeItem("tolaria:claude-code-onboarding-dismissed");
+	}
+
+	Object.defineProperty(window, "prompt", {
+		configurable: true,
+		value: () => config.promptPath,
+	});
+}
+
+function installVaultListHandlersInBrowser() {
+	const kit = window.__onboardingVaultMock as OnboardingMockKit;
+	kit.installers.push((handlers) => {
+		handlers.load_vault_list = () => {
+			const state = kit.readState();
+			return {
+				vaults: [...state.vaults],
+				active_vault: state.active_vault,
+				default_workspace_path: state.default_workspace_path,
+				hidden_defaults: [...state.hidden_defaults],
 			};
-			handlers.save_vault_list = (args: { list: PersistedState }) => {
-				const state = readState();
-				writeState({
-					...state,
-					vaults: [...args.list.vaults],
-					active_vault: args.list.active_vault,
-					default_workspace_path: args.list.default_workspace_path,
-					hidden_defaults: [...(args.list.hidden_defaults ?? [])],
-				});
-				return null;
-			};
-		}
-
-		function installVaultAvailabilityHandlers(
-			handlers: Record<string, unknown>,
-		) {
-			handlers.get_default_vault_path = () =>
-				"/Users/mock/Documents/Getting Started";
-			handlers.check_vault_exists = (args: { path?: string | null }) => {
-				const state = readState();
-				return !!args.path && state.availablePaths.includes(args.path);
-			};
-			handlers.create_getting_started_vault = (args: {
-				targetPath?: string | null;
-			}) => {
-				if (!args.targetPath) {
-					throw new Error("Target path is required");
-				}
-				const state = readState();
-				writeState({
-					...state,
-					availablePaths: [
-						...new Set([...state.availablePaths, args.targetPath]),
-					],
-				});
-				return args.targetPath;
-			};
-		}
-
-		function installVaultContentHandlers(handlers: Record<string, unknown>) {
-			handlers.list_vault = (args: { path?: string | null }) =>
-				buildEntries(args.path ?? readState().active_vault ?? "");
-			handlers.list_vault_folders = () => [];
-			handlers.list_views = () => [];
-			handlers.get_all_content = () => {
-				const activeVault = readState().active_vault ?? "";
-				return Object.fromEntries(
-					buildEntries(activeVault).map((entry) => [
-						entry.path,
-						"# Welcome\n\nWelcome note",
-					]),
-				);
-			};
-			handlers.get_note_content = () => "# Welcome\n\nWelcome note";
-			handlers.get_modified_files = () => [];
-			handlers.get_file_history = () => [];
-		}
-
-		function installSettingsHandlers(handlers: Record<string, unknown>) {
-			handlers.get_settings = () => defaultSettings;
-			handlers.save_settings = () => null;
-			if (mockConfig.hangAgentProbe) {
-				handlers.get_ai_agents_status = () => new Promise(() => {});
-			}
-		}
-
-		function installMockHandlers() {
-			let ref: Record<string, unknown> | null = null;
-
-			Object.defineProperty(window, "__mockHandlers", {
-				configurable: true,
-				set(value) {
-					ref = value as Record<string, unknown>;
-					installVaultListHandlers(ref);
-					installVaultAvailabilityHandlers(ref);
-					installVaultContentHandlers(ref);
-					installSettingsHandlers(ref);
-				},
-				get() {
-					return ref;
-				},
+		};
+		handlers.save_vault_list = (args: { list: PersistedState }) => {
+			const state = kit.readState();
+			kit.writeState({
+				...state,
+				vaults: [...args.list.vaults],
+				active_vault: args.list.active_vault,
+				default_workspace_path: args.list.default_workspace_path,
+				hidden_defaults: [...(args.list.hidden_defaults ?? [])],
 			});
-		}
+			return null;
+		};
+	});
+}
 
-		installMockHandlers();
-	}, config);
+function installVaultAvailabilityHandlersInBrowser() {
+	const kit = window.__onboardingVaultMock as OnboardingMockKit;
+	kit.installers.push((handlers) => {
+		handlers.get_default_vault_path = () =>
+			"/Users/mock/Documents/Getting Started";
+		handlers.check_vault_exists = (args: { path?: string | null }) => {
+			const state = kit.readState();
+			return !!args.path && state.availablePaths.includes(args.path);
+		};
+		handlers.create_getting_started_vault = (args: {
+			targetPath?: string | null;
+		}) => {
+			if (!args.targetPath) {
+				throw new Error("Target path is required");
+			}
+			const state = kit.readState();
+			kit.writeState({
+				...state,
+				availablePaths: [
+					...new Set([...state.availablePaths, args.targetPath]),
+				],
+			});
+			return args.targetPath;
+		};
+	});
+}
+
+function installVaultContentHandlersInBrowser() {
+	const kit = window.__onboardingVaultMock as OnboardingMockKit;
+	kit.installers.push((handlers) => {
+		handlers.list_vault = (args: { path?: string | null }) =>
+			kit.buildEntries(args.path ?? kit.readState().active_vault ?? "");
+		handlers.list_vault_folders = () => [];
+		handlers.list_views = () => [];
+		handlers.get_all_content = () => {
+			const activeVault = kit.readState().active_vault ?? "";
+			return Object.fromEntries(
+				kit
+					.buildEntries(activeVault)
+					.map((entry) => [entry.path, "# Welcome\n\nWelcome note"]),
+			);
+		};
+		handlers.get_note_content = () => "# Welcome\n\nWelcome note";
+		handlers.get_modified_files = () => [];
+		handlers.get_file_history = () => [];
+	});
+}
+
+function installSettingsHandlersInBrowser() {
+	const kit = window.__onboardingVaultMock as OnboardingMockKit;
+	kit.installers.push((handlers) => {
+		handlers.get_settings = () => kit.config.defaultSettings;
+		handlers.save_settings = () => null;
+		if (kit.config.hangAgentProbe) {
+			handlers.get_ai_agents_status = () => new Promise(() => {});
+		}
+	});
+}
+
+function installOnboardingMockHandlersInBrowser() {
+	const kit = window.__onboardingVaultMock as OnboardingMockKit;
+	let ref: MockHandlers | null = null;
+
+	Object.defineProperty(window, "__mockHandlers", {
+		configurable: true,
+		set(value) {
+			ref = value as MockHandlers;
+			for (const install of kit.installers) install(ref);
+		},
+		get() {
+			return ref;
+		},
+	});
+}
+
+const ONBOARDING_BROWSER_SCRIPTS = [
+	installOnboardingStorageFlagsInBrowser,
+	installVaultListHandlersInBrowser,
+	installVaultAvailabilityHandlersInBrowser,
+	installVaultContentHandlersInBrowser,
+	installSettingsHandlersInBrowser,
+	installOnboardingMockHandlersInBrowser,
+];
+
+async function installOnboardingVaultMocks(page: Page, config: MockConfig) {
+	await page.addInitScript(installOnboardingStateInBrowser, {
+		...config,
+		defaultSettings: DEFAULT_SETTINGS,
+		welcomeEntry: WELCOME_ENTRY,
+	});
+	for (const script of ONBOARDING_BROWSER_SCRIPTS) {
+		await page.addInitScript(script);
+	}
 }
 
 async function readPersistedState(page: Page): Promise<PersistedState> {
