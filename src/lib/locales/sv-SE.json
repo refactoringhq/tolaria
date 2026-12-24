@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "Byt standard-AI-agent",
   "command.ai.switchDefaultWithAgent": "Byt standard-AI-agent ({agent})",
   "settings.title": "Inställningar",
+  "settings.version.title": "Om Tolaria",
+  "settings.version.label": "Tolaria-version",
   "settings.close": "Stäng inställningar",
   "settings.sync.title": "Synkronisering och uppdateringar",
   "settings.sync.description": "Konfigurera hämtning i bakgrunden och vilket uppdateringsflöde Tolaria följer. Stable får endast manuellt godkända versioner, medan Alpha följer varje push till main.",

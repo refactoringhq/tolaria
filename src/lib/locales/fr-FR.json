@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "Changer d'agent d'IA par défaut",
   "command.ai.switchDefaultWithAgent": "Changer d'agent d'IA par défaut ({agent})",
   "settings.title": "Paramètres",
+  "settings.version.title": "À propos de Tolaria",
+  "settings.version.label": "Version de Tolaria",
   "settings.close": "Fermer les paramètres",
   "settings.sync.title": "Synchronisation et mises à jour",
   "settings.sync.description": "Configurer la récupération en arrière-plan et le flux de mises à jour suivi par Tolaria. Stable ne reçoit que les versions promues manuellement, tandis qu'Alpha suit chaque push vers main.",

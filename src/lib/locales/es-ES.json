@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "Cambiar agente de IA predeterminado",
   "command.ai.switchDefaultWithAgent": "Cambiar agente de IA predeterminado ({agent})",
   "settings.title": "Ajustes",
+  "settings.version.title": "Acerca de Tolaria",
+  "settings.version.label": "Versión de Tolaria",
   "settings.close": "Cerrar ajustes",
   "settings.sync.title": "Sincronización y actualizaciones",
   "settings.sync.description": "Configurar la descarga en segundo plano y el canal de actualizaciones que sigue Tolaria. Stable solo recibe las versiones promocionadas manualmente, mientras que Alpha sigue todos los pushes a main.",
