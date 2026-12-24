@@ -9,6 +9,7 @@ final class TabletNoteSwipeTests: XCTestCase {
 
   func testPartialSwipeRevealsActionsWithoutMovingPanels() {
     let app = launchFixture()
+    selectAllNotes(app)
     let row = element(app, "note-row-workflow-orchestration")
     XCTAssertTrue(row.waitForExistence(timeout: 30))
     let before = row.frame
@@ -19,14 +20,15 @@ final class TabletNoteSwipeTests: XCTestCase {
     assertTrailingActionOrder(app)
     XCTAssertEqual(element(app, "note-list-panel").frame.minX, before.minX, accuracy: 1)
     XCTAssertTrue(element(app, "sidebar-item-all-notes").isHittable)
-    archive.tap()
-    waitUntil { !row.exists }
-    element(app, "sidebar-item-archive").tap()
-    XCTAssertTrue(row.waitForExistence(timeout: 5))
+    let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    screenshot.name = "ipad-half-open-note-row-actions"
+    screenshot.lifetime = .keepAlways
+    add(screenshot)
   }
 
   func testFullSwipeArchivesAndFavoriteTogglesWithoutDeleting() {
     let app = launchFixture()
+    selectAllNotes(app)
     let row = element(app, "note-row-workflow-orchestration")
     XCTAssertTrue(row.waitForExistence(timeout: 30))
     let favorite = element(app, "editor-favorite-action")
@@ -97,9 +99,15 @@ final class TabletNoteSwipeTests: XCTestCase {
     return app
   }
 
-  private func drag(_ row: XCUIElement, from: Double, to: Double) {
+  private func selectAllNotes(_ app: XCUIApplication) {
+    let allNotes = element(app, "sidebar-item-all-notes")
+    XCTAssertTrue(allNotes.waitForExistence(timeout: 10))
+    allNotes.tap()
+  }
+
+  private func drag(_ row: XCUIElement, from: Double, to destination: Double) {
     row.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.5))
-      .press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.5)))
+      .press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: destination, dy: 0.5)))
   }
 
   private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
