@@ -319,6 +319,8 @@ files:
     command.ai.switchDefault: 42724de254240d598fbcc40fdb5b18a3
     command.ai.switchDefaultWithAgent: d405f7914bb1cd86172f108f3c33d953
     settings.title: f4f70727dc34561dfde1a3c529b6205c
+    settings.version.title: d50f76d34d9c458c3749e796c639f444
+    settings.version.label: 83af9a21d46669d8acb787c562fe8cf6
     settings.close: 7812b3644f897c5d3efb0dd63440e751
     settings.sync.title: 36f62a237420dcdc7096ad3a9018c4d9
     settings.sync.description: 06a6957c40867be2c28783183dc1bf5f

@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "Chuyển tác nhân AI mặc định",
   "command.ai.switchDefaultWithAgent": "Chuyển tác nhân AI mặc định ({agent})",
   "settings.title": "Cài đặt",
+  "settings.version.title": "Giới thiệu về Tolaria",
+  "settings.version.label": "Phiên bản Tolaria",
   "settings.close": "Đóng cài đặt",
   "settings.sync.title": "Đồng bộ & cập nhật",
   "settings.sync.description": "Cấu hình việc kéo nền và nguồn cập nhật mà Tolaria theo dõi. Stable chỉ nhận các bản phát hành đã được duyệt thủ công, còn Alpha sẽ theo mọi lần đẩy lên main.",

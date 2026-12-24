@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "デフォルトのAIエージェントを切り替える",
   "command.ai.switchDefaultWithAgent": "デフォルトのAIエージェント（{agent}）に切り替える",
   "settings.title": "設定",
+  "settings.version.title": "Tolariaについて",
+  "settings.version.label": "Tolariaのバージョン",
   "settings.close": "設定を閉じる",
   "settings.sync.title": "同期と更新",
   "settings.sync.description": "バックグラウンドでのプルと、Tolariaがフォローする更新フィードを設定します。Stableは手動でプロモートされたリリースのみを受け取り、Alphaはmainへのすべてのプッシュをフォローします。",

@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "Zmień domyślnego agenta AI",
   "command.ai.switchDefaultWithAgent": "Zmień domyślnego agenta AI ({agent})",
   "settings.title": "Ustawienia",
+  "settings.version.title": "O Tolarii",
+  "settings.version.label": "Wersja Tolarii",
   "settings.close": "Zamknij ustawienia",
   "settings.sync.title": "Synchronizacja i aktualizacje",
   "settings.sync.description": "Skonfiguruj automatyczne pobieranie i kanał aktualizacji Tolaria. Stabilny otrzymuje tylko ręcznie promowane wydania, natomiast Alpha śledzi każde wypchnięcie na main.",

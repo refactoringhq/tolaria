@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "Змяніць стандартнага ШІ агента",
   "command.ai.switchDefaultWithAgent": "Змяніць стандартнага ШІ агента ({agent})",
   "settings.title": "Налады",
+  "settings.version.title": "Пра Tolaria",
+  "settings.version.label": "Версія Tolaria",
   "settings.close": "Закрыць налады",
   "settings.sync.title": "Сінхранізацыя і Абнаўленні",
   "settings.sync.description": "Наладка фонавай загрузкі і канала абнаўленняў Tolaria.",

@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "Ganti Agen AI Default",
   "command.ai.switchDefaultWithAgent": "Ganti Agen AI Default ({agent})",
   "settings.title": "Pengaturan",
+  "settings.version.title": "Tentang Tolaria",
+  "settings.version.label": "Versi Tolaria",
   "settings.close": "Tutup pengaturan",
   "settings.sync.title": "Sinkronisasi & Pembaruan",
   "settings.sync.description": "Konfigurasikan penarikan latar belakang dan saluran pembaruan yang diikuti Tolaria. Stabil hanya menerima rilis yang dipromosikan secara manual, sedangkan Alpha mengikuti setiap dorongan ke main.",
