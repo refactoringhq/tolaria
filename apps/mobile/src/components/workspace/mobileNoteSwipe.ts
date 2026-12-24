@@ -4,6 +4,7 @@ export type MobileNoteSwipeAction =
 	| "favorite"
 	| MobileSwipePrimaryAction;
 export const mobileNoteSwipeThreshold = 0.68;
+export const mobileNoteSwipeAndroidThreshold = 0.9;
 export const mobileNoteSwipeButtonWidth = 72;
 
 export function mobileNoteSwipeActionOrder(
@@ -28,9 +29,10 @@ export function fullSwipeNoteAction(
 	distance: number,
 	width: number,
 	primaryAction: MobileSwipePrimaryAction = "archive",
+	threshold = mobileNoteSwipeThreshold,
 ): MobileSwipePrimaryAction | null {
 	"worklet";
-	if (width <= 0 || distance > -width * mobileNoteSwipeThreshold) return null;
+	if (width <= 0 || distance > -width * threshold) return null;
 	return primaryAction;
 }
 
