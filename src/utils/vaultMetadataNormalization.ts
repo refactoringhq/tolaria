@@ -167,8 +167,8 @@ function normalizeWorkspaceIdentity(
 function hasRequiredWorkspaceIdentity(
 	identity: Pick<WorkspaceIdentity, "id" | "label" | "alias" | "path">,
 ): boolean {
-	return Boolean(
-		identity.id && identity.label && identity.alias && identity.path,
+	return [identity.id, identity.label, identity.alias, identity.path].every(
+		Boolean,
 	);
 }
 

@@ -1,6 +1,6 @@
-import { test, expect, type Page } from '@playwright/test'
-import fs from 'fs'
-import path from 'path'
+import { test, expect, type Page, type PlaywrightTestArgs } from '@playwright/test'
+import fs from 'node:fs'
+import path from 'node:path'
 import { createFixtureVaultCopy, openFixtureVaultTauri, removeFixtureVaultCopy } from '../helpers/fixtureVault'
 import { seedBlockNoteTable, triggerMenuCommand } from './testBridge'
 
@@ -273,6 +273,217 @@ async function addTableColumnRight(page: Page): Promise<void> {
   await clickTableHandleMenuItem(page, 'Add column right')
 }
 
+async function openListedNote(page: Page, title: string) {
+  const note = page
+    .getByTestId('note-list-container')
+    .locator('[data-note-path]')
+    .filter({ hasText: title })
+    .first()
+  await expect(note).toBeVisible({ timeout: 5_000 })
+  return note
+}
+
+interface StableTypingCheck {
+  text: string
+  errors: string[]
+}
+
+async function typeAfterTableAndExpectStable(page: Page, { text, errors }: StableTypingCheck): Promise<void> {
+  const trailingParagraph = page.locator('.bn-editor [data-content-type="paragraph"]').last()
+  await trailingParagraph.click()
+  await page.keyboard.type(text)
+
+  const editor = page.getByRole('textbox').last()
+  await expect(editor).toContainText(text)
+  await expect(page.locator('table')).toHaveCount(1)
+  expect(errors).toEqual([])
+}
+
+async function openUntitledNoteWithSeededTable(page: Page): Promise<void> {
+  await openFixtureVaultTauri(page, tempVaultDir)
+  await createUntitledNote(page)
+  await seedBlockNoteTable(page, [180, 120, 120])
+}
+
+async function updateNoteStatusThroughFixture(page: Page, notePath: string): Promise<void> {
+  await page.evaluate(async (path) => {
+    const updateFrontmatter = window.__mockHandlers?.update_frontmatter
+    if (typeof updateFrontmatter !== 'function') {
+      throw new Error('Fixture vault is missing update_frontmatter')
+    }
+    await updateFrontmatter({ path, key: 'status', value: 'reviewed' })
+  }, notePath)
+}
+
+async function movingThroughTableKeepsEditorStable({ page }: PlaywrightTestArgs): Promise<void> {
+  const errors = trackUnexpectedErrors(page)
+
+  await openUntitledNoteWithSeededTable(page)
+
+  await expect(page.locator('div.tableWrapper')).toBeVisible({ timeout: 5_000 })
+  await moveAcrossElement(page, 'div.tableWrapper')
+  await page.locator('table th').first().hover()
+  await page.locator('table td').first().hover()
+
+  const trailingParagraph = page.locator('.bn-editor [data-content-type="paragraph"]').last()
+  await trailingParagraph.hover()
+  await typeAfterTableAndExpectStable(page, { text: 'stable after table hover', errors })
+}
+
+async function tableHandleMenusSurviveFrontmatterReload({ page }: PlaywrightTestArgs): Promise<void> {
+  const errors = trackUnexpectedErrors(page)
+
+  writeTableReloadNote(tempVaultDir)
+  await openFixtureVaultTauri(page, tempVaultDir)
+  const tableReloadNote = await openListedNote(page, TABLE_RELOAD_NOTE_TITLE)
+  const tableReloadNotePath = await tableReloadNote.getAttribute('data-note-path')
+  if (!tableReloadNotePath) {
+    throw new Error('Table reload fixture is missing data-note-path')
+  }
+  await tableReloadNote.click()
+
+  await expect(page.locator('table tr')).toHaveCount(3, { timeout: 5_000 })
+  await tableCell(page, 1, 0).hover()
+  await visibleTableHandle(page, 'row')
+
+  await updateNoteStatusThroughFixture(page, tableReloadNotePath)
+  await triggerMenuCommand(page, 'vault-reload')
+
+  await expect(page.locator('table')).toHaveCount(1)
+  await moveAcrossElement(page, 'div.tableWrapper')
+  await page.locator('table th').first().hover()
+  await page.locator('table td').last().hover()
+
+  await addTableRowBelow(page)
+  await expect(page.locator('table tr')).toHaveCount(4)
+
+  await addTableColumnRight(page)
+  await expect(page.locator('table tr').first().locator('th,td')).toHaveCount(4)
+
+  await typeAfterTableAndExpectStable(page, { text: 'stable after table reload', errors })
+}
+
+async function clickingOneCellTableAfterReloadKeepsEditorStable({ page }: PlaywrightTestArgs): Promise<void> {
+  const errors = trackUnexpectedErrors(page)
+
+  writeOneCellTableNote(tempVaultDir)
+  await openFixtureVaultTauri(page, tempVaultDir)
+  const tableReloadNote = await openListedNote(page, ONE_CELL_TABLE_NOTE_TITLE)
+  await tableReloadNote.click()
+
+  await expect(page.locator('table tr')).toHaveCount(2, { timeout: 5_000 })
+  await expect(tableCell(page, 1, 0)).toContainText('M shall include the Minimum Data Set (MDS) 3.0.')
+  await triggerMenuCommand(page, 'file-save')
+  await triggerMenuCommand(page, 'vault-reload')
+
+  await expect(page.locator('div.tableWrapper')).toBeVisible({ timeout: 5_000 })
+  await moveAcrossElement(page, 'div.tableWrapper')
+  await tableCell(page, 1, 0).click()
+
+  await typeAfterTableAndExpectStable(page, { text: 'stable after one-cell table reload', errors })
+}
+
+async function draggingTableHandlesCompletesWithoutErrors({ page }: PlaywrightTestArgs): Promise<void> {
+  const errors = trackUnexpectedErrors(page)
+
+  await openUntitledNoteWithSeededTable(page)
+
+  await expect(page.locator('table tr')).toHaveCount(3, { timeout: 5_000 })
+
+  await dragTableHandle(
+    page,
+    'row',
+    { rowIndex: 1, cellIndex: 0 },
+    { rowIndex: 2, cellIndex: 0 },
+  )
+  await expect(page.locator('table')).toHaveCount(1)
+
+  await dragTableHandle(
+    page,
+    'column',
+    { rowIndex: 0, cellIndex: 0 },
+    { rowIndex: 0, cellIndex: 1 },
+  )
+
+  await typeAfterTableAndExpectStable(page, { text: 'stable after table handle drags', errors })
+}
+
+async function addingTableRowsAndColumnsKeepsSelectionValid({ page }: PlaywrightTestArgs): Promise<void> {
+  const errors = trackUnexpectedErrors(page)
+
+  await openUntitledNoteWithSeededTable(page)
+
+  await expect(page.locator('table tr')).toHaveCount(3, { timeout: 5_000 })
+  await expect(page.locator('table tr').first().locator('th,td')).toHaveCount(3)
+
+  await addTableRowBelow(page)
+  await expect(page.locator('table tr')).toHaveCount(4)
+
+  await addTableColumnRight(page)
+  await expect(page.locator('table tr').first().locator('th,td')).toHaveCount(4)
+
+  await addTableRowBelow(page)
+  await expect(page.locator('table tr')).toHaveCount(5)
+
+  await addTableColumnRight(page)
+  await expect(page.locator('table tr').first().locator('th,td')).toHaveCount(5)
+
+  await typeAfterTableAndExpectStable(page, { text: 'stable after table row and column adds', errors })
+}
+
+async function wikilinksInsideTableCellsRenderAndNavigate({ page }: PlaywrightTestArgs): Promise<void> {
+  const errors = trackUnexpectedErrors(page)
+
+  writeTableWikilinkNotes(tempVaultDir)
+  await openFixtureVaultTauri(page, tempVaultDir)
+  const tableNote = await openListedNote(page, TABLE_WIKILINK_NOTE_TITLE)
+  await tableNote.click()
+
+  const tableWikilink = page
+    .locator('table .wikilink')
+    .filter({ hasText: TABLE_WIKILINK_TARGET_TITLE })
+    .first()
+  await expect(tableWikilink).toBeVisible({ timeout: 5_000 })
+  await expect(tableWikilink).toHaveAttribute('data-target', TABLE_WIKILINK_TARGET)
+
+  await tableWikilink.click({ modifiers: ['Meta'] })
+  await expect(page.locator('.bn-editor h1').first()).toHaveText(TABLE_WIKILINK_TARGET_TITLE, { timeout: 5_000 })
+  expect(errors).toEqual([])
+}
+
+async function aliasedTableWikilinksSurvivePreviewEdits({ page }: PlaywrightTestArgs): Promise<void> {
+  const errors = trackUnexpectedErrors(page)
+  const editMarker = `alias table preview edit ${Date.now()}`
+
+  writeTableWikilinkAliasNotes(tempVaultDir)
+  await openFixtureVaultTauri(page, tempVaultDir)
+  const tableNote = await openListedNote(page, TABLE_ALIAS_NOTE_TITLE)
+  await tableNote.click()
+
+  await expect(page.locator('table tr')).toHaveCount(2, { timeout: 5_000 })
+  await expect(tableCell(page, 1, 0)).toContainText('The happiness of your life depends upon the quality of your thoughts.')
+  await expect(tableCell(page, 1, 1).locator('.wikilink')).toContainText(TABLE_ALIAS_DISPLAY)
+  await expect(tableCell(page, 1, 2).locator('.wikilink')).toContainText(TABLE_ALIAS_MOVEMENT)
+
+  const trailingParagraph = page.locator('.bn-editor [data-content-type="paragraph"]').last()
+  await trailingParagraph.click()
+  await page.keyboard.type(editMarker)
+  await triggerMenuCommand(page, 'file-save')
+
+  const notePath = path.join(tempVaultDir, TABLE_ALIAS_NOTE_PATH.slice(1))
+  await expect.poll(() => fs.readFileSync(notePath, 'utf8'), { timeout: 5_000 }).toContain(editMarker)
+
+  await triggerMenuCommand(page, 'edit-toggle-raw-editor')
+  await expect(page.getByTestId('raw-editor-codemirror')).toBeVisible({ timeout: 5_000 })
+  const rawContent = await getRawEditorContent(page)
+
+  expect(rawContent).toContain('[[marcus-aurelius-antoninus|Marcus Aurelius]]')
+  expect(rawContent).toContain('[[Stoic]]')
+  expect(rawContent).toContain('The happiness of your life depends upon the quality of your thoughts.')
+  expect(rawContent).not.toContain('WIKILINK:')
+  expect(errors).toEqual([])
+}
+
 test.describe('table hover crash regression', () => {
   test.beforeEach(({ page }, testInfo) => {
     void page
@@ -284,238 +495,11 @@ test.describe('table hover crash regression', () => {
     removeFixtureVaultCopy(tempVaultDir)
   })
 
-  test('moving through table wrappers, cells, and nearby text keeps the editor stable', async ({ page }) => {
-    const errors = trackUnexpectedErrors(page)
-
-    await openFixtureVaultTauri(page, tempVaultDir)
-    await createUntitledNote(page)
-    await seedBlockNoteTable(page, [180, 120, 120])
-
-    await expect(page.locator('div.tableWrapper')).toBeVisible({ timeout: 5_000 })
-    await moveAcrossElement(page, 'div.tableWrapper')
-    await page.locator('table th').first().hover()
-    await page.locator('table td').first().hover()
-
-    const trailingParagraph = page.locator('.bn-editor [data-content-type="paragraph"]').last()
-    await trailingParagraph.hover()
-    await trailingParagraph.click()
-    await page.keyboard.type('stable after table hover')
-
-    const editor = page.getByRole('textbox').last()
-    await expect(editor).toContainText('stable after table hover')
-    await expect(page.locator('table')).toHaveCount(1)
-    expect(errors).toEqual([])
-  })
-
-  test('table handle menus survive a frontmatter reload before later editing', async ({ page }) => {
-    const errors = trackUnexpectedErrors(page)
-
-    writeTableReloadNote(tempVaultDir)
-    await openFixtureVaultTauri(page, tempVaultDir)
-    const tableReloadNote = page
-      .getByTestId('note-list-container')
-      .locator('[data-note-path]')
-      .filter({ hasText: TABLE_RELOAD_NOTE_TITLE })
-      .first()
-    await expect(tableReloadNote).toBeVisible({ timeout: 5_000 })
-    const tableReloadNotePath = await tableReloadNote.getAttribute('data-note-path')
-    if (!tableReloadNotePath) {
-      throw new Error('Table reload fixture is missing data-note-path')
-    }
-    await tableReloadNote.click()
-
-    await expect(page.locator('table tr')).toHaveCount(3, { timeout: 5_000 })
-    await tableCell(page, 1, 0).hover()
-    await visibleTableHandle(page, 'row')
-
-    await page.evaluate(async (notePath) => {
-      const updateFrontmatter = window.__mockHandlers?.update_frontmatter
-      if (typeof updateFrontmatter !== 'function') {
-        throw new Error('Fixture vault is missing update_frontmatter')
-      }
-      await updateFrontmatter({ path: notePath, key: 'status', value: 'reviewed' })
-    }, tableReloadNotePath)
-    await triggerMenuCommand(page, 'vault-reload')
-
-    await expect(page.locator('table')).toHaveCount(1)
-    await moveAcrossElement(page, 'div.tableWrapper')
-    await page.locator('table th').first().hover()
-    await page.locator('table td').last().hover()
-
-    await addTableRowBelow(page)
-    await expect(page.locator('table tr')).toHaveCount(4)
-
-    await addTableColumnRight(page)
-    await expect(page.locator('table tr').first().locator('th,td')).toHaveCount(4)
-
-    const trailingParagraph = page.locator('.bn-editor [data-content-type="paragraph"]').last()
-    await trailingParagraph.click()
-    await page.keyboard.type('stable after table reload')
-
-    const editor = page.getByRole('textbox').last()
-    await expect(editor).toContainText('stable after table reload')
-    await expect(page.locator('table')).toHaveCount(1)
-    expect(errors).toEqual([])
-  })
-
-  test('clicking a saved one-cell table after reload keeps the editor stable', async ({ page }) => {
-    const errors = trackUnexpectedErrors(page)
-
-    writeOneCellTableNote(tempVaultDir)
-    await openFixtureVaultTauri(page, tempVaultDir)
-    const tableReloadNote = page
-      .getByTestId('note-list-container')
-      .locator('[data-note-path]')
-      .filter({ hasText: ONE_CELL_TABLE_NOTE_TITLE })
-      .first()
-    await expect(tableReloadNote).toBeVisible({ timeout: 5_000 })
-    await tableReloadNote.click()
-
-    await expect(page.locator('table tr')).toHaveCount(2, { timeout: 5_000 })
-    await expect(tableCell(page, 1, 0)).toContainText('M shall include the Minimum Data Set (MDS) 3.0.')
-    await triggerMenuCommand(page, 'file-save')
-    await triggerMenuCommand(page, 'vault-reload')
-
-    await expect(page.locator('div.tableWrapper')).toBeVisible({ timeout: 5_000 })
-    await moveAcrossElement(page, 'div.tableWrapper')
-    await tableCell(page, 1, 0).click()
-
-    const trailingParagraph = page.locator('.bn-editor [data-content-type="paragraph"]').last()
-    await trailingParagraph.click()
-    await page.keyboard.type('stable after one-cell table reload')
-
-    const editor = page.getByRole('textbox').last()
-    await expect(editor).toContainText('stable after one-cell table reload')
-    await expect(page.locator('table')).toHaveCount(1)
-    expect(errors).toEqual([])
-  })
-
-  test('dragging table row and column handles completes without editor errors', async ({ page }) => {
-    const errors = trackUnexpectedErrors(page)
-
-    await openFixtureVaultTauri(page, tempVaultDir)
-    await createUntitledNote(page)
-    await seedBlockNoteTable(page, [180, 120, 120])
-
-    await expect(page.locator('table tr')).toHaveCount(3, { timeout: 5_000 })
-
-    await dragTableHandle(
-      page,
-      'row',
-      { rowIndex: 1, cellIndex: 0 },
-      { rowIndex: 2, cellIndex: 0 },
-    )
-    await expect(page.locator('table')).toHaveCount(1)
-
-    await dragTableHandle(
-      page,
-      'column',
-      { rowIndex: 0, cellIndex: 0 },
-      { rowIndex: 0, cellIndex: 1 },
-    )
-
-    const trailingParagraph = page.locator('.bn-editor [data-content-type="paragraph"]').last()
-    await trailingParagraph.click()
-    await page.keyboard.type('stable after table handle drags')
-
-    const editor = page.getByRole('textbox').last()
-    await expect(editor).toContainText('stable after table handle drags')
-    await expect(page.locator('table')).toHaveCount(1)
-    expect(errors).toEqual([])
-  })
-
-  test('adding table rows and columns from handle menus keeps selection valid', async ({ page }) => {
-    const errors = trackUnexpectedErrors(page)
-
-    await openFixtureVaultTauri(page, tempVaultDir)
-    await createUntitledNote(page)
-    await seedBlockNoteTable(page, [180, 120, 120])
-
-    await expect(page.locator('table tr')).toHaveCount(3, { timeout: 5_000 })
-    await expect(page.locator('table tr').first().locator('th,td')).toHaveCount(3)
-
-    await addTableRowBelow(page)
-    await expect(page.locator('table tr')).toHaveCount(4)
-
-    await addTableColumnRight(page)
-    await expect(page.locator('table tr').first().locator('th,td')).toHaveCount(4)
-
-    await addTableRowBelow(page)
-    await expect(page.locator('table tr')).toHaveCount(5)
-
-    await addTableColumnRight(page)
-    await expect(page.locator('table tr').first().locator('th,td')).toHaveCount(5)
-
-    const trailingParagraph = page.locator('.bn-editor [data-content-type="paragraph"]').last()
-    await trailingParagraph.click()
-    await page.keyboard.type('stable after table row and column adds')
-
-    const editor = page.getByRole('textbox').last()
-    await expect(editor).toContainText('stable after table row and column adds')
-    await expect(page.locator('table')).toHaveCount(1)
-    expect(errors).toEqual([])
-  })
-
-  test('@smoke wikilinks inside table cells render and navigate', async ({ page }) => {
-    const errors = trackUnexpectedErrors(page)
-
-    writeTableWikilinkNotes(tempVaultDir)
-    await openFixtureVaultTauri(page, tempVaultDir)
-    const tableNote = page
-      .getByTestId('note-list-container')
-      .locator('[data-note-path]')
-      .filter({ hasText: TABLE_WIKILINK_NOTE_TITLE })
-      .first()
-    await expect(tableNote).toBeVisible({ timeout: 5_000 })
-    await tableNote.click()
-
-    const tableWikilink = page
-      .locator('table .wikilink')
-      .filter({ hasText: TABLE_WIKILINK_TARGET_TITLE })
-      .first()
-    await expect(tableWikilink).toBeVisible({ timeout: 5_000 })
-    await expect(tableWikilink).toHaveAttribute('data-target', TABLE_WIKILINK_TARGET)
-
-    await tableWikilink.click({ modifiers: ['Meta'] })
-    await expect(page.locator('.bn-editor h1').first()).toHaveText(TABLE_WIKILINK_TARGET_TITLE, { timeout: 5_000 })
-    expect(errors).toEqual([])
-  })
-
-  test('aliased wikilinks inside table cells survive preview edits @smoke', async ({ page }) => {
-    const errors = trackUnexpectedErrors(page)
-    const editMarker = `alias table preview edit ${Date.now()}`
-
-    writeTableWikilinkAliasNotes(tempVaultDir)
-    await openFixtureVaultTauri(page, tempVaultDir)
-    const tableNote = page
-      .getByTestId('note-list-container')
-      .locator('[data-note-path]')
-      .filter({ hasText: TABLE_ALIAS_NOTE_TITLE })
-      .first()
-    await expect(tableNote).toBeVisible({ timeout: 5_000 })
-    await tableNote.click()
-
-    await expect(page.locator('table tr')).toHaveCount(2, { timeout: 5_000 })
-    await expect(tableCell(page, 1, 0)).toContainText('The happiness of your life depends upon the quality of your thoughts.')
-    await expect(tableCell(page, 1, 1).locator('.wikilink')).toContainText(TABLE_ALIAS_DISPLAY)
-    await expect(tableCell(page, 1, 2).locator('.wikilink')).toContainText(TABLE_ALIAS_MOVEMENT)
-
-    const trailingParagraph = page.locator('.bn-editor [data-content-type="paragraph"]').last()
-    await trailingParagraph.click()
-    await page.keyboard.type(editMarker)
-    await triggerMenuCommand(page, 'file-save')
-
-    const notePath = path.join(tempVaultDir, TABLE_ALIAS_NOTE_PATH.slice(1))
-    await expect.poll(() => fs.readFileSync(notePath, 'utf8'), { timeout: 5_000 }).toContain(editMarker)
-
-    await triggerMenuCommand(page, 'edit-toggle-raw-editor')
-    await expect(page.getByTestId('raw-editor-codemirror')).toBeVisible({ timeout: 5_000 })
-    const rawContent = await getRawEditorContent(page)
-
-    expect(rawContent).toContain('[[marcus-aurelius-antoninus|Marcus Aurelius]]')
-    expect(rawContent).toContain('[[Stoic]]')
-    expect(rawContent).toContain('The happiness of your life depends upon the quality of your thoughts.')
-    expect(rawContent).not.toContain('WIKILINK:')
-    expect(errors).toEqual([])
-  })
+  test('moving through table wrappers, cells, and nearby text keeps the editor stable', movingThroughTableKeepsEditorStable)
+  test('table handle menus survive a frontmatter reload before later editing', tableHandleMenusSurviveFrontmatterReload)
+  test('clicking a saved one-cell table after reload keeps the editor stable', clickingOneCellTableAfterReloadKeepsEditorStable)
+  test('dragging table row and column handles completes without editor errors', draggingTableHandlesCompletesWithoutErrors)
+  test('adding table rows and columns from handle menus keeps selection valid', addingTableRowsAndColumnsKeepsSelectionValid)
+  test('@smoke wikilinks inside table cells render and navigate', wikilinksInsideTableCellsRenderAndNavigate)
+  test('aliased wikilinks inside table cells survive preview edits @smoke', aliasedTableWikilinksSurvivePreviewEdits)
 })

@@ -22,23 +22,40 @@ export interface EditorFindChange {
   to: number
 }
 
+/** Text the user typed into the find field. */
+export type EditorFindQuery = string
+/** Replacement text (may contain `$1`-style references in regex mode). */
+export type EditorFindReplacement = string
+/** Full document text searched by the find bar. */
+export type EditorFindDocumentText = string
+/** Zero-based position of the active match. */
+export type EditorFindIndex = number
+/** Number of matches currently found. */
+export type EditorFindMatchCount = number
+
 type CompiledPattern =
   | { error: string; pattern: null }
   | { error: null; pattern: RegExp | null }
 
-function escapeRegExp(value: string): string {
+function escapeRegExp(value: EditorFindQuery): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+type FindPatternScope = 'global' | 'single'
+
+function findPatternFlags(options: EditorFindOptions, scope: FindPatternScope): string {
+  return `${scope === 'global' ? 'g' : ''}${options.caseSensitive ? '' : 'i'}`
+}
+
 function compileFindPattern(
-  query: string,
+  query: EditorFindQuery,
   options: EditorFindOptions,
-  global: boolean,
+  scope: FindPatternScope,
 ): CompiledPattern {
   if (query.length === 0) return { error: null, pattern: null }
 
   const source = options.regex ? query : escapeRegExp(query)
-  const flags = `${global ? 'g' : ''}${options.caseSensitive ? '' : 'i'}`
+  const flags = findPatternFlags(options, scope)
 
   const compiled = compileSafeUserRegex(source, flags)
   if (compiled.ok) return { error: null, pattern: compiled.pattern }
@@ -46,11 +63,11 @@ function compileFindPattern(
 }
 
 export function findEditorMatches(
-  documentText: string,
-  query: string,
+  documentText: EditorFindDocumentText,
+  query: EditorFindQuery,
   options: EditorFindOptions,
 ): EditorFindResult {
-  const compiled = compileFindPattern(query, options, true)
+  const compiled = compileFindPattern(query, options, 'global')
   if (compiled.error) return { error: compiled.error, matches: [] }
   if (!compiled.pattern) return { error: null, matches: [] }
 
@@ -73,29 +90,29 @@ export function findEditorMatches(
   return { error: null, matches }
 }
 
-export function clampEditorFindIndex(index: number, matchCount: number): number {
+export function clampEditorFindIndex(index: EditorFindIndex, matchCount: EditorFindMatchCount): EditorFindIndex {
   if (matchCount <= 0) return 0
   return Math.min(Math.max(index, 0), matchCount - 1)
 }
 
 export function nextEditorFindIndex(
-  index: number,
-  matchCount: number,
+  index: EditorFindIndex,
+  matchCount: EditorFindMatchCount,
   direction: 1 | -1,
-): number {
+): EditorFindIndex {
   if (matchCount <= 0) return 0
   return (clampEditorFindIndex(index, matchCount) + direction + matchCount) % matchCount
 }
 
 export function replacementForEditorFindMatch(
   match: EditorFindMatch,
-  query: string,
-  replacement: string,
+  query: EditorFindQuery,
+  replacement: EditorFindReplacement,
   options: EditorFindOptions,
 ): string {
   if (!options.regex) return replacement
 
-  const compiled = compileFindPattern(query, options, false)
+  const compiled = compileFindPattern(query, options, 'single')
   if (!compiled.pattern) return replacement
 
   return match.text.replace(compiled.pattern, replacement)
@@ -103,8 +120,8 @@ export function replacementForEditorFindMatch(
 
 export function buildEditorFindReplacementChange(
   match: EditorFindMatch,
-  query: string,
-  replacement: string,
+  query: EditorFindQuery,
+  replacement: EditorFindReplacement,
   options: EditorFindOptions,
 ): EditorFindChange {
   return {
@@ -116,8 +133,8 @@ export function buildEditorFindReplacementChange(
 
 export function buildEditorFindReplacementChanges(
   matches: readonly EditorFindMatch[],
-  query: string,
-  replacement: string,
+  query: EditorFindQuery,
+  replacement: EditorFindReplacement,
   options: EditorFindOptions,
 ): EditorFindChange[] {
   return matches.map((match) => (

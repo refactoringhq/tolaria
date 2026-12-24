@@ -141,7 +141,12 @@ export function computeReorder(sectionIds: string[], activeId: string, overId: s
   return reordered
 }
 
-function buildCustomizeArgs(typeEntry: VaultEntry, prop: 'icon' | 'color', value: string): [string, string] {
+type CustomizeProp = 'icon' | 'color'
+type CustomizeTypeHandler = (typeName: string, icon: string, color: string) => void
+/** The property being customized and its new value. */
+type CustomizationChange = [prop: CustomizeProp, value: string]
+
+function buildCustomizeArgs(typeEntry: Partial<VaultEntry>, [prop, value]: CustomizationChange): [string, string] {
   return [
     prop === 'icon' ? value : (typeEntry.icon ?? 'file-text'),
     prop === 'color' ? value : (typeEntry.color ?? 'blue'),
@@ -151,14 +156,11 @@ function buildCustomizeArgs(typeEntry: VaultEntry, prop: 'icon' | 'color', value
 export function applyCustomization(
   target: string | null,
   typeEntryMap: Record<string, VaultEntry>,
-  onCustomizeType: ((typeName: string, icon: string, color: string) => void) | undefined,
-  prop: 'icon' | 'color',
-  value: string,
+  onCustomizeType: CustomizeTypeHandler | undefined,
+  ...change: CustomizationChange
 ): void {
   if (!target || !onCustomizeType) return
   const typeEntry = Reflect.get(typeEntryMap, target) as VaultEntry | undefined
-  const [icon, color] = typeEntry
-    ? buildCustomizeArgs(typeEntry, prop, value)
-    : [prop === 'icon' ? value : 'file-text', prop === 'color' ? value : 'blue']
+  const [icon, color] = buildCustomizeArgs(typeEntry ?? {}, change)
   onCustomizeType(target, icon, color)
 }

@@ -10,6 +10,8 @@ const MARKDOWN_NOTE_EXT_RE = /\.(?:md|markdown)$/iu
 const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/iu
 const WIKILINK_SELECTOR = '.wikilink[data-target]'
 type LinkSourcePath = string | null | undefined
+/** Optional source note path, then the vault it belongs to (defaults to `vaultPath`). */
+type LinkSourcePaths = [sourceEntryPath?: LinkSourcePath, sourceVaultPath?: LinkSourcePath]
 type LinkActivationContext = {
   container: HTMLElement
   onNavigateWikilink: (target: string) => void
@@ -307,98 +309,139 @@ function followedAnchorHrefFromEvent(event: MouseEvent, fallback: HTMLElement) {
   return resolveAnchorHref(elementFromEventTarget(event.target) ?? fallback)
 }
 
+type HandledMouseDownUrlTracker = {
+  clear: () => void
+  isHandled: (href: string | null) => boolean
+  remember: (href: string) => void
+}
+
+function createHandledMouseDownUrlTracker(): HandledMouseDownUrlTracker {
+  let handledMouseDownUrl: string | null = null
+  let handledMouseDownUrlTimer: number | null = null
+  const clear = () => {
+    handledMouseDownUrl = null
+    if (handledMouseDownUrlTimer !== null) {
+      window.clearTimeout(handledMouseDownUrlTimer)
+      handledMouseDownUrlTimer = null
+    }
+  }
+  const remember = (href: string) => {
+    handledMouseDownUrl = href
+    if (handledMouseDownUrlTimer !== null) window.clearTimeout(handledMouseDownUrlTimer)
+    handledMouseDownUrlTimer = window.setTimeout(() => {
+      if (handledMouseDownUrl === href) clear()
+    }, MOUSEDOWN_URL_SUPPRESSION_MS)
+  }
+  const isHandled = (href: string | null) => Boolean(handledMouseDownUrl) && href === handledMouseDownUrl
+  return { clear, isHandled, remember }
+}
+
+function handleLinkMouseDown(context: LinkActivationContext, tracker: HandledMouseDownUrlTracker, event: MouseEvent) {
+  const href = handleEditorLinkEvent({ context, event, phase: 'mousedown' })
+  if (href) tracker.remember(href)
+}
+
+function handleLinkClick(context: LinkActivationContext, tracker: HandledMouseDownUrlTracker, event: MouseEvent) {
+  const followedHref = followedAnchorHrefFromEvent(event, context.container)
+  if (tracker.isHandled(followedHref)) {
+    tracker.clear()
+    consumeEditorLinkEvent(event)
+    return
+  }
+
+  tracker.clear()
+  handleEditorLinkEvent({ context, event, phase: 'click' })
+}
+
+function handleWikilinkKeyboardActivation(context: LinkActivationContext, event: KeyboardEvent) {
+  if (event.key !== 'Enter') return
+  const target = elementFromEventTarget(event.target)
+  if (!target) return
+  const wikilinkTarget = resolveWikilinkTarget(target)
+  if (!wikilinkTarget) return
+
+  consumeEditorLinkEvent(event)
+  target.blur()
+  navigateNoteTarget({ context, target: wikilinkTarget })
+}
+
+function bindContainerLinkListeners(context: LinkActivationContext, tracker: HandledMouseDownUrlTracker) {
+  const { container } = context
+  const handleMouseDown = (event: MouseEvent) => handleLinkMouseDown(context, tracker, event)
+  const handleClick = (event: MouseEvent) => handleLinkClick(context, tracker, event)
+  const handleKeyboardActivation = (event: KeyboardEvent) => handleWikilinkKeyboardActivation(context, event)
+
+  container.addEventListener('mousedown', handleMouseDown, true)
+  container.addEventListener('click', handleClick, true)
+  container.addEventListener('keydown', handleKeyboardActivation, true)
+
+  return () => {
+    container.removeEventListener('mousedown', handleMouseDown, true)
+    container.removeEventListener('click', handleClick, true)
+    container.removeEventListener('keydown', handleKeyboardActivation, true)
+  }
+}
+
+function bindFollowModifierListeners(container: HTMLElement) {
+  const resetModifierState = () => setFollowLinksActive({ active: false, container })
+  const handleModifierChange = (event: KeyboardEvent) => {
+    setFollowLinksActive({ active: hasFollowModifier(event), container })
+  }
+  const handleVisibilityChange = () => {
+    if (document.visibilityState !== 'visible') resetModifierState()
+  }
+
+  window.addEventListener('keydown', handleModifierChange)
+  window.addEventListener('keyup', handleModifierChange)
+  window.addEventListener('blur', resetModifierState)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+
+  const unbind = () => {
+    window.removeEventListener('keydown', handleModifierChange)
+    window.removeEventListener('keyup', handleModifierChange)
+    window.removeEventListener('blur', resetModifierState)
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }
+  return { reset: resetModifierState, unbind }
+}
+
+function bindEditorLinkActivation(context: LinkActivationContext) {
+  const { container } = context
+  makeWikilinksKeyboardAccessible(container)
+  const wikilinkObserver = new MutationObserver(() => {
+    makeWikilinksKeyboardAccessible(container)
+  })
+  wikilinkObserver.observe(container, { childList: true, subtree: true })
+  const tracker = createHandledMouseDownUrlTracker()
+  const unbindLinks = bindContainerLinkListeners(context, tracker)
+  const modifierListeners = bindFollowModifierListeners(container)
+
+  return () => {
+    unbindLinks()
+    modifierListeners.unbind()
+    tracker.clear()
+    wikilinkObserver.disconnect()
+    modifierListeners.reset()
+  }
+}
+
 export function useEditorLinkActivation(
   containerRef: RefObject<HTMLDivElement | null>,
   onNavigateWikilink: (target: string) => void,
   vaultPath?: string,
-  sourceEntryPath?: LinkSourcePath,
-  sourceVaultPath: LinkSourcePath = vaultPath,
+  ...sourcePaths: LinkSourcePaths
 ) {
+  const [sourceEntryPath, sourceVaultPath = vaultPath] = sourcePaths
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
 
-    const resetModifierState = () => setFollowLinksActive({ active: false, container })
-    const handleModifierChange = (event: KeyboardEvent) => {
-      setFollowLinksActive({ active: hasFollowModifier(event), container })
-    }
-    const handleVisibilityChange = () => {
-      if (document.visibilityState !== 'visible') resetModifierState()
-    }
-    const context: LinkActivationContext = {
+    return bindEditorLinkActivation({
       container,
       onNavigateWikilink,
       sourceEntryPath,
       sourceVaultPath,
       vaultPath,
-    }
-    makeWikilinksKeyboardAccessible(container)
-    const wikilinkObserver = new MutationObserver(() => {
-      makeWikilinksKeyboardAccessible(container)
     })
-    wikilinkObserver.observe(container, { childList: true, subtree: true })
-    let handledMouseDownUrl: string | null = null
-    let handledMouseDownUrlTimer: number | null = null
-    const clearHandledMouseDownUrl = () => {
-      handledMouseDownUrl = null
-      if (handledMouseDownUrlTimer !== null) {
-        window.clearTimeout(handledMouseDownUrlTimer)
-        handledMouseDownUrlTimer = null
-      }
-    }
-    const rememberHandledMouseDownUrl = (href: string) => {
-      handledMouseDownUrl = href
-      if (handledMouseDownUrlTimer !== null) window.clearTimeout(handledMouseDownUrlTimer)
-      handledMouseDownUrlTimer = window.setTimeout(() => {
-        if (handledMouseDownUrl === href) clearHandledMouseDownUrl()
-      }, MOUSEDOWN_URL_SUPPRESSION_MS)
-    }
-    const handleMouseDown = (event: MouseEvent) => {
-      const href = handleEditorLinkEvent({ context, event, phase: 'mousedown' })
-      if (href) rememberHandledMouseDownUrl(href)
-    }
-    const handleClick = (event: MouseEvent) => {
-      const followedHref = followedAnchorHrefFromEvent(event, container)
-      if (handledMouseDownUrl && followedHref === handledMouseDownUrl) {
-        clearHandledMouseDownUrl()
-        consumeEditorLinkEvent(event)
-        return
-      }
-
-      clearHandledMouseDownUrl()
-      handleEditorLinkEvent({ context, event, phase: 'click' })
-    }
-    const handleKeyboardActivation = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter') return
-      const target = elementFromEventTarget(event.target)
-      if (!target) return
-      const wikilinkTarget = resolveWikilinkTarget(target)
-      if (!wikilinkTarget) return
-
-      consumeEditorLinkEvent(event)
-      target.blur()
-      navigateNoteTarget({ context, target: wikilinkTarget })
-    }
-
-    container.addEventListener('mousedown', handleMouseDown, true)
-    container.addEventListener('click', handleClick, true)
-    container.addEventListener('keydown', handleKeyboardActivation, true)
-    window.addEventListener('keydown', handleModifierChange)
-    window.addEventListener('keyup', handleModifierChange)
-    window.addEventListener('blur', resetModifierState)
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-
-    return () => {
-      container.removeEventListener('mousedown', handleMouseDown, true)
-      container.removeEventListener('click', handleClick, true)
-      container.removeEventListener('keydown', handleKeyboardActivation, true)
-      window.removeEventListener('keydown', handleModifierChange)
-      window.removeEventListener('keyup', handleModifierChange)
-      window.removeEventListener('blur', resetModifierState)
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-      clearHandledMouseDownUrl()
-      wikilinkObserver.disconnect()
-      resetModifierState()
-    }
   }, [containerRef, onNavigateWikilink, sourceEntryPath, sourceVaultPath, vaultPath])
 }

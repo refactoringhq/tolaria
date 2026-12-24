@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { sendShortcut, openCommandPalette, findCommand } from './helpers'
 
 /**
@@ -14,6 +14,30 @@ import { sendShortcut, openCommandPalette, findCommand } from './helpers'
  * 7. /api/ai/agent endpoint fix (uses Tauri invoke, not fetch)
  */
 
+async function selectFirstNoteAndOpenAiPanel(page: Page): Promise<Locator> {
+  const noteItem = page.locator('.app__note-list .cursor-pointer').first()
+  await noteItem.click()
+  await page.waitForTimeout(300)
+
+  await sendShortcut(page, 'i', ['Control'])
+  const panel = page.getByTestId('ai-panel')
+  await expect(panel).toBeVisible({ timeout: 3000 })
+  return panel
+}
+
+function pageDefinesAiBorderPulse(): boolean {
+  for (const sheet of document.styleSheets) {
+    try {
+      for (const rule of sheet.cssRules) {
+        if (rule instanceof CSSKeyframesRule && rule.name === 'ai-border-pulse') {
+          return true
+        }
+      }
+    } catch { /* cross-origin sheets */ }
+  }
+  return false
+}
+
 test.describe('Fresh-install regression: AI panel renders and works', () => {
   test.beforeEach(async ({ page }) => {
     await page.route('**/api/vault/ping', route => route.fulfill({ status: 503 }))
@@ -22,15 +46,8 @@ test.describe('Fresh-install regression: AI panel renders and works', () => {
   })
 
   test('AI panel opens with Ctrl+I and has 3-layer structure', async ({ page }) => {
-    // Select a note for context
-    const noteItem = page.locator('.app__note-list .cursor-pointer').first()
-    await noteItem.click()
-    await page.waitForTimeout(300)
-
-    // Open AI panel
-    await sendShortcut(page, 'i', ['Control'])
-    const panel = page.getByTestId('ai-panel')
-    await expect(panel).toBeVisible({ timeout: 3000 })
+    // Select a note for context, then open the AI panel
+    const panel = await selectFirstNoteAndOpenAiPanel(page)
 
     // Layer 1: Header with title and buttons
     await expect(panel.locator('text=AI Chat')).toBeVisible()
@@ -47,24 +64,14 @@ test.describe('Fresh-install regression: AI panel renders and works', () => {
   })
 
   test('AI panel shows context bar when note is selected', async ({ page }) => {
-    const noteItem = page.locator('.app__note-list .cursor-pointer').first()
-    await noteItem.click()
-    await page.waitForTimeout(300)
-
-    await sendShortcut(page, 'i', ['Control'])
-    await expect(page.getByTestId('ai-panel')).toBeVisible({ timeout: 3000 })
+    await selectFirstNoteAndOpenAiPanel(page)
 
     // Context bar should show active note title
     await expect(page.getByTestId('context-bar')).toBeVisible()
   })
 
   test('AI panel input is focusable and sendable', async ({ page }) => {
-    const noteItem = page.locator('.app__note-list .cursor-pointer').first()
-    await noteItem.click()
-    await page.waitForTimeout(300)
-
-    await sendShortcut(page, 'i', ['Control'])
-    await expect(page.getByTestId('ai-panel')).toBeVisible({ timeout: 3000 })
+    await selectFirstNoteAndOpenAiPanel(page)
 
     // Input should auto-focus
     const input = page.locator('input[placeholder*="Ask"]')
@@ -82,13 +89,7 @@ test.describe('Fresh-install regression: AI panel renders and works', () => {
   })
 
   test('AI panel close with Escape key', async ({ page }) => {
-    const noteItem = page.locator('.app__note-list .cursor-pointer').first()
-    await noteItem.click()
-    await page.waitForTimeout(300)
-
-    await sendShortcut(page, 'i', ['Control'])
-    const panel = page.getByTestId('ai-panel')
-    await expect(panel).toBeVisible({ timeout: 3000 })
+    const panel = await selectFirstNoteAndOpenAiPanel(page)
 
     // Focus the panel and press Escape
     await panel.focus()
@@ -97,27 +98,10 @@ test.describe('Fresh-install regression: AI panel renders and works', () => {
   })
 
   test('AI panel blue glow animation CSS exists', async ({ page }) => {
-    const noteItem = page.locator('.app__note-list .cursor-pointer').first()
-    await noteItem.click()
-    await page.waitForTimeout(300)
-
-    await sendShortcut(page, 'i', ['Control'])
-    const panel = page.getByTestId('ai-panel')
-    await expect(panel).toBeVisible({ timeout: 3000 })
+    await selectFirstNoteAndOpenAiPanel(page)
 
     // Verify the ai-border-pulse keyframe is defined in the page CSS
-    const hasAnimation = await page.evaluate(() => {
-      for (const sheet of document.styleSheets) {
-        try {
-          for (const rule of sheet.cssRules) {
-            if (rule instanceof CSSKeyframesRule && rule.name === 'ai-border-pulse') {
-              return true
-            }
-          }
-        } catch { /* cross-origin sheets */ }
-      }
-      return false
-    })
+    const hasAnimation = await page.evaluate(pageDefinesAiBorderPulse)
     expect(hasAnimation).toBe(true)
   })
 })

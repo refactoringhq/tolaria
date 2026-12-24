@@ -122,20 +122,38 @@ function protectSourceTokenSpans(
 	return result;
 }
 
+type SourceAffinity = "before" | "after";
+
+function spanBoundaryPosition(
+	span: SourceSpan,
+	position: TextOffset,
+): number | null {
+	if (span.renderedFrom === span.renderedTo) return null;
+	if (position === span.renderedFrom) return span.sourceFrom;
+	if (position === span.renderedTo) return span.sourceTo;
+	return null;
+}
+
+function positionInsideSpan(
+	span: SourceSpan,
+	position: TextOffset,
+	affinity: SourceAffinity,
+): number {
+	const boundary = spanBoundaryPosition(span, position);
+	if (boundary !== null) return boundary;
+	return affinity === "before" ? span.sourceFrom : span.sourceTo;
+}
+
 function sourcePosition(
 	spans: SourceSpan[],
 	position: TextOffset,
-	affinity: "before" | "after",
+	affinity: SourceAffinity,
 ): number {
 	let offset = 0;
 	for (const span of spans) {
 		if (position < span.renderedFrom) break;
 		if (position <= span.renderedTo) {
-			if (span.renderedFrom !== span.renderedTo) {
-				if (position === span.renderedFrom) return span.sourceFrom;
-				if (position === span.renderedTo) return span.sourceTo;
-			}
-			return affinity === "before" ? span.sourceFrom : span.sourceTo;
+			return positionInsideSpan(span, position, affinity);
 		}
 		offset = span.sourceTo - span.renderedTo;
 	}

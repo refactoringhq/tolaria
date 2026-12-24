@@ -47,35 +47,58 @@ interface ViewCommandsConfig {
   canMoveSelectedViewDown?: boolean
 }
 
-function buildSetNoteWidthCommand(
-  mode: NoteWidthMode,
-  activeMode: NoteWidthMode,
-  hasActiveNote: boolean,
-  onSetNoteWidth?: (mode: NoteWidthMode) => void,
-): CommandAction {
+interface NoteWidthCommandSpec {
+  idPrefix: string
+  labels: Record<NoteWidthMode, string>
+  extraKeywords: string[]
+  currentMode: NoteWidthMode
+  available: boolean
+  onSetMode?: (mode: NoteWidthMode) => void
+}
+
+function buildNoteWidthCommand(mode: NoteWidthMode, spec: NoteWidthCommandSpec): CommandAction {
+  const { onSetMode } = spec
   return {
-    id: `set-note-width-${mode}`,
-    label: Reflect.get(NOTE_WIDTH_COMMAND_LABELS, mode) as string,
+    id: `${spec.idPrefix}-${mode}`,
+    label: Reflect.get(spec.labels, mode) as string,
     group: 'View',
-    keywords: ['layout', 'note', 'column', 'width', mode, 'reading'],
-    enabled: hasActiveNote && Boolean(onSetNoteWidth) && activeMode !== mode,
-    execute: onSetNoteWidth ? () => onSetNoteWidth(mode) : noop,
+    keywords: ['layout', 'note', 'column', 'width', mode, ...spec.extraKeywords],
+    enabled: spec.available && Boolean(onSetMode) && spec.currentMode !== mode,
+    execute: onSetMode ? () => onSetMode(mode) : noop,
   }
 }
 
-function buildSetDefaultNoteWidthCommand(
-  mode: NoteWidthMode,
-  defaultMode: NoteWidthMode,
-  onSetDefaultNoteWidth?: (mode: NoteWidthMode) => void,
-): CommandAction {
-  return {
-    id: `set-default-note-width-${mode}`,
-    label: Reflect.get(DEFAULT_NOTE_WIDTH_COMMAND_LABELS, mode) as string,
-    group: 'View',
-    keywords: ['layout', 'note', 'column', 'width', mode, 'default', 'reading'],
-    enabled: Boolean(onSetDefaultNoteWidth) && defaultMode !== mode,
-    execute: onSetDefaultNoteWidth ? () => onSetDefaultNoteWidth(mode) : noop,
+interface NoteWidthCommandsInput {
+  hasActiveNote: boolean
+  noteWidth: NoteWidthMode
+  defaultNoteWidth: NoteWidthMode
+  onSetNoteWidth?: (mode: NoteWidthMode) => void
+  onSetDefaultNoteWidth?: (mode: NoteWidthMode) => void
+}
+
+function buildNoteWidthCommands(input: NoteWidthCommandsInput): CommandAction[] {
+  const noteSpec: NoteWidthCommandSpec = {
+    idPrefix: 'set-note-width',
+    labels: NOTE_WIDTH_COMMAND_LABELS,
+    extraKeywords: ['reading'],
+    currentMode: input.noteWidth,
+    available: input.hasActiveNote,
+    onSetMode: input.onSetNoteWidth,
   }
+  const defaultSpec: NoteWidthCommandSpec = {
+    idPrefix: 'set-default-note-width',
+    labels: DEFAULT_NOTE_WIDTH_COMMAND_LABELS,
+    extraKeywords: ['default', 'reading'],
+    currentMode: input.defaultNoteWidth,
+    available: true,
+    onSetMode: input.onSetDefaultNoteWidth,
+  }
+  return [
+    buildNoteWidthCommand('normal', noteSpec),
+    buildNoteWidthCommand('wide', noteSpec),
+    buildNoteWidthCommand('normal', defaultSpec),
+    buildNoteWidthCommand('wide', defaultSpec),
+  ]
 }
 
 function buildMoveSavedViewCommand(
@@ -147,10 +170,7 @@ export function buildViewCommands(config: ViewCommandsConfig): CommandAction[] {
     { id: 'toggle-inspector', label: 'Toggle Properties Panel', group: 'View', shortcut: getAppCommandShortcutDisplay(APP_COMMAND_IDS.viewToggleProperties), keywords: ['properties', 'inspector', 'panel', 'right', 'sidebar'], enabled: true, execute: onToggleInspector },
     { id: 'toggle-diff', label: 'Toggle Diff Mode', group: 'View', keywords: ['diff', 'changes', 'git', 'compare', 'version'], enabled: hasActiveNote && activeNoteModified, execute: () => onToggleDiff?.() },
     { id: 'toggle-raw-editor', label: 'Toggle Raw Editor', group: 'View', keywords: ['raw', 'source', 'markdown', 'frontmatter', 'code', 'textarea'], enabled: hasActiveNote && !!onToggleRawEditor, execute: () => onToggleRawEditor?.() },
-    buildSetNoteWidthCommand('normal', noteWidth, hasActiveNote, onSetNoteWidth),
-    buildSetNoteWidthCommand('wide', noteWidth, hasActiveNote, onSetNoteWidth),
-    buildSetDefaultNoteWidthCommand('normal', defaultNoteWidth, onSetDefaultNoteWidth),
-    buildSetDefaultNoteWidthCommand('wide', defaultNoteWidth, onSetDefaultNoteWidth),
+    ...buildNoteWidthCommands({ hasActiveNote, noteWidth, defaultNoteWidth, onSetNoteWidth, onSetDefaultNoteWidth }),
     ...aiCommands,
     buildToggleTableOfContentsCommand(hasActiveNote, onToggleTableOfContents),
     { id: 'toggle-backlinks', label: 'Toggle Backlinks', group: 'View', keywords: ['backlinks', 'references', 'links', 'mentions', 'incoming'], enabled: hasActiveNote, execute: onToggleInspector },

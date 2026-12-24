@@ -1,4 +1,9 @@
 type WikilinkTarget = string;
+type MarkdownBody = string;
+type MarkdownLine = string;
+type MarkdownText = string;
+type FenceMarker = string;
+type Filename = string;
 
 const MAX_SNIPPET_LENGTH = 160;
 
@@ -7,16 +12,16 @@ export function deriveTitle({
 	fallbackTitle,
 	filename,
 }: {
-	body: string;
+	body: MarkdownBody;
 	fallbackTitle: string | null;
-	filename: string;
+	filename: Filename;
 }): string {
 	return firstH1Title(body) ?? fallbackTitle ?? humanizeFilename(filename);
 }
 
-export function extractSnippet(body: string): string {
+export function extractSnippet(body: MarkdownBody): string {
 	const lines: string[] = [];
-	let fenceMarker: string | null = null;
+	let fenceMarker: FenceMarker | null = null;
 
 	for (const line of body.split(/\r?\n/)) {
 		const nextFence = nextMarkdownFenceMarker(line, fenceMarker);
@@ -33,10 +38,10 @@ export function extractSnippet(body: string): string {
 	return truncateSnippet(stripMarkdown(text));
 }
 
-export function extractOutgoingLinks(body: string): WikilinkTarget[] {
+export function extractOutgoingLinks(body: MarkdownBody): WikilinkTarget[] {
 	const links: WikilinkTarget[] = [];
 	const wikilinkPattern = /\[\[([^\]]+)\]\]/g;
-	let fenceMarker: string | null = null;
+	let fenceMarker: FenceMarker | null = null;
 
 	scanMarkdownLines(body, (line) => {
 		const nextFenceMarker = nextMarkdownFenceMarker(line, fenceMarker);
@@ -57,11 +62,11 @@ export function extractOutgoingLinks(body: string): WikilinkTarget[] {
 	return [...new Set(links)].sort();
 }
 
-export function hasH1(body: string): boolean {
+export function hasH1(body: MarkdownBody): boolean {
 	return firstH1Title(body) !== null;
 }
 
-export function countWords(body: string): number {
+export function countWords(body: MarkdownBody): number {
 	let text = stripH1(body);
 	text = text.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, "");
 	text = text.replace(/[#*_`>~|[\]-]/g, "");
@@ -69,14 +74,14 @@ export function countWords(body: string): number {
 	return words ? words.length : 0;
 }
 
-function firstH1Title(body: string): string | null {
+function firstH1Title(body: MarkdownBody): string | null {
 	return scanMarkdownLines(body, (line) => {
 		const match = line.match(/^#\s+(.+)/);
 		return match ? match[1].trim() : undefined;
 	});
 }
 
-function stripH1(body: string): string {
+function stripH1(body: MarkdownBody): string {
 	const lines = body.split(/\r?\n/);
 	for (let i = 0; i < lines.length; i++) {
 		if (lines[i].match(/^#\s+/)) {
@@ -86,7 +91,7 @@ function stripH1(body: string): string {
 	return body;
 }
 
-function humanizeFilename(filename: string): string {
+function humanizeFilename(filename: Filename): string {
 	return filename
 		.replace(/\.[^.]+$/, "")
 		.replace(/[-_]/g, " ")
@@ -94,8 +99,8 @@ function humanizeFilename(filename: string): string {
 }
 
 function scanMarkdownLines<T>(
-	body: string,
-	scanner: (line: string) => T | undefined,
+	body: MarkdownBody,
+	scanner: (line: MarkdownLine) => T | undefined,
 ): T | null {
 	for (const line of body.split(/\r?\n/)) {
 		const result = scanner(line);
@@ -104,7 +109,7 @@ function scanMarkdownLines<T>(
 	return null;
 }
 
-function isSnippetLine(line: string): boolean {
+function isSnippetLine(line: MarkdownLine): boolean {
 	const trimmed = line.trim();
 	return (
 		trimmed.length > 0 &&
@@ -114,7 +119,7 @@ function isSnippetLine(line: string): boolean {
 	);
 }
 
-function stripListMarker(line: string): string {
+function stripListMarker(line: MarkdownLine): string {
 	const trimmedStart = line.trimStart();
 
 	if (trimmedStart.startsWith("- ")) return trimmedStart.slice(2);
@@ -127,7 +132,7 @@ function stripListMarker(line: string): string {
 	return trimmedStart;
 }
 
-function stripMarkdown(text: string): string {
+function stripMarkdown(text: MarkdownText): string {
 	return text
 		.replace(
 			/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,
@@ -139,7 +144,7 @@ function stripMarkdown(text: string): string {
 		.trim();
 }
 
-function truncateSnippet(text: string): string {
+function truncateSnippet(text: MarkdownText): string {
 	const encoder = new TextEncoder();
 	const bytes = encoder.encode(text);
 
@@ -155,9 +160,9 @@ function truncateSnippet(text: string): string {
 }
 
 function nextMarkdownFenceMarker(
-	line: string,
-	currentMarker: string | null,
-): string | null {
+	line: MarkdownLine,
+	currentMarker: FenceMarker | null,
+): FenceMarker | null {
 	const match = line.match(/^(`{3,}|~{3,})/);
 	if (!match) return currentMarker;
 
@@ -169,7 +174,7 @@ function nextMarkdownFenceMarker(
 }
 
 function parseWikilink(
-	value: string,
+	value: MarkdownText,
 ): { display: string; target: WikilinkTarget } | null {
 	const match = value.match(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/);
 	if (!match) return null;

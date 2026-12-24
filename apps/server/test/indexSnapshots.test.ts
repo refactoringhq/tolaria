@@ -9,28 +9,33 @@ import { Vault } from '../src/vault.ts'
 import { INDEX_KEY as VAULT_INDEX_KEY, VaultIndex } from '../src/vaultIndex.ts'
 import { createFixture, type Fixture, text } from './helpers.ts'
 
+type StoreKey = string
+type StoredText = string
+type StoreName = string
+type LogMessage = string
+
 /** The remote end of the snapshots: a bucket in memory that counts what it is asked. */
 class MemoryStore implements BlobStore {
   readonly objects = new Map<string, Uint8Array>()
   puts = 0
   failing = false
 
-  async get(key: string): Promise<Uint8Array | null> {
+  async get(key: StoreKey): Promise<Uint8Array | null> {
     if (this.failing) throw new Error('bucket unavailable')
     return this.objects.get(key) ?? null
   }
 
-  async put(key: string, bytes: Uint8Array): Promise<void> {
+  async put(key: StoreKey, bytes: Uint8Array): Promise<void> {
     if (this.failing) throw new Error('bucket unavailable')
     this.puts++
     this.objects.set(key, bytes)
   }
 
-  async delete(key: string): Promise<void> {
+  async delete(key: StoreKey): Promise<void> {
     this.objects.delete(key)
   }
 
-  async list(prefix: string): Promise<string[]> {
+  async list(prefix: StoreKey): Promise<string[]> {
     return [...this.objects.keys()].filter((key) => key.startsWith(`${prefix}/`))
   }
 }
@@ -39,11 +44,11 @@ const KEYS = [VAULT_INDEX_KEY, SEARCH_INDEX_KEY]
 const PREFIX = 'vaults/test/abc'
 
 /** Puts a snapshot into the remote store as the server would: gzipped, under `<key>.gz`. */
-function setRemote(remote: MemoryStore, key: string, value: string): void {
+function setRemote(remote: MemoryStore, key: StoreKey, value: StoredText): void {
   remote.objects.set(`${PREFIX}/${key}.gz`, gzipSync(value))
 }
 
-function getRemote(remote: MemoryStore, key: string): string {
+function getRemote(remote: MemoryStore, key: StoreKey): StoredText {
   return gunzipSync(remote.objects.get(`${PREFIX}/${key}.gz`) as Uint8Array).toString()
 }
 
@@ -60,7 +65,7 @@ describe('SnapshotSeededStore', () => {
 
   afterEach(() => fixture.cleanup())
 
-  function seeded(name: string): { store: SnapshotSeededStore; local: LocalDiskStore } {
+  function seeded(name: StoreName): { store: SnapshotSeededStore; local: LocalDiskStore } {
     const local = new LocalDiskStore(join(fixture.root, name, 'state'))
     const store = new SnapshotSeededStore({ local, remote, prefix: PREFIX, keys: KEYS, log: (m) => messages.push(m) })
     return { store, local }
@@ -155,7 +160,7 @@ describe('indexes on a fresh disk', () => {
   }
 
   async function openBoth(server: { vault: Vault; store: BlobStore }): Promise<{ index: VaultIndex; search: SearchIndex }> {
-    const log = (m: string): void => {
+    const log = (m: LogMessage): void => {
       messages.push(m)
     }
     return { index: await VaultIndex.open(server.vault, server.store, log), search: await SearchIndex.open(server.vault, server.store, log) }

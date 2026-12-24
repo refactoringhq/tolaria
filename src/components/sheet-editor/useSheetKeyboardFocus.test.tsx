@@ -51,7 +51,7 @@ function SheetKeyboardFocusHarness({
   return (
     <>
       <div ref={sheetElementRef} data-keyboard-active={runtime.sheetKeyboardActive} data-testid="sheet">
-        <div className="sheet-container" data-testid="workbook" tabIndex={0} />
+        <div className="sheet-container" data-testid="workbook" role="treegrid" tabIndex={0} />
       </div>
       <input aria-label="Properties input" />
       {dialogOpen && (
@@ -117,34 +117,32 @@ describe('useSheetKeyboardFocus', () => {
     expect(scheduleSelectionChromePatch).toHaveBeenCalledOnce()
   })
 
-  it('does not steal focus back after focus moves into an app panel', () => {
+  it.each([
+    {
+      dialogOpen: false,
+      focusBeforeRestore: false,
+      inputLabel: 'Properties input',
+      name: 'does not steal focus back after focus moves into an app panel',
+    },
+    {
+      dialogOpen: true,
+      focusBeforeRestore: true,
+      inputLabel: 'Rename filename',
+      name: 'does not steal focus from a dialog input after a sheet focus request',
+    },
+  ])('$name', ({ dialogOpen, focusBeforeRestore, inputLabel }) => {
     vi.useFakeTimers()
-    const { runtime, scheduleSelectionChromePatch } = renderSheetKeyboardFocusHarness()
-    const propertiesInput = screen.getByLabelText('Properties input')
+    const { runtime, scheduleSelectionChromePatch } = renderSheetKeyboardFocusHarness({ dialogOpen })
+    const focusedInput = screen.getByLabelText(inputLabel)
 
     act(() => {
+      if (focusBeforeRestore) focusedInput.focus()
       runtime?.restoreSheetKeyboardFocus()
-      propertiesInput.focus()
+      if (!focusBeforeRestore) focusedInput.focus()
       vi.runOnlyPendingTimers()
     })
 
-    expect(document.activeElement).toBe(propertiesInput)
-    expect(screen.getByTestId('sheet')).toHaveAttribute('data-keyboard-active', 'false')
-    expect(scheduleSelectionChromePatch).not.toHaveBeenCalled()
-  })
-
-  it('does not steal focus from a dialog input after a sheet focus request', () => {
-    vi.useFakeTimers()
-    const { runtime, scheduleSelectionChromePatch } = renderSheetKeyboardFocusHarness({ dialogOpen: true })
-    const renameInput = screen.getByLabelText('Rename filename')
-
-    act(() => {
-      renameInput.focus()
-      runtime?.restoreSheetKeyboardFocus()
-      vi.runOnlyPendingTimers()
-    })
-
-    expect(document.activeElement).toBe(renameInput)
+    expect(document.activeElement).toBe(focusedInput)
     expect(screen.getByTestId('sheet')).toHaveAttribute('data-keyboard-active', 'false')
     expect(scheduleSelectionChromePatch).not.toHaveBeenCalled()
   })
