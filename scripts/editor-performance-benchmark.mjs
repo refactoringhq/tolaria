@@ -326,73 +326,112 @@ function stopDevServer() {
   devServer.kill('SIGTERM')
 }
 
+// Page-side helpers below run inside the browser via addInitScript, so they may only
+// reference each other and browser globals. They are serialized into one init script.
+function pageJsonResponse(value) {
+  return new Response(JSON.stringify(value), {
+    headers: { 'Content-Type': 'application/json' },
+    status: 200,
+  })
+}
+
+function pageRequestPath(input) {
+  const rawUrl = typeof input === 'string'
+    ? input
+    : input && typeof input === 'object' && 'url' in input
+      ? input.url
+      : String(input)
+  return new URL(rawUrl, window.location.href).pathname
+}
+
+function pageSyntheticRoutes(contentRows, syntheticEntries) {
+  const listResponse = () => pageJsonResponse(syntheticEntries)
+  return new Map([
+    ['/api/vault/all-content', () => pageJsonResponse(contentRows)],
+    ['/api/vault/content', () => pageJsonResponse({ content: contentRows[0]?.content ?? '' })],
+    ['/api/vault/entry', () => pageJsonResponse(syntheticEntries[0])],
+    ['/api/vault/list', listResponse],
+    ['/api/vault/search', listResponse],
+    ['/api/vault/ping', () => new Response('ok', { status: 200 })],
+  ])
+}
+
+function pageInstallSyntheticFetch({ syntheticContent, syntheticEntries }) {
+  const originalFetch = window.fetch.bind(window)
+  const contentRows = Object.entries(syntheticContent).map(([path, content]) => ({ content, path }))
+  const routes = pageSyntheticRoutes(contentRows, syntheticEntries)
+  window.fetch = async (input, init) => {
+    const respond = routes.get(pageRequestPath(input))
+    if (respond) return respond()
+    return originalFetch(input, init)
+  }
+}
+
+function pageHandlerPatches({ syntheticContent, syntheticEntries }) {
+  const contentFor = args => syntheticContent[args?.path] ?? ''
+  const entryFor = args => (
+    syntheticEntries.find(candidate => candidate.path === args?.path)
+    ?? syntheticEntries[0]
+  )
+  return {
+    get_all_content: () => () => syntheticContent,
+    get_note_content: () => contentFor,
+    list_vault: () => () => syntheticEntries,
+    read_vault_snapshot: () => () => syntheticEntries,
+    reload_vault: () => () => syntheticEntries,
+    reload_vault_entry: () => entryFor,
+    validate_note_content: () => args => args?.content === contentFor(args),
+  }
+}
+
+function pagePatchHandlers(handlers, handlerPatches) {
+  if (!handlers || handlers.__editorPerformancePatched) return handlers ?? null
+  for (const [name, createHandler] of Object.entries(handlerPatches)) {
+    Reflect.set(handlers, name, createHandler(Reflect.get(handlers, name)))
+  }
+  handlers.__editorPerformancePatched = true
+  return handlers
+}
+
+function pageInstallSyntheticHandlers(synthetic) {
+  const handlerPatches = pageHandlerPatches(synthetic)
+  let handlersRef = pagePatchHandlers(window.__mockHandlers, handlerPatches)
+  Object.defineProperty(window, '__mockHandlers', {
+    configurable: true,
+    get() {
+      return handlersRef ?? undefined
+    },
+    set(value) {
+      handlersRef = pagePatchHandlers(value, handlerPatches)
+    },
+  })
+}
+
+function pageInstallSyntheticVault(synthetic) {
+  globalThis.__TOLARIA_PERFORMANCE_HARNESS__ = true
+  localStorage.setItem('tolaria:claude-code-onboarding-dismissed', '1')
+  pageInstallSyntheticFetch(synthetic)
+  pageInstallSyntheticHandlers(synthetic)
+}
+
+const SYNTHETIC_VAULT_PAGE_HELPERS = [
+  pageJsonResponse,
+  pageRequestPath,
+  pageSyntheticRoutes,
+  pageInstallSyntheticFetch,
+  pageHandlerPatches,
+  pagePatchHandlers,
+  pageInstallSyntheticHandlers,
+  pageInstallSyntheticVault,
+]
+
+function syntheticVaultInitScript(synthetic) {
+  const helpers = SYNTHETIC_VAULT_PAGE_HELPERS.map(String).join('\n')
+  return `(() => {\n${helpers}\npageInstallSyntheticVault(${JSON.stringify(synthetic)})\n})()`
+}
+
 async function installSyntheticVault(page, entries, contentByPath) {
-  await page.addInitScript(({ syntheticContent, syntheticEntries }) => {
-    globalThis.__TOLARIA_PERFORMANCE_HARNESS__ = true
-    localStorage.setItem('tolaria:claude-code-onboarding-dismissed', '1')
-    const jsonResponse = value => new Response(JSON.stringify(value), {
-      headers: { 'Content-Type': 'application/json' },
-      status: 200,
-    })
-    const requestPath = (input) => {
-      const rawUrl = typeof input === 'string'
-        ? input
-        : input && typeof input === 'object' && 'url' in input
-          ? input.url
-          : String(input)
-      return new URL(rawUrl, window.location.href).pathname
-    }
-    const originalFetch = window.fetch.bind(window)
-    const contentRows = Object.entries(syntheticContent).map(([path, content]) => ({ content, path }))
-    const syntheticResponse = (path) => {
-      if (path === '/api/vault/all-content') return jsonResponse(contentRows)
-      if (path === '/api/vault/content') return jsonResponse({ content: contentRows[0]?.content ?? '' })
-      if (path === '/api/vault/entry') return jsonResponse(syntheticEntries[0])
-      if (path === '/api/vault/list' || path === '/api/vault/search') return jsonResponse(syntheticEntries)
-      if (path === '/api/vault/ping') return new Response('ok', { status: 200 })
-      return null
-    }
-    window.fetch = async (input, init) => {
-      const response = syntheticResponse(requestPath(input))
-      if (response) return response
-      return originalFetch(input, init)
-    }
-
-    const contentFor = args => syntheticContent[args?.path] ?? ''
-    const entryFor = args => (
-      syntheticEntries.find(candidate => candidate.path === args?.path)
-      ?? syntheticEntries[0]
-    )
-    const handlerPatches = {
-      get_all_content: () => () => syntheticContent,
-      get_note_content: () => contentFor,
-      list_vault: () => () => syntheticEntries,
-      read_vault_snapshot: () => () => syntheticEntries,
-      reload_vault: () => () => syntheticEntries,
-      reload_vault_entry: () => entryFor,
-      validate_note_content: () => args => args?.content === contentFor(args),
-    }
-
-    const patchHandlers = (handlers) => {
-      if (!handlers || handlers.__editorPerformancePatched) return handlers ?? null
-      for (const [name, createHandler] of Object.entries(handlerPatches)) {
-        Reflect.set(handlers, name, createHandler(Reflect.get(handlers, name)))
-      }
-      handlers.__editorPerformancePatched = true
-      return handlers
-    }
-
-    let handlersRef = patchHandlers(window.__mockHandlers)
-    Object.defineProperty(window, '__mockHandlers', {
-      configurable: true,
-      get() {
-        return handlersRef ?? undefined
-      },
-      set(value) {
-        handlersRef = patchHandlers(value)
-      },
-    })
-  }, { syntheticContent: contentByPath, syntheticEntries: entries })
+  await page.addInitScript(syntheticVaultInitScript({ syntheticContent: contentByPath, syntheticEntries: entries }))
 }
 
 async function measureEditFrame(page) {

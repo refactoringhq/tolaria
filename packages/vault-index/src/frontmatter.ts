@@ -189,9 +189,14 @@ function applyFrontmatterKeyValue(
 function parseKeyValueLine(
 	line: FrontmatterLine,
 ): { key: FrontmatterKey; value: FrontmatterText } | null {
-	if (!line || line.startsWith(" ") || line.startsWith("\t")) return null;
+	if (!startsAtColumnZero(line)) return null;
 
 	return parseQuotedKeyValueLine(line) ?? parsePlainKeyValueLine(line);
+}
+
+// Non-empty and not indented by a space or tab.
+function startsAtColumnZero(line: FrontmatterLine): boolean {
+	return /^[^ \t]/u.test(line);
 }
 
 function parseQuotedKeyValueLine(
