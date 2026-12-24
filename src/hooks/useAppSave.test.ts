@@ -47,6 +47,60 @@ function makeWorkspace(path: string, alias = 'workspace'): NonNullable<VaultEntr
   }
 }
 
+type AutoRenameResult = { new_path: string; updated_files: number } | null
+
+interface UntitledRenameHarnessOptions {
+  initialContent?: string
+  diskContent?: string
+  autoRenameResult?: Promise<AutoRenameResult> | AutoRenameResult
+  render?: boolean
+}
+
+type HarnessTab = { entry: VaultEntry; content: string }
+
+const UNTITLED_OLD_PATH = '/vault/untitled-note-123.md'
+const UNTITLED_NEW_PATH = '/vault/fresh-title.md'
+
+function createTabsStore(initialTabs: HarnessTab[]) {
+  let tabsState = initialTabs
+  const setTabs = vi.fn((updater: SetStateAction<HarnessTab[]>) => {
+    tabsState = typeof updater === 'function' ? updater(tabsState) : updater
+  })
+  return {
+    setTabs,
+    getTabs: () => tabsState,
+    setTabsState: (nextTabs: HarnessTab[]) => { tabsState = nextTabs },
+  }
+}
+
+type TabsStore = ReturnType<typeof createTabsStore>
+
+function resolveUntitledRenameCommand(
+  command: string,
+  args: Record<string, unknown> | undefined,
+  autoRenameResult: UntitledRenameHarnessOptions['autoRenameResult'],
+  diskContent: string,
+) {
+  switch (command) {
+    case 'auto_rename_untitled':
+      return autoRenameResult ?? { new_path: UNTITLED_NEW_PATH, updated_files: 0 }
+    case 'reload_vault_entry':
+      return makeEntry(UNTITLED_NEW_PATH, 'Fresh Title', 'fresh-title.md')
+    case 'get_note_content':
+      return args?.path === UNTITLED_NEW_PATH ? diskContent : undefined
+    default:
+      return undefined
+  }
+}
+
+function mockUntitledRenameInvoke(
+  autoRenameResult: UntitledRenameHarnessOptions['autoRenameResult'],
+  diskContent: string,
+) {
+  vi.mocked(invoke).mockImplementation(async (command: string, args?: Record<string, unknown>) =>
+    resolveUntitledRenameCommand(command, args, autoRenameResult, diskContent))
+}
+
 describe('useAppSave', () => {
   const deps = {
     updateEntry: vi.fn(),
@@ -95,51 +149,34 @@ describe('useAppSave', () => {
     return { promise, resolve }
   }
 
-  function setupUntitledRenameHarness(options?: {
-    initialContent?: string
-    diskContent?: string
-    autoRenameResult?: Promise<{ new_path: string; updated_files: number } | null> | { new_path: string; updated_files: number } | null
-    render?: boolean
-  }) {
+  function setupUntitledRenameHarness(options?: UntitledRenameHarnessOptions) {
     vi.useFakeTimers()
     vi.mocked(isTauri).mockReturnValue(true)
 
-    const oldPath = '/vault/untitled-note-123.md'
-    const newPath = '/vault/fresh-title.md'
     const initialContent = options?.initialContent ?? '# Fresh Title\n\nBody'
-    const diskContent = options?.diskContent ?? initialContent
-    const entry = makeEntry(oldPath, 'Untitled Note 123', 'untitled-note-123.md')
-    let tabsState = [{ entry, content: initialContent }]
-    const setTabs = vi.fn((updater: SetStateAction<typeof tabsState>) => {
-      tabsState = typeof updater === 'function' ? updater(tabsState) : updater
-    })
-
-    vi.mocked(invoke).mockImplementation(async (command: string, args?: Record<string, unknown>) => {
-      if (command === 'save_note_content') return undefined
-      if (command === 'auto_rename_untitled') return options?.autoRenameResult ?? { new_path: newPath, updated_files: 0 }
-      if (command === 'reload_vault_entry') return makeEntry(newPath, 'Fresh Title', 'fresh-title.md')
-      if (command === 'get_note_content' && args?.path === newPath) return diskContent
-      return undefined
-    })
-
-    const rendered = options?.render === false
-      ? {}
-      : renderSave({
-          setTabs,
-          tabs: tabsState,
-          activeTabPath: oldPath,
-          unsavedPaths: new Set([oldPath]),
-        })
+    const entry = makeEntry(UNTITLED_OLD_PATH, 'Untitled Note 123', 'untitled-note-123.md')
+    const tabsStore = createTabsStore([{ entry, content: initialContent }])
+    mockUntitledRenameInvoke(options?.autoRenameResult, options?.diskContent ?? initialContent)
 
     return {
-      ...rendered,
+      ...renderUntitledRenameHarness(tabsStore, options?.render),
       entry,
-      oldPath,
-      newPath,
-      setTabs,
-      getTabs: () => tabsState,
-      setTabsState: (nextTabs: typeof tabsState) => { tabsState = nextTabs },
+      oldPath: UNTITLED_OLD_PATH,
+      newPath: UNTITLED_NEW_PATH,
+      setTabs: tabsStore.setTabs,
+      getTabs: tabsStore.getTabs,
+      setTabsState: tabsStore.setTabsState,
     }
+  }
+
+  function renderUntitledRenameHarness(tabsStore: TabsStore, render?: boolean) {
+    if (render === false) return {}
+    return renderSave({
+      setTabs: tabsStore.setTabs,
+      tabs: tabsStore.getTabs(),
+      activeTabPath: UNTITLED_OLD_PATH,
+      unsavedPaths: new Set([UNTITLED_OLD_PATH]),
+    })
   }
 
   function renderMissingVaultDraft(path = 'C:\\Users\\Luca\\Notes\\draft.md') {

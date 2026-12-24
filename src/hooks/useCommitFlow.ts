@@ -578,8 +578,7 @@ async function finalizeCheckpoint(args: FinalizeCheckpointArgs): Promise<void> {
   )
 }
 
-function useManualCommitPushAction(
-  options: Pick<
+type ManualCommitPushConfig = Pick<
   CommitFlowConfig,
   | 'savePending'
   | 'loadModifiedFiles'
@@ -592,53 +591,73 @@ function useManualCommitPushAction(
   checkpointInFlightRef: MutableRefObject<boolean>
   setShowCommitDialog: (open: boolean) => void
   t: Translator
-  },
-) {
+}
+
+async function commitAndFinalizeManualCheckpoint(options: ManualCommitPushConfig, message: string) {
+  const { savePending, loadModifiedFiles, resolveRemoteStatusForVaultPath, setToastMessage, onPushRejected, manualVaultPath, vaultPath } = options
+  await savePending()
+  const targetVaultPath = manualVaultPath || vaultPath
+  const remoteStatus = await resolveRemoteStatusForVaultPath(targetVaultPath)
+  const result = await executeCommitAction({
+    vaultPath: targetVaultPath,
+    message,
+    commitMode: commitModeFromRemoteStatus(remoteStatus),
+  })
+
+  trackEvent('commit_made')
+  await finalizeCheckpoint({
+    result,
+    toastMessage: commitToastMessage(result),
+    loadModifiedFiles,
+    resolveRemoteStatusForVaultPath,
+    setToastMessage,
+    onPushRejected,
+    vaultPaths: [targetVaultPath],
+  })
+}
+
+async function runManualCommitPush(options: ManualCommitPushConfig, message: string) {
+  const { checkpointInFlightRef, setToastMessage, setShowCommitDialog, t } = options
+  setShowCommitDialog(false)
+  if (checkpointInFlightRef.current) return
+  checkpointInFlightRef.current = true
+
+  try {
+    await commitAndFinalizeManualCheckpoint(options, message)
+  } catch (err) {
+    console.error('Commit failed:', err)
+    setToastMessage(formatCommitFailureToast(err, t))
+  } finally {
+    checkpointInFlightRef.current = false
+  }
+}
+
+function useManualCommitPushAction(options: ManualCommitPushConfig) {
   const { checkpointInFlightRef, savePending, loadModifiedFiles, resolveRemoteStatusForVaultPath, setToastMessage, onPushRejected, manualVaultPath, vaultPath, setShowCommitDialog, t } = options
   return useCallback(
-    async (message: string) => {
-    setShowCommitDialog(false)
-    if (checkpointInFlightRef.current) return
-    checkpointInFlightRef.current = true
-
-    try {
-      await savePending()
-      const targetVaultPath = manualVaultPath || vaultPath
-      const remoteStatus = await resolveRemoteStatusForVaultPath(targetVaultPath)
-      const result = await executeCommitAction({
-        vaultPath: targetVaultPath,
-        message,
-        commitMode: commitModeFromRemoteStatus(remoteStatus),
-      })
-
-      trackEvent('commit_made')
-      await finalizeCheckpoint({
-        result,
-        toastMessage: commitToastMessage(result),
-        loadModifiedFiles,
-        resolveRemoteStatusForVaultPath,
-        setToastMessage,
-        onPushRejected,
-        vaultPaths: [targetVaultPath],
-      })
-    } catch (err) {
-      console.error('Commit failed:', err)
-      setToastMessage(formatCommitFailureToast(err, t))
-    } finally {
-      checkpointInFlightRef.current = false
-    }
-    },
+    (message: string) => runManualCommitPush({
+      checkpointInFlightRef,
+      savePending,
+      loadModifiedFiles,
+      resolveRemoteStatusForVaultPath,
+      setToastMessage,
+      onPushRejected,
+      manualVaultPath,
+      vaultPath,
+      setShowCommitDialog,
+      t,
+    }, message),
     [
-    checkpointInFlightRef,
-    loadModifiedFiles,
-    manualVaultPath,
-    onPushRejected,
-    resolveRemoteStatusForVaultPath,
-    savePending,
-    setShowCommitDialog,
-    setToastMessage,
-    t,
-    vaultPath,
+      checkpointInFlightRef,
+      loadModifiedFiles,
+      manualVaultPath,
+      onPushRejected,
+      resolveRemoteStatusForVaultPath,
+      savePending,
+      setShowCommitDialog,
+      setToastMessage,
+      t,
+      vaultPath,
     ],
   )
 }

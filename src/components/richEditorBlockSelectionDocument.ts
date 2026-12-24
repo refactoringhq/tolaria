@@ -236,10 +236,39 @@ function canMoveBlocks(editor: RichEditorBlockSelectionEditor): boolean {
 function isNoOpMove(
   operationBlockIds: readonly string[],
   selectedBlockIds: readonly string[],
-  placement: NonNullable<ReturnType<typeof movePlacementForSelection>>,
+  placement: BlockMovePlacement,
 ): boolean {
   return hasSameBlockIds(operationBlockIds, selectedBlockIds)
     && hasSameBlockIds(placement.targetOperationBlockIds, [placement.targetBlockId])
+}
+
+type BlockMovePlacement = NonNullable<ReturnType<typeof movePlacementForSelection>>
+
+interface BlockMoveOperation {
+  operationBlockIds: string[]
+  blocks: unknown[]
+}
+
+function blockMoveOperation(
+  editor: RichEditorBlockSelectionEditor,
+  selectedBlockIds: readonly string[],
+): BlockMoveOperation | null {
+  const operationBlockIds = collapsedContentOperationBlockIds(editor, selectedBlockIds)
+  const blocks = selectedDocumentBlocks(editor.document, operationBlockIds)
+  if (operationBlockIds.length === 0 || blocks.length === 0) return null
+  return { operationBlockIds, blocks }
+}
+
+function applyBlockMove(
+  editor: RichEditorBlockSelectionEditor,
+  { operationBlockIds, blocks }: BlockMoveOperation,
+  placement: BlockMovePlacement,
+) {
+  editor.transact?.(() => {
+    editor.removeBlocks?.(operationBlockIds)
+    editor.insertBlocks?.(blocks, placement.referenceBlockId, placement.placement)
+  })
+  editor.focus?.()
 }
 
 export function moveSelectedDocumentBlocks(
@@ -249,19 +278,14 @@ export function moveSelectedDocumentBlocks(
 ): boolean {
   if (!canMoveBlocks(editor)) return false
 
-  const operationBlockIds = collapsedContentOperationBlockIds(editor, selectedBlockIds)
-  const blocks = selectedDocumentBlocks(editor.document, operationBlockIds)
-  if (operationBlockIds.length === 0 || blocks.length === 0) return false
+  const operation = blockMoveOperation(editor, selectedBlockIds)
+  if (!operation) return false
 
-  const placement = movePlacementForSelection(editor, operationBlockIds, direction)
+  const placement = movePlacementForSelection(editor, operation.operationBlockIds, direction)
   if (!placement) return true
-  if (isNoOpMove(operationBlockIds, selectedBlockIds, placement)) return false
+  if (isNoOpMove(operation.operationBlockIds, selectedBlockIds, placement)) return false
 
-  editor.transact?.(() => {
-    editor.removeBlocks?.(operationBlockIds)
-    editor.insertBlocks?.(blocks, placement.referenceBlockId, placement.placement)
-  })
-  editor.focus?.()
+  applyBlockMove(editor, operation, placement)
   return true
 }
 

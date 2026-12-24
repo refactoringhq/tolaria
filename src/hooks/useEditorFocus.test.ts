@@ -15,7 +15,7 @@ function makeTiptapMock(hasHeading: boolean | Array<number | null> = true, headi
     : [hasHeading ? headingNodeSize : null]
   const chainResult = { setTextSelection: vi.fn().mockReturnThis(), run: vi.fn() }
   let headingAttempt = 0
-  const descendantsMock = vi.fn().mockImplementation((cb: (node: { type: { name: string }; nodeSize: number }, pos: number) => boolean | void) => {
+  const descendantsMock = vi.fn().mockImplementation((cb: (node: { type: { name: string }; nodeSize: number }, pos: number) => boolean | undefined) => {
     const currentHeadingSize = headingSizes[Math.min(headingAttempt, headingSizes.length - 1)]
     headingAttempt += 1
     if (currentHeadingSize !== null) cb({ type: { name: 'heading' }, nodeSize: currentHeadingSize }, 2)
@@ -35,6 +35,25 @@ function expectSelectionRange(
   expect(tiptap.chain).toHaveBeenCalled()
   expect(tiptap._chainResult.setTextSelection).toHaveBeenCalledWith(range)
   expect(tiptap._chainResult.run).toHaveBeenCalled()
+}
+
+const NEW_NOTE_PATH = '/vault/new-note.md'
+
+function mockImmediateAnimationFrame() {
+  return vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+}
+
+function dispatchFocusEditor(detail?: { path?: string; selectTitle?: boolean }) {
+  window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail }))
+}
+
+function dispatchTabSwapped(path: string) {
+  window.dispatchEvent(new CustomEvent('laputa:editor-tab-swapped', { detail: { path } }))
+}
+
+function focusDocumentBody() {
+  document.body.tabIndex = -1
+  document.body.focus()
 }
 
 describe('useEditorFocus', () => {
@@ -64,10 +83,10 @@ describe('useEditorFocus', () => {
   }
 
   it('focuses editor via rAF when already mounted', async () => {
-    const rAF = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+    const rAF = mockImmediateAnimationFrame()
     const { editor } = setup(true)
 
-    window.dispatchEvent(new CustomEvent('laputa:focus-editor'))
+    dispatchFocusEditor()
 
     expect(rAF).toHaveBeenCalled()
     expect(editor.focus).toHaveBeenCalled()
@@ -77,7 +96,7 @@ describe('useEditorFocus', () => {
     vi.useFakeTimers()
     const { editor } = setup(false)
 
-    window.dispatchEvent(new CustomEvent('laputa:focus-editor'))
+    dispatchFocusEditor()
 
     expect(editor.focus).not.toHaveBeenCalled()
     vi.advanceTimersByTime(80)
@@ -86,34 +105,33 @@ describe('useEditorFocus', () => {
   })
 
   it('waits for the matching tab swap event when a target path is provided', () => {
-    const rAF = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+    const rAF = mockImmediateAnimationFrame()
     vi.spyOn(window, 'setTimeout')
     const { editor } = setup(true)
 
-    window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { path: '/vault/new-note.md' } }))
+    dispatchFocusEditor({ path: NEW_NOTE_PATH })
 
     expect(editor.focus).not.toHaveBeenCalled()
     expect(rAF).not.toHaveBeenCalled()
 
-    window.dispatchEvent(new CustomEvent('laputa:editor-tab-swapped', { detail: { path: '/vault/other.md' } }))
+    dispatchTabSwapped('/vault/other.md')
     expect(editor.focus).not.toHaveBeenCalled()
 
-    window.dispatchEvent(new CustomEvent('laputa:editor-tab-swapped', { detail: { path: '/vault/new-note.md' } }))
+    dispatchTabSwapped(NEW_NOTE_PATH)
     expect(rAF).toHaveBeenCalled()
     expect(editor.focus).toHaveBeenCalled()
   })
 
   it('recovers new-note focus when late rendering returns focus to the document chrome', () => {
     vi.useFakeTimers()
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+    mockImmediateAnimationFrame()
     const { editor } = setup(true)
 
-    window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { path: '/vault/new-note.md' } }))
-    window.dispatchEvent(new CustomEvent('laputa:editor-tab-swapped', { detail: { path: '/vault/new-note.md' } }))
+    dispatchFocusEditor({ path: NEW_NOTE_PATH })
+    dispatchTabSwapped(NEW_NOTE_PATH)
     expect(editor.focus).toHaveBeenCalledTimes(1)
 
-    document.body.tabIndex = -1
-    document.body.focus()
+    focusDocumentBody()
     vi.advanceTimersByTime(200)
 
     expect(editor.focus).toHaveBeenCalledTimes(2)
@@ -142,16 +160,15 @@ describe('useEditorFocus', () => {
 
   it('recovers document focus while the editor mount ref is still settling', () => {
     vi.useFakeTimers()
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+    mockImmediateAnimationFrame()
     const { editor } = setup(false)
 
-    window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { path: '/vault/new-note.md' } }))
-    window.dispatchEvent(new CustomEvent('laputa:editor-tab-swapped', { detail: { path: '/vault/new-note.md' } }))
+    dispatchFocusEditor({ path: NEW_NOTE_PATH })
+    dispatchTabSwapped(NEW_NOTE_PATH)
     vi.advanceTimersByTime(80)
     expect(editor.focus).toHaveBeenCalledTimes(1)
 
-    document.body.tabIndex = -1
-    document.body.focus()
+    focusDocumentBody()
     vi.advanceTimersByTime(80)
 
     expect(editor.focus).toHaveBeenCalledTimes(2)
@@ -159,43 +176,42 @@ describe('useEditorFocus', () => {
   })
 
   it('resumes editor focus ownership for an explicit new-note target', () => {
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+    mockImmediateAnimationFrame()
     const { editor } = setup(true)
     suspendEditorFocus(document.body)
 
-    window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { path: '/vault/new-note.md' } }))
-    window.dispatchEvent(new CustomEvent('laputa:editor-tab-swapped', { detail: { path: '/vault/new-note.md' } }))
+    dispatchFocusEditor({ path: NEW_NOTE_PATH })
+    dispatchTabSwapped(NEW_NOTE_PATH)
 
     expect(editor.focus).toHaveBeenCalledTimes(1)
   })
 
   it('moves focus from the control that explicitly created the note', () => {
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+    mockImmediateAnimationFrame()
     const { editor } = setup(true)
     const createButton = document.createElement('button')
     document.body.appendChild(createButton)
     createButton.focus()
 
-    window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { path: '/vault/new-note.md' } }))
-    window.dispatchEvent(new CustomEvent('laputa:editor-tab-swapped', { detail: { path: '/vault/new-note.md' } }))
+    dispatchFocusEditor({ path: NEW_NOTE_PATH })
+    dispatchTabSwapped(NEW_NOTE_PATH)
 
     expect(editor.focus).toHaveBeenCalledTimes(1)
   })
 
   it('reclaims focus ownership when the launching surface suspends it during the tab swap', () => {
     vi.useFakeTimers()
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+    mockImmediateAnimationFrame()
     const { editor } = setup(true)
 
-    window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { path: '/vault/new-note.md' } }))
+    dispatchFocusEditor({ path: NEW_NOTE_PATH })
     suspendEditorFocus(document.body)
-    window.dispatchEvent(new CustomEvent('laputa:editor-tab-swapped', { detail: { path: '/vault/new-note.md' } }))
+    dispatchTabSwapped(NEW_NOTE_PATH)
 
     expect(editor.focus).toHaveBeenCalledTimes(1)
 
     suspendEditorFocus(document.body)
-    document.body.tabIndex = -1
-    document.body.focus()
+    focusDocumentBody()
     vi.advanceTimersByTime(200)
 
     expect(editor.focus).toHaveBeenCalledTimes(2)
@@ -204,13 +220,13 @@ describe('useEditorFocus', () => {
 
   it('carries a pending focus request across an editor remount', () => {
     vi.useFakeTimers()
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+    mockImmediateAnimationFrame()
     requestEditorFocus({ path: '/vault/new-note.md', selectTitle: true })
 
     const first = setup(true)
     first.unmount()
     const second = setup(true)
-    window.dispatchEvent(new CustomEvent('laputa:editor-tab-swapped', { detail: { path: '/vault/new-note.md' } }))
+    dispatchTabSwapped(NEW_NOTE_PATH)
 
     expect(first.editor.focus).not.toHaveBeenCalled()
     expect(second.editor.focus).toHaveBeenCalledTimes(1)
@@ -219,10 +235,10 @@ describe('useEditorFocus', () => {
 
   it('falls back to focusing when the swap event never arrives', () => {
     vi.useFakeTimers()
-    const rAF = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+    const rAF = mockImmediateAnimationFrame()
     const { editor } = setup(true)
 
-    window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { path: '/vault/new-note.md' } }))
+    dispatchFocusEditor({ path: NEW_NOTE_PATH })
 
     expect(editor.focus).not.toHaveBeenCalled()
     vi.advanceTimersByTime(249)
@@ -239,32 +255,30 @@ describe('useEditorFocus', () => {
     editable.setAttribute('contenteditable', 'true')
     editable.tabIndex = -1
     document.body.appendChild(editable)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- minimal mock for test
-    const editor = { focus: vi.fn(() => editable.focus()) } as any
+    const editor = { focus: vi.fn(() => editable.focus()) } as unknown as FocusableEditor
     const mountedRef = { current: true }
     const { unmount } = renderHook(() => useEditorFocus(editor, mountedRef))
 
     unmount()
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
-    window.dispatchEvent(new CustomEvent('laputa:focus-editor'))
+    mockImmediateAnimationFrame()
+    dispatchFocusEditor()
 
     expect(editor.focus).not.toHaveBeenCalled()
   })
 
   it('falls back to focusing the editable DOM node when editor.focus does not make it active', () => {
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+    mockImmediateAnimationFrame()
     const editable = document.createElement('div')
     editable.className = 'ProseMirror'
     editable.setAttribute('contenteditable', 'true')
     editable.tabIndex = -1
     document.body.appendChild(editable)
     const editableFocus = vi.spyOn(editable, 'focus')
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- minimal mock for test
-    const editor = { focus: vi.fn(), _tiptapEditor: undefined } as any
+    const editor = { focus: vi.fn(), _tiptapEditor: undefined } as unknown as FocusableEditor
     const mountedRef = { current: true }
     renderHook(() => useEditorFocus(editor, mountedRef))
 
-    window.dispatchEvent(new CustomEvent('laputa:focus-editor'))
+    dispatchFocusEditor()
 
     expect(editor.focus).toHaveBeenCalled()
     expect(editableFocus).toHaveBeenCalled()
@@ -272,51 +286,51 @@ describe('useEditorFocus', () => {
 
   describe('selectTitle behavior', () => {
     it('selects H1 text when selectTitle is true and editor is mounted', () => {
-      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+      mockImmediateAnimationFrame()
       const tiptap = makeTiptapMock(true)
       const { editor } = setup(true, tiptap)
 
-      window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { selectTitle: true } }))
+      dispatchFocusEditor({ selectTitle: true })
 
       expect(editor.focus).toHaveBeenCalled()
       expectSelectionRange(tiptap, { from: 3, to: 16 })
     })
 
     it('does not select title when selectTitle is false (default)', () => {
-      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+      mockImmediateAnimationFrame()
       const tiptap = makeTiptapMock(true)
       const { editor } = setup(true, tiptap)
 
-      window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { selectTitle: false } }))
+      dispatchFocusEditor({ selectTitle: false })
 
       expect(editor.focus).toHaveBeenCalled()
       expect(tiptap.chain).not.toHaveBeenCalled()
     })
 
     it('does not select title when selectTitle is absent from event detail', () => {
-      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+      mockImmediateAnimationFrame()
       const tiptap = makeTiptapMock(true)
       const { editor } = setup(true, tiptap)
 
-      window.dispatchEvent(new CustomEvent('laputa:focus-editor'))
+      dispatchFocusEditor()
 
       expect(editor.focus).toHaveBeenCalled()
       expect(tiptap.chain).not.toHaveBeenCalled()
     })
 
     it('skips selection when no heading found in document', () => {
-      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+      mockImmediateAnimationFrame()
       const tiptap = makeTiptapMock(false)
       const { editor } = setup(true, tiptap)
 
-      window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { selectTitle: true } }))
+      dispatchFocusEditor({ selectTitle: true })
 
       expect(editor.focus).toHaveBeenCalled()
       expect(tiptap.chain).not.toHaveBeenCalled()
     })
 
     it('places a text cursor inside an empty H1 instead of selecting through the next block', () => {
-      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+      mockImmediateAnimationFrame()
       const tiptap = makeTiptapMock(true)
       const setTextCursorPosition = vi.fn()
       const { editor } = setup(true, tiptap, {
@@ -327,7 +341,7 @@ describe('useEditorFocus', () => {
         setTextCursorPosition,
       })
 
-      window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { selectTitle: true } }))
+      dispatchFocusEditor({ selectTitle: true })
 
       expect(editor.focus).toHaveBeenCalled()
       expect(setTextCursorPosition).toHaveBeenCalledWith('title', 'start')
@@ -338,11 +352,11 @@ describe('useEditorFocus', () => {
       vi.useFakeTimers()
       // Mock rAF synchronously so the deferred selectFirstHeading call inside doFocus
       // runs immediately when requestAnimationFrame is invoked, keeping the test simple.
-      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+      mockImmediateAnimationFrame()
       const tiptap = makeTiptapMock(true)
       const { editor } = setup(false, tiptap)
 
-      window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { selectTitle: true } }))
+      dispatchFocusEditor({ selectTitle: true })
 
       expect(editor.focus).not.toHaveBeenCalled()
       vi.advanceTimersByTime(80)
@@ -364,7 +378,7 @@ describe('useEditorFocus', () => {
       const tiptap = makeTiptapMock(true)
       const { editor } = setup(true, tiptap)
 
-      window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { selectTitle: true } }))
+      dispatchFocusEditor({ selectTitle: true })
 
       // rAF 1 is scheduled (doFocus)
       expect(callbacks.length).toBe(1)
@@ -391,7 +405,7 @@ describe('useEditorFocus', () => {
       const tiptap = makeTiptapMock([null, 15])
       const { editor } = setup(true, tiptap)
 
-      window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { selectTitle: true } }))
+      dispatchFocusEditor({ selectTitle: true })
 
       expect(callbacks.length).toBe(1)
       callbacks[0](0)
@@ -411,7 +425,7 @@ describe('useEditorFocus', () => {
     })
 
     it('recovers and retries a mismatched title-selection transaction', () => {
-      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+      mockImmediateAnimationFrame()
       const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const tiptap = makeTiptapMock(true)
       tiptap._chainResult.run.mockImplementationOnce(() => {
@@ -419,7 +433,7 @@ describe('useEditorFocus', () => {
       })
       const { editor } = setup(true, tiptap)
 
-      window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { selectTitle: true } }))
+      dispatchFocusEditor({ selectTitle: true })
 
       expect(editor.focus).toHaveBeenCalled()
       expect(tiptap._chainResult.run).toHaveBeenCalledTimes(2)
@@ -433,11 +447,11 @@ describe('useEditorFocus', () => {
     })
 
     it('collapses selection to the caret for an empty H1', () => {
-      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+      mockImmediateAnimationFrame()
       const tiptap = makeTiptapMock(true, 2)
       const { editor } = setup(true, tiptap)
 
-      window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { selectTitle: true } }))
+      dispatchFocusEditor({ selectTitle: true })
 
       expect(editor.focus).toHaveBeenCalled()
       expectSelectionRange(tiptap, { from: 3, to: 3 })

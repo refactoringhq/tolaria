@@ -29,23 +29,42 @@ async function fetchConflictFiles(vaultPath: string): Promise<string[]> {
   return tauriCall<string[]>('get_conflict_files', { vaultPath })
 }
 
-async function inspectManualConflict(vaultPath: string, file: string) {
+type ConflictStrategy = 'ours' | 'theirs'
+
+interface ConflictFileTarget {
+  vaultPath: string
+  file: string
+}
+
+interface InlineResolutionRequest {
+  vaultPath: string
+  filePath: string
+  strategy: ConflictStrategy
+  manual: boolean
+}
+
+async function inspectManualConflict({ vaultPath, file }: ConflictFileTarget) {
   const remaining = await fetchConflictFiles(vaultPath)
   if (remaining.includes(file)) return null
   const mode = remaining.length === 0 ? await tauriCall<string>('get_conflict_mode', { vaultPath }) : null
   return { remaining, needsCommit: mode === 'merge' || mode === 'rebase' }
 }
 
-async function applyInlineResolution(vaultPath: string, file: string, strategy: 'ours' | 'theirs') {
+async function applyInlineResolution({ vaultPath, file }: ConflictFileTarget, strategy: ConflictStrategy) {
   await tauriCall('git_resolve_conflict', { vaultPath, file, strategy })
   const remaining = await fetchConflictFiles(vaultPath)
   return { remaining, needsCommit: remaining.length === 0 }
 }
 
-async function resolveAndCommitInline(vaultPath: string, filePath: string, strategy: 'ours' | 'theirs', manual: boolean) {
+function conflictFileTarget(vaultPath: string, filePath: string): ConflictFileTarget {
   const file = normalizeNotePathForIdentity(filePath).replace(`${normalizeNotePathForIdentity(vaultPath)}/`, '')
-  const inspected = manual ? await inspectManualConflict(vaultPath, file) : null
-  const outcome = inspected ?? await applyInlineResolution(vaultPath, file, strategy)
+  return { vaultPath, file }
+}
+
+async function resolveAndCommitInline({ vaultPath, filePath, strategy, manual }: InlineResolutionRequest) {
+  const target = conflictFileTarget(vaultPath, filePath)
+  const inspected = manual ? await inspectManualConflict(target) : null
+  const outcome = inspected ?? await applyInlineResolution(target, strategy)
   if (outcome.needsCommit) await commitMergeResolution(vaultPath)
   return outcome
 }
@@ -130,6 +149,33 @@ function updateManualConflictFiles(
   setManualConflict((current) => current === manual ? { ...manual, files: remaining } : current)
 }
 
+type ResolutionOutcomeActions = Pick<ConflictFlowDeps, 'reloadVault' | 'resumePull' | 'triggerSync' | 'setToastMessage'>
+
+interface ResolutionOutcome {
+  remaining: string[]
+  needsCommit: boolean
+}
+
+function remainingConflictsToast(count: number): string {
+  return `Resolved — ${count} conflict${count > 1 ? 's' : ''} remaining`
+}
+
+function applyResolutionOutcome(
+  { remaining, needsCommit }: ResolutionOutcome,
+  manual: ConflictBatch | null,
+  { reloadVault, resumePull, triggerSync, setToastMessage }: ResolutionOutcomeActions,
+) {
+  if (remaining.length > 0) {
+    reloadVault()
+    setToastMessage(remainingConflictsToast(remaining.length))
+    return
+  }
+  if (manual) resumePull()
+  reloadVault()
+  triggerSync(manual?.repositoryPath)
+  setToastMessage(needsCommit ? 'All conflicts resolved — merge committed' : null)
+}
+
 function useConflictResolutionActions(
   options: Pick<ConflictFlowDeps, 'resolvedPath' | 'reloadVault' | 'resumePull' | 'triggerSync' | 'setToastMessage'>,
   manualConflict: ConflictBatch | null,
@@ -137,21 +183,13 @@ function useConflictResolutionActions(
 ) {
   const { resolvedPath, reloadVault, resumePull, triggerSync, setToastMessage } = options
   const handleResolveConflictInline = useCallback(
-    async (filePath: string, strategy: 'ours' | 'theirs') => {
+    async (filePath: string, strategy: ConflictStrategy) => {
     const manual = hasConflictedPath(manualConflict, filePath) ? manualConflict : null
     const repositoryPath = manual?.repositoryPath ?? resolvedPath
     try {
-      const { remaining, needsCommit } = await resolveAndCommitInline(repositoryPath, filePath, strategy, manual !== null)
+      const { remaining, needsCommit } = await resolveAndCommitInline({ vaultPath: repositoryPath, filePath, strategy, manual: manual !== null })
       updateManualConflictFiles(manual, remaining, setManualConflict)
-      if (remaining.length === 0) {
-        if (manual) resumePull()
-        reloadVault()
-        triggerSync(manual?.repositoryPath)
-        setToastMessage(needsCommit ? 'All conflicts resolved — merge committed' : null)
-      } else {
-        reloadVault()
-        setToastMessage(`Resolved — ${remaining.length} conflict${remaining.length > 1 ? 's' : ''} remaining`)
-      }
+      applyResolutionOutcome({ remaining, needsCommit }, manual, { reloadVault, resumePull, triggerSync, setToastMessage })
     } catch (err) {
       setToastMessage(`Failed to resolve conflict: ${err}`)
     }
