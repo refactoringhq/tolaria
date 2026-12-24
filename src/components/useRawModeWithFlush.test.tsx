@@ -38,14 +38,14 @@ describe('useRawModeWithFlush', () => {
     const onContentChange = vi.fn()
     const flushPendingEditorChangeRef = { current: vi.fn(() => false) }
     const editor = makeEditor()
-    const { result } = renderHook(() => useRawModeWithFlush(
-      editor as never,
-      notePath,
-      originalContent,
+    const { result } = renderHook(() => useRawModeWithFlush({
+      editor: editor as never,
+      activeTabPath: notePath,
+      activeTabContent: originalContent,
       onContentChange,
-      undefined,
+      vaultPath: undefined,
       flushPendingEditorChangeRef,
-    ))
+    }))
 
     await act(async () => {
       await result.current.handleToggleRaw()
@@ -75,15 +75,15 @@ describe('useRawModeWithFlush entry content', () => {
     const liveContent = '---\nstatus: Done\n---\n# Test\n\nFrom the live document\n'
     const entryContent = vi.fn(() => liveContent)
     const editor = makeEditor()
-    const { result } = renderHook(() => useRawModeWithFlush(
-      editor as never,
-      notePath,
-      originalContent,
-      vi.fn(),
-      undefined,
-      { current: vi.fn(() => false) },
+    const { result } = renderHook(() => useRawModeWithFlush({
+      editor: editor as never,
+      activeTabPath: notePath,
+      activeTabContent: originalContent,
+      onContentChange: vi.fn(),
+      vaultPath: undefined,
+      flushPendingEditorChangeRef: { current: vi.fn(() => false) },
       entryContent,
-    ))
+    }))
 
     await act(async () => {
       await result.current.handleToggleRaw()

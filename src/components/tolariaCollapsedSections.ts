@@ -105,6 +105,11 @@ export function blockHeadingLevel(block: CollapsibleBlock | undefined): number |
   return normalizedHeadingLevel(block.props?.level)
 }
 
+function isCollapsedHeadingBlock(block: CollapsibleBlock, level: number | null, collapsedIds: ReadonlySet<string>) {
+  if (level === null || typeof block.id !== 'string') return false
+  return collapsedIds.has(block.id)
+}
+
 function collapsedSectionOwnerIndex(items: readonly { block: CollapsibleBlock; level: number | null }[],
   headingId: string, collapsedIds: ReadonlySet<string>) {
   if (!collapsedIds.has(headingId)) return -1
@@ -112,7 +117,7 @@ function collapsedSectionOwnerIndex(items: readonly { block: CollapsibleBlock; l
   let ownerIndex = -1
   for (const [index, { block, level }] of items.entries()) {
     activeLevel = openCollapsedSectionLevel(activeLevel, level)
-    if (activeLevel === null && typeof block.id === 'string' && collapsedIds.has(block.id) && level !== null) {
+    if (activeLevel === null && isCollapsedHeadingBlock(block, level, collapsedIds)) {
       ownerIndex = index
       activeLevel = level
     }

@@ -17,25 +17,24 @@ import { useEditorLinkActivation } from './useEditorLinkActivation'
 const mockOpenExternalUrl = vi.mocked(openExternalUrl)
 const mockOpenLocalFile = vi.mocked(openLocalFile)
 
+type HarnessProps = {
+  onNavigateWikilink: (target: string) => void
+  sourceEntryPath?: string
+  vaultPath?: string
+}
+
 function Harness({
   onNavigateWikilink,
   sourceEntryPath,
   vaultPath,
-}: {
-  onNavigateWikilink: (target: string) => void
-  sourceEntryPath?: string
-  vaultPath?: string
-}) {
+}: HarnessProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   useEditorLinkActivation(containerRef, onNavigateWikilink, vaultPath, sourceEntryPath)
   return <div ref={containerRef} data-testid="editor-link-container" />
 }
 
-function renderHarness(
-  onNavigateWikilink = vi.fn(),
-  vaultPath?: string,
-  sourceEntryPath?: string,
-) {
+function renderHarness({ vaultPath, sourceEntryPath }: Omit<HarnessProps, 'onNavigateWikilink'> = {}) {
+  const onNavigateWikilink = vi.fn()
   render(<Harness onNavigateWikilink={onNavigateWikilink} sourceEntryPath={sourceEntryPath} vaultPath={vaultPath} />)
   return {
     container: screen.getByTestId('editor-link-container') as HTMLDivElement,
@@ -67,7 +66,9 @@ function appendUrl(container: HTMLElement, href: string) {
   return link
 }
 
-function dispatchMouseEvent(target: Node, type: string, options: MouseEventInit = {}) {
+type LinkMouseEventType = 'click' | 'mousedown'
+
+function dispatchMouseEvent(target: Node, type: LinkMouseEventType, options: MouseEventInit = {}) {
   const event = new MouseEvent(type, {
     bubbles: true,
     cancelable: true,
@@ -235,7 +236,7 @@ describe('useEditorLinkActivation', () => {
   })
 
   it('opens relative attachment links through the active vault path', () => {
-    const { container } = renderHarness(vi.fn(), '/vault')
+    const { container } = renderHarness({ vaultPath: '/vault' })
     const link = appendUrl(container, 'attachments/report.pdf')
 
     const modifiedClick = dispatchMouseEvent(link, 'click', { metaKey: true })
@@ -261,11 +262,10 @@ describe('useEditorLinkActivation', () => {
   })
 
   it('normalizes relative markdown note links from the source note path', async () => {
-    const { container, onNavigateWikilink } = renderHarness(
-      vi.fn(),
-      '/vault',
-      '/vault/areas/current.md',
-    )
+    const { container, onNavigateWikilink } = renderHarness({
+      vaultPath: '/vault',
+      sourceEntryPath: '/vault/areas/current.md',
+    })
     const link = appendUrl(container, '../projects/roadmap.md#goals')
 
     const modifiedClick = dispatchMouseEvent(link, 'click', { metaKey: true })
@@ -280,7 +280,7 @@ describe('useEditorLinkActivation', () => {
   it('normalizes Windows relative markdown note links against the active vault', async () => {
     const vaultPath = String.raw`C:\Users\alex\Documents\Tolaria`
     const sourcePath = String.raw`C:\Users\alex\Documents\Tolaria\areas\current.md`
-    const { container, onNavigateWikilink } = renderHarness(vi.fn(), vaultPath, sourcePath)
+    const { container, onNavigateWikilink } = renderHarness({ vaultPath, sourceEntryPath: sourcePath })
     const link = appendUrl(container, String.raw`..\projects\roadmap.md#goals`)
 
     const modifiedClick = dispatchMouseEvent(link, 'click', { ctrlKey: true })

@@ -418,6 +418,138 @@ function readRefCurrent<T>(ref: React.RefObject<T>): T | null {
 	return ref.current;
 }
 
+type RawEditorRefs = {
+	callbacksRef: { current: CodeMirrorCallbacks };
+	externalSyncRef: { current: boolean };
+	sourceContentRef: { current: string };
+};
+
+function buildRawEditorUpdateListener({
+	callbacksRef,
+	externalSyncRef,
+	sourceContentRef,
+}: RawEditorRefs) {
+	return EditorView.updateListener.of((update) => {
+		if (update.docChanged && !externalSyncRef.current) {
+			sourceContentRef.current = applyRawMarkdownChanges(
+				sourceContentRef.current,
+				update.changes,
+			);
+			callbacksRef.current.onDocChange(sourceContentRef.current);
+		}
+		if (update.selectionSet || update.docChanged) {
+			callbacksRef.current.onCursorActivity(update.view);
+		}
+	});
+}
+
+type RawEditorStateOptions = {
+	doc: string;
+	indentation: Compartment;
+	refs: RawEditorRefs;
+	sourcePath?: string | null;
+};
+
+function createRawEditorState({
+	doc,
+	indentation,
+	refs,
+	sourcePath,
+}: RawEditorStateOptions) {
+	return EditorState.create({
+		doc,
+		extensions: [
+			lineNumbers(),
+			highlightActiveLine(),
+			EditorView.lineWrapping,
+			buildAutoTextDirectionExtension(),
+			history(),
+			buildArrowLigaturesExtension(),
+			buildRawEditorKeymap(),
+			buildApplicationKeymap(refs.callbacksRef),
+			indentation.of(indentUnit.of(" ".repeat(getEditorTabIndentWidth()))),
+			buildBaseTheme(),
+			editorFindHighlightExtension,
+			EditorView.cspNonce.of(RUNTIME_STYLE_NONCE),
+			EditorView.contentAttributes.of(rawEditorTextInputAttributes),
+			rawEditorLanguageExtensionsForPath(sourcePath),
+			zoomCursorFix(),
+			buildRawEditorUpdateListener(refs),
+		],
+	});
+}
+
+type RawEditorMountOptions = {
+	parent: HTMLElement;
+	doc: string;
+	refs: RawEditorRefs;
+	sourcePath?: string | null;
+	viewRef: { current: EditorView | null };
+};
+
+function mountRawEditorView({
+	parent,
+	doc,
+	refs,
+	sourcePath,
+	viewRef,
+}: RawEditorMountOptions) {
+	const indentation = new Compartment();
+	const state = createRawEditorState({ doc, indentation, refs, sourcePath });
+
+	const view = new EditorView({ state, parent });
+	viewRef.current = view;
+	const unsubscribeIndentWidth = subscribeEditorTabIndentWidth((width) => {
+		view.dispatch({
+			effects: indentation.reconfigure(indentUnit.of(" ".repeat(width))),
+		});
+	});
+	// Expose EditorView on the parent DOM for Playwright test access
+	Reflect.set(parent, "__cmView", view);
+
+	// When CSS zoom changes on the document, CodeMirror's cached measurements
+	// (scaleX/scaleY, line heights, character widths) become stale because
+	// ResizeObserver doesn't fire for ancestor zoom changes. Force a re-measure
+	// so cursor placement stays accurate at any zoom level.
+	const handleZoomChange = () => {
+		view.requestMeasure();
+	};
+	window.addEventListener("laputa-zoom-change", handleZoomChange);
+
+	return () => {
+		unsubscribeIndentWidth();
+		window.removeEventListener("laputa-zoom-change", handleZoomChange);
+		Reflect.deleteProperty(parent, "__cmView");
+		view.destroy();
+		viewRef.current = null;
+	};
+}
+
+type ExternalContentSyncOptions = {
+	content: string;
+	externalSyncRef: { current: boolean };
+	sourceContentRef: { current: string };
+	viewRef: { current: EditorView | null };
+};
+
+function syncExternalContent({
+	content,
+	externalSyncRef,
+	sourceContentRef,
+	viewRef,
+}: ExternalContentSyncOptions) {
+	const view = viewRef.current;
+	if (!view) return;
+	const current = view.state.doc.toString();
+	sourceContentRef.current = content;
+	if (current === content.replace(/\r\n?|\n/g, "\n")) return;
+	externalSyncRef.current = true;
+	view.dispatch({
+		changes: { from: 0, to: current.length, insert: content },
+	});
+	externalSyncRef.current = false;
+}
+
 export function useCodeMirror(
 	containerRef: React.RefObject<HTMLElement | null>,
 	content: string,
@@ -436,82 +568,19 @@ export function useCodeMirror(
 
 	// Sync content prop changes to the editor (e.g. after frontmatter update on disk)
 	useEffect(() => {
-		const view = viewRef.current;
-		if (!view) return;
-		const current = view.state.doc.toString();
-		sourceContentRef.current = content;
-		if (current === content.replace(/\r\n?|\n/g, "\n")) return;
-		externalSyncRef.current = true;
-		view.dispatch({
-			changes: { from: 0, to: current.length, insert: content },
-		});
-		externalSyncRef.current = false;
+		syncExternalContent({ content, externalSyncRef, sourceContentRef, viewRef });
 	}, [content]);
 
 	useEffect(() => {
 		const parent = readRefCurrent(containerRef);
 		if (!parent) return;
-		const indentation = new Compartment();
-
-		const state = EditorState.create({
+		return mountRawEditorView({
+			parent,
 			doc: initialContentRef.current,
-			extensions: [
-				lineNumbers(),
-				highlightActiveLine(),
-				EditorView.lineWrapping,
-				buildAutoTextDirectionExtension(),
-				history(),
-				buildArrowLigaturesExtension(),
-				buildRawEditorKeymap(),
-				buildApplicationKeymap(callbacksRef),
-				indentation.of(indentUnit.of(" ".repeat(getEditorTabIndentWidth()))),
-				buildBaseTheme(),
-				editorFindHighlightExtension,
-				EditorView.cspNonce.of(RUNTIME_STYLE_NONCE),
-				EditorView.contentAttributes.of(rawEditorTextInputAttributes),
-				rawEditorLanguageExtensionsForPath(sourcePath),
-				zoomCursorFix(),
-				EditorView.updateListener.of((update) => {
-					if (update.docChanged && !externalSyncRef.current) {
-						sourceContentRef.current = applyRawMarkdownChanges(
-							sourceContentRef.current,
-							update.changes,
-						);
-						callbacksRef.current.onDocChange(sourceContentRef.current);
-					}
-					if (update.selectionSet || update.docChanged) {
-						callbacksRef.current.onCursorActivity(update.view);
-					}
-				}),
-			],
+			refs: { callbacksRef, externalSyncRef, sourceContentRef },
+			sourcePath,
+			viewRef,
 		});
-
-		const view = new EditorView({ state, parent });
-		viewRef.current = view;
-		const unsubscribeIndentWidth = subscribeEditorTabIndentWidth((width) => {
-			view.dispatch({
-				effects: indentation.reconfigure(indentUnit.of(" ".repeat(width))),
-			});
-		});
-		// Expose EditorView on the parent DOM for Playwright test access
-		Reflect.set(parent, "__cmView", view);
-
-		// When CSS zoom changes on the document, CodeMirror's cached measurements
-		// (scaleX/scaleY, line heights, character widths) become stale because
-		// ResizeObserver doesn't fire for ancestor zoom changes. Force a re-measure
-		// so cursor placement stays accurate at any zoom level.
-		const handleZoomChange = () => {
-			view.requestMeasure();
-		};
-		window.addEventListener("laputa-zoom-change", handleZoomChange);
-
-		return () => {
-			unsubscribeIndentWidth();
-			window.removeEventListener("laputa-zoom-change", handleZoomChange);
-			Reflect.deleteProperty(parent, "__cmView");
-			view.destroy();
-			viewRef.current = null;
-		};
 	}, [containerRef, sourcePath]);
 
 	return viewRef;

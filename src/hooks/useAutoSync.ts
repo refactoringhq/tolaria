@@ -421,25 +421,172 @@ function useAutoSyncLifecycle(options: {
   }, [enabled, performPull, intervalMinutes])
 }
 
-export function useAutoSync(functionOptions: UseAutoSyncOptions): AutoSyncState {
-  const {
-    enabled = true,
-    vaultPath,
-    vaultPaths,
-    intervalMinutes,
-    onVaultUpdated,
-    onSyncUpdated,
-    onConflict,
-    onToast,
-  } = functionOptions
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle')
-  const [lastSyncTime, setLastSyncTime] = useState<number | null>(null)
-  const [conflictFiles, setConflictFiles] = useState<string[]>([])
-  const [conflictVaultPath, setConflictVaultPath] = useState<string | null>(null)
-  const [lastCommitInfo, setLastCommitInfo] = useState<LastCommitInfo | null>(null)
-  const [remoteStatus, setRemoteStatus] = useState<GitRemoteStatus | null>(null)
-  const syncingRef = useRef(false)
-  const pauseRef = useRef(false)
+interface SyncStateSetters {
+  setSyncStatus: SyncSetState<SyncStatus>
+  setLastSyncTime: SyncSetState<number | null>
+  setConflictFiles: SyncSetState<string[]>
+  setConflictVaultPath: SyncSetState<string | null>
+}
+
+interface SyncCore extends SyncStateSetters {
+  callbacksRef: MutableRefObject<SyncCallbacks>
+  pauseRef: MutableRefObject<boolean>
+  syncingRef: MutableRefObject<boolean>
+}
+
+interface SyncRunContext extends SyncCore {
+  refreshCommitInfo: (vaultPath?: string) => void
+  checkExistingConflicts: (targetVaultPaths: string[]) => Promise<boolean>
+  refreshRemoteStatus: (targetVaultPaths: string[]) => Promise<GitRemoteStatus | null>
+}
+
+interface SyncActionHookOptions {
+  enabled: boolean
+  core: SyncCore
+  resolveBudgetedTargetVaultPaths: (targetVaultPath?: string, options?: SyncBudgetOptions) => string[]
+  refreshCommitInfo: (vaultPath?: string) => void
+  checkExistingConflicts: (targetVaultPaths: string[]) => Promise<boolean>
+  refreshRemoteStatus: (targetVaultPaths: string[]) => Promise<GitRemoteStatus | null>
+}
+
+function pullVaults(pullVaultPaths: string[]): Promise<PullOutcome[]> {
+  return Promise.all(
+    pullVaultPaths.map(async (path) => ({
+      result: await tauriCall<GitPullResult>('git_pull', {
+        vaultPath: path,
+      }),
+      vaultPath: path,
+    })),
+  )
+}
+
+function pushVaults(pushVaultPaths: string[]): Promise<PushOutcome[]> {
+  return Promise.all(
+    pushVaultPaths.map(async (path) => ({
+      result: await tauriCall<GitPushResult>('git_push', {
+        vaultPath: path,
+      }),
+      vaultPath: path,
+    })),
+  )
+}
+
+function applyConflictOutcome(ctx: SyncRunContext, conflictOutcome: PullOutcome): void {
+  setConflictState({
+    callbacksRef: ctx.callbacksRef,
+    files: conflictOutcome.result.conflictFiles,
+    setSyncStatus: ctx.setSyncStatus,
+    setConflictFiles: ctx.setConflictFiles,
+    setConflictVaultPath: ctx.setConflictVaultPath,
+    vaultPath: conflictOutcome.vaultPath,
+  })
+}
+
+async function runPullTask(ctx: SyncRunContext, pullVaultPaths: string[], refreshAfterUpToDate: boolean): Promise<void> {
+  const outcomes = await pullVaults(pullVaultPaths)
+  markPullTimestamp(ctx.setLastSyncTime, ctx.refreshCommitInfo, pullVaultPaths[0])
+
+  const conflictOutcome = firstConflictOutcome(outcomes)
+  if (conflictOutcome) {
+    applyConflictOutcome(ctx, conflictOutcome)
+  } else if (hasPullError(outcomes)) {
+    await resolvePullError({
+      checkExistingConflicts: () => ctx.checkExistingConflicts(pullVaultPaths),
+      callbacksRef: ctx.callbacksRef,
+      setSyncStatus: ctx.setSyncStatus,
+    })
+  } else {
+    await refreshSuccessfulPull({
+      outcomes,
+      callbacksRef: ctx.callbacksRef,
+      refreshAfterUpToDate,
+      setConflictFiles: ctx.setConflictFiles,
+      setConflictVaultPath: ctx.setConflictVaultPath,
+      setSyncStatus: ctx.setSyncStatus,
+    })
+  }
+
+  void ctx.refreshRemoteStatus(pullVaultPaths)
+}
+
+async function pushAfterPull(ctx: SyncRunContext, pullOutcomes: PullOutcome[], pullVaultPaths: string[]): Promise<void> {
+  const pushVaultPaths = pullOutcomes
+    .filter((outcome) => outcome.result.status !== 'no_remote')
+    .map((outcome) => outcome.vaultPath)
+
+  if (pushVaultPaths.length === 0) {
+    clearConflictState(ctx.setSyncStatus, ctx.setConflictFiles, ctx.setConflictVaultPath)
+    void ctx.refreshRemoteStatus(pullVaultPaths)
+    return
+  }
+
+  const pushOutcomes = await pushVaults(pushVaultPaths)
+  handlePushResult({
+    outcomes: pushOutcomes,
+    callbacksRef: ctx.callbacksRef,
+    setConflictFiles: ctx.setConflictFiles,
+    setConflictVaultPath: ctx.setConflictVaultPath,
+    setSyncStatus: ctx.setSyncStatus,
+  })
+
+  void ctx.refreshRemoteStatus(pullVaultPaths)
+}
+
+async function runPullAndPushTask(ctx: SyncRunContext, pullVaultPaths: string[]): Promise<void> {
+  const pullOutcomes = await pullVaults(pullVaultPaths)
+  markPullTimestamp(ctx.setLastSyncTime, ctx.refreshCommitInfo, pullVaultPaths[0])
+
+  const conflictOutcome = firstConflictOutcome(pullOutcomes)
+  if (conflictOutcome) {
+    applyConflictOutcome(ctx, conflictOutcome)
+    return
+  }
+
+  const pullError = firstPullError(pullOutcomes)
+  if (pullError) {
+    await resolvePullError({
+      checkExistingConflicts: () => ctx.checkExistingConflicts(pullVaultPaths),
+      notifyError: `Pull failed: ${pullError.result.message}`,
+      callbacksRef: ctx.callbacksRef,
+      setSyncStatus: ctx.setSyncStatus,
+    })
+    return
+  }
+
+  const updatedOutcomes = updatedPullOutcomes(pullOutcomes)
+  if (updatedOutcomes.length > 0) {
+    await refreshUpdatedVaults({
+      outcomes: updatedOutcomes,
+      callbacksRef: ctx.callbacksRef,
+      setConflictFiles: ctx.setConflictFiles,
+      setConflictVaultPath: ctx.setConflictVaultPath,
+      setSyncStatus: ctx.setSyncStatus,
+    })
+  }
+
+  await pushAfterPull(ctx, pullOutcomes, pullVaultPaths)
+}
+
+function selectDueVaultPaths(
+  lastStartedAtByPath: Map<string, number>,
+  resolvedPaths: string[],
+  options: SyncBudgetOptions,
+): string[] {
+  const now = Date.now()
+  const duePaths = options.force
+    ? resolvedPaths
+    : resolvedPaths.filter((path) => {
+      const lastStartedAt = lastStartedAtByPath.get(path)
+      return lastStartedAt === undefined || now - lastStartedAt >= AUTO_SYNC_COOLDOWN_MS
+    })
+  for (const path of duePaths) {
+    lastStartedAtByPath.set(path, now)
+  }
+  return duePaths
+}
+
+function useSyncCallbacksRef(callbacks: SyncCallbacks): MutableRefObject<SyncCallbacks> {
+  const { onVaultUpdated, onSyncUpdated, onConflict, onToast } = callbacks
   const callbacksRef = useRef<SyncCallbacks>({
     onVaultUpdated,
     onSyncUpdated,
@@ -454,7 +601,43 @@ export function useAutoSync(functionOptions: UseAutoSyncOptions): AutoSyncState 
       onToast,
     }
   }, [onVaultUpdated, onSyncUpdated, onConflict, onToast])
+  return callbacksRef
+}
 
+function useAutoSyncState() {
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle')
+  const [lastSyncTime, setLastSyncTime] = useState<number | null>(null)
+  const [conflictFiles, setConflictFiles] = useState<string[]>([])
+  const [conflictVaultPath, setConflictVaultPath] = useState<string | null>(null)
+  const [lastCommitInfo, setLastCommitInfo] = useState<LastCommitInfo | null>(null)
+  const [remoteStatus, setRemoteStatus] = useState<GitRemoteStatus | null>(null)
+  return {
+    state: { syncStatus, lastSyncTime, conflictFiles, conflictVaultPath, lastCommitInfo, remoteStatus },
+    setters: { setSyncStatus, setLastSyncTime, setConflictFiles, setConflictVaultPath },
+    setLastCommitInfo,
+    setRemoteStatus,
+  }
+}
+
+function useSyncCore(setters: SyncStateSetters, callbacksRef: MutableRefObject<SyncCallbacks>): SyncCore {
+  const syncingRef = useRef(false)
+  const pauseRef = useRef(false)
+  const { setSyncStatus, setLastSyncTime, setConflictFiles, setConflictVaultPath } = setters
+  return useMemo(
+    () => ({
+      callbacksRef,
+      pauseRef,
+      syncingRef,
+      setSyncStatus,
+      setLastSyncTime,
+      setConflictFiles,
+      setConflictVaultPath,
+    }),
+    [callbacksRef, setSyncStatus, setLastSyncTime, setConflictFiles, setConflictVaultPath],
+  )
+}
+
+function useBudgetedTargetVaultPaths(vaultPath: string, vaultPaths?: string[]) {
   const targetVaultPaths = useMemo(() => {
     const configuredPaths = vaultPaths && vaultPaths.length > 0 ? vaultPaths : [vaultPath]
     return uniqueVaultPaths(configuredPaths)
@@ -465,24 +648,105 @@ export function useAutoSync(functionOptions: UseAutoSyncOptions): AutoSyncState 
   )
   const lastAutoSyncStartedAtRef = useRef<Map<string, number>>(new Map())
   const resolveBudgetedTargetVaultPaths = useCallback(
-    (targetVaultPath?: string, options: SyncBudgetOptions = {}) => {
-    const resolvedPaths = resolveTargetVaultPaths(targetVaultPath)
-    const now = Date.now()
-    const duePaths = options.force
-      ? resolvedPaths
-      : resolvedPaths.filter((path) => {
-        const lastStartedAt = lastAutoSyncStartedAtRef.current.get(path)
-        return lastStartedAt === undefined || now - lastStartedAt >= AUTO_SYNC_COOLDOWN_MS
-      })
-    for (const path of duePaths) {
-      lastAutoSyncStartedAtRef.current.set(path, now)
-    }
-    return duePaths
-    },
+    (targetVaultPath?: string, options: SyncBudgetOptions = {}) =>
+      selectDueVaultPaths(lastAutoSyncStartedAtRef.current, resolveTargetVaultPaths(targetVaultPath), options),
     [resolveTargetVaultPaths],
   )
+  return { targetVaultPaths, resolveBudgetedTargetVaultPaths }
+}
+
+function usePerformPull(options: SyncActionHookOptions) {
+  const { enabled, core, resolveBudgetedTargetVaultPaths, refreshCommitInfo, checkExistingConflicts, refreshRemoteStatus } =
+    options
+  return useCallback(
+    async (targetVaultPath?: string, budgetOptions: SyncBudgetOptions = {}) => {
+      if (!enabled) return
+      const refreshAfterUpToDate = budgetOptions.refreshAfterUpToDate === true
+      const pullVaultPaths = resolveBudgetedTargetVaultPaths(targetVaultPath, budgetOptions)
+      if (pullVaultPaths.length === 0) return
+
+      const ctx: SyncRunContext = { ...core, refreshCommitInfo, checkExistingConflicts, refreshRemoteStatus }
+      await runSyncTask({
+        blockWhenPaused: true,
+        pauseRef: core.pauseRef,
+        syncingRef: core.syncingRef,
+        setLastSyncTime: core.setLastSyncTime,
+        setSyncStatus: core.setSyncStatus,
+        task: () => runPullTask(ctx, pullVaultPaths, refreshAfterUpToDate),
+      })
+    },
+    [enabled, core, resolveBudgetedTargetVaultPaths, refreshCommitInfo, checkExistingConflicts, refreshRemoteStatus],
+  )
+}
+
+/** Pull from remote, then auto-push if successful. Used for divergence recovery. */
+function usePullAndPush(options: SyncActionHookOptions) {
+  const { enabled, core, resolveBudgetedTargetVaultPaths, refreshCommitInfo, checkExistingConflicts, refreshRemoteStatus } =
+    options
+  return useCallback(
+    async (targetVaultPath?: string) => {
+      if (!enabled) return
+      const pullVaultPaths = resolveBudgetedTargetVaultPaths(targetVaultPath, {
+        force: true,
+      })
+      if (pullVaultPaths.length === 0) return
+
+      const ctx: SyncRunContext = { ...core, refreshCommitInfo, checkExistingConflicts, refreshRemoteStatus }
+      await runSyncTask({
+        blockWhenPaused: false,
+        pauseRef: core.pauseRef,
+        syncingRef: core.syncingRef,
+        setLastSyncTime: core.setLastSyncTime,
+        setSyncStatus: core.setSyncStatus,
+        task: () => runPullAndPushTask(ctx, pullVaultPaths),
+      })
+    },
+    [enabled, core, resolveBudgetedTargetVaultPaths, refreshCommitInfo, checkExistingConflicts, refreshRemoteStatus],
+  )
+}
+
+function useSyncControls(core: SyncCore) {
+  const { pauseRef, setSyncStatus } = core
+  const handlePushRejected = useCallback(() => {
+    setSyncStatus('pull_required')
+  }, [setSyncStatus])
+  const pausePull = useCallback(() => {
+    pauseRef.current = true
+  }, [pauseRef])
+  const resumePull = useCallback(() => {
+    pauseRef.current = false
+  }, [pauseRef])
+  return { handlePushRejected, pausePull, resumePull }
+}
+
+function useTriggerSync(enabled: boolean, performPull: (targetVaultPath?: string, options?: SyncBudgetOptions) => Promise<void>) {
+  return useCallback(
+    (targetVaultPath?: string) => {
+      if (!enabled) return
+
+      trackEvent('sync_triggered')
+      void performPull(targetVaultPath, {
+        force: true,
+        refreshAfterUpToDate: true,
+      })
+    },
+    [enabled, performPull],
+  )
+}
+
+export function useAutoSync(functionOptions: UseAutoSyncOptions): AutoSyncState {
+  const { enabled = true, vaultPath, vaultPaths, intervalMinutes } = functionOptions
+  const { state, setters, setLastCommitInfo, setRemoteStatus } = useAutoSyncState()
+  const callbacksRef = useSyncCallbacksRef(functionOptions)
+  const core = useSyncCore(setters, callbacksRef)
+  const { targetVaultPaths, resolveBudgetedTargetVaultPaths } = useBudgetedTargetVaultPaths(vaultPath, vaultPaths)
   const refreshRemoteStatus = useRemoteStatusRefresher(setRemoteStatus)
-  const checkExistingConflicts = useConflictChecker(setSyncStatus, setConflictFiles, setConflictVaultPath, callbacksRef)
+  const checkExistingConflicts = useConflictChecker(
+    setters.setSyncStatus,
+    setters.setConflictFiles,
+    setters.setConflictVaultPath,
+    callbacksRef,
+  )
   const refreshCommitInfo = useCommitInfoRefresher(vaultPath, setLastCommitInfo)
   const checkActiveConflicts = useCallback(
     () => checkExistingConflicts(targetVaultPaths),
@@ -492,162 +756,17 @@ export function useAutoSync(functionOptions: UseAutoSyncOptions): AutoSyncState 
     () => refreshRemoteStatus(targetVaultPaths),
     [refreshRemoteStatus, targetVaultPaths],
   )
-
-  const performPull = useCallback(
-    async (targetVaultPath?: string, options: SyncBudgetOptions = {}) => {
-    if (!enabled) return
-    const refreshAfterUpToDate = options.refreshAfterUpToDate === true
-    const pullVaultPaths = resolveBudgetedTargetVaultPaths(targetVaultPath, options)
-    if (pullVaultPaths.length === 0) return
-
-    await runSyncTask({
-      blockWhenPaused: true,
-      pauseRef,
-      syncingRef,
-      setLastSyncTime,
-      setSyncStatus,
-      task: async () => {
-          const outcomes = await Promise.all(
-            pullVaultPaths.map(async (path) => ({
-              result: await tauriCall<GitPullResult>('git_pull', {
-                vaultPath: path,
-              }),
-          vaultPath: path,
-            })),
-          )
-        markPullTimestamp(setLastSyncTime, refreshCommitInfo, pullVaultPaths[0])
-
-        const conflictOutcome = firstConflictOutcome(outcomes)
-        if (conflictOutcome) {
-          setConflictState({
-            callbacksRef,
-            files: conflictOutcome.result.conflictFiles,
-            setSyncStatus,
-            setConflictFiles,
-            setConflictVaultPath,
-            vaultPath: conflictOutcome.vaultPath,
-          })
-        } else if (hasPullError(outcomes)) {
-          await resolvePullError({
-            checkExistingConflicts: () => checkExistingConflicts(pullVaultPaths),
-            callbacksRef,
-            setSyncStatus,
-          })
-        } else {
-          await refreshSuccessfulPull({
-            outcomes,
-            callbacksRef,
-            refreshAfterUpToDate,
-            setConflictFiles,
-            setConflictVaultPath,
-            setSyncStatus,
-          })
-        }
-
-        void refreshRemoteStatus(pullVaultPaths)
-      },
-    })
-    },
-    [enabled, resolveBudgetedTargetVaultPaths, refreshCommitInfo, checkExistingConflicts, refreshRemoteStatus],
-  )
-
-  /** Pull from remote, then auto-push if successful. Used for divergence recovery. */
-  const pullAndPush = useCallback(
-    async (targetVaultPath?: string) => {
-    if (!enabled) return
-      const pullVaultPaths = resolveBudgetedTargetVaultPaths(targetVaultPath, {
-        force: true,
-      })
-    if (pullVaultPaths.length === 0) return
-
-    await runSyncTask({
-      blockWhenPaused: false,
-      pauseRef,
-      syncingRef,
-      setLastSyncTime,
-      setSyncStatus,
-      task: async () => {
-          const pullOutcomes = await Promise.all(
-            pullVaultPaths.map(async (path) => ({
-              result: await tauriCall<GitPullResult>('git_pull', {
-                vaultPath: path,
-              }),
-          vaultPath: path,
-            })),
-          )
-        markPullTimestamp(setLastSyncTime, refreshCommitInfo, pullVaultPaths[0])
-
-        const conflictOutcome = firstConflictOutcome(pullOutcomes)
-        if (conflictOutcome) {
-          setConflictState({
-            callbacksRef,
-            files: conflictOutcome.result.conflictFiles,
-            setSyncStatus,
-            setConflictFiles,
-            setConflictVaultPath,
-            vaultPath: conflictOutcome.vaultPath,
-          })
-          return
-        }
-
-        const pullError = firstPullError(pullOutcomes)
-        if (pullError) {
-          await resolvePullError({
-            checkExistingConflicts: () => checkExistingConflicts(pullVaultPaths),
-            notifyError: `Pull failed: ${pullError.result.message}`,
-            callbacksRef,
-            setSyncStatus,
-          })
-          return
-        }
-
-        const updatedOutcomes = updatedPullOutcomes(pullOutcomes)
-        if (updatedOutcomes.length > 0) {
-          await refreshUpdatedVaults({
-            outcomes: updatedOutcomes,
-            callbacksRef,
-            setConflictFiles,
-            setConflictVaultPath,
-            setSyncStatus,
-          })
-        }
-
-        const pushVaultPaths = pullOutcomes
-          .filter((outcome) => outcome.result.status !== 'no_remote')
-          .map((outcome) => outcome.vaultPath)
-
-        if (pushVaultPaths.length === 0) {
-          clearConflictState(setSyncStatus, setConflictFiles, setConflictVaultPath)
-          void refreshRemoteStatus(pullVaultPaths)
-          return
-        }
-
-          const pushOutcomes = await Promise.all(
-            pushVaultPaths.map(async (path) => ({
-              result: await tauriCall<GitPushResult>('git_push', {
-          vaultPath: path,
-              }),
-              vaultPath: path,
-            })),
-          )
-        handlePushResult({
-          outcomes: pushOutcomes,
-          callbacksRef,
-          setConflictFiles,
-          setConflictVaultPath,
-          setSyncStatus,
-        })
-
-        void refreshRemoteStatus(pullVaultPaths)
-      },
-    })
-    },
-    [enabled, resolveBudgetedTargetVaultPaths, refreshCommitInfo, checkExistingConflicts, refreshRemoteStatus],
-  )
-
-  const handlePushRejected = useCallback(() => {
-    setSyncStatus('pull_required')
-  }, [])
+  const actionOptions: SyncActionHookOptions = {
+    enabled,
+    core,
+    resolveBudgetedTargetVaultPaths,
+    refreshCommitInfo,
+    checkExistingConflicts,
+    refreshRemoteStatus,
+  }
+  const performPull = usePerformPull(actionOptions)
+  const pullAndPush = usePullAndPush(actionOptions)
+  const controls = useSyncControls(core)
 
   useAutoSyncLifecycle({
     enabled,
@@ -657,37 +776,12 @@ export function useAutoSync(functionOptions: UseAutoSyncOptions): AutoSyncState 
     refreshRemoteStatus: refreshActiveRemoteStatus,
   })
 
-  const pausePull = useCallback(() => {
-    pauseRef.current = true
-  }, [])
-  const resumePull = useCallback(() => {
-    pauseRef.current = false
-  }, [])
-
-  const triggerSync = useCallback(
-    (targetVaultPath?: string) => {
-    if (!enabled) return
-
-    trackEvent('sync_triggered')
-      void performPull(targetVaultPath, {
-        force: true,
-        refreshAfterUpToDate: true,
-      })
-    },
-    [enabled, performPull],
-  )
+  const triggerSync = useTriggerSync(enabled, performPull)
 
   return {
-    syncStatus,
-    lastSyncTime,
-    conflictFiles,
-    conflictVaultPath,
-    lastCommitInfo,
-    remoteStatus,
+    ...state,
     triggerSync,
     pullAndPush,
-    pausePull,
-    resumePull,
-    handlePushRejected,
+    ...controls,
   }
 }

@@ -153,7 +153,7 @@ function resetRawBufferState({
   rawSourceContentRef.current = null
 }
 
-function useHandleFlushPending(options: {
+interface FlushPendingOptions {
   editor: ReturnType<typeof useCreateBlockNote>
   activeTabPath: string | null
   activeTabContent: string | null
@@ -166,7 +166,38 @@ function useHandleFlushPending(options: {
   setRawModeContentOverride: React.Dispatch<React.SetStateAction<PendingRawExitContent | null>>
   vaultPath?: string
   entryContent?: RawEntryContent
-}) {
+}
+
+function flushPendingIntoRawBuffer(options: FlushPendingOptions) {
+  const { editor, activeTabPath, activeTabContent, entryContent, rawInitialContentRef, restoreTransitionRef } = options
+  options.rawSourceContentRef.current = activeTabContent
+  const sourceContent = entryContent ? entryContent(activeTabContent, activeTabPath) : activeTabContent
+  const serializeRichEditorContent = options.flushPendingEditorChangeRef?.current?.() ?? true
+  const syncedContent = syncActiveTabIntoRawBuffer({
+    editor,
+    activeTabPath,
+    activeTabContent: sourceContent,
+    editorContentPath: options.editorContentPath,
+    rawLatestContentRef: options.rawLatestContentRef,
+    serializeRichEditorContent,
+    vaultPath: options.vaultPath,
+  })
+  rawInitialContentRef.current = syncedContent ?? sourceContent
+  const restoreTransition = restoreTransitionRef.current
+  restoreTransition.rawRestore = buildPendingRawRestore({
+    activeTabContent: sourceContent,
+    activeTabPath,
+    editor,
+    restoreTransition,
+    syncedContent,
+  })
+  restoreTransition.roundTripRawRestore = null
+  options.setRawModeContentOverride(buildPendingRawExitContent(activeTabPath, syncedContent))
+  clearTableResizeState(editor)
+  return true
+}
+
+function useHandleFlushPending(options: FlushPendingOptions) {
   const {
     editor,
     activeTabPath,
@@ -181,33 +212,20 @@ function useHandleFlushPending(options: {
     setRawModeContentOverride,
     vaultPath,
   } = options
-  return useCallback(async () => {
-    rawSourceContentRef.current = activeTabContent
-    const sourceContent = entryContent ? entryContent(activeTabContent, activeTabPath) : activeTabContent
-    const serializeRichEditorContent = flushPendingEditorChangeRef?.current?.() ?? true
-    const syncedContent = syncActiveTabIntoRawBuffer({
-      editor,
-      activeTabPath,
-      activeTabContent: sourceContent,
-      editorContentPath,
-      rawLatestContentRef,
-      serializeRichEditorContent,
-      vaultPath,
-    })
-    rawInitialContentRef.current = syncedContent ?? sourceContent
-    const restoreTransition = restoreTransitionRef.current
-    restoreTransition.rawRestore = buildPendingRawRestore({
-      activeTabContent: sourceContent,
-      activeTabPath,
-      editor,
-      restoreTransition,
-      syncedContent,
-    })
-    restoreTransition.roundTripRawRestore = null
-    setRawModeContentOverride(buildPendingRawExitContent(activeTabPath, syncedContent))
-    clearTableResizeState(editor)
-    return true
-  }, [
+  return useCallback(async () => flushPendingIntoRawBuffer({
+    editor,
+    activeTabPath,
+    activeTabContent,
+    entryContent,
+    editorContentPath,
+    rawInitialContentRef,
+    rawLatestContentRef,
+    rawSourceContentRef,
+    flushPendingEditorChangeRef,
+    restoreTransitionRef,
+    setRawModeContentOverride,
+    vaultPath,
+  }), [
     activeTabContent,
     activeTabPath,
     editor,
@@ -306,19 +324,29 @@ function useSyncRawModeContentOverride({
   }, [activeTabContent, activeTabPath, rawSourceContentRef, setRawModeContentOverride])
 }
 
+export type RawModeWithFlushOptions = {
+  editor: ReturnType<typeof useCreateBlockNote>
+  activeTabPath: string | null
+  activeTabContent: string | null
+  onContentChange?: (path: string, content: string) => void
+  vaultPath?: string
+  flushPendingEditorChangeRef?: React.MutableRefObject<(() => boolean) | null>
+  entryContent?: RawEntryContent
+}
+
 /**
  * `entryContent`, when given, turns the tab's content into the content the raw editor opens
  * on: a note bound to a live document takes its properties from the document.
  */
-export function useRawModeWithFlush(
-  editor: ReturnType<typeof useCreateBlockNote>,
-  activeTabPath: string | null,
-  activeTabContent: string | null,
-  onContentChange?: (path: string, content: string) => void,
-  vaultPath?: string,
-  flushPendingEditorChangeRef?: React.MutableRefObject<(() => boolean) | null>,
-  entryContent?: RawEntryContent,
-) {
+export function useRawModeWithFlush({
+  editor,
+  activeTabPath,
+  activeTabContent,
+  onContentChange,
+  vaultPath,
+  flushPendingEditorChangeRef,
+  entryContent,
+}: RawModeWithFlushOptions) {
   const { path: editorContentPath } = useEditorContentPathSignal()
   const rawLatestContentRef = useRef<string | null>(null)
   const rawInitialContentRef = useRef<string | null>(null)
