@@ -80,7 +80,7 @@ export function bridgeExternalFormulaCellContent(
   externalFormulaInputs: Map<string, SheetExternalFormulaInput>,
 ): void {
   const bridgedModel = model as Model & SheetExternalFormulaContentBridgeState
-  if (bridgedModel[SHEET_EXTERNAL_FORMULA_CONTENT_BRIDGE]) return
+  if (Reflect.get(bridgedModel, SHEET_EXTERNAL_FORMULA_CONTENT_BRIDGE)) return
 
   const rawGetCellContent = model.getCellContent.bind(model)
   const bridgedGetCellContent: Model['getCellContent'] = (sheet, row, column) => {
@@ -89,7 +89,7 @@ export function bridgeExternalFormulaCellContent(
     return userFacingExternalCellContent(rawContent, row, column, externalFormulaInputs)
   }
 
-  bridgedModel[SHEET_EXTERNAL_FORMULA_CONTENT_BRIDGE] = rawGetCellContent
+  Reflect.set(bridgedModel, SHEET_EXTERNAL_FORMULA_CONTENT_BRIDGE, rawGetCellContent)
   try {
     Object.defineProperty(bridgedModel, 'getCellContent', {
       configurable: true,

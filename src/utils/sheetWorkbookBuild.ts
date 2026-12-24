@@ -292,14 +292,9 @@ function applyWorkbookCell(cell: WorkbookCellBuildInput, state: WorkbookCellBuil
 }
 
 function applyWorkbookRows({ rows, state }: { rows: string[][]; state: WorkbookCellBuildState }): void {
-  for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
-    const row = rows[rowIndex] ?? []
-    for (let columnIndex = 0; columnIndex < row.length; columnIndex += 1) {
-      applyWorkbookCell(workbookCellBuildInput({
-        columnIndex,
-        rowIndex,
-        value: row[columnIndex] ?? '',
-      }), state)
+  for (const [rowIndex, row = []] of rows.entries()) {
+    for (const [columnIndex, value = ''] of row.entries()) {
+      applyWorkbookCell(workbookCellBuildInput({ columnIndex, rowIndex, value }), state)
     }
   }
 }

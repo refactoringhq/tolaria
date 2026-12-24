@@ -10,8 +10,23 @@ import { resolveSheetEntry } from './sheetWorkbookEntryResolution'
 import { frontmatterReferenceEntryResolution } from './sheetWorkbookFrontmatterTargets'
 import type { SheetExternalFormulaContext } from './sheetWorkbookShared'
 
+const NUMERIC_MANTISSA_PATTERNS = [/^\d+$/, /^\d+\.\d+$/, /^\.\d+$/]
+const NUMERIC_EXPONENT_PATTERN = /^[+-]?\d+$/
+const PERCENT_BODY_PATTERNS = [/^-?[$€£]?\s*[\d,]+$/, /^-?[$€£]?\s*[\d,]+\.\d+$/]
+
+/** Same language as `-?(digits[.digits] | .digits)(e[+-]digits)?`, written without nested quantifiers. */
 function isProbablyNumericFormulaLiteral({ value }: { value: string }): boolean {
-  return /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value)
+  const unsigned = value.startsWith('-') ? value.slice(1) : value
+  const exponentAt = unsigned.search(/e/i)
+  const mantissa = exponentAt < 0 ? unsigned : unsigned.slice(0, exponentAt)
+  if (!NUMERIC_MANTISSA_PATTERNS.some((pattern) => pattern.test(mantissa))) return false
+  return exponentAt < 0 || NUMERIC_EXPONENT_PATTERN.test(unsigned.slice(exponentAt + 1))
+}
+
+function isPercentFormulaLiteral(value: string): boolean {
+  if (!value.endsWith('%')) return false
+  const body = value.slice(0, -1)
+  return PERCENT_BODY_PATTERNS.some((pattern) => pattern.test(body))
 }
 
 export function normalizedNumericFormulaLiteral({ value }: { value: string }): string | null {
@@ -19,8 +34,7 @@ export function normalizedNumericFormulaLiteral({ value }: { value: string }): s
   if (trimmed === '') return '0'
   if (isProbablyNumericFormulaLiteral({ value: trimmed })) return trimmed
 
-  const percent = trimmed.match(/^-?[$€£]?\s*[\d,]+(?:\.\d+)?%$/)
-  if (percent) {
+  if (isPercentFormulaLiteral(trimmed)) {
     const parsed = Number.parseFloat(trimmed.replace(/[$€£,\s%]/g, ''))
     if (Number.isFinite(parsed)) return String(parsed / 100)
   }

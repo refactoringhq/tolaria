@@ -42,11 +42,20 @@ function previousMetadataBounds(metadata: SheetMetadata): UsedBounds {
   return { rowCount, columnCount }
 }
 
+function borderSide(border: CellStyle['border'], side: 'bottom' | 'left' | 'right' | 'top') {
+  switch (side) {
+    case 'bottom': return border.bottom
+    case 'left': return border.left
+    case 'right': return border.right
+    case 'top': return border.top
+  }
+}
+
 function extractBorderMetadata(
   border: CellStyle['border'],
   side: 'bottom' | 'left' | 'right' | 'top',
 ): SheetBorderMetadata | undefined {
-  const item = border[side] as { color?: string; style?: string } | undefined
+  const item = borderSide(border, side) as { color?: string; style?: string } | undefined
   if (!item?.style) return undefined
   return item.color ? { color: item.color, style: item.style } : { style: item.style }
 }

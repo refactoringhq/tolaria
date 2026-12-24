@@ -132,7 +132,7 @@ export function resolveExternalSheetDependencyEntries({
   }]
 
   for (let index = 0; index < queue.length; index += 1) {
-    const item = queue[index]
+    const item = queue.at(index)
     if (!item || item.depth > MAX_EXTERNAL_FORMULA_DEPTH) continue
 
     for (const target of sheetReferenceTargets({ body: item.body })) {

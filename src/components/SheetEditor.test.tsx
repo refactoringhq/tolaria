@@ -119,7 +119,8 @@ describe('SheetEditor', () => {
     expect(await screen.findByTestId('sheet-wikilink-autocomplete')).toBeInTheDocument()
     const suggestionButton = screen.getByText('Sheet Prototype').closest('button')
     expect(suggestionButton).not.toBeNull()
-    fireEvent.pointerDown(suggestionButton as HTMLButtonElement)
+    if (!suggestionButton) return
+    fireEvent.pointerDown(suggestionButton)
 
     expect(formulaInput.value).toBe('[[sheet-prototype]]')
     expect(ironCalcMock.state.lastModel?.getCellContent(0, 1, 1)).toBe('[[sheet-prototype]]')
