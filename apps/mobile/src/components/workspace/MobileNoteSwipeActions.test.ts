@@ -1,11 +1,17 @@
 // @vitest-environment jsdom
 import { act, createElement, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SharedValue } from "react-native-reanimated";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MobileNoteSwipeActions } from "./MobileNoteSwipeActions";
 
 const checkProps = vi.hoisted(() => ({ size: 0 }));
+
+type ActionCallbacks = {
+	onArchive: () => void;
+	onDelete: () => void;
+	onFavorite: () => void;
+};
 
 vi.mock("phosphor-react-native", () => ({
 	ArchiveIcon: () => createElement("span", { "data-testid": "archive-icon" }),
@@ -25,13 +31,8 @@ vi.mock("react-native-reanimated", () => ({
 	useAnimatedStyle: (style: () => unknown) => style(),
 	useDerivedValue: (value: () => unknown) => ({ get: value }),
 	default: {
-		View: ({
-			children,
-			testID,
-		}: {
-			children?: ReactNode;
-			testID?: string;
-		}) => createElement("div", { "data-testid": testID }, children),
+		View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
+			createElement("div", { "data-testid": testID }, children),
 	},
 }));
 vi.mock("../../qa/mobileMotionFrameProbe", () => ({
@@ -41,10 +42,12 @@ vi.mock("../../i18n/mobileText", () => ({
 	mobileText: (key: string) => key,
 }));
 vi.mock("../../ui/theme/useMobileTheme", () => ({
-	useMobileStyles: (factory: (colors: Record<string, string>) => {
-		styles: unknown;
-		mobileColors: Record<string, string>;
-	}) =>
+	useMobileStyles: (
+		factory: (colors: Record<string, string>) => {
+			styles: unknown;
+			mobileColors: Record<string, string>;
+		},
+	) =>
 		factory({
 			textInverse: "#fff",
 			primary: "#00f",
@@ -57,10 +60,12 @@ vi.mock("../ui/button", () => ({
 		children,
 		accessibilityLabel,
 		testID,
+		onPress,
 	}: {
 		children?: ReactNode;
 		accessibilityLabel?: string;
 		testID?: string;
+		onPress?: () => void;
 	}) =>
 		createElement(
 			"button",
@@ -68,6 +73,7 @@ vi.mock("../ui/button", () => ({
 				type: "button",
 				"aria-label": accessibilityLabel,
 				"data-testid": testID,
+				onClick: onPress,
 			},
 			children,
 		),
@@ -99,17 +105,21 @@ afterEach(async () => {
 	vi.unstubAllGlobals();
 });
 
-async function renderActions(translation = -80) {
+async function renderActions(
+	translation = -80,
+	callbacks: Partial<ActionCallbacks> = {},
+	primarySwipeAction: "archive" | "organize" = "organize",
+) {
 	await act(async () => {
 		root.render(
 			createElement(MobileNoteSwipeActions, {
 				favorite: false,
 				noteId: "note-1",
-				onArchive: () => undefined,
-				onDelete: () => undefined,
-				onFavorite: () => undefined,
+				onArchive: callbacks.onArchive ?? (() => undefined),
+				onDelete: callbacks.onDelete ?? (() => undefined),
+				onFavorite: callbacks.onFavorite ?? (() => undefined),
 				onOrganize: () => undefined,
-				primarySwipeAction: "organize",
+				primarySwipeAction,
 				translation: shared(translation),
 				width: shared(340),
 			}),
@@ -127,7 +137,9 @@ describe("MobileNoteSwipeActions organize action", () => {
 		expect(organize?.getAttribute("aria-label")).toBe(
 			"command.note.markOrganized",
 		);
-		expect(host.querySelector('[data-testid="organize-check-icon"]')).not.toBeNull();
+		expect(
+			host.querySelector('[data-testid="organize-check-icon"]'),
+		).not.toBeNull();
 		expect(checkProps.size).toBe(24);
 		expect(host.querySelector('[data-testid="visible-text"]')).toBeNull();
 		expect(host.textContent).not.toContain("noteList.bulk.organize");
@@ -144,5 +156,34 @@ describe("MobileNoteSwipeActions organize action", () => {
 		);
 		expect(host.querySelector('[data-testid="visible-text"]')).toBeNull();
 		expect(host.textContent).not.toContain("noteList.bulk.organize");
+	});
+
+	it("keeps Star, Delete and Archive actions individually selectable", async () => {
+		const onArchive = vi.fn();
+		const onDelete = vi.fn();
+		const onFavorite = vi.fn();
+		await renderActions(-216, { onArchive, onDelete, onFavorite }, "archive");
+
+		await act(async () => {
+			host
+				.querySelector<HTMLButtonElement>(
+					'[data-testid="note-swipe-favorite-note-1"]',
+				)
+				?.click();
+			host
+				.querySelector<HTMLButtonElement>(
+					'[data-testid="note-swipe-delete-note-1"]',
+				)
+				?.click();
+			host
+				.querySelector<HTMLButtonElement>(
+					'[data-testid="note-swipe-archive-note-1"]',
+				)
+				?.click();
+		});
+
+		expect(onFavorite).toHaveBeenCalledOnce();
+		expect(onDelete).toHaveBeenCalledOnce();
+		expect(onArchive).toHaveBeenCalledOnce();
 	});
 });
