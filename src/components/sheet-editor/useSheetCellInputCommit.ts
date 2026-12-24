@@ -180,13 +180,21 @@ function useSheetTextInputTargetTracker(workbookRef: MutableRefObject<SheetWorkb
   }
 }
 
-function writeExternalFormulaInput(
-  current: SheetWorkbookState,
-  row: number,
-  column: number,
-  input: string,
-  buildLiveExternalFormulaContext: UseSheetCellInputCommitOptions['buildLiveExternalFormulaContext'],
-): SheetCellInputResult {
+type ExternalFormulaCellWrite = {
+  buildLiveExternalFormulaContext: UseSheetCellInputCommitOptions['buildLiveExternalFormulaContext']
+  column: number
+  current: SheetWorkbookState
+  input: string
+  row: number
+}
+
+function writeExternalFormulaInput({
+  buildLiveExternalFormulaContext,
+  column,
+  current,
+  input,
+  row,
+}: ExternalFormulaCellWrite): SheetCellInputResult {
   const address = metadataCellAddress(row, column)
   const { context, pendingLoads } = buildLiveExternalFormulaContext(input)
   const externalFormula = resolveExternalFormulaInput(input, context)
@@ -251,7 +259,7 @@ function useCellInputWriter(
   return useCallback(
     (current: SheetWorkbookState, row: number, column: number, input: string) =>
       isExternalFormulaInput(input)
-        ? writeExternalFormulaInput(current, row, column, input, buildLiveExternalFormulaContext)
+        ? writeExternalFormulaInput({ buildLiveExternalFormulaContext, column, current, input, row })
         : writePlainCellInput(current, row, column, input),
     [buildLiveExternalFormulaContext],
   )

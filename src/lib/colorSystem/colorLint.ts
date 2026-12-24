@@ -54,7 +54,7 @@ export const COLOR_LINT_ALLOWLIST: ReadonlyMap<string, string> = new Map([
   ['src/utils/sheetIronCalcColor.ts', 'IronCalc cell styles need hex values; mirrors palette steps (tested)'],
   ['src/utils/sheetSelectionChrome.ts', 'matches the colors the IronCalc engine paints, to restyle them'],
   ['src/utils/sheetEditorTextContrast.ts', 'matches the colors the IronCalc engine paints, to restyle them'],
-  ['src/utils/sheetWorkbook.ts', 'IronCalc workbook default font color'],
+  ['src/utils/sheetWorkbookShared.ts', 'IronCalc workbook default font color'],
   ['src/utils/colorUtils.ts', 'parses user-entered custom colors'],
   ['src/components/ColorInput.tsx', 'native color input needs a hex value'],
   ['src/lib/appIconTheme.ts', 'native window background needs hex; mirrors palette steps (tested)'],

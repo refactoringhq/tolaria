@@ -266,96 +266,42 @@ function useSheetEditorAutocompleteRuntime(
 
 type SheetEditorAutocompleteRuntime = ReturnType<typeof useSheetEditorAutocompleteRuntime>
 
-function useSheetEditorKeyboardInputRuntime(
-  options: Pick<
-    SheetEditorAutocompleteRuntime,
-    'handleFormulaKeyDown' | 'handleWikilinkKeyDown' | 'updateSheetInlineAutocompletes'
+type SheetEditorKeyboardInputRuntimeOptions = Pick<
+  SheetEditorAutocompleteRuntime,
+  'handleFormulaKeyDown' | 'handleWikilinkKeyDown' | 'updateSheetInlineAutocompletes'
+> &
+  Pick<
+    SheetEditorCommitRuntime,
+    | 'commitExternalFormulaEditorInput'
+    | 'commitSheetTextInput'
+    | 'releaseSheetTextInputTarget'
+    | 'trackSheetTextInputEdit'
   > &
-    Pick<
-      SheetEditorCommitRuntime,
-      | 'commitExternalFormulaEditorInput'
-      | 'commitSheetTextInput'
-      | 'releaseSheetTextInputTarget'
-      | 'trackSheetTextInputEdit'
-    > &
-    Pick<
-      SheetEditorKeyboardRuntime,
-      'captureSheetKeyboard' | 'releaseSheetKeyboard' | 'restoreSheetKeyboardFocus' | 'sheetKeyboardCapturedRef'
-    > &
-    Pick<
-      SheetEditorWorkbookRuntime,
-      | 'cancelScheduledSerialize'
-      | 'refreshWorkbook'
-      | 'scheduleSelectionChromePatch'
-      | 'scheduleSerialize'
-      | 'serializeCurrentWorkbook'
-      | 'workbookRef'
-    > &
-    Pick<
-      SheetEditorState,
-      'setFormulaAutocomplete' | 'setSheetContextMenu' | 'setWikilinkAutocomplete' | 'sheetElementRef'
-    >,
-) {
-  const {
-    cancelScheduledSerialize,
-    captureSheetKeyboard,
-    commitExternalFormulaEditorInput,
-    commitSheetTextInput,
-    handleFormulaKeyDown,
-    handleWikilinkKeyDown,
-    refreshWorkbook,
-    releaseSheetTextInputTarget,
-    releaseSheetKeyboard,
-    restoreSheetKeyboardFocus,
-    scheduleSelectionChromePatch,
-    scheduleSerialize,
-    serializeCurrentWorkbook,
-    setFormulaAutocomplete,
-    setSheetContextMenu,
-    setWikilinkAutocomplete,
-    sheetElementRef,
-    sheetKeyboardCapturedRef,
-    trackSheetTextInputEdit,
-    updateSheetInlineAutocompletes,
-    workbookRef,
-  } = options
-  const keyboardHandlers = useSheetKeyboardHandlers({
-    cancelScheduledSerialize,
-    captureSheetKeyboard,
-    commitExternalFormulaEditorInput,
-    commitSheetTextInput,
-    handleFormulaKeyDown,
-    handleWikilinkKeyDown,
-    refreshWorkbook,
-    releaseSheetKeyboard,
-    restoreSheetKeyboardFocus,
-    scheduleSelectionChromePatch,
-    scheduleSerialize,
-    serializeCurrentWorkbook,
-    setFormulaAutocomplete,
-    setSheetContextMenu,
-    setWikilinkAutocomplete,
-    sheetElementRef,
-    sheetKeyboardCapturedRef,
-    workbookRef,
-  })
-  const inputHandlers = useSheetInputActivityHandlers({
-    commitExternalFormulaEditorInput,
-    commitSheetTextInput,
-    releaseSheetTextInputTarget,
-    scheduleSelectionChromePatch,
-    scheduleSerialize,
-    setFormulaAutocomplete,
-    setWikilinkAutocomplete,
-    sheetElementRef,
-    trackSheetTextInputEdit,
-    updateSheetInlineAutocompletes,
-    workbookRef,
-  })
+  Pick<
+    SheetEditorKeyboardRuntime,
+    'captureSheetKeyboard' | 'releaseSheetKeyboard' | 'restoreSheetKeyboardFocus' | 'sheetKeyboardCapturedRef'
+  > &
+  Pick<
+    SheetEditorWorkbookRuntime,
+    | 'cancelScheduledSerialize'
+    | 'refreshWorkbook'
+    | 'scheduleSelectionChromePatch'
+    | 'scheduleSerialize'
+    | 'serializeCurrentWorkbook'
+    | 'workbookRef'
+  > &
+  Pick<
+    SheetEditorState,
+    'setFormulaAutocomplete' | 'setSheetContextMenu' | 'setWikilinkAutocomplete' | 'sheetElementRef'
+  >
+
+function useSheetEditorKeyboardInputRuntime(options: SheetEditorKeyboardInputRuntimeOptions) {
+  const keyboardHandlers = useSheetKeyboardHandlers(options)
+  const inputHandlers = useSheetInputActivityHandlers(options)
 
   useSheetKeyboardReleaseOutside({
-    releaseSheetKeyboard,
-    sheetElementRef,
+    releaseSheetKeyboard: options.releaseSheetKeyboard,
+    sheetElementRef: options.sheetElementRef,
   })
 
   return { ...keyboardHandlers, ...inputHandlers }
@@ -486,10 +432,8 @@ function useSheetEditorInteractionHandlers(
   )
 }
 
-export function useSheetEditorController(options: SheetEditorControllerOptions) {
-  const state = useSheetEditorState(options.entries)
-  const { setFormulaAutocomplete } = state
-  const selectFormulaAutocompleteIndex = useCallback(
+function useSelectFormulaAutocompleteIndex(setFormulaAutocomplete: SheetEditorState['setFormulaAutocomplete']) {
+  return useCallback(
     (index: number) => {
       setFormulaAutocomplete((current) => {
         if (!current) return null
@@ -498,6 +442,11 @@ export function useSheetEditorController(options: SheetEditorControllerOptions) 
     },
     [setFormulaAutocomplete],
   )
+}
+
+export function useSheetEditorController(options: SheetEditorControllerOptions) {
+  const state = useSheetEditorState(options.entries)
+  const selectFormulaAutocompleteIndex = useSelectFormulaAutocompleteIndex(state.setFormulaAutocomplete)
   const workbookRuntime = useSheetEditorWorkbookRuntime({
     ...options,
     ...state,

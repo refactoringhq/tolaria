@@ -142,101 +142,145 @@ function usePendingExternalFormulaRetry({
   )
 }
 
-function useTolariaClipboardPaste(
-  options: UseSheetClipboardActionsOptions & {
-    cancelPendingPaste: () => void
-    pasteIdleRef: MutableRefObject<IdleHandle | null>
-    pasteJobRef: MutableRefObject<number>
-    retryPendingExternalFormulaCells: (
-      pendingCells: PendingExternalFormulaCell[],
-      jobId: number,
-      currentJobId: () => number,
-    ) => void
-  },
-) {
-  const {
-    cancelPendingPaste,
-    pasteIdleRef,
-    pasteJobRef,
-    refreshWorkbook,
-    retryPendingExternalFormulaCells,
-    scheduleSelectionChromePatch,
-    scheduleSerialize,
-    workbookRef,
-    writeCellInputAt,
-  } = options
+type RetryPendingExternalFormulaCells = (
+  pendingCells: PendingExternalFormulaCell[],
+  jobId: number,
+  currentJobId: () => number,
+) => void
+
+type TolariaClipboardPasteOptions = Pick<
+  UseSheetClipboardActionsOptions,
+  'refreshWorkbook' | 'scheduleSelectionChromePatch' | 'scheduleSerialize' | 'workbookRef' | 'writeCellInputAt'
+> & {
+  cancelPendingPaste: () => void
+  pasteIdleRef: MutableRefObject<IdleHandle | null>
+  pasteJobRef: MutableRefObject<number>
+  retryPendingExternalFormulaCells: RetryPendingExternalFormulaCells
+}
+
+type ClipboardOperation = ReturnType<typeof clipboardOperations>[number]
+
+interface TolariaClipboardPasteJob {
+  dirtyRows: Set<number>
+  jobId: number
+  operationIndex: number
+  operations: ClipboardOperation[]
+  options: TolariaClipboardPasteOptions
+  payload: TolariaSheetClipboardPayload
+  pendingCells: PendingExternalFormulaCell[]
+  targetArea: ReturnType<typeof selectedRangeArea>
+}
+
+function isActivePasteJob(job: TolariaClipboardPasteJob): boolean {
+  return job.options.pasteJobRef.current === job.jobId
+}
+
+function finishPasteJob(job: TolariaClipboardPasteJob): void {
+  const { options } = job
+  const latest = options.workbookRef.current
+  if (!latest || !isActivePasteJob(job)) return
+
+  skipIfReleasedWorkbookModel('paste', false, () => {
+    clearCutSourceIfNeeded(latest, job.payload, job.targetArea, job.dirtyRows)
+    latest.model.evaluate()
+    options.refreshWorkbook()
+    options.scheduleSelectionChromePatch()
+    options.scheduleSerialize({ bodyRows: job.dirtyRows })
+    options.retryPendingExternalFormulaCells(job.pendingCells, job.jobId, () => options.pasteJobRef.current)
+    return true
+  })
+}
+
+function writePasteChunk(
+  latest: SheetWorkbookState,
+  job: TolariaClipboardPasteJob,
+  chunkOperations: ClipboardOperation[],
+): boolean {
+  return skipIfReleasedWorkbookModel('paste', false, () => {
+    latest.model.pauseEvaluation()
+    try {
+      for (const operation of chunkOperations) {
+        const result = job.options.writeCellInputAt(latest, operation.row, operation.column, operation.input)
+        if (result.pendingLoads.length > 0) job.pendingCells.push({ ...operation, pendingLoads: result.pendingLoads })
+      }
+    } finally {
+      latest.model.resumeEvaluation()
+    }
+    return true
+  })
+}
+
+function runPasteJobChunk(job: TolariaClipboardPasteJob): void {
+  const { options } = job
+  options.pasteIdleRef.current = null
+  if (!isActivePasteJob(job)) return
+
+  const latest = options.workbookRef.current
+  if (!latest) return
+  const endIndex = Math.min(job.operationIndex + SHEET_PASTE_CHUNK_SIZE, job.operations.length)
+  if (!writePasteChunk(latest, job, job.operations.slice(job.operationIndex, endIndex))) return
+  job.operationIndex = endIndex
+
+  options.refreshWorkbook()
+  options.scheduleSelectionChromePatch()
+  if (job.operationIndex < job.operations.length) {
+    options.pasteIdleRef.current = scheduleIdle(() => runPasteJobChunk(job))
+    return
+  }
+  finishPasteJob(job)
+}
+
+function startTolariaClipboardPaste(
+  options: TolariaClipboardPasteOptions,
+  payload: TolariaSheetClipboardPayload,
+): boolean {
+  const current = options.workbookRef.current
+  if (!current) return false
+
+  const targetArea = selectedRangeArea(current.model)
+  if (targetArea.sheet !== SHEET_INDEX) return false
+
+  const operations = clipboardOperations(payload, targetArea)
+  if (operations.length === 0) return false
+
+  options.cancelPendingPaste()
+  const job: TolariaClipboardPasteJob = {
+    dirtyRows: dirtyRowsForArea(targetArea),
+    jobId: options.pasteJobRef.current,
+    operationIndex: 0,
+    operations,
+    options,
+    payload,
+    pendingCells: [],
+    targetArea,
+  }
+  options.pasteIdleRef.current = scheduleIdle(() => runPasteJobChunk(job))
+  return true
+}
+
+function useTolariaClipboardPaste({
+  cancelPendingPaste,
+  pasteIdleRef,
+  pasteJobRef,
+  refreshWorkbook,
+  retryPendingExternalFormulaCells,
+  scheduleSelectionChromePatch,
+  scheduleSerialize,
+  workbookRef,
+  writeCellInputAt,
+}: TolariaClipboardPasteOptions) {
   return useCallback(
-    (payload: TolariaSheetClipboardPayload) => {
-      const current = workbookRef.current
-      if (!current) return false
-
-      const targetArea = selectedRangeArea(current.model)
-      if (targetArea.sheet !== SHEET_INDEX) return false
-
-      const operations = clipboardOperations(payload, targetArea)
-      if (operations.length === 0) return false
-
-      cancelPendingPaste()
-      const jobId = pasteJobRef.current
-      const pendingCells: PendingExternalFormulaCell[] = []
-      const dirtyRows = dirtyRowsForArea(targetArea)
-      let operationIndex = 0
-
-      const finishPaste = () => {
-        const latest = workbookRef.current
-        if (!latest || pasteJobRef.current !== jobId) return
-
-        skipIfReleasedWorkbookModel('paste', false, () => {
-          clearCutSourceIfNeeded(latest, payload, targetArea, dirtyRows)
-          latest.model.evaluate()
-          refreshWorkbook()
-          scheduleSelectionChromePatch()
-          scheduleSerialize({ bodyRows: dirtyRows })
-          retryPendingExternalFormulaCells(pendingCells, jobId, () => pasteJobRef.current)
-          return true
-        })
-      }
-
-      const runChunk = () => {
-        pasteIdleRef.current = null
-        if (pasteJobRef.current !== jobId) return
-
-        const latest = workbookRef.current
-        if (!latest) return
-        const endIndex = Math.min(operationIndex + SHEET_PASTE_CHUNK_SIZE, operations.length)
-        const chunkOperations = operations.slice(operationIndex, endIndex)
-
-        const didPaste = skipIfReleasedWorkbookModel('paste', false, () => {
-          latest.model.pauseEvaluation()
-          try {
-            for (const operation of chunkOperations) {
-              const result = writeCellInputAt(latest, operation.row, operation.column, operation.input)
-              if (result.pendingLoads.length > 0)
-                pendingCells.push({
-                  ...operation,
-                  pendingLoads: result.pendingLoads,
-                })
-            }
-          } finally {
-            latest.model.resumeEvaluation()
-          }
-          return true
-        })
-        if (!didPaste) return
-        operationIndex = endIndex
-
-        refreshWorkbook()
-        scheduleSelectionChromePatch()
-        if (operationIndex < operations.length) {
-          pasteIdleRef.current = scheduleIdle(runChunk)
-          return
-        }
-        finishPaste()
-      }
-
-      pasteIdleRef.current = scheduleIdle(runChunk)
-      return true
-    },
+    (payload: TolariaSheetClipboardPayload) => startTolariaClipboardPaste({
+      cancelPendingPaste,
+      pasteIdleRef,
+      pasteJobRef,
+      refreshWorkbook,
+      retryPendingExternalFormulaCells,
+      scheduleSelectionChromePatch,
+      scheduleSerialize,
+      workbookRef,
+      writeCellInputAt,
+    }, payload),
     [
       cancelPendingPaste,
       pasteIdleRef,
@@ -400,9 +444,6 @@ export function useSheetClipboardActions(options: UseSheetClipboardActionsOption
     retryPendingExternalFormulaCells,
     scheduleSelectionChromePatch,
     scheduleSerialize,
-    setFormulaAutocomplete,
-    setSheetContextMenu,
-    setWikilinkAutocomplete,
     workbookRef,
     writeCellInputAt,
   })
