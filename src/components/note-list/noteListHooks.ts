@@ -926,14 +926,25 @@ interface UseNoteListInteractionsParams {
   onCreateNote: CreateNoteForList
 }
 
+interface ListKeyDownHandlerOptions {
+  isChangesView: boolean
+  onDiscardFile?: (relativePath: string) => Promise<void>
+  highlightedPath: string | null
+  searched: VaultEntry[]
+  openContextMenuForEntry: (entry: VaultEntry, point: { x: number; y: number }) => void
+  handleKeyDown: (event: React.KeyboardEvent) => void
+}
+
+function isChangesContextMenuShortcut(event: React.KeyboardEvent<HTMLDivElement>) {
+  return event.shiftKey && event.key === 'F10'
+}
+
 function resolveChangesContextMenuEntry(
   event: React.KeyboardEvent<HTMLDivElement>,
-  isChangesView: boolean,
-  onDiscardFile: ((relativePath: string) => Promise<void>) | undefined,
-  highlightedPath: string | null,
-  searched: VaultEntry[],
+  options: Pick<ListKeyDownHandlerOptions, 'isChangesView' | 'onDiscardFile' | 'highlightedPath' | 'searched'>,
 ) {
-  if (!isChangesView || !onDiscardFile || !event.shiftKey || event.key !== 'F10' || !highlightedPath) return null
+  const { isChangesView, onDiscardFile, highlightedPath, searched } = options
+  if (!isChangesView || !onDiscardFile || !isChangesContextMenuShortcut(event) || !highlightedPath) return null
   return searched.find((candidate) => candidate.path === highlightedPath) ?? null
 }
 
@@ -1060,17 +1071,10 @@ function useListKeyDownHandler({
   searched,
   openContextMenuForEntry,
   handleKeyDown,
-}: {
-  isChangesView: boolean
-  onDiscardFile?: (relativePath: string) => Promise<void>
-  highlightedPath: string | null
-  searched: VaultEntry[]
-  openContextMenuForEntry: (entry: VaultEntry, point: { x: number; y: number }) => void
-  handleKeyDown: (event: React.KeyboardEvent) => void
-}) {
+}: ListKeyDownHandlerOptions) {
   return useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
-      const entry = resolveChangesContextMenuEntry(event, isChangesView, onDiscardFile, highlightedPath, searched)
+      const entry = resolveChangesContextMenuEntry(event, { isChangesView, onDiscardFile, highlightedPath, searched })
     if (entry) {
       event.preventDefault()
       event.stopPropagation()
