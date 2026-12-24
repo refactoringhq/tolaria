@@ -31,8 +31,20 @@ vi.mock("react-native-reanimated", () => ({
 	useAnimatedStyle: (style: () => unknown) => style(),
 	useDerivedValue: (value: () => unknown) => ({ get: value }),
 	default: {
-		View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
-			createElement("div", { "data-testid": testID }, children),
+		View: ({
+			children,
+			testID,
+			style,
+		}: {
+			children?: ReactNode;
+			testID?: string;
+			style?: { width?: number | string };
+		}) =>
+			createElement(
+				"div",
+				{ "data-testid": testID, "data-width": style?.width },
+				children,
+			),
 	},
 }));
 vi.mock("../../qa/mobileMotionFrameProbe", () => ({
@@ -128,6 +140,13 @@ async function renderActions(
 }
 
 describe("MobileNoteSwipeActions organize action", () => {
+	it("keeps the action tray sized to its buttons instead of the full row", async () => {
+		await renderActions(-216, {}, "archive");
+
+		const tray = host.querySelector<HTMLDivElement>("[data-width]");
+		expect(tray?.dataset.width).toBe("216");
+	});
+
 	it("shows only the check icon, with the label kept for accessibility", async () => {
 		await renderActions();
 		const organize = host.querySelector(
