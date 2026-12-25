@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "Prepnúť predvoleného agenta umelej inteligencie",
   "command.ai.switchDefaultWithAgent": "Prepnúť predvoleného agenta AI ({agent})",
   "settings.title": "Nastavenia",
+  "settings.version.title": "O aplikácii Tolaria",
+  "settings.version.label": "Verzia aplikácie Tolaria",
   "settings.close": "Zatvoriť nastavenia",
   "settings.sync.title": "Synchronizácia a aktualizácie",
   "settings.sync.description": "Nastavte sťahovanie na pozadí a informačný kanál aktualizácií, ktorý bude Tolaria sledovať. Stable dostáva iba manuálne propagované vydania, zatiaľ čo Alpha sleduje každý push do main.",

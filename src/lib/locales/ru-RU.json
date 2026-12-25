@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "Переключить агент ИИ по умолчанию",
   "command.ai.switchDefaultWithAgent": "Переключить агент ИИ по умолчанию ({agent})",
   "settings.title": "Настройки",
+  "settings.version.title": "О Tolaria",
+  "settings.version.label": "Версия Tolaria",
   "settings.close": "Закрыть настройки",
   "settings.sync.title": "Синхронизация и обновления",
   "settings.sync.description": "Настройте загрузку в фоновом режиме и выберите, за каким каналом обновлений будет следить Tolaria. В канале Stable поступают только релизы, продвигаемые вручную, а в канале Alpha отслежимается каждый пуш в main.",

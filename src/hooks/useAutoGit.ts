@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, type MutableRefObject } from 'react'
 import type { CheckpointOutcome, PushRetryTarget } from '../utils/autoGitWork'
 import type { AutoGitWorkState } from './useAutoGitWork'
 
@@ -90,156 +90,199 @@ function startsNewActivity(
   return [...current.files].some(file => !previous.files.has(file))
 }
 
+interface AutoGitThresholds {
+  idleThresholdSeconds: number
+  inactiveThresholdSeconds: number
+}
+
+interface CheckpointTriggerCheck extends AutoGitThresholds {
+  eligibility: CheckpointEligibility
+  trigger: AutoGitTrigger
+  lastTriggeredAt: number | null
+  lastActivityAt: number
+}
+
 function shouldTriggerCheckpoint({
   eligibility,
-  inFlight,
-  retry,
   trigger,
   lastTriggeredAt,
   lastActivityAt,
   idleThresholdSeconds,
   inactiveThresholdSeconds,
-}: {
-  eligibility: CheckpointEligibility
-  inFlight: boolean
-  retry: PushRetry | null
-  trigger: AutoGitTrigger
-  lastTriggeredAt: number | null
-  lastActivityAt: number
-  idleThresholdSeconds: number
-  inactiveThresholdSeconds: number
-}): boolean {
-  if (inFlight || !isCheckpointEligible(eligibility)) return false
-  if (retry && Date.now() < retry.dueAt) return false
+}: CheckpointTriggerCheck): boolean {
+  if (!isCheckpointEligible(eligibility)) return false
   if (lastTriggeredAt === lastActivityAt) return false
 
   const thresholdMs = thresholdMsForTrigger(trigger, idleThresholdSeconds, inactiveThresholdSeconds)
   return Date.now() - lastActivityAt >= thresholdMs
 }
 
-export function useAutoGit({
-  enabled,
-  idleThresholdSeconds,
-  inactiveThresholdSeconds,
-  isGitVault,
-  hasPendingChanges,
-  pendingWork,
-  hasUnsavedChanges,
-  refreshPendingChanges,
-  onCheckpoint,
-}: UseAutoGitOptions): AutoGitState {
+interface AutoGitRefs {
+  lastActivityAtRef: MutableRefObject<number>
+  lastTriggeredRef: MutableRefObject<TriggerState>
+  appActiveRef: MutableRefObject<boolean>
+  inFlightRef: MutableRefObject<boolean>
+  retryRef: MutableRefObject<PushRetry | null>
+}
+
+async function runCheckpoint(
+  onCheckpoint: UseAutoGitOptions['onCheckpoint'],
+  refs: AutoGitRefs,
+  trigger: AutoGitTrigger,
+): Promise<void> {
+  const { inFlightRef, lastActivityAtRef, lastTriggeredRef, retryRef } = refs
+  const lastActivityAt = lastActivityAtRef.current
+  const retry = retryRef.current
+  inFlightRef.current = true
+  let outcome: CheckpointOutcome
+  try {
+    outcome = await (retry ? onCheckpoint(trigger, retry.targets) : onCheckpoint(trigger))
+  } catch (err) {
+    console.warn('[git] Auto-commit failed:', err)
+    outcome = true
+  } finally {
+    inFlightRef.current = false
+  }
+
+  if (!outcome || lastActivityAt !== lastActivityAtRef.current) return
+  if (outcome !== true) {
+    retryRef.current = nextPushRetry(outcome.retryPush, retry)
+    return
+  }
+  retryRef.current = null
+  markTriggerAsHandled(lastTriggeredRef.current, trigger, lastActivityAt)
+}
+
+function activeTrigger(active: boolean): AutoGitTrigger {
+  return active ? 'idle' : 'inactive'
+}
+
+function resetOppositeTrigger(target: TriggerState, active: boolean): void {
+  if (active) {
+    target.inactive = null
+  } else {
+    target.idle = null
+  }
+}
+
+function subscribeAppActivity(updateAppActivity: (active: boolean) => void): () => void {
+  const handleFocus = () => {
+    updateAppActivity(true)
+  }
+  const handleBlur = () => {
+    updateAppActivity(false)
+  }
+  const handleVisibilityChange = () => {
+    updateAppActivity(isDocumentActive())
+  }
+
+  window.addEventListener('focus', handleFocus)
+  window.addEventListener('blur', handleBlur)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+
+  return () => {
+    window.removeEventListener('focus', handleFocus)
+    window.removeEventListener('blur', handleBlur)
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }
+}
+
+function useAutoGitRefs(): AutoGitRefs {
   const lastActivityAtRef = useRef(0)
-  const inFlightRef = useRef(false)
-  const previousWorkRef = useRef<AutoGitWorkState | undefined>(undefined)
   const lastTriggeredRef = useRef<TriggerState>({ idle: null, inactive: null })
   const appActiveRef = useRef(true)
+  const inFlightRef = useRef(false)
   const retryRef = useRef<PushRetry | null>(null)
+  return { lastActivityAtRef, lastTriggeredRef, appActiveRef, inFlightRef, retryRef }
+}
 
-  const recordActivity = useCallback(() => {
-    lastActivityAtRef.current = Date.now()
-    retryRef.current = null
-    resetTriggerState(lastTriggeredRef.current)
-  }, [])
-
-  const maybeTriggerCheckpoint = useEffectEvent(async (trigger: AutoGitTrigger) => {
-    const lastActivityAt = lastActivityAtRef.current
-    const retry = retryRef.current
-    const eligibility = { enabled, isGitVault, hasPendingChanges, hasUnsavedChanges }
-    if (
-      !shouldTriggerCheckpoint({
-        eligibility,
-        inFlight: inFlightRef.current,
-        retry,
-        trigger,
-        lastTriggeredAt: Reflect.get(lastTriggeredRef.current, trigger) as number | null,
-        lastActivityAt,
-        idleThresholdSeconds,
-        inactiveThresholdSeconds,
-      })
-    )
-      return
-
-    inFlightRef.current = true
-    let outcome: CheckpointOutcome
-    try {
-      outcome = await (retry ? onCheckpoint(trigger, retry.targets) : onCheckpoint(trigger))
-    } catch (err) {
-      console.warn('[git] Auto-commit failed:', err)
-      outcome = true
-    } finally {
-      inFlightRef.current = false
-    }
-
-    if (!outcome || lastActivityAt !== lastActivityAtRef.current) return
-    if (outcome !== true) {
-      retryRef.current = nextPushRetry(outcome.retryPush, retry)
-      return
-    }
-    retryRef.current = null
-    markTriggerAsHandled(lastTriggeredRef.current, trigger, lastActivityAt)
-  })
-
-  const updateAppActivity = useEffectEvent((active: boolean) => {
-    if (appActiveRef.current === active) return
-    appActiveRef.current = active
-
-    if (active) {
-      lastTriggeredRef.current.inactive = null
-    } else {
-      lastTriggeredRef.current.idle = null
-    }
-
-    void maybeTriggerCheckpoint(active ? 'idle' : 'inactive')
-  })
-
-  useEffect(() => {
-    lastActivityAtRef.current = Date.now()
-    appActiveRef.current = isDocumentActive()
-
-    const handleFocus = () => {
-      updateAppActivity(true)
-    }
-    const handleBlur = () => {
-      updateAppActivity(false)
-    }
-    const handleVisibilityChange = () => {
-      updateAppActivity(isDocumentActive())
-    }
-
-    window.addEventListener('focus', handleFocus)
-    window.addEventListener('blur', handleBlur)
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-
-    return () => {
-      window.removeEventListener('focus', handleFocus)
-      window.removeEventListener('blur', handleBlur)
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-    }
-  }, [])
-
+function usePendingChangesActivity(
+  { hasPendingChanges, pendingWork }: UseAutoGitOptions,
+  { inFlightRef, retryRef }: AutoGitRefs,
+  recordActivity: () => void,
+): void {
+  const previousWorkRef = useRef<AutoGitWorkState | undefined>(undefined)
   useEffect(() => {
     const previous = previousWorkRef.current
     previousWorkRef.current = pendingWork
     const checkpointActive = inFlightRef.current || retryRef.current !== null
     const changed = pendingWork ? startsNewActivity(previous, pendingWork, checkpointActive) : hasPendingChanges
     if (changed) recordActivity()
-  }, [hasPendingChanges, pendingWork, recordActivity])
+  }, [hasPendingChanges, pendingWork, inFlightRef, retryRef, recordActivity])
+}
+
+function maybeRunCheckpoint(options: UseAutoGitOptions, refs: AutoGitRefs, trigger: AutoGitTrigger): void {
+  const { enabled, idleThresholdSeconds, inactiveThresholdSeconds, isGitVault, hasPendingChanges, hasUnsavedChanges, onCheckpoint } = options
+  if (refs.inFlightRef.current) return
+  const retry = refs.retryRef.current
+  if (retry && Date.now() < retry.dueAt) return
+  const lastActivityAt = refs.lastActivityAtRef.current
+  const triggerState = refs.lastTriggeredRef.current
+  const shouldRun = shouldTriggerCheckpoint({
+    eligibility: { enabled, isGitVault, hasPendingChanges, hasUnsavedChanges },
+    trigger,
+    lastTriggeredAt: Reflect.get(triggerState, trigger) as number | null,
+    lastActivityAt,
+    idleThresholdSeconds,
+    inactiveThresholdSeconds,
+  })
+  if (!shouldRun) return
+
+  void runCheckpoint(onCheckpoint, refs, trigger)
+}
+
+function subscribeAutoGitIntervals(
+  refreshPendingChanges: UseAutoGitOptions['refreshPendingChanges'],
+  tick: () => void,
+): () => void {
+  const refreshId = window.setInterval(() => {
+    void refreshPendingChanges()
+  }, PENDING_CHANGE_REFRESH_MS)
+  const id = window.setInterval(tick, 1000)
+
+  return () => {
+    window.clearInterval(refreshId)
+    window.clearInterval(id)
+  }
+}
+
+export function useAutoGit(options: UseAutoGitOptions): AutoGitState {
+  const { enabled, refreshPendingChanges } = options
+  const refs = useAutoGitRefs()
+  const { lastActivityAtRef, lastTriggeredRef, appActiveRef, retryRef } = refs
+
+  const recordActivity = useCallback(() => {
+    lastActivityAtRef.current = Date.now()
+    retryRef.current = null
+    resetTriggerState(lastTriggeredRef.current)
+  }, [lastActivityAtRef, lastTriggeredRef, retryRef])
+
+  const maybeTriggerCheckpoint = useEffectEvent((trigger: AutoGitTrigger) => {
+    maybeRunCheckpoint(options, refs, trigger)
+  })
+
+  const updateAppActivity = useEffectEvent((active: boolean) => {
+    if (appActiveRef.current === active) return
+    appActiveRef.current = active
+    resetOppositeTrigger(lastTriggeredRef.current, active)
+    maybeTriggerCheckpoint(activeTrigger(active))
+  })
+
+  useEffect(() => {
+    lastActivityAtRef.current = Date.now()
+    appActiveRef.current = isDocumentActive()
+    return subscribeAppActivity((active) => updateAppActivity(active))
+  }, [appActiveRef, lastActivityAtRef])
+
+  usePendingChangesActivity(options, refs, recordActivity)
 
   useEffect(() => {
     if (!enabled) return
 
-    const refreshId = window.setInterval(() => {
-      void refreshPendingChanges()
-    }, PENDING_CHANGE_REFRESH_MS)
-    const id = window.setInterval(() => {
-      void maybeTriggerCheckpoint(appActiveRef.current ? 'idle' : 'inactive')
-    }, 1000)
-
-    return () => {
-      window.clearInterval(refreshId)
-      window.clearInterval(id)
-    }
-  }, [enabled, refreshPendingChanges])
+    return subscribeAutoGitIntervals(refreshPendingChanges, () => {
+      maybeTriggerCheckpoint(activeTrigger(appActiveRef.current))
+    })
+  }, [appActiveRef, enabled, refreshPendingChanges])
 
   return { recordActivity }
 }

@@ -1,6 +1,6 @@
 ---
 type: ADR
-id: "0341"
+id: "0342"
 title: "Retry desktop AutoGit pushes after network failures"
 status: proposed
 date: 2026-12-22

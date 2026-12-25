@@ -156,24 +156,36 @@ export function routeNoteClick(
 	actions.onReplace(entry);
 }
 
+function isNewFileStatus(file: ModifiedFile | undefined): boolean {
+	return file?.status === "added" || file?.status === "untracked";
+}
+
+interface ModifiedStatusSources {
+	getNoteStatus: ((path: string) => NoteStatus) | undefined;
+	modifiedFiles: ModifiedFile[];
+	modifiedPathSet: Set<string>;
+}
+
+function resolveModifiedNoteStatus(
+	path: string,
+	sources: ModifiedStatusSources,
+): NoteStatus {
+	const explicitStatus = sources.getNoteStatus?.(path);
+	if (explicitStatus && explicitStatus !== "clean") return explicitStatus;
+
+	const modifiedFile = sources.modifiedFiles.find((file) => file.path === path);
+	if (isNewFileStatus(modifiedFile)) return "new";
+	return sources.modifiedPathSet.has(path) ? "modified" : "clean";
+}
+
 export function createNoteStatusResolver(
 	getNoteStatus: ((path: string) => NoteStatus) | undefined,
 	modifiedFiles: ModifiedFile[] | undefined,
 	modifiedPathSet: Set<string>,
 ): (path: string) => NoteStatus {
 	if (modifiedFiles && modifiedFiles.length > 0) {
-		return (path: string) => {
-			const explicitStatus = getNoteStatus?.(path);
-			if (explicitStatus && explicitStatus !== "clean") return explicitStatus;
-
-			const modifiedFile = modifiedFiles.find((file) => file.path === path);
-			if (
-				modifiedFile?.status === "added" ||
-				modifiedFile?.status === "untracked"
-			)
-				return "new";
-			return modifiedPathSet.has(path) ? "modified" : "clean";
-		};
+		const sources = { getNoteStatus, modifiedFiles, modifiedPathSet };
+		return (path: string) => resolveModifiedNoteStatus(path, sources);
 	}
 	if (getNoteStatus) return getNoteStatus;
 	return () => "clean";

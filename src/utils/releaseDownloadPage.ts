@@ -464,16 +464,7 @@ function buildDownloadFrameMarkup(downloads: StableDownloadTargets): string {
   return `<iframe title="Tolaria installer download" name="${DOWNLOAD_FRAME_NAME}" sandbox="allow-downloads" hidden></iframe>`
 }
 
-function buildRedirectMarkup(downloads: StableDownloadTargets): string {
-  if (Object.keys(downloads).length === 0) return ''
-
-  const serializedTargets = JSON.stringify(downloads)
-
-  return `
-    <script>
-      const DOWNLOAD_TARGETS = ${serializedTargets};
-      const PLATFORM_ORDER = ${JSON.stringify(PLATFORM_ORDER)};
-      const hasMultipleMacDownloads = Boolean(
+const REDIRECT_SCRIPT_BODY = `      const hasMultipleMacDownloads = Boolean(
         DOWNLOAD_TARGETS['darwin-aarch64'] && DOWNLOAD_TARGETS['darwin-x86_64']
       );
 
@@ -558,7 +549,18 @@ function buildRedirectMarkup(downloads: StableDownloadTargets): string {
       }
 
       window.addEventListener('DOMContentLoaded', setupDownloadPage);
-    </script>`
+`
+
+function buildRedirectMarkup(downloads: StableDownloadTargets): string {
+  if (Object.keys(downloads).length === 0) return ''
+
+  const serializedTargets = JSON.stringify(downloads)
+
+  return `
+    <script>
+      const DOWNLOAD_TARGETS = ${serializedTargets};
+      const PLATFORM_ORDER = ${JSON.stringify(PLATFORM_ORDER)};
+${REDIRECT_SCRIPT_BODY}    </script>`
 }
 
 export function buildStableDownloadRedirectPage(

@@ -80,55 +80,54 @@ function useDiffLoadCancellation() {
 	};
 }
 
-async function loadDiffForPath(
+async function applyLoadedDiff(
 	path: string,
-	onLoadDiff: ((path: string) => Promise<string>) | undefined,
-	{
-		setDiffMode,
-		setDiffContent,
-		setDiffLoading,
-		setDiffPath,
-	}: DiffStateSetters,
+	loadDiff: () => Promise<string>,
+	failureMessage: string,
+	{ setDiffMode, setDiffContent, setDiffLoading, setDiffPath }: DiffStateSetters,
 ) {
-	if (!onLoadDiff) return;
 	setDiffLoading(true);
 	try {
-		const diff = await onLoadDiff(path);
+		const diff = await loadDiff();
 		setDiffContent(diff);
 		setDiffPath(path);
 		setDiffMode(true);
 	} catch (err) {
-		console.warn("Failed to load diff:", err);
+		console.warn(failureMessage, err);
 	} finally {
 		setDiffLoading(false);
 	}
 }
 
-async function loadCommitDiffForPath(
+function loadDiffForPath(
 	path: string,
-	commitHash: string,
-	onLoadDiffAtCommit:
-		| ((path: string, commitHash: string) => Promise<string>)
-		| undefined,
-	{
-		setDiffMode,
-		setDiffContent,
-		setDiffLoading,
-		setDiffPath,
-	}: DiffStateSetters,
-) {
-	if (!onLoadDiffAtCommit) return;
-	setDiffLoading(true);
-	try {
-		const diff = await onLoadDiffAtCommit(path, commitHash);
-		setDiffContent(diff);
-		setDiffPath(path);
-		setDiffMode(true);
-	} catch (err) {
-		console.warn("Failed to load commit diff:", err);
-	} finally {
-		setDiffLoading(false);
-	}
+	onLoadDiff: ((path: string) => Promise<string>) | undefined,
+	diffState: DiffStateSetters,
+): Promise<void> {
+	if (!onLoadDiff) return Promise.resolve();
+	return applyLoadedDiff(
+		path,
+		() => onLoadDiff(path),
+		"Failed to load diff:",
+		diffState,
+	);
+}
+
+type CommitDiffTargetLoad = CommitDiffTarget & {
+	onLoadDiffAtCommit: UseDiffModeParams["onLoadDiffAtCommit"];
+};
+
+function loadCommitDiffForPath(
+	{ path, commitHash, onLoadDiffAtCommit }: CommitDiffTargetLoad,
+	diffState: DiffStateSetters,
+): Promise<void> {
+	if (!onLoadDiffAtCommit) return Promise.resolve();
+	return applyLoadedDiff(
+		path,
+		() => onLoadDiffAtCommit(path, commitHash),
+		"Failed to load commit diff:",
+		diffState,
+	);
 }
 
 function shouldHandlePendingCommitDiffRequest(
@@ -190,22 +189,30 @@ function closeDiffMode(
 	setDiffLoading(false);
 }
 
-function runPendingCommitDiffRequest(
-	pendingCommitDiffRequest: CommitDiffRequest,
-	onLoadDiff: ((path: string) => Promise<string>) | undefined,
-	onLoadDiffAtCommit:
-		| ((path: string, commitHash: string) => Promise<string>)
-		| undefined,
-	onPendingCommitDiffHandled: ((requestId: number) => void) | undefined,
-	diffState: DiffStateSetters,
-) {
+interface PendingCommitDiffRun {
+	pendingCommitDiffRequest: CommitDiffRequest;
+	onLoadDiff: UseDiffModeParams["onLoadDiff"];
+	onLoadDiffAtCommit: UseDiffModeParams["onLoadDiffAtCommit"];
+	onPendingCommitDiffHandled: UseDiffModeParams["onPendingCommitDiffHandled"];
+	diffState: DiffStateSetters;
+}
+
+function runPendingCommitDiffRequest({
+	pendingCommitDiffRequest,
+	onLoadDiff,
+	onLoadDiffAtCommit,
+	onPendingCommitDiffHandled,
+	diffState,
+}: PendingCommitDiffRun) {
 	const cancelledRef = { current: false };
 
 	const loadDiffPromise = hasCommitHash(pendingCommitDiffRequest)
 		? loadCommitDiffForPath(
-				pendingCommitDiffRequest.path,
-				pendingCommitDiffRequest.commitHash,
-				onLoadDiffAtCommit,
+				{
+					path: pendingCommitDiffRequest.path,
+					commitHash: pendingCommitDiffRequest.commitHash,
+					onLoadDiffAtCommit,
+				},
 				buildGuardedDiffStateSetters(cancelledRef, diffState),
 			)
 		: loadDiffForPath(
@@ -255,13 +262,13 @@ function usePendingCommitDiffRequest(
 			return;
 		}
 
-		return runPendingCommitDiffRequest(
+		return runPendingCommitDiffRequest({
 			pendingCommitDiffRequest,
 			onLoadDiff,
 			onLoadDiffAtCommit,
 			onPendingCommitDiffHandled,
-			{ setDiffMode, setDiffContent, setDiffLoading, setDiffPath },
-		);
+			diffState: { setDiffMode, setDiffContent, setDiffLoading, setDiffPath },
+		});
 	}, [
 		activeTabPath,
 		onLoadDiff,
@@ -306,9 +313,7 @@ function useCommitDiffAction(options: {
 			const loadCancellation = createDiffLoadCancellation();
 			try {
 				await loadCommitDiffForPath(
-					path,
-					commitHash,
-					onLoadDiffAtCommit,
+					{ path, commitHash, onLoadDiffAtCommit },
 					buildGuardedDiffStateSetters(loadCancellation, diffState),
 				);
 			} finally {

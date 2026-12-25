@@ -174,6 +174,16 @@ function EmptyStageToggle({
 	);
 }
 
+function StickyEmptyStageToggle(props: EmptyStageToggleProps) {
+	return (
+		<div className="pointer-events-auto sticky left-0 top-0 z-20 w-0 shrink-0">
+			<div className="absolute left-2 top-0 rounded-lg bg-background shadow-sm">
+				<EmptyStageToggle {...props} />
+			</div>
+		</div>
+	);
+}
+
 interface DisplayedKanbanColumnsInput {
 	columns: string[];
 	discoveredColumns: Iterable<string>;
@@ -198,15 +208,25 @@ function useDisplayedKanbanColumns({
 	};
 }
 
-function useKanbanBoardDrag(
-	groupBy: string,
-	columns: string[],
-	pending: ReturnType<typeof usePendingMoves>[0],
-	setPending: ReturnType<typeof usePendingMoves>[1],
-	onMove: KanbanLayoutProps["onMove"],
-	onColumnOrderChange: KanbanLayoutProps["onColumnOrderChange"],
-	grouped: ReturnType<typeof groupEntries>,
-) {
+interface KanbanBoardDragInput {
+	groupBy: string;
+	columns: string[];
+	pending: ReturnType<typeof usePendingMoves>[0];
+	setPending: ReturnType<typeof usePendingMoves>[1];
+	onMove: KanbanLayoutProps["onMove"];
+	onColumnOrderChange: KanbanLayoutProps["onColumnOrderChange"];
+	grouped: ReturnType<typeof groupEntries>;
+}
+
+function useKanbanBoardDrag({
+	groupBy,
+	columns,
+	pending,
+	setPending,
+	onMove,
+	onColumnOrderChange,
+	grouped,
+}: KanbanBoardDragInput) {
 	const sensors = useKanbanSensors();
 	const drag = useKanbanDrag({
 		groupBy,
@@ -303,16 +323,12 @@ function KanbanBoard(props: KanbanBoardProps) {
 				ref={trackRef}
 				className="kanban-track flex w-max shrink-0 gap-3 pt-8"
 			>
-				<div className="pointer-events-auto sticky left-0 top-0 z-20 w-0 shrink-0">
-					<div className="absolute left-2 top-0 rounded-lg bg-background shadow-sm">
-						<EmptyStageToggle
-							columns={columns}
-							locale={locale}
-							showEmptyColumns={showEmptyColumns}
-							onChange={onShowEmptyColumnsChange}
-						/>
-					</div>
-				</div>
+				<StickyEmptyStageToggle
+					columns={columns}
+					locale={locale}
+					showEmptyColumns={showEmptyColumns}
+					onChange={onShowEmptyColumnsChange}
+				/>
 				<SortableContext
 					items={shownColumns.map(columnId)}
 					strategy={horizontalListSortingStrategy}
@@ -350,15 +366,15 @@ function useKanbanBoardState(props: KanbanLayoutProps) {
 	const { grouped, displayColumns, displayShownColumns } =
 		useKanbanBoardColumns(props, pending);
 	const columnActions = useColumnActions(props);
-	const { sensors, drag, activeColumnCount, cardTarget } = useKanbanBoardDrag(
+	const { sensors, drag, activeColumnCount, cardTarget } = useKanbanBoardDrag({
 		groupBy,
-		displayColumns,
+		columns: displayColumns,
 		pending,
 		setPending,
 		onMove,
 		onColumnOrderChange,
 		grouped,
-	);
+	});
 	const context = useKanbanCardContext(props);
 	return {
 		drag,

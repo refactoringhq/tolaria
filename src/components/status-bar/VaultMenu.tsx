@@ -31,13 +31,21 @@ function activeVaultDisplayLabel(
 		: translate(locale, "status.vault.default");
 }
 
-function vaultMenuDisplay(
-	vaults: VaultOption[],
-	defaultPath: string,
-	locale: AppLocale,
-	onRemoveVault: VaultMenuProps["onRemoveVault"],
-	multiWorkspaceEnabled: boolean,
-) {
+interface VaultMenuDisplayInput {
+	vaults: VaultOption[];
+	defaultPath: string;
+	locale: AppLocale;
+	onRemoveVault: VaultMenuProps["onRemoveVault"];
+	multiWorkspaceEnabled: boolean;
+}
+
+function vaultMenuDisplay({
+	vaults,
+	defaultPath,
+	locale,
+	onRemoveVault,
+	multiWorkspaceEnabled,
+}: VaultMenuDisplayInput) {
 	return {
 		activeVaultLabel: activeVaultDisplayLabel(
 			vaults.find((vault) => vault.path === defaultPath),
@@ -241,13 +249,13 @@ export function VaultMenu(props: VaultMenuProps) {
 	const { defaultPath, menuRef, open, setOpen } = model;
 	const [vaultPendingRemoval, setVaultPendingRemoval] =
 		useState<VaultOption | null>(null);
-	const display = vaultMenuDisplay(
+	const display = vaultMenuDisplay({
 		vaults,
 		defaultPath,
 		locale,
 		onRemoveVault,
 		multiWorkspaceEnabled,
-	);
+	});
 	return (
 		<VaultMenuSurface
 			sidebar={sidebar}

@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "Switch Default AI Agent",
   "command.ai.switchDefaultWithAgent": "Switch Default AI Agent ({agent})",
   "settings.title": "Settings",
+  "settings.version.title": "About Tolaria",
+  "settings.version.label": "Tolaria version",
   "settings.close": "Close settings",
   "settings.sync.title": "Sync & Updates",
   "settings.sync.description": "Configure background pulling and which update feed Tolaria follows. Stable only receives manually promoted releases, while Alpha follows every push to main.",

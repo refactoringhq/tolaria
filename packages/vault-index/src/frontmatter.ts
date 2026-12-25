@@ -6,6 +6,7 @@ type FrontmatterKey = string;
 type FrontmatterLine = string;
 type FrontmatterText = string;
 type BlockScalarStyle = "folded" | "literal";
+type InlineArrayQuote = '"' | "'" | null;
 
 type BlockScalarState = {
 	key: FrontmatterKey;
@@ -189,9 +190,14 @@ function applyFrontmatterKeyValue(
 function parseKeyValueLine(
 	line: FrontmatterLine,
 ): { key: FrontmatterKey; value: FrontmatterText } | null {
-	if (!line || line.startsWith(" ") || line.startsWith("\t")) return null;
+	if (!startsAtColumnZero(line)) return null;
 
 	return parseQuotedKeyValueLine(line) ?? parsePlainKeyValueLine(line);
+}
+
+// Non-empty and not indented by a space or tab.
+function startsAtColumnZero(line: FrontmatterLine): boolean {
+	return /^[^ \t]/u.test(line);
 }
 
 function parseQuotedKeyValueLine(
@@ -366,20 +372,20 @@ function parseInlineArray(value: FrontmatterText): FrontmatterValue {
 
 function splitInlineArrayItems(value: FrontmatterText): FrontmatterText[] {
 	const items: FrontmatterText[] = [];
-	let quote: '"' | "'" | null = null;
+	let quote: InlineArrayQuote = null;
 	let start = 0;
 
 	for (let index = 0; index < value.length; index += 1) {
 		const char = value[index];
-		if (char === "\\" && quote === '"') {
+		if (isEscapeInDoubleQuote(char, quote)) {
 			index += 1;
 			continue;
 		}
 		if (isQuote(char)) {
-			quote = quote === char ? null : (quote ?? char);
+			quote = nextInlineArrayQuote(quote, char);
 			continue;
 		}
-		if (char === "," && quote === null) {
+		if (isInlineArraySeparator(char, quote)) {
 			items.push(value.slice(start, index));
 			start = index + 1;
 		}
@@ -387,6 +393,28 @@ function splitInlineArrayItems(value: FrontmatterText): FrontmatterText[] {
 
 	items.push(value.slice(start));
 	return items;
+}
+
+function isEscapeInDoubleQuote(
+	char: string | undefined,
+	quote: InlineArrayQuote,
+): boolean {
+	return char === "\\" && quote === '"';
+}
+
+function nextInlineArrayQuote(
+	quote: InlineArrayQuote,
+	char: '"' | "'",
+): InlineArrayQuote {
+	if (quote === char) return null;
+	return quote ?? char;
+}
+
+function isInlineArraySeparator(
+	char: string | undefined,
+	quote: InlineArrayQuote,
+): boolean {
+	return char === "," && quote === null;
 }
 
 function parseScalar(value: FrontmatterText): FrontmatterScalar | null {

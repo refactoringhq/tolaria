@@ -317,6 +317,8 @@
   "command.ai.switchDefault": "切換預設 AI 代理",
   "command.ai.switchDefaultWithAgent": "切換預設 AI 代理（{agent}）",
   "settings.title": "設定",
+  "settings.version.title": "關於 Tolaria",
+  "settings.version.label": "Tolaria 版本",
   "settings.close": "關閉設定",
   "settings.sync.title": "同步與更新",
   "settings.sync.description": "配置後臺拉取以及 Tolaria 使用的更新通道。Stable 只接收手動推廣的版本，Alpha 跟隨 main 的每次推送。",

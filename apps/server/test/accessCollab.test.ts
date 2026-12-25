@@ -49,8 +49,14 @@ afterEach(async () => {
   await fixture.cleanup()
 })
 
+type Credential = string
+type NotePath = string
+type SocketAddress = string
+type Subject = string
+type Access = 'read' | 'write'
+
 interface Call {
-  path: string
+  path: NotePath
   init: RequestInit
 }
 
@@ -59,26 +65,26 @@ function call({ path, init }: Call): Promise<Response> {
   return fetch(new URL(path, origin), init)
 }
 
-function as(credential: string, path: string, init: RequestInit = {}): Promise<Response> {
+function as(credential: Credential, path: NotePath, init: RequestInit = {}): Promise<Response> {
   return call({ path, init: { ...init, headers: bearer(credential) } })
 }
 
-async function docIdOf(path: string): Promise<string> {
+async function docIdOf(path: NotePath): Promise<string> {
   const { files } = (await (await as(TOKEN, '/v1/files')).json()) as ListResponse
   return files.find((file) => file.path === path)?.docId ?? ''
 }
 
-async function ticket(credential: string, path: string, access: 'read' | 'write'): Promise<Response> {
+async function ticket(credential: Credential, path: NotePath, access: Access): Promise<Response> {
   return as(credential, '/v1/collab/tickets', { method: 'POST', body: JSON.stringify({ docId: await docIdOf(path), access }) })
 }
 
-async function socketUrl(credential: string, path: string, access: 'read' | 'write'): Promise<string> {
+async function socketUrl(credential: Credential, path: NotePath, access: Access): Promise<string> {
   const issued = (await (await ticket(credential, path, access)).json()) as CollabTicketResponse
   return `${origin.replace('http', 'ws')}${issued.path}?ticket=${issued.ticket}`
 }
 
 /** A browser-style client of `path` on a collab ticket asked for with `credential`. */
-async function joinOn(credential: string, path: string, access: 'read' | 'write'): Promise<CollabProvider> {
+async function joinOn(credential: Credential, path: NotePath, access: Access): Promise<CollabProvider> {
   const provider = new CollabProvider({
     doc: new Y.Doc(),
     openSocket: async () => new NodeWebSocket(await socketUrl(credential, path, access)) as unknown as SocketLike,
@@ -89,7 +95,7 @@ async function joinOn(credential: string, path: string, access: 'read' | 'write'
 }
 
 /** A client that sends its credential as a header on the upgrade, as a non-browser client can. */
-async function joinWithHeader(credential: string, path: string): Promise<CollabProvider> {
+async function joinWithHeader(credential: Credential, path: NotePath): Promise<CollabProvider> {
   const url = `${origin.replace('http', 'ws')}/v1/collab/docs/${await docIdOf(path)}`
   const provider = new CollabProvider({
     doc: new Y.Doc(),
@@ -100,7 +106,7 @@ async function joinWithHeader(credential: string, path: string): Promise<CollabP
   return provider
 }
 
-function upgradeStatus(url: string, headers: Record<string, string> = {}): Promise<number> {
+function upgradeStatus(url: SocketAddress, headers: Record<string, string> = {}): Promise<number> {
   return new Promise((resolve) => {
     const socket = new NodeWebSocket(url, { headers })
     sockets.push(socket)
@@ -111,7 +117,7 @@ function upgradeStatus(url: string, headers: Record<string, string> = {}): Promi
 }
 
 /** Opens a raw socket and resolves once it is open; `closed` resolves with the close code. */
-async function openRaw(url: string): Promise<{ closed: Promise<number> }> {
+async function openRaw(url: SocketAddress): Promise<{ closed: Promise<number> }> {
   const socket = new NodeWebSocket(url)
   sockets.push(socket)
   const closed = new Promise<number>((resolve) => socket.on('close', (code) => resolve(code)))
@@ -123,12 +129,12 @@ function heading(doc: Y.Doc): Y.XmlText {
   return doc.getXmlFragment('blocks').createTreeWalker((node) => node instanceof Y.XmlText).next().value as Y.XmlText
 }
 
-function revoke(subject: string, grants: object[] = []): Promise<Response> {
+function revoke(subject: Subject, grants: object[] = []): Promise<Response> {
   return as(TOKEN, '/v1/access/revocations', { method: 'POST', body: JSON.stringify({ subject, grants }) })
 }
 
 /** What the server's document holds, seen by a fresh owner client. */
-async function serverText(path: string): Promise<string> {
+async function serverText(path: NotePath): Promise<string> {
   const owner = await joinOn(TOKEN, path, 'read')
   await settle(10)
   return codec.read(owner.doc)

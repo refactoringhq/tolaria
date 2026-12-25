@@ -92,68 +92,51 @@ function activeEntryOptions(entry: VaultEntry): FrontmatterOpOptions {
 	return { requireActivePath: entry.path };
 }
 
-function bindUpdateAction(
+type ScheduleReplay = (entry: VaultEntry, replay: ReplayMutation) => void;
+type EntryOptions = (entry: VaultEntry) => FrontmatterOpOptions | undefined;
+type EntryMutation<Args extends unknown[]> = (
+	target: VaultEntry,
+	...args: Args
+) => Promise<void>;
+type ValueAction = InspectorPropertyActionsConfig["onUpdateFrontmatter"];
+type DeleteAction = InspectorPropertyActionsConfig["onDeleteProperty"];
+type MissingTypeAction = InspectorPropertyActionsConfig["onCreateMissingType"];
+
+function bindEntryMutation<Args extends unknown[]>(
 	entry: VaultEntry | null,
-	action: InspectorPropertyActionsConfig["onUpdateFrontmatter"],
-	scheduleReplay: (entry: VaultEntry, replay: ReplayMutation) => void,
-	options: (
-		entry: VaultEntry,
-	) => FrontmatterOpOptions | undefined = activeEntryOptions,
+	mutate: EntryMutation<Args> | undefined,
+	scheduleReplay: ScheduleReplay,
 ) {
-	if (!entry || !action) return undefined;
-	return (key: string, value: FrontmatterValue) => {
-		scheduleReplay(entry, (nextEntry) =>
-			action(nextEntry.path, key, value, options(nextEntry)),
-		);
-		return action(entry.path, key, value, options(entry));
+	if (!entry || !mutate) return undefined;
+	return (...args: Args) => {
+		scheduleReplay(entry, (nextEntry) => mutate(nextEntry, ...args));
+		return mutate(entry, ...args);
 	};
 }
 
-function bindDeleteAction(
-	entry: VaultEntry | null,
-	action: InspectorPropertyActionsConfig["onDeleteProperty"],
-	scheduleReplay: (entry: VaultEntry, replay: ReplayMutation) => void,
-) {
-	if (!entry || !action) return undefined;
-	return (key: string) => {
-		scheduleReplay(entry, (nextEntry) =>
-			action(nextEntry.path, key, activeEntryOptions(nextEntry)),
-		);
-		return action(entry.path, key, activeEntryOptions(entry));
-	};
+function valueMutation(
+	action: ValueAction,
+	options: EntryOptions = activeEntryOptions,
+): EntryMutation<[string, FrontmatterValue]> | undefined {
+	if (!action) return undefined;
+	return (target, key, value) =>
+		action(target.path, key, value, options(target));
 }
 
-function bindAddAction(
-	entry: VaultEntry | null,
-	action: InspectorPropertyActionsConfig["onAddProperty"],
-	scheduleReplay: (entry: VaultEntry, replay: ReplayMutation) => void,
-	options: (
-		entry: VaultEntry,
-	) => FrontmatterOpOptions | undefined = activeEntryOptions,
-) {
-	if (!entry || !action) return undefined;
-	return (key: string, value: FrontmatterValue) => {
-		scheduleReplay(entry, (nextEntry) =>
-			action(nextEntry.path, key, value, options(nextEntry)),
-		);
-		return action(entry.path, key, value, options(entry));
-	};
+function deleteMutation(
+	action: DeleteAction,
+): EntryMutation<[string]> | undefined {
+	if (!action) return undefined;
+	return (target, key) => action(target.path, key, activeEntryOptions(target));
 }
 
 function bindMissingTypeAction(
 	entry: VaultEntry | null,
-	action:
-		| ((
-				path: string,
-				missingType: string,
-				nextTypeName: string,
-		  ) => Promise<boolean | undefined>)
-		| undefined,
+	action: MissingTypeAction,
 ) {
-	const missingType = entry?.isA;
-	if (!entry || !missingType || !action) return undefined;
-	return (nextTypeName: string) =>
-		action(entry.path, missingType, nextTypeName);
+	if (!entry?.isA || !action) return undefined;
+	const { path, isA: missingType } = entry;
+	return (nextTypeName: string) => action(path, missingType, nextTypeName);
 }
 
 function getReplayAfterPathChange(
@@ -189,6 +172,29 @@ function usePathChangeMutationReplay(entry: VaultEntry | null) {
 	);
 }
 
+const WITHOUT_ACTIVE_PATH: EntryOptions = () => undefined;
+
+function useValueActionPair(
+	entry: VaultEntry | null,
+	action: ValueAction,
+	scheduleReplay: ScheduleReplay,
+) {
+	const handle = useMemo(
+		() => bindEntryMutation(entry, valueMutation(action), scheduleReplay),
+		[entry, action, scheduleReplay],
+	);
+	const handleAfterCreate = useMemo(
+		() =>
+			bindEntryMutation(
+				entry,
+				valueMutation(action, WITHOUT_ACTIVE_PATH),
+				scheduleReplay,
+			),
+		[entry, action, scheduleReplay],
+	);
+	return [handle, handleAfterCreate] as const;
+}
+
 export function useInspectorPropertyActions({
 	entry,
 	onUpdateFrontmatter,
@@ -197,38 +203,21 @@ export function useInspectorPropertyActions({
 	onCreateMissingType,
 }: InspectorPropertyActionsConfig) {
 	const schedulePathChangeReplay = usePathChangeMutationReplay(entry);
-	const handleUpdateProperty = useMemo(
-		() =>
-			bindUpdateAction(entry, onUpdateFrontmatter, schedulePathChangeReplay),
-		[entry, onUpdateFrontmatter, schedulePathChangeReplay],
-	);
-	const handleUpdatePropertyAfterCreate = useMemo(
-		() =>
-			bindUpdateAction(
-				entry,
-				onUpdateFrontmatter,
-				schedulePathChangeReplay,
-				() => undefined,
-			),
-		[entry, onUpdateFrontmatter, schedulePathChangeReplay],
+	const [handleUpdateProperty, handleUpdatePropertyAfterCreate] =
+		useValueActionPair(entry, onUpdateFrontmatter, schedulePathChangeReplay);
+	const [handleAddProperty, handleAddPropertyAfterCreate] = useValueActionPair(
+		entry,
+		onAddProperty,
+		schedulePathChangeReplay,
 	);
 	const handleDeleteProperty = useMemo(
-		() => bindDeleteAction(entry, onDeleteProperty, schedulePathChangeReplay),
-		[entry, onDeleteProperty, schedulePathChangeReplay],
-	);
-	const handleAddProperty = useMemo(
-		() => bindAddAction(entry, onAddProperty, schedulePathChangeReplay),
-		[entry, onAddProperty, schedulePathChangeReplay],
-	);
-	const handleAddPropertyAfterCreate = useMemo(
 		() =>
-			bindAddAction(
+			bindEntryMutation(
 				entry,
-				onAddProperty,
+				deleteMutation(onDeleteProperty),
 				schedulePathChangeReplay,
-				() => undefined,
 			),
-		[entry, onAddProperty, schedulePathChangeReplay],
+		[entry, onDeleteProperty, schedulePathChangeReplay],
 	);
 	const handleCreateMissingType = useMemo(
 		() => bindMissingTypeAction(entry, onCreateMissingType),

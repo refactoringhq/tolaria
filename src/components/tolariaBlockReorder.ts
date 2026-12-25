@@ -1,6 +1,7 @@
 import {
   useCallback,
   useRef,
+  type MutableRefObject,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
@@ -215,6 +216,166 @@ function moveBlockByPointerDrop({
   return moved
 }
 
+type ReorderRefs = {
+  reorderStateRef: MutableRefObject<PointerReorderState | null>
+  suppressNextClickRef: MutableRefObject<boolean>
+}
+
+type ReorderContext = ReorderRefs & {
+  editor: TolariaBlockNoteEditor
+  clearReorderState: () => void
+}
+
+type ReorderListeners = {
+  handlePointerMove: (nativeEvent: PointerEvent) => void
+  handlePointerUp: (nativeEvent: PointerEvent) => void
+  handlePointerCancel: (nativeEvent: PointerEvent) => void
+}
+
+function clearPointerReorderState(reorderStateRef: MutableRefObject<PointerReorderState | null>) {
+  const state = reorderStateRef.current
+  if (state) {
+    state.clearListeners()
+    cleanupReorderAffordances(state.affordances)
+  }
+  reorderStateRef.current = null
+}
+
+function finishPointerReorderGesture(ctx: ReorderContext, event: PointerEvent) {
+  const { editor, reorderStateRef, suppressNextClickRef } = ctx
+  const state = reorderStateRef.current
+  if (!state || event.pointerId !== state.pointerId) return
+
+  ctx.clearReorderState()
+  if (!state.hasMoved) return
+
+  event.preventDefault()
+  suppressNextClickRef.current = true
+  const dropTarget = state.lastDropTarget ?? validDropTarget({
+    editor,
+    state,
+    x: event.clientX,
+    y: event.clientY,
+  })
+  if (!dropTarget) return
+
+  const moved = moveBlockByPointerDrop({
+    editor,
+    draggedBlockId: state.draggedBlockId,
+    targetBlockId: dropTarget.blockId,
+    placement: dropTarget.placement,
+  })
+
+  if (!moved) suppressNextClickRef.current = false
+}
+
+function pointerMovementStarted(state: PointerReorderState, nativeEvent: PointerEvent) {
+  const distance = Math.hypot(
+    nativeEvent.clientX - state.startX,
+    nativeEvent.clientY - state.startY,
+  )
+  return [state.hasMoved, distance >= POINTER_REORDER_THRESHOLD_PX].includes(true)
+}
+
+function handleReorderPointerMove(ctx: ReorderContext, nativeEvent: PointerEvent) {
+  const state = ctx.reorderStateRef.current
+  if (!state || nativeEvent.pointerId !== state.pointerId) return
+  if (!pointerMovementStarted(state, nativeEvent)) return
+
+  state.hasMoved = true
+  ctx.suppressNextClickRef.current = true
+  state.affordances ??= createReorderAffordances(state)
+  if (!state.affordances) return
+
+  updateDragPreview(state.affordances, nativeEvent.clientX, nativeEvent.clientY)
+  state.lastDropTarget = validDropTarget({
+    editor: ctx.editor,
+    state,
+    x: nativeEvent.clientX,
+    y: nativeEvent.clientY,
+  })
+  updateDropIndicator(state.affordances, state.lastDropTarget)
+  nativeEvent.preventDefault()
+}
+
+function attachReorderListeners(ownerDocument: Document, listeners: ReorderListeners): () => void {
+  const { handlePointerMove, handlePointerUp, handlePointerCancel } = listeners
+  ownerDocument.addEventListener('pointermove', handlePointerMove, true)
+  ownerDocument.addEventListener('pointerup', handlePointerUp, true)
+  ownerDocument.addEventListener('pointercancel', handlePointerCancel, true)
+
+  return () => {
+    ownerDocument.removeEventListener('pointermove', handlePointerMove, true)
+    ownerDocument.removeEventListener('pointerup', handlePointerUp, true)
+    ownerDocument.removeEventListener('pointercancel', handlePointerCancel, true)
+  }
+}
+
+function capturePointer(target: HTMLElement, pointerId: number) {
+  try {
+    if ('setPointerCapture' in target) target.setPointerCapture(pointerId)
+  } catch {
+    // Document-level pointer listeners still complete the reorder gesture.
+  }
+}
+
+function isPrimaryPointerPress(event: ReactPointerEvent<HTMLElement>) {
+  if (typeof event.button === 'number' && event.button !== 0) return false
+  return event.isPrimary
+}
+
+type PointerReorderStart = {
+  ctx: ReorderContext
+  block: SideMenuBlock | undefined
+  event: ReactPointerEvent<HTMLElement>
+  finishPointerReorder: (event: PointerEvent) => void
+}
+
+function startPointerReorder({ ctx, block, event, finishPointerReorder }: PointerReorderStart) {
+  const liveBlock = liveSideMenuBlock(ctx.editor, block)
+  const editorElement = editorBlockElement(ctx.editor)
+  if (!liveBlock || !editorElement) {
+    event.preventDefault()
+    return
+  }
+
+  ctx.clearReorderState()
+  const ownerDocument = event.currentTarget.ownerDocument
+  const pointerId = event.pointerId
+  const clearListeners = attachReorderListeners(ownerDocument, {
+    handlePointerMove: (nativeEvent) => handleReorderPointerMove(ctx, nativeEvent),
+    handlePointerUp: (nativeEvent) => { finishPointerReorder(nativeEvent); },
+    handlePointerCancel: (nativeEvent) => {
+      if (nativeEvent.pointerId !== pointerId) return
+      ctx.clearReorderState()
+    },
+  })
+
+  ctx.reorderStateRef.current = {
+    clearListeners,
+    draggedBlockId: liveBlock.id,
+    editorElement,
+    hasMoved: false,
+    lastDropTarget: null,
+    ownerDocument,
+    pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+  }
+  capturePointer(event.currentTarget, pointerId)
+}
+
+function suppressClickIfNeeded(
+  suppressNextClickRef: MutableRefObject<boolean>,
+  event: ReactMouseEvent<HTMLElement>,
+) {
+  if (!suppressNextClickRef.current) return
+
+  suppressNextClickRef.current = false
+  event.preventDefault()
+  event.stopPropagation()
+}
+
 export function usePointerBlockReorder(
   editor: TolariaBlockNoteEditor,
   block: SideMenuBlock | undefined,
@@ -223,121 +384,28 @@ export function usePointerBlockReorder(
   const suppressNextClickRef = useRef(false)
 
   const clearReorderState = useCallback(() => {
-    const state = reorderStateRef.current
-    if (state) {
-      state.clearListeners()
-      cleanupReorderAffordances(state.affordances)
-    }
-    reorderStateRef.current = null
+    clearPointerReorderState(reorderStateRef)
   }, [])
 
   const finishPointerReorder = useCallback((event: PointerEvent) => {
-    const state = reorderStateRef.current
-    if (!state || event.pointerId !== state.pointerId) return
-
-    clearReorderState()
-    if (!state.hasMoved) return
-
-    event.preventDefault()
-    suppressNextClickRef.current = true
-    const dropTarget = state.lastDropTarget ?? validDropTarget({
-      editor,
-      state,
-      x: event.clientX,
-      y: event.clientY,
-    })
-    if (!dropTarget) return
-
-    const moved = moveBlockByPointerDrop({
-      editor,
-      draggedBlockId: state.draggedBlockId,
-      targetBlockId: dropTarget.blockId,
-      placement: dropTarget.placement,
-    })
-
-    if (!moved) suppressNextClickRef.current = false
+    finishPointerReorderGesture({ editor, reorderStateRef, suppressNextClickRef, clearReorderState }, event)
   }, [clearReorderState, editor])
 
   const onPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
-    if ((typeof event.button === 'number' && event.button !== 0) || !event.isPrimary) return
+    if (!isPrimaryPointerPress(event)) return
 
     runSideMenuAction(() => {
-      const liveBlock = liveSideMenuBlock(editor, block)
-      const editorElement = editorBlockElement(editor)
-      if (!liveBlock || !editorElement) {
-        event.preventDefault()
-        return
-      }
-
-      clearReorderState()
-      const ownerDocument = event.currentTarget.ownerDocument
-      const pointerId = event.pointerId
-      const handlePointerMove = (nativeEvent: PointerEvent) => {
-        const state = reorderStateRef.current
-        if (!state || nativeEvent.pointerId !== state.pointerId) return
-
-        const distance = Math.hypot(
-          nativeEvent.clientX - state.startX,
-          nativeEvent.clientY - state.startY,
-        )
-        const movementStarted = [state.hasMoved, distance >= POINTER_REORDER_THRESHOLD_PX]
-          .includes(true)
-        if (!movementStarted) return
-
-        state.hasMoved = true
-        suppressNextClickRef.current = true
-        state.affordances ??= createReorderAffordances(state)
-        if (!state.affordances) return
-
-        updateDragPreview(state.affordances, nativeEvent.clientX, nativeEvent.clientY)
-        state.lastDropTarget = validDropTarget({
-          editor,
-          state,
-          x: nativeEvent.clientX,
-          y: nativeEvent.clientY,
-        })
-        updateDropIndicator(state.affordances, state.lastDropTarget)
-        nativeEvent.preventDefault()
-      }
-      const handlePointerUp = (nativeEvent: PointerEvent) => { finishPointerReorder(nativeEvent); }
-      const handlePointerCancel = (nativeEvent: PointerEvent) => {
-        if (nativeEvent.pointerId !== pointerId) return
-        clearReorderState()
-      }
-
-      ownerDocument.addEventListener('pointermove', handlePointerMove, true)
-      ownerDocument.addEventListener('pointerup', handlePointerUp, true)
-      ownerDocument.addEventListener('pointercancel', handlePointerCancel, true)
-
-      reorderStateRef.current = {
-        clearListeners: () => {
-          ownerDocument.removeEventListener('pointermove', handlePointerMove, true)
-          ownerDocument.removeEventListener('pointerup', handlePointerUp, true)
-          ownerDocument.removeEventListener('pointercancel', handlePointerCancel, true)
-        },
-        draggedBlockId: liveBlock.id,
-        editorElement,
-        hasMoved: false,
-        lastDropTarget: null,
-        ownerDocument,
-        pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-      }
-      try {
-        if ('setPointerCapture' in event.currentTarget) event.currentTarget.setPointerCapture(pointerId)
-      } catch {
-        // Document-level pointer listeners still complete the reorder gesture.
-      }
+      startPointerReorder({
+        ctx: { editor, reorderStateRef, suppressNextClickRef, clearReorderState },
+        block,
+        event,
+        finishPointerReorder,
+      })
     })
   }, [block, clearReorderState, editor, finishPointerReorder])
 
   const onClickCapture = useCallback((event: ReactMouseEvent<HTMLElement>) => {
-    if (!suppressNextClickRef.current) return
-
-    suppressNextClickRef.current = false
-    event.preventDefault()
-    event.stopPropagation()
+    suppressClickIfNeeded(suppressNextClickRef, event)
   }, [])
 
   return { onClickCapture, onPointerDown }

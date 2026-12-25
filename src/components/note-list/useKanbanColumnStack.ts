@@ -39,13 +39,22 @@ function observeStack(
 	};
 }
 
+type StackEdge = "left" | "right" | "moving";
+
+interface ColumnPlacement {
+	edge: StackEdge;
+	fan: number;
+	layer: number;
+}
+
+const FLAT_PLACEMENT: ColumnPlacement = { edge: "moving", fan: 0, layer: 0 };
+
 function positionColumn(
 	column: HTMLElement,
-	edge: "left" | "right" | "moving",
-	fan: number,
-	layer: number,
+	placement: ColumnPlacement,
 	columnHeight: number,
 ) {
+	const { edge, fan, layer } = placement;
 	const pose = DECK_POSES[Math.max(0, layer - 1) % DECK_POSES.length];
 	const x = pose.x * fan;
 	// Keep the small stagger at the top and cap the extra swing from the rotation.
@@ -92,6 +101,58 @@ function overlapWidth(slot: ColumnSlot, neighbor?: ColumnSlot) {
 	return right - left;
 }
 
+interface StackBounds {
+	left: number;
+	right: number;
+	count: number;
+}
+
+interface SlotNeighbors {
+	index: number;
+	previous?: ColumnSlot;
+	next?: ColumnSlot;
+}
+
+function fanFor(depth: number, width: number) {
+	return depth / (depth + width);
+}
+
+function slotPlacement(
+	slot: ColumnSlot,
+	neighbors: SlotNeighbors,
+	bounds: StackBounds,
+): ColumnPlacement {
+	const { start, end, width } = slot;
+	const { index, previous, next } = neighbors;
+	if (start < bounds.left - 1) {
+		const depth = next ? Math.max(0, bounds.left + width - next.start) : 0;
+		return { edge: "left", fan: fanFor(depth, width), layer: index + 1 };
+	}
+	if (end > bounds.right + 1) {
+		const depth = previous
+			? Math.max(0, previous.end - (bounds.right - width))
+			: 0;
+		return {
+			edge: "right",
+			fan: fanFor(depth, width),
+			layer: bounds.count - index,
+		};
+	}
+	return { edge: "moving", fan: 0, layer: bounds.count + 1 };
+}
+
+function applySideShadow(slot: ColumnSlot, neighbors: SlotNeighbors) {
+	const overlap = Math.max(
+		0,
+		overlapWidth(slot, neighbors.previous),
+		overlapWidth(slot, neighbors.next),
+	);
+	slot.column.style.setProperty(
+		"--kanban-side-shadow-opacity",
+		String(overlap / slot.width),
+	);
+}
+
 function updateColumnStack(
 	board: HTMLElement,
 	track: HTMLElement,
@@ -105,45 +166,23 @@ function updateColumnStack(
 	board.toggleAttribute("data-kanban-stacking", canStack);
 	if (!canStack) {
 		for (const column of columns)
-			positionColumn(column, "moving", 0, 0, columnHeight);
+			positionColumn(column, FLAT_PLACEMENT, columnHeight);
 		return;
 	}
 
-	let previous: ColumnSlot | undefined;
+	const bounds = { left, right, count: columns.length };
 	positions.forEach((slot, index) => {
-		const { column, start, end, width } = slot;
-		const next = positions.at(index + 1);
-		const overlap = Math.max(
-			0,
-			overlapWidth(slot, previous),
-			overlapWidth(slot, next),
+		const neighbors = {
+			index,
+			previous: index > 0 ? positions.at(index - 1) : undefined,
+			next: positions.at(index + 1),
+		};
+		applySideShadow(slot, neighbors);
+		positionColumn(
+			slot.column,
+			slotPlacement(slot, neighbors, bounds),
+			columnHeight,
 		);
-		column.style.setProperty(
-			"--kanban-side-shadow-opacity",
-			String(overlap / width),
-		);
-		if (start < left - 1) {
-			const depth = next ? Math.max(0, left + width - next.start) : 0;
-			positionColumn(
-				column,
-				"left",
-				depth / (depth + width),
-				index + 1,
-				columnHeight,
-			);
-		} else if (end > right + 1) {
-			const depth = previous ? Math.max(0, previous.end - (right - width)) : 0;
-			positionColumn(
-				column,
-				"right",
-				depth / (depth + width),
-				columns.length - index,
-				columnHeight,
-			);
-		} else {
-			positionColumn(column, "moving", 0, columns.length + 1, columnHeight);
-		}
-		previous = slot;
 	});
 }
 
