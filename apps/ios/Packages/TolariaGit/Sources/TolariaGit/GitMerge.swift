@@ -23,6 +23,7 @@ extension GitRepository {
         defer { git_index_free(merged) }
         let conflicts = GitConflict(index: merged, root: root)
         if let review = try conflicts.review(history, resolution: resolution) { return .conflicts(review) }
+        try checkMergedMetadata(merged, local: local, remote: remote)
         let result = try createMerge(merged, parents: [local, remote], author: author)
         try advance(history, to: result)
         try transport.push(raw, branch: history.branch, from: history.incoming, to: result)
