@@ -1,0 +1,96 @@
+import Foundation
+
+struct MobileSettings: Codable, Equatable, Sendable {
+    enum Theme: String, Codable { case system, light, dark }
+    enum Channel: String, Codable { case stable, alpha }
+
+    var autoGit = false
+    var analytics = false
+    var crashReporting = false
+    var theme = Theme.system
+    var updateChannel = Channel.stable
+    var uiScale = 1.2
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let data = try decoder.container(keyedBy: CodingKeys.self)
+        autoGit = try data.contains(.autoGit) ? data.decode(Bool.self, forKey: .autoGit) : false
+        analytics = try data.contains(.analytics) ? data.decode(Bool.self, forKey: .analytics) : false
+        crashReporting = try data.contains(.crashReporting) ? data.decode(Bool.self, forKey: .crashReporting) : false
+        theme = try data.contains(.theme) ? data.decode(Theme.self, forKey: .theme) : .system
+        updateChannel = try data.contains(.updateChannel) ? data.decode(Channel.self, forKey: .updateChannel) : .stable
+        let scale = try data.contains(.uiScale) ? data.decode(Double.self, forKey: .uiScale) : 1.2
+        guard [1, 1.1, 1.2].contains(scale) else { throw CocoaError(.fileReadCorruptFile) }
+    }
+}
+
+actor MobilePreferences {
+    private let settings: MobileConfigFile<MobileSettings>
+    private let history: MobileConfigFile<[String: SyncRecord]>
+
+    init(home: URL) {
+        let catalog = VaultCatalogFile(home: home)
+        settings = MobileConfigFile(config: catalog, name: "settings.json")
+        history = MobileConfigFile(config: catalog, name: "sync-history.json") { records in
+            let pattern = #"^[a-z0-9-]{1,80}\z"#
+            guard records.keys.allSatisfy({ $0.range(of: pattern, options: .regularExpression) != nil }) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+        }
+    }
+
+    func readSettings() throws -> MobileSettings { try settings.read() ?? MobileSettings() }
+    func writeSettings(_ value: MobileSettings) throws { try settings.write(value) }
+    func readHistory() throws -> [String: SyncRecord] { try history.read() ?? [:] }
+    func writeHistory(_ value: [String: SyncRecord]) throws { try history.write(value) }
+}
+
+private struct MobileConfigFile<Value: Codable> {
+    let config: VaultCatalogFile
+    let name: String
+    var validate: (Value) throws -> Void = { _ in }
+
+    func read() throws -> Value? {
+        try readBytes().map(decode)
+    }
+
+    private func readBytes() throws -> Data? {
+        var failure: Error?
+        for suffix in ["", ".backup", ".pending"] {
+            let location = try config.location(name + suffix)
+            do {
+                let bytes = try Data(contentsOf: location)
+                _ = try decode(bytes)
+                return bytes
+            } catch CocoaError.fileReadNoSuchFile {
+                continue
+            } catch {
+                failure = error
+            }
+        }
+        if let failure { throw failure }
+        return nil
+    }
+
+    func write(_ value: Value) throws {
+        let prior = try readBytes()
+        let file = try config.location(name)
+        let backup = try config.location(name + ".backup")
+        let pending = try config.location(name + ".pending")
+        let encoded = try JSONEncoder().encode(value)
+        _ = try decode(encoded)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try prior?.write(to: backup, options: .atomic)
+        try encoded.write(to: pending, options: .atomic)
+        guard try Data(contentsOf: pending) == encoded else { throw WorkspaceFileError.externalChange }
+        try encoded.write(to: file, options: .atomic)
+        try FileManager.default.removeItem(at: pending)
+    }
+
+    private func decode(_ data: Data) throws -> Value {
+        let value = try JSONDecoder().decode(Value.self, from: data)
+        try validate(value)
+        return value
+    }
+}
