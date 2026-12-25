@@ -80,7 +80,7 @@ export function checkpointVaultPaths({
   const paths = uniqueVaultPaths(automaticVaultPaths ?? [])
   const activePaths = paths.length > 0 ? paths : [vaultPath]
   if (!retryPush) return activePaths
-  const failedPaths = new Set(retryPush.map(target => target.vaultPath))
+  const failedPaths = new Set(retryPush.targets.map(target => target.vaultPath))
   return activePaths.filter(path => failedPaths.has(path))
 }
 
@@ -143,7 +143,7 @@ async function checkpointCommand(
   config: AutomaticCheckpointRunConfig,
 ): Promise<AutomaticCheckpointCommand | null> {
   if (config.retryPush) {
-    const target = config.retryPush.find(item => item.vaultPath === vaultPath)
+    const target = config.retryPush.targets.find(item => item.vaultPath === vaultPath)
     if (!target || !remoteStatus?.hasRemote || remoteStatus.behind !== 0) return null
     if (target.branch !== remoteStatus.branch || target.upstream !== remoteStatus.upstream) return null
     // A delayed retry must never create a commit from edits made in the meantime.
@@ -154,6 +154,24 @@ async function checkpointCommand(
   return createAutomaticCheckpointCommand({ remoteStatus, vaultPath, message: draft.message })
 }
 
+// A failed commit-and-push can appear as new outgoing work on the next status
+// refresh. Don't resubmit the same failed push just because another vault changed.
+function alreadyAttempted(status: GitRemoteStatus | null, blocked?: GitRemoteStatus): boolean {
+  return Boolean(status && blocked && status.branch === blocked.branch &&
+    status.upstream === blocked.upstream && status.ahead <= blocked.ahead)
+}
+
+function rememberPushFailure(
+  blocked: AutomaticCheckpointRunConfig['blockedPushes'],
+  command: AutomaticCheckpointCommand,
+  result: ExecutedCheckpoint['result'],
+): void {
+  const { vaultPath, remoteStatus, action } = command
+  if (!blocked || !remoteStatus || ['ok', 'local_only', 'network_error'].includes(result.status)) return
+  const ahead = remoteStatus.ahead + (action === 'commit' ? 1 : 0)
+  blocked.set(vaultPath, { ...remoteStatus, ahead })
+}
+
 export async function checkpointRepository(
   vaultPath: string,
   config: AutomaticCheckpointRunConfig,
@@ -161,11 +179,18 @@ export async function checkpointRepository(
   const remoteStatus = await config.resolveRemoteStatusForVaultPath(vaultPath)
   const command = await checkpointCommand(vaultPath, remoteStatus, config)
 
-  if (!command) {
+  // Switching vaults or disabling AutoGit can invalidate a retry while status is loading.
+  if (!command || (config.retryPush && !config.retryPush.isCurrent())) {
     return { remoteStatus, status: 'skipped', vaultPath }
   }
 
+  const blocked = config.blockedPushes
+  if (command.action === 'push_only' && alreadyAttempted(remoteStatus, blocked?.get(vaultPath))) {
+    return { remoteStatus, status: 'blocked', vaultPath }
+  }
+  blocked?.delete(vaultPath)
   const { action, result } = await executeAutomaticCheckpoint(command)
+  rememberPushFailure(blocked, command, result)
   return { action, remoteStatus, result, status: 'executed', vaultPath }
 }
 
@@ -226,6 +251,7 @@ export async function runSingleRepositoryCheckpoint(
   config: AutomaticCheckpointRunConfig,
 ): Promise<CheckpointOutcome> {
   const checkpoint = await checkpointRepository(targetVaultPath, config)
+  if (checkpoint.status === 'blocked') return true
   const { action, result, remoteStatus } = checkpoint
   if (!action || !result) {
     if (!config.retryPush) config.setToastMessage(nothingToCommitToast(remoteStatus))
@@ -271,6 +297,10 @@ export async function runMultipleRepositoryCheckpoint(
 ): Promise<CheckpointOutcome> {
   const results = await checkpointRepositories(targetVaultPaths, config)
 
+  const nothingRan = results.every(({ status }) => status === 'blocked' || status === 'skipped')
+  if (nothingRan && (config.retryPush || results.some(({ status }) => status === 'blocked'))) {
+    return checkpointOutcome(results, Boolean(config.retryPush))
+  }
   if (results.some((result) => result.result && isPushRejected(result.result))) {
     config.onPushRejected?.()
   }

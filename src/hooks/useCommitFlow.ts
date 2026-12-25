@@ -32,7 +32,7 @@ export type { CommitMode } from './useCommitFlowTypes'
     ) {
       const { aiFeaturesEnabled, autoGitAiCommitMessagesEnabled, commitMessageTarget, commitMessageTargetReady, checkpointInFlightRef, savePending, loadModifiedFiles, loadModifiedFilesForVaultPath, resolveRemoteStatusForVaultPath, setToastMessage, onPushRejected, automaticVaultPaths, vaultPath, t } = options
   return useCallback(
-    async ({ savePendingBeforeCommit, retryPush }: AutomaticCheckpointOptions = {}): Promise<CheckpointOutcome> => {
+    async ({ savePendingBeforeCommit, retryPush, blockedPushes }: AutomaticCheckpointOptions = {}): Promise<CheckpointOutcome> => {
     if (checkpointInFlightRef.current) return false
     checkpointInFlightRef.current = true
 
@@ -45,6 +45,7 @@ export type { CommitMode } from './useCommitFlowTypes'
       if (targetVaultPaths.length === 0) return true
       const runConfig = {
         retryPush,
+        blockedPushes,
         aiFeaturesEnabled,
         autoGitAiCommitMessagesEnabled,
         commitMessageTarget,

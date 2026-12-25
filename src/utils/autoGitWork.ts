@@ -6,6 +6,11 @@ export interface PushRetryTarget {
   upstream?: string | null
 }
 
+export interface PushRetryRequest {
+  targets: PushRetryTarget[]
+  isCurrent: () => boolean
+}
+
 export type CheckpointOutcome = boolean | { retryPush: PushRetryTarget[] }
 
 interface AutoGitWorkInput {
@@ -16,49 +21,31 @@ interface AutoGitWorkInput {
   remoteStatusForRepository: (path: string) => GitRemoteStatus | null
 }
 
-function pushableAhead(status: GitRemoteStatus | null | undefined): number | null {
-  return status?.hasRemote === true && status.ahead > 0 ? status.ahead : null
+function isOutgoing(status: GitRemoteStatus | null | undefined): status is GitRemoteStatus {
+  return status?.hasRemote === true && status.ahead > 0
 }
 
 export function modifiedFileSignature(file: ModifiedFile): string {
   return `${file.vaultPath ?? ''}:${file.relativePath}:${file.status}`
 }
 
-function pushableRepositorySignature(
-  path: string,
-  remoteStatusForRepository: (path: string) => GitRemoteStatus | null,
-): string | null {
-  const status = remoteStatusForRepository(path)
-  const ahead = pushableAhead(status)
-  return ahead === null ? null : `${path}:${ahead}`
+export function outgoingCommits(input: AutoGitWorkInput): Map<string, GitRemoteStatus> {
+  const outgoing = new Map<string, GitRemoteStatus>()
+  for (const path of input.repositoryPaths) {
+    const status = input.remoteStatusForRepository(path)
+    if (isOutgoing(status)) outgoing.set(path, status)
+  }
+  if (isOutgoing(input.activeRemoteStatus) && !input.repositoryPaths.includes(input.activeVaultPath)) {
+    outgoing.set(input.activeVaultPath, input.activeRemoteStatus)
+  }
+  return outgoing
 }
 
-function activeRemoteSignature({
-  activeRemoteStatus,
-  activeVaultPath,
-  repositoryPaths,
-}: Pick<AutoGitWorkInput, 'activeRemoteStatus' | 'activeVaultPath' | 'repositoryPaths'>): string | null {
-  const ahead = pushableAhead(activeRemoteStatus)
-  if (ahead === null) return null
-  if (repositoryPaths.includes(activeVaultPath)) return null
-  return `${activeVaultPath}:${ahead}`
-}
-
-export function autoGitWorkSignature({
-  activeRemoteStatus,
-  activeVaultPath,
-  modifiedFiles,
-  repositoryPaths,
-  remoteStatusForRepository,
-}: AutoGitWorkInput): string {
+export function autoGitWorkSignature(input: AutoGitWorkInput, outgoing = outgoingCommits(input)): string {
   return [
-    ...modifiedFiles.map(modifiedFileSignature),
-    ...repositoryPaths.map((path) => pushableRepositorySignature(path, remoteStatusForRepository)),
-    activeRemoteSignature({ activeRemoteStatus, activeVaultPath, repositoryPaths }),
-  ]
-    .filter((part): part is string => Boolean(part))
-    .sort()
-    .join('|')
+    ...input.modifiedFiles.map(modifiedFileSignature),
+    ...Array.from(outgoing, ([path, status]) => `${path}:${status.ahead}`),
+  ].sort().join('|')
 }
 
 export function hasAutoGitWork(input: AutoGitWorkInput): boolean {

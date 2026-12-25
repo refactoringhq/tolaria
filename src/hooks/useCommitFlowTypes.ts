@@ -2,7 +2,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type { GitAuthorIdentity, GitPushResult, GitRemoteStatus, ModifiedFile } from '../types'
 import type { createTranslator, AppLocale } from '../lib/i18n'
 import type { AiTarget } from '../lib/aiTargets'
-import type { PushRetryTarget } from '../utils/autoGitWork'
+import type { PushRetryRequest } from '../utils/autoGitWork'
 
 export type CommitMode = 'push' | 'local'
 
@@ -16,7 +16,8 @@ export type CheckpointAction = 'commit' | 'push_only'
 
 export interface AutomaticCheckpointOptions {
   savePendingBeforeCommit?: boolean
-  retryPush?: PushRetryTarget[]
+  retryPush?: PushRetryRequest
+  blockedPushes?: Map<string, GitRemoteStatus>
 }
 
 export interface LoadModifiedFilesOptions {
@@ -78,7 +79,7 @@ export interface RepositoryCheckpointResult {
   error?: unknown
   remoteStatus: GitRemoteStatus | null
   result?: CommitResult
-  status: 'executed' | 'failed' | 'skipped'
+  status: 'executed' | 'failed' | 'skipped' | 'blocked'
   vaultPath: string
 }
 
@@ -117,7 +118,7 @@ export type AutomaticCheckpointRunConfig = Pick<
   | 'resolveRemoteStatusForVaultPath'
   | 'setToastMessage'
   | 'vaultPath'
-> & Pick<AutomaticCheckpointOptions, 'retryPush'>
+> & Pick<AutomaticCheckpointOptions, 'retryPush' | 'blockedPushes'>
 
 export type FinalizeCheckpointConfig = Pick<
   CommitFlowConfig,

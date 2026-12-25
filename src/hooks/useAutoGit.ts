@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useEffectEvent, useRef, type MutableRefObject } from 'react'
-import type { CheckpointOutcome, PushRetryTarget } from '../utils/autoGitWork'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, type MutableRefObject } from 'react'
+import type { CheckpointOutcome, PushRetryRequest, PushRetryTarget } from '../utils/autoGitWork'
 import type { AutoGitWorkState } from './useAutoGitWork'
 
 export type AutoGitTrigger = 'idle' | 'inactive'
@@ -13,7 +13,7 @@ interface UseAutoGitOptions {
   pendingWork?: AutoGitWorkState
   hasUnsavedChanges: boolean
   refreshPendingChanges: () => Promise<unknown>
-  onCheckpoint: (trigger: AutoGitTrigger, retryPush?: PushRetryTarget[]) => Promise<CheckpointOutcome>
+  onCheckpoint: (trigger: AutoGitTrigger, retryPush?: PushRetryRequest) => Promise<CheckpointOutcome>
 }
 
 const PENDING_CHANGE_REFRESH_MS = 5_000
@@ -22,6 +22,7 @@ const MAX_RETRY_MS = 5 * 60_000
 
 interface PushRetry {
   targets: PushRetryTarget[]
+  deferred: Map<string, PushRetryTarget>
   delay: number
   dueAt: number
 }
@@ -72,9 +73,26 @@ function markTriggerAsHandled(target: TriggerState, trigger: AutoGitTrigger, act
   Reflect.set(target, trigger, activityAt)
 }
 
-function nextPushRetry(targets: PushRetryTarget[], previous: PushRetry | null): PushRetry {
-  const delay = previous ? Math.min(previous.delay * 2, MAX_RETRY_MS) : FIRST_RETRY_MS
-  return { targets, delay, dueAt: Date.now() + delay }
+function nextPushRetry(outcome: Exclude<CheckpointOutcome, false>, previous: PushRetry | null): PushRetry | null {
+  if (outcome === true) return deferredPush(previous)
+  const targets = outcome.retryPush
+  const delay = previous?.delay ? Math.min(previous.delay * 2, MAX_RETRY_MS) : FIRST_RETRY_MS
+  return { targets, delay, dueAt: Date.now() + delay, deferred: previous?.deferred ?? new Map() }
+}
+
+// A different vault can gain outgoing commits while a failed push backs off.
+// Keep its branch identity and give it a separate push-only pass after recovery.
+function deferOutgoing(retry: PushRetry, previous: AutoGitWorkState, current: AutoGitWorkState): void {
+  for (const [vaultPath, status] of current.outgoing) {
+    if (retry.targets.some(target => target.vaultPath === vaultPath)) continue
+    if (status.ahead <= (previous.outgoing.get(vaultPath)?.ahead ?? 0)) continue
+    retry.deferred.set(vaultPath, { vaultPath, branch: status.branch, upstream: status.upstream })
+  }
+}
+
+function deferredPush(retry: PushRetry | null): PushRetry | null {
+  if (!retry?.deferred.size) return null
+  return { targets: [...retry.deferred.values()], dueAt: Date.now(), delay: 0, deferred: new Map() }
 }
 
 function startsNewActivity(
@@ -84,7 +102,9 @@ function startsNewActivity(
 ): boolean {
   if (previous?.scope !== current.scope) return true
   if (previous.activitySignature === current.activitySignature) return false
-  if (!previous.activitySignature && !checkpointActive) return true
+  if (!checkpointActive && [...current.outgoing].some(([path, status]) => status.ahead > (previous.outgoing.get(path)?.ahead ?? 0))) {
+    return true
+  }
   // A checkpoint clears files one repository at a time, and updated ahead counts
   // can arrive after it resolves. Neither should rearm an entire batch.
   return [...current.files].some(file => !previous.files.has(file))
@@ -122,6 +142,7 @@ interface AutoGitRefs {
   lastTriggeredRef: MutableRefObject<TriggerState>
   appActiveRef: MutableRefObject<boolean>
   inFlightRef: MutableRefObject<boolean>
+  retryAllowedRef: MutableRefObject<boolean>
   retryRef: MutableRefObject<PushRetry | null>
 }
 
@@ -136,7 +157,12 @@ async function runCheckpoint(
   inFlightRef.current = true
   let outcome: CheckpointOutcome
   try {
-    outcome = await (retry ? onCheckpoint(trigger, retry.targets) : onCheckpoint(trigger))
+    outcome = await (retry
+      ? onCheckpoint(trigger, {
+          targets: retry.targets,
+          isCurrent: () => retryRef.current === retry && refs.retryAllowedRef.current,
+        })
+      : onCheckpoint(trigger))
   } catch (err) {
     console.warn('[git] Auto-commit failed:', err)
     outcome = true
@@ -145,11 +171,9 @@ async function runCheckpoint(
   }
 
   if (!outcome || lastActivityAt !== lastActivityAtRef.current) return
-  if (outcome !== true) {
-    retryRef.current = nextPushRetry(outcome.retryPush, retry)
-    return
-  }
-  retryRef.current = null
+  if (retry && !refs.retryAllowedRef.current) return
+  retryRef.current = nextPushRetry(outcome, retry)
+  if (retryRef.current) return
   markTriggerAsHandled(lastTriggeredRef.current, trigger, lastActivityAt)
 }
 
@@ -187,13 +211,18 @@ function subscribeAppActivity(updateAppActivity: (active: boolean) => void): () 
   }
 }
 
-function useAutoGitRefs(): AutoGitRefs {
+function useAutoGitRefs(eligible: boolean): AutoGitRefs {
   const lastActivityAtRef = useRef(0)
   const lastTriggeredRef = useRef<TriggerState>({ idle: null, inactive: null })
   const appActiveRef = useRef(true)
   const inFlightRef = useRef(false)
   const retryRef = useRef<PushRetry | null>(null)
-  return { lastActivityAtRef, lastTriggeredRef, appActiveRef, inFlightRef, retryRef }
+  const retryAllowedRef = useRef(false)
+  useLayoutEffect(() => {
+    retryAllowedRef.current = eligible
+    return () => { retryAllowedRef.current = false }
+  }, [eligible])
+  return { lastActivityAtRef, lastTriggeredRef, appActiveRef, inFlightRef, retryRef, retryAllowedRef }
 }
 
 function usePendingChangesActivity(
@@ -202,10 +231,12 @@ function usePendingChangesActivity(
   recordActivity: () => void,
 ): void {
   const previousWorkRef = useRef<AutoGitWorkState | undefined>(undefined)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previous = previousWorkRef.current
     previousWorkRef.current = pendingWork
-    const checkpointActive = inFlightRef.current || retryRef.current !== null
+    const retry = retryRef.current
+    if (retry && previous && pendingWork) deferOutgoing(retry, previous, pendingWork)
+    const checkpointActive = inFlightRef.current || retry !== null
     const changed = pendingWork ? startsNewActivity(previous, pendingWork, checkpointActive) : hasPendingChanges
     if (changed) recordActivity()
   }, [hasPendingChanges, pendingWork, inFlightRef, retryRef, recordActivity])
@@ -248,7 +279,7 @@ function subscribeAutoGitIntervals(
 
 export function useAutoGit(options: UseAutoGitOptions): AutoGitState {
   const { enabled, refreshPendingChanges } = options
-  const refs = useAutoGitRefs()
+  const refs = useAutoGitRefs(isCheckpointEligible(options))
   const { lastActivityAtRef, lastTriggeredRef, appActiveRef, retryRef } = refs
 
   const recordActivity = useCallback(() => {
