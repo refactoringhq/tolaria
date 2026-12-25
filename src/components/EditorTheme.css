@@ -606,6 +606,11 @@
   zoom: var(--tolaria-overlay-zoom-inverse, 1);
 }
 
+/* The dialog portals outside .app, so it takes the dark editor surface explicitly. */
+:where(:root.dark) .mermaid-diagram__dialog {
+  --surface-editor: var(--gray-800);
+}
+
 .mermaid-diagram__dialog-viewport {
   width: 100%;
   height: 100%;
