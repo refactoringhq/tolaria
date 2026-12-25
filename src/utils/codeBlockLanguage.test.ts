@@ -78,10 +78,32 @@ describe('code block language inference', () => {
     })
   })
 
-  it('updates unlabeled code blocks from plain text to the inferred language', () => {
+  it.each(['text', 'txt', 'plain', 'plaintext', 'none'])('keeps an explicit %s label', (language) => {
     const blocks = inferCodeBlockLanguages([{
       type: 'codeBlock',
-      props: { language: 'text' },
+      props: { language },
+      content: [{ type: 'text', text: 'Choose the type of note you want to create.' }],
+      children: [],
+    }])
+
+    expect(blocks[0]).toMatchObject({ props: { language } })
+  })
+
+  it('keeps unlabeled code blocks unlabeled when no language is detected', () => {
+    const blocks = inferCodeBlockLanguages([{
+      type: 'codeBlock',
+      props: { language: '' },
+      content: [{ type: 'text', text: 'Just a sentence.' }],
+      children: [],
+    }])
+
+    expect(blocks[0]).toMatchObject({ props: { language: '' } })
+  })
+
+  it('updates unlabeled code blocks to the inferred language', () => {
+    const blocks = inferCodeBlockLanguages([{
+      type: 'codeBlock',
+      props: { language: '' },
       content: [{ type: 'text', text: 'const total: number = 1' }],
       children: [],
     }])

@@ -7,6 +7,7 @@ import {
   defaultInlineContentSpecs,
 } from '@blocknote/core'
 import { CALLOUT_BLOCK_TYPE } from '../../../src/utils/calloutMarkdown'
+import { keepUnlabeledCodeBlocks } from '../../../src/utils/codeBlockLanguage'
 import { HTML_BLOCK_TYPE } from '../../../src/utils/htmlBlockMarkdown'
 import { MARKDOWN_HIGHLIGHT_STYLE } from '../../../src/utils/markdownHighlightMarkdown'
 import { MATH_BLOCK_TYPE, MATH_INLINE_TYPE } from '../../../src/utils/mathMarkdown'
@@ -99,6 +100,6 @@ export const headlessSchema = BlockNoteSchema.create({
     mathBlock: mathBlock(),
     mermaidBlock: mermaidBlock(),
     tldrawBlock: tldrawBlock(),
-    codeBlock: createCodeBlockSpec({}),
+    codeBlock: keepUnlabeledCodeBlocks(createCodeBlockSpec({})),
   },
 })

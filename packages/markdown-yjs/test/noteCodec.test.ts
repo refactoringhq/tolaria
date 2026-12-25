@@ -37,6 +37,18 @@ describe('NoteCodec', () => {
     expect(baseRevision(new Y.Doc())).toBeUndefined()
   })
 
+  it('keeps an explicit plain text code block that contains code keywords', async () => {
+    const note = '```text\nChoose the type of note.\n```\n'
+
+    expect(await codec.canonical(note)).toBe(note)
+  })
+
+  it('keeps an unlabeled code block unlabeled when no language is detected', async () => {
+    const note = '```\nJust a sentence.\n```\n'
+
+    expect(await codec.canonical(note)).toBe(note)
+  })
+
   it('rewrites only the blocks that changed and keeps the others in place', async () => {
     const doc = await docOf(NOTE)
     const before = blockIds(doc)

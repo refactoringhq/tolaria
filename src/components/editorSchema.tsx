@@ -25,6 +25,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { keepUnlabeledCodeBlocks } from "../utils/codeBlockLanguage";
 import { HTML_BLOCK_TYPE as EMBEDDED_BLOCK_TYPE } from "../utils/htmlBlockMarkdown";
 import { MARKDOWN_HIGHLIGHT_STYLE } from "../utils/markdownHighlightMarkdown";
 import {
@@ -405,7 +406,9 @@ function languageControlMutation(mutation: ViewMutationRecord): boolean {
 	);
 }
 
-const codeBlock = createCodeBlockSpec(createTolariaCodeBlockOptions());
+const codeBlock = keepUnlabeledCodeBlocks(
+	createCodeBlockSpec(createTolariaCodeBlockOptions()),
+);
 const renderCodeBlock = codeBlock.implementation.render;
 codeBlock.implementation.render = function (block, editor) {
 	const view = renderCodeBlock.call(this, block, editor);

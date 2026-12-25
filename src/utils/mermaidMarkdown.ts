@@ -74,6 +74,8 @@ function looksLikeMermaidDiagram(diagram: string): boolean {
     && /^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|journey|gantt|pie|mindmap|timeline|quadrantChart|requirementDiagram|gitGraph|C4Context|C4Container|C4Component|C4Dynamic|sankey-beta|xychart-beta)\b/.test(firstStatement)
 }
 
+const MERMAID_CANDIDATE_LANGUAGES = new Set(['', 'text', 'plain', 'plaintext'])
+
 function shouldInjectCodeBlockAsMermaid({
   diagram,
   language,
@@ -82,7 +84,7 @@ function shouldInjectCodeBlockAsMermaid({
   language: string | null
 }): boolean {
   if (language === 'mermaid') return true
-  if (language !== null && language !== 'text' && language !== 'plain' && language !== 'plaintext') return false
+  if (language !== null && !MERMAID_CANDIDATE_LANGUAGES.has(language)) return false
 
   return looksLikeMermaidDiagram(diagram)
 }

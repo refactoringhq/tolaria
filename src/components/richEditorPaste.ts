@@ -282,7 +282,7 @@ function codeBlockInsert(block: PasteCodeBlock): PasteCodeBlockInsert {
       text: block.source.replace(/\n$/u, ''),
       type: 'text',
     }],
-    props: { language: block.language || 'text' },
+    props: { language: block.language },
     type: 'codeBlock',
   }
 }
