@@ -102,7 +102,7 @@ extension MarkdownAction {
         case .codeBlock: return fencedBlock(selected)
         case .mathBlock:
             let latex = selected.isEmpty ? "\\sqrt{a^2 + b^2}" : String(selected)
-            return BlockParts(prefix: "$\n", content: latex, suffix: "\n$")
+            return BlockParts(prefix: "$$\n", content: latex, suffix: "\n$$")
         case .mermaid:
             let diagram = selected.isEmpty ? "flowchart TD\n  A --> B" : String(selected)
             return BlockParts(prefix: "```mermaid\n", content: diagram, suffix: "\n```")

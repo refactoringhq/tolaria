@@ -3,126 +3,149 @@ import Yams
 
 struct SavedView: Identifiable {
     let path: String
-    let name: String
     let order: Int
-    let sort: String
     let source: String
-    private let filter: NoteFilter
+    let draft: ViewDraft
+    let board: KanbanLayout?
+
     var id: String { path }
+    var name: String { draft.name }
+    var sort: String { draft.sort }
 
     init(path: String, source: String) throws {
-        guard let data = try Yams.load(yaml: source) as? [String: Any],
-              let name = data["name"] as? String, !name.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        let data = try ViewMap(source)
+        let stem = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
         self.path = path
         self.source = source
-        self.name = name
-        order = data["order"] as? Int ?? .max
-        sort = data["sort"] as? String ?? "modified:desc"
-        filter = try NoteFilter.parse(data["filters"] ?? ["all": []])
+        order = data.text("order").flatMap(Int.init) ?? .max
+        draft = try ViewDraft(data, fallback: stem.replacingOccurrences(of: "-", with: " ").capitalized)
+        board = KanbanLayout(data["presentation"])
     }
 
     static func read(from files: [VaultFile]) -> [SavedView] {
         files.compactMap { file in
-            guard file.path.hasPrefix("views/") || file.path.hasPrefix(".laputa/views/"),
-                  ["yml", "yaml"].contains((file.path as NSString).pathExtension),
-                  let source = file.source else { return nil }
+            guard supports(file.path), let source = file.source else { return nil }
             return try? SavedView(path: file.path, source: source)
-        }.sorted { $0.order < $1.order }
+        }.sorted(by: precedes)
+    }
+
+    static func sameFiles(_ current: [SavedView], _ refreshed: [SavedView]) -> Bool {
+        guard current.count == refreshed.count else { return false }
+        return zip(current, refreshed).allSatisfy {
+            $0.path == $1.path && $0.source.utf8.elementsEqual($1.source.utf8)
+        }
+    }
+
+    static func supports(_ path: String) -> Bool {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        let folder = parts.dropLast().joined(separator: "/")
+        let suffix = (path as NSString).pathExtension.lowercased()
+        return ["views", ".laputa/views"].contains(folder) && ["yml", "yaml"].contains(suffix)
+    }
+
+    static func precedes(_ left: SavedView, _ right: SavedView) -> Bool {
+        if left.order != right.order { return left.order < right.order }
+        let lhs = (left.path as NSString).lastPathComponent
+        let rhs = (right.path as NSString).lastPathComponent
+        if lhs == rhs { return left.path < right.path }
+        return lhs.localizedCompare(rhs) == .orderedAscending
     }
 
     func rows(in library: Library) -> [Note] {
-        let eligible = library.notes.filter { !$0.archived && filter.matches($0) }
-        return sorted(eligible)
+        let now = Date()
+        let eligible = library.notes.filter { !$0.archived && draft.filters.matches($0, now: now) }
+        return ViewSort(sort).ordered(eligible)
     }
+}
 
-    private func sorted(_ eligible: [Note]) -> [Note] {
-        let parts = sort.split(separator: ":")
-        let field = String(parts.dropLast().last ?? "modified")
-        if field == "modified" { return parts.last == "asc" ? eligible.reversed() : eligible }
-        let ascending = parts.last != "desc"
-        return eligible.sorted { left, right in
-            let lhs = left.value(for: field)
-            let rhs = right.value(for: field)
-            if lhs.isEmpty || rhs.isEmpty { return !lhs.isEmpty }
-            return lhs.localizedStandardCompare(rhs) == (ascending ? .orderedAscending : .orderedDescending)
+struct ViewDraft: Equatable {
+    var name = ""
+    var icon = ""
+    var color = ""
+    var sort = "modified:desc"
+    var display: [String] = []
+    var filters = RuleGroup()
+
+    var valid: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && filters.valid
+    }
+}
+
+extension ViewDraft {
+    init(_ data: ViewMap, fallback: String) throws {
+        let label = data.text("name")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        name = label.isEmpty ? fallback : label
+        icon = data.text("icon") ?? ""
+        color = data.text("color") ?? ""
+        sort = data.text("sort") ?? "modified:desc"
+        display = data.list("listPropertiesDisplay")
+        if let root = data["filters"] {
+            filters = try RuleGroup.parse(root)
         }
     }
 }
 
-private enum NoteFilter {
-    case all([NoteFilter])
-    case any([NoteFilter])
-    case condition(FieldCondition)
+struct ViewSort {
+    static let builtIns = ["modified", "created", "title", "status"]
+    private static let statuses = ["active", "paused", "done", "finished"]
+    var field: String
+    var descending: Bool
 
-    static func parse(_ node: Any) throws -> NoteFilter {
-        guard let record = node as? [String: Any] else { throw CocoaError(.fileReadCorruptFile) }
-        if let all = record["all"] as? [Any] { return .all(try all.map(parse)) }
-        if let any = record["any"] as? [Any] { return .any(try any.map(parse)) }
-        return try .condition(FieldCondition(record))
+    init(_ raw: String) {
+        let parts = raw.split(separator: ":")
+        let explicit = parts.last == "asc" || parts.last == "desc"
+        let key = explicit ? parts.dropLast().joined(separator: ":") : raw
+        field = key.isEmpty ? "modified" : key
+        descending = explicit ? parts.last == "desc" : ["created", "modified"].contains(field)
     }
 
-    func matches(_ note: Note) -> Bool {
-        switch self {
-        case .all(let rules): rules.allSatisfy { $0.matches(note) }
-        case .any(let rules): rules.contains { $0.matches(note) }
-        case .condition(let rule): rule.matches(note)
+    var raw: String { field + (descending ? ":desc" : ":asc") }
+
+    func ordered(_ eligible: [Note]) -> [Note] {
+        if field == "modified" { return descending ? eligible : eligible.reversed() }
+        let pairs = eligible.map { (note: $0, key: SortKey(sortKey($0))) }
+        return pairs.sorted { left, right in
+            left.key.precedes(right.key, descending: descending)
+        }.map(\.note)
+    }
+
+    private func sortKey(_ note: Note) -> String {
+        switch field {
+        case "status": String(Self.statuses.firstIndex(of: note.status.folded) ?? 999)
+        case "created": createdValue(note)
+        case "title": note.title
+        default: note.property(property)?.items?.joined(separator: ", ") ?? ""
         }
+    }
+
+    private var property: String { field.hasPrefix("property:") ? String(field.dropFirst(9)) : field }
+
+    private func createdValue(_ note: Note) -> String {
+        let raw = note.field("created") ?? note.field("createdAt") ?? ""
+        if let date = ViewDate.parse(raw, now: note.modified) { return String(date.timeIntervalSince1970) }
+        return String(note.modified.timeIntervalSince1970)
     }
 }
 
-private struct FieldCondition {
-    let field: String
-    let operation: String
-    let values: [String]
-    let regex: NSRegularExpression?
+private struct SortKey {
+    let text: String
+    let numeric: Double?
 
-    init(_ data: [String: Any]) throws {
-        guard let key = data["field"] as? String, let operation = data["op"] as? String else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        field = key
-        self.operation = operation
-        let raw = data["value"] ?? ""
-        let list = (raw as? [Any]) ?? [raw]
-        values = list.map { String(describing: $0).folded }
-        if data["regex"] as? Bool == true, let pattern = raw as? String {
-            regex = try NSRegularExpression(pattern: pattern, options: .caseInsensitive)
+    init(_ text: String) {
+        self.text = text
+        if let number = Double(text), number.isFinite {
+            numeric = number
+        } else if text.count >= 10, text.first?.isNumber == true {
+            numeric = ViewDate.parse(text, now: .distantPast)?.timeIntervalSince1970
         } else {
-            regex = nil
+            numeric = nil
         }
     }
 
-    func matches(_ note: Note) -> Bool {
-        let value = note.value(for: field).folded
-        switch operation {
-        case "is_empty": return value.isEmpty
-        case "is_not_empty": return !value.isEmpty
-        case "before": return !value.isEmpty && value < (values.first ?? "")
-        case "after": return !value.isEmpty && value > (values.first ?? "")
-        default: return compare(value)
-        }
-    }
-
-    private func compare(_ value: String) -> Bool {
-        let hasMatch = patternMatches(value)
-        switch operation {
-        case "equals", "any_of", "contains": return hasMatch
-        case "not_equals", "none_of", "not_contains": return !hasMatch
-        default: return false
-        }
-    }
-
-    private func patternMatches(_ value: String) -> Bool {
-        if let regex {
-            return regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil
-        }
-        return textMatches(value)
-    }
-
-    private func textMatches(_ value: String) -> Bool {
-        if operation.hasSuffix("contains") { return values.contains { value.contains($0) } }
-        let parts = value.split(separator: ",").map { String($0).folded }
-        return values.contains(value) || !Set(parts).isDisjoint(with: values)
+    func precedes(_ other: SortKey, descending: Bool) -> Bool {
+        if text.isEmpty || other.text.isEmpty { return !text.isEmpty }
+        if let numeric, let right = other.numeric { return descending ? numeric > right : numeric < right }
+        return text.localizedCompare(other.text) == (descending ? .orderedDescending : .orderedAscending)
     }
 }
 
@@ -130,11 +153,20 @@ extension Note {
     func value(for key: String) -> String {
         switch key.folded {
         case "title": title
-        case "type": type
+        case "type", "isa": type
         case "status": status
         case "tags": tags.joined(separator: ", ")
-        case "path": path
-        default: fields.first { $0.key.folded == key.folded }?.value ?? ""
+        default: metadataValue(key)
+        }
+    }
+
+    private func metadataValue(_ key: String) -> String {
+        switch key.folded {
+        case "filename": (path as NSString).lastPathComponent
+        case "favorite": String(favorite)
+        case "archived": String(archived)
+        case "body": snippet
+        default: property(key)?.items?.joined(separator: ", ") ?? ""
         }
     }
 }

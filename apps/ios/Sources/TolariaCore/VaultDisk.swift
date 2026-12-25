@@ -27,8 +27,8 @@ actor VaultDisk {
               let folders = index["directories"] as? [String] else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        let files = try entries.map(indexedFile).sorted { $0.path < $1.path }
-        return VaultSnapshot(files: files, folders: folders.sorted())
+        let files = try entries.map(indexedFile) + SavedView.legacyFiles(in: directory)
+        return VaultSnapshot(files: files.sorted { $0.path < $1.path }, folders: folders.sorted())
     }
 
     func read(_ path: String) throws -> String {
@@ -41,7 +41,11 @@ actor VaultDisk {
         }
     }
 
-    func write(_ path: String, source: String, expecting: String?) throws {
+    func save(_ write: DraftWrite) throws {
+        try self.write(write.path, source: write.content, expecting: write.expected, id: write.token)
+    }
+
+    func write(_ path: String, source: String, expecting: String?, id: UUID = UUID()) throws {
         try withRecoveredVault { store in
             var writer = store
             // Check after the journal samples the old bytes, before publishing any intent.
@@ -51,7 +55,8 @@ actor VaultDisk {
                     try verifyVaultSource(root: store.root, path: path, expected: expecting)
                 }
             }
-            try writer.write(path, content: source)
+            try writer.write(path, content: source, identifier: id.uuidString)
+            try verifyVaultSource(root: store.root, path: path, expected: source)
         }
     }
 

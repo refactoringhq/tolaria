@@ -1,0 +1,127 @@
+import Foundation
+
+struct BlockFence {
+    let line: BlockLine
+    let marker: String
+    let language: String
+    let metadata: String
+
+    init?(_ line: BlockLine) {
+        guard line.eligible, let first = line.body.first else { return nil }
+        let text = line.body.trimmingCharacters(in: .whitespaces)
+        if text == "$$" {
+            marker = text
+        } else {
+            guard first == "`" || first == "~" else { return nil }
+            let run = text.prefix(while: { $0 == first })
+            guard run.count >= 3 else { return nil }
+            marker = String(run)
+        }
+        let info = text.dropFirst(marker.count).drop(while: \.isWhitespace)
+        language = String(info.prefix(while: { !$0.isWhitespace }))
+        metadata = String(info.dropFirst(language.count).drop(while: \.isWhitespace))
+        self.line = line
+    }
+
+    var kind: MarkdownSourceBlock.Kind {
+        if marker == "$$" { return .math }
+        return language.lowercased() == "mermaid" ? .mermaid : .code
+    }
+
+    func end(in lines: [BlockLine], after index: Int) -> Int {
+        lines[(index + 1)...].firstIndex(where: isClosingLine) ?? lines.endIndex
+    }
+
+    private func isClosingLine(_ candidate: BlockLine) -> Bool {
+        guard candidate.eligible else { return false }
+        let run = candidate.body.trimmingCharacters(in: .whitespaces)
+        if kind == .math { return run == marker }
+        return run.count >= marker.count && run.allSatisfy { $0 == marker.first }
+    }
+
+    func safeMarker(for content: String) -> String {
+        guard kind != .math, let character = marker.first else { return marker }
+        var count = marker.count
+        var run = 0
+        for item in content {
+            run = item == character ? run + 1 : 0
+            count = max(count, run + 1)
+        }
+        return String(repeating: character, count: count)
+    }
+}
+
+struct MarkdownSourceBlock: Identifiable {
+    enum Kind { case code, mermaid, math }
+
+    let id = UUID()
+    let range: NSRange
+    let kind: Kind
+    var language: String
+    var metadata: String
+    var content: String
+
+    private let fence: BlockFence
+    private let inner: [BlockLine]
+    private let ending: BlockLine
+    private let original: String
+
+    init?(fence: BlockFence, lines: ArraySlice<BlockLine>) {
+        guard let last = lines.last, fence.language.lowercased() != "tldraw" else { return nil }
+        let start = fence.line
+        let body = Array(lines.dropFirst().dropLast())
+        let source = body.map { line in
+            line.raw.hasPrefix(start.indent) ? String(line.raw.dropFirst(start.indent.count)) : line.raw
+        }.joined(separator: "\n")
+        range = start.range(through: last)
+        kind = fence.kind
+        language = fence.language
+        metadata = fence.metadata
+        content = source
+        original = source
+        inner = body
+        ending = last
+        self.fence = fence
+    }
+
+    var rendered: String? {
+        guard valid else { return nil }
+        let unchanged = content.utf8.elementsEqual(original.utf8)
+        let marker = unchanged ? fence.marker : fence.safeMarker(for: content)
+        let body = unchanged ? inner.map { $0.raw + $0.ending }.joined() : editedBody
+        return opening(marker) + fence.line.ending + body + closing(marker)
+    }
+
+    private var valid: Bool {
+        if kind == .math {
+            return !BlockLine.lines(content).contains { $0.raw.trimmingCharacters(in: .whitespaces) == "$$" }
+        }
+        guard !language.contains(where: \.isWhitespace), !metadata.contains(where: \.isNewline) else { return false }
+        guard !language.isEmpty || metadata.isEmpty else { return false }
+        guard language.lowercased() != "tldraw" else { return false }
+        return fence.marker.first != "`" || !(language + metadata).contains("`")
+    }
+
+    private var editedBody: String {
+        let start = fence.line
+        return BlockLine.lines(content).map { line in
+            start.indent + line.raw + start.ending
+        }.joined()
+    }
+
+    private func opening(_ marker: String) -> String {
+        let start = fence.line
+        let name = kind == .code ? language : fence.language
+        if name.utf8.elementsEqual(fence.language.utf8), metadata.utf8.elementsEqual(fence.metadata.utf8) {
+            return start.indent + marker + String(start.body.dropFirst(fence.marker.count))
+        }
+        let info = [name, metadata].filter { !$0.isEmpty }.joined(separator: " ")
+        return start.indent + marker + info
+    }
+
+    private func closing(_ marker: String) -> String {
+        let current = ending.body.prefix(while: { $0 == marker.first })
+        guard marker.count > current.count else { return ending.raw }
+        return ending.indent + marker + String(ending.body.dropFirst(current.count))
+    }
+}

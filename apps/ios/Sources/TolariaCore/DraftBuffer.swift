@@ -12,6 +12,7 @@ struct DraftBuffer {
     var text: String
     private var persisted: String
     private var pending: UUID?
+    private var retry: DraftWrite?
 
     init(path: String, original: String) {
         self.path = path
@@ -19,17 +20,18 @@ struct DraftBuffer {
         persisted = original
     }
 
-    var dirty: Bool { !text.utf8.elementsEqual(persisted.utf8) }
+    var dirty: Bool { retry != nil || !text.utf8.elementsEqual(persisted.utf8) }
 
     mutating func prepare() -> DraftWrite? {
         guard pending == nil, dirty else { return nil }
-        let write = DraftWrite(path: path, content: text, expected: persisted)
+        let write = retry ?? DraftWrite(path: path, content: text, expected: persisted)
         pending = write.token
         return write
     }
 
     mutating func finish(_ write: DraftWrite, success: Bool) {
         guard pending == write.token else { return }
+        retry = success ? nil : write
         if success { persisted = write.content }
         pending = nil
     }

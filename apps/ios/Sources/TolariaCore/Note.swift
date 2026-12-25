@@ -46,6 +46,10 @@ struct Note: Hashable, Identifiable {
         header?.property(key)?.text
     }
 
+    func property(_ key: String) -> NoteProperty? {
+        header?.property(key)
+    }
+
     func replacingBody(_ body: String) -> String {
         guard !document.unclosed, !body.utf8.elementsEqual(document.body.utf8) else { return source }
         return document.replacingBody(body)

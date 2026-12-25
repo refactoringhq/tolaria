@@ -40,7 +40,13 @@ actor MobilePreferences {
         }
     }
 
-    func readSettings() throws -> MobileSettings { try settings.read() ?? MobileSettings() }
+    func readSettings() throws -> MobileSettings {
+        try settings.read { recovered in
+            var conservative = MobileSettings()
+            conservative.theme = recovered.theme
+            return conservative
+        } ?? MobileSettings()
+    }
     func writeSettings(_ value: MobileSettings) throws { try settings.write(value) }
     func readHistory() throws -> [String: SyncRecord] { try history.read() ?? [:] }
     func writeHistory(_ value: [String: SyncRecord]) throws { try history.write(value) }
@@ -51,18 +57,20 @@ private struct MobileConfigFile<Value: Codable> {
     let name: String
     var validate: (Value) throws -> Void = { _ in }
 
-    func read() throws -> Value? {
-        try readBytes().map(decode)
+    func read(onFallback: (Value) -> Value = { $0 }) throws -> Value? {
+        guard let source = try readBytes() else { return nil }
+        let value = try decode(source.bytes)
+        return source.fallback ? onFallback(value) : value
     }
 
-    private func readBytes() throws -> Data? {
+    private func readBytes() throws -> (bytes: Data, fallback: Bool)? {
         var failure: Error?
         for suffix in ["", ".backup", ".pending"] {
             let location = try config.location(name + suffix)
             do {
                 let bytes = try Data(contentsOf: location)
                 _ = try decode(bytes)
-                return bytes
+                return (bytes, !suffix.isEmpty)
             } catch CocoaError.fileReadNoSuchFile {
                 continue
             } catch {
@@ -74,7 +82,7 @@ private struct MobileConfigFile<Value: Codable> {
     }
 
     func write(_ value: Value) throws {
-        let prior = try readBytes()
+        let prior = try readBytes()?.bytes
         let file = try config.location(name)
         let backup = try config.location(name + ".backup")
         let pending = try config.location(name + ".pending")
