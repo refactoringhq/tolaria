@@ -1,0 +1,122 @@
+import Foundation
+
+struct AssetReference: Identifiable, Hashable, Sendable {
+    enum Kind: Sendable { case text, image, pdf, binary }
+
+    let path: String
+    let kind: Kind
+    var id: String { path }
+    var name: String { (path as NSString).lastPathComponent }
+    var folder: String { (path as NSString).deletingLastPathComponent }
+    var metadata: Bool { path.hasPrefix("views/") || path.hasPrefix("layouts/") }
+
+    init?(_ path: String) {
+        guard Self.valid(path) else { return nil }
+        let suffix = (path as NSString).pathExtension.lowercased()
+        guard suffix != "md" else { return nil }
+        self.path = path
+        kind = Self.classify(suffix, filename: (path as NSString).lastPathComponent.lowercased())
+    }
+
+    /// Resolve only against the active vault's inventory. File URLs and URL schemes are never candidates.
+    static func resolve(_ link: String, from note: String?, assets: [String]) -> AssetReference? {
+        var path = destination(link)
+        if path.hasPrefix("./") { path.removeFirst(2) }
+        let relative = String(path.prefix { $0 != "?" && $0 != "#" })
+        let decoded = relative.removingPercentEncoding ?? relative
+        guard valid(decoded) else { return nil }
+        var paths = [decoded, path]
+        if let note {
+            let folder = (note as NSString).deletingLastPathComponent
+            if !folder.isEmpty { paths += paths.map { folder + "/" + $0 } }
+        }
+        guard let match = paths.first(where: { assets.contains($0) }) else { return nil }
+        return AssetReference(match)
+    }
+
+    private static func destination(_ link: String) -> String {
+        let value = link.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.first == "<", let end = value.firstIndex(of: ">") {
+            return String(value[..<end].dropFirst())
+        }
+        let title = #"\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')$"#
+        return value.replacingOccurrences(of: title, with: "", options: .regularExpression)
+    }
+
+    func draft(data: Data) -> DraftBuffer? {
+        guard kind == .text, !metadata, !data.contains(0),
+              let text = String(data: data, encoding: .utf8) else { return nil }
+        return DraftBuffer(path: path, original: text)
+    }
+
+    private static func valid(_ path: String) -> Bool {
+        guard componentsAreSafe(path) else { return false }
+        var current = path
+        for _ in 0..<4 {
+            guard let next = current.removingPercentEncoding, next != current else { return true }
+            guard componentsAreSafe(next) else { return false }
+            current = next
+        }
+        return current.removingPercentEncoding == current
+    }
+
+    private static func componentsAreSafe(_ path: String) -> Bool {
+        guard path.rangeOfCharacter(from: .controlCharacters) == nil,
+              !path.contains(":"), !path.contains("\\") else { return false }
+        return path.split(separator: "/", omittingEmptySubsequences: false).allSatisfy {
+            !$0.isEmpty && !$0.hasPrefix(".")
+        }
+    }
+
+    private static func classify(_ suffix: String, filename: String) -> Kind {
+        if suffix == "pdf" { return .pdf }
+        if imageTypes.contains(suffix) { return .image }
+        if textTypes.contains(suffix) || textNames.contains(filename) { return .text }
+        return .binary
+    }
+
+    // Only decode local raster data. HTML is shown as literal text and active SVG content stays opaque.
+    private static let imageTypes: Set<String> = [
+        "jpg", "jpeg", "png", "heic", "heif", "gif", "webp", "avif", "bmp", "tiff", "tif"
+    ]
+
+    private static let textNames: Set<String> = ["brewfile", "dockerfile", "makefile"]
+    private static let textTypes: Set<String> = [
+        "bash", "bat", "c", "cfg", "clj", "cmd", "conf", "cpp", "css", "csv", "el", "erl",
+        "ex", "exs", "fish", "go", "graphql", "h", "hcl", "hpp", "hs", "htm", "html", "ini",
+        "java", "jl", "js", "json", "jsx", "kt", "less", "lisp", "lua", "markdown", "mdx",
+        "ml", "nix", "properties", "ps1", "py", "r", "rb", "rs", "scss", "sh", "sql", "svelte",
+        "swift", "tf", "toml", "ts", "tsx", "txt", "vim", "vue", "xml", "yaml", "yml", "zig", "zsh"
+    ]
+}
+
+extension Note {
+    var displaysAsSheet: Bool {
+        let value = field("_display") ?? field("_format")
+        return value?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "sheet"
+    }
+}
+
+/// Keep the byte-order mark and the file's line convention outside of UITextView.
+struct LiteralFileFormat {
+    let text: String
+    private let original: String
+    private let bom: String
+    private let ending: String
+
+    init(_ source: String) {
+        original = source
+        bom = source.first == "\u{FEFF}" ? "\u{FEFF}" : ""
+        let body = String(source.dropFirst(bom.count))
+        let separators = Set(body.filter { $0 == "\r\n" || $0 == "\r" || $0 == "\n" })
+        ending = separators.count == 1 ? String(separators.first ?? "\n") : "\n"
+        text = ending == "\n" ? body : body.replacingOccurrences(of: ending, with: "\n")
+    }
+
+    func source(_ edited: String) -> String {
+        if edited.utf8.elementsEqual(text.utf8) { return original }
+        if ending == "\n" { return bom + edited }
+        let normalized = edited.replacingOccurrences(of: "\r\n", with: "\n")
+        return bom + normalized.replacingOccurrences(of: "\n", with: ending)
+    }
+}
