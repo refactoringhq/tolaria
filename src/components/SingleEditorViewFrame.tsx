@@ -19,6 +19,7 @@ import { EditorInteractionControllers } from "./EditorInteractionControllers";
 import { ImageLightbox } from "./ImageLightbox";
 import { RenderRecoveryBoundary } from "./RenderRecoveryBoundary";
 import type { SuggestionAction } from "./singleEditorSuggestionItems";
+import { handleToolbarMouseDownCapture } from "./toolbarMouseDownGuard";
 import { VaultExpressionProvider } from "./VaultExpressionContext";
 
 const TOLARIA_OWNED_DEFAULT_UI = {
@@ -30,27 +31,6 @@ const TOLARIA_OWNED_DEFAULT_UI = {
 	slashMenu: false,
 	tableHandles: false,
 } as const;
-
-const TOOLBAR_MOUSE_DOWN_ALLOW_SELECTOR = [
-	'[role="menu"]',
-	'[role="dialog"]',
-	"button[aria-haspopup]",
-	"input",
-	"textarea",
-	'[contenteditable="true"]',
-].join(", ");
-
-function handleToolbarMouseDownCapture(
-	event: Pick<React.MouseEvent<HTMLElement>, "target" | "preventDefault">,
-) {
-	const target = event.target;
-	if (
-		!(target instanceof HTMLElement) ||
-		target.closest(TOOLBAR_MOUSE_DOWN_ALLOW_SELECTOR)
-	)
-		return;
-	event.preventDefault();
-}
 
 function BlockNoteViewWithComponents(
 	props: React.ComponentProps<typeof BlockNoteViewRaw>,
