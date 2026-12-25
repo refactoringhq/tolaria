@@ -329,3 +329,5 @@ proposed → active → superseded
 | [0337](0337-android-phone-back-moves-up-one-screen.md) | Android phone Back moves up one screen through one workspace listener | active |
 | [0338](0338-desktop-mermaid-mindmaps-use-the-tidy-tree-layout.md) | Desktop Mermaid mindmaps use the tidy-tree layout | active |
 | [0339](0339-linux-render-gate-compares-main-and-candidate-within-one-attempt.md) | Linux render gate compares main and candidate within one attempt | active |
+| [0340](0340-patch-tao-dead-key-panic-in-windows-releases.md) | Patch tao's dead-key panic in Windows releases and upload Windows debug symbols | active |
+| [0341](0341-android-note-swipe-keeps-action-selection-window.md) | Android note-row full swipes leave a selection window for revealed actions | active |

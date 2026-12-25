@@ -57,7 +57,7 @@ export function localVaultSnippet(body: MarkdownBody): SnippetText {
     return undefined
   })
 
-  return truncateSnippet(stripMarkdown(primary ?? fallback))
+  return truncateSnippet(stripMarkdown(stripLineMarkers(primary ?? fallback)))
 }
 
 export function localVaultOutgoingLinks(body: MarkdownBody): WikilinkTarget[] {
@@ -88,12 +88,12 @@ export function localVaultLinkCount(body: MarkdownBody): number {
   return localVaultOutgoingLinks(body).length
 }
 
-export function localVaultEditorBlocks(body: MarkdownBody): MobileEditorBlock[] {
+export function localVaultEditorBlocks(body: MarkdownBody, maxBlocks = MAX_EDITOR_BLOCKS): MobileEditorBlock[] {
   const lines = stripInitialH1(body).split(/\r?\n/)
   const blocks: MobileEditorBlock[] = []
   let index = 0
 
-  while (index < lines.length && blocks.length < MAX_EDITOR_BLOCKS) {
+  while (index < lines.length && blocks.length < maxBlocks) {
     if (!lines[index].trim()) {
       index += 1
       continue
@@ -209,14 +209,20 @@ function stripMarkdown(text: MarkdownText): MarkdownText {
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/\*\*\*([^*]+)\*\*\*/g, '$1')
     .replace(/~~([^~]+)~~/g, '$1')
-    .replace(/^[\s>*-]+/g, '')
-    .replace(/^\[[ xX]\]\s+/g, '')
-    .replace(/^\d+[.)]\s+/g, '')
     .replace(/[*_`>#~]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
 
   return addSoftBreaks(stripped)
+}
+
+// Quote, bullet, task and numbered-list markers only mean something at the start of a raw line:
+// stripping them from heading or inline text turned "## 2. Induction" into "Induction".
+function stripLineMarkers(line: MarkdownLine): MarkdownLine {
+  return line
+    .replace(/^[\s>*-]+/g, '')
+    .replace(/^\[[ xX]\]\s+/g, '')
+    .replace(/^\d+[.)]\s+/g, '')
 }
 
 function stripInlineMarkdown(text: MarkdownText): MarkdownText {

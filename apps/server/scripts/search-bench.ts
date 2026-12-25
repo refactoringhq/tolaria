@@ -10,6 +10,15 @@ const NOTE_COUNT = 6000
 const WARMUP_QUERIES = 10
 const BENCH_QUERIES = 100
 
+type Command = string
+type CommandArgs = string[]
+type Dir = string
+type CommitMessage = string
+type NoteIndex = number
+type Count = number
+type Quantile = number
+type Query = string
+
 interface BenchResult {
   noteCount: number
   queries: number
@@ -20,7 +29,7 @@ interface BenchResult {
   mean: number
 }
 
-async function exec(cmd: string, args: string[], cwd?: string): Promise<void> {
+async function exec(cmd: Command, args: CommandArgs, cwd?: Dir): Promise<void> {
   return new Promise((resolve, reject) => {
     const proc = spawn(cmd, args, { cwd, stdio: 'ignore' })
     proc.on('error', reject)
@@ -28,50 +37,53 @@ async function exec(cmd: string, args: string[], cwd?: string): Promise<void> {
   })
 }
 
-async function generateSyntheticVault(vaultDir: string, noteCount: number): Promise<void> {
-  await exec('git', ['-C', vaultDir, 'config', 'user.name', 'Bench'])
-  await exec('git', ['-C', vaultDir, 'config', 'user.email', 'bench@example.com'])
-  
-  console.log(`Generating ${noteCount} synthetic notes...`)
-  
-  const topics = [
-    'engineering', 'design', 'product', 'research', 'marketing', 'sales',
-    'development', 'testing', 'deployment', 'operations', 'security', 'performance',
-    'architecture', 'database', 'frontend', 'backend', 'mobile', 'infrastructure'
-  ]
-  
-  const words = [
-    'system', 'implementation', 'feature', 'bug', 'issue', 'requirement', 'specification',
-    'design', 'interface', 'component', 'service', 'api', 'endpoint', 'request', 'response',
-    'data', 'model', 'schema', 'query', 'optimization', 'performance', 'latency', 'throughput'
-  ]
-  
-  for (let i = 0; i < noteCount; i++) {
-    const topic = topics[i % topics.length]
-    const title = `${topic.charAt(0).toUpperCase()}${topic.slice(1)} Note ${i}`
-    
-    const paragraphCount = 3 + (i % 5)
-    const paragraphs = []
-    
-    for (let p = 0; p < paragraphCount; p++) {
-      const sentenceCount = 3 + (p % 4)
-      const sentences = []
-      
-      for (let s = 0; s < sentenceCount; s++) {
-        const wordCount = 8 + ((i + p + s) % 12)
-        const sentenceWords = []
-        
-        for (let w = 0; w < wordCount; w++) {
-          sentenceWords.push(words[(i + p + s + w) % words.length])
-        }
-        
-        sentences.push(sentenceWords.join(' '))
-      }
-      
-      paragraphs.push(`${sentences.join('. ')}.`)
-    }
-    
-    const content = `---
+const TOPICS = [
+  'engineering', 'design', 'product', 'research', 'marketing', 'sales',
+  'development', 'testing', 'deployment', 'operations', 'security', 'performance',
+  'architecture', 'database', 'frontend', 'backend', 'mobile', 'infrastructure'
+]
+
+const WORDS = [
+  'system', 'implementation', 'feature', 'bug', 'issue', 'requirement', 'specification',
+  'design', 'interface', 'component', 'service', 'api', 'endpoint', 'request', 'response',
+  'data', 'model', 'schema', 'query', 'optimization', 'performance', 'latency', 'throughput'
+]
+
+interface SentencePosition {
+  note: NoteIndex
+  paragraph: NoteIndex
+  sentence: NoteIndex
+}
+
+function syntheticSentence({ note, paragraph, sentence }: SentencePosition): string {
+  const wordCount = 8 + ((note + paragraph + sentence) % 12)
+  const sentenceWords = []
+  for (let w = 0; w < wordCount; w++) {
+    sentenceWords.push(WORDS[(note + paragraph + sentence + w) % WORDS.length])
+  }
+  return sentenceWords.join(' ')
+}
+
+function syntheticParagraph(note: NoteIndex, paragraph: NoteIndex): string {
+  const sentenceCount = 3 + (paragraph % 4)
+  const sentences = []
+  for (let sentence = 0; sentence < sentenceCount; sentence++) {
+    sentences.push(syntheticSentence({ note, paragraph, sentence }))
+  }
+  return `${sentences.join('. ')}.`
+}
+
+function syntheticNoteContent(note: NoteIndex): string {
+  const topic = TOPICS[note % TOPICS.length]
+  const title = `${topic.charAt(0).toUpperCase()}${topic.slice(1)} Note ${note}`
+
+  const paragraphCount = 3 + (note % 5)
+  const paragraphs = []
+  for (let paragraph = 0; paragraph < paragraphCount; paragraph++) {
+    paragraphs.push(syntheticParagraph(note, paragraph))
+  }
+
+  return `---
 Is A: Note
 Topic: ${topic}
 ---
@@ -80,25 +92,36 @@ Topic: ${topic}
 
 ${paragraphs.join('\n\n')}
 `
-    
+}
+
+async function commitAll(vaultDir: Dir, message: CommitMessage): Promise<void> {
+  await exec('git', ['-C', vaultDir, 'add', '.'])
+  await exec('git', ['-C', vaultDir, 'commit', '-m', message])
+}
+
+async function generateSyntheticVault(vaultDir: Dir, noteCount: Count): Promise<void> {
+  await exec('git', ['-C', vaultDir, 'config', 'user.name', 'Bench'])
+  await exec('git', ['-C', vaultDir, 'config', 'user.email', 'bench@example.com'])
+  
+  console.log(`Generating ${noteCount} synthetic notes...`)
+  
+  for (let i = 0; i < noteCount; i++) {
     const filename = `note-${String(i).padStart(5, '0')}.md`
-    writeFileSync(join(vaultDir, filename), content, 'utf8')
+    writeFileSync(join(vaultDir, filename), syntheticNoteContent(i), 'utf8')
     
     if ((i + 1) % 500 === 0) {
-      await exec('git', ['-C', vaultDir, 'add', '.'])
-      await exec('git', ['-C', vaultDir, 'commit', '-m', `Add notes ${i - 499} to ${i}`])
+      await commitAll(vaultDir, `Add notes ${i - 499} to ${i}`)
       console.log(`  Generated ${i + 1}/${noteCount} notes`)
     }
   }
   
   if (noteCount % 500 !== 0) {
-    await exec('git', ['-C', vaultDir, 'add', '.'])
-    await exec('git', ['-C', vaultDir, 'commit', '-m', 'Add remaining notes'])
+    await commitAll(vaultDir, 'Add remaining notes')
   }
   console.log(`Generated ${noteCount} notes`)
 }
 
-function percentile(sorted: number[], p: number): number {
+function percentile(sorted: number[], p: Quantile): number {
   const index = Math.ceil(sorted.length * p) - 1
   return sorted[Math.max(0, index)]
 }
@@ -115,7 +138,7 @@ function calculateStats(times: number[]): Pick<BenchResult, 'p50' | 'p95' | 'p99
   }
 }
 
-async function benchmarkSearch(search: SearchIndex, queries: string[], runs: number): Promise<number[]> {
+async function benchmarkSearch(search: SearchIndex, queries: Query[], runs: Count): Promise<number[]> {
   const times: number[] = []
   
   for (let i = 0; i < runs; i++) {

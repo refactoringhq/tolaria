@@ -33,6 +33,7 @@ import {
 } from "./collectionLayoutConfig";
 import { readLayouts } from "./collectionLayoutStorage";
 import { buildGraphData } from "./graph/graphModel";
+import { groupByChange } from "./kanbanGroupStages";
 import { toggleColumnValue } from "./kanbanModel";
 
 export interface CollectionLayoutSource extends LayoutPersistenceTarget {
@@ -214,6 +215,29 @@ function layoutPatch(
 	};
 }
 
+interface EmptyColumnActionInput {
+	update: (patch: Partial<LayoutSettings>) => void;
+	current: LayoutSettings;
+	collection: CollectionLayoutSource["selection"]["kind"];
+}
+
+function changeEmptyColumns(
+	{ update, current, collection }: EmptyColumnActionInput,
+	showEmptyColumns: boolean,
+	currentColumns: string[],
+) {
+	update({
+		showEmptyColumns,
+		...(showEmptyColumns && current.columnOrder.length === 0
+			? { columnOrder: currentColumns }
+			: {}),
+	});
+	trackEvent("kanban_empty_stages_toggled", {
+		enabled: showEmptyColumns ? "true" : "false",
+		collection,
+	});
+}
+
 interface LayoutActionSource {
 	source: CollectionLayoutSource;
 	key: string;
@@ -252,10 +276,19 @@ function useLayoutActions({
 	useLayoutShortcut(enabled, current.layout, changeLayout);
 	return {
 		changeLayout,
-		changeGroupBy: (groupBy: string) => update({ groupBy }),
+		changeGroupBy: (groupBy: string) => update(groupByChange(current, groupBy)),
 		changeCardProperties: (properties: string[] | null) =>
 			update({ properties: properties ?? [] }),
 		changeColumnOrder: (columnOrder: string[]) => update({ columnOrder }),
+		changeShowEmptyColumns: (
+			showEmptyColumns: boolean,
+			currentColumns: string[],
+		) =>
+			changeEmptyColumns(
+				{ update, current, collection: source.selection.kind },
+				showEmptyColumns,
+				currentColumns,
+			),
 		toggleColumnCollapsed: (group: string) =>
 			update({
 				collapsedColumns: toggledColumnList(

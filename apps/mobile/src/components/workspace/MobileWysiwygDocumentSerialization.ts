@@ -7,6 +7,7 @@ import {
 type NativeWysiwygDocumentSerializationInput = {
 	currentContent: string;
 	initialBodyHasContent: boolean;
+	initialSerializedMarkdown?: string | null;
 	isFirstSerialization: boolean;
 	json: unknown;
 	vaultRootUri?: string | null;
@@ -28,6 +29,7 @@ export function persistAcceptedNativeEditorSerialization(
 export function nativeWysiwygDocumentContentFromJson({
 	currentContent,
 	initialBodyHasContent,
+	initialSerializedMarkdown = null,
 	isFirstSerialization,
 	json,
 	vaultRootUri = null,
@@ -42,6 +44,7 @@ export function nativeWysiwygDocumentContentFromJson({
 		shouldSkipUnchangedInitialSerialization({
 			currentContent,
 			initialBodyHasContent,
+			initialSerializedMarkdown,
 			isFirstSerialization,
 			markdown,
 		})
@@ -59,19 +62,32 @@ export function nativeWysiwygDocumentContentFromJson({
 function shouldSkipUnchangedInitialSerialization({
 	currentContent,
 	initialBodyHasContent,
+	initialSerializedMarkdown,
 	isFirstSerialization,
 	markdown,
 }: Pick<
 	NativeWysiwygDocumentSerializationInput,
-	"currentContent" | "initialBodyHasContent" | "isFirstSerialization"
+	| "currentContent"
+	| "initialBodyHasContent"
+	| "initialSerializedMarkdown"
+	| "isFirstSerialization"
 > & {
 	markdown: string;
 }): boolean {
 	if (!isFirstSerialization || !initialBodyHasContent) return false;
 
+	const normalizedMarkdown = normalizeInitialBodySpacing(markdown);
+	if (
+		initialSerializedMarkdown !== null &&
+		initialSerializedMarkdown !== undefined &&
+		normalizeInitialBodySpacing(initialSerializedMarkdown) === normalizedMarkdown
+	) {
+		return true;
+	}
+
 	return (
 		normalizeInitialBodySpacing(mobileDocumentBody(currentContent)) ===
-		normalizeInitialBodySpacing(markdown)
+		normalizedMarkdown
 	);
 }
 

@@ -51,6 +51,7 @@ function kanbanPresentation(
 		columnOrder: stringArray(source.columnOrder),
 		collapsedColumns: stringArray(source.collapsedColumns),
 		hiddenColumns: stringArray(source.hiddenColumns),
+		showEmptyColumns: source.showEmptyColumns === true,
 	};
 }
 

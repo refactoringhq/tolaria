@@ -114,69 +114,80 @@ function useSharedCliAiAgentRuntime(
   }
 }
 
-export function useCliAiAgent(
+type UseCliAiAgentArgs = [
   vaultPath: string,
   vaultPaths: string[] | undefined,
   contextPrompt: string | undefined,
   fileCallbacks: AgentFileCallbacks | undefined,
   options: UseCliAiAgentOptions,
-) {
-  const { agent, agentReady, model, sessionId, target } = options
-  const locale = options.locale ?? 'en'
-  const { permissionMode } = options
-  const localRuntime = useCliAiAgentRuntime(fileCallbacks)
-  const sharedRuntime = useSharedCliAiAgentRuntime(sessionId, fileCallbacks)
-  const runtime = sessionId ? sharedRuntime : localRuntime
-  const { messages, status } = runtime
+]
 
-  async function buildAgentContext() {
-    const agentDocsPath = await getAgentDocsPath()
+interface AgentContextInput {
+  vaultPath: string
+  vaultPaths: string[] | undefined
+  contextPrompt: string | undefined
+  options: UseCliAiAgentOptions
+  locale: AppLocale
+}
 
-    return {
-      agent,
-      model,
-      agentDocsPath,
-      locale,
-      target,
-      ready: agentReady,
-      vaultPath,
-      vaultPaths,
-      permissionMode,
-      systemPromptOverride: contextPrompt,
-    }
+async function buildAgentContext({ vaultPath, vaultPaths, contextPrompt, options, locale }: AgentContextInput) {
+  const { agent, agentReady, model, target, permissionMode } = options
+  const agentDocsPath = await getAgentDocsPath()
+
+  return {
+    agent,
+    model,
+    agentDocsPath,
+    locale,
+    target,
+    ready: agentReady,
+    vaultPath,
+    vaultPaths,
+    permissionMode,
+    systemPromptOverride: contextPrompt,
   }
+}
 
-  async function sendPrompt(text: string, references?: NoteReference[]): Promise<void> {
-    await sendAgentMessage({
-      runtime,
-      context: await buildAgentContext(),
-      prompt: { text, references },
-    })
-  }
+function cliAiAgentActions(runtime: UseCliAiAgentRuntime, contextInput: AgentContextInput) {
+  const { agent } = contextInput.options
+  const { locale } = contextInput
 
   async function sendMessage(text: string, references?: NoteReference[]): Promise<void> {
-    await sendPrompt(text, references)
+    await sendAgentMessage({
+      runtime,
+      context: await buildAgentContext(contextInput),
+      prompt: { text, references },
+    })
   }
 
   async function regenerateMessage(messageId: string): Promise<void> {
     await regenerateAgentMessage({
       runtime,
-      context: await buildAgentContext(),
+      context: await buildAgentContext(contextInput),
       messageId,
     })
   }
 
-  function stopMessage(): void {
-    stopAgentMessage(runtime, { agent, locale })
+  return {
+    sendMessage,
+    stopMessage: (): void => stopAgentMessage(runtime, { agent, locale }),
+    regenerateMessage,
+    clearConversation: (): void => clearAgentConversation(runtime),
+    addLocalMarker: (text: string): void => addAgentLocalMarker(runtime, text),
   }
+}
 
-  function clearConversation(): void {
-    clearAgentConversation(runtime)
-  }
-
-  function addLocalMarker(text: string): void {
-    addAgentLocalMarker(runtime, text)
-  }
+export function useCliAiAgent(...args: UseCliAiAgentArgs) {
+  const [vaultPath, vaultPaths, contextPrompt, fileCallbacks, options] = args
+  const locale = options.locale ?? 'en'
+  const localRuntime = useCliAiAgentRuntime(fileCallbacks)
+  const sharedRuntime = useSharedCliAiAgentRuntime(options.sessionId, fileCallbacks)
+  const runtime = options.sessionId ? sharedRuntime : localRuntime
+  const { messages, status } = runtime
+  const { sendMessage, stopMessage, regenerateMessage, clearConversation, addLocalMarker } = cliAiAgentActions(
+    runtime,
+    { vaultPath, vaultPaths, contextPrompt, options, locale },
+  )
 
   return { messages, status, sendMessage, stopMessage, regenerateMessage, clearConversation, addLocalMarker }
 }

@@ -9,6 +9,7 @@ import {
 } from "./tabletEditorToolbarLifetime.testSupport";
 
 const nativeAlert = vi.hoisted(() => ({ alert: vi.fn() }));
+const nativePlatform = vi.hoisted(() => ({ OS: "web" }));
 
 type SurfaceProps = { children?: ReactNode; testID?: string };
 function Surface({ children, testID }: SurfaceProps) {
@@ -26,6 +27,7 @@ function Control({
 	);
 }
 vi.mock("react-native", () => ({
+	Platform: nativePlatform,
 	View: Surface,
 	ScrollView: Surface,
 	Alert: nativeAlert,
@@ -163,6 +165,7 @@ vi.mock("./PhoneWorkspaceChrome", () => ({
 }));
 
 beforeEach(() => {
+	nativePlatform.OS = "web";
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 });
 afterEach(async () => {
@@ -243,8 +246,8 @@ it("shows only the note-list, title, Properties and more buttons in the phone ed
 	expect(controls).toEqual([
 		"editor-note-list-action",
 		"editor-filename-action",
-		"editor-properties-action",
 		"editor-more-action",
+		"editor-properties-action",
 	]);
 	await act(async () => h.button("editor-note-list-action").click());
 	expect(h.openList).toHaveBeenCalledOnce();
@@ -252,6 +255,40 @@ it("shows only the note-list, title, Properties and more buttons in the phone ed
 	expect(h.openProperties).toHaveBeenCalledOnce();
 	await act(async () => h.button("editor-more-action").click());
 	expect(h.controller.onOpenMoreActions).toHaveBeenCalledOnce();
+});
+
+it("keeps Properties before More on iOS without changing Android order", async () => {
+	nativePlatform.OS = "ios";
+	const ios = createPhoneHarness();
+	await ios.renderPhoneNote(0);
+	const iosToolbar = ios.host.querySelector('[data-testid="editor-toolbar"]');
+	const iosControls = [...(iosToolbar?.querySelectorAll("[data-testid]") ?? [])]
+		.map((element) => element.getAttribute("data-testid"))
+		.filter((testID) => testID !== "editor-toolbar-title");
+	expect(iosControls).toEqual([
+		"editor-note-list-action",
+		"editor-filename-action",
+		"editor-properties-action",
+		"editor-more-action",
+	]);
+
+	nativePlatform.OS = "android";
+	const android = createPhoneHarness();
+	await android.renderPhoneNote(0);
+	const androidToolbar = android.host.querySelector(
+		'[data-testid="editor-toolbar"]',
+	);
+	const androidControls = [
+		...(androidToolbar?.querySelectorAll("[data-testid]") ?? []),
+	]
+		.map((element) => element.getAttribute("data-testid"))
+		.filter((testID) => testID !== "editor-toolbar-title");
+	expect(androidControls).toEqual([
+		"editor-note-list-action",
+		"editor-filename-action",
+		"editor-more-action",
+		"editor-properties-action",
+	]);
 });
 
 it("reports the phone raw editor state for the more-actions menu", async () => {

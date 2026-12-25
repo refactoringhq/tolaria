@@ -80,15 +80,17 @@ interface RowState {
 	onCreate: (day: DayKey) => void;
 }
 
+type CalendarPreview = NonNullable<CalendarGridState["preview"]>;
+
+function previewMissesWeek(week: DayKey[], preview: CalendarPreview) {
+	return preview.start > week[week.length - 1] || preview.end < week[0];
+}
+
 function previewForWeek(
 	week: DayKey[],
 	preview: CalendarGridState["preview"],
 ): Pick<RowState, "previewStart" | "previewEnd"> {
-	if (
-		!preview ||
-		preview.start > week[week.length - 1] ||
-		preview.end < week[0]
-	)
+	if (!preview || previewMissesWeek(week, preview))
 		return { previewStart: null, previewEnd: null };
 	return { previewStart: preview.start, previewEnd: preview.end };
 }

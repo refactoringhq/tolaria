@@ -35,6 +35,32 @@ describe("mobile Kanban model", () => {
 		expect(columns[0].notes.map(({ id }) => id)).toEqual(["missing"]);
 	});
 
+	it("keeps configured empty stages in the mobile Kanban projection", () => {
+		const presentation = mobileKanbanPresentation({
+			type: "kanban",
+			groupBy: "status",
+			columnOrder: ["Active", "Review", "Done"],
+			showEmptyColumns: true,
+		});
+		if (!presentation) throw new Error("Expected Kanban presentation");
+		const columns = mobileKanbanColumns(
+			[note({ id: "active", status: "Active" })],
+			presentation,
+		);
+
+		expect(
+			columns.map(({ value, notes: columnNotes }) => [
+				value,
+				columnNotes.length,
+			]),
+		).toEqual([
+			["Active", 1],
+			["Review", 0],
+			["Done", 0],
+			["", 0],
+		]);
+	});
+
 	it("groups array-valued properties using the desktop joined-value semantics", () => {
 		const presentation = mobileKanbanPresentation({
 			type: "kanban",
@@ -130,6 +156,7 @@ describe("mobile Kanban model", () => {
 			columnOrder: [],
 			collapsedColumns: [],
 			hiddenColumns: [],
+			showEmptyColumns: false,
 		});
 	});
 

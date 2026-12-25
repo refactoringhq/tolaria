@@ -14,107 +14,92 @@ function buildPaths(): StaleStarterPaths {
   }
 }
 
-async function installStaleStarterMocks(page: Page) {
+type StaleStarterEntry = Record<string, unknown>
+
+interface StaleStarterMockData extends StaleStarterPaths {
+  entriesByVault: Array<[string, StaleStarterEntry[]]>
+  contentByPath: Array<[string, string]>
+}
+
+function buildHomeEntry(vaultPath: string, filename: string, title: string): StaleStarterEntry {
+  return {
+    path: `${vaultPath}/${filename}`,
+    filename,
+    title,
+    isA: 'Note',
+    aliases: [],
+    belongsTo: [],
+    relatedTo: [],
+    status: null,
+    archived: false,
+    modifiedAt: 1700000000,
+    createdAt: null,
+    fileSize: 256,
+    snippet: `${title} snippet`,
+    wordCount: 12,
+    relationships: {},
+    outgoingLinks: [],
+    properties: {},
+    template: null,
+    sort: null,
+  }
+}
+
+function buildStaleStarterMockData(): StaleStarterMockData {
   const paths = buildPaths()
+  return {
+    ...paths,
+    entriesByVault: [
+      [paths.workVaultPath, [buildHomeEntry(paths.workVaultPath, 'work-home.md', 'Work Home')]],
+      [paths.personalVaultPath, [buildHomeEntry(paths.personalVaultPath, 'personal-home.md', 'Personal Home')]],
+    ],
+    contentByPath: [
+      [`${paths.workVaultPath}/work-home.md`, '# Work Home\n\nWork Home snippet'],
+      [`${paths.personalVaultPath}/personal-home.md`, '# Personal Home\n\nPersonal Home snippet'],
+    ],
+  }
+}
 
-  await page.addInitScript((data: StaleStarterPaths) => {
-    localStorage.clear()
-    localStorage.setItem('tolaria:claude-code-onboarding-dismissed', '1')
+function installStaleStarterHandlersInBrowser(data: StaleStarterMockData) {
+  localStorage.clear()
+  localStorage.setItem('tolaria:claude-code-onboarding-dismissed', '1')
 
-    let ref: Record<string, unknown> | null = null
+  const entriesByVault = new Map(data.entriesByVault)
+  const contentByPath = new Map(data.contentByPath)
+  const existingVaults = [data.workVaultPath, data.personalVaultPath]
+  let ref: Record<string, unknown> | null = null
 
-    Object.defineProperty(window, '__mockHandlers', {
-      configurable: true,
-      set(value) {
-        ref = value as Record<string, unknown>
-        ref.load_vault_list = () => ({
-          vaults: [
-            { label: 'Getting Started', path: data.gettingStartedPath },
-            { label: 'Work Vault', path: data.workVaultPath },
-            { label: 'Personal Vault', path: data.personalVaultPath },
-          ],
-          active_vault: data.workVaultPath,
-          hidden_defaults: [],
-        })
-        ref.get_default_vault_path = () => data.gettingStartedPath
-        ref.check_vault_exists = (args: { path?: string }) =>
-          args?.path === data.workVaultPath || args?.path === data.personalVaultPath
-        ref.list_vault = (args: { path?: string }) => {
-          if (args?.path === data.workVaultPath) {
-            return [{
-              path: `${data.workVaultPath}/work-home.md`,
-              filename: 'work-home.md',
-              title: 'Work Home',
-              isA: 'Note',
-              aliases: [],
-              belongsTo: [],
-              relatedTo: [],
-              status: null,
-              archived: false,
-              modifiedAt: 1700000000,
-              createdAt: null,
-              fileSize: 256,
-              snippet: 'Work Home snippet',
-              wordCount: 12,
-              relationships: {},
-              outgoingLinks: [],
-              properties: {},
-              template: null,
-              sort: null,
-            }]
-          }
+  Object.defineProperty(window, '__mockHandlers', {
+    configurable: true,
+    set(value) {
+      ref = value as Record<string, unknown>
+      ref.load_vault_list = () => ({
+        vaults: [
+          { label: 'Getting Started', path: data.gettingStartedPath },
+          { label: 'Work Vault', path: data.workVaultPath },
+          { label: 'Personal Vault', path: data.personalVaultPath },
+        ],
+        active_vault: data.workVaultPath,
+        hidden_defaults: [],
+      })
+      ref.get_default_vault_path = () => data.gettingStartedPath
+      ref.check_vault_exists = (args: { path?: string }) => existingVaults.includes(args?.path as string)
+      ref.list_vault = (args: { path?: string }) => structuredClone(entriesByVault.get(args?.path as string) ?? [])
+      ref.list_vault_folders = () => []
+      ref.list_views = () => []
+      ref.get_all_content = () => Object.fromEntries(contentByPath)
+      ref.get_note_content = (args: { path?: string }) => contentByPath.get(args?.path as string) ?? ''
+      ref.get_modified_files = () => []
+      ref.get_file_history = () => []
+    },
+    get() {
+      return ref
+    },
+  })
+}
 
-          if (args?.path === data.personalVaultPath) {
-            return [{
-              path: `${data.personalVaultPath}/personal-home.md`,
-              filename: 'personal-home.md',
-              title: 'Personal Home',
-              isA: 'Note',
-              aliases: [],
-              belongsTo: [],
-              relatedTo: [],
-              status: null,
-              archived: false,
-              modifiedAt: 1700000000,
-              createdAt: null,
-              fileSize: 256,
-              snippet: 'Personal Home snippet',
-              wordCount: 12,
-              relationships: {},
-              outgoingLinks: [],
-              properties: {},
-              template: null,
-              sort: null,
-            }]
-          }
-
-          return []
-        }
-        ref.list_vault_folders = () => []
-        ref.list_views = () => []
-        ref.get_all_content = () => ({
-          [`${data.workVaultPath}/work-home.md`]: '# Work Home\n\nWork Home snippet',
-          [`${data.personalVaultPath}/personal-home.md`]: '# Personal Home\n\nPersonal Home snippet',
-        })
-        ref.get_note_content = (args: { path?: string }) => {
-          if (args?.path === `${data.workVaultPath}/work-home.md`) {
-            return '# Work Home\n\nWork Home snippet'
-          }
-
-          if (args?.path === `${data.personalVaultPath}/personal-home.md`) {
-            return '# Personal Home\n\nPersonal Home snippet'
-          }
-
-          return ''
-        }
-        ref.get_modified_files = () => []
-        ref.get_file_history = () => []
-      },
-      get() {
-        return ref
-      },
-    })
-  }, paths)
+async function installStaleStarterMocks(page: Page) {
+  await page.addInitScript(installStaleStarterHandlersInBrowser, buildStaleStarterMockData())
 }
 
 test('stale persisted Getting Started entries stay hidden when the starter path is missing @smoke', async ({ page }) => {

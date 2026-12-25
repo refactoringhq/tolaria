@@ -18,8 +18,18 @@ type TiptapTextNode = {
   text?: string | null
 }
 
+type BlockNoteEditor = ReturnType<typeof useCreateBlockNote>
+type TiptapEditor = BlockNoteEditor['_tiptapEditor']
+type GuardTransaction = { docChanged?: boolean; getMeta: (key: string) => unknown }
+type LinkRange = { from: number; to: number }
+
 function hasTextContent(node: TiptapTextNode) {
   return Boolean(node.isText && node.text && node.marks?.length)
+}
+
+function linkMarkHref(mark: TiptapLinkMark, linkMarkType: unknown): string | null {
+  const href = mark.type === linkMarkType ? mark.attrs?.href : undefined
+  return typeof href === 'string' ? href : null
 }
 
 function isAccidentalFilenameLinkMark(
@@ -27,43 +37,32 @@ function isAccidentalFilenameLinkMark(
   linkMarkType: unknown,
   text: string,
 ) {
-  if (mark.type !== linkMarkType) {
-    return false
-  }
-
-  if (typeof mark.attrs?.href !== 'string') {
-    return false
-  }
-
-  return shouldStripAutoLinkedLocalFileMark({
-    href: { raw: mark.attrs.href },
+  const href = linkMarkHref(mark, linkMarkType)
+  return href !== null && shouldStripAutoLinkedLocalFileMark({
+    href: { raw: href },
     text: { raw: text },
   })
 }
 
-function hasEditorEventApi(
-  tiptap: ReturnType<typeof useCreateBlockNote>['_tiptapEditor'] | undefined,
-) {
+function hasEditorEventApi(tiptap: TiptapEditor | undefined) {
   return Boolean(tiptap && typeof tiptap.on === 'function' && typeof tiptap.off === 'function')
 }
 
-function collectAccidentalFilenameLinkRanges(editor: ReturnType<typeof useCreateBlockNote>) {
+function nodeHasAccidentalFilenameLink(node: TiptapTextNode, linkMarkType: unknown) {
+  const text = node.text ?? ''
+  const marks = node.marks ?? []
+  return hasTextContent(node) && marks.some((mark) => isAccidentalFilenameLinkMark(mark, linkMarkType, text))
+}
+
+function collectAccidentalFilenameLinkRanges(editor: BlockNoteEditor) {
   const linkMarkType = editor._tiptapEditor?.schema?.marks?.link
   if (!linkMarkType) {
     return []
   }
 
-  const ranges: Array<{ from: number; to: number }> = []
+  const ranges: LinkRange[] = []
   editor._tiptapEditor.state.doc.descendants((node: TiptapTextNode, pos: number) => {
-    if (!hasTextContent(node)) {
-      return
-    }
-
-    const hasAccidentalFilenameLink = node.marks?.some((mark) => (
-      isAccidentalFilenameLinkMark(mark, linkMarkType, node.text ?? '')
-    )) ?? false
-
-    if (hasAccidentalFilenameLink) {
+    if (nodeHasAccidentalFilenameLink(node, linkMarkType)) {
       ranges.push({ from: pos, to: pos + node.nodeSize })
     }
   })
@@ -71,10 +70,7 @@ function collectAccidentalFilenameLinkRanges(editor: ReturnType<typeof useCreate
   return ranges
 }
 
-function shouldSkipGuardRun(
-  applyingGuard: boolean,
-  transaction: { docChanged?: boolean; getMeta: (key: string) => unknown },
-) {
+function shouldSkipGuardRun(applyingGuard: boolean, transaction: GuardTransaction) {
   return (
     applyingGuard
     || !transaction.docChanged
@@ -82,10 +78,7 @@ function shouldSkipGuardRun(
   )
 }
 
-function removeLinkRanges(
-  editor: ReturnType<typeof useCreateBlockNote>,
-  ranges: Array<{ from: number; to: number }>,
-) {
+function removeLinkRanges(editor: BlockNoteEditor, ranges: LinkRange[]) {
   const tr = editor._tiptapEditor.state.tr
   for (const range of ranges) {
     tr.removeMark(range.from, range.to, editor._tiptapEditor.schema.marks.link)
@@ -94,36 +87,45 @@ function removeLinkRanges(
   return tr
 }
 
-export function useFilenameAutolinkGuard(editor: ReturnType<typeof useCreateBlockNote>) {
+function buildGuardTransaction(editor: BlockNoteEditor) {
+  const ranges = collectAccidentalFilenameLinkRanges(editor)
+  if (ranges.length === 0) {
+    return null
+  }
+
+  const tr = removeLinkRanges(editor, ranges)
+  return tr.docChanged ? tr : null
+}
+
+function createFilenameAutolinkGuard(editor: BlockNoteEditor, tiptap: TiptapEditor) {
+  let applyingGuard = false
+
+  return ({ transaction }: { transaction: GuardTransaction }) => {
+    if (shouldSkipGuardRun(applyingGuard, transaction)) {
+      return
+    }
+
+    const tr = buildGuardTransaction(editor)
+    if (!tr) {
+      return
+    }
+
+    tr.setMeta(FILENAME_AUTOLINK_GUARD_META, true)
+    tr.setMeta('addToHistory', false)
+    applyingGuard = true
+    tiptap.view.dispatch(tr)
+    applyingGuard = false
+  }
+}
+
+export function useFilenameAutolinkGuard(editor: BlockNoteEditor) {
   useEffect(() => {
     const tiptap = editor._tiptapEditor
     if (!hasEditorEventApi(tiptap)) {
       return
     }
 
-    let applyingGuard = false
-    const stripAccidentalFilenameAutolinks = ({ transaction }: { transaction: { docChanged?: boolean; getMeta: (key: string) => unknown } }) => {
-      if (shouldSkipGuardRun(applyingGuard, transaction)) {
-        return
-      }
-
-      const ranges = collectAccidentalFilenameLinkRanges(editor)
-      if (ranges.length === 0) {
-        return
-      }
-
-      const tr = removeLinkRanges(editor, ranges)
-      if (!tr.docChanged) {
-        return
-      }
-
-      tr.setMeta(FILENAME_AUTOLINK_GUARD_META, true)
-      tr.setMeta('addToHistory', false)
-      applyingGuard = true
-      tiptap.view.dispatch(tr)
-      applyingGuard = false
-    }
-
+    const stripAccidentalFilenameAutolinks = createFilenameAutolinkGuard(editor, tiptap)
     tiptap.on('update', stripAccidentalFilenameAutolinks)
 
     return () => {

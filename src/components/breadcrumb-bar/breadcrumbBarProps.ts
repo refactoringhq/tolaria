@@ -37,4 +37,6 @@ export interface BreadcrumbBarProps {
   locale?: AppLocale
   loadingTitle?: boolean
   content?: string | null
+  /** Root of the active vault, used to show the open note's folder. */
+  vaultPath?: string
 }

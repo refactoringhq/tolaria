@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import type { Event as TauriEvent, UnlistenFn } from '@tauri-apps/api/event'
 import type { DragDropEvent as TauriDragDropPayload } from '@tauri-apps/api/webview'
@@ -325,102 +325,138 @@ interface UseImageDropOptions {
   vaultPath?: string
 }
 
+type ImageDropRefs = {
+  dropClaimRef: MutableRefObject<ReturnType<typeof createImageDropClaim>>
+  onImageImportErrorRef: MutableRefObject<ImageImportErrorHandler | undefined>
+  onImageUrlRef: MutableRefObject<ImageUrlHandler | undefined>
+  setIsDragOver: (isDragOver: boolean) => void
+  vaultPathRef: MutableRefObject<string | undefined>
+}
+
+function isLeavingContainer(container: HTMLElement, event: DragEvent): boolean {
+  return !container.contains(event.relatedTarget as Node)
+}
+
+function handleImageDragOver(refs: ImageDropRefs, event: DragEvent) {
+  if (!event.dataTransfer || !hasImageFiles(event.dataTransfer)) return
+  event.preventDefault()
+  event.dataTransfer.dropEffect = 'copy'
+  refs.setIsDragOver(true)
+}
+
+function handleHtmlImageDrop(refs: ImageDropRefs, event: DragEvent) {
+  refs.setIsDragOver(false)
+  if (!event.dataTransfer) return
+  const files = Array.from(event.dataTransfer.files).filter(isDroppedImageFile)
+  const currentOnImageUrl = refs.onImageUrlRef.current
+  if (files.length === 0 || !currentOnImageUrl) return
+
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  if (!refs.dropClaimRef.current.claim({ channel: 'dom', filenames: files.map(file => file.name) })) return
+  insertHtmlDroppedImages({
+    files,
+    onImageImportError: refs.onImageImportErrorRef.current,
+    onImageUrl: currentOnImageUrl,
+    vaultPath: refs.vaultPathRef.current,
+  })
+}
+
+function bindHtmlImageDrop(container: HTMLElement, refs: ImageDropRefs): () => void {
+  const handleDragEnter = (event: DragEvent) => {
+    if (isLeavingContainer(container, event)) refs.dropClaimRef.current.reset()
+  }
+  const handleDragOver = (event: DragEvent) => handleImageDragOver(refs, event)
+  const handleDragLeave = (event: DragEvent) => {
+    if (isLeavingContainer(container, event)) {
+      refs.setIsDragOver(false)
+    }
+  }
+  const handleDrop = (event: DragEvent) => handleHtmlImageDrop(refs, event)
+
+  container.addEventListener('dragenter', handleDragEnter)
+  container.addEventListener('dragover', handleDragOver)
+  container.addEventListener('dragleave', handleDragLeave)
+  container.addEventListener('drop', handleDrop, true)
+
+  return () => {
+    container.removeEventListener('dragenter', handleDragEnter)
+    container.removeEventListener('dragover', handleDragOver)
+    container.removeEventListener('dragleave', handleDragLeave)
+    container.removeEventListener('drop', handleDrop, true)
+  }
+}
+
+function bindNativeImageDrop(refs: ImageDropRefs): () => void {
+  let unlisteners: UnlistenFn[] = []
+  let mounted = true
+
+  void (async () => {
+    try {
+      const nextUnlisteners = await registerNativeDropListeners((event) => {
+        if (!mounted) return
+        handleNativeDropEvent({
+          dropClaim: refs.dropClaimRef.current,
+          event,
+          onImageImportError: refs.onImageImportErrorRef.current,
+          onImageUrl: refs.onImageUrlRef.current,
+          setIsDragOver: refs.setIsDragOver,
+          vaultPath: refs.vaultPathRef.current,
+        })
+      })
+      if (mounted) unlisteners = nextUnlisteners
+      else cleanupTauriEventListeners(nextUnlisteners)
+    } catch {
+      // Tauri webview API not available.
+    }
+  })()
+
+  return () => {
+    mounted = false
+    cleanupTauriEventListeners(unlisteners)
+    unlisteners = []
+  }
+}
+
+function useLatestRef<T>(value: T): MutableRefObject<T> {
+  const ref = useRef(value)
+  useEffect(() => { ref.current = value }, [value])
+  return ref
+}
+
 export function useImageDrop({ containerRef, onImageImportError, onImageUrl, vaultPath }: UseImageDropOptions) {
   const dropClaimRef = useRef(createImageDropClaim())
   const [isDragOver, setIsDragOver] = useState(false)
-  const onImageImportErrorRef = useRef(onImageImportError)
-  useEffect(() => { onImageImportErrorRef.current = onImageImportError }, [onImageImportError])
-  const onImageUrlRef = useRef(onImageUrl)
-  useEffect(() => { onImageUrlRef.current = onImageUrl }, [onImageUrl])
-  const vaultPathRef = useRef(vaultPath)
-  useEffect(() => { vaultPathRef.current = vaultPath }, [vaultPath])
+  const onImageImportErrorRef = useLatestRef(onImageImportError)
+  const onImageUrlRef = useLatestRef(onImageUrl)
+  const vaultPathRef = useLatestRef(vaultPath)
 
   // HTML5 DnD handles OS image files while allowing internal editor drags through.
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
 
-    const handleDragEnter = (event: DragEvent) => {
-      if (!container.contains(event.relatedTarget as Node)) dropClaimRef.current.reset()
-    }
-
-    const handleDragOver = (e: DragEvent) => {
-      if (!e.dataTransfer || !hasImageFiles(e.dataTransfer)) return
-      e.preventDefault()
-      e.dataTransfer.dropEffect = 'copy'
-      setIsDragOver(true)
-    }
-
-    const handleDragLeave = (e: DragEvent) => {
-      if (!container.contains(e.relatedTarget as Node)) {
-        setIsDragOver(false)
-      }
-    }
-
-    const handleDrop = (event: DragEvent) => {
-      setIsDragOver(false)
-      if (!event.dataTransfer) return
-      const files = Array.from(event.dataTransfer.files).filter(isDroppedImageFile)
-      const currentOnImageUrl = onImageUrlRef.current
-      if (files.length === 0 || !currentOnImageUrl) return
-
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      if (!dropClaimRef.current.claim({ channel: 'dom', filenames: files.map(file => file.name) })) return
-      insertHtmlDroppedImages({
-        files,
-        onImageImportError: onImageImportErrorRef.current,
-        onImageUrl: currentOnImageUrl,
-        vaultPath: vaultPathRef.current,
-      })
-    }
-
-    container.addEventListener('dragenter', handleDragEnter)
-    container.addEventListener('dragover', handleDragOver)
-    container.addEventListener('dragleave', handleDragLeave)
-    container.addEventListener('drop', handleDrop, true)
-
-    return () => {
-      container.removeEventListener('dragenter', handleDragEnter)
-      container.removeEventListener('dragover', handleDragOver)
-      container.removeEventListener('dragleave', handleDragLeave)
-      container.removeEventListener('drop', handleDrop, true)
-    }
-  }, [containerRef])
+    return bindHtmlImageDrop(container, {
+      dropClaimRef,
+      onImageImportErrorRef,
+      onImageUrlRef,
+      setIsDragOver,
+      vaultPathRef,
+    })
+  }, [containerRef, onImageImportErrorRef, onImageUrlRef, vaultPathRef])
 
   // Tauri native file drop intercepts OS file drops that bypass HTML5 DnD.
   useEffect(() => {
     if (!isTauri()) return
 
-    let unlisteners: UnlistenFn[] = []
-    let mounted = true
-
-    void (async () => {
-      try {
-        const nextUnlisteners = await registerNativeDropListeners((event) => {
-          if (!mounted) return
-          handleNativeDropEvent({
-            dropClaim: dropClaimRef.current,
-            event,
-            onImageImportError: onImageImportErrorRef.current,
-            onImageUrl: onImageUrlRef.current,
-            setIsDragOver,
-            vaultPath: vaultPathRef.current,
-          })
-        })
-        if (mounted) unlisteners = nextUnlisteners
-        else cleanupTauriEventListeners(nextUnlisteners)
-      } catch {
-        // Tauri webview API not available.
-      }
-    })()
-
-    return () => {
-      mounted = false
-      cleanupTauriEventListeners(unlisteners)
-      unlisteners = []
-    }
-  }, [])
+    return bindNativeImageDrop({
+      dropClaimRef,
+      onImageImportErrorRef,
+      onImageUrlRef,
+      setIsDragOver,
+      vaultPathRef,
+    })
+  }, [onImageImportErrorRef, onImageUrlRef, vaultPathRef])
 
   return { isDragOver }
 }

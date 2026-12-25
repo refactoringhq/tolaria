@@ -35,6 +35,10 @@ parameters:
     type: enum
     enum: [alpha, stable, ota-validation]
     default: alpha
+  mobile-ota-platform:
+    type: enum
+    enum: [ios, android]
+    default: ios
   mobile-ota-runtime:
     type: string
     default: ""
@@ -359,8 +363,13 @@ jobs:
         type: enum
         enum: [alpha, stable, ota-validation]
         default: alpha
+      platform:
+        type: enum
+        enum: [ios, android]
+        default: ios
     environment:
       TOLARIA_OTA_CHANNEL: << parameters.channel >>
+      TOLARIA_OTA_PLATFORM: << parameters.platform >>
       TOLARIA_OTA_RUNTIME: << pipeline.parameters.mobile-ota-runtime >>
       TOLARIA_IOS_BUILD_NUMBER: << pipeline.parameters.mobile-ota-build-number >>
       TOLARIA_OTA_BASE_REF: << pipeline.parameters.mobile-ota-base-ref >>
@@ -372,40 +381,75 @@ jobs:
       - run:
           name: Install pinned official publishing CLI
           command: npm install --prefix /tmp/tolaria-eas --no-save eas-cli@25.2.0
+      # Each platform keeps its own last published alpha base, so one platform's failure never moves the other's.
       - when:
           condition:
-            equal: [alpha, << parameters.channel >>]
+            and:
+              - equal: [alpha, << parameters.channel >>]
+              - equal: [ios, << parameters.platform >>]
           steps:
             - restore_cache:
                 keys:
                   - v1-mobile-ota-alpha-main-
+      - when:
+          condition:
+            and:
+              - equal: [alpha, << parameters.channel >>]
+              - equal: [android, << parameters.platform >>]
+          steps:
+            - restore_cache:
+                keys:
+                  - v1-mobile-ota-android-alpha-main-
       - run:
-          name: Publish compatible iOS update after Sentry source-map upload
+          name: Publish compatible << parameters.platform >> update after Sentry source-map upload
           command: |
             set -euo pipefail
+            if [[ "$TOLARIA_OTA_PLATFORM" == "android" ]]; then
+              accepted_alpha="${TOLARIA_ACCEPTED_ANDROID_ALPHA_RUNTIME:-}"
+              accepted_stable="${TOLARIA_ACCEPTED_ANDROID_STABLE_RUNTIME:-}"
+              alpha_base=/tmp/tolaria-mobile-ota/android-alpha.sha
+            else
+              accepted_alpha="${TOLARIA_ACCEPTED_ALPHA_RUNTIME:-}"
+              accepted_stable="${TOLARIA_ACCEPTED_STABLE_RUNTIME:-}"
+              alpha_base=/tmp/tolaria-mobile-ota/alpha.sha
+            fi
             if [[ "$TOLARIA_OTA_CHANNEL" == "stable" ]]; then
-              export TOLARIA_OTA_RUNTIME="${TOLARIA_OTA_RUNTIME:-${TOLARIA_ACCEPTED_STABLE_RUNTIME:-}}"
+              export TOLARIA_OTA_RUNTIME="${TOLARIA_OTA_RUNTIME:-$accepted_stable}"
               node apps/mobile/scripts/promote-mobile-update.mjs
             else
-              export TOLARIA_OTA_RUNTIME="${TOLARIA_OTA_RUNTIME:-${TOLARIA_ACCEPTED_ALPHA_RUNTIME:-}}"
+              export TOLARIA_OTA_RUNTIME="${TOLARIA_OTA_RUNTIME:-$accepted_alpha}"
               export TOLARIA_IOS_BUILD_NUMBER="${TOLARIA_IOS_BUILD_NUMBER:-${TOLARIA_ACCEPTED_ALPHA_BUILD_NUMBER:-}}"
-              if [[ -z "$TOLARIA_OTA_BASE_REF" && "$TOLARIA_OTA_CHANNEL" == "alpha" && -r /tmp/tolaria-mobile-ota/alpha.sha ]]; then
-                export TOLARIA_OTA_BASE_REF="$(cat /tmp/tolaria-mobile-ota/alpha.sha)"
+              if [[ -z "$TOLARIA_OTA_BASE_REF" && "$TOLARIA_OTA_CHANNEL" == "alpha" && -r "$alpha_base" ]]; then
+                export TOLARIA_OTA_BASE_REF="$(cat "$alpha_base")"
               fi
-              node apps/mobile/scripts/publish-mobile-update.mjs
-              if [[ "$TOLARIA_OTA_CHANNEL" == "alpha" ]]; then
+              result="$(node apps/mobile/scripts/publish-mobile-update.mjs)"
+              echo "$result"
+              # A platform still waiting for its first accepted runtime keeps its base for that first update.
+              if [[ "$TOLARIA_OTA_CHANNEL" == "alpha" && "$result" != *'"recordBase":false'* ]]; then
                 mkdir -p /tmp/tolaria-mobile-ota
-                git rev-parse HEAD > /tmp/tolaria-mobile-ota/alpha.sha
+                git rev-parse HEAD > "$alpha_base"
               fi
             fi
       - when:
           condition:
-            equal: [alpha, << parameters.channel >>]
+            and:
+              - equal: [alpha, << parameters.channel >>]
+              - equal: [ios, << parameters.platform >>]
           steps:
             - save_cache:
                 key: v1-mobile-ota-alpha-main-{{ .Revision }}
                 paths:
                   - /tmp/tolaria-mobile-ota/alpha.sha
+      - when:
+          condition:
+            and:
+              - equal: [alpha, << parameters.channel >>]
+              - equal: [android, << parameters.platform >>]
+          steps:
+            - save_cache:
+                key: v1-mobile-ota-android-alpha-main-{{ .Revision }}
+                paths:
+                  - /tmp/tolaria-mobile-ota/android-alpha.sha
 
   # Validation runs as independent jobs so the slowest one, not their sum, sets the wall clock.
   # Job inputs, for skip_unless_changed: frontend jobs ignore Rust sources and docs/; Rust jobs
@@ -643,6 +687,7 @@ jobs:
               echo "Load smoke runs on container 0 only."
               exit 0
             fi
+            node --test scripts/playwright-load-smoke.test.mjs
             bash scripts/playwright-load-smoke.sh 2
       - store_test_results:
           path: test-results
@@ -1497,6 +1542,11 @@ jobs:
             $env:Path = "C:\Program Files\nodejs;$env:USERPROFILE\.cargo\bin;$env:Path"
             $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $env:TAURI_KEY_PASSWORD
             $env:VITE_SENTRY_RELEASE = $release["VERSION"]
+            # File and line names for native crashes in Sentry (TOL-607); they live in the PDB, not the installer.
+            $env:CARGO_PROFILE_RELEASE_DEBUG = "line-tables-only"
+            # tao 0.35 panics on a dead key swallowed by a window move/resize/menu loop (TOL-607).
+            node --experimental-strip-types scripts/patch-tao-windows-dead-keys.mjs
+            if ($LASTEXITCODE -ne 0) { throw "Patching tao for TOL-607 failed." }
             corepack prepare pnpm@10.33.0 --activate
             $authenticodeAvailable = (Get-Content "C:\tmp\tolaria-release\authenticode.txt").Trim()
             if ($authenticodeAvailable -eq "true") {
@@ -1504,6 +1554,12 @@ jobs:
             } else {
               pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis
             }
+      - run:
+          name: Upload Windows debug symbols to Sentry
+          command: |
+            $env:Path = "C:\Program Files\nodejs;$env:Path"
+            node scripts/upload-windows-debug-symbols.mjs
+            if ($LASTEXITCODE -ne 0) { throw "Windows debug symbol upload failed." }
       - run:
           name: Validate and collect Windows bundles
           command: |
@@ -1921,8 +1977,29 @@ workflows:
       - mobile-ota-publish:
           name: publish-mobile-alpha
           channel: alpha
+          platform: ios
           context: tolaria-release
-          serial-group: << pipeline.project.slug >>/mobile-ota-alpha
+          serial-group: << pipeline.project.slug >>/mobile-ota-alpha-ios
+          requires:
+            - static-gates
+            - frontend-lint-build
+            - frontend-coverage-report
+            - rust-coverage
+            - rust-lint
+            - playwright-smoke-report
+            - mobile-ota-quality
+          filters:
+            branches:
+              only: main
+            tags:
+              ignore: /.*/
+      # Android publishes beside iOS, never after it: either platform's runtime can fail alone.
+      - mobile-ota-publish:
+          name: publish-mobile-alpha-android
+          channel: alpha
+          platform: android
+          context: tolaria-release
+          serial-group: << pipeline.project.slug >>/mobile-ota-alpha-android
           requires:
             - static-gates
             - frontend-lint-build
@@ -2210,7 +2287,8 @@ workflows:
             - mobile-ota-quality
       - mobile-ota-publish:
           channel: << pipeline.parameters.mobile-ota-channel >>
+          platform: << pipeline.parameters.mobile-ota-platform >>
           context: tolaria-release
-          serial-group: << pipeline.project.slug >>/mobile-ota-<< pipeline.parameters.mobile-ota-channel >>
+          serial-group: << pipeline.project.slug >>/mobile-ota-<< pipeline.parameters.mobile-ota-channel >>-<< pipeline.parameters.mobile-ota-platform >>
           requires:
             - approve-mobile-ota

@@ -24,7 +24,8 @@ export function HeroWindow({ bare = false }: { bare?: boolean }) {
   const [s, setS] = useState(1)
   const [compact, setCompact] = useState(false)
   useEffect(() => {
-    const el = box.current!
+    const el = box.current
+    if (!el) return
     const ro = new ResizeObserver(([e]) => {
       const w = e.contentRect.width
       const c = w < 540
@@ -163,59 +164,89 @@ function EditorTop({ compact }: { compact: boolean }) {
 // The wikilink picker after "[[Tol": matching notes, each with its type's icon and colour.
 const PICK: [string, TypeKey][] = [["Tolaria", "topic"], ["Get familiar with Tolaria", "project"], ["Tolerance for ambiguity", "evergreen"], ["Tolkien on worldbuilding", "reading"], ["Tolaria 2026.10.26", "release"]]
 const P = "text-[15px] leading-6"
-function Editor({ compact }: { compact: boolean }) {
+type CompactProps = { compact: boolean }
+
+function PickRow({ t, k, i }: { t: string; k: TypeKey; i: number }) {
+  const ty = TYPES[k], I = ty.icon
+  const active = i === 0
+  return (
+    <div className="relative flex h-8 items-center gap-2 px-3 text-[13px]" style={active ? { background: "#f1f4fd" } : undefined}>
+      {active && <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: C.blue }} />}
+      <I className="size-4 shrink-0" style={{ color: ty.color }} />
+      <span className="flex-1 truncate">{t}</span>
+      <span className="rounded-full px-2 text-[11px] leading-[18px]" style={{ background: ty.tint, color: ty.deep }}>{ty.one}</span>
+    </div>
+  )
+}
+
+function WikilinkTyping({ compact }: CompactProps) {
+  return (
+    <div className={`relative mt-2 ${P}`}>
+      <span className="line inline-flex items-baseline whitespace-nowrap">
+        <span className="typed shrink-0" style={{ ["--mask" as string]: "#fff" }}>
+          Related: [[Tol
+          <span className="mask" /><span className="track"><span className="caret-wrap absolute inset-y-0 right-0 w-0"><span className="caret" /></span></span>
+        </span>
+      </span>
+      <span className="link absolute top-0 left-0 whitespace-nowrap">Related: <span className="rounded px-0.5 underline underline-offset-4" style={{ color: TYPES.topic.deep, textDecorationColor: TYPES.topic.color }}>Tolaria</span></span>
+      <div className="pop absolute top-8 left-[56px] z-10 w-[320px] overflow-hidden rounded-lg border bg-white py-1 shadow-xl" style={{ borderColor: C.rule }}>
+        {(compact ? PICK.slice(0, 4) : PICK).map(([t, k], i) => <PickRow key={t} t={t} k={k} i={i} />)}
+      </div>
+    </div>
+  )
+}
+
+function EssayLayer({ compact }: CompactProps) {
+  return (
+    <div className="ed-b">
+    <div className="text-[32px] leading-10 font-bold tracking-[-0.01em]" style={{ color: C.head }}>{ESSAY.title}</div>
+    <div className="mt-1.5 flex items-center gap-1.5 text-[12px] leading-5"><TypeChip k="essay" /><span className="rounded-[0.3em] px-[0.45em]" style={{ background: "var(--color-yellow-50)", color: "var(--color-yellow-700)" }}>Draft</span></div>
+    <div className="mt-3 h-px" style={{ background: C.rule }} />
+    <p className={`mt-3 ${P}`}>{ESSAY.lede}</p>
+    <WikilinkTyping compact={compact} />
+    <div className="mt-4 text-[14px]"><NoteTable /></div>
+    {!compact && <div className="mt-3 text-[14px]"><MermaidFlow /></div>}
+    {!compact && <div className="mt-3 text-[14px]"><CodeBlock /></div>}
+    </div>
+  )
+}
+
+const CHECKLIST = [["Read the", "Tolaria Principles", "understand the core philosophy", true], ["Explore the", "Sidebar", "learn Inbox, All Notes, Archive, Favorites, Types, Folders", false], ["Browse the", "Note List", "sorting, display properties, search within list", false], ["Open the", "Project Dashboard", "see a Markdown note render its own properties", false]] as const
+type ChecklistItem = (typeof CHECKLIST)[number]
+
+function ChecklistRow({ item: [a, l, b, done] }: { item: ChecklistItem }) {
+  return (
+    <div className="flex items-start gap-2.5">
+      <span className="mt-1 flex size-4 shrink-0 items-center justify-center rounded border" style={done ? { background: C.blue, borderColor: C.blue } : { borderColor: "#c9c8c5" }}>{done && <CheckIcon weight="bold" className="size-3 text-white" />}</span>
+      <span style={done ? { color: C.faint } : undefined}><b className="font-semibold">{a}</b> <span className="underline decoration-dashed decoration-1 underline-offset-4" style={{ color: l === "Project Dashboard" ? TYPES.project.color : C.muted }}>{l}</span> — {b}</span>
+    </div>
+  )
+}
+
+function ProjectLayer({ pad }: { pad: string }) {
+  return (
+    <div className={`ed-a absolute inset-0 bg-white pt-9 ${pad}`}>
+      <div className="text-[32px] leading-10 font-bold tracking-[-0.01em]" style={{ color: C.head }}>Get familiar with Tolaria</div>
+      <div className="mt-1.5 flex items-center gap-1.5 text-[12px] leading-5"><TypeChip k="project" /><span className="rounded-[0.3em] px-[0.45em]" style={{ background: "var(--color-orange-50)", color: "var(--color-orange-700)" }}>In progress</span></div>
+      <div className="mt-3 h-px" style={{ background: C.rule }} />
+      <p className={`mt-3 ${P}`}>Use this checklist as a 15–20 minute tour of Tolaria. Every link opens a real file you can inspect, edit, and restore with Git.</p>
+      <div className="mt-3 flex items-start gap-2.5 rounded-lg px-3.5 py-2.5 text-[14px] leading-6" style={{ background: "var(--color-blue-50)" }}>
+        <LightbulbIcon weight="fill" className="mt-1 size-4 shrink-0" style={{ color: "var(--color-blue-500)" }} />
+        <span><code className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[12.5px]">Cmd+click</code> a wikilink to open it</span>
+      </div>
+      <div className="mt-3 flex flex-col gap-2.5 text-[14.5px] leading-6">
+        {CHECKLIST.map((item) => <ChecklistRow key={item[1]} item={item} />)}
+      </div>
+    </div>
+  )
+}
+
+function Editor({ compact }: CompactProps) {
   const pad = compact ? "px-7" : "px-16"
   return (
     <div className={`relative flex-1 overflow-hidden pt-9 ${pad}`}>
-      <div className="ed-b">
-      <div className="text-[32px] leading-10 font-bold tracking-[-0.01em]" style={{ color: C.head }}>{ESSAY.title}</div>
-      <div className="mt-1.5 flex items-center gap-1.5 text-[12px] leading-5"><TypeChip k="essay" /><span className="rounded-[0.3em] px-[0.45em]" style={{ background: "var(--color-yellow-50)", color: "var(--color-yellow-700)" }}>Draft</span></div>
-      <div className="mt-3 h-px" style={{ background: C.rule }} />
-      <p className={`mt-3 ${P}`}>{ESSAY.lede}</p>
-      <div className={`relative mt-2 ${P}`}>
-        <span className="line inline-flex items-baseline whitespace-nowrap">
-          <span className="typed shrink-0" style={{ ["--mask" as string]: "#fff" }}>
-            Related: [[Tol
-            <span className="mask" /><span className="track"><span className="caret-wrap absolute inset-y-0 right-0 w-0"><span className="caret" /></span></span>
-          </span>
-        </span>
-        <span className="link absolute top-0 left-0 whitespace-nowrap">Related: <span className="rounded px-0.5 underline underline-offset-4" style={{ color: TYPES.topic.deep, textDecorationColor: TYPES.topic.color }}>Tolaria</span></span>
-        <div className="pop absolute top-8 left-[56px] z-10 w-[320px] overflow-hidden rounded-lg border bg-white py-1 shadow-xl" style={{ borderColor: C.rule }}>
-          {(compact ? PICK.slice(0, 4) : PICK).map(([t, k], i) => {
-            const ty = TYPES[k], I = ty.icon
-            return (
-              <div key={t} className="relative flex h-8 items-center gap-2 px-3 text-[13px]" style={i === 0 ? { background: "#f1f4fd" } : undefined}>
-                {i === 0 && <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: C.blue }} />}
-                <I className="size-4 shrink-0" style={{ color: ty.color }} />
-                <span className="flex-1 truncate">{t}</span>
-                <span className="rounded-full px-2 text-[11px] leading-[18px]" style={{ background: ty.tint, color: ty.deep }}>{ty.one}</span>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-      <div className="mt-4 text-[14px]"><NoteTable /></div>
-      {!compact && <div className="mt-3 text-[14px]"><MermaidFlow /></div>}
-      {!compact && <div className="mt-3 text-[14px]"><CodeBlock /></div>}
-      </div>
-      <div className={`ed-a absolute inset-0 bg-white pt-9 ${pad}`}>
-        <div className="text-[32px] leading-10 font-bold tracking-[-0.01em]" style={{ color: C.head }}>Get familiar with Tolaria</div>
-        <div className="mt-1.5 flex items-center gap-1.5 text-[12px] leading-5"><TypeChip k="project" /><span className="rounded-[0.3em] px-[0.45em]" style={{ background: "var(--color-orange-50)", color: "var(--color-orange-700)" }}>In progress</span></div>
-        <div className="mt-3 h-px" style={{ background: C.rule }} />
-        <p className={`mt-3 ${P}`}>Use this checklist as a 15–20 minute tour of Tolaria. Every link opens a real file you can inspect, edit, and restore with Git.</p>
-        <div className="mt-3 flex items-start gap-2.5 rounded-lg px-3.5 py-2.5 text-[14px] leading-6" style={{ background: "var(--color-blue-50)" }}>
-          <LightbulbIcon weight="fill" className="mt-1 size-4 shrink-0" style={{ color: "var(--color-blue-500)" }} />
-          <span><code className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[12.5px]">Cmd+click</code> a wikilink to open it</span>
-        </div>
-        <div className="mt-3 flex flex-col gap-2.5 text-[14.5px] leading-6">
-          {([["Read the", "Tolaria Principles", "understand the core philosophy", true], ["Explore the", "Sidebar", "learn Inbox, All Notes, Archive, Favorites, Types, Folders", false], ["Browse the", "Note List", "sorting, display properties, search within list", false], ["Open the", "Project Dashboard", "see a Markdown note render its own properties", false]] as const).map(([a, l, b, done]) => (
-            <div key={l} className="flex items-start gap-2.5">
-              <span className="mt-1 flex size-4 shrink-0 items-center justify-center rounded border" style={done ? { background: C.blue, borderColor: C.blue } : { borderColor: "#c9c8c5" }}>{done && <CheckIcon weight="bold" className="size-3 text-white" />}</span>
-              <span style={done ? { color: C.faint } : undefined}><b className="font-semibold">{a}</b> <span className="underline decoration-dashed decoration-1 underline-offset-4" style={{ color: l === "Project Dashboard" ? TYPES.project.color : C.muted }}>{l}</span> — {b}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      <EssayLayer compact={compact} />
+      <ProjectLayer pad={pad} />
     </div>
   )
 }

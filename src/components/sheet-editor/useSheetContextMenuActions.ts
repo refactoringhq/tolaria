@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import {
   applySheetStructureAction,
@@ -22,114 +22,126 @@ interface UseSheetContextMenuActionsOptions {
   workbookRef: MutableRefObject<SheetWorkbookState | null>
 }
 
-export function useSheetContextMenuActions({
+type SheetWorkbookModel = SheetWorkbookState['model']
+type WorkbookRef = MutableRefObject<SheetWorkbookState | null>
+type FinishContextWorkbookMutation = (serializeOptions?: ScheduleSheetSerializeOptions) => void
+type ApplySelectedStyle = (stylePath: string, value: string) => void
+
+const STYLE_ONLY_SERIALIZE: ScheduleSheetSerializeOptions = { bodyRows: 'none' }
+
+function withWorkbookModel(workbookRef: WorkbookRef, action: (model: SheetWorkbookModel) => void): void {
+  const current = workbookRef.current
+  if (current) action(current.model)
+}
+
+function freezeSelectedRows(model: SheetWorkbookModel): void {
+  const { sheet, row } = model.getSelectedView()
+  model.setFrozenRowsCount(sheet, row)
+}
+
+function freezeSelectedColumns(model: SheetWorkbookModel): void {
+  const { sheet, column } = model.getSelectedView()
+  model.setFrozenColumnsCount(sheet, column)
+}
+
+function clearSelectedFormatting(model: SheetWorkbookModel): void {
+  const area = selectedRangeArea(model)
+  model.rangeClearFormatting(
+    area.sheet,
+    area.row,
+    area.column,
+    area.row + area.height - 1,
+    area.column + area.width - 1,
+  )
+}
+
+function toggleSelectedWrapText(model: SheetWorkbookModel): void {
+  const shouldWrap = selectedCellStyle(model).alignment?.wrap_text !== true
+  model.updateRangeStyle(selectedRangeArea(model), 'alignment.wrap_text', String(shouldWrap))
+}
+
+function unfreezeColumns(model: SheetWorkbookModel): void {
+  model.setFrozenColumnsCount(SHEET_INDEX, 0)
+}
+
+function unfreezeRows(model: SheetWorkbookModel): void {
+  model.setFrozenRowsCount(SHEET_INDEX, 0)
+}
+
+function useFinishContextWorkbookMutation({
   refreshWorkbook,
   scheduleSelectionChromePatch,
   scheduleSerialize,
   setSheetContextMenu,
-  workbookRef,
-}: UseSheetContextMenuActionsOptions) {
-  const applySelectedStyle = useCallback((stylePath: string, value: string) => {
-    const current = workbookRef.current
-    if (!current) return
-    current.model.updateRangeStyle(selectedRangeArea(current.model), stylePath, value)
-    refreshWorkbook()
-    scheduleSerialize({ bodyRows: 'none' })
-    setSheetContextMenu(null)
-  }, [refreshWorkbook, scheduleSerialize, setSheetContextMenu, workbookRef])
-
-  const finishContextWorkbookMutation = useCallback((serializeOptions: ScheduleSheetSerializeOptions = {}) => {
+}: Omit<UseSheetContextMenuActionsOptions, 'workbookRef'>): FinishContextWorkbookMutation {
+  return useCallback((serializeOptions: ScheduleSheetSerializeOptions = {}) => {
     refreshWorkbook()
     scheduleSelectionChromePatch()
     scheduleSerialize(serializeOptions)
     setSheetContextMenu(null)
   }, [refreshWorkbook, scheduleSelectionChromePatch, scheduleSerialize, setSheetContextMenu])
-
-  const handleContextStructureAction = useCallback((action: SheetStructureAction) => {
-    const current = workbookRef.current
-    if (!current) return
-
-    applySheetStructureAction(current.model, action)
-    finishContextWorkbookMutation()
-  }, [finishContextWorkbookMutation, workbookRef])
-
-  const handleContextFreezeRows = useCallback(() => {
-    const current = workbookRef.current
-    if (!current) return
-    const { sheet, row } = current.model.getSelectedView()
-    current.model.setFrozenRowsCount(sheet, row)
-    finishContextWorkbookMutation({ bodyRows: 'none' })
-  }, [finishContextWorkbookMutation, workbookRef])
-
-  const handleContextFreezeColumns = useCallback(() => {
-    const current = workbookRef.current
-    if (!current) return
-    const { sheet, column } = current.model.getSelectedView()
-    current.model.setFrozenColumnsCount(sheet, column)
-    finishContextWorkbookMutation({ bodyRows: 'none' })
-  }, [finishContextWorkbookMutation, workbookRef])
-
-  const handleContextClearFormatting = useCallback(() => {
-    const current = workbookRef.current
-    if (!current) return
-    const area = selectedRangeArea(current.model)
-    current.model.rangeClearFormatting(
-      area.sheet,
-      area.row,
-      area.column,
-      area.row + area.height - 1,
-      area.column + area.width - 1,
-    )
-    finishContextWorkbookMutation({ bodyRows: 'none' })
-  }, [finishContextWorkbookMutation, workbookRef])
-
-  const handleContextToggleWrapText = useCallback(() => {
-    const current = workbookRef.current
-    if (!current) return
-    const shouldWrap = selectedCellStyle(current.model).alignment?.wrap_text !== true
-    current.model.updateRangeStyle(selectedRangeArea(current.model), 'alignment.wrap_text', String(shouldWrap))
-    finishContextWorkbookMutation({ bodyRows: 'none' })
-  }, [finishContextWorkbookMutation, workbookRef])
-
-  return {
-    handleContextBold: () => {
-      const current = workbookRef.current
-      if (!current) return
-      applySelectedStyle('font.b', String(!selectedCellStyle(current.model).font.b))
-    },
-    handleContextClearFormatting,
-    handleContextDecreaseDecimals: () => {
-      const current = workbookRef.current
-      if (!current) return
-      applySelectedStyle('num_fmt', decreaseDecimalPlaces(selectedCellStyle(current.model).num_fmt))
-    },
-    handleContextFreezeColumns,
-    handleContextFreezeRows,
-    handleContextIncreaseDecimals: () => {
-      const current = workbookRef.current
-      if (!current) return
-      applySelectedStyle('num_fmt', increaseDecimalPlaces(selectedCellStyle(current.model).num_fmt))
-    },
-    handleContextItalic: () => {
-      const current = workbookRef.current
-      if (!current) return
-      applySelectedStyle('font.i', String(!selectedCellStyle(current.model).font.i))
-    },
-    handleContextNumberFormat: (format: string) => applySelectedStyle('num_fmt', format),
-    handleContextStructureAction,
-    handleContextToggleWrapText,
-    handleContextUnfreezeColumns: () => {
-      const current = workbookRef.current
-      if (!current) return
-      current.model.setFrozenColumnsCount(SHEET_INDEX, 0)
-      finishContextWorkbookMutation({ bodyRows: 'none' })
-    },
-    handleContextUnfreezeRows: () => {
-      const current = workbookRef.current
-      if (!current) return
-      current.model.setFrozenRowsCount(SHEET_INDEX, 0)
-      finishContextWorkbookMutation({ bodyRows: 'none' })
-    },
-  }
 }
 
+function useApplySelectedStyle({
+  refreshWorkbook,
+  scheduleSerialize,
+  setSheetContextMenu,
+  workbookRef,
+}: Omit<UseSheetContextMenuActionsOptions, 'scheduleSelectionChromePatch'>): ApplySelectedStyle {
+  return useCallback((stylePath: string, value: string) => {
+    withWorkbookModel(workbookRef, (model) => {
+      model.updateRangeStyle(selectedRangeArea(model), stylePath, value)
+      refreshWorkbook()
+      scheduleSerialize(STYLE_ONLY_SERIALIZE)
+      setSheetContextMenu(null)
+    })
+  }, [refreshWorkbook, scheduleSerialize, setSheetContextMenu, workbookRef])
+}
+
+function useContextLayoutActions(workbookRef: WorkbookRef, finish: FinishContextWorkbookMutation) {
+  return useMemo(() => {
+    const mutate = (mutation: (model: SheetWorkbookModel) => void) => () => {
+      withWorkbookModel(workbookRef, (model) => {
+        mutation(model)
+        finish(STYLE_ONLY_SERIALIZE)
+      })
+    }
+    return {
+      handleContextClearFormatting: mutate(clearSelectedFormatting),
+      handleContextFreezeColumns: mutate(freezeSelectedColumns),
+      handleContextFreezeRows: mutate(freezeSelectedRows),
+      handleContextStructureAction: (action: SheetStructureAction) => {
+        withWorkbookModel(workbookRef, (model) => {
+          applySheetStructureAction(model, action)
+          finish()
+        })
+      },
+      handleContextToggleWrapText: mutate(toggleSelectedWrapText),
+      handleContextUnfreezeColumns: mutate(unfreezeColumns),
+      handleContextUnfreezeRows: mutate(unfreezeRows),
+    }
+  }, [finish, workbookRef])
+}
+
+function useContextStyleActions(workbookRef: WorkbookRef, applySelectedStyle: ApplySelectedStyle) {
+  return useMemo(() => {
+    const applyFromStyle = (stylePath: string, value: (model: SheetWorkbookModel) => string) => () => {
+      withWorkbookModel(workbookRef, (model) => applySelectedStyle(stylePath, value(model)))
+    }
+    return {
+      handleContextBold: applyFromStyle('font.b', (model) => String(!selectedCellStyle(model).font.b)),
+      handleContextDecreaseDecimals: applyFromStyle('num_fmt', (model) => decreaseDecimalPlaces(selectedCellStyle(model).num_fmt)),
+      handleContextIncreaseDecimals: applyFromStyle('num_fmt', (model) => increaseDecimalPlaces(selectedCellStyle(model).num_fmt)),
+      handleContextItalic: applyFromStyle('font.i', (model) => String(!selectedCellStyle(model).font.i)),
+      handleContextNumberFormat: (format: string) => applySelectedStyle('num_fmt', format),
+    }
+  }, [applySelectedStyle, workbookRef])
+}
+
+export function useSheetContextMenuActions(options: UseSheetContextMenuActionsOptions) {
+  const finishContextWorkbookMutation = useFinishContextWorkbookMutation(options)
+  const applySelectedStyle = useApplySelectedStyle(options)
+  const layoutActions = useContextLayoutActions(options.workbookRef, finishContextWorkbookMutation)
+  const styleActions = useContextStyleActions(options.workbookRef, applySelectedStyle)
+  return { ...layoutActions, ...styleActions }
+}

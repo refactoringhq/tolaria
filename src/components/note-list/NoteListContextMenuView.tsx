@@ -15,9 +15,10 @@ import {
 import { Fragment, type RefObject } from "react";
 import {
 	APP_COMMAND_IDS,
+	type AppCommandId,
 	getAppCommandShortcutDisplay,
 } from "../../hooks/appCommandCatalog";
-import { type AppLocale, translate } from "../../lib/i18n";
+import { type AppLocale, type TranslationKey, translate } from "../../lib/i18n";
 import { trackEvent } from "../../lib/telemetry";
 import type { VaultEntry } from "../../types";
 import { isMarkdownEntry } from "../../utils/typeDefinitions";
@@ -76,249 +77,170 @@ type BuildContextMenuItemsParams = Pick<
 	| "onCopyGitUrl"
 >;
 
-function openWindowItem(
-	entry: VaultEntry,
-	locale: AppLocale,
-	onOpenInNewWindow: ((entry: VaultEntry) => void) | undefined,
-	selectAction: SelectContextAction,
-) {
-	if (!onOpenInNewWindow) return [];
-	return [
-		{
-			icon: ArrowSquareOut,
-			label: translate(locale, "command.note.openNewWindow"),
-			onSelect: () => {
-				selectAction("open_new_window", () => {
-					onOpenInNewWindow(entry);
-				});
-			},
-			shortcut: getAppCommandShortcutDisplay(
-				APP_COMMAND_IDS.noteOpenInNewWindow,
-			),
-		},
-	];
+type ContextMenuRunner = (() => void) | null;
+
+interface ContextMenuItemSpec {
+	action: string;
+	destructive?: boolean;
+	icon: Icon;
+	iconWeight?: (entry: VaultEntry) => "fill" | "regular";
+	label: (entry: VaultEntry) => TranslationKey;
+	runner: (
+		props: BuildContextMenuItemsParams,
+		entry: VaultEntry,
+	) => ContextMenuRunner;
+	shortcut?: AppCommandId;
 }
 
-function favoriteItem(
-	entry: VaultEntry,
-	locale: AppLocale,
-	onToggleFavorite: ((path: string) => void) | undefined,
-	selectAction: SelectContextAction,
-) {
-	if (!onToggleFavorite) return [];
-	return [
-		{
-			icon: Star,
-			iconWeight: entry.favorite ? ("fill" as const) : ("regular" as const),
-			label: translate(
-				locale,
-				entry.favorite
-					? "command.note.removeFavorite"
-					: "command.note.addFavorite",
-			),
-			onSelect: () => {
-				selectAction("toggle_favorite", () => {
-					onToggleFavorite(entry.path);
-				});
-			},
-			shortcut: getAppCommandShortcutDisplay(
-				APP_COMMAND_IDS.noteToggleFavorite,
-			),
-		},
-	];
+function fillWhen(active: boolean | undefined): "fill" | "regular" {
+	return active ? "fill" : "regular";
 }
 
-function organizedItem(
+function bindEntry(
+	handler: ((entry: VaultEntry) => void) | undefined,
 	entry: VaultEntry,
-	locale: AppLocale,
-	onToggleOrganized: ((path: string) => void) | undefined,
-	selectAction: SelectContextAction,
-) {
-	if (!onToggleOrganized || !isMarkdownEntry(entry)) return [];
-	return [
-		{
-			icon: CheckCircle,
-			iconWeight: entry.organized ? ("fill" as const) : ("regular" as const),
-			label: translate(
-				locale,
-				entry.organized
-					? "command.note.markUnorganized"
-					: "command.note.markOrganized",
-			),
-			onSelect: () => {
-				selectAction("toggle_organized", () => {
-					onToggleOrganized(entry.path);
-				});
-			},
-			shortcut: getAppCommandShortcutDisplay(
-				APP_COMMAND_IDS.noteToggleOrganized,
-			),
-		},
-	];
+): ContextMenuRunner {
+	return handler ? () => handler(entry) : null;
 }
 
-function renameItem(
+function bindPath(
+	handler: ((path: string) => void) | undefined,
 	entry: VaultEntry,
-	locale: AppLocale,
-	onRequestRename: ((entry: VaultEntry) => void) | undefined,
-	selectAction: SelectContextAction,
-) {
-	if (!onRequestRename || !isMarkdownEntry(entry)) return [];
-	return [
-		{
-			icon: PencilSimple,
-			label: translate(locale, "noteList.context.renameNote"),
-			onSelect: () => {
-				selectAction("rename_filename", () => {
-					onRequestRename(entry);
-				});
-			},
-		},
-	];
+): ContextMenuRunner {
+	return handler ? () => handler(entry.path) : null;
 }
 
-function neighborhoodItem(
+function bindPaths(
+	handler: ((paths: string[]) => void) | undefined,
 	entry: VaultEntry,
-	locale: AppLocale,
-	onEnterNeighborhood: ((entry: VaultEntry) => void) | undefined,
-	selectAction: SelectContextAction,
-) {
-	if (!onEnterNeighborhood || entry.fileKind === "binary") return [];
-	return [
-		{
-			icon: MapTrifold,
-			label: translate(locale, "editor.toolbar.openNeighborhood"),
-			onSelect: () => {
-				selectAction("open_neighborhood", () => {
-					onEnterNeighborhood(entry);
-				});
-			},
-		},
-	];
+): ContextMenuRunner {
+	return handler ? () => handler([entry.path]) : null;
 }
 
-function revealFileItem(
-	entry: VaultEntry,
-	locale: AppLocale,
-	onRevealFile: ((path: string) => void) | undefined,
-	selectAction: SelectContextAction,
-) {
-	if (!onRevealFile) return [];
-	return [
-		{
-			icon: FolderOpen,
-			label: translate(locale, "editor.toolbar.revealFile"),
-			onSelect: () => {
-				selectAction("reveal_file", () => {
-					onRevealFile(entry.path);
-				});
-			},
-		},
-	];
+function onlyMarkdown(entry: VaultEntry, runner: ContextMenuRunner) {
+	return isMarkdownEntry(entry) ? runner : null;
 }
 
-function copyFilePathItem(
+function copyGitUrlRunner(
+	props: BuildContextMenuItemsParams,
 	entry: VaultEntry,
-	locale: AppLocale,
-	onCopyFilePath: ((path: string) => void) | undefined,
-	selectAction: SelectContextAction,
-) {
-	if (!onCopyFilePath) return [];
-	return [
-		{
-			icon: ClipboardText,
-			label: translate(locale, "editor.toolbar.copyFilePath"),
-			onSelect: () => {
-				selectAction("copy_file_path", () => {
-					onCopyFilePath(entry.path);
-				});
-			},
-		},
-	];
+): ContextMenuRunner {
+	if (!props.canCopyGitUrl?.(entry)) return null;
+	return bindEntry(props.onCopyGitUrl, entry);
 }
 
-function copyGitUrlItem(
-	entry: VaultEntry,
-	locale: AppLocale,
-	canCopyGitUrl: ((entry: VaultEntry) => boolean) | undefined,
-	onCopyGitUrl: ((entry: VaultEntry) => void) | undefined,
-	selectAction: SelectContextAction,
-) {
-	if (!onCopyGitUrl || !canCopyGitUrl?.(entry)) return [];
-	return [
-		{
-			icon: GitBranch,
-			label: translate(locale, "editor.toolbar.copyNoteGitUrl"),
-			onSelect: () => {
-				selectAction("copy_git_url", () => {
-					onCopyGitUrl(entry);
-				});
-			},
-		},
-	];
+const CONTEXT_MENU_ITEM_SPECS: ContextMenuItemSpec[] = [
+	{
+		action: "open_new_window",
+		icon: ArrowSquareOut,
+		label: () => "command.note.openNewWindow",
+		runner: (props, entry) => bindEntry(props.onOpenInNewWindow, entry),
+		shortcut: APP_COMMAND_IDS.noteOpenInNewWindow,
+	},
+	{
+		action: "toggle_favorite",
+		icon: Star,
+		iconWeight: (entry) => fillWhen(entry.favorite),
+		label: (entry) =>
+			entry.favorite
+				? "command.note.removeFavorite"
+				: "command.note.addFavorite",
+		runner: (props, entry) => bindPath(props.onToggleFavorite, entry),
+		shortcut: APP_COMMAND_IDS.noteToggleFavorite,
+	},
+	{
+		action: "toggle_organized",
+		icon: CheckCircle,
+		iconWeight: (entry) => fillWhen(entry.organized),
+		label: (entry) =>
+			entry.organized
+				? "command.note.markUnorganized"
+				: "command.note.markOrganized",
+		runner: (props, entry) =>
+			onlyMarkdown(entry, bindPath(props.onToggleOrganized, entry)),
+		shortcut: APP_COMMAND_IDS.noteToggleOrganized,
+	},
+	{
+		action: "rename_filename",
+		icon: PencilSimple,
+		label: () => "noteList.context.renameNote",
+		runner: (props, entry) =>
+			onlyMarkdown(entry, bindEntry(props.onRequestRename, entry)),
+	},
+	{
+		action: "open_neighborhood",
+		icon: MapTrifold,
+		label: () => "editor.toolbar.openNeighborhood",
+		runner: (props, entry) =>
+			entry.fileKind === "binary"
+				? null
+				: bindEntry(props.onEnterNeighborhood, entry),
+	},
+	{
+		action: "reveal_file",
+		icon: FolderOpen,
+		label: () => "editor.toolbar.revealFile",
+		runner: (props, entry) => bindPath(props.onRevealFile, entry),
+	},
+	{
+		action: "copy_file_path",
+		icon: ClipboardText,
+		label: () => "editor.toolbar.copyFilePath",
+		runner: (props, entry) => bindPath(props.onCopyFilePath, entry),
+	},
+	{
+		action: "copy_git_url",
+		icon: GitBranch,
+		label: () => "editor.toolbar.copyNoteGitUrl",
+		runner: copyGitUrlRunner,
+	},
+	{
+		action: "export_pdf",
+		icon: FilePdf,
+		label: () => "editor.toolbar.exportPdf",
+		runner: (props, entry) =>
+			onlyMarkdown(entry, bindEntry(props.onExportPdf, entry)),
+		shortcut: APP_COMMAND_IDS.noteExportPdf,
+	},
+	{
+		action: "archive",
+		icon: Archive,
+		label: () => "editor.toolbar.archive",
+		runner: (props, entry) =>
+			entry.archived ? null : bindPaths(props.onArchivePaths, entry),
+	},
+	{
+		action: "delete",
+		destructive: true,
+		icon: Trash,
+		label: () => "editor.toolbar.delete",
+		runner: (props, entry) => bindPaths(props.onDeletePaths, entry),
+		shortcut: APP_COMMAND_IDS.noteDelete,
+	},
+];
+
+interface ContextMenuItemContext {
+	entry: VaultEntry;
+	locale: AppLocale;
+	selectAction: SelectContextAction;
 }
 
-function exportPdfItem(
-	entry: VaultEntry,
-	locale: AppLocale,
-	onExportPdf: ((entry: VaultEntry) => void) | undefined,
-	selectAction: SelectContextAction,
-) {
-	if (!onExportPdf || !isMarkdownEntry(entry)) return [];
-	return [
-		{
-			icon: FilePdf,
-			label: translate(locale, "editor.toolbar.exportPdf"),
-			onSelect: () => {
-				selectAction("export_pdf", () => {
-					onExportPdf(entry);
-				});
-			},
-			shortcut: getAppCommandShortcutDisplay(APP_COMMAND_IDS.noteExportPdf),
+function toContextMenuItem(
+	spec: ContextMenuItemSpec,
+	run: () => void,
+	context: ContextMenuItemContext,
+): NoteListContextMenuItem {
+	const { entry, locale, selectAction } = context;
+	return {
+		destructive: spec.destructive,
+		icon: spec.icon,
+		iconWeight: spec.iconWeight?.(entry),
+		label: translate(locale, spec.label(entry)),
+		onSelect: () => {
+			selectAction(spec.action, run);
 		},
-	];
-}
-
-function archiveItem(
-	entry: VaultEntry,
-	locale: AppLocale,
-	onArchivePaths: ((paths: string[]) => void) | undefined,
-	selectAction: SelectContextAction,
-) {
-	if (!onArchivePaths || entry.archived) return [];
-	return [
-		{
-			icon: Archive,
-			label: translate(locale, "editor.toolbar.archive"),
-			onSelect: () => {
-				selectAction("archive", () => {
-					onArchivePaths([entry.path]);
-				});
-			},
-		},
-	];
-}
-
-function deleteItem(
-	entry: VaultEntry,
-	locale: AppLocale,
-	onDeletePaths: ((paths: string[]) => void) | undefined,
-	selectAction: SelectContextAction,
-) {
-	if (!onDeletePaths) return [];
-	return [
-		{
-			destructive: true,
-			icon: Trash,
-			label: translate(locale, "editor.toolbar.delete"),
-			onSelect: () => {
-				selectAction("delete", () => {
-					onDeletePaths([entry.path]);
-				});
-			},
-			shortcut: getAppCommandShortcutDisplay(APP_COMMAND_IDS.noteDelete),
-		},
-	];
+		shortcut: spec.shortcut && getAppCommandShortcutDisplay(spec.shortcut),
+	};
 }
 
 function buildContextMenuItems(
@@ -326,52 +248,18 @@ function buildContextMenuItems(
 	entry: VaultEntry,
 	selectAction: SelectContextAction,
 ): NoteListContextMenuItem[] {
-	return [
-		...openWindowItem(
-			entry,
-			props.locale,
-			props.onOpenInNewWindow,
-			selectAction,
-		),
-		...favoriteItem(entry, props.locale, props.onToggleFavorite, selectAction),
-		...organizedItem(
-			entry,
-			props.locale,
-			props.onToggleOrganized,
-			selectAction,
-		),
-		...renameItem(entry, props.locale, props.onRequestRename, selectAction),
-		...neighborhoodItem(
-			entry,
-			props.locale,
-			props.onEnterNeighborhood,
-			selectAction,
-		),
-		...revealFileItem(entry, props.locale, props.onRevealFile, selectAction),
-		...copyFilePathItem(
-			entry,
-			props.locale,
-			props.onCopyFilePath,
-			selectAction,
-		),
-		...copyGitUrlItem(
-			entry,
-			props.locale,
-			props.canCopyGitUrl,
-			props.onCopyGitUrl,
-			selectAction,
-		),
-		...exportPdfItem(entry, props.locale, props.onExportPdf, selectAction),
-		...archiveItem(entry, props.locale, props.onArchivePaths, selectAction),
-		...deleteItem(entry, props.locale, props.onDeletePaths, selectAction),
-	];
+	const context = { entry, locale: props.locale, selectAction };
+	return CONTEXT_MENU_ITEM_SPECS.flatMap((spec) => {
+		const run = spec.runner(props, entry);
+		return run ? [toContextMenuItem(spec, run, context)] : [];
+	});
 }
 
-function NoteListContextMenuButton({
-	item,
-}: {
+interface NoteListContextMenuButtonProps {
 	item: NoteListContextMenuItem;
-}) {
+}
+
+function NoteListContextMenuButton({ item }: NoteListContextMenuButtonProps) {
 	const IconComponent = item.icon;
 	return (
 		<ContextMenuItem destructive={item.destructive} onClick={item.onSelect}>
@@ -387,52 +275,16 @@ function NoteListContextMenuButton({
 }
 
 export function NoteListContextMenuNode(props: NoteListContextMenuNodeProps) {
-	const {
-		ctxMenu,
-		ctxMenuRef,
-		locale,
-		onEnterNeighborhood,
-		onOpenInNewWindow,
-		onRequestRename,
-		onArchivePaths,
-		onDeletePaths,
-		onExportPdf,
-		onToggleFavorite,
-		onToggleOrganized,
-		onRevealFile,
-		onCopyFilePath,
-		canCopyGitUrl,
-		onCopyGitUrl,
-		onClose,
-	} = props;
+	const { ctxMenu, ctxMenuRef, onClose } = props;
 
 	if (!ctxMenu) return null;
 
-	const { entry } = ctxMenu;
 	const selectAction = (action: string, run: () => void) => {
 		trackEvent("note_item_context_menu_action", { action });
 		onClose();
 		run();
 	};
-	const items = buildContextMenuItems(
-		{
-			locale,
-			onEnterNeighborhood,
-			onOpenInNewWindow,
-			onRequestRename,
-			onArchivePaths,
-			onDeletePaths,
-			onExportPdf,
-			onToggleFavorite,
-			onToggleOrganized,
-			onRevealFile,
-			onCopyFilePath,
-			canCopyGitUrl,
-			onCopyGitUrl,
-		},
-		entry,
-		selectAction,
-	);
+	const items = buildContextMenuItems(props, ctxMenu.entry, selectAction);
 
 	return (
 		<ContextMenu

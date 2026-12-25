@@ -6,6 +6,7 @@ import { mobileMarkdownTableSource, type MobileMarkdownTableAlignment } from './
 import { normalizeUnsupportedHtmlBlockMarkdown } from './mobileUnsupportedHtmlMarkdown'
 import type { MarkdownBody, LinkLabel, MarkdownLine, MarkdownLines, CodeFenceSourceMode, PlainText, UrlText, MarkdownNormalizer, TiptapMarkdownOptions, SerializeInlineOptions, TiptapJsonMark, TiptapJsonNode, ListKind } from './mobileDocumentContent.types'
 import { readListSourceLines } from './mobileMarkdownHtmlBlocks'
+import { isIntrawordUnderscoreRun } from './mobileMarkdownHtmlInline'
 import { isIndentedListSourceLine, isOrderedParenListSourceLine, isIrregularOrderedDotListSource, isIndentedTextSourceLine, hasLeadingWhitespace, isMarkdownTableDivider, prefixLines, indentLines } from './mobileMarkdownSourceLines'
 
 export const WIKILINK_HREF_PREFIX = 'tolaria://wikilink/'
@@ -366,11 +367,21 @@ export function escapePlainInlineMarkdown(text: PlainText): PlainText {
     return token
   })
 
-  const escapedText = protectedText
-    .replace(/\\/g, '\\\\')
-    .replace(/([`*_[\]])/g, '\\$1')
+  const escapedText = escapeNonIntrawordUnderscores(
+    protectedText
+      .replace(/\\/g, '\\\\')
+      .replace(/([`*[\]])/g, '\\$1'),
+  )
 
   return restorePlainSourceSpanTokens(escapedText, plainSourceSpans)
+}
+
+function escapeNonIntrawordUnderscores(text: PlainText): PlainText {
+  return text.replace(/_+/gu, (run, offset: number, source: string) => (
+    isIntrawordUnderscoreRun(source, offset, run.length)
+      ? run
+      : run.replaceAll('_', '\\_')
+  ))
 }
 
 export function plainText(nodes: TiptapJsonNode[]): string {

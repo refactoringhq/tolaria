@@ -193,8 +193,35 @@ it("uses the permanent Android application ID only for Android release profiles"
 		);
 		expect(app.android?.versionCode).toBeUndefined();
 		expect(app.ios?.bundleIdentifier).toBe("com.tolaria.mobile.dev");
-		expect(app.updates).toEqual({ enabled: false });
 	}
+});
+
+it.each([
+	["android-preview", "alpha"],
+	["android-production", "stable"],
+] as const)(
+	"routes the %s build to the %s OTA channel with the iOS launch safety rules",
+	(profile, channel) => {
+		const iosUpdates = testFlight().updates;
+		expect(androidRelease(profile).updates).toEqual({
+			...iosUpdates,
+			requestHeaders: { "expo-channel-name": channel },
+		});
+	},
+);
+
+it("rejects cross-channel publishing from an Android release profile", () => {
+	vi.stubEnv("TOLARIA_UPDATE_CHANNEL", "alpha");
+	expect(() => androidRelease("android-production")).toThrow(
+		"TOLARIA_UPDATE_CHANNEL",
+	);
+});
+
+it("names the matching OTA channel on each EAS Android release profile", () => {
+	const eas = require("../../eas.json");
+	expect(eas.build.preview.channel).toBe("alpha");
+	expect(eas.build.production.channel).toBe("stable");
+	expect(eas.build.development.channel).toBeUndefined();
 });
 
 it("keeps the development Android build free of release-only changes", () => {

@@ -1,6 +1,6 @@
 import enCatalog from '../../../../src/lib/locales/en.json'
 
-type MobileTextKey = keyof typeof enCatalog
+export type MobileTextKey = keyof typeof enCatalog
 
 export function mobileText(key: MobileTextKey) {
   return enCatalog[key]

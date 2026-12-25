@@ -87,6 +87,7 @@ files:
     layout.hideColumn: a6a275268775b705be350b64a85089c6
     layout.showColumn: 0824b42050584f99fb755b9c2595976c
     layout.hiddenColumns: f354a31c1adce1922564e25c077c828c
+    layout.showEmptyStages: bbf51e300e7d4b48f7fa3497f1f66db5
     command.palettePlaceholder: 6d6b61b4c08ed382ad7ba406a9ba395d
     command.footerNavigate: e3808db59d29bcfc91532d6539c4f9ae
     command.footerSelect: 6d73339906ed42e20f6be91bf7f5f4a9
@@ -318,6 +319,8 @@ files:
     command.ai.switchDefault: 42724de254240d598fbcc40fdb5b18a3
     command.ai.switchDefaultWithAgent: d405f7914bb1cd86172f108f3c33d953
     settings.title: f4f70727dc34561dfde1a3c529b6205c
+    settings.version.title: d50f76d34d9c458c3749e796c639f444
+    settings.version.label: 83af9a21d46669d8acb787c562fe8cf6
     settings.close: 7812b3644f897c5d3efb0dd63440e751
     settings.sync.title: 36f62a237420dcdc7096ad3a9018c4d9
     settings.sync.description: 06a6957c40867be2c28783183dc1bf5f
@@ -742,6 +745,9 @@ files:
     sidebar.section.toggle: 2992ffbc76e607a2dc0e99781f101637
     sidebar.disabled.comingSoon: 81151a1669ebd695e837f304a0d8ec79
     noteList.createdDate: ff4997dacb5eb36fd1d6dae3f60a986f
+    noteList.statusDot.saving: 789f17ee8b5c72731fa827e31a69a998
+    noteList.statusDot.new: 727576f8a80c0759a10e6216693b7064
+    noteList.statusDot.modified: 2ac773ebc7a34f8d2d348b1a0832b8a4
     noteList.title.archive: e727b00944f81e1d0a95c12886ac4641
     noteList.title.changes: c112bb3542e98308d12d5ecb10a67abc
     noteList.title.inbox: 3882d32c66e7e768145ecd8f104b0c08
@@ -1076,6 +1082,8 @@ files:
     editor.filename.rename: c31c2b468229232ad6287e734fe67d96
     editor.filename.renameToTitle: bff34a6a2dd1eb87c59403946679237f
     editor.filename.trigger: 4e9739c2f937c828bbf5d1f935fe7fb9
+    editor.folder.label: 0a9bcd9f728c990e23230924ca7febd6
+    editor.folder.root: cebcea371e605c49bd34d849fbe9e315
     editor.banner.archived: 7d69b3cb4cada18ae61811304f8fbcb5
     editor.banner.unarchive: 9fd02d2eb5ce348a74372eea202a0aec
     editor.banner.conflict: 384fc5a4b31c662b1e3426a7ef56441e
@@ -1436,6 +1444,8 @@ files:
     mobile.vaults.githubAppMigration: 82cc87d2ff785bdc99044bb643605c1e
     mobile.vaults.githubAppReconnect: c966bc316328099992f3e2dac276f6c7
     mobile.vaults.configureRepositories: 119ef49381097cd548cf959bc852c2e5
+    mobile.vaults.githubNoAccessibleRepositories: 6bf7f70312847d50fadfe11fa10ba55e
+    mobile.vaults.noRepositoryMatches: 00f24f6440fc2dd18fdd1f532a337399
     mobile.vaults.signOut: c87aacf5673fada1108c9f809d354311
     mobile.vaults.notConfigured: 2d33e8a8e25632cf621aafc08d241f78
     mobile.vaults.repositoryUrl: 03f473f095af3f5db1b6cf6a25dd5cf7
@@ -1479,6 +1489,10 @@ files:
     mobile.vaults.authFailed: 6c6512798939546ee12e8d906339906f
     mobile.vaults.networkFailed: 5ba0a318cc021d75cadd3013a8b38249
     mobile.vaults.requestTimeout: d477ed8c8eb3ee1e9cd774f05ffc4282
+    mobile.vaults.removeCopyConfirmMessage: 94fc321090db0c213be60e63438a7a2f
+    mobile.vaults.removeCopyPendingMessage: f9a32c41547d0ed6adb9aa77d192da09
+    mobile.vaults.removeLocalCopyMessage: 96f8eef3a2a0e57318d0c38d4aa2f1af
+    mobile.vaults.removeCopyPendingAction: 529f40f8daca6da871f20b33db06985a
     mobile.vaults.credentialFailed: 4eba5a7232ecd752be47dc911e50b528
     mobile.vaults.saveFailed: 842e9ec5582d70d26c2838f147d7049e
     mobile.vaults.connectedAs: 4b5043f870431a18a158664675e94cc6

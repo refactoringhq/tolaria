@@ -12,17 +12,18 @@ function defaultAutoGitOptions(onCheckpoint: AutoGitOptions['onCheckpoint']): Au
     isGitVault: true,
     hasPendingChanges: true,
     hasUnsavedChanges: false,
+    refreshPendingChanges: vi.fn().mockResolvedValue(undefined),
     onCheckpoint,
   }
 }
 
 function renderAutoGit(overrides: Partial<AutoGitOptions> = {}) {
   const onCheckpoint = overrides.onCheckpoint ?? vi.fn().mockResolvedValue(true)
-  const hook = renderHook(() => useAutoGit({
-    ...defaultAutoGitOptions(onCheckpoint),
-    ...overrides,
-    onCheckpoint,
-  }))
+  const hook = renderHook(
+    ({ options }: { options: Partial<AutoGitOptions> }) =>
+      useAutoGit({ ...defaultAutoGitOptions(onCheckpoint), ...options, onCheckpoint }),
+    { initialProps: { options: overrides } },
+  )
 
   return { onCheckpoint, ...hook }
 }
@@ -66,10 +67,7 @@ describe('useAutoGit', () => {
   })
 
   it('triggers an idle checkpoint after the configured threshold', async () => {
-    const { onCheckpoint } = renderAutoGit({
-      idleThresholdSeconds: 3,
-      inactiveThresholdSeconds: 2,
-    })
+    const { onCheckpoint } = renderAutoGit({ idleThresholdSeconds: 3, inactiveThresholdSeconds: 2 })
 
     await advanceAutoGitBy(2_999)
     expect(onCheckpoint).not.toHaveBeenCalled()
@@ -79,10 +77,7 @@ describe('useAutoGit', () => {
   })
 
   it('waits for the app to become inactive before triggering the inactive checkpoint', async () => {
-    const { onCheckpoint } = renderAutoGit({
-      idleThresholdSeconds: 10,
-      inactiveThresholdSeconds: 2,
-    })
+    const { onCheckpoint } = renderAutoGit({ idleThresholdSeconds: 10, inactiveThresholdSeconds: 2 })
 
     hasFocus = false
     await act(async () => {
@@ -94,13 +89,45 @@ describe('useAutoGit', () => {
   })
 
   it('does not trigger while the editor still has unsaved changes', async () => {
-    const { onCheckpoint } = renderAutoGit({
-      hasUnsavedChanges: true,
-    })
+    const { onCheckpoint } = renderAutoGit({ hasUnsavedChanges: true })
 
     await advanceAutoGitBy(2_000)
 
     expect(onCheckpoint).not.toHaveBeenCalled()
+  })
+
+  it('starts a fresh idle window when external pending work appears', async () => {
+    const { onCheckpoint, rerender } = renderAutoGit({ hasPendingChanges: false, idleThresholdSeconds: 3 })
+
+    await advanceAutoGitBy(5_000)
+    rerender({ options: { hasPendingChanges: true, idleThresholdSeconds: 3 } })
+
+    await advanceAutoGitBy(2_999)
+    expect(onCheckpoint).not.toHaveBeenCalled()
+
+    await advanceAutoGitBy(1)
+    expect(onCheckpoint).toHaveBeenCalledTimes(1)
+    expect(onCheckpoint).toHaveBeenCalledWith('idle')
+  })
+
+  it('refreshes Git status periodically while AutoGit is enabled', async () => {
+    const refreshPendingChanges = vi.fn().mockResolvedValue(undefined)
+    renderAutoGit({ refreshPendingChanges })
+
+    await advanceAutoGitBy(4_999)
+    expect(refreshPendingChanges).not.toHaveBeenCalled()
+
+    await advanceAutoGitBy(1)
+    expect(refreshPendingChanges).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not refresh Git status while AutoGit is disabled', async () => {
+    const refreshPendingChanges = vi.fn().mockResolvedValue(undefined)
+    renderAutoGit({ enabled: false, refreshPendingChanges })
+
+    await advanceAutoGitBy(5_000)
+
+    expect(refreshPendingChanges).not.toHaveBeenCalled()
   })
 
   it('only triggers once per activity burst until activity is recorded again', async () => {
@@ -111,9 +138,7 @@ describe('useAutoGit', () => {
   it('does not retry a rejected checkpoint for the same activity burst', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const onCheckpoint = vi.fn().mockRejectedValue(new Error('Author identity unknown'))
-    const { result } = renderAutoGit({
-      onCheckpoint,
-    })
+    const { result } = renderAutoGit({ onCheckpoint })
     await expectSingleCheckpointPerActivityBurst(onCheckpoint, result.current.recordActivity)
     expect(warnSpy).toHaveBeenCalledWith('[git] Auto-commit failed:', expect.any(Error))
   })

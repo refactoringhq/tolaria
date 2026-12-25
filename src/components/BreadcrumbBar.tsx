@@ -9,6 +9,8 @@ import { InspectorAction, NoteToolbarActions } from './breadcrumb-bar/Breadcrumb
 import { BreadcrumbOverflowMenu } from './breadcrumb-bar/BreadcrumbOverflowMenu'
 import { useBreadcrumbOverflow } from './breadcrumb-bar/useBreadcrumbOverflow'
 import { FilenameCrumb } from './breadcrumb-bar/FilenameCrumb'
+import { FolderCrumb } from './breadcrumb-bar/FolderCrumb'
+import { BreadcrumbSeparator } from './breadcrumb-bar/BreadcrumbSeparator'
 import type { BreadcrumbBarProps } from './breadcrumb-bar/breadcrumbBarProps'
 
 function BreadcrumbTitleSkeleton() {
@@ -21,7 +23,7 @@ function BreadcrumbTitleSkeleton() {
   )
 }
 
-function BreadcrumbActions(options: Omit<BreadcrumbBarProps, 'wordCount' | 'barRef' | 'onRenameFilename'> & {
+function BreadcrumbActions(options: Omit<BreadcrumbBarProps, 'wordCount' | 'barRef' | 'onRenameFilename' | 'vaultPath'> & {
   actionsRef: React.RefObject<HTMLDivElement | null>
   overflowCollapsed: boolean
 }) {
@@ -41,10 +43,6 @@ function BreadcrumbActions(options: Omit<BreadcrumbBarProps, 'wordCount' | 'barR
       <NoteHistoryDrawer notePath={entry.path} locale={locale} />
     </div>
   )
-}
-
-function BreadcrumbSeparator() {
-  return <span aria-hidden="true" className="shrink-0 text-border">›</span>
 }
 
 function WorkspaceCrumb({ entry }: Pick<BreadcrumbBarProps, 'entry'>) {
@@ -69,13 +67,15 @@ function BreadcrumbTitle({
   locale,
   loadingTitle,
   onRenameFilename,
-}: Pick<BreadcrumbBarProps, 'content' | 'entry' | 'locale' | 'loadingTitle' | 'onRenameFilename'>) {
+  vaultPath,
+}: Pick<BreadcrumbBarProps, 'content' | 'entry' | 'locale' | 'loadingTitle' | 'onRenameFilename' | 'vaultPath'>) {
   const typeLabel = entry.isA ?? 'Note'
   return (
     <div className="breadcrumb-bar__title-content flex items-center gap-1.5 min-w-0 text-sm text-muted-foreground">
       <WorkspaceCrumb entry={entry} />
       <span className="shrink-0">{typeLabel}</span>
       <BreadcrumbSeparator />
+      <FolderCrumb entry={entry} locale={locale} vaultPath={vaultPath} />
       <div className="flex min-w-0 items-center gap-1 truncate">
         {loadingTitle
           ? <BreadcrumbTitleSkeleton />
@@ -111,6 +111,10 @@ function useBreadcrumbDragRegion(barRef: BreadcrumbBarProps['barRef']) {
   return breadcrumbDragRegionRef
 }
 
+function BreadcrumbDragSpacer() {
+  return <div aria-hidden="true" data-tauri-drag-region className="breadcrumb-bar__drag-spacer w-6 shrink-0" />
+}
+
 export const BreadcrumbBar = memo(function BreadcrumbBar({
   content,
   entry,
@@ -118,6 +122,7 @@ export const BreadcrumbBar = memo(function BreadcrumbBar({
   locale = 'en',
   loadingTitle = false,
   onRenameFilename,
+  vaultPath,
   ...actionProps
 }: BreadcrumbBarProps) {
   const breadcrumbDragRegionRef = useBreadcrumbDragRegion(barRef)
@@ -143,13 +148,10 @@ export const BreadcrumbBar = memo(function BreadcrumbBar({
               locale={locale}
               loadingTitle={loadingTitle}
               onRenameFilename={onRenameFilename}
+              vaultPath={vaultPath}
             />
           </div>
-          <div
-            aria-hidden="true"
-            data-tauri-drag-region
-            className="breadcrumb-bar__drag-spacer w-6 shrink-0"
-          />
+          <BreadcrumbDragSpacer />
           <BreadcrumbActions
             actionsRef={actionsRef}
             entry={entry}
