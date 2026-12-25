@@ -698,7 +698,7 @@ const ROUND_TRIP_DIAGRAMS = [
 ]
 
 function expectRawContainsDiagrams(raw: string, diagrams: string[]): void {
-  diagrams.forEach((diagram) => expect(raw).toContain(diagram))
+  for (const diagram of diagrams) expect(raw).toContain(diagram)
 }
 
 test('Mermaid diagrams render, fall back, and round-trip through raw mode', async ({ page }) => {
@@ -706,7 +706,7 @@ test('Mermaid diagrams render, fall back, and round-trip through raw mode', asyn
   await toggleRawMode(page, '.cm-content')
 
   const originalContent = await getRawEditorContent(page)
-  const nextContent = [originalContent.trimEnd(), ...ROUND_TRIP_DIAGRAMS].join('\n\n') + '\n'
+  const nextContent = `${[originalContent.trimEnd(), ...ROUND_TRIP_DIAGRAMS].join('\n\n')}\n`
 
   await setRawEditorContent(page, nextContent)
   await expect.poll(readNoteBFile).toContain(FIRST_DIAGRAM)
