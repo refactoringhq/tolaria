@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_COMMAND_EVENT_NAME, APP_COMMAND_IDS } from '../hooks/appCommandDispatcher'
 import { RUNTIME_STYLE_NONCE } from '../lib/runtimeStyleNonce'
 import { MermaidDiagram } from './MermaidDiagram'
@@ -53,6 +53,11 @@ function renderedMindmap(nodes: Array<{ section: string, label: string }>): { sv
 }
 
 describe('MermaidDiagram', () => {
+  afterEach(() => {
+    cleanup()
+    document.documentElement.removeAttribute('data-theme')
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     mermaidMock.render.mockResolvedValue({
@@ -82,6 +87,38 @@ describe('MermaidDiagram', () => {
       theme: 'default',
     }))
     expect(mermaidMock.registerLayoutLoaders).toHaveBeenCalledWith(treeLayoutsMock)
+  })
+
+  it('renders with the Mermaid dark theme while Tolaria is in dark mode', async () => {
+    document.documentElement.setAttribute('data-theme', 'dark')
+    render(
+      <MermaidDiagram
+        diagram={'flowchart LR\nA --> B'}
+        source={'```mermaid\nflowchart LR\nA --> B\n```'}
+      />,
+    )
+
+    await waitFor(() => expect(mermaidMock.render).toHaveBeenCalledTimes(1))
+    expect(mermaidMock.initialize).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' }))
+  })
+
+  it('renders again with the matching Mermaid theme when the Tolaria theme changes', async () => {
+    render(
+      <MermaidDiagram
+        diagram={'flowchart LR\nA --> B'}
+        source={'```mermaid\nflowchart LR\nA --> B\n```'}
+      />,
+    )
+    await waitFor(() => expect(mermaidMock.render).toHaveBeenCalledTimes(1))
+    expect(mermaidMock.initialize).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'default' }))
+
+    act(() => document.documentElement.setAttribute('data-theme', 'dark'))
+
+    await waitFor(() => expect(mermaidMock.render).toHaveBeenCalledTimes(2))
+    expect(mermaidMock.initialize).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' }))
+    // The light SVG stays on screen during the dark render, so the two renders need distinct element ids.
+    const [[firstRenderId], [secondRenderId]] = mermaidMock.render.mock.calls
+    expect(secondRenderId).not.toBe(firstRenderId)
   })
 
   it('opens the rendered SVG in a lightbox', async () => {
