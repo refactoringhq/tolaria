@@ -1,0 +1,135 @@
+import Foundation
+
+struct Note: Hashable, Identifiable {
+    let path: String
+    let source: String
+    let modified: Date
+    let title: String
+    let snippet: String
+    let links: [String]
+    private let document: MarkdownDocument
+    private let header: NoteHeader?
+
+    init(path: String, source: String, modified: Date) {
+        self.path = path
+        self.source = source
+        self.modified = modified
+        let split = MarkdownDocument(source)
+        let metadata = try? NoteHeader(split.yaml)
+        let preview = NotePreview(split.body)
+        document = split
+        header = metadata
+        title = preview.heading ?? metadata?.first("title") ?? Self.fileTitle(path)
+        snippet = preview.snippet
+        links = preview.links
+    }
+
+    var id: String { path }
+    var body: String { document.body }
+    var invalidFrontmatter: Bool { document.unclosed || header == nil }
+    var status: String { header?.first("status") ?? "" }
+    var favorite: Bool { header?.flag("_favorite") ?? false }
+    var archived: Bool { header?.flag("_archived") ?? false }
+    var organized: Bool { header?.flag("_organized") ?? false }
+    var tags: [String] { header?.items("tags") ?? [] }
+    var aliases: [String] { header?.items("aliases") ?? [] }
+    var fields: [String: String] { header?.fields ?? [:] }
+
+    var type: String {
+        guard let value = header?.first("type"), !value.isEmpty else { return "Note" }
+        let name = value.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+            .prefix { $0 != "|" }.trimmingCharacters(in: .whitespaces)
+        return name.hasSuffix(".md") ? String(name.dropLast(3)) : name
+    }
+
+    func field(_ key: String) -> String? {
+        header?.property(key)?.text
+    }
+
+    func replacingBody(_ body: String) -> String {
+        guard !document.unclosed, !body.utf8.elementsEqual(document.body.utf8) else { return source }
+        return document.replacingBody(body)
+    }
+
+    func setting(_ key: String, to value: String?) throws -> String {
+        guard let header, !document.unclosed else { throw NotePropertyError.invalidHeader }
+        let updated = try header.setting(key, value: value, in: document)
+        guard !updated.utf8.elementsEqual(document.yaml.utf8) else { return source }
+        return document.replacingHeader(updated)
+    }
+
+    private static func fileTitle(_ path: String) -> String {
+        let stem = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
+        return stem.split { $0 == "-" || $0 == "_" }.map {
+            $0.prefix(1).uppercased() + $0.dropFirst()
+        }.joined(separator: " ")
+    }
+}
+
+/// Keep delimiters, line breaks and BOM independent from the text the editor sees.
+struct MarkdownDocument: Hashable {
+    let bom: String
+    let newline: String
+    let body: String
+    let yaml: String
+    let unclosed: Bool
+    private let opening: String
+    private let closing: String
+
+    init(_ source: String) {
+        bom = source.first == "\u{FEFF}" ? "\u{FEFF}" : ""
+        let text = source.dropFirst(bom.count)
+        newline = text.first(where: \.isNewline) == "\r\n" ? "\r\n" : "\n"
+        let first = Self.line(in: text)
+        let starts = Self.delimiter(first)
+        let remainder = text[first.endIndex...]
+        guard starts, let close = Self.close(in: remainder) else {
+            unclosed = starts
+            opening = ""
+            closing = ""
+            yaml = ""
+            body = String(text)
+            return
+        }
+        unclosed = false
+        opening = String(first)
+        yaml = String(remainder[..<close.startIndex])
+        closing = String(close)
+        body = String(text[close.endIndex...])
+    }
+
+    func replacingHeader(_ content: String) -> String {
+        if content.isEmpty && !Self.delimiter(Self.line(in: body[...])) { return bom + body }
+        if opening.isEmpty {
+            let delimiter = "---" + newline
+            return bom + delimiter + content + delimiter + body
+        }
+        return bom + opening + content + closing + body
+    }
+
+    func replacingBody(_ text: String) -> String {
+        let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\n", with: newline)
+        let needsBreak = closing.last == "-" && !text.isEmpty
+        return bom + opening + yaml + closing + (needsBreak ? newline : "") + normalized
+    }
+
+    private static func close(in header: Substring) -> Substring? {
+        var rest = header
+        while !rest.isEmpty {
+            let candidate = line(in: rest)
+            if delimiter(candidate) { return candidate }
+            rest = rest[candidate.endIndex...]
+        }
+        return nil
+    }
+
+    private static func delimiter(_ line: Substring) -> Bool {
+        line == "---" || line == "---\n" || line == "---\r\n"
+    }
+
+    private static func line(in text: Substring) -> Substring {
+        guard let index = text.firstIndex(where: \.isNewline) else { return text }
+        return text[...index]
+    }
+}

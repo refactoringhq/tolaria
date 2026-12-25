@@ -1,0 +1,74 @@
+import Foundation
+
+struct NotePreview {
+    let heading: String?
+    let snippet: String
+    let links: [String]
+
+    init(_ body: String) {
+        let lines = body.split(whereSeparator: \.isNewline).map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }.filter { !$0.isEmpty }
+        heading = lines.first.flatMap(Self.title)
+        let fallback = lines.first { !$0.hasPrefix("```") }
+        let line = lines.first(where: Self.preferred) ?? fallback ?? ""
+        let content = Self.stripMarkers(line)
+        let text = Self.stripMarkdown(content)
+        snippet = text.count > 160 ? String(text.prefix(160)).trimmingCharacters(in: .whitespaces) + "..." : text
+        var scan = LinkScan()
+        for line in lines { scan.read(line) }
+        links = scan.targets.sorted()
+    }
+
+    private static func title(_ line: String) -> String? {
+        guard line.first == "#", line.dropFirst().first?.isWhitespace == true else { return nil }
+        return stripMarkdown(String(line.dropFirst()))
+    }
+
+    private static func preferred(_ line: String) -> Bool {
+        guard !line.hasPrefix("#"), !line.hasPrefix("```") else { return false }
+        return line.count < 3 || !line.allSatisfy { "-*_".contains($0) }
+    }
+
+    private static func stripMarkers(_ line: String) -> String {
+        line.replacingOccurrences(of: #"^[\s>*-]+"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"^\[[ xX]\]\s+"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"^\d+[.)]\s+"#, with: "", options: .regularExpression)
+    }
+
+    private static func stripMarkdown(_ line: String) -> String {
+        line.replacingOccurrences(of: #"\[\[[^\]|]+\|([^\]]+)\]\]"#, with: "$1", options: .regularExpression)
+            .replacingOccurrences(of: #"\[\[([^\]]+)\]\]"#, with: "$1", options: .regularExpression)
+            .replacingOccurrences(of: #"\[([^\]]+)\]\([^)]+\)"#, with: "$1", options: .regularExpression)
+            .replacingOccurrences(of: "[*_>#~`]", with: "", options: .regularExpression)
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+}
+
+private struct LinkScan {
+    private static let pattern = try? NSRegularExpression(pattern: #"\[\[([^\]|]+)(?:\|[^\]]+)?\]\]"#)
+    private var fence: Substring?
+    private(set) var targets = Set<String>()
+
+    mutating func read(_ line: String) {
+        if inFence(line) { return }
+        guard line.contains("[["), let pattern = Self.pattern else { return }
+        for match in pattern.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
+            guard let range = Range(match.range(at: 1), in: line) else { continue }
+            let target = line[range].trimmingCharacters(in: .whitespaces)
+            if !target.isEmpty { targets.insert(target) }
+        }
+    }
+
+    private mutating func inFence(_ line: String) -> Bool {
+        guard line.first == "~" || line.first == "`" else { return fence != nil }
+        let marker = line.prefix { $0 == line.first }
+        guard marker.count >= 3 else { return fence != nil }
+        if let current = fence {
+            if current.first == marker.first && current.count <= marker.count { fence = nil }
+        } else {
+            fence = marker
+        }
+        return true
+    }
+}

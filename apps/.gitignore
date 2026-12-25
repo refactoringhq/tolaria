@@ -1,0 +1,7 @@
+/.build/
+/.swiftpm/
+/ios/.build/
+/ios/DerivedData/
+/ios/**/xcuserdata/
+/ios/**/*.xcuserstate
+/ios/.swiftpm/

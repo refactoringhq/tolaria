@@ -1,0 +1,216 @@
+import Foundation
+
+struct NoteOutline {
+    struct Item: Identifiable, Equatable {
+        let id: Int
+        let title: String
+        let level: Int
+    }
+
+    private let snapshot: String
+    let items: [Item]
+
+    init(_ text: String) {
+        snapshot = text
+        let source = text as NSString
+        items = MarkdownSyntax.tokens(in: text).compactMap { token in
+            guard case .heading(let level) = token.kind else { return nil }
+            let title = source.substring(with: token.content).trimmingCharacters(in: .whitespaces)
+            return Item(id: token.range.location, title: title, level: level)
+        }
+    }
+
+    func location(of item: Item, in text: String) -> Int? {
+        guard snapshot.utf8.elementsEqual(text.utf8), items.contains(item) else { return nil }
+        return item.id
+    }
+}
+
+struct NoteTextSearch {
+    enum Problem {
+        case invalid, emptyMatch
+    }
+
+    private let projection: SearchProjection
+    private var expression: NSRegularExpression?
+    private var matches: [NSTextCheckingResult] = []
+    private(set) var ranges: [NSRange] = []
+    private(set) var problem: Problem?
+
+    init(_ text: String, query: String, regex: Bool = false, matchCase: Bool = false, rich: Bool = false) {
+        projection = SearchProjection(text, rich: rich && !query.isEmpty)
+        guard !query.isEmpty else { return }
+        let search = Pattern(query: query, regex: regex, matchCase: matchCase)
+        guard let pattern = search.compile() else {
+            problem = .invalid
+            return
+        }
+        let result = Self.collect(pattern, in: projection.text)
+        if let failure = result.problem {
+            problem = failure
+            return
+        }
+        expression = regex ? pattern : nil
+        matches = result.matches
+        ranges = matches.map { projection.sourceRange($0.range) }
+    }
+
+    private struct Pattern {
+        let query: String
+        let regex: Bool
+        let matchCase: Bool
+
+        func compile() -> NSRegularExpression? {
+            guard !regex || permitsRegularExpression else { return nil }
+            let source = regex ? query : NSRegularExpression.escapedPattern(for: query)
+            return try? NSRegularExpression(pattern: source, options: matchCase ? [] : [.caseInsensitive])
+        }
+
+        private var permitsRegularExpression: Bool {
+            let nested = #"\([^)]*[+*{|][^)]*\)[+*{]"#
+            return query.utf16.count <= 512 && query.range(of: nested, options: .regularExpression) == nil
+        }
+    }
+
+    private static func collect(
+        _ expression: NSRegularExpression, in text: String
+    ) -> (matches: [NSTextCheckingResult], problem: Problem?) {
+        var found: [NSTextCheckingResult] = []
+        var failure: Problem?
+        let deadline = ProcessInfo.processInfo.systemUptime + 0.075
+        let range = NSRange(location: 0, length: text.utf16.count)
+        expression.enumerateMatches(in: text, options: .reportProgress, range: range) { result, flags, stop in
+            if flags.contains(.internalError) || ProcessInfo.processInfo.systemUptime > deadline {
+                failure = .invalid
+            } else if let result {
+                if result.range.length == 0 { failure = .emptyMatch }
+                found.append(result)
+            }
+            if failure != nil { stop.pointee = true }
+        }
+        return (found, failure)
+    }
+
+    func moving(from index: Int, by step: Int) -> Int {
+        let count = ranges.count
+        return count == 0 ? 0 : (index + step + count) % count
+    }
+
+    func matchesDocument(_ text: String) -> Bool {
+        projection.source.utf8.elementsEqual(text.utf8)
+    }
+
+    func replacement(in text: String, at index: Int?, value: String) -> MarkdownEdit? {
+        guard matchesDocument(text), !ranges.isEmpty else { return nil }
+        let replacement = Replacement(search: self, template: value)
+        if let index { return replacement.change(at: index) }
+        return replacement.all()
+    }
+
+    private struct Replacement {
+        let search: NoteTextSearch
+        let template: String
+
+        func all() -> MarkdownEdit? {
+            let source = search.projection.source
+            let updated = NSMutableString(string: source)
+            for offset in search.ranges.indices.reversed() {
+                guard let edit = change(at: offset) else { return nil }
+                updated.replaceCharacters(in: edit.range, with: edit.replacement)
+            }
+            return MarkdownEdit(NSRange(location: 0, length: source.utf16.count), updated as String)
+        }
+
+        func change(at index: Int) -> MarkdownEdit? {
+            guard search.ranges.indices.contains(index) else { return nil }
+            let span = search.ranges[index]
+            guard Range(span, in: search.projection.source) != nil else { return nil }
+            return search.projection.replacing(span, with: expandedTemplate(for: search.matches[index]))
+        }
+
+        private func expandedTemplate(for match: NSTextCheckingResult) -> String {
+            search.expression?.replacementString(
+                for: match, in: search.projection.text, offset: 0, template: template
+            ) ?? template
+        }
+    }
+}
+
+/// Map rendered offsets through omitted punctuation, including link destinations.
+/// Keep the underlying file intact even for a match spanning two styled runs.
+private struct SearchProjection {
+    let source: String
+    let text: String
+    private let wrappers: [MarkdownToken]
+    private let gaps: [NSRange]
+    private let starts: [Int]
+
+    init(_ source: String, rich: Bool) {
+        self.source = source
+        let tokens = rich ? MarkdownSyntax.tokens(in: source) : []
+        wrappers = tokens.filter { token in
+            if case .task = token.kind { return false }
+            return token.content != token.range && NSMaxRange(token.content) < NSMaxRange(token.range)
+        }
+        let hidden = Self.omitted(tokens)
+        gaps = hidden
+        var omitted = 0
+        starts = hidden.map { span in
+            defer { omitted += span.length }
+            return span.location - omitted
+        }
+        guard !hidden.isEmpty else {
+            text = source
+            return
+        }
+        let visible = NSMutableString(string: source)
+        for gap in hidden.reversed() { visible.deleteCharacters(in: gap) }
+        text = visible as String
+    }
+
+    private static func omitted(_ tokens: [MarkdownToken]) -> [NSRange] {
+        tokens.flatMap { token -> [NSRange] in
+            if case .task = token.kind { return [token.range] }
+            guard token.content != token.range else { return [] }
+            let start = token.range.location
+            let end = NSMaxRange(token.content)
+            let left = NSRange(location: start, length: token.content.location - start)
+            let right = NSRange(location: end, length: NSMaxRange(token.range) - end)
+            return [left, right].filter { $0.length > 0 }
+        }.sorted { $0.location < $1.location }
+    }
+
+    func sourceRange(_ visible: NSRange) -> NSRange {
+        let start = offset(visible.location)
+        let end = offset(NSMaxRange(visible) - 1) + 1
+        return NSRange(location: start, length: end - start)
+    }
+
+    private func offset(_ location: Int) -> Int {
+        var lower = 0
+        var upper = starts.count
+        while lower < upper {
+            let middle = (lower + upper) / 2
+            if starts[middle] <= location { lower = middle + 1 } else { upper = middle }
+        }
+        guard lower > 0 else { return location }
+        return location + NSMaxRange(gaps[lower - 1]) - starts[lower - 1]
+    }
+
+    func replacing(_ span: NSRange, with inserted: String) -> MarkdownEdit {
+        // Keep the first run's style. Remove both delimiters of any subsequent
+        // run whose entire visible content disappears into this replacement.
+        let consumed = wrappers.filter { token in
+            let inside = NSIntersectionRange(token.content, span) == token.content
+            return inside && (token.range.location >= span.location || inserted.isEmpty)
+        }
+        let bounds = consumed.reduce(span) { NSUnionRange($0, $1.range) }
+        let file = source as NSString
+        let retained = gaps.filter { gap in
+            NSIntersectionRange(gap, span).length > 0 &&
+                !consumed.contains { NSIntersectionRange($0.range, gap).length > 0 }
+        }
+        let remainder = retained.map { file.substring(with: $0) }.joined()
+        return MarkdownEdit(bounds, inserted + remainder)
+    }
+}

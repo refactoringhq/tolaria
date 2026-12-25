@@ -1,0 +1,121 @@
+import Foundation
+
+/// A change against one revision. Offsets are UTF-16 to match UITextInput.
+struct MarkdownEdit: Equatable {
+    let range: NSRange
+    let replacement: String
+    let selection: NSRange
+
+    init(_ range: NSRange, _ replacement: String, selecting localRange: NSRange? = nil) {
+        self.range = range
+        self.replacement = replacement
+        let local = localRange ?? NSRange(location: replacement.utf16.count, length: 0)
+        selection = NSRange(location: range.location + local.location, length: local.length)
+    }
+
+    func applying(to text: String) -> String {
+        guard let bounds = Range(range, in: text) else { return text }
+        return text.replacingCharacters(in: bounds, with: replacement)
+    }
+
+    static func toggleTask(in text: String, at index: Int) -> MarkdownEdit? {
+        guard let task = MarkdownSyntax.tokens(in: text).first(where: {
+            if case .task = $0.kind { return NSLocationInRange(index, $0.range) }
+            return false
+        }) else { return nil }
+        return MarkdownEdit(task.content, task.kind == .task(true) ? " " : "x")
+    }
+
+    static func slash(in text: String, at index: Int) -> (query: String, range: NSRange)? {
+        let source = text as NSString
+        guard index >= 0, index <= source.length else { return nil }
+        let start = source.lineRange(for: NSRange(location: index, length: 0)).location
+        let range = NSRange(location: start, length: index - start)
+        guard (1...49).contains(range.length), let bounds = Range(range, in: text) else { return nil }
+        let prefix = text[bounds]
+        guard prefix.first == "/", prefix.dropFirst().allSatisfy(isQueryCharacter) else { return nil }
+        guard !MarkdownSyntax.tokens(in: text).contains(where: {
+            $0.kind == .fence && NSLocationInRange(start, $0.range)
+        }) else { return nil }
+        return (String(prefix.dropFirst()), range)
+    }
+
+    private static func isQueryCharacter(_ character: Character) -> Bool {
+        character.isLetter || character.isNumber || " _-".contains(character)
+    }
+}
+
+/// Validated text and corresponding UIKit offsets from the same document revision.
+struct MarkdownSelection {
+    let content: Substring
+    let range: NSRange
+
+    init?(_ range: NSRange, in text: String) {
+        guard let bounds = Range(range, in: text) else { return nil }
+        self.range = range
+        content = text[bounds]
+    }
+
+    var before: Substring { content.base[..<content.startIndex] }
+    var after: Substring { content.base[content.endIndex...] }
+
+    func toggling(_ mark: MarkdownDelimiter) -> MarkdownEdit {
+        let markerWidth = mark.rawValue.utf16.count
+        let wrapped = mark.rawValue + content + mark.end
+        if before.hasSuffix(mark.rawValue), after.hasPrefix(mark.end) {
+            let outer = NSRange(location: range.location - markerWidth, length: range.length + markerWidth * 2)
+            return MarkdownEdit(outer, String(content), selecting: NSRange(location: 0, length: range.length))
+        }
+        let cursor = NSRange(location: markerWidth, length: range.length)
+        return MarkdownEdit(range, String(wrapped), selecting: cursor)
+    }
+
+    func addingLink() -> MarkdownEdit {
+        let label = content.replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]")
+        let address = "https://"
+        let target = NSRange(location: label.utf16.count + 3, length: address.utf16.count)
+        let marker = label.isEmpty ? NSRange(location: 1, length: 0) : target
+        return MarkdownEdit(range, "[\(label)](\(address))", selecting: marker)
+    }
+}
+
+enum MarkdownDelimiter: String {
+    case strong = "**"
+    case emphasis = "*"
+    case deletion = "~~"
+    case code = "`"
+    case highlight = "=="
+    case wikilink = "[["
+
+    var end: String { self == .wikilink ? "]]" : rawValue }
+}
+
+enum MarkdownAction: String, CaseIterable {
+    case bold, italic, strikethrough, code, highlight, link, wikilink
+    case paragraph, heading1, heading2, heading3, heading4, heading5, heading6
+    case bulletList, orderedList, taskList, indent, outdent, quote
+    case divider, codeBlock, mathBlock, mermaid, whiteboard, table
+
+    static let headings: [Self] = [.heading1, .heading2, .heading3, .heading4, .heading5, .heading6]
+    static let lists: [Self] = [.bulletList, .orderedList, .taskList]
+    static let blocks: [Self] = [.divider, .codeBlock, .mathBlock, .mermaid, .whiteboard, .table]
+    static let slashOptions = [Self.paragraph] + headings + lists + [.quote, .codeBlock, .divider, .table, .mathBlock]
+
+    func edit(in text: String, selection: NSRange) -> MarkdownEdit {
+        guard let selected = MarkdownSelection(selection, in: text) else { return MarkdownEdit(NSRange(), "") }
+        if let delimiter = Self.delimiters[self] { return selected.toggling(delimiter) }
+        if self == .link { return selected.addingLink() }
+        return Self.blocks.contains(self) ? block(selected) : lineEdit(selected)
+    }
+
+    func slashEdit(in text: String, range: NSRange) -> MarkdownEdit {
+        guard MarkdownSelection(range, in: text) != nil else { return MarkdownEdit(NSRange(), "") }
+        if Self.blocks.contains(self) { return slashBlock(at: range) }
+        return MarkdownEdit(range, prefix(lineNumber: 1))
+    }
+
+    private static let delimiters: [Self: MarkdownDelimiter] = [
+        .bold: .strong, .italic: .emphasis, .strikethrough: .deletion,
+        .code: .code, .highlight: .highlight, .wikilink: .wikilink
+    ]
+}

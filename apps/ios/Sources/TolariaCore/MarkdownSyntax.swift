@@ -1,0 +1,160 @@
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+
+/// A display-only token. TextKit can deemphasize punctuation without removing source bytes.
+struct MarkdownToken: Equatable {
+    enum Kind: Equatable {
+        case heading(Int), task(Bool), marker, quote, rule, fence, spacer
+        case bold, italic, code, strike, highlight, link
+    }
+
+    let kind: Kind
+    let range: NSRange
+    let content: NSRange
+    var target: String?
+}
+
+/// The marker stays in the source while a native button covers its rendered bounds.
+struct MarkdownTaskMarker: Equatable {
+    static let targetSize: CGFloat = 44
+    let range: NSRange
+    let checked: Bool
+    let label: String
+
+    init?(_ token: MarkdownToken, in source: NSString) {
+        guard case .task(let checked) = token.kind, NSMaxRange(token.range) <= source.length else { return nil }
+        self.checked = checked
+        range = token.range
+        let line = source.lineRange(for: token.range)
+        let start = NSMaxRange(token.range)
+        let span = NSRange(location: start, length: NSMaxRange(line) - start)
+        label = source.substring(with: span).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func buttonFrame(over prefix: CGRect) -> CGRect {
+        let size = Self.targetSize
+        return CGRect(x: prefix.maxX - size, y: prefix.midY - size / 2, width: size, height: size)
+    }
+}
+
+enum MarkdownSyntax {
+    static func tokens(in text: String) -> [MarkdownToken] {
+        let source = text as NSString
+        var output: [MarkdownToken] = []
+        var fence: String?
+        var index = 0
+        while index < source.length {
+            let line = source.lineRange(for: NSRange(location: index, length: 0))
+            let block = blockToken(in: text, line, fence: &fence)
+            if let block { output.append(block) }
+            if block?.kind != .fence {
+                output += inlineTokens(in: text, line)
+            }
+            index = NSMaxRange(line)
+        }
+        return output
+    }
+
+    private static let spacer = try? NSRegularExpression(pattern: #"^[ \t]*(?:\r\n|\n|\r)$"#)
+    private static let fenceStart = try? NSRegularExpression(pattern: #"^ {0,3}(`{3,}|~{3,})"#)
+    private static let heading = try? NSRegularExpression(pattern: #"^ {0,3}(#{1,6})[ \t]+(.*)"#)
+    private static let task = try? NSRegularExpression(pattern: #"^[ \t]*([-+*][ \t]+\[([xX ])\])(?:\s|$)"#)
+    private static let prefix = try? NSRegularExpression(pattern: #"^[ \t]*(>|[-*+]|[0-9]{1,9}[.)])\s"#)
+    private static let rule = try? NSRegularExpression(pattern: #"^ {0,3}(?:-{3,}|_{3,}|\*{3,})\s*$"#)
+
+    private static func blockToken(in text: String, _ line: NSRange, fence: inout String?) -> MarkdownToken? {
+        if inFence(text, line, fence: &fence) {
+            return MarkdownToken(kind: .fence, range: line, content: line)
+        }
+        if spacer?.firstMatch(in: text, range: line) != nil {
+            return MarkdownToken(kind: .spacer, range: line, content: line)
+        }
+        if let match = heading?.firstMatch(in: text, range: line) {
+            let level = match.range(at: 1).length
+            return MarkdownToken(kind: .heading(level), range: match.range, content: match.range(at: 2))
+        }
+        if let match = task?.firstMatch(in: text, range: line) {
+            let mark = match.range(at: 2)
+            let checked = (text as NSString).substring(with: mark) != " "
+            return MarkdownToken(kind: .task(checked), range: match.range(at: 1), content: mark)
+        }
+        return blockMarker(in: text, line)
+    }
+
+    private static func inFence(_ text: String, _ line: NSRange, fence: inout String?) -> Bool {
+        guard let match = fenceStart?.firstMatch(in: text, range: line) else { return fence != nil }
+        let source = text as NSString
+        let marker = source.substring(with: match.range(at: 1))
+        guard let active = fence else {
+            fence = marker
+            return true
+        }
+        let remainder = NSRange(location: NSMaxRange(match.range), length: line.length - match.range.length)
+        let suffix = source.substring(with: remainder).trimmingCharacters(in: .whitespacesAndNewlines)
+        if marker.hasPrefix(active), suffix.isEmpty {
+            fence = nil
+        }
+        return true
+    }
+
+    private static func blockMarker(in text: String, _ line: NSRange) -> MarkdownToken? {
+        if rule?.firstMatch(in: text, range: line) != nil {
+            return MarkdownToken(kind: .rule, range: line, content: line)
+        }
+        guard let match = prefix?.firstMatch(in: text, range: line) else { return nil }
+        let span = match.range(at: 1)
+        let quote = (text as NSString).substring(with: span) == ">"
+        return MarkdownToken(kind: quote ? .quote : .marker, range: span, content: span)
+    }
+
+    private struct Rule {
+        let kind: MarkdownToken.Kind
+        let expression: NSRegularExpression?
+
+        init(_ kind: MarkdownToken.Kind, _ pattern: String) {
+            self.kind = kind
+            expression = try? NSRegularExpression(pattern: #"(?<!\\)"# + pattern)
+        }
+    }
+
+    private static let inlineRules = [
+        Rule(.code, #"`([^`\r\n]+)`"#),
+        Rule(.link, #"\[\[([^\]\r\n|]+)(?:\|([^\]\r\n]+))?\]\]"#),
+        Rule(.link, #"\[([^\]\r\n]+)\]\(((?:[^()\r\n]|\([^()\r\n]*\))+)\)"#),
+        Rule(.bold, #"\*\*([^*\r\n]+)\*\*"#),
+        Rule(.italic, #"(?<!\*)\*([^*\r\n]+)\*(?!\*)"#),
+        Rule(.strike, #"~~([^~\r\n]+)~~"#),
+        Rule(.highlight, #"==([^=\r\n]+)=="#)
+    ]
+
+    private static func inlineTokens(in text: String, _ line: NSRange) -> [MarkdownToken] {
+        var tokens: [MarkdownToken] = []
+        for rule in inlineRules {
+            let matches = rule.expression?.matches(in: text, range: line) ?? []
+            for match in matches where !overlaps(match.range, tokens) {
+                tokens.append(token(rule.kind, match, text as NSString))
+            }
+        }
+        return tokens
+    }
+
+    private static func overlaps(_ range: NSRange, _ tokens: [MarkdownToken]) -> Bool {
+        tokens.contains { NSIntersectionRange($0.range, range).length > 0 }
+    }
+
+    private static func token(
+        _ kind: MarkdownToken.Kind,
+        _ match: NSTextCheckingResult,
+        _ source: NSString
+    ) -> MarkdownToken {
+        let first = match.range(at: 1)
+        guard kind == .link else { return MarkdownToken(kind: kind, range: match.range, content: first) }
+        let second = match.range(at: 2)
+        let wiki = source.substring(with: match.range).hasPrefix("[[")
+        let label = wiki && second.location != NSNotFound ? second : first
+        let destination = source.substring(with: wiki ? first : second)
+        return MarkdownToken(kind: kind, range: match.range, content: label, target: destination)
+    }
+}
