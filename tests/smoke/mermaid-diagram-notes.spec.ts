@@ -326,9 +326,43 @@ async function computedCss(locator: Locator, property: 'background-color' | 'col
 async function switchToResolvedTheme(page: Page, mode: 'dark' | 'light'): Promise<void> {
   const root = page.locator('html')
   if (await root.getAttribute('data-theme') !== mode) {
-    await page.getByTestId('status-theme-mode').click()
+    await openCommandPalette(page)
+    await executeCommand(page, mode === 'dark' ? 'Use Dark Mode' : 'Use Light Mode')
   }
   await expect(root).toHaveAttribute('data-theme', mode)
+}
+
+async function readArrowContrast(page: Page) {
+  const viewport = page.getByTestId('mermaid-diagram-viewport').first()
+  return viewport.evaluate((element) => {
+    const channels = (color: string) => (color.match(/[\d.]+/gu) ?? []).slice(0, 3).map(Number)
+    const luminance = (color: string) => {
+      const [r, g, b] = channels(color).map((value) => {
+        const channel = value / 255
+        return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const contrast = (first: string, second: string) => {
+      const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a)
+      return (lighter + 0.05) / (darker + 0.05)
+    }
+    const background = getComputedStyle(element).backgroundColor
+    const line = element.querySelector('.flowchart-link')
+    const arrowhead = element.querySelector('marker path')
+    if (!line || !arrowhead) return null
+    return {
+      lineContrast: contrast(getComputedStyle(line).stroke, background),
+      arrowheadContrast: contrast(getComputedStyle(arrowhead).fill, background),
+    }
+  })
+}
+
+async function expectVisibleArrows(page: Page): Promise<void> {
+  await expect.poll(async () => {
+    const arrowContrast = await readArrowContrast(page)
+    return arrowContrast ? Math.min(arrowContrast.lineContrast, arrowContrast.arrowheadContrast) : 0
+  }, { timeout: 15_000 }).toBeGreaterThanOrEqual(3)
 }
 
 async function setDocumentZoom(page: Page, percent: number): Promise<void> {
@@ -578,6 +612,17 @@ for (const diagramCase of MEASURED_MERMAID_DIAGRAM_CASES) {
   })
 }
 
+test('Mermaid arrows stay visible against the diagram background in light and dark mode', async ({ page }) => {
+  await openNote(page, 'Mermaid Database')
+  await expectRenderedDiagramCount(page, 1)
+
+  await switchToResolvedTheme(page, 'light')
+  await expectVisibleArrows(page)
+
+  await switchToResolvedTheme(page, 'dark')
+  await expectVisibleArrows(page)
+})
+
 test('fullscreen Mermaid diagrams keep the active Tolaria surface in dark mode', async ({ page }) => {
   await openNote(page, 'Mermaid Reported')
   await expectRenderedDiagramCount(page, 1)
@@ -644,23 +689,24 @@ test('Mermaid diagram clicks stay stable while a vault reload settles', async ({
   expect(pageErrors).toEqual([])
 })
 
+const ROUND_TRIP_DIAGRAMS = [
+  FIRST_DIAGRAM,
+  REPORTED_THEME_DIAGRAM,
+  INVALID_DIAGRAM,
+  SECOND_DIAGRAM,
+  SYSTEM_OVERVIEW_DIAGRAM,
+]
+
+function expectRawContainsDiagrams(raw: string, diagrams: string[]): void {
+  diagrams.forEach((diagram) => expect(raw).toContain(diagram))
+}
+
 test('Mermaid diagrams render, fall back, and round-trip through raw mode', async ({ page }) => {
   await openNote(page, 'Note B')
   await toggleRawMode(page, '.cm-content')
 
   const originalContent = await getRawEditorContent(page)
-  const nextContent = `${originalContent.trimEnd()}
-
-${FIRST_DIAGRAM}
-
-${REPORTED_THEME_DIAGRAM}
-
-${INVALID_DIAGRAM}
-
-${SECOND_DIAGRAM}
-
-${SYSTEM_OVERVIEW_DIAGRAM}
-`
+  const nextContent = [originalContent.trimEnd(), ...ROUND_TRIP_DIAGRAMS].join('\n\n') + '\n'
 
   await setRawEditorContent(page, nextContent)
   await expect.poll(readNoteBFile).toContain(FIRST_DIAGRAM)
@@ -689,11 +735,7 @@ ${SYSTEM_OVERVIEW_DIAGRAM}
 
   await toggleRawMode(page, '.cm-content')
   const rawAfterRichMode = await getRawEditorContent(page)
-  expect(rawAfterRichMode).toContain(FIRST_DIAGRAM)
-  expect(rawAfterRichMode).toContain(REPORTED_THEME_DIAGRAM)
-  expect(rawAfterRichMode).toContain(INVALID_DIAGRAM)
-  expect(rawAfterRichMode).toContain(SECOND_DIAGRAM)
-  expect(rawAfterRichMode).toContain(SYSTEM_OVERVIEW_DIAGRAM)
+  expectRawContainsDiagrams(rawAfterRichMode, ROUND_TRIP_DIAGRAMS)
 
   await setRawEditorContent(page, rawAfterRichMode.replace(FIRST_DIAGRAM, UPDATED_FIRST_DIAGRAM))
   await expect.poll(readNoteBFile).toContain(UPDATED_FIRST_DIAGRAM)
@@ -707,11 +749,7 @@ ${SYSTEM_OVERVIEW_DIAGRAM}
   await toggleRawMode(page, '.cm-content')
 
   const reopenedRaw = await getRawEditorContent(page)
-  expect(reopenedRaw).toContain(UPDATED_FIRST_DIAGRAM)
-  expect(reopenedRaw).toContain(REPORTED_THEME_DIAGRAM)
-  expect(reopenedRaw).toContain(INVALID_DIAGRAM)
-  expect(reopenedRaw).toContain(SECOND_DIAGRAM)
-  expect(reopenedRaw).toContain(SYSTEM_OVERVIEW_DIAGRAM)
+  expectRawContainsDiagrams(reopenedRaw, [UPDATED_FIRST_DIAGRAM, ...ROUND_TRIP_DIAGRAMS.slice(1)])
 })
 
 test('invalid reported Mermaid syntax recovers across source and AI panel rerenders', async ({ page }) => {
