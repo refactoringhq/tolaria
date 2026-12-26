@@ -73,7 +73,7 @@ extension Workspace {
         if let key = status.errorKey {
             failed = key
         } else if let destination = status.destination {
-            execute({ .move(from: path, to: destination) }, completion: completion)
+            relocateNote(path, to: destination, completion: completion)
         } else {
             completion()
         }

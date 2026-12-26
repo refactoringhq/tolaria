@@ -6,6 +6,7 @@ enum ListEdit {
     case flag(FlagEdit)
     case bulk(ListAdmission, VaultBulkAction)
     case delete(ListAdmission)
+    case move(NoteMove)
 
     enum Step {
         case submit(VaultOperation)
@@ -15,6 +16,7 @@ enum ListEdit {
 
     var target: ListAdmission {
         switch self {
+        case .move(let move): move.target
         case .flag(let edit): ListAdmission(vault: edit.vault, notes: [edit.note])
         case .bulk(let request, _), .delete(let request): request
         }
@@ -35,6 +37,7 @@ enum ListEdit {
 
     private func plan(in active: String?, library: Library) throws -> Step {
         switch self {
+        case .move(let move): return try move.plan(in: active, library: library)
         case .flag(let edit):
             guard let operation = try edit.operation(in: active, library: library) else { return .unchanged }
             return .submit(operation)
@@ -42,14 +45,13 @@ enum ListEdit {
             guard let operation = request.deletion(in: active, library: library) else { throw FlagEdit.Changed() }
             return .submit(operation)
         case .bulk(let request, let action):
-            guard action != .delete, request.current(in: active, library: library) else { throw FlagEdit.Changed() }
-            if request.notes.contains(where: \.invalidFrontmatter) { throw NotePropertyError.invalidHeader }
-            return .submit(.bulk(paths: request.notes.map(\.path), action: action))
+            return try request.plan(action, in: active, library: library)
         }
     }
 
     private func recovered(_ change: VaultChange, library: Library) throws -> Step {
         switch self {
+        case .move(let move): return try move.recovered(change, library: library)
         case .flag(let edit):
             return try edit.recovered(change, library: library)
         case .delete(let request):
@@ -77,6 +79,12 @@ private extension FlagEdit {
 }
 
 private extension ListAdmission {
+    func plan(_ action: VaultBulkAction, in active: String?, library: Library) throws -> ListEdit.Step {
+        guard action != .delete, current(in: active, library: library) else { throw FlagEdit.Changed() }
+        if notes.contains(where: \.invalidFrontmatter) { throw NotePropertyError.invalidHeader }
+        return .submit(.bulk(paths: notes.map(\.path), action: action))
+    }
+
     func recovered(_ action: VaultBulkAction, change: VaultChange, library: Library) throws -> ListEdit.Step {
         guard action != .delete else { throw FlagEdit.Changed() }
         let key = action == .organize ? "_organized" : "_archived"

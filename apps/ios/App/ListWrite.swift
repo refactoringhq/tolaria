@@ -6,6 +6,7 @@ import Foundation
 struct ListWrite {
     let edit: ListEdit
     var accepted: UUID?
+    var stale = false
     var completion: @MainActor () -> Void = {}
 
     func finish(in workspace: Workspace, notice: VaultFeedback?) {
@@ -13,7 +14,7 @@ struct ListWrite {
         switch edit {
         case .delete: workspace.state.telemetry.capture(.noteDeleted)
         case .flag(let flag): workspace.followOrganization(flag)
-        case .bulk: break
+        case .bulk, .move: break
         }
         completion()
     }
@@ -39,7 +40,20 @@ extension Workspace {
         schedule(ListWrite(edit: .delete(request), completion: completion))
     }
 
+    func relocateNote(_ path: String, to destination: String, completion: @escaping @MainActor () -> Void) {
+        guard let vault = active?.id else { return }
+        perform { [self] in
+            guard let note = library[path] else {
+                failed = "mobile.sync.stale"
+                return
+            }
+            let move = NoteMove(vault: vault, note: note, destination: destination)
+            try await apply(ListWrite(edit: .move(move), completion: completion))
+        }
+    }
+
     func retryWrite(_ write: ListWrite) {
+        guard !write.stale else { return }
         schedule(write, retrying: true)
     }
 

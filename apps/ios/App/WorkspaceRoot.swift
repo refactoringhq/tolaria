@@ -40,12 +40,7 @@ struct WorkspaceRoot: View {
             NavigationStack { Panel(page: page) }
         }
         .alert(tr("status.sync.error"), isPresented: showError) {
-            Button(tr("common.done"), role: .cancel) { model.failed = nil }
-            if let retry = model.failedRead {
-                Button(tr("pulse.retry")) { model.retryRead(retry) }
-            } else if let edit = model.failedWrite {
-                Button(tr("pulse.retry")) { model.retryWrite(edit) }
-            }
+            model.errorButtons
         } message: { Text(tr(model.failed ?? "")) }
     }
 
@@ -145,12 +140,7 @@ struct Panel: View {
                 }
             }
             .alert(tr("status.sync.error"), isPresented: showError) {
-                Button(tr("common.done"), role: .cancel) { model.failed = nil }
-                if let retry = model.failedRead {
-                    Button(tr("pulse.retry")) { model.retryRead(retry) }
-                } else if let edit = model.failedWrite {
-                    Button(tr("pulse.retry")) { model.retryWrite(edit) }
-                }
+                model.errorButtons
             } message: { Text(tr(model.failed ?? "")) }
             .presentationDragIndicator(.visible)
             .presentationDetents(detents)
@@ -184,5 +174,17 @@ private extension Workspace {
         guard retry.vault == active?.id, let note = library[retry.path] else { return }
         if retry.neighborhood { return showNeighborhood(note.path, split: true) }
         retry.resume(in: history, open: { open(note, query: $0) }, travel: { travel(backward: $0) })
+    }
+}
+
+extension Workspace {
+    @ViewBuilder var errorButtons: some View {
+        let write = failedWrite
+        Button(tr("common.done"), role: .cancel) { self.dismissFailure(write) }
+        if let retry = failedRead {
+            Button(tr("pulse.retry")) { self.retryRead(retry) }
+        } else if let write, !write.stale {
+            Button(tr("pulse.retry")) { self.retryWrite(write) }
+        }
     }
 }

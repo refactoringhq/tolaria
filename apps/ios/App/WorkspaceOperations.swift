@@ -37,6 +37,11 @@ extension Workspace {
                                           after: recovered ?? lastOperation)
         } catch is FlagEdit.Changed {
             failed = "mobile.sync.stale"
+            if case .move = write.edit {
+                var invalid = write
+                invalid.stale = true
+                failedWrite = invalid
+            }
             return
         } catch is NotePropertyError {
             failed = "inspector.empty.invalidProperties"
@@ -55,6 +60,35 @@ extension Workspace {
         } else {
             try await reload()
         }
+    }
+
+    // Closing a failed move never authorizes another write. A completed
+    // rename still needs to point the editor at the file now on disk.
+    func dismissFailure(_ write: ListWrite?) {
+        failed = nil
+        guard let write, case .move(let move) = write.edit else { return }
+        if write.stale { return write.completion() }
+        guard let record = write.accepted else { return }
+        write.completion()
+        guard active?.id == move.vault else { return }
+        guard let change = lastOperation, change.completedSubmission == record else {
+            return retireEditor(for: move)
+        }
+        perform { [self] in
+            do {
+                try await refreshViews(after: change)
+            } catch {
+                retireEditor(for: move)
+                throw error
+            }
+        }
+    }
+
+    private func retireEditor(for move: NoteMove) {
+        guard selected?.path == move.note.path, editor?.hasLiveInput != true else { return }
+        editor = nil
+        pages = [.list]
+        history.replaceCurrent(with: Location(scope: scope, path: nil, archived: showArchived))
     }
 
     private func offerRetry(_ write: ListWrite, after error: Error) throws {

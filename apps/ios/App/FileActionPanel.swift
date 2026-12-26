@@ -54,7 +54,7 @@ struct FileActionPanel: View {
         .interactiveDismissDisabled(model.busy)
         .presentationDetents(detents)
         .alert(tr("status.sync.error"), isPresented: showError) {
-            Button(tr("common.done")) { model.failed = nil }
+            model.errorButtons
         } message: { Text(tr(model.failed ?? "")) }
     }
 
@@ -111,6 +111,9 @@ struct FileActionPanel: View {
         if var filename {
             filename.value = input
             model.rename(filename) { dismiss() }
+        } else if case .move(let path, let destination, nil) = action.operation(input),
+                  case .move = action {
+            model.relocateNote(path, to: destination) { dismiss() }
         } else {
             model.execute({ action.operation(input) }, completion: { dismiss() })
         }
@@ -129,6 +132,7 @@ struct NoteLocationActions: View {
             model.renameToTitle(note)
         }
         .accessibilityIdentifier("editor-filename-title")
+        .disabled(model.busy)
         Button(tr("command.note.moveToFolder"), systemImage: "folder") {
             model.fileAction = .move(note.path)
         }
