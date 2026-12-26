@@ -220,7 +220,7 @@ extension Workspace {
         library = content
         useMetadata(prepared.snapshot)
         linked = prepared.linked
-        let replayed = await store?.recoveredPaths(for: vault) ?? []
+        let replayed = await store?.recoveredPaths(for: vault) ?? .empty
         if remoteVault { await state.history.recovered(prepared.change, in: vault.id, replaying: replayed) }
         resetSchedule()
         if library.members(of: .inbox).isEmpty { scope = .all }

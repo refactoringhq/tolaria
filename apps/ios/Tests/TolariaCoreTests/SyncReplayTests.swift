@@ -10,9 +10,9 @@ final class SyncReplayTests: XCTestCase {
         try stageEntry(store, change: WorkspaceEntryChange(path: "Old", toPath: "New", directory: true))
         var replay = SyncReplay()
         try replay.capture(store) { true }
-        XCTAssertTrue(replay.consume(fixture.root.appending(path: "other")).isEmpty)
+        XCTAssertTrue(replay.consume(fixture.root.appending(path: "other")).paths.isEmpty)
         let paths = replay.consume(fixture.root)
-        XCTAssertTrue(replay.consume(fixture.root).isEmpty)
+        XCTAssertTrue(replay.consume(fixture.root).paths.isEmpty)
         let files = MobilePreferences(home: fixture.home)
         let history = SyncHistory(files: files)
         await history.restore()
@@ -32,12 +32,12 @@ final class SyncReplayTests: XCTestCase {
         try stageEntry(store, change: WorkspaceEntryChange(path: "Deleted.md", toPath: nil, directory: false))
         var replay = SyncReplay()
         XCTAssertThrowsError(try replay.capture(store) { throw WorkspaceFileError.externalChange })
-        XCTAssertTrue(replay.consume(fixture.root).isEmpty)
+        XCTAssertTrue(replay.consume(fixture.root).paths.isEmpty)
         try replay.capture(store) { false }
-        XCTAssertTrue(replay.consume(fixture.root).isEmpty)
+        XCTAssertTrue(replay.consume(fixture.root).paths.isEmpty)
         try replay.capture(store) { true }
         try replay.capture(store) { false }
-        XCTAssertEqual(replay.consume(fixture.root), ["Deleted.md"])
+        XCTAssertEqual(replay.consume(fixture.root).paths, ["Deleted.md"])
     }
 
     func testLegacyTextMarkerWithoutReceiptStillRecordsTheNote() throws {
@@ -47,7 +47,7 @@ final class SyncReplayTests: XCTestCase {
         try write(Data(legacy.utf8), to: store.journal)
         var replay = SyncReplay()
         try replay.capture(store) { true }
-        XCTAssertEqual(replay.consume(fixture.root), ["Legacy.md"])
+        XCTAssertEqual(replay.consume(fixture.root).paths, ["Legacy.md"])
     }
 
     private func stage(_ store: WorkspaceTextRecovery, paths: [String]) throws {

@@ -7,16 +7,31 @@ struct SyncReplay {
         let change: WorkspaceEntryChange
     }
 
-    private var paths = [String: Set<String>]()
-
-    mutating func capture(_ store: WorkspaceTextRecovery, recover: () throws -> Bool) throws {
-        let pending = try Self.pendingPaths(store)
-        guard try recover(), !pending.isEmpty else { return }
-        paths[store.root.path, default: []].formUnion(pending)
+    struct Delivery: Sendable {
+        static let empty = Delivery(paths: [], receipt: nil)
+        let paths: Set<String>
+        let receipt: SyncReplayLedger.Receipt?
     }
 
-    mutating func consume(_ root: URL) -> Set<String> {
-        paths.removeValue(forKey: root.path) ?? []
+    private var deliveries = [String: Delivery]()
+
+    mutating func capture(
+        _ store: WorkspaceTextRecovery, ledger: SyncReplayLedger? = nil, recover: () throws -> Bool
+    ) throws {
+        let pending = try Self.pendingPaths(store)
+        let receipt = try ledger?.prepare(pending)
+        let recovered = try recover()
+        guard recovered || pending.isEmpty else { return }
+        if let receipt {
+            deliveries[store.root.path] = Delivery(paths: receipt.paths, receipt: receipt)
+        } else if recovered, !pending.isEmpty {
+            let paths = pending.union(deliveries[store.root.path]?.paths ?? [])
+            deliveries[store.root.path] = Delivery(paths: paths, receipt: nil)
+        }
+    }
+
+    mutating func consume(_ root: URL) -> Delivery {
+        deliveries.removeValue(forKey: root.path) ?? .empty
     }
 
     private static func pendingPaths(_ store: WorkspaceTextRecovery) throws -> Set<String> {

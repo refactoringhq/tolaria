@@ -11,6 +11,7 @@ final class SyncHistory {
     private var loaded = false
     private var restoring = false
     @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private var receipts = [String: SyncReplayLedger.Receipt]()
     @ObservationIgnored private var latest = UUID()
 
     init(files: MobilePreferences) {
@@ -62,14 +63,16 @@ final class SyncHistory {
     func remove(_ id: String) async throws {
         guard loaded else { throw CocoaError(.fileReadUnknown) }
         records.removeValue(forKey: id)
+        receipts.removeValue(forKey: id)
         enqueue()
         try await persist()
         guard records[id] == nil else { throw WorkspaceFileError.externalChange }
         try await files.acknowledgeRemoval(id)
     }
 
-    func recovered(_ change: VaultChange, in id: String, replaying paths: Set<String> = []) async {
-        let changed = change.changedPaths.union(paths)
+    func recovered(_ change: VaultChange, in id: String, replaying replay: SyncReplay.Delivery = .empty) async {
+        let changed = change.changedPaths.union(replay.paths)
+        if let receipt = replay.receipt { receipts[id] = receipt }
         guard !changed.isEmpty else { return }
         patch(id) { $0.mark(Array(changed)) }
         await flush()
@@ -77,13 +80,17 @@ final class SyncHistory {
 
     private func enqueue() {
         let snapshot = records
+        let captured = receipts
         let predecessor = pending
         let id = UUID()
         latest = id
         pending = Task {
             await predecessor?.value
             do {
-                try await files.writeHistory(snapshot)
+                try await files.writeHistory(snapshot, acknowledging: captured)
+                for (key, receipt) in captured where receipts[key]?.generation == receipt.generation {
+                    receipts.removeValue(forKey: key)
+                }
                 failed = false
             } catch {
                 failed = true

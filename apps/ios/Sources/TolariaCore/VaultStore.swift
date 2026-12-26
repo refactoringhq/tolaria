@@ -12,7 +12,7 @@ actor VaultStore {
         self.starter = starter
     }
 
-    func recoveredPaths(for vault: Vault) -> Set<String> {
+    func recoveredPaths(for vault: Vault) -> SyncReplay.Delivery {
         replay.consume(vault.root)
     }
 
@@ -145,6 +145,9 @@ actor VaultStore {
             }
         }
         let store = try managedWorkspaceText(vault.root.absoluteString, home: config.home)
-        try replay.capture(store) { try store.recover() }
+        let linked = try LinkedWorkspaceStore(home: config.home).session(vault.root.absoluteString).isLinked
+        let external = linked || vault.repositoryURL != nil
+        let ledger = external ? SyncReplayLedger(vault: vault, home: config.home) : nil
+        try replay.capture(store, ledger: ledger) { try store.recover() }
     }
 }
