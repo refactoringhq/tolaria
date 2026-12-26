@@ -26,6 +26,36 @@ final class ChannelSelectionTests: XCTestCase {
         select("Stable", in: reopened)
     }
 
+    func testRetrySavesTheFailedChoiceAndKeepsItAfterRelaunch() {
+        continueAfterFailure = false
+        let device = XCUIDevice.shared
+        let previous = device.orientation
+        defer { device.orientation = previous }
+        let tablet = UIDevice.current.userInterfaceIdiom == .pad
+        device.orientation = tablet ? .landscapeLeft : .portrait
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["TOLARIA_FAIL_FIRST_SETTINGS_WRITE"] = "1"
+        let picker = openSettings(tablet: tablet)
+        let alpha = selection("Alpha").evaluate(with: picker)
+        let initial = alpha ? "Alpha" : "Stable"
+        let proposed = alpha ? "Stable" : "Alpha"
+        choose(proposed, in: picker)
+        let retry = app.buttons["Retry"].firstMatch
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        XCTAssertTrue(hasValue(initial, in: picker))
+        capture("Settings write interrupted")
+        retry.tap()
+        XCTAssertTrue(retry.waitForNonExistence(timeout: 5))
+        capture("Settings after retry")
+        XCTAssertTrue(hasValue(proposed, in: picker))
+        app.terminate()
+        app.launchEnvironment.removeValue(forKey: "TOLARIA_FAIL_FIRST_SETTINGS_WRITE")
+        let reopened = openSettings(tablet: tablet)
+        XCTAssertTrue(hasValue(proposed, in: reopened))
+        capture("Retried choice after relaunch")
+        select(initial, in: reopened)
+    }
+
     private var settingsForm: XCUIElement {
         app.collectionViews.containing(.any, identifier: "settings.releaseChannel").firstMatch
     }
@@ -56,11 +86,15 @@ final class ChannelSelectionTests: XCTestCase {
     }
 
     private func select(_ title: String, in picker: XCUIElement) {
+        choose(title, in: picker)
+        XCTAssertTrue(hasValue(title, in: picker))
+    }
+
+    private func choose(_ title: String, in picker: XCUIElement) {
         picker.tap()
         let choice = app.buttons[title].firstMatch
         XCTAssertTrue(choice.waitForExistence(timeout: 4))
         choice.tap()
-        XCTAssertTrue(hasValue(title, in: picker))
     }
 
     private func selection(_ value: String) -> NSPredicate {

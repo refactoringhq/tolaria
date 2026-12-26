@@ -58,13 +58,13 @@ struct SettingsPanel: View {
     }
 
     @ViewBuilder private var recoverySection: some View {
-        if let error = model.state.error {
+        if let failure = model.state.failure {
             Section {
-                Text(tr(error)).foregroundStyle(.secondary)
+                Text(tr(failure.message)).foregroundStyle(.secondary)
                 Button(tr("pulse.retry")) {
-                    Task { await model.state.retry() }
+                    Task { await model.state.retry(failure) }
                 }
-                .disabled(model.busy)
+                .disabled(model.busy || model.state.saving)
             }
         }
     }
