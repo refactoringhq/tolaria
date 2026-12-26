@@ -33,6 +33,7 @@ final class MarkdownAccessory: UIInputView {
     private let scroll = UIScrollView()
     private let stack = UIStackView()
     private var catalog = MarkdownCatalog()
+    private weak var attachmentControl: UIButton?
     private var picker: MarkdownPicker?
     private var hiddenMatch: MarkdownCompletion?
     private var preserved: MarkdownPicker.Highlight?
@@ -107,9 +108,16 @@ final class MarkdownAccessory: UIInputView {
 
     func configure(_ next: MarkdownCatalog) {
         guard catalog.id != next.id else { return }
-        if let picker { preserved = picker.highlight }
+        let refresh = MarkdownToolbarRefresh(from: catalog, to: next, hasPicker: picker != nil)
         catalog = next
-        normalTools()
+        switch refresh {
+        case .keep: break
+        case .attachment:
+            if let attachmentControl { configureAttachment(attachmentControl) }
+        case .picker:
+            preserved = picker?.highlight
+            normalTools()
+        }
     }
 
     func update(_ input: MarkdownTextInput, source: Bool, syntax: [MarkdownToken]) {
@@ -247,28 +255,6 @@ final class MarkdownAccessory: UIInputView {
         return items.map { button($0.1, $0.0.label, .apply($0.0)) }
     }
 
-    private func attachmentButton() -> UIButton {
-        let title = tr("editor.formatting.attachment")
-        let button = button("paperclip", title, .attachment)
-        guard !catalog.media.isEmpty else { return button }
-        let files = UIDeferredMenuElement.uncached { [weak self] complete in
-            guard let self, let input = self.host else { complete([]); return }
-            let selection = input.selectedRange
-            let snapshot = input.text ?? ""
-            let items = self.catalog.media.map { media in
-                media.menuItem { [weak self, weak input] in
-                    guard let input, input.selectedRange == selection,
-                          input.text.utf8.elementsEqual(snapshot.utf8) else { return }
-                    self?.onCommand?(.complete(MarkdownEdit(selection, media.markdown)))
-                }
-            }
-            complete(items)
-        }
-        button.menu = UIMenu(children: [action(.attachment, title), files])
-        button.showsMenuAsPrimaryAction = true
-        return button
-    }
-
     private func action(_ tool: MarkdownTool, _ label: String) -> UIAction {
         let result = UIAction(title: label) { [weak self] _ in self?.onCommand?(tool) }
         if case .apply(let item) = tool, active.contains(item) { result.state = .on }
@@ -300,5 +286,39 @@ final class MarkdownAccessory: UIInputView {
         control.widthAnchor.constraint(equalToConstant: 44).isActive = true
         control.heightAnchor.constraint(equalToConstant: 44).isActive = true
         return control
+    }
+}
+
+private extension MarkdownAccessory {
+    func attachmentButton() -> UIButton {
+        let button = button("paperclip", tr("editor.formatting.attachment"), .attachment)
+        attachmentControl = button
+        configureAttachment(button)
+        return button
+    }
+
+    func configureAttachment(_ button: UIButton) {
+        guard !catalog.media.isEmpty else {
+            button.showsMenuAsPrimaryAction = false
+            button.menu = nil
+            return
+        }
+        let files = UIDeferredMenuElement.uncached { [weak self] complete in
+            guard let self, let input = self.host else { complete([]); return }
+            let selection = input.selectedRange
+            let snapshot = input.text ?? ""
+            let items = self.catalog.media.map { media in
+                media.menuItem { [weak self, weak input] in
+                    guard let self, let input, self.host === input, input.isEditable, input.markedTextRange == nil,
+                          input.selectedRange == selection, input.text.utf8.elementsEqual(snapshot.utf8),
+                          self.catalog.allowsInsertion(of: media) else { return }
+                    self.onCommand?(.complete(MarkdownEdit(selection, media.markdown)))
+                }
+            }
+            complete(items)
+        }
+        let title = tr("editor.formatting.attachment")
+        button.menu = UIMenu(children: [action(.attachment, title), files])
+        button.showsMenuAsPrimaryAction = true
     }
 }
