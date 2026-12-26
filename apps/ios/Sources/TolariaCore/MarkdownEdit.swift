@@ -51,21 +51,11 @@ struct MarkdownSelection {
 
     func toggling(_ mark: MarkdownDelimiter) -> MarkdownEdit {
         if mark == .code, !content.contains(where: \.isNewline) { return InlineCode.toggle(self) }
-        if mark == .strong || mark == .emphasis {
-            return emphasisSelection().togglePair(mark)
+        if !content.isEmpty, mark == .strong || mark == .emphasis {
+            let tokens = MarkdownSyntax.tokens(in: content.base)
+            if let parsed = EmphasisSelection(self, tokens: tokens) { return parsed.toggle(mark) }
         }
         return togglePair(mark)
-    }
-
-    private func emphasisSelection() -> MarkdownSelection {
-        guard let start = content.firstIndex(where: { !$0.isWhitespace }),
-              let end = content.lastIndex(where: { !$0.isWhitespace }) else { return self }
-        let source = content.base
-        let bounds = NSRange(start..<source.index(after: end), in: source)
-        let trimmed = MarkdownSelection(bounds, in: source) ?? self
-        guard source[start] == "*", source[end] == "*" else { return trimmed }
-        let wrapper = MarkdownSyntax.tokens(in: source).first { $0.selectsEmphasis(bounds) }
-        return wrapper.flatMap { MarkdownSelection($0.content, in: source) } ?? trimmed
     }
 
     private func togglePair(_ mark: MarkdownDelimiter) -> MarkdownEdit {

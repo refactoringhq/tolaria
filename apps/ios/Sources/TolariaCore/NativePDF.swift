@@ -115,14 +115,16 @@ private enum PDFInk {
         let base = attributes(font: face(line.style), size: line.size, color: color(line.style))
         let text = NSMutableAttributedString(string: line.text, attributes: base)
         if line.style == .code { return text }
-        let source = line.text as NSString
-        let tokens = MarkdownSyntax.tokens(in: line.text).sorted { $0.range.location > $1.range.location }
-        for token in tokens {
+        // Apply parent and child traits against the same source revision.
+        // Remove punctuation only after all of the ranges have been used.
+        var hidden = IndexSet()
+        for token in MarkdownSyntax.tokens(in: line.text) {
             guard let traits = inline(token.kind, size: line.size) else { continue }
-            let value = source.substring(with: token.content)
-            let formatted = NSAttributedString(string: value, attributes: traits)
-            text.replaceCharacters(in: token.range, with: formatted)
+            text.setAttributes(traits, range: token.content)
+            hidden.insert(integersIn: token.range.location..<token.content.location)
+            hidden.insert(integersIn: NSMaxRange(token.content)..<NSMaxRange(token.range))
         }
+        for range in hidden.rangeView.reversed() { text.deleteCharacters(in: NSRange(range)) }
         return text
     }
 

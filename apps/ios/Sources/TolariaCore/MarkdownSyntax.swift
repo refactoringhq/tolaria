@@ -14,8 +14,10 @@ struct MarkdownToken: Equatable {
     let range: NSRange
     let content: NSRange
     var target: String?
+    var nested: [NSRange] = []
 
-    func selectsEmphasis(_ selection: NSRange) -> Bool {
+    func containsSelection(_ selection: NSRange) -> Bool {
+        if selection.location >= content.location && NSMaxRange(selection) <= NSMaxRange(content) { return true }
         guard selection == range else { return false }
         return kind == .bold || kind == .italic || kind == .boldItalic
     }
@@ -177,12 +179,12 @@ enum MarkdownSyntax {
         }
     }
 
-    private static let inlineRules = [
+    private static let linkRules = [
         Rule(.link, #"\[\[([^\]\r\n|]+)(?:\|([^\]\r\n]+))?\]\]"#),
-        Rule(.link, #"\[((?:\\[^\r\n]|[^\]\\\r\n])+)\]\(((?:[^()\r\n]|\([^()\r\n]*\))+)\)"#),
-        Rule(.boldItalic, #"(?<!\*)\*{3}((?!\s)[^*\r\n]+(?<!\s))\*{3}(?!\*)"#),
-        Rule(.bold, #"(?<!\*)\*{2}([^*\r\n]+)\*{2}(?!\*)"#),
-        Rule(.italic, #"(?<!\*)\*([^*\r\n]+)\*(?!\*)"#),
+        Rule(.link, #"\[((?:\\[^\r\n]|[^\]\\\r\n])+)\]\(((?:[^()\r\n]|\([^()\r\n]*\))+)\)"#)
+    ]
+
+    private static let inlineRules = [
         Rule(.strike, #"~~([^~\r\n]+)~~"#),
         Rule(.highlight, #"==((?!\s)[^=\r\n]+?)(?<!\s)=="#),
         Rule(.math, #"(?<!\$)\$((?!\s)(?:\\[^\r\n]|[^\\$\r\n])+?)(?<!\s)\$(?=[ \t])"#)
@@ -190,14 +192,20 @@ enum MarkdownSyntax {
 
     private static func inlineTokens(in text: String, _ line: NSRange) -> [MarkdownToken] {
         var tokens = InlineCode.tokens(in: text, line: line)
-        for rule in inlineRules {
+        append(linkRules, in: text, line: line, to: &tokens)
+        NestedEmphasis.append(in: text, line: line, to: &tokens)
+        append(inlineRules, in: text, line: line, to: &tokens)
+        return tokens
+    }
+
+    private static func append(_ rules: [Rule], in text: String, line: NSRange, to tokens: inout [MarkdownToken]) {
+        for rule in rules {
             let matches = rule.expression?.matches(in: text, range: line) ?? []
             for match in matches where !overlaps(match.range, tokens) {
                 if rule.kind == .math, !validMath((text as NSString).substring(with: match.range(at: 1))) { continue }
                 tokens.append(token(rule.kind, match, text as NSString))
             }
         }
-        return tokens
     }
 
     static func validMath(_ value: String) -> Bool {

@@ -99,10 +99,29 @@ private struct ReadingScanner {
 
     private func inline(_ token: MarkdownToken) -> Match? {
         guard let style = style(for: token.kind) else { return nil }
+        if !token.nested.isEmpty { return nested(token, style: style) }
         let target = token.target.map(ReadingImage.destination)
         let item = ReadingInline(label: text.substring(with: token.content), style: style,
                                  destination: target, wiki: token.isWikilink(in: text))
         return (token.range, [item])
+    }
+
+    private func nested(_ token: MarkdownToken, style: ReadingInline.Style) -> Match {
+        var pieces: [ReadingInline] = []
+        func append(_ start: Int, _ end: Int, _ trait: ReadingInline.Style) {
+            guard start < end else { return }
+            let label = text.substring(with: NSRange(start..<end))
+            pieces.append(ReadingInline(label: label, style: trait))
+        }
+        let width = token.kind == .bold ? 1 : 2
+        var position = token.content.location
+        for inner in token.nested {
+            append(position, inner.location, style)
+            append(inner.location + width, NSMaxRange(inner) - width, .boldItalic)
+            position = NSMaxRange(inner)
+        }
+        append(position, NSMaxRange(token.content), style)
+        return (token.range, pieces)
     }
 
     private func style(for kind: MarkdownToken.Kind) -> ReadingInline.Style? {

@@ -203,7 +203,7 @@ private struct SearchProjection {
     private let gaps: [NSRange]
     private let starts: [Int]
 
-    var unstyled: Bool { wrappers.isEmpty }
+    let unstyled: Bool
 
     init(_ source: String, rich: Bool) {
         self.source = source
@@ -214,6 +214,9 @@ private struct SearchProjection {
         let tokens = rich ? Self.tokens(in: surface, fences: fences) : []
         links = LinkSearchSurface(tokens, in: source)
         wrappers = tokens.filter(Self.wrapsContent)
+        // A literal star may be the base of a composed character.
+        // Check adjacent removals together before joining two such edges.
+        unstyled = wrappers.isEmpty && !(rich && source.utf8.contains(42))
         let excluded = Self.omitted(tokens, in: surface.text as NSString) + fences.hidden
         let hidden = surface.addingEscapes(to: Self.disjoint(excluded))
         gaps = hidden
@@ -222,8 +225,7 @@ private struct SearchProjection {
             defer { omitted += span.length }
             return span.location - omitted
         }
-        let hasObjects = source.contains("![") || source.contains("$")
-        guard rich, !hidden.isEmpty || hasObjects || !surface.positions.isEmpty else {
+        guard rich, Self.needsProjection(surface, hidden: hidden) else {
             text = surface.text
             return
         }
@@ -233,6 +235,10 @@ private struct SearchProjection {
         surface.maskBreaks(in: visible)
         for gap in hidden.reversed() { visible.deleteCharacters(in: gap) }
         text = visible as String
+    }
+
+    private static func needsProjection(_ surface: TableSearchSurface, hidden: [NSRange]) -> Bool {
+        !hidden.isEmpty || !surface.positions.isEmpty || surface.text.contains("![") || surface.text.contains("$")
     }
 
     private static func tokens(in surface: TableSearchSurface, fences: FenceSearchSurface) -> [MarkdownToken] {
@@ -264,7 +270,12 @@ private struct SearchProjection {
         guard let edits = fences.protecting(linked, in: source), let first = edits.first else { return nil }
         if scope == .current { return tables.checked(first, in: source, changes: edits) }
         let updated = NSMutableString(string: source)
-        for edit in edits { updated.replaceCharacters(in: edit.range, with: edit.replacement) }
+        var limit = updated.length
+        for edit in edits {
+            guard NSMaxRange(edit.range) <= limit else { return nil }
+            updated.replaceCharacters(in: edit.range, with: edit.replacement)
+            limit = edit.range.location
+        }
         let result = MarkdownEdit(NSRange(location: 0, length: source.utf16.count), updated as String)
         return tables.checked(result, in: source, changes: edits)
     }
@@ -324,21 +335,49 @@ private struct SearchProjection {
         return (source as NSString).rangeOfComposedCharacterSequences(for: span) == span
     }
 
+    private func joinsPartialMarker(_ span: NSRange) -> Bool {
+        let text = source as NSString
+        let left = span.location - 1
+        let right = NSMaxRange(span)
+        guard left >= 0, right < text.length,
+              text.character(at: left) == 42, text.character(at: right) == 42 else { return false }
+        return text.rangeOfComposedCharacterSequence(at: right).length > 1
+    }
+
     func replacing(_ span: NSRange, with inserted: String) -> MarkdownEdit? {
         // Keep the first run's style. Remove both delimiters of any subsequent
         // run whose entire visible content disappears into this replacement.
-        let consumed = wrappers.filter { token in
-            let inside = NSIntersectionRange(token.content, span) == token.content
-            return inside && (token.range.location >= span.location || inserted.isEmpty)
+        var bounds = span
+        var consumed: [MarkdownToken] = []
+        // Nested children can expose the edge of a parent after their own
+        // delimiters disappear. Process them before testing the parent.
+        for token in wrappers.reversed() where NSIntersectionRange(token.content, bounds) == token.content {
+            guard token.range.location >= span.location || inserted.isEmpty else { continue }
+            consumed.append(token)
+            bounds = NSUnionRange(bounds, token.range)
         }
-        let bounds = consumed.reduce(span) { NSUnionRange($0, $1.range) }
         guard isComplete(bounds) else { return nil }
-        let file = source as NSString
+        if rich, inserted.isEmpty, joinsPartialMarker(bounds) { return nil }
         let retained = gaps.filter { gap in
             !tables.isEscape(gap) && NSIntersectionRange(gap, span).length > 0 &&
                 !consumed.contains { NSIntersectionRange($0.range, gap).length > 0 }
         }
-        let remainder = retained.map { file.substring(with: $0) }.joined()
+        return adjustedEdit(MarkdownEdit(bounds, inserted), retaining: retained)
+    }
+
+    private func adjustedEdit(_ edit: MarkdownEdit, retaining gaps: [NSRange]) -> MarkdownEdit {
+        let file = source as NSString
+        let remainder = gaps.map { file.substring(with: $0) }.joined()
+        let bounds = edit.range
+        let inserted = edit.replacement
+        if let joined = MarkdownToken.joined(wrappers, span: bounds, inserted: inserted, retained: remainder) {
+            return joined
+        }
+        if inserted.isEmpty, remainder.isEmpty {
+            for token in wrappers {
+                if let shift = token.shiftingEdge(afterRemoving: bounds, in: file) { return shift }
+            }
+        }
         return MarkdownEdit(bounds, inserted + remainder)
     }
 }
