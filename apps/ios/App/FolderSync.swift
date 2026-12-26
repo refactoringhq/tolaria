@@ -1,10 +1,18 @@
 import Foundation
 
 extension Workspace {
+    var syncInteraction: SyncInteraction {
+        SyncInteraction(hasPanel: !openPanels.isEmpty, editingForm: editor?.tools.editingForm == true,
+                        choosingFile: fileAction != nil || linkedAsset != nil || saveAsset != nil)
+    }
+
     func synchronize(choices: [String: String] = [:], automatic: Bool = false) {
         guard let vault = active, !busy, !syncing else { return }
-        let unresolvedFolder = review != nil && choices.isEmpty
-        if gitReview != nil || unresolvedFolder {
+        if automatic && syncInteraction.defersTransfer {
+            scheduleIdle()
+            return
+        }
+        if needsReview(resolvingFolder: !choices.isEmpty) {
             if !automatic { presented = .sync }
             return
         }
@@ -15,6 +23,10 @@ extension Workspace {
                 try await syncFolder(vault, choices: choices, automatic: automatic)
             }
         }
+    }
+
+    private func needsReview(resolvingFolder: Bool) -> Bool {
+        gitReview != nil || (review != nil && !resolvingFolder)
     }
 
     private func syncFolder(_ vault: Vault, choices: [String: String], automatic: Bool) async throws {
@@ -94,8 +106,19 @@ extension Workspace {
         reconcileEditor(disk: disk, moved: moved)
     }
 
+    func resumeEditorRefresh() {
+        let blocked = busy || syncInteraction.defersTransfer
+        guard deferredRefresh.resume(editor?.id, blocked: blocked), let disk, editor?.failed != true else { return }
+        reconcileEditor(disk: disk, moved: [:])
+    }
+
     private func reconcileEditor(disk: VaultDisk, moved: [String: String]) {
-        guard let previous = selected, editor?.hasLiveInput != true else { return }
+        guard let previous = selected, let session = editor else { return }
+        if syncing && syncInteraction.defersTransfer {
+            deferredRefresh.deferUntilDismissal(session.id)
+            return
+        }
+        guard !session.hasLiveInput else { return }
         let destination = moved[previous.path] ?? previous.path
         guard let updated = library[destination] else {
             editor = nil

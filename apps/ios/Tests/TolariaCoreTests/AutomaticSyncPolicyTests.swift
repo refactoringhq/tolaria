@@ -2,6 +2,26 @@ import XCTest
 @testable import TolariaCore
 
 final class AutomaticSyncPolicyTests: XCTestCase {
+    func testSyncWaitsForFormsButNotForNormalReading() {
+        let reading = SyncInteraction(hasPanel: false, editingForm: false, choosingFile: false)
+        XCTAssertFalse(reading.defersTransfer)
+        XCTAssertTrue(SyncInteraction(hasPanel: true, editingForm: false, choosingFile: false).defersTransfer)
+        XCTAssertTrue(SyncInteraction(hasPanel: false, editingForm: true, choosingFile: false).defersTransfer)
+        XCTAssertTrue(SyncInteraction(hasPanel: false, editingForm: false, choosingFile: true).defersTransfer)
+    }
+
+    func testTransferFinishingUnderAnOpenFormWaitsForThatEditorOnly() {
+        var refresh = DeferredEditorRefresh()
+        let editor = UUID()
+        refresh.deferUntilDismissal(editor)
+        XCTAssertFalse(refresh.resume(editor, blocked: true))
+        XCTAssertTrue(refresh.resume(editor, blocked: false))
+        XCTAssertFalse(refresh.resume(editor, blocked: false))
+        refresh.deferUntilDismissal(editor)
+        XCTAssertFalse(refresh.resume(UUID(), blocked: false))
+        XCTAssertFalse(refresh.resume(editor, blocked: false))
+    }
+
     func testReopeningADivergedVaultStillRequiresManualReview() throws {
         var record = SyncRecord()
         record.status = .diverged

@@ -137,6 +137,7 @@ extension View {
 }
 
 private struct NoteEditorPanels: ViewModifier {
+    @Environment(Workspace.self) private var model
     @ObservedObject var tools: NoteEditorTools
 
     func body(content: Content) -> some View {
@@ -145,10 +146,10 @@ private struct NoteEditorPanels: ViewModifier {
                 if tools.searching { NoteFindBar(tools: tools) }
             }
             .defersVaultChange(while: tools.editingForm)
-            .sheet(item: $tools.blockSession) { session in
+            .sheet(item: $tools.blockSession, onDismiss: model.processIncomingLink) { session in
                 MarkdownBlockSheet(session: session)
             }
-            .sheet(item: $tools.linkSession) { session in
+            .sheet(item: $tools.linkSession, onDismiss: model.processIncomingLink) { session in
                 MarkdownLinkForm(session: session)
             }
             .sheet(isPresented: $tools.showingOutline) {

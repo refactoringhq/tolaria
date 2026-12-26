@@ -84,6 +84,7 @@ final class Workspace {
     }
     let background = BackgroundSave()
     @ObservationIgnored var openPanels = Set<UUID>()
+    @ObservationIgnored var deferredRefresh = DeferredEditorRefresh()
     @ObservationIgnored var saveAsset: (() -> Void)?
     var incoming: NoteLink?
     var linkedAsset: AssetReference? {

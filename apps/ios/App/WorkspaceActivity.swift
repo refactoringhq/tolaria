@@ -9,9 +9,11 @@ extension Workspace {
 
     private var canOpenLink: Bool {
         !busy && presented == nil && fileAction == nil && linkedAsset == nil && openPanels.isEmpty
+            && editor?.tools.editingForm != true
     }
 
     func processIncomingLink() {
+        resumeEditorRefresh()
         guard canOpenLink, let link = incoming, editor?.finishComposition() != false else { return }
         incoming = nil
         perform(VaultLinkError.unavailableVault.rawValue, reading: NoteReadRequest()) { [self] in

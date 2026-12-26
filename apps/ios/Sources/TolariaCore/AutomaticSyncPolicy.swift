@@ -1,5 +1,30 @@
 import Foundation
 
+/// An automatic transfer must not replace the note under a modal editor.
+struct SyncInteraction {
+    let hasPanel: Bool
+    let editingForm: Bool
+    let choosingFile: Bool
+
+    var defersTransfer: Bool { hasPanel || editingForm || choosingFile }
+}
+
+/// When a transfer already owns the disk, let it finish and update the
+/// library. Only the original editor may apply the postponed refresh.
+struct DeferredEditorRefresh {
+    private var waiting: UUID?
+
+    mutating func deferUntilDismissal(_ session: UUID) {
+        waiting = session
+    }
+
+    mutating func resume(_ session: UUID?, blocked: Bool) -> Bool {
+        guard let waiting, !blocked else { return false }
+        self.waiting = nil
+        return session == waiting
+    }
+}
+
 extension SyncRecord {
     var allowsAutomaticSync: Bool {
         guard status != .diverged, status != .saveFailed else { return false }
