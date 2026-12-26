@@ -22,13 +22,26 @@ final class LibraryFlowTests: XCTestCase {
         repeat {
             if row.exists && row.isHittable { return row }
             let target = list.exists ? list : app
-            if row.exists, !row.frame.isEmpty, row.frame.midY < target.frame.minY {
-                target.swipeDown(velocity: 700)
-            } else {
-                target.swipeUp(velocity: 950)
-            }
+            reveal(row, in: target)
         } while ContinuousClock.now < deadline
         return try XCTUnwrap(row.exists && row.isHittable ? row : nil, "Sample row unavailable: " + name)
+    }
+
+    private func reveal(_ row: XCUIElement, in list: XCUIElement) {
+        // A cell hidden under the navigation bar still has a positive Y in the list.
+        // Once the guide is nearby, move it toward the center in smaller steps.
+        guard row.exists, !row.frame.isEmpty else {
+            list.swipeUp(velocity: 950)
+            return
+        }
+        let frame = row.frame
+        let bounds = list.frame
+        if frame.midY < bounds.midY {
+            capture("Guide center \(Int(frame.midY)) above list center \(Int(bounds.midY))")
+            list.swipeDown(velocity: 550)
+        } else {
+            list.swipeUp(velocity: 550)
+        }
     }
 
     func testScrollAndHoldSelectsWithoutOpeningTheNote() throws {
