@@ -1,7 +1,7 @@
 import Foundation
 
 enum ViewDate {
-    private static let calendar = Calendar(identifier: .gregorian)
+    private static var calendar: Calendar { Calendar(identifier: .gregorian) }
     private static let named = ["today": 0, "tomorrow": 1, "yesterday": -1]
     private static let units: [String: Calendar.Component] = [
         "day": .day, "week": .weekOfYear, "month": .month, "year": .year
@@ -14,17 +14,45 @@ enum ViewDate {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return nil }
         if value.first?.isNumber == true, let date = absolute(value) { return date }
-        let base = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: now) ?? now
+        let base = calendar.startOfDay(for: now)
         let normalized = value.lowercased()
         if let offset = named[normalized] { return calendar.date(byAdding: .day, value: offset, to: base) }
         return relative(normalized.split(whereSeparator: \.isWhitespace).map(String.init), base: base)
     }
 
     private static func absolute(_ value: String) -> Date? {
-        if let day = InspectorDate.parse(value) { return day }
-        if value.contains("T") { return try? Date(value, strategy: .iso8601) }
+        if value.count > 10 { return timestamp(value[...]) }
+        if let day = InspectorDate.parse(value) { return calendar.startOfDay(for: day) }
         guard value.count == 10, value.allSatisfy(\.isNumber), let seconds = Double(value) else { return nil }
         return Date(timeIntervalSince1970: seconds)
+    }
+
+    // The inspector stores whole days. A saved view also compares instants, including
+    // local clock times. Validate the entire input because Foundation accepts trailing text.
+    private static let clock = try? NSRegularExpression(
+        pattern: #"^[Tt ]((?:[01]\d|2[0-3]):[0-5]\d)(:[0-5]\d(?:\.\d+)?)?([Zz]|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$"#
+    )
+
+    private static func timestamp(_ value: Substring) -> Date? {
+        let day = String(value.prefix(10))
+        let suffix = String(value.dropFirst(10))
+        let range = NSRange(location: 0, length: suffix.utf16.count)
+        guard InspectorDate.parse(day) != nil, let match = clock?.firstMatch(in: suffix, range: range) else {
+            return nil
+        }
+        func part(_ index: Int) -> String? {
+            let span = match.range(at: index)
+            guard span.location != NSNotFound else { return nil }
+            return (suffix as NSString).substring(with: span)
+        }
+        guard let time = part(1) else { return nil }
+        let seconds = part(2) ?? ":00"
+        let zone = part(3)?.uppercased()
+        let local = Date.ISO8601FormatStyle(timeZone: .current)
+            .year().month().day().time(includingFractionalSeconds: seconds.contains("."))
+        let format = zone == nil ? local : local.timeZone(separator: .colon)
+        let full = day + "T" + time + seconds + (zone ?? "")
+        return try? Date(full, strategy: format)
     }
 
     private static func relative(_ parts: [String], base: Date) -> Date? {

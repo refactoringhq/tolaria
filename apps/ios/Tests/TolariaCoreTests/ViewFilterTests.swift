@@ -24,13 +24,46 @@ final class ViewFilterTests: XCTestCase {
 
     func testRelativeDatesUseCalendarBoundariesAndRejectInvalidDate() throws {
         let base = try XCTUnwrap(InspectorDate.parse("2024-03-31"))
-        XCTAssertEqual(ViewDate.parse("a month ago", now: base), InspectorDate.parse("2024-02-29"))
-        XCTAssertEqual(ViewDate.parse("in two years", now: base), InspectorDate.parse("2026-03-31"))
+        let calendar = Calendar(identifier: .gregorian)
+        let leapDay = try XCTUnwrap(InspectorDate.parse("2024-02-29"))
+        XCTAssertEqual(ViewDate.parse("a month ago", now: base), calendar.startOfDay(for: leapDay))
+        let later = try XCTUnwrap(InspectorDate.parse("2026-03-31"))
+        XCTAssertEqual(ViewDate.parse("in two years", now: base), calendar.startOfDay(for: later))
         XCTAssertNil(ViewDate.parse("2024-02-30", now: base))
         let filter = ViewRule(field: "due", operation: .before, value: "today")
         XCTAssertTrue(filter.matches(note("A", "due: 2024-03-30"), now: base))
         XCTAssertFalse(filter.matches(note("B", "due: 2024-02-30"), now: base))
         XCTAssertFalse(filter.matches(note("C", "due: 2024-03-31"), now: base))
+    }
+
+    func testLocalTimestampMembershipAndSortingRetainTheClock() throws {
+        let late = note("Evening", "due: '2026-04-07T18:00:00'")
+        let early = note("Morning", "due: '2026-04-07T09:00'")
+        let before = ViewRule(field: "due", operation: .before, value: "2026-04-07T12:00:00")
+        let reference = try XCTUnwrap(InspectorDate.parse("2026-04-07"))
+        XCTAssertTrue(before.matches(early, now: reference))
+        XCTAssertFalse(before.matches(late, now: reference))
+        let after = ViewRule(field: "due", operation: .after, value: "today")
+        XCTAssertTrue(after.matches(early, now: reference))
+        XCTAssertFalse(after.matches(note("Start", "due: '2026-04-07T00:00'"), now: reference))
+        let sameDate = ViewRule(field: "due", operation: .equals, value: "today")
+        XCTAssertTrue(sameDate.matches(late, now: reference))
+        let sorted = ViewSort("property:due:asc").ordered([late, early])
+        XCTAssertEqual(sorted.map(\.title), ["Morning", "Evening"])
+    }
+
+    func testTimestampSortRespectsOffsetsAndFractions() {
+        let notes = [
+            note("Late", "due: '2026-04-07T09:00:00.510Z'"),
+            note("Early", "due: '2026-04-07T11:00:00.400+02:00'"),
+            note("First", "due: '2026-04-07T04:00-05:00'")
+        ]
+        let sorted = ViewSort("property:due:asc").ordered(notes)
+        XCTAssertEqual(sorted.map(\.title), ["First", "Early", "Late"])
+        let before = ViewRule(field: "due", operation: .before, value: "2026-04-07T09:00:00.500Z")
+        XCTAssertEqual(notes.filter { before.matches($0, now: .distantPast) }.map(\.title), ["Early", "First"])
+        XCTAssertNil(ViewDate.parse("2026-04-07T09:00:00bad", now: .distantPast))
+        XCTAssertNil(ViewDate.parse("2026-04-07T25:00", now: .distantPast))
     }
 
     func testRegexDraftAndConditionValidation() {
