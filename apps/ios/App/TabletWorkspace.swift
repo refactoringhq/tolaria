@@ -15,7 +15,7 @@ struct TabletWorkspace<Detail: View>: View {
         .animation(nil, value: model.editor?.inspector == true)
         .inspector(isPresented: inspector) {
             if let editor = model.editor {
-                NoteInspector(editor: editor, swipeToDismiss: true)
+                NoteInspector(editor: editor, inSplitView: true)
                     .inspectorColumnWidth(min: 320, ideal: 390, max: 430)
             }
         }

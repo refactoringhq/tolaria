@@ -80,7 +80,7 @@ struct InspectorRelationship: Identifiable, Hashable {
 /// Preserve property spelling and scalar type. Hide private metadata and protect
 /// values the inspector cannot safely edit, including nested YAML mappings.
 struct InspectorSnapshot {
-    private let occupied: Set<String>
+    let occupied: Set<String>
     let fields: [InspectorField]
     let relationships: [InspectorRelationship]
 

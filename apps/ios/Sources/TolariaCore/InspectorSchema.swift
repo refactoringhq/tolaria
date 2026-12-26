@@ -7,16 +7,33 @@ struct InspectorSchema {
     private(set) var missingType: String?
     private(set) var canInitialize = false
 
+    // The dedicated icon row owns both icon and _icon. Never offer a second editable key for it.
+    private static let standard = [
+        TypeField(key: "status", value: ""), TypeField(key: "date", value: ""),
+        TypeField(key: "url", value: ""), TypeField(key: "belongs_to", links: []),
+        TypeField(key: "related_to", links: []), TypeField(key: "has", links: [])
+    ]
+
+    private static func slot(_ name: String) -> String {
+        let key = TypeField.canonical(name)
+        switch key {
+        case "belongsto": return "belongs_to"
+        case "relatedto": return "related_to"
+        default: return key
+        }
+    }
+
     init(note: Note, catalog: TypeCollection) {
         guard !note.invalidFrontmatter else { return }
         canInitialize = MarkdownDocument(note.source).yaml.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let section = catalog[note.type]
-        guard let definition = section?.definition else {
-            if !canInitialize { missingType = section?.name ?? note.type }
-            return
-        }
+        let declared = section?.definition.map { TypeField.read(from: $0.note) } ?? []
+        if section?.definition == nil && !canInitialize { missingType = section?.name ?? note.type }
         let snapshot = InspectorSnapshot(note: note)
-        let missing = TypeField.read(from: definition.note).filter { snapshot.canAdd($0.key) }
+        var used = Set(snapshot.occupied.map(Self.slot))
+        let missing = (declared + Self.standard).filter {
+            snapshot.canAdd($0.key) && used.insert(Self.slot($0.key)).inserted
+        }
         properties = missing.filter { $0.kind == .property }
         relationships = missing.filter { $0.kind == .relationship }
     }

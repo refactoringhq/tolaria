@@ -4,7 +4,7 @@ struct NoteInspector: View {
     @Environment(Workspace.self) private var model
     @Environment(\.layoutDirection) private var direction
     let editor: EditorSession
-    var swipeToDismiss = false
+    var inSplitView = false
     @State private var inspectorWidth: CGFloat = 0
     @State private var destination: InspectorPage?
     @State private var error = false
@@ -38,7 +38,7 @@ struct NoteInspector: View {
             }
             .motionProbe(.inspector)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { inspectorWidth = $0 }
-            .simultaneousGesture(swipeToDismiss ? dismissInspector : nil)
+            .simultaneousGesture(inSplitView ? dismissInspector : nil)
             .disabled(editor.suspended)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(tr("inspector.title.properties"))
@@ -125,29 +125,18 @@ struct NoteInspector: View {
     }
 
     @ViewBuilder private func placeholders(_ schema: InspectorSchema) -> some View {
-        if !schema.properties.isEmpty || !schema.relationships.isEmpty {
+        if !schema.properties.isEmpty {
             Section {
                 ForEach(schema.properties) { field in
-                    let action = tr("inspector.properties.addProperty")
-                    Button {
-                        destination = .placeholder(field.key)
-                    } label: {
-                        LabeledContent {
-                            Label(action, systemImage: "plus.circle").foregroundStyle(.tint)
-                        } label: {
-                            Text(field.key).foregroundStyle(.primary)
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                    .accessibilityLabel(field.key)
-                    .accessibilityValue(action)
+                    InspectorSuggestionRow(field: field) { destination = .placeholder(field.key) }
                 }
+            }
+            .disabled(!model.canEditAppearance(editor))
+        }
+        if !schema.relationships.isEmpty {
+            Section {
                 ForEach(schema.relationships) { field in
-                    Button(field.key, systemImage: "link.badge.plus") { destination = .relationship(field.key) }
-                        .accessibilityHint(tr("inspector.relationship.add"))
+                    InspectorSuggestionRow(field: field) { destination = .relationship(field.key) }
                 }
             }
             .disabled(!model.canEditAppearance(editor))
@@ -197,11 +186,6 @@ struct NoteInspector: View {
                 }
                 .contextMenu { InspectorDisplayMenu(editor: editor, field: field) }
             }
-            if snapshot.fields.isEmpty {
-                Button(tr("inspector.properties.addProperty"), systemImage: "plus") {
-                    destination = .property(nil)
-                }
-            }
         }
     }
 }
@@ -215,19 +199,25 @@ extension NoteInspector {
                     HStack {
                         InspectorTarget(editor: editor, link: group.links[index], links: links,
                                         relationship: (group, index))
-                            .accessibilityAction(named: tr("common.remove")) { remove(index, from: group) }
+                            .accessibilityActions {
+                                neighborhood(group.links[index], links: links)
+                                removeButton(index, from: group)
+                            }
                         Spacer(minLength: 4)
                         removalControl(index, from: group)
                     }
                     .buttonStyle(.borderless)
                     .swipeActions(allowsFullSwipe: false) { removeButton(index, from: group) }
-                    .contextMenu { removeButton(index, from: group) }
+                    .contextMenu {
+                        neighborhood(group.links[index], links: links)
+                        removeButton(index, from: group)
+                    }
                 }
                 Button(tr("inspector.relationship.add"), systemImage: "plus") {
                     destination = .relationship(group.key)
                 }
             } header: {
-                Text(group.key).textCase(nil)
+                Text(InspectorSuggestionRow.title(group.key)).textCase(nil)
             }
         }
     }
@@ -253,6 +243,19 @@ extension NoteInspector {
             LabeledContent(tr("inspector.info.size")) {
                 Text(Int64(note.source.utf8.count), format: .byteCount(style: .file))
             }
+        }
+    }
+
+    @ViewBuilder private func neighborhood(_ link: InspectorLink, links: NeighborhoodLinks) -> some View {
+        let matches = links.candidates(link.target)
+        if matches.count == 1, let note = matches.first {
+            Button(tr("editor.toolbar.openNeighborhood"), systemImage: "point.3.connected.trianglepath.dotted") {
+                guard model.editor === editor, !model.busy,
+                      model.referenceLinks.candidates(link.target).map(\.path) == [note.path] else { return }
+                editor.inspector = false
+                model.showNeighborhood(note.path, split: inSplitView)
+            }
+            .disabled(model.busy)
         }
     }
 

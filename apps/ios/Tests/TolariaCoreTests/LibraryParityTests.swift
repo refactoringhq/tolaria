@@ -67,10 +67,55 @@ extension LibraryParityTests {
         """, "Project")
         let active = note("A.md", "type: Projects\neffort: 0", "Active")
         let schema = InspectorSchema(note: active, catalog: TypeCollection(notes: [active, type]))
-        XCTAssertEqual(schema.properties.map(\.key), ["Milestone"])
-        XCTAssertEqual(schema.relationships.map(\.key), ["belongs_to"])
+        XCTAssertEqual(schema.properties.map(\.key), ["Milestone", "status", "date", "url"])
+        XCTAssertEqual(schema.relationships.map(\.key), ["belongs_to", "related_to", "has"])
         XCTAssertNil(schema.missingType)
         XCTAssertFalse(schema.canInitialize)
+    }
+
+    func testStandardSuggestionsFollowTypeFieldsWithoutDuplicatingAliasesOrMetadata() {
+        let type = note("Brief.md", """
+        type: Type
+        Editor: ""
+        URL: ""
+        has-part: Chapter
+        Related To: Work
+        """, "Brief")
+        let current = note("Plan.md", """
+        type: Brief
+        URL: "https://example.invalid"
+        Belongs to: "[[Team]]"
+        _icon: star
+        """, "Planning")
+        let schema = InspectorSchema(note: current, catalog: TypeCollection(notes: [current, type]))
+        XCTAssertEqual(schema.properties.map(\.key), ["Editor", "status", "date"])
+        XCTAssertEqual(schema.relationships.map(\.key), ["has-part", "Related To", "has"])
+        XCTAssertEqual(current.property("_icon")?.text, "star")
+    }
+
+    func testHyphenatedRelationshipKeysAndNestedValuesReserveTheSameSlot() {
+        let note = note("Plan.md", """
+        type: Note
+        belongs-to: "[[Team]]"
+        related-to:
+          group: Planning
+        """, "Planning")
+        let schema = InspectorSchema(note: note, catalog: TypeCollection(notes: [note]))
+        XCTAssertEqual(schema.relationships.map(\.key), ["has"])
+        let legacy = self.note("Old.md", "type: Note\nrelatedTo: \"[[Trip]]\"\nbelongsTo: []", "Trip")
+        let older = InspectorSchema(note: legacy, catalog: TypeCollection(notes: [legacy]))
+        XCTAssertEqual(older.relationships.map(\.key), ["has"])
+    }
+
+    func testSuggestionsStillWorkWithoutADefinitionAndSkipInvalidSource() {
+        let simple = note("Plain.md", "type: Note", "Field notes")
+        let suggested = InspectorSchema(note: simple, catalog: TypeCollection(notes: [simple]))
+        XCTAssertEqual(suggested.properties.map(\.key), ["status", "date", "url"])
+        XCTAssertEqual(suggested.relationships.map(\.key), ["belongs_to", "related_to", "has"])
+        let broken = Note(path: "b.md", source: "---\ntype: value\n", modified: .distantPast)
+        let invalid = InspectorSchema(note: broken, catalog: TypeCollection(notes: [broken]))
+        XCTAssertTrue(invalid.properties.isEmpty)
+        XCTAssertTrue(invalid.relationships.isEmpty)
     }
 
     func testInitializationAndMissingTypeAreExplicitAndProtectMalformedSource() throws {
