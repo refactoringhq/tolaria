@@ -120,7 +120,7 @@ extension Workspace {
                 failedSync(vault, kind: .local)
             } catch is CancellationError {
                 await refreshAfterInterruption()
-                state.patch(vault) { $0.phase = nil; $0.status = .pending }
+                state.patch(vault) { $0.interruptGit() }
                 scheduleIdle()
             } catch {
                 await refreshAfterInterruption()
@@ -138,10 +138,13 @@ extension Workspace {
     private func prepareGit(_ vault: Vault, message: String?, approval: GitUploadReview?) async throws -> Int {
         try await state.persistHistory()
         let revision = syncRecord.pendingRevision
-        try await checkpoint(vault, message: message, approval: approval)
+        let pending = syncRecord.pendingPaths.map(\.path)
+        if let commit = try await checkpoint(vault, message: message, approval: approval) {
+            state.patch(vault) { $0.recordCommit(commit, through: revision) }
+        }
         uploadReview = nil
         // Record ignored files before checkout can replace the vault's ignore rules.
-        let ignored = try await localFiles(in: vault)
+        let ignored = try await localFiles(in: vault, including: pending)
         guard let operations else { throw WorkspaceFileError.externalChange }
         _ = try await operations.retainPrivateFiles(ignored)
         state.patch(vault) { $0.classifyLocalFiles(ignored, through: revision) }
@@ -149,22 +152,17 @@ extension Workspace {
         return revision
     }
 
-    private func checkpoint(_ vault: Vault, message: String?, approval: GitUploadReview?) async throws {
+    private func checkpoint(_ vault: Vault, message: String?, approval: GitUploadReview?) async throws -> String? {
         if try await !git.isDirty(at: vault.root) {
             if message != nil { throw GitFailure.noChanges }
-            return
+            return nil
         }
         guard !manualGit || message != nil else { throw GitFailure.dirty }
         state.patch(vault) { $0.phase = .checkpoint }
         let sha = try await commitReviewed(vault, message: message, approval: approval)
         if message != nil { state.telemetry.capture(.commitMade) }
-        state.patch(vault) {
-            $0.lastCommitId = String(sha.prefix(8))
-            $0.status = .committed
-            $0.phase = nil
-            $0.error = nil
-        }
         commitDraft = ""
+        return sha
     }
 
     private func commitReviewed(_ vault: Vault, message: String?, approval: GitUploadReview?) async throws -> String {
@@ -212,9 +210,11 @@ extension Workspace {
         _ = try await operations.retainPrivateFiles(paths.union(syncRecord.localOnlyPaths))
     }
 
-    private func localFiles(in vault: Vault, verifyingTracked: Bool = false) async throws -> Set<String> {
+    private func localFiles(
+        in vault: Vault, including pending: [String] = [], verifyingTracked: Bool = false
+    ) async throws -> Set<String> {
         // A folder move can leave one pending directory with a mix of tracked and ignored children.
-        let paths = assets + library.notes.map(\.path) + syncRecord.pendingPaths.map(\.path)
+        let paths = pending + assets + library.notes.map(\.path) + syncRecord.pendingPaths.map(\.path)
         return try await git.localFiles(at: vault.root, among: paths, verifyingTracked: verifyingTracked)
     }
 

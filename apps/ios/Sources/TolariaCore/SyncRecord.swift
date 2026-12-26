@@ -81,6 +81,22 @@ struct SyncRecord: Codable, Equatable, Sendable {
         pendingPaths.removeAll { $0.revision <= checkpoint && excluded.contains($0.path) }
     }
 
+    /// Local history covers only this revision. Network delivery still has to succeed.
+    mutating func recordCommit(_ sha: String, through checkpoint: Int) {
+        pendingPaths.removeAll { $0.revision <= checkpoint }
+        lastCommitId = String(sha.prefix(8))
+        status = pendingPaths.isEmpty ? .committed : .pending
+        phase = nil
+        error = nil
+    }
+
+    mutating func interruptGit(hasLedger: Bool = true) {
+        phase = nil
+        // Legacy histories without revision data cannot confirm a clean local commit.
+        let unpublished = hasLedger && status == .committed && pendingPaths.isEmpty
+        status = unpublished ? .committed : .pending
+    }
+
     mutating func acknowledge(_ checkpoint: Int, at date: Date, excluding ignored: Set<String>? = nil) {
         if let ignored { classifyLocalFiles(ignored, through: checkpoint) }
         pendingPaths.removeAll { $0.revision <= checkpoint }
@@ -129,10 +145,7 @@ extension SyncRecord {
         localOnlyPaths = try data.decodeIfPresent(Set<String>.self, forKey: .localOnlyPaths) ?? []
         try validate()
         if status == .synced, !localOnlyPaths.isEmpty { status = .local }
-        if phase != nil {
-            phase = nil
-            status = .pending
-        }
+        if phase != nil { interruptGit(hasLedger: data.contains(.pendingRevision)) }
     }
 
     private func validate() throws {
