@@ -50,7 +50,7 @@ struct MarkdownTyping {
         let text = selection.content.base as NSString
         let line = text.lineRange(for: NSRange(location: range.location, length: 0))
         let prefix = text.substring(with: NSRange(location: line.location, length: range.location - line.location))
-        guard !prefix.hasPrefix("    "), !prefix.hasPrefix("\t"), prefix.filter({ $0 == "`" }).count.isMultiple(of: 2)
+        guard !prefix.hasPrefix("    "), !prefix.hasPrefix("\t"), !InlineCode.unfinished(prefix)
         else { return false }
         let excluded: [MarkdownToken.Kind] = [.code, .fence, .link, .math]
         return !MarkdownSyntax.tokens(in: selection.content.base).contains { token in

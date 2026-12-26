@@ -122,12 +122,13 @@ enum MarkdownSyntax {
         guard let match = fenceStart?.firstMatch(in: text, range: line) else { return fence != nil }
         let source = text as NSString
         let marker = source.substring(with: match.range(at: 1))
+        let remainder = NSRange(location: NSMaxRange(match.range), length: line.length - match.range.length)
+        let suffix = source.substring(with: remainder).trimmingCharacters(in: .whitespacesAndNewlines)
         guard let active = fence else {
+            guard marker.first != "`" || !suffix.contains("`") else { return false }
             fence = marker
             return true
         }
-        let remainder = NSRange(location: NSMaxRange(match.range), length: line.length - match.range.length)
-        let suffix = source.substring(with: remainder).trimmingCharacters(in: .whitespacesAndNewlines)
         if marker.hasPrefix(active), suffix.isEmpty {
             fence = nil
         }
@@ -155,7 +156,6 @@ enum MarkdownSyntax {
     }
 
     private static let inlineRules = [
-        Rule(.code, #"`([^`\r\n]+)`"#),
         Rule(.link, #"\[\[([^\]\r\n|]+)(?:\|([^\]\r\n]+))?\]\]"#),
         Rule(.link, #"\[((?:\\[^\r\n]|[^\]\\\r\n])+)\]\(((?:[^()\r\n]|\([^()\r\n]*\))+)\)"#),
         Rule(.bold, #"\*\*([^*\r\n]+)\*\*"#),
@@ -166,7 +166,7 @@ enum MarkdownSyntax {
     ]
 
     private static func inlineTokens(in text: String, _ line: NSRange) -> [MarkdownToken] {
-        var tokens: [MarkdownToken] = []
+        var tokens = InlineCode.tokens(in: text, line: line)
         for rule in inlineRules {
             let matches = rule.expression?.matches(in: text, range: line) ?? []
             for match in matches where !overlaps(match.range, tokens) {

@@ -10,7 +10,7 @@ struct NotePreview {
             $0.trimmingCharacters(in: .whitespaces)
         }.filter { !$0.isEmpty }
         heading = lines.first.flatMap(Self.title)
-        let fallback = lines.first { !$0.hasPrefix("```") }
+        let fallback = lines.first { !Self.opensCodeBlock($0) }
         let line = lines.first(where: Self.preferred) ?? fallback ?? ""
         let content = Self.stripMarkers(line)
         let text = Self.stripMarkdown(content)
@@ -25,8 +25,12 @@ struct NotePreview {
         return stripMarkdown(String(line.dropFirst()))
     }
 
+    private static func opensCodeBlock(_ line: String) -> Bool {
+        line.hasPrefix("```") && !line.drop(while: { $0 == "`" }).contains("`")
+    }
+
     private static func preferred(_ line: String) -> Bool {
-        guard !line.hasPrefix("#"), !line.hasPrefix("```") else { return false }
+        guard !line.hasPrefix("#"), !opensCodeBlock(line) else { return false }
         return line.count < 3 || !line.allSatisfy { "-*_".contains($0) }
     }
 
@@ -53,7 +57,10 @@ private struct LinkScan {
     mutating func read(_ line: String) {
         if inFence(line) { return }
         guard line.contains("[["), let pattern = Self.pattern else { return }
-        for match in pattern.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
+        let span = NSRange(line.startIndex..., in: line)
+        let code = InlineCode.tokens(in: line, line: span)
+        for match in pattern.matches(in: line, range: span) {
+            if code.contains(where: { NSIntersectionRange(match.range, $0.range).length > 0 }) { continue }
             guard let range = Range(match.range(at: 1), in: line) else { continue }
             let target = line[range].trimmingCharacters(in: .whitespaces)
             if !target.isEmpty { targets.insert(target) }
@@ -65,10 +72,13 @@ private struct LinkScan {
         let marker = line.prefix { $0 == line.first }
         guard marker.count >= 3 else { return fence != nil }
         if let current = fence {
-            if current.first == marker.first && current.count <= marker.count { fence = nil }
-        } else {
-            fence = marker
+            if current.first == marker.first, current.count <= marker.count, marker.count == line.count {
+                fence = nil
+            }
+            return true
         }
+        if marker.first == "`", line.dropFirst(marker.count).contains("`") { return false }
+        fence = marker
         return true
     }
 }

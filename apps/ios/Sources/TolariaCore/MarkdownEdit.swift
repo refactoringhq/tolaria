@@ -64,6 +64,7 @@ struct MarkdownSelection {
     }
 
     func toggling(_ mark: MarkdownDelimiter) -> MarkdownEdit {
+        if mark == .code, !content.contains(where: \.isNewline) { return InlineCode.toggle(self) }
         let markerWidth = mark.rawValue.utf16.count
         let wrapped = mark.rawValue + content + mark.end
         if before.hasSuffix(mark.rawValue), after.hasPrefix(mark.end) {

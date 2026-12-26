@@ -18,6 +18,7 @@ struct BlockFence {
             marker = String(run)
         }
         let info = text.dropFirst(marker.count).drop(while: \.isWhitespace)
+        guard marker.first != "`" || !info.contains("`") else { return nil }
         language = String(info.prefix(while: { !$0.isWhitespace }))
         metadata = String(info.dropFirst(language.count).drop(while: \.isWhitespace))
         self.line = line
