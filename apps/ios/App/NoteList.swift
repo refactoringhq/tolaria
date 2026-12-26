@@ -185,7 +185,7 @@ struct NoteList: View {
         Button { if !editMode.isEditing { model.open(note) } } label: {
             NoteRow(note: note, display: model.displayedFields(for: note))
         }
-            .buttonStyle(.plain)
+            .buttonStyle(NotePressStyle { select(note) })
             .accessibilityIdentifier("note." + note.path)
             .motionProbe(.row)
             .listRowInsets(EdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20))
@@ -203,13 +203,14 @@ struct NoteList: View {
                 Button(tr("filePreview.copyDeepLink"), systemImage: "link") { model.copyLink(note) }
                     .tint(.secondary)
             }
-            .simultaneousGesture(LongPressGesture().onEnded { _ in
-                guard canSelect, !model.busy else { return }
-                withAnimation(reducedMotion ? nil : .snappy) {
-                    selection = [note.path]
-                    editMode = .active
-                }
-            })
+    }
+
+    private func select(_ note: Note) {
+        guard canSelect, !model.busy, !editMode.isEditing else { return }
+        withAnimation(reducedMotion ? nil : .snappy) {
+            selection = [note.path]
+            editMode = .active
+        }
     }
 
     private func favorite(_ note: Note) -> some View {

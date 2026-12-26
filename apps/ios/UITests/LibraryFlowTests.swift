@@ -10,9 +10,34 @@ final class LibraryFlowTests: XCTestCase {
         app.launch()
     }
 
-    func testOpenInspectAndReturn() {
-        let row = app.buttons["note.tolaria-editor.md"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 20))
+    private func sample(_ name: String) throws -> XCUIElement {
+        let compose = app.buttons["library.compose"].firstMatch
+        XCTAssertTrue(compose.waitForExistence(timeout: 20))
+        let row = app.buttons["note." + name + ".md"].firstMatch
+        let cell = NSPredicate(format: "identifier BEGINSWITH 'note.'")
+        let list = app.collectionViews.containing(cell).firstMatch
+        for _ in 0..<6 {
+            if row.exists && row.isHittable { return row }
+            let target = list.exists ? list : app
+            target.swipeUp(velocity: 850)
+        }
+        return try XCTUnwrap(row.exists && row.isHittable ? row : nil, "Sample row unavailable")
+    }
+
+    func testScrollAndHoldSelectsWithoutOpeningTheNote() throws {
+        let row = try sample("tolaria-editor")
+        row.press(forDuration: 1.15)
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["Archive selected notes"].firstMatch.isEnabled)
+        XCTAssertFalse(app.textViews["note-text"].exists)
+        capture("Selected after scroll")
+        done.tap()
+        XCTAssertTrue(app.buttons["library.compose"].firstMatch.waitForExistence(timeout: 4))
+    }
+
+    func testOpenInspectAndReturn() throws {
+        let row = try sample("tolaria-editor")
         capture("Library")
         row.tap()
         let properties = app.buttons["note.properties"].firstMatch
@@ -25,9 +50,8 @@ final class LibraryFlowTests: XCTestCase {
         XCTAssertTrue(properties.waitForExistence(timeout: 5))
     }
 
-    func testFilenameCancelKeepsEditorAndPropertiesAvailable() {
-        let row = app.buttons["note.tolaria-editor.md"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 20))
+    func testFilenameCancelKeepsEditorAndPropertiesAvailable() throws {
+        let row = try sample("tolaria-editor")
         row.tap()
         let title = app.buttons["editor-filename-action"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 8))
@@ -48,8 +72,7 @@ final class LibraryFlowTests: XCTestCase {
         let previous = device.orientation
         defer { device.orientation = previous }
         device.orientation = .landscapeLeft
-        let row = app.buttons["note.tolaria-sidebar.md"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        let row = try sample("tolaria-sidebar")
         row.tap()
         let properties = app.buttons["note.properties"].firstMatch
         XCTAssertTrue(properties.waitForExistence(timeout: 8))
