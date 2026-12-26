@@ -48,9 +48,46 @@ final class VaultToolbarTests: XCTestCase {
         XCTAssertTrue(clearOfToolbar, "The read notice should leave room for the bottom toolbar")
     }
 
+    func testVaultNameAtStandardSize() throws {
+        try checkVaultControls("UICTContentSizeCategoryL", caption: "Vault toolbar at standard size")
+    }
+
+    func testVaultNameAtAccessibilitySize() throws {
+        try checkVaultControls("UICTContentSizeCategoryAccessibilityXL", caption: "Vault toolbar with large text")
+    }
+
+    private func checkVaultControls(_ size: String, caption: String) throws {
+        continueAfterFailure = false
+        let previous = XCUIDevice.shared.orientation
+        defer { XCUIDevice.shared.orientation = previous }
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-UIPreferredContentSizeCategoryName", size]
+        app.launch()
+        XCTAssertTrue(app.buttons["library.compose"].firstMatch.waitForExistence(timeout: 20))
+        let switcher = try visible("vault.switcher")
+        let sync = try visible("sync.status")
+        capture(caption)
+        XCTAssertEqual(switcher.label, "Getting Started")
+        let title = switcher.frame
+        let status = sync.frame
+        XCTAssertFalse(title.intersects(status), "Vault \(title) and sync \(status)")
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let toggle = try visible("tablet.toggleSidebar")
+            XCTAssertFalse(title.intersects(toggle.frame), "Vault \(title) and sidebar \(toggle.frame)")
+        }
+        switcher.tap()
+        let manage = app.buttons["Manage vaults"].firstMatch
+        XCTAssertTrue(manage.waitForExistence(timeout: 5))
+        XCTAssertTrue(manage.isHittable)
+        capture(caption + " choices")
+    }
+
     private func visible(_ id: String) throws -> XCUIElement {
         let options = app.navigationBars.descendants(matching: .any).matching(identifier: id)
-        return try XCTUnwrap(options.allElementsBoundByIndex.first { $0.isHittable })
+        let control = options.allElementsBoundByIndex.first { $0.isHittable }
+        if control == nil { add(XCTAttachment(string: app.debugDescription)) }
+        return try XCTUnwrap(control, id)
     }
 
     private func capture(_ name: String) {

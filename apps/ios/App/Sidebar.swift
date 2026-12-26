@@ -93,7 +93,7 @@ struct Sidebar: View {
                 Button(tr("settings.title"), systemImage: "gearshape") { model.presented = .settings }
                     .accessibilityIdentifier("sidebar.settings")
             }
-            ToolbarItem(placement: .topBarTrailing) { VaultMenu(compact: true) }
+            ToolbarItem(placement: .topBarTrailing) { VaultMenu(placement: .sidebar) }
             ToolbarItem(placement: .bottomBar) { SyncButton() }
             ToolbarItem(placement: .bottomBar) {
                 Button(tr("menu.view.commandPalette"), systemImage: "command") { model.presented = .commands }
@@ -204,7 +204,10 @@ extension Workspace {
 
 struct VaultMenu: View {
     @Environment(Workspace.self) private var model
-    var compact = false
+    enum Placement { case sidebar, list, splitList }
+    let placement: Placement
+
+    private var split: Bool { placement == .splitList }
 
     private var name: String { model.active?.label ?? tr("menu.vault") }
 
@@ -225,20 +228,23 @@ struct VaultMenu: View {
             Button(tr("status.vault.createEmpty"), systemImage: "plus") { model.presented = .create }
             Button(tr("status.vault.manageWorkspaces"), systemImage: "folder") { model.presented = .vaults }
         } label: {
-            if compact {
+            if placement == .sidebar {
                 Label(tr("status.vault.switch"), systemImage: "rectangle.stack.badge.plus")
             } else {
                 HStack(spacing: 5) {
                     Text(name)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Image(systemName: "chevron.down.circle.fill")
-                        .font(.subheadline).symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
+                        .allowsTightening(split)
+                    Image(systemName: split ? "chevron.down" : "chevron.down.circle.fill")
+                        .font(split ? .caption.weight(.semibold) : .subheadline)
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("")
                 }
-                .font(.headline)
+                .font(split ? .subheadline.weight(.semibold) : .headline)
                 .foregroundStyle(.primary)
-                .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 146 : 182)
-                .accessibilityLabel(name)
+                .frame(maxWidth: split ? 132 : 182)
                 .accessibilityHint(tr("status.vault.switch"))
                 .accessibilityShowsLargeContentViewer { Label(name, systemImage: "externaldrive") }
             }

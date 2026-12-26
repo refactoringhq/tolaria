@@ -239,7 +239,7 @@ struct NoteList: View {
             if let section = model.selectedType {
                 TypeCollectionTitle(section: section)
             } else {
-                VaultMenu()
+                VaultMenu(placement: tablet ? .splitList : .list)
             }
         }
         ToolbarItem(placement: .topBarTrailing) { SyncButton() }
