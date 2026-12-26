@@ -23,6 +23,12 @@ final class PaletteSearchTests: XCTestCase {
         XCTAssertEqual(PaletteEntry.ranked(labels, for: "notes"), [])
     }
 
+    func testFirstArrowStartsFromTheDefaultReturnTarget() {
+        XCTAssertEqual(PaletteEntry.step(nil, by: 1, count: 2), 1)
+        XCTAssertEqual(PaletteEntry.step(nil, by: 1, count: 1), 0)
+        XCTAssertNil(PaletteEntry.step(nil, by: 1, count: 0))
+    }
+
     func testKeyboardNavigationClampsWithoutInvalidSelection() {
         XCTAssertEqual(PaletteEntry.step(nil, by: -1, count: 8), 0)
         XCTAssertEqual(PaletteEntry.step(2, by: 1, count: 8), 3)

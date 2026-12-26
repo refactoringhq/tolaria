@@ -13,9 +13,11 @@ struct QuickOpen: View {
             List {
                 if query.folded.isEmpty { recent }
                 ForEach(matches.indices, id: \.self) { index in
+                    let selected = index == (cursor ?? 0)
                     result(matches[index])
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                         .id(paths[index])
-                        .listRowBackground(index == cursor ? Color.accentColor.opacity(0.13) : Color.clear)
+                        .listRowBackground(selected ? Color.accentColor.opacity(0.13) : Color.clear)
                 }
                 if !query.folded.isEmpty && matches.isEmpty { create }
             }
@@ -25,9 +27,11 @@ struct QuickOpen: View {
                 if let value, paths.indices.contains(value) { reader.scrollTo(paths[value]) }
             }
         }
-        .resultKeys(selection: $cursor, count: matches.count)
+        .resultKeys(selection: $cursor, count: matches.count, focused: focus) { model.presented = nil }
         .searchable(text: $query, isPresented: $focus, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: tr("noteList.searchAction"))
+        .autocorrectionDisabled()
+        .textInputAutocapitalization(.never)
         .onSubmit(of: .search) {
             let current = searchResults
             let index = cursor ?? 0
@@ -86,7 +90,8 @@ struct QuickOpen: View {
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(highlighted(item.title)).font(.body.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                    if case .note(let note) = item, !query.folded.isEmpty, note.snippet.folded.contains(query.folded) {
+                    if case .note(let note) = item, !query.folded.isEmpty,
+                       note.snippet.folded != item.title.folded, note.snippet.folded.contains(query.folded) {
                         Text(highlighted(note.snippet)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                     }
                     Text(item.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

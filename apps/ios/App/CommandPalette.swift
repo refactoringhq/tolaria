@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CommandPalette: View {
     @Environment(Workspace.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var width
     @State private var search = ""
     @State private var focus = true
@@ -17,7 +18,7 @@ struct CommandPalette: View {
         ScrollViewReader { reader in
             List {
                 ForEach(commands.indices, id: \.self) { index in
-                    row(commands[index], selected: cursor == index).id(index)
+                    row(commands[index], selected: (cursor ?? 0) == index).id(index)
                 }
             }
             .listStyle(.plain)
@@ -30,12 +31,16 @@ struct CommandPalette: View {
             }
         }
         .searchable(text: $search, isPresented: $focus, placement: .navigationBarDrawer(displayMode: .always))
+        .autocorrectionDisabled()
+        .textInputAutocapitalization(.never)
         .onSubmit(of: .search) {
             let current = matching(catalog)
             guard current.indices.contains(cursor ?? 0) else { return }
             run(current[cursor ?? 0])
         }
-        .resultKeys(selection: $cursor, count: commands.count)
+        .resultKeys(selection: $cursor, count: commands.count, focused: focus, enabled: customizing == nil) {
+            if local == nil { model.presented = nil } else { dismiss() }
+        }
         .navigationTitle(tr("menu.view.commandPalette"))
         .defersVaultChange(while: customizing != nil)
         .sheet(item: $customizing, onDismiss: { model.presented = nil }, content: { target in
@@ -84,16 +89,36 @@ struct CommandPalette: View {
 }
 
 extension View {
-    func resultKeys(selection: Binding<Int?>, count: Int) -> some View {
+    func resultKeys(selection: Binding<Int?>, count: Int, focused: Bool, enabled: Bool = true,
+                    cancel: @escaping () -> Void) -> some View {
         background {
-            HStack {
-                ResultKey(key: .upArrow, delta: -1, count: count, selection: selection)
-                ResultKey(key: .downArrow, delta: 1, count: count, selection: selection)
+            if enabled {
+                ResultKeys(selection: selection, count: count, focused: focused, cancel: cancel)
+                    .frame(width: 0, height: 0)
+                    .clipped()
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
             }
-            .frame(width: 0, height: 0)
-            .clipped()
-            .accessibilityHidden(true)
-            .allowsHitTesting(false)
+        }
+    }
+}
+
+private struct ResultKeys: View {
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+    @Binding var selection: Int?
+    let count: Int
+    let focused: Bool
+    let cancel: () -> Void
+
+    var body: some View {
+        if !voiceOver && !switchControl {
+            if focused {
+                SearchFieldCommands(selection: $selection, count: count, cancel: cancel)
+            } else {
+                ResultKey(key: .upArrow, delta: -1, count: count, selection: $selection)
+                ResultKey(key: .downArrow, delta: 1, count: count, selection: $selection)
+            }
         }
     }
 }

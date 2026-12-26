@@ -33,7 +33,6 @@ struct PaletteEntry: Sendable {
 
     static func step(_ current: Int?, by offset: Int, count: Int) -> Int? {
         guard count > 0 else { return nil }
-        guard let current else { return 0 }
-        return min(max(current + offset, 0), count - 1)
+        return min(max((current ?? 0) + offset, 0), count - 1)
     }
 }
