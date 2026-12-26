@@ -6,29 +6,37 @@ enum FavoriteMutation: Sendable {
 
     func revisions(_ catalog: VaultOperationCatalog) throws -> [VaultRevision] {
         let notes = catalog.files.keys.compactMap(catalog.note)
-        let favorites = Library(notes: notes).favorites
         switch self {
         case .set(let path, let desired):
             guard let note = catalog.note(path) else { throw WorkspaceFileError.externalChange }
             if note.favorite == desired { return [] }
-            return [try toggling(note, desired: desired, favorites: favorites)]
+            return [try toggling(note, desired: desired, notes: notes)]
         case .move(let path, let offset):
-            return try reorder(path, by: offset, in: favorites)
+            return try reorder(path, by: offset, in: Library(notes: notes).favorites)
         }
     }
 
-    private func toggling(_ note: Note, desired: Bool, favorites: [Note]) throws -> VaultRevision {
-        let last = favorites.compactMap { Int($0.fields["_favorite_index"] ?? "") }.max() ?? -1
-        guard last < Int.max else { throw WorkspaceFileError.invalidPath }
+    private func toggling(_ note: Note, desired: Bool, notes: [Note]) throws -> VaultRevision {
         let source = try note.setting("_favorite", to: desired ? "true" : nil)
         let intermediate = Note(path: note.path, source: source, modified: note.modified)
-        let result = try intermediate.setting("_favorite_index", to: desired ? String(last + 1) : nil)
+        let order = desired ? try nextIndex(in: notes) : nil
+        let result = try intermediate.setting("_favorite_index", to: order)
         return VaultRevision(note: note, content: result, path: note.path)
     }
 
+    private func nextIndex(in notes: [Note]) throws -> String {
+        let indices = notes.lazy.filter(\.favorite).map(\.favoriteOrder).filter(\.isFinite)
+        let highest = max(0, indices.max() ?? 0)
+        let next = highest + 1
+        guard next > highest else { throw WorkspaceFileError.invalidPath }
+        if let integer = Int(exactly: next) { return String(integer) }
+        return String(next)
+    }
+
     private func reorder(_ path: String, by offset: Int, in favorites: [Note]) throws -> [VaultRevision] {
-        guard [-1, 1].contains(offset), let current = favorites.firstIndex(where: { $0.path == path }),
-              favorites.indices.contains(current + offset) else { throw WorkspaceFileError.invalidPath }
+        guard [-1, 1].contains(offset) else { throw WorkspaceFileError.invalidPath }
+        guard let current = favorites.firstIndex(where: { $0.path == path }),
+              favorites.indices.contains(current + offset) else { return [] }
         var sorted = favorites
         sorted.swapAt(current, current + offset)
         return try sorted.enumerated().compactMap { index, note in

@@ -188,7 +188,11 @@ extension Note {
         self.archived == archived && path.hasPrefix(name + "/")
     }
 
-    var favoriteOrder: Double { Double(fields["_favorite_index"] ?? "") ?? .infinity }
+    var favoriteOrder: Double {
+        guard let item = property("_favorite_index"), item.plain, !item.isList,
+              let raw = item.text, let value = Double(raw), value.isFinite else { return .infinity }
+        return value
+    }
 }
 
 private struct LibraryChange {
