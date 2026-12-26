@@ -11,9 +11,8 @@ struct AssetReference: Identifiable, Hashable, Sendable {
     var metadata: Bool { path.hasPrefix("views/") || path.hasPrefix("layouts/") }
 
     init?(_ path: String) {
-        guard Self.valid(path) else { return nil }
+        guard Self.valid(path), !path.isMarkdownPath else { return nil }
         let suffix = (path as NSString).pathExtension.lowercased()
-        guard suffix != "md" else { return nil }
         self.path = path
         kind = Self.classify(suffix, filename: (path as NSString).lastPathComponent.lowercased())
     }
@@ -91,11 +90,14 @@ struct AssetReference: Identifiable, Hashable, Sendable {
         "jpg", "jpeg", "png", "heic", "heif", "gif", "webp", "avif", "bmp", "tiff", "tif"
     ]
 
-    private static let textNames: Set<String> = ["brewfile", "dockerfile", "makefile"]
+    private static let textNames: Set<String> = [
+        "brewfile", "dockerfile", "gemfile", "makefile", "procfile", "rakefile"
+    ]
     private static let textTypes: Set<String> = [
-        "bash", "bat", "c", "cfg", "clj", "cmd", "conf", "cpp", "css", "csv", "el", "erl",
-        "ex", "exs", "fish", "go", "graphql", "h", "hcl", "hpp", "hs", "htm", "html", "ini",
-        "java", "jl", "js", "json", "jsx", "kt", "less", "lisp", "lua", "markdown", "mdx",
+        "bash", "bat", "c", "cfg", "clj", "cmd", "conf", "cpp", "css", "csv", "dockerfile", "editorconfig", "el",
+        "env", "erl",
+        "ex", "exs", "fish", "gitignore", "go", "graphql", "h", "hcl", "hpp", "hs", "htm", "html", "ini",
+        "java", "jl", "js", "json", "jsx", "kt", "less", "lisp", "lua", "makefile", "mdx",
         "ml", "nix", "properties", "ps1", "py", "r", "rb", "rs", "scss", "sh", "sql", "svelte",
         "swift", "tf", "toml", "ts", "tsx", "txt", "vim", "vue", "xml", "yaml", "yml", "zig", "zsh"
     ]

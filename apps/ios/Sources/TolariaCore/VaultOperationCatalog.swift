@@ -70,8 +70,7 @@ struct VaultOperationCatalog {
     }
 
     func note(_ path: String) -> Note? {
-        guard let file = files[path], let source = file.source,
-              ["md", "markdown", "mdx"].contains((path as NSString).pathExtension.lowercased()) else { return nil }
+        guard path.isMarkdownPath, let file = files[path], let source = file.source else { return nil }
         return Note(path: path, source: source, modified: file.modified, created: file.created)
     }
 

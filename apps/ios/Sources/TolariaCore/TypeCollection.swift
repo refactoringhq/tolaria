@@ -95,7 +95,7 @@ struct TypeTarget: Identifiable {
     let path: String
 
     var id: String { path }
-    var link: String { "[[" + path.stem + "]]" }
+    var link: String { "[[" + path.wikilinkPath + "]]" }
 
     static func choices(in notes: [Note], excluding path: String?, query: String) -> [TypeTarget] {
         let text = query.folded

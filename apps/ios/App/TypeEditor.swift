@@ -67,7 +67,7 @@ struct TypeEditor: View {
             if let error {
                 Text(tr(error)).foregroundStyle(.red)
             } else if draft.renaming {
-                Label(CreationPaths.slug(draft.normalized) + ".md", systemImage: "doc.text")
+                Label(draft.filename, systemImage: "doc.text")
             }
         }
     }

@@ -56,7 +56,7 @@ extension VaultDisk {
 
     func resumeDeferred(after recovered: VaultChange) throws -> VaultChange {
         guard let draft = try deferred() else { return recovered }
-        guard draft.path.lowercased().hasSuffix(".md") else { throw WorkspaceFileError.invalidPath }
+        guard draft.path.isMarkdownPath else { throw WorkspaceFileError.invalidPath }
         let change = try reconcile(draft, with: recovered)
         try clearDeferred(session: draft.session)
         return change

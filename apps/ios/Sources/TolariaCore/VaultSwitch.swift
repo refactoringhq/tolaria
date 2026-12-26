@@ -19,7 +19,7 @@ struct VaultSwitch {
         guard let file = opening.snapshot.files.first(where: { $0.path == link.path }) else {
             throw VaultLinkError.missingFile
         }
-        if link.path.lowercased().hasSuffix(".md"), file.source == nil { throw VaultLinkError.missingFile }
+        if link.path.isMarkdownPath, file.source == nil { throw VaultLinkError.missingFile }
         try link.requireFile(in: target, matching: file.source)
     }
 }
@@ -41,7 +41,7 @@ extension NoteLink {
     }
 
     private func verifyContent(at url: URL, matching source: String?) throws {
-        if path.lowercased().hasSuffix(".md") {
+        if path.isMarkdownPath {
             guard let source else { return }
             let bytes = try Data(contentsOf: url)
             guard bytes.elementsEqual(source.utf8) else { throw VaultLinkError.missingFile }

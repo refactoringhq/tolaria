@@ -21,7 +21,7 @@ struct NoteFilename {
 
     init(_ path: String, occupied paths: [String]) {
         self.path = path
-        occupied = Set(paths.map { $0.lowercased() })
+        occupied = Set(paths.filter { $0.isMarkdownPath && $0 != path }.map { $0.stem.lowercased() })
         value = (path as NSString).lastPathComponent
     }
 
@@ -31,12 +31,14 @@ struct NoteFilename {
 
     func validate(_ input: String) -> Status {
         let name = input.trimmingCharacters(in: .whitespaces)
-        let stem = name.lowercased().hasSuffix(".md") ? String(name.dropLast(3)) : name
-        guard !stem.isEmpty, stem.utf8.count <= 252, VaultOperationCatalog.validName(stem) else { return .invalid }
+        let stem = name.stem
+        let suffix = name.markdownSuffix?.lowercased() ?? path.markdownSuffix ?? ".md"
+        guard !stem.isEmpty, (stem + suffix).utf8.count <= 255,
+              VaultOperationCatalog.validName(stem) else { return .invalid }
         let folder = (path as NSString).deletingLastPathComponent
-        let destination = (folder.isEmpty ? "" : folder + "/") + stem + ".md"
+        let destination = (folder.isEmpty ? "" : folder + "/") + stem + suffix
         let key = destination.lowercased()
         if path.lowercased() == key { return .same }
-        return occupied.contains(key) ? .collision : .rename(destination)
+        return occupied.contains(key.stem) ? .collision : .rename(destination)
     }
 }

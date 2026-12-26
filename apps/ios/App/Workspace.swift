@@ -271,7 +271,7 @@ extension Workspace {
 
     nonisolated static func index(_ snapshot: VaultSnapshot) -> Library {
         Library(notes: snapshot.files.compactMap { file in
-            guard file.path.lowercased().hasSuffix(".md"), let text = file.source else { return nil }
+            guard file.path.isMarkdownPath, let text = file.source else { return nil }
             return Note(path: file.path, source: text, modified: file.modified, created: file.created)
         })
     }

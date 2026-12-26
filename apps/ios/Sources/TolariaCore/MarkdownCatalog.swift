@@ -113,12 +113,7 @@ struct MarkdownCatalog {
             metadata = ([note.type, note.path] + note.tags).joined(separator: " ").folded
         }
 
-        // An exact filename wins over an inferred ".md" extension during lookup.
-        // Keep both extensions so even an archived A.md cannot shadow A.md.md.
-        var linkTarget: String {
-            let stem = path.stem
-            return stem.lowercased().hasSuffix(".md") ? path : stem
-        }
+        var linkTarget: String { path.wikilinkPath }
 
         var qualifiedTitle: String {
             let directory = (path as NSString).deletingLastPathComponent

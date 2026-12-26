@@ -17,7 +17,7 @@ actor AttachmentStore {
         let names = try contents(directory)
         let name = AttachmentName(file.lastPathComponent, mimeType: mime,
                                   milliseconds: Int64(Date().timeIntervalSince1970 * 1000), existing: names)
-        try validate(data, for: name.path, suffix: (name.path as NSString).pathExtension.lowercased())
+        try validate(data, for: name.path)
         try protection?.remember([name.path])
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try CoordinatedWorkspaceFile(root: root).write(name.path, data: data, expectedRevision: nil)
@@ -29,8 +29,8 @@ actor AttachmentStore {
         return try FileManager.default.contentsOfDirectory(atPath: directory.path)
     }
 
-    private func validate(_ data: Data, for path: String, suffix: String) throws {
-        guard suffix == "md" || AssetReference(path)?.kind == .text else { return }
+    private func validate(_ data: Data, for path: String) throws {
+        guard path.isMarkdownPath || AssetReference(path)?.kind == .text else { return }
         guard !data.contains(0), String(data: data, encoding: .utf8) != nil else {
             throw CocoaError(.fileReadInapplicableStringEncoding)
         }

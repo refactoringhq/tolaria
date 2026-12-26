@@ -66,7 +66,7 @@ struct TypeName {
     init(_ raw: String) {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let title = InspectorLink(trimmed)?.target ?? trimmed
-        name = title.lowercased().hasSuffix(".md") ? String(title.dropLast(3)) : title
+        name = title.stem
     }
 
     var isDefinition: Bool { name.lowercased() == "type" }
@@ -80,7 +80,7 @@ struct TypeName {
     }
 
     func matchesPath(_ note: Note) -> Bool {
-        note.path.lowercased() == name.lowercased() + ".md"
+        note.path.isMarkdownPath && note.path.stem.lowercased() == name.lowercased()
     }
 }
 
@@ -88,7 +88,7 @@ struct CreationPaths {
     private let occupied: Set<String>
 
     init(_ notes: [Note]) {
-        occupied = Set(notes.map { $0.path.lowercased() })
+        occupied = Set(notes.map { $0.path.stem.lowercased() })
     }
 
     // Match desktop noteSlug.ts. Preserve non-Latin letters and normalize
@@ -103,7 +103,7 @@ struct CreationPaths {
         let base = try prefix(folder) + Self.slug(stem)
         var path = base + ".md"
         var index = 2
-        while occupied.contains(path.lowercased()) {
+        while occupied.contains(path.stem.lowercased()) {
             guard unique else { throw NoteCreationError.duplicatePath }
             path = base + "-" + String(index) + ".md"
             index += 1

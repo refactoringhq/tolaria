@@ -16,6 +16,7 @@ struct TypeDraft: Equatable, Identifiable {
     var id: String { original?.note.path ?? initialName }
     var normalized: String { original != nil && name == initialName ? initialName : TypeName(name).normalized }
     var renaming: Bool { normalized != initialName }
+    var filename: String { CreationPaths.slug(normalized) + (original?.note.path.markdownSuffix ?? ".md") }
     var changed: Bool { self != TypeDraft(name: initialName, definition: original) }
 
     init(name: String, definition: TypeDefinition? = nil) {
@@ -122,7 +123,7 @@ struct TypeDraft: Equatable, Identifiable {
         } else {
             body = heading + newline + (body.isEmpty ? "" : newline + body)
         }
-        let destination = CreationPaths.slug(normalized) + ".md"
+        let destination = filename
         let content = note.replacingBody(body)
         let updated = Note(path: destination, source: content, modified: now)
         guard updated.title == normalized else { throw NoteCreationError.invalidType }

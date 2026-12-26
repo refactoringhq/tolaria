@@ -6,7 +6,23 @@ extension String {
             .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
     }
 
-    var stem: String { lowercased().hasSuffix(".md") ? String(dropLast(3)) : self }
+    /// Both extensions identify Markdown notes. MDX belongs to the plain text editor.
+    var markdownSuffix: String? {
+        let ending = suffix(9).lowercased()
+        if ending.hasSuffix(".md") { return String(suffix(3)) }
+        return ending == ".markdown" ? String(suffix(9)) : nil
+    }
+
+    var isMarkdownPath: Bool { markdownSuffix != nil }
+    var stem: String { markdownSuffix.map { String(dropLast($0.count)) } ?? self }
+
+    /// A short, lowercase extension wins during lookup. Preserve the full
+    /// filename for other spellings and double extensions.
+    var wikilinkPath: String {
+        guard hasSuffix(".md") else { return self }
+        let base = String(dropLast(3))
+        return base.isMarkdownPath ? self : base
+    }
 
     var slug: String {
         folded.split { !$0.isLetter && !$0.isNumber }.joined(separator: "-")

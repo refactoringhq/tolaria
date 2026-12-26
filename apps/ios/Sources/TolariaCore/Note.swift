@@ -65,7 +65,7 @@ struct Note: Hashable, Identifiable {
         guard let value = header?.first("type"), !value.isEmpty else { return "Note" }
         let name = value.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
             .prefix { $0 != "|" }.trimmingCharacters(in: .whitespaces)
-        return name.hasSuffix(".md") ? String(name.dropLast(3)) : name
+        return name.stem
     }
 
     func field(_ key: String) -> String? {

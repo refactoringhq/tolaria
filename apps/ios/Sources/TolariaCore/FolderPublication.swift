@@ -60,7 +60,7 @@ struct FolderReader: Sendable {
     var active: Bool { open.withLock { $0 } }
 
     func read(_ path: String) throws -> String {
-        guard active, path.lowercased().hasSuffix(".md") else { throw WorkspaceFileError.invalidPath }
+        guard active, path.isMarkdownPath else { throw WorkspaceFileError.invalidPath }
         try requireWorkspaceMutationRoot(root)
         let file = try CoordinatedWorkspaceFile(root: root).read(path)
         guard active else { throw CancellationError() }

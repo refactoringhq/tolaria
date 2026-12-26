@@ -34,7 +34,7 @@ extension Workspace {
     }
 
     private func verify(_ snapshot: VaultSnapshot) throws {
-        let documents = snapshot.files.filter { $0.path.lowercased().hasSuffix(".md") }
+        let documents = snapshot.files.filter { $0.path.isMarkdownPath }
         guard documents.count == library.notes.count, folders == snapshot.folders else {
             throw WorkspaceFileError.externalChange
         }
@@ -42,7 +42,7 @@ extension Workspace {
             guard let source = file.source, let note = library[file.path],
                   note.source.utf8.elementsEqual(source.utf8) else { throw WorkspaceFileError.externalChange }
         }
-        let resources = snapshot.files.map(\.path).filter { !$0.lowercased().hasSuffix(".md") }
+        let resources = snapshot.files.map(\.path).filter { !$0.isMarkdownPath }
         guard Set(resources) == Set(assets) else { throw WorkspaceFileError.externalChange }
     }
 
@@ -123,7 +123,7 @@ enum FileAction: Identifiable {
         case .deleteFolder(let path): return .delete(path: path)
         case .createFolder: return .createFolder(path: joined(folder, value))
         case .rename(let path, let directory):
-            let ext = directory || value.lowercased().hasSuffix(".md") ? "" : ".md"
+            let ext = directory || value.isMarkdownPath ? "" : (path.markdownSuffix ?? ".md")
             return .move(from: path, to: joined(folder, value + ext))
         case .move(let path, let preview): return .move(from: path, to: joined(value, filename), preview: preview)
         }

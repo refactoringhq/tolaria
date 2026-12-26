@@ -146,8 +146,7 @@ private extension InspectorLink {
     func retargeting(to note: Note, links: NeighborhoodLinks) throws -> InspectorLink {
         let local = links.localPath(path)
         let prefix = path.dropLast(local.count)
-        let suffix = local.lowercased().hasSuffix(".md") ? String(local.suffix(3)) : ""
-        let revised = prefix + note.path.stem + suffix
+        let revised = prefix + (local.isMarkdownPath ? note.path : note.path.wikilinkPath)
         guard let range = raw.range(of: path),
               let link = InspectorLink(raw.replacingCharacters(in: range, with: revised)),
               links.including(note).resolve(link.target)?.path == note.path else {

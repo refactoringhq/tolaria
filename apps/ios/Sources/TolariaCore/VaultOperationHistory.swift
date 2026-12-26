@@ -153,7 +153,7 @@ final class VaultOperationHistory {
             var names = Set<String>()
             for note in notes {
                 let destination = try workspaceFileURL(root: store.root, path: note.path)
-                guard note.path.lowercased().hasSuffix(".md"), names.insert(note.path.lowercased()).inserted,
+                guard note.path.isMarkdownPath, names.insert(note.path.lowercased()).inserted,
                       VaultOperationCatalog.validName(destination.lastPathComponent) else {
                     throw WorkspaceFileError.invalidPath
                 }

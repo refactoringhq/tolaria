@@ -17,7 +17,7 @@ struct FolderIndex: Sendable {
         }
 
         init?(_ file: VaultFile) {
-            guard !file.path.lowercased().hasSuffix(".md") else { return nil }
+            guard !file.path.isMarkdownPath else { return nil }
             path = file.path
             digest = file.textDigest ?? file.source.map { textRecoveryDigest(Data($0.utf8)) }
         }
