@@ -190,7 +190,8 @@ extension Note {
 
     var favoriteOrder: Double {
         guard let item = property("_favorite_index"), item.plain, !item.isList,
-              let raw = item.text, let value = Double(raw), value.isFinite else { return .infinity }
+              let raw = item.text, raw.range(of: #"^-?[0-9]+(?:\.[0-9]+)?\z"#, options: .regularExpression) != nil,
+              let value = Double(raw), value.isFinite else { return .infinity }
         return value
     }
 }

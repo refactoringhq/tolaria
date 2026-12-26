@@ -80,6 +80,47 @@ final class FavoriteOrderingTests: XCTestCase {
         XCTAssertEqual(try fixture.bytes("hidden.md"), Data(hidden.utf8))
     }
 
+    func testMovingQuotedZeroUpWritesANumericIndexAndCanBeUndone() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        let old = "---\nfavorite: true\nfavorite index: '0'\n---\n# Guide"
+        try fixture.save(path, old)
+        try fixture.save("A.md", "---\n_favorite: true\n_favorite_index: 0\n---\n# First")
+        try await fixture.run(.favorites(.move(path, -1)))
+        let restarted = try await library(fixture)
+        XCTAssertEqual(restarted.favorites.map(\.path), [path, "A.md"])
+        XCTAssertEqual(restarted[path]?.favoriteOrder, 0)
+        try await fixture.operations.undo()
+        XCTAssertEqual(try fixture.bytes(path), Data(old.utf8))
+    }
+
+    func testFavoritingRepairsStaleListMetadata() async throws {
+        for value in ["[1]", "'1'"] {
+            let fixture = try OperationFixture()
+            defer { try? fixture.close() }
+            let old = "---\n_favorite: [false]\n_favorite_index: \(value)\n---\n# Guide"
+            try fixture.save(path, old)
+            try await fixture.run(.favorites(.set(path, true)))
+            let restarted = try await library(fixture)
+            XCTAssertEqual(restarted.favorites.map(\.path), [path])
+            XCTAssertEqual(restarted[path]?.favoriteOrder, 1)
+            try await fixture.operations.undo()
+            XCTAssertEqual(try fixture.bytes(path), Data(old.utf8))
+        }
+    }
+
+    func testArchivedExponentStringDoesNotPreventAppendingAFavorite() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        let hidden = "---\nfavorite: true\nfavorite index: 1e20\narchived: true\n---\n# Hidden"
+        try fixture.save("hidden.md", hidden)
+        try fixture.save(path, original)
+        try await fixture.run(.favorites(.set(path, true)))
+        let restarted = try await library(fixture)
+        XCTAssertEqual(restarted[path]?.favoriteOrder, 1)
+        XCTAssertEqual(try fixture.bytes("hidden.md"), Data(hidden.utf8))
+    }
+
     private func library(_ fixture: OperationFixture) async throws -> Library {
         let snapshot = try await VaultDisk(root: fixture.root, home: fixture.home).snapshot()
         let catalog = try VaultOperationCatalog(snapshot, root: fixture.root, alias: nil)

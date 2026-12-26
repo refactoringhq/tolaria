@@ -17,10 +17,10 @@ enum FavoriteMutation: Sendable {
     }
 
     private func toggling(_ note: Note, desired: Bool, notes: [Note]) throws -> VaultRevision {
-        let source = try note.setting("_favorite", to: desired ? "true" : nil)
+        let source = try note.setting("_favorite", to: desired ? "true" : nil, kind: .boolean)
         let intermediate = Note(path: note.path, source: source, modified: note.modified)
         let order = desired ? try nextIndex(in: notes) : nil
-        let result = try intermediate.setting("_favorite_index", to: order)
+        let result = try intermediate.setting("_favorite_index", to: order, kind: .number)
         return VaultRevision(note: note, content: result, path: note.path)
     }
 
@@ -41,7 +41,7 @@ enum FavoriteMutation: Sendable {
         sorted.swapAt(current, current + offset)
         return try sorted.enumerated().compactMap { index, note in
             if note.favoriteOrder == Double(index) { return nil }
-            let updated = try note.setting("_favorite_index", to: String(index))
+            let updated = try note.setting("_favorite_index", to: String(index), kind: .number)
             return VaultRevision(note: note, content: updated, path: note.path)
         }
     }
