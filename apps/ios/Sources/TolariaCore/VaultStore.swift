@@ -87,34 +87,27 @@ actor VaultStore {
         guard !label.isEmpty, ![".", ".."].contains(label), label.rangeOfCharacter(from: forbidden) == nil else {
             throw WorkspaceFileError.invalidPath
         }
-        return try addLocal(label: label) { destination in
-            try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false)
-        }
+        return try addLocal(label: label)
     }
 
     func linkFolder(url: URL) throws -> VaultLibrary {
         guard url.isFileURL, !url.lastPathComponent.isEmpty else { throw FolderOpenFailure(stage: .picker) }
-        let links = LinkedWorkspaceStore(home: config.home)
         return try FolderOpenFailure.during(.catalog) {
-            try addLocal(label: url.lastPathComponent) { destination in
-                try FolderOpenFailure.during(.importFolder) {
-                    _ = try links.connect(source: url, cache: destination)
-                }
-            }
+            try addLocal(label: url.lastPathComponent, source: url)
         }
     }
 
-    private func addLocal(label: String, prepare: (URL) throws -> Void) throws -> VaultLibrary {
+    private func addLocal(label: String, source: URL? = nil) throws -> VaultLibrary {
         try workspaceMutationLock.withLock {
+            try Task.checkCancellation()
             var catalog = try load()
             let identifier = "local-" + UUID().uuidString.lowercased()
             let entry = VaultRecord(id: identifier, label: label, directory: "Local Vaults/" + identifier)
-            let destination = try entry.resolve(home: config.home, git: false).root
-            let parent = destination.deletingLastPathComponent()
-            try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
-            try prepare(destination)
+            let vault = try entry.resolve(home: config.home, git: false)
             catalog.appendLocal(entry)
-            try config.publish(catalog)
+            try LocalVaultInstallation(config: config, vault: vault).install(from: source) {
+                try config.publish(catalog)
+            }
             return try catalog.library(home: config.home)
         }
     }
