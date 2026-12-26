@@ -13,52 +13,101 @@ extension String {
     }
 }
 
-struct SearchMatch: Comparable {
+struct SearchMatch {
     let path: String
-    let rank: Int
+    enum Rank: Int {
+        case title, alias, titlePrefix, aliasPrefix, fuzzy, identity, context
+    }
 
-    static func < (lhs: Self, rhs: Self) -> Bool {
-        if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
-        return lhs.path.localizedStandardCompare(rhs.path) == .orderedAscending
+    let rank: Rank
+    let score: Int
+
+    static func precedes(_ left: Self, _ right: Self) -> Bool {
+        if left.rank != right.rank { return left.rank.rawValue < right.rank.rawValue }
+        if left.score != right.score { return left.score > right.score }
+        return left.path.localizedStandardCompare(right.path) == .orderedAscending
+    }
+}
+
+struct QuickOpenQuery {
+    let text: String
+    let forms: [String]
+
+    init(_ text: String) {
+        self.text = text
+        forms = Self.forms(text)
+    }
+
+    static func forms(_ value: String) -> [String] {
+        let stem = value.stem
+        var variants = [value]
+        if stem != value { variants.append(stem) }
+        let slug = stem.slug
+        if slug != stem { variants.append(slug) }
+        return variants.filter { !$0.isEmpty }
     }
 }
 
 struct SearchEntry {
     let path: String
     let names: [String]
-    private let title: String
+    private let title: [String]
+    private let secondary: [String]
+    private let identity: String
     private let context: String
 
     init(_ note: Note) {
         path = note.path
-        title = note.title.folded
-        let filename = (path as NSString).lastPathComponent.stem
-        names = ([note.title, filename, path.stem, note.title.slug] + note.aliases).map(\.folded)
-        context = ([note.snippet, note.type, note.status] + note.tags).joined(separator: " ").folded
+        let filename = (path as NSString).lastPathComponent
+        names = ([note.title, filename.stem, path.stem, note.title.slug] + note.aliases).map(\.folded)
+        title = QuickOpenQuery.forms(note.title.folded)
+        secondary = ([filename] + note.aliases).flatMap { QuickOpenQuery.forms($0.folded) }
+        let identifiers = [note.title] + note.aliases + [filename, filename.stem, note.type] + note.tags + [path]
+        identity = identifiers.joined(separator: " ").folded
+        context = [note.snippet, note.status].joined(separator: " ").folded
     }
 
-    func match(_ query: String) -> SearchMatch? {
-        guard let rank = rank(query.stem) else { return nil }
-        return SearchMatch(path: path, rank: rank)
+    func match(_ query: QuickOpenQuery) -> SearchMatch? {
+        let terms = query.forms
+        if title.contains(where: terms.contains) { return SearchMatch(path: path, rank: .title, score: 0) }
+        if secondary.contains(where: terms.contains) { return SearchMatch(path: path, rank: .alias, score: 0) }
+        if let match = prefix(query, in: title, rank: .titlePrefix) { return match }
+        if let match = prefix(query, in: secondary, rank: .aliasPrefix) { return match }
+        if let match = fuzzy(query) { return match }
+        return substring(query, in: identity, rank: .identity)
+            ?? substring(query, in: context, rank: .context)
     }
 
-    private func rank(_ query: String) -> Int? {
-        guard !query.isEmpty else { return nil }
-        if title == query { return 0 }
-        if names.contains(query) { return 1 }
-        if names.contains(where: { $0.hasPrefix(query) }) { return 2 }
-        if names.contains(where: { $0.contains(query) }) { return 3 }
-        if let distance = names.compactMap({ distance(query, in: $0) }).min() { return 4 + min(distance, 100) }
-        return context.contains(query) ? 105 : nil
+    private func substring(_ query: QuickOpenQuery, in text: String, rank: SearchMatch.Rank) -> SearchMatch? {
+        guard let range = text.range(of: query.text) else { return nil }
+        return SearchMatch(path: path, rank: rank, score: -range.lowerBound.utf16Offset(in: text))
     }
 
-    private func distance(_ query: String, in name: String) -> Int? {
-        var rest = name[...]
-        for character in query {
+    private func prefix(_ query: QuickOpenQuery, in names: [String], rank: SearchMatch.Rank) -> SearchMatch? {
+        let lengths = names.compactMap { name in
+            query.forms.contains(where: name.hasPrefix) ? name.utf16.count : nil
+        }
+        guard let shortest = lengths.min() else { return nil }
+        return SearchMatch(path: path, rank: rank, score: -shortest)
+    }
+
+    private func fuzzy(_ query: QuickOpenQuery) -> SearchMatch? {
+        let names = title + secondary
+        let scores = query.forms.compactMap { term in names.compactMap { score(term, in: $0) }.max() }
+        guard let best = scores.max() else { return nil }
+        return SearchMatch(path: path, rank: .fuzzy, score: best)
+    }
+
+    private func score(_ term: String, in text: String) -> Int? {
+        var rest = text[...]
+        var total = 0
+        for character in term {
             guard let index = rest.firstIndex(of: character) else { return nil }
+            total += index == rest.startIndex ? 3 : 1
+            if index == text.startIndex || " -".contains(text[text.index(before: index)]) { total += 3 }
             rest = rest[index...].dropFirst()
         }
-        return name.count - query.count
+        return total
     }
 }
 

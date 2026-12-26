@@ -1,0 +1,137 @@
+import SwiftUI
+
+struct NoteAppearanceActions: View {
+    @Environment(Workspace.self) private var model
+    let editor: EditorSession
+
+    var body: some View {
+        ForEach(model.appearanceActions(for: editor), id: \.self) { action in
+            Button(tr(action.title), systemImage: action.symbol) {
+                model.applyAppearance(action, to: editor)
+            }
+            .accessibilityIdentifier(action.identifier)
+        }
+    }
+}
+
+enum NoteAppearanceAction: Hashable {
+    case chooseIcon
+    case removeIcon
+    case width(NoteWidth)
+
+    var title: String {
+        switch self {
+        case .chooseIcon: "command.note.setIcon"
+        case .removeIcon: "command.note.removeIcon"
+        case .width(.normal): "editor.toolbar.noteWidthNormal"
+        case .width(.wide): "editor.toolbar.noteWidthWide"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .chooseIcon: "face.smiling"
+        case .removeIcon: "minus.circle"
+        case .width(.normal): "arrow.right.and.line.vertical.and.arrow.left"
+        case .width(.wide): "arrow.left.and.right"
+        }
+    }
+
+    var identifier: String {
+        switch self {
+        case .chooseIcon: "note.icon.set"
+        case .removeIcon: "note.icon.remove"
+        case .width: "note.width.toggle"
+        }
+    }
+
+    func command(handler: @escaping () -> Void) -> PaletteCommand {
+        switch self {
+        case .width(let width):
+            let key = width == .wide ? "command.view.noteWidthWide" : "command.view.noteWidthNormal"
+            return PaletteCommand(key, symbol, "menu.view", handler: handler)
+        case .chooseIcon, .removeIcon:
+            return PaletteCommand(title, symbol, keywords: ["editor.formatting.emoji"], handler: handler)
+        }
+    }
+}
+
+extension Workspace {
+    func canEditAppearance(_ session: EditorSession) -> Bool {
+        guard editor === session, !busy, !syncing, !session.suspended, !session.hasConflict else { return false }
+        return !session.raw || session.source.utf8.elementsEqual(session.note.source.utf8)
+    }
+
+    func appearanceActions(for session: EditorSession) -> [NoteAppearanceAction] {
+        guard canEditAppearance(session) else { return [] }
+        let note = session.note
+        var actions = [NoteAppearanceAction]()
+        if note.acceptsNoteIcon {
+            actions.append(.chooseIcon)
+            if note.noteIcon != nil { actions.append(.removeIcon) }
+        }
+        if note.acceptsNoteWidth {
+            actions.append(.width(note.resolvedWidth(in: listPreferences).opposite))
+        }
+        return actions
+    }
+
+    func applyAppearance(_ action: NoteAppearanceAction, to editor: EditorSession) {
+        guard appearanceActions(for: editor).contains(action) else { return }
+        do {
+            switch action {
+            case .chooseIcon:
+                editor.choosingIcon = true
+            case .removeIcon:
+                try editor.change("_icon", to: nil)
+            case .width(let width):
+                try editor.change("_width", to: width.rawValue, kind: .text)
+            }
+        } catch {
+            failed = "inspector.empty.invalidProperties"
+        }
+    }
+}
+
+extension PaletteCatalog {
+    func noteAppearance(_ editor: EditorSession) -> [PaletteCommand] {
+        model.appearanceActions(for: editor).map { action in
+            action.command { model.applyAppearance(action, to: editor) }
+        }
+    }
+
+    var defaultNoteWidthCommand: [PaletteCommand] {
+        guard let vault = model.active, !model.busy, !model.syncing else { return [] }
+        let width = (model.listPreferences.defaultNoteWidth ?? .normal).opposite
+        let key = width == .wide ? "command.view.defaultNoteWidthWide" : "command.view.defaultNoteWidthNormal"
+        return [PaletteCommand(key, NoteAppearanceAction.width(width).symbol, "menu.view") {
+            model.saveDefaultNoteWidth(width, in: vault)
+        }]
+    }
+}
+
+struct DefaultNoteWidthPicker: View {
+    @Environment(Workspace.self) private var model
+
+    var body: some View {
+        if let vault = model.active {
+            let mode = Binding(
+                get: { model.listPreferences.defaultNoteWidth ?? .normal },
+                set: { model.saveDefaultNoteWidth($0, in: vault) }
+            )
+            Section {
+                Picker(tr("settings.noteWidth.default"), selection: mode) {
+                    Text(tr("settings.noteWidth.normal")).tag(NoteWidth.normal)
+                    Text(tr("settings.noteWidth.wide")).tag(NoteWidth.wide)
+                }
+                .disabled(model.busy || model.syncing)
+                .accessibilityIdentifier("settings.noteWidth.default")
+                if model.failed == "mobile.settings.saveFailed" {
+                    Text(tr("mobile.settings.saveFailed")).foregroundStyle(.red)
+                }
+            } footer: {
+                Text(tr("settings.noteWidth.defaultDescription"))
+            }
+        }
+    }
+}

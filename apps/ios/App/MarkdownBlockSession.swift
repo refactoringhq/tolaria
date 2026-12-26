@@ -1,0 +1,151 @@
+import SwiftUI
+import UIKit
+
+@Observable @MainActor
+final class MarkdownBlockSession: Identifiable {
+    enum Category { case table, source }
+
+    let id = UUID()
+    private let blocks: MarkdownBlocks
+    private let position: Int
+    private weak var editor: NoteTextView.Coordinator?
+    private weak var tools: NoteEditorTools?
+    private let resume: Bool
+    var tables: [MarkdownTable]
+    var sources: [MarkdownSourceBlock]
+    var selected: Int
+    let category: Category
+
+    init?(tools: NoteEditorTools, blocks: MarkdownBlocks, category: Category, at offset: Int? = nil) {
+        guard let editor = tools.editor, !editor.sourceMode, let input = editor.input else { return nil }
+        guard input.isEditable, input.markedTextRange == nil, blocks.matches(input.text) else { return nil }
+        let ranges = category == .table ? blocks.tables.map(\.range) : blocks.sources.map(\.range)
+        guard !ranges.isEmpty else { return nil }
+        let location = offset ?? input.selectedRange.location
+        selected = ranges.firstIndex { $0.includesCaret(location) } ?? 0
+        self.category = category
+        self.tools = tools
+        self.editor = editor
+        self.blocks = blocks
+        resume = input.isFirstResponder
+        position = location
+        tables = blocks.tables
+        sources = blocks.sources
+    }
+
+    var initialCell: MarkdownTable.Position {
+        let table = blocks.tables[selected]
+        let index = table.range.includesCaret(position) ? position : table.range.location
+        return table.position(at: index)
+    }
+
+    var titles: [String] {
+        switch category {
+        case .table: return blocks.tables.map(\.title)
+        case .source: return blocks.sources.map(\.title)
+        }
+    }
+
+    private var edit: MarkdownEdit? {
+        guard let editor, editor === tools?.editor, !editor.sourceMode else { return nil }
+        guard let input = editor.input, input.isEditable, input.markedTextRange == nil else { return nil }
+        switch category {
+        case .table: return blocks.edit(tables[selected], in: input.text)
+        case .source: return blocks.edit(sources[selected], in: input.text)
+        }
+    }
+
+    var canSave: Bool { edit != nil }
+
+    func save() {
+        guard let edit, let editor else { return }
+        editor.apply(edit, focus: false)
+        tools?.blockSession = nil
+    }
+
+    func resumeEditing() {
+        guard resume, let editor, editor === tools?.editor, let input = editor.input else { return }
+        if input.isEditable { input.becomeFirstResponder() }
+    }
+}
+
+private extension NSRange {
+    func includesCaret(_ offset: Int) -> Bool { location <= offset && offset <= NSMaxRange(self) }
+}
+
+private extension MarkdownSourceBlock {
+    var title: String {
+        switch kind {
+        case .math: return tr("editor.slash.math")
+        case .whiteboard: return boardAttribute(.id) ?? tr("editor.formatting.whiteboard")
+        case .mermaid: return tr("editor.formatting.mermaid")
+        case .code: return language.isEmpty ? tr("editor.formatting.codeBlock") : language
+        }
+    }
+}
+
+struct MarkdownBlockOptions: View {
+    let tools: NoteEditorTools
+    let text: String
+
+    var body: some View {
+        let blocks = MarkdownBlocks(text)
+        if !blocks.tables.isEmpty {
+            Button(tr("editor.table.edit"), systemImage: "tablecells") {
+                tools.blockSession = MarkdownBlockSession(tools: tools, blocks: blocks, category: .table)
+            }
+            .accessibilityIdentifier("note.table.edit")
+        }
+        if !blocks.sources.isEmpty {
+            Button(tr("editor.sourceBlock.edit"), systemImage: "chevron.left.forwardslash.chevron.right") {
+                tools.blockSession = MarkdownBlockSession(tools: tools, blocks: blocks, category: .source)
+            }
+            .accessibilityIdentifier("note.source.edit")
+        }
+    }
+}
+
+extension NoteTextView.Coordinator {
+    func textView(
+        _ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]
+    ) -> UIMenu? {
+        guard !sourceMode, textView.isEditable, textView.markedTextRange == nil else { return nil }
+        let links = linkActions(for: range)
+        let blocks = MarkdownBlocks(textView.text)
+        let offset = range.location
+        let element: UIMenuElement
+        if let table = blocks.tables.first(where: { $0.range.includesCaret(offset) }) {
+            element = tableMenu(table, blocks: blocks, at: offset)
+        } else if blocks.sources.contains(where: { $0.range.includesCaret(offset) }) {
+            element = openAction(.source, blocks: blocks, at: offset)
+        } else {
+            return links.isEmpty ? nil : UIMenu(children: links + suggestedActions)
+        }
+        return UIMenu(children: links + [element] + suggestedActions)
+    }
+
+    private func openAction(
+        _ category: MarkdownBlockSession.Category, blocks: MarkdownBlocks, at offset: Int
+    ) -> UIAction {
+        let title = category == .table ? "editor.table.edit" : "editor.sourceBlock.edit"
+        return UIAction(title: tr(title)) { [weak self] _ in
+            guard let tools = self?.blockTools else { return }
+            tools.blockSession = MarkdownBlockSession(tools: tools, blocks: blocks, category: category, at: offset)
+        }
+    }
+
+    private func tableMenu(_ table: MarkdownTable, blocks: MarkdownBlocks, at index: Int) -> UIMenu {
+        let cell = table.position(at: index)
+        let edit = openAction(.table, blocks: blocks, at: index)
+        let operations = TableOperation.available(for: cell, in: table)
+        let commands = operations.map { command in
+            UIAction(title: command.title, image: UIImage(systemName: command.symbol)) { [weak self] _ in
+                guard let self, !sourceMode, let input, input.markedTextRange == nil else { return }
+                var draft = table
+                command.perform(on: &draft, at: cell)
+                if let change = blocks.edit(draft, in: input.text) { apply(change) }
+            }
+        }
+        return UIMenu(title: tr("editor.formatting.table"), children: [edit] + commands)
+    }
+}

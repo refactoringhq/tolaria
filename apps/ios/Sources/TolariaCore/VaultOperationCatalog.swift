@@ -74,7 +74,7 @@ struct VaultOperationCatalog {
         return Note(path: path, source: source, modified: file.modified)
     }
 
-    private static func validName(_ name: String) -> Bool {
+    static func validName(_ name: String) -> Bool {
         let invalid = CharacterSet.controlCharacters.union(CharacterSet(charactersIn: "<>:\"/\\|?*"))
         guard !name.hasPrefix("."), !name.hasSuffix("."), name == name.trimmingCharacters(in: .whitespaces),
               name.rangeOfCharacter(from: invalid) == nil, name.utf8.count <= 255 else { return false }

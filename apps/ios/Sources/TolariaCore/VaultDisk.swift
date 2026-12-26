@@ -12,12 +12,17 @@ struct VaultSnapshot: Sendable {
 }
 
 actor VaultDisk {
-    private let root: URL
-    private let home: URL
+    let root: URL
+    let home: URL
 
     init(root: URL, home: URL) {
         self.root = root
         self.home = home
+    }
+
+    func keepBoth(_ draft: DraftBuffer) throws -> Note {
+        let store = try managedWorkspaceText(root.absoluteString, home: home)
+        return try DraftConflict(store: store, home: home).preserve(draft)
     }
 
     func snapshot() throws -> VaultSnapshot {
@@ -41,23 +46,38 @@ actor VaultDisk {
         }
     }
 
-    func save(_ write: DraftWrite) throws {
-        try self.write(write.path, source: write.content, expecting: write.expected, id: write.token)
+    @discardableResult
+    func save(_ write: DraftWrite) throws -> VaultChange {
+        try withRecoveredVault { store in
+            let location = try VaultOperationHistory.location(root: root, home: home)
+            let settings = VaultListStore(home: home, root: root)
+            let history = try VaultOperationHistory(store: store, directory: location, settings: settings,
+                                                    retrying: write.token, afterStep: { _ in })
+            try history.stageDraft(write)
+            try publish(write.path, source: write.content, expecting: write.expected, id: write.token, store: store)
+            return try history.confirmDraft(write)
+        }
     }
 
     func write(_ path: String, source: String, expecting: String?, id: UUID = UUID()) throws {
         try withRecoveredVault { store in
-            var writer = store
-            // Check after the journal samples the old bytes, before publishing any intent.
-            // Recovery rechecks that same sample under coordination before replacing the file.
-            writer.afterStage = { stage in
-                if stage == .prepared {
-                    try verifyVaultSource(root: store.root, path: path, expected: expecting)
-                }
-            }
-            try writer.write(path, content: source, identifier: id.uuidString)
-            try verifyVaultSource(root: store.root, path: path, expected: source)
+            try publish(path, source: source, expecting: expecting, id: id, store: store)
         }
+    }
+
+    private func publish(
+        _ path: String, source: String, expecting: String?, id: UUID, store: WorkspaceTextRecovery
+    ) throws {
+        var writer = store
+        // Check the journal's sample before publishing the intent. Recovery rechecks
+        // the same sample under coordination before replacing the file.
+        writer.afterStage = { stage in
+            if stage == .prepared {
+                try verifyVaultSource(root: store.root, path: path, expected: expecting)
+            }
+        }
+        try writer.write(path, content: source, identifier: id.uuidString)
+        try verifyVaultSource(root: store.root, path: path, expected: source)
     }
 
     func delete(_ path: String, expecting: String) throws {

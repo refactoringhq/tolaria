@@ -49,6 +49,80 @@ final class UploadReviewTests: XCTestCase {
         XCTAssertNotEqual(revised, approval)
     }
 
+    func testUnchangedProtectedContentDoesNotBlockUnrelatedCommits() async throws {
+        let vault = try GitFixture()
+        defer { try? vault.close() }
+        try await vault.clone()
+        let file = vault.root.appending(path: path)
+        try vault.save("Redacted", at: file)
+        let approval = try await blocked(vault, allowing: nil)
+        _ = try await commit(vault, allowing: approval)
+        try vault.save("Unrelated")
+        _ = try await commit(vault, allowing: nil)
+        XCTAssertEqual(try vault.run(["show", "HEAD:Note.md"], in: vault.root), "Unrelated")
+        try vault.save("Original private version", at: file)
+        let restored = try await blocked(vault, allowing: approval)
+        XCTAssertNotEqual(restored, approval)
+        XCTAssertEqual(try vault.run(["show", "HEAD:" + path], in: vault.root), "Redacted")
+    }
+
+    func testPriorApprovalIsStaleOnceThatBlobIsCommitted() async throws {
+        let vault = try GitFixture()
+        defer { try? vault.close() }
+        try await vault.clone()
+        try vault.save("Redacted", at: vault.root.appending(path: path))
+        let approval = try await blocked(vault, allowing: nil)
+        let head = try await commit(vault, allowing: approval)
+        try vault.save("Public")
+        do {
+            _ = try await commit(vault, allowing: approval)
+            XCTFail("Reused approval for an unchanged file")
+        } catch GitFailure.staleReview {}
+        XCTAssertEqual(try vault.run(["rev-parse", "HEAD"], in: vault.root), head)
+        XCTAssertEqual(try vault.run(["diff", "--cached", "--name-only"], in: vault.root), "")
+    }
+
+    func testPreStagedPrivateBytesStillRequireReview() async throws {
+        let vault = try GitFixture()
+        defer { try? vault.close() }
+        try vault.changeRemote("Public", path: path)
+        try await vault.clone()
+        try vault.save("Secret", at: vault.root.appending(path: path))
+        try vault.run(["add", "--", path], in: vault.root)
+        let review = try await blocked(vault, allowing: nil)
+        XCTAssertEqual(review.paths, [path])
+        XCTAssertEqual(try vault.run(["show", "HEAD:" + path], in: vault.root), "Public")
+        XCTAssertEqual(try vault.run(["show", ":" + path], in: vault.root), "Secret")
+    }
+
+    func testUndoOfCommittedDeletionRequiresFreshReview() async throws {
+        let vault = try GitFixture()
+        defer { try? vault.close() }
+        try await vault.clone()
+        let file = vault.root.appending(path: path)
+        try vault.save("Private", at: file)
+        let approval = try await blocked(vault, allowing: nil)
+        _ = try await commit(vault, allowing: approval)
+        try FileManager.default.removeItem(at: file)
+        let deletion = try await commit(vault, allowing: nil)
+        try vault.save("Private", at: file)
+        let restored = try await blocked(vault, allowing: approval)
+        XCTAssertNotEqual(restored, approval)
+        XCTAssertEqual(restored.paths, [path])
+        XCTAssertEqual(try vault.run(["rev-parse", "HEAD"], in: vault.root), deletion)
+    }
+
+    func testUnbornBranchTreatsProtectedFilesAsNew() async throws {
+        let vault = try GitFixture()
+        defer { try? vault.close() }
+        try vault.run(["init", "-b", "main", vault.root.path])
+        try vault.save("First", at: vault.root.appending(path: path))
+        let review = try await blocked(vault, allowing: nil)
+        XCTAssertEqual(review.paths, [path])
+        _ = try await commit(vault, allowing: review)
+        XCTAssertEqual(try vault.run(["show", "HEAD:" + path], in: vault.root), "First")
+    }
+
     private func blocked(_ vault: GitFixture, allowing approval: GitUploadReview?) async throws -> GitUploadReview {
         do {
             _ = try await commit(vault, allowing: approval)

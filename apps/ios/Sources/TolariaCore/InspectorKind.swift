@@ -16,6 +16,7 @@ enum InspectorKind: String, CaseIterable {
 
     static func read(_ item: NoteProperty) -> Self {
         if item.isList { return .list }
+        if item.plain, let literal = literalKind(item) { return literal }
         let hint = suggested(for: item.name)
         if hint != .text { return hint }
         return inferred(from: item)
@@ -23,7 +24,6 @@ enum InspectorKind: String, CaseIterable {
 
     private static func inferred(from item: NoteProperty) -> Self {
         let value = item.text ?? ""
-        if item.plain, let literal = literalKind(item) { return literal }
         if hexColor(value[...]) { return .color }
         if webURL(value) != nil { return .url }
         if InspectorDate.parse(value) != nil { return .date }

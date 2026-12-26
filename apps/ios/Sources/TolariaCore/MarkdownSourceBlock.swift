@@ -25,6 +25,7 @@ struct BlockFence {
 
     var kind: MarkdownSourceBlock.Kind {
         if marker == "$$" { return .math }
+        if language.lowercased() == "tldraw" { return .whiteboard }
         return language.lowercased() == "mermaid" ? .mermaid : .code
     }
 
@@ -52,7 +53,7 @@ struct BlockFence {
 }
 
 struct MarkdownSourceBlock: Identifiable {
-    enum Kind { case code, mermaid, math }
+    enum Kind { case code, mermaid, math, whiteboard }
 
     let id = UUID()
     let range: NSRange
@@ -67,7 +68,7 @@ struct MarkdownSourceBlock: Identifiable {
     private let original: String
 
     init?(fence: BlockFence, lines: ArraySlice<BlockLine>) {
-        guard let last = lines.last, fence.language.lowercased() != "tldraw" else { return nil }
+        guard let last = lines.last else { return nil }
         let start = fence.line
         let body = Array(lines.dropFirst().dropLast())
         let source = body.map { line in
@@ -98,7 +99,7 @@ struct MarkdownSourceBlock: Identifiable {
         }
         guard !language.contains(where: \.isWhitespace), !metadata.contains(where: \.isNewline) else { return false }
         guard !language.isEmpty || metadata.isEmpty else { return false }
-        guard language.lowercased() != "tldraw" else { return false }
+        guard kind == .whiteboard || language.lowercased() != "tldraw" else { return false }
         return fence.marker.first != "`" || !(language + metadata).contains("`")
     }
 
@@ -115,8 +116,19 @@ struct MarkdownSourceBlock: Identifiable {
         if name.utf8.elementsEqual(fence.language.utf8), metadata.utf8.elementsEqual(fence.metadata.utf8) {
             return start.indent + marker + String(start.body.dropFirst(fence.marker.count))
         }
+        if kind == .whiteboard { return whiteboardOpening(marker) }
         let info = [name, metadata].filter { !$0.isEmpty }.joined(separator: " ")
         return start.indent + marker + info
+    }
+
+    private func whiteboardOpening(_ marker: String) -> String {
+        let afterFence = String(fence.line.body.dropFirst(fence.marker.count))
+        let prefix = fence.line.indent + marker
+        guard !fence.metadata.isEmpty,
+              let range = afterFence.range(of: fence.metadata, options: [.backwards, .literal]) else {
+            return prefix + afterFence + " " + metadata
+        }
+        return prefix + afterFence.replacingCharacters(in: range, with: metadata)
     }
 
     private func closing(_ marker: String) -> String {

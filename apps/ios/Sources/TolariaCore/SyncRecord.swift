@@ -45,6 +45,7 @@ struct SyncRecord: Codable, Equatable, Sendable {
     var lastCommitId: String?
     var pendingRevision = 0
     var pendingPaths = [PendingPath]()
+    private(set) var localOnlyPaths = Set<String>()
 
     var lastSuccess: Date? { lastSuccessAt.map { Date(timeIntervalSince1970: $0 / 1000) } }
 
@@ -60,13 +61,32 @@ struct SyncRecord: Codable, Equatable, Sendable {
         pendingPaths.removeAll { changed.contains($0.path) }
         let additions = changed.sorted().map { PendingPath(path: $0, revision: pendingRevision) }
         pendingPaths += additions.filter(\.valid)
-        status = .pending
+        if status != .diverged { status = .pending }
     }
 
-    mutating func acknowledge(_ checkpoint: Int, at date: Date) {
+    /// Checkpoints from before hydration cannot acknowledge a recovered vault's revisions.
+    mutating func mergeUnverified(_ changes: SyncRecord) {
+        localOnlyPaths.formUnion(changes.localOnlyPaths)
+        mark(changes.pendingPaths.map(\.path))
+        if changes.status == .diverged { status = .diverged }
+    }
+
+    /// Ignored files remain visible in the history, but are never scheduled for upload.
+    mutating func classifyLocalFiles(_ ignored: Set<String>, through checkpoint: Int) {
+        let newer = pendingPaths.filter { $0.revision > checkpoint }
+        let excluded = ignored.filter { path in
+            !newer.contains { path == $0.path || path.hasPrefix($0.path + "/") }
+        }
+        localOnlyPaths = excluded
+        pendingPaths.removeAll { $0.revision <= checkpoint && excluded.contains($0.path) }
+    }
+
+    mutating func acknowledge(_ checkpoint: Int, at date: Date, excluding ignored: Set<String>? = nil) {
+        if let ignored { classifyLocalFiles(ignored, through: checkpoint) }
         pendingPaths.removeAll { $0.revision <= checkpoint }
         lastSuccessAt = date.timeIntervalSince1970 * 1000
-        status = pendingPaths.isEmpty ? .synced : .pending
+        let completed: Status = localOnlyPaths.isEmpty ? .synced : .local
+        status = pendingPaths.isEmpty ? completed : .pending
         phase = nil
         error = nil
     }
@@ -75,6 +95,7 @@ struct SyncRecord: Codable, Equatable, Sendable {
 extension SyncRecord {
     private enum Key: CodingKey {
         case status, phase, error, lastSuccessAt, lastFailureAt, lastCommitId, pendingRevision, pendingPaths
+        case localOnlyPaths
     }
 
     // The React Native reader requires explicit nulls for unavailable values.
@@ -88,6 +109,9 @@ extension SyncRecord {
         try data.encode(lastCommitId, forKey: .lastCommitId)
         try data.encode(pendingRevision, forKey: .pendingRevision)
         try data.encode(pendingPaths, forKey: .pendingPaths)
+        if !localOnlyPaths.isEmpty {
+            try data.encode(localOnlyPaths.sorted(), forKey: .localOnlyPaths)
+        }
     }
 
     init(from decoder: Decoder) throws {
@@ -102,7 +126,9 @@ extension SyncRecord {
             pendingRevision = try data.decode(Int.self, forKey: .pendingRevision)
             pendingPaths = try data.decode([PendingPath].self, forKey: .pendingPaths)
         }
+        localOnlyPaths = try data.decodeIfPresent(Set<String>.self, forKey: .localOnlyPaths) ?? []
         try validate()
+        if status == .synced, !localOnlyPaths.isEmpty { status = .local }
         if phase != nil {
             phase = nil
             status = .pending
@@ -112,11 +138,18 @@ extension SyncRecord {
     private func validate() throws {
         guard (lastSuccessAt ?? 0) >= 0, (lastFailureAt ?? 0) >= 0,
               (0...9_007_199_254_740_991).contains(pendingRevision),
-              pendingPaths.allSatisfy(validRevision) else { throw CocoaError(.fileReadCorruptFile) }
+              pendingPaths.allSatisfy(validRevision),
+              localOnlyPaths.allSatisfy(validLocalPath) else { throw CocoaError(.fileReadCorruptFile) }
         if let lastCommitId,
            lastCommitId.range(of: #"^[a-f0-9]{8,40}\z"#, options: .regularExpression) == nil {
             throw CocoaError(.fileReadCorruptFile)
         }
+    }
+
+    private func validLocalPath(_ path: String) -> Bool {
+        guard !path.contains("\0"), !path.contains("\\") else { return false }
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        return parts.allSatisfy { !["", ".", "..", ".git"].contains($0.lowercased()) }
     }
 
     private func validRevision(_ value: PendingPath) -> Bool {

@@ -1,0 +1,227 @@
+import SwiftUI
+
+/// Overlay the live note input. Never create a second editor, reload from disk or change the selection.
+struct MarkdownReader: View {
+    @Environment(Workspace.self) private var model
+    let editor: EditorSession
+    let inset: CGFloat
+    let writable: Bool
+    let openLink: (String) -> Void
+    let change: (ReadingChange) -> Void
+    let editBlock: (MarkdownBlockSession.Category, Int) -> Void
+
+    @State private var document: ReadingDocument?
+    @State private var equation: ReadingEquation?
+
+    var body: some View {
+        let version = ReadingVersion(text: editor.source)
+        Group {
+            if let document {
+                content(document)
+            } else {
+                ProgressView()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.background)
+        .accessibilityIdentifier("note.reader")
+        .task(id: version) { await load(version) }
+        .sheet(item: $equation) { formula in
+            if let document {
+                ReadingEquationSheet(document: document, equation: formula) { mutation in
+                    if mayChange(document) { change(mutation) }
+                }
+            }
+        }
+    }
+
+    private func content(_ document: ReadingDocument) -> some View {
+        let actions = interactions(document)
+        return ScrollView {
+            if document.rows.isEmpty {
+                ContentUnavailableView(tr("mobile.native.previewEmpty"), systemImage: "doc.text")
+                    .containerRelativeFrame(.vertical)
+            } else {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(document.rows) { row in
+                        ReadingRowContent(row: row, actions: actions)
+                            .padding(.bottom, gap(for: row))
+                    }
+                }
+                .padding(.horizontal, inset)
+                .padding(.top, 8)
+                .padding(.bottom, 50)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .pullToSync(model, editor: editor)
+    }
+
+    private func gap(for row: ReadingRow) -> CGFloat {
+        switch row.kind {
+        case .task: 0
+        case .list: 6
+        default: 14
+        }
+    }
+
+    private func load(_ version: ReadingVersion) async {
+        equation = nil
+        let work = Task.detached(priority: .userInitiated) { ReadingDocument(source: version.text) }
+        let result = await withTaskCancellationHandler {
+            await work.value
+        } onCancel: { work.cancel() }
+        guard !Task.isCancelled, result.matches(editor.source) else { return }
+        document = result
+    }
+
+    private func current(_ document: ReadingDocument) -> Bool {
+        model.editor === editor && document.matches(editor.source)
+    }
+
+    private func mayChange(_ document: ReadingDocument) -> Bool {
+        writable && !editor.raw && !editor.suspended && current(document)
+    }
+
+    private func interactions(_ document: ReadingDocument) -> ReadingActions {
+        ReadingActions(
+            editable: mayChange(document), path: editor.note.path,
+            follow: { target in
+                guard current(document) else { return }
+                openLink(target)
+            },
+            toggle: { line in
+                if mayChange(document), let result = document.toggle(line: line) { change(result) }
+            },
+            math: { item in
+                if mayChange(document) { equation = item }
+            },
+            block: { category, offset in
+                if mayChange(document) { editBlock(category, offset) }
+            },
+            cell: { table, position in
+                if mayChange(document), let offset = document.offset(in: table, at: position) {
+                    editBlock(.table, offset)
+                }
+            }
+        )
+    }
+}
+
+private struct ReadingVersion: Equatable {
+    let text: String
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.text.utf8.elementsEqual(rhs.text.utf8) }
+}
+
+struct ReadingActions {
+    let editable: Bool
+    let path: String
+    let follow: (String) -> Void
+    let toggle: (Int) -> Void
+    let math: (ReadingEquation) -> Void
+    let block: (MarkdownBlockSession.Category, Int) -> Void
+    let cell: (MarkdownTable, MarkdownTable.Position) -> Void
+}
+
+private struct ReadingRowContent: View {
+    let row: ReadingRow
+    let actions: ReadingActions
+
+    var body: some View {
+        switch row.kind {
+        case .literal:
+            ReadingLiteral(content: row.text)
+        case .block(let source):
+            ReadingSource(source: source, actions: actions)
+        case .table(let table):
+            ReadingTable(table: table, actions: actions)
+        case .rule:
+            Divider().padding(.vertical, 8)
+        case .heading, .task, .quote, .list, .paragraph:
+            textFlow
+        }
+    }
+
+    @ViewBuilder private var textFlow: some View {
+        switch row.kind {
+        case .heading(let level):
+            ReadingFlow(row: row, actions: actions, level: level)
+                .padding(.top, row.line == 0 ? 0 : 10)
+                .accessibilityAddTraits(.isHeader)
+        case .task(let checked, _):
+            task(checked)
+        case .quote:
+            ReadingFlow(row: row, actions: actions)
+                .padding(.leading, 14)
+                .overlay(alignment: .leading) { Capsule().fill(.tertiary).frame(width: 3) }
+        case .list(let marker):
+            HStack(alignment: .top, spacing: 10) {
+                Text(verbatim: marker).foregroundStyle(.secondary).monospacedDigit()
+                ReadingFlow(row: row, actions: actions)
+            }
+            .padding(.leading, inset)
+        default:
+            ReadingFlow(row: row, actions: actions)
+        }
+    }
+
+    private var inset: CGFloat { CGFloat(min(row.indent, 12)) * 6 }
+
+    private func task(_ checked: Bool) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            Button { actions.toggle(row.line) } label: {
+                Image(systemName: checked ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(checked ? Color.accentColor : .secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(row.text.isEmpty ? tr("editor.formatting.taskList") : row.text)
+            .accessibilityAddTraits(checked ? .isSelected : [])
+            .accessibilityIdentifier("note.reader.task.\(row.line)")
+            .disabled(!actions.editable)
+            ReadingFlow(row: row, actions: actions).padding(.top, 10)
+        }
+        .padding(.leading, inset - 10)
+    }
+}
+
+private struct ReadingFlow: View {
+    let row: ReadingRow
+    let actions: ReadingActions
+    var level = 0
+
+    var body: some View {
+        let pieces = groups
+        VStack(alignment: .leading, spacing: 9) {
+            ForEach(pieces.indices, id: \.self) { index in
+                let tokens = pieces[index]
+                if let picture = tokens.first?.image {
+                    ReadingPhoto(picture: picture, path: actions.path, follow: actions.follow)
+                } else if let formula = tokens.first?.equation, formula.display {
+                    ReadingFormula(equation: formula, actions: actions)
+                } else {
+                    ReadingRichText(parts: tokens, actions: actions, level: level)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var groups: [[ReadingInline]] {
+        var result = [[ReadingInline]]()
+        var prose = [ReadingInline]()
+        for token in row.inline {
+            if token.image != nil || token.equation?.display == true {
+                if !prose.isEmpty { result.append(prose) }
+                prose = []
+                result.append([token])
+            } else {
+                prose.append(token)
+            }
+        }
+        if !prose.isEmpty { result.append(prose) }
+        return result
+    }
+}

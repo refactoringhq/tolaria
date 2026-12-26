@@ -1,0 +1,5 @@
+$(SRCROOT)/Resources/CopyPreviewLibraries.sh
+$(SRCROOT)/../../node_modules/katex/dist/katex.min.js
+$(SRCROOT)/../../node_modules/katex/LICENSE
+$(SRCROOT)/../../node_modules/mermaid/dist/mermaid.min.js
+$(SRCROOT)/../../node_modules/mermaid/LICENSE

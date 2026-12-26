@@ -57,7 +57,7 @@ final class MarkdownSourceBlockTests: XCTestCase {
 
     func testLiteralAndUnfinishedSourcesNeverOfferAnEditor() {
         let snippets = [
-            "    ```ts\n    literal\n    ```", "```tldraw id=\"x\"\n{}\n```",
+            "    ```ts\n    literal\n    ```", "    ```tldraw id=\"x\"\n    {}\n    ```",
             "<details>\n```js\nsource\n```\n</details>", "<!--\n$$\nliteral\n$$\n-->",
             "```js\nunclosed\n| A | B |\n| --- | --- |", "$$\nunclosed"
         ]

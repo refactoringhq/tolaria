@@ -1,0 +1,129 @@
+import SwiftUI
+
+extension Workspace {
+    func execute(
+        _ action: @escaping @MainActor () throws -> VaultOperation, completion: @escaping @MainActor () -> Void = {}
+    ) {
+        perform { [self] in
+            try await applyOperation(action)
+            completion()
+        }
+    }
+
+    /// The caller holds the workspace mutation slot and has settled the active draft.
+    func applyOperation(_ action: @MainActor () throws -> VaultOperation) async throws {
+        guard let operations, let disk else { throw WorkspaceFileError.externalChange }
+        try await recoverOperations()
+        let operation = try action()
+        if operation.affectsPaths { try await preserveExclusions() }
+        let snapshot = try await disk.snapshot()
+        try verify(snapshot)
+        let change = try await operations.perform(operation, expecting: snapshot)
+        try await reflect(change)
+        feedback = VaultFeedback(operation, result: change)
+    }
+
+    func undo(redo: Bool = false, notice: UUID? = nil) {
+        guard let operations else { return }
+        perform { [self] in
+            if let notice, feedback?.id != notice { return }
+            try await preserveExclusions()
+            let change = redo ? try await operations.redo() : try await operations.undo()
+            try await reflect(change)
+        }
+    }
+
+    private func verify(_ snapshot: VaultSnapshot) throws {
+        let documents = snapshot.files.filter { $0.path.lowercased().hasSuffix(".md") }
+        guard documents.count == library.notes.count, folders == snapshot.folders else {
+            throw WorkspaceFileError.externalChange
+        }
+        for file in documents {
+            guard let source = file.source, let note = library[file.path],
+                  note.source.utf8.elementsEqual(source.utf8) else { throw WorkspaceFileError.externalChange }
+        }
+        let resources = snapshot.files.map(\.path).filter { !$0.lowercased().hasSuffix(".md") }
+        guard Set(resources) == Set(assets) else { throw WorkspaceFileError.externalChange }
+    }
+
+    private func reflect(_ change: VaultChange) async throws {
+        lastOperation = change
+        if change.preferencesUpdated { loadListPreferences() }
+        guard !change.changedPaths.isEmpty else { return }
+        history.reconcile(moved: change.moved, deleted: change.deleted)
+        markChanged(Array(change.changedPaths))
+        let priorType = selectedType
+        try await reload(moved: change.moved)
+        followType(priorType, change: change)
+        switch scope {
+        case .folder(let name): scope = relocated(name, by: change, using: CollectionScope.folder)
+        case .neighborhood(let path): scope = relocated(path, by: change, using: CollectionScope.neighborhood)
+        default: break
+        }
+        history.visit(Location(scope: scope, path: selected?.path, archived: showArchived))
+    }
+
+    private func relocated(
+        _ key: String, by change: VaultChange, using destination: (String) -> CollectionScope
+    ) -> CollectionScope {
+        if change.deleted.contains(key) { return .all }
+        return destination(change.moved[key] ?? key)
+    }
+}
+
+private extension VaultOperation {
+    var affectsPaths: Bool {
+        switch self {
+        case .editType, .move, .delete, .bulk, .savedView: true
+        case .revision(let change): change.title != nil
+        case .createFolder, .favorites: false
+        }
+    }
+}
+
+enum FileAction: Identifiable {
+    case createFolder(String?)
+    case rename(String, folder: Bool)
+    case move(String)
+    case deleteFolder(String)
+
+    var id: String { title + (path ?? "") }
+
+    var title: String {
+        switch self {
+        case .createFolder: tr("sidebar.action.createFolder")
+        case .rename(_, let folder): tr(folder ? "sidebar.action.renameFolder" : "noteList.rename.title")
+        case .move: tr("command.note.moveToFolder")
+        case .deleteFolder: tr("sidebar.action.deleteFolder")
+        }
+    }
+
+    var path: String? {
+        switch self {
+        case .createFolder(let path): path
+        case .rename(let path, _), .move(let path), .deleteFolder(let path): path
+        }
+    }
+
+    var folder: String {
+        if case .createFolder(let parent) = self { return parent ?? "" }
+        return ((path ?? "") as NSString).deletingLastPathComponent
+    }
+
+    var filename: String { ((path ?? "") as NSString).lastPathComponent }
+
+    func operation(_ value: String) -> VaultOperation {
+        switch self {
+        case .deleteFolder(let path): return .delete(path: path)
+        case .createFolder: return .createFolder(path: joined(folder, value))
+        case .rename(let path, let directory):
+            let ext = directory || value.lowercased().hasSuffix(".md") ? "" : ".md"
+            return .move(from: path, to: joined(folder, value + ext))
+        case .move(let path): return .move(from: path, to: joined(value, filename))
+        }
+    }
+
+    private func joined(_ directory: String, _ name: String) -> String {
+        directory.isEmpty ? name : directory + "/" + name
+    }
+}

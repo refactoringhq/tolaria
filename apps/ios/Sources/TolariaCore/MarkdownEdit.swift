@@ -31,12 +31,10 @@ struct MarkdownEdit: Equatable {
         guard index >= 0, index <= source.length else { return nil }
         let start = source.lineRange(for: NSRange(location: index, length: 0)).location
         let range = NSRange(location: start, length: index - start)
-        guard (1...49).contains(range.length), let bounds = Range(range, in: text) else { return nil }
-        let prefix = text[bounds]
+        guard (1...49).contains(range.length), let selected = MarkdownSelection(range, in: text) else { return nil }
+        let prefix = selected.content
         guard prefix.first == "/", prefix.dropFirst().allSatisfy(isQueryCharacter) else { return nil }
-        guard !MarkdownSyntax.tokens(in: text).contains(where: {
-            $0.kind == .fence && NSLocationInRange(start, $0.range)
-        }) else { return nil }
+        guard !selected.startsInFence else { return nil }
         return (String(prefix.dropFirst()), range)
     }
 
@@ -59,6 +57,12 @@ struct MarkdownSelection {
     var before: Substring { content.base[..<content.startIndex] }
     var after: Substring { content.base[content.endIndex...] }
 
+    var startsInFence: Bool {
+        MarkdownSyntax.tokens(in: content.base).contains {
+            $0.kind == .fence && NSLocationInRange(range.location, $0.range)
+        }
+    }
+
     func toggling(_ mark: MarkdownDelimiter) -> MarkdownEdit {
         let markerWidth = mark.rawValue.utf16.count
         let wrapped = mark.rawValue + content + mark.end
@@ -71,7 +75,7 @@ struct MarkdownSelection {
     }
 
     func addingLink() -> MarkdownEdit {
-        let label = content.replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]")
+        let label = MarkdownLinkLabel(raw: String(content)).escaped
         let address = "https://"
         let target = NSRange(location: label.utf16.count + 3, length: address.utf16.count)
         let marker = label.isEmpty ? NSRange(location: 1, length: 0) : target
@@ -101,11 +105,15 @@ enum MarkdownAction: String, CaseIterable {
     static let blocks: [Self] = [.divider, .codeBlock, .mathBlock, .mermaid, .whiteboard, .table]
     static let slashOptions = [Self.paragraph] + headings + lists + [.quote, .codeBlock, .divider, .table, .mathBlock]
 
-    func edit(in text: String, selection: NSRange) -> MarkdownEdit {
+    func edit(in text: String, selection: NSRange, sourceMode: Bool = false) -> MarkdownEdit {
         guard let selected = MarkdownSelection(selection, in: text) else { return MarkdownEdit(NSRange(), "") }
+        if let inline = inlineEdit(selected) { return inline }
+        return Self.blocks.contains(self) ? block(selected) : lineEdit(selected, sourceMode: sourceMode)
+    }
+
+    private func inlineEdit(_ selected: MarkdownSelection) -> MarkdownEdit? {
         if let delimiter = Self.delimiters[self] { return selected.toggling(delimiter) }
-        if self == .link { return selected.addingLink() }
-        return Self.blocks.contains(self) ? block(selected) : lineEdit(selected)
+        return self == .link ? selected.addingLink() : nil
     }
 
     func slashEdit(in text: String, range: NSRange) -> MarkdownEdit {

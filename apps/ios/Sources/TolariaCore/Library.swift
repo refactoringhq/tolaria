@@ -1,24 +1,22 @@
 import Foundation
 
 struct Library {
-    let notes: [Note]
-    private let byPath: [String: Note]
-    private let names: [String: Set<String>]
-    private let searchIndex: [SearchEntry]
-    private let inbound: [String: Set<String>]
+    private(set) var notes: [Note]
+    private var byPath: [String: LibraryEntry]
+    private var names: [String: Set<String>]
+    private var searchIndex: [LibraryEntry]
+    private var inbound: LibraryReferences
 
     init(notes: [Note]) {
         self.notes = notes.sorted(by: Self.newest)
-        let paths = Dictionary(notes.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
-        byPath = paths
-        let entries = notes.map(SearchEntry.init)
+        let entries = notes.map(LibraryEntry.init)
+        byPath = Dictionary(entries.map { ($0.note.path, $0) }, uniquingKeysWith: { first, _ in first })
         searchIndex = entries
-        let index = Self.nameIndex(entries)
-        names = index
-        inbound = Self.incoming(notes, index: index, paths: paths)
+        names = Self.nameIndex(entries)
+        inbound = LibraryReferences(notes)
     }
 
-    subscript(path: String) -> Note? { byPath[path] }
+    subscript(path: String) -> Note? { byPath[path]?.note }
 
     var favorites: [Note] {
         let marked = notes.filter { $0.favorite && !$0.archived }
@@ -31,11 +29,11 @@ struct Library {
     }
 
     func replacing(_ note: Note) -> Self {
-        Self(notes: [note] + notes.filter { $0.path != note.path })
+        changing(note, to: note)
     }
 
     func removing(_ note: Note) -> Self {
-        Self(notes: notes.filter { $0.path != note.path })
+        changing(note, to: nil)
     }
 
     func members(of scope: CollectionScope, archived: Bool = false) -> [Note] {
@@ -51,36 +49,39 @@ struct Library {
         case .folder(let name):
             return notes.filter { $0.inside(name, archived: archived) }
         case .neighborhood(let path):
-            return neighborhood(of: byPath[path])
+            return neighborhood(of: self[path])
         case .view:
             return []
         }
     }
 
     func resolve(_ link: String) -> Note? {
-        Self.destination(link, index: names, paths: byPath).flatMap { byPath[$0] }
+        LibraryTarget(link).flatMap(destination)?.note
+    }
+
+    func referenceCandidates(_ link: String) -> [Note] {
+        guard let target = LibraryTarget(link) else { return [] }
+        if let match = destination(target) { return [match.note] }
+        return names[target.key]?.sorted().compactMap { self[$0] } ?? []
     }
 
     func backlinks(to note: Note) -> [Note] {
-        (inbound[note.path] ?? []).compactMap { byPath[$0] }.sorted(by: Self.newest)
+        sources(to: note).compactMap { self[$0] }.sorted(by: Self.newest)
     }
 
     func quickOpen(_ query: String) -> [Note] {
         let text = query.folded
         guard !text.isEmpty else { return [] }
-        let matches = searchIndex.compactMap { $0.match(text) }
-        return matches.sorted().prefix(16).compactMap { byPath[$0.path] }
+        let query = QuickOpenQuery(text)
+        let matches = searchIndex.compactMap { entry in
+            entry.note.archived ? nil : entry.search.match(query)
+        }
+        return matches.sorted(by: SearchMatch.precedes).prefix(16).compactMap { self[$0.path] }
     }
 
     private func neighborhood(of note: Note?) -> [Note] {
         guard let note else { return [] }
-        let path = note.path
-        let related = Set(note.links.compactMap { resolve($0)?.path }).union(inbound[path] ?? [])
-        let others = notes.filter { candidate in
-            candidate.path != path && (related.contains(candidate.path)
-                || (note.type == "Type" && candidate.type == note.title))
-        }
-        return [note] + others
+        return neighborhood(for: note).notes
     }
 
     private static func newest(_ left: Note, _ right: Note) -> Bool {
@@ -92,37 +93,78 @@ struct Library {
         left.localizedStandardCompare(right) == .orderedAscending
     }
 
-    private static func nameIndex(_ entries: [SearchEntry]) -> [String: Set<String>] {
+    private func sources(to note: Note) -> Set<String> {
+        let path = note.path
+        guard let entry = byPath[path] else { return [] }
+        let entries = byPath.count == notes.count ? [entry] : searchIndex.filter { $0.note.path == path }
+        return inbound.paths(to: entries, resolve: destination)
+    }
+
+    private func destination(_ target: LibraryTarget) -> LibraryEntry? {
+        if let exact = byPath[target.raw] ?? byPath[target.raw + ".md"] { return exact }
+        guard let matches = names[target.key], matches.count == 1, let path = matches.first else { return nil }
+        return byPath[path]
+    }
+
+    private static func nameIndex(_ entries: [LibraryEntry]) -> [String: Set<String>] {
         var names = [String: Set<String>]()
         for entry in entries {
-            for name in entry.names { names[name, default: []].insert(entry.path) }
+            for name in entry.search.names { names[name, default: []].insert(entry.note.path) }
         }
         return names
     }
 
-    private static func incoming(
-        _ notes: [Note], index: [String: Set<String>], paths: [String: Note]
-    ) -> [String: Set<String>] {
-        var result = [String: Set<String>]()
-        for note in notes {
-            for link in note.links {
-                if let path = destination(link, index: index, paths: paths), path != note.path {
-                    result[path, default: []].insert(note.path)
-                }
-            }
+    private func changing(_ source: Note, to replacement: Note?) -> Self {
+        let path = source.path
+        // Preserve first-match behavior for malformed snapshots containing duplicate paths.
+        guard byPath.count == notes.count else {
+            return Self(notes: [replacement].compactMap { $0 } + notes.filter { $0.path != path })
         }
-        return result
+        let change = LibraryChange(source: source, before: byPath[path], after: replacement.map(LibraryEntry.init))
+        var next = self
+        next.byPath[path] = change.after
+        next.updateOrder(change)
+        next.updateNames(change)
+        next.inbound.update(change)
+        return next
     }
 
-    private static func destination(
-        _ link: String, index: [String: Set<String>], paths: [String: Note]
-    ) -> String? {
-        let target = link.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-            .prefix { $0 != "|" && $0 != "#" }.trimmingCharacters(in: .whitespaces)
-        guard !target.isEmpty else { return nil }
-        if let exact = paths[target] ?? paths[target + ".md"] { return exact.path }
-        guard let matches = index[target.folded.stem], matches.count == 1 else { return nil }
-        return matches.first
+    private mutating func updateNames(_ change: LibraryChange) {
+        let path = change.source.path
+        let previous = change.before?.search.names ?? []
+        let current = change.after?.search.names ?? []
+        guard previous != current else { return }
+        let old = Set(previous)
+        let new = Set(current)
+        for key in old.subtracting(new) {
+            names[key]?.remove(path)
+            if names[key]?.isEmpty == true { names[key] = nil }
+        }
+        for key in new.subtracting(old) { names[key, default: []].insert(path) }
+    }
+
+    private mutating func updateOrder(_ change: LibraryChange) {
+        let path = change.source.path
+        if let old = notes.firstIndex(where: { $0.path == path }) { notes.remove(at: old) }
+        if let old = searchIndex.firstIndex(where: { $0.note.path == path }) { searchIndex.remove(at: old) }
+        guard let entry = change.after else { return }
+        searchIndex.insert(entry, at: 0)
+        let position = insertionIndex(for: entry.note)
+        notes.insert(entry.note, at: position)
+    }
+
+    private func insertionIndex(for note: Note) -> Int {
+        var lower = notes.startIndex
+        var upper = notes.endIndex
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            if Self.newest(notes[middle], note) {
+                lower = middle + 1
+            } else {
+                upper = middle
+            }
+        }
+        return lower
     }
 }
 
@@ -139,6 +181,83 @@ extension Note {
     }
 
     var favoriteOrder: Double { Double(fields["_favorite_index"] ?? "") ?? .infinity }
+}
 
-    var isAttachment: Bool { path.lowercased().split(separator: "/").dropLast().contains("attachments") }
+private struct LibraryChange {
+    let source: Note
+    let before: LibraryEntry?
+    let after: LibraryEntry?
+}
+
+/// Immutable records keep both the original snapshot and the next one safe to read.
+private final class LibraryEntry: Sendable {
+    let note: Note
+    let search: SearchEntry
+
+    init(_ note: Note) {
+        self.note = note
+        search = SearchEntry(note)
+    }
+}
+
+private struct LibraryTarget: Hashable {
+    let raw: String
+    let key: String
+
+    init?(_ link: String) {
+        let target = link.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+            .prefix { $0 != "|" && $0 != "#" }.trimmingCharacters(in: .whitespaces)
+        guard !target.isEmpty else { return nil }
+        raw = target
+        key = target.folded.stem
+    }
+}
+
+/// Keep unresolved spellings. A new exact path can shadow an alias, and removing
+/// an ambiguous name can restore backlinks without reading the referring notes.
+private struct LibraryReferences {
+    private var sources = [String: [LibraryTarget: Set<String>]]()
+
+    init(_ notes: [Note]) {
+        for note in notes {
+            for link in note.links {
+                if let target = LibraryTarget(link) { add(note, to: target) }
+            }
+        }
+    }
+
+    mutating func update(_ change: LibraryChange) {
+        let previous = change.before?.note.links ?? []
+        let current = change.after?.note.links ?? []
+        guard previous != current else { return }
+        let old = Set(previous.compactMap(LibraryTarget.init))
+        let new = Set(current.compactMap(LibraryTarget.init))
+        for target in old.subtracting(new) { remove(change.source, from: target) }
+        for target in new.subtracting(old) { add(change.source, to: target) }
+    }
+
+    func paths(to entries: [LibraryEntry], resolve: (LibraryTarget) -> LibraryEntry?) -> Set<String> {
+        guard let path = entries.first?.note.path else { return [] }
+        var keys = Set(entries.flatMap { $0.search.names })
+        keys.insert(path.folded.stem)
+        keys.insert(path.stem.folded.stem)
+        var result = Set<String>()
+        for key in keys {
+            guard let spellings = sources[key] else { continue }
+            for (target, paths) in spellings where resolve(target)?.note.path == path { result.formUnion(paths) }
+        }
+        result.remove(path)
+        return result
+    }
+
+    private mutating func add(_ source: Note, to target: LibraryTarget) {
+        sources[target.key, default: [:]][target, default: []].insert(source.path)
+    }
+
+    private mutating func remove(_ source: Note, from target: LibraryTarget) {
+        let key = target.key
+        sources[key, default: [:]][target, default: []].remove(source.path)
+        if sources[key]?[target]?.isEmpty == true { sources[key]?[target] = nil }
+        if sources[key]?.isEmpty == true { sources[key] = nil }
+    }
 }

@@ -63,7 +63,24 @@ actor ManagedVaults {
         }
     }
 
-    private static func slug(_ value: String) -> String {
+    /// Only a catalog-owned checkout is disposable. Local vaults and provider sources
+    /// never go through this path. If publication fails the checkout is left intact.
+    func removeCopy(_ vault: Vault) throws -> VaultLibrary {
+        try workspaceMutationLock.withLock {
+            guard var catalog = try config.read(),
+                  let record = catalog.vaults.first(where: { $0.id == vault.id }),
+                  try record.resolve(home: config.home, git: true) == vault else {
+                throw WorkspaceFileError.invalidPath
+            }
+            catalog.vaults.removeAll { $0.id == vault.id }
+            if catalog.activeId == vault.id { catalog.activeId = nil }
+            let updated = try catalog.library(home: config.home)
+            try CheckoutCleanup(config: config).remove(vault, publishing: catalog)
+            return updated
+        }
+    }
+
+    static func slug(_ value: String) -> String {
         value.lowercased().split { !$0.isASCII || (!$0.isNumber && !$0.isLetter) }.joined(separator: "-")
     }
 

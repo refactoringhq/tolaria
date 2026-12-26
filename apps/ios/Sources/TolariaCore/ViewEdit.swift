@@ -1,7 +1,7 @@
 import Foundation
 
-struct ViewEdit {
-    fileprivate struct Change {
+struct ViewEdit: Sendable {
+    fileprivate struct Change: Sendable {
         let path: String
         let before: String?
         let after: String?
@@ -53,6 +53,13 @@ struct ViewEdit {
         return result.values.sorted(by: SavedView.precedes)
     }
 
+    fileprivate func validate(in catalog: VaultOperationCatalog) throws {
+        guard Set(paths).count == paths.count, paths.allSatisfy(SavedView.supports) else {
+            throw WorkspaceFileError.invalidPath
+        }
+        _ = try applying(to: SavedView.read(from: Array(catalog.files.values)))
+    }
+
     private static func filename(_ name: String, in views: [SavedView]) -> String {
         let normalized = name.precomposedStringWithCompatibilityMapping.lowercased()
         let slug = normalized.split { !$0.isLetter && !$0.isNumber }.joined(separator: "-")
@@ -72,29 +79,86 @@ struct ViewEdit {
     }
 }
 
-extension VaultDisk {
-    // Each change uses the same compare-and-swap and recovery journal as note writes.
-    // If a later write fails, compensate applied entries without clobbering fresher edits.
-    func apply(_ edit: ViewEdit) throws {
-        var undo = [ViewEdit.Change]()
-        do {
-            for change in edit.changes {
-                try applyChange(change)
-                undo.append(change.reversed)
+extension VaultOperationPlan {
+    mutating func applyViews(_ edit: ViewEdit, catalog: VaultOperationCatalog, record: URL) throws {
+        try edit.validate(in: catalog)
+        for change in edit.changes {
+            let path = change.path
+            switch (change.before, change.after) {
+            case let (before?, after?):
+                try reviseView(path, before: before, after: after)
+            case let (before?, nil):
+                try deleteView(path, before: before, catalog: catalog)
+            case let (nil, after?):
+                try createView(path, source: after, catalog: catalog, record: record)
+            case (nil, nil):
+                throw WorkspaceFileError.invalidPath
             }
-        } catch {
-            for change in undo.reversed() { try? applyChange(change) }
-            throw error
         }
     }
 
-    private func applyChange(_ change: ViewEdit.Change) throws {
-        guard SavedView.supports(change.path) else { throw WorkspaceFileError.invalidPath }
-        if let source = change.after {
-            try write(change.path, source: source, expecting: change.before)
-        } else if let original = change.before {
-            try delete(change.path, expecting: original)
+    private mutating func reviseView(_ path: String, before: String, after: String) throws {
+        // A legacy edit must remain visible to the bounded legacy index.
+        if path.hasPrefix(".laputa/"), after.utf8.count > 1_048_576 { throw WorkspaceFileError.invalidPath }
+        guard !before.utf8.elementsEqual(after.utf8) else { return }
+        let revision = VaultRevisionRequest(path: path, before: before, after: after)
+        edits.append(VaultRevision(literal: revision))
+    }
+
+    private mutating func deleteView(_ path: String, before: String, catalog: VaultOperationCatalog) throws {
+        let file = try catalog.existing(path)
+        let transfer = try VaultTransfer(from: .file(path), to: .archive(UUID()), observing: file)
+        guard !transfer.before.directory, transfer.before.digest == textRecoveryDigest(Data(before.utf8)) else {
+            throw WorkspaceFileError.externalChange
         }
+        transfers.append(transfer)
+        deleted.insert(path)
+    }
+
+    private mutating func createView(
+        _ path: String, source: String, catalog: VaultOperationCatalog, record: URL
+    ) throws {
+        let name = (path as NSString).lastPathComponent
+        guard path.hasPrefix("views/"), VaultOperationCatalog.validName(name) else {
+            throw WorkspaceFileError.invalidPath
+        }
+        // Stage the first view and its directory together. Undo can only take the
+        // directory back while its full fingerprint matches the original.
+        let needsFolder = !catalog.folders.contains("views")
+        let destination = needsFolder ? "views" : path
+        _ = try catalog.destination(destination)
+        let id = UUID()
+        let staged = try workspaceFileURL(root: record, path: id.uuidString)
+        if needsFolder {
+            try FileManager.default.createDirectory(at: staged, withIntermediateDirectories: false)
+            created.insert("views")
+        }
+        let file = needsFolder ? try workspaceFileURL(root: staged, path: name) : staged
+        try Data(source.utf8).write(to: file, options: .withoutOverwriting)
+        transfers.append(try VaultTransfer(from: .archive(id), to: .file(destination), observing: staged))
+        created.insert(path)
+    }
+}
+
+struct SavedViewSelection {
+    private var removed: String?
+
+    mutating func refresh(
+        _ current: SavedView?, scope: CollectionScope, views: [SavedView], change: VaultChange?
+    ) -> SavedView? {
+        if let current {
+            let match = views.first { $0.path == current.path }
+            removed = match == nil && change?.deleted.contains(current.path) == true ? current.path : nil
+            return match
+        }
+        guard scope == .all else {
+            removed = nil
+            return nil
+        }
+        guard let removed, let change, change.changedPaths.contains(removed),
+              !change.deleted.contains(removed) else { return nil }
+        self.removed = nil
+        return views.first { $0.path == removed }
     }
 }
 

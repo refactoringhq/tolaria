@@ -6,6 +6,13 @@ struct VaultRevision: Codable {
     let before: Data
     let after: Data
 
+    init(literal change: VaultRevisionRequest) {
+        oldPath = change.path
+        path = change.path
+        before = Data(change.before.utf8)
+        after = Data(change.after.utf8)
+    }
+
     init(note: Note, content: String, path: String) {
         oldPath = note.path
         self.path = path
@@ -41,6 +48,7 @@ struct VaultTransfer: Codable {
 }
 
 struct VaultOperationPlan: Codable {
+    var preferences: PreferenceRevision?
     var transfers: [VaultTransfer] = []
     var edits: [VaultRevision] = []
     var moved: [String: String] = [:]
@@ -51,12 +59,14 @@ struct VaultOperationPlan: Codable {
         Set(moved.keys).union(moved.values).union(deleted).union(created).union(edits.map(\.path))
     }
 
-    var empty: Bool { transfers.isEmpty && edits.isEmpty }
+    var empty: Bool { transfers.isEmpty && edits.isEmpty && preferences == nil }
 
     init() {}
 
     init(action: VaultOperation, catalog: VaultOperationCatalog, record: URL) throws {
         switch action {
+        case .savedView, .favorites, .editType:
+            try applyMetadata(action, catalog: catalog, record: record)
         case .createFolder(let path):
             _ = try catalog.destination(path)
             let id = UUID()
@@ -68,16 +78,70 @@ struct VaultOperationPlan: Codable {
             try move(source, to: destination, catalog: catalog)
         case .delete(let path):
             try remove(path, catalog: catalog)
-        case .revise(let path, let before, let after):
-            guard let note = catalog.note(path), note.source.utf8.elementsEqual(before.utf8) else {
-                throw WorkspaceFileError.externalChange
-            }
-            if !before.utf8.elementsEqual(after.utf8) {
-                edits = [VaultRevision(note: note, content: after, path: path)]
-            }
+        case .revision(let request):
+            try revise(request, catalog: catalog, record: record)
         case .bulk(let paths, let action):
             try bulk(paths, action: action, catalog: catalog)
         }
+    }
+
+    private mutating func applyMetadata(
+        _ action: VaultOperation, catalog: VaultOperationCatalog, record: URL
+    ) throws {
+        switch action {
+        case .savedView(let change): try applyViews(change, catalog: catalog, record: record)
+        case .favorites(let change): edits = try change.revisions(catalog)
+        case .editType(let change): try applyType(change, catalog: catalog, record: record)
+        default: throw WorkspaceFileError.invalidPath
+        }
+    }
+
+    private mutating func revise(
+        _ request: VaultRevisionRequest, catalog: VaultOperationCatalog, record: URL
+    ) throws {
+        if request.literal {
+            try reviseLiteral(request, catalog: catalog)
+            return
+        }
+        guard let note = catalog.note(request.path), note.source.utf8.elementsEqual(request.before.utf8) else {
+            throw WorkspaceFileError.externalChange
+        }
+        if let title = request.title, !request.before.utf8.elementsEqual(request.after.utf8) {
+            let filename = NoteFilename(request.path, occupied: Array(catalog.paths))
+            if let destination = filename.fromTitle(title).destination {
+                try retitle(note, content: request.after, to: destination, catalog: catalog)
+                return
+            }
+        }
+        if !request.before.utf8.elementsEqual(request.after.utf8) {
+            edits = [VaultRevision(note: note, content: request.after, path: request.path)]
+        }
+        if let target = request.creation { try stageCreation(target, catalog: catalog, record: record) }
+    }
+
+    private mutating func reviseLiteral(_ request: VaultRevisionRequest, catalog: VaultOperationCatalog) throws {
+        guard catalog.files[request.path] != nil, let file = AssetReference(request.path),
+              file.kind == .text, !file.metadata, !request.after.utf8.contains(0) else {
+            throw WorkspaceFileError.invalidPath
+        }
+        let edit = VaultRevision(literal: request)
+        guard try Data(contentsOf: catalog.existing(request.path)) == edit.before else {
+            throw WorkspaceFileError.externalChange
+        }
+        if edit.before != edit.after { edits.append(edit) }
+    }
+
+    private mutating func retitle(
+        _ note: Note, content: String, to destination: String, catalog: VaultOperationCatalog
+    ) throws {
+        try move(note.path, to: destination, catalog: catalog)
+        let revised = Note(path: note.path, source: content, modified: note.modified)
+        let rewritten = VaultLinkRewrite(catalog: catalog, moved: moved).replacingLinks(in: revised)
+        guard !Note(path: destination, source: rewritten, modified: note.modified).invalidFrontmatter else {
+            throw NotePropertyError.invalidHeader
+        }
+        edits.removeAll { $0.oldPath == note.path }
+        edits.append(VaultRevision(note: note, content: rewritten, path: destination))
     }
 
     private mutating func move(_ source: String, to destination: String, catalog: VaultOperationCatalog) throws {
@@ -91,7 +155,7 @@ struct VaultOperationPlan: Codable {
         for path in catalog.subtree(source) {
             moved[path] = destination + path.dropFirst(source.count)
         }
-        edits = VaultLinkRewrite(catalog: catalog, moved: moved).edits()
+        edits = try VaultLinkRewrite(catalog: catalog, moved: moved).edits()
     }
 
     private mutating func remove(_ path: String, catalog: VaultOperationCatalog) throws {

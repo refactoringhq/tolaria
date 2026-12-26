@@ -7,7 +7,7 @@ import CoreGraphics
 struct MarkdownToken: Equatable {
     enum Kind: Equatable {
         case heading(Int), task(Bool), marker, quote, rule, fence, spacer
-        case bold, italic, code, strike, highlight, link
+        case bold, italic, code, strike, highlight, link, math
     }
 
     let kind: Kind
@@ -122,11 +122,12 @@ enum MarkdownSyntax {
     private static let inlineRules = [
         Rule(.code, #"`([^`\r\n]+)`"#),
         Rule(.link, #"\[\[([^\]\r\n|]+)(?:\|([^\]\r\n]+))?\]\]"#),
-        Rule(.link, #"\[([^\]\r\n]+)\]\(((?:[^()\r\n]|\([^()\r\n]*\))+)\)"#),
+        Rule(.link, #"\[((?:\\[^\r\n]|[^\]\\\r\n])+)\]\(((?:[^()\r\n]|\([^()\r\n]*\))+)\)"#),
         Rule(.bold, #"\*\*([^*\r\n]+)\*\*"#),
         Rule(.italic, #"(?<!\*)\*([^*\r\n]+)\*(?!\*)"#),
         Rule(.strike, #"~~([^~\r\n]+)~~"#),
-        Rule(.highlight, #"==([^=\r\n]+)=="#)
+        Rule(.highlight, #"==((?!\s)[^=\r\n]+?)(?<!\s)=="#),
+        Rule(.math, #"(?<!\$)\$((?!\s)(?:\\[^\r\n]|[^\\$\r\n])+?)(?<!\s)\$(?=[ \t])"#)
     ]
 
     private static func inlineTokens(in text: String, _ line: NSRange) -> [MarkdownToken] {
@@ -134,10 +135,16 @@ enum MarkdownSyntax {
         for rule in inlineRules {
             let matches = rule.expression?.matches(in: text, range: line) ?? []
             for match in matches where !overlaps(match.range, tokens) {
+                if rule.kind == .math, !validMath((text as NSString).substring(with: match.range(at: 1))) { continue }
                 tokens.append(token(rule.kind, match, text as NSString))
             }
         }
         return tokens
+    }
+
+    static func validMath(_ value: String) -> Bool {
+        let prose = #"^[0-9][0-9,]*(?:\.[0-9]+)?[kmbtKMBT%]?(?=[.,)\s]).*(?:[.,]\s|\s[A-Za-z]{2})"#
+        return value.range(of: prose, options: .regularExpression) == nil
     }
 
     private static func overlaps(_ range: NSRange, _ tokens: [MarkdownToken]) -> Bool {

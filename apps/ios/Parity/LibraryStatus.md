@@ -1,0 +1,83 @@
+# Library and navigation implementation
+
+[Requirements and React Native sources](Library.md) · [Swift views](../App/) · [Models and persistence](../Sources/TolariaCore/) · [Swift fixtures](../Tests/TolariaCoreTests/)
+
+The comparison uses mobile revision `b258dfdb1a`. Native controls own some behaviors that React Native implements manually. The rows identify these differences and open work. They do not establish device, motion or accessibility results.
+
+## Getting around
+
+| ID | Native path | Scope and remaining work |
+| --- | --- | --- |
+| L01 | `VaultStarter`, `Workspace.load` | Installs a writable offline Getting Started vault. Opens its Inbox or All Notes list. The guide is a selectable document. |
+| L02 | `VaultStore`, `VaultCatalogFile`, `VaultStarter` | Handles existing, empty and legacy catalogs and interrupted publication. Unknown data can require manual recovery. |
+| L03 | `StartupScreen`, `StartupPreview` | Cached Inbox, All Notes and Archive support one queued open or creation. Fresh data determines the destination. |
+| L04 | `WorkspaceRoot`, `NoteList`, `QuickOpen` | Separate empty, search, unselected and failed states. An individual read retry is tied to its vault and path. |
+| L05 | `VaultMenu`, `VaultManager`, `Workspace.reset` | Lists, adds and switches vaults, edits aliases, clears prior workspace state and distinguishes forgetting a listing from deleting a Git copy. See [V06–V09](StorageStatus.md). |
+| L06 | `SyncButton`, `SyncPanel`, `NoteList` | Local storage opens management. Connected lists can pull to sync. Status includes pending work, failures, timestamps and review actions. |
+| L07 | `FolderSync`, `WorkspaceGit` | Reload preserves an unchanged editor and carries reading or source mode to a replacement. A fresh review is needed after relaunch. |
+| L08 | `WorkspaceRoot.phone` | Uses a full-screen navigation stack for sidebar, list and editor. System Back and edge gestures replace the partial-width drawer and its exposed-list tap target. |
+| L09 | `WorkspaceRoot`, `EditorSession` | Navigation and cancellation use the system transition. Reversal, keyboard and focus behavior require device checks. |
+| L10 | `InspectorSwipe`, `NoteList` | Reserves a 24-point trailing edge for Properties. Leading row swipes expose file actions. System navigation owns the leading screen edge. |
+| L11 | `TabletLayout`, `TabletWorkspace` | Uses 260, 340 and 390-point ideal panel widths and the 1120, 1250 and 1510-point thresholds. Properties opens on demand. The system decides narrow-column presentation. |
+| L12 | `PanelGesture`, `TabletWorkspace`, `NoteScreen` | A divider drag can move one or two stages. The inspector remembers the previous stage. Changes settle on gesture end without continuous drag tracking. |
+| L13 | `TabletWorkspace`, `NoteScreen` | Keeps portrait split columns in place under a modal inspector. On a wide iPad, the list yields space to the inspector and returns on dismissal. Verify scroll and focus across a compact-size-class transition. |
+| L14 | `NavigationHistory`, `LocationChanges` | Keeps 100 prior destinations, archived state and selection. Reconciles paths, folders and Neighborhood. Older Type and view scope names have no equivalent history rewrite. |
+| L15 | `NoteTrail`, `Workspace.travel` | Previous and next note controls are independent of returning to the list. Repeated destinations are deduplicated. |
+| L16 | `NoteLink`, `VaultLinks`, `VaultSwitch` | Resolves stable disambiguated vault names and encoded note and asset paths. Rejects missing files before changing the current vault. |
+
+## Collections and discovery
+
+| ID | Native path | Scope and remaining work |
+| --- | --- | --- |
+| L17 | `Sidebar`, `SavedViewSection`, `TypeSectionList` | Primary destinations, Favorites, Views, Types and nested folders expose counts, active state and actions. |
+| L18 | `Library.members`, `Note.inInbox`, `Note.inAllNotes` | Separates Inbox, active notes outside attachment folders and Archive. |
+| L19 | `PrimaryListSettings`, `NoteList.visibleFiles` | Independent image, PDF and other-file switches in All Notes. Folder browsing remains independent. |
+| L20 | `TypeCollection`, `ScopeCounts`, `NoteList` | Canonical Type matching and sorting, folder descendants and counted Open and Archived filters. |
+| L21 | `FavoriteMutation`, `Sidebar` | Shows up to eight ordered active favorites, persists moves and opens the exact source’s Neighborhood. |
+| L22 | `NeighborhoodLinks`, `NeighborhoodSections`, `InspectorReferences` | Source-first relationship groups, instances, inverse links and backlinks. Inspector references load in the background. The separate neighborhood list still calculates groups on the UI thread. |
+| L23 | `NoteRow`, `LibraryWindow`, `PendingIndicator` | Type fallback icon, snippet, selected and pending states. The first 48 Markdown rows expand in groups of 96 as the user scrolls. |
+| L24 | `Workspace.displayedFields`, `ListPropertyChip` | Uses view and list overrides or Type defaults. Applies display modes, URL labels, arrays and relationship text. |
+| L25 | `SearchEntry`, `Library.quickOpen` | Ranks folded identities and context, excludes archived notes and caps results at 16. |
+| L26 | `QuickOpen`, `SearchRecents` | Five query and eight note recents, highlighted terms, arrow selection, fresh Return lookup and a creation action for no results. |
+| L27 | `CollectionFilter`, `Neighborhood.filtered` | Matches title, snippet and the same formatted chips displayed by the list. Preserves the Neighborhood source. |
+| L28 | `CommandPalette`, `PaletteEntry` | Localized names, groups, keywords and bounded result navigation. File-sheet actions lack their own palette. |
+| L29 | `PaletteCatalog`, `PaletteEditor` | Scope, history, layout, creation, customization, editor and file commands. Text undo takes precedence, with vault undo as a fallback. |
+| L30 | `WorkspaceRoot`, `NoteListArrows`, `MarkdownTextInput` | System shortcuts cover navigation and editing. List arrows support extending a selection and yield to text fields, editing, search, inspector and palette. External keyboard QA remains open. |
+
+## Creating, organizing and restoring
+
+| ID | Native path | Scope and remaining work |
+| --- | --- | --- |
+| L31 | `NoteList`, `Workspace.create`, `NoteTextView` | A bottom toolbar control, keyboard command or palette action creates a focused draft without a title dialog. |
+| L32 | `NoteFactory`, `TypeDefaults` | Uses current folder or Type, template, valued defaults and unique paths. Includes the initial Note definition if missing. |
+| L33 | `EditorSession.pristine`, `Workspace.discardPristine` | Verifies the exact blank creation template before removing it. Existing, changed and nonempty notes remain. |
+| L34 | `NoteList.row` | Native trailing swipe offers organize, archive or restore, favorite and confirmed deletion. iOS controls the full-swipe threshold and animation. |
+| L35 | `NoteList`, `VaultOperationPlan.bulk` | Long press and edit mode select visible IDs. Batch actions follow visible order and share a history entry. Neighborhood excludes bulk selection. |
+| L36 | `FilenameToolbar`, `NoteScreen`, `AssetReader` | Literal basename and file-kind controls. Narrow iPad editor columns place secondary commands in More. |
+| L37 | `NoteAppearanceActions`, `NoteEditorTools`, `MarkdownBlockSheet` | Note state, icon, width, source, save, find, outline, tables, code, diagrams and whiteboard tools. |
+| L38 | `NativeFileActions`, `AssetReader`, `NoteExportPreview` | Copy path or link, browse a folder, Open In, move, rotate the image preview, read PDF, export and share. App selection uses the system menu. |
+| L39 | `NoteFilename`, `FileActionPanel`, `VaultLinkRewrite` | Inline and menu rename, title-derived name and folder moves use destination checks and reference rewrites. |
+| L40 | `Sidebar`, `VaultOperationPlan` | New folders and notes, path copy, folder browsing and reversible subtree rename or deletion. |
+| L41 | `VaultOperationHistory`, `VaultDisk` | One bounded 100-entry journal covers draft saves, plain text, creation, moves, deletion, relationships, Types, views and preferences. List order is recomputed. |
+| L42 | `VaultFeedback`, `UndoNotice` | Contextual undo follows successful actions including relationship removal. Flag changes wait for a write. No separate optimistic retry control. |
+
+## Views, Types and app controls
+
+| ID | Native path | Scope and remaining work |
+| --- | --- | --- |
+| L43 | `SavedView`, `ViewEdit`, `SavedViewState` | Current and legacy YAML, identity-preserving edits, dense order and journaled restoration. |
+| L44 | `RuleGroupEditor`, `ViewRule` | Nested all/any groups, ten operators, field suggestions, validation and date preview. |
+| L45 | `ViewRule`, `ViewDate`, `ViewSort` | Handles custom keys, lists, relationship labels, dates, numeric and legacy sort fields. Compare exact ordered IDs with desktop fixtures. |
+| L46 | `SavedViewState.board`, `KanbanLayouts` | Prioritizes the active view. Validates encoded collection identity and reads layouts without editing them. |
+| L47 | `KanbanBoard`, `KanbanLayout` | Lazy cards, configured groups, position controls and one or two visible columns depending on width and text size. |
+| L48 | `TypeCollection`, `TypeSectionList`, `TypeVisibility` | Empty definitions, custom labels, icons, color, order, hide and restore actions. |
+| L49 | `TypeEditor`, `TypeMutation` | Edits name, presentation, sort and template. Renames primary assignments, links and scalar schema hints. Deleting a definition can leave an inferred section for existing instances. |
+| L50 | `TypeFieldEditor`, `TypeTarget`, `TypeDefaults` | Typed properties, multi-target relationships, template values and preserved placeholders. Shows target paths and excludes self. |
+| L51 | `NoteInspector`, `InspectorSchema`, `InspectorRelationships` | Shared phone and tablet inspector with missing fields, Type creation, initialization, repair, add and remove actions. See [P01–P05](EditingStatus.md). |
+| L52 | `SettingsPanel`, `MarkdownTypography`, `MarkdownAppearance` | System, Light and Dark with the 1.2 baseline and Dynamic Type. Check active keyboard and source colors across appearance changes. |
+| L53 | `SettingsPanel`, `MobileState`, `GitSyncControls` | Vault, GitHub, AutoGit, independent consents, release preference and installed identity. Signed update handling remains open in [V31–V32](StorageStatus.md). |
+| L54 | `InspectorPropertyForm`, `TypeEditor`, `SavedViewEditor` | Scrolling forms, focus controls and dismissal guards. No shared editor-focus handoff for every panel. |
+| L55 | `NoteRow`, `NoteInspector`, `UndoNotice` | Accessible actions, announcements, selected traits and adaptive text. Relationship removal uses swipe, context and accessibility actions without a separate visible 44-point target. |
+| L56 | `StartupScreen`, `LibraryWindow`, `MotionProbe` | Supports controlled delay, cached startup and progressive rows. Initial accessibility, queued creation and large-vault timings require build-specific measurements. |
+| L57 | `MotionProbe`, `MotionFrame`, `MotionLog` | Records geometry and timestamps. Native swipe actions have no separate full-width check stage. Report frame gaps, reversals and missing tracks per measured build. |
+| L58 | [Workspace operation map](EditingStatus.md) | W01–W38 connect the mobile edit inventory to Swift sources. Every edit still needs both a successful cold readback and a failure or cancellation case before a parity claim. |

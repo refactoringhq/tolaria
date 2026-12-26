@@ -1,0 +1,258 @@
+import SwiftUI
+import TolariaGit
+
+extension Workspace {
+    func recoverActiveCheckout() async throws {
+        let config = VaultCatalogFile(home: home)
+        if let vault = try config.read()?.library(home: home).active, vault.repositoryURL != nil {
+            try await git.recover(at: vault.root)
+        }
+    }
+
+    func activate(_ vault: Vault, link: NoteLink? = nil) async throws {
+        guard let store else { throw VaultLinkError.unavailableVault }
+        if active == vault {
+            presented = nil
+            return
+        }
+        if vault.repositoryURL != nil { try await git.recover(at: vault.root) }
+        let staged = try await store.prepareSwitch(to: vault, replacing: active, link: link)
+        let content = await Task.detached { Self.index(staged.opening.snapshot) }.value
+        try requireCurrentLink(link)
+        let selected = try await store.select(staged) { [self] in
+            try requireCurrentLink(link)
+            try await discardPristine()
+        }
+        await install(vault, from: selected, prepared: staged.opening, content: content)
+    }
+
+    func forget(_ vault: Vault) {
+        perform("mobile.vaults.catalogFailed") { [self] in
+            let revised = try await ManagedVaults(home: home).forget(vault)
+            if vault.id == active?.id { reset(to: revised) } else { catalog = revised }
+        }
+    }
+
+    func setAlias(_ value: String, for vault: Vault) {
+        perform("mobile.vaults.catalogFailed") { [self] in
+            let updated = try await ManagedVaults(home: home).alias(value, for: vault)
+            let current = updated.vaults.first { $0.id == active?.id }
+            catalog = VaultLibrary(vaults: updated.vaults, active: current)
+            if let current { operations = VaultOperations(root: current.root, home: home, alias: current.alias) }
+        }
+    }
+
+    func clone(_ repository: String) {
+        perform("mobile.vaults.requestFailed") { [self] in
+            let remote = try GitHubRepository.normalizedURL(repository)
+            if let existing = catalog.vaults.first(where: { $0.repositoryURL == remote }) {
+                try await activate(existing)
+                return
+            }
+            cloning = true
+            defer { cloning = false; progress = nil }
+            let session = try await account.currentSession()
+            let client = git
+            let send = progressHandler()
+            let revised = try await ManagedVaults(home: home).clone(repository) { remote, root in
+                try await client.clone(remote: remote, to: root, token: session?.accessToken, progress: send)
+            }
+            try await load(revised)
+            state.telemetry.capture(.vaultCreated(.git))
+            if let active { completedSync(active, revision: 0) }
+        }
+    }
+
+    private func progressHandler() -> GitProgressHandler {
+        let id = UUID()
+        progressID = id
+        return { [weak self] update in
+            Task { @MainActor in
+                guard let self, self.busy, self.progressID == id else { return }
+                self.progress = update
+            }
+        }
+    }
+
+    func commit(_ message: String, push: Bool) {
+        guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            failed = "mobile.git.emptyCommitMessage"
+            return
+        }
+        runGit(message: message, sync: push)
+    }
+
+    func runGit(
+        message: String? = nil, sync: Bool = true, resolution: GitResolution? = nil,
+        automatic: Bool = false, approval: GitUploadReview? = nil
+    ) {
+        guard let vault = active, let url = vault.repositoryURL else { return }
+        perform("mobile.sync.local", transferring: true) { [self] in
+            captureGitAction(message, resolution: resolution, automatic: automatic)
+            syncing = true
+            defer { syncing = false; progress = nil; progressID = nil }
+            do {
+                try await recoverOperations()
+                let revision = try await prepareGit(vault, message: message, approval: approval)
+                if sync {
+                    try await synchronizeGit(vault, url: url, revision: revision, resolution: resolution)
+                }
+            } catch let review as GitUploadReview {
+                uploadReview = PendingUpload(vault: vault.id, review: review, message: message, sync: sync)
+                failedSync(vault, kind: .local)
+            } catch is CancellationError {
+                await refreshAfterInterruption()
+                state.patch(vault) { $0.phase = nil; $0.status = .pending }
+                scheduleIdle()
+            } catch {
+                await refreshAfterInterruption()
+                reportGitFailure(error, vault: vault, automatic: automatic)
+            }
+        }
+    }
+
+    private func captureGitAction(_ message: String?, resolution: GitResolution?, automatic: Bool) {
+        let intent: TelemetryEvent.Git = message == nil ? .sync : .commit
+        let kind: TelemetryEvent.Git = resolution == nil ? intent : .resolveConflicts
+        state.telemetry.capture(.git(automatic ? .autoSync : kind))
+    }
+
+    private func prepareGit(_ vault: Vault, message: String?, approval: GitUploadReview?) async throws -> Int {
+        try await state.persistHistory()
+        let revision = syncRecord.pendingRevision
+        try await checkpoint(vault, message: message, approval: approval)
+        uploadReview = nil
+        // Record ignored files before checkout can replace the vault's ignore rules.
+        let ignored = try await localFiles(in: vault)
+        guard let operations else { throw WorkspaceFileError.externalChange }
+        _ = try await operations.retainPrivateFiles(ignored)
+        state.patch(vault) { $0.classifyLocalFiles(ignored, through: revision) }
+        try await state.persistHistory()
+        return revision
+    }
+
+    private func checkpoint(_ vault: Vault, message: String?, approval: GitUploadReview?) async throws {
+        if try await !git.isDirty(at: vault.root) {
+            if message != nil { throw GitFailure.noChanges }
+            return
+        }
+        guard !manualGit || message != nil else { throw GitFailure.dirty }
+        state.patch(vault) { $0.phase = .checkpoint }
+        let sha = try await commitReviewed(vault, message: message, approval: approval)
+        if message != nil { state.telemetry.capture(.commitMade) }
+        state.patch(vault) {
+            $0.lastCommitId = String(sha.prefix(8))
+            $0.status = .committed
+            $0.phase = nil
+            $0.error = nil
+        }
+        commitDraft = ""
+    }
+
+    private func commitReviewed(_ vault: Vault, message: String?, approval: GitUploadReview?) async throws -> String {
+        let author = try await account.restore().gitAuthor
+        guard let operations else { throw WorkspaceFileError.externalChange }
+        let protected = try await operations.retainPrivateFiles(syncRecord.localOnlyPaths)
+        return try await git.commit(at: vault.root, message: message ?? "Update vault from Tolaria mobile",
+                                    author: author, protecting: protected, allowing: approval)
+    }
+
+    private func synchronizeGit(_ vault: Vault, url: URL, revision: Int, resolution: GitResolution?) async throws {
+        state.patch(vault) { $0.phase = .fetch }
+        let session = try await account.currentSession()
+        let outcome = try await git.sync(at: vault.root, remote: url, token: session?.accessToken,
+                                         author: session.gitAuthor, resolution: resolution, progress: progressHandler())
+        try await reload()
+        if case .conflicts(let review) = outcome {
+            let comparison = try await git.previews(at: vault.root, review: review)
+            versions = comparison
+            gitReview = review
+            failedSync(vault, kind: .conflict)
+        } else {
+            versions = []
+            gitReview = nil
+            let ignored = try await localFiles(in: vault, verifyingTracked: true)
+            completedSync(vault, revision: revision, excluding: ignored)
+        }
+    }
+
+    func attachmentProtection(for path: String, in vault: Vault) async throws -> VaultUploadProtection? {
+        guard gitVault else { return nil }
+        guard let operations, active?.id == vault.id else { throw WorkspaceFileError.externalChange }
+        try await state.persistHistory()
+        let ignored = try await git.ignoredPaths(at: vault.root, among: [path])
+        let paths = try await operations.retainPrivateFiles(ignored.union(syncRecord.localOnlyPaths))
+        guard paths.contains(where: { $0.lowercased() == path.lowercased() }) else { return nil }
+        return try VaultUploadProtection(root: vault.root, home: home)
+    }
+
+    func preserveExclusions() async throws {
+        guard let vault = active, gitVault else { return }
+        guard let operations else { throw WorkspaceFileError.externalChange }
+        try await state.persistHistory()
+        let paths = try await localFiles(in: vault)
+        _ = try await operations.retainPrivateFiles(paths.union(syncRecord.localOnlyPaths))
+    }
+
+    private func localFiles(in vault: Vault, verifyingTracked: Bool = false) async throws -> Set<String> {
+        // A folder move can leave one pending directory with a mix of tracked and ignored children.
+        let paths = assets + library.notes.map(\.path) + syncRecord.pendingPaths.map(\.path)
+        return try await git.localFiles(at: vault.root, among: paths, verifyingTracked: verifyingTracked)
+    }
+
+    private func reportGitFailure(_ error: Error, vault: Vault, automatic: Bool) {
+        let reason = GitIssue(error)
+        if reason.kind == .local { state.telemetry.report(.git) }
+        if reason.resetReview {
+            versions = []
+            gitReview = nil
+        }
+        failedSync(vault, kind: reason.kind)
+        if !automatic { failed = reason.key }
+    }
+}
+
+private extension Optional where Wrapped == GitHubSession {
+    var gitAuthor: GitAuthor {
+        guard let session = self else { return GitAuthor(name: "Tolaria mobile", email: "mobile@tolaria.app") }
+        let address = "\(session.userID)+\(session.login)@users.noreply.github.com"
+        return GitAuthor(name: session.login, email: address)
+    }
+}
+
+private struct GitIssue {
+    var kind = SyncRecord.Failure.local
+    var key = "mobile.sync.local"
+    var resetReview = false
+
+    init(_ error: Error) {
+        if let account = error as? GitHubError {
+            key = account.messageKey
+            switch account {
+            case .network, .timeout: kind = .retry
+            default: kind = .authentication
+            }
+        } else if let failure = error as? GitFailure {
+            reflect(failure)
+        }
+    }
+
+    private mutating func reflect(_ failure: GitFailure) {
+        switch failure {
+        case .authentication:
+            key = "mobile.sync.authentication"
+            kind = .authentication
+        case .dirty:
+            key = "mobile.git.uncommitted"
+            resetReview = true
+        case .noChanges: key = "git.commitMessage.noChanges"
+        case .staleReview, .remoteChanged:
+            key = "mobile.sync.stale"
+            resetReview = true
+        case .operation:
+            key = "mobile.vaults.requestFailed"
+            kind = .retry
+        default: break
+        }
+    }
+}

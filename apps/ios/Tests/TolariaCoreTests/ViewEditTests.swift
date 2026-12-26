@@ -98,18 +98,19 @@ final class ViewEditTests: XCTestCase {
         let fixture = try VaultStorageFixture(self)
         try FileManager.default.createDirectory(at: fixture.root, withIntermediateDirectories: true)
         let disk = fixture.disk
+        let operations = VaultOperations(root: fixture.root, home: fixture.home)
         let first = try ViewEdit.save(ViewDraft(name: "A"), replacing: nil, in: [])
-        try await disk.apply(first)
+        try await operations.perform(.savedView(first), expecting: disk.snapshot())
         let list = try first.applying(to: [])
         let second = try ViewEdit.save(ViewDraft(name: "B"), replacing: nil, in: list)
-        try await disk.apply(second)
+        try await operations.perform(.savedView(second), expecting: disk.snapshot())
         let two = try second.applying(to: list)
         let move = try ViewEdit.move(two[1], offset: -1, in: two)
         try await disk.write(two[0].path, source: "external", expecting: two[0].source)
-        await expectVaultError { try await disk.apply(move) }
+        await expectVaultError { _ = try await operations.perform(.savedView(move), expecting: disk.snapshot()) }
         let untouched = try await disk.read(two[1].path)
         XCTAssertEqual(untouched, two[1].source)
-        try await disk.apply(second.reversed)
+        try await operations.undo()
         let snapshot = try await disk.snapshot()
         XCTAssertEqual(snapshot.files.map(\.source), ["external"])
     }

@@ -1,0 +1,115 @@
+import XCTest
+
+@MainActor
+final class LibraryFlowTests: XCTestCase {
+    let app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+    }
+
+    func testOpenInspectAndReturn() {
+        let row = app.buttons["note.tolaria-editor.md"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        capture("Library")
+        row.tap()
+        let properties = app.buttons["note.properties"].firstMatch
+        XCTAssertTrue(properties.waitForExistence(timeout: 8))
+        capture("Editor")
+        properties.tap()
+        XCTAssertTrue(app.buttons["inspector.add"].firstMatch.waitForExistence(timeout: 5))
+        capture("Properties")
+        app.buttons["inspector.close"].firstMatch.tap()
+        XCTAssertTrue(properties.waitForExistence(timeout: 5))
+    }
+
+    func testFilenameCancelKeepsEditorAndPropertiesAvailable() {
+        let row = app.buttons["note.tolaria-editor.md"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        row.tap()
+        let title = app.buttons["editor-filename-action"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        for _ in 0..<2 {
+            title.tap()
+            let cancel = app.buttons["editor-filename-cancel"].firstMatch
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+            cancel.tap()
+            XCTAssertTrue(title.waitForExistence(timeout: 5))
+        }
+        app.buttons["note.properties"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["inspector.add"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testTabletEditorExpandsAfterInspectorMovesListOffscreen() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        let device = XCUIDevice.shared
+        let previous = device.orientation
+        defer { device.orientation = previous }
+        device.orientation = .landscapeLeft
+        let row = app.buttons["note.tolaria-sidebar.md"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        row.tap()
+        let properties = app.buttons["note.properties"].firstMatch
+        XCTAssertTrue(properties.waitForExistence(timeout: 8))
+        properties.tap()
+        let close = app.buttons["inspector.close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        let input = app.textViews["note-text"].firstMatch
+        let resized = NSPredicate { _, _ in
+            MainActor.assumeIsolated {
+                input.frame.width > 700 && input.frame.maxX < close.frame.minX
+            }
+        }
+        let fits = XCTNSPredicateExpectation(predicate: resized, object: input)
+        XCTAssertEqual(XCTWaiter.wait(for: [fits], timeout: 4), .completed)
+        capture("Inspector alongside expanded editor")
+        close.tap()
+    }
+
+    func testComposeProjectWithEmptyTaskList() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone)
+        let compose = app.buttons["library.compose"].firstMatch
+        XCTAssertTrue(compose.waitForExistence(timeout: 20))
+        app.navigationBars.buttons.firstMatch.tap()
+        let projects = app.buttons["sidebar.Project"].firstMatch
+        XCTAssertTrue(projects.waitForExistence(timeout: 5))
+        projects.tap()
+        XCTAssertTrue(compose.waitForExistence(timeout: 5))
+        compose.tap()
+        let input = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 8))
+        input.typeText("First light")
+        XCTAssertTrue((input.value as? String)?.contains("# First light") == true)
+        capture("Project")
+    }
+
+    func testCreateEditAndReopen() {
+        let compose = app.buttons["library.compose"].firstMatch
+        XCTAssertTrue(compose.waitForExistence(timeout: 20))
+        compose.tap()
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 8))
+        let title = "Offline " + UUID().uuidString.prefix(6)
+        editor.typeText(title + "\nRemember the details.")
+        capture("Writing")
+        app.buttons["note.done"].firstMatch.tap()
+        if UIDevice.current.userInterfaceIdiom == .phone { app.navigationBars.buttons.firstMatch.tap() }
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        row.tap()
+        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue((app.textViews.firstMatch.value as? String)?.contains("Remember the details.") == true)
+    }
+
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

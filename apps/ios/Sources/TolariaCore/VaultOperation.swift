@@ -4,15 +4,59 @@ enum VaultBulkAction: Sendable {
     case organize, archive, restore, delete
 }
 
+struct VaultRevisionRequest: Sendable {
+    let path: String
+    let before: String
+    let after: String
+    var creation: Note?
+    var title: String?
+    var removedRelationship = false
+    var literal = false
+}
+
 enum VaultOperation: Sendable {
+    case savedView(ViewEdit)
+    case editType(TypeMutation)
+    case favorites(FavoriteMutation)
     case createFolder(path: String)
     case move(from: String, destination: String)
     case delete(path: String)
-    case revise(path: String, before: String, after: String)
+    case revision(VaultRevisionRequest)
     case bulk(paths: [String], action: VaultBulkAction)
 
     static func move(from source: String, to destination: String) -> Self {
         .move(from: source, destination: destination)
+    }
+
+    static func literal(path: String, before: String, after: String) -> Self {
+        .revision(VaultRevisionRequest(path: path, before: before, after: after, literal: true))
+    }
+
+    static func revise(path: String, before: String, after: String) -> Self {
+        .revision(VaultRevisionRequest(path: path, before: before, after: after))
+    }
+
+    static func updateTitle(_ note: Note, to value: String, kind: InspectorKind) throws -> Self {
+        let after = try note.setting("title", to: value, kind: kind)
+        let title = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let request = VaultRevisionRequest(path: note.path, before: note.source, after: after,
+                                           title: title.isEmpty ? nil : title)
+        return .revision(request)
+    }
+
+    static func removeRelationship(from note: Note, group: InspectorRelationship, index: Int) throws -> Self {
+        guard InspectorSnapshot(note: note).group(for: group.key) == group else {
+            throw WorkspaceFileError.externalChange
+        }
+        let updated = try note.setting(group.key, to: group.removing(index))
+        return .revision(VaultRevisionRequest(path: note.path, before: note.source, after: updated,
+                                              removedRelationship: true))
+    }
+
+    static func relationship(_ change: RelationshipCreation) -> Self {
+        let revision = VaultRevisionRequest(path: change.source.path, before: change.source.source,
+                                            after: change.content, creation: change.target)
+        return .revision(revision)
     }
 }
 
@@ -22,12 +66,13 @@ struct VaultChange: Sendable {
     let changedPaths: Set<String>
     let canUndo: Bool
     let canRedo: Bool
+    var preferencesUpdated = false
 }
 
 /// One durable edit history per managed vault. No editor or navigation state is retained here.
 actor VaultOperations {
-    private let root: URL
-    private let home: URL
+    let root: URL
+    let home: URL
     private let alias: String?
     private let afterStep: @Sendable (Int) throws -> Void
 
@@ -44,6 +89,19 @@ actor VaultOperations {
             let catalog = try VaultOperationCatalog(snapshot, root: history.store.root, alias: alias)
             return try history.submit(action, catalog: catalog)
         }
+    }
+
+    func customize(from prior: VaultListPreferences, to updated: VaultListPreferences) throws -> VaultChange {
+        let edit = try PreferenceRevision(prior, updated)
+        return try coordinate { try $0.customize(edit) }
+    }
+
+    func discard(_ note: Note) throws -> VaultChange {
+        try coordinate { try $0.discard(note) }
+    }
+
+    func create(_ notes: [Note]) throws -> VaultChange {
+        try coordinate { try $0.create(notes) }
     }
 
     @discardableResult
@@ -67,9 +125,13 @@ actor VaultOperations {
         let store = try managedWorkspaceText(root.absoluteString, home: home)
         try requireWorkspaceMutationRoot(store.root)
         try store.recover()
-        let key = textRecoveryDigest(Data(try managedWorkspaceRelativePath(root.absoluteString, home: home).utf8))
-        let directory = try workspaceFileURL(root: home, path: "Library/Application Support/TolariaOperations/\(key)")
-        let history = try VaultOperationHistory(store: store, directory: directory, afterStep: afterStep)
+        let directory = try VaultOperationHistory.location(root: root, home: home)
+        let settings = VaultListStore(home: home, root: root)
+        let history = try VaultOperationHistory(store: store, directory: directory, settings: settings,
+                                                afterStep: afterStep)
+        // A retry can itself complete the interrupted action. Report that change
+        // before consuming another stack entry or validating a pre-crash snapshot.
+        if history.replayedPendingAction { return history.recovered }
         return try action(history)
     }
 }

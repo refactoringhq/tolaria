@@ -17,6 +17,22 @@ final class MarkdownCompletionTests: XCTestCase {
         }
     }
 
+    func testLinkAndMentionRetainExactPathWhenStemTargetsAnotherNote() throws {
+        let other = note("people/A.md", "Andrew", "_archived: true")
+        let person = note("people/A.md.md", "Alice", "type: Person")
+        let notes = [other, person]
+        let library = Library(notes: notes)
+        for query in ["[[Ali", "@Ali"] {
+            let match = try completion(query)
+            let option = try XCTUnwrap(MarkdownCatalog(notes: notes).choices(for: match).first)
+            XCTAssertEqual(option.insertion, "[[people/A.md.md]]")
+            XCTAssertEqual(library.resolve(option.insertion)?.path, person.path)
+            let edit = try XCTUnwrap(match.edit(for: option))
+            let suffix = query.hasPrefix("@") ? " " : ""
+            XCTAssertEqual(edit.applying(to: query), "[[people/A.md.md]]" + suffix)
+        }
+    }
+
     func testInactiveAndComposingInputNeverOffersChoices() {
         let ignored = ["[[a", "[[done]]", "[[text\nnew", "mail@example", "http://example",
                        "12:30", "# Header", "word#tag", "##", "email@", "plain /task",

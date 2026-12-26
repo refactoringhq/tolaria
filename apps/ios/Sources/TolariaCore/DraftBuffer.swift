@@ -11,6 +11,8 @@ struct DraftBuffer {
     let path: String
     var text: String
     private var persisted: String
+    private var bodyBoundary: MarkdownDocument
+    private var originalSource: String
     private var pending: UUID?
     private var retry: DraftWrite?
 
@@ -18,7 +20,29 @@ struct DraftBuffer {
         self.path = path
         text = original
         persisted = original
+        bodyBoundary = MarkdownDocument(original)
+        originalSource = original
     }
+
+    // Only a mode or property edit can move the boundary while a body editor is on screen.
+    mutating func rebindBody() {
+        bodyBoundary = MarkdownDocument(text)
+        originalSource = text
+    }
+
+    func sourceForBody(_ body: String) -> String {
+        if body.utf8.elementsEqual(bodyBoundary.body.utf8) { return originalSource }
+        return bodyBoundary.replacingBody(body)
+    }
+
+    func owns(_ pending: WorkspaceTextRecord) -> Bool {
+        guard let retry, pending.identifier == retry.token.uuidString,
+              pending.entries.count == 1, let entry = pending.entries.first else { return false }
+        let expected = textRecoveryDigest(Data(retry.expected.utf8))
+        return entry.path == path && entry.before == expected && entry.content == Data(retry.content.utf8)
+    }
+
+    var retryToken: UUID? { retry?.token }
 
     var dirty: Bool { retry != nil || !text.utf8.elementsEqual(persisted.utf8) }
 

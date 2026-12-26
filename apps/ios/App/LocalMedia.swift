@@ -1,0 +1,180 @@
+import PDFKit
+import SwiftUI
+
+struct LocalPDF: View {
+    let file: PreparedFile
+    @State private var document: PDFDocument?
+    @State private var unavailable = false
+
+    var body: some View {
+        Group {
+            if let document {
+                PDFPages(document: document)
+                    .accessibilityLabel(file.url.lastPathComponent)
+                    .accessibilityIdentifier("file.pdf")
+            } else if unavailable {
+                UnsupportedFile()
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: file.url) {
+            guard let loaded = PDFDocument(url: file.url), !loaded.isLocked, loaded.pageCount > 0 else {
+                unavailable = true
+                return
+            }
+            document = loaded
+        }
+    }
+}
+
+private struct PDFPages: UIViewRepresentable {
+    let document: PDFDocument
+
+    func makeUIView(context: Context) -> PDFView {
+        let view = OfflinePDF()
+        view.autoScales = true
+        view.displayDirection = .vertical
+        view.displayMode = .singlePageContinuous
+        view.displaysPageBreaks = true
+        view.backgroundColor = .secondarySystemBackground
+        view.document = document
+        return view
+    }
+
+    func updateUIView(_ uiView: PDFView, context: Context) {
+        if uiView.document !== document { uiView.document = document }
+    }
+
+    // Only navigation inside this PDF is interactive. Never open external URLs, files or form submissions.
+    private final class OfflinePDF: PDFView {
+        override func perform(_ action: PDFAction) {
+            if action is PDFActionGoTo { super.perform(action) }
+        }
+    }
+}
+
+struct LocalPicture: UIViewRepresentable {
+    let image: CGImage
+    let label: String
+    var rotation = PreviewRotation.upright
+
+    private var orientation: UIImage.Orientation {
+        switch rotation {
+        case .upright: .up
+        case .right: .right
+        case .down: .down
+        case .left: .left
+        }
+    }
+
+    func makeUIView(context: Context) -> UIScrollView {
+        let zoom = ZoomingPicture(frame: .zero)
+        zoom.picture.image = UIImage(cgImage: image, scale: 1, orientation: orientation)
+        zoom.picture.accessibilityLabel = label
+        zoom.picture.isAccessibilityElement = true
+        zoom.addSubview(zoom.picture)
+        zoom.delegate = zoom
+        zoom.contentInsetAdjustmentBehavior = .never
+        zoom.showsVerticalScrollIndicator = false
+        zoom.showsHorizontalScrollIndicator = false
+        let tap = UITapGestureRecognizer(target: zoom, action: #selector(ZoomingPicture.enlarge(_:)))
+        tap.numberOfTapsRequired = 2
+        zoom.addGestureRecognizer(tap)
+        return zoom
+    }
+
+    func updateUIView(_ uiView: UIScrollView, context: Context) {
+        uiView.accessibilityIdentifier = "file.image"
+    }
+
+    private final class ZoomingPicture: UIScrollView, UIScrollViewDelegate {
+        let picture = UIImageView()
+        private var previousSize = CGSize.zero
+
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { picture }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard let size = picture.image?.size, bounds.width > 0, bounds.height > 0 else { return }
+            if previousSize != bounds.size {
+                previousSize = bounds.size
+                zoomScale = 1
+                picture.frame = CGRect(origin: .zero, size: size)
+                contentSize = size
+                let fitted = min(bounds.width / size.width, bounds.height / size.height)
+                minimumZoomScale = fitted
+                maximumZoomScale = max(1, fitted * 4)
+                zoomScale = fitted
+            }
+            picture.center = CGPoint(x: max(bounds.width, contentSize.width) / 2,
+                                     y: max(bounds.height, contentSize.height) / 2)
+        }
+
+        @objc func enlarge(_ recognizer: UITapGestureRecognizer) {
+            if zoomScale > minimumZoomScale {
+                setZoomScale(minimumZoomScale, animated: true)
+                return
+            }
+            let point = recognizer.location(in: picture)
+            let scale = min(maximumZoomScale, minimumZoomScale * 2.5)
+            let size = CGSize(width: bounds.width / scale, height: bounds.height / scale)
+            let origin = CGPoint(x: point.x - size.width / 2, y: point.y - size.height / 2)
+            zoom(to: CGRect(origin: origin, size: size), animated: true)
+        }
+    }
+}
+
+struct UnsupportedFile: View {
+    var body: some View {
+        ContentUnavailableView(tr("filePreview.previewUnavailable"), systemImage: "doc",
+                               description: Text(tr("filePreview.previewUnavailableDescription")))
+            .accessibilityIdentifier("file.unavailable")
+    }
+}
+
+struct LiteralText: View {
+    let text: String
+
+    var body: some View {
+        GeometryReader { frame in
+            ScrollView([.horizontal, .vertical]) {
+                Text(verbatim: text)
+                    .font(.system(.body, design: .monospaced))
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: true, vertical: true)
+                    .padding()
+                    .frame(minWidth: frame.size.width, minHeight: frame.size.height, alignment: .topLeading)
+            }
+        }
+        .accessibilityIdentifier("file.text")
+    }
+}
+
+struct SpreadsheetFallback: View {
+    let editor: EditorSession
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SheetExplanation()
+            LiteralText(text: Note(path: editor.note.path, source: editor.source, modified: editor.note.modified).body)
+            Button(tr("editor.toolbar.rawOpen"), systemImage: "chevron.left.forwardslash.chevron.right") {
+                if !editor.raw { editor.toggleSource() }
+            }
+            .buttonStyle(.bordered)
+            .padding()
+            .accessibilityIdentifier("sheet.source")
+        }
+    }
+}
+
+struct SheetExplanation: View {
+    var body: some View {
+        Label(tr("mobile.editor.spreadsheetUnsupported"), systemImage: "tablecells")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(.bar)
+    }
+}

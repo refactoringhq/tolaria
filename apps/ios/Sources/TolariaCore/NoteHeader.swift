@@ -34,7 +34,10 @@ struct NoteHeader: Hashable {
         return result
     }
 
-    func property(_ key: String) -> NoteProperty? { properties[Self.canonical(key)] }
+    func property(_ key: String) -> NoteProperty? {
+        guard !properties.isEmpty else { return nil }
+        return properties[key] ?? properties[Self.canonical(key)]
+    }
 
     func items(_ key: String) -> [String] { property(key)?.items ?? [] }
 

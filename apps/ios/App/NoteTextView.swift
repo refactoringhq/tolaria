@@ -1,0 +1,302 @@
+import SwiftUI
+import UIKit
+
+@MainActor
+struct NoteTextView: UIViewRepresentable {
+    @Binding var text: String
+    @Binding var focused: Bool
+    let sourceMode: Bool
+    let readOnly: Bool
+    let openLink: (String) -> Void
+    let currentMode: () -> Bool
+    let attach: (AttachmentInsertion) -> Void
+    var tools: NoteEditorTools?
+    var suggestions = MarkdownCatalog()
+    var horizontalInset: CGFloat = 24
+    var onRefresh: EditorPullToSync.Action?
+
+    func makeCoordinator() -> Coordinator { Coordinator(owner: self) }
+
+    func makeUIView(context: Context) -> MarkdownTextInput {
+        // The UIKit factory bypasses Swift subclass storage initialization on iOS 18.
+        // The designated initializer gives us TextKit 2 and initialized checkbox state.
+        let view = MarkdownTextInput(frame: .zero, textContainer: nil)
+        view.backgroundColor = .clear
+        view.keyboardDismissMode = .interactive
+        view.textContainer.lineFragmentPadding = 0
+        view.textContainer.widthTracksTextView = true
+        view.textContainerInset = UIEdgeInsets(top: 14, left: horizontalInset, bottom: 76, right: horizontalInset)
+        view.adjustsFontForContentSizeCategory = true
+        view.alwaysBounceVertical = true
+        view.accessibilityIdentifier = "note-text"
+        view.accessibilityHint = tr("editor.placeholder")
+        context.coordinator.install(on: view)
+        return view
+    }
+
+    func sizeThatFits(
+        _ proposal: ProposedViewSize, uiView: MarkdownTextInput, context: Context
+    ) -> CGSize? {
+        guard let width = proposal.width, let height = proposal.height,
+              width.isFinite, height.isFinite else { return nil }
+        return CGSize(width: width, height: height)
+    }
+
+    func updateUIView(_ view: MarkdownTextInput, context: Context) {
+        if view.textContainerInset.left != horizontalInset {
+            view.textContainerInset.left = horizontalInset
+            view.textContainerInset.right = horizontalInset
+        }
+        context.coordinator.update(self, in: view)
+    }
+
+    static func dismantleUIView(_ view: MarkdownTextInput, coordinator: Coordinator) {
+        view.delegate = nil
+        view.refreshControl = nil
+        view.onWindow = nil
+    }
+}
+
+extension NoteTextView {
+    @MainActor
+    final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
+        private var owner: NoteTextView
+        private(set) weak var input: MarkdownTextInput?
+        var sourceMode: Bool { owner.sourceMode }
+        var blockTools: NoteEditorTools? { owner.tools }
+        private let tools = MarkdownAccessory()
+        private let pull = EditorPullToSync()
+        private var typing = MarkdownTyping()
+        let style = MarkdownAppearance()
+        private var updating = false
+        private var focusedAtTouch = false
+        var linkCatalog: MarkdownCatalog { owner.suggestions }
+
+        init(owner: NoteTextView) { self.owner = owner }
+
+        func install(on view: MarkdownTextInput) {
+            input = view
+            owner.tools?.editor = self
+            view.delegate = self
+            view.inputAccessoryView = tools
+            view.onWindow = { [weak self] in self?.setFocus() }
+            view.onTask = { [weak self] in self?.toggleTask($0) }
+            tools.host = view
+            tools.configure(owner.suggestions)
+            view.onCompositionEnd = { [weak self, weak view] in
+                guard let self, let view else { return }
+                self.textViewDidChange(view)
+            }
+            view.onShortcut = { [weak self] in self?.command($0) }
+            tools.onCommand = { [weak self] in self?.command($0) }
+            let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+            tap.delegate = self
+            view.addGestureRecognizer(tap)
+            view.addInteraction(UIContextMenuInteraction(delegate: self))
+            let traits = [UITraitPreferredContentSizeCategory.self]
+            view.registerForTraitChanges(traits) { [weak self] (view: MarkdownTextInput, _: UITraitCollection) in
+                self?.refresh(view)
+            }
+        }
+
+        func update(_ next: NoteTextView, in view: MarkdownTextInput) {
+            let switchMode = owner.sourceMode != next.sourceMode
+            let refreshedCatalog = owner.suggestions.id != next.suggestions.id
+            owner = next
+            updatePull(view)
+            owner.tools?.editor = self
+            tools.configure(next.suggestions)
+            guard view.markedTextRange == nil else { tools.suspend(); return }
+            updating = true
+            defer { updating = false }
+            view.isEditable = !next.readOnly
+            view.smartDashesType = .no
+            view.smartQuotesType = .no
+            let resetStyle = switchMode || !style.initialized
+            if resetStyle || !view.text.utf8.elementsEqual(next.text.utf8) {
+                reload(view, switchMode: switchMode)
+            }
+            if refreshedCatalog { refreshSelection() }
+            if view.window != nil, next.focused != view.isFirstResponder {
+                DispatchQueue.main.async { [weak self] in self?.setFocus() }
+            }
+        }
+
+        private func reload(_ view: MarkdownTextInput, switchMode: Bool) {
+            let previous = view.selectedRange
+            let length = owner.text.utf16.count
+            let shift = switchMode ? length - view.text.utf16.count : 0
+            let caret = min(length, max(0, previous.location + shift))
+            let initial = !style.initialized && owner.focused
+            view.text = owner.text
+            view.undoManager?.removeAllActions(withTarget: view)
+            let start = initial ? initialCursor(in: owner.text) : caret
+            let selection = NSRange(location: start, length: min(previous.length, length - start))
+            view.selectedRange = owner.tools?.importedCaret ?? selection
+            owner.tools?.importedCaret = nil
+            refresh(view)
+        }
+
+        private func initialCursor(in text: String) -> Int {
+            let range = (text as NSString).range(of: #"(?m)^# "#, options: .regularExpression)
+            return range.location == NSNotFound ? 0 : NSMaxRange(range)
+        }
+
+        private func setFocus() {
+            guard let input, input.window != nil else { return }
+            if owner.focused && !owner.readOnly {
+                input.becomeFirstResponder()
+            } else {
+                input.resignFirstResponder()
+            }
+        }
+
+        func textViewDidBeginEditing(_ textView: UITextView) {
+            owner.focused = true
+            refreshSelection()
+        }
+
+        func textViewDidEndEditing(_ textView: UITextView) {
+            owner.focused = false
+            refreshSelection()
+        }
+
+        func textViewDidChange(_ textView: UITextView) {
+            guard !updating, let input else { return }
+            let marked = textView.markedTextRange != nil
+            guard EditorInput.accepts(marked: marked, sourceMode: sourceMode, current: owner.currentMode()) else {
+                typing.cancel()
+                tools.suspend()
+                return
+            }
+            if !sourceMode, let change = typing.consume(MarkdownSelection(textView.selectedRange, in: textView.text)) {
+                apply(change)
+                return
+            }
+            owner.text = textView.text
+            refresh(input)
+        }
+
+        func textViewDidChangeSelection(_ textView: UITextView) {
+            guard !updating else { return }
+            guard textView.markedTextRange == nil else { tools.suspend(); return }
+            refreshSelection()
+        }
+
+        func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+            guard !updating else { return true }
+            guard !owner.sourceMode, !owner.readOnly, textView.markedTextRange == nil,
+                  range == textView.selectedRange else {
+                typing.cancel()
+                return true
+            }
+            typing.observe(textView.text, at: range, inserting: text)
+            return text != "\n" || !tools.commitCurrent()
+        }
+
+        private func refresh(_ view: MarkdownTextInput) {
+            style.rebuild(view, source: owner.sourceMode)
+            refreshSelection()
+            if owner.tools?.searching == true {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, let tools = owner.tools, let input else { return }
+                    if !tools.result.matchesDocument(input.text) { tools.search() }
+                }
+            }
+        }
+
+        private func updatePull(_ view: UITextView) {
+            pull.update(view, action: owner.focused || owner.readOnly ? nil : owner.onRefresh)
+        }
+
+        private func refreshSelection() {
+            guard let input, !style.painting else { return }
+            updatePull(input)
+            style.revealSelection(input)
+            tools.update(input, source: owner.sourceMode, syntax: style.tokens)
+        }
+
+        func command(_ action: MarkdownTool) {
+            guard let input, input.isEditable, input.markedTextRange == nil else { return }
+            if case .apply(.link) = action, !sourceMode, blockTools != nil {
+                MarkdownLinkSession(editor: self, selection: input.selectedRange)?.present()
+                return
+            }
+            execute(action, on: input)
+        }
+
+        private func execute(_ action: MarkdownTool, on input: MarkdownTextInput) {
+            switch action {
+            case .apply(let action):
+                apply(action.edit(in: input.text, selection: input.selectedRange, sourceMode: sourceMode))
+            case .complete(let edit): apply(edit)
+            case .clipboard: pastePlainText(input)
+            case .attachment:
+                owner.attach(AttachmentInsertion(text: input.text, raw: sourceMode, range: input.selectedRange))
+            case .undo: input.undoManager?.undo()
+            case .redo: input.undoManager?.redo()
+            case .done: input.resignFirstResponder()
+            }
+        }
+
+        private func pastePlainText(_ input: UITextView) {
+            guard let value = UIPasteboard.general.string else { return }
+            apply(MarkdownEdit(input.selectedRange, value))
+        }
+
+        func apply(_ edit: MarkdownEdit, focus: Bool = true) {
+            guard let input, input.isEditable, !owner.readOnly,
+                  Range(edit.range, in: input.text) != nil else { return }
+            updating = true
+            if focus { input.becomeFirstResponder() }
+            input.selectedRange = edit.range
+            if edit.replacement.isEmpty && edit.range.length > 0 {
+                input.deleteBackward()
+            } else {
+                input.insertText(edit.replacement)
+            }
+            input.selectedRange = edit.selection
+            updating = false
+            textViewDidChange(input)
+            input.scrollRangeToVisible(input.selectedRange)
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            focusedAtTouch = input?.isFirstResponder == true
+            return true
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            let modified = gestureRecognizer.modifierFlags.contains(.command)
+            guard MarkdownLinkDraft.opens(focused: focusedAtTouch, command: modified) else { return false }
+            return linkToken(at: gestureRecognizer.location(in: input)) != nil
+        }
+
+        @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+            guard let target = linkToken(at: gesture.location(in: input))?.target else { return }
+            followLink(ReadingImage.destination(target))
+        }
+
+        func followLink(_ target: String) {
+            owner.openLink(target)
+        }
+
+        private var editableBody: MarkdownTextInput? {
+            guard let input, input.isEditable, !owner.sourceMode, !owner.readOnly else { return nil }
+            return input
+        }
+
+        private func toggleTask(_ marker: MarkdownTaskMarker) {
+            guard let input = editableBody else { return }
+            guard input.markedTextRange == nil, input.taskMarkers.contains(marker),
+                  let edit = MarkdownEdit.toggleTask(in: input.text, at: marker.range.location),
+                  let span = input.textRange(for: edit.range) else { return }
+            let selection = input.selectedRange
+            updating = true
+            input.replace(span, withText: edit.replacement)
+            input.selectedRange = selection
+            updating = false
+            textViewDidChange(input)
+        }
+    }
+}

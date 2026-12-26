@@ -24,14 +24,25 @@ struct AssetReference: Identifiable, Hashable, Sendable {
         if path.hasPrefix("./") { path.removeFirst(2) }
         let relative = String(path.prefix { $0 != "?" && $0 != "#" })
         let decoded = relative.removingPercentEncoding ?? relative
-        guard valid(decoded) else { return nil }
-        var paths = [decoded, path]
-        if let note {
-            let folder = (note as NSString).deletingLastPathComponent
-            if !folder.isEmpty { paths += paths.map { folder + "/" + $0 } }
-        }
+        let parents = path.components(separatedBy: "../").count
+        guard decoded.components(separatedBy: "../").count == parents else { return nil }
+        let candidates = [decoded, path]
+        let relativePaths = candidates.compactMap { resolved($0, from: note) }
+        let paths = relativePaths + candidates.filter(valid)
         guard let match = paths.first(where: { assets.contains($0) }) else { return nil }
         return AssetReference(match)
+    }
+
+    private static func resolved(_ path: String, from note: String?) -> String? {
+        guard let note, valid(note) else { return nil }
+        var parent = Array(note.split(separator: "/").dropLast())
+        var rest = path[...]
+        while rest.hasPrefix("../") {
+            guard parent.popLast() != nil else { return nil }
+            rest = rest.dropFirst(3)
+        }
+        guard valid(String(rest)) else { return nil }
+        return (parent + [rest]).joined(separator: "/")
     }
 
     private static func destination(_ link: String) -> String {

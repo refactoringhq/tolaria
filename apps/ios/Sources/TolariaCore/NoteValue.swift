@@ -7,6 +7,33 @@ struct NoteValue {
     let encoded: String
     let items: [String]
     let isList: Bool
+    private let plain: Bool
+
+    /// The inspector already converted the field. Its explicit kind takes precedence over
+    /// an old scalar's quoting, a list-shaped string or the name of the property.
+    init(_ input: String, kind: InspectorKind) throws {
+        isList = kind == .list
+        plain = kind == .number || kind == .boolean
+        switch kind {
+        case .list:
+            items = try Self.parseList(input)
+            encoded = try Self.quoted(items)
+        case .number, .boolean:
+            guard kind.value(input) == input else { throw NotePropertyError.unsupportedValue }
+            items = [input]
+            encoded = input
+        case .text, .date, .color, .status, .url:
+            items = [input]
+            encoded = try Self.quoted(input)
+        }
+    }
+
+    func matches(_ item: NoteProperty?) -> Bool {
+        guard let item, let values = item.items, values.count == items.count,
+              item.isList == isList else { return false }
+        guard zip(values, items).allSatisfy({ $0.utf8.elementsEqual($1.utf8) }) else { return false }
+        return isList || item.plain == plain
+    }
 
     init(_ input: String, key: String, original: NoteProperty?) throws {
         if Self.isArray(input) {
@@ -21,8 +48,10 @@ struct NoteValue {
         }
         if isList {
             encoded = try Self.quoted(items)
+            plain = false
         } else {
             encoded = try Self.encodeScalar(input, key: key, original: original)
+            plain = encoded == input
         }
     }
 

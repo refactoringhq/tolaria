@@ -1,0 +1,160 @@
+# Editor implementation
+
+[Requirements and React Native sources](Editing.md) · [Swift views](../App/) · [Document and storage code](../Sources/TolariaCore/) · [Swift fixtures](../Tests/TolariaCoreTests/)
+
+The comparison uses mobile revision `b258dfdb1a`. These are source paths and differences. Device behavior, accessibility, byte-for-byte readback and interruption testing need independent evidence.
+
+## Documents and input
+
+| ID | Native path | Scope and remaining work |
+| --- | --- | --- |
+| E01 | `NoteScreen`, `NoteTextView`, `MarkdownAppearance` | One live TextKit editor shows styled Markdown or full source. Reading overlays the editor. Rich editing styles source ranges. Rich block previews use the reader or block tools. |
+| E02 | `AssetReader`, `SpreadsheetFallback` | UTF-8 text, local images, PDFs, unsupported binaries and spreadsheet fallback have separate routes. |
+| E03 | `NoteFactory`, `Workspace.create`, `NoteTextView` | Type defaults, template, title and first-heading caret placement are tied to the creation session. |
+| E04 | `EditorSession.pristine`, `Workspace.discardPristine` | Checks exact blank creation bytes before a journaled discard. Any accepted change ends eligibility. |
+| E05 | `FilenameToolbar`, `NoteFilename`, `Note` | Separates literal filename, title field and heading. Rename is explicit except for the title-property workflow in W09. |
+| E06 | `MarkdownAccessory`, `MarkdownAction.active` | Compact menus and the wider iPad strip reflect active formatting. Verify selection, external keyboard and enlarged text when the keyboard changes size. |
+| E07 | `WorkspaceRoot`, `NoteListArrows`, `MarkdownTextInput`, `CommandPalette` | Shared shortcuts and input commands route by context. List arrows follow rendered row order on iPad. Check external keyboard and modal behavior on device. |
+| E08 | `TabletWorkspace`, `NoteScreen`, `Workspace` | Holds the session through pane changes. A completed phone departure can retire the session. See [navigation limits](LibraryStatus.md). |
+| E09 | `MarkdownReader`, `ReadingDocument` | Reading controls validate source and mutate only the checkbox marker. The screen gates writes on suspension without a separate repository write capability. |
+| E10 | `NoteTextSearch`, `NoteEditorTools` | Maps rendered and source ranges, supports regex and captures, highlights, wraps and replaces. |
+| E11 | `NoteOutline`, `NoteEditorTools` | Roots the outline at the title, omits a duplicate H1 and validates heading offsets against the live input. |
+| E12 | `MarkdownCompletion`, `MarkdownCatalog` | Two-unit wiki trigger, ranked active notes, up to ten qualified choices and path insertion. Retains the full extension for a stem ending in `.md`. |
+| E13 | `MarkdownCatalog`, `MarkdownEmoji` | Person notes insert a link with conditional spacing. The shared emoji catalog returns up to 80 choices. |
+| E14 | `MarkdownLinkSession`, `MarkdownLinkForm`, `NoteTextView` | Range-checked edit, retarget, remove, copy, open and share. An unfocused link tap opens the link. A focused tap places the caret. |
+| E15 | `NeighborhoodLinks`, `NoteLink` | Resolves internal identities and incoming paths. Cross-vault slug and failure handling are covered in [V33](StorageStatus.md). |
+| E16 | `AttachmentStore`, `AttachmentInsertion` | Uses the original label, MIME or extension detection and a unique timestamped name. A delayed insertion checks the captured source and selection. |
+| E17 | `AssetReference`, `ReadingImage`, `PreparedFile` | Separates portable destinations from local previews. Remote image loading requires a user action. |
+| E18 | `NoteScreen`, `AssetReader`, `NoteExportPreview`, `PaletteEditor` | File utilities include folder browsing, Open In, sharing and PDF export. The file sheet and Markdown palette expose different action sets. |
+| E19 | `MarkdownTyping`, `MarkdownAppearance` | Applies arrow substitutions and escapes after accepted input. Highlight and math delimiters are styled as the caret leaves the range. Math typesetting uses the reader. |
+
+## Formatting
+
+`MarkdownAction` and `MarkdownSelection` perform source edits. `NoteTextView` dispatches input commands. Source mode places the caret inside empty delimiters for several actions where React Native selects example text.
+
+| ID | Command | Implementation or difference |
+| --- | --- | --- |
+| F01 | Bold | Double-asterisk toggle. |
+| F02 | Italic | Single-asterisk toggle. |
+| F03 | Strike | Double-tilde toggle. |
+| F04 | Inline code | Fixed single backtick. A selection containing backticks can split the span. |
+| F05 | Highlight | Double-equals toggle with selection-aware styling. |
+| F06 | Link | Escaped label and editable URL or the rich link sheet. |
+| F07 | Wikilink | Paired brackets. Completion consumes existing closing brackets. |
+| F08 | Heading 1 | `MarkdownParagraphs` applies one hash. |
+| F09 | Heading 2 | Two hashes. |
+| F10 | Heading 3 | Three hashes. |
+| F11 | Heading 4 | Four hashes and headline style. |
+| F12 | Heading 5 | Five hashes and subheadline style. |
+| F13 | Heading 6 | Six hashes and footnote style. |
+| F14 | Bullet list | Converts selected lines to hyphen-prefixed rows. |
+| F15 | Ordered list | Numbers list items across blank separators in rich editing. Source mode renumbers all selected rows, including empty lines. |
+| F16 | Task list | Preserves checked items in mixed selections. The reader and editor change only the checkbox marker when toggled. |
+| F17 | Indent | Rich editing moves the parent, descendants and continuations together. Source mode changes only selected lines. |
+| F18 | Outdent | Reverses the indentation of the selected list subtree. Source mode removes one literal level. |
+| F19 | Quote | Toggles a leading quote marker. |
+| F20 | Plain paste | Reads the clipboard string into the selected range. |
+| F21 | Attachment | Uses the captured position and import path from E16. |
+| F22 | Divider | Inserts a separated horizontal rule. |
+| F23 | Code block | Inserts a text-language fence and lengthens it around backticks. |
+| F24 | Math block | Wraps selected LaTeX or inserts an editable example. |
+| F25 | Mermaid | Inserts a Mermaid fence with selected source or a sample graph. |
+| F26 | Whiteboard | Inserts a tldraw fence with a new ID, height and empty object. |
+| F27 | Table | Inserts two columns and selects the first header. |
+| F28 | Add column | `MarkdownTableGrid` and `MarkdownTable` insert after the focused column. |
+| F29 | Add row | Inserts a matching row below the selected cell. |
+| F30 | Delete column | Removes the matching column across rows. |
+| F31 | Delete row | Removes the selected row in the table editor. |
+
+## Slash commands
+
+`MarkdownAction.slashOptions`, `MarkdownCompletion` and `MarkdownPicker` share the accessory and hardware-key flow. They filter localized labels and aliases, preserve surrounding content and reject stale ranges or composing input. The query limit uses 48 UTF-16 units.
+
+| ID | Action | Inserted result |
+| --- | --- | --- |
+| S01 | Paragraph | Removes the query. |
+| S02 | Heading 1 | H1 marker. |
+| S03 | Heading 2 | H2 marker. |
+| S04 | Heading 3 | H3 marker. |
+| S05 | Heading 4 | H4 marker. |
+| S06 | Heading 5 | H5 marker. |
+| S07 | Heading 6 | H6 marker. |
+| S08 | Bullet | Hyphen marker. |
+| S09 | Ordered | First numbered item. |
+| S10 | Task | Unchecked task. |
+| S11 | Quote | Quote marker. |
+| S12 | Code | Text-language fence. |
+| S13 | Divider | Horizontal rule. |
+| S14 | Table | Two-column table. |
+| S15 | Math | Editable square-root equation. |
+
+## Blocks and Properties
+
+| ID | Native path | Scope and remaining work |
+| --- | --- | --- |
+| B01 | `MarkdownBlocks`, `MarkdownSourceBlock`, `MarkdownBlockSession` | Choose a source range, preserve adjacent blocks and reject a stale replacement. |
+| B02 | `ReadingRichText`, `ReadingSource` | Offline equation rendering, editable LaTeX and source fallback. |
+| B03 | `MarkdownTableGrid`, `MarkdownTableRow` | Table picker, horizontal navigation, cell editing, alignment, rows and columns. |
+| B04 | `PreviewRenderer`, `PreviewScript` | Isolated Mermaid rendering with a bounded lifetime, inert image output and literal fallback. |
+| B05 | `WhiteboardPanel`, `WhiteboardSnapshot`, `WhiteboardAttributes` | Edit dimensions, JSON and text shapes, including associated binding cleanup. Full drawing tools are outside this baseline. |
+| P01 | `NoteInspector`, `PropertyPresentation`, `TabletWorkspace` | Detented phone sheet and attached iPad inspector share a session. A mutation that reloads changed bytes can replace the session. |
+| P02 | `InspectorSchema`, `NoteInspector` | Shows properties, Type, icon, workspace, modified date and references. Offers initialization, source repair and missing Type creation. No separate creation-date row. |
+| P03 | `InspectorPropertyForm`, `InspectorKind`, `InspectorList` | Eight field kinds, typed validation, display overrides, list completion, deletion and cancellation. |
+| P04 | `NoteHeader`, `NoteValue`, `InspectorSnapshot` | Preserves field types and validates changes. Schema placeholders appear before populated relationships. Status and list suggestions use vault-wide sorting. |
+| P05 | `InspectorRelationships`, `RelationshipEditor`, `Neighborhood` | Navigate, add, create and remove individual targets and inspect inverse links. Inspector references load off the main thread. The standalone neighborhood list calculates groups synchronously. |
+
+## Workspace mutations
+
+| ID | Mobile edit | Native path and differences |
+| --- | --- | --- |
+| W01 | `hydrateNoteContent` | `Workspace.read` reads exact bytes and retains the indexed date. |
+| W02 | `hydrateTextFileContent` | `AssetSnapshot` decodes eligible text into a literal draft. |
+| W03 | `updateNoteContent` | `EditorSession.flush` saves accepted bytes. `Note.revised` can retain the prior header while raw YAML is invalid in-session. |
+| W04 | `updateTextFileContent` | `AssetTextEditor` and `VaultDisk` explicitly save text with original-byte checks. Binary files have no text draft. |
+| W05 | `createNote` | `NoteFactory` and `VaultOperations.create` prepare the note and missing Note definition together. |
+| W06 | `deleteNote` | `VaultOperationPlan` archives the original and reconciles selected paths. Filter positions are derived by sorting. |
+| W07 | `restoreNote` | `VaultPlanExecutor` reverses the transfer. No separate saved filtered-list indices. |
+| W08 | `changeNoteType` | `updatePrimaryType` replaces the first Type and preserves secondary list entries. |
+| W09 | `updateProperty` | `InspectorPropertyForm` validates the captured source. `updateTitle` groups a valid filename move and link rewrites with the title edit. |
+| W10 | `deleteProperty` | `NotePropertyEdit` removes a validated key and verifies unrelated fields. |
+| W11 | `updatePropertyDisplayMode` | `PropertyDisplayEdit` and `VaultListStore` persist or clear the override. |
+| W12 | `addRelationship` | `RelationshipEditor` checks duplicates and resolves the chosen wikilink target. |
+| W13 | `createRelationshipTarget` | `WorkspaceRelationships` groups the source edit with a schema-aware target creation. |
+| W14 | `removeRelationship` | `removeRelationship` verifies the original slot, removes the final empty key and participates in operation history. |
+| W15 | `renameNoteFile` | `NoteFilename` and `VaultLinkRewrite` validate destinations and rebase references. |
+| W16 | `moveNoteToFolder` | `VaultOperationPlan.move` checks parent, collisions and destination before transfer. |
+| W17 | `toggleFavorite` | `FavoriteMutation` updates favorite and order metadata. |
+| W18 | `moveFavorite` | `FavoriteMutation.move` bounds and persists order changes. |
+| W19 | `setArchived` | `Workspace.flag` and `VaultBulkAction` update archive state. |
+| W20 | `setOrganized` | `Workspace.flag` updates Inbox membership. |
+| W21 | `bulkEdit` | `VaultOperationPlan.bulk` prepares the batch for one history entry. |
+| W22 | `createFolder` | `FileActionPanel` validates the path and stages an empty directory. |
+| W23 | `renameFolder` | `VaultOperationCatalog.subtree` bounds the move to descendants and rewrites references. |
+| W24 | `deleteFolder` | `VaultOperationPlan` archives the subtree and removes affected destinations. |
+| W25 | `restoreFolder` | `VaultPlanExecutor` reverses the directory transfer. |
+| W26 | `createTypeDefinition` | `TypeDefinition` and `TypeMutation` validate name and path. |
+| W27 | `updateTypeDefinition` | `TypeEditor` and `TypeFieldEditor` edit metadata, defaults, relationships, template and presentation. |
+| W28 | `renameTypeDefinition` | `TypeMutation` rewrites primary Type values, scalar relationship hints and wikilinks. |
+| W29 | `moveTypeSection` | `TypeMutation.move` validates neighbor bounds and persists order. |
+| W30 | `deleteTypeDefinition` | `TypeManager` deletes the definition. Instances can still generate an implicit sidebar section and a missing-Type warning. |
+| W31 | `restoreTypeDefinition` | History restores original bytes and the index rebuilds the schema. |
+| W32 | `createView` | `ViewEdit.save` allocates a unique path and order. |
+| W33 | `updateView` | `SavedViewEditor` and `ViewDocument` retain the path while editing rules and appearance. |
+| W34 | `moveView` | `ViewEdit.move` computes dense order. |
+| W35 | `deleteView` | `ViewEdit.delete` removes the chosen document and reconciles the selected view. |
+| W36 | `restoreView` | The vault journal reverses a view edit using the recorded file and previous contents. |
+| W37 | `updatePrimaryNoteListProperties` | `PrimaryListSettings` and `VaultOperations.customize` persist independent scopes and reset choices. |
+| W38 | `setDefaultNoteWidth` | `NoteAppearance` and vault preferences keep defaults independent of the per-note width. |
+
+## Saving and recovery
+
+| ID | Native path | Scope and remaining work |
+| --- | --- | --- |
+| R01 | `StartupScreen`, `Workspace.read`, `WorkspaceRoot` | Cached rows cannot write. An individual failed read can be retried in the same vault. No per-note read cancellation control. |
+| R02 | `DraftBuffer`, `EditorSession` | Separates accepted edits from hydration and retains the original envelope on body edits. |
+| R03 | `EditorSession` | Uses a 250 ms idle save and serializes writes. Mode toggles finish composition and request an immediate save. A text view reload clears its local undo entries. Saved versions retain vault undo. |
+| R04 | `VaultOperations`, `VaultDisk`, `EditorSession` | Checks exact revisions before publication. Transfers retain the live editor and save new input to a private per-session draft until the checkout is available. |
+| R05 | `VaultOperations`, `VaultDisk`, `DraftFailureBar` | Validates pending row and bulk gestures against original bytes and displays draft retry. Mutations queue while a write is underway. |
+| R06 | `VaultOperationHistory`, `TransferDraft`, `DraftRescue` | Stages the preimage before replacement. Unacknowledged edits recover separately from external bytes. A newer deferred draft supersedes the older staged version on recovery. |
+| R07 | `UITextView`, `VaultOperationHistory` | Local undo and a separate 100-entry vault history cover saved drafts, views, preferences, files, Types and bulk edits. |
+| R08 | `BackgroundSave`, `AssetReader`, `EditorSession` | A finite lease joins active work and flushes Markdown. A dirty plain-text sheet saves when the app goes to the background. Completion still depends on time granted by iOS. |

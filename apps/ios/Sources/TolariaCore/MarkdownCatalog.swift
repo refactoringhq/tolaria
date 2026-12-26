@@ -77,7 +77,7 @@ struct MarkdownCatalog {
             let item = $0.identity
             let duplicate = titles[item.title]?.count ?? 0
             let title = duplicate > 1 ? item.qualifiedTitle : item.title
-            return MarkdownChoice(trigger: match.trigger, title: title, insertion: "[[" + item.path.stem + "]]")
+            return MarkdownChoice(trigger: match.trigger, title: title, insertion: "[[" + item.linkTarget + "]]")
         }
     }
 
@@ -111,6 +111,13 @@ struct MarkdownCatalog {
             filename = (note.path as NSString).lastPathComponent.folded
             person = note.type == "Person"
             metadata = ([note.type, note.path] + note.tags).joined(separator: " ").folded
+        }
+
+        // An exact filename wins over an inferred ".md" extension during lookup.
+        // Keep both extensions so even an archived A.md cannot shadow A.md.md.
+        var linkTarget: String {
+            let stem = path.stem
+            return stem.lowercased().hasSuffix(".md") ? path : stem
         }
 
         var qualifiedTitle: String {

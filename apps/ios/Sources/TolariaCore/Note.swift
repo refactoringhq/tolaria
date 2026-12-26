@@ -7,35 +7,55 @@ struct Note: Hashable, Identifiable {
     let title: String
     let snippet: String
     let links: [String]
+    let type: String
+    let favorite: Bool
+    let archived: Bool
+    let organized: Bool
+    let isAttachment: Bool
+    let invalidFrontmatter: Bool
     private let document: MarkdownDocument
     private let header: NoteHeader?
 
     init(path: String, source: String, modified: Date) {
+        self.init(path: path, source: source, modified: modified, previous: nil)
+    }
+
+    /// Only revisions of this same note can borrow last-known metadata. The
+    /// current source, not the fallback header, always determines editability.
+    func revised(source: String, modified: Date) -> Note {
+        Note(path: path, source: source, modified: modified, previous: self)
+    }
+
+    private init(path: String, source: String, modified: Date, previous: Note?) {
         self.path = path
         self.source = source
         self.modified = modified
         let split = MarkdownDocument(source)
-        let metadata = try? NoteHeader(split.yaml)
+        let parsed = split.unclosed ? nil : try? NoteHeader(split.yaml)
+        invalidFrontmatter = parsed == nil
+        let metadata = parsed ?? previous?.header
         let preview = NotePreview(split.body)
+        let retained = split.unclosed ? previous : nil
         document = split
         header = metadata
-        title = preview.heading ?? metadata?.first("title") ?? Self.fileTitle(path)
-        snippet = preview.snippet
-        links = preview.links
+        title = retained?.title ?? preview.heading ?? metadata?.first("title") ?? Self.fileTitle(path)
+        snippet = retained?.snippet ?? preview.snippet
+        links = retained?.links ?? preview.links
+        type = Self.typeName(metadata)
+        favorite = metadata?.flag("_favorite") ?? false
+        archived = metadata?.flag("_archived") ?? false
+        organized = metadata?.flag("_organized") ?? false
+        isAttachment = path.lowercased().split(separator: "/").dropLast().contains("attachments")
     }
 
     var id: String { path }
     var body: String { document.body }
-    var invalidFrontmatter: Bool { document.unclosed || header == nil }
     var status: String { header?.first("status") ?? "" }
-    var favorite: Bool { header?.flag("_favorite") ?? false }
-    var archived: Bool { header?.flag("_archived") ?? false }
-    var organized: Bool { header?.flag("_organized") ?? false }
     var tags: [String] { header?.items("tags") ?? [] }
     var aliases: [String] { header?.items("aliases") ?? [] }
     var fields: [String: String] { header?.fields ?? [:] }
 
-    var type: String {
+    private static func typeName(_ header: NoteHeader?) -> String {
         guard let value = header?.first("type"), !value.isEmpty else { return "Note" }
         let name = value.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
             .prefix { $0 != "|" }.trimmingCharacters(in: .whitespaces)
@@ -55,9 +75,9 @@ struct Note: Hashable, Identifiable {
         return document.replacingBody(body)
     }
 
-    func setting(_ key: String, to value: String?) throws -> String {
-        guard let header, !document.unclosed else { throw NotePropertyError.invalidHeader }
-        let updated = try header.setting(key, value: value, in: document)
+    func setting(_ key: String, to value: String?, kind: InspectorKind? = nil) throws -> String {
+        guard let header, !invalidFrontmatter else { throw NotePropertyError.invalidHeader }
+        let updated = try header.setting(key, value: value, kind: kind, in: document)
         guard !updated.utf8.elementsEqual(document.yaml.utf8) else { return source }
         return document.replacingHeader(updated)
     }

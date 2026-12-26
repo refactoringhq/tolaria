@@ -5,7 +5,9 @@ final class TabletLayoutTests: XCTestCase {
     func testLibraryDoesNotStartHiddenInPortrait() {
         let portrait = TabletLayout(width: 820)
         XCTAssertEqual(portrait.initial, .notes)
-        XCTAssertEqual(portrait.inspecting(from: .notes), .editor)
+        XCTAssertEqual(portrait.inspecting(from: .notes), .notes)
+        XCTAssertEqual(portrait.inspecting(from: .editor), .editor)
+        XCTAssertEqual(portrait.inspecting(from: .library), .library)
     }
 
     func testInspectorKeepsTheListOnlyIfTheDocumentStillFits() {

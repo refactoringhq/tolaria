@@ -1,0 +1,19 @@
+include: [project.yml]
+packages:
+  Sentry:
+    url: https://github.com/getsentry/sentry-cocoa.git
+    exactVersion: 8.58.0
+targets:
+  Tolaria:
+    dependencies:
+      - package: Sentry
+        product: Sentry
+    sources:
+      - path: ../mobile/modules/tolaria-crash-reporting/ios
+        excludes:
+          - TolariaCrashReportingModule.swift
+          - "*.podspec"
+          - PrivacyInfo.xcprivacy
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) TOLARIA_CRASH_REPORTING"

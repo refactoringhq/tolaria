@@ -6,10 +6,22 @@ struct InspectorField: Identifiable, Hashable {
     let kind: InspectorKind
     var id: String { key }
 
-    init(_ item: NoteProperty) {
+    let switchValue: Bool?
+
+    init(_ item: NoteProperty, displayModes: [String: InspectorKind] = [:]) {
         key = item.name
-        kind = InspectorKind.read(item)
-        text = kind == .list ? InspectorList.format(item.items ?? []) : item.text ?? ""
+        let name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        kind = displayModes[name] ?? InspectorKind.read(item)
+        text = item.isList ? InspectorList.format(item.items ?? []) : item.text ?? ""
+        switchValue = kind == .boolean && !item.isList ? Self.boolean(text) : nil
+    }
+
+    private static func boolean(_ value: String) -> Bool? {
+        switch value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "1", "true", "on", "yes": true
+        case "0", "false", "off", "no": false
+        default: nil
+        }
     }
 }
 
@@ -33,13 +45,35 @@ struct InspectorLink: Hashable {
 struct InspectorRelationship: Identifiable, Hashable {
     let key: String
     let links: [InspectorLink]
+    let values: [String]
+    private let positions: [Int]
     var id: String { key }
 
+    /// Keep empty slots in their original positions. A visible row index can
+    /// differ from the index in a partially populated relationship array.
+    init?(key: String, values: [String]) {
+        let positions = values.indices.filter { !values[$0].allSatisfy(\.isWhitespace) }
+        let links = positions.compactMap { InspectorLink(values[$0]) }
+        guard !links.isEmpty, links.count == positions.count else { return nil }
+        self.key = key
+        self.links = links
+        self.values = values
+        self.positions = positions
+    }
+
     func removing(_ index: Int) throws -> String? {
-        var items = links.map(\.raw)
-        guard items.indices.contains(index) else { throw NotePropertyError.unsafeReplacement }
-        items.remove(at: index)
-        return items.isEmpty ? nil : try NoteValue.quoted(items)
+        guard positions.indices.contains(index) else { throw NotePropertyError.unsafeReplacement }
+        guard links.count > 1 else { return nil }
+        var items = values
+        items.remove(at: positions[index])
+        return try NoteValue.quoted(items)
+    }
+
+    func replacing(_ index: Int, with link: InspectorLink) throws -> [String] {
+        guard positions.indices.contains(index) else { throw NotePropertyError.unsafeReplacement }
+        var items = values
+        items[positions[index]] = link.raw
+        return items
     }
 }
 
@@ -50,7 +84,7 @@ struct InspectorSnapshot {
     let fields: [InspectorField]
     let relationships: [InspectorRelationship]
 
-    init(note: Note) {
+    init(note: Note, displayModes: [String: InspectorKind] = [:]) {
         let header = try? NoteHeader(MarkdownDocument(note.source).yaml)
         let properties = header?.properties ?? [:]
         occupied = Set(properties.keys)
@@ -59,10 +93,10 @@ struct InspectorSnapshot {
         for item in properties.values.sorted(by: { $0.line < $1.line }) {
             let key = NoteHeader.canonical(item.name)
             guard Self.visible(key), let values = item.items else { continue }
-            if let links = Self.relationshipLinks(values, key: key) {
-                related.append(InspectorRelationship(key: item.name, links: links))
+            if Self.isRelationship(key), let group = InspectorRelationship(key: item.name, values: values) {
+                related.append(group)
             } else {
-                simple.append(InspectorField(item))
+                simple.append(InspectorField(item, displayModes: displayModes))
             }
         }
         fields = simple
@@ -91,13 +125,7 @@ struct InspectorSnapshot {
         guard !existing.links.contains(where: { $0.target.caseInsensitiveCompare(target) == .orderedSame }) else {
             throw NotePropertyError.unsafeReplacement
         }
-        return try NoteValue.quoted(existing.links.map(\.raw) + [link.raw])
-    }
-
-    private static func relationshipLinks(_ values: [String], key: String) -> [InspectorLink]? {
-        guard isRelationship(key), !values.isEmpty else { return nil }
-        let links = values.compactMap(InspectorLink.init)
-        return links.count == values.count ? links : nil
+        return try NoteValue.quoted(existing.values + [link.raw])
     }
 
     private static func visible(_ key: String) -> Bool {

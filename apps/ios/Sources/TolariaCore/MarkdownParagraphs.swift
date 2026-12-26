@@ -33,60 +33,99 @@ extension MarkdownAction {
         return markers[self, default: ""]
     }
 
-    func lineEdit(_ selected: MarkdownSelection) -> MarkdownEdit {
+    func lineEdit(_ selected: MarkdownSelection, sourceMode: Bool) -> MarkdownEdit {
         let selection = selected.range
         let source = selected.content.base as NSString
-        let range = source.lineRange(for: selection)
+        var start = 0
+        var end = 0
+        var next = 0
+        source.getLineStart(&start, end: &next, contentsEnd: &end, for: selection)
+        var range = NSRange(location: start, length: end - start)
         let content = source.substring(with: range)
-        let lines = content.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-        let result = formattedLines(lines)
+        let lines = content.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(FormatLine.init)
+        var result = formattedLines(lines, sourceMode: sourceMode)
         let delta = result.utf16.count - range.length
-        let position = max(0, selection.location - range.location + delta)
+        let position = max(0, selection.location - start + delta)
         let caret = NSRange(location: min(position, result.utf16.count), length: 0)
         let span = NSRange(location: 0, length: result.utf16.count)
+        if !sourceMode, let last = lines.last, movesChildren(of: last) {
+            let tail = descendants(of: last, in: source, from: next)
+            result += source.substring(with: NSRange(location: end, length: next - end)) + tail.text
+            range.length = tail.end - start
+        }
         return MarkdownEdit(range, result, selecting: selection.length == 0 ? caret : span)
     }
 
-    private func formattedLines(_ lines: [Substring]) -> String {
+    private func movesChildren(of line: FormatLine) -> Bool {
+        guard line.isList else { return false }
+        return self == .indent || (self == .outdent && line.depth > 0)
+    }
+
+    /// Moving a rich list item carries its subtree, including continuation
+    /// lines. Keep the caret and selection anchored to the original rows.
+    private func descendants(of parent: FormatLine, in source: NSString, from start: Int) -> (text: String, end: Int) {
+        var offset = start
         var result = ""
-        for (index, line) in lines.enumerated() {
-            if !line.isEmpty || lines.count == 1 {
-                result += lineWithPrefix(line, number: index + 1)
+        while offset < source.length {
+            let range = source.lineRange(for: NSRange(location: offset, length: 0))
+            let row = FormatLine(source.substring(with: range)[...])
+            guard !row.blank, row.depth > parent.depth else { break }
+            result += indentation(row)
+            offset = NSMaxRange(range)
+        }
+        return (result, offset)
+    }
+
+    private func formattedLines(_ lines: [FormatLine], sourceMode: Bool) -> String {
+        if sourceMode {
+            return lines.enumerated().map { index, line in
+                sourceLine(line, number: index + 1) + line.separator
+            }.joined()
+        }
+        let filled = lines.filter { !$0.blank }
+        let remove = !filled.isEmpty && filled.allSatisfy { $0.matches(self) }
+        var result = ""
+        var number = 1
+        for line in lines {
+            if lines.count == 1 || !line.blank {
+                result += lineWithPrefix(line, number: number, remove: remove)
+                number += 1
+            } else {
+                result += line.raw
             }
-            if line.endIndex < line.base.endIndex {
-                result.append(line.base[line.endIndex])
-            }
+            result += line.separator
         }
         return result
     }
 
-    private func lineWithPrefix(_ line: Substring, number: Int) -> String {
-        if self == .indent { return "  " + String(line) }
-        if self == .outdent { return reducedIndent(line) }
-        let spaces = line.prefix(while: { $0 == " " || $0 == "\t" })
-        let text = line.dropFirst(spaces.count)
-        let existing = Self.marker(in: text)
+    private var changesIndentation: Bool { self == .indent || self == .outdent }
+
+    private func sourceLine(_ line: FormatLine, number: Int) -> String {
+        if changesIndentation { return indentation(line) }
         let marker = prefix(lineNumber: number)
-        let remove = existing == marker || sameListType(existing)
-        return String(spaces) + (remove ? "" : marker) + text.dropFirst(existing.count)
+        if line.blank { return marker }
+        if self == .orderedList {
+            return marker + (line.matches(self) ? line.spaces + line.payload : String(line.raw))
+        }
+        if line.matches(self) { return String(line.raw) }
+        if Self.headings.contains(self), line.marker.first == "#" { return marker + line.payload }
+        return marker + line.raw
     }
 
-    private func reducedIndent(_ line: Substring) -> String {
-        if line.hasPrefix("  ") { return String(line.dropFirst(2)) }
-        if line.hasPrefix("\t") || line.hasPrefix(" ") { return String(line.dropFirst()) }
-        return String(line)
+    private func lineWithPrefix(_ line: FormatLine, number: Int, remove: Bool) -> String {
+        if changesIndentation { return indentation(line) }
+        if remove { return line.spaces + line.payload }
+        if self == .orderedList { return line.spaces + prefix(lineNumber: number) + line.payload }
+        if line.matches(self) { return String(line.raw) }
+        let content = self == .quote ? line.text : line.payload
+        return line.spaces + prefix(lineNumber: number) + content
     }
 
-    private static func marker(in text: Substring) -> String {
-        let pattern = #"^(?:#{1,6}|>|[-+*](?: \[[ xX]\])?|[0-9]{1,9}[.)]) "#
-        guard let range = text.range(of: pattern, options: .regularExpression) else { return "" }
-        return String(text[range])
-    }
-
-    private func sameListType(_ existing: String) -> Bool {
-        if self == .taskList { return existing.contains("[") }
-        if self == .orderedList { return existing.first?.isNumber == true }
-        return self == .bulletList && ["* ", "+ "].contains(existing)
+    private func indentation(_ line: FormatLine) -> String {
+        if self == .indent { return "  " + line.raw }
+        if line.spaces.hasPrefix("  ") { return String(line.raw.dropFirst(2)) }
+        if !line.spaces.isEmpty { return String(line.raw.dropFirst()) }
+        return String(line.raw)
     }
 
     func block(_ selection: MarkdownSelection) -> MarkdownEdit {
@@ -118,5 +157,42 @@ extension MarkdownAction {
         var fence = "```"
         while selected.contains(fence) { fence.append("`") }
         return BlockParts(prefix: "\(fence)text\n", content: String(selected), suffix: "\n\(fence)")
+    }
+}
+
+private struct FormatLine {
+    let raw: Substring
+    let spaces: String
+    let text: Substring
+    let marker: String
+
+    init(_ raw: Substring) {
+        self.raw = raw
+        spaces = String(raw.prefix(while: { $0 == " " || $0 == "\t" }))
+        text = raw.dropFirst(spaces.count)
+        let pattern = #"^(?:#{1,6}|>|[-+*](?: \[[ xX]\])?|[0-9]{1,9}[.)]) "#
+        if let range = text.range(of: pattern, options: .regularExpression) {
+            marker = String(text[range])
+        } else {
+            marker = ""
+        }
+    }
+
+    var depth: Int { spaces.replacingOccurrences(of: "\t", with: "  ").count }
+    var blank: Bool { text.isEmpty || text.first?.isNewline == true }
+    var payload: Substring { text.dropFirst(marker.count) }
+    var isList: Bool { MarkdownAction.lists.contains(where: matches) }
+
+    var separator: String {
+        raw.endIndex < raw.base.endIndex ? String(raw.base[raw.endIndex]) : ""
+    }
+
+    func matches(_ action: MarkdownAction) -> Bool {
+        switch action {
+        case .taskList: return marker.contains("[")
+        case .orderedList: return marker.first?.isNumber == true
+        case .bulletList: return ["- ", "* ", "+ "].contains(marker)
+        default: return marker == action.prefix(lineNumber: 1)
+        }
     }
 }

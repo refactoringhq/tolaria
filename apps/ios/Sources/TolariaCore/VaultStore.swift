@@ -3,10 +3,15 @@ import Foundation
 actor VaultStore {
     private let config: VaultCatalogFile
     private let starter: URL
+    private var replay = SyncReplay()
 
     init(home: URL, starter: URL) {
         config = VaultCatalogFile(home: home)
         self.starter = starter
+    }
+
+    func recoveredPaths(for vault: Vault) -> Set<String> {
+        replay.consume(vault.root)
     }
 
     func start() throws -> VaultLibrary {
@@ -28,6 +33,43 @@ actor VaultStore {
             catalog.activate(selected)
             try config.publish(catalog)
             return VaultLibrary(vaults: library.vaults, active: selected)
+        }
+    }
+
+    func prepareSwitch(
+        to vault: Vault, replacing prior: Vault?, link: NoteLink? = nil
+    ) async throws -> VaultSwitch {
+        let current = try workspaceMutationLock.withLock {
+            let library = try load().library(home: config.home)
+            guard library.vaults.contains(vault), prior == nil || library.active == prior else {
+                throw WorkspaceFileError.externalChange
+            }
+            try validateRoot(vault)
+            return library
+        }
+        let opening = try await VaultOpening.read(vault, home: config.home)
+        let staged = VaultSwitch(target: vault, previous: current.active, opening: opening, link: link)
+        try staged.validate(in: current)
+        return staged
+    }
+
+    func select(_ staged: VaultSwitch, releasing: @MainActor () async throws -> Void) async throws -> VaultLibrary {
+        let library = try workspaceMutationLock.withLock {
+            var catalog = try load()
+            let library = try catalog.library(home: config.home)
+            try staged.validate(in: library)
+            try Task.checkCancellation()
+            catalog.activate(staged.target)
+            try config.publish(catalog)
+            return VaultLibrary(vaults: library.vaults, active: staged.target)
+        }
+        do {
+            try Task.checkCancellation()
+            try await releasing()
+            return library
+        } catch {
+            try VaultOpening.restoreSelection(home: config.home, ifCurrent: staged.target, prior: staged.previous)
+            throw error
         }
     }
 
@@ -92,6 +134,7 @@ actor VaultStore {
                 throw WorkspaceFileError.invalidPath
             }
         }
-        try managedWorkspaceText(vault.root.absoluteString, home: config.home).recover()
+        let store = try managedWorkspaceText(vault.root.absoluteString, home: config.home)
+        try replay.capture(store) { try store.recover() }
     }
 }

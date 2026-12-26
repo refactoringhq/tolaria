@@ -1,0 +1,249 @@
+import SwiftUI
+import UIKit
+
+@MainActor
+final class NoteEditorTools: ObservableObject {
+    @Published var searching = false
+    @Published var replacing = false
+    @Published var showingOutline = false
+    @Published var blockSession: MarkdownBlockSession?
+    @Published var linkSession: MarkdownLinkSession?
+    @Published var query = "" { didSet { search() } }
+    @Published var replacement = ""
+    @Published var matchCase = false { didSet { search() } }
+    @Published var regex = false { didSet { search() } }
+    @Published private(set) var result = NoteTextSearch("", query: "")
+    @Published private(set) var current = 0
+    @Published private(set) var headings = NoteOutline("")
+
+    weak var session: EditorSession?
+    weak var editor: NoteTextView.Coordinator?
+    var importedCaret: NSRange?
+    private var resumeFocus = false
+    private var input: MarkdownTextInput? { editor?.input }
+
+    var canReplace: Bool { input?.isEditable == true && !result.ranges.isEmpty }
+
+    var countLabel: String {
+        switch result.problem {
+        case .invalid: return tr("editor.find.invalidRegex")
+        case .emptyMatch: return tr("editor.find.regexMustMatchText")
+        case nil: break
+        }
+        if query.isEmpty { return "" }
+        if result.ranges.isEmpty { return tr("editor.find.noMatches") }
+        return tr("editor.find.matchCount")
+            .replacingOccurrences(of: "{current}", with: String(current + 1))
+            .replacingOccurrences(of: "{total}", with: String(result.ranges.count))
+    }
+
+    func find(replace: Bool = false) {
+        guard let input else { return }
+        session?.reading = false
+        if !searching { resumeFocus = input.isFirstResponder }
+        replacing = replace
+        searching = true
+        search()
+    }
+
+    func close() {
+        searching = false
+        editor?.highlight([], current: 0)
+        if resumeFocus { input?.becomeFirstResponder() }
+    }
+
+    func outline() {
+        guard let input else { return }
+        session?.reading = false
+        headings = outline(for: input)
+        showingOutline = true
+    }
+
+    private func outline(for input: MarkdownTextInput) -> NoteOutline {
+        NoteOutline(input.text, title: session?.currentNote().title, raw: editor?.sourceMode == true)
+    }
+
+    func jump(to item: NoteOutline.Item) {
+        guard let input else { return }
+        guard let offset = headings.location(of: item, in: input.text) else {
+            headings = outline(for: input)
+            return
+        }
+        showingOutline = false
+        let target = NSRange(location: offset, length: 0)
+        input.selectedRange = target
+        input.scrollRangeToVisible(target)
+    }
+
+    func navigate(_ direction: Int) {
+        guard let input, result.matchesDocument(input.text) else { search(); return }
+        current = result.moving(from: current, by: direction)
+        editor?.highlight(result.ranges, current: current)
+    }
+
+    func replace(all: Bool) {
+        guard let input, input.isEditable, input.markedTextRange == nil else { return }
+        let offset = all ? nil : current
+        guard let edit = result.replacement(in: input.text, at: offset, value: replacement) else {
+            search()
+            return
+        }
+        editor?.apply(edit, focus: false)
+        search(index: all ? 0 : current)
+    }
+
+    func search(index: Int = 0) {
+        guard searching, let input else { return }
+        let rich = editor?.sourceMode == false
+        result = NoteTextSearch(input.text, query: query, regex: regex, matchCase: matchCase, rich: rich)
+        current = result.ranges.indices.contains(index) ? index : 0
+        editor?.highlight(result.ranges, current: current)
+    }
+}
+
+extension NoteTextView.Coordinator {
+    func highlight(_ matches: [NSRange], current: Int) {
+        guard let input, input.markedTextRange == nil else { return }
+        style.rebuild(input, source: sourceMode)
+        let storage = input.textStorage
+        storage.beginEditing()
+        for (index, range) in matches.enumerated() where NSMaxRange(range) <= storage.length {
+            let color = index == current ? UIColor.systemOrange : UIColor.systemYellow
+            storage.addAttribute(.backgroundColor, value: color.withAlphaComponent(0.55), range: range)
+        }
+        storage.endEditing()
+        if matches.indices.contains(current) { input.scrollRangeToVisible(matches[current]) }
+    }
+}
+
+extension View {
+    func noteEditorTools(_ tools: NoteEditorTools) -> some View {
+        modifier(NoteEditorPanels(tools: tools))
+    }
+}
+
+private struct NoteEditorPanels: ViewModifier {
+    @ObservedObject var tools: NoteEditorTools
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if tools.searching { NoteFindBar(tools: tools) }
+            }
+            .sheet(item: $tools.blockSession) { session in
+                MarkdownBlockSheet(session: session)
+            }
+            .sheet(item: $tools.linkSession) { session in
+                MarkdownLinkForm(session: session)
+            }
+            .sheet(isPresented: $tools.showingOutline) {
+                NoteHeadings(tools: tools)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+    }
+}
+
+private struct NoteHeadings: View {
+    @ObservedObject var tools: NoteEditorTools
+
+    var body: some View {
+        NavigationStack {
+            List(tools.headings.items) { item in
+                Button {
+                    tools.jump(to: item)
+                } label: {
+                    Text(item.title.isEmpty ? tr("tableOfContents.untitledHeading") : item.title)
+                        .font(item.level < 3 ? .headline : .body)
+                        .foregroundStyle(.primary)
+                        .padding(.leading, CGFloat(item.level - 1) * 13)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .overlay {
+                if tools.headings.items.isEmpty {
+                    ContentUnavailableView(tr("tableOfContents.empty"), systemImage: "list.bullet.indent")
+                }
+            }
+            .navigationTitle(tr("tableOfContents.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(tr("tableOfContents.close"), systemImage: "xmark") { tools.showingOutline = false }
+                }
+            }
+        }
+    }
+}
+
+private struct NoteFindBar: View {
+    @ObservedObject var tools: NoteEditorTools
+    @FocusState private var active: Bool
+
+    var body: some View {
+        VStack(spacing: 3) {
+            HStack(spacing: 0) {
+                options
+                TextField(tr("editor.find.findPlaceholder"), text: $tools.query)
+                    .focused($active)
+                    .accessibilityIdentifier("note.find.query")
+                    .submitLabel(.search)
+                    .onSubmit { tools.navigate(1) }
+                if tools.result.problem == nil, !tools.result.ranges.isEmpty {
+                    Text(tools.countLabel).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                control("editor.find.previousMatch", "chevron.up") { tools.navigate(-1) }
+                    .disabled(tools.result.ranges.isEmpty)
+                control("editor.find.nextMatch", "chevron.down") { tools.navigate(1) }
+                    .disabled(tools.result.ranges.isEmpty)
+                control("editor.find.close", "xmark.circle.fill") { tools.close() }
+                    .keyboardShortcut(.cancelAction)
+            }
+            if tools.result.problem != nil || (!tools.query.isEmpty && tools.result.ranges.isEmpty) {
+                Text(tools.countLabel).font(.footnote).foregroundStyle(.secondary)
+            }
+            if tools.replacing { replacement }
+        }
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(.regularMaterial)
+        .onAppear { active = true }
+    }
+
+    private var options: some View {
+        Menu {
+            Toggle(tr("editor.find.matchCase"), isOn: $tools.matchCase)
+            Toggle(tr("editor.find.regex"), isOn: $tools.regex)
+            Toggle(tr("editor.find.showReplace"), isOn: $tools.replacing)
+        } label: {
+            Image(systemName: "magnifyingglass.circle").frame(width: 44, height: 44)
+        }
+        .accessibilityLabel(tr("editor.find.findLabel"))
+    }
+
+    private var replacement: some View {
+        HStack {
+            TextField(tr("editor.find.replacePlaceholder"), text: $tools.replacement)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("note.find.replacement")
+            Group {
+                Button(tr("editor.find.replace")) { tools.replace(all: false) }
+                Button(tr("editor.find.replaceAll")) { tools.replace(all: true) }
+            }
+            .buttonStyle(.bordered)
+            .disabled(!tools.canReplace)
+        }
+        .padding(.horizontal, 8)
+    }
+
+    private func control(_ key: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(tr(key))
+    }
+}

@@ -1,0 +1,162 @@
+import Foundation
+import SwiftUI
+
+extension Workspace {
+    func create(type requested: String? = nil, title: String = "", in folder: String? = nil) {
+        guard let disk, let operations else { return }
+        if let folder, !folders.contains(folder) { return }
+        let type = requested ?? defaultType
+        if TypeName(type).isDefinition && title.isEmpty {
+            presented = .newType
+            return
+        }
+        perform { [self] in
+            try await discardPristine()
+            try await recoverOperations()
+            let note = try NoteFactory.make(title: title, type: type, folder: folder ?? currentFolder,
+                                            notes: library.notes, now: Date())
+            let created = newFiles(for: note)
+            let change = try await operations.create(created)
+            guard change.changedPaths.contains(note.path) else { throw WorkspaceFileError.externalChange }
+            reflectCreation(created, change: change, folder: folder)
+            display(EditorSession(note: note, disk: disk, created: title.isEmpty))
+            history.visit(Location(scope: scope, path: note.path))
+        }
+    }
+
+    private func reflectCreation(_ created: [Note], change: VaultChange, folder: String?) {
+        lastOperation = change
+        state.telemetry.capture(.noteCreated)
+        for item in created { replace(item) }
+        markChanged(Array(change.changedPaths))
+        if let folder {
+            scope = .folder(folder)
+            showArchived = false
+        }
+    }
+
+    private func newFiles(for note: Note) -> [Note] {
+        guard note.type == "Note", let definition = NoteFactory.defaultNoteTypeIfMissing(
+            notes: library.notes + [note], now: Date()
+        ) else { return [note] }
+        return [note, definition]
+    }
+
+    var defaultType: String {
+        if case .type(let name) = scope { return name }
+        return "Note"
+    }
+
+    var currentFolder: String? {
+        if case .folder(let name) = scope { return name }
+        return nil
+    }
+
+    func flag(_ note: Note, _ key: String, enabled: Bool) {
+        if busy {
+            listRequests.enqueue([note], in: self) { $0.flag(note, key, enabled: enabled) }
+            return
+        }
+        if key == "_favorite" {
+            execute { .favorites(.set(note.path, enabled)) }
+            return
+        }
+        execute { [self] in
+            guard let current = library[note.path] else { throw CocoaError(.fileNoSuchFile) }
+            let changed = try current.setting(key, to: String(enabled))
+            return .revise(path: current.path, before: current.source, after: changed)
+        }
+    }
+
+    func remove(_ note: Note) {
+        if busy { listRequests.enqueue([note], in: self) { $0.remove(note) }; return }
+        execute({ .delete(path: note.path) }, completion: { [self] in state.telemetry.capture(.noteDeleted) })
+    }
+
+    func selectVault(_ vault: Vault) {
+        perform("mobile.vaults.catalogFailed") { [self] in
+            try await activate(vault)
+        }
+    }
+
+    func createVault(name: String) {
+        guard let store else { return }
+        perform("mobile.vaults.folderCatalogFailed") { [self] in
+            try await load(store.create(name: name))
+            state.telemetry.capture(.vaultCreated(.local))
+        }
+    }
+
+    func linkFolder(_ url: URL) {
+        guard let store else { return }
+        perform("mobile.vaults.folderReadFailed") { [self] in
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            try await load(store.linkFolder(url: url))
+            state.telemetry.capture(.vaultCreated(.folder))
+        }
+    }
+
+    func copyLink(_ note: Note) {
+        copyLink(path: note.path)
+    }
+
+    func copyLink(path: String) {
+        guard let vault = active else { return }
+        let links = VaultLinks(catalog.vaults)
+        let slug = links.slug(for: vault)
+        guard (try? links.resolve(slug)) == vault else {
+            failed = VaultLinkError.ambiguousVault.rawValue
+            return
+        }
+        guard let url = NoteLink(vault: slug, path: path)?.url else {
+            failed = "deepLinks.error.unsafePath"
+            return
+        }
+        UIPasteboard.general.url = url
+    }
+
+    func requireCurrentLink(_ link: NoteLink?) throws {
+        try Task.checkCancellation()
+        if link != nil && incoming != nil { throw CancellationError() }
+    }
+
+    func followDestination(_ link: NoteLink) async {
+        do {
+            try await openDestination(link)
+            failed = nil
+            state.telemetry.capture(.deepLink(.opened))
+        } catch is CancellationError {
+            return
+        } catch {
+            guard incoming == nil else { return }
+            let issue = error as? VaultLinkError ?? .unavailableVault
+            failed = issue.rawValue
+            state.telemetry.capture(.deepLink(issue.outcome))
+        }
+    }
+
+    private func openDestination(_ link: NoteLink) async throws {
+        let vault = try VaultLinks(catalog.vaults).resolve(link.vault)
+        let switching = active != vault
+        if switching {
+            try await activate(vault, link: link)
+        } else {
+            try await ReaderWork.run { try link.requireFile(in: vault) }
+        }
+        try requireCurrentLink(link)
+        switch link.destination(in: library, assets: assets) {
+        case .note(let note):
+            if switching, let disk {
+                display(EditorSession(note: note, disk: disk))
+            } else {
+                try await read(note)
+            }
+            history.visit(Location(scope: scope, path: note.path, archived: showArchived))
+        case .asset(let asset):
+            linkedAsset = asset
+        case nil:
+            throw VaultLinkError.missingFile
+        }
+    }
+}

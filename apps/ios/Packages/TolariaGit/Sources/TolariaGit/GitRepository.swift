@@ -77,9 +77,21 @@ final class GitRepository {
         try checkGit(git_index_add_all(index, nil, GIT_INDEX_ADD_DEFAULT.rawValue, nil, nil))
         guard let index else { throw GitFailure.unsafeRepository }
         let tree = try GitTree(index: index)
-        try GitUploadReview.check(tree, protecting: local, allowing: approval)
+        if !local.isEmpty || approval != nil {
+            try GitUploadReview.check(tree, against: reviewBase(), protecting: local, allowing: approval)
+        }
         try Task.checkCancellation()
         try checkGit(git_index_write(index))
+    }
+
+    // A staged file may already contain the new private bytes. Only the
+    // committed parent can establish that a path already has this blob.
+    private func reviewBase() throws -> (commit: String, tree: GitTree)? {
+        let unborn = git_repository_head_unborn(raw)
+        if unborn == 1 { return nil }
+        try checkGit(unborn)
+        let head = try reference("HEAD")
+        return (gitID(head), try GitTree(commit: head, repo: raw))
     }
 
     private static func valid(_ repo: OpaquePointer, at root: URL) -> Bool {

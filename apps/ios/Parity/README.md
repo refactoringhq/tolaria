@@ -10,6 +10,14 @@ The reference is [Tolaria Mobile at b258dfdb1](https://github.com/refactoringhq/
 | Starter vault, upgrades, saved vaults, bookmarks, Files, GitHub authentication, Git, scheduling, recovery and conflicts | [Storage and sync](Storage.md) |
 | Settings, update channels, accessibility, privacy, sharing, deep links, crash diagnostics and release identity | [System integration](Storage.md) and [library acceptance](Library.md) |
 
+## What is implemented
+
+The three implementation tables cover all 214 requirements. Each entry points to its Swift implementation and names outstanding differences. The [verification record](Verification.md) separates automated checks from simulator evidence and untested conditions.
+
+- [Library and navigation implementation](LibraryStatus.md)
+- [Editing and properties implementation](EditingStatus.md)
+- [Storage and sync implementation](StorageStatus.md)
+
 ## What should feel familiar
 
 - [Notes on iPhone](https://support.apple.com/guide/iphone/iph1ac0b3a2/ios) keeps writing in the document and exposes formatting at the keyboard. In Tolaria, a new document starts in its first heading. Existing documents open without summoning the keyboard.

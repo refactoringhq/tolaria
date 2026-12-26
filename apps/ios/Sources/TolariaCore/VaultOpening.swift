@@ -9,19 +9,24 @@ struct VaultOpening {
 
     static func prepare(_ vault: Vault, replacing prior: Vault?, home: URL) async throws -> VaultOpening {
         do {
-            let operations = VaultOperations(root: vault.root, home: home, alias: vault.alias)
-            let change = try await operations.recover()
-            let disk = VaultDisk(root: vault.root, home: home)
-            let snapshot = try await disk.snapshot()
-            let linked = try LinkedWorkspaceStore(home: home).session(vault.root.absoluteString).isLinked
-            return VaultOpening(disk: disk, snapshot: snapshot, operations: operations, change: change, linked: linked)
+            return try await read(vault, home: home)
         } catch {
             try restoreSelection(home: home, ifCurrent: vault, prior: prior)
             throw error
         }
     }
 
-    private static func restoreSelection(home: URL, ifCurrent vault: Vault, prior: Vault?) throws {
+    static func read(_ vault: Vault, home: URL) async throws -> VaultOpening {
+        let operations = VaultOperations(root: vault.root, home: home, alias: vault.alias)
+        let recovered = try await operations.recover()
+        let disk = VaultDisk(root: vault.root, home: home)
+        let change = try await disk.resumeDeferred(after: recovered)
+        let snapshot = try await disk.snapshot()
+        let linked = try LinkedWorkspaceStore(home: home).session(vault.root.absoluteString).isLinked
+        return VaultOpening(disk: disk, snapshot: snapshot, operations: operations, change: change, linked: linked)
+    }
+
+    static func restoreSelection(home: URL, ifCurrent vault: Vault, prior: Vault?) throws {
         let config = VaultCatalogFile(home: home)
         try workspaceMutationLock.withLock {
             guard var catalog = try config.read() else { return }

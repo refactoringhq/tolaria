@@ -1,21 +1,32 @@
 import Foundation
 
 extension NoteHeader {
-    func setting(_ key: String, value: String?, in document: MarkdownDocument) throws -> String {
-        let name = key.trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty, !key.contains(where: \.isNewline), !key.contains("\0") else {
-            throw NotePropertyError.invalidKey
-        }
+    func setting(
+        _ key: String, value: String?, kind: InspectorKind? = nil, in document: MarkdownDocument
+    ) throws -> String {
+        let name = try Self.propertyName(key)
         let canonical = Self.canonical(name)
         let previous = properties[canonical]
         if previous == nil && value == nil { return document.yaml }
         guard editable, previous == nil || previous?.items != nil else { throw NotePropertyError.unsupportedValue }
-        if let value, previous?.text?.utf8.elementsEqual(value.utf8) == true { return document.yaml }
-        let replacement = try value.map { try NoteValue($0, key: canonical, original: previous) }
+        if kind == nil, let value, previous?.text?.utf8.elementsEqual(value.utf8) == true { return document.yaml }
+        let replacement = try value.map { text in
+            if let kind { return try NoteValue(text, kind: kind) }
+            return try NoteValue(text, key: canonical, original: previous)
+        }
+        if kind != nil, replacement?.matches(previous) == true { return document.yaml }
         let edit = PropertyChange(key: name, canonical: canonical, value: replacement)
         let updated = try apply(edit, replacing: previous, document: document)
         try validate(updated, edit: edit)
         return updated
+    }
+
+    private static func propertyName(_ key: String) throws -> String {
+        let name = key.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, !key.contains(where: \.isNewline), !key.contains("\0") else {
+            throw NotePropertyError.invalidKey
+        }
+        return name
     }
 
     private func apply(_ edit: PropertyChange, replacing previous: NoteProperty?,
@@ -32,7 +43,7 @@ extension NoteHeader {
     private func validate(_ yaml: String, edit: PropertyChange) throws {
         let result = try NoteHeader(yaml)
         let changed = result.properties[edit.canonical]
-        guard changed?.items == edit.value?.items, changed?.isList == edit.value?.isList else {
+        guard edit.value?.matches(changed) ?? (changed == nil) else {
             throw NotePropertyError.unsafeReplacement
         }
         guard others(except: edit.canonical) == result.others(except: edit.canonical) else {

@@ -1,0 +1,242 @@
+import SwiftUI
+
+@MainActor
+@Observable
+final class EditorSession: Identifiable {
+    let id = UUID()
+    let tools = NoteEditorTools()
+    var export: NoteExport?
+    var deleting = false
+    var choosingIcon = false
+    var reading = false
+    private(set) var note: Note
+    private(set) var raw = false
+    private(set) var pristine: Bool
+    var focused: Bool
+    var suspended = false
+    var inspector = false
+    var failed = false
+    private(set) var hasConflict = false
+    private(set) var suggestions = MarkdownCatalog()
+    private var draft: DraftBuffer
+    private var committed: Note
+    private let disk: VaultDisk
+    private var visibleBody: String
+    @ObservationIgnored private var transferring = false
+    @ObservationIgnored private var deferredSave = false
+    @ObservationIgnored private var delay: Task<Void, Never>?
+    @ObservationIgnored private var writing: Task<Void, Error>?
+    @ObservationIgnored var didSave: ((Note, VaultChange?) -> Void)?
+
+    init(note: Note, disk: VaultDisk, created: Bool = false) {
+        self.note = note
+        committed = note
+        self.disk = disk
+        focused = created
+        pristine = created && note.body == "\n# \n\n"
+        draft = DraftBuffer(path: note.path, original: note.source)
+        visibleBody = note.body
+        raw = note.invalidFrontmatter
+        tools.session = self
+    }
+
+    var source: String { draft.text }
+
+    var text: String {
+        get { raw ? draft.text : visibleBody }
+        set {
+            if !suspended { accept(newValue) }
+        }
+    }
+
+    private func accept(_ value: String) {
+        if raw {
+            edit(value)
+        } else {
+            visibleBody = value
+            edit(draft.sourceForBody(value))
+        }
+    }
+
+    func finishComposition() -> Bool {
+        guard let input = tools.editor?.input, input.markedTextRange != nil else { return true }
+        guard !suspended, tools.editor?.sourceMode == raw else { return false }
+        input.unmarkText()
+        guard input.markedTextRange == nil else { return false }
+        accept(input.text)
+        return true
+    }
+
+    func insert(_ markup: String, at original: AttachmentInsertion) async throws {
+        guard suspended, let change = original.proposal(for: text, raw: raw, markup: markup) else {
+            throw WorkspaceFileError.externalChange
+        }
+        tools.importedCaret = change.selection
+        accept(change.applying(to: text))
+        try await flush()
+    }
+
+    func prepareSuggestions(notes: [Note], assets: [String]) async {
+        let catalog = await Task.detached(priority: .userInitiated) {
+            MarkdownCatalog(notes: notes, assets: assets)
+        }.value
+        if !Task.isCancelled { suggestions = catalog }
+    }
+
+    var canToggleReading: Bool { !raw && !note.displaysAsSheet && !suspended }
+    var readingAction: String { reading ? "mobile.native.edit" : "mobile.native.read" }
+    var readingSymbol: String { reading ? "pencil" : "eye" }
+
+    func toggleReading() {
+        guard canToggleReading, finishComposition() else { return }
+        if tools.searching { tools.close() }
+        focused = false
+        checkpointModeChange()
+        reading.toggle()
+    }
+
+    func toggleSource() {
+        guard !suspended, finishComposition() else { return }
+        let updated = currentNote()
+        guard !raw || !updated.invalidFrontmatter else { return }
+        checkpointModeChange()
+        draft.rebindBody()
+        visibleBody = updated.body
+        note = updated
+        reading = false
+        raw.toggle()
+    }
+
+    private func checkpointModeChange() {
+        guard draft.dirty else { return }
+        Task { [weak self] in
+            do { try await self?.flush() } catch { self?.failed = true }
+        }
+    }
+
+    func applyReadingChange(_ change: ReadingChange) -> Bool {
+        guard let revised = change.applied(to: source, writable: !raw && !suspended) else { return false }
+        edit(revised)
+        draft.rebindBody()
+        note = currentNote()
+        visibleBody = note.body
+        return true
+    }
+
+    func change(_ key: String, to value: String?, kind: InspectorKind? = nil) throws {
+        guard !suspended, finishComposition() else { throw WorkspaceFileError.externalChange }
+        let updated = try currentNote().setting(key, to: value, kind: kind)
+        edit(updated)
+        draft.rebindBody()
+        note = currentNote()
+        visibleBody = note.body
+    }
+
+    var hasLiveInput: Bool {
+        draft.dirty || tools.editor?.input?.markedTextRange != nil
+    }
+
+    func beginTransfer() {
+        transferring = true
+    }
+
+    func endTransfer() async throws {
+        transferring = false
+        try await flush()
+        try await retireDeferred()
+    }
+
+    private func retireDeferred() async throws {
+        guard deferredSave else { return }
+        try await disk.clearDeferred(session: id)
+        deferredSave = false
+    }
+
+    private func preserveLatest() async throws {
+        guard draft.dirty else { try await retireDeferred(); return }
+        deferredSave = true
+        do {
+            try await disk.deferWrite(path: draft.path, original: committed.source, text: draft.text, session: id)
+        } catch {
+            failed = true
+            throw error
+        }
+    }
+
+    func flush() async throws {
+        delay?.cancel()
+        if transferring { try await preserveLatest(); return }
+        try await settleOutstandingWrite()
+        guard let write = draft.prepare() else { return }
+        let task = saveTask(write)
+        writing = task
+        try await task.value
+        if draft.dirty { try await flush() }
+        if !transferring { try await retireDeferred() }
+    }
+
+    private func settleOutstandingWrite() async throws {
+        while let writing { try await writing.value }
+        if deferredSave || hasConflict { try await preserveLatest() }
+        while let writing { try await writing.value }
+    }
+
+    private func saveTask(_ write: DraftWrite) -> Task<Void, Error> {
+        Task {
+            defer { writing = nil }
+            do {
+                let change = try await disk.save(write)
+                draft.finish(write, success: true)
+                let saved = committed.revised(source: write.content, modified: Date())
+                committed = saved
+                if !draft.dirty { note = saved }
+                didSave?(saved, change)
+                failed = false
+                hasConflict = false
+            } catch {
+                if case WorkspaceFileError.externalChange = error { hasConflict = true }
+                draft.finish(write, success: false)
+                failed = true
+                try await preserveLatest()
+                throw error
+            }
+        }
+    }
+
+    func keepBoth() async throws {
+        guard hasConflict, suspended, writing == nil else { throw WorkspaceFileError.externalChange }
+        delay?.cancel()
+        let copy = try await disk.keepBoth(draft)
+        try await retireDeferred()
+        note = copy
+        committed = copy
+        draft = DraftBuffer(path: copy.path, original: copy.source)
+        visibleBody = copy.body
+        raw = raw || copy.invalidFrontmatter
+        hasConflict = false
+        failed = false
+        didSave?(copy, nil)
+    }
+
+    private func edit(_ text: String) {
+        guard !text.utf8.elementsEqual(draft.text.utf8) else { return }
+        pristine = false
+        draft.text = text
+        delay?.cancel()
+        delay = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(250))
+                self?.delay = nil
+                try await self?.flush()
+            } catch is CancellationError {
+                return
+            } catch {
+                self?.failed = true
+            }
+        }
+    }
+
+    func currentNote() -> Note {
+        committed.revised(source: draft.text, modified: note.modified)
+    }
+}

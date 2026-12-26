@@ -1,0 +1,29 @@
+import SwiftUI
+
+extension Workspace {
+    func receive(_ url: URL) {
+        incoming = NoteLink(url: url)
+        if !loading { processIncomingLink() }
+    }
+
+    private var canOpenLink: Bool {
+        !busy && presented == nil && fileAction == nil && linkedAsset == nil && openPanels.isEmpty
+    }
+
+    func processIncomingLink() {
+        guard canOpenLink, let link = incoming, editor?.finishComposition() != false else { return }
+        incoming = nil
+        perform(VaultLinkError.unavailableVault.rawValue) { [self] in await followDestination(link) }
+    }
+
+    func phaseChanged(_ phase: ScenePhase) {
+        foreground = phase == .active
+        if foreground {
+            scheduleIdle(after: 1)
+            return
+        }
+        idle?.cancel()
+        if phase == .background { saveAsset?() }
+        background.begin(in: self)
+    }
+}

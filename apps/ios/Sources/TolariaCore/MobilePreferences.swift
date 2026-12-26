@@ -49,7 +49,25 @@ actor MobilePreferences {
     }
     func writeSettings(_ value: MobileSettings) throws { try settings.write(value) }
     func readHistory() throws -> [String: SyncRecord] { try history.read() ?? [:] }
-    func writeHistory(_ value: [String: SyncRecord]) throws { try history.write(value) }
+    func writeHistory(_ value: [String: SyncRecord]) throws { try history.write(value, backup: .current) }
+
+    func pendingRemovals() throws -> [String] {
+        try CheckoutCleanup(config: history.config).pendingRemovals()
+    }
+
+    func acknowledgeRemoval(_ id: String) throws {
+        try CheckoutCleanup(config: history.config).acknowledgeRemoval(id)
+    }
+
+    /// Check both copies before Git can change ignore rules. Old installations
+    /// may still have the previous revision as their only recovery copy.
+    func verifyHistory(_ expected: [String: SyncRecord]) throws {
+        try history.verifyBackup { saved in
+            guard (saved ?? [:]).mapValues(\.localOnlyPaths) == expected.mapValues(\.localOnlyPaths) else {
+                throw WorkspaceFileError.externalChange
+            }
+        }
+    }
 }
 
 private struct MobileConfigFile<Value: Codable> {
@@ -81,7 +99,9 @@ private struct MobileConfigFile<Value: Codable> {
         return nil
     }
 
-    func write(_ value: Value) throws {
+    enum Backup { case previous, current }
+
+    func write(_ value: Value, backup policy: Backup = .previous) throws {
         let prior = try readBytes()?.bytes
         let file = try config.location(name)
         let backup = try config.location(name + ".backup")
@@ -89,11 +109,24 @@ private struct MobileConfigFile<Value: Codable> {
         let encoded = try JSONEncoder().encode(value)
         _ = try decode(encoded)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try prior?.write(to: backup, options: .atomic)
+        if policy == .previous { try prior?.write(to: backup, options: .atomic) }
         try encoded.write(to: pending, options: .atomic)
         guard try Data(contentsOf: pending) == encoded else { throw WorkspaceFileError.externalChange }
         try encoded.write(to: file, options: .atomic)
+        if policy == .current { try mirror(encoded, to: backup) }
         try FileManager.default.removeItem(at: pending)
+    }
+
+    func verifyBackup(matching check: (Value?) throws -> Void) throws {
+        let saved = try readBytes()
+        try check(try saved.map { try decode($0.bytes) })
+        if let saved { try mirror(saved.bytes, to: config.location(name + ".backup")) }
+    }
+
+    private func mirror(_ bytes: Data, to backup: URL) throws {
+        if (try? Data(contentsOf: backup)) == bytes { return }
+        try bytes.write(to: backup, options: .atomic)
+        guard try Data(contentsOf: backup) == bytes else { throw WorkspaceFileError.externalChange }
     }
 
     private func decode(_ data: Data) throws -> Value {

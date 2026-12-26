@@ -100,6 +100,14 @@ struct VaultCatalogFile {
     }
 
     func read() throws -> VaultCatalog? {
+        try workspaceMutationLock.withLock {
+            let catalog = try readCatalog()
+            try CheckoutCleanup(config: self).resume(catalog)
+            return catalog
+        }
+    }
+
+    private func readCatalog() throws -> VaultCatalog? {
         let primary = try location("git-vaults.json")
         let backup = try location("git-vaults.json.backup")
         do {

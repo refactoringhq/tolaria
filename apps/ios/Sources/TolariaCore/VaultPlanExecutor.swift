@@ -5,10 +5,15 @@ struct VaultPlanExecutor {
     let record: URL
     let plan: VaultOperationPlan
     let undo: Bool
+    let settings: VaultListStore
 
-    var count: Int { plan.transfers.count + (plan.edits.isEmpty ? 0 : 1) }
+    var count: Int {
+        if plan.preferences != nil { return 1 }
+        return plan.transfers.count + (plan.edits.isEmpty ? 0 : 1)
+    }
 
     func preflight() throws {
+        if let edit = plan.preferences { return try checkPreferences(edit, execute: false) }
         for transfer in plan.transfers {
             let pair = try endpoints(transfer)
             let expected = undo ? transfer.after : transfer.before
@@ -22,6 +27,7 @@ struct VaultPlanExecutor {
 
     func execute(step: Int, identifier: UUID) throws {
         guard step >= 0, step < count else { throw WorkspaceTextRecoveryError.invalidRecord }
+        if let edit = plan.preferences { return try checkPreferences(edit, execute: true) }
         let index = undo ? count - 1 - step : step
         if index == plan.transfers.count {
             try replaceText(identifier)
@@ -41,6 +47,11 @@ struct VaultPlanExecutor {
             if !undo { result.transfers[index].after = fingerprint }
         }
         return result
+    }
+
+    private func checkPreferences(_ edit: PreferenceRevision, execute: Bool) throws {
+        guard plan.transfers.isEmpty, plan.edits.isEmpty else { throw WorkspaceTextRecoveryError.invalidRecord }
+        try settings.applyLocked(edit, undo: undo, execute: execute)
     }
 
     private func endpoints(_ transfer: VaultTransfer) throws -> (source: URL, destination: URL) {

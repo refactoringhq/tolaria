@@ -23,6 +23,16 @@ struct NavigationHistory {
     var canGoBack: Bool { !past.isEmpty }
     var canGoForward: Bool { !future.isEmpty }
 
+    var previousNote: String? { past.last?.path }
+    var nextNote: String? { future.last?.path }
+
+    mutating func reconcile(moved: [String: String], deleted: Set<String>) {
+        let changes = LocationChanges(moved: moved, deleted: deleted)
+        past = past.compactMap(changes.applying)
+        future = future.compactMap(changes.applying)
+        current = current.flatMap(changes.applying)
+    }
+
     mutating func visit(_ location: Location) {
         guard current != location else { return }
         if let current { past.append(current) }

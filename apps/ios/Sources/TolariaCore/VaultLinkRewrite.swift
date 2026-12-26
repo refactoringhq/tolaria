@@ -4,24 +4,34 @@ import Foundation
 struct VaultLinkRewrite {
     let catalog: VaultOperationCatalog
     let moved: [String: String]
-    private let library: Library
+    private let original: NeighborhoodLinks
+    private let projected: NeighborhoodLinks
 
     init(catalog: VaultOperationCatalog, moved: [String: String]) {
         self.catalog = catalog
         self.moved = moved
-        library = Library(notes: catalog.files.keys.compactMap(catalog.note))
+        let notes = catalog.files.keys.compactMap(catalog.note)
+        original = NeighborhoodLinks(library: Library(notes: notes), workspaceAlias: catalog.alias)
+        let relocated = notes.map { note in
+            guard let path = moved[note.path] else { return note }
+            return Note(path: path, source: note.source, modified: note.modified)
+        }
+        projected = NeighborhoodLinks(library: Library(notes: relocated), workspaceAlias: catalog.alias)
     }
 
-    func edits() -> [VaultRevision] {
-        library.notes.compactMap { note in
+    func edits() throws -> [VaultRevision] {
+        try original.library.notes.compactMap { note in
             let rewritten = replacingLinks(in: note)
             guard !rewritten.utf8.elementsEqual(note.source.utf8) else { return nil }
+            let revised = Note(path: note.path, source: rewritten, modified: note.modified)
+            guard !revised.invalidFrontmatter || note.invalidFrontmatter else { throw NotePropertyError.invalidHeader }
             return VaultRevision(note: note, content: rewritten, path: moved[note.path] ?? note.path)
         }
     }
 
-    private func replacingLinks(in note: Note) -> String {
+    func replacingLinks(in note: Note) -> String {
         let source = note.source as NSString
+        let quoting = LinkQuoting(note)
         let result = NSMutableString(string: note.source)
         let tokens = MarkdownSyntax.tokens(in: note.source)
         let links = tokens.filter { $0.kind == .link } + unlabeledMedia(note, excluding: tokens)
@@ -32,7 +42,8 @@ struct VaultLinkRewrite {
             let start = wiki ? token.range.location + 2 : NSMaxRange(token.range) - 1 - length
             let replacement = wiki ? wikilink(token, from: note) : markdown(token, from: note)
             if let replacement {
-                result.replaceCharacters(in: NSRange(location: start, length: length), with: replacement)
+                let range = NSRange(location: start, length: length)
+                result.replaceCharacters(in: range, with: quoting.encode(replacement, at: start))
             }
         }
         return result as String
@@ -65,26 +76,38 @@ struct VaultLinkRewrite {
         guard let raw = token.target else { return nil }
         let stem = raw.prefix { $0 != "#" }
         let name = stem.trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty else { return nil }
-        let prefix = aliasPrefix(name)
-        let local = String(name.dropFirst(prefix.count))
-        guard let old = resolved(local, from: note), let replacement = moved[old] else { return nil }
-        return prefix + replacement.stem + String(raw.dropFirst(stem.count))
+        guard !name.isEmpty, let old = wikiSource(name, from: note),
+              let target = wikiDestination(old) else { return nil }
+        return target + String(raw.dropFirst(stem.count))
     }
 
-    private func aliasPrefix(_ target: String) -> String {
-        guard let alias = catalog.alias, !alias.isEmpty,
-              target.lowercased().hasPrefix(alias.lowercased() + "/") else { return "" }
-        return String(target.prefix(alias.count + 1))
+    private typealias WikiSource = (path: String, prefix: String)
+
+    private func wikiSource(_ name: String, from note: Note) -> WikiSource? {
+        if let direct = resolved(name, from: note) { return (direct, "") }
+        guard original.library.referenceCandidates(name).isEmpty else { return nil }
+        let local = original.localPath(name)
+        let prefix = String(name.dropLast(local.count))
+        if let asset = catalog.files[local] { return (asset.path, prefix) }
+        guard let resolved = original.resolve(name) else { return nil }
+        return (resolved.path, prefix)
+    }
+
+    private func wikiDestination(_ old: WikiSource) -> String? {
+        guard let path = moved[old.path] else { return nil }
+        if projected.library[path] != nil { return projected.reference(to: path, prefix: old.prefix) }
+        let scoped = old.prefix + path
+        if catalog.files[scoped] != nil || projected.resolve(scoped) != nil { return path }
+        return scoped
     }
 
     private func resolved(_ target: String, from note: Note) -> String? {
         if catalog.files[target] != nil { return target }
         if target.hasPrefix("./") || target.hasPrefix("../") {
             guard let path = absolute(target, from: note) else { return nil }
-            return catalog.files[path] != nil ? path : library.resolve(path)?.path
+            return catalog.files[path] != nil ? path : original.library.resolve(path)?.path
         }
-        return library.resolve(target)?.path
+        return original.library.resolve(target)?.path
     }
 
     private func markdown(_ token: MarkdownToken, from note: Note) -> String? {

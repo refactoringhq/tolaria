@@ -6,6 +6,16 @@ import XCTest
 @testable import TolariaCore
 
 final class MarkdownLayoutTests: XCTestCase {
+    func testRichAndSourceBodyStartAtMobileDensityBeforeDynamicTypeScaling() {
+        let size = MarkdownTypography.bodySize
+        XCTAssertEqual(size, 18)
+        XCTAssertEqual(MarkdownTypography.codeSize(source: true), size)
+        XCTAssertEqual(MarkdownTypography.codeSize(source: false), 16.8, accuracy: 0.001)
+        XCTAssertEqual(MarkdownTypography.minimumHeight(size: size, lineHeight: 22), 27.6, accuracy: 0.001)
+        XCTAssertEqual(MarkdownTypography.minimumHeight(size: 36, lineHeight: 44), 55.2, accuracy: 0.001)
+        XCTAssertEqual(MarkdownTypography.minimumHeight(size: 36, lineHeight: 58), 58)
+    }
+
     func testCompactSeparatorsExcludeCodeAndPreserveCRLF() {
         let text = "# Title\r\n\r\nBody\n  \n```\n\n```\n"
         let breaks = MarkdownSyntax.tokens(in: text).filter { $0.kind == .spacer }
