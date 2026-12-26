@@ -33,6 +33,17 @@ struct NavigationHistory {
         current = current.flatMap(changes.applying)
     }
 
+    mutating func relabel(_ replacements: [CollectionScope: CollectionScope]) {
+        guard !replacements.isEmpty else { return }
+        func updated(_ location: Location) -> Location {
+            guard let scope = replacements[location.scope] else { return location }
+            return Location(scope: scope, path: location.path, archived: location.archived && scope != .all)
+        }
+        past = past.map(updated)
+        future = future.map(updated)
+        current = current.map(updated)
+    }
+
     mutating func visit(_ location: Location) {
         guard current != location else { return }
         if let current { past.append(current) }

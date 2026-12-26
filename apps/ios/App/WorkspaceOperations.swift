@@ -53,7 +53,9 @@ extension Workspace {
         history.reconcile(moved: change.moved, deleted: change.deleted)
         markChanged(Array(change.changedPaths))
         let priorType = selectedType
+        let previousNames = collectionNames
         try await reload(moved: change.moved)
+        history.relabel(previousNames.changes(to: collectionNames, moved: change.moved))
         followType(priorType, change: change)
         switch scope {
         case .folder(let name): scope = relocated(name, by: change, using: CollectionScope.folder)
@@ -61,6 +63,10 @@ extension Workspace {
         default: break
         }
         history.visit(Location(scope: scope, path: selected?.path, archived: showArchived))
+    }
+
+    private var collectionNames: CollectionNames {
+        CollectionNames(types: Array(definitions.values), views: savedViews)
     }
 
     private func relocated(

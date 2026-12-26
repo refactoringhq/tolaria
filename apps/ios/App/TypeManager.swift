@@ -32,6 +32,9 @@ extension Workspace {
         execute({ [self] in
             .editType(try TypeMutation.save(draft, in: library.notes, now: Date()))
         }, completion: { [self] in
+            if draft.original == nil && draft.renaming {
+                history.relabel([.type(draft.initialName): .type(draft.normalized)])
+            }
             if scope == .type(draft.initialName) && draft.renaming {
                 scope = .type(draft.normalized)
                 history.visit(Location(scope: scope, path: selected?.path, archived: showArchived))
