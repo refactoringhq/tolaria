@@ -144,7 +144,6 @@ struct NoteScreen: View {
             .task(id: SuggestionInput(session: editor.id, assets: model.assets)) {
                 await editor.prepareSuggestions(notes: model.library.notes, assets: model.assets)
             }
-            .accessibilityIdentifier("note-text")
             .motionProbe(.editor)
     }
 
