@@ -61,7 +61,7 @@ struct NoteTextSearch {
             problem = .invalid
             return
         }
-        let result = Self.collect(pattern, in: projection.text)
+        let result = SearchResults(pattern, in: projection)
         if let failure = result.problem {
             problem = failure
             return
@@ -88,23 +88,35 @@ struct NoteTextSearch {
         }
     }
 
-    private static func collect(
-        _ expression: NSRegularExpression, in text: String
-    ) -> (matches: [NSTextCheckingResult], problem: Problem?) {
-        var found: [NSTextCheckingResult] = []
-        var failure: Problem?
-        let deadline = ProcessInfo.processInfo.systemUptime + 0.075
-        let range = NSRange(location: 0, length: text.utf16.count)
-        expression.enumerateMatches(in: text, options: .reportProgress, range: range) { result, flags, stop in
-            if flags.contains(.internalError) || ProcessInfo.processInfo.systemUptime > deadline {
-                failure = .invalid
-            } else if let result {
-                if result.range.length == 0 { failure = .emptyMatch }
-                found.append(result)
+    private final class SearchResults {
+        private let deadline = ProcessInfo.processInfo.systemUptime + 0.075
+        private(set) var matches: [NSTextCheckingResult] = []
+        private(set) var problem: Problem?
+
+        init(_ pattern: NSRegularExpression, in projection: SearchProjection) {
+            projection.visitRegions { region in
+                if expired { problem = .invalid; return false }
+                pattern.enumerateMatches(in: projection.text, options: .reportProgress, range: region, using: record)
+                return problem == nil
             }
-            if failure != nil { stop.pointee = true }
         }
-        return (found, failure)
+
+        private var expired: Bool {
+            ProcessInfo.processInfo.systemUptime > deadline
+        }
+
+        private func record(
+            _ result: NSTextCheckingResult?, flags: NSRegularExpression.MatchingFlags,
+            stop: UnsafeMutablePointer<ObjCBool>
+        ) {
+            if flags.contains(.internalError) || expired {
+                problem = .invalid
+            } else if let result {
+                if result.range.length == 0 { problem = .emptyMatch }
+                matches.append(result)
+            }
+            if problem != nil { stop.pointee = true }
+        }
     }
 
     func moving(from index: Int, by step: Int) -> Int {
@@ -141,7 +153,12 @@ struct NoteTextSearch {
             guard search.ranges.indices.contains(index) else { return nil }
             let span = search.ranges[index]
             guard Range(span, in: search.projection.source) != nil else { return nil }
-            return search.projection.replacing(span, with: expandedTemplate(for: search.matches[index]))
+            let match = search.matches[index]
+            let inserted = expandedTemplate(for: match)
+            if span.length == match.range.length, !inserted.isEmpty || search.projection.unstyled {
+                return MarkdownEdit(span, inserted)
+            }
+            return search.projection.replacing(span, with: inserted)
         }
 
         private func expandedTemplate(for match: NSTextCheckingResult) -> String {
@@ -157,18 +174,22 @@ struct NoteTextSearch {
 private struct SearchProjection {
     let source: String
     let text: String
+    private let rich: Bool
     private let wrappers: [MarkdownToken]
     private let gaps: [NSRange]
     private let starts: [Int]
 
+    var unstyled: Bool { wrappers.isEmpty }
+
     init(_ source: String, rich: Bool) {
         self.source = source
+        self.rich = rich
         let tokens = rich ? MarkdownSyntax.tokens(in: source) : []
         wrappers = tokens.filter { token in
             if case .task = token.kind { return false }
             return token.content != token.range && NSMaxRange(token.content) < NSMaxRange(token.range)
         }
-        let hidden = Self.omitted(tokens)
+        let hidden = Self.omitted(tokens, in: source as NSString)
         gaps = hidden
         var omitted = 0
         starts = hidden.map { span in
@@ -184,9 +205,9 @@ private struct SearchProjection {
         text = visible as String
     }
 
-    private static func omitted(_ tokens: [MarkdownToken]) -> [NSRange] {
+    private static func omitted(_ tokens: [MarkdownToken], in source: NSString) -> [NSRange] {
         tokens.flatMap { token -> [NSRange] in
-            if case .task = token.kind { return [token.range] }
+            if let prefix = token.paragraphPrefix(in: source) { return [prefix] }
             guard token.content != token.range else { return [] }
             let start = token.range.location
             let end = NSMaxRange(token.content)
@@ -194,6 +215,22 @@ private struct SearchProjection {
             let right = NSRange(location: end, length: NSMaxRange(token.range) - end)
             return [left, right].filter { $0.length > 0 }
         }.sorted { $0.location < $1.location }
+    }
+
+    func visitRegions(_ visit: (NSRange) -> Bool) {
+        let file = text as NSString
+        let full = NSRange(location: 0, length: file.length)
+        guard rich else {
+            _ = visit(full)
+            return
+        }
+        var offset = 0
+        while offset < file.length {
+            var end = 0
+            let start = offset
+            file.getLineStart(nil, end: &offset, contentsEnd: &end, for: NSRange(location: start, length: 0))
+            if end > start, !visit(NSRange(location: start, length: end - start)) { return }
+        }
     }
 
     func sourceRange(_ visible: NSRange) -> NSRange {

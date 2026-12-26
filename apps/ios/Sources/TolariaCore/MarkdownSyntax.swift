@@ -14,6 +14,30 @@ struct MarkdownToken: Equatable {
     let range: NSRange
     let content: NSRange
     var target: String?
+
+    private static let quotedMarkup = try? NSRegularExpression(
+        pattern: #"^(?:>\s*)*(?:(?:[-+*](?:[ \t]+\[[xX ]\])?|[0-9]{1,9}[.)]|#{1,6})(?:\s+|$))?"#
+    )
+
+    /// Structural punctuation belongs to the paragraph, outside its searchable inline text.
+    func paragraphPrefix(in source: NSString) -> NSRange? {
+        switch kind {
+        case .task, .marker, .quote, .rule:
+            var start = 0
+            var end = 0
+            source.getLineStart(&start, end: nil, contentsEnd: &end, for: range)
+            var cursor = min(NSMaxRange(range), end)
+            while cursor < end, let scalar = UnicodeScalar(source.character(at: cursor)),
+                  scalar.properties.isWhitespace { cursor += 1 }
+            if kind == .quote {
+                let remainder = NSRange(location: cursor, length: end - cursor)
+                cursor += Self.quotedMarkup?.firstMatch(in: source as String, range: remainder)?.range.length ?? 0
+            }
+            return NSRange(location: start, length: cursor - start)
+        default:
+            return nil
+        }
+    }
 }
 
 /// The marker stays in the source while a native button covers its rendered bounds.
@@ -50,7 +74,8 @@ enum MarkdownSyntax {
             let block = blockToken(in: text, line, fence: &fence)
             if let block { output.append(block) }
             if block?.kind != .fence {
-                output += inlineTokens(in: text, line)
+                let start = block?.paragraphPrefix(in: source).map(NSMaxRange) ?? index
+                output += inlineTokens(in: text, NSRange(location: start, length: NSMaxRange(line) - start))
             }
             index = NSMaxRange(line)
         }
@@ -62,7 +87,9 @@ enum MarkdownSyntax {
     private static let heading = try? NSRegularExpression(pattern: #"^ {0,3}(#{1,6})[ \t]+(.*)"#)
     private static let task = try? NSRegularExpression(pattern: #"^[ \t]*([-+*][ \t]+\[([xX ])\])(?:\s|$)"#)
     private static let prefix = try? NSRegularExpression(pattern: #"^[ \t]*(>|[-*+]|[0-9]{1,9}[.)])\s"#)
-    private static let rule = try? NSRegularExpression(pattern: #"^ {0,3}(?:-{3,}|_{3,}|\*{3,})\s*$"#)
+    private static let rule = try? NSRegularExpression(
+        pattern: #"^ {0,3}(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})\s*$"#
+    )
 
     private static func blockToken(in text: String, _ line: NSRange, fence: inout String?) -> MarkdownToken? {
         if inFence(text, line, fence: &fence) {

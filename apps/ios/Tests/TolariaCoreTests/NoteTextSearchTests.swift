@@ -59,6 +59,71 @@ final class NoteTextSearchTests: XCTestCase {
         XCTAssertEqual(edit.applying(to: text), "- [x] EXample")
     }
 
+    func testRichReplaceAllPreservesListAndQuotePrefixes() throws {
+        let text = "- first-name\n  - second-name\n12. one-two\n> no-one\n- [x] last-name"
+        let found = NoteTextSearch(text, query: "-", rich: true)
+        XCTAssertEqual(found.ranges.count, 5)
+        let edit = try XCTUnwrap(found.replacement(in: text, at: nil, value: " "))
+        XCTAssertEqual(edit.applying(to: text), "- first name\n  - second name\n12. one two\n> no one\n- [x] last name")
+        XCTAssertTrue(NoteTextSearch(text, query: "12.", rich: true).ranges.isEmpty)
+        XCTAssertTrue(NoteTextSearch(text, query: ">", rich: true).ranges.isEmpty)
+        XCTAssertEqual(NoteTextSearch(text, query: "-").ranges.count, 8)
+    }
+
+    func testRichReplacementCannotSwallowABlockBoundary() {
+        for prefix in ["", "- [x] ", "## ", "1. ", "> "] {
+            let text = "One\r\n\r\n" + prefix + "Two"
+            let rich = NoteTextSearch(text, query: #"One\s+Two"#, regex: true, rich: true)
+            XCTAssertTrue(rich.ranges.isEmpty)
+            XCTAssertNil(rich.replacement(in: text, at: nil, value: "Done"))
+            let raw = NoteTextSearch(text, query: #"One[\s\S]+Two"#, regex: true)
+            XCTAssertEqual(raw.replacement(in: text, at: 0, value: "Done")?.applying(to: text), "Done")
+        }
+    }
+
+    func testAnchoredRegexFindsRenderedBlocksAndKeepsCaptures() throws {
+        let text = "🍇\r\n\r\n## **Two**\r\n- [x] Two\r\n  12. Two\r\n> Two"
+        let rich = NoteTextSearch(text, query: #"^(Tw)o$"#, regex: true, rich: true)
+        XCTAssertEqual(rich.ranges.count, 4)
+        let replacement = try XCTUnwrap(rich.replacement(in: text, at: nil, value: "$1ice"))
+        XCTAssertEqual(replacement.applying(to: text), text.replacingOccurrences(of: "Two", with: "Twice"))
+    }
+
+    func testBulletIsNotTheFirstDelimiterOfAnItalicRun() throws {
+        let text = "* *Two*\n\n---\n\n* [ ] Two"
+        let found = NoteTextSearch(text, query: "^Two$", regex: true, rich: true)
+        let change = try XCTUnwrap(found.replacement(in: text, at: nil, value: "Five"))
+        XCTAssertEqual(change.applying(to: text), "* *Five*\n\n---\n\n* [ ] Five")
+        XCTAssertTrue(NoteTextSearch(text, query: "-", rich: true).ranges.isEmpty)
+    }
+
+    func testNonbreakingSeparatorsStayWithTheirMarker() {
+        let text = "-\u{00a0}Two\n- [x]\u{2002}Two\n>\tTwo"
+        let spaces = NoteTextSearch(text, query: #"^\s+"#, regex: true, rich: true)
+        XCTAssertNil(spaces.replacement(in: text, at: nil, value: ""))
+        let anchored = NoteTextSearch(text, query: "^Two$", regex: true, rich: true)
+        XCTAssertEqual(anchored.ranges.count, 3)
+    }
+
+    func testQuotedListsAndSpacedDividersRemainStructural() throws {
+        let text = "> - [x] Keep\n> > 2. Keep\n- - -\n> ## Keep\n* * *"
+        let found = NoteTextSearch(text, query: "x", rich: true)
+        XCTAssertNil(found.replacement(in: text, at: nil, value: "y"))
+        for marker in ["-", "*", "2.", ">", "#"] {
+            XCTAssertTrue(NoteTextSearch(text, query: marker, rich: true).ranges.isEmpty)
+        }
+        let start = NoteTextSearch(text, query: "^Keep", regex: true, rich: true)
+        let change = try XCTUnwrap(start.replacement(in: text, at: nil, value: "Save"))
+        XCTAssertEqual(change.applying(to: text), text.replacingOccurrences(of: "Keep", with: "Save"))
+    }
+
+    func testManyRichListReplacementsMaintainEveryRowAndItsSeparator() {
+        let text = String(repeating: "- Item\r\n", count: 1_000)
+        let result = NoteTextSearch(text, query: "Item", rich: true)
+        let updated = result.replacement(in: text, at: nil, value: "Task")
+        XCTAssertEqual(updated?.applying(to: text), String(repeating: "- Task\r\n", count: 1_000))
+    }
+
     func testOutlineSkipsFencesAndGuardsAgainstStaleSectionOffsets() throws {
         let text = "# Title\n```\n## Example\n```\n## One\n### One\n"
         let outline = NoteOutline(text)
