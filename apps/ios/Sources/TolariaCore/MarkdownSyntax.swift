@@ -16,11 +16,20 @@ struct MarkdownToken: Equatable {
     var target: String?
 
     private static let quotedMarkup = try? NSRegularExpression(
-        pattern: #"^(?:>\s*)*(?:(?:[-+*](?:[ \t]+\[[xX ]\])?|[0-9]{1,9}[.)]|#{1,6})(?:\s+|$))?"#
+        pattern: #"^((?:>\s*)*)(?:(?:[-+*](?:[ \t]+\[[xX ]\])?|[0-9]{1,9}[.)]|#{1,6})(?:\s+|$))?"#
     )
 
     /// Structural punctuation belongs to the paragraph, outside its searchable inline text.
     func paragraphPrefix(in source: NSString) -> NSRange? {
+        func quotedLength(_ remainder: NSRange) -> Int {
+            let text = source as String
+            guard let match = Self.quotedMarkup?.firstMatch(in: text, range: remainder) else { return 0 }
+            let start = NSMaxRange(match.range(at: 1))
+            let content = NSRange(location: start, length: NSMaxRange(remainder) - start)
+            if MarkdownSyntax.rule?.firstMatch(in: text, range: content) != nil { return remainder.length }
+            return match.range.length
+        }
+
         switch kind {
         case .task, .marker, .quote, .rule:
             var start = 0
@@ -30,8 +39,7 @@ struct MarkdownToken: Equatable {
             while cursor < end, let scalar = UnicodeScalar(source.character(at: cursor)),
                   scalar.properties.isWhitespace { cursor += 1 }
             if kind == .quote {
-                let remainder = NSRange(location: cursor, length: end - cursor)
-                cursor += Self.quotedMarkup?.firstMatch(in: source as String, range: remainder)?.range.length ?? 0
+                cursor += quotedLength(NSRange(location: cursor, length: end - cursor))
             }
             return NSRange(location: start, length: cursor - start)
         default:
@@ -87,7 +95,7 @@ enum MarkdownSyntax {
     private static let heading = try? NSRegularExpression(pattern: #"^ {0,3}(#{1,6})[ \t]+(.*)"#)
     private static let task = try? NSRegularExpression(pattern: #"^[ \t]*([-+*][ \t]+\[([xX ])\])(?:\s|$)"#)
     private static let prefix = try? NSRegularExpression(pattern: #"^[ \t]*(>|[-*+]|[0-9]{1,9}[.)])\s"#)
-    private static let rule = try? NSRegularExpression(
+    fileprivate static let rule = try? NSRegularExpression(
         pattern: #"^ {0,3}(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})\s*$"#
     )
 

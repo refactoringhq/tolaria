@@ -106,7 +106,7 @@ final class NoteTextSearchTests: XCTestCase {
     }
 
     func testQuotedListsAndSpacedDividersRemainStructural() throws {
-        let text = "> - [x] Keep\n> > 2. Keep\n- - -\n> ## Keep\n* * *"
+        let text = "> - [x] Keep\n> > 2. Keep\n- - -\n> ## Keep\n* * *\n> ---\n> > - - -\n> * * *"
         let found = NoteTextSearch(text, query: "x", rich: true)
         XCTAssertNil(found.replacement(in: text, at: nil, value: "y"))
         for marker in ["-", "*", "2.", ">", "#"] {
