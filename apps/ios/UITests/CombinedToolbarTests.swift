@@ -46,7 +46,19 @@ final class CombinedToolbarTests: XCTestCase {
         try checkMiddleWord("Italic", expected: "**red *green* blue**")
     }
 
-    private func checkMiddleWord(_ action: String, expected: String) throws {
+    func testRemovingHighlightKeepsBothNeighborsHighlighted() throws {
+        try checkMiddleWord("Highlight", marker: "==", expected: "==red== green ==blue==")
+    }
+
+    func testRemovingStrikeKeepsBothNeighborsStruckThrough() throws {
+        try checkMiddleWord("Strikethrough", marker: "~~", expected: "~~red~~ green ~~blue~~")
+    }
+
+    func testHighlightingOneBoldWordKeepsItsWeight() throws {
+        try checkMiddleWord("Highlight", expected: "**red ==green== blue**")
+    }
+
+    private func checkMiddleWord(_ action: String, marker: String = "**", expected: String) throws {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
@@ -54,16 +66,18 @@ final class CombinedToolbarTests: XCTestCase {
         let editor = app.textViews["note-text"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 7))
         let title = "Colors " + UUID().uuidString.prefix(6)
-        editor.typeText(title + "\n**red green blue**")
+        let label = action == "Highlight" && marker == "**" ? "Highlight in bold" : action
+        let phrase = marker + "red green blue" + marker
+        editor.typeText(title + "\n" + phrase)
         for _ in 0..<7 { editor.typeKey(.leftArrow, modifierFlags: []) }
         for _ in 0..<5 { editor.typeKey(.leftArrow, modifierFlags: .shift) }
-        capture(action + " middle word selected")
+        capture(label + " middle word selected")
         let before = try XCTUnwrap(editor.value as? String)
-        attachMarkdown(before, name: action + " before")
+        attachMarkdown(before, name: label + " before")
         try format(action)
         let changed = try XCTUnwrap(editor.value as? String)
-        capture(action + " applied to middle word")
-        XCTAssertEqual(changed, before.replacingOccurrences(of: "**red green blue**", with: expected))
+        capture(label + " applied to middle word")
+        XCTAssertEqual(changed, before.replacingOccurrences(of: phrase, with: expected))
         app.typeKey("z", modifierFlags: .command)
         XCTAssertEqual(editor.value as? String, before)
         app.typeKey("z", modifierFlags: [.command, .shift])
@@ -78,9 +92,9 @@ final class CombinedToolbarTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 15))
         row.tap()
         XCTAssertTrue(editor.waitForExistence(timeout: 6))
-        capture(action + " after relaunch")
+        capture(label + " after relaunch")
         let after = try XCTUnwrap(editor.value as? String)
-        attachMarkdown(after, name: action + " after")
+        attachMarkdown(after, name: label + " after")
         XCTAssertEqual(after, changed)
     }
 

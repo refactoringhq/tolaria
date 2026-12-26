@@ -11,7 +11,12 @@ struct EmphasisWriter {
     private var end = 0
 
     mutating func edit(_ letters: [EmphasisSelection.Letter], replacing span: NSRange) -> MarkdownEdit {
-        var rest = letters[...]
+        writeRuns(letters[...])
+        return MarkdownEdit(span, text, selecting: NSRange((start ?? end)..<end))
+    }
+
+    private mutating func writeRuns(_ letters: Slice) {
+        var rest = letters
         while let first = rest.first {
             if first.style.isEmpty || first.value.isWhitespace {
                 append(first)
@@ -23,26 +28,21 @@ struct EmphasisWriter {
             write(styled[...finish])
             rest = rest[(finish + 1)...]
         }
-        let selection = NSRange((start ?? end)..<end)
-        return MarkdownEdit(span, text, selecting: selection)
     }
 
     private mutating func write(_ letters: Slice) {
-        let common = letters.reduce(Emphasis.both) { $1.value.isWhitespace ? $0 : $0.intersection($1.style) }
+        let common = letters.reduce(Emphasis.all) { $1.value.isWhitespace ? $0 : $0.intersection($1.style) }
         guard !common.isEmpty else { return split(letters) }
-        delimit(common)
-        var inner = Emphasis()
-        for letter in letters {
-            let style = letter.value.isWhitespace ? Emphasis() : letter.style.subtracting(common)
-            if style != inner {
-                delimit(inner)
-                delimit(style)
-                inner = style
-            }
-            append(letter)
+        let markers = common.markers
+        delimit(markers.joined())
+        // Every recursive level removes at least one of the four traits.
+        let inner = letters.map { letter in
+            var value = letter
+            value.style.subtract(common)
+            return value
         }
-        delimit(inner)
-        delimit(common)
+        writeRuns(inner[...])
+        delimit(markers.reversed().joined())
     }
 
     private mutating func split(_ letters: Slice) {
@@ -70,8 +70,8 @@ struct EmphasisWriter {
         if letter.selected { end = position }
     }
 
-    private mutating func delimit(_ style: Emphasis) {
-        text += style.marker
-        position += style.rawValue
+    private mutating func delimit(_ marker: String) {
+        text += marker
+        position += marker.utf16.count
     }
 }

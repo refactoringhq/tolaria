@@ -24,7 +24,7 @@ enum NestedEmphasis {
             let pairs = inner?.matches(in: text, range: body) ?? []
             if pairs.first?.range == body { return [] }
             let children = pairs.map { MarkdownToken(kind: .boldItalic, range: $0.range, content: $0.range(at: 1)) }
-            let parent = MarkdownToken(kind: kind, range: match.range, content: body, nested: children.map(\.range))
+            let parent = MarkdownToken(kind: kind, range: match.range, content: body)
             return [parent] + children
         }
     }

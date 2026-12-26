@@ -79,6 +79,22 @@ final class RichReplaceTests: XCTestCase {
         XCTAssertEqual(result.saved, result.original.replacingOccurrences(of: prose, with: expected))
     }
 
+    func testReplaceAllKeepsNestedStylesOnTheRemainingWord() throws {
+        let sample = Sample(heading: "Colors ", query: "red green", replacement: "cyan", name: "decorations")
+        let input = "red ==**green blue**=="
+        let result = try roundTrip(sample, body: input)
+        XCTAssertTrue(result.original.contains(input))
+        XCTAssertEqual(result.saved, result.original.replacingOccurrences(of: input, with: "cyan ==**blue**=="))
+    }
+
+    func testEmptyReplacementDoesNotTurnStrikeIntoACodeFence() throws {
+        let sample = Sample(heading: "Colors ", query: "red", replacement: "", name: "spaced strike")
+        let input = "~~red ~~\nNext **paragraph**"
+        let result = try roundTrip(sample, body: input)
+        XCTAssertTrue(result.original.contains(input))
+        XCTAssertEqual(result.saved, result.original.replacingOccurrences(of: "~~red ~~", with: " "))
+    }
+
     private struct Sample {
         let heading: String
         let query: String
@@ -101,7 +117,7 @@ final class RichReplaceTests: XCTestCase {
         tap("note.more")
         tap("Replace in Note")
         _ = fill("Find", with: sample.query)
-        _ = fill("Replace", with: sample.replacement)
+        if !sample.replacement.isEmpty { _ = fill("Replace", with: sample.replacement) }
         capture(sample.name.capitalized + " search matches")
         replaceAllAndReopen(title, in: editor)
         capture("Reopened " + sample.name)

@@ -73,7 +73,7 @@ extension MarkdownAction {
             return inlineStyle(token, source: source).map { [$0] } ?? []
         })
         guard let parsed = EmphasisSelection(current, tokens: tokens) else { return styles }
-        return styles.subtracting([.bold, .italic]).union(parsed.common.actions)
+        return styles.subtracting(Emphasis.all.actions).union(parsed.common.actions)
     }
 
     private static func blockStyle(_ token: MarkdownToken, source: NSString) -> Self? {

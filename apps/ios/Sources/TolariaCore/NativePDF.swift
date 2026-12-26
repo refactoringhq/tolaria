@@ -91,7 +91,7 @@ final class NativePDF {
             context.fill(CGRect(x: Self.margin, y: cursor, width: Self.printable, height: height))
         }
         context.textPosition = CGPoint(x: Self.margin + line.indent, y: cursor + line.size * 0.32)
-        CTLineDraw(run, context)
+        PDFDecorations.draw(run, in: context)
     }
 
     private func footer() {
@@ -120,7 +120,7 @@ private enum PDFInk {
         var hidden = IndexSet()
         for token in MarkdownSyntax.tokens(in: line.text) {
             guard let traits = inline(token.kind, size: line.size) else { continue }
-            text.setAttributes(traits, range: token.content)
+            text.addAttributes(traits, range: token.content)
             hidden.insert(integersIn: token.range.location..<token.content.location)
             hidden.insert(integersIn: NSMaxRange(token.content)..<NSMaxRange(token.range))
         }
@@ -148,8 +148,8 @@ private enum PDFInk {
         case .boldItalic: attributes(font: "Helvetica-BoldOblique", size: size)
         case .code: attributes(font: "Menlo-Regular", size: size * 0.9)
         case .link: attributes(font: "Helvetica", size: size, color: accent)
-        case .highlight: attributes(font: "Helvetica-Bold", size: size, color: accent)
-        case .strike: attributes(font: "Helvetica", size: size, color: secondary)
+        case .highlight: [PDFDecorations.highlight: true]
+        case .strike: [PDFDecorations.strike: true]
         default: nil
         }
     }

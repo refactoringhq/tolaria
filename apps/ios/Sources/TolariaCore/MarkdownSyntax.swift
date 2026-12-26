@@ -14,12 +14,11 @@ struct MarkdownToken: Equatable {
     let range: NSRange
     let content: NSRange
     var target: String?
-    var nested: [NSRange] = []
 
     func containsSelection(_ selection: NSRange) -> Bool {
         if selection.location >= content.location && NSMaxRange(selection) <= NSMaxRange(content) { return true }
         guard selection == range else { return false }
-        return kind == .bold || kind == .italic || kind == .boldItalic
+        return !emphasis.isEmpty
     }
 
     private static let quotedMarkup = try? NSRegularExpression(
@@ -195,15 +194,17 @@ enum MarkdownSyntax {
         append(linkRules, in: text, line: line, to: &tokens)
         NestedEmphasis.append(in: text, line: line, to: &tokens)
         append(inlineRules, in: text, line: line, to: &tokens)
-        return tokens
+        // Outer wrappers precede their children for rendering and rich Find.
+        return tokens.sorted { $0.range.location < $1.range.location }
     }
 
     private static func append(_ rules: [Rule], in text: String, line: NSRange, to tokens: inout [MarkdownToken]) {
         for rule in rules {
             let matches = rule.expression?.matches(in: text, range: line) ?? []
-            for match in matches where !overlaps(match.range, tokens) {
-                if rule.kind == .math, !validMath((text as NSString).substring(with: match.range(at: 1))) { continue }
-                tokens.append(token(rule.kind, match, text as NSString))
+            for match in matches {
+                let item = token(rule.kind, match, text as NSString)
+                guard accepts(item, in: text as NSString, tokens: tokens) else { continue }
+                tokens.append(item)
             }
         }
     }
@@ -213,8 +214,20 @@ enum MarkdownSyntax {
         return value.range(of: prose, options: .regularExpression) == nil
     }
 
-    private static func overlaps(_ range: NSRange, _ tokens: [MarkdownToken]) -> Bool {
-        tokens.contains { NSIntersectionRange($0.range, range).length > 0 }
+    private static func accepts(_ item: MarkdownToken, in source: NSString, tokens: [MarkdownToken]) -> Bool {
+        if item.kind == .math, !validMath(source.substring(with: item.content)) { return false }
+        if !item.emphasis.isEmpty {
+            guard source.rangeOfComposedCharacterSequences(for: item.range) == item.range,
+                  source.rangeOfComposedCharacterSequences(for: item.content) == item.content else { return false }
+        }
+        return !tokens.contains { collides($0, item) }
+    }
+
+    private static func collides(_ existing: MarkdownToken, _ added: MarkdownToken) -> Bool {
+        guard NSIntersectionRange(existing.range, added.range).length > 0 else { return false }
+        guard !existing.emphasis.isEmpty, !added.emphasis.isEmpty else { return true }
+        return NSIntersectionRange(existing.content, added.range) != added.range &&
+            NSIntersectionRange(added.content, existing.range) != existing.range
     }
 
     private static func token(

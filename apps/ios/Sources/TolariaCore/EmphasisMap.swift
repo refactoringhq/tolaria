@@ -6,8 +6,7 @@ struct EmphasisMap {
     let span: NSRange
     private(set) var punctuation = IndexSet()
     private var protected = IndexSet()
-    private var bold = IndexSet()
-    private var italic = IndexSet()
+    private var styled: [Emphasis: IndexSet] = [:]
 
     init(_ text: String, tokens: [MarkdownToken], range: NSRange) {
         span = Self.expanded(range, tokens: tokens)
@@ -58,8 +57,7 @@ struct EmphasisMap {
 
     private mutating func record(_ token: MarkdownToken) {
         let range = token.content.location..<NSMaxRange(token.content)
-        if token.emphasis.contains(.bold) { bold.insert(integersIn: range) }
-        if token.emphasis.contains(.italic) { italic.insert(integersIn: range) }
+        styled[token.emphasis, default: IndexSet()].insert(integersIn: range)
         punctuation.insert(integersIn: token.range.location..<range.lowerBound)
         punctuation.insert(integersIn: range.upperBound..<NSMaxRange(token.range))
     }
@@ -82,8 +80,7 @@ struct EmphasisMap {
 
     func style(at index: Int) -> Emphasis {
         var result: Emphasis = []
-        if bold.contains(index) { result.insert(.bold) }
-        if italic.contains(index) { result.insert(.italic) }
+        for (trait, offsets) in styled where offsets.contains(index) { result.formUnion(trait) }
         return result
     }
 }

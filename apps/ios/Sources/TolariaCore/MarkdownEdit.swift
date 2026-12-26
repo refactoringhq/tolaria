@@ -51,9 +51,9 @@ struct MarkdownSelection {
 
     func toggling(_ mark: MarkdownDelimiter) -> MarkdownEdit {
         if mark == .code, !content.contains(where: \.isNewline) { return InlineCode.toggle(self) }
-        if !content.isEmpty, mark == .strong || mark == .emphasis {
+        if !content.isEmpty, let trait = mark.style?.emphasis, !trait.isEmpty {
             let tokens = MarkdownSyntax.tokens(in: content.base)
-            if let parsed = EmphasisSelection(self, tokens: tokens) { return parsed.toggle(mark) }
+            if let parsed = EmphasisSelection(self, tokens: tokens) { return parsed.toggle(trait) }
         }
         return togglePair(mark)
     }

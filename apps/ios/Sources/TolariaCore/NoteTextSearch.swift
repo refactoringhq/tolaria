@@ -158,6 +158,10 @@ struct NoteTextSearch {
             guard !search.projection.unstyled, expandedTemplate(for: last).isEmpty else {
                 return change(at: index)
             }
+            if let cleared = clearing(search.matches[...index]) {
+                remaining = search.matches[..<cleared.start]
+                return cleared.edit
+            }
             var start = last.range.location
             while let prior = remaining.last, NSMaxRange(prior.range) == start, expandedTemplate(for: prior).isEmpty {
                 start = remaining.removeLast().range.location
@@ -168,12 +172,21 @@ struct NoteTextSearch {
             return search.projection.replacing(span, with: "")
         }
 
+        private func clearing(_ matches: ArraySlice<NSTextCheckingResult>) -> DecorationClearing.Result? {
+            guard let result = search.projection.clearing(matches) else { return nil }
+            let indices = result.start..<matches.endIndex
+            guard search.ranges[indices].allSatisfy(search.projection.isComplete),
+                  matches[indices].allSatisfy({ expandedTemplate(for: $0).isEmpty }) else { return nil }
+            return result
+        }
+
         func change(at index: Int) -> MarkdownEdit? {
             guard search.ranges.indices.contains(index) else { return nil }
             let span = search.ranges[index]
             guard search.projection.isComplete(span) else { return nil }
             let match = search.matches[index]
             let value = expandedTemplate(for: match)
+            if value.isEmpty, let cleared = clearing(search.matches[index...index]) { return cleared.edit }
             guard let label = search.projection.links.encoded(value, at: span.location) else { return nil }
             let inserted = search.projection.tables.encoded(label, at: span.location)
             if span.length == match.range.length, !inserted.isEmpty || search.projection.unstyled {
@@ -319,6 +332,12 @@ private struct SearchProjection {
         return NSRange(location: start, length: end - start)
     }
 
+    func clearing(_ matches: ArraySlice<NSTextCheckingResult>) -> DecorationClearing.Result? {
+        guard !wrappers.isEmpty, let last = matches.last else { return nil }
+        let check = DecorationClearing(text: text as NSString, matches: matches, gaps: gaps, starts: starts)
+        return check.clearing(wrappers, containing: sourceRange(last.range))
+    }
+
     private func offset(_ location: Int) -> Int {
         var lower = 0
         var upper = starts.count
@@ -373,11 +392,8 @@ private struct SearchProjection {
         if let joined = MarkdownToken.joined(wrappers, span: bounds, inserted: inserted, retained: remainder) {
             return joined
         }
-        if inserted.isEmpty, remainder.isEmpty {
-            for token in wrappers {
-                if let shift = token.shiftingEdge(afterRemoving: bounds, in: file) { return shift }
-            }
-        }
+        let removal = DecorationRemoval(span: bounds, source: file)
+        if let shift = removal.shifted(wrappers, inserting: inserted, retaining: remainder) { return shift }
         return MarkdownEdit(bounds, inserted + remainder)
     }
 }

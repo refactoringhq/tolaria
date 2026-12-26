@@ -12,8 +12,9 @@ extension MarkdownToken {
             return MarkdownEdit(NSRange(NSMaxRange(prior.content)..<next.content.location), "")
         }
         let width = prior.content.location - prior.range.location
+        let marker = prior.emphasis.markers.joined().prefix(width)
         guard prior.content.location <= span.location, span.location <= NSMaxRange(prior.content),
-              retained == String(repeating: "*", count: width) else { return nil }
+              retained == marker else { return nil }
         return MarkdownEdit(NSRange(span.location..<next.content.location), inserted)
     }
 
@@ -22,33 +23,5 @@ extension MarkdownToken {
             return false
         }
         return NSMaxRange(range) >= span.location && NSMaxRange(range) <= next.range.location
-    }
-
-    /// Removing the first or last word may expose whitespace
-    /// inside the surviving pair. Shift the delimiter over that whitespace.
-    func shiftingEdge(afterRemoving span: NSRange, in text: NSString) -> MarkdownEdit? {
-        guard !emphasis.isEmpty, NSIntersectionRange(content, span) == span else { return nil }
-        if span.location == content.location {
-            let tail = NSRange(NSMaxRange(span)..<NSMaxRange(content))
-            return shiftedWhitespace(tail, prefix: true, in: text)
-        }
-        if NSMaxRange(span) == NSMaxRange(content) {
-            let head = NSRange(content.location..<span.location)
-            return shiftedWhitespace(head, prefix: false, in: text)
-        }
-        return nil
-    }
-
-    private func shiftedWhitespace(_ part: NSRange, prefix: Bool, in text: NSString) -> MarkdownEdit? {
-        let options: NSString.CompareOptions = prefix ? [] : .backwards
-        let word = text.rangeOfCharacter(from: CharacterSet.whitespaces.inverted, options: options, range: part)
-        if word.location == NSNotFound { return MarkdownEdit(range, text.substring(with: part)) }
-        let start = prefix ? part.location : NSMaxRange(word)
-        let end = prefix ? word.location : NSMaxRange(part)
-        guard start < end else { return nil }
-        let whitespace = text.substring(with: NSRange(start..<end))
-        let marker = text.substring(with: NSRange(range.location..<content.location))
-        if prefix { return MarkdownEdit(NSRange(range.location..<end), whitespace + marker) }
-        return MarkdownEdit(NSRange(start..<NSMaxRange(range)), marker + whitespace)
     }
 }

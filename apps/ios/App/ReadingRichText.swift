@@ -152,12 +152,14 @@ private struct ReadingFormat: Equatable {
         case .bold: values[.font] = trait(.traitBold, font: font)
         case .italic: values[.font] = trait(.traitItalic, font: font)
         case .boldItalic: values[.font] = trait([.traitBold, .traitItalic], font: font)
-        case .strike: values[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
-        case .highlight: values[.backgroundColor] = UIColor.systemYellow.withAlphaComponent(0.33)
         case .code, .math:
             values[.font] = UIFont.monospacedSystemFont(ofSize: font.pointSize * 0.94, weight: .regular)
             values[.backgroundColor] = UIColor.tertiarySystemFill
         default: break
+        }
+        if item.decorations.contains(.strike) { values[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
+        if item.decorations.contains(.highlight) {
+            values[.backgroundColor] = UIColor.systemYellow.withAlphaComponent(0.33)
         }
         return NSMutableAttributedString(string: item.label, attributes: values)
     }
