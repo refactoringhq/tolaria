@@ -1,23 +1,5 @@
 import Foundation
 
-private actor FolderSync {
-    let store: LinkedWorkspaceStore
-    let uri: String
-
-    init(home: URL, root: URL) {
-        store = LinkedWorkspaceStore(home: home)
-        uri = root.absoluteString
-    }
-
-    func run(review: LinkedConflictReview?, choices: [String: String]) throws -> LinkedConflictReview? {
-        let session = try store.session(uri)
-        if let review { try session.resolveConflicts(review, choices: choices) }
-        let result = try store.sync(uri)
-        guard result["linked"] == true else { throw CocoaError(.fileNoSuchFile) }
-        return result["conflict"] == true ? try session.reviewConflicts() : nil
-    }
-}
-
 extension Workspace {
     func synchronize(choices: [String: String] = [:], automatic: Bool = false) {
         guard let vault = active, !busy, !syncing else { return }
@@ -38,19 +20,13 @@ extension Workspace {
     private func syncFolder(_ vault: Vault, choices: [String: String], automatic: Bool) async throws {
         syncing = true
         defer { syncing = false }
-        let revision = syncRecord.pendingRevision
-        let sync = FolderSync(home: home, root: vault.root)
-        if !automatic { state.telemetry.capture(.folder(choices.isEmpty ? .sync : .resolveConflicts)) }
+        if !automatic { recordFolderAction(choices) }
         do {
-            try await recoverOperations()
-            review = try await sync.run(review: review, choices: choices)
-            try await reload()
-            if review != nil {
-                failedSync(vault, kind: .conflict)
-                if !automatic { presented = .sync }
-            } else {
-                completedSync(vault, revision: revision)
-            }
+            let retrying = syncRecord.error != nil
+            let recovered = try await applyRecovery()
+            let revision = syncRecord.pendingRevision
+            try await publish(vault, choices: choices, refresh: recovered || retrying)
+            finishPublication(vault, revision: revision, automatic: automatic)
         } catch {
             await refreshAfterInterruption()
             failedSync(vault, kind: .folder(error))
@@ -59,14 +35,35 @@ extension Workspace {
         }
     }
 
+    private func recordFolderAction(_ choices: [String: String]) {
+        state.telemetry.capture(.folder(choices.isEmpty ? .sync : .resolveConflicts))
+    }
+
+    private func finishPublication(_ vault: Vault, revision: Int, automatic: Bool) {
+        guard review != nil else { return completedSync(vault, revision: revision) }
+        failedSync(vault, kind: .conflict)
+        if !automatic { presented = .sync }
+    }
+
+    private func publish(_ vault: Vault, choices: [String: String], refresh: Bool) async throws {
+        let sync = FolderPublication(home: home, root: vault.root)
+        if review == nil, !choices.isEmpty { throw LinkedWorkspaceError.conflict }
+        let index = FolderIndex(notes: library.notes, folders: folders, resources: indexedAssets)
+        let result = try await sync.run(index: index, review: review, choices: choices)
+        review = result.review
+        if refresh || result.needsRefresh { try await reload() }
+    }
+
     func recoverOperations() async throws {
-        guard let change = try await operations?.recover() else { return }
+        if try await applyRecovery() { try await reload() }
+    }
+
+    private func applyRecovery() async throws -> Bool {
+        guard let change = try await operations?.recover() else { return false }
         if change.preferencesUpdated { loadListPreferences() }
-        guard !change.changedPaths.isEmpty || change.preferencesUpdated else { return }
-        lastOperation = change
-        guard !change.changedPaths.isEmpty else { return }
-        markChanged(Array(change.changedPaths))
-        try await reload()
+        if change.needsRefresh || change.preferencesUpdated { lastOperation = change }
+        if !change.changedPaths.isEmpty { markChanged(Array(change.changedPaths)) }
+        return change.needsRefresh
     }
 
     func refreshAfterInterruption() async {
@@ -84,9 +81,13 @@ extension Workspace {
         let content = await Task.detached { Self.index(snapshot) }.value
         library = content
         useMetadata(snapshot)
+        reconcileEditor(disk: disk, moved: moved)
+    }
+
+    private func reconcileEditor(disk: VaultDisk, moved: [String: String]) {
         guard let previous = selected, editor?.hasLiveInput != true else { return }
         let destination = moved[previous.path] ?? previous.path
-        guard let updated = content[destination] else {
+        guard let updated = library[destination] else {
             editor = nil
             pages = [.list]
             return

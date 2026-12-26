@@ -5,6 +5,7 @@ struct VaultFile: Sendable {
     let source: String?
     let modified: Date
     var created: Date?
+    var textDigest: String?
 }
 
 struct VaultSnapshot: Sendable {
@@ -111,8 +112,10 @@ actor VaultDisk {
         let created = (record["createdAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1_000) }
         let modified = (record["modifiedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1_000) }
         let textFile = !text.isEmpty || emptyTextFile(path)
+        let hasDigest = textFile || (record["size"] as? Int) == 0
         return VaultFile(path: path, source: textFile ? text : nil,
-                         modified: modified ?? created ?? Date(timeIntervalSince1970: 0), created: created)
+                         modified: modified ?? created ?? Date(timeIntervalSince1970: 0), created: created,
+                         textDigest: hasDigest ? record["contentDigest"] as? String : nil)
     }
 
     private func emptyTextFile(_ path: String) -> Bool {

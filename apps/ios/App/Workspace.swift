@@ -21,6 +21,7 @@ final class Workspace {
     var iconPreviews = [URL: CGImage]()
     var folders: [String] = []
     var assets: [String] = []
+    @ObservationIgnored var indexedAssets = [FolderIndex.Resource]()
     var definitions: [String: TypeDefinition] = [:]
     let account = GitHubAccount()
     var scope = CollectionScope.inbox
@@ -218,7 +219,8 @@ extension Workspace {
 
     func useMetadata(_ snapshot: VaultSnapshot) {
         folders = snapshot.folders
-        assets = snapshot.files.map(\.path).filter { !$0.lowercased().hasSuffix(".md") }
+        indexedAssets = snapshot.files.compactMap(FolderIndex.Resource.init)
+        assets = indexedAssets.map(\.path)
         loadViews(snapshot.files)
         updateDefinitions()
         updateStartupList()
@@ -239,6 +241,7 @@ extension Workspace {
         lastOperation = nil
         library = Library(notes: [])
         folders = []
+        indexedAssets = []
         assets = []
         definitions = [:]
         savedViews = []

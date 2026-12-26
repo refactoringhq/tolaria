@@ -67,6 +67,8 @@ struct VaultChange: Sendable {
     let canUndo: Bool
     let canRedo: Bool
     var preferencesUpdated = false
+    var recoveredStorage = false
+    var needsRefresh: Bool { recoveredStorage || !changedPaths.isEmpty }
 }
 
 /// One durable edit history per managed vault. No editor or navigation state is retained here.
@@ -124,14 +126,15 @@ actor VaultOperations {
         defer { workspaceMutationLock.unlock() }
         let store = try managedWorkspaceText(root.absoluteString, home: home)
         try requireWorkspaceMutationRoot(store.root)
-        try store.recover()
+        let recovered = try store.recover()
         let directory = try VaultOperationHistory.location(root: root, home: home)
         let settings = VaultListStore(home: home, root: root)
         let history = try VaultOperationHistory(store: store, directory: directory, settings: settings,
                                                 afterStep: afterStep)
         // A retry can itself complete the interrupted action. Report that change
         // before consuming another stack entry or validating a pre-crash snapshot.
-        if history.replayedPendingAction { return history.recovered }
-        return try action(history)
+        var change = try history.replayedPendingAction ? history.recovered : action(history)
+        change.recoveredStorage = recovered
+        return change
     }
 }
