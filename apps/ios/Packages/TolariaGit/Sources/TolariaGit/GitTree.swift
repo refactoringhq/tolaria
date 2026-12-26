@@ -42,6 +42,12 @@ struct GitTree {
     }
 
     init(commit: git_oid, repo: OpaquePointer) throws {
+        let index = try Self.commitIndex(commit, repo: repo)
+        defer { git_index_free(index) }
+        try self.init(index: index)
+    }
+
+    static func commitIndex(_ commit: git_oid, repo: OpaquePointer) throws -> OpaquePointer {
         var id = commit
         var object: OpaquePointer?
         try checkGit(git_commit_lookup(&object, repo, &id))
@@ -50,9 +56,10 @@ struct GitTree {
         try checkGit(git_commit_tree(&tree, object))
         defer { git_tree_free(tree) }
         let index = try Self.temporaryIndex(repo)
-        defer { git_index_free(index) }
-        try checkGit(git_index_read_tree(index, tree))
-        try self.init(index: index)
+        let result = git_index_read_tree(index, tree)
+        if result != 0 { git_index_free(index) }
+        try checkGit(result)
+        return index
     }
 
     init(repository: OpaquePointer) throws {

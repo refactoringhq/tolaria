@@ -75,12 +75,14 @@ extension GitRepository {
         try verifyHead(before, branch: branch)
         let checks = try GitCheckoutCheck(repo: self, before: before, after: destination)
         try checks.verify(recovering: recovering)
-        try checkout(object, preview: true)
+        let additions = try recovering ? GitRecoveredAdditions(checks: checks, before: before, target: target) : nil
+        try checkout(object, preview: true, additions: additions)
         if !recovering {
             let journal = GitCheckoutJournal(branch: branch, before: before, target: destination)
             try JSONEncoder().encode(journal).write(to: checkoutFile, options: .atomic)
         }
-        try checkout(object, preview: false)
+        try checkout(object, preview: false, additions: additions)
+        try additions?.publish(in: handle)
         try reloadIndex()
         var updated: OpaquePointer?
         try checkGit(git_reference_set_target(&updated, original, &destination, "Sync"))
@@ -95,10 +97,12 @@ extension GitRepository {
         try checkGit(git_index_read(index, 1))
     }
 
-    private func checkout(_ object: OpaquePointer?, preview: Bool) throws {
+    private func checkout(_ object: OpaquePointer?, preview: Bool, additions: GitRecoveredAdditions?) throws {
         var options = git_checkout_options()
         try checkGit(git_checkout_options_init(&options, UInt32(GIT_CHECKOUT_OPTIONS_VERSION)))
         options.checkout_strategy = GIT_CHECKOUT_SAFE.rawValue | GIT_CHECKOUT_DONT_OVERWRITE_IGNORED.rawValue
+        options.baseline_index = additions?.baseline
+        if preview || additions != nil { options.checkout_strategy |= GIT_CHECKOUT_DONT_WRITE_INDEX.rawValue }
         if preview { options.checkout_strategy |= GIT_CHECKOUT_DRY_RUN.rawValue }
         try checkGit(git_checkout_tree(nil, object, &options))
     }
