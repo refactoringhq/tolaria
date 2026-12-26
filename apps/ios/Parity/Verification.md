@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 869 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 882 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -289,11 +289,21 @@ The frame probe captured 108,976 samples in 26 Debug processes, including failed
 - Open a link to Field while Retry is visible. The link waits for both favorite changes before the editor opens. This check uses the running app through the system URL handler. Launching a new process would discard the transient queue.
 - [BulkRetryTests](../UITests/BulkRetryTests.swift) uses the same visible pair and a third visible note. Two selected rows return after a pre-write failure. Retry and Undo restore the pair. A refresh failure after publication recovers the original action without another write.
 
-The display uses [ListProjection](../Sources/TolariaCore/ListProjection.swift). It keeps the original note data intact and checks each pending action against its vault and source bytes. [FlagEditTests](../Tests/TolariaCoreTests/FlagEditTests.swift) verifies that a later tap follows only the matching committed revision. Disk publication still serializes operations through the vault history. Independent path locks remain open under R05.
+The display uses [ListProjection](../Sources/TolariaCore/ListProjection.swift). It keeps the original note data intact and checks each pending action against its vault and source bytes. [FlagEditTests](../Tests/TolariaCoreTests/FlagEditTests.swift) verifies that a later tap follows only the matching committed revision. The next section describes how individual archive and organization changes can proceed during a slow read.
 
 The 18.6 simulators ran all six pending-row cases on each device. On iPad a failed organize retained the active editor until Retry selected the next visible note. On iPhone the normal timeout still offered Retry and Cancel. The two test files on each simulator retained the original Markdown bytes after the final run.
 
 The Debug frame probe captured 603,742 samples in 72 processes, including failed attempts. It flagged 796 of 941 moving windows and 30 reversals. Among 39,767 distinct display callback intervals, 1,786 exceeded 50 ms. Median was 16.67 ms and the 95th percentile was 41.2 ms. The probe covered list, loading, row, selection, bulk, editor, inspector and sidebar views. The scenarios did not exercise a floating button. Repeat on physical hardware with lighter instrumentation before accepting the animation timing.
+
+## Independent reads for Organize and Archive
+
+[PreparedFlagTests](../Tests/TolariaCoreTests/PreparedFlagTests.swift) reproduces a failure where invalid UTF-8 in a different note prevented organizing the selected one. Individual Organize and Archive writes now check the selected Markdown file, including its original bytes, before publishing. The same journal entry supports targeted readback on Undo and Redo. Retry after a completed write reads the current file and validates the receipt before it can acknowledge success. A changed note stays intact. The iPad editor also verifies the next visible note before selecting it automatically.
+
+[FlagReadsTests](../Tests/TolariaCoreTests/FlagReadsTests.swift) holds a read for A open while B reaches disk. Undo follows the order of the committed changes. Tests also cover case aliases, timeout and clearing a queue. [IndependentRowTests](../UITests/IndependentRowTests.swift) uses the same disposable Inbox pair as PendingRowTests. Delay the first read and fail it after ten seconds. Organize A, then B. Check B's acknowledgment before A fails, the return of A alone, the absence of B after relaunch and the restoration of both after Undo.
+
+This covers a slow read of an individual note. A slow journal commit, a shared favorites update or a multi-file action can still delay another operation. The app has one history per vault and serializes final publication. Full path locking and independent configuration writes remain open under R05 and V12.
+
+The iPhone and iPad simulators on 18.6 both passed the two-note failure, relaunch and Undo sequence. The iPad also kept a different open editor selected and advanced after a successful Retry. The mobile change from the map's reference through `36f7711c9` added Android storage access framework import. It introduced no additional iOS requirement.
 
 ## Release checks outstanding
 
