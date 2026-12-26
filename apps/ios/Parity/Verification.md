@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 861 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 862 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -272,6 +272,13 @@ The ten Debug runs on 18.6 included 42 launches, 88,582 geometry samples and 11,
 - On iPad, the shortcuts and divider drag changed the number of columns while keeping the same editor and note text.
 
 The frame probe captured 108,976 samples in 26 Debug processes, including failed attempts. It flagged 1,365 of 1,392 moving windows and 33 reversals. Shared display callbacks can affect multiple views at once. Of 19,658 distinct callback intervals, 746 exceeded 50 ms. The median was 16.67 ms and the 95th percentile was 35.33 ms. The probe and the simulator share resources with the build and test tools. These measurements leave animation quality on hardware open.
+
+## Rename to Title
+
+- [TitleRenameTests](../UITests/TitleRenameTests.swift) uses an isolated Inbox with a file named `Harrier 203.md`, the heading `Salt Marsh 203` and the test environment variable `TOLARIA_TITLE_FIXTURE=203`. The Debug app delays the read by 7.4 seconds. Open the note and swipe its row before the read completes. The original build kept the old filename. On both 18.6 simulators the editor now showed `salt-marsh-203.md`. Undo restored the old filename and the note still had its original bytes after relaunch.
+- [PaletteRenameTests](../UITests/PaletteRenameTests.swift) creates a uniquely titled note and runs the command with ⌘K and Return. After relaunch the title must appear at its new path and the previous path must be absent.
+- [DraftBufferTests](../Tests/TolariaCoreTests/DraftBufferTests.swift) exercises a preview whose heading looks identical to the list row but has different UTF-8 bytes. The editor accepts a request for its saved or displayed revision. The prior saved revision expires after the next save. A live provider transfer still needs separate verification.
+- The Debug frame probe collected 40,840 samples over nine processes including the initial failing run. It flagged 85 of 91 moving windows and three direction reversals. Among 3,686 distinct display callback intervals, 142 exceeded 50 ms. The median was 16.67 ms and the 95th percentile was 29.05 ms. These simulator results warrant profiling on hardware.
 
 ## Release checks outstanding
 
