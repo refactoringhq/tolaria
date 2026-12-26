@@ -6,8 +6,8 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 617 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
-| Swift Git package | 73 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
+| Swift document, storage and workspace package | 637 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,777 tests passed with `VITEST_MAX_WORKERS=2`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
 | UI tests | Before the link gesture change, ran 28 XCUITest cases using the [local test manifest](../README.md) against the same Debug app executable. On iOS 18.6, iPhone 16 Pro passed 24 cases and skipped four tablet cases. On iPadOS 18.6, iPad Air passed 26 and skipped two phone cases. Each iPhone 15 Pro run on 17.5 passed 23, skipped four tablet cases and failed one. All 74 applicable test and device combinations passed at least once across the runs. See the 17.5 failures below. |
@@ -46,6 +46,12 @@ All exercises used isolated development containers and disposable vaults. Runs u
 
 ## Recovery regressions
 
+- A forced quit on iPhone 16 Pro with iOS 18.6 interrupted startup after the app restored a note. On relaunch the note matched the input bytes, both copies of sync history recorded the pending path, and the upload indicator appeared in the list. Tests also cover a blocked history backup, stale acknowledgements, both paths of a move, typing during a transfer and a protected rescue copy.
+- Git tests import tracked executables saved on disk as ordinary files. Editing a note, committing an unrelated change and recovering a fast-forward retain the Git mode. Added permissions still produce a change. Interrupted checkouts with matching additions and file-to-folder replacements in both directions preserve existing data. Different bytes and unrelated staged paths block recovery.
+- An unopened Git vault retained the original list settings, including unknown fields, across two simulated container changes. Reading its settings on the first launch was unnecessary. Duplicate filename candidates block assignment.
+- Settings tests repeat failed writes and reject a stale Retry action after another failure replaces the original. A delayed history retry cannot submit a previous analytics choice. On iPhone 16 Pro with iOS 18.6 the packaged app hit a real file obstruction. Removing the obstruction, tapping Retry and relaunching confirmed the new channel choice. Both settings flows also passed in the Debug iPad app. On a reused iPad with 87 inbox entries, the test stopped scrolling before reaching its target. The test now locates the guide beyond the initial window. Inspector expansion and settings recovery both passed on repeat.
+- With an offline Git fixture on iOS 18.6, a failed AutoGit disable kept Sync now unavailable. Retry saved manual mode and a cold launch restored it. A separate run started with two unreadable settings copies. Restoring those files allowed the Sync sheet to reload them without leaving the vault. The repeatable Debug test simulates a single bad read against valid files.
+- Package tests check the transition to background during a settings write. They also cover retaining manual controls after a failed enable, avoiding a stale Git action after a failed disable and leaving linked Files independent of unrelated consent errors.
 - Recovery tests import legacy labels and links, protect an empty catalog when a primary list is invalid, reject unreadable folders before migration, preserve valid Git selections and let stale selections fall away.
 - On-disk Type tests replay an interrupted rename once, undo and redo the new name and links, restore a deleted definition and preserve the order of two inferred sections across relaunch. A batch that references a missing file leaves the previous Undo entry intact.
 - Channel tests apply Stable to fresh and legacy settings, preserve a saved Alpha preference across relaunch, reject an invalid preference and leave the prior selection intact on a failed write. The UI flow checks the installed development identity after opting into Alpha and restores Stable.
@@ -70,7 +76,11 @@ In the retry and Undo flow, the frame harness detected 21 moving row windows on 
 
 Staging long lists in windows reduced a multi-second stall on the 6,000-note fixture. Runs `scale30` and `scale31` still showed occasional stalls of hundreds of milliseconds during setup. Inspect cold and warm opens separately. The probe did not isolate every system toolbar, context menu, compose button or swipe action. Those tracks need separate measurements. Check Reduce Motion, accessibility text sizes and high refresh rates on hardware.
 
+The settings recovery and compose repeat on iOS 17.5 recorded 5,669 samples with 62 of 76 moving windows over budget. On iPadOS 18.6 the settings and inspector repeat recorded 50,152 samples with 147 of 320 moving windows over budget. Neither trace showed a reversal. The phone AutoGit recovery test recorded 2,355 samples with all 40 moving windows over budget. These simulator results leave the motion target open.
+
 ## Local upgrade compatibility
+
+A separate iPhone 16 Pro simulator ran the packaged executable against a disposable interrupted Git checkout. An incoming file had already been written, a tracked executable had lost its disk permission, and a local note still needed syncing. The app finished the checkout on launch. HEAD and the index matched the target, the executable mode survived, and the existing addition kept its inode. All four notes matched their expected bytes. This check covered local Git recovery without a remote account.
 
 Two fresh Simulator containers ran the packaged Release executable with disposable data in the [mobile storage layout](../README.md#testing-vault-links-after-an-import). The iPhone registered the original Tolaria Vault in place. The iPad opened the correct vault from a valid backup when the primary catalog was unreadable. A cold link to a second vault with the same relative note path opened the correct heading and retained the new selection on relaunch.
 
@@ -78,7 +88,7 @@ The React Native catalog parser at `b258dfdb1` read the resulting catalogs. All 
 
 ## Full suite observations
 
-The three iOS 17.5 runs had two process exits and one test setup error. In the first run the app restored Alpha after relaunch and exited during an accessibility query in Settings. On retry the test started in Alpha and only read the picker's value. The system had put the selection in the label. The corrected test reads both, resets Stable and passed from either starting state. On the third run the app exited while opening a new note, before any text entry. Both crash stacks show a null address in system logging code, reached from XCTest automation and UIKit respectively. The cause remains unresolved.
+The three iOS 17.5 runs had two process exits and one test setup error. In the first run the app restored Alpha after relaunch and exited during an accessibility query in Settings. On retry the test started in Alpha and only read the picker's value. The system had put the selection in the label. The corrected test reads both, resets Stable and passed from either starting state. On the third run the app exited while opening a new note, before any text entry. Both crash stacks show a null address in system logging code, reached from XCTest automation and UIKit respectively. The cause remains unresolved. A subsequent focused run passed both a failed preference write with relaunch and the compose case.
 
 The iOS 18.6 phone Undo test passed after two 60-second waits for an animation notification. During the full Debug runs, a separate check isolated visible horizontal slides spanning at least 100 points over five or more consecutive moving samples. None reversed beyond the harness tolerance. Three of seven iPad inspector slides and none of thirteen iPhone 18.6 editor slides met all frame criteria. Peak callback gaps were 72.08 ms for those inspector slides and 232.69 ms for those editor slides. Check Release performance on hardware.
 

@@ -48,6 +48,13 @@ xcodebuild -project apps/ios/Tolaria.xcodeproj -scheme Tolaria \
 
 The first two suites run on macOS and use isolated temporary files. Use a disposable simulator for the UI suite. Keep a separate simulator for performance fixtures so their inventories cannot interfere with the starter-guides tests.
 
+The two `SyncPreferenceTests` cases skip without an explicit offline fixture. Use a disposable Git vault with a local checkout, no credentials or network access, and a saved conflict so the scheduler stays paused. Disable analytics and crash reporting in that fixture. Set `TOLARIA_OFFLINE_SYNC_FIXTURE` on the **test runner** for the selected case.
+
+- Use `1` with AutoGit on to verify a failed switch to manual mode. The test retries the write and relaunches in manual mode.
+- Use `manual` with AutoGit off to verify an unavailable setting and an in-place reload. Leave valid settings on disk. The Debug app fails the first read only.
+
+Both cases use Debug-only failure injection. For a packaged build, reproduce the actual file failure separately in a disposable container.
+
 If scheme selection fails on an older runtime, use the direct target command above with `-target TolariaUITests` in place of `-target Tolaria`. The app and its UI runner must be built together. Save the XML below as `TolariaLocal.xctestrun` next to both apps under `$out/Products/Debug-iphonesimulator`. Run the following on an already booted, dedicated simulator. The manifest uses paths relative to the build products and the test host.
 
 ```sh
