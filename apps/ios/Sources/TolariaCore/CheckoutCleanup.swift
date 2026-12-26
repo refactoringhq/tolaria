@@ -40,7 +40,10 @@ struct CheckoutCleanup {
                   try target.original(in: persisted, home: config.home) == nil else { throw error }
             return
         }
-        try erase(folder, target: target)
+        // Publication already made the removal durable. Stop showing the
+        // old editor even if a receipt write fails. The private stage remains
+        // discoverable by resume until the last cleanup step succeeds.
+        try? erase(folder, target: target)
     }
 
     /// Called before returning any catalog to the UI, including after process death.
