@@ -60,7 +60,7 @@ extension Workspace {
 struct TypeSectionList: View {
     @Environment(Workspace.self) private var model
     @State private var expanded = true
-    @State private var visibility = false
+    let customize: () -> Void
     @State private var editing: TypeDraft?
     @State private var deletion: TypeSection?
 
@@ -78,11 +78,11 @@ struct TypeSectionList: View {
                 }
             }
         } header: {
-            header
+            SidebarCreationHeader(content: .types, expanded: $expanded,
+                                  customize: customize, create: { model.presented = .newType })
         }
         .sheet(item: $editing) { TypeEditor(draft: $0) }
-        .defersVaultChange(while: editing != nil || deletion != nil || visibility)
-        .sheet(isPresented: $visibility) { TypeVisibility() }
+        .defersVaultChange(while: editing != nil || deletion != nil)
         .confirmationDialog(tr("sidebar.action.deleteType"), isPresented: confirming, presenting: deletion) { section in
             Button(tr("sidebar.action.deleteType"), role: .destructive) {
                 if let definition = section.definition {
@@ -94,35 +94,6 @@ struct TypeSectionList: View {
 
     private var confirming: Binding<Bool> {
         Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } })
-    }
-
-    private var header: some View {
-        HStack(spacing: 0) {
-            Button {
-                expanded.toggle()
-            } label: {
-                HStack {
-                    Text(tr("sidebar.group.types"))
-                    Image(systemName: expanded ? "chevron.down" : "chevron.right").imageScale(.small)
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .accessibilityHint(tr(expanded ? "sidebar.action.collapse" : "sidebar.action.expand"))
-            .accessibilityIdentifier("types.collapse")
-            Button { visibility = true } label: {
-                Label(tr("sidebar.action.customizeSections"), systemImage: "slider.horizontal.3")
-                    .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
-            }
-            .accessibilityIdentifier("types.manage")
-            Button { model.presented = .newType } label: {
-                Label(tr("sidebar.action.createType"), systemImage: "plus")
-                    .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
-            }
-            .accessibilityIdentifier("types.create")
-        }
-        .buttonStyle(.borderless)
     }
 
     private func row(_ section: TypeSection, in visible: [TypeSection], count: Int) -> some View {
@@ -213,7 +184,7 @@ struct TypeCollectionTitle: View {
     }
 }
 
-private struct TypeVisibility: View {
+struct TypeVisibility: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""

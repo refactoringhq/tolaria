@@ -1,0 +1,99 @@
+import SwiftUI
+
+struct SidebarCreationHeader: View {
+    enum Content: String {
+        case views = "view"
+        case folders = "folder"
+        case types = "types"
+
+        var title: String {
+            switch self {
+            case .views: "sidebar.group.views"
+            case .folders: "sidebar.group.folders"
+            case .types: "sidebar.group.types"
+            }
+        }
+
+        var action: String {
+            switch self {
+            case .views: "sidebar.action.createView"
+            case .folders: "sidebar.action.createFolder"
+            case .types: "sidebar.action.createType"
+            }
+        }
+    }
+
+    @Environment(Workspace.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let content: Content
+    @Binding var expanded: Bool
+    var customize: (() -> Void)?
+    let create: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            HeaderButton(id: content.rawValue + ".collapse", title: tr(content.title),
+                         symbol: expanded ? "chevron.down" : "chevron.forward",
+                         hint: tr(expanded ? "editor.sideMenu.collapseSection" : "editor.sideMenu.expandSection")) {
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.24)) { expanded.toggle() }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            if let customize {
+                HeaderButton(id: content.rawValue + ".manage", title: tr("sidebar.action.customizeSections"),
+                             symbol: "slider.horizontal.3", action: customize)
+                    .frame(width: 44, height: 44)
+            }
+            HeaderButton(id: content.rawValue + ".create", title: tr(content.action), symbol: "plus", action: create)
+                .frame(width: 44, height: 44)
+                .disabled(model.busy || model.syncing || model.active == nil)
+        }
+    }
+}
+
+// UIKit buttons track their own accessibility frames when the iPad sidebar slides.
+// SwiftUI's nested borderless buttons can keep the previous offscreen coordinates.
+private final class SidebarButton: UIButton {
+    override var accessibilityFrame: CGRect {
+        get { UIAccessibility.convertToScreenCoordinates(bounds, in: self) }
+        set { super.accessibilityFrame = newValue }
+    }
+}
+
+private struct HeaderButton: UIViewRepresentable {
+    let id: String
+    let title: String
+    let symbol: String
+    var hint: String?
+    let action: () -> Void
+
+    func makeUIView(context: Context) -> UIButton {
+        let button = SidebarButton(type: .system)
+        button.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return button
+    }
+
+    func updateUIView(_ button: UIButton, context: Context) {
+        var config = UIButton.Configuration.plain()
+        config.contentInsets = .zero
+        config.image = UIImage(systemName: symbol)
+        if hint != nil {
+            config.title = title.localizedUppercase
+            config.imagePlacement = .trailing
+            config.imagePadding = 7
+            config.preferredSymbolConfigurationForImage = .init(textStyle: .caption2)
+            config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var style = incoming
+                style.font = .preferredFont(forTextStyle: .subheadline)
+                return style
+            }
+        }
+        button.configuration = config
+        button.contentHorizontalAlignment = hint == nil ? .center : .leading
+        button.accessibilityIdentifier = id
+        button.accessibilityLabel = title
+        button.accessibilityHint = hint
+        button.isEnabled = context.environment.isEnabled
+        button.addAction(UIAction(identifier: UIAction.Identifier(id)) { _ in action() }, for: .primaryActionTriggered)
+    }
+}

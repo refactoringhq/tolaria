@@ -5,6 +5,11 @@ struct Sidebar: View {
     var inSplitView = false
     @State private var favorites = true
     @State private var folders = true
+    @State private var rootFolderCount: Int?
+    @State private var viewsExpanded = true
+    @State private var addingView = false
+    @State private var managingTypes = false
+    @State private var priorViewCount = 0
 
     @State private var browsing: FolderBrowser?
     @State private var files = NativeFileActions()
@@ -37,10 +42,13 @@ struct Sidebar: View {
                     }
                 }
             }
-            SavedViewSection()
-            TypeSectionList()
-            if !model.folders.isEmpty {
-                Section(tr("sidebar.group.folders"), isExpanded: $folders) {
+            SavedViewSection(expanded: $viewsExpanded) {
+                priorViewCount = model.savedViews.count
+                addingView = true
+            }
+            TypeSectionList { managingTypes = true }
+            Section {
+                if folders {
                     ForEach(model.folders, id: \.self) { folder in
                         destination(.folder(folder), icon: "folder")
                             .padding(.leading, CGFloat(folder.split(separator: "/").count - 1) * 12)
@@ -48,11 +56,24 @@ struct Sidebar: View {
                             .accessibilityActions { folderMenu(folder) }
                     }
                 }
+            } header: {
+                SidebarCreationHeader(content: .folders, expanded: $folders) {
+                    rootFolderCount = model.folders.count
+                    model.fileAction = .createFolder(nil)
+                }
             }
+        }
+        .onChange(of: model.fileAction?.id) {
+            guard model.fileAction == nil, let count = rootFolderCount else { return }
+            if model.folders.count > count { folders = true }
+            rootFolderCount = nil
         }
         .listStyle(.sidebar)
         .motionProbe(.sidebar)
-        .defersVaultChange(while: browsing != nil)
+        // A collapsed section has no persistent row to host its sheets.
+        .defersVaultChange(while: browsing != nil || addingView || managingTypes)
+        .sheet(isPresented: $managingTypes) { TypeVisibility() }
+        .sheet(isPresented: $addingView, onDismiss: revealCreatedView) { SavedViewEditor(view: nil) }
         .sheet(item: $browsing) { AssetBrowser(folder: $0.path) }
         .nativeFileActions(files)
         .navigationTitle(inSplitView ? tr("noteList.title.notes") : model.active?.label ?? tr("menu.vault"))
@@ -113,6 +134,10 @@ struct Sidebar: View {
         Button(tr("sidebar.action.deleteFolder"), systemImage: "trash", role: .destructive) {
             model.fileAction = .deleteFolder(folder)
         }
+    }
+
+    private func revealCreatedView() {
+        if model.savedViews.count > priorViewCount { viewsExpanded = true }
     }
 
     private func destination(_ scope: CollectionScope, icon: String?) -> some View {

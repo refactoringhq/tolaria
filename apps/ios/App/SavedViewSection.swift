@@ -1,27 +1,24 @@
 import SwiftUI
 
 struct SavedViewSection: View {
-    private struct Editing: Identifiable {
-        let id = UUID()
-        let view: SavedView?
-    }
-
     @Environment(Workspace.self) private var model
-    @State private var expanded = true
-    @State private var editing: Editing?
+    @Binding var expanded: Bool
+    let create: () -> Void
+    @State private var editing: SavedView?
     @State private var deletion: SavedView?
 
     var body: some View {
-        Section(tr("sidebar.group.views"), isExpanded: $expanded) {
-            ForEach(model.savedViews) { view in
-                row(view)
+        Section {
+            if expanded {
+                ForEach(model.savedViews) { view in
+                    row(view)
+                }
             }
-            controls
+        } header: {
+            SidebarCreationHeader(content: .views, expanded: $expanded, create: create)
         }
         .defersVaultChange(while: editing != nil || deletion != nil)
-        .sheet(item: $editing) { target in
-            SavedViewEditor(view: target.view)
-        }
+        .sheet(item: $editing) { SavedViewEditor(view: $0) }
         .confirmationDialog(tr("sidebar.action.deleteView"), isPresented: confirming, presenting: deletion) { view in
             Button(tr("sidebar.action.deleteView"), role: .destructive) {
                 model.editViews(make: { .delete(view) })
@@ -58,15 +55,6 @@ struct SavedViewSection: View {
         }
     }
 
-    private var controls: some View {
-        Button(tr("sidebar.action.createView"), systemImage: "plus.circle") {
-            editing = Editing(view: nil)
-        }
-        .accessibilityIdentifier("view.create")
-        .buttonStyle(.borderless)
-        .disabled(model.busy || model.syncing)
-    }
-
     @ViewBuilder private func actions(_ view: SavedView) -> some View {
         Group {
             edit(view)
@@ -86,7 +74,7 @@ struct SavedViewSection: View {
 
     private func edit(_ view: SavedView) -> some View {
         Button(tr("sidebar.action.editView"), systemImage: "pencil") {
-            editing = Editing(view: view)
+            editing = view
         }
     }
 
