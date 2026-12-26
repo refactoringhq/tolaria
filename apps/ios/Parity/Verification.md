@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 862 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 869 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -279,6 +279,21 @@ The frame probe captured 108,976 samples in 26 Debug processes, including failed
 - [PaletteRenameTests](../UITests/PaletteRenameTests.swift) creates a uniquely titled note and runs the command with ⌘K and Return. After relaunch the title must appear at its new path and the previous path must be absent.
 - [DraftBufferTests](../Tests/TolariaCoreTests/DraftBufferTests.swift) exercises a preview whose heading looks identical to the list row but has different UTF-8 bytes. The editor accepts a request for its saved or displayed revision. The prior saved revision expires after the next save. A live provider transfer still needs separate verification.
 - The Debug frame probe collected 40,840 samples over nine processes including the initial failing run. It flagged 85 of 91 moving windows and three direction reversals. Among 3,686 distinct display callback intervals, 142 exceeded 50 ms. The median was 16.67 ms and the 95th percentile was 29.05 ms. These simulator results warrant profiling on hardware.
+
+## Immediate list feedback and interrupted writes
+
+[PendingRowTests](../UITests/PendingRowTests.swift) uses an isolated Inbox with two fresh Markdown files named `QA Bulk <tag> A.md` and `QA Bulk <tag> B.md` and a local note named `Field.md` in the Harbor test vault. Set `TOLARIA_BULK_FIXTURE` to the tag in the test runner. The Debug simulator holds the read for B until cancellation with a 40-second safety limit. Other reads retain their normal timeout. The test issues the gestures while that read still owns the workspace.
+
+- Organizing A removes it from the visible list while B is loading. Canceling the read lets the write run. A simulated first write failure restores A. Retry removes it and Undo restores both notes through relaunch.
+- Add and then remove a favorite during the read. The second swipe offers Remove before the first change reaches disk. Undo twice to check that both operations happened in order. Repeat with an interrupted first write and a failed refresh after the first write. The later tap survives both Retry and dismissal of the failed refresh.
+- Open a link to Field while Retry is visible. The link waits for both favorite changes before the editor opens. This check uses the running app through the system URL handler. Launching a new process would discard the transient queue.
+- [BulkRetryTests](../UITests/BulkRetryTests.swift) uses the same visible pair and a third visible note. Two selected rows return after a pre-write failure. Retry and Undo restore the pair. A refresh failure after publication recovers the original action without another write.
+
+The display uses [ListProjection](../Sources/TolariaCore/ListProjection.swift). It keeps the original note data intact and checks each pending action against its vault and source bytes. [FlagEditTests](../Tests/TolariaCoreTests/FlagEditTests.swift) verifies that a later tap follows only the matching committed revision. Disk publication still serializes operations through the vault history. Independent path locks remain open under R05.
+
+The 18.6 simulators ran all six pending-row cases on each device. On iPad a failed organize retained the active editor until Retry selected the next visible note. On iPhone the normal timeout still offered Retry and Cancel. The two test files on each simulator retained the original Markdown bytes after the final run.
+
+The Debug frame probe captured 603,742 samples in 72 processes, including failed attempts. It flagged 796 of 941 moving windows and 30 reversals. Among 39,767 distinct display callback intervals, 1,786 exceeded 50 ms. Median was 16.67 ms and the 95th percentile was 41.2 ms. The probe covered list, loading, row, selection, bulk, editor, inspector and sidebar views. The scenarios did not exercise a floating button. Repeat on physical hardware with lighter instrumentation before accepting the animation timing.
 
 ## Release checks outstanding
 
