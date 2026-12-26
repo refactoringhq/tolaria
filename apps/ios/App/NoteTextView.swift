@@ -205,7 +205,13 @@ extension NoteTextView {
             } else {
                 typing.observe(textView.text, at: range, inserting: text)
             }
-            return text != "\n" || !tools.commitCurrent()
+            guard text == "\n" else { return true }
+            if tools.commitCurrent() { return false }
+            guard !sourceMode, !owner.currentMode(),
+                  let selection = MarkdownSelection(range, in: textView.text),
+                  let edit = selection.listReturn(in: style.tokens) else { return true }
+            apply(edit)
+            return false
         }
 
         private func refresh(_ view: MarkdownTextInput) {
