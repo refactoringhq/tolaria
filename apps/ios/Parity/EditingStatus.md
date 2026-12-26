@@ -37,7 +37,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | F01 | Bold | Double-asterisk toggle. For F01–F05, tapping the active style at the beginning or end of its parsed content moves the caret outside the delimiters without changing bytes. |
 | F02 | Italic | Single-asterisk toggle. |
 | F03 | Strike | Double-tilde toggle. |
-| F04 | Inline code | Fixed single backtick. A selection containing backticks can split the span. |
+| F04 | Inline code | `InlineCode` chooses wider delimiters and reversible padding for styled single-line selections. Ambiguous boundaries leave the selection unchanged. Source mode uses literal markers. |
 | F05 | Highlight | Double-equals toggle with selection-aware styling. |
 | F06 | Link | Escaped label and editable URL or the rich link sheet. |
 | F07 | Wikilink | Paired brackets in styled editing. With no selection in source mode, insert the opening pair and offer completion. Existing closing brackets are consumed. |
@@ -150,11 +150,11 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 
 | ID | Native path | Scope and remaining work |
 | --- | --- | --- |
-| R01 | `StartupScreen`, `Workspace.read`, `WorkspaceRoot` | Cached rows cannot write. An individual failed read can be retried in the same vault. No per-note read cancellation control. |
+| R01 | `StartupScreen`, `WorkspaceReading`, `NoteReadRequest`, `ReadRetry`, `VaultDisk.readSelection` | Cached rows are read-only. Cancel, Back and a new destination retire slow reads. Progress appears after 300 ms. A ten-second timeout offers Retry scoped to the vault, note and original history action. A retired provider call may finish later. |
 | R02 | `DraftBuffer`, `EditorSession` | Separates accepted edits from hydration and retains the original envelope on body edits. |
 | R03 | `EditorSession` | Uses a 250 ms idle save and serializes writes. Mode toggles finish composition and request an immediate save. A text view reload clears its local undo entries. Saved versions retain vault undo. |
 | R04 | `VaultOperations`, `VaultDisk`, `EditorSession` | Checks exact revisions before publication. Transfers retain the live editor and save new input to a private per-session draft until the checkout is available. |
-| R05 | `VaultOperations`, `VaultDisk`, `DraftFailureBar` | Validates pending row and bulk gestures against original bytes and displays draft retry. Mutations queue while a write is underway. |
+| R05 | `VaultOperations`, `VaultDisk`, `DraftFailureBar` | Checks queued gestures against original bytes and offers draft retry. `FlagEdit` rechecks a single flag request after recovery and refresh. It can repeat an outstanding organize, archive or favorite request. It cannot replay a move, delete or bulk operation. |
 | R06 | `VaultOperationHistory`, `TransferDraft`, `DraftRescue` | Stages the preimage before replacement. Unacknowledged edits recover separately from external bytes. A newer deferred draft supersedes the older staged version on recovery. |
 | R07 | `UITextView`, `VaultOperationHistory` | Local undo and a separate 100-entry vault history cover saved drafts, views, preferences, files, Types and bulk edits. |
 | R08 | `BackgroundSave`, `AssetReader`, `EditorSession` | A finite lease joins active work and flushes Markdown. A dirty plain-text sheet saves when the app goes to the background. Completion still depends on time granted by iOS. |

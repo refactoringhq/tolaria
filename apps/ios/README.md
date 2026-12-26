@@ -84,7 +84,7 @@ xcodebuild test-without-building \
 
 </details>
 
-The Debug build accepts `TOLARIA_MOTION_FRAME_PROBE=1` together with a short, filesystem-safe `TOLARIA_MOTION_BUILD_ID`. Copy the newest `tmp/tolaria-motion-*.log` from the app data container after each recorded scenario. The display link samples mounted views and logs geometry and timing without note identifiers or content. Set `TOLARIA_PREPARATION_DELAY_MS` to a value from 1 to 30000 to test selection during a delayed cold start after a cache has been written. The delay and recording are absent from Release.
+The Debug build accepts `TOLARIA_MOTION_FRAME_PROBE=1` together with a short, filesystem-safe `TOLARIA_MOTION_BUILD_ID`. Copy the newest `tmp/tolaria-motion-*.log` from the app data container after each recorded scenario. The display link samples mounted views and logs geometry and timing without note identifiers or content. Set `TOLARIA_PREPARATION_DELAY_MS` to a value from 1 to 30000 to test selection during a delayed cold start after a cache has been written. Set `TOLARIA_READ_DELAY_MS` from 1 to 30000 to delay individual note reads. Set `TOLARIA_FAIL_FIRST_FLAG_WRITE=1` to interrupt the first row flag write during snapshot validation. The delays, simulated failure and frame recording are absent from Release.
 
 ## Distribution boundary
 

@@ -11,8 +11,8 @@ The comparison uses mobile revision `b258dfdb1a`. Native controls own some behav
 | L01 | `VaultStarter`, `Workspace.load` | Installs a writable offline Getting Started vault. Opens its Inbox or All Notes list. The guide is a selectable document. |
 | L02 | `VaultStore`, `VaultCatalogFile`, `VaultStarter` | Handles existing, empty and legacy catalogs and interrupted publication. Unknown data can require manual recovery. |
 | L03 | `StartupScreen`, `StartupPreview` | Cached Inbox, All Notes and Archive support one queued open or creation. Fresh data determines the destination. |
-| L04 | `WorkspaceRoot`, `NoteList`, `QuickOpen` | Separate empty, search, unselected and failed states. An individual read retry is tied to its vault and path. |
-| L05 | `VaultMenu`, `VaultManager`, `Workspace.reset` | Lists, adds and switches vaults, edits aliases, clears prior workspace state and distinguishes forgetting a listing from deleting a Git copy. See [V06–V09](StorageStatus.md). |
+| L04 | `WorkspaceRoot`, `NoteList`, `QuickOpen` | Separate empty, search, unselected and failed states. A slow note shows Cancel above the toolbar. Retry is tied to the vault, path and original navigation intent. |
+| L05 | `VaultMenu`, `VaultManager`, `Workspace.reset` | Lists, adds and switches vaults, edits aliases, clears prior workspace state and distinguishes forgetting a listing from deleting a Git copy. The bounded toolbar title keeps the full accessible name and offers a large content viewer. See [V06–V09](StorageStatus.md). |
 | L06 | `SyncButton`, `SyncPanel`, `NoteList` | Local storage opens management. Connected lists can pull to sync. Status includes pending work, failures, timestamps and review actions. |
 | L07 | `FolderSync`, `WorkspaceGit` | Reload preserves an unchanged editor and carries reading or source mode to a replacement. A fresh review is needed after relaunch. |
 | L08 | `WorkspaceRoot.phone` | Uses a full-screen navigation stack for sidebar, list and editor. System Back and edge gestures replace the partial-width drawer and its exposed-list tap target. |
@@ -59,7 +59,7 @@ The comparison uses mobile revision `b258dfdb1a`. Native controls own some behav
 | L39 | `NoteFilename`, `FileActionPanel`, `VaultLinkRewrite` | Inline and menu rename, title-derived name and folder moves use destination checks and reference rewrites. |
 | L40 | `Sidebar`, `VaultOperationPlan` | New folders and notes, path copy, folder browsing and reversible subtree rename or deletion. |
 | L41 | `VaultOperationHistory`, `VaultDisk` | One bounded 100-entry journal covers draft saves, plain text, creation, moves, deletion, relationships, Types, views and preferences. List order is recomputed. |
-| L42 | `VaultFeedback`, `UndoNotice` | Contextual undo follows successful actions including relationship removal. Flag changes wait for a write. No separate optimistic retry control. |
+| L42 | `VaultFeedback`, `UndoNotice`, `FlagEdit` | Rows and counts update after a successful write. Retry checks the original vault and note bytes for organize, archive and favorite changes. Interrupted writes can complete during recovery. Undo covers organize, archive, deletion and relationship removal. |
 
 ## Views, Types and app controls
 
