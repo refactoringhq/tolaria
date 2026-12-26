@@ -6,7 +6,6 @@ struct FileActionPanel: View {
     let action: FileAction
     @State private var name = ""
     @State private var filename: NoteFilename?
-    @FocusState private var focused: Bool
 
     var body: some View {
         Form {
@@ -26,21 +25,29 @@ struct FileActionPanel: View {
                         .replacingOccurrences(of: "{count}", with: model.count(for: .folder(path)).formatted()))
                 }
             case .createFolder:
-                entry("sidebar.folder.name", button: "common.create")
+                entry("sidebar.folder.name")
             case .rename(let path, let directory):
-                entry(directory ? "sidebar.folder.newName" : "noteList.rename.nameLabel",
-                      button: "noteList.rename.confirm")
+                entry(directory ? "sidebar.folder.newName" : "noteList.rename.nameLabel")
                     .onAppear {
                         name = action.filename
                         if !directory { filename = model.filename(for: path) }
                     }
             }
         }
+        .releaseNoteKeyboard(model.editor)
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(action.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(tr("common.cancel")) { dismiss() }
+                Button(tr("common.cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            if let confirmation {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(tr(confirmation)) { execute(trimmed) }
+                        .disabled(!valid)
+                        .accessibilityIdentifier("file.confirmName")
+                }
             }
         }
         .disabled(model.busy)
@@ -76,20 +83,28 @@ struct FileActionPanel: View {
         return AssetReference(folder + "/" + action.filename)?.metadata != false
     }
 
-    private func entry(_ key: String, button: String) -> some View {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let error = filename?.validate(trimmed).errorKey
-        let valid = error == nil && !trimmed.isEmpty && !trimmed.contains("/") && !trimmed.contains("\\")
-        return Section {
+    private var confirmation: String? {
+        switch action {
+        case .createFolder: "common.create"
+        case .rename: "noteList.rename.confirm"
+        case .move, .deleteFolder: nil
+        }
+    }
+
+    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var error: String? { filename?.validate(trimmed).errorKey }
+
+    private var valid: Bool {
+        error == nil && !trimmed.isEmpty && !trimmed.contains("/") && !trimmed.contains("\\")
+    }
+
+    private func entry(_ key: String) -> some View {
+        Section {
             TextField(tr(key), text: $name)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .accessibilityIdentifier("file.name")
-                .focused($focused)
-                .onSubmit { if valid { execute(trimmed) } }
             if let error { Text(tr(error)).font(.footnote).foregroundStyle(.red) }
-            Button(tr(button)) { execute(trimmed) }.disabled(!valid)
         }
-        .task { focused = true }
     }
 
     private func execute(_ input: String) {

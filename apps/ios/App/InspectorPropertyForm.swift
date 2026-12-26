@@ -57,12 +57,11 @@ struct InspectorPropertyForm: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button(tr("common.save")) { save(converted) }
-                    .keyboardShortcut(.defaultAction)
                     .disabled(!canSave || conflict)
                     .accessibilityIdentifier("inspector.save")
             }
         }
-        .onAppear { focus = key.isEmpty ? .key : .value }
+        .releaseNoteKeyboard(editor)
         .alert(tr(stale ? "mobile.native.staleInspector" : "inspector.empty.invalidProperties"), isPresented: $failed) {
             Button(tr("common.done"), role: .cancel) {}
         }

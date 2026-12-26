@@ -64,7 +64,6 @@ extension Workspace {
 struct NewTypePanel: View {
     @Environment(Workspace.self) private var model
     @State private var name = ""
-    @FocusState private var active: Bool
 
     private var valid: Bool {
         !model.busy && (try? TypeDefinition.create(name: name, notes: model.library.notes, now: Date())) != nil
@@ -74,8 +73,6 @@ struct NewTypePanel: View {
         Form {
             TextField(tr("sidebar.section.typeName"), text: $name)
                 .textInputAutocapitalization(.words)
-                .focused($active)
-                .onSubmit(create)
                 .accessibilityIdentifier("type.name")
         }
         .navigationTitle(tr("command.note.newType"))
@@ -84,7 +81,6 @@ struct NewTypePanel: View {
                 Button(tr("common.create"), action: create).disabled(!valid)
             }
         }
-        .task { active = true }
     }
 
     private func create() {

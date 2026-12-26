@@ -3,7 +3,6 @@ import SwiftUI
 struct SavedViewEditor: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var naming: Bool
     @State private var draft: ViewDraft
     @State private var fields = [String]()
     let view: SavedView?
@@ -50,10 +49,10 @@ struct SavedViewEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { actions }
             .task {
-                naming = view == nil
                 fields = suggestions
             }
         }
+        .releaseNoteKeyboard(model.editor)
         .interactiveDismissDisabled(model.busy || draft != (view?.draft ?? ViewDraft()))
     }
 
@@ -62,7 +61,6 @@ struct SavedViewEditor: View {
             HStack {
                 SavedViewIcon(draft: draft)
                 TextField(tr("viewDialog.nameLabel"), text: $draft.name, prompt: Text(tr("viewDialog.namePlaceholder")))
-                    .focused($naming)
                     .textInputAutocapitalization(.words)
                     .accessibilityIdentifier("view.name")
             }
@@ -84,7 +82,7 @@ struct SavedViewEditor: View {
 
     @ToolbarContentBuilder private var actions: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(tr("common.cancel")) { dismiss() }.disabled(model.busy)
+            Button(tr("common.cancel")) { dismiss() }.keyboardShortcut(.cancelAction).disabled(model.busy)
         }
         ToolbarItem(placement: .confirmationAction) {
             Button(tr("common.save")) {

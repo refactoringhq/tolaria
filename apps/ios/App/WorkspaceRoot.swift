@@ -129,10 +129,12 @@ struct Panel: View {
     var body: some View {
         content
             .navigationBarTitleDisplayMode(.inline)
+            .releaseNoteKeyboard(model.editor)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(tr("common.done"), systemImage: "xmark") { model.presented = nil }
                         .labelStyle(.iconOnly)
+                        .keyboardShortcut(.cancelAction)
                 }
             }
             .alert(tr("status.sync.error"), isPresented: showError) {

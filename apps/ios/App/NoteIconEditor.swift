@@ -34,7 +34,6 @@ struct NoteIconEditor: View {
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("workspace-note-icon-input")
                         .submitLabel(.done)
-                        .onSubmit { if valid { save(NoteIconValue.clean(value)) } }
                 }
                 if original != nil {
                     Button(tr("command.note.removeIcon"), systemImage: "minus.circle", role: .destructive) {
@@ -46,6 +45,7 @@ struct NoteIconEditor: View {
             }
             symbols
         }
+        .releaseNoteKeyboard(editor)
         .navigationTitle(tr("command.note.setIcon"))
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: tr("customize.searchIcons"))
@@ -106,7 +106,7 @@ struct NoteIconSheet: View {
             NoteIconEditor(editor: editor)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(tr("common.cancel")) { dismiss() }
+                        Button(tr("common.cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                     }
                 }
         }

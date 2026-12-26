@@ -44,6 +44,7 @@ struct TypeEditor: View {
                 }.sorted()
             }
         }
+        .releaseNoteKeyboard(model.editor)
         .interactiveDismissDisabled(model.busy || draft.changed)
     }
 
@@ -184,7 +185,7 @@ struct TypeEditor: View {
 
     @ToolbarContentBuilder private var actions: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(tr("common.cancel")) { dismiss() }.disabled(model.busy)
+            Button(tr("common.cancel")) { dismiss() }.keyboardShortcut(.cancelAction).disabled(model.busy)
         }
         ToolbarItem(placement: .confirmationAction) {
             Button(tr("common.save")) { model.saveType(draft) { dismiss() } }

@@ -72,6 +72,7 @@ struct NoteInspector: View {
                 Button(tr("common.done"), role: .cancel) {}
             }
         }
+        .releaseNoteKeyboard(editor)
     }
 
     @ViewBuilder private func setupActions(_ schema: InspectorSchema) -> some View {

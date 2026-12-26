@@ -203,18 +203,16 @@ struct VaultManager: View {
 struct CreateVault: View {
     @Environment(Workspace.self) private var model
     @State private var name = ""
-    @FocusState private var focused: Bool
 
     var body: some View {
         Form {
             TextField(tr("settings.workspaces.name"), text: $name)
-                .focused($focused)
-                .onSubmit { if valid { model.createVault(name: name) } }
+                .textInputAutocapitalization(.words)
             Button(tr("common.create")) { model.createVault(name: name) }
                 .disabled(!valid)
         }
         .navigationTitle(tr("status.vault.createEmpty"))
-        .task { focused = true }
+        .releaseNoteKeyboard(model.editor)
     }
 
     private var valid: Bool { !model.busy && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }

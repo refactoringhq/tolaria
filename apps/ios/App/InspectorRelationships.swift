@@ -44,7 +44,7 @@ struct InspectorRelationshipForm: View {
         .navigationTitle(tr("mobile.properties.addRelationships"))
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
-        .onAppear { focus = key.isEmpty ? .key : .query }
+        .releaseNoteKeyboard(editor)
         .alert(tr("inspector.empty.invalidProperties"), isPresented: $failed) {
             Button(tr("common.done"), role: .cancel) {}
         }

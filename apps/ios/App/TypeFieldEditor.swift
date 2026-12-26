@@ -58,8 +58,8 @@ struct TypeFieldEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { actions }
             .scrollDismissesKeyboard(.interactively)
-            .task { if previous == nil { focus = .key } }
         }
+        .releaseNoteKeyboard(model.editor)
         .interactiveDismissDisabled()
     }
 
@@ -146,7 +146,7 @@ struct TypeFieldEditor: View {
 
     @ToolbarContentBuilder private var actions: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(tr("common.cancel")) { dismiss() }
+            Button(tr("common.cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
         }
         ToolbarItem(placement: .confirmationAction) {
             Button(tr("common.done")) {
