@@ -18,11 +18,13 @@ struct VaultOpening {
 
     static func read(_ vault: Vault, home: URL) async throws -> VaultOpening {
         let operations = VaultOperations(root: vault.root, home: home, alias: vault.alias)
-        let recovered = try await operations.recover()
-        let disk = VaultDisk(root: vault.root, home: home)
-        let change = try await disk.resumeDeferred(after: recovered)
-        let snapshot = try await disk.snapshot()
         let linked = try LinkedWorkspaceStore(home: home).session(vault.root.absoluteString).isLinked
+        let external = linked || vault.repositoryURL != nil
+        let ledger = external ? SyncReplayLedger(vault: vault, home: home) : nil
+        let recovered = try await operations.recover(recording: ledger)
+        let disk = VaultDisk(root: vault.root, home: home)
+        let change = try await disk.resumeDeferred(after: recovered, recording: ledger)
+        let snapshot = try await disk.snapshot()
         return VaultOpening(disk: disk, snapshot: snapshot, operations: operations, change: change, linked: linked)
     }
 

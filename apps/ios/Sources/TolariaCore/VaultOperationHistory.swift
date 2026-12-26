@@ -81,7 +81,7 @@ final class VaultOperationHistory {
 
     init(
         store: WorkspaceTextRecovery, directory: URL, settings: VaultListStore,
-        retrying: UUID? = nil, afterStep: @escaping (Int) throws -> Void
+        retrying: UUID? = nil, recording ledger: SyncReplayLedger? = nil, afterStep: @escaping (Int) throws -> Void
     ) throws {
         self.store = store
         self.settings = settings
@@ -92,10 +92,10 @@ final class VaultOperationHistory {
         replayedPendingAction = state.pending != nil
         if let pending = state.pending {
             guard state.draft == nil else { throw WorkspaceTextRecoveryError.invalidRecord }
-            try finish(pending)
+            try finish(pending, recording: ledger)
         }
         if let token = state.draft, token != retrying {
-            replayedPendingAction = try finalizeDraft(token)
+            replayedPendingAction = try finalizeDraft(token, recording: ledger)
         }
     }
 
@@ -209,7 +209,7 @@ final class VaultOperationHistory {
                                  undo: request.direction == .undo, settings: settings)
     }
 
-    private func finish(_ request: VaultPendingAction) throws {
+    private func finish(_ request: VaultPendingAction, recording ledger: SyncReplayLedger? = nil) throws {
         let engine = try executor(request, plan: load(request.record))
         var cursor = request
         guard (0...engine.count).contains(cursor.step) else { throw WorkspaceTextRecoveryError.invalidRecord }
@@ -222,10 +222,11 @@ final class VaultOperationHistory {
         lastPlan = try engine.completed()
         lastWasUndo = engine.undo
         if !lastWasUndo { try save(lastPlan, at: engine.record) }
-        try commitState(request)
+        try commitState(request, recording: ledger)
     }
 
-    private func commitState(_ request: VaultPendingAction) throws {
+    private func commitState(_ request: VaultPendingAction, recording ledger: SyncReplayLedger?) throws {
+        _ = try ledger?.prepare(lastPlan.changedPaths)
         let expired = try state.finish(request)
         try JSONEncoder().encode(state).write(to: file, options: .atomic)
         for id in expired { try? FileManager.default.removeItem(at: folder(id)) }
@@ -254,14 +255,15 @@ final class VaultOperationHistory {
         return recovered
     }
 
-    private func finalizeDraft(_ token: UUID) throws -> Bool {
+    private func finalizeDraft(_ token: UUID, recording ledger: SyncReplayLedger? = nil) throws -> Bool {
         guard state.draft == token else { throw WorkspaceTextRecoveryError.invalidRecord }
         let plan = try load(token)
         state.draft = nil
         guard try recorded(plan, token: token) else {
             guard let edit = plan.edits.first else { throw WorkspaceTextRecoveryError.invalidRecord }
             if try !TransferDraft.supersedes(edit, in: directory) {
-                try DraftRescue.restore(edit.after, token: token, root: store.root, directory: directory)
+                let copy = try DraftRescue.restore(edit.after, token: token, root: store.root, directory: directory)
+                _ = try ledger?.prepare([copy])
             }
             try JSONEncoder().encode(state).write(to: file, options: .atomic)
             try? FileManager.default.removeItem(at: folder(token))
@@ -269,7 +271,7 @@ final class VaultOperationHistory {
         }
         lastPlan = plan
         lastWasUndo = false
-        try commitState(VaultPendingAction(record: token, direction: .submit))
+        try commitState(VaultPendingAction(record: token, direction: .submit), recording: ledger)
         return true
     }
 

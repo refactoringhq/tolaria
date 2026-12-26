@@ -13,7 +13,12 @@ actor VaultStore {
     }
 
     func recoveredPaths(for vault: Vault) -> SyncReplay.Delivery {
-        replay.consume(vault.root)
+        let captured = replay.consume(vault.root)
+        // Opening can recover an operation or transfer draft after initial validation.
+        // On read failure, keep the newer receipt for the next launch.
+        let ledger = SyncReplayLedger(vault: vault, home: config.home)
+        guard let latest = try? workspaceMutationLock.withLock({ try ledger.prepare([]) }) else { return captured }
+        return SyncReplay.Delivery(paths: latest.paths, receipt: latest)
     }
 
     func start() throws -> VaultLibrary {

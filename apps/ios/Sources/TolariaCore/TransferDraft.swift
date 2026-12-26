@@ -54,11 +54,14 @@ extension VaultDisk {
         try FileManager.default.removeItem(at: transferFile)
     }
 
-    func resumeDeferred(after recovered: VaultChange) throws -> VaultChange {
+    func resumeDeferred(after recovered: VaultChange, recording ledger: SyncReplayLedger? = nil) throws -> VaultChange {
         guard let draft = try deferred() else { return recovered }
         guard draft.path.isMarkdownPath else { throw WorkspaceFileError.invalidPath }
         let change = try reconcile(draft, with: recovered)
-        try clearDeferred(session: draft.session)
+        try workspaceMutationLock.withLock {
+            _ = try ledger?.prepare(change.changedPaths)
+            try clearDeferred(session: draft.session)
+        }
         return change
     }
 

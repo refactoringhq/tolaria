@@ -118,11 +118,13 @@ actor VaultOperations {
     }
 
     @discardableResult
-    func recover() throws -> VaultChange {
-        try coordinate { $0.recovered }
+    func recover(recording ledger: SyncReplayLedger? = nil) throws -> VaultChange {
+        try coordinate(recording: ledger) { $0.recovered }
     }
 
-    private func coordinate(_ action: (VaultOperationHistory) throws -> VaultChange) throws -> VaultChange {
+    private func coordinate(
+        recording ledger: SyncReplayLedger? = nil, _ action: (VaultOperationHistory) throws -> VaultChange
+    ) throws -> VaultChange {
         workspaceMutationLock.lock()
         defer { workspaceMutationLock.unlock() }
         let store = try managedWorkspaceText(root.absoluteString, home: home)
@@ -131,7 +133,7 @@ actor VaultOperations {
         let directory = try VaultOperationHistory.location(root: root, home: home)
         let settings = VaultListStore(home: home, root: root)
         let history = try VaultOperationHistory(store: store, directory: directory, settings: settings,
-                                                afterStep: afterStep)
+                                                recording: ledger, afterStep: afterStep)
         // A retry can itself complete the interrupted action. Report that change
         // before consuming another stack entry or validating a pre-crash snapshot.
         var change = try history.replayedPendingAction ? history.recovered : action(history)
