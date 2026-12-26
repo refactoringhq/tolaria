@@ -6,12 +6,12 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 793 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 843 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
 | UI tests | Before the link gesture change, ran 28 XCUITest cases using the [local test manifest](../README.md) against the same Debug app executable. On iOS 18.6, iPhone 16 Pro passed 24 cases and skipped four tablet cases. On iPadOS 18.6, iPad Air passed 26 and skipped two phone cases. Each iPhone 15 Pro run on 17.5 passed 23, skipped four tablet cases and failed one. All 74 applicable test and device combinations passed at least once across the runs. See the 17.5 failures below. |
-| Localization | Verified 21 locale catalogs against 1,432 English keys, including 47 additions. Visual review used English. |
+| Localization | Verified 21 locale catalogs against 1,437 English keys, including five new messages for local copy removal. Visual review used English. |
 
 ## Simulator runs
 
@@ -206,6 +206,14 @@ With a table open, an incoming note link waited while typing continued. Saving o
 The 18.6 iPhone and iPad Debug runs verified three keyboard scenarios. With two matches, one Down press followed by Return opened the second note. A changed query reset selection. Command–Period closed Quick Open without opening a note. The command palette stopped at the first and last results, then opened Archive. Quick Open announced the title and path once when the snippet repeated the title.
 
 Plain Escape failed to close Quick Open while the search field had focus. In one iPhone run, Command–K after relaunch did not present the palette. The same build passed on rerun. Physical keyboard shortcuts and accessibility settings still need device checks.
+
+## Files imports and removal
+
+On the iOS 18.6 phone and tablet simulators, the system Files picker opened a disposable folder with an unreadable note. The alert returned to the existing vault. The on-disk catalog, set of working copies and set of access records were unchanged. After repairing the note, the same folder opened successfully. Relaunch restored it. A manual sync after editing produced matching Markdown in the working copy and original folder.
+
+On both devices, cancelling the removal sheet kept the linked vault. Confirming deletion of the app copy kept the original note byte for byte, removed the working copy and its access record, and left the starter available after relaunch. Separate Swift tests covered listing removal, folder collisions, changed documents, interrupted restores, committed removal with delayed cleanup, and a Files source inside another vault. Interrupted installation tests stopped at the move boundaries and reopened the same storage. They simulate the on-disk states that follow termination.
+
+The six Debug runs recorded 62,828 frame samples across ten launches. Of 222 moving windows, 209 exceeded the frame budget and 40 reversed direction. Of 7,675 distinct callback intervals, 316 exceeded 50 ms. The runs include the system picker, keyboard and automation. They do not establish device performance. The tablet removal run recorded stationary list and sidebar frames. Real iCloud and third-party providers, permission loss and physical-device timing still need acceptance checks.
 
 ## Release checks outstanding
 
