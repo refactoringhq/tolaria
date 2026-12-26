@@ -2,7 +2,10 @@ import SwiftUI
 
 struct NoteInspector: View {
     @Environment(Workspace.self) private var model
+    @Environment(\.layoutDirection) private var direction
     let editor: EditorSession
+    var swipeToDismiss = false
+    @State private var inspectorWidth: CGFloat = 0
     @State private var destination: InspectorPage?
     @State private var error = false
     @State private var creatingType: TypeDraft?
@@ -28,13 +31,14 @@ struct NoteInspector: View {
                 } else {
                     setupActions(schema)
                     properties(snapshot)
-                    placeholders(schema)
-                    relationships(snapshot)
+                    suggestionsAndLinks(schema, snapshot)
                 }
                 InspectorReferences(editor: editor)
                 info(note)
             }
             .motionProbe(.inspector)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { inspectorWidth = $0 }
+            .simultaneousGesture(swipeToDismiss ? dismissInspector : nil)
             .disabled(editor.suspended)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(tr("inspector.title.properties"))
@@ -75,6 +79,32 @@ struct NoteInspector: View {
         .releaseNoteKeyboard(editor, when: editor.inspector)
     }
 
+    private var dismissInspector: some Gesture {
+        DragGesture(minimumDistance: 20).onEnded { value in
+            guard destination == nil, creatingType == nil else { return }
+            let gesture = PanelGesture(start: value.startLocation.x, width: inspectorWidth,
+                                       rtl: direction == .rightToLeft)
+            if gesture.closesInspector(horizontal: value.translation.width, vertical: value.translation.height) {
+                editor.inspector = false
+            }
+        }
+    }
+
+    @ViewBuilder private func suggestionsAndLinks(
+        _ schema: InspectorSchema, _ snapshot: InspectorSnapshot
+    ) -> some View {
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        if !phone { placeholders(schema) }
+        relationships(snapshot)
+        if phone { placeholders(schema) }
+        Section {
+            Button(tr("mobile.properties.addRelationships"), systemImage: "link") {
+                destination = .relationship("")
+            }
+            .accessibilityIdentifier("inspector.relationship")
+        }
+    }
+
     @ViewBuilder private func setupActions(_ schema: InspectorSchema) -> some View {
         if schema.canInitialize {
             Button(tr("inspector.empty.initializeProperties"), systemImage: "list.bullet.rectangle") {
@@ -98,8 +128,22 @@ struct NoteInspector: View {
         if !schema.properties.isEmpty || !schema.relationships.isEmpty {
             Section {
                 ForEach(schema.properties) { field in
-                    Button(field.key, systemImage: "plus.circle") { destination = .placeholder(field.key) }
-                        .accessibilityHint(tr("inspector.properties.addProperty"))
+                    let action = tr("inspector.properties.addProperty")
+                    Button {
+                        destination = .placeholder(field.key)
+                    } label: {
+                        LabeledContent {
+                            Label(action, systemImage: "plus.circle").foregroundStyle(.tint)
+                        } label: {
+                            Text(field.key).foregroundStyle(.primary)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .accessibilityLabel(field.key)
+                    .accessibilityValue(action)
                 }
                 ForEach(schema.relationships) { field in
                     Button(field.key, systemImage: "link.badge.plus") { destination = .relationship(field.key) }
@@ -160,7 +204,9 @@ struct NoteInspector: View {
             }
         }
     }
+}
 
+extension NoteInspector {
     @ViewBuilder private func relationships(_ snapshot: InspectorSnapshot) -> some View {
         let links = model.referenceLinks
         ForEach(snapshot.relationships) { group in
@@ -183,12 +229,6 @@ struct NoteInspector: View {
             } header: {
                 Text(group.key).textCase(nil)
             }
-        }
-        Section {
-            Button(tr("mobile.properties.addRelationships"), systemImage: "link") {
-                destination = .relationship("")
-            }
-            .accessibilityIdentifier("inspector.relationship")
         }
     }
 

@@ -21,6 +21,22 @@ final class PanelGestureTests: XCTestCase {
         XCTAssertFalse(middle.closesInspector(horizontal: 124, vertical: 3))
     }
 
+    func testInspectorHasAWiderLeadingTargetThanTheColumnDivider() {
+        for width: CGFloat in [320, 390, 430] {
+            for rtl in [true, false] {
+                let start = width * (rtl ? 0.9 : 0.1)
+                let drag: CGFloat = rtl ? -110 : 110
+                let panel = PanelGesture(start: start, width: width, rtl: rtl)
+                XCTAssertTrue(panel.closesInspector(horizontal: drag, vertical: 4))
+                XCTAssertFalse(panel.closesInspector(horizontal: -drag, vertical: 3))
+                XCTAssertFalse(panel.closesInspector(horizontal: drag, vertical: -96))
+                XCTAssertNil(panel.stage(from: .notes, horizontal: drag, vertical: 2))
+            }
+        }
+        let row = PanelGesture(start: 45, width: 390, rtl: false)
+        XCTAssertFalse(row.closesInspector(horizontal: 123, vertical: 3))
+    }
+
     func testLeadingDismissGestureRespectsTheWritingDirection() {
         let mirrored = PanelGesture(start: 800, width: 820, rtl: true)
         XCTAssertTrue(mirrored.closesInspector(horizontal: -79, vertical: 1))

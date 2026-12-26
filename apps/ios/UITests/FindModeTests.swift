@@ -16,7 +16,8 @@ final class FindModeTests: XCTestCase {
         switchMode("Open the raw editor")
         let template = editor.value as? String ?? ""
         XCTAssertTrue(template.hasPrefix("---"))
-        editor.coordinate(withNormalizedOffset: CGVector(dx: 0.015, dy: 0.01)).tap()
+        // Stay inside the text inset, beyond the iPad column divider.
+        editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 19, dy: 15)).tap()
         XCTAssertTrue(app.buttons["note.done"].firstMatch.waitForExistence(timeout: 5))
         let heading = "# Journal " + String(UUID().uuidString.prefix(6))
         let intro = heading + "\n[Read](https://site.test)\n![](https://site.test/a.png)\n\n"

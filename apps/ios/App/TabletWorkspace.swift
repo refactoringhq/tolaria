@@ -2,8 +2,6 @@ import SwiftUI
 
 struct TabletWorkspace<Detail: View>: View {
     @Environment(Workspace.self) private var model
-    @Environment(\.layoutDirection) private var direction
-    @State private var inspectorWidth: CGFloat = 0
     @State private var layout = TabletLayout(width: 0)
     @ViewBuilder let detail: () -> Detail
 
@@ -17,10 +15,8 @@ struct TabletWorkspace<Detail: View>: View {
         .animation(nil, value: model.editor?.inspector == true)
         .inspector(isPresented: inspector) {
             if let editor = model.editor {
-                NoteInspector(editor: editor)
+                NoteInspector(editor: editor, swipeToDismiss: true)
                     .inspectorColumnWidth(min: 320, ideal: 390, max: 430)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { inspectorWidth = $0 }
-                    .simultaneousGesture(dismissInspector)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
@@ -34,16 +30,6 @@ struct TabletWorkspace<Detail: View>: View {
             guard layout.width > 0 else { return }
             guard stage == .editor || (layout.initial == .notes && stage == .library) else { return }
             model.chooseLayout(.notes, compact: false)
-        }
-    }
-
-    private var dismissInspector: some Gesture {
-        DragGesture(minimumDistance: 20).onEnded { value in
-            let gesture = PanelGesture(start: value.startLocation.x, width: inspectorWidth,
-                                       rtl: direction == .rightToLeft)
-            if gesture.closesInspector(horizontal: value.translation.width, vertical: value.translation.height) {
-                model.editor?.inspector = false
-            }
         }
     }
 
