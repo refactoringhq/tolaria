@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 688 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 706 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,777 tests passed with `VITEST_MAX_WORKERS=2`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -21,6 +21,13 @@ All exercises used isolated development containers and disposable vaults. Runs u
 - **Git working copy on iPhone** — Made a local commit and checked its ID. A pull gesture with pending edits in manual mode requested a commit. Renaming a previously ignored file required explicit review before committing it. Checked the working tree, index and branch head without contacting a remote.
 - **iPad Air 11-inch** — Exercised portrait and landscape, sidebar changes, text reflow, touch and keyboard selection, reading mode, task checkboxes, Type configuration, list filters, visible fields, inspector opening and dismissal. Replaced an open file externally, continued editing and verified that Keep Both preserved the incoming and local contents independently.
 - **6,000 notes** — Tested cached selection, scrolling beyond the first window, note history, property gestures, link aliases, link following, icon persistence and list preferences across a restart. A separate delayed-start run exercised selecting a cached note before live indexing completed.
+
+## Files, local pictures, Properties and the sidebar
+
+- On iPhone and iPad, cancelling the attachment picker left the note intact. Cancelling folder selection twice left the vault and editor available. Automated tests also exercised stale file requests and a conflict after copying an attachment. The local attachment remained recoverable.
+- In the editor a local picture appeared over its reference. Focusing the line revealed its source. Switching modes, saving, reopening the document and opening the original image retained the exact Markdown and starter image. The reader and editor resolve the same file when root and relative names overlap.
+- Both devices showed standard property suggestions on a note with no matching Type definition. Cancelling Status, saving URL and reopening produced just the expected URL on disk. Long-pressing a relationship opened the target’s Neighborhood. Back returned to the original source. On iPad the target opened beside the list. Tests cover hyphenated, legacy and nested property spellings.
+- Opening creation from collapsed Views and Folders, cancelling and then saving tested both the immediate result and a relaunch. The saved view was in the vault’s views directory. The folder was at the root. On a long iPhone sidebar the section opened below the visible area and needed a scroll. Both devices also opened Customize Types with the section collapsed. The iPad test taps the Views controls immediately after the slide. It caught an earlier version that reported offscreen positions for visible buttons.
 
 ## Inspector, editing and undo
 
@@ -128,7 +135,7 @@ The Swift settings tests verified the existing channel-selection event with an i
 
 ## Image, formatting and iPad navigation checks
 
-The current UI suite contains 39 cases. The new cases cover three iPad Neighborhood routes, replacing text around image references and typing with two active traits. The full runs above used earlier builds.
+The UI suite at the time of this check contained 39 cases. The new cases cover three iPad Neighborhood routes, replacing text around image references and typing with two active traits. The full runs above used earlier builds.
 
 - On iPadOS 18.6, opening Neighborhood from the editor revealed the list and kept the same body through Back and Forward. Selecting a favorite among two notes with identical titles reopened the original file. Back restored the second note. After abandoning a pristine source, its replacement appeared under All Notes. An outstanding read also yielded to Search. Selecting a favorite during a real provider transfer still needs verification.
 - On the earlier iPhone build, Replace All changed two image paths and a caption. After the fix, the iPhone and iPad tests saved the prose change, reopened the document and retained all three references on disk. Tests cover a linked picture with additional prose, nested parentheses, quoted titles and incomplete syntax. Removing adjacent matches no longer leaves empty markers. Both a direct match and a replacement expanded to remove a wrapper must preserve composed character boundaries.
