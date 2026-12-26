@@ -29,6 +29,7 @@ private struct ReadingPictureRequest: Hashable {
 }
 
 private struct ReadingPictureView: View {
+    @Environment(Workspace.self) private var model
     let picture: ReadingImage
     let request: ReadingPictureRequest
     let follow: (String) -> Void
@@ -81,12 +82,21 @@ private struct ReadingPictureView: View {
             .resizable().scaledToFit().frame(maxHeight: 440)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .accessibilityLabel(title)
-        if let link = picture.link ?? request.local?.path {
-            Button { follow(link) } label: { pictureView }
+        if let action = picture.action(local: request.local) {
+            Button { open(action) } label: { pictureView }
                 .buttonStyle(.plain)
                 .accessibilityLabel(title)
         } else {
             pictureView.accessibilityHidden(false)
+        }
+    }
+
+    private func open(_ action: ReadingImage.Action) {
+        guard model.active?.root == request.root else { return }
+        switch action {
+        case .follow(let link): follow(link)
+        case .file(let asset):
+            if model.assets.contains(asset.path) { model.linkedAsset = asset }
         }
     }
 

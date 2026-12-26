@@ -6,6 +6,16 @@ struct ReadingImage: Equatable, Sendable {
     let link: String?
     var remote: RemotePicture? { RemotePicture(Self.destination(target)) }
 
+    enum Action: Equatable {
+        case follow(String)
+        case file(AssetReference)
+    }
+
+    func action(local: AssetReference?) -> Action? {
+        if let link { return .follow(link) }
+        return local.map(Action.file)
+    }
+
     func resolve(from path: String, assets: [String]) -> AssetReference? {
         guard let asset = AssetReference.resolve(target, from: path, assets: assets), asset.kind == .image else {
             return nil

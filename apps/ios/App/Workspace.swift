@@ -20,7 +20,8 @@ final class Workspace {
     var listPreferences = VaultListPreferences()
     var iconPreviews = [URL: CGImage]()
     var folders: [String] = []
-    var assets: [String] = []
+    private(set) var assetRevision = UUID()
+    var assets: [String] = [] { didSet { assetRevision = UUID() } }
     @ObservationIgnored var indexedAssets = [FolderIndex.Resource]()
     var definitions: [String: TypeDefinition] = [:]
     let account = GitHubAccount()

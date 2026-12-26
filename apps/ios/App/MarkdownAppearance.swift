@@ -17,6 +17,7 @@ final class MarkdownAppearance {
         tokens = MarkdownSyntax.tokens(in: view.text)
         let text = view.textStorage.string as NSString
         view.taskMarkers = source ? [] : tokens.compactMap { MarkdownTaskMarker($0, in: text) }
+        view.pictures.rebuild(in: view, syntax: tokens, raw: source)
         initialized = true
         activeLine = focusedLine(view)
         activeMark = focusedMark(view)
@@ -64,6 +65,7 @@ final class MarkdownAppearance {
         for token in tokens where NSIntersectionRange(token.range, range).length > 0 {
             apply(token, to: storage)
         }
+        (view as? MarkdownTextInput)?.pictures.decorate(storage, range: range, active: activeLine)
         storage.endEditing()
         view.typingAttributes = base
     }

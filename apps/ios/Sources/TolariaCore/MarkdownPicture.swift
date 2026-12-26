@@ -127,7 +127,8 @@ private struct PictureDelimiters {
             let raw = text.substring(with: NSRange(location: start + 3, length: stop - start - 4))
             let parts = raw.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
             guard let path = parts.first, !path.isEmpty else { return nil }
-            let image = ReadingImage(alt: String(parts.last ?? path), target: String(path), link: nil)
+            let wiki = "[[" + path + "]]"
+            let image = ReadingImage(alt: String(parts.last ?? path), target: String(wiki), link: nil)
             return embed(image, span: start...stop, in: text)
         }
         guard let end = round.ends[stop + 1], end > stop + 2 else { return nil }

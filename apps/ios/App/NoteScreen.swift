@@ -147,7 +147,7 @@ struct NoteScreen: View {
         return NoteTextView(
             text: $editor.text, focused: $editor.focused, sourceMode: editor.raw,
             readOnly: editor.suspended, openLink: follow, currentMode: { editor.raw },
-            attach: chooseAttachment, tools: tools,
+            attach: chooseAttachment, pictureSource: EditorPictureSource(model, editing: editor), tools: tools,
             suggestions: catalog, horizontalInset: inset, onRefresh: model.editorRefresh(for: editor)
         )
             .frame(maxWidth: .infinity, maxHeight: .infinity)

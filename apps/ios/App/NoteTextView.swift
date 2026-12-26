@@ -10,6 +10,7 @@ struct NoteTextView: UIViewRepresentable {
     let openLink: (String) -> Void
     let currentMode: () -> Bool
     let attach: (AttachmentInsertion) -> Void
+    var pictureSource: EditorPictureSource?
     var tools: NoteEditorTools?
     var suggestions = MarkdownCatalog()
     var horizontalInset: CGFloat = 24
@@ -51,6 +52,7 @@ struct NoteTextView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ view: MarkdownTextInput, coordinator: Coordinator) {
+        view.pictures.discard()
         view.delegate = nil
         view.refreshControl = nil
         view.onWindow = nil
@@ -113,8 +115,11 @@ extension NoteTextView {
             view.isEditable = !next.readOnly
             view.smartDashesType = .no
             view.smartQuotesType = .no
+            let picturesChanged = view.pictures.update(next.pictureSource)
             if needsReload(view, switchMode: switchMode) {
                 reload(view, switchMode: switchMode)
+            } else if picturesChanged && !publishingEdit {
+                refresh(view)
             }
             if refreshedCatalog { refreshSelection() }
             if view.window != nil, next.focused != view.isFirstResponder {

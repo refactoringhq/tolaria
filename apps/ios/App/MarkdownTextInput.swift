@@ -1,6 +1,7 @@
 import UIKit
 
 final class MarkdownTextInput: UITextView {
+    let pictures = EditorPictures()
     var onCompositionEnd: (() -> Void)?
     var onWindow: (() -> Void)?
     var onShortcut: ((MarkdownTool) -> Void)?
@@ -23,10 +24,15 @@ final class MarkdownTextInput: UITextView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard window != nil, !placingButtons else { return }
-        guard !taskMarkers.isEmpty || !buttons.isEmpty else { return }
+        guard pictures.needsLayout || !taskMarkers.isEmpty || !buttons.isEmpty else { return }
         placingButtons = true
         defer { placingButtons = false }
         let visible = visibleOffsets()
+        pictures.layout(in: self, visible: visible)
+        placeTasks(in: visible)
+    }
+
+    private func placeTasks(in visible: ClosedRange<Int>) {
         var placed: [Int: TaskButton] = [:]
         for marker in taskMarkers where visible.contains(marker.range.location) {
             guard let range = textRange(for: marker.range) else { continue }
@@ -43,7 +49,7 @@ final class MarkdownTextInput: UITextView {
     }
 
     private func visibleOffsets() -> ClosedRange<Int> {
-        let margin = MarkdownTaskMarker.targetSize
+        let margin = pictures.needsLayout ? EditorPictureRow.height + 60 : MarkdownTaskMarker.targetSize
         let first = closestPosition(to: CGPoint(x: 0, y: bounds.minY - margin))
         let last = closestPosition(to: CGPoint(x: bounds.maxX, y: bounds.maxY + margin))
         let start = offset(from: beginningOfDocument, to: first ?? beginningOfDocument)
