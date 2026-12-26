@@ -54,6 +54,24 @@ final class PreparedFlagTests: XCTestCase {
         XCTAssertNil(status.completedSubmission)
     }
 
+    func testRetryAfterPublicationShowsTheReplacementAndRefusesToEditIt() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        try fixture.save(note.path, note.source)
+        let flag = FlagEdit(vault: "desk", note: note, key: "_organized", enabled: true)
+        let prepared = try await PreparedFlag(flag, on: fixture.disk)
+        let receipt = try await fixture.operations.perform(prepared)
+        let accepted = try XCTUnwrap(receipt.completedSubmission)
+        let read = try XCTUnwrap(receipt.localFlag)
+        try fixture.save(note.path, "# New note")
+        let current = try await read.readback(on: fixture.disk, checkingBytes: false)
+        XCTAssertEqual(current.source, "# New note")
+        let library = Library(notes: [current])
+        XCTAssertThrowsError(try ListEdit.flag(flag).resolve(in: "desk", library: library,
+                                                           accepted: accepted, after: receipt))
+        XCTAssertEqual(try fixture.bytes(note.path), Data(current.source.utf8))
+    }
+
     func testPackageDescendantsCannotBypassTheIndex() async throws {
         let fixture = try OperationFixture()
         defer { try? fixture.close() }

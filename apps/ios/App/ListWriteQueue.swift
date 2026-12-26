@@ -6,8 +6,15 @@ import Observation
 @MainActor @Observable
 final class ListWriteQueue {
     private struct Submission {
+        let id = UUID()
         var write: ListWrite
         let retrying: Bool
+
+        @MainActor var localFlag: FlagEdit? {
+            guard !retrying, write.accepted == nil, case .flag(let flag) = write.edit,
+                  flag.isIndependent else { return nil }
+            return flag
+        }
 
         @MainActor func preview(in model: Workspace) -> ListEdit? {
             guard write.accepted == nil else { return nil }
@@ -31,6 +38,8 @@ final class ListWriteQueue {
         let vault: String?
     }
 
+    @ObservationIgnored private let reads = FlagReads { try await ListWriteQueue.prepare($0, disk: $1) }
+    @ObservationIgnored private var preparing: VaultDisk?
     private var revision = UUID()
     @ObservationIgnored private var cached: (Version, ListProjection)?
     private var waiting: [Submission] = [] { didSet { revision = UUID() } }
@@ -61,6 +70,7 @@ final class ListWriteQueue {
             waiting.insert(item, at: 0)
         } else {
             waiting.append(item)
+            startReads()
         }
         guard !model.busy, model.failedWrite == nil else { return }
         drain(in: model)
@@ -69,7 +79,7 @@ final class ListWriteQueue {
     func resume(in model: Workspace) {
         running = nil
         // A retry must settle before a later tap can inspect its result.
-        if model.failedWrite == nil { drain(in: model) }
+        if model.failedWrite == nil { drain(in: model) } else { reads.clear() }
     }
 
     func discardFlags(dependingOn prior: FlagEdit) {
@@ -80,8 +90,43 @@ final class ListWriteQueue {
     }
 
     func clear() {
+        reads.clear()
         waiting.removeAll()
         running = nil
+    }
+
+    // Preparation starts after editor flush and recovery. No provider read
+    // holds the mutation lock. Shared actions retain their submission order.
+    func nextFlag(on disk: VaultDisk?) async throws -> (write: ListWrite, sample: FlagReads.Ready)? {
+        guard let first = running, first.localFlag != nil, let disk else { return nil }
+        preparing = disk
+        defer { preparing = nil }
+        startReads()
+        let sample = try await reads.next()
+        if sample.id == first.id { return (first.write, sample) }
+        guard let index = waiting.firstIndex(where: { $0.id == sample.id }) else { throw CancellationError() }
+        let selected = waiting.remove(at: index)
+        waiting.insert(first, at: 0)
+        running = selected
+        return (selected.write, sample)
+    }
+
+    private func startReads() {
+        guard let disk = preparing, let first = running else { return }
+        for item in [first] + waiting {
+            guard let flag = item.localFlag, flag.vault == first.write.edit.target.vault else { break }
+            reads.start(item.id, flag: flag, on: disk)
+        }
+    }
+
+    private static func prepare(_ flag: FlagEdit, disk: VaultDisk) async throws -> PreparedFlag {
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["TOLARIA_DELAYED_FLAG_FAILURE_PATH"] == flag.note.path {
+            try await Task.sleep(for: .seconds(10))
+            throw CocoaError(.fileReadUnknown)
+        }
+        #endif
+        return try await PreparedFlag(flag, on: disk)
     }
 
     private func drain(in model: Workspace) {

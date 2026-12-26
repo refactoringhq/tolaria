@@ -57,8 +57,11 @@ struct ListNoteReadback: Sendable {
 
     func readback(on disk: VaultDisk, checkingBytes: Bool = true) async throws -> Note {
         let root = try managedWorkspaceText(disk.root.absoluteString, home: disk.home).root
-        try Self.requireIndexed(path, in: root)
-        let text = try await disk.readSelection(path)
+        let request = await NoteReadRequest()
+        let text = try await request.load {
+            try Self.requireIndexed(path, in: root)
+            return try await disk.readSelection(path)
+        }
         guard !checkingBytes || text.utf8.elementsEqual(expected) else { throw WorkspaceFileError.externalChange }
         let file = try workspaceFileURL(root: root, path: path)
         let dates = try file.resourceValues(forKeys: [.contentModificationDateKey, .creationDateKey])

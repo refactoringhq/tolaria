@@ -25,10 +25,11 @@ extension Workspace {
         } catch {
             return try offerRetry(write, after: error)
         }
-        try await finish(write, recovered: recovered)
+        let ready = try await listRequests.writes.nextFlag(on: disk)
+        try await finish(ready?.write ?? write, recovered: recovered, sample: ready?.sample)
     }
 
-    private func finish(_ write: ListWrite, recovered: VaultChange?) async throws {
+    private func finish(_ write: ListWrite, recovered: VaultChange?, sample: FlagReads.Ready?) async throws {
         let step: ListEdit.Step
         do {
             // A background refresh or a failed reload may have consumed the
@@ -48,7 +49,7 @@ extension Workspace {
             return
         }
         switch step {
-        case .submit(let operation): try await submit(operation, retry: write)
+        case .submit(let operation): try await submit(operation, retry: write, sample: sample)
         case .finished(let notice): await write.finish(in: self, notice: notice)
         case .unchanged: break
         }
@@ -56,7 +57,9 @@ extension Workspace {
 
     private func refresh(for write: ListWrite) async throws {
         if let record = write.accepted, let change = lastOperation, change.completedSubmission == record {
-            try await refreshResult(change)
+            // Acknowledgment needs the actual bytes. resolve() then checks
+            // the receipt and reports a stale note without replaying the edit.
+            try await refreshResult(change, acknowledging: true)
         } else if case .flag(let flag) = write.edit, flag.isIndependent, write.accepted == nil {
             try await refreshFlag(ListNoteReadback(flag.note), checkingBytes: false)
         } else {
@@ -125,10 +128,12 @@ extension Workspace {
         failedWrite = retry
     }
 
-    private func submit(_ operation: VaultOperation, retry: ListWrite? = nil) async throws {
+    private func submit(
+        _ operation: VaultOperation, retry: ListWrite? = nil, sample: FlagReads.Ready? = nil
+    ) async throws {
         guard let operations, let disk else { throw WorkspaceFileError.externalChange }
         if case .flag(let flag) = retry?.edit, flag.isIndependent, let retry {
-            return try await submitFlag(flag, operation: operation, write: retry)
+            return try await submitFlag(flag, operation: operation, write: retry, sample: sample)
         }
         let change: VaultChange
         do {
@@ -144,12 +149,18 @@ extension Workspace {
         try await confirm(operation, change: change, retry: retry)
     }
 
-    private func submitFlag(_ flag: FlagEdit, operation: VaultOperation, write: ListWrite) async throws {
+    private func submitFlag(
+        _ flag: FlagEdit, operation: VaultOperation, write: ListWrite, sample: FlagReads.Ready?
+    ) async throws {
         guard let operations, let disk else { throw WorkspaceFileError.externalChange }
         let prepared: PreparedFlag
         let change: VaultChange
         do {
-            prepared = try await PreparedFlag(flag, on: disk)
+            if let sample {
+                prepared = try sample.value.get()
+            } else {
+                prepared = try await PreparedFlag(flag, on: disk)
+            }
             try checkListInterruption()
             change = try await operations.perform(prepared)
         } catch {
@@ -226,9 +237,9 @@ extension Workspace {
         try await refreshResult(change)
     }
 
-    private func refreshResult(_ change: VaultChange) async throws {
+    private func refreshResult(_ change: VaultChange, acknowledging: Bool = false) async throws {
         if let flag = change.localFlag, !change.recoveredStorage {
-            return try await refreshFlag(flag)
+            return try await refreshFlag(flag, checkingBytes: !acknowledging)
         }
         try await refreshViews(after: change)
     }
