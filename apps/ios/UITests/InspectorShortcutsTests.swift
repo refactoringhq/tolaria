@@ -77,16 +77,23 @@ final class InspectorShortcutsTests: XCTestCase {
             XCTAssertFalse(app.frame.intersects(close.frame))
         }
         if !phone {
-            XCTAssertTrue((editor.value as? String)?.contains(target) == true)
+            waitForNote(target)
             let back = app.buttons["Go Back"].firstMatch
             if !back.exists || !back.isHittable {
                 tap("note.more")
                 tap("Navigation")
             }
             tap("Go Back")
-            XCTAssertTrue((editor.value as? String)?.contains(source) == true)
+            waitForNote(source)
             capture("Back to source")
         }
+    }
+
+    // History navigation can finish reading the note after the tap animation ends.
+    private func waitForNote(_ title: String) {
+        let heading = NSPredicate(format: "value CONTAINS %@", "# " + title)
+        let shown = XCTNSPredicateExpectation(predicate: heading, object: editor)
+        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 8), .completed)
     }
 
     private func visibleTarget(_ title: String) throws -> XCUIElement {
