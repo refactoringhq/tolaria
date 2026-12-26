@@ -351,7 +351,17 @@ extension Workspace {
         updateStartupList()
     }
 
-    func leaveEditor() {
+    // Only the stack writes through this binding. A pane shortcut or a
+    // refresh can also shorten the path without closing the current note.
+    func changePhonePath(_ path: [PhonePage]) {
+        let previous = pages
+        pages = path
+        guard path.count < previous.count else { return }
+        cancelNoteSelection()
+        if previous.last == .editor { leaveEditor() }
+    }
+
+    private func leaveEditor() {
         draftLink = DraftLinkRecovery()
         guard editor != nil else { return }
         guard !busy else { departing = true; return }

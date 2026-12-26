@@ -37,7 +37,7 @@ struct WorkspaceRoot: View {
             AssetReader(asset: asset)
         }
         .sheet(item: $workspace.presented, onDismiss: resumeWorkspace) { page in
-            NavigationStack { Panel(page: page) }
+            NavigationStack { Panel(page: page, compact: compact) }
         }
         .alert(tr("status.sync.error"), isPresented: showError) {
             model.errorButtons
@@ -56,8 +56,7 @@ struct WorkspaceRoot: View {
     }
 
     private var phone: some View {
-        @Bindable var workspace = model
-        return NavigationStack(path: $workspace.pages) {
+        NavigationStack(path: Binding(get: { model.pages }, set: model.changePhonePath)) {
             ZStack { Sidebar() }
                 .navigationDestination(for: PhonePage.self) { page in
                     switch page {
@@ -65,12 +64,6 @@ struct WorkspaceRoot: View {
                     case .editor: detail
                     }
                 }
-        }
-        .onChange(of: model.pages) { previous, current in
-            guard current.count < previous.count else { return }
-            // Reconciliation can remove a deleted preview. Preserve the user's next tap.
-            if previous.last != .editor || model.editor != nil { model.cancelNoteSelection() }
-            if previous.last == .editor { model.leaveEditor() }
         }
     }
 
@@ -97,16 +90,16 @@ struct WorkspaceRoot: View {
             Button(tr("sidebar.action.createFolder")) { model.fileAction = .createFolder(nil) }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
             Button(tr("settings.title")) { model.presented = .settings }.keyboardShortcut(",")
-            Button(tr("editor.toolbar.rawOpen")) { model.editor?.toggleSource() }.keyboardShortcut("\\")
-            Button(tr("inspector.title.properties")) { model.editor?.inspector.toggle() }
-                .keyboardShortcut("i", modifiers: [.command, .shift])
             Button(tr("command.view.editorOnly")) { model.chooseLayout(.editor, compact: compact) }
                 .keyboardShortcut("1")
             Button(tr("command.view.editorNoteList")) { model.chooseLayout(.notes, compact: compact) }
                 .keyboardShortcut("2")
             Button(tr("command.view.fullLayout")) { model.chooseLayout(.library, compact: compact) }
                 .keyboardShortcut("3")
-            if let editor = model.editor {
+            if let editor = model.visibleEditor(compact: compact) {
+                Button(tr("editor.toolbar.rawOpen")) { editor.toggleSource() }.keyboardShortcut("\\")
+                Button(tr("inspector.title.properties")) { editor.inspector.toggle() }
+                    .keyboardShortcut("i", modifiers: [.command, .shift])
                 Button(tr("command.note.findInNote")) { editor.tools.find() }.keyboardShortcut("f")
                 Button(tr("command.note.replaceInNote")) { editor.tools.find(replace: true) }
                     .keyboardShortcut("f", modifiers: [.command, .option])
@@ -126,6 +119,7 @@ struct WorkspaceRoot: View {
 struct Panel: View {
     @Environment(Workspace.self) private var model
     let page: Presentation
+    let compact: Bool
 
     var body: some View {
         content
@@ -161,7 +155,7 @@ struct Panel: View {
         case .settings: SettingsPanel()
         case .vaults: VaultManager()
         case .search: QuickOpen()
-        case .commands: CommandPalette()
+        case .commands: CommandPalette(compact: compact)
         case .sync: SyncPanel()
         case .create: CreateVault()
         case .newType: NewTypePanel()

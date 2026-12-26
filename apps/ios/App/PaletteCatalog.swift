@@ -45,7 +45,7 @@ struct PaletteCatalog {
         ) {
             items.append(PaletteCommand(target))
         }
-        if let editor = model.editor {
+        if let editor = model.visibleEditor(compact: compact) {
             items += editing(editor) + noteAppearance(editor)
         }
         if model.lastOperation?.canUndo == true && !items.contains(where: { $0.title == tr("command.note.undo") }) {

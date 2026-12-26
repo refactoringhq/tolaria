@@ -5,11 +5,12 @@ final class ListRequests {
     private typealias Request = @MainActor (Workspace) -> Void
 
     let preview = FolderPreview()
-    private var awaitingNote = false
+    private enum Destination { case note, collection, pane }
     private var waiting: [Request] = []
-    private var navigation: (@MainActor (Workspace) -> Void)?
+    private var navigation: (target: Destination, select: Request)?
 
     var hasPendingNavigation: Bool { navigation != nil }
+    var hasPendingDestination: Bool { hasPendingNavigation && navigation?.target != .pane }
 
     func enqueue(_ notes: [Note], in model: Workspace, perform: @escaping @MainActor (Workspace) -> Void) {
         guard let id = model.active?.id else { return }
@@ -31,8 +32,12 @@ final class ListRequests {
 
     func visit(selectingNote: Bool = false, _ select: @escaping @MainActor (Workspace) -> Void) {
         preview.cancel()
-        awaitingNote = selectingNote
-        navigation = select
+        navigation = (selectingNote ? .note : .collection, select)
+    }
+
+    func visitPane(_ select: @escaping @MainActor (Workspace) -> Void) {
+        preview.cancel()
+        navigation = (.pane, select)
     }
 
     func open(_ note: Note, query: String, in model: Workspace) {
@@ -44,16 +49,14 @@ final class ListRequests {
         guard waiting.isEmpty else { return }
         preview.open(note, in: model) { [weak self, weak model] in
             self?.navigation = nil
-            self?.awaitingNote = false
             model?.rememberVisit(note.path, query: query)
         }
     }
 
     func cancelNoteSelection() {
-        guard awaitingNote else { return }
+        guard let navigation, navigation.target != .collection else { return }
         preview.cancel()
-        awaitingNote = false
-        navigation = nil
+        self.navigation = nil
     }
 
     func resume(in model: Workspace) {
@@ -64,14 +67,12 @@ final class ListRequests {
             item(model)
             if model.busy { return }
         }
-        awaitingNote = false
-        let select = navigation
+        let select = navigation?.select
         navigation = nil
         select?(model)
     }
 
     func clear() {
-        awaitingNote = false
         preview.finish()
         navigation = nil
         waiting.removeAll()

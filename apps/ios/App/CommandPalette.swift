@@ -3,7 +3,7 @@ import SwiftUI
 struct CommandPalette: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.horizontalSizeClass) private var width
+    var compact = false
     @State private var search = ""
     @State private var focus = true
     @State private var cursor: Int?
@@ -12,7 +12,6 @@ struct CommandPalette: View {
     var selected: ((@escaping () -> Void) -> Void)?
 
     var body: some View {
-        let compact = UIDevice.current.userInterfaceIdiom == .phone || width == .compact
         let catalog = PaletteCatalog(model: model, compact: compact)
         let commands = matching(catalog)
         ScrollViewReader { reader in
@@ -144,19 +143,60 @@ extension Workspace {
         action?()
     }
 
+    func visibleEditor(compact: Bool) -> EditorSession? {
+        compact && pages.last != .editor ? nil : editor
+    }
+
     func chooseLayout(_ stage: TabletLayout.Stage, compact: Bool) {
-        if compact {
-            switch stage {
-            case .editor:
-                if editor != nil { pages = [.list, .editor] }
-            case .notes: pages = [.list]
-            case .library: pages = []
-            }
+        if compact { return choosePane(stage) }
+        withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .smooth(duration: 0.22)) {
+            editor?.inspector = false
+            columns = stage.visibility
+        }
+    }
+
+    private var canResumeEditor: Bool {
+        editor != nil && readRequest == nil && !listRequests.hasPendingDestination
+    }
+
+    private func choosePane(_ stage: TabletLayout.Stage) {
+        if stage == .editor {
+            guard canResumeEditor else { return }
         } else {
-            withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .smooth(duration: 0.22)) {
-                editor?.inspector = false
-                columns = stage.visibility
+            cancelNoteSelection()
+        }
+        if busy { return queuePane(stage) }
+        switch stage {
+        case .editor: withAnimation { pages = [.list, .editor] }
+        case .notes: hideEditor(showing: [.list])
+        case .library: hideEditor(showing: [])
+        }
+    }
+
+    private func queuePane(_ stage: TabletLayout.Stage) {
+        let vault = active?.id
+        let path = selected?.path
+        listRequests.visitPane { workspace in
+            guard workspace.active?.id == vault else { return }
+            if stage == .editor && path != workspace.selected?.path { return }
+            workspace.choosePane(stage)
+        }
+    }
+
+    private func hideEditor(showing target: [PhonePage]) {
+        guard pages != target else { return }
+        guard editor != nil else {
+            withAnimation { pages = target }
+            return
+        }
+        perform { [self] in
+            if target.last == .list && editor?.pristine == true {
+                try await discardPristine()
+                history.replaceCurrent(with: Location(scope: scope, path: nil, archived: showArchived))
             }
+            editor?.focused = false
+            editor?.inspector = false
+            withAnimation { pages = target }
         }
     }
 }

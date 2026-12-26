@@ -121,14 +121,15 @@ extension Workspace {
         }
         guard !session.hasLiveInput else { return }
         let destination = moved[previous.path] ?? previous.path
-        guard let updated = library[destination] else {
-            editor = nil
-            pages = [.list]
-            return
-        }
+        guard let updated = library[destination] else { return closeMissingEditor() }
         if destination != previous.path || !updated.source.utf8.elementsEqual(previous.source.utf8) {
             restoreEditor(updated, disk: disk)
         }
+    }
+
+    private func closeMissingEditor() {
+        editor = nil
+        if pages.last == .editor { pages = [.list] }
     }
 
     private func restoreEditor(_ note: Note, disk: VaultDisk) {
