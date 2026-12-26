@@ -101,6 +101,19 @@ describe("KanbanLayout", () => {
 		).not.toBeInTheDocument();
 	});
 
+	it.each([false, true])(
+		"keeps the empty stages switch outside the scrolling board when showEmptyColumns is %s",
+		(showEmptyColumns) => {
+			renderBoard({ columnOrder: ["Doing", "Review"], showEmptyColumns });
+			const board = screen.getByTestId("kanban-board");
+			const toggle = screen.getByRole("switch", { name: "Show empty stages" });
+			expect(board).not.toContainElement(toggle);
+			expect(within(board).getAllByTestId("kanban-column")).toHaveLength(
+				showEmptyColumns ? 3 : 2,
+			);
+		},
+	);
+
 	it("saves the visible stages when enabling empty columns", () => {
 		const props = renderBoard();
 		fireEvent.click(screen.getByRole("switch", { name: "Show empty stages" }));

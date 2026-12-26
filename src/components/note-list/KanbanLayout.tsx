@@ -161,7 +161,7 @@ function EmptyStageToggle({
 }: EmptyStageToggleProps) {
 	const label = translate(locale, "layout.showEmptyStages");
 	return (
-		<div className="inline-flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
+		<div className="relative inline-flex shrink-0 self-start items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
 			<span>{label}</span>
 			<Switch
 				aria-label={label}
@@ -170,16 +170,6 @@ function EmptyStageToggle({
 				touchTarget
 				onCheckedChange={(show) => onChange(show, columns)}
 			/>
-		</div>
-	);
-}
-
-function StickyEmptyStageToggle(props: EmptyStageToggleProps) {
-	return (
-		<div className="pointer-events-auto sticky left-0 top-0 z-20 w-0 shrink-0">
-			<div className="absolute left-2 top-0 rounded-lg bg-background shadow-sm">
-				<EmptyStageToggle {...props} />
-			</div>
 		</div>
 	);
 }
@@ -304,8 +294,6 @@ function KanbanBoard(props: KanbanBoardProps) {
 		cardTarget,
 		collapsedColumns,
 		actions,
-		showEmptyColumns,
-		onShowEmptyColumnsChange,
 	} = props;
 	const boardRef = useRef<HTMLElement>(null);
 	const trackRef = useRef<HTMLDivElement>(null);
@@ -319,16 +307,7 @@ function KanbanBoard(props: KanbanBoardProps) {
 				property: groupBy,
 			})}
 		>
-			<div
-				ref={trackRef}
-				className="kanban-track flex w-max shrink-0 gap-3 pt-8"
-			>
-				<StickyEmptyStageToggle
-					columns={columns}
-					locale={locale}
-					showEmptyColumns={showEmptyColumns}
-					onChange={onShowEmptyColumnsChange}
-				/>
+			<div ref={trackRef} className="kanban-track flex w-max shrink-0 gap-3">
 				<SortableContext
 					items={shownColumns.map(columnId)}
 					strategy={horizontalListSortingStrategy}
@@ -413,6 +392,12 @@ export function KanbanLayout(props: KanbanLayoutProps) {
 			onDragCancel={drag.onDragCancel}
 		>
 			<KanbanBoard {...board} />
+			<EmptyStageToggle
+				columns={board.columns}
+				locale={board.locale}
+				showEmptyColumns={board.showEmptyColumns}
+				onChange={board.onShowEmptyColumnsChange}
+			/>
 			{createPortal(
 				<DragOverlay
 					dropAnimation={drag.crossColumnDrop ? null : SETTLE_DROP_ANIMATION}
