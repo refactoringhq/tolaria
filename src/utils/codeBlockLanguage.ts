@@ -3,7 +3,8 @@ import { canonicalKnownCodeBlockLanguage } from './codeBlockLanguageCatalog'
 type UnknownRecord = Record<string, unknown>
 type LanguageDetector = (source: string) => boolean
 
-const PLAIN_TEXT_LANGUAGES = new Set(['', 'none', 'plain', 'plaintext', 'text', 'txt'])
+/** A code block whose Markdown fence names no language. An explicit `text` is a user choice. */
+export const UNLABELED_CODE_BLOCK_LANGUAGE = ''
 const LANGUAGE_DETECTORS: Array<[string, LanguageDetector]> = [
   ['html', (source) => /^\s*<[/!A-Za-z][\s\S]*>\s*$/u.test(source)],
   ['python', (source) => /^\s*(?:def|class)\s+\w+.*:\s*$/mu.test(source)],
@@ -36,10 +37,6 @@ function textFromInlineContent(content: unknown): string {
 function readLanguage(props: unknown): string {
   if (!isRecord(props) || typeof props.language !== 'string') return ''
   return props.language.trim()
-}
-
-function isPlainTextLanguage(language: string): boolean {
-  return PLAIN_TEXT_LANGUAGES.has(language)
 }
 
 function isJson(source: string): boolean {
@@ -110,7 +107,7 @@ function shouldCanonicalizeCodeBlockLanguage(
 }
 
 function shouldInferCodeBlockLanguage(block: UnknownRecord, language: string): boolean {
-  return block.type === 'codeBlock' && isPlainTextLanguage(language)
+  return block.type === 'codeBlock' && language === UNLABELED_CODE_BLOCK_LANGUAGE
 }
 
 function inferBlockLanguage(block: UnknownRecord): UnknownRecord {
@@ -133,6 +130,26 @@ function inferBlockLanguage(block: UnknownRecord): UnknownRecord {
 
 function inferBlock(block: unknown): unknown {
   return isRecord(block) ? inferBlockLanguage(block) : block
+}
+
+type CodeBlockParseProps = { language?: string }
+type CodeBlockSpec = {
+  implementation: { parse?: (element: HTMLElement) => CodeBlockParseProps | undefined }
+}
+
+/**
+ * BlockNote gives a fence without a language the schema default (`text`), which would make it
+ * look like an explicit plain text fence. This keeps the two apart.
+ */
+export function keepUnlabeledCodeBlocks<T extends CodeBlockSpec>(spec: T): T {
+  const parse = spec.implementation.parse
+  if (!parse) return spec
+
+  spec.implementation.parse = (element) => {
+    const props = parse(element)
+    return props && { ...props, language: props.language ?? UNLABELED_CODE_BLOCK_LANGUAGE }
+  }
+  return spec
 }
 
 export function inferCodeBlockLanguages(blocks: unknown[]): unknown[] {

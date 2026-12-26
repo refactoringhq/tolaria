@@ -78,6 +78,15 @@ describe('tryParseFastMarkdownBlocks', () => {
     expect(result.metrics.durationMs).toBeLessThan(1_000)
   })
 
+  it.each([
+    ['```', ''],
+    ['```text', 'text'],
+  ])('tells an unlabeled fence from an explicit plain text one: %s', (fence, language) => {
+    const result = tryParseFastMarkdownBlocks([fence, 'Pick a type.', '```'].join('\n'))
+
+    expect(result.blocks?.[0]).toMatchObject({ type: 'codeBlock', props: { language } })
+  })
+
   it('parses standalone Markdown images into BlockNote-compatible blocks', () => {
     const result = tryParseFastMarkdownBlocks([
       '![diagram](attachments/diagram.png)',

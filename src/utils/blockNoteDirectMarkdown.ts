@@ -197,7 +197,7 @@ function codeBlockMarkdown(block: BlockLike): string {
 		"",
 	);
 	const fence = code.includes("```") ? "~~~" : "```";
-	return `${fence}${language === "text" ? "" : language}\n${code}\n${fence}`;
+	return `${fence}${language}\n${code}\n${fence}`;
 }
 
 function mediaLabel(name: string, url: string): string {

@@ -199,10 +199,14 @@ describe('handleRichEditorPaste', () => {
     expect(context.editor.pasteText).not.toHaveBeenCalled()
   })
 
-  it('replaces an empty paragraph with a canonicalized pasted code block', () => {
+  it.each([
+    ['ts', 'typescript'],
+    ['text', 'text'],
+    ['', ''],
+  ])('replaces an empty paragraph with a pasted %j fence as language %j', (fence, language) => {
     const cursorBlock = { id: 'empty-paragraph', type: 'paragraph', content: [] }
     const context = pasteContext({
-      'text/plain': '```ts\nconst answer: number = 42\n```',
+      'text/plain': `\`\`\`${fence}\nconst answer: number = 42\n\`\`\``,
     })
     context.editor = {
       getTextCursorPosition: vi.fn(() => ({ block: cursorBlock })),
@@ -217,7 +221,7 @@ describe('handleRichEditorPaste', () => {
     expect(context.editor.replaceBlocks).toHaveBeenCalledWith([cursorBlock], [{
       children: [],
       content: [{ styles: {}, text: 'const answer: number = 42', type: 'text' }],
-      props: { language: 'typescript' },
+      props: { language },
       type: 'codeBlock',
     }])
     expect(context.editor.insertBlocks).not.toHaveBeenCalled()
