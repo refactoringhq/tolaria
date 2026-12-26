@@ -26,6 +26,12 @@ struct MarkdownCatalog {
     let id = UUID()
     let media: [MarkdownMedia]
 
+    init(media: [MarkdownMedia]) {
+        self.media = media
+        entries = []
+        tags = []
+    }
+
     init(notes: [Note] = [], assets: [String] = []) {
         media = assets.compactMap(MarkdownMedia.init)
         var seenPaths = Set<String>()

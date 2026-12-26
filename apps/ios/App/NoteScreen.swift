@@ -11,8 +11,7 @@ struct NoteScreen: View {
     private var tools: NoteEditorTools { editor.tools }
     @Environment(\.tabletEditorWidth) private var tabletEditorWidth
     @State private var columnWidth: CGFloat = 0
-    @State private var displayedSuggestions: SuggestionInput?
-    private static let pendingCatalog = MarkdownCatalog()
+    @State private var displayedSuggestions: SuggestionSnapshot?
 
     private var expanded: Bool {
         width == .regular && columnWidth >= (editor.focused ? 690 : 630)
@@ -140,10 +139,11 @@ struct NoteScreen: View {
     }
 
     private func textInput(inset: CGFloat) -> some View {
-        let request = SuggestionInput(
-            session: editor.id, revision: model.library.suggestionRevision, assets: model.assets
+        let assets = model.assets
+        let request = SuggestionSnapshot.Input(
+            session: editor.id, revision: model.library.suggestionRevision, assets: model.assetRevision
         )
-        let catalog = displayedSuggestions == request ? editor.suggestions : Self.pendingCatalog
+        let catalog = displayedSuggestions?.catalog(for: request) ?? SuggestionSnapshot.empty
         return NoteTextView(
             text: $editor.text, focused: $editor.focused, sourceMode: editor.raw,
             readOnly: editor.suspended, openLink: follow, currentMode: { editor.raw },
@@ -153,16 +153,11 @@ struct NoteScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .noteEditorTools(tools)
             .task(id: request) {
-                await editor.prepareSuggestions(notes: model.library.notes, assets: request.assets)
-                if !Task.isCancelled { displayedSuggestions = request }
+                await editor.prepareSuggestions(notes: model.library.notes, assets: assets)
+                guard !Task.isCancelled else { return }
+                displayedSuggestions = SuggestionSnapshot(request, catalog: editor.suggestions)
             }
             .motionProbe(.editor)
-    }
-
-    private struct SuggestionInput: Equatable {
-        let session: UUID
-        let revision: UUID
-        let assets: [String]
     }
 
     private var context: some View {
