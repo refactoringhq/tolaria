@@ -24,6 +24,14 @@ final class TelemetryEventTests: XCTestCase {
         XCTAssertEqual(TelemetryEvent.signIn(.failed(.denied)).values, ["outcome": "failed", "failure_kind": "denied"])
     }
 
+    func testRecoveryActionsNeverIncludeNamesOrFilePaths() {
+        XCTAssertEqual(TelemetryEvent.vaultRetry.name, "mobile_vault_startup_retried")
+        XCTAssertTrue(TelemetryEvent.vaultRetry.values.isEmpty)
+        XCTAssertEqual(TelemetryEvent.conflictNotice(.review).name, "mobile_sync_conflict_notice_used")
+        XCTAssertEqual(TelemetryEvent.conflictNotice(.review).values, ["action": "review"])
+        XCTAssertEqual(TelemetryEvent.conflictNotice(.dismiss).values, ["action": "dismiss"])
+    }
+
     func testAccountFailuresUseOnlyClosedErrorCategories() {
         let cases: [(Error, String)] = [
             (GitHubError.expired, "denied"), (GitHubError.network, "network"),

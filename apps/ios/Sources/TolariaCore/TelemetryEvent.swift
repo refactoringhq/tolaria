@@ -77,6 +77,13 @@ struct TelemetryEvent: Sendable {
         Self("mobile_folder_open_failed", ["stage": stage.rawValue])
     }
 
+    static let vaultRetry = Self("mobile_vault_startup_retried")
+    enum NoticeAction: String { case review, dismiss }
+
+    static func conflictNotice(_ action: NoticeAction) -> Self {
+        Self("mobile_sync_conflict_notice_used", ["action": action.rawValue])
+    }
+
     static func vaultCreated(_ kind: VaultKind) -> Self {
         Self("mobile_vault_created", ["kind": kind.rawValue])
     }
