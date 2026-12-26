@@ -9,11 +9,29 @@ struct FenceSearchSurface {
     }
 
     init(_ text: String, rich: Bool) {
-        guard rich, text.contains("```") || text.contains("~~~") else {
+        guard rich, text.contains("```") || text.contains("~~~") || text.contains("$$") else {
             blocks = []
             return
         }
-        blocks = MarkdownBlocks(text).sources.filter { $0.kind != .math }
+        blocks = MarkdownBlocks(text).sources
+    }
+
+    /// Split the search at formulas without changing UTF-16 offsets. Dollar
+    /// signs in inline code, code blocks and link destinations stay literal.
+    static func maskEquations(in visible: NSMutableString, tokens: [MarkdownToken]) {
+        let text = visible as String
+        guard text.contains("$"), let pattern = ReadingEquation.pattern else { return }
+        var literal = IndexSet()
+        for token in tokens where [.code, .fence, .link].contains(token.kind) {
+            literal.insert(integersIn: token.range.location..<NSMaxRange(token.range))
+        }
+        let full = NSRange(location: 0, length: visible.length)
+        for match in pattern.matches(in: text, range: full) {
+            let span = match.range
+            guard !literal.contains(span.location),
+                  MarkdownSyntax.validMath(visible.substring(with: match.range(at: 2))) else { continue }
+            visible.replaceCharacters(in: span, with: String(repeating: "\n", count: span.length))
+        }
     }
 
     // Each gap retains the newline separating it from the next paragraph.

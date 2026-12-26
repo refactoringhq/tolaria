@@ -62,35 +62,33 @@ final class RichReplaceTests: XCTestCase {
     }
 
     func testReplaceAllPreservesCodeLanguageAfterReopening() throws {
-        let editor = compose()
-        let title = "Snippet " + UUID().uuidString.prefix(6)
         let example = "```swift\nlet n = 1\n```"
-        editor.typeText(title + "\nswift guide\n\n" + example + "\n\nEnd")
-        tap("note.done")
-        let original = try XCTUnwrap(editor.value as? String)
-        XCTAssertTrue(original.contains(example), original)
-        document(original, name: "Original code")
-        tap("note.more")
-        tap("Replace in Note")
-        _ = fill("Find", with: "swift")
-        _ = fill("Replace", with: "Kotlin")
-        capture("Code search matches")
-        replaceAllAndReopen(title, in: editor)
-        capture("Reopened code")
-        let saved = try XCTUnwrap(editor.value as? String)
-        document(saved, name: "Saved code")
-        XCTAssertTrue(saved.contains("Kotlin guide"))
-        XCTAssertEqual(saved, original.replacingOccurrences(of: "swift guide", with: "Kotlin guide"))
+        let result = try roundTrip(.code, body: "swift guide\n\n" + example + "\n\nEnd")
+        XCTAssertTrue(result.original.contains(example))
+        XCTAssertTrue(result.saved.contains("Kotlin guide"))
+        XCTAssertEqual(result.saved, result.original.replacingOccurrences(of: "swift guide", with: "Kotlin guide"))
     }
 
-    private enum Sample {
-        case images, table
+    func testReplaceAllPreservesLinkTargetsAndEquationsAfterReopening() throws {
+        let equation = "$$\nSun + Moon\n$$"
+        let prose = "Sun and [[Sun Map]]"
+        let result = try roundTrip(.orbit, body: prose + "\n\n" + equation + "\n\nEnd")
+        XCTAssertTrue(result.original.contains(prose), result.original)
+        XCTAssertTrue(result.original.contains(equation), result.original)
+        let expected = "Star and [[Sun Map|Star Map]]"
+        XCTAssertEqual(result.saved, result.original.replacingOccurrences(of: prose, with: expected))
+    }
 
-        var heading: String { self == .images ? "Image " : "Shop " }
-        var original: String { self == .images ? "Original references" : "Original table" }
-        var saved: String { self == .images ? "Reopened references" : "Saved table" }
-        var matches: String { self == .images ? "Image search matches" : "Table matches" }
-        var reopened: String { self == .images ? "Reopened image references" : "Reopened table" }
+    private struct Sample {
+        let heading: String
+        let query: String
+        let replacement: String
+        let name: String
+
+        static let images = Sample(heading: "Image ", query: "Summer", replacement: "Winter", name: "references")
+        static let table = Sample(heading: "Shop ", query: "-", replacement: " ", name: "table")
+        static let code = Sample(heading: "Snippet ", query: "swift", replacement: "Kotlin", name: "code")
+        static let orbit = Sample(heading: "Orbit ", query: "Sun", replacement: "Star", name: "orbit")
     }
 
     private func roundTrip(_ sample: Sample, body: String) throws -> (original: String, saved: String) {
@@ -99,16 +97,16 @@ final class RichReplaceTests: XCTestCase {
         editor.typeText(title + "\n" + body)
         tap("note.done")
         let original = try XCTUnwrap(editor.value as? String)
-        document(original, name: sample.original)
+        document(original, name: "Original " + sample.name)
         tap("note.more")
         tap("Replace in Note")
-        _ = fill("Find", with: sample == .images ? "Summer" : "-")
-        _ = fill("Replace", with: sample == .images ? "Winter" : " ")
-        capture(sample.matches)
+        _ = fill("Find", with: sample.query)
+        _ = fill("Replace", with: sample.replacement)
+        capture(sample.name.capitalized + " search matches")
         replaceAllAndReopen(title, in: editor)
-        capture(sample.reopened)
+        capture("Reopened " + sample.name)
         let saved = try XCTUnwrap(editor.value as? String)
-        document(saved, name: sample.saved)
+        document(saved, name: "Saved " + sample.name)
         return (original, saved)
     }
 

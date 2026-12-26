@@ -101,7 +101,9 @@ final class TableSearchTests: XCTestCase {
 
     func testSoftBreakWhitespaceAndMathAtTheCellEdge() {
         let text = "| $x$ | y<br\u{00a0}/>z |\n| --- | --- |"
-        for query in ["^x$", "^y$", "^z$"] {
+        XCTAssertTrue(NoteTextSearch(text, query: "x", rich: true).ranges.isEmpty)
+        XCTAssertEqual(NoteTextSearch(text, query: "x").ranges.count, 1)
+        for query in ["^y$", "^z$"] {
             XCTAssertEqual(NoteTextSearch(text, query: query, regex: true, rich: true).ranges.count, 1, query)
         }
         XCTAssertTrue(NoteTextSearch(text, query: "$", rich: true).ranges.isEmpty)

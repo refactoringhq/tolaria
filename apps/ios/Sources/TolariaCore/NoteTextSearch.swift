@@ -173,7 +173,9 @@ struct NoteTextSearch {
             let span = search.ranges[index]
             guard search.projection.isComplete(span) else { return nil }
             let match = search.matches[index]
-            let inserted = search.projection.tables.encoded(expandedTemplate(for: match), at: span.location)
+            let value = expandedTemplate(for: match)
+            guard let label = search.projection.links.encoded(value, at: span.location) else { return nil }
+            let inserted = search.projection.tables.encoded(label, at: span.location)
             if span.length == match.range.length, !inserted.isEmpty || search.projection.unstyled {
                 return MarkdownEdit(span, inserted)
             }
@@ -195,6 +197,7 @@ private struct SearchProjection {
     let text: String
     private let rich: Bool
     let tables: TableSearchSurface
+    let links: LinkSearchSurface
     private let fences: FenceSearchSurface
     private let wrappers: [MarkdownToken]
     private let gaps: [NSRange]
@@ -209,6 +212,7 @@ private struct SearchProjection {
         tables = surface
         fences = FenceSearchSurface(source, rich: rich)
         let tokens = rich ? Self.tokens(in: surface, fences: fences) : []
+        links = LinkSearchSurface(tokens, in: source)
         wrappers = tokens.filter(Self.wrapsContent)
         let excluded = Self.omitted(tokens, in: surface.text as NSString) + fences.hidden
         let hidden = surface.addingEscapes(to: Self.disjoint(excluded))
@@ -218,12 +222,14 @@ private struct SearchProjection {
             defer { omitted += span.length }
             return span.location - omitted
         }
-        guard rich, !hidden.isEmpty || source.contains("![") || !surface.positions.isEmpty else {
+        let hasObjects = source.contains("![") || source.contains("$")
+        guard rich, !hidden.isEmpty || hasObjects || !surface.positions.isEmpty else {
             text = surface.text
             return
         }
         let visible = NSMutableString(string: surface.text)
         MarkdownPictures(in: surface.text, syntax: tokens).mask(in: visible)
+        FenceSearchSurface.maskEquations(in: visible, tokens: tokens)
         surface.maskBreaks(in: visible)
         for gap in hidden.reversed() { visible.deleteCharacters(in: gap) }
         text = visible as String
@@ -254,7 +260,8 @@ private struct SearchProjection {
     enum ReplacementScope { case current, all }
 
     func checked(_ changes: [MarkdownEdit], scope: ReplacementScope) -> MarkdownEdit? {
-        guard let edits = fences.protecting(changes, in: source), let first = edits.first else { return nil }
+        let linked = links.preservingTargets(changes, in: source, tables: tables)
+        guard let edits = fences.protecting(linked, in: source), let first = edits.first else { return nil }
         if scope == .current { return tables.checked(first, in: source, changes: edits) }
         let updated = NSMutableString(string: source)
         for edit in edits { updated.replaceCharacters(in: edit.range, with: edit.replacement) }

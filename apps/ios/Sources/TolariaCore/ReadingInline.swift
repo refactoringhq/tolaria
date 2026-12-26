@@ -1,6 +1,10 @@
 import Foundation
 
 struct ReadingEquation: Identifiable, Equatable {
+    static let pattern = try? NSRegularExpression(
+        pattern: #"(?<![\\$])(\${1,2})(?![\s$])((?:\\[^\r\n]|[^\\$\r\n])+?)(?<!\s)\1(?!\$)"#
+    )
+
     let source: String
     let range: NSRange
     let display: Bool
@@ -33,14 +37,11 @@ private struct ReadingScanner {
     let text: NSString
     let offset: Int
     typealias Match = (range: NSRange, pieces: [ReadingInline])
-    private static let math = try? NSRegularExpression(
-        pattern: #"(?<![\\$])(\${1,2})(?![\s$])((?:\\[^\r\n]|[^\\$\r\n])+?)(?<!\s)\1(?!\$)"#
-    )
 
     func read(_ tokens: [MarkdownToken]) -> [ReadingInline] {
         var items = tokens.compactMap(inline)
         items += pictures(MarkdownPictures(in: text as String, syntax: tokens))
-        items += matches(Self.math, make: formula)
+        items += matches(ReadingEquation.pattern, make: formula)
         items.sort {
             if $0.range.location == $1.range.location { return $0.range.length > $1.range.length }
             return $0.range.location < $1.range.location
