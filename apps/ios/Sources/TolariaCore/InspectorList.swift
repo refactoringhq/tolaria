@@ -12,10 +12,49 @@ enum InspectorList {
     }
 
     static func completing(_ draft: String, with suggestion: String) -> String {
-        let prior = parts(draft)?.dropLast().filter {
+        guard let items = editing(draft) else { return draft }
+        let prior = items.dropLast().filter {
             !$0.isEmpty && $0.caseInsensitiveCompare(suggestion) != .orderedSame
-        } ?? []
+        }
         return format(prior + [suggestion])
+    }
+
+    // Only the active item may have an unfinished quote. Never use this
+    // tolerant parse for saving, or guess where a malformed earlier item ends.
+    private static func editing(_ draft: String) -> [String]? {
+        parts(draft) ?? parts(draft + "\"") ?? parts(draft + "'")
+    }
+
+    struct Suggestions {
+        private let selected: Set<String>
+        private let query: String
+
+        init?(_ draft: String, multiple: Bool) {
+            guard let items = multiple ? editing(draft) : [draft] else { return nil }
+            query = items.last ?? ""
+            selected = Set(items.dropLast().map(Self.key))
+        }
+
+        func matches(_ item: String) -> Bool {
+            !item.isEmpty && !selected.contains(Self.key(item)) &&
+                (query.isEmpty || item.localizedCaseInsensitiveContains(query))
+        }
+
+        func values(for name: String, in notes: [Note]) -> [String] {
+            var seen = Set<String>()
+            var results = [String]()
+            for note in notes {
+                let items = note.property(name)?.items ?? []
+                for item in items where matches(item) && seen.insert(Self.key(item)).inserted {
+                    results.append(item)
+                }
+            }
+            return Array(results.sorted().prefix(12))
+        }
+
+        private static func key(_ item: String) -> String {
+            item.lowercased()
+        }
     }
 
     static func parts(_ text: String) -> [String]? {

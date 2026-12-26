@@ -12,7 +12,7 @@ struct InspectorField: Identifiable, Hashable {
         key = item.name
         let name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
         kind = displayModes[name] ?? InspectorKind.read(item)
-        text = item.isList ? InspectorList.format(item.items ?? []) : item.text ?? ""
+        text = item.isList || kind == .list ? InspectorList.format(item.items ?? []) : item.text ?? ""
         switchValue = kind == .boolean && !item.isList ? Self.boolean(text) : nil
     }
 

@@ -40,7 +40,7 @@ struct InspectorPropertyForm: View {
             Section {
                 valueInput
             } footer: {
-                if converted == nil { Text(tr("inspector.empty.invalidProperties")).foregroundStyle(.red) }
+                if invalid { Text(tr("inspector.empty.invalidProperties")).foregroundStyle(.red) }
             }
             suggestions
             if field != nil { deleteAction }
@@ -69,6 +69,12 @@ struct InspectorPropertyForm: View {
 
     private var name: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var converted: String? { kind.value(value) }
+
+    private var invalid: Bool {
+        guard converted == nil else { return false }
+        guard kind == .list, focus == .value else { return true }
+        return InspectorList.Suggestions(value, multiple: true) == nil
+    }
 
     private var canSave: Bool {
         !name.isEmpty && converted != nil && changed && model.canEditAppearance(editor)
@@ -164,15 +170,13 @@ struct InspectorPropertyForm: View {
     }
 
     private func suggestionsForKind() -> [String] {
-        let query = kind == .list ? InspectorList.parts(value)?.last ?? "" : ""
-        let items = model.library.notes.flatMap { note -> [String] in
-            if kind == .status { return [note.field(name) ?? note.status] }
-            if NoteHeader.canonical(name) == "tags" { return note.tags }
-            guard let text = note.field(name) else { return [] }
-            return InspectorList.parts(text) ?? []
+        let notes = model.library.notes
+        if kind == .status {
+            let statuses = notes.map { $0.field(name) ?? $0.status }
+            return Array(Set(statuses).filter { !$0.isEmpty }.sorted().prefix(12))
         }
-        let matches = Set(items).filter { !$0.isEmpty && (query.isEmpty || $0.localizedCaseInsensitiveContains(query)) }
-        return Array(matches.sorted().prefix(12))
+        let query = InspectorList.Suggestions(value, multiple: true)
+        return query?.values(for: name, in: notes) ?? []
     }
 
     private var deleteAction: some View {

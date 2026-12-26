@@ -182,12 +182,13 @@ private struct RuleEditor: View {
     }
 
     private var suggestions: [String] {
-        let last = InspectorList.parts(rule.value)?.last
-        let query = rule.operation.multiple ? last ?? "" : rule.value
+        guard let options = InspectorList.Suggestions(rule.value, multiple: rule.operation.multiple) else {
+            return []
+        }
         var values = Set<String>()
         for note in model.library.notes {
             let raw = note.property(rule.field)?.items ?? [note.value(for: rule.field)]
-            for text in raw where !text.isEmpty && (query.isEmpty || text.localizedCaseInsensitiveContains(query)) {
+            for text in raw where options.matches(text) {
                 values.insert(text)
             }
             if values.count >= 20 { break }
