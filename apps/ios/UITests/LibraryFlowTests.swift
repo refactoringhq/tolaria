@@ -76,6 +76,7 @@ final class LibraryFlowTests: XCTestCase {
         row.tap()
         let properties = app.buttons["note.properties"].firstMatch
         XCTAssertTrue(properties.waitForExistence(timeout: 8))
+        capture("Landscape workspace")
         properties.tap()
         let close = app.buttons["inspector.close"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5))
@@ -132,7 +133,7 @@ final class LibraryFlowTests: XCTestCase {
     }
 
     private func capture(_ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
