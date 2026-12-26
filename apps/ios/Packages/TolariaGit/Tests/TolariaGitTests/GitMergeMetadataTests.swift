@@ -8,9 +8,20 @@ final class GitMergeMetadataTests: XCTestCase {
         try await rejectsDuplicateKeys(in: "Note.md", base: base, replacement: "shared")
     }
 
+    func testTwoValidHeadersCannotPublishAliasedFavorites() async throws {
+        let base = "---\nleft: true\nseparator: preserved\nright: false\n---\nBody\n"
+        try await rejectsDuplicateKeys(in: "Note.md", base: base, replacement: "favorite", incoming: "_favorite")
+    }
+
+    func testTwoValidHeadersCannotPublishCaseOnlyDuplicates() async throws {
+        let base = "---\nleft: first\nseparator: preserved\nright: second\n---\nBody\n"
+        try await rejectsDuplicateKeys(in: "Note.md", base: base, replacement: "Status", incoming: "status")
+    }
+
     func testSavedViewCannotAcquireDuplicateOrder() async throws {
         let base = "name: Test\nleft: 1\n# separator\nfilters:\n  all: []\n# more space\nright: 2\n"
         try await rejectsDuplicateKeys(in: "views/test.yaml", base: base, replacement: "order")
+        try await rejectsDuplicateKeys(in: ".laputa/views/test.yml", base: base, replacement: "order")
     }
 
     func testConfigurationCannotAcquireDuplicateSettings() async throws {
@@ -49,7 +60,9 @@ final class GitMergeMetadataTests: XCTestCase {
         XCTAssertEqual(try vault.read("Incoming.md"), legacy)
     }
 
-    private func rejectsDuplicateKeys(in path: String, base: String, replacement: String) async throws {
+    private func rejectsDuplicateKeys(
+        in path: String, base: String, replacement: String, incoming: String? = nil
+    ) async throws {
         let vault = try GitFixture()
         defer { try? vault.close() }
         let parent = vault.other.appending(path: path).deletingLastPathComponent()
@@ -60,7 +73,8 @@ final class GitMergeMetadataTests: XCTestCase {
         let file = vault.root.appending(path: path)
         try vault.save(local, at: file)
         let head = try await vault.commit()
-        try vault.changeRemote(base.replacingOccurrences(of: "right", with: replacement), path: path)
+        let changed = base.replacingOccurrences(of: "right", with: incoming ?? replacement)
+        try vault.changeRemote(changed, path: path)
         let remote = try vault.run(["rev-parse", "HEAD"], in: vault.origin)
         let index = vault.root.appending(path: ".git/index")
         let baseline = try Data(contentsOf: index)

@@ -8,7 +8,8 @@ enum MergedDocument {
         let name = path.lowercased()
         if name.hasSuffix(".md") {
             self = .note
-        } else if name.hasPrefix("views/"), name.hasSuffix(".yaml") || name.hasSuffix(".yml") {
+        } else if name.hasPrefix("views/") || name.hasPrefix(".laputa/views/"),
+                  name.hasSuffix(".yaml") || name.hasSuffix(".yml") {
             self = .view
         } else if name.hasPrefix("config/"), name.hasSuffix(".json") {
             self = .configuration
@@ -33,8 +34,28 @@ enum MergedDocument {
         case .note:
             guard let header = try Self.frontmatter(source) else { return true }
             guard let root = try Self.parse(header) else { return true }
-            return root.mapping != nil || root.tag == Tag(.null)
+            return Self.acceptsNoteFields(root)
         }
+    }
+
+    // Match TolariaCore.NoteHeader.canonical for root properties only. A merge
+    // can produce two distinct YAML keys that the editor treats as one field.
+    private static let aliases = [
+        "archived": "_archived", "favorite": "_favorite", "favorite_index": "_favorite_index",
+        "icon": "_icon", "is_a": "type", "sidebar_label": "_sidebar_label",
+        "order": "_order", "sort": "_sort", "width": "_width"
+    ]
+
+    private static func acceptsNoteFields(_ root: Node) -> Bool {
+        guard let mapping = root.mapping else { return root.tag == Tag(.null) }
+        var seen = Set<String>()
+        for (key, _) in mapping {
+            guard let name = key.scalar?.string else { return false }
+            let normalized = name.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: "_")
+            let canonical = aliases[normalized] ?? normalized
+            guard !canonical.isEmpty, seen.insert(canonical).inserted else { return false }
+        }
+        return true
     }
 
     private static let limit = 262_144

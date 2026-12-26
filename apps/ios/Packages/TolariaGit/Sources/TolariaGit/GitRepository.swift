@@ -52,21 +52,23 @@ final class GitRepository {
         guard try !isDirty() else { throw GitFailure.dirty }
     }
 
-    func commit(message: String, author: GitAuthor) throws -> String {
+    func commit(
+        message: String, author: GitAuthor, protecting local: Set<String>, allowing approval: GitUploadReview?
+    ) throws -> String {
         guard try isDirty(preparingCommit: true) else { throw GitFailure.noChanges }
         return try author.withSignature { signature in
             var options = git_commit_create_options()
             try checkGit(git_commit_create_options_init(&options, UInt32(GIT_COMMIT_CREATE_OPTIONS_VERSION)))
             options.author = signature
             options.committer = signature
-            try stageAll()
+            try stageAll(protecting: local, allowing: approval)
             var result = git_oid()
             try checkGit(git_commit_create_from_stage(&result, raw, message, &options))
             return gitID(result)
         }
     }
 
-    private func stageAll() throws {
+    private func stageAll(protecting local: Set<String>, allowing approval: GitUploadReview?) throws {
         var index: OpaquePointer?
         try checkGit(git_repository_index(&index, raw))
         defer { git_index_free(index) }
@@ -74,7 +76,8 @@ final class GitRepository {
         try checkGit(git_index_update_all(index, nil, nil, nil))
         try checkGit(git_index_add_all(index, nil, GIT_INDEX_ADD_DEFAULT.rawValue, nil, nil))
         guard let index else { throw GitFailure.unsafeRepository }
-        _ = try GitTree(index: index)
+        let tree = try GitTree(index: index)
+        try GitUploadReview.check(tree, protecting: local, allowing: approval)
         try Task.checkCancellation()
         try checkGit(git_index_write(index))
     }

@@ -25,13 +25,31 @@ extension GitRepository {
         try ensureClean()
         let branch = try currentBranch()
         let initial = try optionalReference("HEAD")
+        var expected = initial
+        for attempt in 1...3 {
+            do {
+                let result = try integrate(transport, branch: branch, initial: expected, author: author,
+                                           resolution: attempt == 1 ? resolution : nil)
+                guard initial.map(gitID) != expected.map(gitID) else { return result }
+                return result == .pushed || result == .unchanged ? .updated : result
+            } catch let race as GitPushRace {
+                try ensureClean()
+                try verifyHead(race.tip, branch: branch)
+                expected = race.tip
+            }
+        }
+        throw GitFailure.remoteChanged
+    }
+
+    private func integrate(_ transport: GitTransport, branch: String, initial: git_oid?,
+                           author: GitAuthor, resolution: GitResolution?) throws -> GitSync {
         guard let remote = try fetchedTip(transport, branch: branch) else {
-            guard resolution == nil else { throw GitFailure.staleReview }
-            return try firstSync(transport, branch: branch, initial: initial)
+            return try firstSync(transport, branch: branch, initial: initial, resolution: resolution)
         }
         guard let initial else { throw GitFailure.remoteChanged }
         try verifyHead(initial, branch: branch)
         let history = GitHistory(branch: branch, local: initial, incoming: remote)
+        try requireMergeHistory(history, using: transport)
         let distance = try history.compare(raw)
         if distance.ahead > 0, distance.behind > 0 {
             return try merge(history, transport: transport, author: author, resolution: resolution)
@@ -54,7 +72,9 @@ extension GitRepository {
         return advertised
     }
 
-    private func firstSync(_ transport: GitTransport, branch: String, initial: git_oid?) throws -> GitSync {
+    private func firstSync(_ transport: GitTransport, branch: String,
+                           initial: git_oid?, resolution: GitResolution?) throws -> GitSync {
+        guard resolution == nil else { throw GitFailure.staleReview }
         guard let initial else { return .unchanged }
         try verifyHead(initial, branch: branch)
         try transport.push(raw, branch: branch, from: nil, to: initial)

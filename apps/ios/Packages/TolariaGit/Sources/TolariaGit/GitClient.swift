@@ -55,10 +55,16 @@ public actor GitClient {
         try perform { try GitRepository(root: root).isDirty() }
     }
 
-    public func commit(at root: URL, message: String, author: GitAuthor) throws -> String {
+    public func commit(
+        at root: URL, message: String, author: GitAuthor,
+        protecting local: Set<String> = [], allowing approval: GitUploadReview? = nil
+    ) throws -> String {
         guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !message.utf8.contains(0) else { throw GitFailure.emptyMessage }
-        return try perform { try GitRepository(root: root).commit(message: message, author: author) }
+        return try perform {
+            let repo = try GitRepository(root: root)
+            return try repo.commit(message: message, author: author, protecting: local, allowing: approval)
+        }
     }
 
     public func sync(

@@ -1,12 +1,17 @@
 import CLibgit2
 import Foundation
 
+/// Only push negotiation can request another fetch. Never retry a failed branch or review check.
+struct GitPushRace: Error {
+    let tip: git_oid
+}
+
 /// One operation owns its credential callback context. No credential enters the URL or repository config.
 final class GitTransport {
     private let address: String
     private let token: String?
     private var supplied = false
-    private var rejected = false
+    private var rejection: GitFailure?
     private var boundary: GitPushBoundary?
 
     private var progress: GitProgressReporter
@@ -19,38 +24,56 @@ final class GitTransport {
 
     func clone(into staging: URL) throws {
         try progress.begin(.clone)
-        var options = git_clone_options()
-        try checkGit(git_clone_options_init(&options, UInt32(GIT_CLONE_OPTIONS_VERSION)))
-        options.fetch_opts = try fetchOptions()
-        options.remote_cb = { output, repo, name, url, _ in
-            var creation = git_remote_create_options()
-            let status = git_remote_create_options_init(&creation, UInt32(GIT_REMOTE_CREATE_OPTIONS_VERSION))
-            guard status == 0 else { return status }
-            creation.repository = repo
-            creation.name = name
-            creation.flags = GIT_REMOTE_CREATE_SKIP_INSTEADOF.rawValue
-            return git_remote_create_with_opts(output, url, &creation)
-        }
-        var repo: OpaquePointer?
-        defer { git_repository_free(repo) }
-        let status = git_clone(&repo, address, staging.path, &options)
-        try complete(status)
-        guard let repo else { throw GitFailure.unsafeRepository }
-        _ = try GitTree(repository: repo)
+        var connection = git_remote_connect_options()
+        try checkGit(git_remote_connect_options_init(&connection, UInt32(GIT_REMOTE_CONNECT_OPTIONS_VERSION)))
+        connection.follow_redirects = GIT_REMOTE_REDIRECT_NONE
+        register(&connection.callbacks)
+        let source = try GitCloneSource(address: address, connection: &connection)
+        var options = try fetchOptions()
+        // libgit2's file transport rejects any nonzero depth. Only disposable file fixtures use it.
+        options.depth = address.hasPrefix("file:") ? 0 : 1
+        try complete(source.clone(to: staging.path, address: address, fetch: options))
     }
 
     func fetch(_ repo: OpaquePointer, branch: String) throws -> git_oid? {
         try progress.begin(.fetch)
         let remote = try validatedRemote(repo)
         defer { git_remote_free(remote) }
-        var options = try fetchOptions()
-        if git_repository_is_shallow(repo) != 0 {
-            options.depth = Int32(GIT_FETCH_DEPTH_UNSHALLOW.rawValue)
+        if address.hasPrefix("file:"), git_repository_is_shallow(repo) != 0 {
+            return try shallowFileTip(repo, remote: remote, branch: branch)
         }
+        var options = try fetchOptions()
         try transfer("refs/heads/\(branch):refs/remotes/origin/\(branch)") {
             git_remote_fetch(remote, $0, &options, nil)
         }
         return try GitAdvertisement.tip(remote, branch: branch)
+    }
+
+    /// libgit2's local backend returns an empty shallow list after downloading a pack.
+    /// Never lose an existing boundary just to sync a fixture.
+    private func shallowFileTip(_ repo: OpaquePointer, remote: OpaquePointer, branch: String) throws -> git_oid? {
+        var connection = git_remote_connect_options()
+        try checkGit(git_remote_connect_options_init(&connection, UInt32(GIT_REMOTE_CONNECT_OPTIONS_VERSION)))
+        try checkGit(git_remote_connect_ext(remote, GIT_DIRECTION_FETCH, &connection))
+        defer { git_remote_disconnect(remote) }
+        let advertised = try GitAdvertisement.tip(remote, branch: branch)
+        var known = git_oid()
+        try checkGit(git_reference_name_to_id(&known, repo, "refs/remotes/origin/\(branch)"))
+        guard advertised.map(gitID) == gitID(known) else { throw GitFailure.unsupportedConflict }
+        return advertised
+    }
+
+    func deepen(_ repo: OpaquePointer, boundary: String, history: GitHistory) throws {
+        guard !address.hasPrefix("file:") else { throw GitFailure.unsupportedConflict }
+        try progress.begin(.fetch)
+        let remote = try validatedRemote(repo)
+        defer { git_remote_free(remote) }
+        var options = try fetchOptions()
+        options.depth = 17 // Absolute depth from this boundary, including the boundary itself.
+        options.update_fetchhead = 0
+        try transfer(boundary) { git_remote_fetch(remote, $0, &options, nil) }
+        let advertised = try GitAdvertisement.tip(remote, branch: history.branch)
+        guard advertised.map(gitID) == gitID(history.incoming) else { throw GitFailure.remoteChanged }
     }
 
     func push(_ repo: OpaquePointer, branch: String, from old: git_oid?, to new: git_oid) throws {
@@ -63,8 +86,12 @@ final class GitTransport {
         options.follow_redirects = GIT_REMOTE_REDIRECT_NONE
         register(&options.callbacks)
         let ref = "refs/heads/\(branch)"
-        try transfer("\(ref):\(ref)") { git_remote_push(remote, $0, &options) }
-        guard !rejected else { throw GitFailure.rejected }
+        do {
+            try transfer("\(ref):\(ref)") { git_remote_push(remote, $0, &options) }
+            if let rejection { throw rejection }
+        } catch GitFailure.remoteChanged {
+            throw GitPushRace(tip: new)
+        }
     }
 
     private func validatedRemote(_ repo: OpaquePointer) throws -> OpaquePointer {
@@ -113,7 +140,7 @@ final class GitTransport {
 
     private func register(_ callbacks: inout git_remote_callbacks) {
         supplied = false
-        rejected = false
+        rejection = nil
         callbacks.payload = Unmanaged.passUnretained(self).toOpaque()
         callbacks.credentials = { credential, url, _, allowed, raw in
             guard let raw, let url else { return GIT_EAUTH.rawValue }
@@ -136,7 +163,11 @@ final class GitTransport {
         }
         callbacks.push_update_reference = { _, status, raw in
             guard let raw else { return GIT_EUSER.rawValue }
-            if status != nil { Unmanaged<GitTransport>.fromOpaque(raw).takeUnretainedValue().rejected = true }
+            if let status {
+                let context = Unmanaged<GitTransport>.fromOpaque(raw).takeUnretainedValue()
+                let stale = ["non-fast-forward", "not-fast-forward", "stale info", "fetch first"]
+                context.rejection = stale.contains(String(cString: status)) ? .remoteChanged : .rejected
+            }
             return 0
         }
     }

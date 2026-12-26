@@ -10,6 +10,29 @@ final class MergedDocumentTests: XCTestCase {
         try rejects("---\nx: " + String(repeating: "a", count: 262_144) + "\n---\n", path: "note.md")
     }
 
+    func testHeaderAliasesAndWhitespaceFollowEditorSpelling() throws {
+        let collisions = [
+            ("archived", "_archived"), ("Favorite", "_favorite"), ("Favorite   Index", "_favorite_index"),
+            ("Icon", "_icon"), ("Is A", "type"), ("sidebar_label", "_sidebar_label"),
+            ("order", "_order"), ("Sort", "_sort"), ("Width", "_width"),
+            ("Project   Status", "project_status"), ("  Color  ", "color")
+        ]
+        for (alias, canonical) in collisions {
+            try rejects("---\n\"\(alias)\": first\n\(canonical): second\n---\n", path: "Note.md")
+        }
+        try rejects("---\n\"  \": blank\n---\n", path: "Note.md")
+        try rejects("---\n[complex, key]: value\n---\n", path: "Note.md")
+    }
+
+    func testOnlyRootNoteFieldsUseEditorAliases() throws {
+        let note = "---\nfavorite: true\ncustom: {favorite: one, _favorite: two, Status: three, status: four}\n---\n"
+        XCTAssertNoThrow(try MergedDocument.note.validate(Data(note.utf8)))
+        let view = "name: View\nStatus: one\nstatus: two\n"
+        XCTAssertNoThrow(try MergedDocument.view.validate(Data(view.utf8)))
+        let config = #"{"favorite":true,"_favorite":false}"#
+        XCTAssertNoThrow(try MergedDocument.configuration.validate(Data(config.utf8)))
+    }
+
     func testMinimalAndCustomHeadersAreAllowed() throws {
         let kind = try XCTUnwrap(MergedDocument(path: "note.MD"))
         for source in ["No header\n---\nBody", "\u{FEFF}---\r\ncustom: { list: [1, true] }\r\n---\r\nBody",
