@@ -10,27 +10,14 @@ extension MarkdownSelection {
         guard let marker = tokens.first(where: { $0.isListPrefix(in: line) }),
               NSMaxRange(marker.range) <= range.location,
               let item = ListItem(source: source, line: line, token: marker),
-              item.start <= range.location, !inMathBlock else { return nil }
+              item.start <= range.location, !MarkdownBlocks.endsInLiteral(before) else { return nil }
         if item.empty { return item.leaveList() }
         guard let sibling = item.sibling else { return nil }
-        if item.start == range.location, marker.kind == .task(true) {
-            let prefix = NSRange(location: line.location, length: item.start - line.location)
+        if marker.kind == .task(true), range.location <= item.labelStart {
+            let prefix = NSRange(location: line.location, length: range.location - line.location)
             return MarkdownEdit(prefix, item.indent + sibling + item.newline + source.substring(with: prefix))
         }
         return MarkdownEdit(range, item.newline + item.indent + sibling)
-    }
-
-    private var inMathBlock: Bool {
-        guard before.contains("$$") else { return false }
-        let lines = BlockLine.lines(String(before))
-        var index = 0
-        while index < lines.count {
-            guard let fence = BlockFence(lines[index]) else { index += 1; continue }
-            let end = fence.end(in: lines, after: index)
-            if end == lines.endIndex { return fence.kind == .math }
-            index = end + 1
-        }
-        return false
     }
 }
 
@@ -47,6 +34,7 @@ private extension MarkdownToken {
 private struct ListItem {
     let line: NSRange
     let start: Int
+    let labelStart: Int
     let indent: String
     let marker: String
     let newline: String
@@ -67,7 +55,8 @@ private struct ListItem {
         newline = row.hasSuffix("\r\n") ? "\r\n" : "\n"
         self.line = NSRange(location: line.location, length: text.utf16.count)
         start = NSMaxRange(token.range) + 1
-        empty = remainder.allSatisfy(\.isWhitespace)
+        labelStart = NSMaxRange(token.range) + remainder.prefix(while: \.isWhitespace).utf16.count
+        empty = labelStart == NSMaxRange(self.line)
     }
 
     private static func isDivider(_ text: Substring) -> Bool {

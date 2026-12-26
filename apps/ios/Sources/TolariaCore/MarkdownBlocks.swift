@@ -31,11 +31,40 @@ struct MarkdownBlocks {
         return end + 1
     }
 
+    /// A snapshot ending at the caret may have an unfinished fence or an
+    /// HTML region. Return should insert a literal line break in either case.
+    static func endsInLiteral(_ prefix: Substring) -> Bool {
+        guard prefix.contains("$$") || prefix.contains("<") else { return false }
+        let lines = BlockLine.lines(String(prefix))
+        var index = 0
+        while index < lines.count {
+            guard let end = lastLiteralLine(lines, at: index) else {
+                index += 1
+                continue
+            }
+            if end >= lines.count - 1 { return true }
+            index = end + 1
+        }
+        return false
+    }
+
+    private static func lastLiteralLine(_ lines: [BlockLine], at index: Int) -> Int? {
+        if let end = literalEnd(lines, at: index) { return end - 1 }
+        return BlockFence(lines[index])?.end(in: lines, after: index)
+    }
+
+    private static func opens(_ tag: String, in source: String) -> Bool {
+        guard source.hasPrefix(tag) else { return false }
+        guard tag != "<!--", let next = source.dropFirst(tag.count).first else { return true }
+        return next == ">" || next.isWhitespace
+    }
+
     private static func literalEnd(_ lines: [BlockLine], at index: Int) -> Int? {
         let start = lines[index].body.lowercased()
         let regions = [("<!--", "-->"), ("<details", "</details>"), ("<pre", "</pre>"),
-                       ("<script", "</script>"), ("<style", "</style>"), ("<table", "</table>")]
-        guard let region = regions.first(where: { start.hasPrefix($0.0) }) else { return nil }
+                       ("<script", "</script>"), ("<style", "</style>"), ("<table", "</table>"),
+                       ("<textarea", "</textarea>")]
+        guard let region = regions.first(where: { opens($0.0, in: start) }) else { return nil }
         let end = lines[index...].firstIndex { $0.raw.lowercased().contains(region.1) }
         return end.map { $0 + 1 } ?? lines.endIndex
     }

@@ -56,6 +56,23 @@ final class MarkdownReturnTests: XCTestCase {
         try verify("~~~\n$$\n~~~\n- plan|", "~~~\n$$\n~~~\n- plan\n- |")
     }
 
+    func testAdditionalSpacesStayWithTheCompletedTask() throws {
+        try verify("- [x]  |Pack", "- [ ] \n- [x]  |Pack")
+        try verify("    + [x]\t\t|Blog", "    + [ ] \n    + [x]\t\t|Blog")
+    }
+
+    func testLiteralMarkupRemainsUntouched() throws {
+        XCTAssertNil(try split("<pre>\n- |\n</pre>"))
+        XCTAssertNil(try split("<!--\n- [x] No|"))
+        try verify("<pre>\n- \n</pre>\n- Plan|", "<pre>\n- \n</pre>\n- Plan\n- |")
+    }
+
+    func testHTMLLiteralBoundariesDoNotConfuseAnEmailWithATag() throws {
+        XCTAssertNil(try split("<TEXTAREA rows=\"3\">\n- |\n</textarea>"))
+        XCTAssertNil(try split("<pre class=\"sample\">\n- |"))
+        try verify("<prelude@example.com>\n- plan|", "<prelude@example.com>\n- plan\n- |")
+    }
+
     func testSpacedThematicBreaksAreNotListItems() throws {
         for sample in ["- - -|", "* * * *|", "   - --  |", "** *|"] {
             XCTAssertNil(try split(sample), sample)
