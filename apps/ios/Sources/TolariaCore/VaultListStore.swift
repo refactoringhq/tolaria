@@ -25,18 +25,15 @@ struct VaultListStore: Sendable {
         ExpoNames.filename(ExpoNames.hash(uri))
     }
 
-    /// Keep a link to Expo settings for unopened vaults before iOS changes the
-    /// container URL. Only unambiguous files from this installation qualify.
+    /// Bind unopened vaults at startup without opening their files or replaying
+    /// their journals. The payload is validated and copied only on first use.
     static func registerExisting(_ vaults: [Vault], home: URL) {
         let catalog = VaultCatalogFile(home: home)
         guard let bindings = try? SettingsBindings.load(catalog),
-              let entries = try? vaults.map({ try ExpoNames(home: home, root: $0.root) }) else { return }
-        let ambiguous = ExpoNames.sharedFilenames(entries)
-        for names in entries where bindings.records[names.relative] == nil {
-            guard ambiguous.isDisjoint(with: names.candidates(from: names.seed)) else { continue }
-            // Remember ownership even if this vault needs a repair. Parsing and
-            // copying the file must wait until the user actually opens the vault.
-            try? names.register(in: catalog)
+              let origins = try? ExpoSettingsOrigins(vaults, in: catalog) else { return }
+        for location in origins.current where bindings.records[location.names.relative] == nil {
+            guard origins.permits(location.names) else { continue }
+            try? location.names.register(in: catalog, location: location, origins: origins)
         }
     }
 
@@ -101,11 +98,7 @@ struct VaultListStore: Sendable {
     private func document() throws -> SettingsDocument {
         let names = try ExpoNames(home: home, root: root)
         let catalog = VaultCatalogFile(home: home)
-        let shared = try ExpoNames.sharedFilenames(in: catalog)
-        guard shared.isDisjoint(with: names.candidates(from: names.seed)) else {
-            throw WorkspaceFileError.externalChange
-        }
-        let bindings = try SettingsBindings.load(catalog)
+        let bindings = try names.verifiedBindings(in: catalog)
         let recorded = try bindings.lookup(names)
         let current = try names.settingsFile(in: catalog, prefix: names.seed)
         let bytes = try names.resolve(current, recorded: recorded, in: catalog)
@@ -124,47 +117,21 @@ struct VaultListStore: Sendable {
     }
 }
 
-// Save the hash state at the home boundary, never an old container URL.
-// Replaying the relative suffix checks that the prior filename belongs to this path.
-private struct ExpoNames {
-    let relative: String
-    let seed: UInt32
-    let suffix: String
-
-    init(home: URL, root: URL) throws {
-        relative = try managedWorkspaceRelativePath(root.absoluteString, home: home)
-        _ = try workspaceFileURL(root: home, path: relative)
-        let uri = root.absoluteString
-        let bare = uri.hasSuffix("/") ? String(uri.dropLast()) : uri
-        let encoded = URL(fileURLWithPath: "/" + relative, isDirectory: false).absoluteString
-        suffix = String(encoded.dropFirst("file:///".count))
-        guard bare.hasSuffix(suffix) else { throw WorkspaceFileError.invalidPath }
-        seed = Self.hash(String(bare.dropLast(suffix.count)))
-    }
-
-    static func sharedFilenames(in catalog: VaultCatalogFile) throws -> Set<String> {
+private extension ExpoNames {
+    // Opening from checkout recovery can bypass normal startup. Retry the
+    // association here so failed index writes never become editable defaults.
+    func verifiedBindings(in catalog: VaultCatalogFile) throws -> SettingsBindings {
         let vaults = try catalog.read()?.library(home: catalog.home).vaults ?? []
-        guard vaults.count > 1 else { return [] }
-        return try sharedFilenames(vaults.map { try Self(home: catalog.home, root: $0.root) })
-    }
-
-    static func sharedFilenames(_ entries: [Self]) -> Set<String> {
-        let candidates = entries.flatMap { $0.candidates(from: $0.seed) }
-        let counts = Dictionary(grouping: candidates, by: { $0 })
-        return Set(counts.filter { $0.value.count > 1 }.keys)
-    }
-
-    static func hash(_ text: String, from seed: UInt32 = 2_166_136_261) -> UInt32 {
-        text.utf16.reduce(seed) { ($0 ^ UInt32($1)) &* 16_777_619 }
-    }
-
-    static func filename(_ hash: UInt32) -> String {
-        "vault-" + String(hash, radix: 36) + ".json"
-    }
-
-    func candidates(from prefix: UInt32) -> [String] {
-        let bare = Self.hash(suffix, from: prefix)
-        return [Self.filename(Self.hash("/", from: bare)), Self.filename(bare)]
+        let origins = try ExpoSettingsOrigins(vaults, in: catalog)
+        guard origins.permits(self) else { throw WorkspaceFileError.externalChange }
+        let bindings = try SettingsBindings.load(catalog)
+        guard bindings.records[relative] == nil,
+              let location = origins.current.first(where: { $0.names == self }) else { return bindings }
+        guard origins.unreadable?.isEmpty != true || !origins.previous(for: location).isEmpty else {
+            return bindings
+        }
+        try register(in: catalog, location: location, origins: origins)
+        return try SettingsBindings.load(catalog)
     }
 
     func settingsFile(in catalog: VaultCatalogFile, prefix: UInt32) throws -> SettingsFile {
@@ -176,11 +143,41 @@ private struct ExpoNames {
         return current
     }
 
-    func register(in catalog: VaultCatalogFile) throws {
+    func existingFile(in catalog: VaultCatalogFile) throws -> URL? {
+        let urls = try candidates(from: seed).map { try catalog.location($0) }
+        let existing = try urls.filter(settingsFileExists)
+        guard existing.count < 2 else { throw WorkspaceFileError.externalChange }
+        return existing.first
+    }
+
+    func register(
+        in catalog: VaultCatalogFile, location: ExpoSettingsOrigins.Location, origins: ExpoSettingsOrigins
+    ) throws {
         let bindings = try SettingsBindings.load(catalog)
         guard try bindings.lookup(self) == nil else { return }
-        let current = try settingsFile(in: catalog, prefix: seed)
-        if current.bytes != nil { try bindings.register(self, file: current.file) }
+        if let current = try existingFile(in: catalog) {
+            try bindings.register(self, file: current)
+            return
+        }
+        try checkUnreadable(origins, in: catalog)
+        let previous = origins.previous(for: location).filter(origins.permits)
+        // A preparatory release may have run in several containers. A second
+        // surviving file would make the original association ambiguous.
+        let matches = try previous.compactMap { origin -> (Self, URL)? in
+            try origin.existingFile(in: catalog).map { (origin, $0) }
+        }
+        guard matches.count < 2 else { throw WorkspaceFileError.externalChange }
+        guard let (origin, file) = matches.first,
+              try bindings.lookup(origin) == nil else { return }
+        try bindings.register(origin, file: file)
+    }
+
+    private func checkUnreadable(_ origins: ExpoSettingsOrigins, in catalog: VaultCatalogFile) throws {
+        guard let seeds = origins.unreadable else { throw CocoaError(.fileReadCorruptFile) }
+        for prefix in seeds {
+            let candidate = Self(relative: relative, seed: prefix)
+            if try candidate.existingFile(in: catalog) != nil { throw CocoaError(.fileReadCorruptFile) }
+        }
     }
 
     func resolve(
@@ -318,10 +315,19 @@ private struct SettingsDocument {
     }
 }
 
-private func settingsBytes(_ file: URL) throws -> Data? {
+private func settingsFileExists(_ file: URL) throws -> Bool {
     do {
-        return try Data(contentsOf: file)
+        let metadata = try FileManager.default.attributesOfItem(atPath: file.path)
+        guard metadata[.type] as? FileAttributeType == .typeRegular else {
+            throw WorkspaceFileError.invalidPath
+        }
+        return true
     } catch CocoaError.fileReadNoSuchFile {
-        return nil
+        return false
     }
+}
+
+private func settingsBytes(_ file: URL) throws -> Data? {
+    guard try settingsFileExists(file) else { return nil }
+    return try Data(contentsOf: file)
 }
