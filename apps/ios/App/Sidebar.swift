@@ -5,11 +5,13 @@ struct Sidebar: View {
     var inSplitView = false
     @State private var favorites = true
     @State private var folders = true
-    @State private var rootFolderCount: Int?
+    @State private var priorFolders: Set<String>?
     @State private var viewsExpanded = true
     @State private var addingView = false
     @State private var managingTypes = false
-    @State private var priorViewCount = 0
+    @State private var priorViews = Set<String>()
+    @State private var reveal: CollectionScope?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var browsing: FolderBrowser?
     @State private var files = NativeFileActions()
@@ -20,6 +22,19 @@ struct Sidebar: View {
     }
 
     var body: some View {
+        ScrollViewReader { reader in
+            sidebar
+                .onChange(of: reveal) {
+                    guard let target = reveal else { return }
+                    reveal = nil
+                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) {
+                        reader.scrollTo(target)
+                    }
+                }
+        }
+    }
+
+    private var sidebar: some View {
         List {
             Section {
                 destination(.inbox, icon: "tray")
@@ -43,7 +58,7 @@ struct Sidebar: View {
                 }
             }
             SavedViewSection(expanded: $viewsExpanded) {
-                priorViewCount = model.savedViews.count
+                priorViews = Set(model.savedViews.map(\.path))
                 addingView = true
             }
             TypeSectionList { managingTypes = true }
@@ -54,20 +69,16 @@ struct Sidebar: View {
                             .padding(.leading, CGFloat(folder.split(separator: "/").count - 1) * 12)
                             .contextMenu { folderMenu(folder) }
                             .accessibilityActions { folderMenu(folder) }
+                            .id(CollectionScope.folder(folder))
                     }
                 }
             } header: {
                 SidebarCreationHeader(content: .folders, expanded: $folders) {
-                    rootFolderCount = model.folders.count
                     model.fileAction = .createFolder(nil)
                 }
             }
         }
-        .onChange(of: model.fileAction?.id) {
-            guard model.fileAction == nil, let count = rootFolderCount else { return }
-            if model.folders.count > count { folders = true }
-            rootFolderCount = nil
-        }
+        .onChange(of: model.fileAction?.id) { trackFolderCreation() }
         .listStyle(.sidebar)
         .motionProbe(.sidebar)
         // A collapsed section has no persistent row to host its sheets.
@@ -136,8 +147,25 @@ struct Sidebar: View {
         }
     }
 
+    private func trackFolderCreation() {
+        if case .createFolder = model.fileAction {
+            priorFolders = Set(model.folders)
+            return
+        }
+        guard model.fileAction == nil, let previous = priorFolders else { return }
+        priorFolders = nil
+        let added = Set(model.folders).subtracting(previous)
+        guard added.count == 1, let folder = added.first else { return }
+        folders = true
+        reveal = .folder(folder)
+    }
+
     private func revealCreatedView() {
-        if model.savedViews.count > priorViewCount { viewsExpanded = true }
+        let added = Set(model.savedViews.map(\.path)).subtracting(priorViews)
+        priorViews.removeAll()
+        guard added.count == 1, let path = added.first else { return }
+        viewsExpanded = true
+        reveal = .view(path)
     }
 
     private func destination(_ scope: CollectionScope, icon: String?) -> some View {

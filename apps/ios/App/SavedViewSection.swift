@@ -11,7 +11,7 @@ struct SavedViewSection: View {
         Section {
             if expanded {
                 ForEach(model.savedViews) { view in
-                    row(view)
+                    row(view).id(CollectionScope.view(view.path))
                 }
             }
         } header: {

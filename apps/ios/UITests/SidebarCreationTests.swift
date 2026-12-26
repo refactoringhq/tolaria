@@ -21,6 +21,23 @@ final class SidebarCreationTests: XCTestCase {
         exercise(.folder)
     }
 
+    func testCreatedSubfolderIsVisibleBelowItsParent() {
+        let title = "Sketch " + String(UUID().uuidString.prefix(6))
+        launchSidebar()
+        tap("types.collapse")
+        let folder = app.buttons[Section.folder.item].firstMatch
+        reveal(folder)
+        XCTAssertTrue(folder.isHittable)
+        folder.press(forDuration: 0.75)
+        tap("Create folder")
+        fill(app.textFields[Section.folder.field].firstMatch, with: title)
+        tap(Section.folder.confirm)
+        let child = app.buttons["sidebar." + title].firstMatch
+        XCTAssertTrue(child.waitForExistence(timeout: 7))
+        capture("Saved subfolder in sidebar")
+        XCTAssertTrue(child.isHittable)
+    }
+
     func testCustomizeTypesWhileCollapsed() {
         launchSidebar()
         tap("types.collapse")
@@ -49,6 +66,7 @@ final class SidebarCreationTests: XCTestCase {
 
     private func cancelAndReopen(_ section: Section) {
         let previous = app.buttons[section.item].firstMatch
+        if section == .folder { reveal(previous) }
         XCTAssertTrue(previous.waitForExistence(timeout: 5))
         capture(section.rawValue + " section")
         tap(section.rawValue + ".collapse")
@@ -67,9 +85,11 @@ final class SidebarCreationTests: XCTestCase {
         let created = saved.waitForExistence(timeout: 6)
         capture("Saved " + item.rawValue + " in sidebar")
         XCTAssertTrue(created)
+        XCTAssertTrue(saved.isHittable, "The created row should be visible without manual scrolling")
         app.terminate()
         launchSidebar()
         if item == .folder { tap("types.collapse") }
+        reveal(saved)
         XCTAssertTrue(saved.waitForExistence(timeout: 6))
         capture("Reopened " + item.rawValue)
     }
