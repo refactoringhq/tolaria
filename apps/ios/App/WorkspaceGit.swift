@@ -45,7 +45,12 @@ extension Workspace {
     func clone(_ repository: String) {
         perform("mobile.vaults.requestFailed") { [self] in
             let remote = try GitHubRepository.normalizedURL(repository)
-            if let existing = catalog.vaults.first(where: { $0.repositoryURL == remote }) {
+            let library = catalog
+            let registered = try await Task.detached(priority: .userInitiated) {
+                try RegisteredCheckout.find(remote, in: library.vaults, active: library.active)
+            }.value
+            try Task.checkCancellation()
+            if let existing = registered {
                 try await activate(existing)
                 return
             }
