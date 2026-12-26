@@ -302,6 +302,7 @@ extension NoteScreen {
             organization
             Divider()
             navigation
+            NoteHistoryMenu(editor: editor)
             Button(tr("command.note.findInNote"), systemImage: "magnifyingglass") { tools.find() }
             Button(tr("command.note.replaceInNote"), systemImage: "arrow.triangle.2.circlepath") {
                 tools.find(replace: true)
