@@ -26,6 +26,8 @@ struct NoteListArrows<Content: View>: View {
     @State private var cursor = ListArrowCursor()
     @State private var typing: ObjectIdentifier?
     @State private var reveal: String?
+    @State private var pendingRow: String?
+    @State private var selectionAnchor: UnitPoint?
     let enabled: Bool
     @Binding var window: LibraryWindow
     @Binding var mode: EditMode
@@ -43,8 +45,20 @@ struct NoteListArrows<Content: View>: View {
                             .accessibilityHidden(true)
                     }
                 }
+                .onChange(of: model.tabletReveal, initial: true) {
+                    if let path = model.tabletReveal {
+                        pendingRow = path
+                        model.tabletReveal = nil
+                    }
+                }
+                .onChange(of: model.selected) { previous, current in
+                    guard model.tabletList?.sortByTitle == true, current?.path == previous?.path else { return }
+                    if previous?.title != current?.title { pendingRow = current?.path }
+                }
+                .onChange(of: pendingRow) { revealSelection() }
                 .onChange(of: reveal) {
-                    if let reveal { reader.scrollTo(reveal) }
+                    if let reveal { reader.scrollTo(reveal, anchor: selectionAnchor) }
+                    selectionAnchor = nil
                     reveal = nil
                 }
                 .onChange(of: mode.isEditing) { if !mode.isEditing { cursor = ListArrowCursor() } }
@@ -55,6 +69,18 @@ struct NoteListArrows<Content: View>: View {
                     if let input = notification.object as? UIView, typing == ObjectIdentifier(input) { typing = nil }
                 }
         }
+    }
+
+    /// Wait for a collection or filter reset before extending the lazy list.
+    /// The reader scrolls on the next update, once the row exists.
+    private func revealSelection() {
+        defer { pendingRow = nil }
+        guard let path = pendingRow, path == model.selected?.path, !mode.isEditing else { return }
+        guard let index = paths().firstIndex(of: path) else { return }
+        let step = ListArrowCursor.Step(path: path, index: index, selection: nil)
+        step.reveal(in: &window)
+        selectionAnchor = model.tabletList?.sortByTitle == true ? .center : nil
+        reveal = path
     }
 
     private var editingBegan: some Publisher<Notification, Never> {

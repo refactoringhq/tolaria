@@ -18,6 +18,8 @@ final class Workspace {
     private(set) var libraryRevision = UUID()
     var library = Library(notes: []) { didSet { libraryRevision = UUID() } }
     var listPreferences = VaultListPreferences()
+    @ObservationIgnored var tabletList: TabletListSelection?
+    var tabletReveal: String?
     var iconPreviews = [URL: CGImage]()
     var folders: [String] = []
     private(set) var assetRevision = UUID()
@@ -277,6 +279,7 @@ extension Workspace {
         versions = []
         progress = nil
         history = NavigationHistory()
+        tabletReveal = nil
         scope = .inbox
         showArchived = false
         pages = [.list]

@@ -19,6 +19,7 @@ extension Workspace {
             let change = try await operations.create(created)
             guard change.changedPaths.contains(note.path) else { throw WorkspaceFileError.externalChange }
             reflectCreation(created, change: change, folder: folder)
+            revealNewNote(note)
             display(EditorSession(note: note, disk: disk, created: title.isEmpty))
             history.visit(Location(scope: scope, path: note.path))
         }

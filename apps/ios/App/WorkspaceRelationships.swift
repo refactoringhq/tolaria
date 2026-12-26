@@ -22,6 +22,7 @@ extension Workspace {
             guard let disk, let target, let note = library[target] else { return }
             session.inspector = false
             state.telemetry.capture(.noteCreated)
+            revealNewNote(note)
             display(EditorSession(note: note, disk: disk))
             history.visit(Location(scope: scope, path: note.path, archived: showArchived))
         })

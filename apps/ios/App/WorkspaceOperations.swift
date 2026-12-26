@@ -43,6 +43,7 @@ extension Workspace {
             try await submit(operation, retry: edit)
         } else if let recovered {
             feedback = edit.feedback(after: recovered, library: library)
+            if feedback != nil { followOrganization(edit) }
         }
     }
 
@@ -65,6 +66,7 @@ extension Workspace {
             return try offerRetry(retry, after: error)
         }
         try await reflect(change)
+        if let retry { followOrganization(retry) }
         feedback = VaultFeedback(operation, result: change)
     }
 

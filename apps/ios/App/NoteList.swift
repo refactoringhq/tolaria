@@ -132,6 +132,7 @@ struct NoteList: View {
         .environment(\.editMode, $editMode)
         .sensoryFeedback(.selection, trigger: selection.count) { previous, current in current > previous }
         .modifier(ListSearchVisibility(searching: $searching))
+        .modifier(TabletListTracking(tablet: tablet, query: $query, sortByTitle: sortByTitle))
         .onChange(of: model.scope) { resetList() }
         .onChange(of: model.active?.id) { resetList() }
         .sheet(isPresented: $customizing) { PrimaryListSettings(scope: model.scope) }

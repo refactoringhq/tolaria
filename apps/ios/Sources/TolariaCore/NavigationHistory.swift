@@ -44,6 +44,13 @@ struct NavigationHistory {
         current = current.map(updated)
     }
 
+    /// Following a removal in the split view isn't a new navigation action.
+    mutating func replaceCurrent(with location: Location) {
+        current = location
+        if past.last == location { past.removeLast() }
+        if future.last == location { future.removeLast() }
+    }
+
     mutating func visit(_ location: Location) {
         guard current != location else { return }
         if let current { past.append(current) }
