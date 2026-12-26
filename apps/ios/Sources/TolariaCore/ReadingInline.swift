@@ -32,19 +32,14 @@ struct ReadingInline: Equatable {
 private struct ReadingScanner {
     let text: NSString
     let offset: Int
-    typealias Match = (range: NSRange, item: ReadingInline)
-    private static let image = try? NSRegularExpression(
-        pattern: #"(?<!\\)(?:\[)?!\[([^\]\r\n]*)\]\(((?:[^()\r\n]|\([^()\r\n]*\))+)\)(?:\]\(([^)\r\n]+)\))?"#
-    )
-    private static let wiki = try? NSRegularExpression(pattern: #"(?<!\\)!\[\[([^\]\r\n|]+)(?:\|([^\]\r\n]+))?\]\]"#)
+    typealias Match = (range: NSRange, pieces: [ReadingInline])
     private static let math = try? NSRegularExpression(
         pattern: #"(?<![\\$])(\${1,2})(?![\s$])((?:\\[^\r\n]|[^\\$\r\n])+?)(?<!\s)\1(?!\$)"#
     )
 
     func read(_ tokens: [MarkdownToken]) -> [ReadingInline] {
         var items = tokens.compactMap(inline)
-        items += matches(Self.image, make: picture)
-        items += matches(Self.wiki, make: wikiImage)
+        items += pictures(MarkdownPictures(in: text as String, syntax: tokens))
         items += matches(Self.math, make: formula)
         items.sort {
             if $0.range.location == $1.range.location { return $0.range.length > $1.range.length }
@@ -54,11 +49,46 @@ private struct ReadingScanner {
         var cursor = 0
         for match in items where match.range.location >= cursor {
             if cursor < match.range.location { result.append(plain(cursor, match.range.location)) }
-            result.append(match.item)
+            result.append(contentsOf: match.pieces)
             cursor = NSMaxRange(match.range)
         }
         if cursor < text.length { result.append(plain(cursor, text.length)) }
         return result
+    }
+
+    private func pictures(_ source: MarkdownPictures) -> [Match] {
+        var remaining = source.items[...]
+        var result: [Match] = []
+        for link in source.mixed {
+            while let first = remaining.first, first.range.location < link.label.lowerBound {
+                result.append((first.range, [image(first.image)]))
+                remaining.removeFirst()
+            }
+            guard let first = remaining.first, NSMaxRange(first.range) <= link.label.upperBound else { continue }
+            let target = NSRange(location: link.label.upperBound + 2, length: link.end - link.label.upperBound - 2)
+            let url = ReadingImage.destination(text.substring(with: target))
+            var pieces = [ReadingInline]()
+            var cursor = link.label.lowerBound
+            for picture in remaining.prefix(while: { NSMaxRange($0.range) <= link.label.upperBound }) {
+                appendCaption(cursor..<picture.range.location, url, to: &pieces)
+                let linked = ReadingImage(alt: picture.image.alt, target: picture.image.target, link: url)
+                pieces.append(image(linked))
+                cursor = NSMaxRange(picture.range)
+                remaining.removeFirst()
+            }
+            appendCaption(cursor..<link.label.upperBound, url, to: &pieces)
+            result.append((NSRange((link.label.lowerBound - 1)...link.end), pieces))
+        }
+        return result + remaining.map { ($0.range, [image($0.image)]) }
+    }
+
+    private func image(_ picture: ReadingImage) -> ReadingInline {
+        ReadingInline(label: picture.alt, style: .image, image: picture)
+    }
+
+    private func appendCaption(_ span: Range<Int>, _ url: String, to result: inout [ReadingInline]) {
+        guard !span.isEmpty else { return }
+        result.append(ReadingInline(label: text.substring(with: NSRange(span)), style: .link, destination: url))
     }
 
     private func plain(_ start: Int, _ end: Int) -> ReadingInline {
@@ -71,7 +101,7 @@ private struct ReadingScanner {
         let target = token.target.map(ReadingImage.destination)
         let item = ReadingInline(label: text.substring(with: token.content), style: style,
                                  destination: target, wiki: token.isWikilink(in: text))
-        return (token.range, item)
+        return (token.range, [item])
     }
 
     private func style(for kind: MarkdownToken.Kind) -> ReadingInline.Style? {
@@ -91,22 +121,7 @@ private struct ReadingScanner {
     ) -> [Match] {
         let range = NSRange(location: 0, length: text.length)
         let results = regex?.matches(in: text as String, range: range) ?? []
-        return results.map { ($0.range, make($0)) }
-    }
-
-    private func picture(_ match: NSTextCheckingResult) -> ReadingInline {
-        let alt = text.substring(with: match.range(at: 1))
-        let destination = text.substring(with: match.range(at: 2))
-        let outer = match.range(at: 3)
-        let link = outer.location == NSNotFound ? nil : ReadingImage.destination(text.substring(with: outer))
-        return ReadingInline(label: alt, style: .image, image: ReadingImage(alt: alt, target: destination, link: link))
-    }
-
-    private func wikiImage(_ match: NSTextCheckingResult) -> ReadingInline {
-        let path = text.substring(with: match.range(at: 1))
-        let alias = match.range(at: 2)
-        let alt = alias.location == NSNotFound ? path : text.substring(with: alias)
-        return ReadingInline(label: alt, style: .image, image: ReadingImage(alt: alt, target: path, link: nil))
+        return results.map { ($0.range, [make($0)]) }
     }
 
     private func formula(_ match: NSTextCheckingResult) -> ReadingInline {

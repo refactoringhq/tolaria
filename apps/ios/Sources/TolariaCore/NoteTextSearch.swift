@@ -196,11 +196,12 @@ private struct SearchProjection {
             defer { omitted += span.length }
             return span.location - omitted
         }
-        guard !hidden.isEmpty else {
+        guard rich, !hidden.isEmpty || source.contains("![") else {
             text = source
             return
         }
         let visible = NSMutableString(string: source)
+        MarkdownPictures(in: source, syntax: tokens).mask(in: visible)
         for gap in hidden.reversed() { visible.deleteCharacters(in: gap) }
         text = visible as String
     }

@@ -46,6 +46,42 @@ final class RichReplaceTests: XCTestCase {
         XCTAssertEqual(replacementID, "note.find.replacement")
     }
 
+    func testReplaceAllPreservesImageReferencesAfterRelaunch() throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        tap("library.compose")
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 7))
+        let title = "Image " + UUID().uuidString.prefix(6)
+        let references = "![](attachments/Summer.png)\n![Summer](tree.png)\n![[Summer.png]]"
+        editor.typeText(title + "\nSummer\n" + references)
+        tap("note.done")
+        let original = try XCTUnwrap(editor.value as? String)
+        XCTAssertTrue(original.contains(references))
+        document(original, name: "Original references")
+        tap("note.more")
+        tap("Replace in Note")
+        _ = fill("Find", with: "Summer")
+        _ = fill("Replace", with: "Winter")
+        capture("Image search matches")
+        tap("All")
+        tap("Close find")
+        tap("note.more")
+        tap("File")
+        tap("Save Note")
+        app.terminate()
+        app.launch()
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        row.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 6))
+        capture("Reopened image references")
+        let saved = try XCTUnwrap(editor.value as? String)
+        document(saved, name: "Reopened references")
+        XCTAssertEqual(saved, original.replacingOccurrences(of: "\nSummer\n", with: "\nWinter\n"))
+    }
+
     private func tap(_ key: String) {
         let matches = NSPredicate(format: "identifier == %@ OR label == %@", key, key)
         let buttons = app.buttons.matching(matches)
