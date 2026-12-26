@@ -8,15 +8,8 @@ final class GitRepository {
 
     init(root: URL, readOnly: Bool = false) throws {
         let directory = try GitPaths.validateRoot(root)
-        var repo: OpaquePointer?
-        try checkGit(git_repository_open_ext(&repo, directory.path, GIT_REPOSITORY_OPEN_NO_SEARCH.rawValue, nil))
-        guard let repo else { throw GitFailure.unsafeRepository }
-        guard Self.valid(repo, at: directory) else {
-            git_repository_free(repo)
-            throw GitFailure.unsafeRepository
-        }
         self.root = directory
-        raw = repo
+        raw = try Self.open(directory, forCheckout: false)
         if readOnly {
             let journal = root.appending(path: ".git/tolaria-checkout.json")
             guard try GitPaths.itemKind(journal) == nil else { throw GitFailure.staleReview }
@@ -29,6 +22,20 @@ final class GitRepository {
         git_repository_free(raw)
     }
 
+    static func open(_ directory: URL, forCheckout: Bool) throws -> OpaquePointer {
+        var repo: OpaquePointer?
+        try checkGit(git_repository_open_ext(&repo, directory.path, GIT_REPOSITORY_OPEN_NO_SEARCH.rawValue, nil))
+        guard let repo else { throw GitFailure.unsafeRepository }
+        do {
+            guard valid(repo, at: directory) else { throw GitFailure.unsafeRepository }
+            try GitFileModes.configure(repo, forCheckout: forCheckout)
+            return repo
+        } catch {
+            git_repository_free(repo)
+            throw error
+        }
+    }
+
     func isDirty(preparingCommit: Bool = false) throws -> Bool {
         var options = git_status_options()
         try checkGit(git_status_options_init(&options, UInt32(GIT_STATUS_OPTIONS_VERSION)))
@@ -37,14 +44,14 @@ final class GitRepository {
         var status: OpaquePointer?
         try checkGit(git_status_workdir(&status, raw, &options))
         defer { git_status_free(status) }
-        let count = git_status_entrycount(status)
-        if preparingCommit {
-            for position in 0..<count {
-                let change = git_status_byindex(status, position)?.pointee
-                if change?.head_to_index != nil, change?.index_to_workdir != nil { throw GitFailure.dirty }
-            }
+        var changed = false
+        for position in 0..<git_status_entrycount(status) {
+            guard let entry = git_status_byindex(status, position)?.pointee else { throw GitFailure.unsafeRepository }
+            let edited = try GitFileModes.hasWorktreeChange(entry, repo: self)
+            if preparingCommit, edited, entry.head_to_index != nil { throw GitFailure.dirty }
+            if edited || entry.head_to_index != nil { changed = true }
         }
-        return count > 0
+        return changed
     }
 
     func ensureClean() throws {
@@ -73,9 +80,8 @@ final class GitRepository {
         try checkGit(git_repository_index(&index, raw))
         defer { git_index_free(index) }
         guard git_index_has_conflicts(index) == 0 else { throw GitFailure.dirty }
-        try checkGit(git_index_update_all(index, nil, nil, nil))
-        try checkGit(git_index_add_all(index, nil, GIT_INDEX_ADD_DEFAULT.rawValue, nil, nil))
         guard let index else { throw GitFailure.unsafeRepository }
+        try GitFileModes.stage(index)
         let tree = try GitTree(index: index)
         if !local.isEmpty || approval != nil {
             try GitUploadReview.check(tree, against: reviewBase(), protecting: local, allowing: approval)

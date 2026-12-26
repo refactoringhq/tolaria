@@ -49,7 +49,7 @@ build_slice() {
         -DUSE_SSH=OFF -DUSE_AUTH_NTLM=OFF -DUSE_AUTH_NEGOTIATE=OFF \
         -DUSE_HTTPS=SecureTransport -DUSE_COMPRESSION=builtin -DUSE_REGEX=builtin
     "$cmake" --build "$build" --parallel 2 --target install
-    printf '%s\n' 'module CLibgit2 { header "git2.h" export * }' > "$output/include/module.modulemap"
+    printf '%s\n' 'module CLibgit2 { header "git2.h" header "git2/sys/config.h" export * }' > "$output/include/module.modulemap"
 }
 
 build_slice iphoneos arm64 17.0 -DCMAKE_SYSTEM_NAME=iOS

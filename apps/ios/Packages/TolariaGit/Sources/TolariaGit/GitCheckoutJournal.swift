@@ -63,9 +63,11 @@ extension GitRepository {
     }
 
     private func publish(branch: String, before: git_oid, target: git_oid, recovering: Bool) throws {
+        let handle = try Self.open(root, forCheckout: true)
+        defer { git_repository_free(handle) }
         var destination = target
         var object: OpaquePointer?
-        try checkGit(git_commit_lookup(&object, raw, &destination))
+        try checkGit(git_commit_lookup(&object, handle, &destination))
         defer { git_commit_free(object) }
         var original: OpaquePointer?
         try checkGit(git_repository_head(&original, raw))
@@ -79,10 +81,18 @@ extension GitRepository {
             try JSONEncoder().encode(journal).write(to: checkoutFile, options: .atomic)
         }
         try checkout(object, preview: false)
+        try reloadIndex()
         var updated: OpaquePointer?
         try checkGit(git_reference_set_target(&updated, original, &destination, "Sync"))
         git_reference_free(updated)
         try FileManager.default.removeItem(at: checkoutFile)
+    }
+
+    private func reloadIndex() throws {
+        var index: OpaquePointer?
+        try checkGit(git_repository_index(&index, raw))
+        defer { git_index_free(index) }
+        try checkGit(git_index_read(index, 1))
     }
 
     private func checkout(_ object: OpaquePointer?, preview: Bool) throws {
@@ -90,6 +100,6 @@ extension GitRepository {
         try checkGit(git_checkout_options_init(&options, UInt32(GIT_CHECKOUT_OPTIONS_VERSION)))
         options.checkout_strategy = GIT_CHECKOUT_SAFE.rawValue | GIT_CHECKOUT_DONT_OVERWRITE_IGNORED.rawValue
         if preview { options.checkout_strategy |= GIT_CHECKOUT_DRY_RUN.rawValue }
-        try checkGit(git_checkout_tree(raw, object, &options))
+        try checkGit(git_checkout_tree(nil, object, &options))
     }
 }

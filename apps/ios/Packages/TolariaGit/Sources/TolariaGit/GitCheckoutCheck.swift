@@ -34,7 +34,15 @@ struct GitCheckoutCheck {
             return
         }
         let blob = kind == .typeRegular ? try GitTree.Blob(path: path, root: repo.root, repo: repo.raw) : nil
-        guard valid(blob, at: path, recovering: recovering) else { throw GitFailure.dirty }
+        try verifyContents(blob, at: path, recovering: recovering)
+    }
+
+    private func verifyContents(_ blob: GitTree.Blob?, at path: String, recovering: Bool) throws {
+        if valid(blob, at: path, recovering: recovering) { return }
+        // Only a missing disk bit is compatible with an Expo checkout. The index must match exactly.
+        guard let blob, !blob.executable else { throw GitFailure.dirty }
+        if blob.id == before.files[path]?.id { return }
+        guard recovering, blob.id == after.files[path]?.id else { throw GitFailure.dirty }
     }
 
     private func valid(_ actual: GitTree.Blob?, at path: String, recovering: Bool) -> Bool {

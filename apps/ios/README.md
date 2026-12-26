@@ -13,7 +13,7 @@ bash apps/ios/Packages/TolariaGit/build-libgit2.sh
 open apps/ios/Tolaria.xcodeproj
 ```
 
-The libgit2 step runs once per clean checkout. It checks the source revision, builds a static XCFramework, and verifies its slices. Set `CMAKE` to the CMake executable if it is outside your path. Keep the existing framework for subsequent builds. Regenerate the project after adding source files. The reviewed project definition lives in [project.yml](project.yml).
+The libgit2 step runs once per clean checkout. It checks the source revision, builds a static XCFramework, and verifies its slices. Set `CMAKE` to the CMake executable if it is outside your path. Keep the framework for subsequent builds. If upgrading an existing checkout, check the framework’s `Headers/module.modulemap` for `git2/sys/config.h`. If that header is missing, move the old `apps/ios/Packages/TolariaGit/CLibgit2.xcframework` aside and rerun the build script once. Regenerate the project after adding source files. The reviewed project definition lives in [project.yml](project.yml).
 
 Select the Tolaria scheme and an owned disposable simulator. This target uses `md.tolaria.mobile.swift.dev` and writes to its own sandbox. Avoid installing it beside an app handling the same `tolaria` URL scheme on a personal device. Use only disposable folders and repositories when checking sync.
 
