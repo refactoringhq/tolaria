@@ -35,7 +35,7 @@ struct SettingsPanel: View {
             } header: {
                 Text(tr("settings.releaseChannel"))
             } footer: {
-                Text(tr("mobile.native.buildDelivery"))
+                if runningChannel == nil { Text(tr("mobile.native.buildDelivery")) }
             }
             Section {
                 Toggle(tr("settings.privacy.analytics"), isOn: model.state.binding(\.analytics))
@@ -52,10 +52,7 @@ struct SettingsPanel: View {
                 }
             }
             .disabled(!model.state.loaded || model.state.saving)
-            Section {
-                LabeledContent(tr("mobile.updates.embedded"), value: build)
-                Text(installed).foregroundStyle(.secondary).font(.footnote)
-            }
+            buildDetails
         }
         .navigationTitle(tr("settings.title"))
     }
@@ -72,11 +69,38 @@ struct SettingsPanel: View {
         }
     }
 
+    private var buildDetails: some View {
+        Section {
+            Text(build)
+                .textSelection(.enabled)
+                .accessibilityIdentifier("settings-update-build")
+            Text(installed)
+                .accessibilityIdentifier("settings-update-running")
+            Text(tr("mobile.updates.runtime").replacingOccurrences(of: "{runtime}", with: runtime))
+                .accessibilityIdentifier("settings-update-runtime")
+        } header: {
+            Text(tr("mobile.updates.embedded"))
+        } footer: {
+            Text(tr(runningChannel == nil ? "mobile.updates.disabled" : "mobile.native.buildDelivery"))
+                .accessibilityIdentifier("settings-update-status")
+        }
+    }
+
+    private var runtime: String {
+        let device = UIDevice.current
+        let platform = device.userInterfaceIdiom == .pad ? "iPadOS" : device.systemName
+        return "\(platform) \(device.systemVersion)"
+    }
+
+    private var runningChannel: MobileSettings.Channel? {
+        guard let value = Bundle.main.infoDictionary?["TolariaReleaseChannel"] as? String else { return nil }
+        return MobileSettings.Channel(rawValue: value)
+    }
+
     private var installed: String {
         let info = Bundle.main.infoDictionary ?? [:]
-        let channel = info["TolariaReleaseChannel"] as? String
-        guard channel == "stable" || channel == "alpha" else { return tr("mobile.native.development") }
-        let name = tr(channel == "stable" ? "settings.releaseStable" : "settings.releaseAlpha")
+        guard let channel = runningChannel else { return tr("mobile.native.development") }
+        let name = tr(channel == .stable ? "settings.releaseStable" : "settings.releaseAlpha")
         let distribution = info["TolariaDistribution"] as? String
         let platforms = ["store": "App Store", "testflight": "TestFlight"]
         let destination = platforms[distribution ?? ""] ?? tr("mobile.native.development")
@@ -86,9 +110,11 @@ struct SettingsPanel: View {
 
     private var build: String {
         let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? tr("mobile.updates.unknown")
+        let number = info["CFBundleVersion"] as? String ?? tr("mobile.updates.unknown")
         return tr("mobile.updates.nativeBuild")
-            .replacingOccurrences(of: "{version}", with: info["CFBundleShortVersionString"] as? String ?? "")
-            .replacingOccurrences(of: "{build}", with: info["CFBundleVersion"] as? String ?? "")
+            .replacingOccurrences(of: "{version}", with: version)
+            .replacingOccurrences(of: "{build}", with: number)
     }
 }
 
