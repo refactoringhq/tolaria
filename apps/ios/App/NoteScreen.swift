@@ -87,7 +87,8 @@ struct NoteScreen: View {
                 .foregroundStyle(.orange)
                 .accessibilityIdentifier("source.propertyWarning")
         }
-        if !editor.focused && !editor.raw { context }
+        // Keep the text under the touch while TextKit places the first caret.
+        if !editor.raw { context }
     }
 
     private var title: String {

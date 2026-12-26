@@ -59,7 +59,7 @@ struct NoteTextView: UIViewRepresentable {
 
 extension NoteTextView {
     @MainActor
-    final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
+    final class Coordinator: NSObject, UITextViewDelegate {
         private var owner: NoteTextView
         private(set) weak var input: MarkdownTextInput?
         var sourceMode: Bool { owner.sourceMode }
@@ -70,6 +70,7 @@ extension NoteTextView {
         let style = MarkdownAppearance()
         private var updating = false
         private var publishingEdit = false
+        private var startsEditing = false
         var linkCatalog: MarkdownCatalog { owner.suggestions }
 
         init(owner: NoteTextView) { self.owner = owner }
@@ -287,20 +288,6 @@ extension NoteTextView {
             input.scrollRangeToVisible(input.selectedRange)
         }
 
-        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            let flags = gestureRecognizer.modifierFlags
-            guard MarkdownLinkDraft.opens(command: flags.contains(.command),
-                                          control: flags.contains(.control)) else { return false }
-            return linkToken(at: gestureRecognizer.location(in: input)) != nil
-        }
-
-        @objc private func tapped(_ gesture: UITapGestureRecognizer) {
-            guard let input, let token = linkToken(at: gesture.location(in: input)),
-                  let target = token.target else { return }
-            let wiki = token.isWikilink(in: input.text as NSString)
-            followLink(ReadingImage.destination(target).navigationTarget(wiki: wiki))
-        }
-
         func followLink(_ target: String) {
             owner.openLink(target)
         }
@@ -322,5 +309,40 @@ extension NoteTextView {
             updating = false
             textViewDidChange(input)
         }
+    }
+}
+
+extension NoteTextView.Coordinator: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard let input, input.markedTextRange == nil, !(touch.view is UIControl) else { return false }
+        startsEditing = !input.isFirstResponder && input.isEditable
+        return true
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        let flags = gestureRecognizer.modifierFlags
+        if MarkdownLinkDraft.opens(command: flags.contains(.command), control: flags.contains(.control)) {
+            return linkToken(at: gestureRecognizer.location(in: input)) != nil
+        }
+        return startsEditing && flags.isEmpty
+    }
+
+    @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+        guard let input, input.markedTextRange == nil else { return }
+        let point = gesture.location(in: input)
+        if gesture.modifierFlags.isEmpty {
+            placeCaret(at: point, in: input)
+            return
+        }
+        guard let token = linkToken(at: point), let target = token.target else { return }
+        let wiki = token.isWikilink(in: input.text as NSString)
+        followLink(ReadingImage.destination(target).navigationTarget(wiki: wiki))
+    }
+
+    private func placeCaret(at point: CGPoint, in input: MarkdownTextInput) {
+        guard input.isEditable, !owner.readOnly, let position = input.closestPosition(to: point) else { return }
+        let index = input.offset(from: input.beginningOfDocument, to: position)
+        guard input.becomeFirstResponder() else { return }
+        input.selectedRange = NSRange(location: index, length: 0)
     }
 }
