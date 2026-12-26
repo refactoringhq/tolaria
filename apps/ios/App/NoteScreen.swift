@@ -9,7 +9,7 @@ struct NoteScreen: View {
     @Environment(\.horizontalSizeClass) private var width
     @Bindable var editor: EditorSession
     private var tools: NoteEditorTools { editor.tools }
-    @Environment(\.tabletResizing) private var resizing
+    @Environment(\.tabletEditorWidth) private var tabletEditorWidth
     @State private var columnWidth: CGFloat = 0
 
     private var expanded: Bool {
@@ -37,7 +37,7 @@ struct NoteScreen: View {
                 }
             }
         }
-        .onGeometryChange(for: CGFloat.self) { resizing ? 0 : $0.size.width } action: {
+        .onGeometryChange(for: CGFloat.self) { tabletEditorWidth ?? $0.size.width } action: {
             if $0 > 0 { columnWidth = $0 }
         }
         .simultaneousGesture(inspectorSwipe)

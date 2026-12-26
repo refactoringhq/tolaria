@@ -1,11 +1,26 @@
 import Combine
 import SwiftUI
 
+/// The search field also belongs to the board and neighborhood views.
+/// Keep visibility observation separate from regrouping the list's notes.
+struct ListSearchVisibility: ViewModifier {
+    @Environment(\.tabletListVisible) private var visible
+    @Binding var searching: Bool
+
+    func body(content: Content) -> some View {
+        content.onChange(of: visible) {
+            if !visible && searching { searching = false }
+        }
+    }
+}
+
 /// Own no focus. Remove the shortcuts entirely when another input needs the
 /// arrows, including the native search field and fields in the inspector.
 struct NoteListArrows<Content: View>: View {
     @Environment(Workspace.self) private var model
     @Environment(\.isSearching) private var searching
+    @Environment(\.tabletListMoving) private var moving
+    @Environment(\.tabletListVisible) private var visible
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @State private var cursor = ListArrowCursor()
@@ -16,11 +31,11 @@ struct NoteListArrows<Content: View>: View {
     @Binding var mode: EditMode
     @Binding var selection: Set<String>
     let paths: () -> [String]
-    @ViewBuilder let content: () -> Content
+    let content: Content
 
     var body: some View {
         ScrollViewReader { reader in
-            content()
+            content
                 .background {
                     if available {
                         ListKeyCommands(move: move)
@@ -53,7 +68,7 @@ struct NoteListArrows<Content: View>: View {
     }
 
     private var available: Bool {
-        guard enabled, !searching, typing == nil, model.columns != .detailOnly else { return false }
+        guard enabled, visible, !moving, !searching, typing == nil else { return false }
         return !voiceOver && !switchControl && !occupied && !editing
     }
 

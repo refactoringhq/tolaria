@@ -3,7 +3,6 @@ import SwiftUI
 struct NoteList: View {
     @Environment(Workspace.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
-    @Environment(\.tabletListVisible) private var listVisible
     let tablet: Bool
     @State private var deletion: Note?
     @State private var editingView: SavedView?
@@ -28,7 +27,7 @@ struct NoteList: View {
     }
 
     private var acceptsArrows: Bool {
-        listVisible && deletion == nil && editingView == nil && !customizing && !deletingSelection
+        deletion == nil && editingView == nil && !customizing && !deletingSelection
     }
 
     private var shouldRestore: Bool {
@@ -116,7 +115,7 @@ struct NoteList: View {
                 }
             } else if tablet {
                 NoteListArrows(enabled: acceptsArrows, window: $window, mode: $editMode, selection: $selection,
-                               paths: { grouped.flatMap(\.notes).map(\.path) }, content: { list })
+                               paths: { grouped.flatMap(\.notes).map(\.path) }, content: list)
             } else {
                 list
             }
@@ -132,7 +131,7 @@ struct NoteList: View {
         }
         .environment(\.editMode, $editMode)
         .sensoryFeedback(.selection, trigger: selection.count) { previous, current in current > previous }
-        .onChange(of: listVisible) { if !listVisible { searching = false } }
+        .modifier(ListSearchVisibility(searching: $searching))
         .onChange(of: model.scope) { resetList() }
         .onChange(of: model.active?.id) { resetList() }
         .sheet(isPresented: $customizing) { PrimaryListSettings(scope: model.scope) }

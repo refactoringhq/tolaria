@@ -30,7 +30,8 @@ final class Workspace {
     var history = NavigationHistory()
     var recents = SearchRecents()
     var pages: [PhonePage] = [.list]
-    var columns = NavigationSplitViewVisibility.doubleColumn
+    private(set) var layoutRequest = UUID()
+    var columns = NavigationSplitViewVisibility.doubleColumn { didSet { layoutRequest = UUID() } }
     var presented: Presentation?
     var editor: EditorSession?
     struct ReadRetry {

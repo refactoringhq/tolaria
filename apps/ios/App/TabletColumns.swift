@@ -1,15 +1,16 @@
 import SwiftUI
 
 extension EnvironmentValues {
-    @Entry var tabletResizing = false
+    @Entry var tabletEditorWidth: CGFloat?
     @Entry var tabletListVisible = true
+    @Entry var tabletListMoving = false
 }
 
 struct TabletColumns<Detail: View>: View {
     @Environment(Workspace.self) private var model
     @Environment(\.layoutDirection) private var direction
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var offset: CGFloat?
+    @State private var travel = TabletTravel()
     @GestureState private var dragging = false
     let stage: TabletLayout.Stage
     @ViewBuilder let detail: () -> Detail
@@ -17,15 +18,17 @@ struct TabletColumns<Detail: View>: View {
     var body: some View {
         GeometryReader { proxy in
             let slide = TabletSlide(width: proxy.size.width)
-            let current = offset ?? slide.position(stage)
+            let rest = slide.position(stage)
+            let current = travel.position ?? rest
             let visible = slide.leading(at: current)
             HStack(spacing: 0) {
                 leading(slide, current: current)
                     .frame(width: visible, alignment: .leading)
                     .clipped()
+                    .overlay { if travel.position != nil { Color.clear.contentShape(Rectangle()) } }
                 NavigationStack {
                     detail()
-                        .environment(\.tabletResizing, dragging)
+                        .environment(\.tabletEditorWidth, max(0, proxy.size.width - slide.leading(at: rest)))
                         .toolbar {
                             ToolbarItem(placement: .topBarLeading) {
                                 toggle(stage == .editor ? .notes : .editor, id: "tablet.toggleList")
@@ -40,10 +43,11 @@ struct TabletColumns<Detail: View>: View {
                         .offset(x: signed(max(0, visible - 11)))
                 }
             }
-            .onChange(of: proxy.size.width) { offset = nil }
-            .onChange(of: stage) { offset = nil }
+            .onChange(of: proxy.size.width) { travel.cancel() }
+            .onChange(of: model.layoutRequest) { travel.cancel() }
+            .onChange(of: model.editor?.inspector == true) { travel.cancel() }
             .onChange(of: dragging) {
-                if !dragging, offset != nil { settle(stage) }
+                if !dragging, travel.tracking { settle(stage, on: slide) }
             }
         }
     }
@@ -63,10 +67,11 @@ struct TabletColumns<Detail: View>: View {
             .frame(width: slide.sidebar)
             .overlay(alignment: .trailing) { Divider().ignoresSafeArea() }
             .accessibilityHidden(!sidebarVisible)
-            .allowsHitTesting(sidebarVisible && offset == nil)
+            .allowsHitTesting(sidebarVisible)
             NavigationStack {
                 NoteList(tablet: true)
                     .environment(\.tabletListVisible, listVisible)
+                    .environment(\.tabletListMoving, travel.position != nil)
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
                             toggle(sidebarVisible ? .notes : .library, id: "tablet.toggleSidebar")
@@ -75,7 +80,7 @@ struct TabletColumns<Detail: View>: View {
             }
             .frame(width: slide.list)
             .accessibilityHidden(!listVisible)
-            .allowsHitTesting(listVisible && offset == nil)
+            .allowsHitTesting(listVisible)
         }
         .frame(width: slide.extent)
         .offset(x: signed(current - slide.extent))
@@ -94,11 +99,11 @@ struct TabletColumns<Detail: View>: View {
 
     private func divider(_ slide: TabletSlide) -> some View {
         ZStack {
-            if stage != .editor || offset != nil {
+            if stage != .editor || travel.position != nil {
                 Rectangle().fill(Color(uiColor: .separator)).frame(width: 0.5).ignoresSafeArea()
             }
             Capsule()
-                .fill(offset == nil ? Color.secondary.opacity(0.35) : Color.accentColor)
+                .fill(travel.position == nil ? Color.secondary.opacity(0.35) : Color.accentColor)
                 .frame(width: 4, height: 36)
         }
         .frame(width: 22)
@@ -110,9 +115,7 @@ struct TabletColumns<Detail: View>: View {
         .accessibilityValue(tr(stage.label))
         .accessibilityIdentifier("tablet.divider")
         .accessibilityAdjustableAction { adjustment in
-            let delta: CGFloat = adjustment == .increment ? 300 : -300
-            let end = slide.position(start: slide.position(stage), translation: delta, rtl: false)
-            settle(slide.settle(at: end, velocity: 0, rtl: false))
+            settle(travel.adjust(on: slide, from: stage, increment: adjustment == .increment), on: slide)
         }
     }
 
@@ -120,20 +123,29 @@ struct TabletColumns<Detail: View>: View {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .updating($dragging) { _, value, _ in value = true }
             .onChanged { movement in
-                let travel = movement.translation
-                guard offset != nil || abs(travel.width) > abs(travel.height) * 1.4 else { return }
-                offset = slide.position(start: slide.position(stage), translation: signed(travel.width), rtl: false)
+                let delta = movement.translation
+                guard travel.tracking || abs(delta.width) > abs(delta.height) * 1.4 else { return }
+                travel.drag(on: slide, from: stage, translation: signed(delta.width))
             }
             .onEnded { movement in
-                guard let offset else { return }
-                settle(slide.settle(at: offset, velocity: movement.velocity.width, rtl: direction == .rightToLeft))
+                guard travel.tracking, let position = travel.position else { return }
+                let target = slide.settle(at: position, velocity: movement.velocity.width,
+                                          rtl: direction == .rightToLeft)
+                settle(target, on: slide)
             }
     }
 
-    private func settle(_ target: TabletLayout.Stage) {
-        withAnimation(reduced ? nil : .smooth(duration: 0.22)) {
-            model.columns = target.visibility
-            offset = nil
+    private func settle(_ target: TabletLayout.Stage, on slide: TabletSlide) {
+        let request = model.layoutRequest
+        var next = travel
+        let token = next.settle(on: slide, target: target)
+        let snap = Animation.timingCurve(0.2, 0.76, 0.28, 1, duration: 0.22)
+        withAnimation(reduced ? nil : snap, completionCriteria: .removed) {
+            travel = next
+        } completion: {
+            if let result = travel.complete(token, ifCurrent: model.layoutRequest == request) {
+                model.columns = result.visibility
+            }
         }
     }
 }
