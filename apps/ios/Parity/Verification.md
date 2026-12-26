@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 906 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 921 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -319,6 +319,24 @@ In the rich editor, start with `**red green blue**` and select just “green”.
 The iPhone and iPad 18.6 simulators each passed the three Debug scenarios, including composing both styles before typing. For each device the before and after files from both selection tests differed only by the expected Markdown change.
 
 The Debug motion probe captured 131,781 samples across 27 processes including the original failed run. It flagged 549 of 579 moving windows and 13 reversals. Among 15,218 unique callback intervals, 869 exceeded 50 ms. Median was 16.67 ms and the 95th percentile was 60.02 ms. The latest phone and tablet runs had 95th percentiles of 33.91 and 88.04 ms respectively. The probe covered editor, list, row, loading, sidebar and inspector views. No floating action button or controlled loading transition was part of these formatting actions. Hardware profiling remains open.
+
+## Strike, highlight and mixed styles
+
+[CombinedToolbarTests](../UITests/CombinedToolbarTests.swift) selects “green” inside three previously formatted phrases. The original implementation put markers on the wrong side of both spaces. Undo and Redo must restore the exact buffer. Saving and reopening must keep the new style.
+
+| Starting Markdown | Toolbar action | Saved Markdown |
+| --- | --- | --- |
+| `~~red green blue~~` | Strikethrough | `~~red~~ green ~~blue~~` |
+| `==red green blue==` | Highlight | `==red== green ==blue==` |
+| `**red green blue**` | Highlight | `**red ==green== blue**` |
+
+[Selection tests](../Tests/TolariaCoreTests/DecorationSelectionTests.swift) also exercise whole runs, word fragments, multiple paragraphs, combined characters and protected links and code. [PDF tests](../Tests/TolariaCoreTests/DecorationExportTests.swift) render the exported page and sample a blank region between words. They check for yellow behind the text and a thin stroke across it, while retaining the text in the PDF.
+
+[RichReplaceTests](../UITests/RichReplaceTests.swift) checks two saved notes after Replace All and relaunch. Replacing “red green” with “cyan” in `red ==**green blue**==` leaves `cyan ==**blue**==`. Removing “red” in `~~red ~~` leaves the original space and the following paragraph. Empty strike markers previously risked turning the rest of the note into a fenced code block. [Replacement tests](../Tests/TolariaCoreTests/DecorationReplacementTests.swift) cover nested boundaries and regex deletion of all words, retaining the exact intervening whitespace.
+
+The 18.6 phone and tablet simulators each passed six Debug toolbar cases and two rich replacement cases. Both sets of saved Markdown attachments matched the expected edits byte for byte. The toolbar cases cover applying and removing individual styles, including Undo and Redo for the five selection cases. They do not establish parity for arbitrary combinations of four marks, foreign renderers or malformed Markdown.
+
+The TOL-339 Debug probe recorded 199,272 view samples across 34 processes including the two original failures. It flagged 775 of 816 moving windows and 25 direction reversals. Across 20,794 unique callback intervals, 1,133 exceeded 50 ms. Median was 16.67 ms and the 95th percentile was 56.50 ms. The probe covered editor, list, loading and rows on iPhone, plus sidebar and inspector on iPad. These actions have no floating action button transition. Controlled loading was outside the tested scenarios. The measurements warrant profiling on physical devices.
 
 ## Release checks outstanding
 
