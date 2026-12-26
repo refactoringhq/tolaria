@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 637 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 641 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,777 tests passed with `VITEST_MAX_WORKERS=2`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -44,6 +44,8 @@ All exercises used isolated development containers and disposable vaults. Runs u
 - Favorites tests reopen the saved metadata, handle quoted and legacy keys, preserve archived notes during reordering and check that boundary moves have no effect on Undo.
 - Offline Git tests cover clearing checkpointed paths, keeping an unpublished commit visible after restart and identifying a saved checkout despite spelling differences in a GitHub URL. Navigation tests rename a Type or saved view while Back and Forward retain the prior locations.
 
+- With a note open, the keyboard missed its newly saved title. On iOS 18.6, iPadOS 18.6 and iOS 17.5, typing a unique heading and a wikilink query now produces a match in the same editor. The saved Markdown contained the underlying note path on each simulator. Package tests cover renamed and removed choices, archive, tags, aliases, Person membership and retaining the highlighted path after a reorder. Body-only edits and favorite changes keep the previous suggestion list.
+
 ## Recovery regressions
 
 - A forced quit on iPhone 16 Pro with iOS 18.6 interrupted startup after the app restored a note. On relaunch the note matched the input bytes, both copies of sync history recorded the pending path, and the upload indicator appeared in the list. Tests also cover a blocked history backup, stale acknowledgements, both paths of a move, typing during a transfer and a protected rescue copy.
@@ -77,6 +79,8 @@ In the retry and Undo flow, the frame harness detected 21 moving row windows on 
 Staging long lists in windows reduced a multi-second stall on the 6,000-note fixture. Runs `scale30` and `scale31` still showed occasional stalls of hundreds of milliseconds during setup. Inspect cold and warm opens separately. The probe did not isolate every system toolbar, context menu, compose button or swipe action. Those tracks need separate measurements. Check Reduce Motion, accessibility text sizes and high refresh rates on hardware.
 
 The settings recovery and compose repeat on iOS 17.5 recorded 5,669 samples with 62 of 76 moving windows over budget. On iPadOS 18.6 the settings and inspector repeat recorded 50,152 samples with 147 of 320 moving windows over budget. Neither trace showed a reversal. The phone AutoGit recovery test recorded 2,355 samples with all 40 moving windows over budget. These simulator results leave the motion target open.
+
+While composing and inserting the link, the frame probe collected 1,086 samples on iPhone 18.6, 1,336 on iPhone 17.5 and 4,915 on iPad. Respectively 27 of 27, 24 of 24 and 37 of 38 moving windows exceeded the callback budget. Three iPad pane height tracks reversed by 14.63 points during keyboard presentation. The phone traces had no reversals. These runs did not exercise the floating action button, a swipe or controlled loading.
 
 ## Local upgrade compatibility
 
