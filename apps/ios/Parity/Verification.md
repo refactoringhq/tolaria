@@ -338,6 +338,14 @@ The 18.6 phone and tablet simulators each passed six Debug toolbar cases and two
 
 The TOL-339 Debug probe recorded 199,272 view samples across 34 processes including the two original failures. It flagged 775 of 816 moving windows and 25 direction reversals. Across 20,794 unique callback intervals, 1,133 exceeded 50 ms. Median was 16.67 ms and the 95th percentile was 56.50 ms. The probe covered editor, list, loading and rows on iPhone, plus sidebar and inspector on iPad. These actions have no floating action button transition. Controlled loading was outside the tested scenarios. The measurements warrant profiling on physical devices.
 
+## iPad keyboard and library controls
+
+[TabletKeyboardTests](../UITests/TabletKeyboardTests.swift) covers the list and sidebar beside a focused editor on the 18.6 iPad simulator. Originally, the bottom of Search and New Note fell 361 points below the top of the formatting bar in portrait and 446 points below it in landscape. The buttons now end 6.5 points above the bar in both orientations. Rotating from 820 × 1180 to 1180 × 820 and back preserved the insertion point. Arrow input followed by insertion produced the expected word. Dismissing the software keyboard kept the selected row within three points of its original position.
+
+Creating a second note preserved the first through relaunch. Both closing Quick Open by touch and pressing Command-Period in simulated keyboard mode returned to the draft. In one earlier [pane run](../UITests/TabletPaneFlowTests.swift), the first screenshot after dragging showed an empty note. The repeat passed. Checks now capture the title before and after keyboard dismissal and after each of three divider moves. The cause of the earlier blank note remains unconfirmed.
+
+The TOL-339 Debug probe recorded 275,204 samples from 28 iPad traces across seven runs, including the original failures and an intermediate layout. It flagged 1,270 of 1,436 moving windows as over budget and 43 reversals, 24 in windows with visible samples. Of 16,655 unique callback intervals, 1,171 exceeded 50 ms. Median was 16.67 ms and the 95th percentile was 83.64 ms. The two isolated software keyboard dismissal cases showed no visible reversals. List height changed direction during simulated arrow input, Search or rotation. The final three pane tests showed no reversals, with 210 of 264 moving windows over budget. These measurements cover the editor, list, rows, sidebar, inspector and loading views. This flow has no floating action button. Measure responsiveness on hardware before accepting animation quality.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.
