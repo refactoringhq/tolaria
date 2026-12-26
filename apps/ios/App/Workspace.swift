@@ -24,6 +24,7 @@ final class Workspace {
     var definitions: [String: TypeDefinition] = [:]
     let account = GitHubAccount()
     var scope = CollectionScope.inbox
+    private(set) var collectionChoice = UUID()
     var showArchived = false
     var history = NavigationHistory()
     var recents = SearchRecents()
@@ -276,6 +277,7 @@ extension Workspace {
             try await discardPristine()
             editor = nil
             scope = destination
+            collectionChoice = UUID()
             showArchived = archived
             history.visit(Location(scope: scope, path: nil, archived: archived))
             presented = nil

@@ -1,0 +1,92 @@
+import XCTest
+
+@MainActor
+final class TabletPaneFlowTests: XCTestCase {
+    let app = XCUIApplication()
+    private var device: XCUIDevice { .shared }
+
+    override func setUpWithError() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+    }
+
+    func testChooseTheCurrentCollectionAgainToReturnToTheList() {
+        let previous = device.orientation
+        defer { device.orientation = previous }
+        device.orientation = .portrait
+        app.launch()
+        tap("tablet.toggleSidebar")
+        tap("sidebar.Inbox")
+        tap("tablet.toggleSidebar")
+        XCTAssertTrue(app.buttons["sidebar.Inbox"].firstMatch.isSelected)
+        tap("sidebar.Inbox")
+        tap("library.compose")
+        XCTAssertTrue(app.textViews["note-text"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testHiddenListYieldsArrowKeysToTheVisibleSidebar() {
+        let previous = device.orientation
+        defer { device.orientation = previous }
+        device.orientation = .portrait
+        app.launch()
+        tap("tablet.toggleSidebar")
+        let editor = app.textViews["note-text"].firstMatch
+        app.typeKey(.downArrow, modifierFlags: [])
+        XCTAssertFalse(editor.waitForExistence(timeout: 1.5))
+        tap("sidebar.Inbox")
+        app.typeKey(.downArrow, modifierFlags: [])
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+    }
+
+    func testDividerMovesBothStagesWithoutLosingTheEditor() {
+        let previous = device.orientation
+        defer { device.orientation = previous }
+        device.orientation = .landscapeLeft
+        app.launch()
+        tap("library.compose")
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 6))
+        editor.typeText("Pane test")
+        tap("note.done")
+        let full = editor.frame.width
+        drag(to: 340)
+        if app.frame.width >= 1120 {
+            XCTAssertGreaterThan(editor.frame.width, full + 140)
+        } else {
+            XCTAssertEqual(editor.frame.width, full, accuracy: 3)
+        }
+        capture("List and editor")
+        drag(to: 48)
+        XCTAssertFalse(app.buttons["library.compose"].firstMatch.isHittable)
+        capture("Editor only")
+        drag(to: 576)
+        let destination = app.frame.width >= 1120 ? "library.compose" : "sidebar.Inbox"
+        XCTAssertTrue(app.buttons[destination].firstMatch.isHittable)
+        XCTAssertEqual(editor.frame.width, full, accuracy: 3)
+        XCTAssertTrue((editor.value as? String)?.contains("Pane test") == true)
+        capture("Restored library")
+    }
+
+    private func tap(_ key: String) {
+        let button = app.buttons[key].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 12))
+        XCTAssertTrue(button.isHittable)
+        button.tap()
+    }
+
+    private func drag(to position: CGFloat) {
+        let handle = app.descendants(matching: .any)["tablet.divider"].firstMatch
+        XCTAssertTrue(handle.waitForExistence(timeout: 5))
+        let center = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: position / app.frame.width, dy: 0.5))
+        center.press(forDuration: 0.08, thenDragTo: end, withVelocity: 550, thenHoldForDuration: 0.32)
+    }
+
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

@@ -4,22 +4,17 @@ struct TabletWorkspace<Detail: View>: View {
     @Environment(Workspace.self) private var model
     @Environment(\.layoutDirection) private var direction
     @State private var inspectorWidth: CGFloat = 0
-    @State private var prior: TabletLayout.Stage?
     @State private var layout = TabletLayout(width: 0)
     @ViewBuilder let detail: () -> Detail
 
+    private var stage: TabletLayout.Stage {
+        let preferred = TabletLayout.Stage(model.columns)
+        return model.editor?.inspector == true ? layout.inspecting(from: preferred) : preferred
+    }
+
     var body: some View {
-        @Bindable var workspace = model
-        NavigationSplitView(columnVisibility: $workspace.columns) {
-            Sidebar(inSplitView: true)
-                .navigationSplitViewColumnWidth(min: 238, ideal: 260, max: 320)
-        } content: {
-            NoteList(tablet: true)
-                .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 450)
-        } detail: {
-            NavigationStack { detail() }
-        }
-        .navigationSplitViewStyle(.balanced)
+        TabletColumns(stage: stage, detail: detail)
+        .animation(nil, value: model.editor?.inspector == true)
         .inspector(isPresented: inspector) {
             if let editor = model.editor {
                 NoteInspector(editor: editor)
@@ -31,25 +26,13 @@ struct TabletWorkspace<Detail: View>: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             let previous = layout
             layout = TabletLayout(width: width)
-            if let prior {
-                model.columns = layout.inspecting(from: prior).visibility
-            } else if previous.width == 0 || model.columns == previous.initial.visibility {
+            if previous.width == 0 || model.columns == previous.initial.visibility {
                 model.columns = layout.initial.visibility
             }
         }
-        .onChange(of: model.scope) {
+        .onChange(of: model.collectionChoice) {
             guard layout.width > 0, layout.initial == .notes, model.columns == .all else { return }
-            withAnimation { model.columns = .doubleColumn }
-        }
-        .onChange(of: model.editor?.inspector == true, initial: true) { _, shown in
-            if shown {
-                let current = TabletLayout.Stage(model.columns)
-                prior = current
-                apply(layout.inspecting(from: current).visibility)
-            } else if let previous = prior {
-                apply(previous.visibility)
-                prior = nil
-            }
+            model.chooseLayout(.notes, compact: false)
         }
     }
 
@@ -61,13 +44,6 @@ struct TabletWorkspace<Detail: View>: View {
                 model.editor?.inspector = false
             }
         }
-    }
-
-    private func apply(_ columns: NavigationSplitViewVisibility) {
-        guard model.columns != columns else { return }
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { model.columns = columns }
     }
 
     private var inspector: Binding<Bool> {

@@ -3,11 +3,13 @@ import SwiftUI
 struct NoteList: View {
     @Environment(Workspace.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @Environment(\.tabletListVisible) private var listVisible
     let tablet: Bool
     @State private var deletion: Note?
     @State private var editingView: SavedView?
     @State private var sortByTitle = false
     @State private var query = ""
+    @State private var searching = false
     @State private var window = LibraryWindow()
     @State private var customizing = false
 
@@ -26,7 +28,7 @@ struct NoteList: View {
     }
 
     private var acceptsArrows: Bool {
-        deletion == nil && editingView == nil && !customizing && !deletingSelection
+        listVisible && deletion == nil && editingView == nil && !customizing && !deletingSelection
     }
 
     private var shouldRestore: Bool {
@@ -120,7 +122,7 @@ struct NoteList: View {
             }
         }
         .pullToSync(model)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic),
+        .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .automatic),
                     prompt: tr("mobile.native.filter"))
         .navigationTitle(title)
         .toolbarRole(.editor)
@@ -130,6 +132,7 @@ struct NoteList: View {
         }
         .environment(\.editMode, $editMode)
         .sensoryFeedback(.selection, trigger: selection.count) { previous, current in current > previous }
+        .onChange(of: listVisible) { if !listVisible { searching = false } }
         .onChange(of: model.scope) { resetList() }
         .onChange(of: model.active?.id) { resetList() }
         .sheet(isPresented: $customizing) { PrimaryListSettings(scope: model.scope) }

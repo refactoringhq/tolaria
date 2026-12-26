@@ -9,6 +9,7 @@ struct NoteScreen: View {
     @Environment(\.horizontalSizeClass) private var width
     @Bindable var editor: EditorSession
     private var tools: NoteEditorTools { editor.tools }
+    @Environment(\.tabletResizing) private var resizing
     @State private var columnWidth: CGFloat = 0
 
     private var expanded: Bool {
@@ -36,7 +37,9 @@ struct NoteScreen: View {
                 }
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { columnWidth = $0 }
+        .onGeometryChange(for: CGFloat.self) { resizing ? 0 : $0.size.width } action: {
+            if $0 > 0 { columnWidth = $0 }
+        }
         .simultaneousGesture(inspectorSwipe)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
@@ -64,14 +67,6 @@ struct NoteScreen: View {
     private var inspectorSwipe: some Gesture {
         DragGesture(minimumDistance: 20).onEnded { drag in
             guard !editor.inspector, !renaming else { return }
-            if width == .regular && UIDevice.current.userInterfaceIdiom == .pad {
-                let edge = PanelGesture(start: drag.startLocation.x, width: columnWidth, rtl: direction == .rightToLeft)
-                if let stage = edge.stage(from: TabletLayout.Stage(model.columns),
-                                          horizontal: drag.translation.width, vertical: drag.translation.height) {
-                    model.chooseLayout(stage, compact: false)
-                    return
-                }
-            }
             let swipe = InspectorSwipe(start: drag.startLocation.x, width: columnWidth, rtl: direction == .rightToLeft)
             guard swipe.opens(horizontal: drag.translation.width, vertical: drag.translation.height) else { return }
             editor.focused = false

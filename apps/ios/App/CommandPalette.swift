@@ -134,8 +134,10 @@ extension Workspace {
             case .library: pages = []
             }
         } else {
-            editor?.inspector = false
-            withAnimation { columns = stage.visibility }
+            withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .smooth(duration: 0.22)) {
+                editor?.inspector = false
+                columns = stage.visibility
+            }
         }
     }
 }
