@@ -10,7 +10,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 | Swift Git package | 73 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,777 tests passed with `VITEST_MAX_WORKERS=2`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
-| UI tests | Built the UI runner directly and ran XCUITest using the [local test manifest](../README.md). The 18-test run on build 86 passed 14 applicable checks on each iPhone (15 Pro on 17.5 and 16 Pro on 18.6) and 17 on iPad Air with iPadOS 18.6. The nine skipped cases were specific to other device classes. After the Find and Replace changes, focused runs on the same three devices passed the new replacement test and repeated task continuation. These 48 distinct test and device combinations were followed by 14 delayed-read checks, six inline-code and vault-toolbar checks and three flag-retry checks. The 71 passing combinations span multiple builds. They are a regression sample of the 214 requirements. |
+| UI tests | Ran 28 XCUITest cases using the [local test manifest](../README.md) against the same Debug app executable. On iOS 18.6, iPhone 16 Pro passed 24 cases and skipped four tablet cases. On iPadOS 18.6, iPad Air passed 26 and skipped two phone cases. Each iPhone 15 Pro run on 17.5 passed 23, skipped four tablet cases and failed one. All 74 applicable test and device combinations passed at least once across the runs. See the 17.5 failures below. |
 | Localization | Verified 21 locale catalogs against 1,432 English keys, including 47 additions. Visual review used English. |
 
 ## Simulator runs
@@ -74,6 +74,14 @@ Staging long lists in windows reduced a multi-second stall on the 6,000-note fix
 Two fresh Simulator containers ran the packaged Release executable with disposable data in the [mobile storage layout](../README.md#testing-vault-links-after-an-import). The iPhone registered the original Tolaria Vault in place. The iPad opened the correct vault from a valid backup when the primary catalog was unreadable. A cold link to a second vault with the same relative note path opened the correct heading and retained the new selection on relaunch.
 
 The React Native catalog parser at `b258dfdb1` read the resulting catalogs. All nine note and attachment files across the two containers matched their initial checksums. The iPad retained both aliases, both directory entries and the valid backup. Neither import created a starter. The UI test launched the app with the URL. The external system confirmation sheet was not tested through completion. These exercises do not cover a signed in-place binary upgrade.
+
+## Full suite observations
+
+The three iOS 17.5 runs had two process exits and one test setup error. In the first run the app restored Alpha after relaunch and exited during an accessibility query in Settings. On retry the test started in Alpha and only read the picker's value. The system had put the selection in the label. The corrected test reads both, resets Stable and passed from either starting state. On the third run the app exited while opening a new note, before any text entry. Both crash stacks show a null address in system logging code, reached from XCTest automation and UIKit respectively. The cause remains unresolved.
+
+The iOS 18.6 phone Undo test passed after two 60-second waits for an animation notification. During the full Debug runs, a separate check isolated visible horizontal slides spanning at least 100 points over five or more consecutive moving samples. None reversed beyond the harness tolerance. Three of seven iPad inspector slides and none of thirteen iPhone 18.6 editor slides met all frame criteria. Peak callback gaps were 72.08 ms for those inspector slides and 232.69 ms for those editor slides. Check Release performance on hardware.
+
+The packaged Release app passed the three focused checks for the channel preference, property editing and folder creation on all three simulators. Each installed executable matched the archive. This exercise used the development identity and excluded the Debug recorder. It does not resolve the failures in the full 17.5 runs.
 
 ## Release checks outstanding
 

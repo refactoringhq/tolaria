@@ -13,7 +13,9 @@ final class ChannelSelectionTests: XCTestCase {
         device.orientation = tablet ? .landscapeLeft : .portrait
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         let original = openSettings(tablet: tablet)
-        if original.value as? String == "Alpha" { select("Stable", in: original) }
+        if selection("Alpha").evaluate(with: original) {
+            select("Stable", in: original)
+        }
         XCTAssertTrue(hasValue("Stable", in: original))
         select("Alpha", in: original)
         app.terminate()
@@ -21,7 +23,6 @@ final class ChannelSelectionTests: XCTestCase {
         XCTAssertTrue(hasValue("Alpha", in: reopened))
         capture("Saved preference")
         checkDevelopmentBuild()
-        for _ in 0..<4 where !reopened.exists || !reopened.isHittable { settingsForm.swipeDown() }
         select("Stable", in: reopened)
     }
 
@@ -62,9 +63,12 @@ final class ChannelSelectionTests: XCTestCase {
         XCTAssertTrue(hasValue(title, in: picker))
     }
 
+    private func selection(_ value: String) -> NSPredicate {
+        NSPredicate(format: "value == %@ OR label CONTAINS %@", value, value)
+    }
+
     private func hasValue(_ value: String, in picker: XCUIElement) -> Bool {
-        let condition = NSPredicate(format: "value == %@ OR label CONTAINS %@", value, value)
-        let ready = XCTNSPredicateExpectation(predicate: condition, object: picker)
+        let ready = XCTNSPredicateExpectation(predicate: selection(value), object: picker)
         return XCTWaiter.wait(for: [ready], timeout: 5) == .completed
     }
 
