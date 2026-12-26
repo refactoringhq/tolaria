@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 729 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 755 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,777 tests passed with `VITEST_MAX_WORKERS=2`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -166,6 +166,20 @@ The Debug motion probe still samples geometry on each display callback. After st
 ## Active collection commands
 
 An iPhone test in the starter saved view previously returned two unrelated commands, for Inbox and All Notes. On iOS and iPadOS 18.6, the updated palette returns one matching command and Return opens the selected saved view, Project Type or Inbox settings. On the first phone run the Inbox test tried to use the list filter behind the sheet. After targeting the palette's own Search field, all three routes passed. The tests inspect settings without changing the saved view or Type. Swift tests cover the All Notes, folder, archive, missing item and Neighborhood cases, the active collection label and a Chinese query without word separators.
+
+## Vault switcher and note rows
+
+The text and the chevron in the vault menu both supplied the same accessibility label. On iOS and iPadOS 18.6 the earlier button read “Getting Started, Getting Started”. UI tests now check the full name once, verify that the control does not overlap Sync or the split-view toggle and open the menu at standard and Accessibility XL sizes. The iPad's narrower chevron lets the standard title fit in the portrait list. Enlarged or long names can still be abbreviated visually. The menu shows the complete name.
+
+At Accessibility XL the narrow iPad list used to break “PM” across lines. Both devices now allow a multi-line title and give the timestamp and pending status their own line at accessibility sizes. Standard text keeps the original title and timestamp on one line. The selected text sizes and English screenshots cover a subset of Dynamic Type. They do not establish VoiceOver or Switch Control behavior.
+
+The controlled-loading checks use Debug builds. With a 3.5-second delay, cancellation left the list in place and reopening succeeded. With a 9-second delay, the cancellation notice left the bottom toolbar clear and the sync control remained usable after cancellation. A local vault opens vault management from Sync. The packaged build ignores these delay settings, so its startup checks do not exercise cancellation.
+
+## Keeping a selection on screen
+
+The original long-press test checked the selection count and confirmed the editor stayed closed. Its screenshots showed that the list returned to the beginning and the selected row had disappeared from view. The new check failed on the previous simulator package. On an iPhone 16 Pro and an iPad Air running 18.6, the revised list kept the Editor guide visible when entering selection and after Done. The test scrolls beyond the initial 48-row window in a reused starter vault. If the guide is hidden beneath the navigation bar, the test now brings it back toward the center before pressing it.
+
+The list keeps its selection binding during ordinary browsing and enables selection only for note rows in edit mode. The same row actions handle tapping, pressing and swiping. Check Shift–Arrow extension on a hardware keyboard and rapid selection changes during a live provider refresh separately.
 
 ## Release checks outstanding
 
