@@ -3,9 +3,11 @@ import Foundation
 actor VaultStore {
     private let config: VaultCatalogFile
     private let starter: URL
+    private let legacyLabel: String?
     private var replay = SyncReplay()
 
-    init(home: URL, starter: URL) {
+    init(home: URL, starter: URL, legacyLabel: String? = nil) {
+        self.legacyLabel = legacyLabel
         config = VaultCatalogFile(home: home)
         self.starter = starter
     }
@@ -112,9 +114,8 @@ actor VaultStore {
         var catalog = original ?? VaultCatalog()
         if catalog.localVaults != nil { return catalog }
         let legacy = try workspaceFileURL(root: config.home, path: "Documents/Tolaria Vault")
-        if FileManager.default.fileExists(atPath: legacy.path) {
-            try requireWorkspaceMutationRoot(legacy)
-            catalog.localVaults = [VaultRecord(id: "local-legacy", label: "Tolaria Vault", directory: "Tolaria Vault")]
+        if legacyLabel != nil || FileManager.default.fileExists(atPath: legacy.path) {
+            catalog.localVaults = [try importLegacy(at: legacy)]
             if catalog.activeId == nil { catalog.activeLocalId = "local-legacy" }
         } else if original == nil {
             catalog.appendLocal(try VaultStarter(config: config, source: starter).prepare())
@@ -123,6 +124,15 @@ actor VaultStore {
         }
         try config.publish(catalog)
         return catalog
+    }
+
+    private func importLegacy(at root: URL) throws -> VaultRecord {
+        let trimmed = legacyLabel?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let label = trimmed.isEmpty ? "Tolaria Vault" : trimmed
+        let record = VaultRecord(id: "local-legacy", label: label, directory: "Tolaria Vault")
+        try validateRoot(record.resolve(home: config.home, git: false))
+        _ = try WorkspaceFileIndex(root: root).read()
+        return record
     }
 
     private func validateRoot(_ vault: Vault) throws {

@@ -109,7 +109,8 @@ extension Workspace {
             return
         }
         await state.restore()
-        let store = VaultStore(home: home, starter: source)
+        let legacyLabel = UserDefaults.standard.string(forKey: "tolaria.workspace.label")
+        let store = VaultStore(home: home, starter: source, legacyLabel: legacyLabel)
         self.store = store
         do {
             try await recoverActiveCheckout()
