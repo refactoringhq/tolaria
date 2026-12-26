@@ -139,8 +139,27 @@ final class FilePreviewTests: XCTestCase {
         capture("Literal file after relaunch")
     }
 
-    private func openLiteral() throws -> XCUIElement {
-        try open("Logbook.txt")
+    func testDiscardingLiteralChangesLeavesMDXIntact() throws {
+        let expected = "# At sea\n\n<Sounding depth={8} />\n"
+        let editor = try openLiteral("Offshore.mdx")
+        try XCTSkipUnless(editor.value as? String == expected, "Requires the disposable MDX fixture")
+        XCTAssertFalse(app.buttons["note.reader.toggle"].firstMatch.exists)
+        editor.typeText("Unsaved")
+        let updated = try XCTUnwrap(editor.value as? String)
+        XCTAssertTrue(updated.contains("Unsaved"))
+        tap("Cancel")
+        XCTAssertTrue(app.buttons["Discard"].firstMatch.waitForExistence(timeout: 5))
+        capture("Confirm discard of literal changes")
+        tap("Discard")
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 6))
+        app.terminate()
+        let reopened = try openLiteral("Offshore.mdx")
+        XCTAssertEqual(reopened.value as? String, expected)
+        capture("Original MDX after relaunch")
+    }
+
+    private func openLiteral(_ filename: String = "Logbook.txt") throws -> XCUIElement {
+        try open(filename)
         tap("file.actions")
         tap("file.edit")
         let editor = app.textViews["file.editor"].firstMatch
