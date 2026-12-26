@@ -32,6 +32,9 @@ struct SettingsPanel: View {
                 }
                 .disabled(!model.state.loaded || model.state.saving || model.busy)
                 .accessibilityIdentifier("settings.releaseChannel")
+                #if DEBUG && targetEnvironment(simulator)
+                if UpdateRehearsal.enabled { UpdateRehearsal() }
+                #endif
             } header: {
                 Text(tr("settings.releaseChannel"))
             } footer: {
@@ -54,6 +57,7 @@ struct SettingsPanel: View {
             .disabled(!model.state.loaded || model.state.saving)
             buildDetails
         }
+        .disabled(model.preparingUpdate)
         .navigationTitle(tr("settings.title"))
     }
 

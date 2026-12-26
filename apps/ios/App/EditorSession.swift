@@ -23,6 +23,9 @@ final class EditorSession: Identifiable {
     private var committed: Note
     private let disk: VaultDisk
     private var visibleBody: String
+    #if DEBUG && targetEnvironment(simulator)
+    @ObservationIgnored private var interruptNextSave = UpdateRehearsal.enabled
+    #endif
     @ObservationIgnored private var transferring = false
     @ObservationIgnored private var deferredSave = false
     @ObservationIgnored private var delay: Task<Void, Never>?
@@ -187,11 +190,21 @@ final class EditorSession: Identifiable {
         while let writing { try await writing.value }
     }
 
+    private func persist(_ write: DraftWrite) async throws -> VaultChange {
+        #if DEBUG && targetEnvironment(simulator)
+        if interruptNextSave {
+            interruptNextSave = false
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+        #endif
+        return try await disk.save(write)
+    }
+
     private func saveTask(_ write: DraftWrite) -> Task<Void, Error> {
         Task {
             defer { writing = nil }
             do {
-                let change = try await disk.save(write)
+                let change = try await persist(write)
                 draft.finish(write, success: true)
                 let saved = committed.revised(source: write.content, modified: Date())
                 committed = saved
@@ -229,6 +242,10 @@ final class EditorSession: Identifiable {
         pristine = false
         draft.text = text
         delay?.cancel()
+        #if DEBUG && targetEnvironment(simulator)
+        // Force the confirmed operation to settle the draft instead of the autosave timer.
+        if UpdateRehearsal.enabled { return }
+        #endif
         delay = Task { [weak self] in
             do {
                 try await Task.sleep(for: .milliseconds(250))

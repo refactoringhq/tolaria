@@ -38,6 +38,7 @@ final class Workspace {
     var presented: Presentation? {
         didSet {
             guard oldValue != presented else { return }
+            settingsVisit = UUID()
             if presented != nil || oldValue == .search { cancelNoteSelection() }
         }
     }
@@ -56,6 +57,7 @@ final class Workspace {
     @ObservationIgnored var pendingCache: Task<Void, Never>?
     @ObservationIgnored let listRequests = ListRequests()
     var busy = false
+    private(set) var preparingUpdate = false
     @ObservationIgnored private var departing = false
     var linked = false
     let git = GitClient()
@@ -68,7 +70,10 @@ final class Workspace {
     var progressID: UUID?
     var cloning = false
     var commitDraft = ""
-    var foreground = true
+    private(set) var settingsVisit = UUID()
+    var foreground = true {
+        didSet { if !foreground { settingsVisit = UUID() } }
+    }
     var retries = 0
     @ObservationIgnored var idle: Task<Void, Never>?
     var disk: VaultDisk?
@@ -140,11 +145,12 @@ extension Workspace {
 
     func perform(
         _ failure: String = "mobile.vaults.saveFailed", recovering conflict: EditorSession? = nil,
-        transferring: Bool = false, reading request: NoteReadRequest? = nil,
+        transferring: Bool = false, reading request: NoteReadRequest? = nil, updating: Bool = false,
         _ action: @escaping @MainActor () async throws -> Void
     ) {
         guard !busy, editor?.finishComposition() != false else { return }
         busy = true
+        preparingUpdate = updating
         readRequest = request
         let editing = editor
         editing?.suspended = !transferring
@@ -153,6 +159,7 @@ extension Workspace {
                 editing?.suspended = false
                 operation = nil
                 readRequest = nil
+                preparingUpdate = false
                 busy = false
                 resumeNavigation()
             }
