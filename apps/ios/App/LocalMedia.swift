@@ -71,6 +71,8 @@ struct LocalPicture: UIViewRepresentable {
     func makeUIView(context: Context) -> UIScrollView {
         let zoom = ZoomingPicture(frame: .zero)
         zoom.picture.image = UIImage(cgImage: image, scale: 1, orientation: orientation)
+        zoom.picture.sizeToFit()
+        zoom.contentSize = zoom.picture.bounds.size
         zoom.picture.accessibilityLabel = label
         zoom.picture.isAccessibilityElement = true
         zoom.addSubview(zoom.picture)
@@ -91,24 +93,42 @@ struct LocalPicture: UIViewRepresentable {
     private final class ZoomingPicture: UIScrollView, UIScrollViewDelegate {
         let picture = UIImageView()
         private var previousSize = CGSize.zero
+        private var focus = CGPoint(x: 0.5, y: 0.5)
+        private var magnification: CGFloat = 1
 
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { picture }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            guard let size = picture.image?.size, bounds.width > 0, bounds.height > 0 else { return }
+            guard bounds.width > 0, bounds.height > 0, !picture.bounds.isEmpty else { return }
             if previousSize != bounds.size {
                 previousSize = bounds.size
-                zoomScale = 1
-                picture.frame = CGRect(origin: .zero, size: size)
-                contentSize = size
-                let fitted = min(bounds.width / size.width, bounds.height / size.height)
-                minimumZoomScale = fitted
-                maximumZoomScale = max(1, fitted * 4)
-                zoomScale = fitted
+                resize()
             }
             picture.center = CGPoint(x: max(bounds.width, contentSize.width) / 2,
                                      y: max(bounds.height, contentSize.height) / 2)
+            let frame = picture.frame
+            focus = CGPoint(x: (bounds.midX - frame.minX) / frame.width,
+                            y: (bounds.midY - frame.minY) / frame.height)
+            magnification = max(1, zoomScale / minimumZoomScale)
+        }
+
+        private func resize() {
+            let size = picture.bounds.size
+            let fitted = min(bounds.width / size.width, bounds.height / size.height)
+            let maximum = max(1, fitted * 4)
+            // Change the range before adjusting the zoom, including for small
+            // images that fit at more than one point per source pixel.
+            maximumZoomScale = max(maximumZoomScale, maximum)
+            minimumZoomScale = fitted
+            maximumZoomScale = maximum
+            zoomScale = min(maximum, magnification * fitted)
+            contentOffset = CGPoint(x: offset(focus.x, contentSize.width, bounds.width),
+                                    y: offset(focus.y, contentSize.height, bounds.height))
+        }
+
+        private func offset(_ fraction: CGFloat, _ length: CGFloat, _ extent: CGFloat) -> CGFloat {
+            max(0, min(length - extent, fraction * length - extent / 2))
         }
 
         @objc func enlarge(_ recognizer: UITapGestureRecognizer) {
