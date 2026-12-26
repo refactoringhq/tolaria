@@ -7,6 +7,8 @@
     <key>TolariaSentryDSN</key><string>$(TOLARIA_SENTRY_DSN)</string>
     <key>TolariaReleaseChannel</key><string>$(TOLARIA_RELEASE_CHANNEL)</string>
     <key>TolariaDistribution</key><string>$(TOLARIA_DISTRIBUTION)</string>
+    <key>UIFileSharingEnabled</key>
+    <true/>
     <key>UIAppFonts</key>
     <array><string>Phosphor.ttf</string></array>
     <key>CFBundleURLTypes</key>
