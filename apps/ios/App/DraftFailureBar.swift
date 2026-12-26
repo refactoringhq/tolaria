@@ -1,5 +1,10 @@
 import SwiftUI
 
+struct DraftRecovery {
+    let editor: EditorSession
+    var keepBoth = false
+}
+
 struct DraftFailureBar: View {
     @Environment(Workspace.self) private var model
     let editor: EditorSession
@@ -10,7 +15,7 @@ struct DraftFailureBar: View {
                   systemImage: "exclamationmark.triangle")
                 .foregroundStyle(.red)
             HStack(spacing: 20) {
-                Button(tr("pulse.retry")) { model.perform { model.retryDestination(for: editor) } }
+                Button(tr("pulse.retry")) { model.perform(recovering: DraftRecovery(editor: editor)) {} }
                 if editor.hasConflict {
                     Button(tr("mobile.sync.keepBoth"), action: keepBoth)
                         .accessibilityIdentifier("note.keepBoth")
@@ -26,9 +31,8 @@ struct DraftFailureBar: View {
     }
 
     private func keepBoth() {
-        model.perform(recovering: editor) {
+        model.perform(recovering: DraftRecovery(editor: editor, keepBoth: true)) {
             try await model.reload()
-            model.retryDestination(for: editor)
             model.history.visit(Location(scope: model.scope, path: editor.note.path, archived: model.showArchived))
         }
     }

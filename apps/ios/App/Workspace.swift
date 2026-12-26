@@ -87,7 +87,7 @@ final class Workspace {
     @ObservationIgnored var deferredRefresh = DeferredEditorRefresh()
     @ObservationIgnored var saveAsset: (() -> Void)?
     var incoming: NoteLink?
-    @ObservationIgnored private var failedLink: (session: UUID, link: NoteLink)?
+    @ObservationIgnored private var draftLink = DraftLinkRecovery()
     var linkedAsset: AssetReference? {
         didSet { if linkedAsset != nil { cancelNoteSelection() } }
     }
@@ -146,7 +146,7 @@ extension Workspace {
     }
 
     func perform(
-        _ failure: String = "mobile.vaults.saveFailed", recovering conflict: EditorSession? = nil,
+        _ failure: String = "mobile.vaults.saveFailed", recovering recovery: DraftRecovery? = nil,
         transferring: Bool = false, reading request: NoteReadRequest? = nil, updating: Bool = false,
         destination: NoteLink? = nil,
         _ action: @escaping @MainActor () async throws -> Void
@@ -154,13 +154,14 @@ extension Workspace {
         guard !busy, editor?.finishComposition() != false else { return }
         busy = true
         preparingUpdate = updating
-        if request != nil { failedLink = nil }
+        let retry = draftLink.begin(retryFor: recovery?.editor.id)
         readRequest = request
         let editing = editor
         editing?.suspended = !transferring
         operation = Task {
             defer {
-                if editing?.failed != true { failedLink = nil }
+                draftLink.finish(saveFailed: editing?.failed == true,
+                                 navigationPending: listRequests.hasPendingNavigation)
                 editing?.suspended = false
                 operation = nil
                 readRequest = nil
@@ -169,10 +170,11 @@ extension Workspace {
                 resumeNavigation()
             }
             do {
-                try await settle(editing, recovering: conflict)
+                try await settle(editing, recovering: recovery)
                 try Task.checkCancellation()
                 try request?.check()
                 try await run(action, during: transferring ? editing : nil)
+                if let retry { resume(retry) }
             } catch is CancellationError {
                 return
             } catch let error as GitHubError {
@@ -188,14 +190,12 @@ extension Workspace {
         pages = [.list, .editor]
         failed = "mobile.vaults.saveFailed"
         guard let destination, let request, incoming == nil, !listRequests.hasPendingNavigation else { return }
-        if (try? request.check()) != nil { failedLink = (editor.id, destination) }
+        if (try? request.check()) != nil { draftLink.remember(destination, for: editor.id) }
     }
 
-    /// Only an explicit Retry or Keep Both should resume a failed link.
-    func retryDestination(for editor: EditorSession) {
-        guard !departing, let failedLink, failedLink.session == editor.id, incoming == nil,
-              !listRequests.hasPendingNavigation else { return }
-        incoming = failedLink.link
+    private func resume(_ link: NoteLink) {
+        guard !departing, incoming == nil, !listRequests.hasPendingNavigation else { return }
+        incoming = link
     }
 
     private func run(
@@ -221,10 +221,10 @@ extension Workspace {
         processIncomingLink()
     }
 
-    private func settle(_ editing: EditorSession?, recovering conflict: EditorSession?) async throws {
-        if let conflict {
-            guard editing === conflict else { throw WorkspaceFileError.externalChange }
-            try await conflict.keepBoth()
+    private func settle(_ editing: EditorSession?, recovering recovery: DraftRecovery?) async throws {
+        if let recovery, editing !== recovery.editor { throw WorkspaceFileError.externalChange }
+        if let recovery, recovery.keepBoth {
+            try await recovery.editor.keepBoth()
         } else {
             try await editing?.flush()
         }
@@ -347,6 +347,7 @@ extension Workspace {
         let editorID = session.id
         session.didSave = { [weak self] note, change in
             guard let self, active?.id == vaultID, editor?.id == editorID else { return }
+            self.draftLink.saved()
             if let change { self.lastOperation = change }
             self.replace(note)
             self.markChanged([note.path])
@@ -365,7 +366,7 @@ extension Workspace {
     }
 
     func leaveEditor() {
-        failedLink = nil
+        draftLink = DraftLinkRecovery()
         guard editor != nil else { return }
         guard !busy else { departing = true; return }
         perform { [self] in
