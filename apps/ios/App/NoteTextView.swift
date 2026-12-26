@@ -70,7 +70,6 @@ extension NoteTextView {
         let style = MarkdownAppearance()
         private var updating = false
         private var publishingEdit = false
-        private var focusedAtTouch = false
         var linkCatalog: MarkdownCatalog { owner.suggestions }
 
         init(owner: NoteTextView) { self.owner = owner }
@@ -288,14 +287,10 @@ extension NoteTextView {
             input.scrollRangeToVisible(input.selectedRange)
         }
 
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            focusedAtTouch = input?.isFirstResponder == true
-            return true
-        }
-
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            let modified = gestureRecognizer.modifierFlags.contains(.command)
-            guard MarkdownLinkDraft.opens(focused: focusedAtTouch, command: modified) else { return false }
+            let flags = gestureRecognizer.modifierFlags
+            guard MarkdownLinkDraft.opens(command: flags.contains(.command),
+                                          control: flags.contains(.control)) else { return false }
             return linkToken(at: gestureRecognizer.location(in: input)) != nil
         }
 

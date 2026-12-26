@@ -11,7 +11,7 @@ struct MarkdownLinkDraft {
     var existing: Bool { originalTarget != nil }
     var actionTarget: String? { normalized(MarkdownLinkTarget(target: destination)) }
 
-    static func opens(focused: Bool, command: Bool) -> Bool { !focused || command }
+    static func opens(command: Bool, control: Bool) -> Bool { command || control }
 
     init?(_ source: String, selection: NSRange, syntax: [MarkdownToken]? = nil) {
         guard let span = Range(selection, in: source),

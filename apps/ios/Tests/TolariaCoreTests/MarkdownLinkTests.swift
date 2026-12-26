@@ -79,10 +79,11 @@ final class MarkdownLinkTests: XCTestCase {
         }
     }
 
-    func testTappedLinkNavigatesOnlyWhenUnfocusedOrCommandModified() {
-        XCTAssertTrue(MarkdownLinkDraft.opens(focused: false, command: false))
-        XCTAssertFalse(MarkdownLinkDraft.opens(focused: true, command: false))
-        XCTAssertTrue(MarkdownLinkDraft.opens(focused: true, command: true))
+    func testOpeningAnEditorLinkRequiresCommandOrControl() {
+        XCTAssertFalse(MarkdownLinkDraft.opens(command: false, control: false))
+        XCTAssertTrue(MarkdownLinkDraft.opens(command: true, control: false))
+        XCTAssertTrue(MarkdownLinkDraft.opens(command: false, control: true))
+        XCTAssertTrue(MarkdownLinkDraft.opens(command: true, control: true))
     }
 
     func testEmbeddedImageCannotBeUnlinkedAsAnIncompleteOuterTextLink() {
