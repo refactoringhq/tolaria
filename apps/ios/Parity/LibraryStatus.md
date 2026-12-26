@@ -67,7 +67,7 @@ The comparison uses mobile revision `b258dfdb1a`. Native controls own some behav
 | --- | --- | --- |
 | L43 | `SavedView`, `ViewEdit`, `SavedViewState` | Current and legacy YAML, identity-preserving edits, dense order and journaled restoration. |
 | L44 | `RuleGroupEditor`, `ViewRule` | Nested all/any groups, ten operators, field suggestions, validation and date preview. |
-| L45 | `ViewRule`, `ViewDate`, `ViewSort` | Handles custom keys, lists, relationship labels, dates, numeric and legacy sort fields. Created uses the file date with modification fallback. An explicit `property:created` sort uses YAML. Compare exact ordered IDs with desktop fixtures. |
+| L45 | `ViewRule`, `ViewDate`, `ViewSort` | Handles custom keys, lists, relationship labels, dates, numeric and legacy sort fields. Created uses the file date with modification fallback. An explicit `property:created` sort uses YAML. Filters compare clock times and UTC offsets, use local midnight for plain days and relative dates, and use local days for equality. Mixed sorts use UTC midnight for bare ISO dates to match the shared sorter. Compare additional custom date formats with desktop fixtures. |
 | L46 | `SavedViewState.board`, `KanbanLayouts` | Prioritizes the active view. Validates encoded collection identity and reads layouts without editing them. |
 | L47 | `KanbanBoard`, `KanbanLayout` | Lazy cards, configured groups, position controls and one or two visible columns depending on width and text size. |
 | L48 | `TypeCollection`, `TypeSectionList`, `TypeVisibility` | Empty definitions, custom labels, icons, color, order, hide and restore actions. |
