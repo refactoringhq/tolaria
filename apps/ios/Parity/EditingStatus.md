@@ -25,7 +25,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | E15 | `NeighborhoodLinks`, `NoteLink` | Resolves internal identities and incoming paths. Cross-vault slug and failure handling are covered in [V33](StorageStatus.md). |
 | E16 | `AttachmentStore`, `AttachmentInsertion` | Uses the original label, MIME or extension detection and a unique timestamped name. A delayed insertion checks the captured source and selection. |
 | E17 | `AssetReference`, `ReadingImage`, `PreparedFile` | Separates portable destinations from local previews. Remote image loading requires a user action. |
-| E18 | `NoteScreen`, `AssetReader`, `NoteExportPreview`, `PaletteEditor` | File utilities include folder browsing, Open In, sharing and PDF export. The file sheet has its own palette, including move and delete with snapshot checks and undo. The text editor offers Find, Replace and Save. |
+| E18 | `NoteScreen`, `NoteFileMenus`, `AssetReader`, `NoteExportPreview`, `PaletteEditor` | File groups Save, rename, move, path copying and folder browsing. Share groups the note link, Open In, Markdown and PDF export. The file sheet has its own palette, including move and delete with snapshot checks and undo. The text editor offers Find, Replace and Save. |
 | E19 | `MarkdownTyping`, `MarkdownAppearance` | Applies arrow substitutions and escapes after accepted input. Highlight and math delimiters are styled as the caret leaves the range. Math typesetting uses the reader. |
 
 ## Formatting
@@ -113,7 +113,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | W04 | `updateTextFileContent` | `AssetTextEditor` and `VaultDisk` explicitly save text with original-byte checks. Binary files have no text draft. |
 | W05 | `createNote` | `NoteFactory` and `VaultOperations.create` prepare the note and missing Note definition together. |
 | W06 | `deleteNote` | `VaultOperationPlan` archives the original and reconciles selected paths. Filter positions are derived by sorting. |
-| W07 | `restoreNote` | `VaultPlanExecutor` reverses the transfer. No separate saved filtered-list indices. |
+| W07 | `restoreNote` | `VaultPlanExecutor` reverses the transfer. Undo reopens a single restored note from the list when there is no intervening navigation, open editor or sheet. The active sort determines its row. |
 | W08 | `changeNoteType` | `updatePrimaryType` replaces the first Type and preserves secondary list entries. |
 | W09 | `updateProperty` | `InspectorPropertyForm` validates the captured source. `updateTitle` groups a valid filename move and link rewrites with the title edit. |
 | W10 | `deleteProperty` | `NotePropertyEdit` removes a validated key and verifies unrelated fields. |
@@ -123,7 +123,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | W14 | `removeRelationship` | `removeRelationship` verifies the original slot, removes the final empty key and participates in operation history. |
 | W15 | `renameNoteFile` | `NoteFilename` and `VaultLinkRewrite` validate destinations and rebase references. Renaming without typing an extension keeps the existing one. Relocation edits the path while retaining titles, fragments, angle brackets and query parameters. |
 | W16 | `moveNoteToFolder` | `VaultOperationPlan.move` checks parent, collisions and destination before transfer. |
-| W17 | `toggleFavorite` | `FavoriteMutation` updates favorite and order metadata. |
+| W17 | `toggleFavorite` | `FavoriteMutation` appends at one above the highest positive numeric index, including archived favorites. Active favorites move using dense zero-based positions. Moving past an edge leaves history unchanged. |
 | W18 | `moveFavorite` | `FavoriteMutation.move` bounds and persists order changes. |
 | W19 | `setArchived` | `Workspace.flag` and `VaultBulkAction` update archive state. |
 | W20 | `setOrganized` | `Workspace.flag` updates Inbox membership. |
@@ -135,7 +135,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | W26 | `createTypeDefinition` | `TypeDefinition` and `TypeMutation` validate name and path. |
 | W27 | `updateTypeDefinition` | `TypeEditor` and `TypeFieldEditor` edit metadata, defaults, relationships, template and presentation. |
 | W28 | `renameTypeDefinition` | `TypeMutation` rewrites primary Type values, scalar relationship hints and wikilinks. |
-| W29 | `moveTypeSection` | `TypeMutation.move` validates neighbor bounds and persists order. |
+| W29 | `moveTypeSection` | `TypeMutation.move` validates neighbor bounds and persists order. Moving an implicit section down can create definitions for both neighbors so their order survives reopening. Undo removes both new files. |
 | W30 | `deleteTypeDefinition` | `TypeManager` deletes the definition. Instances can still generate an implicit sidebar section and a missing-Type warning. |
 | W31 | `restoreTypeDefinition` | History restores original bytes and the index rebuilds the schema. |
 | W32 | `createView` | `ViewEdit.save` allocates a unique path and order. |

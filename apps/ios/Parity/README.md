@@ -17,6 +17,7 @@ The three implementation tables cover all 214 requirements. Each entry points to
 - [Library and navigation implementation](LibraryStatus.md)
 - [Editing and properties implementation](EditingStatus.md)
 - [Storage and sync implementation](StorageStatus.md)
+- [Signed upgrade and recovery plan](SignedUpgrade.md)
 
 ## What should feel familiar
 

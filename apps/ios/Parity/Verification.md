@@ -6,11 +6,11 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 561 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 586 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 73 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,777 tests passed with `VITEST_MAX_WORKERS=2`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
-| UI tests | Built the UI runner directly and ran XCUITest using the [local test manifest](../README.md). On the navigation and editing build, 10 tests passed on iPhone 15 Pro with iOS 17.5, 10 on iPhone 16 Pro with iOS 18.6 and 13 on iPad Air with iPadOS 18.6. Platform-specific tests were skipped on other device classes. |
+| UI tests | Built the UI runner directly and ran XCUITest using the [local test manifest](../README.md). The comprehensive run on build 81 passed 11 applicable checks on each iPhone (15 Pro on 17.5 and 16 Pro on 18.6) and 14 on iPad Air with iPadOS 18.6. Additional focused runs exercised the new menus, Undo and saved channel separately. Platform-specific tests skip other device classes. |
 | Localization | Verified 21 locale catalogs against 1,432 English keys, including 47 additions. Visual review used English. |
 
 ## Simulator runs
@@ -31,11 +31,15 @@ All exercises used isolated development containers and disposable vaults. Runs u
 - Rich task lists continue with an unchecked row, exit on an empty row and survive relaunch. The inline toolbar test types plain text after bold without inserting extra markup. The package checks checked tasks with extra spaces, literal regions, ordered numbering, indentation and delimiter boundaries.
 - Quick Open searches notes and files, preserving the 16-result limit and excluding hidden metadata. On iPhone and iPad the UI test enters the numeric prefix of a starter image, opens the result with Return, closes the reader and reopens the same file from Recents. The system can disable Return for an empty query.
 - Moving an attachment or the note that references it preserves explicit relative paths and link labels. Disk checks compare Markdown before, after and following Undo. A separate case checks that a Markdown link rewrite leaves a literal MDX example unchanged. Deferred recovery retains a mixed-case `.MARKDOWN` path.
+- The note menu keeps Delete directly reachable with grouped File and Share actions. The menu test reads the accessible titles because the iOS 17 menu omits the SwiftUI identifiers. A separate flow creates, deletes, undoes and reopens a note and verifies there is only one matching row after launch.
+- Favorites tests reopen the saved metadata, handle quoted and legacy keys, preserve archived notes during reordering and check that boundary moves have no effect on Undo.
 - Offline Git tests cover clearing checkpointed paths, keeping an unpublished commit visible after restart and identifying a saved checkout despite spelling differences in a GitHub URL. Navigation tests rename a Type or saved view while Back and Forward retain the prior locations.
 
 ## Recovery regressions
 
-- Files tests check incoming and outgoing changes, explicit conflict resolution, interrupted journals and an externally changed working copy. A provider returning invalid UTF-8 for a previously empty file forces a retry. A selected note can be read under the mutation lock during a Files merge. The read permission ends on success and failure and excludes unlinked checkouts.
+- Recovery tests import legacy labels and links, protect an empty catalog when a primary list is invalid, reject unreadable folders before migration, preserve valid Git selections and let stale selections fall away.
+- On-disk Type tests replay an interrupted rename once, undo and redo the new name and links, restore a deleted definition and preserve the order of two inferred sections across relaunch. A batch that references a missing file leaves the previous Undo entry intact.
+- Channel tests apply Stable to fresh and legacy settings, preserve a saved Alpha preference across relaunch, reject an invalid preference and leave the prior selection intact on a failed write. The UI flow checks the installed development identity after opting into Alpha and restores Stable.\n- Files tests check incoming and outgoing changes, explicit conflict resolution, interrupted journals and an externally changed working copy. A provider returning invalid UTF-8 for a previously empty file forces a retry. A selected note can be read under the mutation lock during a Files merge. The read permission ends on success and failure and excludes unlinked checkouts.
 - A failed catalog write after checkout left a copy outside the vault list. Repeating the operation now reuses a matching completed checkout. Tests cover a missing copy, an incomplete download, a different remote configuration and a later deliberate removal from the vault list. A recovered checkout does not advance the last successful sync.
 - A previewed file replaced at the same path could be moved. Both move and delete compare the original preview with the file fingerprint. Tests verify that rejected actions leave the new content and inbound links alone.
 - Atomic writes changed the file creation date, which moved notes in views sorted by Created. Tests now preserve a backdated local file across a draft write, a journaled revision and Undo. Restoring timestamps is best effort. A provider, interrupted recovery or a Git checkout can still supply a different creation date.
@@ -48,11 +52,13 @@ In `pad63home`, the inspector completed both slides within the 60 Hz frame budge
 
 On an 11-inch iPad Air simulator the same three XCUITest divider moves were measured before and after the travel and list changes. The first list movement in `drag75keys` peaked at 16.7 ms. The two remaining movements peaked at 138.8 and 57.5 ms. The longest gap occurred in the final point of the snap. None reversed. The earlier `drag74before` run showed gaps of 43.9, 133.8 and 80.7 ms across the same three gestures, including the release. In `drag78`, the maximum gaps were 53.5, 52.1 and 55.6 ms. All three reached the expected position without reversing. The combined results do not meet the 60 Hz target consistently.
 
+In the menu86 Undo flow, the horizontal editor slide had a 16.67 ms maximum gap on iOS 18.6 and a 16.93 ms gap on 17.5. Neither reversed. The iPad detail stayed fixed horizontally. Larger gaps occurred in composition and list transitions. Samples for list views that disappeared behind the phone editor include periods off screen.
+
 Staging long lists in windows reduced a multi-second stall on the 6,000-note fixture. Runs `scale30` and `scale31` still showed occasional stalls of hundreds of milliseconds during setup. Inspect cold and warm opens separately. The probe did not isolate every system toolbar, context menu, compose button or swipe action. Those tracks need separate measurements. Check Reduce Motion, accessibility text sizes and high refresh rates on hardware.
 
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.
-- Rehearse a signed upgrade with backed-up disposable data, including the vault catalog, Keychain, Files bookmarks, a deferred write and a pending conflict. Verify real provider revocation and reconnection, real GitHub authorization, private clone, network recovery and push.
+- Follow the [signed upgrade and recovery plan](SignedUpgrade.md). Rehearse a signed upgrade with backed-up disposable data, including the vault catalog, Keychain, Files bookmarks, a deferred write and a pending conflict. Verify real provider revocation and reconnection, real GitHub authorization, private clone, network recovery and push.
 - Check consent changes, symbolication and diagnostic delivery under an approved release configuration. The optional crash driver compiled against the pinned SDK in an isolated local build. Its delivery path has not been exercised.
 - Validate a signed distribution and rollback path. The current Stable and Alpha preference does not install a new native executable. An Expo update cannot carry the Swift app. No production cutover, TestFlight submission or channel change was made.
