@@ -182,7 +182,7 @@ struct VaultManager: View {
         .sheet(item: $checkout) { vault in
             NavigationStack { CheckoutRemoval(vault: vault) }
         }
-        .defersVaultChange(while: folder.origin != nil)
+        .defersVaultChange(while: folder.origin != nil || checkout != nil || removalTarget != nil)
         .fileImporter(isPresented: $folder.presented, allowedContentTypes: [.folder],
                       allowsMultipleSelection: false) { result in
             guard let origin = folder.finish(), origin.vault == model.active else { return }
@@ -198,8 +198,12 @@ struct VaultManager: View {
             aliasTarget = vault
         }
         .tint(.indigo)
-        Button(tr("command.settings.removeVault"), systemImage: "minus.circle", role: .destructive) {
-            if vault.repositoryURL == nil { removalTarget = vault } else { checkout = vault }
+        Button(tr("status.vault.removeConfirmAction"), systemImage: "minus.circle", role: .destructive) {
+            if vault.repositoryURL != nil || LocalCopyApproval.eligible(vault) {
+                checkout = vault
+            } else {
+                removalTarget = vault
+            }
         }
     }
 

@@ -1419,6 +1419,11 @@ files:
     mobile.native.uploadWarning: 53fdd3d8cd8877d6173d044402e7f250
     mobile.native.uploadConfirm: 81210815ac6e37c343ea438dcdbf88b8
     mobile.native.staleInspector: 9d58a88938643c3838c7e22fe766506c
+    mobile.native.deleteLocalCopy: 1f9108629ffb6cde2fc164d5dfa4e112
+    mobile.native.localRemoval: f0392fbfa778d04f11d0725567a8bbac
+    mobile.native.linkedRemoval: a992a5d4ab19b543d77b5e44da0b0f63
+    mobile.native.unverifiedCopy: fa4fa8e00f60fdc19d0d8910649a02c7
+    mobile.native.reviewCopy: 54a399b36da0f72557205dd650873761
     mobile.native.removeLocal: 0c07c69f5b3fe3442256ddeabea1ab00
     mobile.native.removeListing: 2672ab7141755bb754a2b1bd54690eb1
     mobile.native.keepsRemote: 1e1958c88a6f74aa5a23dd8be65c8d1c

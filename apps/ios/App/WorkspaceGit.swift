@@ -30,6 +30,7 @@ extension Workspace {
     func forget(_ vault: Vault) {
         perform("mobile.vaults.catalogFailed") { [self] in
             let revised = try await ManagedVaults(home: home).forget(vault)
+            state.telemetry.capture(.catalog(.forget, kind: vault.repositoryURL == nil ? .local : .git))
             if vault.id == active?.id { reset(to: revised) } else { catalog = revised }
         }
     }
