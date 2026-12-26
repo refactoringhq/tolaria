@@ -74,6 +74,12 @@ struct CheckoutCleanup {
             throw WorkspaceFileError.externalChange
         }
         try bytes.write(to: config.location("git-vaults.json.backup"), options: .atomic)
+        // Both catalog copies agree. A private cleanup failure must not
+        // prevent opening another vault. Retry the stage on the next read.
+        try? finishErasure(folder, target: target)
+    }
+
+    private func finishErasure(_ folder: URL, target: RemovalTarget) throws {
         try recordRemoval(target)
         // Keep the type marker through every payload deletion so a restart
         // cannot reinterpret a partially erased local copy as a Git checkout.
