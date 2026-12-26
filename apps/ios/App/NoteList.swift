@@ -269,14 +269,9 @@ private extension NoteList {
     }
 
     func neighborhood(_ source: Note) -> some View {
-        let result = model.library.neighborhood(for: source, workspaceAlias: model.active?.alias)
-        let filtered = result.filtered(by: query, preferences: model.listPreferences, display: model.displayedFields)
-        return List {
-            NeighborhoodSections(neighborhood: filtered) { row($0) }
-        }
-        .listStyle(.plain)
-        .id(model.scope)
-        .motionProbe(.list)
+        NeighborhoodList(source: source, query: query) { row($0) }
+            .id(model.scope)
+            .motionProbe(.list)
     }
 
     var visibleFiles: [AssetReference] {

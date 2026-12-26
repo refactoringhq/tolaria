@@ -108,7 +108,6 @@ struct InspectorRelationshipForm: View {
 }
 
 struct InspectorReferences: View {
-    @State private var references: [NeighborhoodGroup] = []
     @Environment(Workspace.self) private var model
     let editor: EditorSession
 
@@ -127,21 +126,15 @@ struct InspectorReferences: View {
                     counter("editor.formatting.wikilink", icon: "arrow.up.right", count: note.links.count)
                 }
             }
-            NeighborhoodReferences(groups: references) { reference in
-                Button {
-                    editor.inspector = false
-                    model.open(reference)
-                } label: { InspectorNoteLabel(note: reference) }
-                .disabled(model.busy)
+            NeighborhoodReader(path: note.path) { result in
+                NeighborhoodReferences(groups: result?.references ?? []) { reference in
+                    Button {
+                        editor.inspector = false
+                        model.open(reference)
+                    } label: { InspectorNoteLabel(note: reference) }
+                    .disabled(model.busy)
+                }
             }
-        }
-        .task(id: model.libraryRevision) {
-            let library = model.library
-            let alias = model.active?.alias
-            let loaded = try? await ReaderWork.run {
-                library.neighborhood(for: note, workspaceAlias: alias).references
-            }
-            if let loaded, !Task.isCancelled { references = loaded }
         }
     }
 
