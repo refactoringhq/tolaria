@@ -26,13 +26,16 @@ final class FormFocusTests: XCTestCase {
         XCTAssertTrue(presented)
         verifyKeyboardHidden()
         field.tap()
-        field.typeText("Trip \(UUID().uuidString.prefix(6))")
+        let title = "Trip \(UUID().uuidString.prefix(6))"
+        field.typeText(title)
         let create = app.buttons["file.confirmName"].firstMatch
         verifyAccessible(field, action: create)
         device.orientation = previous == .portrait ? .landscapeLeft : .portrait
         verifyAccessible(field, action: create)
+        XCTAssertEqual(field.value as? String, title)
         field.typeText("\n")
         XCTAssertTrue(field.isHittable)
+        XCTAssertEqual(field.value as? String, title)
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 4))
         XCTAssertTrue(more.isHittable)
@@ -50,6 +53,7 @@ final class FormFocusTests: XCTestCase {
         verifyKeyboardHidden()
         name.tap()
         name.typeText("season")
+        XCTAssertEqual(name.value as? String, "season")
         let cancel = app.buttons["Cancel"].firstMatch
         verifyAccessible(name, action: cancel)
         cancel.tap()
@@ -77,12 +81,19 @@ final class FormFocusTests: XCTestCase {
 
     private func verifyAccessible(_ field: XCUIElement, action: XCUIElement) {
         let keyboard = app.keyboards.firstMatch
-        XCTAssertTrue(keyboard.waitForExistence(timeout: 4))
         XCTAssertTrue(field.isHittable)
-        XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY + 1)
-        XCTAssertTrue(action.isHittable)
-        XCTAssertLessThanOrEqual(action.frame.maxY, keyboard.frame.minY + 1)
-        capture("Form controls above keyboard")
+        XCTAssertTrue(action.isEnabled && action.isHittable)
+        if UIDevice.current.userInterfaceIdiom == .pad && !keyboard.waitForExistence(timeout: 1) {
+            capture("iPad with hardware input")
+            XCTAssertTrue(app.frame.contains(field.frame))
+            XCTAssertTrue(app.frame.contains(action.frame))
+        } else {
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 4))
+            capture("Form controls above keyboard")
+            XCTAssertGreaterThan(keyboard.frame.height, 150)
+            XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY + 1)
+            XCTAssertLessThanOrEqual(action.frame.maxY, keyboard.frame.minY + 1)
+        }
     }
 
     private func capture(_ name: String) {
