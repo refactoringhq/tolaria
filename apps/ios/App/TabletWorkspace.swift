@@ -31,7 +31,8 @@ struct TabletWorkspace<Detail: View>: View {
             }
         }
         .onChange(of: model.collectionChoice) {
-            guard layout.width > 0, layout.initial == .notes, model.columns == .all else { return }
+            guard layout.width > 0 else { return }
+            guard stage == .editor || (layout.initial == .notes && stage == .library) else { return }
             model.chooseLayout(.notes, compact: false)
         }
     }

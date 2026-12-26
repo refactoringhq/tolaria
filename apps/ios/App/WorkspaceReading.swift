@@ -18,7 +18,26 @@ extension Workspace {
         }
     }
 
-    func read(_ note: Note, query: String = "", backward: Bool? = nil) async throws {
+    func showNeighborhood(_ path: String, split: Bool) {
+        guard split else { return show(.neighborhood(path)) }
+        if busy {
+            readRequest?.cancel()
+            let vault = active?.id
+            listRequests.visit(selectingNote: true) { workspace in
+                guard workspace.active?.id == vault else { return }
+                workspace.showNeighborhood(path, split: true)
+            }
+            return
+        }
+        guard let note = library[path] else { return }
+        perform("mobile.editor.readFailed", reading: NoteReadRequest()) { [self] in
+            try await read(note, neighborhood: true)
+            revealCollection(.neighborhood(path), archived: false)
+            rememberVisit(path, query: "")
+        }
+    }
+
+    func read(_ note: Note, query: String = "", backward: Bool? = nil, neighborhood: Bool = false) async throws {
         guard let disk, let request = readRequest else { throw CancellationError() }
         try request.check()
         if selected?.path == note.path {
@@ -32,7 +51,8 @@ extension Workspace {
         } catch {
             try request.check()
             if let vault = active {
-                failedRead = ReadRetry(vault: vault.id, path: note.path, query: query, backward: backward)
+                failedRead = ReadRetry(vault: vault.id, path: note.path, query: query,
+                                       backward: backward, neighborhood: neighborhood)
             }
             throw error
         }
@@ -69,8 +89,10 @@ extension Workspace {
             if let leaving, library[leaving] == nil {
                 proposed.reconcile(moved: [:], deleted: [leaving])
             }
-            scope = target.scope
-            showArchived = target.archived
+            let changedCollection = scope != target.scope || showArchived != target.archived
+            if editor == nil || changedCollection {
+                revealCollection(target.scope, archived: target.archived)
+            }
             history = proposed
         }
     }

@@ -15,7 +15,7 @@ extension PaletteCatalog {
             },
             PaletteCommand("editor.toolbar.openNeighborhood", "point.3.connected.trianglepath.dotted",
                            "menu.view", keywords: ["command.view.toggleBacklinks"]) {
-                model.show(.neighborhood(note.path))
+                model.showNeighborhood(note.path, split: !compact)
             },
             PaletteCommand("command.note.saveNote", "checkmark") { model.perform {} }
         ]

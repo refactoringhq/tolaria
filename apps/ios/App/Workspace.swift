@@ -299,13 +299,17 @@ extension Workspace {
         perform { [self] in
             try await discardPristine()
             editor = nil
-            scope = destination
-            collectionChoice = UUID()
-            showArchived = archived
+            revealCollection(destination, archived: archived)
             history.visit(Location(scope: scope, path: nil, archived: archived))
             presented = nil
             withAnimation { pages = [.list] }
         }
+    }
+
+    func revealCollection(_ destination: CollectionScope, archived: Bool) {
+        scope = destination
+        showArchived = archived
+        collectionChoice = UUID()
     }
 
     func display(_ session: EditorSession, reveal: Bool = true) {
@@ -354,6 +358,7 @@ extension Workspace {
         guard change.deleted.contains(note.path) else { throw WorkspaceFileError.externalChange }
         lastOperation = change
         history.reconcile(moved: [:], deleted: change.deleted)
+        if scope == .neighborhood(note.path) { revealCollection(.all, archived: false) }
         library = library.removing(note)
         markChanged([note.path])
         updateStartupList()

@@ -341,7 +341,7 @@ extension NoteScreen {
                 }
             }
             Button(tr("editor.toolbar.openNeighborhood"), systemImage: "point.3.connected.trianglepath.dotted") {
-                model.show(.neighborhood(editor.note.path))
+                model.showNeighborhood(editor.note.path, split: tabletEditorWidth != nil)
             }
         }
         .accessibilityIdentifier("note.navigation")

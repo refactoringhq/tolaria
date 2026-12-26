@@ -29,7 +29,7 @@ struct Sidebar: View {
                 Section(tr("sidebar.group.favorites"), isExpanded: $favorites) {
                     let visible = Array(model.library.favorites.prefix(8))
                     ForEach(visible) { note in
-                        Button { model.show(.neighborhood(note.path)) } label: {
+                        Button { model.showNeighborhood(note.path, split: inSplitView) } label: {
                             Label(note.title, systemImage: "star.fill").lineLimit(1)
                         }
                         .contextMenu { favoriteActions(note, in: visible) }

@@ -175,6 +175,7 @@ struct Panel: View {
 private extension Workspace {
     func retryRead(_ retry: ReadRetry) {
         guard retry.vault == active?.id, let note = library[retry.path] else { return }
+        if retry.neighborhood { return showNeighborhood(note.path, split: true) }
         retry.resume(in: history, open: { open(note, query: $0) }, travel: { travel(backward: $0) })
     }
 }

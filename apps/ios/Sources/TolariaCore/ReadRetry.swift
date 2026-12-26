@@ -4,6 +4,7 @@ struct ReadRetry {
     let path: String
     let query: String
     let backward: Bool?
+    var neighborhood = false
 
     func resume(in history: NavigationHistory, open: (String) -> Void, travel: (Bool) -> Void) {
         guard let backward else { return open(query) }

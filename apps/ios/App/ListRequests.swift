@@ -20,19 +20,18 @@ final class ListRequests {
         waiting.append(Request(admission: admission, perform: perform))
     }
 
-    func visit(_ select: @escaping @MainActor (Workspace) -> Void) {
+    func visit(selectingNote: Bool = false, _ select: @escaping @MainActor (Workspace) -> Void) {
         preview.cancel()
-        awaitingNote = false
+        awaitingNote = selectingNote
         navigation = select
     }
 
     func open(_ note: Note, query: String, in model: Workspace) {
         let vault = model.active?.id
-        visit { workspace in
+        visit(selectingNote: true) { workspace in
             guard workspace.active?.id == vault, let current = workspace.library[note.path] else { return }
             workspace.open(current, query: query)
         }
-        awaitingNote = true
         guard waiting.isEmpty else { return }
         preview.open(note, in: model) { [weak self, weak model] in
             self?.navigation = nil
