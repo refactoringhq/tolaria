@@ -28,18 +28,35 @@ struct GitSyncControls: View {
     @Environment(Workspace.self) private var model
     @State private var choices: [String: GitChoice] = [:]
 
+    private var needsDecision: Bool {
+        model.busy || !model.state.gitModeReady
+    }
+
+    @ViewBuilder private var automaticRecovery: some View {
+        if let choice = model.state.automaticFailure {
+            Text(tr("mobile.settings.saveFailed")).foregroundStyle(.secondary)
+            Button(tr("pulse.retry")) {
+                Task { await model.state.retryAutomatic(choice) }
+            }
+            .disabled(model.busy || model.state.saving)
+            .accessibilityIdentifier("git.automatic.retry")
+        }
+    }
+
     var body: some View {
         @Bindable var workspace = model
         if let request = model.uploadReview, model.active?.id == request.vault {
-            UploadReviewSection(request: request)
+            UploadReviewSection(request: request).disabled(needsDecision)
         }
         if let review = model.gitReview {
+            if model.state.automaticFailure != nil { Section { automaticRecovery } }
             reviewSection(review)
         } else {
             Section {
                 Toggle(tr("settings.autogit.enable"), isOn: model.state.binding(\.autoGit))
-                    .disabled(!model.state.loaded || model.state.saving)
+                    .disabled(model.busy || !model.state.loaded || model.state.saving)
                     .accessibilityIdentifier("git.automatic")
+                automaticRecovery
                 if model.manualGit {
                     TextField(tr("mobile.git.commitMessage"), text: $workspace.commitDraft, axis: .vertical)
                         .lineLimit(1...4).accessibilityIdentifier("git.message")
@@ -51,14 +68,15 @@ struct GitSyncControls: View {
                             model.commit(model.commitDraft, push: true)
                         }
                     }
-                    .disabled(model.busy || model.commitDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(needsDecision || model.commitDraft
+                        .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             } footer: {
                 if !model.manualGit { Text(tr("mobile.settings.autoGitForeground")) }
             }
             Section {
                 Button(tr("status.sync.now"), systemImage: "arrow.triangle.2.circlepath") { model.synchronize() }
-                    .disabled(model.busy)
+                    .disabled(needsDecision)
                     .accessibilityIdentifier("git.sync")
                 if let id = model.syncRecord.lastCommitId {
                     Text(tr("mobile.sync.lastCommit").replacingOccurrences(of: "{commit}", with: id))
@@ -96,7 +114,7 @@ struct GitSyncControls: View {
         Button(tr("mobile.sync.continue")) {
             model.runGit(resolution: GitResolution(review: review, choices: choices))
         }
-        .disabled(model.busy || review.paths.contains { choices[$0] == nil })
+        .disabled(needsDecision || review.paths.contains { choices[$0] == nil })
         .onChange(of: model.gitReview) { choices.removeAll() }
     }
 

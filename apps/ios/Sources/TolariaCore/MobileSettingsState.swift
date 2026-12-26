@@ -10,6 +10,26 @@ final class MobileState {
     private(set) var saving = false
     let history: SyncHistory
     @ObservationIgnored private var failedChoice: MobileSettings?
+    @ObservationIgnored private var settingsTask: Task<Void, Never>?
+    private(set) var changingAutomaticGit = false
+    private(set) var automaticFailure: AutomaticChoice?
+
+    struct AutomaticChoice: Equatable {
+        let id = UUID()
+        let enabled: Bool
+    }
+
+    var gitModeReady: Bool {
+        loaded && !changingAutomaticGit && automaticFailure?.enabled != false
+    }
+
+    var automaticGitEnabled: Bool { gitModeReady && settings.autoGit }
+
+    func canStartBackgroundSync(linked: Bool) -> Bool {
+        guard !Task.isCancelled, history.available else { return false }
+        return linked || (gitModeReady && !saving && failure == nil)
+    }
+
     enum Failure: Equatable {
         case history
         case load
@@ -64,13 +84,27 @@ final class MobileState {
         }
     }
 
+    /// A retry from the cloud panel changes only the Git preference.
+    func retryAutomatic(_ choice: AutomaticChoice) async {
+        guard choice == automaticFailure, !saving else { return }
+        var latest = settings
+        latest.autoGit = choice.enabled
+        await update(latest)?.value
+    }
+
     @discardableResult
     func update(_ proposed: MobileSettings) -> Task<Void, Never>? {
         guard loaded, !saving else { return nil }
         saving = true
+        changingAutomaticGit = settings.autoGit != proposed.autoGit
+        if changingAutomaticGit { automaticFailure = nil }
         telemetry.willSave(proposed)
-        return Task {
-            defer { saving = false }
+        let task = Task {
+            defer {
+                saving = false
+                changingAutomaticGit = false
+                settingsTask = nil
+            }
             do {
                 #if DEBUG
                 if interruptSave {
@@ -84,12 +118,15 @@ final class MobileState {
                 settings = proposed
                 telemetry.saved(proposed)
             } catch {
+                if changingAutomaticGit { automaticFailure = AutomaticChoice(enabled: proposed.autoGit) }
                 failedChoice = proposed
                 settings = telemetry.effective(settings)
                 telemetry.report(.persistence)
                 settingsError = .save(UUID())
             }
         }
+        settingsTask = task
+        return task
     }
 
     func patch(_ vault: Vault, _ transform: (inout SyncRecord) -> Void) {
@@ -97,7 +134,10 @@ final class MobileState {
     }
 
     func flush() async {
-        await history.flush()
+        repeat {
+            while let settingsTask { await settingsTask.value }
+            await history.flush()
+        } while settingsTask != nil
     }
 
     func persistHistory() async throws {

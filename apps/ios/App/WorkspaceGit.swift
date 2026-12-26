@@ -111,6 +111,10 @@ extension Workspace {
         automatic: Bool = false, approval: GitUploadReview? = nil
     ) {
         guard let vault = active, let url = vault.repositoryURL else { return }
+        guard state.gitModeReady else {
+            if !automatic { presented = .sync }
+            return
+        }
         perform("mobile.sync.local", transferring: true) { [self] in
             captureGitAction(message, resolution: resolution, automatic: automatic)
             syncing = true

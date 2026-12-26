@@ -11,7 +11,7 @@ struct TolariaApp: App {
             WorkspaceRoot()
                 .environment(workspace)
                 .preferredColorScheme(workspace.state.appearance)
-                .onChange(of: workspace.state.settings.autoGit) { workspace.resetSchedule() }
+                .onChange(of: workspace.state.automaticGitEnabled) { workspace.resetSchedule() }
                 .task {
                     await workspace.start()
                     await monitorConnection()

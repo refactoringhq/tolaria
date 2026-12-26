@@ -24,14 +24,15 @@ final class BackgroundSave {
             do {
                 guard workspace.editor?.finishComposition() != false else { throw WorkspaceFileError.externalChange }
                 try await workspace.editor?.flush()
+                await workspace.state.flush()
                 try Task.checkCancellation()
                 if available { await continueWork(workspace) }
-                await workspace.state.flush()
             } catch is CancellationError {
                 return
             } catch {
                 workspace.failed = "mobile.vaults.saveFailed"
             }
+            await workspace.state.flush()
         }
     }
 
@@ -40,7 +41,8 @@ final class BackgroundSave {
     }
 
     private func continueWork(_ workspace: Workspace) async {
-        if captured == nil, !workspace.foreground, workspace.saveAsset == nil,
+        if captured == nil, workspace.state.canStartBackgroundSync(linked: workspace.linked),
+           !workspace.foreground, workspace.saveAsset == nil,
            workspace.schedule.shouldContinue(workspace.syncRecord), workspace.uploadReview == nil {
             workspace.synchronize(automatic: true)
             captured = workspace.operation

@@ -28,7 +28,7 @@ extension Workspace {
     var remoteVault: Bool { gitVault || linked }
     var manualGit: Bool { gitVault && !state.settings.autoGit }
     var lastSync: Date? { syncRecord.lastSuccess }
-    var schedule: SyncSchedule { SyncSchedule(git: gitVault, linked: linked, autoGit: state.settings.autoGit) }
+    var schedule: SyncSchedule { SyncSchedule(git: gitVault, linked: linked, autoGit: state.automaticGitEnabled) }
 
     func markChanged(_ paths: [String]) {
         feedback = nil
