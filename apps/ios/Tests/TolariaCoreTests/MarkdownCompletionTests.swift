@@ -110,6 +110,97 @@ final class MarkdownCompletionTests: XCTestCase {
         XCTAssertEqual(catalog.choices(for: try completion("/latex")).first?.action, .mathBlock)
     }
 
+    func testSlashAtTheStartOfAHeadingReplacesItsMarkerAndKeepsTheRest() throws {
+        for (prefix, expected) in [("# /h2", "## "), ("  #### /paragraph", "  "),
+                                   ("###\t/todo", "- [ ] "), ("###### /h6", "###### ")] {
+            let start = "🧭 Intro\r\n"
+            let tail = "Follow **me**\r\nNext"
+            let text = start + prefix + tail
+            let cursor = end(of: start + prefix)
+            let match = try XCTUnwrap(MarkdownCompletion(in: text, selection: cursor))
+            let menu = try picker(for: match)
+            let edit = try XCTUnwrap(menu.accept(menu.current, in: text, selection: cursor))
+            XCTAssertEqual(edit.applying(to: text), start + expected + tail)
+            XCTAssertEqual(edit.selection, end(of: start + expected))
+            XCTAssertEqual(MarkdownEdit.slash(in: text, at: cursor.location)?.range, edit.range)
+            XCTAssertNil(menu.accept(menu.current, in: text + "!", selection: cursor))
+            XCTAssertNil(menu.accept(menu.current, in: text, selection: cursor, composing: true))
+        }
+    }
+
+    func testHeadingSlashRemainsLiteralInSourceAndOutsideTheHeadingStart() throws {
+        for text in ["# Text /h2", "##/h2", "####### /h2", "\\# /h2", "    # /h2", "```\n# /h2", "# /h2!"] {
+            XCTAssertNil(MarkdownCompletion(in: text, selection: end(of: text)), text)
+        }
+        let text = "# /h2"
+        XCTAssertNil(MarkdownCompletion(in: text, selection: end(of: text), sourceMode: true))
+        XCTAssertNil(MarkdownCompletion(in: text, selection: end(of: text), composing: true))
+        XCTAssertEqual(try completion("# [[Ab").trigger, .wiki)
+        XCTAssertEqual(try completion("# #Away").trigger, .tag)
+    }
+
+    func testSlashCreatesSeparateBlocksBeforeTrailingHeadingText() throws {
+        let start = "# /table"
+        let text = start + "After\n"
+        let match = try XCTUnwrap(MarkdownCompletion(in: text, selection: end(of: start)))
+        let menu = try picker(for: match)
+        let edit = try XCTUnwrap(menu.accept(menu.current, in: text, selection: end(of: start)))
+        let output = edit.applying(to: text)
+        XCTAssertTrue(output.hasSuffix("|   |   |\n\nAfter\n"))
+        XCTAssertEqual(MarkdownBlocks(output).tables.count, 1)
+        XCTAssertEqual((output as NSString).substring(with: edit.selection), "A")
+    }
+
+    func testSlashesInsideWikiQueriesInHeadingsStayInTheQuery() throws {
+        for (text, trigger) in [("# [[Plans / Q1", MarkdownCompletion.Trigger.wiki), ("# ![[Plans / Q1", .media)] {
+            let match = try completion(text)
+            XCTAssertEqual(match.trigger, trigger)
+            XCTAssertEqual(match.query, "Plans / Q1")
+        }
+        let text = "# [[Plans / Q1"
+        let raw = MarkdownCompletion(in: text, selection: end(of: text), sourceMode: true)
+        XCTAssertEqual(raw?.query, "Plans / Q1")
+    }
+
+    func testInitialDividerDoesNotTurnBodyIntoMetadataWhenReopened() throws {
+        for start in ["# /divider", "/divider"] {
+            let source = start + "\n\nstatus: private\n---\nEnd"
+            let original = Note(path: "Plan.md", source: source, modified: .distantPast)
+            let match = try XCTUnwrap(MarkdownCompletion(in: source, selection: end(of: start)))
+            let menu = try picker(for: match)
+            let edit = try XCTUnwrap(menu.accept(menu.current, in: source, selection: end(of: start)))
+            let body = edit.applying(to: source)
+            let saved = original.replacingBody(body)
+            let restored = Note(path: original.path, source: saved, modified: .distantPast)
+            XCTAssertFalse(restored.invalidFrontmatter)
+            XCTAssertEqual(restored.status, "")
+            XCTAssertEqual(restored.body, body)
+            XCTAssertTrue(restored.body.hasSuffix("\n\nstatus: private\n---\nEnd"))
+        }
+    }
+
+    func testSlashInsideUnfinishedLiteralNeverCommitsAnEdit() {
+        for text in ["<pre>\n# /h2", "$$\n# /h2", "<!--\n/table", "<script>\n## /paragraph"] {
+            XCTAssertNil(MarkdownCompletion(in: text, selection: end(of: text)), text)
+        }
+    }
+
+    func testSlashTableStaysSeparateFromBothNeighborsAndRetainsIndentation() throws {
+        let table = "| X | Y |\n| --- | --- |\n| 1 | 2 |"
+        for indent in ["", "  "] {
+            let prefix = table + "\n" + indent + "# /table"
+            let text = prefix + "\n" + table
+            let cursor = end(of: prefix)
+            let match = try XCTUnwrap(MarkdownCompletion(in: text, selection: cursor))
+            let menu = try picker(for: match)
+            let edit = try XCTUnwrap(menu.accept(menu.current, in: text, selection: cursor))
+            let output = edit.applying(to: text)
+            XCTAssertTrue(output.hasPrefix(table + "\n\n" + indent + "| A | B |"))
+            XCTAssertTrue(output.hasSuffix("\n\n" + table))
+            XCTAssertEqual(MarkdownBlocks(output).tables.count, 3)
+        }
+    }
+
     func testEscapeAndStaleOrComposingCommitsCannotReplaceText() throws {
         let text = "/h"
         let cursor = end(of: text)

@@ -134,8 +134,14 @@ extension MarkdownAction {
         return blockParts(fill).spaced(around: selection).inserting(at: selection.range)
     }
 
-    func slashBlock(at range: NSRange) -> MarkdownEdit {
-        blockParts("").inserting(at: range)
+    func slashBlock(at selection: MarkdownSelection) -> MarkdownEdit {
+        let indent = String(selection.before.reversed().prefix { $0 == " " })
+        let range = NSRange(location: selection.range.location - indent.count,
+                            length: selection.range.length + indent.count)
+        let line = MarkdownSelection(range, in: selection.content.base) ?? selection
+        let parts = blockParts("")
+        let aligned = BlockParts(prefix: indent + parts.prefix, content: parts.content, suffix: parts.suffix)
+        return aligned.spaced(around: line).inserting(at: line.range)
     }
 
     private func blockParts(_ selected: Substring) -> BlockParts {
@@ -151,7 +157,8 @@ extension MarkdownAction {
         case .whiteboard:
             let board = "```tldraw id=\"\(UUID().uuidString)\" height=\"520\"\n{}\n```"
             return BlockParts(prefix: board, content: "", suffix: "")
-        default: return BlockParts(prefix: "---", content: "", suffix: "")
+        // A leading --- opens YAML frontmatter in a note without a header.
+        default: return BlockParts(prefix: "***", content: "", suffix: "")
         }
     }
 

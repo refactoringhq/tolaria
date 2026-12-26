@@ -27,19 +27,11 @@ struct MarkdownEdit: Equatable {
     }
 
     static func slash(in text: String, at index: Int) -> (query: String, range: NSRange)? {
-        let source = text as NSString
-        guard index >= 0, index <= source.length else { return nil }
-        let start = source.lineRange(for: NSRange(location: index, length: 0)).location
-        let range = NSRange(location: start, length: index - start)
-        guard (1...49).contains(range.length), let selected = MarkdownSelection(range, in: text) else { return nil }
-        let prefix = selected.content
-        guard prefix.first == "/", prefix.dropFirst().allSatisfy(isQueryCharacter) else { return nil }
-        guard !selected.startsInFence else { return nil }
-        return (String(prefix.dropFirst()), range)
-    }
-
-    private static func isQueryCharacter(_ character: Character) -> Bool {
-        character.isLetter || character.isNumber || " _-".contains(character)
+        guard index >= 0, index <= text.utf16.count else { return nil }
+        let cursor = NSRange(location: index, length: 0)
+        guard let match = MarkdownCompletion(in: text, selection: cursor),
+              let range = match.slashRange else { return nil }
+        return (match.query, range)
     }
 }
 
@@ -56,12 +48,6 @@ struct MarkdownSelection {
 
     var before: Substring { content.base[..<content.startIndex] }
     var after: Substring { content.base[content.endIndex...] }
-
-    var startsInFence: Bool {
-        MarkdownSyntax.tokens(in: content.base).contains {
-            $0.kind == .fence && NSLocationInRange(range.location, $0.range)
-        }
-    }
 
     func toggling(_ mark: MarkdownDelimiter) -> MarkdownEdit {
         if mark == .code, !content.contains(where: \.isNewline) { return InlineCode.toggle(self) }
@@ -202,8 +188,8 @@ enum MarkdownAction: String, CaseIterable {
     }
 
     func slashEdit(in text: String, range: NSRange) -> MarkdownEdit {
-        guard MarkdownSelection(range, in: text) != nil else { return MarkdownEdit(NSRange(), "") }
-        if Self.blocks.contains(self) { return slashBlock(at: range) }
+        guard let selection = MarkdownSelection(range, in: text) else { return MarkdownEdit(NSRange(), "") }
+        if Self.blocks.contains(self) { return slashBlock(at: selection) }
         return MarkdownEdit(range, prefix(lineNumber: 1))
     }
 

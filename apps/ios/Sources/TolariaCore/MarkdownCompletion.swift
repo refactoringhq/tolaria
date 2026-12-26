@@ -29,21 +29,41 @@ struct MarkdownCompletion: Equatable {
         caret = selection
         trigger = candidate.trigger
         query = String(text[candidate.range].dropFirst(trigger.rawValue.count))
-        range = span
+        if trigger == .slash, span.location > line.location {
+            guard let marker = text[bounds].firstIndex(of: "#"),
+                  tokens.contains(where: { $0.startsHeading(at: span.location) }) else { return nil }
+            range = NSRange(marker..<bounds.upperBound, in: text)
+        } else {
+            range = span
+        }
     }
+
+    var slashRange: NSRange? { trigger == .slash ? range : nil }
 
     private typealias Candidate = (trigger: Trigger, range: Range<String.Index>)
 
     private static func candidate(_ line: Substring) -> Candidate? {
-        if line.first == "/", line.utf16.count <= 49,
-           line.dropFirst().allSatisfy({ $0.isLetter || $0.isNumber || " _-".contains($0) }) {
-            return (.slash, line.startIndex..<line.endIndex)
-        }
         if let open = line.range(of: "[[", options: .backwards) {
             let query = line[open.upperBound...]
             if !query.contains("]") { return wiki(in: line, start: open.lowerBound, query: query) }
         }
+        if let slash = slashQuery(in: line) { return (.slash, slash) }
         return shortcut(in: line)
+    }
+
+    private static func slashQuery(in line: Substring) -> Range<String.Index>? {
+        guard let start = line.firstIndex(of: "/") else { return nil }
+        let prefix = line[..<start]
+        guard prefix.isEmpty || (prefix.last?.isWhitespace == true && prefix.contains("#")) else { return nil }
+        let query = line[start...].dropFirst()
+        guard query.utf16.count <= 48,
+              query.allSatisfy(isCommandCharacter),
+              !MarkdownBlocks.endsInLiteral(line.base[..<line.endIndex]) else { return nil }
+        return start..<line.endIndex
+    }
+
+    private static func isCommandCharacter(_ character: Character) -> Bool {
+        character.isLetter || character.isNumber || " _-".contains(character)
     }
 
     private static func shortcut(in line: Substring) -> Candidate? {
@@ -101,6 +121,11 @@ struct MarkdownCompletion: Equatable {
 }
 
 private extension MarkdownToken {
+    func startsHeading(at offset: Int) -> Bool {
+        guard case .heading = kind else { return false }
+        return content.location == offset
+    }
+
     func preventsCompletion(in span: NSRange) -> Bool {
         switch kind {
         case .fence, .code: return NSIntersectionRange(range, span).length > 0
