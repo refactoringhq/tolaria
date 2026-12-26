@@ -11,6 +11,10 @@ const fixture = vi.hoisted(() => {
 		documents: { uri: `${home}Documents/` },
 		records: `${home}Documents/.tolaria-mobile-config/list-settings-homes-v1/`,
 		files: new Map<string, string>(),
+		info: vi.fn<
+			(uri: string) => { exists: boolean; isDirectory: boolean; size: number }
+		>(),
+		readRecord: vi.fn(),
 		save: vi.fn(async (_root: string, name: string, content: string) => {
 			fixture.files.set(name, content);
 		}),
@@ -29,6 +33,9 @@ vi.mock("expo-file-system", () => ({
 			readonly folder: string,
 			readonly name: string,
 		) {}
+		get uri() {
+			return this.parentDirectory.uri + this.name;
+		}
 		get exists() {
 			return fixture.files.has(this.name);
 		}
@@ -39,6 +46,7 @@ vi.mock("expo-file-system", () => ({
 			};
 		}
 		textSync() {
+			if (this.folder.endsWith("list-settings-homes-v1")) fixture.readRecord();
 			return fixture.files.get(this.name);
 		}
 		async text() {
@@ -65,6 +73,7 @@ vi.mock("../nativeWorkspaceAccess", () => ({
 	optionalNativeWorkspaceAccessModule: () =>
 		fixture.available
 			? {
+					gitEntryInfo: fixture.info,
 					recoverWorkspaceText: fixture.recover,
 					saveWorkspaceText: fixture.save,
 					createWorkspaceOperationId: () => "test-operation",
@@ -101,6 +110,16 @@ beforeEach(() => {
 	fixture.files.set(primary, JSON.stringify(managed));
 	fixture.available = true;
 	fixture.failPublish = false;
+	fixture.info.mockReset();
+	fixture.info.mockImplementation((uri) => {
+		const value = fixture.files.get(uri.slice(uri.lastIndexOf("/") + 1));
+		return {
+			exists: value !== undefined,
+			isDirectory: false,
+			size: value?.length ?? 0,
+		};
+	});
+	fixture.readRecord.mockClear();
 	fixture.read.mockClear();
 	fixture.save.mockClear();
 	fixture.recover.mockClear();
@@ -119,6 +138,30 @@ it("remembers inactive Git and local settings locations without saving labels or
 	expect(fixture.recover).toHaveBeenCalledWith(fixture.records);
 	await readManagedCatalogFile();
 	expect(fixture.save).toHaveBeenCalledTimes(1);
+});
+
+it("leaves unsafe or oversized migration files untouched without reading their contents", async () => {
+	fixture.files.set(record, "old settings");
+	fixture.info.mockImplementationOnce(() => {
+		throw new Error("symbolic link");
+	});
+	fixture.info.mockReturnValueOnce({
+		exists: true,
+		isDirectory: true,
+		size: 0,
+	});
+	fixture.info.mockReturnValueOnce({
+		exists: true,
+		isDirectory: false,
+		size: 1_048_577,
+	});
+	for (let count = 0; count < 3; count += 1) {
+		expect(await readManagedCatalogFile()).toEqual(managed);
+	}
+	expect(fixture.info).toHaveBeenCalledWith(fixture.records + record);
+	expect(fixture.readRecord).not.toHaveBeenCalled();
+	expect(fixture.save).not.toHaveBeenCalled();
+	expect(fixture.files.get(record)).toBe("old settings");
 });
 
 it("records a newly registered vault even when its first settings save is later", async () => {
