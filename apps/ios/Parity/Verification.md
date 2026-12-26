@@ -163,6 +163,10 @@ The editor refreshes its note suggestions after a title save. Tests cover keepin
 
 The Debug motion probe still samples geometry on each display callback. After startup it searches the full accessibility tree of a toolbar less often if it has no active controls that require this fallback. A repeated iPhone heading and live suggestion test showed 112 of 1,089 intervals above 16.77 ms before the change and 102 of 1,000 after it. Both traces captured editor, list, loading and row geometry. Their 95th percentiles were 41.38 ms and 47.89 ms. These measurements do not show a reliable performance improvement. The simulator tests do not establish device frame timing.
 
+## Active collection commands
+
+An iPhone test in the starter saved view previously returned two unrelated commands, for Inbox and All Notes. On iOS and iPadOS 18.6, the updated palette returns one matching command and Return opens the selected saved view, Project Type or Inbox settings. On the first phone run the Inbox test tried to use the list filter behind the sheet. After targeting the palette's own Search field, all three routes passed. The tests inspect settings without changing the saved view or Type. Swift tests cover the All Notes, folder, archive, missing item and Neighborhood cases, the active collection label and a Chinese query without word separators.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

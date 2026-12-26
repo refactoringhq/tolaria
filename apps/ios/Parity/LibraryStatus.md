@@ -41,7 +41,7 @@ The comparison uses mobile revision `b258dfdb1a`. Native controls own some behav
 | L26 | `QuickOpen`, `SearchRecents` | Five recent queries and eight recent destinations, including files. Highlighted terms, arrow selection, fresh Return lookup and creation for no results. File selection dismisses search before presenting the reader and checks the active vault again. |
 | L27 | `CollectionFilter`, `Neighborhood.filtered` | Matches title, snippet and the same formatted chips displayed by the list. Preserves the Neighborhood source. |
 | L28 | `CommandPalette`, `PaletteEntry` | Localized names, groups, keywords and bounded result navigation. `FilePalette` serves the file preview and text editor. It runs the selected command after dismissing its sheet. |
-| L29 | `PaletteCatalog`, `PaletteEditor` | Scope, history, layout, creation, customization, editor and file commands. Text undo takes precedence, with vault undo as a fallback. |
+| L29 | `PaletteCatalog`, `PaletteEditor`, `PaletteColumns` | Scope, history, layout, creation, customization, editor and file commands. Customize columns follows the current Inbox, All Notes, Type or saved view. The palette omits it for Archive, folders, Neighborhood and missing targets. Search accepts the localized generic command, Type label and mobile aliases. Text undo takes precedence, with vault undo as a fallback. |
 | L30 | `WorkspaceRoot`, `NoteListArrows`, `MarkdownTextInput` | System shortcuts cover navigation and editing. List arrows support extending a selection and yield to text fields, editing, search, inspector and palette. Hiding the list dismisses its search and removes the list arrow shortcuts. Check a physical keyboard. |
 
 ## Creating, organizing and restoring
