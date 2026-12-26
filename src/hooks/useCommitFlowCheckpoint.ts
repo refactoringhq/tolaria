@@ -1,4 +1,5 @@
-import type { ModifiedFile } from '../types'
+import type { GitRemoteStatus, ModifiedFile } from '../types'
+import type { CheckpointOutcome, PushRetryTarget } from '../utils/autoGitWork'
 import { trackEvent } from '../lib/telemetry'
 import { generateAutomaticCommitMessage } from '../utils/automaticCommitMessage'
 import { trackCommitMessageGenerated } from '../lib/productAnalytics'
@@ -6,6 +7,7 @@ import { generateCommitMessageDraft } from '../utils/commitMessageDraft'
 import type {
   AutomaticCheckpointCommand,
   AutomaticCheckpointContext,
+  AutomaticCheckpointOptions,
   AutomaticCheckpointRunConfig,
   CommitFlowConfig,
   ExecutedCheckpoint,
@@ -73,10 +75,13 @@ export function uniqueVaultPaths(paths: string[]): string[] {
 export function checkpointVaultPaths({
   automaticVaultPaths,
   vaultPath,
-}: Pick<CommitFlowConfig, 'automaticVaultPaths' | 'vaultPath'>): string[] {
-  const configuredPaths = automaticVaultPaths && automaticVaultPaths.length > 0 ? automaticVaultPaths : [vaultPath]
-  const paths = uniqueVaultPaths(configuredPaths)
-  return paths.length > 0 ? paths : [vaultPath]
+  retryPush,
+}: Pick<CommitFlowConfig, 'automaticVaultPaths' | 'vaultPath'> & Pick<AutomaticCheckpointOptions, 'retryPush'>): string[] {
+  const paths = uniqueVaultPaths(automaticVaultPaths ?? [])
+  const activePaths = paths.length > 0 ? paths : [vaultPath]
+  if (!retryPush) return activePaths
+  const failedPaths = new Set(retryPush.targets.map(target => target.vaultPath))
+  return activePaths.filter(path => failedPaths.has(path))
 }
 
 export function checkpointLoadOptions(config: Pick<CommitFlowConfig, 'autoGitAiCommitMessagesEnabled'>) {
@@ -121,32 +126,71 @@ export async function automaticCheckpointMessage(
   return result
 }
 
-export async function checkpointRepository(
+function checkpointOutcome(results: RepositoryCheckpointResult[], retrying: boolean): CheckpointOutcome {
+  const retryPush: PushRetryTarget[] = []
+  for (const { result, vaultPath, remoteStatus } of results) {
+    if (result?.status === 'network_error' && remoteStatus?.hasRemote) {
+      retryPush.push({ vaultPath, branch: remoteStatus.branch, upstream: remoteStatus.upstream })
+    }
+  }
+  if (retryPush.length > 0) return { retryPush }
+  return retrying || results.some(({ status }) => status !== 'skipped')
+}
+
+async function checkpointCommand(
   vaultPath: string,
-  config: Pick<
-    CommitFlowConfig,
-    | 'aiFeaturesEnabled'
-    | 'autoGitAiCommitMessagesEnabled'
-    | 'commitMessageTarget'
-    | 'commitMessageTargetReady'
-    | 'loadModifiedFilesForVaultPath'
-    | 'resolveRemoteStatusForVaultPath'
-  >,
-): Promise<RepositoryCheckpointResult> {
-  const remoteStatus = await config.resolveRemoteStatusForVaultPath(vaultPath)
+  remoteStatus: GitRemoteStatus | null,
+  config: AutomaticCheckpointRunConfig,
+): Promise<AutomaticCheckpointCommand | null> {
+  if (config.retryPush) {
+    const target = config.retryPush.targets.find(item => item.vaultPath === vaultPath)
+    if (!target || !remoteStatus?.hasRemote || remoteStatus.behind !== 0) return null
+    if (target.branch !== remoteStatus.branch || target.upstream !== remoteStatus.upstream) return null
+    // A delayed retry must never create a commit from edits made in the meantime.
+    return createAutomaticCheckpointCommand({ remoteStatus, vaultPath, message: '' })
+  }
   const modifiedFiles = await loadCheckpointModifiedFiles(vaultPath, config)
   const draft = await automaticCheckpointMessage(modifiedFiles, vaultPath, config)
-  const command = createAutomaticCheckpointCommand({
-    remoteStatus,
-    vaultPath,
-    message: draft.message,
-  })
+  return createAutomaticCheckpointCommand({ remoteStatus, vaultPath, message: draft.message })
+}
 
-  if (!command) {
+// A failed commit-and-push can appear as new outgoing work on the next status
+// refresh. Don't resubmit the same failed push just because another vault changed.
+function alreadyAttempted(status: GitRemoteStatus | null, blocked?: GitRemoteStatus): boolean {
+  return Boolean(status && blocked && status.branch === blocked.branch &&
+    status.upstream === blocked.upstream && status.ahead <= blocked.ahead)
+}
+
+function rememberPushFailure(
+  blocked: AutomaticCheckpointRunConfig['blockedPushes'],
+  command: AutomaticCheckpointCommand,
+  result: ExecutedCheckpoint['result'],
+): void {
+  const { vaultPath, remoteStatus, action } = command
+  if (!blocked || !remoteStatus || ['ok', 'local_only', 'network_error'].includes(result.status)) return
+  const ahead = remoteStatus.ahead + (action === 'commit' ? 1 : 0)
+  blocked.set(vaultPath, { ...remoteStatus, ahead })
+}
+
+export async function checkpointRepository(
+  vaultPath: string,
+  config: AutomaticCheckpointRunConfig,
+): Promise<RepositoryCheckpointResult> {
+  const remoteStatus = await config.resolveRemoteStatusForVaultPath(vaultPath)
+  const command = await checkpointCommand(vaultPath, remoteStatus, config)
+
+  // Switching vaults or disabling AutoGit can invalidate a retry while status is loading.
+  if (!command || (config.retryPush && !config.retryPush.isCurrent())) {
     return { remoteStatus, status: 'skipped', vaultPath }
   }
 
+  const blocked = config.blockedPushes
+  if (command.action === 'push_only' && alreadyAttempted(remoteStatus, blocked?.get(vaultPath))) {
+    return { remoteStatus, status: 'blocked', vaultPath }
+  }
+  blocked?.delete(vaultPath)
   const { action, result } = await executeAutomaticCheckpoint(command)
+  rememberPushFailure(blocked, command, result)
   return { action, remoteStatus, result, status: 'executed', vaultPath }
 }
 
@@ -205,22 +249,15 @@ export async function finalizeCheckpoint(args: FinalizeCheckpointArgs): Promise<
 export async function runSingleRepositoryCheckpoint(
   targetVaultPath: string,
   config: AutomaticCheckpointRunConfig,
-): Promise<boolean> {
-  const remoteStatus = await config.resolveRemoteStatusForVaultPath(targetVaultPath)
-  const modifiedFiles = await loadCheckpointModifiedFiles(targetVaultPath, config)
-  const draft = await automaticCheckpointMessage(modifiedFiles, targetVaultPath, config)
-  const command = createAutomaticCheckpointCommand({
-    remoteStatus,
-    vaultPath: targetVaultPath,
-    message: draft.message,
-  })
-
-  if (!command) {
-    config.setToastMessage(nothingToCommitToast(remoteStatus))
-    return false
+): Promise<CheckpointOutcome> {
+  const checkpoint = await checkpointRepository(targetVaultPath, config)
+  if (checkpoint.status === 'blocked') return true
+  const { action, result, remoteStatus } = checkpoint
+  if (!action || !result) {
+    if (!config.retryPush) config.setToastMessage(nothingToCommitToast(remoteStatus))
+    return Boolean(config.retryPush)
   }
 
-  const { action, result } = await executeAutomaticCheckpoint(command)
   await finalizeCheckpoint({
     result,
     toastMessage: checkpointToastMessage(result, action),
@@ -230,7 +267,7 @@ export async function runSingleRepositoryCheckpoint(
     onPushRejected: config.onPushRejected,
     vaultPaths: [targetVaultPath],
   })
-  return true
+  return checkpointOutcome([checkpoint], Boolean(config.retryPush))
 }
 
 export async function checkpointRepositories(
@@ -257,9 +294,13 @@ export async function runMultipleRepositoryCheckpoint(
   targetVaultPaths: string[],
   config: AutomaticCheckpointRunConfig,
   t: Translator,
-): Promise<boolean> {
+): Promise<CheckpointOutcome> {
   const results = await checkpointRepositories(targetVaultPaths, config)
 
+  const nothingRan = results.every(({ status }) => status === 'blocked' || status === 'skipped')
+  if (nothingRan && (config.retryPush || results.some(({ status }) => status === 'blocked'))) {
+    return checkpointOutcome(results, Boolean(config.retryPush))
+  }
   if (results.some((result) => result.result && isPushRejected(result.result))) {
     config.onPushRejected?.()
   }
@@ -270,5 +311,5 @@ export async function runMultipleRepositoryCheckpoint(
     resolveRemoteStatusForVaultPath: config.resolveRemoteStatusForVaultPath,
     vaultPaths: targetVaultPaths,
   })
-  return results.some((result) => result.status === 'executed' || result.status === 'failed')
+  return checkpointOutcome(results, Boolean(config.retryPush))
 }

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import type { GitRemoteStatus } from "../../types";
 import { triggerCommitEntryAction } from "../../utils/commitEntryAction";
 import { generateCommitMessage } from "../../utils/commitMessage";
 import { useAppCheckpointing } from "../useAppCheckpointing";
@@ -31,8 +32,24 @@ function commitFlowOptions(
 	};
 }
 
+function useBlockedPushes(ctx: MainAppGitFiles) {
+	const blocked = useRef(new Map<string, GitRemoteStatus>());
+	const { activeGitRepositoryPaths, automaticGitEnabled, gitSurfaces, settings } = ctx;
+	const enabled = automaticGitEnabled && settings.autogit_enabled;
+	const { remoteStatusForRepository } = gitSurfaces;
+	useEffect(() => {
+		for (const path of blocked.current.keys()) {
+			if (!enabled || !activeGitRepositoryPaths.includes(path) || remoteStatusForRepository(path)?.ahead === 0) {
+				blocked.current.delete(path);
+			}
+		}
+	}, [activeGitRepositoryPaths, enabled, remoteStatusForRepository]);
+	return blocked;
+}
+
 function useMainAppCheckpointing(ctx: MainAppGitFiles) {
 	const commitFlow = useCommitFlow(commitFlowOptions(ctx));
+	const blockedPushes = useBlockedPushes(ctx);
 	const { gitRepoState, refreshGitModifiedFiles } = ctx;
 	const refreshAutoGitPendingChanges = useCallback(async () => {
 		if (gitRepoState !== "ready") return;
@@ -43,10 +60,7 @@ function useMainAppCheckpointing(ctx: MainAppGitFiles) {
 		() => generateCommitMessage(commitModifiedFiles),
 		[commitModifiedFiles],
 	);
-	const {
-		activitySignature: autoGitActivitySignature,
-		recordActivity: recordAutoGitActivity,
-	} = useAppCheckpointing(
+	const { recordActivity: recordAutoGitActivity } = useAppCheckpointing(
 		{
 			activeRemoteStatus: ctx.autoSync.remoteStatus,
 			activeVaultPath: ctx.resolvedPath,
@@ -60,14 +74,14 @@ function useMainAppCheckpointing(ctx: MainAppGitFiles) {
 			isGitVault: ctx.isGitVault,
 			hasUnsavedChanges: ctx.vault.unsavedPaths.size > 0,
 			refreshPendingChanges: refreshAutoGitPendingChanges,
-			onCheckpoint: () => commitFlow.runAutomaticCheckpoint(),
+			onCheckpoint: (_, retryPush) =>
+				commitFlow.runAutomaticCheckpoint({ retryPush, blockedPushes: blockedPushes.current }),
 		},
 	);
 	return {
 		...ctx,
 		commitFlow,
 		suggestedCommitMessage,
-		autoGitActivitySignature,
 		recordAutoGitActivity,
 	};
 }
@@ -78,8 +92,6 @@ function useMainAppCheckpointEffects(ctx: MainAppCheckpointing) {
 		gitFeaturesEnabled,
 		isChangesSelection,
 		loadModifiedFilesForRepository,
-		autoGitActivitySignature,
-		recordAutoGitActivity,
 	} = ctx;
 	useEffect(() => {
 		if (!gitFeaturesEnabled) return;
@@ -93,11 +105,6 @@ function useMainAppCheckpointEffects(ctx: MainAppCheckpointing) {
 		isChangesSelection,
 		loadModifiedFilesForRepository,
 	]);
-
-	useEffect(() => {
-		if (autoGitActivitySignature.length === 0) return;
-		recordAutoGitActivity();
-	}, [autoGitActivitySignature, recordAutoGitActivity]);
 }
 
 export function useMainAppCommitFlow(ctx: MainAppGitFiles) {
