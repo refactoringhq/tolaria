@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 641 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 669 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,777 tests passed with `VITEST_MAX_WORKERS=2`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -100,7 +100,7 @@ The packaged Release app passed the three focused checks for the channel prefere
 
 ## Editor checks after the full runs
 
-The current suite contains 30 cases. Two new cases exercise the first tap on an unfocused link and on a plain heading. After the caret fix, I ran the following focused checks. The full runs above used the previous editor.
+At the time of those focused editor checks the suite contained 30 cases. Two new cases exercise the first tap on an unfocused link and on a plain heading. After the caret fix, I ran the following focused checks. The full runs above used the previous editor.
 
 | Simulator | Debug cases passed | Packaged Release cases passed |
 | --- | ---: | ---: |
@@ -113,6 +113,21 @@ The Debug cases covered property form focus, ending bold text, creation and reop
 Both first-tap cases then passed using the extracted Release app on all three devices with the final assertions. The installed executables matched the ZIP. These focused passes leave the earlier 17.5 crashes unresolved.
 
 In the focused Debug runs the editor's longest callback gaps were 243.58 ms on iPhone 18.6, 185.50 ms on iPad and 348.72 ms on iPhone 17.5. The probe recorded reversals on row tracks and during height changes. These measurements include keyboard transitions and simulator overhead. They do not prove smooth device performance.
+
+## Channel selection
+
+The Swift settings tests verified the existing channel-selection event with an in-memory transport. Its additional fields are the selected channel and the outcome. They distinguish a failed write from a saved preference when distribution is unavailable. Restoring settings, a repeated save, opting in during the same change, and withdrawing consent do not generate that event. No real usage or crash data was sent.
+
+## Image, formatting and iPad navigation checks
+
+The current UI suite contains 39 cases. The new cases cover three iPad Neighborhood routes, replacing text around image references and typing with two active traits. The full runs above used earlier builds.
+
+- On iPadOS 18.6, opening Neighborhood from the editor revealed the list and kept the same body through Back and Forward. Selecting a favorite among two notes with identical titles reopened the original file. Back restored the second note. After abandoning a pristine source, its replacement appeared under All Notes. An outstanding read also yielded to Search. Selecting a favorite during a real provider transfer still needs verification.
+- On the earlier iPhone build, Replace All changed two image paths and a caption. After the fix, the iPhone and iPad tests saved the prose change, reopened the document and retained all three references on disk. Tests cover a linked picture with additional prose, nested parentheses, quoted titles and incomplete syntax. Removing adjacent matches no longer leaves empty markers. Both a direct match and a replacement expanded to remove a wrapper must preserve composed character boundaries.
+- The earlier iPad editor lost Bold after tapping Italic. The updated editor preserved both in the saved Markdown and after reopening. Swift tests also covered selecting a complete formatted run, literal asterisks around whitespace, Find across a run and extraction of visible text from PDF.
+- The Debug iPad replacement test twice waited 60 seconds for an XCTest animation completion notification. The app process was still running. All four cases in that run passed. The iPad Neighborhood runs showed five horizontal editor movements with no reversals and a longest callback gap of 86.97 ms. In the duplicate-title run the four horizontal movements had no reversals and a longest gap of 40.40 ms. List, sidebar and inspector height changes reversed during that run. Timing on physical devices remains open.
+- The packaged editor build passed both relaunch tests on iPhone 18.6, iPhone 17.5 and iPadOS 18.6. Checks covered the exact application executable installed, the editor contents and the saved file on both phones. The iPad test also passed the untouched-draft case. In a separate part of that run, XCTest again waited for animation notifications after the keyboard closed, this time in the favorite test. Screenshots taken during the waits showed the completed toolbar and pane changes. Their timing still needs a device check.
+- In a further 34-case iOS 17.5 Debug run, 27 passed, six were skipped and the app exited during the folder form accessibility query. The three recorded process exits share a logging quarantine stack. The most recent stack resolves the callback to XCTest automation support. The folder test then passed three times alone and once beside both editor regressions. Settings and creation passed in the 34-case run. These outcomes do not establish the cause outside automation.
 
 ## Release checks outstanding
 
