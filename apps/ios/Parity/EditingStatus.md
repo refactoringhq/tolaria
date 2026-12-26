@@ -8,8 +8,8 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 
 | ID | Native path | Scope and remaining work |
 | --- | --- | --- |
-| E01 | `NoteScreen`, `NoteTextView`, `MarkdownAppearance` | One live TextKit editor shows styled Markdown or full source. Reading overlays the editor. Rich editing styles source ranges. Rich block previews use the reader or block tools. |
-| E02 | `AssetReader`, `SpreadsheetFallback` | UTF-8 text, local images, PDFs, unsupported binaries and spreadsheet fallback have separate routes. |
+| E01 | `NoteScreen`, `NoteTextView`, `MarkdownAppearance` | One live TextKit editor shows styled Markdown or full source for both `.md` and `.markdown` notes. Reading overlays the editor. Rich editing styles source ranges. Rich block previews use the reader or block tools. |
+| E02 | `AssetReader`, `SpreadsheetFallback` | UTF-8 text, local images, PDFs, unsupported binaries and spreadsheet fallback have separate routes. MDX uses the literal text editor and stays outside automatic note edits. |
 | E03 | `NoteFactory`, `Workspace.create`, `NoteTextView` | Type defaults, template, title and first-heading caret placement are tied to the creation session. Synchronous binding updates cannot overwrite the first keystroke. A UI test checks contiguous heading and body text before saving and after relaunch. |
 | E04 | `EditorSession.pristine`, `Workspace.discardPristine` | Checks exact blank creation bytes before a journaled discard. Any accepted change ends eligibility. |
 | E05 | `FilenameToolbar`, `NoteFilename`, `Note` | Separates literal filename, title field and heading. Rename is explicit except for the title-property workflow in W09. |
@@ -21,7 +21,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | E11 | `NoteOutline`, `NoteEditorTools` | Roots the outline at the title, omits a duplicate H1 and validates heading offsets against the live input. |
 | E12 | `MarkdownCompletion`, `MarkdownCatalog` | Both editors offer wiki, Person and emoji completion. Wiki matching ranks active notes, offers up to ten qualified choices and inserts paths. Retains the full extension for a stem ending in `.md`. |
 | E13 | `MarkdownCatalog`, `MarkdownEmoji` | Person notes insert a link with conditional spacing. The shared emoji catalog returns up to 80 choices. |
-| E14 | `MarkdownLinkSession`, `MarkdownLinkForm`, `NoteTextView` | Range-checked edit, retarget, remove, copy, open and share. An unfocused link tap opens the link. A focused tap places the caret. |
+| E14 | `MarkdownLinkSession`, `MarkdownLinkForm`, `NoteTextView` | Range-checked edit, retarget, remove, copy, open and share. An unfocused link tap opens the link. A focused tap places the caret. The reader and editor distinguish vault wikilinks from relative file links. Bare `attachments/` links prefer the vault root. Explicit `./` and `../` links stay relative. |
 | E15 | `NeighborhoodLinks`, `NoteLink` | Resolves internal identities and incoming paths. Cross-vault slug and failure handling are covered in [V33](StorageStatus.md). |
 | E16 | `AttachmentStore`, `AttachmentInsertion` | Uses the original label, MIME or extension detection and a unique timestamped name. A delayed insertion checks the captured source and selection. |
 | E17 | `AssetReference`, `ReadingImage`, `PreparedFile` | Separates portable destinations from local previews. Remote image loading requires a user action. |
@@ -34,7 +34,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 
 | ID | Command | Implementation or difference |
 | --- | --- | --- |
-| F01 | Bold | Double-asterisk toggle. |
+| F01 | Bold | Double-asterisk toggle. For F01–F05, tapping the active style at the beginning or end of its parsed content moves the caret outside the delimiters without changing bytes. |
 | F02 | Italic | Single-asterisk toggle. |
 | F03 | Strike | Double-tilde toggle. |
 | F04 | Inline code | Fixed single backtick. A selection containing backticks can split the span. |
@@ -47,9 +47,9 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | F11 | Heading 4 | Four hashes and headline style. |
 | F12 | Heading 5 | Five hashes and subheadline style. |
 | F13 | Heading 6 | Six hashes and footnote style. |
-| F14 | Bullet list | Converts selected lines to hyphen-prefixed rows. |
-| F15 | Ordered list | Numbers list items across blank separators in rich editing. Source mode renumbers all selected rows, including empty lines. |
-| F16 | Task list | Preserves checked items in mixed selections. The reader and editor change only the checkbox marker when toggled. |
+| F14 | Bullet list | Converts selected lines to hyphen-prefixed rows. In rich text, Return continues the same bullet. Return on an empty row lifts one level or ends the list. |
+| F15 | Ordered list | Rich editing numbers grouped rows and continues the number, separator and zero padding on Return. Source mode renumbers all selected rows, including empty lines. |
+| F16 | Task list | Preserves checked items in mixed selections. Toggling changes only the checkbox marker. Return creates an unchecked sibling. Splitting before a completed task keeps its label checked. |
 | F17 | Indent | Rich editing moves the parent, descendants and continuations together. Source mode changes only selected lines. |
 | F18 | Outdent | Reverses the indentation of the selected list subtree. Source mode removes one literal level. |
 | F19 | Quote | Toggles a leading quote marker. |
@@ -121,7 +121,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | W12 | `addRelationship` | `RelationshipEditor` checks duplicates and resolves the chosen wikilink target. |
 | W13 | `createRelationshipTarget` | `WorkspaceRelationships` groups the source edit with a schema-aware target creation. |
 | W14 | `removeRelationship` | `removeRelationship` verifies the original slot, removes the final empty key and participates in operation history. |
-| W15 | `renameNoteFile` | `NoteFilename` and `VaultLinkRewrite` validate destinations and rebase references. |
+| W15 | `renameNoteFile` | `NoteFilename` and `VaultLinkRewrite` validate destinations and rebase references. Renaming without typing an extension keeps the existing one. Relocation edits the path while retaining titles, fragments, angle brackets and query parameters. |
 | W16 | `moveNoteToFolder` | `VaultOperationPlan.move` checks parent, collisions and destination before transfer. |
 | W17 | `toggleFavorite` | `FavoriteMutation` updates favorite and order metadata. |
 | W18 | `moveFavorite` | `FavoriteMutation.move` bounds and persists order changes. |

@@ -6,11 +6,11 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 522 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 561 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 73 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,777 tests passed with `VITEST_MAX_WORKERS=2`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
-| UI tests | Built the UI runner directly and ran XCUITest using the [local test manifest](../README.md). On the tablet navigation build, 5 tests passed on iPhone 15 Pro with iOS 17.5, 5 on iPhone 16 Pro with iOS 18.6 and 8 on iPad Air with iPadOS 18.6. Platform-specific tests were skipped on other device classes. |
+| UI tests | Built the UI runner directly and ran XCUITest using the [local test manifest](../README.md). On the navigation and editing build, 10 tests passed on iPhone 15 Pro with iOS 17.5, 10 on iPhone 16 Pro with iOS 18.6 and 13 on iPad Air with iPadOS 18.6. Platform-specific tests were skipped on other device classes. |
 | Localization | Verified 21 locale catalogs against 1,432 English keys, including 47 additions. Visual review used English. |
 
 ## Simulator runs
@@ -27,6 +27,10 @@ All exercises used isolated development containers and disposable vaults. Runs u
 - A rapid first line could end up split between the title and end of the document. On iOS 17.5, saving and reopening a new note now preserves the full first line and body. A UIKit edit in progress no longer receives its own intermediate SwiftUI state as a replacement.
 - An iOS 17 list gesture captured vertical scroll. The revised long press tracks the button state, cancels when a row loses its press and allows the list to move. The UI test scrolls to a guide, holds to enter selection and checks that no editor opened.
 - The iPad test drags the divider through the list and editor-only positions, restores the full library and verifies that the editor still contains the typed text. Other tests select Inbox twice in portrait and send Down with the list hidden and visible.
+- New note focus is preserved on iPad even when the system prepares a hidden inspector. Opening Properties relinquishes the note keyboard. The form tests check cancellation, typed text, Return, button visibility and rotation. The iPad test distinguishes an attached keyboard from the full on-screen keyboard. Hardware input in Simulator still needs confirmation on a device.
+- Rich task lists continue with an unchecked row, exit on an empty row and survive relaunch. The inline toolbar test types plain text after bold without inserting extra markup. The package checks checked tasks with extra spaces, literal regions, ordered numbering, indentation and delimiter boundaries.
+- Quick Open searches notes and files, preserving the 16-result limit and excluding hidden metadata. On iPhone and iPad the UI test enters the numeric prefix of a starter image, opens the result with Return, closes the reader and reopens the same file from Recents. The system can disable Return for an empty query.
+- Moving an attachment or the note that references it preserves explicit relative paths and link labels. Disk checks compare Markdown before, after and following Undo. A separate case checks that a Markdown link rewrite leaves a literal MDX example unchanged. Deferred recovery retains a mixed-case `.MARKDOWN` path.
 - Offline Git tests cover clearing checkpointed paths, keeping an unpublished commit visible after restart and identifying a saved checkout despite spelling differences in a GitHub URL. Navigation tests rename a Type or saved view while Back and Forward retain the prior locations.
 
 ## Recovery regressions
@@ -41,6 +45,8 @@ All exercises used isolated development containers and disposable vaults. Runs u
 Debug display-link samples were analyzed with the TOL-339 frame checks. In the `pad45` portrait run the list and editor stayed fixed across 678 samples. Both inspector slides met the 60 Hz threshold during motion. The complete windows failed with peak gaps of 93.85 ms before opening and 78.41 ms before closing. The first editor sample followed a 601 ms gap. The comparison build `pad43` recorded 165 ms and 180 ms respectively. These samples measure callback spacing. They do not measure touch latency.
 
 In `pad63home`, the inspector completed both slides within the 60 Hz frame budget. Three divider movements showed no reversals. Peak callback gaps during the drags were 84.0, 72.3 and 62.6 ms. On iPhone with iOS 17.5, `list60before` showed no row movement. In `list60after` a tracked row traveled 655 points with no reversal and a 36 ms peak gap. These remain performance issues.
+
+On an 11-inch iPad Air simulator the same three XCUITest divider moves were measured before and after the travel and list changes. The first list movement in `drag75keys` peaked at 16.7 ms. The two remaining movements peaked at 138.8 and 57.5 ms. The longest gap occurred in the final point of the snap. None reversed. The earlier `drag74before` run showed gaps of 43.9, 133.8 and 80.7 ms across the same three gestures, including the release. In `drag78`, the maximum gaps were 53.5, 52.1 and 55.6 ms. All three reached the expected position without reversing. The combined results do not meet the 60 Hz target consistently.
 
 Staging long lists in windows reduced a multi-second stall on the 6,000-note fixture. Runs `scale30` and `scale31` still showed occasional stalls of hundreds of milliseconds during setup. Inspect cold and warm opens separately. The probe did not isolate every system toolbar, context menu, compose button or swipe action. Those tracks need separate measurements. Check Reduce Motion, accessibility text sizes and high refresh rates on hardware.
 
