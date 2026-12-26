@@ -41,6 +41,113 @@ final class FilePreviewTests: XCTestCase {
         checkFit()
     }
 
+    func testSheetUsesOnlyLiteralSource() throws {
+        try checkSheet("Soundings", key: "_display")
+    }
+
+    func testLegacySheetUsesOnlyLiteralSource() throws {
+        try checkSheet("Lowwater", key: "_format")
+    }
+
+    private func checkSheet(_ title: String, key: String) throws {
+        try open(title + ".md")
+        let editor = app.textViews["note-text"].firstMatch
+        let expected = "---\n\(key): sheet\ntitle: \(title)\n---\nPlace,Depth\nBay,12\nPier,8\nTotal,=SUM(B2:B3)\n"
+        for pass in 1...2 {
+            let toggle = app.buttons["sheet.source"].firstMatch
+            XCTAssertTrue(toggle.waitForExistence(timeout: 7))
+            XCTAssertTrue(toggle.isHittable)
+            XCTAssertFalse(editor.exists)
+            XCTAssertFalse(app.buttons["note.reader.toggle"].firstMatch.exists)
+            capture("\(title) sheet preview \(pass)")
+            toggle.tap()
+            XCTAssertTrue(editor.waitForExistence(timeout: 5))
+            XCTAssertEqual(editor.value as? String, expected)
+            capture("\(title) raw source \(pass)")
+            let label = "Return to the editor"
+            if !app.buttons[label].firstMatch.exists { tap("note.more") }
+            tap(label)
+        }
+        XCTAssertTrue(app.buttons["sheet.source"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testScrollToSecondPDFPage() throws {
+        try open("Channel.pdf")
+        let view = app.descendants(matching: .any)["file.pdf"].firstMatch
+        XCTAssertTrue(view.waitForExistence(timeout: 7))
+        capture("First blue page")
+        let first = pageColor(in: view)
+        XCTAssertGreaterThan(Int(first.blue) - Int(first.red), 100)
+        view.swipeUp()
+        capture("Second orange page")
+        let second = pageColor(in: view)
+        XCTAssertGreaterThan(Int(second.red) - Int(second.blue), 100)
+    }
+
+    // Only sample the two solid-color pages in the disposable fixture.
+    private func pageColor(in view: XCUIElement) -> (red: UInt8, blue: UInt8) {
+        let screenshot = view.screenshot().image.cgImage
+        let center = CGRect(x: (screenshot?.width ?? 0) / 2, y: (screenshot?.height ?? 0) / 2, width: 1, height: 1)
+        var rgba = [UInt8](repeating: 0, count: 4)
+        rgba.withUnsafeMutableBytes { pixels in
+            guard let page = screenshot?.cropping(to: center), let context = CGContext(
+                data: pixels.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return XCTFail("Could not check the visible page") }
+            context.draw(page, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        return (rgba[0], rgba[2])
+    }
+
+    func testUnreadablePDFStillOffersOpenIn() throws {
+        try checkUnavailable("Incomplete.pdf")
+    }
+
+    func testBinaryWithTextSuffixHasNoEditAction() throws {
+        try checkUnavailable("Sonar.txt")
+    }
+
+    private func checkUnavailable(_ name: String) throws {
+        try open(name)
+        let preview = app.descendants(matching: .any)["file.unavailable"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 7))
+        capture(name + " fallback")
+        tap("file.actions")
+        XCTAssertTrue(app.buttons["file.openIn"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["file.edit"].firstMatch.exists)
+        capture(name + " file actions")
+    }
+
+    func testLiteralFilePreservesMarkdownAndLeadingDashesAfterRelaunch() throws {
+        let baseline = "---\ntype: Sample\n---\n**Tide** ==1== [[pier]]\n"
+        let addition = "# Chart | *depth*"
+        let editor = try openLiteral()
+        let current = try XCTUnwrap(editor.value as? String)
+        try XCTSkipUnless(current == baseline || current == baseline + addition, "Needs the disposable text fixture")
+        let updated = current == baseline ? baseline + addition : baseline
+        // Switch XCTest from typing the search query to hardware events before Select All.
+        editor.typeKey(.rightArrow, modifierFlags: [])
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText(updated)
+        XCTAssertEqual(editor.value as? String, updated)
+        capture("Literal file before saving")
+        tap("file.save")
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 6))
+        app.terminate()
+        let reopened = try openLiteral()
+        XCTAssertEqual(reopened.value as? String, updated)
+        capture("Literal file after relaunch")
+    }
+
+    private func openLiteral() throws -> XCUIElement {
+        try open("Logbook.txt")
+        tap("file.actions")
+        tap("file.edit")
+        let editor = app.textViews["file.editor"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        return editor
+    }
+
     private func rotate(to orientation: UIDeviceOrientation) {
         XCUIDevice.shared.orientation = orientation
         let ratio = NSPredicate { object, _ in
