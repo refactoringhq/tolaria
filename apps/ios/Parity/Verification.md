@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 783 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 793 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -192,6 +192,20 @@ Seven update checks cover queued settings and sync writes, a failed channel choi
 On iPhone and iPad simulators running 18.6, the [Debug rehearsal](SignedUpgrade.md#rehearse-the-save-step-locally) canceled once, interrupted the first save, accepted further typing, and reached the offline destination on retry. Both notes matched the complete revised editor text after relaunch. Separate file reads verified the empty starter document and the saved Markdown. XCTest first sent a literal comma when switching from software typing to a modified key. The test now moves the caret with an arrow key before invoking Command–Comma. Check a physical keyboard separately.
 
 The phone and tablet traces recorded 3,181 and 34,583 frame samples. Of 122 moving windows, 119 exceeded the frame budget and six reversed direction. Of 3,554 distinct callback intervals, 192 exceeded 50 ms across app launches, keyboard presentation, automation and the retry. These simulator results leave physical motion quality open.
+
+## Inspector, deletion and interrupted navigation
+
+On iPhone 16 Pro and iPad Air running 18.6, separate inspector targets open or remove a relationship. Each is at least 44 points tall. The picker marks existing links as selected and disables them. Removing one of two links and relaunching left the other intact.
+
+Cancelling a two-note deletion retained both notes. Confirming the same selection and choosing Undo restored the pair. Swift tests cover a different vault, missing notes and replacement at the same path, including visually equivalent text with different UTF-8 bytes. The external Files provider case still needs a device test.
+
+With a table open, an incoming note link waited while typing continued. Saving opened the requested destination and the revised cell survived a restart. Cancelling an unfinished link edit kept the original text. A Debug-only failed write verified that Retry resumes the pending link, Back on iPhone cancels it, and choosing a different note on iPad supersedes it. After relaunch, both simulators reopened the original draft. Core tests cover a later successful autosave, another failed operation and a queued selection during a failed retry. They also cover sync scheduling during an open form and deferred refresh after a transfer.
+
+## Quick Open and the command palette
+
+The 18.6 iPhone and iPad Debug runs verified three keyboard scenarios. With two matches, one Down press followed by Return opened the second note. A changed query reset selection. Command–Period closed Quick Open without opening a note. The command palette stopped at the first and last results, then opened Archive. Quick Open announced the title and path once when the snippet repeated the title.
+
+Plain Escape failed to close Quick Open while the search field had focus. In one iPhone run, Command–K after relaunch did not present the palette. The same build passed on rerun. Physical keyboard shortcuts and accessibility settings still need device checks.
 
 ## Release checks outstanding
 
