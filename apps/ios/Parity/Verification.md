@@ -366,6 +366,47 @@ With frame recording enabled, Command–3 intermittently failed to open the side
 
 The TOL-339 Debug probe recorded 166,138 samples across the final two iPad groups and the four iPhone cases. It flagged timing gaps in 975 of 989 moving windows and 17 direction reversals. These windows can span multiple actions and include offscreen views. They do not measure the percentage of frames dropped. The editor had no detected reversals. List, row and sidebar motion still needs profiling on hardware. The test did not simulate controlled slow loading. No floating action button participates in these flows.
 
+## File previews and literal editing
+
+[FilePreviewTests](../UITests/FilePreviewTests.swift) opens files through Quick Open. Use a disposable vault on each simulator. The tests skip absent fixtures. A complete run must execute all eight cases with no skips. The text test changes its fixture, then reopens it after terminating the app.
+
+| Fixture | Contents |
+| --- | --- |
+| `Buoys.png` | A 480 × 240 image with distinct features either side of center. |
+| `Channel.pdf` | Two 720 × 1100 portrait pages. Use a solid blue background on page one and orange on page two. Put any titles near the top. |
+| `Incomplete.pdf` | The UTF-8 string `page unavailable` with a final newline. |
+| `Sonar.txt` | Six bytes from 0x00 to 0x05 in ascending order. |
+| `Offshore.mdx` | `# At sea`, a blank line and `<Sounding depth={8} />` with a final newline. The test types into the document, discards and reopens it after relaunch. |
+| `Soundings.md` | The first sample below, with LF line endings and a final newline. |
+| `Lowwater.md` | The same sample with `_format` in place of `_display` and `Lowwater` as its title. |
+| `Logbook.txt` | The second sample with LF line endings and a final newline. The test alternates between this content and the same bytes with `# Chart \| *depth*` appended without a trailing newline. |
+
+```markdown
+---
+_display: sheet
+title: Soundings
+---
+Place,Depth
+Bay,12
+Pier,8
+Total,=SUM(B2:B3)
+```
+
+```text
+---
+type: Sample
+---
+**Tide** ==1== [[pier]]
+```
+
+In the Release simulator package on iOS and iPadOS 18.6 all eight cases passed on each device. Rotation used to reduce a zoomed image from 2.5× to 1× on iPhone. The test double taps at 35% of the width, checks both magnification and center after rotation, then returns to fit and checks both orientations. The iPad sheet retained its size in this test.
+
+The PDF check reads the pixel at the exact center of the preview and verifies a transition from blue to orange on a swipe. Resampling the whole preview to one pixel could select the gray border. A malformed PDF and a binary file named as text both offered Open In without an Edit action. The sheet notes preserved source text after two round trips each. The MDX file stayed unchanged after discard.
+
+On iPad the first simulated Command–A missed the selection. The test detected the appended text before Save and the file remained unchanged. After switching XCTest to hardware input before Select All, both devices saved and reopened the replacement. Independently comparing the on-disk files confirmed both versions of the text fixture and unchanged bytes for the other seven files. External apps, physical keyboards and provider revocation remain unverified.
+
+The TOL-339 Debug probe recorded 166,972 samples from 23 launches in ten groups, including the initial failures. It flagged timing gaps in 1,511 of 1,620 moving windows and 79 direction reversals. These cover the list, rows and sidebar behind the preview. The probe does not track the image pixels themselves. The rotation test checks position and zoom at rest. Smoothness under continuous pinch and pan still needs physical device checks.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

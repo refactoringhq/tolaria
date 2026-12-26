@@ -10,6 +10,24 @@ The reference is [Tolaria Mobile at b258dfdb1](https://github.com/refactoringhq/
 | Starter vault, upgrades, saved vaults, bookmarks, Files, GitHub authentication, Git, scheduling, recovery and conflicts | [Storage and sync](Storage.md) |
 | Settings, update channels, accessibility, privacy, sharing, deep links, crash diagnostics and release identity | [System integration](Storage.md) and [library acceptance](Library.md) |
 
+## Completion goal
+
+Build the full native Swift app for iPhone and iPad. Completion requires **both feature parity with Tolaria Mobile and look-and-feel parity with the interactive prototype**. When the current app and the prototype disagree on the interface, follow the prototype. Preserve the underlying capabilities and make them accessible in the new design. The iPad layout adapts the same hierarchy to available space.
+
+Use the saved iPhone prototype from this design session as the visual reference. Start with Personal → Inbox → Launch meeting. Use matching content and the same interaction state for direct comparisons.
+
+| Area | Acceptance criteria |
+| --- | --- |
+| Visual language | Use Phosphor for app icons. Preserve custom note icons. Match the typography, spacing, restrained colors, rounded controls, selection states and material treatment of the prototype. |
+| Inbox and collections | Place the count beside the title. Align two-line previews under their titles. Keep distinct day headings, favorite and time indicators, thumbnails, the bottom Search field and prominent compose action. Preserve filtering, swipe gestures and selection. |
+| Navigation | Compare the sidebar, vault menu, sync status, manual sync, Settings, search and creation flows. Keep the current note, scroll position and selection across pane changes. |
+| Editor | Remove the filename from the header. Keep rename and file operations available. Match the compact metadata row, reading and typing controls, keyboard toolbar, task styling and section disclosure. |
+| Properties | Group Type, Status and Folder first. Compare the relationship and backlink rows, medium and expanded sheets on iPhone, and the trailing inspector on iPad. Keep custom fields and file identity accessible. |
+| iPad | Check the sidebar, list, editor and inspector at full and compact widths, in both orientations, with touch and hardware keyboard input. Preserve the writing area as panels appear and disappear. |
+| Motion and accessibility | Compare opening, dismissing, scrolling, dragging, typing and switching notes. Check interruption, focus and gestures, including Reduce Motion, VoiceOver, larger text, light and dark appearances. |
+
+Before marking a flow verified, inspect side-by-side captures of the prototype and the running Swift app and record outstanding differences. Use recordings and frame measurements for motion. Include the build, runtime, device, input method and fixture. Count an unverified visual or behavioral requirement as open even when its implementation and automated tests are present.
+
 ## What is implemented
 
 The three implementation tables cover all 214 requirements. Each entry points to its Swift implementation and names outstanding differences. The [verification record](Verification.md) separates automated checks from simulator evidence and untested conditions.
@@ -30,6 +48,6 @@ The three implementation tables cover all 214 requirements. Each entry points to
 1. **Mapped** means there is an observable reference, a target behavior and a way to test it.
 2. **Core tested** means an isolated Swift test protects a rule, including error cases where applicable.
 3. **Device flow tested** means an actual app build has performed the flow on the named simulator or device, with saved evidence and cold disk readback where applicable.
-4. **Parity verified** requires the full acceptance criteria for both phone and tablet, including accessibility, recovery, motion and adverse conditions. A successful build alone cannot establish parity.
+4. **Parity verified** requires the full feature and design criteria above for both phone and tablet, including accessibility, recovery, motion and adverse conditions. A successful build alone cannot establish parity.
 
 Keep the development bundle and any QA vault isolated from the installed mobile app. The TestFlight replacement, production entitlements and migration rehearsal are separate from local simulator checks.
