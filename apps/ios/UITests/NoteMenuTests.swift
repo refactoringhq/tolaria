@@ -19,19 +19,24 @@ final class NoteMenuTests: XCTestCase {
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         XCTAssertTrue(remove.isHittable)
         capture("Note actions")
-        app.buttons["note.file"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["note.reveal"].firstMatch.waitForExistence(timeout: 5))
+        action("File").tap()
+        XCTAssertTrue(action("Show in Files").waitForExistence(timeout: 5))
         capture("File actions")
         let away = app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.91))
         away.tap()
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         more.tap()
-        let share = app.buttons["note.share"].firstMatch
+        let share = action("Share")
         XCTAssertTrue(share.waitForExistence(timeout: 5))
         share.tap()
-        XCTAssertTrue(app.buttons["note.export.pdf"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["note.export.markdown"].firstMatch.exists)
+        XCTAssertTrue(action("Export note as PDF").waitForExistence(timeout: 5))
+        XCTAssertTrue(action("Share .md").exists)
         capture("Share actions")
+    }
+
+    private func action(_ label: String) -> XCUIElement {
+        let titled = NSPredicate(format: "label == %@", label)
+        return app.descendants(matching: .any).matching(titled).firstMatch
     }
 
     private func capture(_ name: String) {
