@@ -20,6 +20,12 @@ The existing [Alpha publication and Stable promotion](../../../docs/adr/0247-aut
 3. Before enabling automatic checks, define the source of eligible iOS builds in the release pipeline. Require the exact app identity, platform, channel, version, build, minimum OS, data compatibility and the approved destination. Treat a version mismatch, unavailable build or unexpected destination as a failed check. Exercise revoked and older candidates. Never silently change update origin or write to a vault on a channel switch.
 4. For a confirmed handoff, wait for outstanding settings writes, stop admitting edits and finish input composition. Use the existing `Workspace.perform` and editor flush path, then require a successful throwing `MobileState.persistHistory()`. Recheck the selected channel and active vault before the handoff. A failed operation must keep the original editor and contents available for retry. Test typing from an external keyboard, an open property editor, a disk-full error, a save conflict, cancellation and an unavailable destination.
 
+## Rehearse the save step locally
+
+Run `UpdateRecoveryTests` in the Debug simulator scheme on a disposable phone or tablet. Only the test launch enables `TOLARIA_REHEARSE_UPDATE`. The rehearsal delays autosave and makes the first editor write fail with an out-of-space error. Cancel the first confirmation. After the failure, return to the draft, keep typing and retry. The destination deliberately throws an offline error. Reopen the app with the rehearsal off and compare the entire note.
+
+The app calls `Workspace.confirmUpdate` after explicit confirmation. It refuses overlapping work, unsent commit messages, conflict reviews and draft panels. The ordinary editor save runs with editing suspended. `UpdateHandoff` waits for queued settings and sync writes and verifies the history on disk. Leaving Settings or the foreground invalidates the request. The app checks the editor, vault and channel again immediately before opening the destination. The production Settings screen has no eligible destination yet.
+
 ## Rehearse on disposable signed installations
 
 Use one phone and one iPad with backed-up test data. Save a manifest for each run with checksums, active vault, counts, preference values, expected link targets, pending changes, branch and conflict state. Keep secrets and personal notes out of the evidence.

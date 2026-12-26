@@ -181,6 +181,16 @@ The original long-press test checked the selection count and confirmed the edito
 
 The list keeps its selection binding during ordinary browsing and enables selection only for note rows in edit mode. The same row actions handle tapping, pressing and swiping. Check Shift–Arrow extension on a hardware keyboard and rapid selection changes during a live provider refresh separately.
 
+## Pending sync work and update recovery
+
+The core suite includes seven checks for sync history integrity. A stale primary for the same vault used to pass verification and overwrite the newer backup. The new checks compare pending revisions, exact paths, local-only exclusions and unpublished work after cold-start normalization. They also cover a different valid primary appearing while a recovery copy is being checked.
+
+Seven update checks cover queued settings and sync writes, a failed channel choice, stale history, a changed vault or editor, invalidated consent, cancellation and an unavailable destination. With only a queue drain, five of the seven cases failed.
+
+On iPhone and iPad simulators running 18.6, the [Debug rehearsal](SignedUpgrade.md#rehearse-the-save-step-locally) canceled once, interrupted the first save, accepted further typing, and reached the offline destination on retry. Both notes matched the complete revised editor text after relaunch. Separate file reads verified the empty starter document and the saved Markdown. XCTest first sent a literal comma when switching from software typing to a modified key. The test now moves the caret with an arrow key before invoking Command–Comma. Check a physical keyboard separately.
+
+The phone and tablet traces recorded 3,181 and 34,583 frame samples. Of 122 moving windows, 119 exceeded the frame budget and six reversed direction. Of 3,554 distinct callback intervals, 192 exceeded 50 ms across app launches, keyboard presentation, automation and the retry. These simulator results leave physical motion quality open.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.
