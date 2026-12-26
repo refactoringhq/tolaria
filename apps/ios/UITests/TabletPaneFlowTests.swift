@@ -47,8 +47,12 @@ final class TabletPaneFlowTests: XCTestCase {
         tap("library.compose")
         let editor = app.textViews["note-text"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 6))
-        editor.typeText("Pane test")
+        let title = "Pane test"
+        XCTAssertTrue(app.buttons["note.done"].firstMatch.waitForExistence(timeout: 6))
+        editor.typeText(title)
+        verifyTitle(title, in: editor, stage: "Before dismissing the keyboard")
         tap("note.done")
+        verifyTitle(title, in: editor, stage: "Before dragging the divider")
         let full = editor.frame.width
         drag(to: 340)
         if app.frame.width >= 1120 {
@@ -56,16 +60,20 @@ final class TabletPaneFlowTests: XCTestCase {
         } else {
             XCTAssertEqual(editor.frame.width, full, accuracy: 3)
         }
-        capture("List and editor")
+        verifyTitle(title, in: editor, stage: "List and editor")
         drag(to: 48)
         XCTAssertFalse(app.buttons["library.compose"].firstMatch.isHittable)
-        capture("Editor only")
+        verifyTitle(title, in: editor, stage: "Editor only")
         drag(to: 576)
         let destination = app.frame.width >= 1120 ? "library.compose" : "sidebar.Inbox"
         XCTAssertTrue(app.buttons[destination].firstMatch.isHittable)
         XCTAssertEqual(editor.frame.width, full, accuracy: 3)
-        XCTAssertTrue((editor.value as? String)?.contains("Pane test") == true)
-        capture("Restored library")
+        verifyTitle(title, in: editor, stage: "Restored library")
+    }
+
+    private func verifyTitle(_ title: String, in editor: XCUIElement, stage: String) {
+        capture(stage)
+        XCTAssertTrue((editor.value as? String)?.contains(title) == true, stage)
     }
 
     private func tap(_ key: String) {

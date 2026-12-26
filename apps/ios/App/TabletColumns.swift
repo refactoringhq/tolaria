@@ -22,10 +22,16 @@ struct TabletColumns<Detail: View>: View {
             let current = travel.position ?? rest
             let visible = slide.leading(at: current)
             HStack(spacing: 0) {
-                leading(slide, current: current)
-                    .frame(width: visible, alignment: .leading)
-                    .clipped()
-                    .overlay { if travel.position != nil { Color.clear.contentShape(Rectangle()) } }
+                // The separator gives both navigation stacks a bottom edge
+                // inside the keyboard safe area. Otherwise their toolbars
+                // extend to the window edge while the lists resize.
+                VStack(spacing: 0) {
+                    leading(slide, current: current)
+                    Divider()
+                }
+                .frame(width: visible, alignment: .leading)
+                .clipped()
+                .overlay { if travel.position != nil { Color.clear.contentShape(Rectangle()) } }
                 NavigationStack {
                     detail()
                         .environment(\.tabletEditorWidth, max(0, proxy.size.width - slide.leading(at: rest)))
