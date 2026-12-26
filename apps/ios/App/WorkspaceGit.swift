@@ -22,6 +22,7 @@ extension Workspace {
         let selected = try await store.select(staged) { [self] in
             try requireCurrentLink(link)
             try await discardPristine()
+            try requireCurrentLink(link)
         }
         await install(vault, from: selected, prepared: staged.opening, content: content)
     }

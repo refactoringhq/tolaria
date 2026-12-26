@@ -22,7 +22,10 @@ struct WorkspaceRoot: View {
         .id(model.active?.id)
         .background { if !model.loading { shortcuts } }
         .overlay(alignment: .bottom) {
-            if !compact || model.editor?.inspector != true { UndoNotice() }
+            VStack(spacing: 0) {
+                NoteReadProgress()
+                if !compact || model.editor?.inspector != true { UndoNotice() }
+            }
         }
         .sheet(item: $workspace.fileAction, onDismiss: model.processIncomingLink) { action in
             NavigationStack { FileActionPanel(action: action) }
@@ -68,7 +71,7 @@ struct WorkspaceRoot: View {
         .onChange(of: model.pages) { previous, current in
             guard current.count < previous.count else { return }
             // Reconciliation can remove a deleted preview. Preserve the user's next tap.
-            if previous.last != .editor || model.editor != nil { model.listRequests.cancelNoteSelection() }
+            if previous.last != .editor || model.editor != nil { model.cancelNoteSelection() }
             if previous.last == .editor { model.leaveEditor() }
         }
     }
@@ -130,6 +133,7 @@ struct Panel: View {
         content
             .navigationBarTitleDisplayMode(.inline)
             .releaseNoteKeyboard(model.editor)
+            .overlay(alignment: .bottom) { NoteReadProgress() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(tr("common.done"), systemImage: "xmark") { model.presented = nil }

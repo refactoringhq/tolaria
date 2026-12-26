@@ -118,7 +118,9 @@ extension Workspace {
 
     func requireCurrentLink(_ link: NoteLink?) throws {
         try Task.checkCancellation()
-        if link != nil && incoming != nil { throw CancellationError() }
+        guard link != nil else { return }
+        try readRequest?.check()
+        if incoming != nil { throw CancellationError() }
     }
 
     func followDestination(_ link: NoteLink) async {
@@ -129,7 +131,11 @@ extension Workspace {
         } catch is CancellationError {
             return
         } catch {
-            guard incoming == nil else { return }
+            guard (try? requireCurrentLink(link)) != nil else { return }
+            if failedRead != nil {
+                failed = "mobile.editor.readFailed"
+                return
+            }
             let issue = error as? VaultLinkError ?? .unavailableVault
             failed = issue.rawValue
             state.telemetry.capture(.deepLink(issue.outcome))

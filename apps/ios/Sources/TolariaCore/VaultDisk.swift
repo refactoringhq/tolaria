@@ -48,6 +48,33 @@ actor VaultDisk {
         }
     }
 
+    /// Recovery stays serialized. Once the root is valid, a delayed provider
+    /// read must not own the draft writer or the global mutation lock.
+    func readSelection(
+        _ path: String, sample: @Sendable (CoordinatedWorkspaceFile, String) throws -> WorkspaceFileSnapshot = {
+            try $0.read($1)
+        }
+    ) async throws -> String {
+        try Task.checkCancellation()
+        guard path.isMarkdownPath else { throw WorkspaceFileError.invalidPath }
+        let directory = try withRecoveredVault { $0.root }
+        return try await Self.sampleText(in: directory, path: path, using: sample)
+    }
+
+    nonisolated private static func sampleText(
+        in directory: URL, path: String,
+        using sample: @Sendable (CoordinatedWorkspaceFile, String) throws -> WorkspaceFileSnapshot
+    ) async throws -> String {
+        try Task.checkCancellation()
+        try requireWorkspaceMutationRoot(directory)
+        let file = try sample(CoordinatedWorkspaceFile(root: directory), path)
+        try Task.checkCancellation()
+        guard let text = String(data: file.data, encoding: .utf8) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding)
+        }
+        return text
+    }
+
     @discardableResult
     func save(_ write: DraftWrite) throws -> VaultChange {
         try withRecoveredVault { store in

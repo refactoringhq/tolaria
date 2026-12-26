@@ -3,6 +3,7 @@ import SwiftUI
 extension Workspace {
     func receive(_ url: URL) {
         incoming = NoteLink(url: url)
+        if incoming != nil { cancelNoteSelection() }
         if !loading { processIncomingLink() }
     }
 
@@ -13,7 +14,9 @@ extension Workspace {
     func processIncomingLink() {
         guard canOpenLink, let link = incoming, editor?.finishComposition() != false else { return }
         incoming = nil
-        perform(VaultLinkError.unavailableVault.rawValue) { [self] in await followDestination(link) }
+        perform(VaultLinkError.unavailableVault.rawValue, reading: NoteReadRequest()) { [self] in
+            await followDestination(link)
+        }
     }
 
     func phaseChanged(_ phase: ScenePhase) {

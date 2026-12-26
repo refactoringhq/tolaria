@@ -32,7 +32,13 @@ final class Workspace {
     var pages: [PhonePage] = [.list]
     private(set) var layoutRequest = UUID()
     var columns = NavigationSplitViewVisibility.doubleColumn { didSet { layoutRequest = UUID() } }
-    var presented: Presentation?
+    var presented: Presentation? {
+        didSet {
+            guard oldValue != presented else { return }
+            if presented != nil || oldValue == .search { cancelNoteSelection() }
+        }
+    }
+    private(set) var readRequest: NoteReadRequest?
     var editor: EditorSession?
     struct ReadRetry {
         let vault: String
@@ -74,7 +80,9 @@ final class Workspace {
     @ObservationIgnored var openPanels = Set<UUID>()
     @ObservationIgnored var saveAsset: (() -> Void)?
     var incoming: NoteLink?
-    var linkedAsset: AssetReference?
+    var linkedAsset: AssetReference? {
+        didSet { if linkedAsset != nil { cancelNoteSelection() } }
+    }
     var savedViews = [SavedView]()
     var viewState = SavedViewState()
     var review: LinkedConflictReview? {
@@ -82,7 +90,9 @@ final class Workspace {
     }
     private(set) var reviewID = UUID()
     var syncing = false
-    var fileAction: FileAction?
+    var fileAction: FileAction? {
+        didSet { if fileAction != nil { cancelNoteSelection() } }
+    }
     @ObservationIgnored var pendingCommand: (() -> Void)?
     @ObservationIgnored var store: VaultStore?
 
@@ -129,23 +139,26 @@ extension Workspace {
 
     func perform(
         _ failure: String = "mobile.vaults.saveFailed", recovering conflict: EditorSession? = nil,
-        transferring: Bool = false,
+        transferring: Bool = false, reading request: NoteReadRequest? = nil,
         _ action: @escaping @MainActor () async throws -> Void
     ) {
         guard !busy, editor?.finishComposition() != false else { return }
         busy = true
+        readRequest = request
         let editing = editor
         editing?.suspended = !transferring
         operation = Task {
             defer {
                 editing?.suspended = false
                 operation = nil
+                readRequest = nil
                 busy = false
                 resumeNavigation()
             }
             do {
                 try await settle(editing, recovering: conflict)
                 try Task.checkCancellation()
+                try request?.check()
                 try await run(action, during: transferring ? editing : nil)
             } catch is CancellationError {
                 return
@@ -235,6 +248,7 @@ extension Workspace {
     }
 
     func reset(to catalog: VaultLibrary) {
+        if readRequest?.waiting == true { readRequest?.cancel() }
         self.catalog = catalog
         iconPreviews.removeAll()
         loadListPreferences()
@@ -278,7 +292,11 @@ extension Workspace {
     }
 
     func show(_ destination: CollectionScope, archived: Bool = false) {
-        if busy { listRequests.visit { $0.show(destination, archived: archived) }; return }
+        if busy {
+            readRequest?.cancel()
+            listRequests.visit { $0.show(destination, archived: archived) }
+            return
+        }
         perform { [self] in
             try await discardPristine()
             editor = nil
@@ -289,37 +307,6 @@ extension Workspace {
             presented = nil
             withAnimation { pages = [.list] }
         }
-    }
-
-    func open(_ note: Note, query: String = "") {
-        if busy {
-            listRequests.open(note, query: query, in: self)
-            return
-        }
-        perform("mobile.editor.readFailed") { [self] in
-            guard let vault = active else { return }
-            do {
-                try await read(note)
-            } catch {
-                failedRead = ReadRetry(vault: vault.id, path: note.path, query: query)
-                throw error
-            }
-            rememberVisit(note.path, query: query)
-        }
-    }
-
-    func read(_ note: Note) async throws {
-        guard let disk else { return }
-        if selected?.path == note.path {
-            presented = nil
-            withAnimation { pages = [.list, .editor] }
-            return
-        }
-        let source = try await disk.read(note.path)
-        try await discardPristine()
-        let exact = Note(path: note.path, source: source, modified: note.modified, created: note.created)
-        if !exact.source.utf8.elementsEqual(note.source.utf8) { replace(exact) }
-        display(EditorSession(note: exact, disk: disk))
     }
 
     func display(_ session: EditorSession, reveal: Bool = true) {
@@ -374,27 +361,4 @@ extension Workspace {
         self.editor = nil
     }
 
-}
-
-extension Workspace {
-    func travel(backward: Bool) {
-        perform("mobile.editor.readFailed") { [self] in
-            let leaving = selected?.path
-            var proposed = history
-            guard let target = backward ? proposed.back() : proposed.forward() else { return }
-            if let path = target.path, let note = library[path] {
-                try await read(note)
-            } else {
-                try await discardPristine()
-                editor = nil
-                pages = [.list]
-            }
-            if let leaving, library[leaving] == nil {
-                proposed.reconcile(moved: [:], deleted: [leaving])
-            }
-            scope = target.scope
-            showArchived = target.archived
-            history = proposed
-        }
-    }
 }

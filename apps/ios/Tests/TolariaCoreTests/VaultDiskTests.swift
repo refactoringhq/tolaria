@@ -33,6 +33,7 @@ final class VaultDiskTests: XCTestCase {
         let disk = fixture.disk
         for path in ["link/secret.md", "../../../other/secret.md", ".git/config", "/tmp/bad", "x//file.md"] {
             await expectVaultError { _ = try await disk.read(path) }
+            await expectVaultError { _ = try await disk.readSelection(path) }
             await expectVaultError { try await disk.write(path, source: "Oops", expecting: nil) }
         }
         await expectVaultError { try await disk.delete("link/secret.md", expecting: "Private") }
@@ -50,6 +51,30 @@ final class VaultDiskTests: XCTestCase {
         await expectVaultError { try await disk.write("new.md", source: "New", expecting: nil) }
     }
 
+    func testWaitingForOneFileDoesNotPreventADifferentNoteFromSaving() async throws {
+        let fixture = try VaultStorageFixture(self)
+        try fixture.write("Original", to: "Documents/Local Vaults/desk/slow.md")
+        let disk = fixture.disk
+        let waiting = expectation(description: "Coordinated file request started")
+        let release = DispatchSemaphore(value: 0)
+        let selection = Task {
+            try await disk.readSelection("slow.md") { file, path in
+                waiting.fulfill()
+                if release.wait(timeout: .now() + 4) == .timedOut {
+                    XCTFail("Reading the selected note held the save barrier")
+                }
+                return try file.read(path)
+            }
+        }
+        await fulfillment(of: [waiting], timeout: 2)
+        try await disk.write("other.md", source: "Saved", expecting: nil)
+        release.signal()
+        let text = try await selection.value
+        let other = try await disk.readSelection("other.md")
+        XCTAssertEqual(text, "Original")
+        XCTAssertEqual(other, "Saved")
+    }
+
     func testRecoversInterruptedMobileSaveBeforeReading() async throws {
         let fixture = try VaultStorageFixture(self)
         try fixture.write("Old", to: "Documents/Local Vaults/desk/a.md")
@@ -58,7 +83,7 @@ final class VaultDiskTests: XCTestCase {
             if stage == .published { throw CocoaError(.fileWriteUnknown) }
         }
         XCTAssertThrowsError(try recovery.write("a.md", content: "Published"))
-        let restored = try await fixture.disk.read("a.md")
+        let restored = try await fixture.disk.readSelection("a.md")
         XCTAssertEqual(restored, "Published")
         XCTAssertFalse(FileManager.default.fileExists(atPath: recovery.journal.path))
     }
