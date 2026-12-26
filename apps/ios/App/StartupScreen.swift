@@ -44,7 +44,10 @@ struct StartupScreen: View {
                 columns = TabletLayout(width: width).initial.visibility
             }
         } else {
-            NavigationStack { list }
+            NavigationStack {
+                // A failed read must reveal Retry even after a long scroll in the preview.
+                list.id(model.startupFailure != nil)
+            }
         }
     }
 
