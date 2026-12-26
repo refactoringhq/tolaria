@@ -21,7 +21,7 @@ struct NoteTextView: UIViewRepresentable {
     func makeUIView(context: Context) -> MarkdownTextInput {
         // The UIKit factory bypasses Swift subclass storage initialization on iOS 18.
         // The designated initializer gives us TextKit 2 and initialized checkbox state.
-        let view = MarkdownTextInput(frame: .zero, textContainer: nil)
+        let view = context.coordinator.makeInput()
         view.backgroundColor = .clear
         view.keyboardDismissMode = .interactive
         view.textContainer.lineFragmentPadding = 0
@@ -52,10 +52,7 @@ struct NoteTextView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ view: MarkdownTextInput, coordinator: Coordinator) {
-        view.pictures.discard()
-        view.delegate = nil
-        view.refreshControl = nil
-        view.onWindow = nil
+        coordinator.detach(view)
     }
 }
 
@@ -73,34 +70,13 @@ extension NoteTextView {
         private var updating = false
         private var publishingEdit = false
         private var startsEditing = false
+        private var position: EditorPanePosition?
+        private var traits: (any UITraitChangeRegistration)?
+        private weak var linkTap: UITapGestureRecognizer?
+        private weak var menu: UIContextMenuInteraction?
         var linkCatalog: MarkdownCatalog { owner.suggestions }
 
         init(owner: NoteTextView) { self.owner = owner }
-
-        func install(on view: MarkdownTextInput) {
-            input = view
-            owner.tools?.editor = self
-            view.delegate = self
-            view.inputAccessoryView = tools
-            view.onWindow = { [weak self] in self?.setFocus() }
-            view.onTask = { [weak self] in self?.toggleTask($0) }
-            tools.host = view
-            tools.configure(owner.suggestions)
-            view.onCompositionEnd = { [weak self, weak view] in
-                guard let self, let view else { return }
-                self.textViewDidChange(view)
-            }
-            view.onShortcut = { [weak self] in self?.command($0) }
-            tools.onCommand = { [weak self] in self?.command($0) }
-            let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
-            tap.delegate = self
-            view.addGestureRecognizer(tap)
-            view.addInteraction(UIContextMenuInteraction(delegate: self))
-            let traits = [UITraitPreferredContentSizeCategory.self]
-            view.registerForTraitChanges(traits) { [weak self] (view: MarkdownTextInput, _: UITraitCollection) in
-                self?.refresh(view)
-            }
-        }
 
         func update(_ next: NoteTextView, in view: MarkdownTextInput) {
             let switchMode = owner.sourceMode != next.sourceMode
@@ -136,6 +112,10 @@ extension NoteTextView {
         }
 
         private func reload(_ view: MarkdownTextInput, switchMode: Bool) {
+            if position != nil, !style.initialized, view.text.utf8.elementsEqual(owner.text.utf8) {
+                refresh(view)
+                return
+            }
             let previous = view.selectedRange
             let length = owner.text.utf16.count
             let shift = switchMode ? length - view.text.utf16.count : 0
@@ -157,6 +137,11 @@ extension NoteTextView {
 
         private func setFocus() {
             guard let input, input.window != nil else { return }
+            if let position {
+                self.position = nil
+                position.restore(in: input, owner: owner)
+                return
+            }
             if owner.focused && !owner.readOnly {
                 input.becomeFirstResponder()
             } else {
@@ -312,6 +297,59 @@ extension NoteTextView {
             input.selectedRange = selection
             updating = false
             textViewDidChange(input)
+        }
+    }
+}
+
+extension NoteTextView.Coordinator {
+    func makeInput() -> MarkdownTextInput {
+        position = owner.tools?.resumePane(owner)
+        return position?.takeInput() ?? MarkdownTextInput(frame: .zero, textContainer: nil)
+    }
+
+    func detach(_ view: MarkdownTextInput) {
+        view.pictures.discard()
+        view.delegate = nil
+        view.refreshControl = nil
+        view.onWindow = nil
+        view.onCompositionEnd = nil
+        view.onShortcut = nil
+        view.onTask = nil
+        view.inputAccessoryView = nil
+        if let traits { view.unregisterForTraitChanges(traits) }
+        if let linkTap { view.removeGestureRecognizer(linkTap) }
+        if let menu { view.removeInteraction(menu) }
+        input = nil
+        guard let tools = owner.tools, tools.editor === self else { return }
+        tools.editor = nil
+        tools.panePosition?.retainForUndo(view)
+    }
+
+    func install(on view: MarkdownTextInput) {
+        input = view
+        owner.tools?.editor = self
+        view.delegate = self
+        view.inputAccessoryView = tools
+        view.onWindow = { [weak self] in self?.setFocus() }
+        view.onTask = { [weak self] in self?.toggleTask($0) }
+        tools.host = view
+        tools.configure(owner.suggestions)
+        view.onCompositionEnd = { [weak self, weak view] in
+            guard let self, let view else { return }
+            self.textViewDidChange(view)
+        }
+        view.onShortcut = { [weak self] in self?.command($0) }
+        tools.onCommand = { [weak self] in self?.command($0) }
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+        tap.delegate = self
+        view.addGestureRecognizer(tap)
+        linkTap = tap
+        let interaction = UIContextMenuInteraction(delegate: self)
+        view.addInteraction(interaction)
+        menu = interaction
+        let changes = [UITraitPreferredContentSizeCategory.self]
+        traits = view.registerForTraitChanges(changes) { [weak self] (view: MarkdownTextInput, _: UITraitCollection) in
+            self?.refresh(view)
         }
     }
 }

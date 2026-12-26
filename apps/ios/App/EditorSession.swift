@@ -10,6 +10,8 @@ final class EditorSession: Identifiable {
     var deleting = false
     var choosingIcon = false
     var reading = false
+    @ObservationIgnored var readingOffset: CGFloat = 0
+    @ObservationIgnored var readingLine: Int?
     private(set) var note: Note
     private(set) var raw = false
     private(set) var pristine: Bool

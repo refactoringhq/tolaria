@@ -39,6 +39,7 @@ final class Workspace {
         didSet {
             guard oldValue != presented else { return }
             settingsVisit = UUID()
+            if presented == .commands { editor?.tools.editingBeforePalette = editor?.focused == true }
             if presented == .sync { conflicts.hide() }
             if presented != nil || oldValue == .search { cancelNoteSelection() }
         }

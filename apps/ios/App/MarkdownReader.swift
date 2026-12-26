@@ -48,12 +48,14 @@ struct MarkdownReader: View {
                             .padding(.bottom, gap(for: row))
                     }
                 }
+                .scrollTargetLayout()
                 .padding(.horizontal, inset)
                 .padding(.top, 8)
                 .padding(.bottom, 50)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .modifier(ReaderPosition(editor: editor))
         .pullToSync(model, editor: editor)
     }
 
@@ -105,6 +107,43 @@ struct MarkdownReader: View {
                 }
             }
         )
+    }
+}
+
+private struct ReaderPosition: ViewModifier {
+    let editor: EditorSession
+    @State private var line: Int?
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.modifier(ReaderOffset(editor: editor))
+        } else {
+            content
+                .scrollPosition(id: $line, anchor: .top)
+                .onAppear { line = editor.readingLine }
+                .onChange(of: line) { if let line { editor.readingLine = line } }
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+private struct ReaderOffset: ViewModifier {
+    let editor: EditorSession
+    @State private var position: ScrollPosition
+
+    init(editor: EditorSession) {
+        self.editor = editor
+        _position = State(initialValue: ScrollPosition(y: editor.readingOffset))
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                max(0, geometry.contentOffset.y + geometry.contentInsets.top)
+            } action: { _, offset in
+                editor.readingOffset = offset
+            }
     }
 }
 

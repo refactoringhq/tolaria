@@ -3,12 +3,16 @@ import UIKit
 
 @MainActor
 final class NoteEditorTools: ObservableObject {
+    enum FindField { case query, replacement }
+    var findField = FindField.query
     @Published var searching = false
     @Published var replacing = false
     @Published var showingOutline = false
     @Published var blockSession: MarkdownBlockSession?
     @Published var linkSession: MarkdownLinkSession?
-    @Published var query = "" { didSet { search() } }
+    @Published var query = "" {
+        didSet { if !query.utf8.elementsEqual(oldValue.utf8) { search() } }
+    }
     @Published var replacement = ""
     @Published var matchCase = false { didSet { search() } }
     @Published var regex = false { didSet { search() } }
@@ -19,6 +23,15 @@ final class NoteEditorTools: ObservableObject {
     weak var session: EditorSession?
     weak var editor: NoteTextView.Coordinator?
     var importedCaret: NSRange?
+    var panePosition: EditorPanePosition?
+    var editingBeforePalette = false
+
+    func resumePane(_ owner: NoteTextView) -> EditorPanePosition? {
+        defer { panePosition = nil }
+        guard importedCaret == nil, let panePosition, panePosition.matches(owner) else { return nil }
+        return panePosition
+    }
+
     private var resumeFocus = false
     private var input: MarkdownTextInput? { editor?.input }
 
@@ -35,7 +48,11 @@ final class NoteEditorTools: ObservableObject {
     // visible matches still change when markup becomes hidden.
     func refreshSearch() {
         guard searching, let input else { return }
-        if !currentMode || !result.matchesDocument(input.text) { search() }
+        if !currentMode || !result.matchesDocument(input.text) {
+            search()
+        } else {
+            editor?.paintMatches(result.ranges, current: current)
+        }
     }
 
     var countLabel: String {
@@ -54,7 +71,10 @@ final class NoteEditorTools: ObservableObject {
     func find(replace: Bool = false) {
         guard let input else { return }
         session?.reading = false
-        if !searching { resumeFocus = input.isFirstResponder }
+        if !searching {
+            resumeFocus = input.isFirstResponder
+            findField = .query
+        }
         replacing = replace
         searching = true
         search()
@@ -119,6 +139,12 @@ extension NoteTextView.Coordinator {
     func highlight(_ matches: [NSRange], current: Int) {
         guard let input, input.markedTextRange == nil else { return }
         style.rebuild(input, source: sourceMode)
+        paintMatches(matches, current: current)
+        if matches.indices.contains(current) { input.scrollRangeToVisible(matches[current]) }
+    }
+
+    func paintMatches(_ matches: [NSRange], current: Int) {
+        guard let input, input.markedTextRange == nil else { return }
         let storage = input.textStorage
         storage.beginEditing()
         for (index, range) in matches.enumerated() where NSMaxRange(range) <= storage.length {
@@ -126,7 +152,6 @@ extension NoteTextView.Coordinator {
             storage.addAttribute(.backgroundColor, value: color.withAlphaComponent(0.55), range: range)
         }
         storage.endEditing()
-        if matches.indices.contains(current) { input.scrollRangeToVisible(matches[current]) }
     }
 }
 
@@ -196,14 +221,14 @@ private struct NoteHeadings: View {
 
 private struct NoteFindBar: View {
     @ObservedObject var tools: NoteEditorTools
-    @FocusState private var active: Bool
+    @FocusState private var active: NoteEditorTools.FindField?
 
     var body: some View {
         VStack(spacing: 3) {
             HStack(spacing: 0) {
                 options
                 TextField(tr("editor.find.findPlaceholder"), text: $tools.query)
-                    .focused($active)
+                    .focused($active, equals: .query)
                     .accessibilityIdentifier("note.find.query")
                     .submitLabel(.search)
                     .onSubmit { tools.navigate(1) }
@@ -227,7 +252,8 @@ private struct NoteFindBar: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(.regularMaterial)
-        .onAppear { active = true }
+        .onAppear { active = tools.replacing ? tools.findField : .query }
+        .onChange(of: active) { if let active { tools.findField = active } }
     }
 
     private var options: some View {
@@ -244,6 +270,7 @@ private struct NoteFindBar: View {
     private var replacement: some View {
         HStack {
             TextField(tr("editor.find.replacePlaceholder"), text: $tools.replacement)
+                .focused($active, equals: .replacement)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("note.find.replacement")
             Group {

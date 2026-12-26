@@ -138,6 +138,8 @@ private struct ResultKey: View {
 
 extension Workspace {
     func runPendingCommand() {
+        let tools = editor?.tools
+        defer { tools?.editingBeforePalette = false }
         let action = pendingCommand
         pendingCommand = nil
         action?()
@@ -176,27 +178,46 @@ extension Workspace {
     private func queuePane(_ stage: TabletLayout.Stage) {
         let vault = active?.id
         let path = selected?.path
-        listRequests.visitPane { workspace in
+        let returnFocus = editor?.tools.editingBeforePalette == true ? editor?.id : nil
+        listRequests.visitPane(stage) { workspace in
             guard workspace.active?.id == vault else { return }
             if stage == .editor && path != workspace.selected?.path { return }
+            let tools = workspace.editor?.tools
+            tools?.editingBeforePalette = returnFocus != nil && workspace.editor?.id == returnFocus
+            defer { tools?.editingBeforePalette = false }
             workspace.choosePane(stage)
         }
     }
 
     private func hideEditor(showing target: [PhonePage]) {
         guard pages != target else { return }
-        guard editor != nil else {
+        guard let session = editor else {
             withAnimation { pages = target }
             return
         }
+        guard session.finishComposition() else { return }
+        let position = EditorPanePosition(session.tools)
         perform { [self] in
-            if target.last == .list && editor?.pristine == true {
-                try await discardPristine()
-                history.replaceCurrent(with: Location(scope: scope, path: nil, archived: showArchived))
+            // A second shortcut can reverse the switch during a slow save.
+            if listRequests.returningToEditor, pages.last == .editor {
+                session.focused = position?.focused == true
+                return
             }
-            editor?.focused = false
-            editor?.inspector = false
+            try await prepareForPane(target, position: position, session: session)
             withAnimation { pages = target }
         }
+    }
+
+    private func prepareForPane(
+        _ target: [PhonePage], position: EditorPanePosition?, session: EditorSession
+    ) async throws {
+        if target.last == .list && session.pristine {
+            try await discardPristine()
+            history.replaceCurrent(with: Location(scope: scope, path: nil, archived: showArchived))
+            return
+        }
+        if let position { session.tools.panePosition = position }
+        session.focused = false
+        session.inspector = false
     }
 }

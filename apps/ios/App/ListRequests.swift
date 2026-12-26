@@ -5,12 +5,16 @@ final class ListRequests {
     private typealias Request = @MainActor (Workspace) -> Void
 
     let preview = FolderPreview()
-    private enum Destination { case note, collection, pane }
+    private enum Destination: Equatable { case note, collection, pane(TabletLayout.Stage) }
     private var waiting: [Request] = []
     private var navigation: (target: Destination, select: Request)?
 
     var hasPendingNavigation: Bool { navigation != nil }
-    var hasPendingDestination: Bool { hasPendingNavigation && navigation?.target != .pane }
+    var returningToEditor: Bool { navigation?.target == .pane(.editor) }
+    var hasPendingDestination: Bool {
+        guard let target = navigation?.target else { return false }
+        return target == .note || target == .collection
+    }
 
     func enqueue(_ notes: [Note], in model: Workspace, perform: @escaping @MainActor (Workspace) -> Void) {
         guard let id = model.active?.id else { return }
@@ -35,9 +39,9 @@ final class ListRequests {
         navigation = (selectingNote ? .note : .collection, select)
     }
 
-    func visitPane(_ select: @escaping @MainActor (Workspace) -> Void) {
+    func visitPane(_ stage: TabletLayout.Stage, _ select: @escaping @MainActor (Workspace) -> Void) {
         preview.cancel()
-        navigation = (.pane, select)
+        navigation = (.pane(stage), select)
     }
 
     func open(_ note: Note, query: String, in model: Workspace) {

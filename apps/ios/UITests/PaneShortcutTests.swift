@@ -227,7 +227,7 @@ final class PaneShortcutTests: XCTestCase {
     }
 
     private func capture(_ label: String) {
-        let image = XCTAttachment(screenshot: app.screenshot())
+        let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         image.name = label
         image.lifetime = .keepAlways
         add(image)
