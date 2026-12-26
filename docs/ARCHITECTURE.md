@@ -255,6 +255,14 @@ new preconditions, so replay cannot overwrite later edits or delete recreated
 entries (ADR 0206). A move plus its subsequent backlink rewrites is not yet one transaction.
 Expo Go and Android still require their own equivalent persistence implementation.
 
+Android's system folder picker returns a Storage Access Framework `content://`
+tree. When the optional iOS workspace bridge is absent, `nativeWorkspacePicker`
+copies that tree into `Paths.document/Local Vaults` before opening the
+workspace, so Git and note storage use an app-owned file URI. This is a one-time
+copy: the SAF grant is not persisted and later edits are not written back to the
+selected provider folder. Picker/import failures remain visible as folder-read
+errors with an access/download retry step.
+
 The native text engine also supports a version-two journal containing an entire
 text-only batch (ADR 0207). It preflights all prior digests and retains the plan
 when an external edit prevents replay. Single-save journals and receipts remain

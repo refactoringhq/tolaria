@@ -891,6 +891,7 @@ Workspace surfaces now sit one level above those primitives:
 
 | Surface | Purpose |
 |---|---|
+| `nativeWorkspacePicker.ts` | Imports Android SAF folders locally. |
 | `MobileWorkspaceSnapshot` | Production-shaped data contract for mobile workspace UI |
 | `mobileWorkspaceEditing.ts` | Pure in-process reducer for note creation, full raw markdown/frontmatter edits, title edits, frontmatter scalar properties, favorite/archive flags, relationship add/remove, folder edits, saved View edits, Type definition metadata/schema edits, exact restore edits for undo/redo, and write planning |
 | `mobileWorkspaceHydration.ts` | Lazy body-hydration metadata guard that preserves file-derived timestamps while enriching metadata-only notes |
