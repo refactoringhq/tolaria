@@ -65,9 +65,27 @@ struct MarkdownSelection {
 
     func toggling(_ mark: MarkdownDelimiter) -> MarkdownEdit {
         if mark == .code, !content.contains(where: \.isNewline) { return InlineCode.toggle(self) }
+        if mark == .strong || mark == .emphasis {
+            return emphasisSelection().togglePair(mark)
+        }
+        return togglePair(mark)
+    }
+
+    private func emphasisSelection() -> MarkdownSelection {
+        guard let start = content.firstIndex(where: { !$0.isWhitespace }),
+              let end = content.lastIndex(where: { !$0.isWhitespace }) else { return self }
+        let source = content.base
+        let bounds = NSRange(start..<source.index(after: end), in: source)
+        let trimmed = MarkdownSelection(bounds, in: source) ?? self
+        guard source[start] == "*", source[end] == "*" else { return trimmed }
+        let wrapper = MarkdownSyntax.tokens(in: source).first { $0.selectsEmphasis(bounds) }
+        return wrapper.flatMap { MarkdownSelection($0.content, in: source) } ?? trimmed
+    }
+
+    private func togglePair(_ mark: MarkdownDelimiter) -> MarkdownEdit {
         let markerWidth = mark.rawValue.utf16.count
         let wrapped = mark.rawValue + content + mark.end
-        if before.hasSuffix(mark.rawValue), after.hasPrefix(mark.end) {
+        if wrappedIn(mark) {
             let outer = NSRange(location: range.location - markerWidth, length: range.length + markerWidth * 2)
             return MarkdownEdit(outer, String(content), selecting: NSRange(location: 0, length: range.length))
         }
@@ -78,10 +96,18 @@ struct MarkdownSelection {
         return MarkdownEdit(range, String(wrapped), selecting: cursor)
     }
 
+    private func wrappedIn(_ mark: MarkdownDelimiter) -> Bool {
+        guard before.hasSuffix(mark.rawValue), after.hasPrefix(mark.end) else { return false }
+        // A single star on each edge of bold text adds emphasis. Only a
+        // triple pair already has both traits, including an empty typing pair.
+        guard mark == .emphasis, before.hasSuffix("**"), after.hasPrefix("**") else { return true }
+        return before.hasSuffix("***") && after.hasPrefix("***")
+    }
+
     private func exitPosition(for mark: MarkdownDelimiter) -> Int? {
-        guard content.isEmpty, let style = mark.style,
+        guard content.isEmpty, mark.style != nil,
               before.hasSuffix(mark.rawValue) || after.hasPrefix(mark.end) else { return nil }
-        for token in MarkdownSyntax.tokens(in: content.base) where token.kind == style {
+        for token in MarkdownSyntax.tokens(in: content.base) where mark.matches(token.kind) {
             if range.location == NSMaxRange(token.content) { return NSMaxRange(token.range) }
             if range.location == token.content.location { return token.range.location }
         }
@@ -128,6 +154,11 @@ enum MarkdownDelimiter: String {
     ]
 
     var style: MarkdownToken.Kind? { Self.styles[self] }
+
+    func matches(_ kind: MarkdownToken.Kind) -> Bool {
+        if kind == .boldItalic { return self == .strong || self == .emphasis }
+        return kind == style
+    }
 }
 
 enum MarkdownAction: String, CaseIterable {

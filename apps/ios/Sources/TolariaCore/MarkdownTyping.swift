@@ -65,12 +65,14 @@ extension MarkdownAction {
         let selection = current.range
         let source = current.content.base as NSString
         let line = source.lineRange(for: selection)
-        return Set(tokens.compactMap { token in
-            guard NSIntersectionRange(token.range, line).length > 0 else { return nil }
-            if let block = blockStyle(token, source: source) { return block }
-            guard selection.location >= token.content.location,
-                  NSMaxRange(selection) <= NSMaxRange(token.content) else { return nil }
-            return inlineStyle(token, source: source)
+        return Set(tokens.flatMap { token -> [Self] in
+            guard NSIntersectionRange(token.range, line).length > 0 else { return [] }
+            if let block = blockStyle(token, source: source) { return [block] }
+            let inside = selection.location >= token.content.location &&
+                NSMaxRange(selection) <= NSMaxRange(token.content)
+            guard inside || token.selectsEmphasis(selection) else { return [] }
+            if token.kind == .boldItalic { return [.bold, .italic] }
+            return inlineStyle(token, source: source).map { [$0] } ?? []
         })
     }
 

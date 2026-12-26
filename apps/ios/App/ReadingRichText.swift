@@ -151,6 +151,7 @@ private struct ReadingFormat: Equatable {
         switch item.style {
         case .bold: values[.font] = trait(.traitBold, font: font)
         case .italic: values[.font] = trait(.traitItalic, font: font)
+        case .boldItalic: values[.font] = trait([.traitBold, .traitItalic], font: font)
         case .strike: values[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
         case .highlight: values[.backgroundColor] = UIColor.systemYellow.withAlphaComponent(0.33)
         case .code, .math:

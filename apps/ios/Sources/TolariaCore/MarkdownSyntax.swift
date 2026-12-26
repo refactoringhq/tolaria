@@ -7,13 +7,18 @@ import CoreGraphics
 struct MarkdownToken: Equatable {
     enum Kind: Equatable {
         case heading(Int), task(Bool), marker, quote, rule, fence, spacer
-        case bold, italic, code, strike, highlight, link, math
+        case bold, italic, boldItalic, code, strike, highlight, link, math
     }
 
     let kind: Kind
     let range: NSRange
     let content: NSRange
     var target: String?
+
+    func selectsEmphasis(_ selection: NSRange) -> Bool {
+        guard selection == range else { return false }
+        return kind == .bold || kind == .italic || kind == .boldItalic
+    }
 
     private static let quotedMarkup = try? NSRegularExpression(
         pattern: #"^((?:>\s*)*)(?:(?:[-+*](?:[ \t]+\[[xX ]\])?|[0-9]{1,9}[.)]|#{1,6})(?:\s+|$))?"#
@@ -158,7 +163,8 @@ enum MarkdownSyntax {
     private static let inlineRules = [
         Rule(.link, #"\[\[([^\]\r\n|]+)(?:\|([^\]\r\n]+))?\]\]"#),
         Rule(.link, #"\[((?:\\[^\r\n]|[^\]\\\r\n])+)\]\(((?:[^()\r\n]|\([^()\r\n]*\))+)\)"#),
-        Rule(.bold, #"\*\*([^*\r\n]+)\*\*"#),
+        Rule(.boldItalic, #"(?<!\*)\*{3}((?!\s)[^*\r\n]+(?<!\s))\*{3}(?!\*)"#),
+        Rule(.bold, #"(?<!\*)\*{2}([^*\r\n]+)\*{2}(?!\*)"#),
         Rule(.italic, #"(?<!\*)\*([^*\r\n]+)\*(?!\*)"#),
         Rule(.strike, #"~~([^~\r\n]+)~~"#),
         Rule(.highlight, #"==((?!\s)[^=\r\n]+?)(?<!\s)=="#),

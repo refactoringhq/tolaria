@@ -14,7 +14,7 @@ struct ReadingEquation: Identifiable, Equatable {
 }
 
 struct ReadingInline: Equatable {
-    enum Style { case plain, bold, italic, code, strike, highlight, link, image, math }
+    enum Style { case plain, bold, italic, boldItalic, code, strike, highlight, link, image, math }
     let label: String
     let style: Style
     var destination: String?
@@ -107,11 +107,18 @@ private struct ReadingScanner {
     private func style(for kind: MarkdownToken.Kind) -> ReadingInline.Style? {
         switch kind {
         case .link: .link
-        case .bold: .bold
-        case .italic: .italic
         case .code: .code
         case .strike: .strike
         case .highlight: .highlight
+        default: emphasis(for: kind)
+        }
+    }
+
+    private func emphasis(for kind: MarkdownToken.Kind) -> ReadingInline.Style? {
+        switch kind {
+        case .bold: .bold
+        case .italic: .italic
+        case .boldItalic: .boldItalic
         default: nil
         }
     }

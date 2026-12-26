@@ -123,15 +123,20 @@ final class MarkdownAppearance {
         storage.addAttributes([.font: font, .paragraphStyle: paragraph], range: range)
     }
 
+    private func fontTraits(_ kind: MarkdownToken.Kind) -> UIFontDescriptor.SymbolicTraits {
+        if kind == .boldItalic { return [.traitBold, .traitItalic] }
+        return kind == .bold ? .traitBold : .traitItalic
+    }
+
     private func applyInline(_ token: MarkdownToken, to storage: NSTextStorage) {
         var attributes: [NSAttributedString.Key: Any] = [:]
         switch token.kind {
         case .link:
             attributes[.foregroundColor] = UIColor.link
             attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
-        case .bold, .italic:
+        case .bold, .italic, .boldItalic:
             let base = storage.attribute(.font, at: token.content.location, effectiveRange: nil) as? UIFont
-            let trait: UIFontDescriptor.SymbolicTraits = token.kind == .bold ? .traitBold : .traitItalic
+            let trait = fontTraits(token.kind)
             if let descriptor = base?.fontDescriptor.withSymbolicTraits(trait) {
                 attributes[.font] = UIFont(descriptor: descriptor, size: 0)
             }

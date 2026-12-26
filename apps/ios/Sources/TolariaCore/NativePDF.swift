@@ -143,6 +143,7 @@ private enum PDFInk {
         switch kind {
         case .bold: attributes(font: "Helvetica-Bold", size: size)
         case .italic: attributes(font: "Helvetica-Oblique", size: size)
+        case .boldItalic: attributes(font: "Helvetica-BoldOblique", size: size)
         case .code: attributes(font: "Menlo-Regular", size: size * 0.9)
         case .link: attributes(font: "Helvetica", size: size, color: accent)
         case .highlight: attributes(font: "Helvetica-Bold", size: size, color: accent)
