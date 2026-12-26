@@ -97,9 +97,13 @@ struct TabletColumns<Detail: View>: View {
     }
 
     private func toggle(_ target: TabletLayout.Stage, id: String) -> some View {
-        Button(tr(target.label), systemImage: target == .library ? "rectangle.split.3x1" : "sidebar.leading") {
+        Button {
             model.chooseLayout(target, compact: false)
+        } label: {
+            PhosphorMark(id == "tablet.toggleList" ? "columns" : "sidebar-simple")
+                .foregroundStyle(Color.primary)
         }
+        .accessibilityLabel(tr(target.label))
         .accessibilityIdentifier(id)
     }
 

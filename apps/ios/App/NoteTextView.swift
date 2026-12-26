@@ -26,7 +26,7 @@ struct NoteTextView: UIViewRepresentable {
         view.keyboardDismissMode = .interactive
         view.textContainer.lineFragmentPadding = 0
         view.textContainer.widthTracksTextView = true
-        view.textContainerInset = UIEdgeInsets(top: 14, left: horizontalInset, bottom: 76, right: horizontalInset)
+        view.textContainerInset = UIEdgeInsets(top: 2, left: horizontalInset, bottom: 76, right: horizontalInset)
         view.adjustsFontForContentSizeCategory = true
         view.alwaysBounceVertical = true
         view.accessibilityIdentifier = "note-text"

@@ -18,6 +18,7 @@ final class RemotePictureTests: XCTestCase {
         let before = try XCTUnwrap(editor.value as? String)
         XCTAssertTrue(before.contains(markup))
         XCTAssertFalse(app.buttons["note.picture.0"].firstMatch.exists)
+        tap("note.more")
         tap("note.reader.toggle")
         let fetch = app.buttons["note.reader.fetchImage"].firstMatch
         let available = fetch.waitForExistence(timeout: 5)
@@ -28,6 +29,7 @@ final class RemotePictureTests: XCTestCase {
         XCTAssertTrue(available)
         XCTAssertTrue(fetch.isHittable)
         XCTAssertTrue(fetch.label.contains("img.invalid"))
+        tap("note.more")
         tap("note.reader.toggle")
         XCTAssertTrue(editor.waitForExistence(timeout: 7))
         XCTAssertEqual(editor.value as? String, before)

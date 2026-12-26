@@ -101,10 +101,11 @@ final class EditorPaneTests: XCTestCase {
 
     func testReadModeReturnsToTheSamePassage() throws {
         try openTaskFixture()
-        let toggle = app.buttons["note.reader.toggle"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 6))
         // Switch XCTest from software search input to hardware keys before opening Read mode.
         app.typeKey(.rightArrow, modifierFlags: [])
+        tap("note.more")
+        let toggle = app.buttons["note.reader.toggle"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 6))
         toggle.tap()
         let buttons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'note.reader.task.'"))
         XCTAssertTrue(buttons.firstMatch.waitForExistence(timeout: 7))

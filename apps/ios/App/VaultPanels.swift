@@ -244,10 +244,9 @@ struct SyncButton: View {
             if model.syncing {
                 ProgressView()
             } else {
-                Image(systemName: model.remoteVault ? model.syncPresentation.symbol : "internaldrive")
-                    .symbolRenderingMode(.hierarchical)
+                PhosphorMark(model.remoteVault ? model.syncPresentation.iconName : "hard-drive", size: 23)
                     .foregroundStyle(model.syncNeedsAttention ? Color.orange : Color.primary)
-                    .contentTransition(.symbolEffect(.replace))
+                    .contentTransition(.opacity)
             }
         }
         .accessibilityLabel(tr("mobile.sync.action"))
@@ -255,6 +254,18 @@ struct SyncButton: View {
         .accessibilityIdentifier("sync.status")
     }
 
+}
+
+private extension SyncPresentation {
+    var iconName: String {
+        switch self {
+        case .unavailable, .conflict, .failed, .saveFailed: "cloud-warning"
+        case .localOnly: "cloud-slash"
+        case .pending, .committed: "cloud-arrow-up"
+        case .never: "cloud"
+        case .synced: "cloud-check"
+        }
+    }
 }
 
 extension Workspace {

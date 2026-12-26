@@ -128,7 +128,10 @@ final class TabletReadingTests: XCTestCase {
 
     private func openSurvey(reading: Bool = false, swipes: Int = 2) throws -> Marker {
         try selectSurvey()
-        if reading { app.buttons["note.reader.toggle"].firstMatch.tap() }
+        if reading {
+            app.buttons["note.more"].firstMatch.tap()
+            app.buttons["note.reader.toggle"].firstMatch.tap()
+        }
         let viewport = reading ? app.scrollViews["note.reader"].firstMatch : editor
         XCTAssertTrue(viewport.waitForExistence(timeout: 7))
         for _ in 0..<swipes { viewport.swipeUp(velocity: .slow) }

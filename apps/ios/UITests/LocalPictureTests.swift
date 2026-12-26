@@ -48,6 +48,7 @@ final class LocalPictureTests: XCTestCase {
         capture("Preview original")
         tap("Done")
         XCTAssertTrue(app.buttons["file.actions"].firstMatch.waitForNonExistence(timeout: 4))
+        tap("note.more")
         tap("note.reader.toggle")
         tap("Guide")
         XCTAssertTrue(app.buttons["file.actions"].firstMatch.waitForExistence(timeout: 6))

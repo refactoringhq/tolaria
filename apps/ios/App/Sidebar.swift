@@ -38,11 +38,13 @@ struct Sidebar: View {
         List {
             Section {
                 destination(.inbox, icon: "tray")
-                destination(.all, icon: "doc.on.doc")
-                destination(.archive, icon: "archivebox")
+                destination(.all, icon: "files")
+                destination(.archive, icon: "archive-box")
                 if !model.assets.isEmpty {
-                    Button(tr("mobile.native.files"), systemImage: "paperclip") { browsing = FolderBrowser(path: nil) }
-                        .accessibilityIdentifier("sidebar.assets")
+                    Button { browsing = FolderBrowser(path: nil) } label: {
+                        Label { Text(tr("mobile.native.files")) } icon: { PhosphorMark("paperclip") }
+                    }
+                    .accessibilityIdentifier("sidebar.assets")
                 }
             }
             let starred = model.favoriteRows
@@ -51,7 +53,7 @@ struct Sidebar: View {
                     let visible = Array(starred.prefix(8))
                     ForEach(visible) { note in
                         Button { model.showNeighborhood(note.path, split: inSplitView) } label: {
-                            Label(note.title, systemImage: "star.fill").lineLimit(1)
+                            Label { Text(note.title).lineLimit(1) } icon: { PhosphorMark("star") }
                         }
                         .contextMenu { favoriteActions(note, in: visible) }
                         .accessibilityActions { favoriteActions(note, in: visible) }
@@ -91,13 +93,15 @@ struct Sidebar: View {
         .navigationTitle(inSplitView ? tr("noteList.title.notes") : model.active?.label ?? tr("menu.vault"))
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button(tr("settings.title"), systemImage: "gearshape") { model.presented = .settings }
+                Button { model.presented = .settings } label: { PhosphorMark("gear-six") }
+                    .accessibilityLabel(tr("settings.title"))
                     .accessibilityIdentifier("sidebar.settings")
             }
             ToolbarItem(placement: .topBarTrailing) { VaultMenu(placement: .sidebar) }
             ToolbarItem(placement: .bottomBar) { SyncButton() }
             ToolbarItem(placement: .bottomBar) {
-                Button(tr("menu.view.commandPalette"), systemImage: "command") { model.presented = .commands }
+                Button { model.presented = .commands } label: { PhosphorMark("command") }
+                    .accessibilityLabel(tr("menu.view.commandPalette"))
             }
         }
     }
@@ -176,7 +180,7 @@ struct Sidebar: View {
         } label: {
             HStack {
                 if let icon {
-                    Image(systemName: icon).foregroundStyle(.tint).frame(width: 24)
+                    PhosphorMark(icon).foregroundStyle(.tint).frame(width: 24)
                 } else {
                     TypeBadge(name: scope.title)
                 }
@@ -184,9 +188,9 @@ struct Sidebar: View {
                 Spacer()
                 Text(count, format: .number).font(.subheadline).foregroundStyle(.secondary)
                 if model.scope == scope {
-                    Image(systemName: "checkmark").font(.subheadline.bold()).foregroundStyle(.tint)
+                    PhosphorMark("check", size: 17).foregroundStyle(.tint)
                 } else if !inSplitView {
-                    Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+                    PhosphorMark("caret-right", size: 15).foregroundStyle(.tertiary)
                 }
             }
             .contentShape(Rectangle())
@@ -233,21 +237,20 @@ struct VaultMenu: View {
             Button(tr("status.vault.manageWorkspaces"), systemImage: "folder") { model.presented = .vaults }
         } label: {
             if placement == .sidebar {
-                Label(tr("status.vault.switch"), systemImage: "rectangle.stack.badge.plus")
+                PhosphorMark("folder-open").accessibilityLabel(tr("status.vault.switch"))
             } else {
                 HStack(spacing: 5) {
                     Text(name)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .allowsTightening(split)
-                    Image(systemName: split ? "chevron.down" : "chevron.down.circle.fill")
-                        .font(split ? .caption.weight(.semibold) : .subheadline)
-                        .symbolRenderingMode(.hierarchical)
+                    PhosphorMark("caret-down", size: 11)
                         .foregroundStyle(.secondary)
-                        .accessibilityLabel("")
+                        .frame(width: 17, height: 17)
+                        .background(.quaternary, in: Circle())
                 }
                 .font(split ? .subheadline.weight(.semibold) : .headline)
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.primary)
                 .frame(maxWidth: split ? 132 : 182)
                 .accessibilityHint(tr("status.vault.switch"))
                 .accessibilityShowsLargeContentViewer { Label(name, systemImage: "externaldrive") }

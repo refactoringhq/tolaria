@@ -66,28 +66,35 @@ struct NoteList: View {
             ForEach(group.notes) { note in
                 DeferredListRow {
                     if editMode.isEditing {
-                        NoteRow(note: note, display: model.displayedFields(for: note))
+                        NoteRow(note: note, tablet: tablet, display: model.displayedFields(for: note))
                             .motionProbe(.selectedRow)
                     } else {
                         row(note)
                     }
                 }
+                .listRowInsets(EdgeInsets(top: 14, leading: tablet ? 16 : 20, bottom: 14, trailing: tablet ? 16 : 20))
                 .tag(note.path)
                 .selectionDisabled(!editMode.isEditing)
                 .onAppear { if note.path == edge { window.reveal(after: count) } }
             }
         } header: {
-            if let date = group.date { DayHeading(date: date, count: group.count) }
+            if let date = group.date { DayHeading(date: date) }
         }
+        .listSectionSeparator(.hidden, edges: .top)
     }
 
     private var list: some View {
-        let groups = window.visible(grouped)
+        let allGroups = grouped
+        let groups = window.visible(allGroups)
         let count = groups.reduce(0) { $0 + $1.notes.count }
         let edge = count == window.limit ? groups.last?.notes.last?.path : nil
         let files = visibleFiles
         // Changing the binding to nil rebuilds the list at the top on mode changes.
         return List(selection: selection) {
+            CollectionHeading(title: title, tablet: tablet, count: allGroups.reduce(files.count) { $0 + $1.count })
+                .selectionDisabled()
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 6, leading: tablet ? 16 : 20, bottom: 14, trailing: 16))
             if showsFilter { filter.selectionDisabled() }
             ForEach(groups, id: \.date) { group in day(group, edge: edge, count: count) }
             if !files.isEmpty {
@@ -127,11 +134,12 @@ struct NoteList: View {
             }
         }
         .pullToSync(model)
-        .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .automatic),
-                    prompt: tr("mobile.native.filter"))
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !editMode.isEditing { LibraryBar(filtering: $searching, query: $query) }
+        }
         .navigationTitle(title)
         .toolbarRole(.editor)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(canSelect ? .inline : .large)
         .toolbar {
             if editMode.isEditing { selectionActions } else { actions }
         }
@@ -144,6 +152,7 @@ struct NoteList: View {
         .sheet(isPresented: $customizing) { PrimaryListSettings(scope: model.scope) }
         .defersVaultChange(while: customizing || editingView != nil || deletion != nil)
         .onChange(of: model.showArchived) { resetList() }
+        .onChange(of: searching) { if !searching { query = "" } }
         .onChange(of: query) { window = LibraryWindow() }
         .sheet(item: $editingView) { SavedViewEditor(view: $0) }
         .modifier(NoteDeletionDialog(deletion: $deletion, finish: finish))
@@ -183,13 +192,16 @@ struct NoteList: View {
 
     private func row(_ note: Note) -> some View {
         Button { if !editMode.isEditing { model.open(note) } } label: {
-            NoteRow(note: note, display: model.displayedFields(for: note))
+            NoteRow(note: note, tablet: tablet, display: model.displayedFields(for: note))
         }
             .buttonStyle(NotePressStyle { select(note) })
             .accessibilityIdentifier("note." + note.path)
             .motionProbe(.row)
-            .listRowInsets(EdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20))
-            .listRowBackground(tablet && model.selected?.id == note.id ? Color.accentColor.opacity(0.12) : Color.clear)
+            .listRowBackground(
+                RoundedRectangle(cornerRadius: 13)
+                    .fill(Color.accentColor.opacity(tablet && model.selected?.id == note.id ? 0.11 : 0))
+                    .padding(.horizontal, 7)
+            )
             .swipeActions(edge: .trailing) {
                 organize(note).tint(model.scope == .inbox ? .green : .indigo)
                 favorite(note).tint(.orange)
@@ -243,28 +255,12 @@ struct NoteList: View {
         }
         ToolbarItem(placement: .topBarTrailing) { SyncButton() }
         ToolbarItem(placement: .topBarTrailing) { more }
-        ToolbarItem(placement: .bottomBar) {
-            Button(tr("noteList.mobileSearchPlaceholder"), systemImage: "magnifyingglass") { model.presented = .search }
-                .labelStyle(.titleAndIcon)
-                .accessibilityIdentifier("library.search")
-        }
-        ToolbarItem(placement: .bottomBar) { Spacer() }
-        ToolbarItem(placement: .bottomBar) {
-            Button { model.create() } label: {
-                Label(tr("command.note.newNote"), systemImage: "square.and.pencil")
-                    .labelStyle(.iconOnly)
-                    .font(.title3.weight(.medium))
-                    .frame(minWidth: 48, minHeight: 44)
-                    .motionProbe(.compose)
-            }
-            .accessibilityIdentifier("library.compose")
-        }
     }
-
 }
 
 private extension NoteList {
     func resetList() {
+        searching = false
         query = ""
         window = LibraryWindow()
         customizing = false
@@ -368,6 +364,10 @@ private extension NoteList {
 
     var more: some View {
         Menu {
+            Button(tr("mobile.native.filter"), systemImage: "line.3.horizontal.decrease") {
+                searching = true
+            }
+            .accessibilityIdentifier("library.filter")
             if canSelect && !model.listRows.isEmpty {
                 Button(tr("menu.edit"), systemImage: "checklist") {
                     withAnimation(reducedMotion ? nil : .snappy) { editMode = .active }
@@ -391,8 +391,9 @@ private extension NoteList {
             Button(tr("menu.view.commandPalette"), systemImage: "command") { model.presented = .commands }
             Button(tr("settings.title"), systemImage: "gearshape") { model.presented = .settings }
         } label: {
-            Label(tr("editor.toolbar.moreActions"), systemImage: "ellipsis").motionProbe(.menu)
+            PhosphorMark("dots-three", size: 25).foregroundStyle(Color.primary).motionProbe(.menu)
         }
+        .accessibilityLabel(tr("editor.toolbar.moreActions"))
         .accessibilityIdentifier("library.more")
     }
 }

@@ -13,9 +13,6 @@ struct NoteScreen: View {
     @State private var columnWidth: CGFloat = 0
     @State private var displayedSuggestions: SuggestionSnapshot?
 
-    private var expanded: Bool {
-        width == .regular && columnWidth >= (editor.focused ? 690 : 630)
-    }
     // Toolbar content outlives its dismissal transition. Its binding must remain readable.
     @State private var filename = NoteFilename("", occupied: [])
     @State private var renaming = false
@@ -41,7 +38,8 @@ struct NoteScreen: View {
             if $0 > 0 { columnWidth = $0 }
         }
         .simultaneousGesture(inspectorSwipe)
-        .navigationTitle(title)
+        .navigationTitle("")
+        .toolbarRole(.editor)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(renaming)
         .toolbar {
@@ -164,26 +162,35 @@ struct NoteScreen: View {
     }
 
     private var context: some View {
-        Button {
-            editor.inspector = true
-        } label: {
-            HStack(spacing: 9) {
-                TypeBadge(name: editor.note.type)
-                Text(editor.note.type)
-                if !editor.note.status.isEmpty {
-                    Circle().frame(width: 3, height: 3)
-                    Text(editor.note.status)
+        let layout = measure(columnWidth)
+        return HStack(spacing: 0) {
+            filenameButton
+            Button {
+                editor.inspector = true
+            } label: {
+                HStack(spacing: 8) {
+                    Text(editor.note.type)
+                    if !editor.note.status.isEmpty {
+                        Text("·")
+                        Text(editor.note.status)
+                    }
+                    Text("·")
+                    Text(editor.note.modified, style: .time)
+                    PhosphorMark("caret-down", size: 13)
                 }
-                Spacer()
-                Text(editor.note.modified.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(editor.inspector ? Color.accentColor : Color.secondary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .font(.subheadline)
-            .foregroundStyle(Color.secondary)
-            .lineLimit(1)
-            .padding(.horizontal, measure(columnWidth).inset)
-            .frame(maxWidth: measure(columnWidth).column, minHeight: 44)
+            .accessibilityHint(tr("inspector.title.properties"))
+            .accessibilityIdentifier("note.metadata")
         }
         .buttonStyle(.plain)
+        .padding(.leading, layout.inset - 12)
+        .padding(.trailing, layout.inset)
+        .frame(maxWidth: layout.column)
     }
 }
 
@@ -193,58 +200,49 @@ extension NoteScreen {
     }
 
     @ToolbarContentBuilder private var actions: some ToolbarContent {
-        ToolbarItem(placement: .principal) { filenameButton }
         if showsBottomTrail {
-            ToolbarItemGroup(placement: .bottomBar) {
-                NoteTrail()
-            }
+            ToolbarItemGroup(placement: .bottomBar) { NoteTrail() }
         }
-        if expanded {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(tr("command.navigation.goBack"), systemImage: "chevron.backward") {
-                    model.travel(backward: true)
-                }
-                    .disabled(!model.history.canGoBack)
+        if editor.focused {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                historyButton(redo: false)
+                historyButton(redo: true)
             }
-            ToolbarItem(placement: .topBarLeading) {
-                Button(tr("command.navigation.goForward"), systemImage: "chevron.forward") {
-                    model.travel(backward: false)
-                }
-                    .disabled(!model.history.canGoForward)
-            }
-            if !editor.note.displaysAsSheet {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(tr("editor.toolbar.openTableOfContents"), systemImage: "list.bullet.indent") {
-                        tools.outline()
-                    }
-                }
-            }
-            ToolbarItem(placement: .topBarTrailing) { favorite }
-            ToolbarItem(placement: .topBarTrailing) { source }
-        }
-        if editor.canToggleReading && !editor.focused {
-            ToolbarItem(placement: .topBarTrailing) { readerToggle }
         }
         ToolbarItem(placement: .topBarTrailing) {
-            Button {
-                editor.inspector.toggle()
-            } label: {
-                Label(tr("inspector.title.properties"), systemImage: "info.circle")
-                    .labelStyle(.iconOnly)
+            Button { editor.inspector.toggle() } label: {
+                PhosphorMark("info", size: 23)
+                    .foregroundStyle(editor.inspector ? Color.accentColor : Color.primary)
                     .motionProbe(.header)
             }
+            .accessibilityLabel(tr("inspector.title.properties"))
             .accessibilityIdentifier("note.properties")
         }
         ToolbarItem(placement: .topBarTrailing) { more }
         if editor.focused {
             ToolbarItem(placement: .confirmationAction) {
-                Button(tr("common.done"), systemImage: "checkmark") {
+                Button {
                     editor.focused = false
                     model.perform {}
+                } label: {
+                    PhosphorMark("check")
+                        .foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .background(Color.accentColor, in: Circle())
                 }
+                .accessibilityLabel(tr("common.done"))
                 .accessibilityIdentifier("note.done")
             }
         }
+    }
+
+    private func historyButton(redo: Bool) -> some View {
+        Button { tools.editor?.command(redo ? .redo : .undo) } label: {
+            PhosphorMark(redo ? "arrow-u-up-right" : "arrow-u-up-left")
+                .foregroundStyle(Color.primary)
+        }
+        .accessibilityLabel(tr(redo ? "command.note.redo" : "command.note.undo"))
+        .accessibilityIdentifier(redo ? "note.redo" : "note.undo")
     }
 
     private var filenameButton: some View {
@@ -254,16 +252,11 @@ extension NoteScreen {
             filename = model.filename(for: editor.note.path)
             renaming = true
         } label: {
-            HStack(spacing: 5) {
-                NoteIcon(value: editor.note.noteIcon, fallbackType: editor.note.type)
-                    .foregroundStyle(Phosphor.color(model.definitions[editor.note.type.folded]?.color))
-                Text(title).font(.headline).lineLimit(1).truncationMode(.middle)
-                    .accessibilityIdentifier("editor-toolbar-title")
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            NoteIcon(value: editor.note.noteIcon, fallbackType: editor.note.type)
+                .foregroundStyle(Phosphor.color(model.definitions[editor.note.type.folded]?.color))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .disabled(editor.suspended || model.busy)
         .accessibilityLabel(title)
         .accessibilityHint(tr("editor.filename.rename"))
@@ -300,7 +293,8 @@ extension NoteScreen {
 
     private var more: some View {
         Menu {
-            if !expanded { favorite }
+            if editor.canToggleReading { readerToggle }
+            favorite
             organization
             Divider()
             navigation
@@ -309,7 +303,7 @@ extension NoteScreen {
             Button(tr("command.note.replaceInNote"), systemImage: "arrow.triangle.2.circlepath") {
                 tools.find(replace: true)
             }
-            if !expanded { source }
+            source
             if !model.appearanceActions(for: editor).isEmpty {
                 Menu(tr("settings.appearance.title"), systemImage: "paintbrush") {
                     NoteAppearanceActions(editor: editor)
@@ -321,8 +315,9 @@ extension NoteScreen {
             Divider()
             Button(tr("command.note.deleteNote"), systemImage: "trash", role: .destructive) { editor.deleting = true }
         } label: {
-            Label(tr("editor.toolbar.moreActions"), systemImage: "ellipsis").motionProbe(.toolbar)
+            PhosphorMark("dots-three", size: 25).foregroundStyle(Color.primary).motionProbe(.toolbar)
         }
+        .accessibilityLabel(tr("editor.toolbar.moreActions"))
         .accessibilityIdentifier("note.more")
     }
 
@@ -336,12 +331,10 @@ extension NoteScreen {
 
     private var navigation: some View {
         Menu(tr("command.group.navigation"), systemImage: "arrow.triangle.turn.up.right.diamond") {
-            if !expanded {
-                history
-                if !editor.note.displaysAsSheet {
-                    Button(tr("editor.toolbar.openTableOfContents"), systemImage: "list.bullet.indent") {
-                        tools.outline()
-                    }
+            history
+            if !editor.note.displaysAsSheet {
+                Button(tr("editor.toolbar.openTableOfContents"), systemImage: "list.bullet.indent") {
+                    tools.outline()
                 }
             }
             Button(tr("editor.toolbar.openNeighborhood"), systemImage: "point.3.connected.trianglepath.dotted") {
