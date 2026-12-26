@@ -4,7 +4,7 @@ struct NoteList: View {
     @Environment(Workspace.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     let tablet: Bool
-    @State private var deletion: Note?
+    @State private var deletion: NoteListDeletion?
     @State private var editingView: SavedView?
     @State private var sortByTitle = false
     @State private var query = ""
@@ -13,10 +13,14 @@ struct NoteList: View {
     @State private var customizing = false
 
     @State private var editMode: EditMode = .inactive
-    @State private var selection = Set<String>()
-    @State private var deletingSelection = false
+    @State private var marked = MarkedNotes()
+
+    private var selection: Binding<Set<String>> {
+        Binding(get: { marked.paths }, set: { marked.update($0, in: model.library) })
+    }
 
     private var selected: [String] {
+        let selection = marked.paths
         guard !selection.isEmpty else { return [] }
         return grouped.flatMap(\.notes).map(\.path).filter(selection.contains)
     }
@@ -27,7 +31,7 @@ struct NoteList: View {
     }
 
     private var acceptsArrows: Bool {
-        deletion == nil && editingView == nil && !customizing && !deletingSelection
+        deletion == nil && editingView == nil && !customizing
     }
 
     private var shouldRestore: Bool {
@@ -83,7 +87,7 @@ struct NoteList: View {
         let edge = count == window.limit ? groups.last?.notes.last?.path : nil
         let files = visibleFiles
         // Changing the binding to nil rebuilds the list at the top on mode changes.
-        return List(selection: $selection) {
+        return List(selection: selection) {
             if showsFilter { filter.selectionDisabled() }
             ForEach(groups, id: \.date) { group in day(group, edge: edge, count: count) }
             if !files.isEmpty {
@@ -116,7 +120,7 @@ struct NoteList: View {
                         .id(model.scope)
                 }
             } else if tablet {
-                NoteListArrows(enabled: acceptsArrows, window: $window, mode: $editMode, selection: $selection,
+                NoteListArrows(enabled: acceptsArrows, window: $window, mode: $editMode, selection: selection,
                                paths: { grouped.flatMap(\.notes).map(\.path) }, content: list)
             } else {
                 list
@@ -132,22 +136,17 @@ struct NoteList: View {
             if editMode.isEditing { selectionActions } else { actions }
         }
         .environment(\.editMode, $editMode)
-        .sensoryFeedback(.selection, trigger: selection.count) { previous, current in current > previous }
+        .sensoryFeedback(.selection, trigger: marked.paths.count) { previous, current in current > previous }
         .modifier(ListSearchVisibility(searching: $searching))
         .modifier(TabletListTracking(tablet: tablet, query: $query, sortByTitle: sortByTitle))
         .onChange(of: model.scope) { resetList() }
         .onChange(of: model.active?.id) { resetList() }
         .sheet(isPresented: $customizing) { PrimaryListSettings(scope: model.scope) }
-        .defersVaultChange(while: customizing || editingView != nil || deletion != nil || deletingSelection)
+        .defersVaultChange(while: customizing || editingView != nil || deletion != nil)
         .onChange(of: model.showArchived) { resetList() }
         .onChange(of: query) { window = LibraryWindow() }
-        .confirmationDialog(tr("noteList.bulk.delete"), isPresented: $deletingSelection) {
-            Button(tr("noteList.bulk.delete"), role: .destructive) { apply(.delete) }
-        } message: { Text(selectionSummary) }
         .sheet(item: $editingView) { SavedViewEditor(view: $0) }
-        .confirmationDialog(tr("command.note.deleteNote"), isPresented: showDeletion, presenting: deletion) { note in
-            Button(tr("command.note.deleteNote"), role: .destructive) { model.remove(note) }
-        } message: { note in Text(note.title) }
+        .modifier(NoteDeletionDialog(deletion: $deletion, finish: finish))
     }
 
     private var title: String {
@@ -182,10 +181,6 @@ struct NoteList: View {
         }
     }
 
-    private var showDeletion: Binding<Bool> {
-        Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } })
-    }
-
     private func row(_ note: Note) -> some View {
         Button { if !editMode.isEditing { model.open(note) } } label: {
             NoteRow(note: note, display: model.displayedFields(for: note))
@@ -200,7 +195,7 @@ struct NoteList: View {
                 favorite(note).tint(.orange)
                 Button(tr("command.note.deleteNote"), systemImage: "trash", role: .destructive) {
                     model.state.telemetry.capture(.swipe(.delete))
-                    deletion = note
+                    deletion = NoteListDeletion(note, in: model)
                 }
             }
             .swipeActions(edge: .leading, allowsFullSwipe: false) {
@@ -213,7 +208,7 @@ struct NoteList: View {
     private func select(_ note: Note) {
         guard canSelect, !model.busy, !editMode.isEditing else { return }
         withAnimation(reducedMotion ? nil : .snappy) {
-            selection = [note.path]
+            marked = MarkedNotes(selecting: note)
             editMode = .active
         }
     }
@@ -318,7 +313,7 @@ private extension NoteList {
 
     func finish() {
         withAnimation(reducedMotion ? nil : .snappy) {
-            selection.removeAll()
+            marked = MarkedNotes()
             editMode = .inactive
         }
     }
@@ -350,7 +345,9 @@ private extension NoteList {
                     .disabled(selected.isEmpty || model.busy)
             }
             Spacer()
-            Button(tr("noteList.bulk.delete"), systemImage: "trash", role: .destructive) { deletingSelection = true }
+            Button(tr("noteList.bulk.delete"), systemImage: "trash", role: .destructive) {
+                deletion = NoteListDeletion(marked, order: selected, in: model, stale: finish)
+            }
                 .disabled(selected.isEmpty || model.busy)
         }
     }

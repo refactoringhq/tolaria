@@ -75,11 +75,6 @@ extension Workspace {
         perform { [self] in try await applyFlag(edit, retrying: true) }
     }
 
-    func remove(_ note: Note) {
-        if busy { listRequests.enqueue([note], in: self) { $0.remove(note) }; return }
-        execute({ .delete(path: note.path) }, completion: { [self] in state.telemetry.capture(.noteDeleted) })
-    }
-
     func selectVault(_ vault: Vault) {
         perform("mobile.vaults.catalogFailed") { [self] in
             try await activate(vault)

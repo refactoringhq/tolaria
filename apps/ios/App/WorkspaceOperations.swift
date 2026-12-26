@@ -53,6 +53,23 @@ extension Workspace {
         failedFlag = edit
     }
 
+    func remove(_ request: ListAdmission, completion: @escaping @MainActor () -> Void = {}) {
+        if busy {
+            listRequests.enqueue(request.notes, in: self) { $0.remove(request, completion: completion) }
+            return
+        }
+        perform { [self] in
+            try await recoverOperations()
+            guard let operation = request.deletion(in: active?.id, library: library) else {
+                failed = "mobile.sync.stale"
+                return
+            }
+            try await submit(operation)
+            state.telemetry.capture(.noteDeleted)
+            completion()
+        }
+    }
+
     private func submit(_ operation: VaultOperation, retry: FlagEdit? = nil) async throws {
         guard let operations, let disk else { throw WorkspaceFileError.externalChange }
         if operation.affectsPaths { try await preserveExclusions() }

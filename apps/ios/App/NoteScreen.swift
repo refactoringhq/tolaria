@@ -64,7 +64,10 @@ struct NoteScreen: View {
         .sheet(item: $editor.export) { NoteExportPreview(export: $0) }
         .nativeFileActions(files)
         .confirmationDialog(tr("command.note.deleteNote"), isPresented: $editor.deleting) {
-            Button(tr("command.note.deleteNote"), role: .destructive) { model.remove(editor.note) }
+            Button(tr("command.note.deleteNote"), role: .destructive) {
+                guard let id = model.active?.id, model.editor === editor else { return }
+                model.remove(ListAdmission(vault: id, notes: [editor.currentNote()]))
+            }
         } message: { Text(editor.note.title) }
     }
 
