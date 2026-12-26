@@ -49,14 +49,16 @@ extension Workspace {
         }
         switch step {
         case .submit(let operation): try await submit(operation, retry: write)
-        case .finished(let notice): write.finish(in: self, notice: notice)
+        case .finished(let notice): await write.finish(in: self, notice: notice)
         case .unchanged: break
         }
     }
 
     private func refresh(for write: ListWrite) async throws {
         if let record = write.accepted, let change = lastOperation, change.completedSubmission == record {
-            try await refreshViews(after: change)
+            try await refreshResult(change)
+        } else if case .flag(let flag) = write.edit, flag.isIndependent, write.accepted == nil {
+            try await refreshFlag(ListNoteReadback(flag.note), checkingBytes: false)
         } else {
             try await reload()
         }
@@ -125,17 +127,35 @@ extension Workspace {
 
     private func submit(_ operation: VaultOperation, retry: ListWrite? = nil) async throws {
         guard let operations, let disk else { throw WorkspaceFileError.externalChange }
+        if case .flag(let flag) = retry?.edit, flag.isIndependent, let retry {
+            return try await submitFlag(flag, operation: operation, write: retry)
+        }
         let change: VaultChange
         do {
             if operation.affectsPaths { try await preserveExclusions() }
             let snapshot = try await disk.snapshot()
-            try verify(snapshot, changingFlag: retry != nil)
+            try verifyContents(snapshot)
+            if retry != nil { try checkListInterruption() }
             change = try await operations.perform(operation, expecting: snapshot, trackSubmission: retry != nil)
         } catch {
             guard let retry else { throw error }
             return try offerRetry(retry, after: error)
         }
         try await confirm(operation, change: change, retry: retry)
+    }
+
+    private func submitFlag(_ flag: FlagEdit, operation: VaultOperation, write: ListWrite) async throws {
+        guard let operations, let disk else { throw WorkspaceFileError.externalChange }
+        let prepared: PreparedFlag
+        let change: VaultChange
+        do {
+            prepared = try await PreparedFlag(flag, on: disk)
+            try checkListInterruption()
+            change = try await operations.perform(prepared)
+        } catch {
+            return try offerRetry(write, after: error)
+        }
+        try await confirm(operation, change: change, retry: write)
     }
 
     private func confirm(_ operation: VaultOperation, change: VaultChange, retry: ListWrite?) async throws {
@@ -150,7 +170,7 @@ extension Workspace {
         guard !change.resumedAction else { throw WorkspaceFileError.externalChange }
         let notice = VaultFeedback(operation, result: change)
         if let retry {
-            retry.finish(in: self, notice: notice)
+            await retry.finish(in: self, notice: notice)
         } else {
             feedback = notice
         }
@@ -171,13 +191,10 @@ extension Workspace {
         }
     }
 
-    private func verify(_ snapshot: VaultSnapshot, changingFlag: Bool) throws {
+    private func checkListInterruption() throws {
         #if DEBUG
-        defer { if changingFlag { Self.interruptFlag = false } }
-        #endif
-        try verifyContents(snapshot)
-        #if DEBUG
-        if changingFlag, Self.interruptFlag { throw WorkspaceFileError.externalChange }
+        defer { Self.interruptFlag = false }
+        if Self.interruptFlag { throw WorkspaceFileError.externalChange }
         #endif
     }
 
@@ -206,6 +223,13 @@ extension Workspace {
             throw CocoaError(.fileReadUnknown)
         }
         #endif
+        try await refreshResult(change)
+    }
+
+    private func refreshResult(_ change: VaultChange) async throws {
+        if let flag = change.localFlag, !change.recoveredStorage {
+            return try await refreshFlag(flag)
+        }
         try await refreshViews(after: change)
     }
 

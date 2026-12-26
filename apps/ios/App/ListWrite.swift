@@ -10,13 +10,13 @@ struct ListWrite {
     var stale = false
     var completion: @MainActor () -> Void = {}
 
-    func finish(in workspace: Workspace, notice: VaultFeedback?) {
+    func finish(in workspace: Workspace, notice: VaultFeedback?) async {
         workspace.feedback = notice
         switch edit {
         case .delete: workspace.state.telemetry.capture(.noteDeleted)
         case .flag(let flag):
             workspace.listRequests.writes.advance(after: flag, in: workspace)
-            workspace.followOrganization(flag)
+            await workspace.followOrganization(flag)
         case .bulk, .move: break
         }
         completion()

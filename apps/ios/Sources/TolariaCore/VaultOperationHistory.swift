@@ -112,6 +112,9 @@ final class VaultOperationHistory {
     var recovered: VaultChange {
         var change = state.change(lastPlan, undoing: lastWasUndo)
         change.completedSubmission = completedSubmission
+        if lastPlan.localFlag == true, lastPlan.edits.count == 1, let revision = lastPlan.edits.first {
+            change.localFlag = ListNoteReadback(revision, undo: lastWasUndo)
+        }
         if completedSubmission != nil, lastPlan.edits.count == 1 {
             change.singleRevision = lastPlan.edits.first
         }
@@ -135,6 +138,10 @@ final class VaultOperationHistory {
 
     func submit(_ action: VaultOperation, catalog: VaultOperationCatalog, tracking: Bool) throws -> VaultChange {
         try submit(tracking: tracking) { try VaultOperationPlan(action: action, catalog: catalog, record: $0) }
+    }
+
+    func submit(_ flag: PreparedFlag) throws -> VaultChange {
+        try submit(tracking: true) { _ in try flag.plan(in: store.root) }
     }
 
     func customize(_ edit: PreferenceRevision) throws -> VaultChange {

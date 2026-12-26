@@ -107,6 +107,13 @@ extension Workspace {
         reconcileEditor(disk: disk, moved: moved)
     }
 
+    func refreshFlag(_ flag: ListNoteReadback, checkingBytes: Bool = true) async throws {
+        guard let disk else { throw WorkspaceFileError.externalChange }
+        let note = try await flag.readback(on: disk, checkingBytes: checkingBytes)
+        replace(note)
+        if selected?.path == note.path { reconcileEditor(disk: disk, moved: [:]) }
+    }
+
     func resumeEditorRefresh() {
         let blocked = busy || syncInteraction.defersTransfer
         guard deferredRefresh.resume(editor?.id, blocked: blocked), let disk, editor?.failed != true else { return }

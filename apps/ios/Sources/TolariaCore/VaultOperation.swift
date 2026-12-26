@@ -79,6 +79,7 @@ struct VaultChange: Sendable {
     var completedSubmission: UUID?
     var relocatedContent: Data?
     var singleRevision: VaultRevision?
+    var localFlag: ListNoteReadback?
     var needsRefresh: Bool { recoveredStorage || !changedPaths.isEmpty }
 }
 
@@ -104,6 +105,11 @@ actor VaultOperations {
             let catalog = try VaultOperationCatalog(snapshot, root: history.store.root, alias: alias)
             return try history.submit(action, catalog: catalog, tracking: trackSubmission)
         }
+    }
+
+    @discardableResult
+    func perform(_ flag: PreparedFlag) throws -> VaultChange {
+        try coordinate { try $0.submit(flag) }
     }
 
     func customize(from prior: VaultListPreferences, to updated: VaultListPreferences) throws -> VaultChange {

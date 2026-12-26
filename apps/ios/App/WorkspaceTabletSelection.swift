@@ -29,12 +29,14 @@ extension Workspace {
 
     /// The completed write has refreshed the library. Don't displace a different
     /// selection, a live composition or a newer user request during that refresh.
-    func followOrganization(_ edit: FlagEdit) {
-        guard let tabletList, let disk, scope == .inbox, edit.key == "_organized", edit.enabled else { return }
-        guard selected?.path == edit.note.path, selected?.organized == true else { return }
-        guard !listRequests.hasPendingNavigation, editor?.hasLiveInput != true else { return }
-        let next = tabletList.first(in: listRows, library: library, preferences: listPreferences,
-                                    display: displayedFields)
+    func followOrganization(_ edit: FlagEdit) async {
+        guard edit.key == "_organized", edit.enabled, let disk, let tabletList, canAdvance(edit) else { return }
+        let session = editor?.id
+        let candidate = firstRow(tabletList)
+        var next: Note?
+        if let candidate { next = try? await ListNoteReadback(candidate).readback(on: disk) }
+        guard canAdvance(edit), editor?.id == session, self.tabletList == tabletList,
+              firstRow(tabletList)?.path == candidate?.path else { return }
         if let next {
             display(EditorSession(note: next, disk: disk), reveal: false)
         } else {
@@ -43,5 +45,14 @@ extension Workspace {
         }
         tabletReveal = next?.path
         history.replaceCurrent(with: Location(scope: scope, path: next?.path))
+    }
+
+    private func firstRow(_ selection: TabletListSelection) -> Note? {
+        selection.first(in: listRows, library: library, preferences: listPreferences, display: displayedFields)
+    }
+
+    private func canAdvance(_ edit: FlagEdit) -> Bool {
+        guard scope == .inbox, selected?.path == edit.note.path, selected?.organized == true else { return false }
+        return !listRequests.hasPendingNavigation && editor?.hasLiveInput != true
     }
 }

@@ -56,6 +56,7 @@ struct VaultTransfer: Codable {
 }
 
 struct VaultOperationPlan: Codable {
+    var localFlag: Bool?
     var preferences: PreferenceRevision?
     var transfers: [VaultTransfer] = []
     var edits: [VaultRevision] = []
