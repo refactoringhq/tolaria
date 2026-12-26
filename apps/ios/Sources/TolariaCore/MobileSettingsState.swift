@@ -48,6 +48,7 @@ final class MobileState {
     var failure: Failure? { history.failed ? .history : settingsError }
 
     #if DEBUG
+    private var interruptRead = ProcessInfo.processInfo.environment["TOLARIA_FAIL_FIRST_SETTINGS_READ"] == "1"
     private var interruptSave = ProcessInfo.processInfo.environment["TOLARIA_FAIL_FIRST_SETTINGS_WRITE"] == "1"
     #endif
 
@@ -61,6 +62,12 @@ final class MobileState {
     func restore() async {
         if !loaded {
             do {
+                #if DEBUG
+                if interruptRead {
+                    interruptRead = false
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                #endif
                 let persisted = try await files.readSettings()
                 settings = telemetry.restore(persisted)
                 loaded = true

@@ -33,9 +33,10 @@ final class SyncPreferenceTests: XCTestCase {
 
     func testLoadFailureInSyncRetriesAfterSettingsAreRestored() throws {
         let environment = ProcessInfo.processInfo.environment
-        try XCTSkipUnless(environment["TOLARIA_OFFLINE_SYNC_FIXTURE"] == "unreadable", "Requires damaged preferences")
+        try XCTSkipUnless(environment["TOLARIA_OFFLINE_SYNC_FIXTURE"] == "manual", "Requires manual Git fixture")
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["TOLARIA_FAIL_FIRST_SETTINGS_READ"] = "1"
         app.launch()
         let toggle = openSync()
         let retry = app.buttons["git.load.retry"].firstMatch
