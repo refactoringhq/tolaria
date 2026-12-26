@@ -87,6 +87,7 @@ final class Workspace {
     @ObservationIgnored var deferredRefresh = DeferredEditorRefresh()
     @ObservationIgnored var saveAsset: (() -> Void)?
     var incoming: NoteLink?
+    @ObservationIgnored private var failedLink: (session: UUID, link: NoteLink)?
     var linkedAsset: AssetReference? {
         didSet { if linkedAsset != nil { cancelNoteSelection() } }
     }
@@ -147,16 +148,19 @@ extension Workspace {
     func perform(
         _ failure: String = "mobile.vaults.saveFailed", recovering conflict: EditorSession? = nil,
         transferring: Bool = false, reading request: NoteReadRequest? = nil, updating: Bool = false,
+        destination: NoteLink? = nil,
         _ action: @escaping @MainActor () async throws -> Void
     ) {
         guard !busy, editor?.finishComposition() != false else { return }
         busy = true
         preparingUpdate = updating
+        if request != nil { failedLink = nil }
         readRequest = request
         let editing = editor
         editing?.suspended = !transferring
         operation = Task {
             defer {
+                if editing?.failed != true { failedLink = nil }
                 editing?.suspended = false
                 operation = nil
                 readRequest = nil
@@ -174,10 +178,24 @@ extension Workspace {
             } catch let error as GitHubError {
                 failed = error.messageKey
             } catch {
-                if editor?.failed == true { pages = [.list, .editor] }
-                failed = editor?.failed == true ? "mobile.vaults.saveFailed" : failure
+                handleFailure(failure, destination: destination, request: request)
             }
         }
+    }
+
+    private func handleFailure(_ failure: String, destination: NoteLink?, request: NoteReadRequest?) {
+        guard let editor, editor.failed else { failed = failure; return }
+        pages = [.list, .editor]
+        failed = "mobile.vaults.saveFailed"
+        guard let destination, let request, incoming == nil, !listRequests.hasPendingNavigation else { return }
+        if (try? request.check()) != nil { failedLink = (editor.id, destination) }
+    }
+
+    /// Only an explicit Retry or Keep Both should resume a failed link.
+    func retryDestination(for editor: EditorSession) {
+        guard !departing, let failedLink, failedLink.session == editor.id, incoming == nil,
+              !listRequests.hasPendingNavigation else { return }
+        incoming = failedLink.link
     }
 
     private func run(
@@ -347,6 +365,7 @@ extension Workspace {
     }
 
     func leaveEditor() {
+        failedLink = nil
         guard editor != nil else { return }
         guard !busy else { departing = true; return }
         perform { [self] in

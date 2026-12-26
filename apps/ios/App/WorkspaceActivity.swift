@@ -16,7 +16,7 @@ extension Workspace {
         resumeEditorRefresh()
         guard canOpenLink, let link = incoming, editor?.finishComposition() != false else { return }
         incoming = nil
-        perform(VaultLinkError.unavailableVault.rawValue, reading: NoteReadRequest()) { [self] in
+        perform(VaultLinkError.unavailableVault.rawValue, reading: NoteReadRequest(), destination: link) { [self] in
             await followDestination(link)
         }
     }
