@@ -4,7 +4,7 @@ This matrix defines observable behavior for the Swift iPhone and iPad app. The r
 
 ## SwiftUI presentation
 
-Use a `NavigationSplitView` for the library, note list and editor on iPad. Collapse to a `NavigationStack` on iPhone, with a path for followed links. Present Properties using an adaptive `inspector` with a sheet in compact space and a side panel when space permits. Keep one editing session per selected document. A change in window width, keyboard, sheet height, or appearance must preserve that session.
+On iPad, keep a `NavigationStack` mounted for each of the library, note list and editor. Drag the divider to reveal or hide the leading columns without recreating the editor. On iPhone, use one `NavigationStack` with a path for followed links. Present Properties using an adaptive `inspector` with a sheet in compact space and a side panel when space permits. Keep one editing session per selected document. A change in window width, keyboard, sheet height, or appearance must preserve that session.
 
 Keep the active vault, collection, archive filter, selected note and scroll position separate from presentation state. Use stable vault and file identities throughout. The navigation trail, editor undo history and current multiselection have different lifetimes. Route toolbar buttons, menu items, keyboard shortcuts and accessibility actions through the same commands.
 

@@ -19,9 +19,9 @@ The comparison uses mobile revision `b258dfdb1a`. Native controls own some behav
 | L09 | `WorkspaceRoot`, `EditorSession` | Navigation and cancellation use the system transition. Reversal, keyboard and focus behavior require device checks. |
 | L10 | `InspectorSwipe`, `NoteList` | Reserves a 24-point trailing edge for Properties. Leading row swipes expose file actions. System navigation owns the leading screen edge. |
 | L11 | `TabletLayout`, `TabletWorkspace` | Uses 260, 340 and 390-point ideal panel widths and the 1120, 1250 and 1510-point thresholds. Properties opens on demand. The system decides narrow-column presentation. |
-| L12 | `PanelGesture`, `TabletWorkspace`, `NoteScreen` | A divider drag can move one or two stages. The inspector remembers the previous stage. Changes settle on gesture end without continuous drag tracking. |
+| L12 | `TabletSlide`, `TabletColumns`, `TabletWorkspace`, `NoteScreen` | The divider follows the drag and projects its speed to settle across one or two stages. The sidebar replaces the list in narrower windows. The system inspector adjusts the visible columns while keeping the preferred stage for dismissal. Properties still opens and closes on swipe completion. |
 | L13 | `TabletWorkspace`, `NoteScreen` | Keeps portrait split columns in place under a modal inspector. On a wide iPad, the list yields space to the inspector and returns on dismissal. Verify scroll and focus across a compact-size-class transition. |
-| L14 | `NavigationHistory`, `LocationChanges` | Keeps 100 prior destinations, archived state and selection. Reconciles paths, folders and Neighborhood. Older Type and view scope names have no equivalent history rewrite. |
+| L14 | `NavigationHistory`, `LocationChanges` | Keeps 100 prior destinations, archived state and selection. Reconciles paths, folders and Neighborhood. `CollectionNames` follows Type definitions and saved views by file, including name collisions in the Back and Forward stacks. |
 | L15 | `NoteTrail`, `Workspace.travel` | Previous and next note controls are independent of returning to the list. Repeated destinations are deduplicated. |
 | L16 | `NoteLink`, `VaultLinks`, `VaultSwitch` | Resolves stable disambiguated vault names and encoded note and asset paths. Rejects missing files before changing the current vault. |
 
@@ -34,7 +34,7 @@ The comparison uses mobile revision `b258dfdb1a`. Native controls own some behav
 | L19 | `PrimaryListSettings`, `NoteList.visibleFiles` | Independent image, PDF and other-file switches in All Notes. Folder browsing remains independent. |
 | L20 | `TypeCollection`, `ScopeCounts`, `NoteList` | Canonical Type matching and sorting, folder descendants and counted Open and Archived filters. |
 | L21 | `FavoriteMutation`, `Sidebar` | Shows up to eight ordered active favorites, persists moves and opens the exact source’s Neighborhood. |
-| L22 | `NeighborhoodLinks`, `NeighborhoodSections`, `InspectorReferences` | Source-first relationship groups, instances, inverse links and backlinks. Inspector references load in the background. The separate neighborhood list still calculates groups on the UI thread. |
+| L22 | `NeighborhoodLinks`, `NeighborhoodSections`, `InspectorReferences` | Source-first relationship groups, instances, inverse links and backlinks. The list and inspector use `NeighborhoodReader` for background lookup. Results are specific to the source path, vault alias and library revision. |
 | L23 | `NoteRow`, `LibraryWindow`, `PendingIndicator` | Type fallback icon, snippet, selected and pending states. The first 48 Markdown rows expand in groups of 96 as the user scrolls. |
 | L24 | `Workspace.displayedFields`, `ListPropertyChip` | Uses view and list overrides or Type defaults. Applies display modes, URL labels, arrays and relationship text. |
 | L25 | `SearchEntry`, `Library.quickOpen` | Ranks folded identities and context, excludes archived notes and caps results at 16. |
@@ -42,7 +42,7 @@ The comparison uses mobile revision `b258dfdb1a`. Native controls own some behav
 | L27 | `CollectionFilter`, `Neighborhood.filtered` | Matches title, snippet and the same formatted chips displayed by the list. Preserves the Neighborhood source. |
 | L28 | `CommandPalette`, `PaletteEntry` | Localized names, groups, keywords and bounded result navigation. File-sheet actions lack their own palette. |
 | L29 | `PaletteCatalog`, `PaletteEditor` | Scope, history, layout, creation, customization, editor and file commands. Text undo takes precedence, with vault undo as a fallback. |
-| L30 | `WorkspaceRoot`, `NoteListArrows`, `MarkdownTextInput` | System shortcuts cover navigation and editing. List arrows support extending a selection and yield to text fields, editing, search, inspector and palette. External keyboard QA remains open. |
+| L30 | `WorkspaceRoot`, `NoteListArrows`, `MarkdownTextInput` | System shortcuts cover navigation and editing. List arrows support extending a selection and yield to text fields, editing, search, inspector and palette. Hiding the list dismisses its search and removes the list arrow shortcuts. Check a physical keyboard. |
 
 ## Creating, organizing and restoring
 
@@ -52,7 +52,7 @@ The comparison uses mobile revision `b258dfdb1a`. Native controls own some behav
 | L32 | `NoteFactory`, `TypeDefaults` | Uses current folder or Type, template, valued defaults and unique paths. Includes the initial Note definition if missing. |
 | L33 | `EditorSession.pristine`, `Workspace.discardPristine` | Verifies the exact blank creation template before removing it. Existing, changed and nonempty notes remain. |
 | L34 | `NoteList.row` | Native trailing swipe offers organize, archive or restore, favorite and confirmed deletion. iOS controls the full-swipe threshold and animation. |
-| L35 | `NoteList`, `VaultOperationPlan.bulk` | Long press and edit mode select visible IDs. Batch actions follow visible order and share a history entry. Neighborhood excludes bulk selection. |
+| L35 | `NoteList`, `VaultOperationPlan.bulk` | The row's pressed state drives selection so the list can still scroll on iOS 17. Long press and edit mode select visible IDs. Batch actions follow visible order and share a history entry. Neighborhood excludes bulk selection. |
 | L36 | `FilenameToolbar`, `NoteScreen`, `AssetReader` | Literal basename and file-kind controls. Narrow iPad editor columns place secondary commands in More. |
 | L37 | `NoteAppearanceActions`, `NoteEditorTools`, `MarkdownBlockSheet` | Note state, icon, width, source, save, find, outline, tables, code, diagrams and whiteboard tools. |
 | L38 | `NativeFileActions`, `AssetReader`, `NoteExportPreview` | Copy path or link, browse a folder, Open In, move, rotate the image preview, read PDF, export and share. App selection uses the system menu. |

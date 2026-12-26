@@ -6,24 +6,32 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 498 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 522 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 73 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,777 tests passed with `VITEST_MAX_WORKERS=2`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
-| UI tests | Swift UI test sources typechecked. Xcode could not select the 18.6 runtime for the scheme. The runs below used accessibility input and simulator screenshots independently of the XCTest runner. |
+| UI tests | Built the UI runner directly and ran XCUITest using the [local test manifest](../README.md). On the tablet navigation build, 5 tests passed on iPhone 15 Pro with iOS 17.5, 5 on iPhone 16 Pro with iOS 18.6 and 8 on iPad Air with iPadOS 18.6. Platform-specific tests were skipped on other device classes. |
 | Localization | Verified 21 locale catalogs against 1,432 English keys, including 47 additions. Visual review used English. |
 
 ## Simulator runs
 
-All exercises used isolated development containers, disposable vaults and iOS or iPadOS 18.6. Screenshots, Markdown snapshots, transfer logs and recordings stay outside the source tree. No account credentials or existing customer vaults were used.
+All exercises used isolated development containers and disposable vaults. Runs used iOS or iPadOS 18.6 unless otherwise specified. Screenshots, Markdown snapshots, transfer logs and recordings stay outside the source tree. No account credentials or existing customer vaults were used.
 
 - **iPhone 16 Pro** — Switched vaults, created a local vault, opened Settings and the GitHub connection panel, composed a note with a task, checked it, edited a property and reopened the document. Checked title changes and inbound links, move and undo, cancellation, smart punctuation and redo. Compared saved bytes and restored content on disk. Followed internal links and previewed a PDF. Backgrounding during a plain-text edit preserved CRLF line endings. Checked the system Find and Replace panel. Deleted a text file from its own command palette and used Undo to restore identical bytes. In source mode, Return accepted the suggested wikilink and the exact path was present on disk.
 - **Git working copy on iPhone** — Made a local commit and checked its ID. A pull gesture with pending edits in manual mode requested a commit. Renaming a previously ignored file required explicit review before committing it. Checked the working tree, index and branch head without contacting a remote.
 - **iPad Air 11-inch** — Exercised portrait and landscape, sidebar changes, text reflow, touch and keyboard selection, reading mode, task checkboxes, Type configuration, list filters, visible fields, inspector opening and dismissal. Replaced an open file externally, continued editing and verified that Keep Both preserved the incoming and local contents independently.
 - **6,000 notes** — Tested cached selection, scrolling beyond the first window, note history, property gestures, link aliases, link following, icon persistence and list preferences across a restart. A separate delayed-start run exercised selecting a cached note before live indexing completed.
 
+## Automated navigation and editing regressions
+
+- A rapid first line could end up split between the title and end of the document. On iOS 17.5, saving and reopening a new note now preserves the full first line and body. A UIKit edit in progress no longer receives its own intermediate SwiftUI state as a replacement.
+- An iOS 17 list gesture captured vertical scroll. The revised long press tracks the button state, cancels when a row loses its press and allows the list to move. The UI test scrolls to a guide, holds to enter selection and checks that no editor opened.
+- The iPad test drags the divider through the list and editor-only positions, restores the full library and verifies that the editor still contains the typed text. Other tests select Inbox twice in portrait and send Down with the list hidden and visible.
+- Offline Git tests cover clearing checkpointed paths, keeping an unpublished commit visible after restart and identifying a saved checkout despite spelling differences in a GitHub URL. Navigation tests rename a Type or saved view while Back and Forward retain the prior locations.
+
 ## Recovery regressions
 
+- Files tests check incoming and outgoing changes, explicit conflict resolution, interrupted journals and an externally changed working copy. A provider returning invalid UTF-8 for a previously empty file forces a retry. A selected note can be read under the mutation lock during a Files merge. The read permission ends on success and failure and excludes unlinked checkouts.
 - A failed catalog write after checkout left a copy outside the vault list. Repeating the operation now reuses a matching completed checkout. Tests cover a missing copy, an incomplete download, a different remote configuration and a later deliberate removal from the vault list. A recovered checkout does not advance the last successful sync.
 - A previewed file replaced at the same path could be moved. Both move and delete compare the original preview with the file fingerprint. Tests verify that rejected actions leave the new content and inbound links alone.
 - Atomic writes changed the file creation date, which moved notes in views sorted by Created. Tests now preserve a backdated local file across a draft write, a journaled revision and Undo. Restoring timestamps is best effort. A provider, interrupted recovery or a Git checkout can still supply a different creation date.
@@ -31,6 +39,8 @@ All exercises used isolated development containers, disposable vaults and iOS or
 ## Motion and responsiveness
 
 Debug display-link samples were analyzed with the TOL-339 frame checks. In the `pad45` portrait run the list and editor stayed fixed across 678 samples. Both inspector slides met the 60 Hz threshold during motion. The complete windows failed with peak gaps of 93.85 ms before opening and 78.41 ms before closing. The first editor sample followed a 601 ms gap. The comparison build `pad43` recorded 165 ms and 180 ms respectively. These samples measure callback spacing. They do not measure touch latency.
+
+In `pad63home`, the inspector completed both slides within the 60 Hz frame budget. Three divider movements showed no reversals. Peak callback gaps during the drags were 84.0, 72.3 and 62.6 ms. On iPhone with iOS 17.5, `list60before` showed no row movement. In `list60after` a tracked row traveled 655 points with no reversal and a 36 ms peak gap. These remain performance issues.
 
 Staging long lists in windows reduced a multi-second stall on the 6,000-note fixture. Runs `scale30` and `scale31` still showed occasional stalls of hundreds of milliseconds during setup. Inspect cold and warm opens separately. The probe did not isolate every system toolbar, context menu, compose button or swipe action. Those tracks need separate measurements. Check Reduce Motion, accessibility text sizes and high refresh rates on hardware.
 

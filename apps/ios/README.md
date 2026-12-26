@@ -46,7 +46,43 @@ xcodebuild -project apps/ios/Tolaria.xcodeproj -scheme Tolaria \
   -destination "id=${TOLARIA_QA_DEVICE:?}" -parallel-testing-enabled NO test
 ```
 
-The first two suites run on macOS and use isolated temporary files. The UI suite requires an eligible Xcode destination and a fresh disposable install. Keep a separate simulator for performance fixtures so their inventories cannot interfere with the starter-guides tests.
+The first two suites run on macOS and use isolated temporary files. Use a disposable simulator for the UI suite. Keep a separate simulator for performance fixtures so their inventories cannot interfere with the starter-guides tests.
+
+If scheme selection fails on an older runtime, use the direct target command above with `-target TolariaUITests` in place of `-target Tolaria`. The app and its UI runner must be built together. Save the XML below as `TolariaLocal.xctestrun` next to both apps under `$out/Products/Debug-iphonesimulator`. Run the following on an already booted, dedicated simulator. The manifest uses paths relative to the build products and the test host.
+
+```sh
+xcodebuild test-without-building \
+  -xctestrun "$out/Products/Debug-iphonesimulator/TolariaLocal.xctestrun" \
+  -destination "platform=iOS Simulator,id=${TOLARIA_QA_DEVICE:?}" \
+  -parallel-testing-enabled NO -resultBundlePath "$out/UI.xcresult"
+```
+
+<details>
+<summary>QA manifest for the local target</summary>
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>__xctestrun_metadata__</key><dict><key>FormatVersion</key><integer>2</integer></dict>
+<key>TestConfigurations</key><array><dict>
+<key>Name</key><string>QA</string>
+<key>TestTargets</key><array><dict>
+<key>BlueprintName</key><string>TolariaUITests</string>
+<key>ProductModuleName</key><string>TolariaUITests</string>
+<key>TestBundlePath</key><string>__TESTHOST__/PlugIns/TolariaUITests.xctest</string>
+<key>TestHostPath</key><string>__TESTROOT__/TolariaUITests-Runner.app</string>
+<key>TestHostBundleIdentifier</key><string>md.tolaria.mobile.swift.dev.uitests.xctrunner</string>
+<key>UITargetAppPath</key><string>__TESTROOT__/Tolaria.app</string>
+<key>UITargetAppBundleIdentifier</key><string>md.tolaria.mobile.swift.dev</string>
+<key>DependentProductPaths</key><array><string>__TESTROOT__/Tolaria.app</string><string>__TESTROOT__/TolariaUITests-Runner.app/PlugIns/TolariaUITests.xctest</string></array>
+<key>IsUITestBundle</key><true/>
+<key>IsXCTRunnerHostedTestBundle</key><true/>
+<key>TestLanguage</key><string>en</string><key>TestRegion</key><string>US</string>
+</dict></array></dict></array></dict></plist>
+```
+
+</details>
 
 The Debug build accepts `TOLARIA_MOTION_FRAME_PROBE=1` together with a short, filesystem-safe `TOLARIA_MOTION_BUILD_ID`. Copy the newest `tmp/tolaria-motion-*.log` from the app data container after each recorded scenario. The display link samples mounted views and logs geometry and timing without note identifiers or content. Set `TOLARIA_PREPARATION_DELAY_MS` to a value from 1 to 30000 to test selection during a delayed cold start after a cache has been written. The delay and recording are absent from Release.
 

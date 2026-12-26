@@ -10,7 +10,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | --- | --- | --- |
 | E01 | `NoteScreen`, `NoteTextView`, `MarkdownAppearance` | One live TextKit editor shows styled Markdown or full source. Reading overlays the editor. Rich editing styles source ranges. Rich block previews use the reader or block tools. |
 | E02 | `AssetReader`, `SpreadsheetFallback` | UTF-8 text, local images, PDFs, unsupported binaries and spreadsheet fallback have separate routes. |
-| E03 | `NoteFactory`, `Workspace.create`, `NoteTextView` | Type defaults, template, title and first-heading caret placement are tied to the creation session. |
+| E03 | `NoteFactory`, `Workspace.create`, `NoteTextView` | Type defaults, template, title and first-heading caret placement are tied to the creation session. Synchronous binding updates cannot overwrite the first keystroke. A UI test checks contiguous heading and body text before saving and after relaunch. |
 | E04 | `EditorSession.pristine`, `Workspace.discardPristine` | Checks exact blank creation bytes before a journaled discard. Any accepted change ends eligibility. |
 | E05 | `FilenameToolbar`, `NoteFilename`, `Note` | Separates literal filename, title field and heading. Rename is explicit except for the title-property workflow in W09. |
 | E06 | `MarkdownAccessory`, `MarkdownAction.active` | Compact menus and the wider iPad strip reflect active formatting. Verify selection, external keyboard and enlarged text when the keyboard changes size. |
