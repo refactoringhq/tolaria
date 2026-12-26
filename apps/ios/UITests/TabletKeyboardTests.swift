@@ -11,6 +11,8 @@ final class TabletKeyboardTests: XCTestCase {
     override func setUpWithError() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
         continueAfterFailure = false
+        // Set the initial orientation without rotating the previous test's keyboard.
+        if app.state != .notRunning { app.terminate() }
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     }
 
@@ -116,8 +118,9 @@ final class TabletKeyboardTests: XCTestCase {
         compose.tap()
         XCTAssertTrue(editor.waitForExistence(timeout: 7))
         let title = "Harbor " + UUID().uuidString.prefix(6)
+        XCTAssertTrue(bold.wait(for: \.isHittable, toEqual: true, timeout: 6))
         editor.typeText(title + "\nSea")
-        XCTAssertTrue(bold.waitForExistence(timeout: 6))
+        XCTAssertTrue((editor.value as? String)?.contains(title + "\nSea") == true, "Initial draft")
         return title
     }
 

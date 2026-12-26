@@ -8,6 +8,8 @@ final class TabletPaneFlowTests: XCTestCase {
     override func setUpWithError() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
         continueAfterFailure = false
+        // Set the initial orientation without rotating the previous test's keyboard.
+        if app.state != .notRunning { app.terminate() }
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     }
 
