@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 669 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 688 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,777 tests passed with `VITEST_MAX_WORKERS=2`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -21,6 +21,14 @@ All exercises used isolated development containers and disposable vaults. Runs u
 - **Git working copy on iPhone** — Made a local commit and checked its ID. A pull gesture with pending edits in manual mode requested a commit. Renaming a previously ignored file required explicit review before committing it. Checked the working tree, index and branch head without contacting a remote.
 - **iPad Air 11-inch** — Exercised portrait and landscape, sidebar changes, text reflow, touch and keyboard selection, reading mode, task checkboxes, Type configuration, list filters, visible fields, inspector opening and dismissal. Replaced an open file externally, continued editing and verified that Keep Both preserved the incoming and local contents independently.
 - **6,000 notes** — Tested cached selection, scrolling beyond the first window, note history, property gestures, link aliases, link following, icon persistence and list preferences across a restart. A separate delayed-start run exercised selecting a cached note before live indexing completed.
+
+## Inspector, editing and undo
+
+- On iPhone and iPad, completing an unfinished quoted tag after an existing tag preserved both values through Save and relaunch. The raw Markdown contained two entries. Package tests cover quoted commas, punctuation, escaped characters, unfinished input and saved view filters.
+- On both devices, rich Replace All changed the hyphen in a table cell without removing any divider hyphens. The reopened file retained the column count, alignment and frontmatter. Package cases include pipes, backslashes, line breaks, inline math and linked pictures.
+- Switching a note with identical text between source and rich mode showed two URL matches, then none, then two again. Replace All was unavailable while the destinations were protected. The fixture inserts text before the default header and checks the full buffer. Simulated Command-A at the start of this test was inconsistent.
+- With a custom Type, the existing relationship appeared above Priority on iPhone and below it on iPad. Selecting the suggested row opened a property form prefilled with Priority. Cancel retained the suggestion. In landscape on iPad a swipe on a property draft left the typed key in place. The overview dismissed on a separate drag after Cancel.
+- On iPhone and iPad the note menu test adds a favorite, uses Edit to undo and redo it, relaunches and verifies both the menu and the saved favorite flag. The menu also checks that the original editor is still active at the time of the tap. A deep link during dismissal remains untested.
 
 ## Automated navigation and editing regressions
 
