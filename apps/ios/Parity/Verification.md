@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 882 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 906 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -304,6 +304,21 @@ The Debug frame probe captured 603,742 samples in 72 processes, including failed
 This covers a slow read of an individual note. A slow journal commit, a shared favorites update or a multi-file action can still delay another operation. The app has one history per vault and serializes final publication. Full path locking and independent configuration writes remain open under R05 and V12.
 
 The iPhone and iPad simulators on 18.6 both passed the two-note failure, relaunch and Undo sequence. The iPad also kept a different open editor selected and advanced after a successful Retry. The mobile change from the map's reference through `36f7711c9` added Android storage access framework import. It introduced no additional iOS requirement.
+
+## Bold and italic inside a phrase
+
+In the rich editor, start with `**red green blue**` and select just “green”. Tapping Bold used to save `**red **green** blue**`. The two stray spaces inside those delimiters made the result ambiguous. [CombinedToolbarTests](../UITests/CombinedToolbarTests.swift) now checks the exact Markdown, keyboard Undo and Redo, explicit save, termination and reopening.
+
+| Action on “green” | Markdown after reopening | Visible result |
+| --- | --- | --- |
+| Bold | `**red** green **blue**` | Only red and blue stay bold. |
+| Italic | `**red *green* blue**` | All three words stay bold. Only green gains italics. |
+
+[Selection tests](../Tests/TolariaCoreTests/EmphasisSelectionTests.swift) cover selections that start and end in different runs, active toolbar state, Unicode, reading, export and Find. [Boundary tests](../Tests/TolariaCoreTests/EmphasisBoundaryTests.swift) cover punctuation, removal at style boundaries, images, tables and equations. The editor parses a proposed change before applying it. If escaped or literal punctuation would alter the text or produce unintended styles, both source and selection stay unchanged. These checks cover one nested level of bold and italic. Other combinations of inline styles still need testing.
+
+The iPhone and iPad 18.6 simulators each passed the three Debug scenarios, including composing both styles before typing. For each device the before and after files from both selection tests differed only by the expected Markdown change.
+
+The Debug motion probe captured 131,781 samples across 27 processes including the original failed run. It flagged 549 of 579 moving windows and 13 reversals. Among 15,218 unique callback intervals, 869 exceeded 50 ms. Median was 16.67 ms and the 95th percentile was 60.02 ms. The latest phone and tablet runs had 95th percentiles of 33.91 and 88.04 ms respectively. The probe covered editor, list, row, loading, sidebar and inspector views. No floating action button or controlled loading transition was part of these formatting actions. Hardware profiling remains open.
 
 ## Release checks outstanding
 

@@ -34,8 +34,8 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 
 | ID | Command | Implementation or difference |
 | --- | --- | --- |
-| F01 | Bold | Double-asterisk toggle. Selecting a whole bold or italic run, including its markers, applies the change to its contents. For F01–F05, tapping the active style at the beginning or end of its parsed content moves the caret outside the delimiters without changing bytes. |
-| F02 | Italic | Bold and italic can be applied independently to the same selection or before typing. Triple asterisks produce both font traits in the editor, reader and PDF. Arbitrarily overlapping selections still need testing. |
+| F01 | Bold | Selecting one word inside a bold phrase and tapping Bold removes bold from that word and leaves the surrounding words bold. Selecting a whole run with its markers applies the change to its contents. For F01–F05, tapping the active style at the beginning or end of its parsed content moves the caret outside the delimiters without changing bytes. |
+| F02 | Italic | Bold and italic work independently before typing and across selected runs. Italicizing one word inside a bold phrase preserves bold throughout. The editor, reader and PDF support triple asterisks and one nested emphasis level. Ambiguous changes that fail to preserve the intended visible text and styles leave the selection untouched. Deeper nesting and combinations with other inline marks still need verification. |
 | F03 | Strike | Double-tilde toggle. |
 | F04 | Inline code | `InlineCode` chooses wider delimiters and reversible padding for styled single-line selections. Ambiguous boundaries leave the selection unchanged. Source mode uses literal markers. |
 | F05 | Highlight | Double-equals toggle with selection-aware styling. |
