@@ -69,6 +69,7 @@ struct NoteList: View {
                     }
                 }
                 .tag(note.path)
+                .selectionDisabled(!editMode.isEditing)
                 .onAppear { if note.path == edge { window.reveal(after: count) } }
             }
         } header: {
@@ -81,13 +82,14 @@ struct NoteList: View {
         let count = groups.reduce(0) { $0 + $1.notes.count }
         let edge = count == window.limit ? groups.last?.notes.last?.path : nil
         let files = visibleFiles
-        return List(selection: editMode.isEditing ? $selection : nil) {
-            if showsFilter { filter }
+        // Changing the binding to nil rebuilds the list at the top on mode changes.
+        return List(selection: $selection) {
+            if showsFilter { filter.selectionDisabled() }
             ForEach(groups, id: \.date) { group in day(group, edge: edge, count: count) }
             if !files.isEmpty {
                 Section(tr("mobile.native.files")) {
                     ForEach(files) { file in
-                        DeferredListRow { fileRow(file) }
+                        DeferredListRow { fileRow(file) }.selectionDisabled()
                     }
                 }
             }

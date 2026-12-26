@@ -52,8 +52,15 @@ final class LibraryFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Archive selected notes"].firstMatch.isEnabled)
         XCTAssertFalse(app.textViews["note-text"].exists)
         capture("Selected after scroll")
+        let guide = NSPredicate(format: "label CONTAINS %@", "The editor is where you write")
+        let matches = app.collectionViews.descendants(matching: .any).matching(guide)
+        let visible = matches.allElementsBoundByIndex.contains { $0.isHittable }
+        if !visible { add(XCTAttachment(string: app.debugDescription)) }
+        XCTAssertTrue(visible, "The selected guide should stay in view")
         done.tap()
         XCTAssertTrue(app.buttons["library.compose"].firstMatch.waitForExistence(timeout: 4))
+        capture("Guide after leaving selection")
+        XCTAssertTrue(row.isHittable, "Done should preserve the scroll position")
     }
 
     func testOpenInspectAndReturn() throws {
