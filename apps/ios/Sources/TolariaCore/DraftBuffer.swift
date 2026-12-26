@@ -35,6 +35,13 @@ struct DraftBuffer {
         return bodyBoundary.replacingBody(body)
     }
 
+    // A linked folder preview can be ahead of the list at the same path.
+    func represents(_ request: Note, displaying note: Note) -> Bool {
+        guard request.path == path, note.path == path else { return false }
+        let source = request.source.utf8
+        return source.elementsEqual(note.source.utf8) || source.elementsEqual(persisted.utf8)
+    }
+
     func owns(_ pending: WorkspaceTextRecord) -> Bool {
         guard let retry, pending.identifier == retry.token.uuidString,
               pending.entries.count == 1, let entry = pending.entries.first else { return false }

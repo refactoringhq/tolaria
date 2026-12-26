@@ -132,7 +132,6 @@ struct NoteLocationActions: View {
             model.renameToTitle(note)
         }
         .accessibilityIdentifier("editor-filename-title")
-        .disabled(model.busy)
         Button(tr("command.note.moveToFolder"), systemImage: "folder") {
             model.fileAction = .move(note.path)
         }

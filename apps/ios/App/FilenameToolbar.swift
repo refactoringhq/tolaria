@@ -56,24 +56,32 @@ extension Workspace {
     }
 
     func renameToTitle(_ note: Note) {
-        var title = note.title
-        if let editor, editor.note.path == note.path {
-            guard editor.finishComposition() else { return }
-            title = editor.currentNote().title
-        }
-        let draft = filename(for: note.path)
-        rename(draft.path, status: draft.fromTitle(title), completion: {})
-    }
-
-    func rename(_ draft: NoteFilename, completion: @escaping @MainActor () -> Void) {
-        rename(draft.path, status: draft.status, completion: completion)
-    }
-
-    private func rename(_ path: String, status: NoteFilename.Status, completion: @escaping @MainActor () -> Void) {
+        guard let vault = active?.id, let original = renameSource(note) else { return }
+        let status = filename(for: original.path).fromTitle(original.title)
         if let key = status.errorKey {
             failed = key
         } else if let destination = status.destination {
-            relocateNote(path, to: destination, completion: completion)
+            let move = NoteMove(vault: vault, note: original, destination: destination)
+            schedule(ListWrite(edit: .move(move)))
+        }
+    }
+
+    // The title and the bytes to revalidate must come from the same revision.
+    private func renameSource(_ note: Note) -> Note? {
+        guard let editor, editor.note.path == note.path else { return note }
+        guard editor.represents(note) else {
+            failed = "mobile.sync.stale"
+            return nil
+        }
+        guard editor.finishComposition() else { return nil }
+        return editor.currentNote()
+    }
+
+    func rename(_ draft: NoteFilename, completion: @escaping @MainActor () -> Void) {
+        if let key = draft.status.errorKey {
+            failed = key
+        } else if let destination = draft.status.destination {
+            relocateNote(draft.path, to: destination, completion: completion)
         } else {
             completion()
         }

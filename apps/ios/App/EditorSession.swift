@@ -261,6 +261,10 @@ final class EditorSession: Identifiable {
         }
     }
 
+    func represents(_ request: Note) -> Bool {
+        draft.represents(request, displaying: note)
+    }
+
     func currentNote() -> Note {
         committed.revised(source: draft.text, modified: note.modified)
     }
