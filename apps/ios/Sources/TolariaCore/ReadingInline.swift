@@ -20,6 +20,8 @@ struct ReadingInline: Equatable {
     var destination: String?
     var equation: ReadingEquation?
     var image: ReadingImage?
+    var wiki = false
+    var navigationTarget: String? { destination?.navigationTarget(wiki: wiki) }
 
     static func parse(_ text: String, offset: Int = 0) -> [Self] {
         let scanner = ReadingScanner(text: text as NSString, offset: offset)
@@ -67,7 +69,8 @@ private struct ReadingScanner {
     private func inline(_ token: MarkdownToken) -> Match? {
         guard let style = style(for: token.kind) else { return nil }
         let target = token.target.map(ReadingImage.destination)
-        let item = ReadingInline(label: text.substring(with: token.content), style: style, destination: target)
+        let item = ReadingInline(label: text.substring(with: token.content), style: style,
+                                 destination: target, wiki: token.isWikilink(in: text))
         return (token.range, item)
     }
 

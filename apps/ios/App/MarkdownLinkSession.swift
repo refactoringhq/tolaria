@@ -85,7 +85,7 @@ final class MarkdownLinkSession: Identifiable {
     }
 
     private func open(_ target: String) {
-        if current != nil { editor?.followLink(target) }
+        if current != nil { editor?.followLink(target.navigationTarget(wiki: draft.wiki)) }
     }
 
     private func copy(_ target: String) {

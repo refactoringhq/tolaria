@@ -84,7 +84,7 @@ struct ReadingRichText: UIViewRepresentable {
             let item = owner.parts[index]
             return UIAction(title: item.label) { [weak self] _ in
                 guard let self else { return }
-                if let target = item.destination { owner.actions.follow(target) }
+                if let target = item.navigationTarget { owner.actions.follow(target) }
                 if let equation = item.equation { owner.actions.math(equation) }
             }
         }

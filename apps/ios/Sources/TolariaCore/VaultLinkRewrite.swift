@@ -37,13 +37,12 @@ struct VaultLinkRewrite {
         let links = tokens.filter { $0.kind == .link } + unlabeledMedia(note, excluding: tokens)
         for token in links.sorted(by: { $0.range.location > $1.range.location }) {
             guard let target = token.target, !escaped(token.range.location, source) else { continue }
-            let wiki = source.substring(with: token.range).hasPrefix("[[")
-            let length = target.utf16.count
-            let start = wiki ? token.range.location + 2 : NSMaxRange(token.range) - 1 - length
-            let replacement = wiki ? wikilink(token, from: note) : markdown(token, from: note)
-            if let replacement {
-                let range = NSRange(location: start, length: length)
-                result.replaceCharacters(in: range, with: quoting.encode(replacement, at: start))
+            if token.isWikilink(in: source) {
+                guard let replacement = wikilink(token, from: note) else { continue }
+                let range = NSRange(location: token.range.location + 2, length: target.utf16.count)
+                result.replaceCharacters(in: range, with: quoting.encode(replacement, at: range.location))
+            } else if let path = MarkdownPath(token), let next = relocated(path, from: note) {
+                result.replaceCharacters(in: path.range, with: quoting.encode(next, at: path.range.location))
             }
         }
         return result as String
@@ -76,9 +75,19 @@ struct VaultLinkRewrite {
         guard let raw = token.target else { return nil }
         let stem = raw.prefix { $0 != "#" }
         let name = stem.trimmingCharacters(in: .whitespaces)
+        if name.hasPrefix("./") || name.hasPrefix("../") {
+            return relativeWiki(name, from: note).map { $0 + raw.dropFirst(stem.count) }
+        }
         guard !name.isEmpty, let old = wikiSource(name, from: note),
               let target = wikiDestination(old) else { return nil }
         return target + String(raw.dropFirst(stem.count))
+    }
+
+    private func relativeWiki(_ name: String, from note: Note) -> String? {
+        guard let old = resolvedFile(name, from: note) ?? resolved(name, from: note),
+              moved[old] != nil || moved[note.path] != nil else { return nil }
+        let path = relativePath(moved[old] ?? old, from: note)
+        return path.hasPrefix(".") ? path : "./" + path
     }
 
     private typealias WikiSource = (path: String, prefix: String)
@@ -110,26 +119,19 @@ struct VaultLinkRewrite {
         return original.library.resolve(target)?.path
     }
 
-    private func markdown(_ token: MarkdownToken, from note: Note) -> String? {
-        guard let raw = token.target else { return nil }
-        let stem = raw.prefix { $0 != "#" && $0 != "?" }
-        let bracketed = stem.hasPrefix("<") && stem.hasSuffix(">")
-        let encoded = bracketed ? String(stem.dropFirst().dropLast()) : String(stem)
-        guard let escaped = relocated(encoded, from: note) else { return nil }
-        return (bracketed ? "<" + escaped + ">" : escaped) + String(raw.dropFirst(stem.count))
+    private func resolvedFile(_ encoded: String, from note: Note) -> String? {
+        if encoded.hasPrefix("/"), let path = encoded.removingPercentEncoding,
+           let absolute = absolute(path, from: note), catalog.files[absolute] != nil { return absolute }
+        return AssetReference.candidates(for: encoded, from: note.path).first { catalog.files[$0] != nil }
     }
 
-    private func resolvedFile(_ path: String, from note: Note) -> String? {
-        guard !path.isEmpty, !path.contains(":"), let old = absolute(path, from: note),
-              catalog.files[old] != nil else { return nil }
-        return old
-    }
-
-    private func relocated(_ encoded: String, from note: Note) -> String? {
-        guard let path = encoded.removingPercentEncoding, let old = resolvedFile(path, from: note) else { return nil }
+    private func relocated(_ link: MarkdownPath, from note: Note) -> String? {
+        guard let old = resolvedFile(link.encoded, from: note) else { return nil }
+        let path = link.decoded
         let destination = moved[old] ?? old
         let newOrigin = moved[note.path] ?? note.path
         guard destination != old || newOrigin != note.path else { return nil }
+        if path.hasPrefix("attachments/"), destination == path { return nil }
         let relative = path.hasPrefix("/") ? "/" + destination : relativePath(destination, from: note)
         guard relative != path else { return nil }
         let allowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()#?%"))
@@ -156,6 +158,28 @@ struct VaultLinkRewrite {
             source.removeFirst()
             path.removeFirst()
         }
-        return String(repeating: "../", count: source.count) + path.joined(separator: "/")
+        let relative = String(repeating: "../", count: source.count) + path.joined(separator: "/")
+        if origin.contains("/"), relative.hasPrefix("attachments/") { return "./" + relative }
+        return relative
+    }
+}
+
+/// Replace just the path in the source token, preserving any brackets,
+/// query, fragment, title and the surrounding YAML quoting.
+private struct MarkdownPath {
+    let range: NSRange
+    let encoded: String
+    let decoded: String
+
+    init?(_ token: MarkdownToken) {
+        guard let raw = token.target else { return nil }
+        let target = ReadingImage.destination(raw)
+        let stem = String(target.prefix { $0 != "#" && $0 != "?" })
+        guard !stem.isEmpty, !stem.hasPrefix("//"), let path = stem.removingPercentEncoding,
+              let span = raw.range(of: stem, options: .literal) else { return nil }
+        let offset = NSMaxRange(token.range) - 1 - raw.utf16.count + span.lowerBound.utf16Offset(in: raw)
+        range = NSRange(location: offset, length: stem.utf16.count)
+        encoded = stem
+        decoded = path
     }
 }

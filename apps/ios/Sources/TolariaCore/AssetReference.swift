@@ -19,17 +19,32 @@ struct AssetReference: Identifiable, Hashable, Sendable {
 
     /// Resolve only against the active vault's inventory. File URLs and URL schemes are never candidates.
     static func resolve(_ link: String, from note: String?, assets: [String]) -> AssetReference? {
-        var path = destination(link)
-        if path.hasPrefix("./") { path.removeFirst(2) }
-        let relative = String(path.prefix { $0 != "?" && $0 != "#" })
-        let decoded = relative.removingPercentEncoding ?? relative
-        let parents = path.components(separatedBy: "../").count
-        guard decoded.components(separatedBy: "../").count == parents else { return nil }
-        let candidates = [decoded, path]
-        let relativePaths = candidates.compactMap { resolved($0, from: note) }
-        let paths = relativePaths + candidates.filter(valid)
+        let paths = candidates(for: link, from: note)
         guard let match = paths.first(where: { assets.contains($0) }) else { return nil }
         return AssetReference(match)
+    }
+
+    /// Tolaria writes attachments/ paths from the vault root. Explicit ./ and
+    /// ../ links stay relative to the document, even in a folder with copies.
+    static func candidates(for link: String, from note: String?) -> [String] {
+        let wiki = link.hasPrefix("[[") && link.hasSuffix("]]")
+        let target = wiki ? String(link.dropFirst(2).dropLast(2)) : destination(link)
+        let local = target.hasPrefix("./")
+        let path = local ? String(target.dropFirst(2)) : target
+        let options = spellings(of: path)
+        let relative = options.compactMap { resolved($0, from: note) }
+        if local { return relative }
+        let root = options.filter(valid)
+        let portable = wiki || options.first?.hasPrefix("attachments/") == true
+        return portable ? root + relative : relative + root
+    }
+
+    private static func spellings(of path: String) -> [String] {
+        let bare = String(path.prefix { $0 != "?" && $0 != "#" })
+        let decoded = bare.removingPercentEncoding ?? bare
+        let parents = bare.components(separatedBy: "../").count
+        guard decoded.components(separatedBy: "../").count == parents else { return [] }
+        return decoded == bare ? [bare] : [decoded, bare]
     }
 
     private static func resolved(_ path: String, from note: String?) -> String? {

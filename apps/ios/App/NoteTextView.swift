@@ -300,8 +300,10 @@ extension NoteTextView {
         }
 
         @objc private func tapped(_ gesture: UITapGestureRecognizer) {
-            guard let target = linkToken(at: gesture.location(in: input))?.target else { return }
-            followLink(ReadingImage.destination(target))
+            guard let input, let token = linkToken(at: gesture.location(in: input)),
+                  let target = token.target else { return }
+            let wiki = token.isWikilink(in: input.text as NSString)
+            followLink(ReadingImage.destination(target).navigationTarget(wiki: wiki))
         }
 
         func followLink(_ target: String) {
