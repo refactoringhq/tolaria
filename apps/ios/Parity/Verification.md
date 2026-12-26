@@ -69,6 +69,12 @@ In the retry and Undo flow, the frame harness detected 21 moving row windows on 
 
 Staging long lists in windows reduced a multi-second stall on the 6,000-note fixture. Runs `scale30` and `scale31` still showed occasional stalls of hundreds of milliseconds during setup. Inspect cold and warm opens separately. The probe did not isolate every system toolbar, context menu, compose button or swipe action. Those tracks need separate measurements. Check Reduce Motion, accessibility text sizes and high refresh rates on hardware.
 
+## Local upgrade compatibility
+
+Two fresh Simulator containers ran the packaged Release executable with disposable data in the [mobile storage layout](../README.md#testing-vault-links-after-an-import). The iPhone registered the original Tolaria Vault in place. The iPad opened the correct vault from a valid backup when the primary catalog was unreadable. A cold link to a second vault with the same relative note path opened the correct heading and retained the new selection on relaunch.
+
+The React Native catalog parser at `b258dfdb1` read the resulting catalogs. All nine note and attachment files across the two containers matched their initial checksums. The iPad retained both aliases, both directory entries and the valid backup. Neither import created a starter. The UI test launched the app with the URL. The external system confirmation sheet was not tested through completion. These exercises do not cover a signed in-place binary upgrade.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

@@ -86,6 +86,17 @@ xcodebuild test-without-building \
 
 The Debug build accepts `TOLARIA_MOTION_FRAME_PROBE=1` together with a short, filesystem-safe `TOLARIA_MOTION_BUILD_ID`. Copy the newest `tmp/tolaria-motion-*.log` from the app data container after each recorded scenario. The display link samples mounted views and logs geometry and timing without note identifiers or content. Set `TOLARIA_PREPARATION_DELAY_MS` to a value from 1 to 30000 to test selection during a delayed cold start after a cache has been written. Set `TOLARIA_READ_DELAY_MS` from 1 to 30000 to delay individual note reads. Set `TOLARIA_FAIL_FIRST_FLAG_WRITE=1` to interrupt the first row flag write during snapshot validation. The delays, simulated failure and frame recording are absent from Release.
 
+### Testing vault links after an import
+
+`VaultLinkTests` opens the Editor guide in the starter vault by default. It checks the destination's heading and the vault shown after a fresh launch. To exercise legacy import and backup recovery, run this test alone in a new disposable simulator with the development app installed. Seed the app's Documents folder before first launch and pass `TOLARIA_LINK_FIXTURE` to the UI test runner under `EnvironmentVariables` in the test manifest.
+
+| Fixture | Initial data | Expected result |
+| --- | --- | --- |
+| `legacy` | A `Tolaria Vault/Journal/Field notes.md` note headed “Legacy field journal”. Use `{"vaults":[],"activeId":null}` for `.tolaria-mobile-config/git-vaults.json`. | The local directory is registered in place. The link opens the journal and the active vault is Tolaria Vault on relaunch. |
+| `backup` | An unreadable primary catalog with a valid `git-vaults.json.backup`. Two local vaults contain the same relative path `Journal/Field notes.md`. Start in the first. Name the second Home, give it alias `personal` and use the heading “Personal field journal” in that copy. | A link to `tolaria://personal/Journal/Field%20notes.md` opens the second document. The next launch selects Home. |
+
+Hash all notes and attachments before first launch and after reopening. Parse the resulting catalog with `parseManagedGitVaultCatalog` from the mobile client. Check the original directories, aliases, active selection and absence of an extra starter. See the [signed upgrade plan](Parity/SignedUpgrade.md) for the checks that need real entitlements.
+
 ## Distribution boundary
 
 This project has a separate development identity. Expo updates cannot distribute the native executable. A production transition requires a signed build with the approved identity, verified Keychain and sandbox continuity, and a migration rehearsal with backed-up disposable data. Keep production credentials and private vaults out of simulator runs.
