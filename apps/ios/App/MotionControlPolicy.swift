@@ -23,22 +23,4 @@ enum MotionControlKey: String {
         }
     }
 }
-
-struct MotionDiscovery {
-    private var next = -Double.infinity
-    private var attempts = 0
-
-    mutating func invalidate(_ role: MotionRole) {
-        guard role != .row && role != .selectedRow else { return }
-        next = -Double.infinity
-        attempts = 0
-    }
-
-    mutating func due(at timestampMs: Double) -> Bool {
-        guard timestampMs >= next else { return false }
-        attempts += 1
-        next = timestampMs + (attempts <= 3 ? 100 : 750)
-        return true
-    }
-}
 #endif

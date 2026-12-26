@@ -4,18 +4,20 @@ import UIKit
 @MainActor
 final class MotionControls {
     private var cadence = MotionDiscovery()
+    private var fallbackRoles = Set<MotionRole>()
     private var targets = [MotionControlKey: ControlTrack]()
 
     func invalidate(_ role: MotionRole) {
-        cadence.invalidate(role)
+        if role != .row && role != .selectedRow { cadence.invalidate() }
     }
 
     func samples(
         in window: UIWindow, excluding mounted: Set<MotionRole>, session: MotionSession,
         tick: MotionTick, mount: (MotionRole) -> MotionTarget
     ) -> [MotionFrame] {
-        if cadence.due(at: tick.timestampMs) {
-            refresh(in: window, mount: mount)
+        let needsFallback = !fallbackRoles.isSubset(of: mounted)
+        if let scope = cadence.scan(at: tick.timestampMs, needsFallback: needsFallback) {
+            refresh(in: window, scope: scope, mount: mount)
         }
         return targets.values.compactMap { track in
             guard !mounted.contains(track.target.role), let geometry = track.geometry(in: window) else { return nil }
@@ -23,11 +25,13 @@ final class MotionControls {
         }
     }
 
-    private func refresh(in window: UIWindow, mount: (MotionRole) -> MotionTarget) {
-        var search = ControlSearch()
+    private func refresh(in window: UIWindow, scope: MotionDiscovery.Scan, mount: (MotionRole) -> MotionTarget) {
+        var search = ControlSearch(scope: scope)
         search.scan(window)
+        fallbackRoles.removeAll(keepingCapacity: true)
         var next = [MotionControlKey: ControlTrack]()
         for (key, match) in search.matches {
+            if match.automationOnly { fallbackRoles.insert(key.role) }
             if let prior = targets[key], prior.object === match.object && prior.owner === match.owner {
                 next[key] = prior
             } else {
@@ -42,6 +46,7 @@ final class MotionControls {
 private struct ControlMatch {
     let owner: UIView
     let object: NSObject
+    let automationOnly: Bool
 
     var view: UIView? {
         if let direct = object as? UIView { return direct }
@@ -56,8 +61,12 @@ private struct ControlMatch {
 
 @MainActor
 private struct ControlSearch {
+    let scope: MotionDiscovery.Scan
+
     var matches = [MotionControlKey: ControlMatch]()
     private var remaining = 512
+
+    init(scope: MotionDiscovery.Scan) { self.scope = scope }
 
     mutating func scan(_ view: UIView) {
         guard remaining > 0, !view.isHidden, !(view is UIScrollView) else { return }
@@ -73,13 +82,14 @@ private struct ControlSearch {
 
     private mutating func inspect(_ bar: UIView, items: [UIBarButtonItem]) {
         for item in items { consider(item, owner: bar) }
+        guard scope == .all else { return }
         for case let object as NSObject in (bar.automationElements ?? []).prefix(40) {
-            consider(object, owner: bar)
+            consider(object, owner: bar, automationOnly: true)
         }
     }
 
-    private mutating func consider(_ object: NSObject, owner: UIView) {
-        let match = ControlMatch(owner: owner, object: object)
+    private mutating func consider(_ object: NSObject, owner: UIView, automationOnly: Bool = false) {
+        let match = ControlMatch(owner: owner, object: object, automationOnly: automationOnly)
         guard let key = match.key, matches[key]?.view == nil else { return }
         matches[key] = match
     }
@@ -102,7 +112,7 @@ private final class ControlTrack {
 
     func geometry(in window: UIWindow) -> MotionGeometry? {
         guard let owner, owner.window === window, let object else { return nil }
-        let match = ControlMatch(owner: owner, object: object)
+        let match = ControlMatch(owner: owner, object: object, automationOnly: false)
         guard match.key == key else { return nil }
         if let view = match.view {
             guard view.window === window else { return nil }
