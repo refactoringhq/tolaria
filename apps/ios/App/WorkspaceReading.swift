@@ -18,7 +18,7 @@ extension Workspace {
         }
     }
 
-    func read(_ note: Note, query: String = "") async throws {
+    func read(_ note: Note, query: String = "", backward: Bool? = nil) async throws {
         guard let disk, let request = readRequest else { throw CancellationError() }
         try request.check()
         if selected?.path == note.path {
@@ -31,7 +31,9 @@ extension Workspace {
             source = try await request.load { try await Self.sample(note.path, from: disk) }
         } catch {
             try request.check()
-            if let vault = active { failedRead = ReadRetry(vault: vault.id, path: note.path, query: query) }
+            if let vault = active {
+                failedRead = ReadRetry(vault: vault.id, path: note.path, query: query, backward: backward)
+            }
             throw error
         }
         try request.check()
@@ -58,7 +60,7 @@ extension Workspace {
             var proposed = history
             guard let target = backward ? proposed.back() : proposed.forward() else { return }
             if let path = target.path, let note = library[path] {
-                try await read(note)
+                try await read(note, backward: backward)
             } else {
                 try await discardPristine()
                 editor = nil

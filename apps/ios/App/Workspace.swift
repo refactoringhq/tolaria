@@ -40,12 +40,6 @@ final class Workspace {
     }
     private(set) var readRequest: NoteReadRequest?
     var editor: EditorSession?
-    struct ReadRetry {
-        let vault: String
-        let path: String
-        let query: String
-    }
-
     var failedRead: ReadRetry?
     var failed: String? {
         didSet { if failed != "mobile.editor.readFailed" { failedRead = nil } }
