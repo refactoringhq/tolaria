@@ -11,6 +11,8 @@ struct NoteScreen: View {
     private var tools: NoteEditorTools { editor.tools }
     @Environment(\.tabletEditorWidth) private var tabletEditorWidth
     @State private var columnWidth: CGFloat = 0
+    @State private var displayedSuggestions: SuggestionInput?
+    private static let pendingCatalog = MarkdownCatalog()
 
     private var expanded: Bool {
         width == .regular && columnWidth >= (editor.focused ? 690 : 630)
@@ -135,21 +137,28 @@ struct NoteScreen: View {
     }
 
     private func textInput(inset: CGFloat) -> some View {
-        NoteTextView(text: $editor.text, focused: $editor.focused, sourceMode: editor.raw,
-                     readOnly: editor.suspended, openLink: follow, currentMode: { editor.raw },
-                     attach: { position in insertion = position; attaching = true }, tools: tools,
-                     suggestions: editor.suggestions, horizontalInset: inset,
-                     onRefresh: model.editorRefresh(for: editor))
+        let request = SuggestionInput(
+            session: editor.id, revision: model.library.suggestionRevision, assets: model.assets
+        )
+        let catalog = displayedSuggestions == request ? editor.suggestions : Self.pendingCatalog
+        return NoteTextView(
+            text: $editor.text, focused: $editor.focused, sourceMode: editor.raw,
+            readOnly: editor.suspended, openLink: follow, currentMode: { editor.raw },
+            attach: { position in insertion = position; attaching = true }, tools: tools,
+            suggestions: catalog, horizontalInset: inset, onRefresh: model.editorRefresh(for: editor)
+        )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .noteEditorTools(tools)
-            .task(id: SuggestionInput(session: editor.id, assets: model.assets)) {
-                await editor.prepareSuggestions(notes: model.library.notes, assets: model.assets)
+            .task(id: request) {
+                await editor.prepareSuggestions(notes: model.library.notes, assets: request.assets)
+                if !Task.isCancelled { displayedSuggestions = request }
             }
             .motionProbe(.editor)
     }
 
     private struct SuggestionInput: Equatable {
         let session: UUID
+        let revision: UUID
         let assets: [String]
     }
 

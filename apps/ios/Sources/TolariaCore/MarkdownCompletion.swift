@@ -125,10 +125,24 @@ struct MarkdownPicker {
     private(set) var dismissed = false
     var current: MarkdownChoice { options[highlighted] }
 
-    init?(match: MarkdownCompletion, options: [MarkdownChoice]) {
+    struct Highlight {
+        let match: MarkdownCompletion
+        let choice: MarkdownChoice
+
+        func matches(_ item: MarkdownChoice) -> Bool {
+            choice.trigger == item.trigger && choice.insertion == item.insertion && choice.action == item.action
+        }
+    }
+
+    var highlight: Highlight { Highlight(match: match, choice: current) }
+
+    init?(match: MarkdownCompletion, options: [MarkdownChoice], restoring previous: Highlight? = nil) {
         guard !options.isEmpty else { return nil }
         self.match = match
         self.options = options
+        if let previous, previous.match == match, let index = options.firstIndex(where: previous.matches) {
+            highlighted = index
+        }
     }
 
     mutating func move(by delta: Int) {

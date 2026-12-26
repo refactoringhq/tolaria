@@ -2,6 +2,7 @@ import Foundation
 
 struct Library {
     private(set) var notes: [Note]
+    private(set) var suggestionRevision = UUID()
     private var byPath: [String: LibraryEntry]
     private var names: [String: Set<String>]
     private var searchIndex: [LibraryEntry]
@@ -130,6 +131,9 @@ struct Library {
         }
         let change = LibraryChange(source: source, before: byPath[path], after: replacement.map(LibraryEntry.init))
         var next = self
+        if MarkdownCatalog.Source(change.before?.note) != MarkdownCatalog.Source(replacement) {
+            next.suggestionRevision = UUID()
+        }
         next.byPath[path] = change.after
         next.updateOrder(change)
         next.updateNames(change)

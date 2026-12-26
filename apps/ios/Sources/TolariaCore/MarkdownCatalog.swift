@@ -1,7 +1,26 @@
 import Foundation
 
-/// Built once per editor from note identities. No body text is searched.
+/// Built from active note identities and assets. No body text is searched.
 struct MarkdownCatalog {
+    /// Only changes to these fields affect suggestions. Body edits keep the
+    /// existing catalog even when a save changes the note's modification date.
+    struct Source: Equatable {
+        let path: String
+        let title: String
+        let type: String
+        let aliases: [String]
+        let tags: [String]
+
+        init?(_ note: Note?) {
+            guard let note, !note.archived else { return nil }
+            path = note.path
+            title = note.title
+            type = note.type
+            aliases = note.aliases
+            tags = note.tags
+        }
+    }
+
     private let entries: [Identity]
     private let tags: [String]
     let id = UUID()
@@ -13,7 +32,7 @@ struct MarkdownCatalog {
         var seenTags = Set<String>()
         var available: [String] = []
         var identities: [Identity] = []
-        for note in notes where !note.archived && seenPaths.insert(note.path).inserted {
+        for note in notes.lazy.compactMap(Source.init) where seenPaths.insert(note.path).inserted {
             identities.append(Identity(note))
             for tag in note.tags {
                 let name = String(tag.drop(while: { $0 == "#" }))
@@ -103,7 +122,7 @@ struct MarkdownCatalog {
         let person: Bool
         let metadata: String
 
-        init(_ note: Note) {
+        init(_ note: Source) {
             path = note.path
             title = note.title
             name = note.title.folded

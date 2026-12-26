@@ -35,6 +35,7 @@ final class MarkdownAccessory: UIInputView {
     private var catalog = MarkdownCatalog()
     private var picker: MarkdownPicker?
     private var hiddenMatch: MarkdownCompletion?
+    private var preserved: MarkdownPicker.Highlight?
     private var active = Set<MarkdownAction>()
     private var expanded = false
 
@@ -106,6 +107,7 @@ final class MarkdownAccessory: UIInputView {
 
     func configure(_ next: MarkdownCatalog) {
         guard catalog.id != next.id else { return }
+        if let picker { preserved = picker.highlight }
         catalog = next
         normalTools()
     }
@@ -123,7 +125,7 @@ final class MarkdownAccessory: UIInputView {
         guard let match else { suspend(); return }
         guard picker?.match != match else { return }
         let candidates = catalog.choices(for: match, label: { $0.label })
-        guard let suggestions = MarkdownPicker(match: match, options: candidates) else { suspend(); return }
+        guard let suggestions = refreshedPicker(for: match, options: candidates) else { return }
         picker = suggestions
         clearItems()
         for option in candidates {
@@ -131,6 +133,18 @@ final class MarkdownAccessory: UIInputView {
             stack.addArrangedSubview(item)
         }
         highlight()
+    }
+
+    private func refreshedPicker(for match: MarkdownCompletion, options: [MarkdownChoice]) -> MarkdownPicker? {
+        // An empty catalog briefly replaces stale targets during a rebuild.
+        // Carry only the highlight through it, never a committable picker.
+        if preserved?.match != match { preserved = nil }
+        guard !options.isEmpty else {
+            if picker != nil { normalTools() }
+            return nil
+        }
+        defer { preserved = nil }
+        return MarkdownPicker(match: match, options: options, restoring: preserved)
     }
 
     private func refreshStyles(_ input: MarkdownTextInput, source: Bool, syntax: [MarkdownToken]) {
@@ -144,6 +158,7 @@ final class MarkdownAccessory: UIInputView {
     var hasSuggestions: Bool { picker != nil }
 
     func suspend() {
+        preserved = nil
         hiddenMatch = nil
         if picker != nil { normalTools() }
     }
