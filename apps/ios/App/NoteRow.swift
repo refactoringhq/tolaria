@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct NoteRow: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let note: Note
     var display: [String] = []
 
@@ -11,10 +12,17 @@ struct NoteRow: View {
                     Image(systemName: "star.fill").font(.caption).foregroundStyle(.orange)
                 }
                 NoteIcon(value: note.noteIcon, fallbackType: note.type)
-                Text(note.title).font(.body.weight(.semibold)).lineLimit(1)
-                Spacer(minLength: 4)
-                PendingIndicator(path: note.path)
-                Text(note.modified, style: .time).font(.caption).foregroundStyle(.secondary)
+                Text(note.title)
+                    .font(.body.weight(.semibold))
+                    .lineLimit(textSize.isAccessibilitySize ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !textSize.isAccessibilitySize {
+                    Spacer(minLength: 4)
+                    metadata
+                }
+            }
+            if textSize.isAccessibilitySize {
+                HStack(alignment: .firstTextBaseline, spacing: 6) { metadata }
             }
             if !note.snippet.isEmpty {
                 Text(note.snippet).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
@@ -24,6 +32,14 @@ struct NoteRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var metadata: some View {
+        PendingIndicator(path: note.path)
+        Text(note.modified, style: .time)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize()
     }
 }
 
