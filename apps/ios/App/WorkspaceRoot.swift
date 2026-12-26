@@ -55,11 +55,8 @@ struct WorkspaceRoot: View {
     }
 
     private var phone: some View {
-        let path = Binding(get: { model.pages }, set: { pages in
-            if pages.count < model.pages.count { model.listRequests.cancelNoteSelection() }
-            model.pages = pages
-        })
-        return NavigationStack(path: path) {
+        @Bindable var workspace = model
+        return NavigationStack(path: $workspace.pages) {
             ZStack { Sidebar() }
                 .navigationDestination(for: PhonePage.self) { page in
                     switch page {
@@ -69,7 +66,10 @@ struct WorkspaceRoot: View {
                 }
         }
         .onChange(of: model.pages) { previous, current in
-            if previous.last == .editor && current.last != .editor { model.leaveEditor() }
+            guard current.count < previous.count else { return }
+            // Reconciliation can remove a deleted preview. Preserve the user's next tap.
+            if previous.last != .editor || model.editor != nil { model.listRequests.cancelNoteSelection() }
+            if previous.last == .editor { model.leaveEditor() }
         }
     }
 
