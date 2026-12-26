@@ -22,7 +22,19 @@ final class NoteEditorTools: ObservableObject {
     private var resumeFocus = false
     private var input: MarkdownTextInput? { editor?.input }
 
-    var canReplace: Bool { input?.isEditable == true && !result.ranges.isEmpty }
+    private var searchedSource = false
+    private var currentMode: Bool {
+        searchedSource == editor?.sourceMode && searchedSource == session?.raw
+    }
+
+    var canReplace: Bool { currentMode && input?.isEditable == true && !result.ranges.isEmpty }
+
+    // Headerless Markdown can have identical bytes in both modes. Its
+    // visible matches still change when markup becomes hidden.
+    func refreshSearch() {
+        guard searching, let input else { return }
+        if !currentMode || !result.matchesDocument(input.text) { search() }
+    }
 
     var countLabel: String {
         switch result.problem {
@@ -76,13 +88,13 @@ final class NoteEditorTools: ObservableObject {
     }
 
     func navigate(_ direction: Int) {
-        guard let input, result.matchesDocument(input.text) else { search(); return }
+        guard currentMode, let input, result.matchesDocument(input.text) else { search(); return }
         current = result.moving(from: current, by: direction)
         editor?.highlight(result.ranges, current: current)
     }
 
     func replace(all: Bool) {
-        guard let input, input.isEditable, input.markedTextRange == nil else { return }
+        guard canReplace, let input, input.markedTextRange == nil else { return }
         let offset = all ? nil : current
         guard let edit = result.replacement(in: input.text, at: offset, value: replacement) else {
             search()
@@ -93,9 +105,9 @@ final class NoteEditorTools: ObservableObject {
     }
 
     func search(index: Int = 0) {
-        guard searching, let input else { return }
-        let rich = editor?.sourceMode == false
-        result = NoteTextSearch(input.text, query: query, regex: regex, matchCase: matchCase, rich: rich)
+        guard searching, let input, let raw = editor?.sourceMode, raw == session?.raw else { return }
+        searchedSource = raw
+        result = NoteTextSearch(input.text, query: query, regex: regex, matchCase: matchCase, rich: !raw)
         current = result.ranges.indices.contains(index) ? index : 0
         editor?.highlight(result.ranges, current: current)
     }

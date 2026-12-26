@@ -219,8 +219,7 @@ extension NoteTextView {
             refreshSelection()
             if owner.tools?.searching == true {
                 DispatchQueue.main.async { [weak self] in
-                    guard let self, let tools = owner.tools, let input else { return }
-                    if !tools.result.matchesDocument(input.text) { tools.search() }
+                    self?.owner.tools?.refreshSearch()
                 }
             }
         }
