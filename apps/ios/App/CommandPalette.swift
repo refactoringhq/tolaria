@@ -1,23 +1,12 @@
 import SwiftUI
 
-enum PrimaryListTarget: String, CaseIterable, Identifiable {
-    case inbox
-    case all
-
-    var id: String { rawValue }
-    var scope: CollectionScope { self == .inbox ? .inbox : .all }
-    var title: String {
-        self == .inbox ? "noteList.properties.customizeInboxColumns" : "noteList.properties.customizeAllColumns"
-    }
-}
-
 struct CommandPalette: View {
     @Environment(Workspace.self) private var model
     @Environment(\.horizontalSizeClass) private var width
     @State private var search = ""
     @State private var focus = true
     @State private var cursor: Int?
-    @State private var customizing: PrimaryListTarget?
+    @State private var customizing: PaletteColumns?
     var local: [PaletteCommand]?
     var selected: ((@escaping () -> Void) -> Void)?
 
@@ -48,8 +37,13 @@ struct CommandPalette: View {
         }
         .resultKeys(selection: $cursor, count: commands.count)
         .navigationTitle(tr("menu.view.commandPalette"))
+        .defersVaultChange(while: customizing != nil)
         .sheet(item: $customizing, onDismiss: { model.presented = nil }, content: { target in
-            PrimaryListSettings(scope: target.scope)
+            switch target {
+            case .inbox, .all: PrimaryListSettings(scope: target.id)
+            case .type(let section): TypeEditor(draft: section.draft)
+            case .view(let view): SavedViewEditor(view: view)
+            }
         })
     }
 

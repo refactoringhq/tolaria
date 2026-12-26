@@ -9,25 +9,26 @@ struct PaletteCommand {
 
     enum Action {
         case run(() -> Void)
-        case columns(PrimaryListTarget)
+        case columns(PaletteColumns)
     }
 
-    init(_ target: PrimaryListTarget) {
-        self.init(target.title, "slider.horizontal.3", "menu.view", keywords: [], action: .columns(target))
+    init(_ target: PaletteColumns) {
+        self.init(target.title(tr), "slider.horizontal.3", "menu.view",
+                  keywords: target.keywords(tr), action: .columns(target))
     }
 
     init(
         _ title: String, _ symbol: String, _ group: String = "menu.note",
         keywords: [String] = [], handler: @escaping () -> Void
     ) {
-        self.init(title, symbol, group, keywords: keywords, action: .run(handler))
+        self.init(tr(title), symbol, group, keywords: keywords.map(tr), action: .run(handler))
     }
 
     private init(_ title: String, _ symbol: String, _ group: String, keywords: [String], action: Action) {
-        self.title = tr(title)
+        self.title = title
         icon = symbol
         self.group = tr(group)
-        entry = PaletteEntry(self.title, group: self.group, keywords: keywords.map(tr))
+        entry = PaletteEntry(self.title, group: self.group, keywords: keywords)
         self.action = action
     }
 }
@@ -39,7 +40,11 @@ struct PaletteCatalog {
 
     func matching(_ query: String) -> [PaletteCommand] {
         var items = navigation + appearance + defaultNoteWidthCommand + fileCommands + scoped
-        if model.active != nil { items += PrimaryListTarget.allCases.map(PaletteCommand.init) }
+        if model.active != nil, let target = PaletteColumns(
+            scope: model.scope, type: model.selectedType, view: model.currentView
+        ) {
+            items.append(PaletteCommand(target))
+        }
         if let editor = model.editor {
             items += editing(editor) + noteAppearance(editor)
         }
