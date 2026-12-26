@@ -16,12 +16,19 @@ final class LibraryFlowTests: XCTestCase {
         let row = app.buttons["note." + name + ".md"].firstMatch
         let cell = NSPredicate(format: "identifier BEGINSWITH 'note.'")
         let list = app.collectionViews.containing(cell).firstMatch
-        for _ in 0..<6 {
+        // A reused simulator can put a guide beyond the initial 48-row window.
+        // Keep the search in the list and correct for a swipe past the guide.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(75))
+        repeat {
             if row.exists && row.isHittable { return row }
             let target = list.exists ? list : app
-            target.swipeUp(velocity: 850)
-        }
-        return try XCTUnwrap(row.exists && row.isHittable ? row : nil, "Sample row unavailable")
+            if row.exists, !row.frame.isEmpty, row.frame.midY < target.frame.minY {
+                target.swipeDown(velocity: 700)
+            } else {
+                target.swipeUp(velocity: 950)
+            }
+        } while ContinuousClock.now < deadline
+        return try XCTUnwrap(row.exists && row.isHittable ? row : nil, "Sample row unavailable: " + name)
     }
 
     func testScrollAndHoldSelectsWithoutOpeningTheNote() throws {
