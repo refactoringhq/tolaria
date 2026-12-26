@@ -38,6 +38,90 @@ final class InspectorOrderTests: XCTestCase {
         XCTAssertTrue(missing.waitForExistence(timeout: 4))
     }
 
+    func testRelationshipTargetsRemoveOnlyTheChosenLink() throws {
+        let title = startLinks()
+        let unresolved = app.buttons["Lookout"].firstMatch
+        let remove = removal(for: "Lookout")
+        let linked = editorGuide
+        capture("Relationship controls")
+        checkTargets(open: unresolved, remove: remove)
+        checkTargets(open: linked, remove: removal(for: "Editor guide"))
+        remove.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.15)).tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(linked.waitForExistence(timeout: 5))
+        capture("Only the chosen link was removed")
+        app.terminate()
+        app.launch()
+        let note = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 15))
+        note.tap()
+        openInspector()
+        XCTAssertTrue(linked.waitForExistence(timeout: 5))
+        XCTAssertFalse(remove.exists)
+        capture("Remaining link after restart")
+        linked.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.15)).tap()
+        let name = app.buttons["editor-filename-action"].firstMatch
+        let destination = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'tolaria-editor.md'"),
+                                                    object: name)
+        XCTAssertEqual(XCTWaiter.wait(for: [destination], timeout: 7), .completed)
+    }
+
+    func testLinkedPickerChoiceIsSelectedAndUnavailable() {
+        _ = startLinks()
+        tap("Add")
+        let search = app.textFields["inspector.relationship.target"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 6))
+        search.tap()
+        search.typeText("Editor")
+        let linked = editorGuide
+        XCTAssertTrue(linked.waitForExistence(timeout: 5))
+        capture("Already linked in the picker")
+        XCTAssertFalse(linked.isEnabled)
+        XCTAssertTrue(linked.isSelected)
+        let other = app.buttons.matching(NSPredicate(format: "label CONTAINS 'editor-playground.md'")).firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        XCTAssertTrue(other.isEnabled)
+        XCTAssertFalse(other.isSelected)
+    }
+
+    private var editorGuide: XCUIElement {
+        let match = NSPredicate(format: "label CONTAINS 'tolaria-editor.md' AND NOT (identifier BEGINSWITH 'note.')")
+        return app.buttons.matching(match).firstMatch
+    }
+
+    private func removal(for name: String) -> XCUIElement {
+        let match = NSPredicate(format: "identifier == 'inspector.relationship.remove' AND value == %@", name)
+        return app.buttons.matching(match).firstMatch
+    }
+
+    private func checkTargets(open: XCUIElement, remove: XCUIElement) {
+        XCTAssertTrue(remove.waitForExistence(timeout: 4))
+        XCTAssertTrue(open.waitForExistence(timeout: 4))
+        let link = open.frame
+        let control = remove.frame
+        XCTAssertGreaterThanOrEqual(control.width, 43.99)
+        XCTAssertGreaterThanOrEqual(control.height, 43.99)
+        XCTAssertGreaterThanOrEqual(link.height, 43.99)
+        XCTAssertFalse(link.intersects(control))
+        XCTAssertLessThanOrEqual(control.minX - link.maxX, 12)
+    }
+
+    private func startLinks() -> String {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let title = "Route " + UUID().uuidString.prefix(6)
+        create("---\nrelated_to: ['[[Lookout]]', '[[tolaria-editor|Editor guide]]']\n---\n# " + title)
+        openInspector()
+        return String(title)
+    }
+
+    private func openInspector() {
+        tap("note.properties")
+        XCTAssertTrue(app.buttons["inspector.close"].firstMatch.waitForExistence(timeout: 5))
+        if phone { expandSheet() }
+    }
+
     private func expandSheet() {
         let bar = app.navigationBars["Properties"].firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 4))

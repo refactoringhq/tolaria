@@ -196,14 +196,13 @@ extension NoteInspector {
         ForEach(snapshot.relationships) { group in
             Section {
                 ForEach(group.links.indices, id: \.self) { index in
-                    HStack {
+                    HStack(spacing: 8) {
                         InspectorTarget(editor: editor, link: group.links[index], links: links,
                                         relationship: (group, index))
                             .accessibilityActions {
                                 neighborhood(group.links[index], links: links)
                                 removeButton(index, from: group)
                             }
-                        Spacer(minLength: 4)
                         removalControl(index, from: group)
                     }
                     .buttonStyle(.borderless)

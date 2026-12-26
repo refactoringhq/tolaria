@@ -72,6 +72,7 @@ struct InspectorRelationshipForm: View {
                     InspectorNoteLabel(note: note, linked: selected.contains(note.path))
                 }
                 .disabled(selected.contains(note.path))
+                .accessibilityAddTraits(selected.contains(note.path) ? .isSelected : [])
             }
             if !title.isEmpty && match == nil {
                 Button(tr("editor.wikilink.createNote").replacingOccurrences(of: "{title}", with: title)) {
@@ -162,6 +163,8 @@ struct InspectorTarget: View {
                 ForEach(matches) { note in navigate(note) }
             } label: {
                 Label(link.display, systemImage: "list.bullet")
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .disabled(model.busy)
         } else {
@@ -175,6 +178,8 @@ struct InspectorTarget: View {
                 }
             } label: {
                 Label(link.display, systemImage: "plus.circle")
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .disabled(title.isEmpty || model.busy || model.syncing)
             .accessibilityHint(tr("inspector.relationship.createAndOpen"))
@@ -203,8 +208,9 @@ private struct InspectorNoteLabel: View {
                 Text(note.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
             Spacer()
-            if linked { Image(systemName: "checkmark") }
+            if linked { Image(systemName: "checkmark").accessibilityHidden(true) }
         }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
