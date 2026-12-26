@@ -153,6 +153,8 @@ struct VaultMenu: View {
     @Environment(Workspace.self) private var model
     var compact = false
 
+    private var name: String { model.active?.label ?? tr("menu.vault") }
+
     var body: some View {
         Menu {
             ForEach(model.catalog.vaults) { vault in
@@ -174,12 +176,18 @@ struct VaultMenu: View {
                 Label(tr("status.vault.switch"), systemImage: "rectangle.stack.badge.plus")
             } else {
                 HStack(spacing: 5) {
-                    Text(model.active?.label ?? tr("menu.vault")).lineLimit(1)
+                    Text(name)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                     Image(systemName: "chevron.down.circle.fill")
                         .font(.subheadline).symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
                 }
                 .font(.headline)
                 .foregroundStyle(.primary)
+                .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 146 : 182)
+                .accessibilityLabel(name)
+                .accessibilityHint(tr("status.vault.switch"))
+                .accessibilityShowsLargeContentViewer { Label(name, systemImage: "externaldrive") }
             }
         }
         .accessibilityIdentifier("vault.switcher")

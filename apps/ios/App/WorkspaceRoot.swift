@@ -23,7 +23,7 @@ struct WorkspaceRoot: View {
         .background { if !model.loading { shortcuts } }
         .overlay(alignment: .bottom) {
             VStack(spacing: 0) {
-                NoteReadProgress()
+                NoteReadProgress().padding(.bottom, 50)
                 if !compact || model.editor?.inspector != true { UndoNotice() }
             }
         }
