@@ -65,13 +65,15 @@ final class TabletNeighborhoodTests: XCTestCase {
         tap("tablet.toggleList")
         tap("Add to Favorites")
         tap("tablet.toggleList")
-        _ = write(title, suffix: " (second copy)")
+        let secondFile = write(title, suffix: " (second copy)")
         let second = try XCTUnwrap(editor.value as? String)
+        XCTAssertNotEqual(filename, secondFile)
         tap("tablet.toggleSidebar")
         tap(title)
         assertSelected(title, filename: filename, body: body)
         capture("Favorite from sidebar")
         history("Go Back")
+        waitForFile(secondFile)
         XCTAssertEqual(editor.value as? String, second)
         capture("Back to second note")
         history("Go Forward")
@@ -101,7 +103,15 @@ final class TabletNeighborhoodTests: XCTestCase {
         return name.label
     }
 
+    private func waitForFile(_ filename: String) {
+        let control = app.buttons["editor-filename-action"].firstMatch
+        let expected = NSPredicate(format: "label == %@", filename)
+        let loaded = XCTNSPredicateExpectation(predicate: expected, object: control)
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 5), .completed, filename)
+    }
+
     private func assertSelected(_ title: String, filename: String, body: String) {
+        waitForFile(filename)
         XCTAssertTrue(compose.waitForExistence(timeout: 5))
         XCTAssertTrue(compose.isHittable)
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
