@@ -83,7 +83,7 @@ final class LocalFilesTests: XCTestCase {
         capture("Files location")
         let root = "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: " + folderName
         let selected = app.otherElements[root].firstMatch
-        if !selected.exists {
+        if !selected.waitForExistence(timeout: 2) {
             try navigateToFixture()
             XCTAssertTrue(selected.waitForExistence(timeout: 8))
         }
@@ -98,10 +98,20 @@ final class LocalFilesTests: XCTestCase {
     private func navigateToFixture() throws {
         let files = app.collectionViews["File View"]
         let folder = files.cells[folderName + ", Folder"].firstMatch
+        // Files often reopens inside the last folder. Return to its parent
+        // before looking for a sibling fixture on the same local provider.
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let backButton = NSPredicate(format: "label IN %@", ["Browse", "Tolaria", "Back"])
+            if let parent = bar.buttons.matching(backButton).allElementsBoundByIndex.first(where: { $0.isHittable }) {
+                parent.tap()
+                capture("Parent in Files")
+            }
+        }
         if !folder.waitForExistence(timeout: 2) {
             let location = UIDevice.current.userInterfaceIdiom == .pad ? "On My iPad" : "On My iPhone"
             let match = NSPredicate(format: "label == %@", location)
             let options = app.descendants(matching: .any).matching(match)
+            XCTAssertTrue(options.firstMatch.waitForExistence(timeout: 6))
             let local = try XCTUnwrap(options.allElementsBoundByIndex.first { $0.isHittable })
             local.tap()
             let tolaria = files.cells["Tolaria, Container"].firstMatch
