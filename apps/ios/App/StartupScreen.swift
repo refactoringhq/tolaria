@@ -111,7 +111,8 @@ struct StartupScreen: View {
                 Button(CollectionScope.all.title, systemImage: "doc.on.doc") { session.choose(.all) }
                 Button(CollectionScope.archive.title, systemImage: "archivebox") { session.choose(.archive) }
             } label: {
-                Label(tr("sidebar.action.expand"), systemImage: "sidebar.left").motionProbe(.menu)
+                Label(session.preview.scope.title, systemImage: split ? "list.bullet" : "sidebar.left")
+                    .motionProbe(.menu)
             }
             .accessibilityIdentifier("startup.browse")
         }
