@@ -60,6 +60,23 @@ final class ListEditTests: XCTestCase {
         XCTAssertThrowsError(try edit.resolve(in: "desk", library: library, accepted: record, after: change))
     }
 
+    func testARefreshFailureAfterCommitCanOnlyAcknowledgeTheExactLatestWrite() throws {
+        let record = UUID()
+        let edit = ListEdit.bulk(target, .organize)
+        var committed = receipt(record)
+        committed.resumedAction = false
+        let saved = try target.notes.map { note in
+            note.revised(source: try note.setting("_organized", to: "true"), modified: .now)
+        }
+        let current = Library(notes: saved)
+        let step = try edit.resolve(in: "desk", library: current, accepted: record, after: committed)
+        guard case .finished(let feedback) = step else { return XCTFail("Repeated a committed edit") }
+        XCTAssertEqual(feedback?.key, "mobile.workspace.action.organized")
+        XCTAssertThrowsError(try edit.resolve(in: "desk", library: current, accepted: record, after: receipt(UUID())))
+        let partial = current.replacing(first)
+        XCTAssertThrowsError(try edit.resolve(in: "desk", library: partial, accepted: record, after: committed))
+    }
+
     func testInterruptedBulkWriteFinishesOnceAndUndoRestoresEveryByte() async throws {
         for action in [VaultBulkAction.organize, .archive, .restore] {
             try await roundTrip(action)

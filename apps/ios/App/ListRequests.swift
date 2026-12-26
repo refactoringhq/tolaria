@@ -2,10 +2,7 @@ import Foundation
 
 @MainActor
 final class ListRequests {
-    private struct Request {
-        let admission: ListAdmission
-        let perform: @MainActor (Workspace) -> Void
-    }
+    private typealias Request = @MainActor (Workspace) -> Void
 
     let preview = FolderPreview()
     private var awaitingNote = false
@@ -17,7 +14,19 @@ final class ListRequests {
     func enqueue(_ notes: [Note], in model: Workspace, perform: @escaping @MainActor (Workspace) -> Void) {
         guard let id = model.active?.id else { return }
         let admission = ListAdmission(vault: id, notes: notes)
-        waiting.append(Request(admission: admission, perform: perform))
+        waiting.append { workspace in
+            guard admission.current(in: workspace.active?.id, library: workspace.library) else {
+                workspace.failed = "mobile.vaults.saveFailed"
+                return
+            }
+            perform(workspace)
+        }
+    }
+
+    /// The edit revalidates the original notes after recovery. An accepted
+    /// operation may already have moved or removed some of those paths.
+    func enqueue(_ write: ListWrite, retrying: Bool) {
+        waiting.append { $0.schedule(write, retrying: retrying) }
     }
 
     func visit(selectingNote: Bool = false, _ select: @escaping @MainActor (Workspace) -> Void) {
@@ -52,11 +61,7 @@ final class ListRequests {
         guard model.editor?.failed != true else { clear(); return }
         while !waiting.isEmpty {
             let item = waiting.removeFirst()
-            guard item.admission.current(in: model.active?.id, library: model.library) else {
-                model.failed = "mobile.vaults.saveFailed"
-                continue
-            }
-            item.perform(model)
+            item(model)
             if model.busy { return }
         }
         awaitingNote = false
@@ -77,15 +82,5 @@ extension Workspace {
     func rememberVisit(_ path: String, query: String) {
         recents.remember(query: query, path: path)
         history.visit(Location(scope: scope, path: path, archived: showArchived))
-    }
-
-    func bulkEdit(_ paths: [String], action: VaultBulkAction, completion: @escaping @MainActor () -> Void) {
-        if busy {
-            let notes = paths.compactMap { library[$0] }
-            guard notes.count == paths.count else { failed = "mobile.vaults.saveFailed"; return }
-            listRequests.enqueue(notes, in: self) { $0.bulkEdit(paths, action: action, completion: completion) }
-            return
-        }
-        execute({ .bulk(paths: paths, action: action) }, completion: completion)
     }
 }

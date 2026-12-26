@@ -319,9 +319,8 @@ private extension NoteList {
     }
 
     func apply(_ action: VaultBulkAction) {
-        let paths = selected
-        guard !paths.isEmpty else { return }
-        model.bulkEdit(paths, action: action, completion: finish)
+        guard let vault = model.active?.id, let target = marked.admission(for: selected, vault: vault) else { return }
+        model.schedule(ListWrite(edit: .bulk(target, action), completion: finish))
     }
 
     @ToolbarContentBuilder var selectionActions: some ToolbarContent {

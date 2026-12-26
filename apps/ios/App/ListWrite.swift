@@ -1,0 +1,54 @@
+import Foundation
+
+/// Keeps the completion (e.g. leaving selection mode) attached to the original
+/// action. It runs only after a successful refresh of the affected workspace.
+@MainActor
+struct ListWrite {
+    let edit: ListEdit
+    var accepted: UUID?
+    var completion: @MainActor () -> Void = {}
+
+    func finish(in workspace: Workspace, notice: VaultFeedback?) {
+        workspace.feedback = notice
+        switch edit {
+        case .delete: workspace.state.telemetry.capture(.noteDeleted)
+        case .flag(let flag): workspace.followOrganization(flag)
+        case .bulk: break
+        }
+        completion()
+    }
+
+    func retry(after error: Error) throws -> Self {
+        if let interrupted = error as? InterruptedSubmission {
+            var pending = self
+            pending.accepted = interrupted.record
+            return pending
+        }
+        switch error {
+        case is CancellationError, is NotePropertyError, WorkspaceFileError.invalidPath,
+             WorkspaceFileError.reservedPath, WorkspaceFileError.symbolicLink,
+             CocoaError.fileWriteFileExists, WorkspaceTextRecoveryError.invalidRecord:
+            throw error
+        default: return self
+        }
+    }
+}
+
+extension Workspace {
+    func remove(_ request: ListAdmission, completion: @escaping @MainActor () -> Void = {}) {
+        schedule(ListWrite(edit: .delete(request), completion: completion))
+    }
+
+    func retryWrite(_ write: ListWrite) {
+        schedule(write, retrying: true)
+    }
+
+    func schedule(_ write: ListWrite, retrying: Bool = false) {
+        guard active?.id == write.edit.target.vault else { return }
+        if busy {
+            listRequests.enqueue(write, retrying: retrying)
+            return
+        }
+        perform { [self] in try await apply(write, retrying: retrying) }
+    }
+}

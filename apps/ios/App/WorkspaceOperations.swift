@@ -16,22 +16,25 @@ extension Workspace {
         try await submit(try action())
     }
 
-    func applyFlag(_ edit: FlagEdit, retrying: Bool = false) async throws {
-        guard active?.id == edit.vault else { return }
+    func apply(_ write: ListWrite, retrying: Bool = false) async throws {
+        guard active?.id == write.edit.target.vault else { return }
         let recovered: VaultChange?
         do {
             recovered = try await recoverOperations()
-            if retrying, recovered == nil { try await reload() }
+            if retrying, recovered == nil { try await refresh(for: write) }
         } catch {
-            return try offerRetry(edit, after: error)
+            return try offerRetry(write, after: error)
         }
-        try await finishFlag(edit, recovered: recovered)
+        try await finish(write, recovered: recovered)
     }
 
-    private func finishFlag(_ edit: FlagEdit, recovered: VaultChange?) async throws {
-        let operation: VaultOperation?
+    private func finish(_ write: ListWrite, recovered: VaultChange?) async throws {
+        let step: ListEdit.Step
         do {
-            operation = try edit.operation(in: active?.id, library: library)
+            // A background refresh or a failed reload may have consumed the
+            // journal already. Only the exact latest submission can match.
+            step = try write.edit.resolve(in: active?.id, library: library, accepted: write.accepted,
+                                          after: recovered ?? lastOperation)
         } catch is FlagEdit.Changed {
             failed = "mobile.sync.stale"
             return
@@ -39,56 +42,63 @@ extension Workspace {
             failed = "inspector.empty.invalidProperties"
             return
         }
-        if let operation {
-            try await submit(operation, retry: edit)
-        } else if let recovered {
-            feedback = edit.feedback(after: recovered, library: library)
-            if feedback != nil { followOrganization(edit) }
+        switch step {
+        case .submit(let operation): try await submit(operation, retry: write)
+        case .finished(let notice): write.finish(in: self, notice: notice)
+        case .unchanged: break
         }
     }
 
-    private func offerRetry(_ edit: FlagEdit, after error: Error) throws {
-        guard !(error is CancellationError) else { throw error }
-        failed = "mobile.vaults.saveFailed"
-        failedFlag = edit
-    }
-
-    func remove(_ request: ListAdmission, completion: @escaping @MainActor () -> Void = {}) {
-        if busy {
-            listRequests.enqueue(request.notes, in: self) { $0.remove(request, completion: completion) }
-            return
-        }
-        perform { [self] in
-            try await recoverOperations()
-            guard let operation = request.deletion(in: active?.id, library: library) else {
-                failed = "mobile.sync.stale"
-                return
-            }
-            try await submit(operation)
-            state.telemetry.capture(.noteDeleted)
-            completion()
+    private func refresh(for write: ListWrite) async throws {
+        if let record = write.accepted, let change = lastOperation, change.completedSubmission == record {
+            try await refreshViews(after: change)
+        } else {
+            try await reload()
         }
     }
 
-    private func submit(_ operation: VaultOperation, retry: FlagEdit? = nil) async throws {
+    private func offerRetry(_ write: ListWrite, after error: Error) throws {
+        let retry = try write.retry(after: error)
+        failed = retry.accepted == nil ? "mobile.vaults.saveFailed" : "mobile.vaults.folderReadFailed"
+        failedWrite = retry
+    }
+
+    private func submit(_ operation: VaultOperation, retry: ListWrite? = nil) async throws {
         guard let operations, let disk else { throw WorkspaceFileError.externalChange }
-        if operation.affectsPaths { try await preserveExclusions() }
         let change: VaultChange
         do {
+            if operation.affectsPaths { try await preserveExclusions() }
             let snapshot = try await disk.snapshot()
             try verify(snapshot, changingFlag: retry != nil)
-            change = try await operations.perform(operation, expecting: snapshot)
+            change = try await operations.perform(operation, expecting: snapshot, trackSubmission: retry != nil)
         } catch {
             guard let retry else { throw error }
             return try offerRetry(retry, after: error)
         }
-        try await reflect(change)
-        if let retry { followOrganization(retry) }
-        feedback = VaultFeedback(operation, result: change)
+        try await confirm(operation, change: change, retry: retry)
+    }
+
+    private func confirm(_ operation: VaultOperation, change: VaultChange, retry: ListWrite?) async throws {
+        do {
+            try await reflect(change)
+        } catch {
+            // The edit is durable. Retry may refresh this exact record only.
+            guard var retry, !change.resumedAction, let record = change.completedSubmission else { throw error }
+            retry.accepted = record
+            return try offerRetry(retry, after: error)
+        }
+        guard !change.resumedAction else { throw WorkspaceFileError.externalChange }
+        let notice = VaultFeedback(operation, result: change)
+        if let retry {
+            retry.finish(in: self, notice: notice)
+        } else {
+            feedback = notice
+        }
     }
 
     #if DEBUG
     private static var interruptFlag = ProcessInfo.processInfo.environment["TOLARIA_FAIL_FIRST_FLAG_WRITE"] == "1"
+    private static var interruptRefresh = ProcessInfo.processInfo.environment["TOLARIA_FAIL_FIRST_LIST_REFRESH"] == "1"
     #endif
 
     func undo(redo: Bool = false, notice: UUID? = nil) {
@@ -124,12 +134,22 @@ extension Workspace {
         guard Set(resources) == Set(assets) else { throw WorkspaceFileError.externalChange }
     }
 
-    private func reflect(_ change: VaultChange) async throws {
+    func reflect(_ change: VaultChange) async throws {
         lastOperation = change
         if change.preferencesUpdated { loadListPreferences() }
         guard !change.changedPaths.isEmpty else { return }
         history.reconcile(moved: change.moved, deleted: change.deleted)
         markChanged(Array(change.changedPaths))
+        #if DEBUG
+        if Self.interruptRefresh, change.completedSubmission != nil {
+            Self.interruptRefresh = false
+            throw CocoaError(.fileReadUnknown)
+        }
+        #endif
+        try await refreshViews(after: change)
+    }
+
+    private func refreshViews(after change: VaultChange) async throws {
         let priorType = selectedType
         let previousNames = collectionNames
         try await reload(moved: change.moved)

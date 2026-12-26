@@ -62,17 +62,8 @@ extension Workspace {
         perform { [self] in
             guard let current = library[note.path] else { throw CocoaError(.fileNoSuchFile) }
             let edit = FlagEdit(vault: vault, note: current, key: key, enabled: enabled)
-            try await applyFlag(edit)
+            try await apply(ListWrite(edit: .flag(edit)))
         }
-    }
-
-    func retryFlag(_ edit: FlagEdit) {
-        guard active?.id == edit.vault else { return }
-        if busy {
-            listRequests.enqueue([edit.note], in: self) { $0.retryFlag(edit) }
-            return
-        }
-        perform { [self] in try await applyFlag(edit, retrying: true) }
     }
 
     func selectVault(_ vault: Vault) {

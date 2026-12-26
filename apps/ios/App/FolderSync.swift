@@ -71,9 +71,10 @@ extension Workspace {
 
     @discardableResult
     func recoverOperations() async throws -> VaultChange? {
-        guard try await applyRecovery() else { return nil }
-        let change = lastOperation
-        try await reload()
+        guard let change = try await operations?.recover() else { return nil }
+        guard change.needsRefresh || change.preferencesUpdated else { return nil }
+        try await reflect(change)
+        if change.changedPaths.isEmpty { try await reload() }
         return change
     }
 

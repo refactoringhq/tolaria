@@ -46,10 +46,10 @@ final class Workspace {
     private(set) var readRequest: NoteReadRequest?
     var editor: EditorSession?
     var failedRead: ReadRetry?
-    var failedFlag: FlagEdit?
+    var failedWrite: ListWrite?
     var failed: String? {
         didSet {
-            failedFlag = nil
+            failedWrite = nil
             if failed != "mobile.editor.readFailed" { failedRead = nil }
         }
     }
@@ -282,7 +282,7 @@ extension Workspace {
         listRequests.clear()
         pendingCommand = nil
         failedRead = nil
-        failedFlag = nil
+        failedWrite = nil
         idle?.cancel()
         review = nil
         gitReview = nil

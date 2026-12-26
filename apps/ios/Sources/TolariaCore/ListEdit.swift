@@ -25,7 +25,7 @@ enum ListEdit {
     ) throws -> Step {
         guard active == target.vault else { throw FlagEdit.Changed() }
         if let record {
-            guard let change, change.resumedAction, change.completedSubmission == record else {
+            guard let change, change.completedSubmission == record else {
                 throw FlagEdit.Changed()
             }
             return try recovered(change, library: library)
