@@ -69,6 +69,7 @@ extension NoteTextView {
         private var typing = MarkdownTyping()
         let style = MarkdownAppearance()
         private var updating = false
+        private var publishingEdit = false
         private var focusedAtTouch = false
         var linkCatalog: MarkdownCatalog { owner.suggestions }
 
@@ -112,14 +113,21 @@ extension NoteTextView {
             view.isEditable = !next.readOnly
             view.smartDashesType = .no
             view.smartQuotesType = .no
-            let resetStyle = switchMode || !style.initialized
-            if resetStyle || !view.text.utf8.elementsEqual(next.text.utf8) {
+            if needsReload(view, switchMode: switchMode) {
                 reload(view, switchMode: switchMode)
             }
             if refreshedCatalog { refreshSelection() }
             if view.window != nil, next.focused != view.isFirstResponder {
                 DispatchQueue.main.async { [weak self] in self?.setFocus() }
             }
+        }
+
+        private func needsReload(_ view: MarkdownTextInput, switchMode: Bool) -> Bool {
+            if switchMode || !style.initialized { return true }
+            // Publishing the first character can synchronously render the previous binding.
+            // Replacing TextKit storage mid-insertion moves the selection and breaks undo.
+            guard !publishingEdit else { return false }
+            return !view.text.utf8.elementsEqual(owner.text.utf8)
         }
 
         private func reload(_ view: MarkdownTextInput, switchMode: Bool) {
@@ -173,6 +181,8 @@ extension NoteTextView {
                 apply(change)
                 return
             }
+            publishingEdit = true
+            defer { publishingEdit = false }
             owner.text = textView.text
             refresh(input)
         }

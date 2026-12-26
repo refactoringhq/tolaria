@@ -92,8 +92,10 @@ final class LibraryFlowTests: XCTestCase {
         let editor = app.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 8))
         let title = "Offline " + UUID().uuidString.prefix(6)
-        editor.typeText(title + "\nRemember the details.")
+        let entry = title + "\nRemember the details."
+        editor.typeText(entry)
         capture("Writing")
+        XCTAssertTrue((editor.value as? String)?.contains("# " + entry) == true)
         app.buttons["note.done"].firstMatch.tap()
         if UIDevice.current.userInterfaceIdiom == .phone { app.navigationBars.buttons.firstMatch.tap() }
         let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
@@ -103,7 +105,7 @@ final class LibraryFlowTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 20))
         row.tap()
         XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 8))
-        XCTAssertTrue((app.textViews.firstMatch.value as? String)?.contains("Remember the details.") == true)
+        XCTAssertTrue((app.textViews.firstMatch.value as? String)?.contains("# " + entry) == true)
     }
 
     private func capture(_ name: String) {
