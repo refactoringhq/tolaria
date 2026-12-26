@@ -55,8 +55,11 @@ struct WorkspaceRoot: View {
     }
 
     private var phone: some View {
-        @Bindable var workspace = model
-        return NavigationStack(path: $workspace.pages) {
+        let path = Binding(get: { model.pages }, set: { pages in
+            if pages.count < model.pages.count { model.listRequests.cancelNoteSelection() }
+            model.pages = pages
+        })
+        return NavigationStack(path: path) {
             ZStack { Sidebar() }
                 .navigationDestination(for: PhonePage.self) { page in
                     switch page {

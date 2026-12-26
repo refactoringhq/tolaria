@@ -137,6 +137,11 @@ final class EditorSession: Identifiable {
         draft.dirty || tools.editor?.input?.markedTextRange != nil
     }
 
+    var canLeaveDuringMerge: Bool {
+        guard !hasLiveInput, !pristine, !deferredSave, writing == nil else { return false }
+        return !hasConflict && !failed && !focused
+    }
+
     func beginTransfer() {
         transferring = true
     }

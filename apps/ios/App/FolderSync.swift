@@ -49,9 +49,12 @@ extension Workspace {
         let sync = FolderPublication(home: home, root: vault.root)
         if review == nil, !choices.isEmpty { throw LinkedWorkspaceError.conflict }
         let index = FolderIndex(notes: library.notes, folders: folders, resources: indexedAssets)
-        let result = try await sync.run(index: index, review: review, choices: choices)
+        let result = try await sync.run(index: index, review: review, choices: choices) { [listRequests] reader in
+            listRequests.preview.reader = reader
+        }
         review = result.review
-        if refresh || result.needsRefresh { try await reload() }
+        let changed = result.needsRefresh || listRequests.preview.differs(from: library)
+        if refresh || changed { try await reload() }
     }
 
     func recoverOperations() async throws {
@@ -72,7 +75,10 @@ extension Workspace {
                 if let vault = active, gitVault { try await git.recover(at: vault.root) }
                 try await reload()
             }.value
-        } catch { failed = "mobile.sync.local" }
+        } catch {
+            listRequests.preview.invalidate(in: self)
+            failed = "mobile.sync.local"
+        }
     }
 
     func reload(moved: [String: String] = [:]) async throws {

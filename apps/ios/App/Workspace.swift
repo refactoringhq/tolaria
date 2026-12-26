@@ -170,6 +170,7 @@ extension Workspace {
     }
 
     private func resumeNavigation() {
+        listRequests.preview.finish()
         if departing {
             departing = false
             if pages.last != .editor { leaveEditor() }
@@ -290,9 +291,7 @@ extension Workspace {
 
     func open(_ note: Note, query: String = "") {
         if busy {
-            listRequests.visit { model in
-                if let current = model.library[note.path] { model.open(current, query: query) }
-            }
+            listRequests.open(note, query: query, in: self)
             return
         }
         perform("mobile.editor.readFailed") { [self] in
@@ -303,8 +302,7 @@ extension Workspace {
                 failedRead = ReadRetry(vault: vault.id, path: note.path, query: query)
                 throw error
             }
-            recents.remember(query: query, path: note.path)
-            history.visit(Location(scope: scope, path: note.path, archived: showArchived))
+            rememberVisit(note.path, query: query)
         }
     }
 

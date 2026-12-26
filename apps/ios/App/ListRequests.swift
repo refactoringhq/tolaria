@@ -7,6 +7,8 @@ final class ListRequests {
         let perform: @MainActor (Workspace) -> Void
     }
 
+    let preview = FolderPreview()
+    private var awaitingNote = false
     private var waiting: [Request] = []
     private var navigation: (@MainActor (Workspace) -> Void)?
 
@@ -17,7 +19,31 @@ final class ListRequests {
     }
 
     func visit(_ select: @escaping @MainActor (Workspace) -> Void) {
+        preview.cancel()
+        awaitingNote = false
         navigation = select
+    }
+
+    func open(_ note: Note, query: String, in model: Workspace) {
+        let vault = model.active?.id
+        visit { workspace in
+            guard workspace.active?.id == vault, let current = workspace.library[note.path] else { return }
+            workspace.open(current, query: query)
+        }
+        awaitingNote = true
+        guard waiting.isEmpty else { return }
+        preview.open(note, in: model) { [weak self, weak model] in
+            self?.navigation = nil
+            self?.awaitingNote = false
+            model?.rememberVisit(note.path, query: query)
+        }
+    }
+
+    func cancelNoteSelection() {
+        guard awaitingNote else { return }
+        preview.cancel()
+        awaitingNote = false
+        navigation = nil
     }
 
     func resume(in model: Workspace) {
@@ -32,18 +58,26 @@ final class ListRequests {
             item.perform(model)
             if model.busy { return }
         }
+        awaitingNote = false
         let select = navigation
         navigation = nil
         select?(model)
     }
 
     func clear() {
+        awaitingNote = false
+        preview.finish()
         navigation = nil
         waiting.removeAll()
     }
 }
 
 extension Workspace {
+    func rememberVisit(_ path: String, query: String) {
+        recents.remember(query: query, path: path)
+        history.visit(Location(scope: scope, path: path, archived: showArchived))
+    }
+
     func bulkEdit(_ paths: [String], action: VaultBulkAction, completion: @escaping @MainActor () -> Void) {
         if busy {
             let notes = paths.compactMap { library[$0] }
