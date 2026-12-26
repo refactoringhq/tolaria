@@ -346,6 +346,26 @@ Creating a second note preserved the first through relaunch. Both closing Quick 
 
 The TOL-339 Debug probe recorded 275,204 samples from 28 iPad traces across seven runs, including the original failures and an intermediate layout. It flagged 1,270 of 1,436 moving windows as over budget and 43 reversals, 24 in windows with visible samples. Of 16,655 unique callback intervals, 1,171 exceeded 50 ms. Median was 16.67 ms and the 95th percentile was 83.64 ms. The two isolated software keyboard dismissal cases showed no visible reversals. List height changed direction during simulated arrow input, Search or rotation. The final three pane tests showed no reversals, with 210 of 264 moving windows over budget. These measurements cover the editor, list, rows, sidebar, inspector and loading views. This flow has no floating action button. Measure responsiveness on hardware before accepting animation quality.
 
+## Keeping a long note in view on iPad
+
+[TabletReadingTests](../UITests/TabletReadingTests.swift) uses a disposable vault containing `Coastal survey.md`. Start the file with `# Coastal survey` and a blank line. Repeat the two paragraphs below 100 times with a blank line after each paragraph, numbering the stations from 1 through 100. Use LF and a final blank line. The repeated text gives each section the same height at any particular width.
+
+```markdown
+- [ ] Station 1
+
+Compare the position of the headland with the previous chart before marking the shoreline. At low tide follow the path along the dunes to the old stone pier.
+```
+
+The test tracks the first fully visible task and its neighbor after two or four vertical swipes. Widening the viewport may shorten the preceding paragraph. Bound that change by the measured decrease in the distance between the two tasks. At the original width, the position and spacing must both return within three points. Checking position alone missed an overlap after rotating back to portrait. One pair of checkboxes was 34 points apart instead of 172, with the first label out of view.
+
+On iPadOS 18.6, hiding the list used to move the tracked task by 641 points in the editor. Rotation shifted it by 141 points. In Read mode, hiding the list moved the same passage offscreen. With the new layout, all 16 measurements in the Release simulator build stayed within 0.25 points of the original vertical position across divider drags, list toggles, rotations in both directions and scrolling to a new passage. The file stayed byte-for-byte identical. The active draft test also passed through rotation with the keyboard open.
+
+On iPhone 18.6, the same Release package passed four checks for the caret and selection, Undo and Redo, the editing viewport and Read mode after switching panes. The 150-task Markdown file stayed unchanged.
+
+With frame recording enabled, Command–3 intermittently failed to open the sidebar in [EditorPaneTests](../UITests/EditorPaneTests.swift). It failed twice on the previous build as well. Switching XCTest to hardware input before opening Read mode passed three isolated runs and one grouped run. These simulator results leave physical keyboard behavior open.
+
+The TOL-339 Debug probe recorded 166,138 samples across the final two iPad groups and the four iPhone cases. It flagged timing gaps in 975 of 989 moving windows and 17 direction reversals. These windows can span multiple actions and include offscreen views. They do not measure the percentage of frames dropped. The editor had no detected reversals. List, row and sidebar motion still needs profiling on hardware. The test did not simulate controlled slow loading. No floating action button participates in these flows.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.
