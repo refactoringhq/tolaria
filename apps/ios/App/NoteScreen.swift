@@ -20,8 +20,7 @@ struct NoteScreen: View {
     // Toolbar content outlives its dismissal transition. Its binding must remain readable.
     @State private var filename = NoteFilename("", occupied: [])
     @State private var renaming = false
-    @State private var attaching = false
-    @State private var insertion: AttachmentInsertion?
+    @State private var attachments = DocumentPickerSession<AttachmentRequest>()
     private var files: NativeFileActions { editor.fileActions }
 
     var body: some View {
@@ -53,10 +52,14 @@ struct NoteScreen: View {
                 actions
             }
         }
-        .defersVaultChange(while: renaming || attaching || editor.deleting || editor.choosingIcon)
+        .defersVaultChange(while: renaming || attachments.origin != nil || editor.deleting || editor.choosingIcon)
         .modifier(PropertyPresentation(editor: editor))
-        .fileImporter(isPresented: $attaching, allowedContentTypes: [.item]) { result in
-            if case .success(let url) = result { importFile(url) }
+        .fileImporter(isPresented: $attachments.presented, allowedContentTypes: [.item],
+                      allowsMultipleSelection: false) { result in
+            guard let request = attachments.finish() else { return }
+            model.receiveAttachment(FileSelection(result), from: request)
+        } onCancellation: {
+            attachments.cancel()
         }
         .sheet(isPresented: $editor.choosingIcon) { NoteIconSheet(editor: editor) }
         .sheet(item: $editor.export) { NoteExportPreview(export: $0) }
@@ -144,7 +147,7 @@ struct NoteScreen: View {
         return NoteTextView(
             text: $editor.text, focused: $editor.focused, sourceMode: editor.raw,
             readOnly: editor.suspended, openLink: follow, currentMode: { editor.raw },
-            attach: { position in insertion = position; attaching = true }, tools: tools,
+            attach: chooseAttachment, tools: tools,
             suggestions: catalog, horizontalInset: inset, onRefresh: model.editorRefresh(for: editor)
         )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -361,18 +364,9 @@ extension NoteScreen {
         }
     }
 
-    private func importFile(_ file: URL) {
-        guard let vault = model.active, let insertion, !model.syncing else { return }
-        model.perform {
-            guard model.active == vault, model.editor === editor else { return }
-            let protection = try await model.attachmentProtection(for: editor.note.path, in: vault)
-            let store = AttachmentStore(root: vault.root)
-            let imported = try await store.importFile(file, protectingWith: protection)
-            model.markChanged([imported.path])
-            try await model.reload()
-            guard model.editor === editor else { throw WorkspaceFileError.externalChange }
-            try await editor.insert(imported.markup, at: insertion)
-        }
+    private func chooseAttachment(_ insertion: AttachmentInsertion) {
+        guard let vault = model.active, model.editor === editor, !editor.suspended else { return }
+        attachments.open(AttachmentRequest(vault: vault, editor: editor.id, insertion: insertion))
     }
 }
 

@@ -93,13 +93,35 @@ extension Workspace {
         }
     }
 
-    func linkFolder(_ url: URL) {
-        guard let store else { return }
+    func receiveFolder(_ result: FileSelection) {
+        switch result {
+        case .cancelled: break
+        case .failed: folderFailed(FolderOpenFailure(stage: .picker))
+        case .selected(let url): linkFolder(url)
+        }
+    }
+
+    private func folderFailed(_ failure: FolderOpenFailure) {
+        failed = failure.message
+        state.telemetry.capture(.folderFailed(failure.stage))
+    }
+
+    private func linkFolder(_ url: URL) {
+        guard let store, !busy, !syncing, editor?.finishComposition() != false else {
+            folderFailed(FolderOpenFailure(stage: .prepare))
+            return
+        }
         perform("mobile.vaults.folderReadFailed") { [self] in
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            try await load(store.linkFolder(url: url))
-            state.telemetry.capture(.vaultCreated(.folder))
+            do {
+                try await load(store.linkFolder(url: url))
+                state.telemetry.capture(.vaultCreated(.folder))
+            } catch let failure as FolderOpenFailure {
+                folderFailed(failure)
+            } catch {
+                if !FileSelection.isCancellation(error) { folderFailed(FolderOpenFailure(stage: .prepare)) }
+            }
         }
     }
 

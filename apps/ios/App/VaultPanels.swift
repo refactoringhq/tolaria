@@ -120,7 +120,8 @@ struct SettingsPanel: View {
 
 struct VaultManager: View {
     @Environment(Workspace.self) private var model
-    @State private var choosing = false
+    private struct FolderOrigin { let vault: Vault? }
+    @State private var folder = DocumentPickerSession<FolderOrigin>()
     @State private var aliasTarget: Vault?
     @State private var removalTarget: Vault?
     @State private var checkout: Vault?
@@ -155,7 +156,9 @@ struct VaultManager: View {
                 NavigationLink { CreateVault() } label: {
                     Label(tr("status.vault.createEmpty"), systemImage: "plus")
                 }
-                Button(tr("status.vault.openLocal"), systemImage: "folder.badge.plus") { choosing = true }
+                Button(tr("status.vault.openLocal"), systemImage: "folder.badge.plus") {
+                    folder.open(FolderOrigin(vault: model.active))
+                }
             } footer: { Text(tr("mobile.vaults.folderOpenHint")) }
         }
         .disabled(model.busy)
@@ -175,8 +178,13 @@ struct VaultManager: View {
         .sheet(item: $checkout) { vault in
             NavigationStack { CheckoutRemoval(vault: vault) }
         }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
-            if case .success(let url) = result { model.linkFolder(url) }
+        .defersVaultChange(while: folder.origin != nil)
+        .fileImporter(isPresented: $folder.presented, allowedContentTypes: [.folder],
+                      allowsMultipleSelection: false) { result in
+            guard let origin = folder.finish(), origin.vault == model.active else { return }
+            model.receiveFolder(FileSelection(result))
+        } onCancellation: {
+            folder.cancel()
         }
     }
 

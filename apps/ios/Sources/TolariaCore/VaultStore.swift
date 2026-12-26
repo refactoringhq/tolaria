@@ -93,10 +93,14 @@ actor VaultStore {
     }
 
     func linkFolder(url: URL) throws -> VaultLibrary {
-        guard url.isFileURL, !url.lastPathComponent.isEmpty else { throw WorkspaceFileError.invalidPath }
+        guard url.isFileURL, !url.lastPathComponent.isEmpty else { throw FolderOpenFailure(stage: .picker) }
         let links = LinkedWorkspaceStore(home: config.home)
-        return try addLocal(label: url.lastPathComponent) { destination in
-            _ = try links.connect(source: url, cache: destination)
+        return try FolderOpenFailure.during(.catalog) {
+            try addLocal(label: url.lastPathComponent) { destination in
+                try FolderOpenFailure.during(.importFolder) {
+                    _ = try links.connect(source: url, cache: destination)
+                }
+            }
         }
     }
 
