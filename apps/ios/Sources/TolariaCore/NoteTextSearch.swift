@@ -133,7 +133,7 @@ struct NoteTextSearch {
         let replacement = Replacement(search: self, template: value)
         guard let index else { return replacement.all() }
         guard let edit = replacement.change(at: index) else { return nil }
-        return projection.tables.checked(edit, in: text, changes: [edit])
+        return projection.checked([edit], scope: .current)
     }
 
     private struct Replacement {
@@ -141,17 +141,13 @@ struct NoteTextSearch {
         let template: String
 
         func all() -> MarkdownEdit? {
-            let source = search.projection.source
-            let updated = NSMutableString(string: source)
             var changes = [MarkdownEdit]()
             var remaining = search.matches[...]
             while !remaining.isEmpty {
                 guard let edit = nextChange(in: &remaining) else { return nil }
-                if !search.projection.tables.positions.isEmpty { changes.append(edit) }
-                updated.replaceCharacters(in: edit.range, with: edit.replacement)
+                changes.append(edit)
             }
-            let edit = MarkdownEdit(NSRange(location: 0, length: source.utf16.count), updated as String)
-            return search.projection.tables.checked(edit, in: source, changes: changes)
+            return search.projection.checked(changes, scope: .all)
         }
 
         // Adjacent empty replacements may together erase an entire styled
@@ -199,6 +195,7 @@ private struct SearchProjection {
     let text: String
     private let rich: Bool
     let tables: TableSearchSurface
+    private let fences: FenceSearchSurface
     private let wrappers: [MarkdownToken]
     private let gaps: [NSRange]
     private let starts: [Int]
@@ -210,9 +207,11 @@ private struct SearchProjection {
         self.rich = rich
         let surface = TableSearchSurface(source, rich: rich)
         tables = surface
-        let tokens = rich ? MarkdownSyntax.tokens(in: surface.text, inlineOnly: surface.positions) : []
+        fences = FenceSearchSurface(source, rich: rich)
+        let tokens = rich ? Self.tokens(in: surface, fences: fences) : []
         wrappers = tokens.filter(Self.wrapsContent)
-        let hidden = surface.addingEscapes(to: Self.omitted(tokens, in: surface.text as NSString))
+        let excluded = Self.omitted(tokens, in: surface.text as NSString) + fences.hidden
+        let hidden = surface.addingEscapes(to: Self.disjoint(excluded))
         gaps = hidden
         var omitted = 0
         starts = hidden.map { span in
@@ -230,6 +229,39 @@ private struct SearchProjection {
         text = visible as String
     }
 
+    private static func tokens(in surface: TableSearchSurface, fences: FenceSearchSurface) -> [MarkdownToken] {
+        let ranges = fences.ranges
+        // NSString's line boundaries omit vertical tabs and form feeds.
+        // Match BlockLine without changing a single source offset.
+        let text = ranges.isEmpty ? surface.text : surface.text
+            .replacingOccurrences(of: "\u{000B}", with: "\n")
+            .replacingOccurrences(of: "\u{000C}", with: "\n")
+        return MarkdownSyntax.tokens(in: text, inlineOnly: surface.positions, fenced: ranges)
+    }
+
+    private static func disjoint(_ ranges: [NSRange]) -> [NSRange] {
+        var result: [NSRange] = []
+        for span in ranges.sorted(by: { $0.location < $1.location }) {
+            if let last = result.last, NSMaxRange(last) > span.location {
+                result[result.count - 1] = NSUnionRange(last, span)
+            } else {
+                result.append(span)
+            }
+        }
+        return result
+    }
+
+    enum ReplacementScope { case current, all }
+
+    func checked(_ changes: [MarkdownEdit], scope: ReplacementScope) -> MarkdownEdit? {
+        guard let edits = fences.protecting(changes, in: source), let first = edits.first else { return nil }
+        if scope == .current { return tables.checked(first, in: source, changes: edits) }
+        let updated = NSMutableString(string: source)
+        for edit in edits { updated.replaceCharacters(in: edit.range, with: edit.replacement) }
+        let result = MarkdownEdit(NSRange(location: 0, length: source.utf16.count), updated as String)
+        return tables.checked(result, in: source, changes: edits)
+    }
+
     private static func wrapsContent(_ token: MarkdownToken) -> Bool {
         if case .task = token.kind { return false }
         return token.content != token.range && NSMaxRange(token.content) < NSMaxRange(token.range)
@@ -244,7 +276,7 @@ private struct SearchProjection {
             let left = NSRange(location: start, length: token.content.location - start)
             let right = NSRange(location: end, length: NSMaxRange(token.range) - end)
             return [left, right].filter { $0.length > 0 }
-        }.sorted { $0.location < $1.location }
+        }
     }
 
     func visitRegions(_ visit: (NSRange) -> Bool) {

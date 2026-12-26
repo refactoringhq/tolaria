@@ -82,12 +82,23 @@ enum MarkdownSyntax {
         var fence: String?
     }
 
-    static func tokens(in text: String, inlineOnly: IndexSet = []) -> [MarkdownToken] {
+    static func tokens(
+        in text: String, inlineOnly: IndexSet = [], fenced: [Int: NSRange] = [:]
+    ) -> [MarkdownToken] {
         let source = text as NSString
         var output: [MarkdownToken] = []
         var state = BlockState(inlineOnly: inlineOnly)
         var index = 0
         while index < source.length {
+            // A complete block from the document parser takes precedence over
+            // any unmatched example delimiter in an earlier literal region.
+            if let range = fenced[index] {
+                let whole = source.lineRange(for: range)
+                output.append(MarkdownToken(kind: .fence, range: whole, content: whole))
+                state.fence = nil
+                index = NSMaxRange(whole)
+                continue
+            }
             let line = source.lineRange(for: NSRange(location: index, length: 0))
             let block = blockToken(in: text, line, state: &state)
             if let block { output.append(block) }

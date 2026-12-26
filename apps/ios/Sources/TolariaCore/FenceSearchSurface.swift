@@ -1,0 +1,55 @@
+import Foundation
+
+/// Delimiters and diagram payloads are structural. Use the document parser's
+/// boundaries for both highlighting matches and editing the original source.
+struct FenceSearchSurface {
+    private let blocks: [MarkdownSourceBlock]
+    var ranges: [Int: NSRange] {
+        Dictionary(uniqueKeysWithValues: blocks.map { ($0.range.location, $0.range) })
+    }
+
+    init(_ text: String, rich: Bool) {
+        guard rich, text.contains("```") || text.contains("~~~") else {
+            blocks = []
+            return
+        }
+        blocks = MarkdownBlocks(text).sources.filter { $0.kind != .math }
+    }
+
+    // Each gap retains the newline separating it from the next paragraph.
+    // Large opaque drawings cost a single gap, regardless of payload size.
+    var hidden: [NSRange] {
+        blocks.flatMap { block -> [NSRange] in
+            guard block.kind == .code else { return [block.range] }
+            let start = block.bodyRange.location
+            let end = NSMaxRange(block.bodyRange)
+            return [NSRange(location: block.range.location, length: start - block.range.location),
+                    NSRange(location: end, length: NSMaxRange(block.range) - end)]
+        }
+    }
+
+    // Both sequences are processed back to front. Decide how long a fence
+    // must be only after all edits in its body, including adjacent deletions.
+    func protecting(_ changes: [MarkdownEdit], in source: String) -> [MarkdownEdit]? {
+        guard !blocks.isEmpty else { return changes }
+        var pending = changes[...]
+        var result: [MarkdownEdit] = []
+        for block in blocks.reversed() {
+            while let next = pending.first, next.range.location >= NSMaxRange(block.range) {
+                result.append(pending.removeFirst())
+            }
+            let group = pending.prefix { NSMaxRange($0.range) > block.range.location }
+            guard !group.isEmpty else { continue }
+            guard block.kind == .code, group.allSatisfy({ NSIntersectionRange($0.range, block.bodyRange) == $0.range })
+            else { return nil }
+            if let widened = block.widened(for: group, in: source) {
+                result.append(widened)
+            } else {
+                result.append(contentsOf: group)
+            }
+            pending.removeFirst(group.count)
+        }
+        result.append(contentsOf: pending)
+        return result
+    }
+}

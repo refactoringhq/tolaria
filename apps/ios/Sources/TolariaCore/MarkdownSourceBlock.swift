@@ -41,6 +41,13 @@ struct BlockFence {
         return run.count >= marker.count && run.allSatisfy { $0 == marker.first }
     }
 
+    func markerAfterReplacement(in body: String) -> String {
+        guard body.contains(marker), let character = marker.first else { return marker }
+        let lengths = BlockLine.lines(body).filter(isClosingLine).map { $0.body.prefix { $0 == character }.count }
+        guard let longest = lengths.max() else { return marker }
+        return String(repeating: character, count: longest + 1)
+    }
+
     func safeMarker(for content: String) -> String {
         guard kind != .math, let character = marker.first else { return marker }
         var count = marker.count
@@ -84,6 +91,30 @@ struct MarkdownSourceBlock: Identifiable {
         inner = body
         ending = last
         self.fence = fence
+    }
+
+    var bodyRange: NSRange {
+        let start = fence.line
+        let offset = start.offset + start.raw.utf16.count + start.ending.utf16.count
+        return NSRange(location: offset, length: ending.offset - offset)
+    }
+
+    /// Keep the exact indentation and line endings of every untouched line.
+    /// The caller validates that edits are descending and inside the body.
+    func widened(for edits: ArraySlice<MarkdownEdit>, in source: String) -> MarkdownEdit? {
+        guard let first = edits.last else { return nil }
+        let span = bodyRange
+        let body = NSMutableString(string: (source as NSString).substring(with: span))
+        for edit in edits {
+            let start = edit.range.location - span.location
+            body.replaceCharacters(in: NSRange(location: start, length: edit.range.length), with: edit.replacement)
+        }
+        let marker = fence.markerAfterReplacement(in: body as String)
+        guard marker != fence.marker else { return nil }
+        let prefix = opening(marker) + fence.line.ending
+        let caret = prefix.utf16.count + first.selection.location - span.location
+        return MarkdownEdit(range, prefix + (body as String) + closing(marker),
+                            selecting: NSRange(location: caret, length: 0))
     }
 
     var rendered: String? {

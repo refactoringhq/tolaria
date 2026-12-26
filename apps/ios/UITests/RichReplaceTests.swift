@@ -61,6 +61,28 @@ final class RichReplaceTests: XCTestCase {
         XCTAssertEqual(result.saved, result.original.replacingOccurrences(of: "T-shirt", with: "T shirt"))
     }
 
+    func testReplaceAllPreservesCodeLanguageAfterReopening() throws {
+        let editor = compose()
+        let title = "Snippet " + UUID().uuidString.prefix(6)
+        let example = "```swift\nlet n = 1\n```"
+        editor.typeText(title + "\nswift guide\n\n" + example + "\n\nEnd")
+        tap("note.done")
+        let original = try XCTUnwrap(editor.value as? String)
+        XCTAssertTrue(original.contains(example), original)
+        document(original, name: "Original code")
+        tap("note.more")
+        tap("Replace in Note")
+        _ = fill("Find", with: "swift")
+        _ = fill("Replace", with: "Kotlin")
+        capture("Code search matches")
+        replaceAllAndReopen(title, in: editor)
+        capture("Reopened code")
+        let saved = try XCTUnwrap(editor.value as? String)
+        document(saved, name: "Saved code")
+        XCTAssertTrue(saved.contains("Kotlin guide"))
+        XCTAssertEqual(saved, original.replacingOccurrences(of: "swift guide", with: "Kotlin guide"))
+    }
+
     private enum Sample {
         case images, table
 
@@ -94,6 +116,7 @@ final class RichReplaceTests: XCTestCase {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
+        XCTAssertTrue(app.buttons["library.more"].firstMatch.waitForExistence(timeout: 20))
         tap("library.compose")
         let editor = app.textViews["note-text"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 7))
