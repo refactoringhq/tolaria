@@ -6,8 +6,10 @@ struct Library {
     private var names: [String: Set<String>]
     private var searchIndex: [LibraryEntry]
     private var inbound: LibraryReferences
+    let fileSearch: FileSearch
 
-    init(notes: [Note]) {
+    init(notes: [Note], files: FileSearch = FileSearch([])) {
+        fileSearch = files
         self.notes = notes.sorted(by: Self.newest)
         let entries = notes.map(LibraryEntry.init)
         byPath = Dictionary(entries.map { ($0.note.path, $0) }, uniquingKeysWith: { first, _ in first })
@@ -72,11 +74,15 @@ struct Library {
     func quickOpen(_ query: String) -> [Note] {
         let text = query.folded
         guard !text.isEmpty else { return [] }
-        let query = QuickOpenQuery(text)
-        let matches = searchIndex.compactMap { entry in
+        return ranked(QuickOpenQuery(text)).compactMap { self[$0.path] }
+    }
+
+    func ranked(_ query: QuickOpenQuery, files: [SearchMatch] = []) -> ArraySlice<SearchMatch> {
+        var matches = searchIndex.compactMap { entry in
             entry.note.archived ? nil : entry.search.match(query)
         }
-        return matches.sorted(by: SearchMatch.precedes).prefix(16).compactMap { self[$0.path] }
+        matches.append(contentsOf: files)
+        return matches.sorted(by: SearchMatch.precedes).prefix(16)
     }
 
     private func neighborhood(of note: Note?) -> [Note] {
@@ -101,7 +107,9 @@ struct Library {
     }
 
     private func destination(_ target: LibraryTarget) -> LibraryEntry? {
-        if let exact = byPath[target.raw] ?? byPath[target.raw + ".md"] { return exact }
+        if let exact = byPath[target.raw] ?? byPath[target.raw + ".md"] ?? byPath[target.raw + ".markdown"] {
+            return exact
+        }
         guard let matches = names[target.key], matches.count == 1, let path = matches.first else { return nil }
         return byPath[path]
     }

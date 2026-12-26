@@ -273,7 +273,7 @@ extension Workspace {
         Library(notes: snapshot.files.compactMap { file in
             guard file.path.isMarkdownPath, let text = file.source else { return nil }
             return Note(path: file.path, source: text, modified: file.modified, created: file.created)
-        })
+        }, assets: snapshot.files.map(\.path))
     }
 
     func show(_ destination: CollectionScope, archived: Bool = false) {

@@ -31,16 +31,31 @@ struct QuickOpen: View {
         .onSubmit(of: .search) {
             let current = searchResults
             let index = cursor ?? 0
-            if current.indices.contains(index) { model.open(current[index], query: query) }
+            if current.indices.contains(index) { open(current[index]) }
         }
         .navigationTitle(tr("menu.file.quickOpen"))
         .onAppear { model.state.telemetry.capture(.searchUsed) }
     }
 
-    private var searchResults: [Note] {
-        if !query.folded.isEmpty { return model.library.quickOpen(query) }
-        let notes = model.recents.paths.compactMap { model.library[$0] }.filter { !$0.archived }
-        return notes.isEmpty ? Array(model.library.notes.lazy.filter { !$0.archived }.prefix(8)) : notes
+    private var searchResults: [NoteLink.Destination] {
+        model.library.destinations(query, recent: model.recents)
+    }
+
+    private func open(_ destination: NoteLink.Destination) {
+        switch destination {
+        case .note(let note):
+            model.open(note, query: query)
+        case .asset(let file):
+            let search = query
+            let vault = model.active?.id
+            model.pendingCommand = { [weak model] in
+                guard let model, model.active?.id == vault, model.presented == nil,
+                      model.assets.contains(file.path) else { return }
+                model.recents.remember(query: search, path: file.path)
+                model.linkedAsset = file
+            }
+            model.presented = nil
+        }
     }
 
     @ViewBuilder private var create: some View {
@@ -61,16 +76,21 @@ struct QuickOpen: View {
         }
     }
 
-    private func result(_ note: Note) -> some View {
+    private func result(_ item: NoteLink.Destination) -> some View {
         Button {
-            model.open(note, query: query)
+            open(item)
         } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(highlighted(note.title)).font(.body.weight(.medium)).lineLimit(1)
-                if !query.folded.isEmpty && note.snippet.folded.contains(query.folded) {
-                    Text(highlighted(note.snippet)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            HStack(spacing: 12) {
+                if case .asset(let file) = item {
+                    Image(systemName: file.icon).foregroundStyle(.tint).accessibilityHidden(true)
                 }
-                Text(note.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(highlighted(item.title)).font(.body.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                    if case .note(let note) = item, !query.folded.isEmpty, note.snippet.folded.contains(query.folded) {
+                        Text(highlighted(note.snippet)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    Text(item.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())

@@ -83,6 +83,15 @@ struct SearchEntry {
         context = [note.snippet, note.status].joined(separator: " ").folded
     }
 
+    init(file: AssetReference) {
+        path = file.path
+        names = []
+        title = QuickOpenQuery.forms(file.name.folded)
+        secondary = []
+        identity = [file.name, "File", file.path].joined(separator: " ").folded
+        context = ""
+    }
+
     func match(_ query: QuickOpenQuery) -> SearchMatch? {
         let terms = query.forms
         if title.contains(where: terms.contains) { return SearchMatch(path: path, rank: .title, score: 0) }
