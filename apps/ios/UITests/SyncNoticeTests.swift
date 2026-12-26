@@ -118,10 +118,12 @@ final class SyncNoticeTests: XCTestCase {
         picker.tap()
         tap("Keep both")
         let apply = app.buttons["Apply choices and continue"].firstMatch
-        XCTAssertTrue(apply.wait(for: \.isEnabled, toEqual: true, timeout: 6))
         if !apply.wait(for: \.isHittable, toEqual: true, timeout: 3) {
-            app.staticTexts["Other version"].firstMatch.swipeUp()
+            // The version text is selectable. Scroll from the picker instead.
+            picker.swipeUp()
         }
+        XCTAssertTrue(apply.waitForExistence(timeout: 5))
+        XCTAssertTrue(apply.wait(for: \.isEnabled, toEqual: true, timeout: 6))
         apply.tap()
         XCTAssertTrue(app.staticTexts["Saved to folder"].firstMatch.waitForExistence(timeout: 45))
         capture("Both versions saved to Files")
