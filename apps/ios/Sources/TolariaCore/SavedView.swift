@@ -134,7 +134,9 @@ private struct SortKey {
         if let number = Double(text), number.isFinite {
             numeric = number
         } else if text.count >= 10, text.first?.isNumber == true {
-            numeric = ViewDate.parse(text, now: .distantPast)?.timeIntervalSince1970
+            // The shared sorter interprets bare ISO dates at UTC midnight. Filters use local days.
+            let sortable = text.utf8.count == 10 && text.contains("-") ? text + "T00:00:00Z" : text
+            numeric = ViewDate.parse(sortable, now: .distantPast)?.timeIntervalSince1970
         } else {
             numeric = nil
         }

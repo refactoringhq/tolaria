@@ -66,6 +66,18 @@ final class ViewFilterTests: XCTestCase {
         XCTAssertNil(ViewDate.parse("2026-04-07T25:00", now: .distantPast))
     }
 
+    func testBareDaySortUsesUTCButFilteringUsesLocalMidnight() throws {
+        let day = note("Day", "due: '2026-04-07'")
+        let earlier = note("Earlier", "due: '2026-04-06T23:00:00Z'")
+        let later = note("Later", "due: '2026-04-07T01:00:00Z'")
+        let sorted = ViewSort("property:due:asc").ordered([day, later, earlier])
+        XCTAssertEqual(sorted.map(\.title), ["Earlier", "Day", "Later"])
+        let reference = try XCTUnwrap(InspectorDate.parse("2026-04-07"))
+        let before = ViewRule(field: "due", operation: .before, value: "2026-04-07T00:01")
+        XCTAssertTrue(before.matches(day, now: reference))
+        XCTAssertEqual(ViewDate.parse("2026-04-07", now: reference), Calendar.current.startOfDay(for: reference))
+    }
+
     func testRegexDraftAndConditionValidation() {
         var rule = ViewRule(field: "title", operation: .contains, value: "^book[0-9]+$", regex: true)
         XCTAssertTrue(rule.matches(note("Book42", ""), now: .distantPast))
