@@ -31,6 +31,26 @@ final class SyncPreferenceTests: XCTestCase {
         capture("Manual sync after relaunch")
     }
 
+    func testLoadFailureInSyncRetriesAfterSettingsAreRestored() throws {
+        let environment = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(environment["TOLARIA_OFFLINE_SYNC_FIXTURE"] == "unreadable", "Requires damaged preferences")
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let toggle = openSync()
+        let retry = app.buttons["git.load.retry"].firstMatch
+        capture("Sync with unreadable settings")
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        XCTAssertFalse(toggle.isEnabled)
+        XCTAssertFalse(app.buttons["git.sync"].firstMatch.isEnabled)
+        retry.tap()
+        XCTAssertTrue(retry.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(toggle.isEnabled)
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertTrue(app.buttons["git.sync"].firstMatch.isEnabled)
+        capture("Recovered Git settings")
+    }
+
     private func openSync() -> XCUIElement {
         let cloud = app.buttons["sync.status"].firstMatch
         XCTAssertTrue(cloud.waitForExistence(timeout: 20))

@@ -45,6 +45,16 @@ struct GitSyncControls: View {
 
     var body: some View {
         @Bindable var workspace = model
+        if model.state.failure == .load {
+            Section {
+                Text(tr("mobile.settings.loadFailed")).foregroundStyle(.secondary)
+                Button(tr("pulse.retry")) {
+                    Task { await model.state.retry(.load) }
+                }
+                .disabled(model.busy)
+                .accessibilityIdentifier("git.load.retry")
+            }
+        }
         if let request = model.uploadReview, model.active?.id == request.vault {
             UploadReviewSection(request: request).disabled(needsDecision)
         }
@@ -57,7 +67,7 @@ struct GitSyncControls: View {
                     .disabled(model.busy || !model.state.loaded || model.state.saving)
                     .accessibilityIdentifier("git.automatic")
                 automaticRecovery
-                if model.manualGit {
+                if model.state.loaded && model.manualGit {
                     TextField(tr("mobile.git.commitMessage"), text: $workspace.commitDraft, axis: .vertical)
                         .lineLimit(1...4).accessibilityIdentifier("git.message")
                     Group {
@@ -72,7 +82,7 @@ struct GitSyncControls: View {
                         .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             } footer: {
-                if !model.manualGit { Text(tr("mobile.settings.autoGitForeground")) }
+                if model.state.automaticGitEnabled { Text(tr("mobile.settings.autoGitForeground")) }
             }
             Section {
                 Button(tr("status.sync.now"), systemImage: "arrow.triangle.2.circlepath") { model.synchronize() }
