@@ -287,57 +287,53 @@ extension NoteScreen {
         }
     }
 
-    @ViewBuilder private var navigationActions: some View {
-        Button(tr("command.note.findInNote"), systemImage: "magnifyingglass") {
-            tools.find()
-        }
-        Button(tr("command.note.replaceInNote"), systemImage: "arrow.triangle.2.circlepath") {
-            tools.find(replace: true)
-        }
-        if !expanded && !editor.note.displaysAsSheet {
-            Button(tr("editor.toolbar.openTableOfContents"), systemImage: "list.bullet.indent") { tools.outline() }
-        }
-    }
-
     private var more: some View {
         Menu {
-            if !expanded {
-                favorite
-                history
-            }
-            Button(tr(editor.note.organized ? "command.note.markUnorganized" : "command.note.markOrganized"),
-                   systemImage: "tray") { model.flag(editor.note, "_organized", enabled: !editor.note.organized) }
-            Button(tr(editor.note.archived ? "command.note.unarchiveNote" : "command.note.archiveNote"),
-                   systemImage: "archivebox") { model.flag(editor.note, "_archived", enabled: !editor.note.archived) }
-            Button(tr("editor.toolbar.openNeighborhood"), systemImage: "point.3.connected.trianglepath.dotted") {
-                model.show(.neighborhood(editor.note.path))
-            }
+            if !expanded { favorite }
+            organization
             Divider()
-            NoteAppearanceActions(editor: editor)
+            navigation
+            Button(tr("command.note.findInNote"), systemImage: "magnifyingglass") { tools.find() }
+            Button(tr("command.note.replaceInNote"), systemImage: "arrow.triangle.2.circlepath") {
+                tools.find(replace: true)
+            }
             if !expanded { source }
+            Menu(tr("settings.appearance.title"), systemImage: "paintbrush") {
+                NoteAppearanceActions(editor: editor)
+            }
             if !editor.raw && !editor.reading { MarkdownBlockOptions(tools: tools, text: editor.text) }
-            navigationActions
-            Button(tr("command.note.saveNote"), systemImage: "checkmark") { model.perform {} }
-            Button(tr("filePreview.copyDeepLink"), systemImage: "link") { model.copyLink(editor.note) }
-            Button(tr("editor.toolbar.copyFilePath"), systemImage: "doc.on.doc") {
-                UIPasteboard.general.string = editor.note.path
-            }
-            Button(tr("mobile.native.showInFiles"), systemImage: "folder") {
-                files.reveal((editor.note.path as NSString).deletingLastPathComponent, in: model)
-            }
-            .accessibilityIdentifier("note.reveal")
-            Button(tr("mobile.native.openIn"), systemImage: "arrow.up.forward.app") {
-                files.open(editor, in: model)
-            }
-            .accessibilityIdentifier("note.openIn")
-            NoteExportActions(editor: editor, export: $editor.export)
-            NoteLocationActions(note: editor.note)
+            Divider()
+            NoteFileMenus(editor: editor)
             Divider()
             Button(tr("command.note.deleteNote"), systemImage: "trash", role: .destructive) { editor.deleting = true }
         } label: {
             Label(tr("editor.toolbar.moreActions"), systemImage: "ellipsis").motionProbe(.toolbar)
         }
         .accessibilityIdentifier("note.more")
+    }
+
+    @ViewBuilder private var organization: some View {
+        Button(tr(editor.note.organized ? "command.note.markUnorganized" : "command.note.markOrganized"),
+               systemImage: "tray") { model.flag(editor.note, "_organized", enabled: !editor.note.organized) }
+        Button(tr(editor.note.archived ? "command.note.unarchiveNote" : "command.note.archiveNote"),
+               systemImage: "archivebox") { model.flag(editor.note, "_archived", enabled: !editor.note.archived) }
+    }
+
+    private var navigation: some View {
+        Menu(tr("command.group.navigation"), systemImage: "arrow.triangle.turn.up.right.diamond") {
+            if !expanded {
+                history
+                if !editor.note.displaysAsSheet {
+                    Button(tr("editor.toolbar.openTableOfContents"), systemImage: "list.bullet.indent") {
+                        tools.outline()
+                    }
+                }
+            }
+            Button(tr("editor.toolbar.openNeighborhood"), systemImage: "point.3.connected.trianglepath.dotted") {
+                model.show(.neighborhood(editor.note.path))
+            }
+        }
+        .accessibilityIdentifier("note.navigation")
     }
 
     private func follow(_ link: String) {
