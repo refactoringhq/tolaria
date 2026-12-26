@@ -11,6 +11,7 @@ import {
   type SheetMetadata,
 } from './sheetMetadata'
 import { parseSheetMarkdownCell } from './sheetMarkdownCell'
+import { isAutoFittedSheetColumnWidth } from './sheetColumnAutoFit'
 import { SHEET_WIKILINK_FONT_COLOR } from './sheetWikilinkModelBridge'
 import {
   boundedSheetIndex,
@@ -190,7 +191,7 @@ function extractSheetSettingsMetadata(model: Model, metadata: SheetMetadata): vo
 function extractSheetColumnMetadata(model: Model, metadata: SheetMetadata, bounds: UsedBounds): void {
   for (let column = 1; column <= bounds.columnCount; column += 1) {
     const width = model.getColumnWidth(SHEET_INDEX, column)
-    if (width !== DEFAULT_COLUMN_WIDTH) {
+    if (width !== DEFAULT_COLUMN_WIDTH && !isAutoFittedSheetColumnWidth(model, column, width)) {
       metadata.columns[columnNameFromOneBasedIndex(column)] = { width }
     }
   }
