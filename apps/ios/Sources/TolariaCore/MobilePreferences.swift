@@ -63,14 +63,16 @@ actor MobilePreferences {
     /// may still have the previous revision as their only recovery copy.
     func verifyHistory(_ expected: [String: SyncRecord]) throws {
         try history.verifyBackup { saved in
-            guard (saved ?? [:]).mapValues(\.localOnlyPaths) == expected.mapValues(\.localOnlyPaths) else {
+            let records = saved ?? [:]
+            guard records.count == expected.count,
+                  expected.allSatisfy({ $0.value.restores(as: records[$0.key]) }) else {
                 throw WorkspaceFileError.externalChange
             }
         }
     }
 }
 
-private struct MobileConfigFile<Value: Codable> {
+struct MobileConfigFile<Value: Codable> {
     let config: VaultCatalogFile
     let name: String
     var validate: (Value) throws -> Void = { _ in }
@@ -112,21 +114,40 @@ private struct MobileConfigFile<Value: Codable> {
         if policy == .previous { try prior?.write(to: backup, options: .atomic) }
         try encoded.write(to: pending, options: .atomic)
         guard try Data(contentsOf: pending) == encoded else { throw WorkspaceFileError.externalChange }
-        try encoded.write(to: file, options: .atomic)
-        if policy == .current { try mirror(encoded, to: backup) }
+        switch policy {
+        case .previous:
+            try encoded.write(to: file, options: .atomic)
+        case .current:
+            try mirror(encoded, to: file)
+            try mirror(encoded, to: backup)
+        }
         try FileManager.default.removeItem(at: pending)
     }
 
     func verifyBackup(matching check: (Value?) throws -> Void) throws {
         let saved = try readBytes()
         try check(try saved.map { try decode($0.bytes) })
-        if let saved { try mirror(saved.bytes, to: config.location(name + ".backup")) }
+        guard let saved else { return }
+        let primary = try config.location(name)
+        if saved.fallback {
+            try mirror(saved.bytes, to: primary, repairing: true)
+        } else if try Data(contentsOf: primary) != saved.bytes {
+            throw WorkspaceFileError.externalChange
+        }
+        try mirror(saved.bytes, to: config.location(name + ".backup"))
     }
 
-    private func mirror(_ bytes: Data, to backup: URL) throws {
-        if (try? Data(contentsOf: backup)) == bytes { return }
-        try bytes.write(to: backup, options: .atomic)
-        guard try Data(contentsOf: backup) == bytes else { throw WorkspaceFileError.externalChange }
+    private func mirror(_ bytes: Data, to file: URL, repairing: Bool = false) throws {
+        do {
+            let current = try Data(contentsOf: file)
+            if current == bytes { return }
+            // A valid primary may have reappeared while the fallback was being checked.
+            if repairing, (try? decode(current)) != nil { throw WorkspaceFileError.externalChange }
+        } catch CocoaError.fileReadNoSuchFile {
+            // Create a missing copy. Other read failures must not replace unknown data.
+        }
+        try bytes.write(to: file, options: .atomic)
+        guard try Data(contentsOf: file) == bytes else { throw WorkspaceFileError.externalChange }
     }
 
     private func decode(_ data: Data) throws -> Value {

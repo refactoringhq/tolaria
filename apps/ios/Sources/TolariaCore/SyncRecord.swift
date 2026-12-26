@@ -144,8 +144,26 @@ extension SyncRecord {
         }
         localOnlyPaths = try data.decodeIfPresent(Set<String>.self, forKey: .localOnlyPaths) ?? []
         try validate()
+        restore(hasLedger: data.contains(.pendingRevision))
+    }
+
+    private mutating func restore(hasLedger: Bool) {
         if status == .synced, !localOnlyPaths.isEmpty { status = .local }
-        if phase != nil { interruptGit(hasLedger: data.contains(.pendingRevision)) }
+        if phase != nil { interruptGit(hasLedger: hasLedger) }
+    }
+
+    /// Compare what a relaunch would restore without interrupting the live transfer.
+    func restores(as saved: SyncRecord?) -> Bool {
+        guard let saved else { return false }
+        var expected = self
+        expected.restore(hasLedger: true)
+        guard expected == saved else { return false }
+        // Swift String equality folds canonically equivalent spellings. Git paths are bytes.
+        return pendingPaths.elementsEqual(saved.pendingPaths) { $0.path.utf8.elementsEqual($1.path.utf8) }
+            && localOnlyPaths.allSatisfy { path in
+                guard let index = saved.localOnlyPaths.firstIndex(of: path) else { return false }
+                return path.utf8.elementsEqual(saved.localOnlyPaths[index].utf8)
+            }
     }
 
     private func validate() throws {
