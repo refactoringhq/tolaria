@@ -70,8 +70,21 @@ struct MarkdownSelection {
             let outer = NSRange(location: range.location - markerWidth, length: range.length + markerWidth * 2)
             return MarkdownEdit(outer, String(content), selecting: NSRange(location: 0, length: range.length))
         }
+        if let position = exitPosition(for: mark) {
+            return MarkdownEdit(NSRange(location: position, length: 0), "")
+        }
         let cursor = NSRange(location: markerWidth, length: range.length)
         return MarkdownEdit(range, String(wrapped), selecting: cursor)
+    }
+
+    private func exitPosition(for mark: MarkdownDelimiter) -> Int? {
+        guard content.isEmpty, let style = mark.style,
+              before.hasSuffix(mark.rawValue) || after.hasPrefix(mark.end) else { return nil }
+        for token in MarkdownSyntax.tokens(in: content.base) where token.kind == style {
+            if range.location == NSMaxRange(token.content) { return NSMaxRange(token.range) }
+            if range.location == token.content.location { return token.range.location }
+        }
+        return nil
     }
 
     func sourceInline(_ mark: MarkdownDelimiter, placeholder: MarkdownPlaceholder) -> MarkdownEdit {
@@ -108,6 +121,12 @@ enum MarkdownDelimiter: String {
     case wikilink = "[["
 
     var end: String { self == .wikilink ? "]]" : rawValue }
+
+    private static let styles: [Self: MarkdownToken.Kind] = [
+        .strong: .bold, .emphasis: .italic, .deletion: .strike, .code: .code, .highlight: .highlight
+    ]
+
+    var style: MarkdownToken.Kind? { Self.styles[self] }
 }
 
 enum MarkdownAction: String, CaseIterable {

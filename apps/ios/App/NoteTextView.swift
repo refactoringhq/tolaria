@@ -268,6 +268,12 @@ extension NoteTextView {
         func apply(_ edit: MarkdownEdit, focus: Bool = true) {
             guard let input, input.isEditable, !owner.readOnly,
                   Range(edit.range, in: input.text) != nil else { return }
+            if edit.range.length == 0 && edit.replacement.isEmpty {
+                if focus { input.becomeFirstResponder() }
+                input.selectedRange = edit.selection
+                input.scrollRangeToVisible(edit.selection)
+                return
+            }
             updating = true
             if focus { input.becomeFirstResponder() }
             input.selectedRange = edit.range
