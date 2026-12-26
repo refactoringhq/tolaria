@@ -25,6 +25,26 @@ final class ReadingImageTests: XCTestCase {
         }
     }
 
+    func testHTTPSWikiPicturesKeepTheirOriginAndExplicitLinkWithoutBecomingLocalFiles() throws {
+        let source = "[![[https://img.invalid/cover.png?size=2#private|Cover]]](https://docs.invalid)"
+        let picture = try XCTUnwrap(ReadingInline.parse(source).compactMap(\.image).first)
+        XCTAssertEqual(picture.alt, "Cover")
+        XCTAssertEqual(picture.link, "https://docs.invalid")
+        XCTAssertNil(picture.resolve(from: "Trip.md", assets: ["cover.png"]))
+        let target = try XCTUnwrap(picture.remote)
+        XCTAssertEqual(target.host, "img.invalid")
+        XCTAssertEqual(target.url.absoluteString, "https://img.invalid/cover.png?size=2")
+        XCTAssertFalse(target.request.httpShouldHandleCookies)
+    }
+
+    func testWikiPicturesRejectInsecureAndAuthenticatedDownloads() throws {
+        for target in ["http://img.invalid/a.png", "https://name:secret@img.invalid/a", "//img.invalid/a.png",
+                       "file:///tmp/cover.png", "data:image/png,abc", "javascript:alert(1)", "Guide.png"] {
+            let item = try XCTUnwrap(ReadingInline.parse("![[\(target)|Cover]]").first?.image, target)
+            XCTAssertNil(item.remote, target)
+        }
+    }
+
     func testRemoteRequestContainsOnlySelectedImageURLAndNoCookiesOrBody() throws {
         let source = "private ![draft secrets](https://img.invalid/cover.png#private) [[Private Note]]"
         let media = try XCTUnwrap(ReadingInline.parse(source).compactMap(\.image).first)

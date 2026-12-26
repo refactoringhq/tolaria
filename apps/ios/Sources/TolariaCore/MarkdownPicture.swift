@@ -127,8 +127,7 @@ private struct PictureDelimiters {
             let raw = text.substring(with: NSRange(location: start + 3, length: stop - start - 4))
             let parts = raw.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
             guard let path = parts.first, !path.isEmpty else { return nil }
-            let wiki = "[[" + path + "]]"
-            let image = ReadingImage(alt: String(parts.last ?? path), target: String(wiki), link: nil)
+            let image = ReadingImage(alt: String(parts.last ?? path), target: wikiTarget(String(path)), link: nil)
             return embed(image, span: start...stop, in: text)
         }
         guard let end = round.ends[stop + 1], end > stop + 2 else { return nil }
@@ -136,6 +135,12 @@ private struct PictureDelimiters {
         let target = text.substring(with: NSRange(location: stop + 2, length: end - stop - 2))
         let image = ReadingImage(alt: MarkdownLinkLabel(raw: raw).decoded, target: target, link: nil)
         return embed(image, span: start...end, in: text)
+    }
+
+    private func wikiTarget(_ path: String) -> String {
+        // Only local targets need the wiki spelling for vault-root precedence.
+        if path.contains(":"), RemotePicture(ReadingImage.destination(path)) != nil { return path }
+        return "[[" + path + "]]"
     }
 
     private func embed(_ picture: ReadingImage, span: ClosedRange<Int>, in text: NSString)
