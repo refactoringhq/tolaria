@@ -109,6 +109,10 @@ struct TelemetryEvent: Sendable {
         }
         if current.uiScale != next.uiScale { result.append(.setting(.uiScale)) }
         if current.autoGit != next.autoGit { result.append(.setting(.autoGit)) }
+        if current.updateChannel != next.updateChannel {
+            // The preference was saved, but this build has no signed update provider.
+            result.append(.update(next.updateChannel, outcome: .unavailable))
+        }
         return result
     }
 }

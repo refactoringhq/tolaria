@@ -30,7 +30,7 @@ struct SettingsPanel: View {
                     Text(tr("settings.releaseStable")).tag(MobileSettings.Channel.stable)
                     Text(tr("settings.releaseAlpha")).tag(MobileSettings.Channel.alpha)
                 }
-                .disabled(!model.state.loaded || model.state.saving)
+                .disabled(!model.state.loaded || model.state.saving || model.busy)
                 .accessibilityIdentifier("settings.releaseChannel")
             } header: {
                 Text(tr("settings.releaseChannel"))

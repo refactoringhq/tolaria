@@ -105,6 +105,74 @@ final class TelemetryConsentTests: XCTestCase {
     }
 
     @MainActor
+    func testChannelReportsOnlyConfirmedChangesWithContinuousConsent() async throws {
+        let chart = try Chart()
+        let service = chart.make()
+        var choice = service.restore(MobileSettings())
+        choice.updateChannel = .alpha
+        service.saved(choice)
+        choice.analytics = true
+        choice.updateChannel = .stable
+        service.saved(choice)
+        XCTAssertTrue(chart.requests.isEmpty)
+        choice.updateChannel = .alpha
+        service.willSave(choice)
+        XCTAssertTrue(chart.requests.isEmpty)
+        service.saved(choice)
+        service.saved(choice)
+        choice.analytics = false
+        choice.updateChannel = .stable
+        service.willSave(choice)
+        service.saved(choice)
+        XCTAssertEqual(chart.requests.count, 1)
+        try chart.checkChannel(0, expected: "alpha", outcome: "unavailable")
+    }
+
+    @MainActor
+    func testChannelWriteFailureAndRetryHaveDistinctOutcomes() async throws {
+        let chart = try Chart()
+        let fixture = try VaultStorageFixture(self)
+        var settings = MobileSettings()
+        settings.analytics = true
+        settings.updateChannel = .alpha
+        try await MobilePreferences(home: fixture.home).writeSettings(settings)
+        let state = MobileState(home: fixture.home, telemetry: chart.make())
+        await state.restore()
+        XCTAssertTrue(chart.requests.isEmpty)
+        settings.updateChannel = .stable
+        let pending = fixture.home.appending(path: "Documents/.tolaria-mobile-config/settings.json.pending")
+        try FileManager.default.createDirectory(at: pending, withIntermediateDirectories: false)
+        await state.update(settings)?.value
+        XCTAssertEqual(state.settings.updateChannel, .alpha)
+        XCTAssertEqual(chart.requests.count, 1)
+        try FileManager.default.removeItem(at: pending)
+        await state.retry(state.failure)
+        XCTAssertEqual(state.settings.updateChannel, .stable)
+        XCTAssertEqual(chart.requests.count, 2)
+        try chart.checkChannel(0, expected: "stable", outcome: "failed")
+        try chart.checkChannel(1, expected: "stable", outcome: "unavailable")
+    }
+
+    @MainActor
+    func testFailedChannelSaveWithConsentWithdrawnIsSilent() async throws {
+        let chart = try Chart()
+        let fixture = try VaultStorageFixture(self)
+        var settings = MobileSettings()
+        settings.analytics = true
+        try await MobilePreferences(home: fixture.home).writeSettings(settings)
+        let state = MobileState(home: fixture.home, telemetry: chart.make())
+        await state.restore()
+        settings.updateChannel = .alpha
+        settings.analytics = false
+        let pending = fixture.home.appending(path: "Documents/.tolaria-mobile-config/settings.json.pending")
+        try FileManager.default.createDirectory(at: pending, withIntermediateDirectories: false)
+        await state.update(settings)?.value
+        XCTAssertNotNil(state.failure)
+        XCTAssertFalse(state.settings.analytics)
+        XCTAssertTrue(chart.requests.isEmpty)
+    }
+
+    @MainActor
     func testMissingConfigurationAndFailedCrashStartupStaySilent() async throws {
         let fixture = try Chart()
         var settings = MobileSettings()
@@ -169,6 +237,18 @@ private final class Chart: UsageConnection, TelemetryCrashDriver {
             connections += 1
             return self
         }
+    }
+
+    func checkChannel(_ index: Int, expected: String, outcome: String) throws {
+        let request = try XCTUnwrap(requests.dropFirst(index).first)
+        let data = try XCTUnwrap(request.httpBody)
+        let event = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(event["event"] as? String, "mobile_update_channel_selected")
+        let properties = try XCTUnwrap(event["properties"] as? [String: Any])
+        XCTAssertEqual(properties["channel"] as? String, expected)
+        XCTAssertEqual(properties["outcome"] as? String, outcome)
+        let system = Set(TelemetryBuild(family: .phone).tags.keys).union(["$geoip_disable", "$process_person_profile"])
+        XCTAssertEqual(Set(properties.keys).subtracting(system), ["channel", "outcome"])
     }
 
     func identity(_ index: Int) throws -> String {

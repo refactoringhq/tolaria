@@ -128,6 +128,9 @@ final class MobileState {
                 if changingAutomaticGit { automaticFailure = AutomaticChoice(enabled: proposed.autoGit) }
                 failedChoice = proposed
                 settings = telemetry.effective(settings)
+                if proposed.updateChannel != settings.updateChannel {
+                    telemetry.capture(.update(proposed.updateChannel, outcome: .failed))
+                }
                 telemetry.report(.persistence)
                 settingsError = .save(UUID())
             }
