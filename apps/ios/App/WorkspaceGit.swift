@@ -2,9 +2,16 @@ import SwiftUI
 import TolariaGit
 
 extension Workspace {
+    func startupLibrary() async throws -> VaultLibrary? {
+        try await ReaderWork.run { [home] in
+            try workspaceMutationLock.withLock {
+                try VaultCatalogFile(home: home).read()?.library(home: home)
+            }
+        }
+    }
+
     func recoverActiveCheckout() async throws {
-        let config = VaultCatalogFile(home: home)
-        if let vault = try config.read()?.library(home: home).active, vault.repositoryURL != nil {
+        if let vault = try await startupLibrary()?.active, vault.repositoryURL != nil {
             try await git.recover(at: vault.root)
         }
     }
@@ -31,7 +38,7 @@ extension Workspace {
         perform("mobile.vaults.catalogFailed") { [self] in
             let revised = try await ManagedVaults(home: home).forget(vault)
             state.telemetry.capture(.catalog(.forget, kind: vault.repositoryURL == nil ? .local : .git))
-            if vault.id == active?.id { reset(to: revised) } else { catalog = revised }
+            reconcileRemoval(of: vault, in: revised)
         }
     }
 

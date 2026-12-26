@@ -8,7 +8,8 @@ extension Workspace {
     }
 
     private var canOpenLink: Bool {
-        !busy && presented == nil && fileAction == nil && linkedAsset == nil && openPanels.isEmpty
+        !loading && startupFailure == nil && store != nil && !busy
+            && presented == nil && fileAction == nil && linkedAsset == nil && openPanels.isEmpty
             && editor?.tools.editingForm != true
     }
 

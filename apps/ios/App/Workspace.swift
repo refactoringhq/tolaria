@@ -54,6 +54,8 @@ final class Workspace {
     }
     var loading = true
     var startup: StartupSession?
+    var startupFailure: StartupFailure?
+    @ObservationIgnored var starting = false
     @ObservationIgnored var pendingCache: Task<Void, Never>?
     @ObservationIgnored let listRequests = ListRequests()
     var busy = false
@@ -117,32 +119,6 @@ extension Workspace {
             return typeCatalog.rows(name, in: library.notes, archived: showArchived)
         }
         return library.members(of: scope, archived: showArchived)
-    }
-
-    func start() async {
-        guard store == nil else { return }
-        guard let source = Bundle.main.url(forResource: "starter-vault", withExtension: nil) else {
-            failed = "mobile.vaults.catalogFailed"
-            loading = false
-            return
-        }
-        await state.restore()
-        let legacyLabel = UserDefaults.standard.string(forKey: "tolaria.workspace.label")
-        let store = VaultStore(home: home, starter: source, legacyLabel: legacyLabel)
-        self.store = store
-        do {
-            try await recoverActiveCheckout()
-            try await prepareStartup(store.start())
-        } catch {
-            failed = "mobile.vaults.catalogFailed"
-            if let stored = try? VaultCatalogFile(home: home).read()?.library(home: home) {
-                reset(to: VaultLibrary(vaults: stored.vaults, active: nil))
-            } else {
-                self.store = nil
-            }
-        }
-        loading = false
-        processIncomingLink()
     }
 
     func perform(
@@ -230,12 +206,18 @@ extension Workspace {
         }
     }
 
-    func load(_ catalog: VaultLibrary) async throws {
+    func load(_ catalog: VaultLibrary, restoring: Bool = false) async throws {
         guard let vault = catalog.active else {
             reset(to: catalog)
             return
         }
-        let prepared = try await VaultOpening.prepare(vault, replacing: active, home: home)
+        // Only a newly published selection needs rolling back after a failed read.
+        let prepared: VaultOpening
+        if restoring {
+            prepared = try await VaultOpening.read(vault, home: home)
+        } else {
+            prepared = try await VaultOpening.prepare(vault, replacing: active ?? startupFailure?.vault, home: home)
+        }
         let content = await Task.detached { Self.index(prepared.snapshot) }.value
         await install(vault, from: catalog, prepared: prepared, content: content)
     }
@@ -275,6 +257,7 @@ extension Workspace {
     }
 
     func reset(to catalog: VaultLibrary) {
+        if startupFailure != nil { finishRecovery(in: catalog) }
         if readRequest?.waiting == true { readRequest?.cancel() }
         self.catalog = catalog
         iconPreviews.removeAll()

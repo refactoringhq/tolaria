@@ -116,12 +116,8 @@ private extension Workspace {
             try Task.checkCancellation()
             try await state.persistHistory()
             let revised = try await removeReviewed(vault, copy)
-            if vault.id == active?.id {
-                reset(to: revised)
-            } else {
-                catalog = revised
-                updateStartupList()
-            }
+            reconcileRemoval(of: vault, in: revised)
+            updateStartupList()
             state.telemetry.capture(.catalog(.forget, kind: vault.repositoryURL == nil ? .local : .git))
             do {
                 try await state.history.remove(vault.id)

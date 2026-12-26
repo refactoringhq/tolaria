@@ -11,6 +11,8 @@ struct WorkspaceRoot: View {
                 StartupScreen(session: startup)
             } else if model.loading {
                 ProgressView().motionProbe(.loading)
+            } else if let failure = model.startupFailure {
+                StartupRecovery(failure: failure)
             } else if model.active == nil {
                 NavigationStack { VaultManager() }
             } else if width == .regular && UIDevice.current.userInterfaceIdiom == .pad {
@@ -20,7 +22,7 @@ struct WorkspaceRoot: View {
             }
         }
         .id(model.active?.id)
-        .background { if !model.loading { shortcuts } }
+        .background { if !model.loading && model.startupFailure == nil { shortcuts } }
         .overlay(alignment: .bottom) {
             VStack(spacing: 0) {
                 NoteReadProgress().padding(.bottom, 50)
@@ -42,8 +44,6 @@ struct WorkspaceRoot: View {
                 Button(tr("pulse.retry")) { model.retryRead(retry) }
             } else if let edit = model.failedFlag {
                 Button(tr("pulse.retry")) { model.retryFlag(edit) }
-            } else if model.store == nil {
-                Button(tr("pulse.retry")) { Task { await model.start() } }
             }
         } message: { Text(tr(model.failed ?? "")) }
     }
