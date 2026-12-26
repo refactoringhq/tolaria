@@ -74,6 +74,17 @@ struct MarkdownTableRow {
 
     var source: String { prefix + cells.map(\.source).joined(separator: "|") + suffix }
 
+    func contentRanges(startingAt offset: Int) -> [NSRange] {
+        var cursor = offset + prefix.utf16.count
+        return cells.map { cell in
+            let raw = cell.source
+            let start = cursor + raw.prefix(while: \.isWhitespace).utf16.count
+            let length = raw.trimmingCharacters(in: .whitespaces).utf16.count
+            cursor += raw.utf16.count + 1
+            return NSRange(location: start, length: length)
+        }
+    }
+
     func column(at index: Int) -> Int {
         var position = prefix.utf16.count
         for (offset, cell) in cells.enumerated() {

@@ -112,6 +112,17 @@ struct MarkdownTable: Identifiable {
         return [rows[0], separators] + rows.dropFirst()
     }
 
+    /// UTF-16 ranges for editable text in a parsed table, excluding the alignment row.
+    var contentRanges: [NSRange] {
+        var offset = range.location
+        var spans = [NSRange]()
+        for (index, row) in physicalRows.enumerated() {
+            if index != 1 { spans += row.contentRanges(startingAt: offset) }
+            offset += row.source.utf16.count + row.ending.utf16.count
+        }
+        return spans
+    }
+
     var rendered: String? {
         guard alignments.count == divider.cells.count, rows[0].cells.contains(where: { !$0.value.isEmpty }) else {
             return nil

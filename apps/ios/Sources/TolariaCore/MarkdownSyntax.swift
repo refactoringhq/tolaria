@@ -77,14 +77,19 @@ struct MarkdownTaskMarker: Equatable {
 }
 
 enum MarkdownSyntax {
-    static func tokens(in text: String) -> [MarkdownToken] {
+    private struct BlockState {
+        let inlineOnly: IndexSet
+        var fence: String?
+    }
+
+    static func tokens(in text: String, inlineOnly: IndexSet = []) -> [MarkdownToken] {
         let source = text as NSString
         var output: [MarkdownToken] = []
-        var fence: String?
+        var state = BlockState(inlineOnly: inlineOnly)
         var index = 0
         while index < source.length {
             let line = source.lineRange(for: NSRange(location: index, length: 0))
-            let block = blockToken(in: text, line, fence: &fence)
+            let block = blockToken(in: text, line, state: &state)
             if let block { output.append(block) }
             if block?.kind != .fence {
                 let start = block?.paragraphPrefix(in: source).map(NSMaxRange) ?? index
@@ -104,8 +109,9 @@ enum MarkdownSyntax {
         pattern: #"^ {0,3}(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})\s*$"#
     )
 
-    private static func blockToken(in text: String, _ line: NSRange, fence: inout String?) -> MarkdownToken? {
-        if inFence(text, line, fence: &fence) {
+    private static func blockToken(in text: String, _ line: NSRange, state: inout BlockState) -> MarkdownToken? {
+        guard !state.inlineOnly.contains(line.location) else { return nil }
+        if inFence(text, line, state: &state) {
             return MarkdownToken(kind: .fence, range: line, content: line)
         }
         if spacer?.firstMatch(in: text, range: line) != nil {
@@ -123,19 +129,19 @@ enum MarkdownSyntax {
         return blockMarker(in: text, line)
     }
 
-    private static func inFence(_ text: String, _ line: NSRange, fence: inout String?) -> Bool {
-        guard let match = fenceStart?.firstMatch(in: text, range: line) else { return fence != nil }
+    private static func inFence(_ text: String, _ line: NSRange, state: inout BlockState) -> Bool {
+        guard let match = fenceStart?.firstMatch(in: text, range: line) else { return state.fence != nil }
         let source = text as NSString
         let marker = source.substring(with: match.range(at: 1))
         let remainder = NSRange(location: NSMaxRange(match.range), length: line.length - match.range.length)
         let suffix = source.substring(with: remainder).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let active = fence else {
+        guard let active = state.fence else {
             guard marker.first != "`" || !suffix.contains("`") else { return false }
-            fence = marker
+            state.fence = marker
             return true
         }
         if marker.hasPrefix(active), suffix.isEmpty {
-            fence = nil
+            state.fence = nil
         }
         return true
     }

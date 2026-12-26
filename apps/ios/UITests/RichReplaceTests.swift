@@ -47,24 +47,60 @@ final class RichReplaceTests: XCTestCase {
     }
 
     func testReplaceAllPreservesImageReferencesAfterRelaunch() throws {
+        let references = "![](attachments/Summer.png)\n![Summer](tree.png)\n![[Summer.png]]"
+        let body = "Summer\n" + references
+        let result = try roundTrip(.images, body: body)
+        XCTAssertTrue(result.original.contains(references))
+        XCTAssertEqual(result.saved, result.original.replacingOccurrences(of: "\nSummer\n", with: "\nWinter\n"))
+    }
+
+    func testReplaceAllKeepsTheTableAndItsAlignmentAfterReopening() throws {
+        let table = "| Name | Qty |\n| :--- | ---: |\n| T-shirt | 2 |"
+        let result = try roundTrip(.table, body: table)
+        XCTAssertTrue(result.original.contains(table), result.original)
+        XCTAssertEqual(result.saved, result.original.replacingOccurrences(of: "T-shirt", with: "T shirt"))
+    }
+
+    private enum Sample {
+        case images, table
+
+        var heading: String { self == .images ? "Image " : "Shop " }
+        var original: String { self == .images ? "Original references" : "Original table" }
+        var saved: String { self == .images ? "Reopened references" : "Saved table" }
+        var matches: String { self == .images ? "Image search matches" : "Table matches" }
+        var reopened: String { self == .images ? "Reopened image references" : "Reopened table" }
+    }
+
+    private func roundTrip(_ sample: Sample, body: String) throws -> (original: String, saved: String) {
+        let editor = compose()
+        let title = sample.heading + UUID().uuidString.prefix(6)
+        editor.typeText(title + "\n" + body)
+        tap("note.done")
+        let original = try XCTUnwrap(editor.value as? String)
+        document(original, name: sample.original)
+        tap("note.more")
+        tap("Replace in Note")
+        _ = fill("Find", with: sample == .images ? "Summer" : "-")
+        _ = fill("Replace", with: sample == .images ? "Winter" : " ")
+        capture(sample.matches)
+        replaceAllAndReopen(title, in: editor)
+        capture(sample.reopened)
+        let saved = try XCTUnwrap(editor.value as? String)
+        document(saved, name: sample.saved)
+        return (original, saved)
+    }
+
+    private func compose() -> XCUIElement {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         tap("library.compose")
         let editor = app.textViews["note-text"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 7))
-        let title = "Image " + UUID().uuidString.prefix(6)
-        let references = "![](attachments/Summer.png)\n![Summer](tree.png)\n![[Summer.png]]"
-        editor.typeText(title + "\nSummer\n" + references)
-        tap("note.done")
-        let original = try XCTUnwrap(editor.value as? String)
-        XCTAssertTrue(original.contains(references))
-        document(original, name: "Original references")
-        tap("note.more")
-        tap("Replace in Note")
-        _ = fill("Find", with: "Summer")
-        _ = fill("Replace", with: "Winter")
-        capture("Image search matches")
+        return editor
+    }
+
+    private func replaceAllAndReopen(_ title: String, in editor: XCUIElement) {
         tap("All")
         tap("Close find")
         tap("note.more")
@@ -76,10 +112,6 @@ final class RichReplaceTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 15))
         row.tap()
         XCTAssertTrue(editor.waitForExistence(timeout: 6))
-        capture("Reopened image references")
-        let saved = try XCTUnwrap(editor.value as? String)
-        document(saved, name: "Reopened references")
-        XCTAssertEqual(saved, original.replacingOccurrences(of: "\nSummer\n", with: "\nWinter\n"))
     }
 
     private func tap(_ key: String) {

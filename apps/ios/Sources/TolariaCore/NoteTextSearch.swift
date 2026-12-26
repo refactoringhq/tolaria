@@ -131,8 +131,9 @@ struct NoteTextSearch {
     func replacement(in text: String, at index: Int?, value: String) -> MarkdownEdit? {
         guard matchesDocument(text), !ranges.isEmpty else { return nil }
         let replacement = Replacement(search: self, template: value)
-        if let index { return replacement.change(at: index) }
-        return replacement.all()
+        guard let index else { return replacement.all() }
+        guard let edit = replacement.change(at: index) else { return nil }
+        return projection.tables.checked(edit, in: text, changes: [edit])
     }
 
     private struct Replacement {
@@ -142,12 +143,15 @@ struct NoteTextSearch {
         func all() -> MarkdownEdit? {
             let source = search.projection.source
             let updated = NSMutableString(string: source)
+            var changes = [MarkdownEdit]()
             var remaining = search.matches[...]
             while !remaining.isEmpty {
                 guard let edit = nextChange(in: &remaining) else { return nil }
+                if !search.projection.tables.positions.isEmpty { changes.append(edit) }
                 updated.replaceCharacters(in: edit.range, with: edit.replacement)
             }
-            return MarkdownEdit(NSRange(location: 0, length: source.utf16.count), updated as String)
+            let edit = MarkdownEdit(NSRange(location: 0, length: source.utf16.count), updated as String)
+            return search.projection.tables.checked(edit, in: source, changes: changes)
         }
 
         // Adjacent empty replacements may together erase an entire styled
@@ -173,7 +177,7 @@ struct NoteTextSearch {
             let span = search.ranges[index]
             guard search.projection.isComplete(span) else { return nil }
             let match = search.matches[index]
-            let inserted = expandedTemplate(for: match)
+            let inserted = search.projection.tables.encoded(expandedTemplate(for: match), at: span.location)
             if span.length == match.range.length, !inserted.isEmpty || search.projection.unstyled {
                 return MarkdownEdit(span, inserted)
             }
@@ -194,6 +198,7 @@ private struct SearchProjection {
     let source: String
     let text: String
     private let rich: Bool
+    let tables: TableSearchSurface
     private let wrappers: [MarkdownToken]
     private let gaps: [NSRange]
     private let starts: [Int]
@@ -203,26 +208,31 @@ private struct SearchProjection {
     init(_ source: String, rich: Bool) {
         self.source = source
         self.rich = rich
-        let tokens = rich ? MarkdownSyntax.tokens(in: source) : []
-        wrappers = tokens.filter { token in
-            if case .task = token.kind { return false }
-            return token.content != token.range && NSMaxRange(token.content) < NSMaxRange(token.range)
-        }
-        let hidden = Self.omitted(tokens, in: source as NSString)
+        let surface = TableSearchSurface(source, rich: rich)
+        tables = surface
+        let tokens = rich ? MarkdownSyntax.tokens(in: surface.text, inlineOnly: surface.positions) : []
+        wrappers = tokens.filter(Self.wrapsContent)
+        let hidden = surface.addingEscapes(to: Self.omitted(tokens, in: surface.text as NSString))
         gaps = hidden
         var omitted = 0
         starts = hidden.map { span in
             defer { omitted += span.length }
             return span.location - omitted
         }
-        guard rich, !hidden.isEmpty || source.contains("![") else {
-            text = source
+        guard rich, !hidden.isEmpty || source.contains("![") || !surface.positions.isEmpty else {
+            text = surface.text
             return
         }
-        let visible = NSMutableString(string: source)
-        MarkdownPictures(in: source, syntax: tokens).mask(in: visible)
+        let visible = NSMutableString(string: surface.text)
+        MarkdownPictures(in: surface.text, syntax: tokens).mask(in: visible)
+        surface.maskBreaks(in: visible)
         for gap in hidden.reversed() { visible.deleteCharacters(in: gap) }
         text = visible as String
+    }
+
+    private static func wrapsContent(_ token: MarkdownToken) -> Bool {
+        if case .task = token.kind { return false }
+        return token.content != token.range && NSMaxRange(token.content) < NSMaxRange(token.range)
     }
 
     private static func omitted(_ tokens: [MarkdownToken], in source: NSString) -> [NSRange] {
@@ -254,7 +264,7 @@ private struct SearchProjection {
     }
 
     func sourceRange(_ visible: NSRange) -> NSRange {
-        let start = offset(visible.location)
+        let start = tables.start(includingEscapeAt: offset(visible.location))
         let end = offset(NSMaxRange(visible) - 1) + 1
         return NSRange(location: start, length: end - start)
     }
@@ -286,7 +296,7 @@ private struct SearchProjection {
         guard isComplete(bounds) else { return nil }
         let file = source as NSString
         let retained = gaps.filter { gap in
-            NSIntersectionRange(gap, span).length > 0 &&
+            !tables.isEscape(gap) && NSIntersectionRange(gap, span).length > 0 &&
                 !consumed.contains { NSIntersectionRange($0.range, gap).length > 0 }
         }
         let remainder = retained.map { file.substring(with: $0) }.joined()
