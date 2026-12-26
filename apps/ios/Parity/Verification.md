@@ -260,6 +260,19 @@ These checks cover the tested note actions only. Independent writes, folder oper
 
 The ten Debug runs on 18.6 included 42 launches, 88,582 geometry samples and 11,535 display callback intervals. Of 83 moving windows, 74 exceeded the frame budget and seven reversed direction. Some windows share a callback. The 95th percentile callback interval was 28.37 ms, with 373 intervals above 50 ms. The runs include concurrent local analysis and automation. Smoothness remains unverified.
 
+## Keyboard navigation and editor continuity
+
+[PaneShortcutTests](../UITests/PaneShortcutTests.swift) and [EditorPaneTests](../UITests/EditorPaneTests.swift) cover the compact workspace and regular-width iPad. These are XCUITest keyboard events on the 18.6 simulators. A physical keyboard, marked text and rapid reversals during a live provider transfer still need device checks.
+
+- On iPhone, ⌘2 showed the list and ⌘3 showed the sidebar. ⌘1 returned to the edited note. A leading-edge swipe then closed the note and relaunch showed the saved title. ⌘F searched the vault while the editor was hidden. Editor Only also worked from the palette.
+- A new untouched note stayed open through a sidebar visit. Switching to the list discarded it. Go Back reopened the previous note and Go Forward returned to the list. A delayed open survived ⌘1. System Back still canceled a delayed read.
+- A forced first save failure left the draft visible. Switching again saved the title, which survived a cold launch.
+- Typing resumed at the caret and replaced only the selected letter. Undo after a list visit and Redo after a sidebar visit worked. Find retained the query and the second match. Replace retained the active field. The editor reuses the detached text input only for the same session, mode and bytes.
+- The scroll fixture was a Markdown note titled Pane viewport with 150 task lines. Edit mode returned the same checkbox within three points without opening the keyboard. In Read mode, the same checkbox was initially displaced by more than 500 points. The restored position on iOS 18.6 passed a one-row tolerance of 47 points. The iOS 17 fallback uses the source line and still needs verification, particularly on rows taller than the screen.
+- On iPad, the shortcuts and divider drag changed the number of columns while keeping the same editor and note text.
+
+The frame probe captured 108,976 samples in 26 Debug processes, including failed attempts. It flagged 1,365 of 1,392 moving windows and 33 reversals. Shared display callbacks can affect multiple views at once. Of 19,658 distinct callback intervals, 746 exceeded 50 ms. The median was 16.67 ms and the 95th percentile was 35.33 ms. The probe and the simulator share resources with the build and test tools. These measurements leave animation quality on hardware open.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.
