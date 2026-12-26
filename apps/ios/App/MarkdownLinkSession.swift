@@ -132,9 +132,37 @@ extension NoteTextView.Coordinator: UIContextMenuInteractionDelegate {
         guard let token = linkToken(at: location) else { return nil }
         let items = linkActions(for: token.range)
         guard !items.isEmpty else { return nil }
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in
+        let identifier = NSValue(range: token.range)
+        return UIContextMenuConfiguration(identifier: identifier, previewProvider: nil) { _ in
             UIMenu(title: tr("editor.formatting.link"), children: items)
         }
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
+        highlightPreviewForItemWithIdentifier identifier: NSCopying
+    ) -> UITargetedPreview? {
+        linkPreview(for: configuration)
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
+        dismissalPreviewForItemWithIdentifier identifier: NSCopying
+    ) -> UITargetedPreview? {
+        linkPreview(for: configuration)
+    }
+
+    private func linkPreview(for configuration: UIContextMenuConfiguration) -> UITargetedPreview? {
+        guard let input, input.window != nil, !sourceMode,
+              let range = (configuration.identifier as? NSValue)?.rangeValue,
+              style.tokens.contains(where: { $0.range == range && $0.target != nil }),
+              let selection = input.textRange(for: range) else { return nil }
+        let lines = input.selectionRects(for: selection).compactMap { part -> NSValue? in
+            let visible = part.rect.intersection(input.bounds)
+            return visible.isEmpty ? nil : NSValue(cgRect: visible)
+        }
+        guard !lines.isEmpty else { return nil }
+        return UITargetedPreview(view: input, parameters: UIPreviewParameters(textLineRects: lines))
     }
 
     func linkActions(for range: NSRange) -> [UIMenuElement] {
