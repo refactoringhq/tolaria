@@ -66,6 +66,33 @@ final class FlagEditTests: XCTestCase {
         XCTAssertEqual(try fixture.bytes(original.path), Data(original.source.utf8))
     }
 
+    func testQueuedToggleFollowsOnlyTheExactPrecedingLocalWrite() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        try fixture.save(note.path, note.source)
+        let first = FlagEdit(vault: "desk", note: note, key: "_favorite", enabled: true)
+        let next = FlagEdit(vault: "desk", note: note, key: "_favorite", enabled: false)
+        let library = Library(notes: [note])
+        let action = try XCTUnwrap(first.operation(in: "desk", library: library))
+        let receipt = try await fixture.run(action)
+        let source = try XCTUnwrap(String(data: fixture.bytes(note.path), encoding: .utf8))
+        let saved = note.revised(source: source, modified: .now)
+        let actual = library.replacing(saved)
+        let toggle = try XCTUnwrap(next.following(first, receipt: receipt, library: actual))
+        let remove = try XCTUnwrap(toggle.operation(in: "desk", library: actual))
+        let newer = saved.revised(source: source + "Later", modified: .now)
+        XCTAssertNil(next.following(first, receipt: receipt, library: actual.replacing(newer)))
+        let foreign = FlagEdit(vault: "other", note: note, key: "_favorite", enabled: true)
+        XCTAssertNil(next.following(foreign, receipt: receipt, library: actual))
+        let stale = FlagEdit(vault: "desk", note: newer, key: "_favorite", enabled: false)
+        XCTAssertNil(stale.following(first, receipt: receipt, library: actual))
+        _ = try await fixture.run(remove)
+        let readback = try XCTUnwrap(String(data: fixture.bytes(note.path), encoding: .utf8))
+        XCTAssertFalse(note.revised(source: readback, modified: .now).favorite)
+        _ = try await fixture.operations.undo()
+        XCTAssertEqual(try fixture.bytes(note.path), Data(source.utf8))
+    }
+
     func testRecoveryFinishingAnInterruptedEditCannotSubmitItAgain() async throws {
         let fixture = try OperationFixture()
         defer { try? fixture.close() }

@@ -112,6 +112,9 @@ final class VaultOperationHistory {
     var recovered: VaultChange {
         var change = state.change(lastPlan, undoing: lastWasUndo)
         change.completedSubmission = completedSubmission
+        if completedSubmission != nil, lastPlan.edits.count == 1 {
+            change.singleRevision = lastPlan.edits.first
+        }
         if completedSubmission != nil, change.moved.count == 1, let destination = change.moved.values.first {
             change.relocatedContent = lastPlan.edits.first { $0.path == destination }?.after
         }

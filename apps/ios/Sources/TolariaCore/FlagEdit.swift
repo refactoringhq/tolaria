@@ -28,6 +28,19 @@ struct FlagEdit: Sendable {
         return VaultFeedback(operation, result: change)
     }
 
+    /// A later tap may follow a local flag write only through its exact receipt.
+    /// A refresh by itself never authorizes editing a replacement at this path.
+    func following(_ prior: FlagEdit, receipt: VaultChange, library: Library) -> Self? {
+        guard vault == prior.vault, note.path == prior.note.path,
+              note.source.utf8.elementsEqual(prior.note.source.utf8) else { return nil }
+        guard receipt.completedSubmission != nil, receipt.changedPaths == [note.path],
+              let revision = receipt.singleRevision, revision.path == note.path, revision.oldPath == note.path,
+              note.source.utf8.elementsEqual(revision.before) else { return nil }
+        guard let latest = library[note.path], latest.source.utf8.elementsEqual(revision.after),
+              let field = prior.field, latest[keyPath: field] == prior.enabled else { return nil }
+        return Self(vault: vault, note: latest, key: key, enabled: enabled)
+    }
+
     private func plan() throws -> VaultOperation {
         if key == "_favorite" { return .favorites(.set(note.path, enabled)) }
         let updated = try note.setting(key, to: String(enabled))

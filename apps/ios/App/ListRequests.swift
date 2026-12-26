@@ -6,7 +6,7 @@ final class ListRequests {
 
     let preview = FolderPreview()
     private enum Destination: Equatable { case note, collection, pane(TabletLayout.Stage) }
-    private var waiting: [Request] = []
+    let writes = ListWriteQueue()
     private var navigation: (target: Destination, select: Request)?
 
     var hasPendingNavigation: Bool { navigation != nil }
@@ -14,24 +14,6 @@ final class ListRequests {
     var hasPendingDestination: Bool {
         guard let target = navigation?.target else { return false }
         return target == .note || target == .collection
-    }
-
-    func enqueue(_ notes: [Note], in model: Workspace, perform: @escaping @MainActor (Workspace) -> Void) {
-        guard let id = model.active?.id else { return }
-        let admission = ListAdmission(vault: id, notes: notes)
-        waiting.append { workspace in
-            guard admission.current(in: workspace.active?.id, library: workspace.library) else {
-                workspace.failed = "mobile.vaults.saveFailed"
-                return
-            }
-            perform(workspace)
-        }
-    }
-
-    /// The edit revalidates the original notes after recovery. An accepted
-    /// operation may already have moved or removed some of those paths.
-    func enqueue(_ write: ListWrite, retrying: Bool) {
-        waiting.append { $0.schedule(write, retrying: retrying) }
     }
 
     func visit(selectingNote: Bool = false, _ select: @escaping @MainActor (Workspace) -> Void) {
@@ -50,7 +32,7 @@ final class ListRequests {
             guard workspace.active?.id == vault, let current = workspace.library[note.path] else { return }
             workspace.open(current, query: query)
         }
-        guard waiting.isEmpty else { return }
+        guard writes.isEmpty else { return }
         preview.open(note, in: model) { [weak self, weak model] in
             self?.navigation = nil
             model?.rememberVisit(note.path, query: query)
@@ -66,11 +48,8 @@ final class ListRequests {
     func resume(in model: Workspace) {
         guard !model.busy else { return }
         guard model.editor?.failed != true else { clear(); return }
-        while !waiting.isEmpty {
-            let item = waiting.removeFirst()
-            item(model)
-            if model.busy { return }
-        }
+        writes.resume(in: model)
+        guard !model.busy, writes.isEmpty else { return }
         let select = navigation?.select
         navigation = nil
         select?(model)
@@ -79,7 +58,7 @@ final class ListRequests {
     func clear() {
         preview.finish()
         navigation = nil
-        waiting.removeAll()
+        writes.clear()
     }
 }
 

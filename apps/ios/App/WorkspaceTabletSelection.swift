@@ -33,7 +33,8 @@ extension Workspace {
         guard let tabletList, let disk, scope == .inbox, edit.key == "_organized", edit.enabled else { return }
         guard selected?.path == edit.note.path, selected?.organized == true else { return }
         guard !listRequests.hasPendingNavigation, editor?.hasLiveInput != true else { return }
-        let next = tabletList.first(in: rows, library: library, preferences: listPreferences, display: displayedFields)
+        let next = tabletList.first(in: listRows, library: library, preferences: listPreferences,
+                                    display: displayedFields)
         if let next {
             display(EditorSession(note: next, disk: disk), reveal: false)
         } else {

@@ -33,15 +33,16 @@ extension PaletteCatalog {
     }
 
     private func flags(_ note: Note) -> [PaletteCommand] {
-        [
-            PaletteCommand(note.favorite ? "command.note.removeFavorite" : "command.note.addFavorite", "star") {
-                model.flag(note, "_favorite", enabled: !note.favorite)
+        let status = model.pendingRows.state(of: note)
+        return [
+            PaletteCommand(status.favorite ? "command.note.removeFavorite" : "command.note.addFavorite", "star") {
+                model.flag(note, "_favorite", enabled: !status.favorite)
             },
-            PaletteCommand(note.organized ? "command.note.markUnorganized" : "command.note.markOrganized", "tray") {
-                model.flag(note, "_organized", enabled: !note.organized)
+            PaletteCommand(status.organized ? "command.note.markUnorganized" : "command.note.markOrganized", "tray") {
+                model.flag(note, "_organized", enabled: !status.organized)
             },
-            PaletteCommand(note.archived ? "command.note.unarchiveNote" : "command.note.archiveNote", "archivebox") {
-                model.flag(note, "_archived", enabled: !note.archived)
+            PaletteCommand(status.archived ? "command.note.unarchiveNote" : "command.note.archiveNote", "archivebox") {
+                model.flag(note, "_archived", enabled: !status.archived)
             }
         ]
     }

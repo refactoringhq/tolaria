@@ -54,16 +54,19 @@ extension Workspace {
     }
 
     func flag(_ note: Note, _ key: String, enabled: Bool) {
-        if busy {
-            listRequests.enqueue([note], in: self) { $0.flag(note, key, enabled: enabled) }
-            return
-        }
         guard let vault = active?.id else { return }
-        perform { [self] in
-            guard let current = library[note.path] else { throw CocoaError(.fileNoSuchFile) }
-            let edit = FlagEdit(vault: vault, note: current, key: key, enabled: enabled)
-            try await apply(ListWrite(edit: .flag(edit)))
+        var original = note
+        if let editor, editor.note.path == note.path {
+            guard editor.represents(note) else {
+                failed = "mobile.sync.stale"
+                return
+            }
+            guard editor.finishComposition() else { return }
+            original = editor.currentNote()
         }
+        let edit = FlagEdit(vault: vault, note: original, key: key, enabled: enabled)
+        let preview = FlagEdit(vault: vault, note: note, key: key, enabled: enabled)
+        schedule(ListWrite(edit: .flag(edit), preview: .flag(preview)))
     }
 
     func selectVault(_ vault: Vault) {

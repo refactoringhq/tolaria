@@ -45,9 +45,10 @@ struct Sidebar: View {
                         .accessibilityIdentifier("sidebar.assets")
                 }
             }
-            if !model.library.favorites.isEmpty {
+            let starred = model.favoriteRows
+            if !starred.isEmpty {
                 Section(tr("sidebar.group.favorites"), isExpanded: $favorites) {
-                    let visible = Array(model.library.favorites.prefix(8))
+                    let visible = Array(starred.prefix(8))
                     ForEach(visible) { note in
                         Button { model.showNeighborhood(note.path, split: inSplitView) } label: {
                             Label(note.title, systemImage: "star.fill").lineLimit(1)
@@ -169,7 +170,7 @@ struct Sidebar: View {
     }
 
     private func destination(_ scope: CollectionScope, icon: String?) -> some View {
-        let count = model.count(for: scope)
+        let count = model.pendingRows.count(in: scope, library: model.library)
         return Button {
             model.show(scope)
         } label: {
@@ -197,7 +198,10 @@ struct Sidebar: View {
 
 extension Workspace {
     func count(for scope: CollectionScope) -> Int {
-        if case .view(let name) = scope { return savedView(for: name)?.rows(in: library).count ?? 0 }
+        if case .view(let name) = scope {
+            let notes = savedView(for: name)?.rows(in: library) ?? []
+            return pendingRows.visible(notes, in: scope).count
+        }
         return library.members(of: scope).count
     }
 }

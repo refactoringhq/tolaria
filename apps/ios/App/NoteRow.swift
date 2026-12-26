@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct NoteRow: View {
+    @Environment(Workspace.self) private var model
     @Environment(\.dynamicTypeSize) private var textSize
     let note: Note
     var display: [String] = []
@@ -8,7 +9,7 @@ struct NoteRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if note.favorite {
+                if model.pendingRows.state(of: note).favorite {
                     Image(systemName: "star.fill").font(.caption).foregroundStyle(.orange)
                 }
                 NoteIcon(value: note.noteIcon, fallbackType: note.type)

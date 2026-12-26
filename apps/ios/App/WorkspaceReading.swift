@@ -47,7 +47,7 @@ extension Workspace {
         }
         let source: String
         do {
-            source = try await request.load { try await Self.sample(note.path, from: disk) }
+            source = try await Self.load(note.path, from: disk, request: request)
         } catch {
             try request.check()
             if let vault = active {
@@ -62,6 +62,19 @@ extension Workspace {
         let exact = Note(path: note.path, source: source, modified: note.modified, created: note.created)
         if !exact.source.utf8.elementsEqual(note.source.utf8) { replace(exact) }
         display(EditorSession(note: exact, disk: disk))
+    }
+
+    private static func load(_ path: String, from disk: VaultDisk, request: NoteReadRequest) async throws -> String {
+        #if DEBUG && targetEnvironment(simulator)
+        // Give the UI test control of cancellation on one disposable path.
+        if ProcessInfo.processInfo.environment["TOLARIA_HOLD_READ_PATH"] == path {
+            return try await request.load(timeout: .seconds(45)) {
+                try await Task.sleep(for: .seconds(40))
+                return try await disk.readSelection(path)
+            }
+        }
+        #endif
+        return try await request.load { try await sample(path, from: disk) }
     }
 
     nonisolated private static func sample(_ path: String, from disk: VaultDisk) async throws -> String {

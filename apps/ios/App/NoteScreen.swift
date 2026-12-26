@@ -278,9 +278,10 @@ extension NoteScreen {
     }
 
     private var favorite: some View {
-        Button(tr(editor.note.favorite ? "command.note.removeFavorite" : "command.note.addFavorite"),
-               systemImage: editor.note.favorite ? "star.fill" : "star") {
-            model.flag(editor.note, "_favorite", enabled: !editor.note.favorite)
+        let status = model.pendingRows.state(of: editor.note)
+        return Button(tr(status.favorite ? "command.note.removeFavorite" : "command.note.addFavorite"),
+               systemImage: status.favorite ? "star.fill" : "star") {
+            model.flag(editor.note, "_favorite", enabled: !status.favorite)
         }
     }
 
@@ -326,10 +327,11 @@ extension NoteScreen {
     }
 
     @ViewBuilder private var organization: some View {
-        Button(tr(editor.note.organized ? "command.note.markUnorganized" : "command.note.markOrganized"),
-               systemImage: "tray") { model.flag(editor.note, "_organized", enabled: !editor.note.organized) }
-        Button(tr(editor.note.archived ? "command.note.unarchiveNote" : "command.note.archiveNote"),
-               systemImage: "archivebox") { model.flag(editor.note, "_archived", enabled: !editor.note.archived) }
+        let status = model.pendingRows.state(of: editor.note)
+        Button(tr(status.organized ? "command.note.markUnorganized" : "command.note.markOrganized"),
+               systemImage: "tray") { model.flag(editor.note, "_organized", enabled: !status.organized) }
+        Button(tr(status.archived ? "command.note.unarchiveNote" : "command.note.archiveNote"),
+               systemImage: "archivebox") { model.flag(editor.note, "_archived", enabled: !status.archived) }
     }
 
     private var navigation: some View {

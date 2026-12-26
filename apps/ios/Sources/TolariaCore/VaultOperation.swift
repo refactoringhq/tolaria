@@ -78,6 +78,7 @@ struct VaultChange: Sendable {
     var resumedAction = false
     var completedSubmission: UUID?
     var relocatedContent: Data?
+    var singleRevision: VaultRevision?
     var needsRefresh: Bool { recoveredStorage || !changedPaths.isEmpty }
 }
 

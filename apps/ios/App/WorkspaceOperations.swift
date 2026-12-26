@@ -66,7 +66,18 @@ extension Workspace {
     // rename still needs to point the editor at the file now on disk.
     func dismissFailure(_ write: ListWrite?) {
         failed = nil
-        guard let write, case .move(let move) = write.edit else { return }
+        defer {
+            if !listRequests.writes.isEmpty { listRequests.resume(in: self) }
+            if incoming != nil { processIncomingLink() }
+        }
+        guard let write else { return }
+        if case .flag(let prior) = write.edit {
+            return reconcileDismissedFlag(prior, write: write)
+        }
+        if case .move(let move) = write.edit { dismissMove(move, write: write) }
+    }
+
+    private func dismissMove(_ move: NoteMove, write: ListWrite) {
         if write.stale { return write.completion() }
         guard let record = write.accepted else { return }
         write.completion()
@@ -79,6 +90,21 @@ extension Workspace {
                 try await refreshViews(after: change)
             } catch {
                 retireEditor(for: move)
+                throw error
+            }
+        }
+    }
+
+    // Done may acknowledge a durable flag, never submit the failed action.
+    private func reconcileDismissedFlag(_ flag: FlagEdit, write: ListWrite) {
+        guard let record = write.accepted, active?.id == flag.vault else { return }
+        perform { [self] in
+            do {
+                if try await recoverOperations() == nil { try await refresh(for: write) }
+                guard lastOperation?.completedSubmission == record else { throw FlagEdit.Changed() }
+                listRequests.writes.advance(after: flag, in: self)
+            } catch {
+                listRequests.writes.discardFlags(dependingOn: flag)
                 throw error
             }
         }

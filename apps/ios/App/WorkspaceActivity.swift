@@ -15,7 +15,8 @@ extension Workspace {
 
     func processIncomingLink() {
         resumeEditorRefresh()
-        guard canOpenLink, let link = incoming, editor?.finishComposition() != false else { return }
+        guard canOpenLink, let link = incoming, failedWrite == nil, listRequests.writes.isEmpty else { return }
+        guard editor?.finishComposition() != false else { return }
         incoming = nil
         perform(VaultLinkError.unavailableVault.rawValue, reading: NoteReadRequest(), destination: link) { [self] in
             await followDestination(link)

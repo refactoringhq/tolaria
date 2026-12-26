@@ -4,7 +4,8 @@ import Foundation
 /// action. It runs only after a successful refresh of the affected workspace.
 @MainActor
 struct ListWrite {
-    let edit: ListEdit
+    var edit: ListEdit
+    var preview: ListEdit?
     var accepted: UUID?
     var stale = false
     var completion: @MainActor () -> Void = {}
@@ -13,7 +14,9 @@ struct ListWrite {
         workspace.feedback = notice
         switch edit {
         case .delete: workspace.state.telemetry.capture(.noteDeleted)
-        case .flag(let flag): workspace.followOrganization(flag)
+        case .flag(let flag):
+            workspace.listRequests.writes.advance(after: flag, in: workspace)
+            workspace.followOrganization(flag)
         case .bulk, .move: break
         }
         completion()
@@ -54,15 +57,12 @@ extension Workspace {
 
     func retryWrite(_ write: ListWrite) {
         guard !write.stale else { return }
+        failed = nil
         schedule(write, retrying: true)
     }
 
     func schedule(_ write: ListWrite, retrying: Bool = false) {
         guard active?.id == write.edit.target.vault else { return }
-        if busy {
-            listRequests.enqueue(write, retrying: retrying)
-            return
-        }
-        perform { [self] in try await apply(write, retrying: retrying) }
+        listRequests.writes.submit(write, retrying: retrying, in: self)
     }
 }

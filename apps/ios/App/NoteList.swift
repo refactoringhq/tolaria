@@ -41,7 +41,7 @@ struct NoteList: View {
 
     private var visibleNotes: [Note] {
         CollectionFilter(query, preferences: model.listPreferences)
-            .filter(model.rows, in: model.library, display: model.displayedFields)
+            .filter(model.listRows, in: model.library, display: model.displayedFields)
     }
 
     private typealias Day = NoteDay
@@ -162,7 +162,7 @@ struct NoteList: View {
     }
 
     private var filter: some View {
-        let counts = model.library.scopeCounts(model.scope, catalog: model.typeCatalog)
+        let counts = model.library.scopeCounts(model.scope, catalog: model.typeCatalog, pending: model.pendingRows)
         let archived = Binding(get: { model.showArchived }, set: { model.show(model.scope, archived: $0) })
         return Picker("", selection: archived) {
             Text(tr("noteList.filter.open") + " (" + counts.open.formatted() + ")").tag(false)
@@ -214,20 +214,22 @@ struct NoteList: View {
     }
 
     private func favorite(_ note: Note) -> some View {
-        Button(tr(note.favorite ? "command.note.removeFavorite" : "command.note.addFavorite"),
-               systemImage: note.favorite ? "star.slash" : "star") {
+        let marked = model.pendingRows.state(of: note).favorite
+        return Button(tr(marked ? "command.note.removeFavorite" : "command.note.addFavorite"),
+               systemImage: marked ? "star.slash" : "star") {
             model.state.telemetry.capture(.swipe(.favorite))
-            model.flag(note, "_favorite", enabled: !note.favorite)
+            model.flag(note, "_favorite", enabled: !marked)
         }
     }
 
     private func organize(_ note: Note) -> some View {
         let inbox = model.scope == .inbox
-        let archive = note.archived ? "command.note.unarchiveNote" : "command.note.archiveNote"
-        let symbol = note.archived ? "arrow.uturn.left" : "archivebox"
+        let archived = model.pendingRows.state(of: note).archived
+        let archive = archived ? "command.note.unarchiveNote" : "command.note.archiveNote"
+        let symbol = archived ? "arrow.uturn.left" : "archivebox"
         return Button(tr(inbox ? "command.note.markOrganized" : archive), systemImage: inbox ? "checkmark" : symbol) {
             model.state.telemetry.capture(.swipe(inbox ? .organize : .archive))
-            model.flag(note, inbox ? "_organized" : "_archived", enabled: inbox || !note.archived)
+            model.flag(note, inbox ? "_organized" : "_archived", enabled: inbox || !archived)
         }
     }
 
@@ -270,7 +272,9 @@ private extension NoteList {
     }
 
     func neighborhood(_ source: Note) -> some View {
-        NeighborhoodList(source: source, query: query) { row($0) }
+        NeighborhoodList(source: source, query: query) { note in
+            if !model.pendingRows.state(of: note).removed { row(note) }
+        }
             .id(model.scope)
             .motionProbe(.list)
     }
@@ -364,7 +368,7 @@ private extension NoteList {
 
     var more: some View {
         Menu {
-            if canSelect && !model.rows.isEmpty {
+            if canSelect && !model.listRows.isEmpty {
                 Button(tr("menu.edit"), systemImage: "checklist") {
                     withAnimation(reducedMotion ? nil : .snappy) { editMode = .active }
                 }
