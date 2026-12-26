@@ -215,6 +215,35 @@ On both devices, cancelling the removal sheet kept the linked vault. Confirming 
 
 The six Debug runs recorded 62,828 frame samples across ten launches. Of 222 moving windows, 209 exceeded the frame budget and 40 reversed direction. Of 7,675 distinct callback intervals, 316 exceeded 50 ms. The runs include the system picker, keyboard and automation. They do not establish device performance. The tablet removal run recorded stationary list and sidebar frames. Real iCloud and third-party providers, permission loss and physical-device timing still need acceptance checks.
 
+## Startup recovery
+
+The opt-in [recovery tests](../UITests/VaultRecoveryTests.swift) use an isolated development container on each device. The five scenarios passed in Debug on iPhone 16 Pro and iPad Air 11-inch simulators running 18.6. A failed read leaves Retry on screen. When the saved list is readable, Manage vaults can switch away from a missing folder. The cached list remains browsable after an indexing failure. Its note buttons are disabled until fresh contents are available. An empty list opens vault management.
+
+To reproduce, use a fresh simulator owned by this test. Set `TOLARIA_RECOVERY_FIXTURE=harbor` for the test runner and start one test at a time. Use `simctl get_app_container` to locate the development app’s data directory after each install. The example uses a local vault with ID `harbor`, label `Harbor`, directory `Local Vaults/harbor` and a UTF-8 note at `Documents/Local Vaults/harbor/Field.md` containing the line `Waiting for the tide.`. The two catalog files are `Documents/.tolaria-mobile-config/git-vaults.json` and its `.backup` sibling. The normal contents are
+
+```json
+{"vaults":[],"localVaults":[{"id":"harbor","directory":"Local Vaults/harbor","label":"Harbor"}],"activeLocalId":"harbor"}
+```
+
+- **Cold link.** Start with invalid bytes in both catalogs. Watch the test output for the attachment named `Ready for fixture repair`. In the three-second window that follows, compare both files with the original fixture and atomically replace them with the valid catalog, backup first. The requested note opens after the second Retry. Restart returns to the list.
+- **Index failure.** First launch a working Harbor to warm its preview. Add `Unreadable.md` containing the three bytes `ff fe 80` in the same folder. On the repair signal, verify the catalog bytes match the healthy fixture and move only the malformed test file out of the vault. The selected ID and original note bytes must remain intact.
+- **Manual choice.** Add a second local record with ID `missing`, label `Missing` and directory `Local Vaults/missing`. Leave the directory absent and select that ID in both catalogs. Run both link cases, restoring this fixture before each. Choosing Harbor honors a pending Harbor link and supersedes a link to Missing.
+- **Empty list.** Set both arrays to empty and omit the selected ID. Verify that vault management opens without a retry prompt or a new starter vault.
+
+These checks cover ordinary catalog and indexing failures. Recovery of a pending transaction or legacy installation can legitimately write files.
+
+## Background conflict review
+
+The review, dismissal and timeout scenarios passed in Debug on iPhone 16 Pro and iPad Air 11-inch simulators running 18.6. Both folders retained each version byte for byte. The opt-in [sync tests](../UITests/SyncNoticeTests.swift) use a linked folder selected in the system Files picker. Use a disposable development container. Set `TOLARIA_CONFLICT_FIXTURE=linked-additions` for the runner. After a successful sync, terminate the app and add two different Markdown files with the same unused relative path. Put one in the original folder and one in its managed copy. Keep the saved baseline unchanged. Use a fresh filename for each test. The interrupted review case starts with a previously detected, unresolved conflict.
+
+- Wait for a live conflict. Verify that the list and compose action remain usable and no sheet opens until Review conflicts is tapped. The review should show both short previews in the initial viewport.
+- Close the review, compose a new note and check that the keyboard stays up for eight seconds. Relaunch and reopen Sync. Sync now rebuilds the review from the current files. Keep both must preserve the two original byte sequences under distinct names and also sync the new draft.
+- Repeat with Dismiss and with the ten-second timeout. In both cases the sync status must still open the review. The notice stays available while VoiceOver or an accessibility text size is enabled. That behavior still needs assistive-technology testing.
+
+These checks use the local Files provider. The Git path shares the live notice but still needs a private remote and real authentication for end-to-end verification.
+
+The 17 Debug runs on iOS 18.6 covered 27 launches. Across 104,670 geometry samples, 364 of 373 moving windows exceeded the frame budget and 25 reversed direction. A single delayed callback can affect many rows and axes in the same frame. Of 16,674 distinct callback intervals, 409 exceeded 50 ms. Median interval was 16.67 ms and the 95th percentile was 18.38 ms. The runs include UI automation, keyboard and sheet transitions. One iPhone run waited 60 seconds for an animation notification after a menu closed. These results call for further profiling on devices. They do not establish smooth animation at 60 Hz.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

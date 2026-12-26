@@ -9,12 +9,12 @@ The comparison uses mobile revision `b258dfdb1a`. Native controls own some behav
 | ID | Native path | Scope and remaining work |
 | --- | --- | --- |
 | L01 | `VaultStarter`, `Workspace.load` | Installs a writable offline Getting Started vault. Opens its Inbox or All Notes list. The guide is a selectable document. |
-| L02 | `VaultStore`, `VaultCatalogFile`, `VaultStarter` | Handles existing, empty and legacy catalogs and interrupted publication. Unknown data can require manual recovery. |
+| L02 | `VaultStore`, `VaultCatalogFile`, `VaultStarter`, `StartupRecovery` | Handles existing, empty and legacy catalogs and interrupted publication. An unreadable list keeps Retry on screen and defers incoming links. A valid empty list opens vault management. Repairing damaged data can still require manual action. |
 | L03 | `StartupScreen`, `StartupPreview` | Cached Inbox, All Notes and Archive support one queued open or creation. Fresh data determines the destination. |
-| L04 | `WorkspaceRoot`, `NoteList`, `QuickOpen` | Separate empty, search, unselected and failed states. A slow note shows Cancel above the toolbar. Retry is tied to the vault, path and original navigation intent. |
+| L04 | `WorkspaceRoot`, `NoteList`, `QuickOpen` | Separate empty, search, unselected and failed states. A slow note shows Cancel above the toolbar. Retry is tied to the vault, path and original navigation intent. After an indexing failure the matching cached list can be browsed with note opening and composition disabled. Retry retains its collection. |
 | L05 | `VaultMenu`, `VaultManager`, `Workspace.reset` | Lists, adds and switches vaults, edits aliases, clears prior workspace state and distinguishes forgetting a listing from deleting a Git copy. The toolbar exposes one full accessible name and offers a large content viewer. The split list uses a smaller chevron. See [V06–V09](StorageStatus.md). |
 | L06 | `SyncButton`, `SyncPanel`, `NoteList` | Local storage opens management. Connected lists can pull to sync. Status includes pending work, failures, timestamps and review actions. |
-| L07 | `FolderSync`, `WorkspaceGit` | Reload preserves an unchanged editor and carries reading or source mode to a replacement. A fresh review is needed after relaunch. |
+| L07 | `FolderSync`, `WorkspaceGit`, `ConflictNotice` | Reload preserves an unchanged editor and carries reading or source mode to a replacement. A live conflict offers Review conflicts and Dismiss without forcing a sheet. The sync status stays available after dismissal. A fresh review is needed after relaunch. |
 | L08 | `WorkspaceRoot.phone` | Uses a full-screen navigation stack for sidebar, list and editor. System Back and edge gestures replace the partial-width drawer and its exposed-list tap target. |
 | L09 | `WorkspaceRoot`, `EditorSession` | Navigation and cancellation use the system transition. Reversal, keyboard and focus behavior require device checks. |
 | L10 | `InspectorSwipe`, `NoteList` | Reserves a 24-point trailing edge for Properties. Leading row swipes expose file actions. System navigation owns the leading screen edge. |
