@@ -13,7 +13,7 @@ final class VaultRemovalTests: XCTestCase {
         let opened = try await manager.clone(remote) { _, root in
             try FileManager.default.createDirectory(at: root.appending(path: ".git"), withIntermediateDirectories: true)
         }
-        let git = try XCTUnwrap(opened.active)
+        let git = try XCTUnwrap(opened.library.active)
         await expectVaultError { _ = try await manager.removeCopy(local) }
         let forged = Vault(id: git.id, label: git.label, alias: git.alias, root: local.root,
                            repositoryURL: git.repositoryURL)
@@ -37,7 +37,7 @@ final class VaultRemovalTests: XCTestCase {
         let opened = try await manager.clone(remote) { _, root in
             try FileManager.default.createDirectory(at: root.appending(path: ".git"), withIntermediateDirectories: true)
         }
-        let git = try XCTUnwrap(opened.active)
+        let git = try XCTUnwrap(opened.library.active)
         try FileManager.default.removeItem(at: git.root)
         try FileManager.default.createSymbolicLink(at: git.root, withDestinationURL: other.root)
         await expectVaultError { _ = try await manager.removeCopy(git) }

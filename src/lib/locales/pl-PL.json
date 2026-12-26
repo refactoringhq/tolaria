@@ -1428,5 +1428,7 @@
   "mobile.native.development": "Wersja deweloperska",
   "mobile.native.showInFiles": "Pokaż w Plikach",
   "mobile.native.openIn": "Otwórz w…",
-  "mobile.native.rotateClockwise": "Obróć w prawo"
+  "mobile.native.rotateClockwise": "Obróć w prawo",
+  "mobile.native.deleteFile": "Usuń plik",
+  "mobile.native.moveFile": "Przenieś plik do folderu…"
 }

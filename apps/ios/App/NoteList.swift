@@ -193,7 +193,10 @@ struct NoteList: View {
             .swipeActions(edge: .trailing) {
                 organize(note).tint(model.scope == .inbox ? .green : .indigo)
                 favorite(note).tint(.orange)
-                Button(tr("command.note.deleteNote"), systemImage: "trash", role: .destructive) { deletion = note }
+                Button(tr("command.note.deleteNote"), systemImage: "trash", role: .destructive) {
+                    model.state.telemetry.capture(.swipe(.delete))
+                    deletion = note
+                }
             }
             .swipeActions(edge: .leading, allowsFullSwipe: false) {
                 NoteLocationActions(note: note).tint(.blue)
@@ -212,20 +215,18 @@ struct NoteList: View {
     private func favorite(_ note: Note) -> some View {
         Button(tr(note.favorite ? "command.note.removeFavorite" : "command.note.addFavorite"),
                systemImage: note.favorite ? "star.slash" : "star") {
+            model.state.telemetry.capture(.swipe(.favorite))
             model.flag(note, "_favorite", enabled: !note.favorite)
         }
     }
 
-    @ViewBuilder private func organize(_ note: Note) -> some View {
-        if model.scope == .inbox {
-            Button(tr("command.note.markOrganized"), systemImage: "checkmark") {
-                model.flag(note, "_organized", enabled: true)
-            }
-        } else {
-            Button(tr(note.archived ? "command.note.unarchiveNote" : "command.note.archiveNote"),
-                   systemImage: note.archived ? "arrow.uturn.left" : "archivebox") {
-                model.flag(note, "_archived", enabled: !note.archived)
-            }
+    private func organize(_ note: Note) -> some View {
+        let inbox = model.scope == .inbox
+        let archive = note.archived ? "command.note.unarchiveNote" : "command.note.archiveNote"
+        let symbol = note.archived ? "arrow.uturn.left" : "archivebox"
+        return Button(tr(inbox ? "command.note.markOrganized" : archive), systemImage: inbox ? "checkmark" : symbol) {
+            model.state.telemetry.capture(.swipe(inbox ? .organize : .archive))
+            model.flag(note, inbox ? "_organized" : "_archived", enabled: inbox || !note.archived)
         }
     }
 

@@ -62,6 +62,10 @@ extension PaletteCatalog {
             PaletteCommand("editor.toolbar.copyFilePath", "doc.on.doc", "menu.file") {
                 UIPasteboard.general.string = note.path
             },
+            PaletteCommand("mobile.native.showInFiles", "folder", "menu.file",
+                           keywords: ["editor.toolbar.revealFile"]) {
+                session.fileActions.reveal((note.path as NSString).deletingLastPathComponent, in: model)
+            },
             PaletteCommand("command.note.exportPdf", "doc.richtext", "menu.file") {
                 session.export = NoteExport(editor: session, format: .pdf)
             },

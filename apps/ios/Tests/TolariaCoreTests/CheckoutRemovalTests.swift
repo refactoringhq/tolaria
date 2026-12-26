@@ -191,10 +191,10 @@ private struct DownloadedVault {
         let initial = try await fixture.store.start()
         other = try XCTUnwrap(initial.active)
         manager = ManagedVaults(home: fixture.home)
-        let library = try await manager.clone("https://github.com/tolaria-example/sample") { _, root in
+        let download = try await manager.clone("https://github.com/tolaria-example/sample") { _, root in
             try FileManager.default.createDirectory(at: root.appending(path: ".git"), withIntermediateDirectories: true)
         }
-        vault = try XCTUnwrap(library.active)
+        vault = try XCTUnwrap(download.library.active)
         history = try VaultOperationHistory.location(root: vault.root, home: fixture.home)
         store = try managedWorkspaceText(vault.root.absoluteString, home: fixture.home)
     }

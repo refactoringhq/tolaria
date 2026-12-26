@@ -6,21 +6,27 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 482 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 498 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 73 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,777 tests passed with `VITEST_MAX_WORKERS=2`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
 | UI tests | Swift UI test sources typechecked. Xcode could not select the 18.6 runtime for the scheme. The runs below used accessibility input and simulator screenshots independently of the XCTest runner. |
-| Localization | Verified 21 locale catalogs against 1,430 English keys, including 45 additions. Visual review used English. |
+| Localization | Verified 21 locale catalogs against 1,432 English keys, including 47 additions. Visual review used English. |
 
 ## Simulator runs
 
 All exercises used isolated development containers, disposable vaults and iOS or iPadOS 18.6. Screenshots, Markdown snapshots, transfer logs and recordings stay outside the source tree. No account credentials or existing customer vaults were used.
 
-- **iPhone 16 Pro** — Switched vaults, created a local vault, opened Settings and the GitHub connection panel, composed a note with a task, checked it, edited a property and reopened the document. Checked title changes and inbound links, move and undo, cancellation, smart punctuation and redo. Compared saved bytes and restored content on disk. Followed internal links and previewed a PDF. Backgrounding during a plain-text edit preserved CRLF line endings.
+- **iPhone 16 Pro** — Switched vaults, created a local vault, opened Settings and the GitHub connection panel, composed a note with a task, checked it, edited a property and reopened the document. Checked title changes and inbound links, move and undo, cancellation, smart punctuation and redo. Compared saved bytes and restored content on disk. Followed internal links and previewed a PDF. Backgrounding during a plain-text edit preserved CRLF line endings. Checked the system Find and Replace panel. Deleted a text file from its own command palette and used Undo to restore identical bytes. In source mode, Return accepted the suggested wikilink and the exact path was present on disk.
 - **Git working copy on iPhone** — Made a local commit and checked its ID. A pull gesture with pending edits in manual mode requested a commit. Renaming a previously ignored file required explicit review before committing it. Checked the working tree, index and branch head without contacting a remote.
 - **iPad Air 11-inch** — Exercised portrait and landscape, sidebar changes, text reflow, touch and keyboard selection, reading mode, task checkboxes, Type configuration, list filters, visible fields, inspector opening and dismissal. Replaced an open file externally, continued editing and verified that Keep Both preserved the incoming and local contents independently.
 - **6,000 notes** — Tested cached selection, scrolling beyond the first window, note history, property gestures, link aliases, link following, icon persistence and list preferences across a restart. A separate delayed-start run exercised selecting a cached note before live indexing completed.
+
+## Recovery regressions
+
+- A failed catalog write after checkout left a copy outside the vault list. Repeating the operation now reuses a matching completed checkout. Tests cover a missing copy, an incomplete download, a different remote configuration and a later deliberate removal from the vault list. A recovered checkout does not advance the last successful sync.
+- A previewed file replaced at the same path could be moved. Both move and delete compare the original preview with the file fingerprint. Tests verify that rejected actions leave the new content and inbound links alone.
+- Atomic writes changed the file creation date, which moved notes in views sorted by Created. Tests now preserve a backdated local file across a draft write, a journaled revision and Undo. Restoring timestamps is best effort. A provider, interrupted recovery or a Git checkout can still supply a different creation date.
 
 ## Motion and responsiveness
 

@@ -68,7 +68,12 @@ struct FileActionPanel: View {
                 if path == action.folder { Image(systemName: "checkmark") }
             }
         }
-        .disabled(path == action.folder)
+        .disabled(path == action.folder || protectedDestination(path))
+    }
+
+    private func protectedDestination(_ folder: String) -> Bool {
+        guard case .move(_, .some) = action, !folder.isEmpty else { return false }
+        return AssetReference(folder + "/" + action.filename)?.metadata != false
     }
 
     private func entry(_ key: String, button: String) -> some View {

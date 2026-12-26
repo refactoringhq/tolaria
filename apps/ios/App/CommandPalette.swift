@@ -18,11 +18,13 @@ struct CommandPalette: View {
     @State private var focus = true
     @State private var cursor: Int?
     @State private var customizing: PrimaryListTarget?
+    var local: [PaletteCommand]?
+    var selected: ((@escaping () -> Void) -> Void)?
 
     var body: some View {
         let compact = UIDevice.current.userInterfaceIdiom == .phone || width == .compact
         let catalog = PaletteCatalog(model: model, compact: compact)
-        let commands = catalog.matching(search)
+        let commands = matching(catalog)
         ScrollViewReader { reader in
             List {
                 ForEach(commands.indices, id: \.self) { index in
@@ -40,7 +42,7 @@ struct CommandPalette: View {
         }
         .searchable(text: $search, isPresented: $focus, placement: .navigationBarDrawer(displayMode: .always))
         .onSubmit(of: .search) {
-            let current = catalog.matching(search)
+            let current = matching(catalog)
             guard current.indices.contains(cursor ?? 0) else { return }
             run(current[cursor ?? 0])
         }
@@ -49,6 +51,11 @@ struct CommandPalette: View {
         .sheet(item: $customizing, onDismiss: { model.presented = nil }, content: { target in
             PrimaryListSettings(scope: target.scope)
         })
+    }
+
+    private func matching(_ catalog: PaletteCatalog) -> [PaletteCommand] {
+        guard let local else { return catalog.matching(search) }
+        return PaletteEntry.ranked(local.map(\.entry), for: search).map { local[$0] }
     }
 
     private func row(_ command: PaletteCommand, selected: Bool) -> some View {
@@ -75,6 +82,7 @@ struct CommandPalette: View {
             focus = false
             customizing = target
         case .run(let handler):
+            if let selected { selected(handler); return }
             model.pendingCommand = handler
             model.presented = nil
         }

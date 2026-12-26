@@ -5,6 +5,7 @@ import SwiftUI
 final class EditorSession: Identifiable {
     let id = UUID()
     let tools = NoteEditorTools()
+    let fileActions = NativeFileActions()
     var export: NoteExport?
     var deleting = false
     var choosingIcon = false

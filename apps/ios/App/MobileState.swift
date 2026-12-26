@@ -125,7 +125,7 @@ extension Workspace {
     func automaticSync() {
         guard foreground, schedule.poll != nil, review == nil, gitReview == nil,
               uploadReview == nil, syncRecord.allowsAutomaticSync else { return }
-        guard !busy, presented == nil, linkedAsset == nil, editor?.focused != true else {
+        guard !busy, presented == nil, linkedAsset == nil, saveAsset == nil, editor?.focused != true else {
             scheduleIdle()
             return
         }

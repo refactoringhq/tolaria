@@ -10,6 +10,7 @@ struct TelemetryEvent: Sendable {
 
     static let noteCreated = Self("note_created")
     static let noteDeleted = Self("note_deleted")
+    static let fileDeleted = Self("mobile_file_deleted")
     static let vaultOpened = Self("vault_opened")
     static let vaultSwitched = Self("vault_switched")
     static let searchUsed = Self("search_used")
@@ -113,7 +114,18 @@ struct TelemetryEvent: Sendable {
 }
 
 extension TelemetryEvent {
-    enum Failure: String { case network, denied, timeout, unknown }
+    enum Failure: String {
+        case network, denied, timeout, unknown
+
+        init(account error: Error) {
+            switch error as? GitHubError {
+            case .denied, .expired: self = .denied
+            case .network: self = .network
+            case .timeout: self = .timeout
+            default: self = .unknown
+            }
+        }
+    }
     enum SignIn { case success, cancelled, failed(Failure) }
     enum Clone { case success, cancelled, failed(Failure, Phase) }
     enum Phase: String {

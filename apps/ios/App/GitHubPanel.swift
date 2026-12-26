@@ -12,7 +12,10 @@ struct GitHubPanel: View {
             if model.cloning {
                 Section {
                     OperationStatus()
-                    Button(tr("common.cancel"), role: .cancel) { model.operation?.cancel() }
+                    Button(tr("common.cancel"), role: .cancel) {
+                        model.state.telemetry.capture(.cancelClone)
+                        model.operation?.cancel()
+                    }
                 }
             } else {
                 if let code = connection.code {
@@ -42,12 +45,15 @@ struct GitHubPanel: View {
                       systemImage: "person.crop.circle")
                 if let destination = GitHubAccount.installationSettings {
                     Link(tr("mobile.vaults.openGitHub"), destination: destination)
+                        .simultaneousGesture(TapGesture().onEnded {
+                            model.state.telemetry.capture(.installationsOpened)
+                        })
                 }
                 Button(tr("mobile.vaults.signOut"), role: .destructive) { connection.signOut(model.account) }
             }
             if connection.session?.needsReconnect != false {
                 Button(tr("mobile.vaults.signIn"), systemImage: "person.badge.key") {
-                    connection.signIn(model.account)
+                    connection.signIn(model.account, telemetry: model.state.telemetry)
                 }
                 .accessibilityIdentifier("github.sign-in")
             }
@@ -122,15 +128,23 @@ private final class GitHubConnection {
         do { session = try await account.restore() } catch { failure = "mobile.vaults.credentialFailed" }
     }
 
-    func signIn(_ account: GitHubAccount) {
+    func signIn(_ account: GitHubAccount, telemetry: MobileTelemetry) {
         run { [self] in
-            let challenge = try await account.begin()
-            try Task.checkCancellation()
-            code = challenge
-            let connected = try await account.finish(challenge)
-            try Task.checkCancellation()
-            reset()
-            session = connected
+            do {
+                let challenge = try await account.begin()
+                try Task.checkCancellation()
+                code = challenge
+                let connected = try await account.finish(challenge)
+                try Task.checkCancellation()
+                reset()
+                session = connected
+                telemetry.capture(.authorized(connected.provider == .app ? .gitHubApp : .oauth))
+                telemetry.capture(.signIn(.success))
+            } catch {
+                let outcome: TelemetryEvent.SignIn = Task.isCancelled ? .cancelled : .failed(.init(account: error))
+                telemetry.capture(.signIn(outcome))
+                throw error
+            }
         }
     }
 

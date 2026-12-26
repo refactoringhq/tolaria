@@ -19,13 +19,13 @@ enum VaultOperation: Sendable {
     case editType(TypeMutation)
     case favorites(FavoriteMutation)
     case createFolder(path: String)
-    case move(from: String, destination: String)
-    case delete(path: String)
+    case move(from: String, destination: String, preview: PreparedFile? = nil)
+    case delete(path: String, preview: PreparedFile? = nil)
     case revision(VaultRevisionRequest)
     case bulk(paths: [String], action: VaultBulkAction)
 
-    static func move(from source: String, to destination: String) -> Self {
-        .move(from: source, destination: destination)
+    static func move(from source: String, to destination: String, preview: PreparedFile? = nil) -> Self {
+        .move(from: source, destination: destination, preview: preview)
     }
 
     static func literal(path: String, before: String, after: String) -> Self {

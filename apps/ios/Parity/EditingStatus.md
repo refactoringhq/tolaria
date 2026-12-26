@@ -19,13 +19,13 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | E09 | `MarkdownReader`, `ReadingDocument` | Reading controls validate source and mutate only the checkbox marker. The screen gates writes on suspension without a separate repository write capability. |
 | E10 | `NoteTextSearch`, `NoteEditorTools` | Maps rendered and source ranges, supports regex and captures, highlights, wraps and replaces. |
 | E11 | `NoteOutline`, `NoteEditorTools` | Roots the outline at the title, omits a duplicate H1 and validates heading offsets against the live input. |
-| E12 | `MarkdownCompletion`, `MarkdownCatalog` | Two-unit wiki trigger, ranked active notes, up to ten qualified choices and path insertion. Retains the full extension for a stem ending in `.md`. |
+| E12 | `MarkdownCompletion`, `MarkdownCatalog` | Both editors offer wiki, Person and emoji completion. Wiki matching ranks active notes, offers up to ten qualified choices and inserts paths. Retains the full extension for a stem ending in `.md`. |
 | E13 | `MarkdownCatalog`, `MarkdownEmoji` | Person notes insert a link with conditional spacing. The shared emoji catalog returns up to 80 choices. |
 | E14 | `MarkdownLinkSession`, `MarkdownLinkForm`, `NoteTextView` | Range-checked edit, retarget, remove, copy, open and share. An unfocused link tap opens the link. A focused tap places the caret. |
 | E15 | `NeighborhoodLinks`, `NoteLink` | Resolves internal identities and incoming paths. Cross-vault slug and failure handling are covered in [V33](StorageStatus.md). |
 | E16 | `AttachmentStore`, `AttachmentInsertion` | Uses the original label, MIME or extension detection and a unique timestamped name. A delayed insertion checks the captured source and selection. |
 | E17 | `AssetReference`, `ReadingImage`, `PreparedFile` | Separates portable destinations from local previews. Remote image loading requires a user action. |
-| E18 | `NoteScreen`, `AssetReader`, `NoteExportPreview`, `PaletteEditor` | File utilities include folder browsing, Open In, sharing and PDF export. The file sheet and Markdown palette expose different action sets. |
+| E18 | `NoteScreen`, `AssetReader`, `NoteExportPreview`, `PaletteEditor` | File utilities include folder browsing, Open In, sharing and PDF export. The file sheet has its own palette, including move and delete with snapshot checks and undo. The text editor offers Find, Replace and Save. |
 | E19 | `MarkdownTyping`, `MarkdownAppearance` | Applies arrow substitutions and escapes after accepted input. Highlight and math delimiters are styled as the caret leaves the range. Math typesetting uses the reader. |
 
 ## Formatting
@@ -40,7 +40,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | F04 | Inline code | Fixed single backtick. A selection containing backticks can split the span. |
 | F05 | Highlight | Double-equals toggle with selection-aware styling. |
 | F06 | Link | Escaped label and editable URL or the rich link sheet. |
-| F07 | Wikilink | Paired brackets. Completion consumes existing closing brackets. |
+| F07 | Wikilink | Paired brackets in styled editing. With no selection in source mode, insert the opening pair and offer completion. Existing closing brackets are consumed. |
 | F08 | Heading 1 | `MarkdownParagraphs` applies one hash. |
 | F09 | Heading 2 | Two hashes. |
 | F10 | Heading 3 | Three hashes. |
@@ -98,7 +98,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | B04 | `PreviewRenderer`, `PreviewScript` | Isolated Mermaid rendering with a bounded lifetime, inert image output and literal fallback. |
 | B05 | `WhiteboardPanel`, `WhiteboardSnapshot`, `WhiteboardAttributes` | Edit dimensions, JSON and text shapes, including associated binding cleanup. Full drawing tools are outside this baseline. |
 | P01 | `NoteInspector`, `PropertyPresentation`, `TabletWorkspace` | Detented phone sheet and attached iPad inspector share a session. A mutation that reloads changed bytes can replace the session. |
-| P02 | `InspectorSchema`, `NoteInspector` | Shows properties, Type, icon, workspace, modified date and references. Offers initialization, source repair and missing Type creation. No separate creation-date row. |
+| P02 | `InspectorSchema`, `NoteInspector` | Shows properties, Type, icon, workspace, creation and modification dates, and references. Offers initialization, source repair and missing Type creation. |
 | P03 | `InspectorPropertyForm`, `InspectorKind`, `InspectorList` | Eight field kinds, typed validation, display overrides, list completion, deletion and cancellation. |
 | P04 | `NoteHeader`, `NoteValue`, `InspectorSnapshot` | Preserves field types and validates changes. Schema placeholders appear before populated relationships. Status and list suggestions use vault-wide sorting. |
 | P05 | `InspectorRelationships`, `RelationshipEditor`, `Neighborhood` | Navigate, add, create and remove individual targets and inspect inverse links. Inspector references load off the main thread. The standalone neighborhood list calculates groups synchronously. |

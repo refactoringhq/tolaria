@@ -4,6 +4,7 @@ struct Note: Hashable, Identifiable {
     let path: String
     let source: String
     let modified: Date
+    let created: Date?
     let title: String
     let snippet: String
     let links: [String]
@@ -17,19 +18,24 @@ struct Note: Hashable, Identifiable {
     private let header: NoteHeader?
 
     init(path: String, source: String, modified: Date) {
-        self.init(path: path, source: source, modified: modified, previous: nil)
+        self.init(path: path, source: source, modified: modified, created: modified)
+    }
+
+    init(path: String, source: String, modified: Date, created: Date?) {
+        self.init(path: path, source: source, modified: modified, created: created, previous: nil)
     }
 
     /// Only revisions of this same note can borrow last-known metadata. The
     /// current source, not the fallback header, always determines editability.
     func revised(source: String, modified: Date) -> Note {
-        Note(path: path, source: source, modified: modified, previous: self)
+        Note(path: path, source: source, modified: modified, created: created, previous: self)
     }
 
-    private init(path: String, source: String, modified: Date, previous: Note?) {
+    private init(path: String, source: String, modified: Date, created: Date?, previous: Note?) {
         self.path = path
         self.source = source
         self.modified = modified
+        self.created = created
         let split = MarkdownDocument(source)
         let parsed = split.unclosed ? nil : try? NoteHeader(split.yaml)
         invalidFrontmatter = parsed == nil

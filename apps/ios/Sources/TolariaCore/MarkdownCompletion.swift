@@ -13,11 +13,15 @@ struct MarkdownCompletion: Equatable {
     private let snapshot: String
     private let caret: NSRange
 
-    init?(in text: String, selection: NSRange, composing: Bool = false, syntax: [MarkdownToken]? = nil) {
+    init?(
+        in text: String, selection: NSRange, composing: Bool = false,
+        syntax: [MarkdownToken]? = nil, sourceMode: Bool = false
+    ) {
         guard !composing, selection.length == 0, Range(selection, in: text) != nil else { return nil }
         let line = (text as NSString).lineRange(for: selection)
         let before = NSRange(location: line.location, length: selection.location - line.location)
         guard let bounds = Range(before, in: text), let candidate = Self.candidate(text[bounds]) else { return nil }
+        guard !sourceMode || [.wiki, .person, .emoji].contains(candidate.trigger) else { return nil }
         let span = NSRange(candidate.range, in: text)
         let tokens = syntax ?? MarkdownSyntax.tokens(in: text)
         guard !tokens.contains(where: { $0.preventsCompletion(in: span) }) else { return nil }

@@ -45,7 +45,7 @@ final class ViewFilterTests: XCTestCase {
         XCTAssertTrue(ViewRule(field: "Type", operation: .nonempty).valid)
     }
 
-    func testStatusOrderAndCreationDateOrder() throws {
+    func testStatusOrderAndCreationPropertyOrder() throws {
         let notes = Library(notes: [
             note("A", "status: Finished\ncreated: 2025-01-02"),
             note("B", "status: Active\ncreated: 2025-03-02"),
@@ -53,7 +53,7 @@ final class ViewFilterTests: XCTestCase {
         ])
         let byStatus = try SavedView(path: "views/x.yml", source: "name: X\nsort: status:asc")
         XCTAssertEqual(byStatus.rows(in: notes).map(\.title), ["B", "C", "A"])
-        let byDate = try SavedView(path: "views/y.yml", source: "name: Y\nsort: created:asc")
+        let byDate = try SavedView(path: "views/y.yml", source: "name: Y\nsort: property:created:asc")
         XCTAssertEqual(byDate.rows(in: notes).map(\.title), ["C", "A", "B"])
     }
 

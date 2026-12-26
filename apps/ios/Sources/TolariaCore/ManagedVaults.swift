@@ -1,5 +1,10 @@
 import Foundation
 
+struct CloneResult: Sendable {
+    let library: VaultLibrary
+    let recovered: Bool
+}
+
 actor ManagedVaults {
     private let config: VaultCatalogFile
 
@@ -9,8 +14,12 @@ actor ManagedVaults {
 
     // The catalog lock never spans the network. A concurrent local vault change
     // must survive publication. A completed checkout remains intact on I/O error.
-    func clone(_ remote: String, _ checkout: (URL, URL) async throws -> Void) async throws -> VaultLibrary {
+    func clone(_ remote: String, _ checkout: (URL, URL) async throws -> Void) async throws -> CloneResult {
         let url = try GitHubRepository.normalizedURL(remote)
+        let registration = CloneRegistration(home: config.home, remote: url)
+        if let pending = try workspaceMutationLock.withLock({ try registration.recall() }) {
+            return try CloneResult(library: register(pending, receipt: registration), recovered: true)
+        }
         let record = VaultRecord(id: "vault-" + UUID().uuidString.lowercased(),
                                  label: url.deletingPathExtension().lastPathComponent,
                                  repositoryUrl: url.absoluteString)
@@ -20,13 +29,21 @@ actor ManagedVaults {
         try requireWorkspaceMutationRoot(parent)
         try Task.checkCancellation()
         try await checkout(url, vault.root)
-        try Task.checkCancellation()
-        return try mutate { catalog in
-            try requireWorkspaceMutationRoot(vault.root)
-            let metadata = vault.root.appendingPathComponent(".git", isDirectory: true)
-            try requireWorkspaceMutationRoot(metadata)
-            catalog.vaults.append(record)
-            catalog.activate(vault)
+        try workspaceMutationLock.withLock { try registration.record(record) }
+        return try CloneResult(library: register(record, receipt: registration), recovered: false)
+    }
+
+    private func register(_ record: VaultRecord, receipt: CloneRegistration) throws -> VaultLibrary {
+        try workspaceMutationLock.withLock {
+            try Task.checkCancellation()
+            guard try receipt.recall()?.id == record.id else { throw WorkspaceFileError.externalChange }
+            let vault = try record.resolve(home: config.home, git: true)
+            let result = try mutate { catalog in
+                if !catalog.vaults.contains(where: { $0.id == vault.id }) { catalog.vaults.append(record) }
+                catalog.activate(vault)
+            }
+            try receipt.clear(for: record.id)
+            return result
         }
     }
 
@@ -56,6 +73,9 @@ actor ManagedVaults {
 
     func forget(_ vault: Vault) throws -> VaultLibrary {
         try mutate { catalog in
+            if let remote = vault.repositoryURL {
+                try CloneRegistration(home: config.home, remote: remote).clear(for: vault.id)
+            }
             catalog.localVaults?.removeAll { $0.id == vault.id }
             catalog.vaults.removeAll { $0.id == vault.id }
             if catalog.activeLocalId == vault.id { catalog.activeLocalId = nil }
@@ -75,6 +95,9 @@ actor ManagedVaults {
             catalog.vaults.removeAll { $0.id == vault.id }
             if catalog.activeId == vault.id { catalog.activeId = nil }
             let updated = try catalog.library(home: config.home)
+            if let remote = vault.repositoryURL {
+                try CloneRegistration(home: config.home, remote: remote).clear(for: vault.id)
+            }
             try CheckoutCleanup(config: config).remove(vault, publishing: catalog)
             return updated
         }

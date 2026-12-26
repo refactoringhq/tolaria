@@ -10,6 +10,8 @@ final class TelemetryEventTests: XCTestCase {
             "note_created", "note_deleted", "vault_opened", "vault_switched", "search_used", "commit_made"
         ])
         XCTAssertTrue(successful.allSatisfy { $0.values.isEmpty })
+        XCTAssertEqual(TelemetryEvent.fileDeleted.name, "mobile_file_deleted")
+        XCTAssertTrue(TelemetryEvent.fileDeleted.values.isEmpty)
         XCTAssertEqual(TelemetryEvent.git(.commit).name, "mobile_git_operation_requested")
         XCTAssertEqual(TelemetryEvent.git(.commit).values, ["operation": "commit"])
         XCTAssertEqual(TelemetryEvent.folder(.sync).values, ["operation": "sync"])
@@ -20,6 +22,18 @@ final class TelemetryEventTests: XCTestCase {
         XCTAssertEqual(TelemetryEvent.preview(.pdf, opened: false).name, "file_preview_failed")
         XCTAssertEqual(TelemetryEvent.deepLink(.missingFile).values, ["outcome": "missing_file"])
         XCTAssertEqual(TelemetryEvent.signIn(.failed(.denied)).values, ["outcome": "failed", "failure_kind": "denied"])
+    }
+
+    func testAccountFailuresUseOnlyClosedErrorCategories() {
+        let cases: [(Error, String)] = [
+            (GitHubError.expired, "denied"), (GitHubError.network, "network"),
+            (GitHubError.timeout, "timeout"), (GitHubError.request, "unknown"),
+            (NSError(domain: "private-name", code: 123), "unknown")
+        ]
+        for (error, summary) in cases {
+            let category = TelemetryEvent.Failure(account: error)
+            XCTAssertEqual(category.rawValue, summary)
+        }
     }
 
     func testCloningUsesDurationsAndErrorBucketsOnly() {

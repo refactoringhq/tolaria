@@ -94,6 +94,6 @@ struct VaultPlanExecutor {
         writer.afterStage = { stage in
             if stage == .prepared { try verifyText(beforeMoving: false) }
         }
-        try writer.writeBatch(changes, identifier: identifier.uuidString)
+        try writer.publishPreservingDates(changes, identifier: identifier.uuidString)
     }
 }

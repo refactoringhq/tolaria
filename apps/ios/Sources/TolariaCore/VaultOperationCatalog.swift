@@ -44,7 +44,8 @@ struct VaultOperationCatalog {
 
     private func matches(_ file: VaultFile, _ content: String, _ row: [String: Any]) -> Bool {
         if let source = file.source { return source.utf8.elementsEqual(content.utf8) }
-        let date = Date(timeIntervalSince1970: (row["modifiedAt"] as? Double ?? 0) / 1_000)
+        let milliseconds = row["modifiedAt"] as? Double ?? row["createdAt"] as? Double ?? 0
+        let date = Date(timeIntervalSince1970: milliseconds / 1_000)
         return date == file.modified
     }
 
@@ -71,7 +72,7 @@ struct VaultOperationCatalog {
     func note(_ path: String) -> Note? {
         guard let file = files[path], let source = file.source,
               ["md", "markdown", "mdx"].contains((path as NSString).pathExtension.lowercased()) else { return nil }
-        return Note(path: path, source: source, modified: file.modified)
+        return Note(path: path, source: source, modified: file.modified, created: file.created)
     }
 
     static func validName(_ name: String) -> Bool {

@@ -1428,5 +1428,7 @@
   "mobile.native.development": "Utvecklingsversion",
   "mobile.native.showInFiles": "Visa i Filer",
   "mobile.native.openIn": "Öppna i…",
-  "mobile.native.rotateClockwise": "Rotera medurs"
+  "mobile.native.rotateClockwise": "Rotera medurs",
+  "mobile.native.deleteFile": "Ta bort fil",
+  "mobile.native.moveFile": "Flytta fil till mapp …"
 }

@@ -1428,5 +1428,7 @@
   "mobile.native.development": "Сборка для разработки",
   "mobile.native.showInFiles": "Показать в «Файлах»",
   "mobile.native.openIn": "Открыть в…",
-  "mobile.native.rotateClockwise": "Повернуть по часовой стрелке"
+  "mobile.native.rotateClockwise": "Повернуть по часовой стрелке",
+  "mobile.native.deleteFile": "Удалить файл",
+  "mobile.native.moveFile": "Переместить файл в папку…"
 }

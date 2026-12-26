@@ -10,7 +10,7 @@ final class BackgroundSave {
     private var captured: Task<Void, Never>?
 
     func begin(in workspace: Workspace) {
-        guard current == nil else { return }
+        guard current == nil else { joinSave(in: workspace); return }
         let id = UUID()
         current = id
         captured = workspace.operation
@@ -35,13 +35,19 @@ final class BackgroundSave {
         }
     }
 
+    private func joinSave(in workspace: Workspace) {
+        if workspace.saveAsset != nil { captured = captured ?? workspace.operation }
+    }
+
     private func continueWork(_ workspace: Workspace) async {
-        if captured == nil, !workspace.foreground, workspace.schedule.shouldContinue(workspace.syncRecord),
-           workspace.uploadReview == nil {
+        if captured == nil, !workspace.foreground, workspace.saveAsset == nil,
+           workspace.schedule.shouldContinue(workspace.syncRecord), workspace.uploadReview == nil {
             workspace.synchronize(automatic: true)
             captured = workspace.operation
         }
-        await captured?.value
+        let active = captured
+        await active?.value
+        if workspace.saveAsset != nil { await workspace.operation?.value }
     }
 
     private func expire(_ id: UUID) {

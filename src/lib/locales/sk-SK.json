@@ -1428,5 +1428,7 @@
   "mobile.native.development": "Vývojová zostava",
   "mobile.native.showInFiles": "Zobraziť v Súboroch",
   "mobile.native.openIn": "Otvoriť v…",
-  "mobile.native.rotateClockwise": "Otočiť v smere hodinových ručičiek"
+  "mobile.native.rotateClockwise": "Otočiť v smere hodinových ručičiek",
+  "mobile.native.deleteFile": "Odstrániť súbor",
+  "mobile.native.moveFile": "Presunúť súbor do priečinka…"
 }

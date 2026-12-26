@@ -1428,5 +1428,7 @@
   "mobile.native.development": "開発ビルド",
   "mobile.native.showInFiles": "ファイルに表示",
   "mobile.native.openIn": "次で開く…",
-  "mobile.native.rotateClockwise": "時計回りに回転"
+  "mobile.native.rotateClockwise": "時計回りに回転",
+  "mobile.native.deleteFile": "ファイルを削除",
+  "mobile.native.moveFile": "ファイルをフォルダに移動…"
 }

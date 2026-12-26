@@ -185,12 +185,16 @@ extension NoteTextView {
 
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
             guard !updating else { return true }
-            guard !owner.sourceMode, !owner.readOnly, textView.markedTextRange == nil,
+            guard !owner.readOnly, textView.markedTextRange == nil,
                   range == textView.selectedRange else {
                 typing.cancel()
                 return true
             }
-            typing.observe(textView.text, at: range, inserting: text)
+            if owner.sourceMode {
+                typing.cancel()
+            } else {
+                typing.observe(textView.text, at: range, inserting: text)
+            }
             return text != "\n" || !tools.commitCurrent()
         }
 
@@ -228,7 +232,8 @@ extension NoteTextView {
         private func execute(_ action: MarkdownTool, on input: MarkdownTextInput) {
             switch action {
             case .apply(let action):
-                apply(action.edit(in: input.text, selection: input.selectedRange, sourceMode: sourceMode))
+                apply(action.edit(in: input.text, selection: input.selectedRange, sourceMode: sourceMode,
+                                  placeholder: MarkdownPlaceholder(action.sourcePlaceholder)))
             case .complete(let edit): apply(edit)
             case .clipboard: pastePlainText(input)
             case .attachment:

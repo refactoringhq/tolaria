@@ -1428,5 +1428,7 @@
   "mobile.native.development": "Build de développement",
   "mobile.native.showInFiles": "Afficher dans Fichiers",
   "mobile.native.openIn": "Ouvrir dans…",
-  "mobile.native.rotateClockwise": "Faire pivoter dans le sens des aiguilles d’une montre"
+  "mobile.native.rotateClockwise": "Faire pivoter dans le sens des aiguilles d’une montre",
+  "mobile.native.deleteFile": "Supprimer le fichier",
+  "mobile.native.moveFile": "Déplacer le fichier vers le dossier…"
 }

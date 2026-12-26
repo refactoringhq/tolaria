@@ -7,6 +7,14 @@ enum MarkdownTool {
 }
 
 extension MarkdownAction {
+    var sourcePlaceholder: String {
+        switch self {
+        case .link: tr("mobile.native.linkTitle")
+        case .codeBlock: tr("editor.formatting.code")
+        default: label
+        }
+    }
+
     var label: String {
         switch self {
         case .paragraph: return tr("editor.blockType.paragraph")
@@ -104,11 +112,12 @@ final class MarkdownAccessory: UIInputView {
 
     func update(_ input: MarkdownTextInput, source: Bool, syntax: [MarkdownToken]) {
         refreshStyles(input, source: source, syntax: syntax)
-        guard !source, input.isEditable, input.isFirstResponder, input.markedTextRange == nil else {
+        guard input.isEditable, input.isFirstResponder, input.markedTextRange == nil else {
             suspend()
             return
         }
-        let match = MarkdownCompletion(in: input.text, selection: input.selectedRange, syntax: syntax)
+        let match = MarkdownCompletion(in: input.text, selection: input.selectedRange, syntax: syntax,
+                                       sourceMode: source)
         guard hiddenMatch != match || picker != nil else { return }
         hiddenMatch = nil
         guard let match else { suspend(); return }

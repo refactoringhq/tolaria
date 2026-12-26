@@ -1428,5 +1428,7 @@
   "mobile.native.development": "개발 빌드",
   "mobile.native.showInFiles": "파일에서 표시",
   "mobile.native.openIn": "다음에서 열기…",
-  "mobile.native.rotateClockwise": "시계 방향으로 회전"
+  "mobile.native.rotateClockwise": "시계 방향으로 회전",
+  "mobile.native.deleteFile": "파일 삭제",
+  "mobile.native.moveFile": "파일을 폴더로 이동…"
 }

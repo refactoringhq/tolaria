@@ -1428,5 +1428,7 @@
   "mobile.native.development": "Compilación de desarrollo",
   "mobile.native.showInFiles": "Mostrar en Archivos",
   "mobile.native.openIn": "Abrir en…",
-  "mobile.native.rotateClockwise": "Girar en sentido horario"
+  "mobile.native.rotateClockwise": "Girar en sentido horario",
+  "mobile.native.deleteFile": "Eliminar archivo",
+  "mobile.native.moveFile": "Mover archivo a carpeta…"
 }

@@ -4,6 +4,7 @@ struct VaultFile: Sendable {
     let path: String
     let source: String?
     let modified: Date
+    var created: Date?
 }
 
 struct VaultSnapshot: Sendable {
@@ -76,7 +77,8 @@ actor VaultDisk {
                 try verifyVaultSource(root: store.root, path: path, expected: expecting)
             }
         }
-        try writer.write(path, content: source, identifier: id.uuidString)
+        let change = WorkspaceTextChange(path: path, content: source)
+        try writer.publishPreservingDates([change], identifier: id.uuidString)
         try verifyVaultSource(root: store.root, path: path, expected: source)
     }
 
@@ -106,9 +108,11 @@ actor VaultDisk {
         guard let path = record["relativePath"] as? String, let text = record["content"] as? String else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        let modified = (record["modifiedAt"] as? Double ?? 0) / 1_000
+        let created = (record["createdAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1_000) }
+        let modified = (record["modifiedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1_000) }
         let textFile = !text.isEmpty || emptyTextFile(path)
-        return VaultFile(path: path, source: textFile ? text : nil, modified: Date(timeIntervalSince1970: modified))
+        return VaultFile(path: path, source: textFile ? text : nil,
+                         modified: modified ?? created ?? Date(timeIntervalSince1970: 0), created: created)
     }
 
     private func emptyTextFile(_ path: String) -> Bool {

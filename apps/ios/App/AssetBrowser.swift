@@ -44,6 +44,7 @@ struct AssetBrowser: View {
                 ToolbarItem(placement: .topBarTrailing) { filters }
             }
         }
+        .overlay(alignment: .bottom) { UndoNotice() }
         .task(id: model.assets) {
             let files = model.assets
             let parent = folder

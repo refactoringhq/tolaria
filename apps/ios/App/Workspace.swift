@@ -266,7 +266,7 @@ extension Workspace {
     nonisolated static func index(_ snapshot: VaultSnapshot) -> Library {
         Library(notes: snapshot.files.compactMap { file in
             guard file.path.lowercased().hasSuffix(".md"), let text = file.source else { return nil }
-            return Note(path: file.path, source: text, modified: file.modified)
+            return Note(path: file.path, source: text, modified: file.modified, created: file.created)
         })
     }
 
@@ -312,7 +312,7 @@ extension Workspace {
         }
         let source = try await disk.read(note.path)
         try await discardPristine()
-        let exact = Note(path: note.path, source: source, modified: note.modified)
+        let exact = Note(path: note.path, source: source, modified: note.modified, created: note.created)
         if !exact.source.utf8.elementsEqual(note.source.utf8) { replace(exact) }
         display(EditorSession(note: exact, disk: disk))
     }

@@ -84,7 +84,7 @@ private extension VaultOperation {
 enum FileAction: Identifiable {
     case createFolder(String?)
     case rename(String, folder: Bool)
-    case move(String)
+    case move(String, preview: PreparedFile? = nil)
     case deleteFolder(String)
 
     var id: String { title + (path ?? "") }
@@ -93,7 +93,7 @@ enum FileAction: Identifiable {
         switch self {
         case .createFolder: tr("sidebar.action.createFolder")
         case .rename(_, let folder): tr(folder ? "sidebar.action.renameFolder" : "noteList.rename.title")
-        case .move: tr("command.note.moveToFolder")
+        case .move(_, let preview): tr(preview == nil ? "command.note.moveToFolder" : "mobile.native.moveFile")
         case .deleteFolder: tr("sidebar.action.deleteFolder")
         }
     }
@@ -101,7 +101,7 @@ enum FileAction: Identifiable {
     var path: String? {
         switch self {
         case .createFolder(let path): path
-        case .rename(let path, _), .move(let path), .deleteFolder(let path): path
+        case .rename(let path, _), .move(let path, _), .deleteFolder(let path): path
         }
     }
 
@@ -119,7 +119,7 @@ enum FileAction: Identifiable {
         case .rename(let path, let directory):
             let ext = directory || value.lowercased().hasSuffix(".md") ? "" : ".md"
             return .move(from: path, to: joined(folder, value + ext))
-        case .move(let path): return .move(from: path, to: joined(value, filename))
+        case .move(let path, let preview): return .move(from: path, to: joined(value, filename), preview: preview)
         }
     }
 

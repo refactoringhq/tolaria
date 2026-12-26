@@ -1428,5 +1428,7 @@
   "mobile.native.development": "Bản dựng phát triển",
   "mobile.native.showInFiles": "Hiển thị trong Tệp",
   "mobile.native.openIn": "Mở bằng…",
-  "mobile.native.rotateClockwise": "Xoay theo chiều kim đồng hồ"
+  "mobile.native.rotateClockwise": "Xoay theo chiều kim đồng hồ",
+  "mobile.native.deleteFile": "Xóa tệp",
+  "mobile.native.moveFile": "Chuyển tệp vào thư mục…"
 }

@@ -1428,5 +1428,7 @@
   "mobile.native.development": "Zborka dla raspracoŭki",
   "mobile.native.showInFiles": "Pakazać u Fajłach",
   "mobile.native.openIn": "Adkryć u…",
-  "mobile.native.rotateClockwise": "Paviarnuć pa hadzińnikavaj strełcy"
+  "mobile.native.rotateClockwise": "Paviarnuć pa hadzińnikavaj strełcy",
+  "mobile.native.deleteFile": "Vydalić fajł",
+  "mobile.native.moveFile": "Pieramiascić fajł u papku…"
 }

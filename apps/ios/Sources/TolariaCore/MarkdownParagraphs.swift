@@ -44,11 +44,12 @@ extension MarkdownAction {
         let content = source.substring(with: range)
         let lines = content.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(FormatLine.init)
         var result = formattedLines(lines, sourceMode: sourceMode)
+        if sourceMode { return MarkdownEdit(range, result) }
         let delta = result.utf16.count - range.length
         let position = max(0, selection.location - start + delta)
         let caret = NSRange(location: min(position, result.utf16.count), length: 0)
         let span = NSRange(location: 0, length: result.utf16.count)
-        if !sourceMode, let last = lines.last, movesChildren(of: last) {
+        if let last = lines.last, movesChildren(of: last) {
             let tail = descendants(of: last, in: source, from: next)
             result += source.substring(with: NSRange(location: end, length: next - end)) + tail.text
             range.length = tail.end - start
@@ -128,8 +129,9 @@ extension MarkdownAction {
         return String(line.raw)
     }
 
-    func block(_ selection: MarkdownSelection) -> MarkdownEdit {
-        blockParts(selection.content).spaced(around: selection).inserting(at: selection.range)
+    func block(_ selection: MarkdownSelection, placeholder: String = "") -> MarkdownEdit {
+        let fill = self == .codeBlock && selection.content.isEmpty ? placeholder[...] : selection.content
+        return blockParts(fill).spaced(around: selection).inserting(at: selection.range)
     }
 
     func slashBlock(at range: NSRange) -> MarkdownEdit {

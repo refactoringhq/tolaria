@@ -74,6 +74,13 @@ struct MarkdownSelection {
         return MarkdownEdit(range, String(wrapped), selecting: cursor)
     }
 
+    func sourceInline(_ mark: MarkdownDelimiter, placeholder: MarkdownPlaceholder) -> MarkdownEdit {
+        if !content.isEmpty { return MarkdownEdit(range, mark.rawValue + content + mark.end) }
+        if mark == .wikilink { return MarkdownEdit(range, mark.rawValue) }
+        let target = NSRange(location: mark.rawValue.utf16.count, length: placeholder.text.utf16.count)
+        return MarkdownEdit(range, mark.rawValue + placeholder.text + mark.end, selecting: target)
+    }
+
     func addingLink() -> MarkdownEdit {
         let label = MarkdownLinkLabel(raw: String(content)).escaped
         let address = "https://"
@@ -81,6 +88,15 @@ struct MarkdownSelection {
         let marker = label.isEmpty ? NSRange(location: 1, length: 0) : target
         return MarkdownEdit(range, "[\(label)](\(address))", selecting: marker)
     }
+}
+
+/// Template content and the escaped form used inside Markdown link labels.
+struct MarkdownPlaceholder: ExpressibleByStringLiteral {
+    let text: String
+    var linkLabel: String { MarkdownLinkLabel(raw: text).escaped }
+
+    init(_ text: String) { self.text = text }
+    init(stringLiteral value: String) { self.init(value) }
 }
 
 enum MarkdownDelimiter: String {
@@ -105,10 +121,28 @@ enum MarkdownAction: String, CaseIterable {
     static let blocks: [Self] = [.divider, .codeBlock, .mathBlock, .mermaid, .whiteboard, .table]
     static let slashOptions = [Self.paragraph] + headings + lists + [.quote, .codeBlock, .divider, .table, .mathBlock]
 
-    func edit(in text: String, selection: NSRange, sourceMode: Bool = false) -> MarkdownEdit {
+    func edit(
+        in text: String, selection: NSRange, sourceMode: Bool = false, placeholder: MarkdownPlaceholder = ""
+    ) -> MarkdownEdit {
         guard let selected = MarkdownSelection(selection, in: text) else { return MarkdownEdit(NSRange(), "") }
+        if sourceMode { return sourceEdit(selected, placeholder: placeholder) }
         if let inline = inlineEdit(selected) { return inline }
         return Self.blocks.contains(self) ? block(selected) : lineEdit(selected, sourceMode: sourceMode)
+    }
+
+    private func sourceEdit(_ selected: MarkdownSelection, placeholder: MarkdownPlaceholder) -> MarkdownEdit {
+        if let delimiter = Self.delimiters[self] {
+            return selected.sourceInline(delimiter, placeholder: placeholder)
+        }
+        if self == .link {
+            guard selected.content.isEmpty else { return selected.addingLink() }
+            let label = placeholder.linkLabel
+            let target = NSRange(location: 1, length: label.utf16.count)
+            return MarkdownEdit(selected.range, "[\(label)](https://)", selecting: target)
+        }
+        guard Self.blocks.contains(self) else { return lineEdit(selected, sourceMode: true) }
+        let edit = block(selected, placeholder: placeholder.text)
+        return selected.content.isEmpty ? edit : MarkdownEdit(edit.range, edit.replacement)
     }
 
     private func inlineEdit(_ selected: MarkdownSelection) -> MarkdownEdit? {

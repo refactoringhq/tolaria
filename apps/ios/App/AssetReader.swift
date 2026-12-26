@@ -17,14 +17,16 @@ struct AssetReader: View {
 }
 
 private struct AssetSnapshot: Sendable {
+    let vaultID: String
     let file: PreparedFile
     var image: CGImage?
     var text: String?
     var sheet = false
     var draft: DraftBuffer?
 
-    init(asset: AssetReference, root: URL) throws {
-        file = try PreparedFile(asset: asset, root: root)
+    init(asset: AssetReference, vault: Vault) throws {
+        vaultID = vault.id
+        file = try PreparedFile(asset: asset, root: vault.root)
         try Task.checkCancellation()
         if asset.kind == .image {
             image = AssetImage.thumbnail(file, maxDimension: 4096)
@@ -49,6 +51,9 @@ struct AssetDetail: View {
     @State private var failure = false
     @State private var revision = 0
     @State private var editing = false
+    @State private var commands = false
+    @State private var deleting = false
+    @State private var removalFailed = false
     let asset: AssetReference
     var close: (() -> Void)?
 
@@ -66,6 +71,14 @@ struct AssetDetail: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { actions }
         .nativeFileActions(files)
+        .modifier(FilePalette(presented: $commands, commands: fileCommands))
+        .confirmationDialog(asset.name, isPresented: $deleting, titleVisibility: .visible) {
+            Button(tr("mobile.native.deleteFile"), role: .destructive, action: remove)
+                .accessibilityIdentifier("file.confirmDelete")
+        }
+        .alert(tr("mobile.vaults.saveFailed"), isPresented: $removalFailed) {
+            Button(tr("common.done"), role: .cancel) {}
+        }
         .sheet(item: $moving, onDismiss: finishMove) { action in
             NavigationStack { FileActionPanel(action: action) }
         }
@@ -134,14 +147,66 @@ struct AssetDetail: View {
                     }
                     .accessibilityIdentifier("file.reveal")
                     if !asset.metadata {
-                        Button(tr("command.note.moveToFolder"), systemImage: "folder.badge.plus") {
-                            moving = .move(asset.path)
+                        Button(tr("mobile.native.moveFile"), systemImage: "folder.badge.plus") {
+                            moving = .move(asset.path, preview: content.file)
                         }
                         .disabled(model.busy || model.syncing)
                         .accessibilityIdentifier("file.move")
                     }
+                    Button(tr("menu.view.commandPalette"), systemImage: "command") { commands = true }
+                        .accessibilityIdentifier("file.commands")
+                    if !asset.metadata {
+                        Button(tr("mobile.native.deleteFile"), systemImage: "trash", role: .destructive) {
+                            deleting = true
+                        }
+                        .disabled(model.busy || model.syncing)
+                        .accessibilityIdentifier("file.delete")
+                    }
                 } label: { Label(tr("editor.toolbar.moreActions"), systemImage: "ellipsis") }
                 .accessibilityIdentifier("file.actions")
+            }
+        }
+    }
+
+    private var fileCommands: [PaletteCommand] {
+        guard let content else { return [] }
+        var result = [
+            PaletteCommand("mobile.native.openIn", "arrow.up.forward.app", "menu.file") {
+                files.open(content.file)
+            },
+            PaletteCommand("filePreview.copyDeepLink", "link", "menu.file") { model.copyLink(path: asset.path) },
+            PaletteCommand("editor.toolbar.copyFilePath", "doc.on.doc", "menu.file") {
+                UIPasteboard.general.string = asset.path
+            },
+            PaletteCommand("mobile.native.showInFiles", "folder", "menu.file",
+                           keywords: ["editor.toolbar.revealFile"]) { files.reveal(asset.folder, in: model) }
+        ]
+        if content.image != nil {
+            result.append(PaletteCommand("mobile.native.rotateClockwise", "rotate.right") { rotation.turnClockwise() })
+        }
+        guard !asset.metadata, !model.busy, !model.syncing else { return result }
+        if content.draft != nil {
+            result.append(PaletteCommand("menu.edit", "pencil", "menu.file") { editing = true })
+        }
+        result.append(PaletteCommand("mobile.native.moveFile", "folder.badge.plus", "menu.file") {
+            moving = .move(asset.path, preview: content.file)
+        })
+        result.append(PaletteCommand("mobile.native.deleteFile", "trash", "menu.file") { deleting = true })
+        return result
+    }
+
+    private func remove() {
+        guard let content, !model.busy, !model.syncing else { return }
+        model.perform {
+            do {
+                try await model.applyOperation {
+                    guard content.vaultID == model.active?.id else { throw WorkspaceFileError.externalChange }
+                    return .delete(path: asset.path, preview: content.file)
+                }
+                model.state.telemetry.capture(.fileDeleted)
+                finishMove()
+            } catch {
+                removalFailed = true
             }
         }
     }
@@ -159,8 +224,7 @@ struct AssetDetail: View {
             return
         }
         do {
-            let root = vault.root
-            let snapshot = try await ReaderWork.run { [asset] in try AssetSnapshot(asset: asset, root: root) }
+            let snapshot = try await ReaderWork.run { [asset] in try AssetSnapshot(asset: asset, vault: vault) }
             guard model.active?.id == vault.id else { return }
             content = snapshot
         } catch is CancellationError {
@@ -180,6 +244,8 @@ private struct AssetTextEditor: View {
     let saved: () -> Void
     @State private var text: String
     @State private var discarding = false
+    @State private var search = LiteralSearch()
+    @State private var commands = false
     @State private var failure = false
 
     private var name: String { (draft.path as NSString).lastPathComponent }
@@ -197,7 +263,7 @@ private struct AssetTextEditor: View {
         NavigationStack {
             VStack(spacing: 0) {
                 if failure { Text(tr("mobile.vaults.saveFailed")).foregroundStyle(.red).padding() }
-                LiteralInput(text: $text)
+                LiteralInput(text: $text, search: search)
                     .padding(.horizontal, 12)
                     .disabled(model.busy)
                     .accessibilityIdentifier("file.editor")
@@ -211,12 +277,41 @@ private struct AssetTextEditor: View {
                 Text(tr("noteList.changes.discardDescription").replacingOccurrences(of: "{file}", with: name))
             }
         }
+        .modifier(FilePalette(presented: $commands, commands: textCommands))
         .interactiveDismissDisabled(dirty || model.busy)
-        .onAppear { model.saveAsset = { if dirty { save() } } }
+        .onAppear { model.saveAsset = save }
         .onDisappear { model.saveAsset = nil }
     }
 
+    private var canSave: Bool {
+        dirty && !model.busy && !model.syncing && vaultID == model.active?.id
+    }
+
+    private var textCommands: [PaletteCommand] {
+        var result = [
+            PaletteCommand("command.note.findInNote", "magnifyingglass", "menu.edit") { search.find(replace: false) },
+            PaletteCommand("command.note.replaceInNote", "arrow.triangle.2.circlepath", "menu.edit") {
+                search.find(replace: true)
+            }
+        ]
+        if canSave { result.append(PaletteCommand("common.save", "checkmark", "menu.file", handler: save)) }
+        return result
+    }
+
     @ToolbarContentBuilder private var actions: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Button(tr("command.note.findInNote"), systemImage: "magnifyingglass") { search.find(replace: false) }
+                    .keyboardShortcut("f")
+                Button(tr("command.note.replaceInNote"), systemImage: "arrow.triangle.2.circlepath") {
+                    search.find(replace: true)
+                }
+                .keyboardShortcut("f", modifiers: [.command, .option])
+                .accessibilityIdentifier("file.replace")
+                Button(tr("menu.view.commandPalette"), systemImage: "command") { commands = true }
+            } label: { Label(tr("editor.toolbar.moreActions"), systemImage: "ellipsis") }
+            .accessibilityIdentifier("file.edit.actions")
+        }
         ToolbarItem(placement: .cancellationAction) {
             Button(tr("common.cancel")) {
                 if dirty { discarding = true } else { dismiss() }
@@ -225,15 +320,19 @@ private struct AssetTextEditor: View {
         }
         ToolbarItem(placement: .confirmationAction) {
             Button(tr("common.save"), action: save)
-                .disabled(!dirty || model.busy || model.syncing || vaultID != model.active?.id)
+                .keyboardShortcut("s")
+                .disabled(!canSave)
                 .accessibilityIdentifier("file.save")
         }
     }
 
     private func save() {
         guard model.active?.id == vaultID, !model.busy, !model.syncing else { return }
+        let input = search.input
+        if input?.markedTextRange != nil { input?.unmarkText() }
+        guard input?.markedTextRange == nil else { failure = true; return }
         var snapshot = draft
-        snapshot.text = format.source(text)
+        snapshot.text = format.source(input?.text ?? text)
         guard let write = snapshot.prepare() else { return }
         model.perform {
             guard model.active?.id == vaultID, model.assets.contains(write.path) else {
@@ -255,11 +354,14 @@ private struct AssetTextEditor: View {
 
 private struct LiteralInput: UIViewRepresentable {
     @Binding var text: String
+    let search: LiteralSearch
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()
+        view.isFindInteractionEnabled = true
+        search.input = view
         view.autocorrectionType = .no
         view.autocapitalizationType = .none
         view.smartDashesType = .no

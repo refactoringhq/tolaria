@@ -1431,3 +1431,5 @@ files:
     mobile.native.showInFiles: d95acce2b337705a56b9da51948f2883
     mobile.native.openIn: 5144ce5d388bee683a5b6ae20388b7a6
     mobile.native.rotateClockwise: 7c288d49c544978a90dc3cc490961beb
+    mobile.native.deleteFile: 7d1e2483f22443e6aa5e0c3212fc312a
+    mobile.native.moveFile: 9094a0f4098bd7e8aa8302e08be3522e

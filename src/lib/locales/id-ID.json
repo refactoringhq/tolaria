@@ -1428,5 +1428,7 @@
   "mobile.native.development": "Build pengembangan",
   "mobile.native.showInFiles": "Tampilkan di File",
   "mobile.native.openIn": "Buka Di…",
-  "mobile.native.rotateClockwise": "Putar Searah Jarum Jam"
+  "mobile.native.rotateClockwise": "Putar Searah Jarum Jam",
+  "mobile.native.deleteFile": "Hapus File",
+  "mobile.native.moveFile": "Pindahkan File ke Folder…"
 }

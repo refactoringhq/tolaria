@@ -121,9 +121,7 @@ struct ViewSort {
     private var property: String { field.hasPrefix("property:") ? String(field.dropFirst(9)) : field }
 
     private func createdValue(_ note: Note) -> String {
-        let raw = note.field("created") ?? note.field("createdAt") ?? ""
-        if let date = ViewDate.parse(raw, now: note.modified) { return String(date.timeIntervalSince1970) }
-        return String(note.modified.timeIntervalSince1970)
+        String((note.created ?? note.modified).timeIntervalSince1970)
     }
 }
 

@@ -51,15 +51,33 @@ extension Workspace {
             }
             cloning = true
             defer { cloning = false; progress = nil }
-            let session = try await account.currentSession()
-            let client = git
-            let send = progressHandler()
-            let revised = try await ManagedVaults(home: home).clone(repository) { remote, root in
+            let revised = try await download(repository)
+            try await load(revised.library)
+            state.telemetry.capture(.vaultCreated(.git))
+            if let active, !revised.recovered { completedSync(active, revision: 0) }
+        }
+    }
+
+    private func download(_ repository: String) async throws -> CloneResult {
+        let start = ProcessInfo.processInfo.systemUptime
+        let client = git
+        let connection = account
+        let send = progressHandler()
+        var outcome = TelemetryEvent.Clone.success
+        defer {
+            let duration = ProcessInfo.processInfo.systemUptime - start
+            state.telemetry.capture(.clone(outcome, duration: .init(seconds: duration)))
+        }
+        do {
+            return try await ManagedVaults(home: home).clone(repository) { remote, root in
+                let session = try await connection.currentSession()
                 try await client.clone(remote: remote, to: root, token: session?.accessToken, progress: send)
             }
-            try await load(revised)
-            state.telemetry.capture(.vaultCreated(.git))
-            if let active { completedSync(active, revision: 0) }
+        } catch {
+            let rejected = error as? GitFailure == .authentication
+            let reason: TelemetryEvent.Failure = rejected ? .denied : .init(account: error)
+            outcome = Task.isCancelled ? .cancelled : .failed(reason, .repository)
+            throw error
         }
     }
 

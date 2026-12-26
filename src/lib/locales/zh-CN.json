@@ -1428,5 +1428,7 @@
   "mobile.native.development": "开发版本",
   "mobile.native.showInFiles": "在“文件”中显示",
   "mobile.native.openIn": "在以下应用中打开…",
-  "mobile.native.rotateClockwise": "顺时针旋转"
+  "mobile.native.rotateClockwise": "顺时针旋转",
+  "mobile.native.deleteFile": "删除文件",
+  "mobile.native.moveFile": "将文件移至文件夹…"
 }

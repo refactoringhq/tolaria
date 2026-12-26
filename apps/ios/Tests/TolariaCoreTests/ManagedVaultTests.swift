@@ -18,8 +18,9 @@ final class ManagedVaultTests: XCTestCase {
                                                     withIntermediateDirectories: true)
             _ = try await fixture.store.create(name: "Other")
         }
-        let current = try XCTUnwrap(opened.active)
-        XCTAssertEqual(opened.vaults.map(\.label), ["Getting Started", "Other", "sample"])
+        XCTAssertFalse(opened.recovered)
+        let current = try XCTUnwrap(opened.library.active)
+        XCTAssertEqual(opened.library.vaults.map(\.label), ["Getting Started", "Other", "sample"])
         XCTAssertTrue(current.id.hasPrefix("vault-"))
         XCTAssertEqual(current.repositoryURL?.absoluteString, remote + ".git")
         let reopened = try await fixture.store.start()

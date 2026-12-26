@@ -165,11 +165,16 @@ struct NoteInspector: View {
         ForEach(snapshot.relationships) { group in
             Section {
                 ForEach(group.links.indices, id: \.self) { index in
-                    InspectorTarget(editor: editor, link: group.links[index], links: links,
-                                    relationship: (group, index))
-                        .swipeActions(allowsFullSwipe: false) { removeButton(index, from: group) }
-                        .contextMenu { removeButton(index, from: group) }
-                        .accessibilityAction(named: tr("common.remove")) { remove(index, from: group) }
+                    HStack {
+                        InspectorTarget(editor: editor, link: group.links[index], links: links,
+                                        relationship: (group, index))
+                            .accessibilityAction(named: tr("common.remove")) { remove(index, from: group) }
+                        Spacer(minLength: 4)
+                        removalControl(index, from: group)
+                    }
+                    .buttonStyle(.borderless)
+                    .swipeActions(allowsFullSwipe: false) { removeButton(index, from: group) }
+                    .contextMenu { removeButton(index, from: group) }
                 }
                 Button(tr("inspector.relationship.add"), systemImage: "plus") {
                     destination = .relationship(group.key)
@@ -191,6 +196,14 @@ struct NoteInspector: View {
             if let vault = model.active {
                 LabeledContent(tr("inspector.properties.workspace"), value: vault.label)
             }
+            LabeledContent(tr("inspector.info.created")) {
+                if let created = note.created {
+                    Text(created, format: .dateTime.month().day().year().hour().minute())
+                } else {
+                    Text(verbatim: "–")
+                }
+            }
+            .accessibilityIdentifier("property-row-created")
             LabeledContent(tr("inspector.info.modified")) {
                 Text(note.modified, format: .dateTime.month().day().year().hour().minute())
             }
@@ -200,6 +213,20 @@ struct NoteInspector: View {
                 Text(Int64(note.source.utf8.count), format: .byteCount(style: .file))
             }
         }
+    }
+
+    private func removalControl(_ index: Int, from group: InspectorRelationship) -> some View {
+        Button(role: .destructive) {
+            remove(index, from: group)
+        } label: {
+            Image(systemName: "minus.circle")
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .disabled(!model.canEditAppearance(editor))
+        .accessibilityLabel(tr("common.remove"))
+        .accessibilityValue(group.links[index].display)
+        .accessibilityIdentifier("inspector.relationship.remove")
     }
 
     private func removeButton(_ index: Int, from group: InspectorRelationship) -> some View {

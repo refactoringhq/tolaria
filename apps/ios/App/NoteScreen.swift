@@ -19,7 +19,7 @@ struct NoteScreen: View {
     @State private var renaming = false
     @State private var attaching = false
     @State private var insertion: AttachmentInsertion?
-    @State private var files = NativeFileActions()
+    private var files: NativeFileActions { editor.fileActions }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -85,6 +85,12 @@ struct NoteScreen: View {
         }
         if editor.failed {
             DraftFailureBar(editor: editor)
+        }
+        if editor.raw && editor.note.invalidFrontmatter {
+            Label(tr("inspector.empty.invalidProperties"), systemImage: "exclamationmark.triangle")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.orange)
+                .accessibilityIdentifier("source.propertyWarning")
         }
         if !editor.focused && !editor.raw { context }
     }

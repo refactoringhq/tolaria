@@ -67,7 +67,7 @@ The comparison uses mobile revision `b258dfdb1a`. Native controls own some behav
 | --- | --- | --- |
 | L43 | `SavedView`, `ViewEdit`, `SavedViewState` | Current and legacy YAML, identity-preserving edits, dense order and journaled restoration. |
 | L44 | `RuleGroupEditor`, `ViewRule` | Nested all/any groups, ten operators, field suggestions, validation and date preview. |
-| L45 | `ViewRule`, `ViewDate`, `ViewSort` | Handles custom keys, lists, relationship labels, dates, numeric and legacy sort fields. Compare exact ordered IDs with desktop fixtures. |
+| L45 | `ViewRule`, `ViewDate`, `ViewSort` | Handles custom keys, lists, relationship labels, dates, numeric and legacy sort fields. Created uses the file date with modification fallback. An explicit `property:created` sort uses YAML. Compare exact ordered IDs with desktop fixtures. |
 | L46 | `SavedViewState.board`, `KanbanLayouts` | Prioritizes the active view. Validates encoded collection identity and reads layouts without editing them. |
 | L47 | `KanbanBoard`, `KanbanLayout` | Lazy cards, configured groups, position controls and one or two visible columns depending on width and text size. |
 | L48 | `TypeCollection`, `TypeSectionList`, `TypeVisibility` | Empty definitions, custom labels, icons, color, order, hide and restore actions. |
@@ -77,7 +77,7 @@ The comparison uses mobile revision `b258dfdb1a`. Native controls own some behav
 | L52 | `SettingsPanel`, `MarkdownTypography`, `MarkdownAppearance` | System, Light and Dark with the 1.2 baseline and Dynamic Type. Check active keyboard and source colors across appearance changes. |
 | L53 | `SettingsPanel`, `MobileState`, `GitSyncControls` | Vault, GitHub, AutoGit, independent consents, release preference and installed identity. Signed update handling remains open in [V31–V32](StorageStatus.md). |
 | L54 | `InspectorPropertyForm`, `TypeEditor`, `SavedViewEditor` | Scrolling forms, focus controls and dismissal guards. No shared editor-focus handoff for every panel. |
-| L55 | `NoteRow`, `NoteInspector`, `UndoNotice` | Accessible actions, announcements, selected traits and adaptive text. Relationship removal uses swipe, context and accessibility actions without a separate visible 44-point target. |
+| L55 | `NoteRow`, `NoteInspector`, `UndoNotice` | Accessible actions, announcements, selected traits and adaptive text. Relationship rows offer a separate 44-point Remove button, swipe, context and accessibility actions. |
 | L56 | `StartupScreen`, `LibraryWindow`, `MotionProbe` | Supports controlled delay, cached startup and progressive rows. Initial accessibility, queued creation and large-vault timings require build-specific measurements. |
 | L57 | `MotionProbe`, `MotionFrame`, `MotionLog` | Records geometry and timestamps. Native swipe actions have no separate full-width check stage. Report frame gaps, reversals and missing tracks per measured build. |
 | L58 | [Workspace operation map](EditingStatus.md) | W01–W38 connect the mobile edit inventory to Swift sources. Every edit still needs both a successful cold readback and a failure or cancellation case before a parity claim. |
