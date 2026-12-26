@@ -6,7 +6,9 @@ struct CheckoutCleanup {
     let config: VaultCatalogFile
     private let parent = "Library/Application Support/TolariaRemovals"
 
-    func remove(_ vault: Vault, publishing catalog: VaultCatalog) throws {
+    func remove(_ vault: Vault, publishing catalog: VaultCatalog, approval: LocalCopyApproval? = nil) throws {
+        if vault.repositoryURL == nil, approval?.vault != vault { throw WorkspaceFileError.invalidPath }
+        let target = RemovalTarget(vault)
         try Task.checkCancellation()
         let copy = try DownloadedFiles(vault: vault, home: config.home)
         try copy.requireSettled()
@@ -15,16 +17,30 @@ struct CheckoutCleanup {
         try manager.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
         try manager.createDirectory(at: folder, withIntermediateDirectories: false)
         do {
-            try copy.stage(in: folder)
-            try Task.checkCancellation()
-            try config.publish(catalog)
+            try target.mark(folder, identity: approval?.folder)
+            let commit = {
+                // A coordinated Files writer may finish while we wait.
+                try Task.checkCancellation()
+                if let approval, try LocalEntryIdentity(vault.root) != approval.folder {
+                    throw WorkspaceFileError.externalChange
+                }
+                try copy.stage(in: folder)
+                try approval?.verifyStaged(in: folder)
+                try Task.checkCancellation()
+                try self.config.publish(catalog)
+            }
+            if approval != nil {
+                try coordinateWorkspaceRelocation(vault.root, folder.appending(path: "checkout"), action: commit)
+            } else {
+                try commit()
+            }
         } catch {
             // Read the durable state even if the last publish step failed.
-            let persisted = try config.read()
-            guard persisted?.vaults.contains(where: { $0.id == vault.id }) == false else { throw error }
+            guard let persisted = try config.read(),
+                  try target.original(in: persisted, home: config.home) == nil else { throw error }
             return
         }
-        try erase(folder, id: vault.id)
+        try erase(folder, target: target)
     }
 
     /// Called before returning any catalog to the UI, including after process death.
@@ -37,24 +53,32 @@ struct CheckoutCleanup {
                 throw WorkspaceFileError.invalidPath
             }
             let folder = try workspaceFileURL(root: directory, path: id)
-            if let record = catalog.vaults.first(where: { $0.id == id }) {
-                let vault = try record.resolve(home: config.home, git: true)
+            if try RemovalTarget.discardEmptyStage(folder) { continue }
+            let target = try RemovalTarget(id: id, staged: folder)
+            if let vault = try target.original(in: catalog, home: config.home) {
                 try DownloadedFiles(vault: vault, home: config.home).restore(from: folder)
             } else {
-                try erase(folder, id: id)
+                try erase(folder, target: target)
             }
         }
     }
 
-    private func erase(_ folder: URL, id: String) throws {
+    private func erase(_ folder: URL, target: RemovalTarget) throws {
         // A stale backup must never authorize erasure or resurrect the listing.
         let bytes = try Data(contentsOf: config.location("git-vaults.json"))
         let primary = try JSONDecoder().decode(VaultCatalog.self, from: bytes)
-        let library = try primary.library(home: config.home)
-        guard !library.vaults.contains(where: { $0.id == id }) else { throw WorkspaceFileError.externalChange }
+        guard try target.original(in: primary, home: config.home) == nil else {
+            throw WorkspaceFileError.externalChange
+        }
         try bytes.write(to: config.location("git-vaults.json.backup"), options: .atomic)
-        try recordRemoval(id)
-        try FileManager.default.removeItem(at: folder)
+        try recordRemoval(target)
+        // Keep the type marker through every payload deletion so a restart
+        // cannot reinterpret a partially erased local copy as a Git checkout.
+        let manager = FileManager.default
+        for name in try manager.contentsOfDirectory(atPath: folder.path) where name != "local.txt" {
+            try manager.removeItem(at: workspaceFileURL(root: folder, path: name))
+        }
+        guard try RemovalTarget.discardEmptyStage(folder) else { throw WorkspaceFileError.externalChange }
     }
 }
 
@@ -74,10 +98,10 @@ extension CheckoutCleanup {
         return try workspaceFileURL(root: receiptDirectory, path: id)
     }
 
-    private func recordRemoval(_ id: String) throws {
+    private func recordRemoval(_ target: RemovalTarget) throws {
         let directory = try receiptDirectory
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try Data(id.utf8).write(to: receipt(id), options: .atomic)
+        try target.receipt.write(to: receipt(target.id), options: .atomic)
     }
 
     func pendingRemovals() throws -> [String] {
@@ -94,8 +118,8 @@ extension CheckoutCleanup {
             let live = try Set(catalog.library(home: config.home).vaults.map(\.id))
             return try manager.contentsOfDirectory(atPath: directory.path).filter { id in
                 let file = try receipt(id)
-                guard try Data(contentsOf: file) == Data(id.utf8) else { throw WorkspaceFileError.invalidPath }
-                let checkout = try workspaceFileURL(root: config.home, path: "Documents/Git Vaults/" + id)
+                let target = try RemovalTarget(id: id, data: Data(contentsOf: file))
+                let checkout = try target.root(home: config.home)
                 if live.contains(id) || manager.fileExists(atPath: checkout.path) {
                     try manager.removeItem(at: file)
                     return false
@@ -109,7 +133,7 @@ extension CheckoutCleanup {
         try workspaceMutationLock.withLock {
             let file = try receipt(id)
             guard FileManager.default.fileExists(atPath: file.path) else { return }
-            guard try Data(contentsOf: file) == Data(id.utf8) else { throw WorkspaceFileError.invalidPath }
+            _ = try RemovalTarget(id: id, data: Data(contentsOf: file))
             try FileManager.default.removeItem(at: file)
         }
     }
@@ -130,7 +154,12 @@ private struct DownloadedFiles {
 
     func requireSettled() throws {
         try requireWorkspaceMutationRoot(vault.root)
-        try requireWorkspaceMutationRoot(vault.root.appendingPathComponent(".git", isDirectory: true))
+        if vault.repositoryURL != nil {
+            try requireWorkspaceMutationRoot(vault.root.appendingPathComponent(".git", isDirectory: true))
+            try LocalBookmark(home: home, vault: vault).requireIndependent(vault.root)
+        } else {
+            try LocalBookmark(home: home, vault: vault).requireSettled()
+        }
         let draft = try workspaceFileURL(root: history, path: "sync-draft.json")
         let journals = try [store.journal, store.entryRecovery.journal].map { try safeRecord($0) } + [draft]
         guard !journals.contains(where: { FileManager.default.fileExists(atPath: $0.path) }) else {
@@ -155,12 +184,16 @@ private struct DownloadedFiles {
         let preview = StartupCache(home: home).url
         let relative = try managedWorkspaceRelativePath(preview.absoluteString, home: home)
         let entry = store.entryRecovery
-        return try [
+        var files = try [
             ("checkout", vault.root), ("history", history),
             ("receipt", safeRecord(store.receipt)), ("entry", safeRecord(entry.receipt)),
             ("removed", safeRecord(entry.journal.appendingPathExtension("removed"), directoryAllowed: true)),
             ("preview", workspaceFileURL(root: home, path: relative))
         ]
+        if vault.repositoryURL == nil {
+            files.append(("bookmark", try LocalBookmark(home: home, vault: vault).file))
+        }
+        return files
     }
 
     func stage(in folder: URL) throws {
@@ -172,16 +205,24 @@ private struct DownloadedFiles {
     }
 
     func restore(from folder: URL) throws {
-        for (name, destination) in try locations().reversed() {
+        let transfers = try locations().compactMap { name, destination -> (URL, URL)? in
             let item = try workspaceFileURL(root: folder, path: name)
-            guard FileManager.default.fileExists(atPath: item.path) else { continue }
+            guard FileManager.default.fileExists(atPath: item.path) else { return nil }
+            guard !FileManager.default.fileExists(atPath: destination.path) else {
+                throw WorkspaceFileError.externalChange
+            }
+            return (item, destination)
+        }
+        // Check all destinations before restoring any of them, then restore
+        // the directory before its grant. Each rename remains exclusive.
+        for (item, destination) in transfers {
+            if item.lastPathComponent == "bookmark" {
+                try RemovalTarget.requireOriginal(vault.root, staged: folder)
+            }
             let parent = destination.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
             try relocateWorkspaceEntry(item, destination)
         }
-        guard try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty else {
-            throw WorkspaceFileError.externalChange
-        }
-        try FileManager.default.removeItem(at: folder)
+        guard try RemovalTarget.discardEmptyStage(folder) else { throw WorkspaceFileError.externalChange }
     }
 }

@@ -83,6 +83,36 @@ actor ManagedVaults {
         }
     }
 
+    func reviewLocalCopy(_ vault: Vault) throws -> LocalCopyApproval {
+        try workspaceMutationLock.withLock {
+            let catalog = try currentCatalog()
+            return try LocalCopyApproval(vault, in: catalog, home: config.home)
+        }
+    }
+
+    /// The catalog backup can restore access, but cannot authorize erasure.
+    private func currentCatalog() throws -> VaultCatalog {
+        _ = try config.read()
+        let bytes = try Data(contentsOf: config.location("git-vaults.json"))
+        return try JSONDecoder().decode(VaultCatalog.self, from: bytes)
+    }
+
+    func removeLocalCopy(_ approval: LocalCopyApproval) throws -> VaultLibrary {
+        try workspaceMutationLock.withLock {
+            try Task.checkCancellation()
+            var catalog = try currentCatalog()
+            let vault = approval.vault
+            guard try LocalCopyApproval(vault, in: catalog, home: config.home) == approval else {
+                throw WorkspaceFileError.externalChange
+            }
+            catalog.localVaults?.removeAll { $0.id == vault.id }
+            if catalog.activeLocalId == vault.id { catalog.activeLocalId = nil }
+            let updated = try catalog.library(home: config.home)
+            try CheckoutCleanup(config: config).remove(vault, publishing: catalog, approval: approval)
+            return updated
+        }
+    }
+
     /// Only a catalog-owned checkout is disposable. Local vaults and provider sources
     /// never go through this path. If publication fails the checkout is left intact.
     func removeCopy(_ vault: Vault) throws -> VaultLibrary {
