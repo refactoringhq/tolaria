@@ -72,6 +72,10 @@ final class LocalFilesTests: XCTestCase {
 
     private func switcher() throws -> XCUIElement {
         let query = app.navigationBars.descendants(matching: .any).matching(identifier: "vault.switcher")
+        // A newly indexed row can appear before the iPad sheet finishes closing.
+        let visible = NSPredicate { _, _ in query.allElementsBoundByIndex.contains { $0.isHittable } }
+        let ready = XCTNSPredicateExpectation(predicate: visible, object: nil)
+        wait(for: [ready], timeout: 10)
         return try XCTUnwrap(query.allElementsBoundByIndex.first { $0.isHittable })
     }
 
