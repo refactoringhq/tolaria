@@ -23,6 +23,7 @@ actor VaultStore {
 
     func start() throws -> VaultLibrary {
         try workspaceMutationLock.withLock {
+            LocalInstallJournal.resume(config)
             let library = try load().library(home: config.home)
             VaultListStore.registerExisting(library.vaults, home: config.home)
             if let active = library.active { try validateRoot(active) }

@@ -2,7 +2,7 @@ import Foundation
 
 /// A path is not proof of ownership. Check replacement and in-place edits
 /// independently before rolling a failed installation back into private storage.
-struct LocalEntryIdentity: Equatable {
+struct LocalEntryIdentity: Codable, Equatable {
     let volume: UInt64
     let inode: UInt64
     let contents: WorkspaceEntryFingerprint
@@ -18,7 +18,7 @@ struct LocalEntryIdentity: Equatable {
     }
 }
 
-private struct StagedLocalEntry {
+struct StagedLocalEntry {
     let staged: URL
     let installed: URL
     let identity: LocalEntryIdentity
@@ -27,6 +27,12 @@ private struct StagedLocalEntry {
         self.staged = staged
         self.installed = installed
         identity = try LocalEntryIdentity(staged)
+    }
+
+    init(_ staged: URL, to installed: URL, identity: LocalEntryIdentity) {
+        self.staged = staged
+        self.installed = installed
+        self.identity = identity
     }
 
     func requireOwned() throws {
@@ -47,14 +53,21 @@ struct LocalVaultInstallation {
     let config: VaultCatalogFile
     let vault: Vault
 
-    func install(from source: URL?, publish: () throws -> Void) throws {
+    func stage(from source: URL?) throws -> LocalInstallJournal {
         try Task.checkCancellation()
         let scratch = try workspaceFileURL(root: config.home, path: "tmp/" + UUID().uuidString)
         let manager = FileManager.default
         try manager.createDirectory(at: scratch.deletingLastPathComponent(), withIntermediateDirectories: true)
         try manager.createDirectory(at: scratch, withIntermediateDirectories: false)
         defer { try? manager.removeItem(at: scratch) }
-        let entries = try prepare(in: scratch, source: source)
+        let prepared = try prepare(in: scratch, source: source)
+        return try LocalInstallJournal(config: config, vault: vault, scratch: scratch, prepared: prepared)
+    }
+
+    func install(from source: URL?, publish: () throws -> Void) throws {
+        let journal = try stage(from: source)
+        defer { journal.retire() }
+        let entries = journal.entries
         var installed: [StagedLocalEntry] = []
         do {
             for entry in entries {
@@ -84,7 +97,8 @@ struct LocalVaultInstallation {
         return try FolderOpenFailure.during(.importFolder) {
             let state = try bookmarkLocation()
             let catalog = try config.location("git-vaults.json").deletingLastPathComponent()
-            try checkSource(source, outside: [vault.root, state.deletingLastPathComponent(), catalog, scratch])
+            let imports = try LocalInstallJournal.parent(home: config.home)
+            try checkSource(source, outside: [vault.root, state.deletingLastPathComponent(), catalog, scratch, imports])
             let bookmark = scratch.appending(path: "bookmark")
             let session = LinkedWorkspaceSession(cache: copy, stateFile: bookmark)
             try session.connect(source: source)
@@ -117,7 +131,7 @@ struct LocalVaultInstallation {
         return try JSONDecoder().decode(VaultCatalog.self, from: bytes).library(home: config.home)
     }
 
-    private func rollBack(_ entries: [StagedLocalEntry], in library: VaultLibrary) throws {
+    func rollBack(_ entries: [StagedLocalEntry], in library: VaultLibrary) throws {
         guard !library.vaults.contains(where: { $0.id == vault.id || $0.root.path == vault.root.path }),
               let last = entries.last else { throw WorkspaceFileError.externalChange }
         try coordinateWorkspaceRelocation(last.installed, last.staged) {
