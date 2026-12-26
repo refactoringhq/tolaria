@@ -27,6 +27,8 @@ final class NoteEditorTools: ObservableObject {
         searchedSource == editor?.sourceMode && searchedSource == session?.raw
     }
 
+    var editingForm: Bool { blockSession != nil || linkSession != nil }
+
     var canReplace: Bool { currentMode && input?.isEditable == true && !result.ranges.isEmpty }
 
     // Headerless Markdown can have identical bytes in both modes. Its
@@ -142,6 +144,7 @@ private struct NoteEditorPanels: ViewModifier {
             .safeAreaInset(edge: .top, spacing: 0) {
                 if tools.searching { NoteFindBar(tools: tools) }
             }
+            .defersVaultChange(while: tools.editingForm)
             .sheet(item: $tools.blockSession) { session in
                 MarkdownBlockSheet(session: session)
             }
