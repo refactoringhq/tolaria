@@ -69,6 +69,7 @@ extension Workspace {
     }
 
     func completedSync(_ vault: Vault, revision: Int, excluding ignored: Set<String> = []) {
+        conflicts.resolved(in: vault.id)
         retries = 0
         state.patch(vault) { $0.acknowledge(revision, at: Date(), excluding: ignored) }
         scheduleIdle(after: schedule.poll)
@@ -80,6 +81,9 @@ extension Workspace {
             $0.error = kind
             $0.phase = nil
             $0.lastFailureAt = Date().timeIntervalSince1970 * 1000
+        }
+        if kind == .conflict && active?.id == vault.id {
+            conflicts.received(in: vault.id, reviewing: presented == .sync)
         }
         if kind == .retry {
             retries += 1

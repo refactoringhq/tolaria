@@ -39,6 +39,7 @@ final class Workspace {
         didSet {
             guard oldValue != presented else { return }
             settingsVisit = UUID()
+            if presented == .sync { conflicts.hide() }
             if presented != nil || oldValue == .search { cancelNoteSelection() }
         }
     }
@@ -85,9 +86,9 @@ final class Workspace {
         didSet { feedback = nil }
     }
     let background = BackgroundSave()
-    @ObservationIgnored var openPanels = Set<UUID>()
+    var openPanels = Set<UUID>()
     @ObservationIgnored var deferredRefresh = DeferredEditorRefresh()
-    @ObservationIgnored var saveAsset: (() -> Void)?
+    var saveAsset: (() -> Void)?
     var incoming: NoteLink?
     @ObservationIgnored private var draftLink = DraftLinkRecovery()
     var linkedAsset: AssetReference? {
@@ -99,6 +100,7 @@ final class Workspace {
         didSet { reviewID = UUID() }
     }
     private(set) var reviewID = UUID()
+    var conflicts = ConflictNotices()
     var syncing = false
     var fileAction: FileAction? {
         didSet { if fileAction != nil { cancelNoteSelection() } }
@@ -259,6 +261,7 @@ extension Workspace {
     func reset(to catalog: VaultLibrary) {
         if startupFailure != nil { finishRecovery(in: catalog) }
         if readRequest?.waiting == true { readRequest?.cancel() }
+        conflicts.hide()
         self.catalog = catalog
         iconPreviews.removeAll()
         loadListPreferences()

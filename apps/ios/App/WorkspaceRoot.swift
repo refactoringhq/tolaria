@@ -29,6 +29,7 @@ struct WorkspaceRoot: View {
                 if !compact || model.editor?.inspector != true { UndoNotice() }
             }
         }
+        .overlay(alignment: .bottom) { ConflictNotice() }
         .sheet(item: $workspace.fileAction, onDismiss: model.processIncomingLink) { action in
             NavigationStack { FileActionPanel(action: action) }
         }
@@ -152,7 +153,13 @@ struct Panel: View {
                 }
             } message: { Text(tr(model.failed ?? "")) }
             .presentationDragIndicator(.visible)
-            .presentationDetents(page == .sync && !model.gitVault ? [.medium, .large] : [.large])
+            .presentationDetents(detents)
+    }
+
+    private var detents: Set<PresentationDetent> {
+        guard page == .sync, !model.gitVault, model.review == nil,
+              model.syncRecord.status != .diverged else { return [.large] }
+        return [.medium, .large]
     }
 
     private var showError: Binding<Bool> {

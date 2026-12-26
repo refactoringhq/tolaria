@@ -302,6 +302,10 @@ struct SyncPanel: View {
             NavigationLink(tr("status.vault.manageWorkspaces")) { VaultManager() }
         }
         .navigationTitle(tr("mobile.sync.action"))
+        // Settings can present this panel without changing the root sheet.
+        .onChange(of: model.conflicts.pending, initial: true) { _, notice in
+            if let notice { model.conflicts.dismiss(notice) }
+        }
     }
 
     @ViewBuilder private var history: some View {
