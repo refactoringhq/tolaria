@@ -32,11 +32,11 @@ struct VaultListStore: Sendable {
         guard let bindings = try? SettingsBindings.load(catalog),
               let entries = try? vaults.map({ try ExpoNames(home: home, root: $0.root) }) else { return }
         let ambiguous = ExpoNames.sharedFilenames(entries)
-        for (vault, names) in zip(vaults, entries) where bindings.records[names.relative] == nil {
-            // Invalid preferences belong to their own vault and cannot prevent opening another one.
-            let store = Self(home: home, root: vault.root)
-            guard let current = try? store.document(excluding: ambiguous), !current.missing else { continue }
-            try? current.connect()
+        for names in entries where bindings.records[names.relative] == nil {
+            guard ambiguous.isDisjoint(with: names.candidates(from: names.seed)) else { continue }
+            // Remember ownership even if this vault needs a repair. Parsing and
+            // copying the file must wait until the user actually opens the vault.
+            try? names.register(in: catalog)
         }
     }
 
@@ -98,10 +98,10 @@ struct VaultListStore: Sendable {
         }
     }
 
-    private func document(excluding known: Set<String>? = nil) throws -> SettingsDocument {
+    private func document() throws -> SettingsDocument {
         let names = try ExpoNames(home: home, root: root)
         let catalog = VaultCatalogFile(home: home)
-        let shared = try known ?? ExpoNames.sharedFilenames(in: catalog)
+        let shared = try ExpoNames.sharedFilenames(in: catalog)
         guard shared.isDisjoint(with: names.candidates(from: names.seed)) else {
             throw WorkspaceFileError.externalChange
         }
@@ -176,11 +176,18 @@ private struct ExpoNames {
         return current
     }
 
+    func register(in catalog: VaultCatalogFile) throws {
+        let bindings = try SettingsBindings.load(catalog)
+        guard try bindings.lookup(self) == nil else { return }
+        let current = try settingsFile(in: catalog, prefix: seed)
+        if current.bytes != nil { try bindings.register(self, file: current.file) }
+    }
+
     func resolve(
         _ current: SettingsFile, recorded: SettingsBindings.Entry?, in catalog: VaultCatalogFile
     ) throws -> Data? {
-        guard let recorded, recorded.prefix != seed else { return current.bytes }
-        let previous = try settingsFile(in: catalog, prefix: recorded.prefix)
+        guard let recorded else { return current.bytes }
+        let previous = try recorded.prefix == seed ? current : settingsFile(in: catalog, prefix: recorded.prefix)
         // A crash between publishing the copy and updating the index can leave
         // both files present. Only byte-identical copies are safe to resume.
         guard previous.file.lastPathComponent == recorded.filename, let bytes = previous.bytes,
