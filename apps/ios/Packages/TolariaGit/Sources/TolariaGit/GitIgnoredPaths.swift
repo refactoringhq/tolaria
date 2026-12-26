@@ -2,6 +2,17 @@ import CLibgit2
 import Foundation
 
 extension GitClient {
+    /// Include regular files skipped by the note index, before acknowledging a sync or staging a commit.
+    public func localFiles(
+        at root: URL, among paths: [String], verifyingTracked: Bool = false
+    ) throws -> Set<String> {
+        try perform {
+            let repo = try GitRepository(root: root, readOnly: true)
+            let inventory = try repo.worktreeFiles().union(paths)
+            return try repo.ignoredPaths(among: Array(inventory), verifyingTracked: verifyingTracked)
+        }
+    }
+
     /// Resolve exclusions only for the caller's vault inventory. No network, staging or checkout.
     public func ignoredPaths(
         at root: URL, among paths: [String], verifyingTracked: Bool = false
@@ -15,6 +26,35 @@ extension GitClient {
 }
 
 private extension GitRepository {
+    // The workspace index omits hidden files, packages and dependencies. Enumerate
+    // names only, deferring ignore rules and tracked-file exceptions to libgit2.
+    func worktreeFiles() throws -> Set<String> {
+        var files = Set<String>()
+        var folders = [""]
+        while let folder = folders.popLast() {
+            try Task.checkCancellation()
+            let names = try children(of: folder)
+            for name in names where name.lowercased() != ".git" {
+                try Task.checkCancellation()
+                let path = folder.isEmpty ? name : folder + "/" + name
+                let file = root.appending(path: path, directoryHint: .notDirectory)
+                switch try GitPaths.itemKind(file) {
+                case .typeDirectory: folders.append(path)
+                case .typeRegular: files.insert(path)
+                default: throw GitFailure.dirty
+                }
+            }
+        }
+        return files
+    }
+
+    private func children(of path: String) throws -> [String] {
+        if !path.isEmpty { try GitPaths.requireSafeParents(path, root: root) }
+        let directory = path.isEmpty ? root : root.appending(path: path, directoryHint: .isDirectory)
+        guard try GitPaths.itemKind(directory) == .typeDirectory else { throw GitFailure.dirty }
+        return try FileManager.default.contentsOfDirectory(atPath: directory.path)
+    }
+
     func ignoredPaths(among paths: [String], verifyingTracked: Bool) throws -> Set<String> {
         var index: OpaquePointer?
         try checkGit(git_repository_index(&index, raw))

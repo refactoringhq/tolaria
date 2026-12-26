@@ -8,10 +8,12 @@ public struct GitUploadReview: Error, Equatable, Sendable {
     public var paths: [String] { contents.keys.sorted() }
 
     static func check(_ tree: GitTree, protecting local: Set<String>, allowing approval: Self?) throws {
-        guard !local.isEmpty else { return }
         let protected = Set(local.map { $0.lowercased() })
         let matches = tree.files.filter { protected.contains($0.key.lowercased()) }
-        guard !matches.isEmpty else { return }
+        guard !matches.isEmpty else {
+            if approval != nil { throw GitFailure.staleReview }
+            return
+        }
         let review = Self(contents: matches.mapValues(\.id))
         guard approval == review else { throw review }
     }
