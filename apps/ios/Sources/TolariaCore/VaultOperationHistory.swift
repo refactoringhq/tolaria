@@ -50,7 +50,8 @@ private struct VaultHistoryState: Codable {
             deleted: undoing ? plan.created : plan.deleted,
             changedPaths: plan.changedPaths,
             canUndo: !undo.isEmpty,
-            canRedo: !redo.isEmpty, preferencesUpdated: plan.preferences != nil
+            canRedo: !redo.isEmpty, preferencesUpdated: plan.preferences != nil,
+            restoredNote: undoing && plan.deleted.count == 1 ? plan.deleted.first : nil
         )
     }
 

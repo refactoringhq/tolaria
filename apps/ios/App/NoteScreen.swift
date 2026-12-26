@@ -298,8 +298,10 @@ extension NoteScreen {
                 tools.find(replace: true)
             }
             if !expanded { source }
-            Menu(tr("settings.appearance.title"), systemImage: "paintbrush") {
-                NoteAppearanceActions(editor: editor)
+            if !model.appearanceActions(for: editor).isEmpty {
+                Menu(tr("settings.appearance.title"), systemImage: "paintbrush") {
+                    NoteAppearanceActions(editor: editor)
+                }
             }
             if !editor.raw && !editor.reading { MarkdownBlockOptions(tools: tools, text: editor.text) }
             Divider()

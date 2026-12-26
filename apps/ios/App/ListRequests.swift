@@ -12,6 +12,8 @@ final class ListRequests {
     private var waiting: [Request] = []
     private var navigation: (@MainActor (Workspace) -> Void)?
 
+    var hasPendingNavigation: Bool { navigation != nil }
+
     func enqueue(_ notes: [Note], in model: Workspace, perform: @escaping @MainActor (Workspace) -> Void) {
         guard let id = model.active?.id else { return }
         let admission = ListAdmission(vault: id, notes: notes)

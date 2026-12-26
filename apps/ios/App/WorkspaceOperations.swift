@@ -62,7 +62,16 @@ extension Workspace {
         case .neighborhood(let path): scope = relocated(path, by: change, using: CollectionScope.neighborhood)
         default: break
         }
+        reopenRestoredNote(change.restoredNote)
         history.visit(Location(scope: scope, path: selected?.path, archived: showArchived))
+    }
+
+    private func reopenRestoredNote(_ path: String?) {
+        guard pages.last == .list, !listRequests.hasPendingNavigation else { return }
+        guard editor == nil, presented == nil, openPanels.isEmpty,
+              fileAction == nil, linkedAsset == nil, incoming == nil else { return }
+        guard let path, let note = library[path], note.type != "Type", let disk else { return }
+        display(EditorSession(note: note, disk: disk))
     }
 
     private var collectionNames: CollectionNames {

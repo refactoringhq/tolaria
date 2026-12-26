@@ -67,6 +67,7 @@ struct VaultChange: Sendable {
     let canUndo: Bool
     let canRedo: Bool
     var preferencesUpdated = false
+    var restoredNote: String?
     var recoveredStorage = false
     var needsRefresh: Bool { recoveredStorage || !changedPaths.isEmpty }
 }
