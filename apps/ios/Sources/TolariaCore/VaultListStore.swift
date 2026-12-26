@@ -25,6 +25,21 @@ struct VaultListStore: Sendable {
         ExpoNames.filename(ExpoNames.hash(uri))
     }
 
+    /// Keep a link to Expo settings for unopened vaults before iOS changes the
+    /// container URL. Only unambiguous files from this installation qualify.
+    static func registerExisting(_ vaults: [Vault], home: URL) {
+        let catalog = VaultCatalogFile(home: home)
+        guard let bindings = try? SettingsBindings.load(catalog),
+              let entries = try? vaults.map({ try ExpoNames(home: home, root: $0.root) }) else { return }
+        let ambiguous = ExpoNames.sharedFilenames(entries)
+        for (vault, names) in zip(vaults, entries) where bindings.records[names.relative] == nil {
+            // Invalid preferences belong to their own vault and cannot prevent opening another one.
+            let store = Self(home: home, root: vault.root)
+            guard let current = try? store.document(excluding: ambiguous), !current.missing else { continue }
+            try? current.connect()
+        }
+    }
+
     func read() throws -> VaultListPreferences {
         workspaceMutationLock.lock()
         defer { workspaceMutationLock.unlock() }
@@ -83,13 +98,14 @@ struct VaultListStore: Sendable {
         }
     }
 
-    private func document() throws -> SettingsDocument {
+    private func document(excluding known: Set<String>? = nil) throws -> SettingsDocument {
         let names = try ExpoNames(home: home, root: root)
         let catalog = VaultCatalogFile(home: home)
-        let index = try catalog.location("list-settings-index-v1.json")
-        let parent = index.deletingLastPathComponent()
-        try managedWorkspaceText(parent.absoluteString, home: home).recover()
-        let bindings = try SettingsBindings(file: index)
+        let shared = try known ?? ExpoNames.sharedFilenames(in: catalog)
+        guard shared.isDisjoint(with: names.candidates(from: names.seed)) else {
+            throw WorkspaceFileError.externalChange
+        }
+        let bindings = try SettingsBindings.load(catalog)
         let recorded = try bindings.lookup(names)
         let current = try names.settingsFile(in: catalog, prefix: names.seed)
         let bytes = try names.resolve(current, recorded: recorded, in: catalog)
@@ -124,6 +140,18 @@ private struct ExpoNames {
         suffix = String(encoded.dropFirst("file:///".count))
         guard bare.hasSuffix(suffix) else { throw WorkspaceFileError.invalidPath }
         seed = Self.hash(String(bare.dropLast(suffix.count)))
+    }
+
+    static func sharedFilenames(in catalog: VaultCatalogFile) throws -> Set<String> {
+        let vaults = try catalog.read()?.library(home: catalog.home).vaults ?? []
+        guard vaults.count > 1 else { return [] }
+        return try sharedFilenames(vaults.map { try Self(home: catalog.home, root: $0.root) })
+    }
+
+    static func sharedFilenames(_ entries: [Self]) -> Set<String> {
+        let candidates = entries.flatMap { $0.candidates(from: $0.seed) }
+        let counts = Dictionary(grouping: candidates, by: { $0 })
+        return Set(counts.filter { $0.value.count > 1 }.keys)
     }
 
     static func hash(_ text: String, from seed: UInt32 = 2_166_136_261) -> UInt32 {
@@ -182,6 +210,13 @@ private struct SettingsBindings {
     let file: URL
     let original: Data?
     let records: [String: Entry]
+
+    static func load(_ catalog: VaultCatalogFile) throws -> Self {
+        let index = try catalog.location("list-settings-index-v1.json")
+        let parent = index.deletingLastPathComponent()
+        try managedWorkspaceText(parent.absoluteString, home: catalog.home).recover()
+        return try Self(file: index)
+    }
 
     init(file: URL) throws {
         self.file = file
