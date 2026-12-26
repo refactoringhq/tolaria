@@ -142,17 +142,36 @@ struct NoteTextSearch {
         func all() -> MarkdownEdit? {
             let source = search.projection.source
             let updated = NSMutableString(string: source)
-            for offset in search.ranges.indices.reversed() {
-                guard let edit = change(at: offset) else { return nil }
+            var remaining = search.matches[...]
+            while !remaining.isEmpty {
+                guard let edit = nextChange(in: &remaining) else { return nil }
                 updated.replaceCharacters(in: edit.range, with: edit.replacement)
             }
             return MarkdownEdit(NSRange(location: 0, length: source.utf16.count), updated as String)
         }
 
+        // Adjacent empty replacements may together erase an entire styled
+        // run. Decide which markers to remove once, against the original text.
+        private func nextChange(in remaining: inout ArraySlice<NSTextCheckingResult>) -> MarkdownEdit? {
+            let last = remaining.removeLast()
+            let index = remaining.endIndex
+            guard !search.projection.unstyled, expandedTemplate(for: last).isEmpty else {
+                return change(at: index)
+            }
+            var start = last.range.location
+            while let prior = remaining.last, NSMaxRange(prior.range) == start, expandedTemplate(for: prior).isEmpty {
+                start = remaining.removeLast().range.location
+            }
+            let ranges = search.ranges[remaining.endIndex...index]
+            guard ranges.allSatisfy(search.projection.isComplete) else { return nil }
+            let span = NSUnionRange(search.ranges[remaining.endIndex], search.ranges[index])
+            return search.projection.replacing(span, with: "")
+        }
+
         func change(at index: Int) -> MarkdownEdit? {
             guard search.ranges.indices.contains(index) else { return nil }
             let span = search.ranges[index]
-            guard Range(span, in: search.projection.source) != nil else { return nil }
+            guard search.projection.isComplete(span) else { return nil }
             let match = search.matches[index]
             let inserted = expandedTemplate(for: match)
             if span.length == match.range.length, !inserted.isEmpty || search.projection.unstyled {
@@ -251,7 +270,12 @@ private struct SearchProjection {
         return location + NSMaxRange(gaps[lower - 1]) - starts[lower - 1]
     }
 
-    func replacing(_ span: NSRange, with inserted: String) -> MarkdownEdit {
+    func isComplete(_ span: NSRange) -> Bool {
+        guard Range(span, in: source) != nil else { return false }
+        return (source as NSString).rangeOfComposedCharacterSequences(for: span) == span
+    }
+
+    func replacing(_ span: NSRange, with inserted: String) -> MarkdownEdit? {
         // Keep the first run's style. Remove both delimiters of any subsequent
         // run whose entire visible content disappears into this replacement.
         let consumed = wrappers.filter { token in
@@ -259,6 +283,7 @@ private struct SearchProjection {
             return inside && (token.range.location >= span.location || inserted.isEmpty)
         }
         let bounds = consumed.reduce(span) { NSUnionRange($0, $1.range) }
+        guard isComplete(bounds) else { return nil }
         let file = source as NSString
         let retained = gaps.filter { gap in
             NSIntersectionRange(gap, span).length > 0 &&
