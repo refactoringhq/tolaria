@@ -6,12 +6,12 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 843 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 861 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
 | UI tests | Before the link gesture change, ran 28 XCUITest cases using the [local test manifest](../README.md) against the same Debug app executable. On iOS 18.6, iPhone 16 Pro passed 24 cases and skipped four tablet cases. On iPadOS 18.6, iPad Air passed 26 and skipped two phone cases. Each iPhone 15 Pro run on 17.5 passed 23, skipped four tablet cases and failed one. All 74 applicable test and device combinations passed at least once across the runs. See the 17.5 failures below. |
-| Localization | Verified 21 locale catalogs against 1,437 English keys, including five new messages for local copy removal. Visual review used English. |
+| Localization | Verified 21 locale catalogs against 1,442 English keys and matched the app’s declared languages against all 21 catalogs. Eight language and region combinations ran on each device size. |
 
 ## Simulator runs
 
@@ -243,6 +243,22 @@ The review, dismissal and timeout scenarios passed in Debug on iPhone 16 Pro and
 These checks use the local Files provider. The Git path shares the live notice but still needs a private remote and real authentication for end-to-end verification.
 
 The 17 Debug runs on iOS 18.6 covered 27 launches. Across 104,670 geometry samples, 364 of 373 moving windows exceeded the frame budget and 25 reversed direction. A single delayed callback can affect many rows and axes in the same frame. Of 16,674 distinct callback intervals, 409 exceeded 50 ms. Median interval was 16.67 ms and the 95th percentile was 18.38 ms. The runs include UI automation, keyboard and sheet transitions. One iPhone run waited 60 seconds for an animation notification after a menu closed. These results call for further profiling on devices. They do not establish smooth animation at 60 Hz.
+
+## Language preferences and list recovery
+
+On iPhone and iPad simulators running 18.6, the empty vault picker followed Italian with US formatting, German after unsupported Hungarian, English with Italian formatting and the English fallback for Hungarian alone. Mexican and European Spanish used their respective labels. Traditional and Simplified Chinese used their respective scripts. The original bundle failed the Italian check. These launches verify preference selection in the picker. Further review of translated editing and sync screens remains open.
+
+The Debug tests used a disposable local vault. Two notes used different line endings. Another note stayed outside the selection.
+
+- Fail the first write, then tap Retry. Both Organize and confirmed deletion kept the selected pair for recovery. One Undo restored both original files. The app showed both notes after relaunch. Single-note Organize also passed.
+- Fail the refresh after the batch reached disk. Retry refreshed the committed result. Undo restored both files byte for byte.
+- Move a note with an outbound relative link and another note linking to it. Retry completed the move and Undo restored both files and paths. A package test interrupted the move before rewriting links and verified recovery and one Undo. Another rejected a destination already reserved by a file with the other Markdown extension.
+- Replace a note externally while the alert is open. Retry rejected the changed note, closed the obsolete folder chooser and kept the replacement at its original path.
+- Fail the refresh after an inline rename. Done brought the editor back with the new name. The new path persisted across launch and the referring link pointed to the renamed note.
+
+These checks cover the tested note actions only. Independent writes, folder operations, attachment moves and adverse behavior on external providers need separate verification.
+
+The ten Debug runs on 18.6 included 42 launches, 88,582 geometry samples and 11,535 display callback intervals. Of 83 moving windows, 74 exceeded the frame budget and seven reversed direction. Some windows share a callback. The 95th percentile callback interval was 28.37 ms, with 373 intervals above 50 ms. The runs include concurrent local analysis and automation. Smoothness remains unverified.
 
 ## Release checks outstanding
 
