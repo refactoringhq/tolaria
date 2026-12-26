@@ -2,6 +2,7 @@ import type { Model } from "@ironcalc/workbook";
 import type { MutableRefObject } from "react";
 import { useEffect, useMemo } from "react";
 import { trackSheetEditorOpened } from "../../lib/productAnalytics";
+import { autoFitSheetColumns } from "../../utils/sheetColumnAutoFit";
 import { ensureIronCalcReady } from "../../utils/sheetEngineReadiness";
 import type { SheetExternalFormulaInput } from "../../utils/sheetExternalFormulaWorker";
 import {
@@ -258,6 +259,7 @@ function startWorkbookBuild(
 				nativeExternalFormulaInputsForBuild,
 			);
 			pendingModel = build.model;
+			autoFitSheetColumns(build.model);
 			trackSheetOpenIfNeeded(content, path, trackedOpenPathRef);
 			publishWorkbook({
 				build,

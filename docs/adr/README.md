@@ -331,3 +331,4 @@ proposed → active → superseded
 | [0339](0339-linux-render-gate-compares-main-and-candidate-within-one-attempt.md) | Linux render gate compares main and candidate within one attempt | active |
 | [0340](0340-patch-tao-dead-key-panic-in-windows-releases.md) | Patch tao's dead-key panic in Windows releases and upload Windows debug symbols | active |
 | [0341](0341-android-note-swipe-keeps-action-selection-window.md) | Android note-row full swipes leave a selection window for revealed actions | active |
+| [0342](0342-sheet-columns-fit-content-unless-width-is-saved.md) | Sheet columns fit their content unless the note saves a width | active |
