@@ -57,8 +57,12 @@ extension Workspace {
         if refresh || changed { try await reload() }
     }
 
-    func recoverOperations() async throws {
-        if try await applyRecovery() { try await reload() }
+    @discardableResult
+    func recoverOperations() async throws -> VaultChange? {
+        guard try await applyRecovery() else { return nil }
+        let change = lastOperation
+        try await reload()
+        return change
     }
 
     private func applyRecovery() async throws -> Bool {

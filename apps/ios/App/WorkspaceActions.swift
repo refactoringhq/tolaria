@@ -57,15 +57,21 @@ extension Workspace {
             listRequests.enqueue([note], in: self) { $0.flag(note, key, enabled: enabled) }
             return
         }
-        if key == "_favorite" {
-            execute { .favorites(.set(note.path, enabled)) }
+        guard let vault = active?.id else { return }
+        perform { [self] in
+            guard let current = library[note.path] else { throw CocoaError(.fileNoSuchFile) }
+            let edit = FlagEdit(vault: vault, note: current, key: key, enabled: enabled)
+            try await applyFlag(edit)
+        }
+    }
+
+    func retryFlag(_ edit: FlagEdit) {
+        guard active?.id == edit.vault else { return }
+        if busy {
+            listRequests.enqueue([edit.note], in: self) { $0.retryFlag(edit) }
             return
         }
-        execute { [self] in
-            guard let current = library[note.path] else { throw CocoaError(.fileNoSuchFile) }
-            let changed = try current.setting(key, to: String(enabled))
-            return .revise(path: current.path, before: current.source, after: changed)
-        }
+        perform { [self] in try await applyFlag(edit, retrying: true) }
     }
 
     func remove(_ note: Note) {

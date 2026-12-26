@@ -40,6 +40,8 @@ struct WorkspaceRoot: View {
             Button(tr("common.done"), role: .cancel) { model.failed = nil }
             if let retry = model.failedRead {
                 Button(tr("pulse.retry")) { model.retryRead(retry) }
+            } else if let edit = model.failedFlag {
+                Button(tr("pulse.retry")) { model.retryFlag(edit) }
             } else if model.store == nil {
                 Button(tr("pulse.retry")) { Task { await model.start() } }
             }
@@ -145,6 +147,8 @@ struct Panel: View {
                 Button(tr("common.done"), role: .cancel) { model.failed = nil }
                 if let retry = model.failedRead {
                     Button(tr("pulse.retry")) { model.retryRead(retry) }
+                } else if let edit = model.failedFlag {
+                    Button(tr("pulse.retry")) { model.retryFlag(edit) }
                 }
             } message: { Text(tr(model.failed ?? "")) }
             .presentationDragIndicator(.visible)

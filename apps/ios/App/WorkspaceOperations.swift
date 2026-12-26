@@ -12,16 +12,65 @@ extension Workspace {
 
     /// The caller holds the workspace mutation slot and has settled the active draft.
     func applyOperation(_ action: @MainActor () throws -> VaultOperation) async throws {
-        guard let operations, let disk else { throw WorkspaceFileError.externalChange }
         try await recoverOperations()
-        let operation = try action()
+        try await submit(try action())
+    }
+
+    func applyFlag(_ edit: FlagEdit, retrying: Bool = false) async throws {
+        guard active?.id == edit.vault else { return }
+        let recovered: VaultChange?
+        do {
+            recovered = try await recoverOperations()
+            if retrying, recovered == nil { try await reload() }
+        } catch {
+            return try offerRetry(edit, after: error)
+        }
+        try await finishFlag(edit, recovered: recovered)
+    }
+
+    private func finishFlag(_ edit: FlagEdit, recovered: VaultChange?) async throws {
+        let operation: VaultOperation?
+        do {
+            operation = try edit.operation(in: active?.id, library: library)
+        } catch is FlagEdit.Changed {
+            failed = "mobile.sync.stale"
+            return
+        } catch is NotePropertyError {
+            failed = "inspector.empty.invalidProperties"
+            return
+        }
+        if let operation {
+            try await submit(operation, retry: edit)
+        } else if let recovered {
+            feedback = edit.feedback(after: recovered, library: library)
+        }
+    }
+
+    private func offerRetry(_ edit: FlagEdit, after error: Error) throws {
+        guard !(error is CancellationError) else { throw error }
+        failed = "mobile.vaults.saveFailed"
+        failedFlag = edit
+    }
+
+    private func submit(_ operation: VaultOperation, retry: FlagEdit? = nil) async throws {
+        guard let operations, let disk else { throw WorkspaceFileError.externalChange }
         if operation.affectsPaths { try await preserveExclusions() }
-        let snapshot = try await disk.snapshot()
-        try verify(snapshot)
-        let change = try await operations.perform(operation, expecting: snapshot)
+        let change: VaultChange
+        do {
+            let snapshot = try await disk.snapshot()
+            try verify(snapshot, changingFlag: retry != nil)
+            change = try await operations.perform(operation, expecting: snapshot)
+        } catch {
+            guard let retry else { throw error }
+            return try offerRetry(retry, after: error)
+        }
         try await reflect(change)
         feedback = VaultFeedback(operation, result: change)
     }
+
+    #if DEBUG
+    private static var interruptFlag = ProcessInfo.processInfo.environment["TOLARIA_FAIL_FIRST_FLAG_WRITE"] == "1"
+    #endif
 
     func undo(redo: Bool = false, notice: UUID? = nil) {
         guard let operations else { return }
@@ -33,7 +82,17 @@ extension Workspace {
         }
     }
 
-    private func verify(_ snapshot: VaultSnapshot) throws {
+    private func verify(_ snapshot: VaultSnapshot, changingFlag: Bool) throws {
+        #if DEBUG
+        defer { if changingFlag { Self.interruptFlag = false } }
+        #endif
+        try verifyContents(snapshot)
+        #if DEBUG
+        if changingFlag, Self.interruptFlag { throw WorkspaceFileError.externalChange }
+        #endif
+    }
+
+    private func verifyContents(_ snapshot: VaultSnapshot) throws {
         let documents = snapshot.files.filter { $0.path.isMarkdownPath }
         guard documents.count == library.notes.count, folders == snapshot.folders else {
             throw WorkspaceFileError.externalChange
