@@ -29,7 +29,7 @@ The comparison uses mobile revision `b258dfdb1a`. Native controls own some behav
 
 | ID | Native path | Scope and remaining work |
 | --- | --- | --- |
-| L17 | `Sidebar`, `SidebarCreationHeader`, `SavedViewSection`, `TypeSectionList` | Primary destinations, Favorites, Views, Types and nested folders expose counts, active state and actions. Views and Folders keep independent creation buttons in their headers when collapsed. The Folders header creates at the root and a folder row creates a child. Customize Types is available even when the section is collapsed. |
+| L17 | `Sidebar`, `SidebarCreationHeader`, `SavedViewSection`, `TypeSectionList` | Primary destinations, Favorites, Views, Types and nested folders expose counts, active state and actions. Views and Folders keep independent creation buttons in their headers when collapsed. The Folders header creates at the root and a folder row creates a child. Saving a folder or view reveals its row, scrolling the sidebar when needed. Customize Types is available even when the section is collapsed. |
 | L18 | `Library.members`, `Note.inInbox`, `Note.inAllNotes` | Separates Inbox, active notes outside attachment folders and Archive. |
 | L19 | `PrimaryListSettings`, `NoteList.visibleFiles` | Independent image, PDF and other-file switches in All Notes. Folder browsing remains independent. |
 | L20 | `TypeCollection`, `ScopeCounts`, `NoteList` | Canonical Type matching and sorting, folder descendants and counted Open and Archived filters. |
@@ -48,10 +48,10 @@ The comparison uses mobile revision `b258dfdb1a`. Native controls own some behav
 
 | ID | Native path | Scope and remaining work |
 | --- | --- | --- |
-| L31 | `NoteList`, `Workspace.create`, `NoteTextView` | A bottom toolbar control, keyboard command or palette action creates a focused draft without a title dialog. |
+| L31 | `NoteList`, `Workspace.create`, `NoteTextView`, `TabletListSelection` | A bottom toolbar control, keyboard command or palette action creates a focused draft without a title dialog. In split view the list keeps a matching collection or switches to one containing the new note. Relationship targets follow the same rule. When the new row is beyond the loaded list, the list extends to its position and reveals it. Title sorting follows the row as the title changes. |
 | L32 | `NoteFactory`, `TypeDefaults` | Uses current folder or Type, template, valued defaults and unique paths. Includes the initial Note definition if missing. |
 | L33 | `EditorSession.pristine`, `Workspace.discardPristine` | Verifies the exact blank creation template before removing it. Existing, changed and nonempty notes remain. |
-| L34 | `NoteList.row` | Native trailing swipe offers organize, archive or restore, favorite and confirmed deletion. iOS controls the full-swipe threshold and animation. |
+| L34 | `NoteList.row`, `Workspace.followOrganization` | Native trailing swipe offers organize, archive or restore, favorite and confirmed deletion. iOS controls the full-swipe threshold and animation. In split view, organizing the active Inbox note follows the first remaining filtered row after the write succeeds. An empty list clears the detail. Organizing a different row keeps the current editor. |
 | L35 | `NoteList`, `VaultOperationPlan.bulk` | The row's pressed state drives selection so the list can still scroll on iOS 17. Long press and edit mode select visible IDs. Batch actions follow visible order and share a history entry. Neighborhood excludes bulk selection. |
 | L36 | `FilenameToolbar`, `NoteScreen`, `AssetReader` | Literal basename and file-kind controls. Narrow iPad editor columns place secondary commands in More. |
 | L37 | `NoteAppearanceActions`, `NoteEditorTools`, `MarkdownBlockSheet` | Note state, icon, width, source, save, find, vault Undo and Redo, outline, tables, code, diagrams and whiteboard tools. |

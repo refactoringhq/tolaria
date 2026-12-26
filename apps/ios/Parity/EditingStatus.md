@@ -17,14 +17,14 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | E07 | `WorkspaceRoot`, `NoteListArrows`, `MarkdownTextInput`, `CommandPalette` | Shared shortcuts and input commands route by context. List arrows follow rendered row order on iPad. Check external keyboard and modal behavior on device. |
 | E08 | `TabletWorkspace`, `NoteScreen`, `Workspace` | Holds the session through pane changes. A completed phone departure can retire the session. See [navigation limits](LibraryStatus.md). |
 | E09 | `MarkdownReader`, `ReadingDocument` | Reading controls validate source and mutate only the checkbox marker. The screen gates writes on suspension without a separate repository write capability. |
-| E10 | `NoteTextSearch`, `NoteEditorTools` | Maps rendered and source ranges, supports regex and captures, highlights, wraps and replaces. Rich search works within rendered lines and across inline styles. It protects list prefixes, quoted tasks, headings, dividers, embedded pictures and recognized table separators. A mode change recalculates the matches even if the buffer is identical. Adjacent deletions remove a fully consumed style or link together with its markers. A replacement that would split a composed character is rejected. Source search can span lines and edit literal Markdown. Check multiline code, malformed tables and complex nested formatting separately. |
+| E10 | `NoteTextSearch`, `NoteEditorTools`, `FenceSearchSurface` | Maps rendered and source ranges, supports regex and captures, highlights, wraps and replaces. Rich search works within rendered lines and across inline styles. It protects list prefixes, quoted tasks, headings, dividers, embedded pictures and recognized table separators. Rich Find searches literal code bodies and skips language labels, options, fence markers, Mermaid and whiteboard payloads. Replace and Replace All lengthen delimiters if the resulting code contains a closing line. A mode change recalculates the matches even if the buffer is identical. Adjacent deletions remove a fully consumed style or link together with its markers. A replacement that would split a composed character is rejected. Source search can span lines and edit literal Markdown. Rich Find treats physical code lines separately. Check malformed tables and complex nested formatting separately. |
 | E11 | `NoteOutline`, `NoteEditorTools` | Roots the outline at the title, omits a duplicate H1 and validates heading offsets against the live input. |
 | E12 | `MarkdownCompletion`, `MarkdownCatalog`, `Library`, `NoteScreen` | Both editors offer wiki, Person and emoji completion. Suggestions refresh when titles, aliases, tags, Types or active paths change. Wiki matching ranks active notes, offers up to ten qualified choices and inserts paths. Retains the full extension for a stem ending in `.md`. |
 | E13 | `MarkdownCatalog`, `MarkdownPicker`, `MarkdownEmoji` | Person notes insert a link with conditional spacing. For an unchanged query, the highlight follows its target through a refresh. The shared emoji catalog returns up to 80 choices. |
 | E14 | `MarkdownLinkSession`, `MarkdownLinkForm`, `NoteTextView` | Range-checked edit, retarget, remove, copy, open and share. A tap places the caret even before editing starts. Command-click or Control-click opens the destination. Long-press offers link actions. Reading mode uses a single tap to follow a link. The reader and editor distinguish vault wikilinks from relative file links. Bare `attachments/` links prefer the vault root. Explicit `./` and `../` links stay relative. |
 | E15 | `NeighborhoodLinks`, `NoteLink` | Resolves internal identities and incoming paths. Cross-vault slug and failure handling are covered in [V33](StorageStatus.md). |
 | E16 | `AttachmentStore`, `AttachmentInsertion` | Uses the original label, MIME or extension detection and a unique timestamped name. A delayed insertion checks the vault, editor, source, mode and original selection before copying. The app records the copied file for sync before saving the note. If the note conflicts, the attachment remains available for recovery. |
-| E17 | `EditorPictures`, `EditorPictureRow`, `MarkdownPictures`, `ReadingImage`, `PreparedFile` | The editor, reader and rich Find share image ranges, including linked pictures and text in the same link. A destination can include balanced parentheses, escaped delimiters or an angle-wrapped path. Previewing a remote image requires a user action. The editor shows bounded local previews with accessible captions. Tapping the image opens the matching local file. Focusing its line reveals the reference, and source mode preserves all of the original Markdown. |
+| E17 | `EditorPictures`, `EditorPictureRow`, `MarkdownPictures`, `ReadingImage`, `PreparedFile` | The editor, reader and rich Find share image ranges, including linked pictures and text in the same link. A destination can include balanced parentheses, escaped delimiters or an angle-wrapped path. An HTTPS image, including a wiki embed, requires an explicit download. Opening a note does not request the image. The editor shows bounded local previews with accessible captions. Tapping the image opens the matching local file. Focusing its line reveals the reference, and source mode preserves all of the original Markdown. |
 | E18 | `NoteScreen`, `NoteFileMenus`, `AssetReader`, `NoteExportPreview`, `PaletteEditor` | File groups Save, rename, move, path copying and folder browsing. Share groups the note link, Open In, Markdown and PDF export. The file sheet has its own palette, including move and delete with snapshot checks and undo. The text editor offers Find, Replace and Save. The note menu offers workspace Undo and Redo under Edit when history is available. |
 | E19 | `MarkdownTyping`, `MarkdownAppearance` | Applies arrow substitutions and escapes after accepted input. Highlight and math delimiters are styled as the caret leaves the range. Math typesetting uses the reader. |
 
@@ -68,11 +68,11 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 
 ## Slash commands
 
-`MarkdownAction.slashOptions`, `MarkdownCompletion` and `MarkdownPicker` share the accessory and hardware-key flow. They filter localized labels and aliases, preserve surrounding content and reject stale ranges or composing input. The query limit uses 48 UTF-16 units.
+`MarkdownAction.slashOptions`, `MarkdownCompletion` and `MarkdownPicker` share the accessory and hardware-key flow. They filter localized labels and aliases, preserve surrounding content and reject stale ranges or composing input. The query limit uses 48 UTF-16 units. In an empty heading, a slash command replaces the current marker. Wiki links and media references keep their slashes. Commands are suppressed inside code, display math and recognized HTML blocks.
 
 | ID | Action | Inserted result |
 | --- | --- | --- |
-| S01 | Paragraph | Removes the query. |
+| S01 | Paragraph | Removes the query and any empty heading marker. |
 | S02 | Heading 1 | H1 marker. |
 | S03 | Heading 2 | H2 marker. |
 | S04 | Heading 3 | H3 marker. |
@@ -84,7 +84,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | S10 | Task | Unchecked task. |
 | S11 | Quote | Quote marker. |
 | S12 | Code | Text-language fence. |
-| S13 | Divider | Horizontal rule. |
+| S13 | Divider | Inserts `***` so a divider on the first line cannot begin a YAML header. |
 | S14 | Table | Two-column table. |
 | S15 | Math | Editable square-root equation. |
 

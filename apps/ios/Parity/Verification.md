@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 706 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 729 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,777 tests passed with `VITEST_MAX_WORKERS=2`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -27,7 +27,14 @@ All exercises used isolated development containers and disposable vaults. Runs u
 - On iPhone and iPad, cancelling the attachment picker left the note intact. Cancelling folder selection twice left the vault and editor available. Automated tests also exercised stale file requests and a conflict after copying an attachment. The local attachment remained recoverable.
 - In the editor a local picture appeared over its reference. Focusing the line revealed its source. Switching modes, saving, reopening the document and opening the original image retained the exact Markdown and starter image. The reader and editor resolve the same file when root and relative names overlap.
 - Both devices showed standard property suggestions on a note with no matching Type definition. Cancelling Status, saving URL and reopening produced just the expected URL on disk. Long-pressing a relationship opened the target’s Neighborhood. Back returned to the original source. On iPad the target opened beside the list. Tests cover hyphenated, legacy and nested property spellings.
-- Opening creation from collapsed Views and Folders, cancelling and then saving tested both the immediate result and a relaunch. The saved view was in the vault’s views directory. The folder was at the root. On a long iPhone sidebar the section opened below the visible area and needed a scroll. Both devices also opened Customize Types with the section collapsed. The iPad test taps the Views controls immediately after the slide. It caught an earlier version that reported offscreen positions for visible buttons.
+- Opening creation from collapsed Views and Folders, cancelling and then saving tested both the immediate result and a relaunch. The saved view was in the vault’s views directory. The folder was at the root. On a long iPhone sidebar a new folder originally landed below the visible area. Both devices now check that the new view, root folder and subfolder can be tapped immediately. Both devices also opened Customize Types with the section collapsed. The iPad test taps the Views controls immediately after the slide. It caught an earlier version that reported offscreen positions for visible buttons.
+
+## Markdown and split-view selection
+
+- The iPhone and iPad simulators opened a note containing an HTTPS wiki image. Reading mode offered an explicit download for the example host. No request was made to that host in the test. Both devices accepted the Heading 2 command at the initial title. Direct file checks found exactly one heading marker and the expected template newlines.
+- On iPad, rich Replace All changed the word in the paragraph, preserved the matching language label and kept the exact code body after closing and reopening. The package checks cover longer closers, joining delimiter runs, unusual line breaks, mixed line endings, adjacent tables, literal HTML examples and a one-million-character whiteboard. Source mode can still edit the literal Markdown.
+- In the initial iPad runs, creating a note in Archive left the selected row outside the collection. Organizing the selected Inbox note also left the removed note open. After the changes, creating the note revealed Inbox and Back returned to Archive. An injected write failure kept the editor on the original note. Retry advanced to the next visible note after saving. Five test files matched their expected bytes. XCTest waited 60 seconds for an animation notification during the initial Back check and then continued successfully.
+- A repeat in portrait exercised an Inbox with over 140 notes. Organizing a different row preserved the selected editor. With title sorting a newly created row could be outside the initial 48-row window and later land under the toolbar. The final rerun found the selected row visible and tappable after its title moved it near the end. Its 37 bytes matched the expected note.
 
 ## Inspector, editing and undo
 
@@ -78,6 +85,8 @@ All exercises used isolated development containers and disposable vaults. Runs u
 - Atomic writes changed the file creation date, which moved notes in views sorted by Created. Tests now preserve a backdated local file across a draft write, a journaled revision and Undo. Restoring timestamps is best effort. A provider, interrupted recovery or a Git checkout can still supply a different creation date.
 
 ## Motion and responsiveness
+
+The latest Files, editing, sidebar and tablet checks collected 895,893 display-link samples across 66 Debug processes on the two 18.6 simulators. Of 3,097 movement windows, 2,925 exceeded a 60 Hz frame interval and 160 had direction changes. These include startup, typing, keyboard resizing, automated swipes and retries. The checks record callback gaps under simulator load. They do not measure physical device frame presentation. Real-device timing remains open.
 
 Debug display-link samples were analyzed with the TOL-339 frame checks. In the `pad45` portrait run the list and editor stayed fixed across 678 samples. Both inspector slides met the 60 Hz threshold during motion. The complete windows failed with peak gaps of 93.85 ms before opening and 78.41 ms before closing. The first editor sample followed a 601 ms gap. The comparison build `pad43` recorded 165 ms and 180 ms respectively. These samples measure callback spacing. They do not measure touch latency.
 
