@@ -30,7 +30,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 
 ## Formatting
 
-`MarkdownAction` and `MarkdownSelection` perform source edits. `NoteTextView` dispatches input commands. Source mode places the caret inside empty delimiters for several actions where React Native selects example text.
+`MarkdownAction` and `MarkdownSelection` perform source edits. `NoteTextView` dispatches input commands. Source mode selects a localized placeholder for an empty inline style or link. Typing replaces the placeholder. The wording follows the localized command names and link label, so it can differ from React Native's fixed English examples. With a selection, inline formatting leaves the caret after the closing delimiter. A link selects its URL. See [source command tests](../Tests/TolariaCoreTests/SourceCommandTests.swift).
 
 | ID | Command | Implementation or difference |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | P02 | `InspectorSchema`, `NoteInspector` | Shows properties, Type, icon, workspace, creation and modification dates, and references. Offers initialization, source repair and missing Type creation. |
 | P03 | `InspectorPropertyForm`, `InspectorKind`, `InspectorList` | Eight field kinds, typed validation, display overrides, list completion, deletion and cancellation. |
 | P04 | `NoteHeader`, `NoteValue`, `InspectorSnapshot` | Preserves field types and validates changes. Schema placeholders appear before populated relationships. Status and list suggestions use vault-wide sorting. |
-| P05 | `InspectorRelationships`, `RelationshipEditor`, `Neighborhood` | Navigate, add, create and remove individual targets and inspect inverse links. Inspector references load off the main thread. The standalone neighborhood list calculates groups synchronously. |
+| P05 | `InspectorRelationships`, `RelationshipEditor`, `Neighborhood` | Navigate, add, create and remove individual targets and inspect inverse links. The Neighborhood list and the inspector use `NeighborhoodReader` to load relationship groups off the main thread. |
 
 ## Workspace mutations
 

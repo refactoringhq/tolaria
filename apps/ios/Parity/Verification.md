@@ -84,6 +84,22 @@ The iOS 18.6 phone Undo test passed after two 60-second waits for an animation n
 
 The packaged Release app passed the three focused checks for the channel preference, property editing and folder creation on all three simulators. Each installed executable matched the archive. This exercise used the development identity and excluded the Debug recorder. It does not resolve the failures in the full 17.5 runs.
 
+## Editor checks after the full runs
+
+The current suite contains 30 cases. Two new cases exercise the first tap on an unfocused link and on a plain heading. After the caret fix, I ran the following focused checks. The full runs above used the previous editor.
+
+| Simulator | Debug cases passed | Packaged Release cases passed |
+| --- | ---: | ---: |
+| iPhone 16 Pro · 18.6 | 6 | 2 |
+| iPad Air · 18.6 | 7 | 2 |
+| iPhone 15 Pro · 17.5 | 6 | 2 |
+
+The Debug cases covered property form focus, ending bold text, creation and reopening after termination, first-tap typing in a link and a heading, and task list continuation. The iPad run also moved the divider through the available pane layouts with an active draft. In all three isolated containers, the restored link matched the original Markdown and the test character was inside the heading with the body unchanged. The phone on 18.6 ran before the final test assertion that checks the first nonempty line. The installed app executable stayed identical across the test rebuild.
+
+Both first-tap cases then passed using the extracted Release app on all three devices with the final assertions. The installed executables matched the ZIP. These focused passes leave the earlier 17.5 crashes unresolved.
+
+In the focused Debug runs the editor's longest callback gaps were 243.58 ms on iPhone 18.6, 185.50 ms on iPad and 348.72 ms on iPhone 17.5. The probe recorded reversals on row tracks and during height changes. These measurements include keyboard transitions and simulator overhead. They do not prove smooth device performance.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.
