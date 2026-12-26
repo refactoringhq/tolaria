@@ -103,6 +103,8 @@ final class EditorPaneTests: XCTestCase {
         try openTaskFixture()
         let toggle = app.buttons["note.reader.toggle"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 6))
+        // Switch XCTest from software search input to hardware keys before opening Read mode.
+        app.typeKey(.rightArrow, modifierFlags: [])
         toggle.tap()
         let buttons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'note.reader.task.'"))
         XCTAssertTrue(buttons.firstMatch.waitForExistence(timeout: 7))
@@ -111,7 +113,6 @@ final class EditorPaneTests: XCTestCase {
         let marker = try XCTUnwrap(buttons.allElementsBoundByIndex.first { middle.contains($0.frame) })
         let identifier = marker.identifier
         let position = marker.frame.minY
-        app.typeKey(.rightArrow, modifierFlags: [])
         capture("Read mode before leaving")
         app.typeKey("3", modifierFlags: .command)
         XCTAssertTrue(app.buttons["sidebar.Inbox"].firstMatch.waitForExistence(timeout: 6))
