@@ -60,6 +60,12 @@ enum VaultOperation: Sendable {
     }
 }
 
+/// Publication succeeded. A caller may resume this record but must never
+/// construct a second operation, even if a refresh already finished it.
+struct InterruptedSubmission: Error {
+    let record: UUID
+}
+
 struct VaultChange: Sendable {
     let moved: [String: String]
     let deleted: Set<String>
@@ -69,6 +75,8 @@ struct VaultChange: Sendable {
     var preferencesUpdated = false
     var restoredNote: String?
     var recoveredStorage = false
+    var resumedAction = false
+    var completedSubmission: UUID?
     var needsRefresh: Bool { recoveredStorage || !changedPaths.isEmpty }
 }
 
@@ -87,10 +95,12 @@ actor VaultOperations {
     }
 
     @discardableResult
-    func perform(_ action: VaultOperation, expecting snapshot: VaultSnapshot) throws -> VaultChange {
+    func perform(
+        _ action: VaultOperation, expecting snapshot: VaultSnapshot, trackSubmission: Bool = false
+    ) throws -> VaultChange {
         try coordinate { history in
             let catalog = try VaultOperationCatalog(snapshot, root: history.store.root, alias: alias)
-            return try history.submit(action, catalog: catalog)
+            return try history.submit(action, catalog: catalog, tracking: trackSubmission)
         }
     }
 
@@ -138,6 +148,7 @@ actor VaultOperations {
         // before consuming another stack entry or validating a pre-crash snapshot.
         var change = try history.replayedPendingAction ? history.recovered : action(history)
         change.recoveredStorage = recovered
+        change.resumedAction = history.replayedPendingAction
         return change
     }
 }

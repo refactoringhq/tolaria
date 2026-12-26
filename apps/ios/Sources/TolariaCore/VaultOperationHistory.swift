@@ -78,6 +78,7 @@ final class VaultOperationHistory {
     private var state: VaultHistoryState
     private var lastPlan = VaultOperationPlan()
     private var lastWasUndo = false
+    private var completedSubmission: UUID?
 
     init(
         store: WorkspaceTextRecovery, directory: URL, settings: VaultListStore,
@@ -108,7 +109,11 @@ final class VaultOperationHistory {
         try? FileManager.default.removeItem(at: workspaceFileURL(root: directory, path: token.uuidString))
     }
 
-    var recovered: VaultChange { state.change(lastPlan, undoing: lastWasUndo) }
+    var recovered: VaultChange {
+        var change = state.change(lastPlan, undoing: lastWasUndo)
+        change.completedSubmission = completedSubmission
+        return change
+    }
 
     static func location(root: URL, home: URL) throws -> URL {
         let key = textRecoveryDigest(Data(try managedWorkspaceRelativePath(root.absoluteString, home: home).utf8))
@@ -122,8 +127,8 @@ final class VaultOperationHistory {
         guard current.pending == nil, current.draft == nil else { throw WorkspaceFileError.externalChange }
     }
 
-    func submit(_ action: VaultOperation, catalog: VaultOperationCatalog) throws -> VaultChange {
-        try submit { try VaultOperationPlan(action: action, catalog: catalog, record: $0) }
+    func submit(_ action: VaultOperation, catalog: VaultOperationCatalog, tracking: Bool) throws -> VaultChange {
+        try submit(tracking: tracking) { try VaultOperationPlan(action: action, catalog: catalog, record: $0) }
     }
 
     func customize(_ edit: PreferenceRevision) throws -> VaultChange {
@@ -165,7 +170,9 @@ final class VaultOperationHistory {
         }
     }
 
-    private func submit(_ construct: (URL) throws -> VaultOperationPlan) throws -> VaultChange {
+    private func submit(
+        tracking: Bool = false, _ construct: (URL) throws -> VaultOperationPlan
+    ) throws -> VaultChange {
         let request = VaultPendingAction(record: UUID(), direction: .submit)
         let record = try folder(request.record)
         try FileManager.default.createDirectory(at: record, withIntermediateDirectories: true)
@@ -178,7 +185,11 @@ final class VaultOperationHistory {
         try save(plan, at: record)
         try prepare(request, plan: plan)
         published = true
-        try finish(request)
+        do {
+            try finish(request)
+        } catch where tracking {
+            throw InterruptedSubmission(record: request.record)
+        }
         return recovered
     }
 
@@ -223,6 +234,7 @@ final class VaultOperationHistory {
         lastWasUndo = engine.undo
         if !lastWasUndo { try save(lastPlan, at: engine.record) }
         try commitState(request, recording: ledger)
+        if request.direction == .submit { completedSubmission = request.record }
     }
 
     private func commitState(_ request: VaultPendingAction, recording ledger: SyncReplayLedger?) throws {
