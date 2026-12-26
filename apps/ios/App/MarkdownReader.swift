@@ -46,6 +46,12 @@ struct MarkdownReader: View {
                     ForEach(document.rows) { row in
                         ReadingRowContent(row: row, actions: actions)
                             .padding(.bottom, gap(for: row))
+                            .background {
+                                GeometryReader { geometry in
+                                    Color.clear.preference(key: ReaderLandmarkKey.self,
+                                                           value: ReaderLandmark(line: row.line, geometry: geometry))
+                                }
+                            }
                     }
                 }
                 .scrollTargetLayout()
@@ -56,6 +62,7 @@ struct MarkdownReader: View {
             }
         }
         .modifier(ReaderPosition(editor: editor))
+        .modifier(ReaderViewport())
         .pullToSync(model, editor: editor)
     }
 

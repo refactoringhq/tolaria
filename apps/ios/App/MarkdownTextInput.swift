@@ -10,7 +10,8 @@ final class MarkdownTextInput: UITextView {
         didSet { setNeedsLayout() }
     }
 
-    private var placingButtons = false
+    private var viewport = EditorViewport()
+    private var layingOutText = false
     private var buttons: [Int: TaskButton] = [:]
     private var tools: MarkdownAccessory? { inputAccessoryView as? MarkdownAccessory }
 
@@ -23,10 +24,11 @@ final class MarkdownTextInput: UITextView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard window != nil, !placingButtons else { return }
+        guard window != nil, !layingOutText else { return }
+        layingOutText = true
+        defer { layingOutText = false }
+        viewport.layout(in: self)
         guard pictures.needsLayout || !taskMarkers.isEmpty || !buttons.isEmpty else { return }
-        placingButtons = true
-        defer { placingButtons = false }
         let visible = visibleOffsets()
         pictures.layout(in: self, visible: visible)
         placeTasks(in: visible)
