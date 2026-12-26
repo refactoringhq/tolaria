@@ -11,6 +11,30 @@
     <true/>
     <key>UIAppFonts</key>
     <array><string>Phosphor.ttf</string></array>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>be-BY</string>
+        <string>be-Latn</string>
+        <string>de-DE</string>
+        <string>es-419</string>
+        <string>es-ES</string>
+        <string>fr-FR</string>
+        <string>id-ID</string>
+        <string>it-IT</string>
+        <string>ja-JP</string>
+        <string>ko-KR</string>
+        <string>pl-PL</string>
+        <string>pt-BR</string>
+        <string>pt-PT</string>
+        <string>ru-RU</string>
+        <string>sk-SK</string>
+        <string>sv-SE</string>
+        <string>uk-UA</string>
+        <string>vi</string>
+        <string>zh-CN</string>
+        <string>zh-TW</string>
+    </array>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>
