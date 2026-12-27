@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { leaveHostedFront, openHostedFront, setAccountCookie } from '../account/account.testUtils'
+import { pageAccount, resetPagePersonForTests } from '../account/pagePerson'
 import {
   clearOfflineEdits,
   countOfflineEdits,
@@ -99,6 +101,19 @@ describe('the offline outbox (TOL-422)', () => {
     await read
     await loadOfflineEdits()
     expect(offlineEdits()).toEqual([])
+  })
+
+  it('keeps nothing more for somebody who has logged out, however late an edit comes (TOL-639)', async () => {
+    openHostedFront()
+    setAccountCookie('u_nora')
+    resetPagePersonForTests()
+    expect(pageAccount()).toBe('u_nora')
+    setAccountCookie('none')
+    await keepOfflineEdit({ path: 'a.md', content: 'typed a moment ago', baseRevision: 'rev-1' })
+    expect(offlineEdits()).toEqual([])
+    expect(await storage.count()).toBe(0)
+    leaveHostedFront()
+    resetPagePersonForTests()
   })
 
   it('keeps working in memory when storage fails', async () => {

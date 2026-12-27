@@ -1,3 +1,4 @@
+import { hasLoggedOut } from '../account/pagePerson'
 import { forgetNoteRevisions } from './noteRevisions'
 import { indexedDbOfflineEditStorage, type OfflineEditChange, type OfflineEditStorage } from './offlineEditStorage'
 
@@ -139,8 +140,10 @@ function keptEdit(stored: OfflineEdit | undefined, input: OfflineEditInput): Off
   }
 }
 
+/** Logging out deleted the outbox, so what was typed just before doesn't come back into it. */
 export async function keepOfflineEdit(input: OfflineEditInput): Promise<void> {
   await loadOfflineEdits()
+  if (hasLoggedOut()) return
   setQueued(input.path, await applyChange(input.path, (stored) => keptEdit(stored, input), edits.get(input.path)))
 }
 
@@ -159,6 +162,21 @@ export function settleOfflineEdit(sent: Pick<OfflineEdit, 'path' | 'content'>, r
   return applyChange(sent.path, (stored) => settledEdit(stored, sent, revision), onPage).then((left) => {
     if (left !== onPage) setQueued(sent.path, left)
   })
+}
+
+/** Nothing waits for the note anymore: it was deleted, or went on under another path. */
+export async function dropOfflineEdit(path: string): Promise<void> {
+  if (!edits.has(path)) return
+  await applyChange(path, () => null, edits.get(path))
+  setQueued(path, undefined)
+}
+
+/** The note moved, and what still waits for it goes along. */
+export async function moveOfflineEdit({ from, to }: { from: string; to: string }): Promise<void> {
+  const edit = edits.get(from)
+  if (!edit) return
+  await keepOfflineEdit({ ...edit, path: to })
+  await dropOfflineEdit(from)
 }
 
 /**

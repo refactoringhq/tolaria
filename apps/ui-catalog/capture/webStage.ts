@@ -69,6 +69,19 @@ export async function createSeededNote(
 	return { path, title };
 }
 
+/** Takes back a note that a capture wrote in, so that the others find the vault as it was. */
+export async function deleteSeededNote(
+	request: APIRequestContext,
+	{ path }: SeededNote,
+): Promise<void> {
+	const url = `${CATALOG_REMOTE_URL}/v1/files/${path}`;
+	const { etag = "" } = (await request.get(url, { headers: AUTH })).headers();
+	const res = await request.delete(url, {
+		headers: { ...AUTH, "if-match": etag },
+	});
+	expect(res.ok()).toBe(true);
+}
+
 /** The note in its owner's vault. */
 export function ownAddress({ path }: SeededNote): string {
 	return `/?note=${encodeURIComponent(path)}`;

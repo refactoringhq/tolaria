@@ -1,4 +1,5 @@
 import { clearCache as clearEntriesSnapshot } from '../../../packages/collab-client/src/entriesCache'
+import { isLoggedOut } from '../account/accountStore'
 import { resolveBrowserBackendKind, resolvePlatformCapabilities } from '../platformCapabilities'
 import { assertSharedVaultWritable } from '../sharing/vaultAccess'
 import { clearOfflineEdits } from './offlineEdits'
@@ -6,8 +7,8 @@ import { CACHE_LOADED_URLS_MESSAGE, CLEAR_OFFLINE_DATA_MESSAGE, deleteTolariaCac
 
 /**
  * Page side of offline use on the web (TOL-198, TOL-422): when the service worker registers,
- * what stays blocked while the network is gone (note bodies and new notes go to the offline
- * outbox instead), and wiping offline data when the account leaves.
+ * what stays blocked while the network is gone or the session has ended (note bodies and new
+ * notes go to the offline outbox instead), and wiping offline data when the account leaves.
  * Everything here is inert on desktop: the `offlineRead` capability is only set for the
  * remote (web) backend, and registration also requires the web build.
  */
@@ -29,6 +30,14 @@ export class OfflineReadOnlyError extends Error {
   }
 }
 
+/** Like `OfflineReadOnlyError`, once the session has ended (TOL-639). */
+export class LoggedOutReadOnlyError extends Error {
+  constructor(action: string) {
+    super(`You are logged out, so ${action} is blocked until you log in again`)
+    this.name = 'LoggedOutReadOnlyError'
+  }
+}
+
 /** True on the web build talking to a Tolaria server; false on desktop and on demo data. */
 export function hasOfflineRead(): boolean {
   return resolvePlatformCapabilities(resolveBrowserBackendKind()).offlineRead
@@ -39,13 +48,19 @@ export function isWebOffline(): boolean {
   return hasOfflineRead() && typeof navigator !== 'undefined' && navigator.onLine === false
 }
 
+/** Web, and nothing reaches the server: without a network, or once the session has ended (TOL-639). */
+export function isWebDisconnected(): boolean {
+  return isWebOffline() || isLoggedOut()
+}
+
 /**
  * Refuses a vault write that the offline outbox does not keep (renames, deletes, properties,
- * attachments) while offline, and any write in a vault shared with the user to view only
- * (TOL-237).
+ * attachments) while offline or logged out, and any write in a vault shared with the user to
+ * view only (TOL-237).
  */
 export function assertVaultWritable(action: string): void {
   if (isWebOffline()) throw new OfflineReadOnlyError(action)
+  if (isLoggedOut()) throw new LoggedOutReadOnlyError(action)
   assertSharedVaultWritable(action)
 }
 

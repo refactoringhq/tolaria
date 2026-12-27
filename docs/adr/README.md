@@ -338,3 +338,4 @@ proposed → active → superseded
 | [0346](0346-web-sidebar-without-window-row.md) | Tolaria Web's sidebar has no window row, and mentions syncing only when something is wrong | active |
 | [0347](0347-shared-notes-have-a-page-of-their-own.md) | Someone else's single notes open without the vault around them, listed by the browser from what was shared | active |
 | [0348](0348-invitations-are-offers-until-accepted.md) | An invitation is an offer until it is accepted, and its seat is charged then; the server alone decides about seats | active |
+| [0349](0349-ended-sessions-keep-changes-on-the-device.md) | When a session ends, the web app keeps what is written and sends it once the same person has logged in again | active |

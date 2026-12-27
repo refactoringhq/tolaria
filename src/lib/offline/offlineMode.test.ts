@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearCache as clearEntriesSnapshot } from '../../../packages/collab-client/src/entriesCache'
+import { leaveHostedFront, NORA, openHostedFront } from '../account/account.testUtils'
+import { resetAccountForTests } from '../account/accountStore'
 import { accountCacheName, CACHE_LOADED_URLS_MESSAGE, CLEAR_OFFLINE_DATA_MESSAGE, shellCacheName } from './offlineCachePolicy'
 import {
   ACCOUNT_DELETED_EVENT,
@@ -8,7 +10,9 @@ import {
   clearOfflineData,
   clearOfflineDataOnAccountExit,
   hasOfflineRead,
+  isWebDisconnected,
   isWebOffline,
+  LoggedOutReadOnlyError,
   OFFLINE_SERVICE_WORKER_URL,
   OfflineReadOnlyError,
   scheduleOfflineServiceWorkerRegistration,
@@ -128,6 +132,21 @@ describe('offline read-only gate', () => {
     setOnline(false)
     expect(isWebOffline()).toBe(true)
     expect(() => assertVaultWritable('saving changes')).toThrow(OfflineReadOnlyError)
+  })
+
+  it('blocks vault writes once the session has ended, with a network, too (TOL-639)', () => {
+    openHostedFront()
+    setOnline(true)
+    resetAccountForTests({ status: 'ready', account: NORA })
+    expect(isWebDisconnected()).toBe(false)
+    expect(() => assertVaultWritable('saving changes')).not.toThrow()
+
+    resetAccountForTests({ status: 'logged_out', account: NORA })
+    expect(isWebOffline()).toBe(false)
+    expect(isWebDisconnected()).toBe(true)
+    expect(() => assertVaultWritable('saving changes')).toThrow(LoggedOutReadOnlyError)
+    resetAccountForTests()
+    leaveHostedFront()
   })
 
   it('lets writes through on the web while online', () => {

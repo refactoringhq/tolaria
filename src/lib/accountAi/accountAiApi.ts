@@ -5,6 +5,7 @@
  * See `docs/web/ai-chat-api.md` for the contract.
  */
 
+import { accountFetch } from '../account/accountFetch'
 import { AccountAiError, ensureOk } from './accountAiErrors'
 import { readServerSentEvents, type AccountAiChatEvent } from './accountAiEvents'
 import {
@@ -29,7 +30,7 @@ const AI_ROUTES = new Set([MODEL, CHAT])
 
 function send(path: string, init: RequestInit): Promise<Response> {
   if (AI_ROUTES.has(path)) {
-    return fetch(path, {
+    return accountFetch(path, {
       ...init,
       credentials: 'same-origin',
       cache: 'no-store',

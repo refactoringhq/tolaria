@@ -1,0 +1,73 @@
+import { accountCookie } from "./accountCookie";
+import { openPage } from "./accountPages";
+import { hasAccounts } from "./hostedFront";
+
+/**
+ * Whose page this is (TOL-639): the account this browser had when the page loaded. Everything the
+ * page shows, keeps and sends is that person's. Logging in or out in another tab changes whose
+ * session the page's requests go out with, so the page looks before and after each of them, and
+ * never goes on for anybody else.
+ */
+
+/** Nobody is logged in: the cookie's word for it after logging out. */
+const NOBODY = "none";
+
+/** An account's id, `none`, or null while neither the cookie nor the front said. */
+let person: string | null | undefined;
+let abandoned = false;
+
+function owner(): string | null {
+	if (person === undefined) person = hasAccounts() ? accountCookie() : null;
+	return person;
+}
+
+/** The id of the account this page belongs to; null when it belongs to nobody that is known. */
+export function pageAccount(): string | null {
+	const id = owner();
+	return id === NOBODY ? null : id;
+}
+
+/** The front's word on who this is, where the browser had no cookie to say it. */
+export function confirmPagePerson(id: string | null): void {
+	if (owner() === null) person = id ?? NOBODY;
+}
+
+/** The page's person logged out, here or in another tab: nothing of theirs may be kept anymore. */
+export function hasLoggedOut(): boolean {
+	return pageAccount() !== null && accountCookie() === NOBODY;
+}
+
+/** Where somebody else's page leads: back to logging in, or to the start of the app. */
+function wayOut(): "/" | "/login" | null {
+	const then = owner();
+	const now = then && accountCookie();
+	if (!now || now === then) return null;
+	return now === NOBODY ? "/login" : "/";
+}
+
+/**
+ * Whether this page still belongs to whoever uses the browser. When it doesn't, it is left at
+ * once: nothing of it may be shown to or sent as somebody else.
+ */
+export function isStillTheirs(): boolean {
+	const exit = abandoned ? null : wayOut();
+	if (exit) {
+		abandoned = true;
+		openPage(exit);
+	}
+	return !abandoned;
+}
+
+/** The person is leaving this page: it sends nothing more. Answers how to take that back. */
+export function abandonPage(): () => void {
+	abandoned = true;
+	return () => {
+		abandoned = false;
+	};
+}
+
+/** Tests only: the page loads again. */
+export function resetPagePersonForTests(): void {
+	person = undefined;
+	abandoned = false;
+}

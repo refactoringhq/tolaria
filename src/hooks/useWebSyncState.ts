@@ -18,7 +18,7 @@ import {
 import { type AppLocale, translate } from "../lib/i18n";
 import { offlineConflictCopyKind } from "../lib/offline/offlineEditReplay";
 import { useCollabStatus, useConflictCopy } from "./useCollabSyncState";
-import { useOfflineConflictCopy } from "./useWebOffline";
+import { useOfflineConflictCopy, useUnsentChanges } from "./useWebOffline";
 
 export interface WebSyncInputs {
 	/** The browser has no network. */
@@ -74,14 +74,15 @@ export function useWebConflictCopy(): ConflictCopy {
 
 function problemOf(
 	state: SyncPillState,
-	copy: ConflictCopy,
+	{ copy, unsent }: { copy: ConflictCopy; unsent: number | null },
 	{ isOffline, locale }: WebSyncInputs,
 ): WebSyncProblem | null {
 	if (!isSyncProblem(state)) return null;
+	const label = syncProblemLabel(state, unsent);
 	const description = syncProblemDescription(state, isOffline, copy.message);
 	return {
 		kind: state,
-		label: translate(locale, syncProblemLabel(state)),
+		label: translate(locale, label, { count: String(unsent) }),
 		description: translate(locale, description, { file: String(copy.path) }),
 	};
 }
@@ -91,11 +92,13 @@ export function useWebSyncState(inputs: WebSyncInputs): WebSyncState {
 	const active = useActiveCollabDocument();
 	const status = useCollabStatus(bindingsOf(active).provider);
 	const copy = useWebConflictCopy();
+	const unsent = useUnsentChanges();
 	const state = resolveSyncPillState({
 		collab: collabOf(active, status),
 		conflict: copy.path !== undefined,
 		offline: inputs.isOffline,
 		reloading: inputs.isReloading,
+		unsent,
 	});
-	return { state, problem: problemOf(state, copy, inputs) };
+	return { state, problem: problemOf(state, { copy, unsent }, inputs) };
 }

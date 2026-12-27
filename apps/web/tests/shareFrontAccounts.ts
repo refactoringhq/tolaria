@@ -10,8 +10,8 @@ import { type FrontAnswer, json, page, refusal } from "./shareFrontAnswers";
  *   gives it another name, for its owner only. Anyone else is told there is no such vault.
  * - `GET /api/vaults/export/zip`: the owner's vault as a download.
  * - `POST /auth/signout`: ends the session and leads to the log-in page.
- * - `/login`, `/signup`, `/account`, `/billing` and `/onboarding`: pages of the front, empty but
- *   for their title.
+ * - `/signup`, `/account`, `/billing` and `/onboarding`: pages of the front, empty but for their
+ *   title and, on the account page, the button that logs out. `/login` is in shareFrontSessions.ts.
  */
 
 export const ACCOUNT_COOKIE = "tolaria_account";
@@ -26,12 +26,13 @@ const EMPTY_ZIP = Buffer.concat([
 	Buffer.from("PK\u0005\u0006", "latin1"),
 	Buffer.alloc(18),
 ]);
+const LOG_OUT_FORM =
+	'<form method="post" action="/auth/signout"><button>Log out</button></form>';
 const PAGES = new Map([
-	["GET /login", "Log in to Tolaria"],
-	["GET /signup", "Create your account"],
-	["GET /account", "Account settings"],
-	["GET /billing", "Billing"],
-	["GET /onboarding", "Where do you want your notes?"],
+	["GET /signup", page("Create your account")],
+	["GET /account", page("Account settings", 200, LOG_OUT_FORM)],
+	["GET /billing", page("Billing")],
+	["GET /onboarding", page("Where do you want your notes?")],
 ]);
 
 interface Person {
@@ -55,7 +56,7 @@ interface DeskOptions {
 	sessionCookie: string;
 }
 
-function cookie(name: string, value: string, attributes = ""): string {
+export function cookie(name: string, value: string, attributes = ""): string {
 	return `${name}=${value}; Path=/; SameSite=Lax${attributes}`;
 }
 
@@ -84,8 +85,8 @@ export class AccountDesk {
 
 	/** The answer to `route` ("GET /api/account"), or null when another part of the front has it. */
 	async answer(route: string, visitor: Visitor): Promise<FrontAnswer | null> {
-		const title = PAGES.get(route);
-		if (title) return page(title);
+		const own = PAGES.get(route);
+		if (own) return own;
 		if (route === "POST /auth/signout") return this.signOut();
 		if (!/^[A-Z]+ \/api\/(?:account|vaults\/)/u.test(route)) return null;
 		if (!visitor.user) return refusal(401, "unauthorized");

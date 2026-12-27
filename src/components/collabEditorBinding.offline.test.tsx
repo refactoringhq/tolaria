@@ -3,6 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
 import type { RemoteBindings } from "../../packages/collab-client/src/remoteVaultBackend";
+import {
+	leaveHostedFront,
+	NORA,
+	openHostedFront,
+	stubFront,
+} from "../lib/account/account.testUtils";
+import { resetAccountForTests } from "../lib/account/accountStore";
+import { liveNote } from "../lib/liveNoteDocuments.testUtils";
 import { resolvePlatformCapabilities } from "../lib/platformCapabilities";
 import type { VaultBackend, VaultCollabDoc } from "../lib/vaultBackend/types";
 import {
@@ -26,8 +34,7 @@ function createBackend() {
 	const openDoc = vi.fn(async (path: string) => {
 		const doc = new Y.Doc();
 		return {
-			path,
-			doc,
+			...liveNote(path, "synced", doc),
 			awareness: new Awareness(doc),
 			synced: Promise.resolve(),
 			close,
@@ -64,6 +71,8 @@ function useRemoteServer(): void {
 }
 
 afterEach(() => {
+	resetAccountForTests();
+	leaveHostedFront();
 	const remote = window as RemoteWindow;
 	delete remote.TOLARIA_REMOTE_URL;
 	delete remote.TOLARIA_REMOTE_TOKEN;
@@ -118,6 +127,26 @@ describe("useCollabEditorBinding offline on the web (TOL-198)", () => {
 		rerender({ path: "b.md" });
 		expect(result.current).toEqual({ kind: "local" });
 		expect(openDoc).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps the bound note's document when the session ends, and opens no other (TOL-639)", async () => {
+		openHostedFront();
+		stubFront({});
+		vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(true);
+		const { backend, openDoc, close } = createBackend();
+		const { result, rerender } = renderBinding(backend);
+		await waitFor(() => expect(result.current.kind).toBe("bound"));
+
+		act(() => resetAccountForTests({ status: "logged_out", account: NORA }));
+		expect(result.current.kind).toBe("bound");
+		expect(close).not.toHaveBeenCalled();
+
+		rerender({ path: "b.md" });
+		expect(result.current).toEqual({ kind: "local" });
+		expect(openDoc).toHaveBeenCalledTimes(1);
+
+		act(() => resetAccountForTests({ status: "ready", account: NORA }));
+		await waitFor(() => expect(openDoc).toHaveBeenCalledWith("b.md", { readOnly: false }));
 	});
 
 	it("takes this window out of the bound note while offline, and puts it back online (TOL-17)", async () => {
