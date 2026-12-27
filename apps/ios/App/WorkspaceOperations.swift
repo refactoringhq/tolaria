@@ -60,8 +60,8 @@ extension Workspace {
             // Acknowledgment needs the actual bytes. resolve() then checks
             // the receipt and reports a stale note without replaying the edit.
             try await refreshResult(change, acknowledging: true)
-        } else if case .flag(let flag) = write.edit, flag.isIndependent, write.accepted == nil {
-            try await refreshFlag(ListNoteReadback(flag.note), checkingBytes: false)
+        } else if let batch = FlagBatch(write.edit), write.accepted == nil {
+            try await refreshFlags(batch.flags.map { ListNoteReadback($0.note) }, checkingBytes: false)
         } else {
             try await reload()
         }
@@ -76,10 +76,10 @@ extension Workspace {
             if incoming != nil { processIncomingLink() }
         }
         guard let write else { return }
-        if case .flag(let prior) = write.edit {
-            return reconcileDismissedFlag(prior, write: write)
+        switch write.edit {
+        case .flag, .bulk, .delete: reconcileDismissedWrite(write)
+        case .move(let move): dismissMove(move, write: write)
         }
-        if case .move(let move) = write.edit { dismissMove(move, write: write) }
     }
 
     private func dismissMove(_ move: NoteMove, write: ListWrite) {
@@ -100,19 +100,24 @@ extension Workspace {
         }
     }
 
-    // Done may acknowledge a durable flag, never submit the failed action.
-    private func reconcileDismissedFlag(_ flag: FlagEdit, write: ListWrite) {
-        guard let record = write.accepted, active?.id == flag.vault else { return }
+    // Done may acknowledge a durable change, never submit the failed action.
+    private func reconcileDismissedWrite(_ write: ListWrite) {
+        guard let record = write.accepted, active?.id == write.edit.target.vault else { return }
         perform { [self] in
             do {
-                if try await recoverOperations() == nil { try await refresh(for: write) }
-                guard lastOperation?.completedSubmission == record else { throw FlagEdit.Changed() }
-                listRequests.writes.advance(after: flag, in: self)
+                try await acknowledge(write, record: record)
+                write.completion()
             } catch {
-                listRequests.writes.discardFlags(dependingOn: flag)
+                if case .flag(let flag) = write.edit { listRequests.writes.discardFlags(dependingOn: flag) }
                 throw error
             }
         }
+    }
+
+    private func acknowledge(_ write: ListWrite, record: UUID) async throws {
+        if try await recoverOperations() == nil { try await refresh(for: write) }
+        guard lastOperation?.completedSubmission == record else { throw FlagEdit.Changed() }
+        listRequests.writes.advance(after: write.edit, in: self)
     }
 
     private func retireEditor(for move: NoteMove) {
@@ -132,8 +137,8 @@ extension Workspace {
         _ operation: VaultOperation, retry: ListWrite? = nil, sample: FlagReads.Ready? = nil
     ) async throws {
         guard let operations, let disk else { throw WorkspaceFileError.externalChange }
-        if case .flag(let flag) = retry?.edit, flag.isIndependent, let retry {
-            return try await submitFlag(flag, operation: operation, write: retry, sample: sample)
+        if let retry, let batch = FlagBatch(retry.edit) {
+            return try await submitFlags(batch, operation: operation, write: retry, sample: sample)
         }
         let change: VaultChange
         do {
@@ -149,8 +154,8 @@ extension Workspace {
         try await confirm(operation, change: change, retry: retry)
     }
 
-    private func submitFlag(
-        _ flag: FlagEdit, operation: VaultOperation, write: ListWrite, sample: FlagReads.Ready?
+    private func submitFlags(
+        _ batch: FlagBatch, operation: VaultOperation, write: ListWrite, sample: FlagReads.Ready?
     ) async throws {
         guard let operations, let disk else { throw WorkspaceFileError.externalChange }
         let prepared: PreparedFlag
@@ -159,7 +164,7 @@ extension Workspace {
             if let sample {
                 prepared = try sample.value.get()
             } else {
-                prepared = try await PreparedFlag(flag, on: disk)
+                prepared = try await PreparedFlag(batch, on: disk)
             }
             try checkListInterruption()
             change = try await operations.perform(prepared)
@@ -238,8 +243,8 @@ extension Workspace {
     }
 
     private func refreshResult(_ change: VaultChange, acknowledging: Bool = false) async throws {
-        if let flag = change.localFlag, !change.recoveredStorage {
-            return try await refreshFlag(flag, checkingBytes: !acknowledging)
+        if !change.localFlags.isEmpty, !change.recoveredStorage {
+            return try await refreshFlags(change.localFlags, checkingBytes: !acknowledging)
         }
         try await refreshViews(after: change)
     }

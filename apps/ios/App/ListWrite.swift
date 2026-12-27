@@ -15,9 +15,10 @@ struct ListWrite {
         switch edit {
         case .delete: workspace.state.telemetry.capture(.noteDeleted)
         case .flag(let flag):
-            workspace.listRequests.writes.advance(after: flag, in: workspace)
+            workspace.listRequests.writes.advance(after: edit, in: workspace)
             await workspace.followOrganization(flag)
-        case .bulk, .move: break
+        case .bulk: workspace.listRequests.writes.advance(after: edit, in: workspace)
+        case .move: break
         }
         completion()
     }

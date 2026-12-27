@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 930 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 938 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -301,7 +301,17 @@ The Debug frame probe captured 603,742 samples in 72 processes, including failed
 
 [FlagReadsTests](../Tests/TolariaCoreTests/FlagReadsTests.swift) holds a read for A open while B reaches disk. Undo follows the order of the committed changes. Tests also cover case aliases, timeout and clearing a queue. [IndependentRowTests](../UITests/IndependentRowTests.swift) uses the same disposable Inbox pair as PendingRowTests. Delay the first read and fail it after ten seconds. Organize A, then B. Check B's acknowledgment before A fails, the return of A alone, the absence of B after relaunch and the restoration of both after Undo.
 
-This covers a slow read of an individual note. A slow journal commit, a shared favorites update or a multi-file action can still delay another operation. The app has one history per vault and serializes final publication. Full path locking and independent configuration writes remain open under R05 and V12.
+## Independent bulk changes
+
+[FlagBatchTests](../Tests/TolariaCoreTests/FlagBatchTests.swift) checks an overlapping chain of requests, including a queued command that spans a busy path and a free one. A disjoint note can save first. A later edit to an overlapping note can follow an earlier save only through the exact original bytes, submitted revision and current saved bytes. The tests also exercise a 13-note interruption, one Undo, an unrelated invalid UTF-8 file, case aliases and replacement of a selected note that needed no change. A mixed selection with unreadable bytes in the last note left all files unchanged. After the fixture was repaired, Retry changed only the two remaining notes and one Undo restored the originals.
+
+[IndependentBatchTests](../UITests/IndependentBatchTests.swift) ran on iPhone 16 Pro and 11-inch iPad Air M3 simulators on 18.6. On the previous app a delayed swipe blocked long-press selection. After the change, a separate pair reached disk before the original swipe failed. Only the failed note returned to Inbox. The organized pair survived relaunch. All three raw files matched their original hashes after one Undo and another relaunch.
+
+Another failure left a saved pair selected in Inbox after an interrupted refresh. It also left deleted notes visible even though their files were gone. Both tests now check that Done acknowledges the existing write, exits selection and leaves the pair available for one Undo across restart. Earlier single-note checks on these simulators logged a 60-second wait for a menu animation notification on each device. The tests passed but the wait needs investigation on hardware.
+
+[BatchArchiveTests](../UITests/BatchArchiveTests.swift) archived two of three notes, relaunched into Inbox, unarchived the pair from Archive and relaunched again. Two separate Undos restored the archived state and then the original Inbox. Debug on both simulators produced the expected flag values and byte-for-byte originals. The final Debug runs recorded 198,565 samples in 22 processes. Across 479 measured movements, 427 exceeded the frame interval budget and 45 reversed beyond the tolerance. Device timing remains unverified.
+
+The history journal still serializes final publication. A slow commit, a shared favorites update, a configuration change or an operation that needs the full catalog can delay other work under R05 and V12.
 
 The iPhone and iPad simulators on 18.6 both passed the two-note failure, relaunch and Undo sequence. The iPad also kept a different open editor selected and advanced after a successful Retry. The mobile change from the map's reference through `36f7711c9` added Android storage access framework import. It introduced no additional iOS requirement.
 

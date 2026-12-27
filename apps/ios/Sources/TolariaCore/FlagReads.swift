@@ -25,9 +25,19 @@ final class FlagReads {
     }
 
     func start(_ id: UUID, flag: FlagEdit, on disk: VaultDisk) {
-        let path = flag.note.path.lowercased()
-        guard flag.isIndependent, owners[path] == nil else { return }
-        owners[path] = id
+        guard let batch = FlagBatch(.flag(flag)) else { return }
+        start([(id, batch)], on: disk)
+    }
+
+    func start(_ jobs: [(UUID, FlagBatch)], on disk: VaultDisk) {
+        for (id, batch) in FlagBatch.eligible(jobs) {
+            guard workers[id] == nil, batch.paths.allSatisfy({ owners[$0] == nil }) else { continue }
+            for path in batch.paths { owners[path] = id }
+            prepare(id, batch: batch, disk: disk)
+        }
+    }
+
+    private func prepare(_ id: UUID, batch: FlagBatch, disk: VaultDisk) {
         timers[id] = Task { [weak self, timeout] in
             try? await Task.sleep(for: timeout)
             guard !Task.isCancelled else { return }
@@ -37,7 +47,7 @@ final class FlagReads {
         workers[id] = Task { [weak self, read] in
             let value: Result<PreparedFlag, Error>
             do {
-                value = .success(try await read(flag, disk))
+                value = .success(try await PreparedFlag(batch, on: disk, read: read))
             } catch {
                 value = .failure(error)
             }

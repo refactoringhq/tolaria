@@ -10,10 +10,14 @@ final class ListWriteQueue {
         var write: ListWrite
         let retrying: Bool
 
-        @MainActor var localFlag: FlagEdit? {
-            guard !retrying, write.accepted == nil, case .flag(let flag) = write.edit,
-                  flag.isIndependent else { return nil }
-            return flag
+        @MainActor var batch: FlagBatch? {
+            guard !retrying, write.accepted == nil else { return nil }
+            return FlagBatch(write.edit)
+        }
+
+        @MainActor var singleFlag: Bool {
+            guard case .flag(let flag) = write.edit else { return false }
+            return flag.isIndependent && !retrying && write.accepted == nil
         }
 
         @MainActor func preview(in model: Workspace) -> ListEdit? {
@@ -24,10 +28,9 @@ final class ListWriteQueue {
             return write.edit
         }
 
-        mutating func advance(after prior: FlagEdit, receipt: VaultChange, library: Library) {
-            guard !retrying, case .flag(let flag) = write.edit,
-                  let next = flag.following(prior, receipt: receipt, library: library) else { return }
-            write.edit = .flag(next)
+        mutating func advance(after prior: ListEdit, receipt: VaultChange, library: Library) {
+            guard !retrying, let next = write.edit.following(prior, receipt: receipt, library: library) else { return }
+            write.edit = next
             write.preview = nil
         }
     }
@@ -46,6 +49,10 @@ final class ListWriteQueue {
     private var running: Submission? { didSet { revision = UUID() } }
     var isEmpty: Bool { waiting.isEmpty && running == nil }
 
+    var canAddBatch: Bool {
+        running?.singleFlag == true && waiting.allSatisfy(\.singleFlag)
+    }
+
     func projection(in workspace: Workspace) -> ListProjection {
         let version = Version(queue: revision, library: workspace.libraryRevision, vault: workspace.active?.id)
         if let cached, cached.0 == version { return cached.1 }
@@ -57,7 +64,7 @@ final class ListWriteQueue {
         return result
     }
 
-    func advance(after prior: FlagEdit, in model: Workspace) {
+    func advance(after prior: ListEdit, in model: Workspace) {
         guard let receipt = model.lastOperation else { return }
         for index in waiting.indices {
             waiting[index].advance(after: prior, receipt: receipt, library: model.library)
@@ -98,7 +105,7 @@ final class ListWriteQueue {
     // Preparation starts after editor flush and recovery. No provider read
     // holds the mutation lock. Shared actions retain their submission order.
     func nextFlag(on disk: VaultDisk?) async throws -> (write: ListWrite, sample: FlagReads.Ready)? {
-        guard let first = running, first.localFlag != nil, let disk else { return nil }
+        guard let first = running, first.batch != nil, let disk else { return nil }
         preparing = disk
         defer { preparing = nil }
         startReads()
@@ -113,10 +120,13 @@ final class ListWriteQueue {
 
     private func startReads() {
         guard let disk = preparing, let first = running else { return }
+        let vault = first.write.edit.target.vault
+        var jobs: [(UUID, FlagBatch)] = []
         for item in [first] + waiting {
-            guard let flag = item.localFlag, flag.vault == first.write.edit.target.vault else { break }
-            reads.start(item.id, flag: flag, on: disk)
+            guard item.write.edit.target.vault == vault, let batch = item.batch else { break }
+            jobs.append((item.id, batch))
         }
+        reads.start(jobs, on: disk)
     }
 
     private static func prepare(_ flag: FlagEdit, disk: VaultDisk) async throws -> PreparedFlag {
@@ -145,6 +155,7 @@ final class ListWriteQueue {
 }
 
 extension Workspace {
+    var canOrganizeSelection: Bool { !busy || listRequests.writes.canAddBatch }
     var pendingRows: ListProjection { listRequests.writes.projection(in: self) }
     var listRows: [Note] { pendingRows.visible(rows, in: scope, archived: showArchived) }
     var favoriteRows: [Note] { pendingRows.favorites(in: library) }

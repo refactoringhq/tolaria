@@ -238,7 +238,7 @@ struct NoteList: View {
     }
 
     private func select(_ note: Note) {
-        guard canSelect, !model.busy, !editMode.isEditing else { return }
+        guard canSelect, model.canOrganizeSelection, !editMode.isEditing else { return }
         withAnimation(reducedMotion ? nil : .snappy) {
             marked = MarkedNotes(selecting: note)
             heldPath = note.path
@@ -335,15 +335,15 @@ private extension NoteList {
         ToolbarItemGroup(placement: .bottomBar) {
             if model.scope == .inbox {
                 Button(tr("noteList.bulk.organize"), systemImage: "checkmark") { apply(.organize) }
-                    .disabled(selected.isEmpty || model.busy)
+                    .disabled(selected.isEmpty || !model.canOrganizeSelection)
                 Spacer()
             }
             if shouldRestore {
                 Button(tr("noteList.bulk.unarchive"), systemImage: "arrow.uturn.left") { apply(.restore) }
-                    .disabled(selected.isEmpty || model.busy)
+                    .disabled(selected.isEmpty || !model.canOrganizeSelection)
             } else {
                 Button(tr("noteList.bulk.archive"), systemImage: "archivebox") { apply(.archive) }
-                    .disabled(selected.isEmpty || model.busy)
+                    .disabled(selected.isEmpty || !model.canOrganizeSelection)
             }
             Spacer()
             Button(tr("noteList.bulk.delete"), systemImage: "trash", role: .destructive) {

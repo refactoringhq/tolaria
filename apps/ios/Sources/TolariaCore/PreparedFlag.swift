@@ -1,11 +1,11 @@
 import Foundation
 
-/// Only organization and archive are local to one note. Favorites need the
-/// full catalog to maintain their order. A sample is never authority to write.
+/// Organize, archive and restore affect only the submitted notes. Favorites need
+/// the full catalog to maintain their order. A sample is never authority to write.
 /// The history executor compares the bytes again before publishing the intent.
 struct PreparedFlag: Sendable {
     private let root: URL
-    private let revision: VaultRevision
+    private let revisions: [VaultRevision]
 
     init(_ flag: FlagEdit, on disk: VaultDisk) async throws {
         let path = flag.note.path
@@ -13,16 +13,35 @@ struct PreparedFlag: Sendable {
         _ = try await ListNoteReadback(flag.note).readback(on: disk)
         let content = try flag.note.setting(flag.key, to: String(flag.enabled))
         root = disk.root.standardizedFileURL
-        revision = VaultRevision(note: flag.note, content: content, path: path)
+        revisions = [VaultRevision(note: flag.note, content: content, path: path)]
+    }
+
+    init(_ batch: FlagBatch, on disk: VaultDisk, read: @escaping FlagReads.Read = {
+        try await PreparedFlag($0, on: $1)
+    }) async throws {
+        guard Set(batch.paths).count == batch.paths.count else { throw WorkspaceFileError.invalidPath }
+        let samples = try await readListNotes(batch.flags) { try await read($0, disk) }
+        let directory = disk.root.standardizedFileURL
+        guard samples.allSatisfy({ $0.root == directory }) else { throw WorkspaceFileError.externalChange }
+        root = directory
+        revisions = samples.flatMap(\.revisions)
     }
 
     func plan(in directory: URL) throws -> VaultOperationPlan {
         guard root == directory.standardizedFileURL else { throw WorkspaceFileError.externalChange }
-        try ListNoteReadback.requireIndexed(revision.path, in: directory)
         var result = VaultOperationPlan()
         result.localFlag = true
-        if revision.before != revision.after { result.edits = [revision] }
+        result.edits = try revisions.filter { try needsWrite($0, in: directory) }
         return result
+    }
+
+    private func needsWrite(_ revision: VaultRevision, in directory: URL) throws -> Bool {
+        try ListNoteReadback.requireIndexed(revision.path, in: directory)
+        guard revision.before == revision.after else { return true }
+        // Unchanged members are absent from the journal's normal preflight.
+        let file = try workspaceFileURL(root: directory, path: revision.path)
+        guard try Data(contentsOf: file) == revision.before else { throw WorkspaceFileError.externalChange }
+        return false
     }
 }
 

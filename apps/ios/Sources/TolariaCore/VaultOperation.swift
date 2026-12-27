@@ -79,7 +79,9 @@ struct VaultChange: Sendable {
     var completedSubmission: UUID?
     var relocatedContent: Data?
     var singleRevision: VaultRevision?
-    var localFlag: ListNoteReadback?
+    var submittedFlags: [VaultRevision] = []
+    var localFlags: [ListNoteReadback] = []
+    var localFlag: ListNoteReadback? { localFlags.count == 1 ? localFlags.first : nil }
     var needsRefresh: Bool { recoveredStorage || !changedPaths.isEmpty }
 }
 

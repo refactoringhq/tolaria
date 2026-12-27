@@ -1,0 +1,103 @@
+import Foundation
+
+/// A list command whose complete write set is known without scanning the vault.
+/// Paths are reserved in a stable order. Revisions retain the user's list order.
+struct FlagBatch: Sendable {
+    let flags: [FlagEdit]
+    let paths: [String]
+
+    init?(_ edit: ListEdit) {
+        switch edit {
+        case .flag(let flag) where flag.isIndependent:
+            flags = [flag]
+        case .bulk(let request, let action) where action != .delete && !request.notes.isEmpty:
+            let key = action == .organize ? "_organized" : "_archived"
+            flags = request.notes.map {
+                FlagEdit(vault: request.vault, note: $0, key: key, enabled: action != .restore)
+            }
+        default: return nil
+        }
+        paths = flags.map { $0.note.path.lowercased() }.sorted()
+    }
+
+    /// A blocked command reserves its remaining paths too. With A, AB, B, C
+    /// queued, C can proceed, but B must not overtake AB.
+    static func eligible(_ jobs: [(UUID, Self)]) -> [(UUID, Self)] {
+        var occupied = Set<String>()
+        return jobs.filter { _, batch in
+            defer { occupied.formUnion(batch.paths) }
+            return occupied.isDisjoint(with: batch.paths)
+        }
+    }
+}
+
+extension ListEdit {
+    /// Carry a queued gesture across our own save only. A reload, a replacement
+    /// at the same path or an Undo must never authorize editing another revision.
+    func following(_ prior: ListEdit, receipt: VaultChange, library: Library) -> Self? {
+        if case .flag(let flag) = self, case .flag(let first) = prior {
+            return flag.following(first, receipt: receipt, library: library).map(Self.flag)
+        }
+        guard target.vault == prior.target.vault, receipt.completedSubmission != nil,
+              let batch = FlagBatch(prior), !receipt.submittedFlags.isEmpty else { return nil }
+        let updated = batch.verifiedChanges(receipt, library: library)
+        return replacingVerifiedNotes { note in
+            guard let before = updated[note.path], note.source.utf8.elementsEqual(before) else { return nil }
+            return library[note.path]
+        }
+    }
+
+    private func replacingVerifiedNotes(using successor: (Note) -> Note?) -> Self? {
+        switch self {
+        case .flag(let flag):
+            guard let note = successor(flag.note) else { return nil }
+            return .flag(FlagEdit(vault: flag.vault, note: note, key: flag.key, enabled: flag.enabled))
+        case .bulk(let request, let action) where action != .delete:
+            guard request.notes.contains(where: { successor($0) != nil }) else { return nil }
+            let notes = request.notes.map { successor($0) ?? $0 }
+            return .bulk(ListAdmission(vault: request.vault, notes: notes), action)
+        default: return nil
+        }
+    }
+}
+
+private extension FlagBatch {
+    func verifiedChanges(_ receipt: VaultChange, library: Library) -> [String: Data] {
+        let changes = Dictionary(grouping: receipt.submittedFlags, by: \.path)
+        var verified: [String: Data] = [:]
+        for flag in flags {
+            let path = flag.note.path
+            guard let edits = changes[path], edits.count == 1, let revision = edits.first,
+                  revision.oldPath == path, receipt.changedPaths.contains(path),
+                  flag.note.source.utf8.elementsEqual(revision.before),
+                  let current = library[path], current.source.utf8.elementsEqual(revision.after),
+                  let intended = try? flag.note.setting(flag.key, to: String(flag.enabled)),
+                  intended.utf8.elementsEqual(revision.after) else { continue }
+            verified[path] = revision.before
+        }
+        return verified
+    }
+}
+
+/// Limit simultaneous provider reads on large selections. Collect every result
+/// before publishing anything, including changes to the in-memory library.
+func readListNotes<Input: Sendable, Output: Sendable>(
+    _ inputs: [Input], using sample: @escaping @Sendable (Input) async throws -> Output
+) async throws -> [Output] {
+    try await withThrowingTaskGroup(of: (Int, Output).self) { tasks in
+        var results: [(Int, Output)] = []
+        for (index, input) in inputs.enumerated() {
+            if index >= 8, let value = try await tasks.next() { results.append(value) }
+            try Task.checkCancellation()
+            tasks.addTask { (index, try await sample(input)) }
+        }
+        for try await value in tasks { results.append(value) }
+        return results.sorted { $0.0 < $1.0 }.map(\.1)
+    }
+}
+
+extension ListNoteReadback {
+    static func readAll(_ requests: [Self], on disk: VaultDisk, checkingBytes: Bool = true) async throws -> [Note] {
+        try await readListNotes(requests) { try await $0.readback(on: disk, checkingBytes: checkingBytes) }
+    }
+}

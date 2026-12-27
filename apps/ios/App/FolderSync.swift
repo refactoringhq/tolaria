@@ -107,11 +107,24 @@ extension Workspace {
         reconcileEditor(disk: disk, moved: moved)
     }
 
-    func refreshFlag(_ flag: ListNoteReadback, checkingBytes: Bool = true) async throws {
+    func refreshFlags(_ requests: [ListNoteReadback], checkingBytes: Bool = true) async throws {
         guard let disk else { throw WorkspaceFileError.externalChange }
-        let note = try await flag.readback(on: disk, checkingBytes: checkingBytes)
-        replace(note)
-        if selected?.path == note.path { reconcileEditor(disk: disk, moved: [:]) }
+        let notes = try await ListNoteReadback.readAll(requests, on: disk, checkingBytes: checkingBytes)
+        if notes.count == 1, let note = notes.first {
+            replace(note)
+        } else {
+            let version = libraryRevision
+            let updated = await Task.detached { [library] in
+                let paths = Set(notes.map(\.path))
+                let unchanged = library.notes.filter { !paths.contains($0.path) }
+                return Library(notes: unchanged + notes, files: library.fileSearch)
+            }.value
+            guard self.disk === disk, version == libraryRevision else { throw WorkspaceFileError.externalChange }
+            library = updated
+            updateDefinitions()
+            updateStartupList()
+        }
+        if notes.contains(where: { $0.path == selected?.path }) { reconcileEditor(disk: disk, moved: [:]) }
     }
 
     func resumeEditorRefresh() {

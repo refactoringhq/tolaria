@@ -112,8 +112,9 @@ final class VaultOperationHistory {
     var recovered: VaultChange {
         var change = state.change(lastPlan, undoing: lastWasUndo)
         change.completedSubmission = completedSubmission
-        if lastPlan.localFlag == true, lastPlan.edits.count == 1, let revision = lastPlan.edits.first {
-            change.localFlag = ListNoteReadback(revision, undo: lastWasUndo)
+        if lastPlan.localFlag == true {
+            if completedSubmission != nil { change.submittedFlags = lastPlan.edits }
+            change.localFlags = lastPlan.edits.map { ListNoteReadback($0, undo: lastWasUndo) }
         }
         if completedSubmission != nil, lastPlan.edits.count == 1 {
             change.singleRevision = lastPlan.edits.first
