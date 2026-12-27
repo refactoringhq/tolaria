@@ -10,6 +10,12 @@ struct PaletteCommand {
     enum Action {
         case run(() -> Void)
         case columns(PaletteColumns)
+        case deleteFolder(String)
+    }
+
+    init(deletingFolder path: String) {
+        self.init(tr("command.navigation.deleteFolder"), "trash", "menu.file",
+                  keywords: [], action: .deleteFolder(path))
     }
 
     init(_ target: PaletteColumns) {
@@ -139,9 +145,7 @@ struct PaletteCatalog {
                 PaletteCommand("command.navigation.renameFolder", "pencil", "menu.file") {
                     model.fileAction = .rename(name, folder: true)
                 },
-                PaletteCommand("command.navigation.deleteFolder", "trash", "menu.file") {
-                    model.fileAction = .deleteFolder(name)
-                },
+                PaletteCommand(deletingFolder: name),
                 PaletteCommand("sidebar.action.copyFolderPathMenu", "doc.on.doc", "menu.file") {
                     UIPasteboard.general.string = name
                 }

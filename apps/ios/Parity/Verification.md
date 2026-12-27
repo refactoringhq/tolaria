@@ -578,6 +578,15 @@ Use the folder fixture above on both iPhone and iPad. Run `testUndoAfterRelaunch
 
 Repeat with an edited image and after switching vaults. Check that the row never borrows a preview from a different note or vault. At accessibility sizes there should be no thumbnail column. [NoteThumbnailTests](../Tests/TolariaCoreTests/NoteThumbnailTests.swift) covers the request identity and the bounded Markdown excerpt. Use the screen recording to check the visual result.
 
+## Folder deletion and restoration · W24, W25
+
+Use the disposable Field fixture described above. Run [FolderDeletionTests](../UITests/FolderDeletionTests.swift) on iPhone and iPad with `TOLARIA_FOLDER_FIXTURE=1` in the UI test runner. Each deletion starts from the original tree.
+
+- Hold Field and choose Delete folder. The full path and warning belong to that folder. On iPad the popover should point at the row. Dismiss outside it on iPad or use Cancel on iPhone. Check the original files after relaunch.
+- Select Field, then use More → Command Palette. Submit Delete Folder with Return. The alert names Field. Confirm and check that All Notes shows Guide and Keep, with no Stop. Repeat from the sidebar context menu.
+- Compare the directory inventory after deletion. Only Guide and the Field notes subtree should remain. Restart before choosing Undo in More, then restart again. Open Stop and compare all files and directories including the empty folder, the PNG, CRLF and LF endings.
+- For the collision case set `TOLARIA_FOLDER_COLLISION=1` in the runner as well. In the disposable vault, create a different Field directory containing Outside.md after deletion and before relaunch. Check that Undo leaves Outside.md intact and reports the conflict. Keep this fixture separate from the successful restore tests.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

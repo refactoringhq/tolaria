@@ -13,17 +13,6 @@ struct FileActionPanel: View {
             switch action {
             case .move:
                 MoveDestinations(action: action, select: execute)
-            case .deleteFolder(let path):
-                Section {
-                    Button(action.title, role: .destructive) { execute(path) }
-                        .accessibilityIdentifier("folder.delete.confirm")
-                } header: {
-                    Text(path)
-                } footer: {
-                    Text(tr("mobile.native.deleteFolder"))
-                    Text(tr("noteList.bulk.selectedCount")
-                        .replacingOccurrences(of: "{count}", with: model.count(for: .folder(path)).formatted()))
-                }
             case .createFolder:
                 folderEntry("sidebar.folder.name")
             case .rename(_, true):
@@ -74,7 +63,7 @@ struct FileActionPanel: View {
         switch action {
         case .createFolder: "common.create"
         case .rename: "noteList.rename.confirm"
-        case .move, .deleteFolder: nil
+        case .move: nil
         }
     }
 

@@ -5,6 +5,7 @@ struct Sidebar: View {
     var inSplitView = false
     @State private var favorites = true
     @State private var folders = true
+    @State private var deletion: FolderDeletion?
     @State private var priorFolders: Set<String>?
     @State private var viewsExpanded = true
     @State private var addingView = false
@@ -72,6 +73,7 @@ struct Sidebar: View {
                             .padding(.leading, CGFloat(folder.split(separator: "/").count - 1) * 12)
                             .contextMenu { folderMenu(folder) }
                             .accessibilityActions { folderMenu(folder) }
+                            .modifier(FolderDeletionDialog(deletion: $deletion, path: folder))
                             .id(CollectionScope.folder(folder))
                     }
                 }
@@ -85,7 +87,7 @@ struct Sidebar: View {
         .listStyle(.sidebar)
         .motionProbe(.sidebar)
         // A collapsed section has no persistent row to host its sheets.
-        .defersVaultChange(while: browsing != nil || addingView || managingTypes)
+        .defersVaultChange(while: deletion != nil || browsing != nil || addingView || managingTypes)
         .sheet(isPresented: $managingTypes) { TypeVisibility() }
         .sheet(isPresented: $addingView, onDismiss: revealCreatedView) { SavedViewEditor(view: nil) }
         .sheet(item: $browsing) { AssetBrowser(folder: $0.path) }
@@ -148,8 +150,9 @@ struct Sidebar: View {
             Button(tr("mobile.native.files"), systemImage: "paperclip") { browsing = FolderBrowser(path: folder) }
         }
         Button(tr("sidebar.action.deleteFolder"), systemImage: "trash", role: .destructive) {
-            model.fileAction = .deleteFolder(folder)
+            deletion = FolderDeletion(folder, in: model)
         }
+        .disabled(model.busy || model.syncing)
     }
 
     private func trackFolderCreation() {
@@ -197,6 +200,53 @@ struct Sidebar: View {
         }
         .accessibilityIdentifier("sidebar." + scope.title)
         .accessibilityAddTraits(model.scope == scope ? .isSelected : [])
+    }
+}
+
+/// Bind the confirmation to the vault and the full path that the user saw.
+struct FolderDeletion {
+    let path: String
+    private let vault: Vault
+
+    @MainActor init?(_ path: String, in model: Workspace) {
+        guard let vault = model.active, !model.busy, !model.syncing, model.folders.contains(path) else { return nil }
+        self.vault = vault
+        self.path = path
+    }
+
+    @MainActor func submit(in model: Workspace) {
+        guard model.active == vault else { return }
+        model.cancelNoteSelection()
+        model.execute {
+            guard model.active == vault, model.folders.contains(path) else { throw WorkspaceFileError.externalChange }
+            return .delete(path: path)
+        }
+    }
+}
+
+private struct FolderDeletionDialog: ViewModifier {
+    @Environment(Workspace.self) private var model
+    @Binding var deletion: FolderDeletion?
+    let path: String
+
+    private var choice: FolderDeletion? { deletion?.path == path ? deletion : nil }
+
+    private var presented: Binding<Bool> {
+        Binding(get: { choice != nil }, set: { if !$0 { dismiss() } })
+    }
+
+    private func dismiss() {
+        if choice != nil { deletion = nil }
+    }
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(Text(verbatim: path), isPresented: presented, titleVisibility: .visible,
+                                   presenting: choice) { request in
+            Button(tr("sidebar.action.deleteFolder"), role: .destructive) { request.submit(in: model) }
+        } message: { _ in
+            Text(tr("mobile.native.deleteFolder"))
+        }
+        .onDisappear(perform: dismiss)
     }
 }
 

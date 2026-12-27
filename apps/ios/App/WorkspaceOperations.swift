@@ -305,7 +305,6 @@ enum FileAction: Identifiable {
     case createFolder(String?)
     case rename(String, folder: Bool)
     case move(String, preview: PreparedFile? = nil)
-    case deleteFolder(String)
 
     var id: String { title + (path ?? "") }
 
@@ -314,14 +313,13 @@ enum FileAction: Identifiable {
         case .createFolder: tr("sidebar.action.createFolder")
         case .rename(_, let folder): tr(folder ? "sidebar.action.renameFolder" : "noteList.rename.title")
         case .move(_, let preview): tr(preview == nil ? "command.note.moveToFolder" : "mobile.native.moveFile")
-        case .deleteFolder: tr("sidebar.action.deleteFolder")
         }
     }
 
     var path: String? {
         switch self {
         case .createFolder(let path): path
-        case .rename(let path, _), .move(let path, _), .deleteFolder(let path): path
+        case .rename(let path, _), .move(let path, _): path
         }
     }
 
@@ -334,7 +332,6 @@ enum FileAction: Identifiable {
 
     func operation(_ value: String) -> VaultOperation {
         switch self {
-        case .deleteFolder(let path): return .delete(path: path)
         case .createFolder: return .createFolder(path: joined(folder, value))
         case .rename(let path, let directory):
             let ext = directory || value.isMarkdownPath ? "" : (path.markdownSuffix ?? ".md")

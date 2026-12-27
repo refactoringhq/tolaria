@@ -7,6 +7,7 @@ struct CommandPalette: View {
     @State private var search = ""
     @State private var searchPresented = true
     @State private var cursor: Int?
+    @State private var deletion: FolderDeletion?
     @State private var customizing: PaletteColumns?
     var local: [PaletteCommand]?
     var selected: ((@escaping () -> Void) -> Void)?
@@ -38,11 +39,20 @@ struct CommandPalette: View {
             run(current[cursor ?? 0])
         }
         .resultKeys(selection: $cursor, count: commands.count, searchPresented: searchPresented,
-                    enabled: customizing == nil) {
+                    enabled: customizing == nil && deletion == nil) {
             if local == nil { model.presented = nil } else { dismiss() }
         }
         .navigationTitle(tr("menu.view.commandPalette"))
-        .defersVaultChange(while: customizing != nil)
+        .defersVaultChange(while: customizing != nil || deletion != nil)
+        .alert(Text(verbatim: deletion?.path ?? ""), isPresented: confirmingDeletion, presenting: deletion) { request in
+            Button(tr("sidebar.action.deleteFolder"), role: .destructive) {
+                model.pendingCommand = { request.submit(in: model) }
+                model.presented = nil
+            }
+            Button(tr("common.cancel"), role: .cancel) {}
+        } message: { _ in
+            Text(tr("mobile.native.deleteFolder"))
+        }
         .sheet(item: $customizing, onDismiss: { model.presented = nil }, content: { target in
             switch target {
             case .inbox, .all: PrimaryListSettings(scope: target.id)
@@ -50,6 +60,10 @@ struct CommandPalette: View {
             case .view(let view): SavedViewEditor(view: view)
             }
         })
+    }
+
+    private var confirmingDeletion: Binding<Bool> {
+        Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } })
     }
 
     private func matching(_ catalog: PaletteCatalog) -> [PaletteCommand] {
@@ -77,6 +91,8 @@ struct CommandPalette: View {
 
     private func run(_ command: PaletteCommand) {
         switch command.action {
+        case .deleteFolder(let path):
+            deletion = FolderDeletion(path, in: model)
         case .columns(let target):
             searchPresented = false
             customizing = target

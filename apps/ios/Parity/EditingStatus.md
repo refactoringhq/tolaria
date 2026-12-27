@@ -130,8 +130,8 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | W21 | `bulkEdit` | `FlagBatch` prepares Organize, Archive and Unarchive in list order with one history entry. Permanent deletion still uses the full catalog. |
 | W22 | `createFolder` | `FileActionPanel` validates the path and stages an empty directory. |
 | W23 | `renameFolder` | `VaultOperationCatalog.subtree` bounds the move to descendants and rewrites references. |
-| W24 | `deleteFolder` | `VaultOperationPlan` archives the subtree and removes affected destinations. |
-| W25 | `restoreFolder` | `VaultPlanExecutor` reverses the directory transfer. |
+| W24 | `deleteFolder` | `FolderDeletion` confirms the vault and path in the sidebar or Command Palette. `VaultOperationPlan` archives the subtree and removes affected destinations. |
+| W25 | `restoreFolder` | `VaultPlanExecutor` checks the destination and reverses the directory transfer. [FolderDeletionTests](../UITests/FolderDeletionTests.swift) covers restart, Undo and an occupied destination. |
 | W26 | `createTypeDefinition` | `TypeDefinition` and `TypeMutation` validate name and path. |
 | W27 | `updateTypeDefinition` | `TypeEditor` and `TypeFieldEditor` edit metadata, defaults, relationships, template and presentation. |
 | W28 | `renameTypeDefinition` | `TypeMutation` rewrites primary Type values, scalar relationship hints and wikilinks. |
