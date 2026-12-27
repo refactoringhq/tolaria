@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "Batal favoritkan",
   "mobile.swipe.delete": "Hapus",
   "mobile.swipe.organize": "Atur",
-  "mobile.native.invalidFolderName": "Nama folder ini tidak diizinkan."
+  "mobile.native.invalidFolderName": "Nama folder ini tidak diizinkan.",
+  "mobile.native.historyConflict": "File atau folder telah berubah. Periksa apakah ada perubahan terbaru atau konflik nama sebelum mencoba lagi."
 }

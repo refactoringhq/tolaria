@@ -205,7 +205,13 @@ extension Workspace {
         perform { [self] in
             if let notice, feedback?.id != notice { return }
             try await preserveExclusions()
-            let change = redo ? try await operations.redo() : try await operations.undo()
+            let change: VaultChange
+            do {
+                change = redo ? try await operations.redo() : try await operations.undo()
+            } catch WorkspaceFileError.externalChange {
+                failed = "mobile.native.historyConflict"
+                return
+            }
             try await reflect(change)
         }
     }

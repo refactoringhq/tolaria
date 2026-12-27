@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "Aus Favoriten entfernen",
   "mobile.swipe.delete": "Löschen",
   "mobile.swipe.organize": "Organisieren",
-  "mobile.native.invalidFolderName": "Dieser Ordnername ist nicht zulässig."
+  "mobile.native.invalidFolderName": "Dieser Ordnername ist nicht zulässig.",
+  "mobile.native.historyConflict": "Dateien oder Ordner wurden geändert. Überprüfen Sie vor einem erneuten Versuch, ob es kürzlich Änderungen gegeben hat oder ein Namenskonflikt vorliegt."
 }

@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "Вилучити з вибраного",
   "mobile.swipe.delete": "Видалити",
   "mobile.swipe.organize": "Упорядкувати",
-  "mobile.native.invalidFolderName": "Ця назва папки не дозволена."
+  "mobile.native.invalidFolderName": "Ця назва папки не дозволена.",
+  "mobile.native.historyConflict": "Файли або папки змінилися. Перш ніж повторити спробу, перевірте, чи немає нещодавніх змін або конфлікту імен."
 }

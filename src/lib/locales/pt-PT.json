@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "Remover dos favoritos",
   "mobile.swipe.delete": "Eliminar",
   "mobile.swipe.organize": "Organizar",
-  "mobile.native.invalidFolderName": "Este nome de pasta não é permitido."
+  "mobile.native.invalidFolderName": "Este nome de pasta não é permitido.",
+  "mobile.native.historyConflict": "Os ficheiros ou as pastas foram alterados. Verifique se há edições recentes ou um conflito de nomes antes de tentar novamente."
 }

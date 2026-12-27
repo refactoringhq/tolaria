@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "Unfavorite",
   "mobile.swipe.delete": "Delete",
   "mobile.swipe.organize": "Organize",
-  "mobile.native.invalidFolderName": "This folder name isn’t allowed."
+  "mobile.native.invalidFolderName": "This folder name isn’t allowed.",
+  "mobile.native.historyConflict": "Files or folders have changed. Check for recent edits or a name conflict before trying again."
 }

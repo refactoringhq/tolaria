@@ -87,10 +87,19 @@ final class FolderDeletionTests: XCTestCase {
         tap("Undo")
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 8))
         capture("Occupied destination")
+        let reason = "Files or folders have changed. Check for recent edits or a name conflict before trying again."
+        XCTAssertTrue(app.alerts.firstMatch.staticTexts[reason].exists)
         tap("Done")
         XCTAssertTrue(outside.exists)
         XCTAssertFalse(stop.exists)
         capture("Other folder retained")
+        // The fixture owner moves only the incoming directory aside, preserving its contents.
+        relaunch(restored: false)
+        let moved = app.buttons["note.Elsewhere/Outside.md"].firstMatch
+        XCTAssertTrue(moved.waitForExistence(timeout: 7))
+        XCTAssertFalse(outside.exists)
+        capture("Destination free for retry")
+        undoAndVerify()
     }
 
     func testDeleteFromCommandsLeavesTheRemovedScopeAndRestoresAfterRestart() throws {

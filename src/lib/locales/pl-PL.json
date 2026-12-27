@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "Usuń z ulubionych",
   "mobile.swipe.delete": "Usuń",
   "mobile.swipe.organize": "Uporządkuj",
-  "mobile.native.invalidFolderName": "Ta nazwa folderu jest niedozwolona."
+  "mobile.native.invalidFolderName": "Ta nazwa folderu jest niedozwolona.",
+  "mobile.native.historyConflict": "Pliki lub foldery uległy zmianie. Zanim spróbujesz ponownie, sprawdź, czy nie ma niedawnych zmian lub konfliktu nazw."
 }

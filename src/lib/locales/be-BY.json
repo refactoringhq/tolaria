@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "Выдаліць з абранага",
   "mobile.swipe.delete": "Выдаліць",
   "mobile.swipe.organize": "Упарадкаваць",
-  "mobile.native.invalidFolderName": "Гэтая назва папкі недапушчальная."
+  "mobile.native.invalidFolderName": "Гэтая назва папкі недапушчальная.",
+  "mobile.native.historyConflict": "Файлы або папкі змяніліся. Перш чым спрабаваць яшчэ раз, праверце, ці няма нядаўніх змяненняў або канфлікту імёнаў."
 }

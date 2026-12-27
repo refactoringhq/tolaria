@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "お気に入りを解除",
   "mobile.swipe.delete": "削除",
   "mobile.swipe.organize": "整理する",
-  "mobile.native.invalidFolderName": "このフォルダ名は使用できません。"
+  "mobile.native.invalidFolderName": "このフォルダ名は使用できません。",
+  "mobile.native.historyConflict": "ファイルまたはフォルダが変更されました。再試行する前に、最近の編集や名前の競合がないか確認してください。"
 }

@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "Z vybranaha",
   "mobile.swipe.delete": "Vydalić",
   "mobile.swipe.organize": "Uparadkavać",
-  "mobile.native.invalidFolderName": "Takoje imia papki niedapuščaĺnaje."
+  "mobile.native.invalidFolderName": "Takoje imia papki niedapuščaĺnaje.",
+  "mobile.native.historyConflict": "Fajły abo papki źmianilisia. Pierad paŭtornaj sprobaj praviercie apošnija praŭki i mahčymy kanflikt nazvaŭ."
 }

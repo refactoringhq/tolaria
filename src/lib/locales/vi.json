@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "Bỏ yêu thích",
   "mobile.swipe.delete": "Xóa",
   "mobile.swipe.organize": "Sắp xếp",
-  "mobile.native.invalidFolderName": "Tên thư mục này không được phép."
+  "mobile.native.invalidFolderName": "Tên thư mục này không được phép.",
+  "mobile.native.historyConflict": "Tệp hoặc thư mục đã thay đổi. Kiểm tra các chỉnh sửa gần đây hoặc xung đột tên trước khi thử lại."
 }

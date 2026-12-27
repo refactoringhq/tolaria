@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "Ta bort från favoriter",
   "mobile.swipe.delete": "Radera",
   "mobile.swipe.organize": "Organisera",
-  "mobile.native.invalidFolderName": "Det här mappnamnet är inte tillåtet."
+  "mobile.native.invalidFolderName": "Det här mappnamnet är inte tillåtet.",
+  "mobile.native.historyConflict": "Filer eller mappar har ändrats. Kontrollera om det finns nyligen gjorda ändringar eller en namnkonflikt innan du försöker igen."
 }

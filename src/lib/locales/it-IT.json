@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "Rimuovi dai preferiti",
   "mobile.swipe.delete": "Elimina",
   "mobile.swipe.organize": "Organizza",
-  "mobile.native.invalidFolderName": "Questo nome di cartella non è consentito."
+  "mobile.native.invalidFolderName": "Questo nome di cartella non è consentito.",
+  "mobile.native.historyConflict": "I file o le cartelle sono cambiati. Prima di riprovare, verifica la presenza di modifiche recenti o di un conflitto di nomi."
 }

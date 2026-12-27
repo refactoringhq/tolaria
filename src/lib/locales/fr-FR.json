@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "Retirer des favoris",
   "mobile.swipe.delete": "Supprimer",
   "mobile.swipe.organize": "Organiser",
-  "mobile.native.invalidFolderName": "Ce nom de dossier n’est pas autorisé."
+  "mobile.native.invalidFolderName": "Ce nom de dossier n’est pas autorisé.",
+  "mobile.native.historyConflict": "Des fichiers ou des dossiers ont été modifiés. Vérifiez s’il y a eu des modifications récentes ou un conflit de nom avant de réessayer."
 }

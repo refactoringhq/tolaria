@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "取消收藏",
   "mobile.swipe.delete": "刪除",
   "mobile.swipe.organize": "整理",
-  "mobile.native.invalidFolderName": "此資料夾名稱不被允許。"
+  "mobile.native.invalidFolderName": "此資料夾名稱不被允許。",
+  "mobile.native.historyConflict": "檔案或資料夾已變更。在重試之前，請檢查是否有最近的編輯或名稱衝突。"
 }

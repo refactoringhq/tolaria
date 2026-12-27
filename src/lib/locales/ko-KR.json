@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "즐겨찾기에서 삭제",
   "mobile.swipe.delete": "삭제",
   "mobile.swipe.organize": "정리",
-  "mobile.native.invalidFolderName": "이 폴더 이름은 허용되지 않습니다."
+  "mobile.native.invalidFolderName": "이 폴더 이름은 허용되지 않습니다.",
+  "mobile.native.historyConflict": "파일 또는 폴더가 변경되었습니다. 다시 시도하기 전에 최근 편집 사항이나 이름 충돌이 있는지 확인하세요."
 }

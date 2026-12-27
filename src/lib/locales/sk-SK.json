@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "Odhodiť z obľúbených",
   "mobile.swipe.delete": "Odstrániť",
   "mobile.swipe.organize": "Usporiadať",
-  "mobile.native.invalidFolderName": "Tento názov priečinka nie je povolený."
+  "mobile.native.invalidFolderName": "Tento názov priečinka nie je povolený.",
+  "mobile.native.historyConflict": "Súbory alebo priečinky sa zmenili. Pred opätovným pokusom skontrolujte, či nedošlo k nedávnym úpravám alebo ku konfliktu názvov."
 }

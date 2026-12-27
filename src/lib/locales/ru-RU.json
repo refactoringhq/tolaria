@@ -1451,5 +1451,6 @@
   "mobile.swipe.unfavorite": "Удалить из избранного",
   "mobile.swipe.delete": "Удалить",
   "mobile.swipe.organize": "Упорядочить",
-  "mobile.native.invalidFolderName": "Это имя папки недопустимо."
+  "mobile.native.invalidFolderName": "Это имя папки недопустимо.",
+  "mobile.native.historyConflict": "Файлы или папки изменились. Прежде чем повторить попытку, проверьте, не было ли недавно внесено изменений и нет ли конфликта имен."
 }
