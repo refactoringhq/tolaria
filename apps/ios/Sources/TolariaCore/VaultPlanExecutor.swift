@@ -1,6 +1,8 @@
 import Foundation
 
 struct VaultPlanExecutor {
+    struct SupersededProperty: Error {}
+
     let store: WorkspaceTextRecovery
     let record: URL
     let plan: VaultOperationPlan
@@ -8,12 +10,12 @@ struct VaultPlanExecutor {
     let settings: VaultListStore
 
     var count: Int {
-        if plan.preferences != nil { return 1 }
-        return plan.transfers.count + (plan.edits.isEmpty ? 0 : 1)
+        plan.fileSteps + (plan.preferences == nil ? 0 : 1)
     }
 
     func preflight() throws {
-        if let edit = plan.preferences { return try checkPreferences(edit, execute: false) }
+        try plan.validateComposition()
+        if let edit = plan.preferences { try settings.applyLocked(edit, undo: undo, execute: false) }
         for transfer in plan.transfers {
             let pair = try endpoints(transfer)
             let expected = undo ? transfer.after : transfer.before
@@ -27,9 +29,12 @@ struct VaultPlanExecutor {
 
     func execute(step: Int, identifier: UUID) throws {
         guard step >= 0, step < count else { throw WorkspaceTextRecoveryError.invalidRecord }
-        if let edit = plan.preferences { return try checkPreferences(edit, execute: true) }
+        try plan.validateComposition()
+        // Publish settings last. Undo reverses the same steps, including any title move.
         let index = undo ? count - 1 - step : step
-        if index == plan.transfers.count {
+        if let edit = plan.preferences, index == count - 1 {
+            try publishPreferences(edit)
+        } else if index == plan.transfers.count {
             try replaceText(identifier)
         } else {
             try relocate(plan.transfers[index])
@@ -37,6 +42,7 @@ struct VaultPlanExecutor {
     }
 
     func completed() throws -> VaultOperationPlan {
+        try plan.validateComposition()
         var result = plan
         for (index, transfer) in plan.transfers.enumerated() {
             let target = try endpoints(transfer).destination
@@ -49,9 +55,25 @@ struct VaultPlanExecutor {
         return result
     }
 
-    private func checkPreferences(_ edit: PreferenceRevision, execute: Bool) throws {
-        guard plan.transfers.isEmpty, plan.edits.isEmpty else { throw WorkspaceTextRecoveryError.invalidRecord }
-        try settings.applyLocked(edit, undo: undo, execute: execute)
+    private func publishPreferences(_ edit: PreferenceRevision) throws {
+        // A text receipt proves the write finished, not that an external editor
+        // has left the note alone while the app was closed.
+        if !undo, plan.propertyPath != nil {
+            do {
+                try verifyText(beforeMoving: false, expectingAfter: true)
+            } catch WorkspaceFileError.externalChange, CocoaError.fileReadNoSuchFile {
+                return try checkSupersededProperty(edit)
+            }
+        }
+        try settings.applyLocked(edit, undo: undo, execute: true)
+    }
+
+    private func checkSupersededProperty(_ edit: PreferenceRevision) throws {
+        let current = try settings.read()
+        guard current.origin == edit.origin else { throw WorkspaceFileError.externalChange }
+        if current.bytes == edit.after { return }
+        guard plan.transfers.isEmpty, plan.edits.count == 1 else { throw WorkspaceFileError.externalChange }
+        throw SupersededProperty()
     }
 
     private func endpoints(_ transfer: VaultTransfer) throws -> (source: URL, destination: URL) {
@@ -73,11 +95,11 @@ struct VaultPlanExecutor {
         }
     }
 
-    private func verifyText(beforeMoving: Bool) throws {
+    private func verifyText(beforeMoving: Bool, expectingAfter: Bool = false) throws {
         for edit in plan.edits {
             let path = beforeMoving && !undo ? edit.oldPath : edit.path
             let file = try workspaceFileURL(root: store.root, path: path)
-            guard try Data(contentsOf: file) == (undo ? edit.after : edit.before) else {
+            guard try Data(contentsOf: file) == (undo || expectingAfter ? edit.after : edit.before) else {
                 throw WorkspaceFileError.externalChange
             }
         }

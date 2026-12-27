@@ -58,6 +58,8 @@ struct VaultTransfer: Codable {
 struct VaultOperationPlan: Codable {
     var localFlag: Bool?
     var preferences: PreferenceRevision?
+    // Only an inspector save may pair settings with a file revision.
+    private(set) var propertyPath: String?
     var transfers: [VaultTransfer] = []
     var edits: [VaultRevision] = []
     var moved: [String: String] = [:]
@@ -69,6 +71,19 @@ struct VaultOperationPlan: Codable {
     }
 
     var empty: Bool { transfers.isEmpty && edits.isEmpty && preferences == nil }
+
+    var fileSteps: Int { transfers.count + (edits.isEmpty ? 0 : 1) }
+
+    func validateComposition() throws {
+        guard let path = propertyPath else {
+            if preferences != nil, fileSteps > 0 { throw WorkspaceTextRecoveryError.invalidRecord }
+            return
+        }
+        guard preferences != nil, created.isEmpty, deleted.isEmpty,
+              edits.contains(where: { $0.oldPath == path }) else {
+            throw WorkspaceTextRecoveryError.invalidRecord
+        }
+    }
 
     init() {}
 
@@ -115,14 +130,17 @@ struct VaultOperationPlan: Codable {
         guard let note = catalog.note(request.path), note.source.utf8.elementsEqual(request.before.utf8) else {
             throw WorkspaceFileError.externalChange
         }
-        if let title = request.title, !request.before.utf8.elementsEqual(request.after.utf8) {
+        preferences = request.displayChange
+        let changed = !request.before.utf8.elementsEqual(request.after.utf8)
+        if changed, preferences != nil { propertyPath = note.path }
+        if let title = request.title, changed {
             let filename = NoteFilename(request.path, occupied: Array(catalog.paths))
             if let destination = filename.fromTitle(title).destination {
                 try retitle(note, content: request.after, to: destination, catalog: catalog)
                 return
             }
         }
-        if !request.before.utf8.elementsEqual(request.after.utf8) {
+        if changed {
             edits = [VaultRevision(note: note, content: request.after, path: request.path)]
         }
         if let target = request.creation { try stageCreation(target, catalog: catalog, record: record) }

@@ -93,10 +93,24 @@ final class VaultOperationHistory {
         replayedPendingAction = state.pending != nil
         if let pending = state.pending {
             guard state.draft == nil else { throw WorkspaceTextRecoveryError.invalidRecord }
-            try finish(pending, recording: ledger)
+            do {
+                try finish(pending, recording: ledger)
+            } catch is VaultPlanExecutor.SupersededProperty {
+                try retireSupersededProperty(pending)
+            }
         }
         if let token = state.draft, token != retrying {
             replayedPendingAction = try finalizeDraft(token, recording: ledger)
+        }
+    }
+
+    // Neither the proposed text nor its override is current. Keep the prior
+    // history intact and allow reopening without replaying the obsolete save.
+    private func retireSupersededProperty(_ pending: VaultPendingAction) throws {
+        state.pending = nil
+        try JSONEncoder().encode(state).write(to: file, options: .atomic)
+        if pending.direction == .submit {
+            try? FileManager.default.removeItem(at: folder(pending.record))
         }
     }
 

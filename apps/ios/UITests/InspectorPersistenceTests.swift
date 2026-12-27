@@ -251,3 +251,58 @@ final class InspectorPersistenceTests: XCTestCase {
         add(shot)
     }
 }
+
+extension InspectorPersistenceTests {
+    func testPropertyAndDisplayUndoTogether() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_PROPERTY_FIXTURE"] == "1")
+        changePublishedToOff()
+        let toggle = app.switches["published"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 8))
+        reopen()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "0")
+        capture("Saved switch")
+        undo()
+        capture("One undo")
+        verifyOriginalPublished()
+    }
+
+    // The host installs an unrecognized display override for published before launch.
+    func testUnsupportedDisplayKeepsPropertyDraft() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_PROPERTY_FIXTURE"] == "future")
+        changePublishedToOff()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 8))
+        capture("Unsupported setting")
+        XCTAssertTrue(alert.staticTexts["Could not save settings. Your previous choices are unchanged."].exists)
+        alert.buttons["Done"].tap()
+        XCTAssertTrue(button("inspector.save").wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(app.switches["Value"].firstMatch.value as? String, "0")
+        capture("Draft retained")
+        tap("Cancel")
+        reopen()
+        verifyOriginalPublished()
+    }
+
+    private func changePublishedToOff() {
+        reopen()
+        tap("inspector.edit.published")
+        tap("inspector.kind")
+        tap("Boolean")
+        let value = app.switches["Value"].firstMatch
+        XCTAssertTrue(value.waitForExistence(timeout: 5))
+        value.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(value.value as? String, "0")
+        capture("Proposed switch")
+        tap("inspector.save")
+    }
+
+    private func verifyOriginalPublished() {
+        XCTAssertFalse(app.switches["published"].firstMatch.exists)
+        tap("inspector.edit.published")
+        let value = app.textFields["inspector.value"].firstMatch
+        XCTAssertTrue(value.waitForExistence(timeout: 5))
+        XCTAssertEqual(value.value as? String, "true")
+        capture("Original text")
+    }
+}

@@ -12,6 +12,28 @@ struct VaultRevisionRequest: Sendable {
     var title: String?
     var removedRelationship = false
     var literal = false
+    private(set) var displayChange: PreferenceRevision?
+
+    static func property(
+        _ note: Note, key: String, to value: String, kind: InspectorKind, preferences: VaultListPreferences? = nil
+    ) throws -> Self {
+        let after = try note.setting(key, to: value, kind: kind)
+        var request = Self(path: note.path, before: note.source, after: after)
+        if NoteHeader.canonical(key) == "title" {
+            let title = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            request.title = title.isEmpty ? nil : title
+        }
+        guard let preferences else { return request }
+        // Overrides use the exact spelling written to YAML, including any canonicalization.
+        guard let saved = note.revised(source: after, modified: note.modified).property(key) else {
+            throw NotePropertyError.unsafeReplacement
+        }
+        let edit = PropertyDisplayEdit(key: saved.name, kind: kind)
+        if edit.changes(preferences) {
+            request.displayChange = try PreferenceRevision(preferences, preferences.applying(edit))
+        }
+        return request
+    }
 }
 
 enum VaultOperation: Sendable {
@@ -37,11 +59,7 @@ enum VaultOperation: Sendable {
     }
 
     static func updateTitle(_ note: Note, to value: String, kind: InspectorKind) throws -> Self {
-        let after = try note.setting("title", to: value, kind: kind)
-        let title = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        let request = VaultRevisionRequest(path: note.path, before: note.source, after: after,
-                                           title: title.isEmpty ? nil : title)
-        return .revision(request)
+        .revision(try .property(note, key: "title", to: value, kind: kind))
     }
 
     static func removeRelationship(from note: Note, group: InspectorRelationship, index: Int) throws -> Self {

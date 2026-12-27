@@ -12,7 +12,8 @@ struct InspectorPropertyForm: View {
     @State private var choosingKind = false
     @State private var deleting = false
     @State private var failed = false
-    @State private var stale = false
+    @State private var failure = "inspector.empty.invalidProperties"
+    @State private var originalPreferences: VaultListPreferences?
     @FocusState private var focus: Input?
 
     private enum Input { case key, value }
@@ -62,7 +63,10 @@ struct InspectorPropertyForm: View {
             }
         }
         .releaseNoteKeyboard(editor)
-        .alert(tr(stale ? "mobile.native.staleInspector" : "inspector.empty.invalidProperties"), isPresented: $failed) {
+        .onAppear {
+            if originalPreferences == nil { originalPreferences = model.listPreferences }
+        }
+        .alert(tr(failure), isPresented: $failed) {
             Button(tr("common.done"), role: .cancel) {}
         }
     }
@@ -193,39 +197,44 @@ struct InspectorPropertyForm: View {
         }
     }
 
-    private func saveTitle(_ title: String, in vault: Vault) {
+    private func submit(_ request: VaultRevisionRequest, in vault: Vault) {
         let expected = baseline
-        let mode = kind
-        model.execute({
-            guard model.editor === editor, expected.matches(editor.source) else {
-                throw WorkspaceFileError.externalChange
+        model.perform("mobile.native.historyConflict") {
+            try await model.applyOperation {
+                guard model.active?.id == vault.id, model.editor === editor, expected.matches(editor.source) else {
+                    throw WorkspaceFileError.externalChange
+                }
+                return .revision(request)
             }
-            return try .updateTitle(editor.currentNote(), to: title, kind: mode)
-        }, completion: {
-            Task { @MainActor in
-                model.saveDisplayMode(PropertyDisplayEdit(key: "title", kind: mode), in: vault)
-            }
-        })
+            dismiss()
+        }
+    }
+
+    private func revision(for text: String) throws -> VaultRevisionRequest? {
+        let preferences = originalPreferences ?? model.listPreferences
+        let edit = PropertyDisplayEdit(key: name, kind: kind)
+        guard field == nil || NoteHeader.canonical(name) == "title" || edit.changes(preferences) else { return nil }
+        let request = try VaultRevisionRequest.property(editor.currentNote(), key: name, to: text,
+                                                        kind: kind, preferences: preferences)
+        return request.title == nil && request.displayChange == nil ? nil : request
     }
 
     private func save(_ text: String?) {
         guard model.canEditAppearance(editor), let vault = model.active else { return }
+        guard editor.finishComposition(), baseline.matches(editor.source) else {
+            failure = "mobile.native.staleInspector"
+            failed = true
+            return
+        }
         do {
-            guard editor.finishComposition(), baseline.matches(editor.source) else {
-                stale = true
-                throw WorkspaceFileError.externalChange
-            }
-            if NoteHeader.canonical(name) == "title", let text, !text.isEmpty {
-                saveTitle(text, in: vault)
+            if let text, let request = try revision(for: text) {
+                submit(request, in: vault)
                 return
             }
             try editor.change(name, to: text, kind: kind)
-            if text != nil, let saved = editor.note.property(name) {
-                let edit = PropertyDisplayEdit(key: saved.name, kind: kind)
-                model.saveDisplayMode(edit, in: vault)
-            }
             dismiss()
         } catch {
+            failure = error is NotePropertyError ? "inspector.empty.invalidProperties" : "mobile.settings.saveFailed"
             failed = true
         }
     }
