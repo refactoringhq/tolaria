@@ -15,6 +15,9 @@ export const mobileSlashCommands = [
   { action: 'divider', label: mobileText('editor.formatting.divider'), aliases: 'divider rule separator' },
   { action: 'table', label: mobileText('editor.formatting.table'), aliases: 'table' },
   { action: 'mathBlock', label: mobileText('editor.slash.math'), aliases: 'math equation latex' },
+  { action: 'date', label: mobileText('editor.slash.date'), aliases: 'today' },
+  { action: 'time', label: mobileText('editor.slash.time'), aliases: 'clock' },
+  { action: 'datetime', label: mobileText('editor.slash.datetime'), aliases: 'datetime timestamp' },
 ] as const
 
 export type MobileSlashAction = typeof mobileSlashCommands[number]['action']
