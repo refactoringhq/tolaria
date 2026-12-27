@@ -376,24 +376,3 @@ extension NoteScreen {
         attachments.open(AttachmentRequest(vault: vault, editor: editor.id, insertion: insertion))
     }
 }
-
-struct PropertyPresentation: ViewModifier {
-    @Environment(\.horizontalSizeClass) private var width
-    @Bindable var editor: EditorSession
-    @State private var detent: PresentationDetent = .medium
-
-    func body(content: Content) -> some View {
-        if width == .compact || UIDevice.current.userInterfaceIdiom == .phone {
-            content.sheet(isPresented: $editor.inspector, onDismiss: { detent = .medium }, content: {
-                NoteInspector(editor: editor, detent: $detent)
-                    .id(editor.id)
-                    .overlay(alignment: .bottom) { UndoNotice() }
-                    .presentationDetents([.medium, .large], selection: $detent)
-                    .presentationDragIndicator(.visible)
-                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-            })
-        } else {
-            content
-        }
-    }
-}

@@ -160,6 +160,7 @@ struct InspectorRelationshipForm: View {
 struct InspectorReferences: View {
     @Environment(Workspace.self) private var model
     let result: Neighborhood?
+    let follow: (Note) -> Void
 
     var body: some View {
         if let result {
@@ -167,10 +168,7 @@ struct InspectorReferences: View {
             if !groups.isEmpty {
                 Section {
                     NeighborhoodReferences(groups: groups) { note in
-                        Button {
-                            model.editor?.inspector = false
-                            model.open(note, linked: true)
-                        } label: { InspectorNoteLabel(note: note, navigates: true) }
+                        Button { follow(note) } label: { InspectorNoteLabel(note: note, navigates: true) }
                         .buttonStyle(.plain)
                         .disabled(model.busy)
                     }
@@ -186,6 +184,7 @@ struct InspectorTarget: View {
     let link: InspectorLink
     let links: NeighborhoodLinks
     let relationship: (group: InspectorRelationship, index: Int)
+    let follow: (Note) -> Void
     let edit: () -> Void
 
     var body: some View {
@@ -235,10 +234,7 @@ struct InspectorTarget: View {
     }
 
     private func navigate(_ note: Note, alias: String? = nil) -> some View {
-        Button {
-            editor.inspector = false
-            model.open(note, linked: true)
-        } label: { InspectorNoteLabel(note: note, alias: alias, navigates: true) }
+        Button { follow(note) } label: { InspectorNoteLabel(note: note, alias: alias, navigates: true) }
         .accessibilityIdentifier("inspector.relationship.open." + note.path)
         .buttonStyle(.plain)
         .disabled(model.busy)

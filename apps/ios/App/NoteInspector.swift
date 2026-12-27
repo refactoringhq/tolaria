@@ -6,6 +6,7 @@ struct NoteInspector: View {
     let editor: EditorSession
     var inSplitView = false
     var detent: Binding<PresentationDetent>?
+    var sheetNavigation: InspectorNavigation?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expanded: OverviewField?
     @State private var inspectorWidth: CGFloat = 0
@@ -40,7 +41,7 @@ struct NoteInspector: View {
                         if inSplitView { placeholders(schema, beforeLinks: true) }
                         relationships(snapshot)
                     }
-                    InspectorReferences(result: result)
+                    InspectorReferences(result: result) { follow($0, action: .linked) }
                     if !note.invalidFrontmatter { additions(schema) }
                     InspectorInfo(editor: editor)
                 }
@@ -267,6 +268,25 @@ struct NoteInspector: View {
     }
 }
 
+private extension NoteInspector {
+    func follow(_ note: Note, action: InspectorNavigation.Action) {
+        let navigation = sheetNavigation ?? InspectorNavigation()
+        guard editor.inspector, !model.busy,
+              let source = navigation.source(in: model, editor: editor, split: inSplitView) else { return }
+        navigation.request(action, path: note.path, from: source)
+        if inSplitView {
+            // The column can reach its destination before SwiftUI removes it.
+            var transition = Transaction()
+            transition.addAnimationCompletion(criteria: .logicallyComplete) {
+                navigation.finish(in: model, editor: editor, split: true)
+            }
+            withTransaction(transition) { editor.inspector = false }
+        } else {
+            editor.inspector = false
+        }
+    }
+}
+
 extension NoteInspector {
     @ViewBuilder private func relationships(_ snapshot: InspectorSnapshot) -> some View {
         let links = model.referenceLinks
@@ -275,7 +295,8 @@ extension NoteInspector {
                 ForEach(group.links.indices, id: \.self) { index in
                     HStack(spacing: 8) {
                         InspectorTarget(editor: editor, link: group.links[index], links: links,
-                                        relationship: (group, index)) { editRelationship(index, from: group) }
+                                        relationship: (group, index), follow: { follow($0, action: .linked) },
+                                        edit: { editRelationship(index, from: group) })
                             .accessibilityActions {
                                 neighborhood(group.links[index], links: links)
                                 editButton(index, from: group)
@@ -316,8 +337,7 @@ extension NoteInspector {
             Button(tr("editor.toolbar.openNeighborhood"), systemImage: "point.3.connected.trianglepath.dotted") {
                 guard model.editor === editor, !model.busy,
                       model.referenceLinks.candidates(link.target).map(\.path) == [note.path] else { return }
-                editor.inspector = false
-                model.showNeighborhood(note.path, split: inSplitView)
+                follow(note, action: .neighborhood)
             }
             .disabled(model.busy)
         }
