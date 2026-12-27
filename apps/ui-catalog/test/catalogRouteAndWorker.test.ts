@@ -49,8 +49,14 @@ async function createTestSigner() {
 		);
 		return `${signingInput}.${toBase64Url(new Uint8Array(sig))}`;
 	};
-	const fetchImpl: typeof fetch = async () =>
-		new Response(JSON.stringify({ keys: [{ ...jwk, kid }] }), { status: 200 });
+	const fetchImpl: typeof fetch = async function strictFetch(this: unknown) {
+		if (this !== undefined && this !== globalThis) {
+			throw new TypeError("Illegal invocation: fetch bound to wrong receiver");
+		}
+		return new Response(JSON.stringify({ keys: [{ ...jwk, kid }] }), {
+			status: 200,
+		});
+	};
 	return { signJwt, fetchImpl };
 }
 
