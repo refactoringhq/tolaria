@@ -126,7 +126,6 @@ struct CreateVault: View {
 
 struct SyncButton: View {
     @Environment(Workspace.self) private var model
-    var inSidebar = false
 
     var body: some View {
         Button {
@@ -142,14 +141,12 @@ struct SyncButton: View {
                         .contentTransition(.opacity)
                 }
             }
-            .frame(minWidth: inSidebar ? nil : 36, minHeight: inSidebar ? nil : 44)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(tr("mobile.sync.action"))
         .accessibilityValue(model.syncStatus)
-        .accessibilityIdentifier(inSidebar ? "sidebar.sync" : "sync.status")
+        .accessibilityIdentifier("sidebar.sync")
     }
-
 }
 
 private extension SyncPresentation {

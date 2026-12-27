@@ -64,11 +64,12 @@ final class LocalFilesTests: XCTestCase {
         capture("Edit in the app copy")
         tap("note.done")
         if UIDevice.current.userInterfaceIdiom == .phone { app.navigationBars.buttons.firstMatch.tap() }
-        tap("sync.status")
+        app.showSidebarSync().tap()
         tap("Sync now")
         XCTAssertTrue(app.staticTexts["Saved to folder"].firstMatch.waitForExistence(timeout: 60))
         capture("Saved to folder")
         tap("Done")
+        if UIDevice.current.userInterfaceIdiom == .phone { app.showInboxFromSidebar() }
         XCTAssertTrue(row.waitForExistence(timeout: 8))
     }
 

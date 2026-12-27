@@ -4,32 +4,30 @@ import XCTest
 final class VaultToolbarTests: XCTestCase {
     let app = XCUIApplication()
 
-    func testSyncAndMoreAreAdjacentIndependentActions() throws {
+    func testListShowsMoreWithoutSync() {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        XCTAssertTrue(app.buttons["library.compose"].firstMatch.waitForExistence(timeout: 20))
-        let bar = XCTAttachment(string: app.navigationBars.debugDescription)
-        bar.lifetime = .keepAlways
-        add(bar)
+        let list = app.navigationBars.containing(.button, identifier: "library.more").firstMatch
+        let more = list.buttons["library.more"].firstMatch
+        XCTAssertTrue(more.wait(for: \.isHittable, toEqual: true, timeout: 20))
         capture("List toolbar")
-        let sync = app.navigationBars.buttons["sync.status"].firstMatch
-        let more = app.navigationBars.buttons["library.more"].firstMatch
-        XCTAssertTrue(sync.isHittable && more.isHittable)
-        XCTAssertEqual(sync.frame.midY, more.frame.midY, accuracy: 1)
-        let spacing = more.frame.minX - sync.frame.maxX
-        XCTAssertGreaterThanOrEqual(spacing, -0.001)
-        XCTAssertLessThanOrEqual(spacing, 8.001)
-        XCTAssertGreaterThanOrEqual(sync.frame.width, 44)
+        XCTAssertFalse(list.buttons["sync.status"].exists)
+        XCTAssertFalse(list.buttons["sidebar.sync"].exists)
         XCTAssertGreaterThanOrEqual(more.frame.width, 44)
-        sync.tap()
-        let done = app.buttons["Done"].firstMatch
-        guard done.waitForExistence(timeout: 6) else { return XCTFail("Sync must open the vault panel") }
-        capture("Local vault options")
-        done.tap()
-        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
         more.tap()
         XCTAssertTrue(app.buttons["library.filter"].firstMatch.waitForExistence(timeout: 5))
         capture("List menu")
+    }
+
+    func testSidebarSyncOpensVaultOptions() {
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let sync = app.showSidebarSync()
+        capture("Sidebar sync")
+        sync.tap()
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 6))
+        capture("Local vault options")
     }
 
     func testListControlsStayReachableDuringALongRead() throws {
@@ -43,7 +41,7 @@ final class VaultToolbarTests: XCTestCase {
 
         let compose = app.buttons["library.compose"].firstMatch
         XCTAssertTrue(compose.waitForExistence(timeout: 20))
-        capture("Vault and sync controls")
+        capture("List controls")
         let bar = XCTAttachment(string: app.navigationBars.debugDescription)
         bar.lifetime = .keepAlways
         add(bar)
@@ -61,7 +59,7 @@ final class VaultToolbarTests: XCTestCase {
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
 
         app.showInboxFromSidebar()
-        let sync = try visible("sync.status")
+        let more = try visible("library.more")
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'note.'"))
         try XCTUnwrap(rows.allElementsBoundByIndex.first { $0.isHittable }).tap()
         let cancel = app.buttons["note.read.cancel"].firstMatch
@@ -70,8 +68,8 @@ final class VaultToolbarTests: XCTestCase {
         let clearOfToolbar = cancel.frame.maxY <= compose.frame.minY
         cancel.tap()
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 4))
-        XCTAssertTrue(sync.isHittable)
-        sync.tap()
+        XCTAssertTrue(more.isHittable)
+        app.showSidebarSync().tap()
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         capture("Local sync destination")
         XCTAssertTrue(clearOfToolbar, "The read notice should leave room for the bottom toolbar")

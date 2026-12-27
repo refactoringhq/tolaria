@@ -5,7 +5,6 @@ import XCTest
 @MainActor
 final class PublicGitHubTests: XCTestCase {
     private let app = XCUIApplication()
-    private var sync: XCUIElement { app.navigationBars.buttons["sync.status"].firstMatch }
     private var readme: XCUIElement { app.buttons["note.README.md"].firstMatch }
 
     func testAnonymousCloneFetchReuseAndRestart() throws {
@@ -14,12 +13,12 @@ final class PublicGitHubTests: XCTestCase {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        XCTAssertTrue(sync.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["library.more"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertFalse(readme.exists)
-        sync.tap()
+        app.showSidebarSync().tap()
         openRepository("https://github.com/octocat/Spoon-Knife", step: "Public URL")
         capture("Public checkout")
-        sync.tap()
+        app.showSidebarSync().tap()
         let fetch = app.buttons["git.sync"].firstMatch
         XCTAssertTrue(fetch.waitForExistence(timeout: 10))
         XCTAssertTrue(fetch.isEnabled)

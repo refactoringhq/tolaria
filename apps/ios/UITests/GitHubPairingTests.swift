@@ -8,9 +8,7 @@ final class GitHubPairingTests: XCTestCase {
         app.launchEnvironment["TOLARIA_TEST_GITHUB"] = "pair"
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        let sync = app.navigationBars.buttons["sync.status"].firstMatch
-        XCTAssertTrue(sync.waitForExistence(timeout: 20))
-        sync.tap()
+        app.showSidebarSync().tap()
         let github = app.buttons["vault.github"].firstMatch
         XCTAssertTrue(github.waitForExistence(timeout: 8))
         github.tap()

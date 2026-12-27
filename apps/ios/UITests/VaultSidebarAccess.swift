@@ -17,6 +17,13 @@ extension XCUIApplication {
         return switcher
     }
 
+    func showSidebarSync() -> XCUIElement {
+        showVaultSidebar()
+        let sync = navigationBars.buttons["sidebar.sync"].firstMatch
+        XCTAssertTrue(sync.wait(for: \.isHittable, toEqual: true, timeout: 7))
+        return sync
+    }
+
     func showInboxFromSidebar() {
         let inbox = buttons["sidebar.Inbox"].firstMatch
         XCTAssertTrue(inbox.wait(for: \.isHittable, toEqual: true, timeout: 6))

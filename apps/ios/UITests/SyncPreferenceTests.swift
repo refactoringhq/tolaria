@@ -53,9 +53,7 @@ final class SyncPreferenceTests: XCTestCase {
     }
 
     private func openSync() -> XCUIElement {
-        let cloud = app.buttons["sync.status"].firstMatch
-        XCTAssertTrue(cloud.waitForExistence(timeout: 20))
-        cloud.tap()
+        app.showSidebarSync().tap()
         let toggle = app.switches["git.automatic"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 6))
         return toggle

@@ -160,9 +160,7 @@ final class GitHubPickerTests: XCTestCase {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         }
         app.launch()
-        let sync = app.navigationBars.buttons["sync.status"].firstMatch
-        XCTAssertTrue(sync.waitForExistence(timeout: 20))
-        sync.tap()
+        app.showSidebarSync().tap()
         let github = app.buttons["vault.github"].firstMatch
         XCTAssertTrue(github.waitForExistence(timeout: 8))
         capture("Vault rows")

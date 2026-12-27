@@ -113,7 +113,7 @@ struct Sidebar: View {
                     .accessibilityIdentifier("sidebar.settings")
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                SyncButton(inSidebar: true)
+                SyncButton()
                 VaultMenu()
             }
         }

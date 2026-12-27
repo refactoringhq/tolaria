@@ -243,11 +243,7 @@ struct NoteList: View {
                 TypeCollectionTitle(section: section) { editingType = section.draft }
             }
         }
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            // The navigation bar adds horizontal padding around the icon.
-            SyncButton()
-            more
-        }
+        ToolbarItem(placement: .topBarTrailing) { more }
     }
 }
 

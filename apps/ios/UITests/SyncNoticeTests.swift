@@ -8,7 +8,6 @@ final class SyncNoticeTests: XCTestCase {
     private var review: XCUIElement { app.buttons["vault-notice-manage"].firstMatch }
     private var dismiss: XCUIElement { app.buttons["vault-notice-dismiss"].firstMatch }
     private var compose: XCUIElement { app.buttons["library.compose"].firstMatch }
-    private var status: XCUIElement { app.buttons["sync.status"].firstMatch }
     private var editor: XCUIElement { app.textViews["note-text"].firstMatch }
     private var conflict: String { "Review the conflicting versions before continuing sync." }
 
@@ -39,7 +38,7 @@ final class SyncNoticeTests: XCTestCase {
     }
 
     private func resumeAndResolve() throws {
-        XCTAssertTrue(status.waitForExistence(timeout: 20))
+        let status = app.showSidebarSync()
         XCTAssertEqual(status.value as? String, conflict)
         XCTAssertFalse(review.exists)
         status.tap()
@@ -52,8 +51,9 @@ final class SyncNoticeTests: XCTestCase {
         try expectNotice()
         dismiss.tap()
         XCTAssertTrue(review.waitForNonExistence(timeout: 5))
-        XCTAssertEqual(status.value as? String, conflict)
         XCTAssertTrue(compose.isHittable)
+        let status = app.showSidebarSync()
+        XCTAssertEqual(status.value as? String, conflict)
         capture("Dismissed with sync still paused")
         status.tap()
         try expectConflict()
@@ -65,6 +65,7 @@ final class SyncNoticeTests: XCTestCase {
         XCTAssertTrue(review.waitForNonExistence(timeout: 15))
         XCTAssertFalse(app.sheets.firstMatch.exists)
         XCTAssertTrue(compose.isHittable)
+        let status = app.showSidebarSync()
         XCTAssertEqual(status.value as? String, conflict)
         capture("Sync stays accessible after timeout")
         status.tap()
@@ -81,7 +82,6 @@ final class SyncNoticeTests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists)
         XCTAssertFalse(app.sheets.firstMatch.exists)
         XCTAssertTrue(compose.isHittable)
-        XCTAssertEqual(status.value as? String, conflict)
     }
 
     private func expectConflict() throws {
@@ -128,6 +128,7 @@ final class SyncNoticeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Saved to folder"].firstMatch.waitForExistence(timeout: 45))
         capture("Both versions saved to Files")
         tap("Done")
+        if UIDevice.current.userInterfaceIdiom == .phone { app.showInboxFromSidebar() }
         XCTAssertTrue(compose.waitForExistence(timeout: 8))
         XCTAssertFalse(review.exists)
     }

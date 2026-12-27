@@ -48,9 +48,7 @@ final class ConflictComparisonTests: XCTestCase {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        let cloud = app.buttons["sync.status"].firstMatch
-        XCTAssertTrue(cloud.waitForExistence(timeout: 20))
-        cloud.tap()
+        app.showSidebarSync().tap()
         let sync = app.buttons["git.sync"].firstMatch
         XCTAssertTrue(sync.waitForExistence(timeout: 8))
         sync.tap()
@@ -66,8 +64,7 @@ final class ConflictComparisonTests: XCTestCase {
         XCTAssertTrue(apply.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         capture("Git choice pending")
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(cloud.waitForExistence(timeout: 5))
-        cloud.tap()
+        app.showSidebarSync().tap()
         XCTAssertTrue(local.waitForExistence(timeout: 8))
         XCTAssertFalse(apply.isEnabled)
         capture("Git choice discarded")
@@ -89,7 +86,7 @@ final class ConflictComparisonTests: XCTestCase {
         choose("Keep both")
         XCTAssertFalse(apply.isEnabled)
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["sync.status"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.showSidebarSync().isHittable)
     }
 
     private func launch() throws {
