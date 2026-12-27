@@ -1,6 +1,7 @@
 import { Extension, type Editor, type ChainedCommands } from '@tiptap/core'
 import { Plugin, PluginKey } from '@10play/tentap-editor/web'
 import { matchingMobileSlashCommands, type MobileSlashAction, type MobileSlashState } from './MobileWysiwygSlashCommands'
+import { formatMobileTimestamp, type MobileTimestampKind } from './MobileWysiwygSlashTimestamps'
 
 type MenuSelection = { signature: string; index: number; dismissed: boolean }
 const selectionKey = new PluginKey<MenuSelection>('tolariaMobileSlash')
@@ -90,7 +91,14 @@ const slashTransforms = new Map<MobileSlashAction, (chain: ChainedCommands) => C
   ['divider', (chain) => chain.insertContent({ type: 'horizontalRule' })],
   ['mathBlock', (chain) => chain.insertContent({ type: 'mathBlock', attrs: { latex: '\\sqrt{a^2 + b^2}' } })],
   ['table', (chain) => chain.insertContent(tableBlock())],
+  ['date', (chain) => insertTimestamp(chain, 'date')],
+  ['time', (chain) => insertTimestamp(chain, 'time')],
+  ['datetime', (chain) => insertTimestamp(chain, 'datetime')],
 ])
+
+function insertTimestamp(chain: ChainedCommands, kind: MobileTimestampKind) {
+  return chain.insertContent({ type: 'text', text: formatMobileTimestamp(new Date(), kind) })
+}
 
 function tableBlock() {
   return {
