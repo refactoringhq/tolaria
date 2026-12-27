@@ -32,6 +32,11 @@ final class MarkdownAccessory: UIInputView {
     var onCommand: ((MarkdownTool) -> Void)?
     private let scroll = UIScrollView()
     private let stack = UIStackView()
+    private lazy var toolWidth: NSLayoutConstraint = {
+        let fit = stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
+        fit.priority = UILayoutPriority(999)
+        return fit
+    }()
     private var catalog = MarkdownCatalog()
     private weak var attachmentControl: UIButton?
     private var picker: MarkdownPicker?
@@ -45,8 +50,9 @@ final class MarkdownAccessory: UIInputView {
         autoresizingMask = [.flexibleWidth, .flexibleHeight]
         allowsSelfSizing = true
         accessibilityLabel = tr("editor.formatting.toolbar")
-        let done = button("checkmark", tr("customize.done"), .done)
-        done.tintColor = .tintColor
+        let done = button("keyboard", tr("editor.formatting.hideKeyboard"), .done)
+        done.setTitleColor(.secondaryLabel, for: .normal)
+        done.widthAnchor.constraint(equalToConstant: 50).isActive = true
         addSubview(done)
         addSubview(scroll)
         scroll.showsHorizontalScrollIndicator = false
@@ -220,6 +226,8 @@ final class MarkdownAccessory: UIInputView {
     }
 
     private func clearItems() {
+        toolWidth.isActive = false
+        stack.distribution = .fill
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         scroll.contentOffset = .zero
     }
@@ -229,39 +237,51 @@ final class MarkdownAccessory: UIInputView {
         picker = nil
         clearItems()
         let formats: [MarkdownAction] = [.bold, .italic, .strikethrough, .highlight, .code, .quote]
-        let list: [MarkdownAction] = [.indent, .outdent]
-        let more = [action(.clipboard, tr("command.note.pastePlainText"))]
         let tools = [
-            menu("textformat", "toolbar", formats + [.paragraph] + MarkdownAction.headings),
-            button("checklist", MarkdownAction.taskList.label, .apply(.taskList)),
-            menu("list.bullet", "lists", MarkdownAction.lists + list),
-            button("link", MarkdownAction.link.label, .apply(.link)),
-            button("link.badge.plus", MarkdownAction.wikilink.label, .apply(.wikilink)),
+            menu("text-aa", "toolbar", formats + [.paragraph] + MarkdownAction.headings),
+            button("list-checks", MarkdownAction.taskList.label, .apply(.taskList)),
+            button("link", MarkdownAction.wikilink.label, .apply(.wikilink)),
             attachmentButton(),
-            menu("plus.circle", "insert", MarkdownAction.blocks, extra: more),
-            button("arrow.uturn.backward", tr("command.note.undo"), .undo),
-            button("arrow.uturn.forward", tr("command.note.redo"), .redo)
+            insertMenu()
         ]
         (quickTools + tools).forEach { stack.addArrangedSubview($0) }
+        stack.distribution = .fillEqually
+        toolWidth.isActive = true
         scroll.contentOffset = offset
     }
+}
 
-    private var quickTools: [UIButton] {
+private extension MarkdownAccessory {
+    func insertMenu() -> UIButton {
+        let lists = MarkdownAction.lists + [.indent, .outdent]
+        let choices = lists.map { action(.apply($0), $0.label) }
+        let extra: [UIMenuElement] = [
+            UIMenu(title: tr("editor.formatting.lists"), children: choices),
+            action(.clipboard, tr("command.note.pastePlainText"))
+        ]
+        let control = menu("dots-three", "insert", [.link] + MarkdownAction.blocks, extra: extra)
+        if !active.isDisjoint(with: lists) { markActive(control) }
+        return control
+    }
+
+    var quickTools: [UIButton] {
         guard expanded else { return [] }
         let items: [(MarkdownAction, String)] = [
-            (.bold, "bold"), (.italic, "italic"), (.strikethrough, "strikethrough"),
-            (.highlight, "highlighter"), (.code, "chevron.left.forwardslash.chevron.right")
+            (.bold, "text-b"), (.italic, "text-italic"), (.strikethrough, "text-strikethrough"),
+            (.highlight, "highlighter"), (.code, "code")
         ]
         return items.map { button($0.1, $0.0.label, .apply($0.0)) }
     }
 
-    private func action(_ tool: MarkdownTool, _ label: String) -> UIAction {
+    func action(_ tool: MarkdownTool, _ label: String) -> UIAction {
         let result = UIAction(title: label) { [weak self] _ in self?.onCommand?(tool) }
         if case .apply(let item) = tool, active.contains(item) { result.state = .on }
         return result
     }
 
-    private func menu(_ icon: String, _ key: String, _ items: [MarkdownAction], extra: [UIAction] = []) -> UIButton {
+    func menu(
+        _ icon: String, _ key: String, _ items: [MarkdownAction], extra: [UIMenuElement] = []
+    ) -> UIButton {
         let control = button(icon, tr("editor.formatting." + key))
         if !active.isDisjoint(with: items) { markActive(control) }
         control.menu = UIMenu(children: items.map { action(.apply($0), $0.label) } + extra)
@@ -269,21 +289,22 @@ final class MarkdownAccessory: UIInputView {
         return control
     }
 
-    private func markActive(_ button: UIButton) {
+    func markActive(_ button: UIButton) {
         button.accessibilityTraits.insert(.selected)
         button.backgroundColor = tintColor.withAlphaComponent(0.13)
-        button.tintColor = .tintColor
+        button.setTitleColor(.tintColor, for: .normal)
         button.layer.cornerRadius = 11
     }
 
-    private func button(_ icon: String, _ label: String, _ tool: MarkdownTool? = nil) -> UIButton {
+    func button(_ icon: String, _ label: String, _ tool: MarkdownTool? = nil) -> UIButton {
         let control = UIButton(type: .system)
         control.accessibilityLabel = label
-        control.tintColor = .label
-        control.setImage(UIImage(systemName: icon), for: .normal)
+        control.titleLabel?.font = UIFont(name: "Phosphor", size: 23)
+        control.setTitle(Phosphor.glyph(icon), for: .normal)
+        control.setTitleColor(.label, for: .normal)
         if let tool { control.addAction(action(tool, ""), for: .touchUpInside) }
         if case .apply(let item) = tool, active.contains(item) { markActive(control) }
-        control.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        control.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         control.heightAnchor.constraint(equalToConstant: 44).isActive = true
         return control
     }
