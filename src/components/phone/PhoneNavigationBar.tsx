@@ -10,18 +10,18 @@ type PhoneNavigationBarProps = {
 	placement: "navigation" | "list";
 };
 
-/** The button that leaves each pane. */
-const PANE_SWITCHES = {
-	navigation: {
-		label: "phone.action.notes",
-		testId: "phone-back-to-list",
-		Icon: CaretLeft,
-	},
-	list: {
-		label: "command.group.navigation",
-		testId: "phone-open-navigation",
-		Icon: List,
-	},
+/** The button that leaves the navigation. */
+const TO_LIST = {
+	label: "phone.action.notes",
+	testId: "phone-back-to-list",
+	Icon: CaretLeft,
+} as const;
+
+/** The button that leaves the note list. */
+const TO_NAVIGATION = {
+	label: "command.group.navigation",
+	testId: "phone-open-navigation",
+	Icon: List,
 } as const;
 
 /** Switches between the phone's navigation drawer and its matching note list. */
@@ -32,7 +32,8 @@ export function PhoneNavigationBar({
 	const controls = usePhoneNoteStackControls();
 	if (!controls.active || controls.pane !== placement) return null;
 
-	const { label, testId, Icon } = PANE_SWITCHES[placement];
+	const { label, testId, Icon } =
+		placement === "navigation" ? TO_LIST : TO_NAVIGATION;
 	const switchPane = () => {
 		if (placement === "navigation") return controls.showList();
 		trackEvent("phone_navigation_opened");

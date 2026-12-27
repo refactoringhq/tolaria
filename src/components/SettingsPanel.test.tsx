@@ -79,7 +79,7 @@ describe('SettingsPanel visibility', () => {
 
   it('renders nothing when not open', () => {
     const { container } = render(<SettingsPanel open={false} settings={emptySettings} onSave={onSave} onClose={onClose} />)
-    expect(container.innerHTML).toBe('')
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('renders modal when open', () => {
@@ -254,11 +254,8 @@ describe('SettingsPanel', () => {
 
     expect(screen.getByTestId('settings-workspace-row-personal')).toBeInTheDocument()
     expect(screen.getByLabelText('Vault name for Personal Notes')).toBeInTheDocument()
-    const labelInput = screen.getByLabelText('Vault label for Personal Notes') as HTMLInputElement
-    expect(labelInput).toHaveValue('PN')
-    const slugInput = screen.getByLabelText('Vault slug for Personal Notes') as HTMLInputElement
-    expect(slugInput).toBeInTheDocument()
-    expect(slugInput.readOnly).toBe(false)
+    expect(screen.getByLabelText('Vault label for Personal Notes')).toHaveValue('PN')
+    expect(screen.getByLabelText('Vault slug for Personal Notes')).not.toHaveAttribute('readonly')
     expect(screen.getAllByLabelText('The display name shown in menus, settings, and vault selectors.').length).toBeGreaterThan(0)
     expect(screen.getAllByLabelText('The short initials shown on notes, search results, breadcrumbs, and vault badges.').length).toBeGreaterThan(0)
     expect(screen.getAllByLabelText('The stable prefix used in cross-vault links and relationships. Editing it updates generated and incoming links.').length).toBeGreaterThan(0)

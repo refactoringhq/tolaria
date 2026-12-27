@@ -47,7 +47,7 @@ function createStorageMock(): Storage {
     get length() { return values.size },
     clear: vi.fn(() => { values.clear() }),
     getItem: vi.fn((key: string) => values.get(key) ?? null),
-    key: vi.fn((index: number) => Array.from(values.keys())[index] ?? null),
+    key: vi.fn((index: number) => Array.from(values.keys()).at(index) ?? null),
     removeItem: vi.fn((key: string) => { values.delete(key) }),
     setItem: vi.fn((key: string, value: string) => { values.set(key, value) }),
   }
