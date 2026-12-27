@@ -24,13 +24,15 @@ final class GitHubPickerTests: XCTestCase {
         XCTAssertTrue(clone.waitForNonExistence(timeout: 5))
         search.tap()
         search.typeText(" missing")
-        XCTAssertTrue(app.staticTexts["No matches"].firstMatch.waitForExistence(timeout: 5))
+        let none = app.staticTexts["No repositories match your search."].firstMatch
+        XCTAssertTrue(none.waitForExistence(timeout: 5))
         capture("No matching repository")
     }
 
     func testEmptyCatalogAndURLAlternative() {
         openPicker("empty")
-        XCTAssertTrue(app.staticTexts["No results"].firstMatch.waitForExistence(timeout: 8))
+        let access = app.buttons["Configure repositories on GitHub"].firstMatch
+        XCTAssertTrue(access.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["github.reload"].firstMatch.isHittable)
         capture("No repositories available")
         app.buttons["GitHub repository URL"].firstMatch.tap()

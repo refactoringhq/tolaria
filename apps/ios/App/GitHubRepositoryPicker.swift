@@ -79,7 +79,7 @@ struct GitHubRepositoryPicker: View {
 
     @ViewBuilder private var access: some View {
         if let url = GitHubAccount.installationSettings {
-            Button(tr("mobile.vaults.openGitHub"), systemImage: "arrow.up.right") {
+            Button(tr("mobile.vaults.configureRepositories"), systemImage: "arrow.up.right") {
                 checkingAccess = true
                 model.state.telemetry.capture(.installationsOpened)
                 openURL(url)
@@ -108,8 +108,10 @@ struct GitHubRepositoryPicker: View {
             if connection.needsSignIn { reconnect }
             reload
         } else if connection.repos.isEmpty {
-            Label(tr("noteList.noResults"), systemImage: "tray")
+            Text(tr("mobile.vaults.githubNoAccessibleRepositories"))
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             access
             reload
         } else {
@@ -125,7 +127,7 @@ struct GitHubRepositoryPicker: View {
     @ViewBuilder private var results: some View {
         let matches = connection.repos.filter { $0.matches(search) }
         if matches.isEmpty {
-            Label(tr("editor.find.noMatches"), systemImage: "magnifyingglass")
+            Label(tr("mobile.vaults.noRepositoryMatches"), systemImage: "magnifyingglass")
                 .foregroundStyle(.secondary)
         }
         ForEach(matches) { repo in

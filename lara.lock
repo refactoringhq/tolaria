@@ -1228,6 +1228,9 @@ files:
     mobile.vaults.codeCopied: 6374f6f0a9e670419393ec54958d772a
     mobile.vaults.copyFailed: 4dd610ff449cd68b7f8cec0365ec0480
     mobile.vaults.searchRepositories: 48d7b48bf6921b89a9bb19bd554bb471
+    mobile.vaults.configureRepositories: 119ef49381097cd548cf959bc852c2e5
+    mobile.vaults.githubNoAccessibleRepositories: 6bf7f70312847d50fadfe11fa10ba55e
+    mobile.vaults.noRepositoryMatches: 00f24f6440fc2dd18fdd1f532a337399
     mobile.vaults.privateRepository: 89853b01145b46e87e0c9eb6371eb782
     mobile.vaults.publicRepository: f97a69e726782005f0d28bbaa678db47
     mobile.vaults.clone: 47264ada9bf203c6967098ce1bb23d5f
