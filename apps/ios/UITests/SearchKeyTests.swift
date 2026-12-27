@@ -7,7 +7,10 @@ final class SearchKeyTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        if app.state != .notRunning { app.terminate() }
+        if app.state != .notRunning {
+            app.terminate()
+            XCTAssertTrue(app.wait(for: .notRunning, timeout: 8))
+        }
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
         let search = app.buttons["library.search"].firstMatch
@@ -15,8 +18,50 @@ final class SearchKeyTests: XCTestCase {
         XCTAssertTrue(search.wait(for: \.isHittable, toEqual: true, timeout: 5))
     }
 
+    func testSearchCancelClosesQuickOpenAndKeepsTheDocument() throws {
+        let row = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'note.' AND identifier ENDSWITH[c] '.md'"
+        )).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        row.tap()
+        let input = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 8))
+        let original = try XCTUnwrap(input.value as? String)
+        input.tap()
+        input.typeKey(.leftArrow, modifierFlags: [])
+        app.typeKey("o", modifierFlags: .command)
+        let field = searchField("Search notes")
+        field.typeText("project")
+        XCTAssertTrue(button("project-dashboard.md").waitForExistence(timeout: 6))
+        cancelSearch(field)
+        XCTAssertTrue(input.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(input.value as? String, original)
+    }
+
+    func testSearchCancelClosesFilteredPaletteWithoutRunningACommand() throws {
+        let field = try openPalette()
+        field.typeText("Go to A")
+        XCTAssertTrue(button("Go to Archived").waitForExistence(timeout: 5))
+        let list = app.buttons["library.search"].firstMatch
+        cancelSearch(field)
+        XCTAssertTrue(list.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(heading("Inbox").exists)
+    }
+
+    private func heading(_ title: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+    }
+
+    private func cancelSearch(_ field: XCUIElement) {
+        capture("Focused search before Cancel")
+        app.buttons["Cancel"].firstMatch.tap()
+        let dismissed = field.waitForNonExistence(timeout: 5)
+        capture("Workspace after Cancel")
+        XCTAssertTrue(dismissed)
+    }
+
     func testOneDownOpensTheSecondQuickOpenResult() {
-        let field = open("o", named: "Search notes")
+        let field = openSearch()
         app.typeText("project")
         let first = button("project.md")
         let second = button("project-dashboard.md")
@@ -35,8 +80,8 @@ final class SearchKeyTests: XCTestCase {
         capture("Second note opened")
     }
 
-    func testPaletteMovesOnceAndStopsAtBothEnds() {
-        let field = open("k", named: "Search")
+    func testPaletteMovesOnceAndStopsAtBothEnds() throws {
+        let field = try openPalette()
         app.typeText("Go to A")
         let first = button("Go to All Notes")
         let second = button("Go to Archived")
@@ -56,7 +101,7 @@ final class SearchKeyTests: XCTestCase {
     }
 
     func testEditingTheQueryResetsTheChoiceAndCommandPeriodDismisses() {
-        let field = open("p", named: "Search notes")
+        let field = openSearch()
         app.typeText("projec")
         let first = button("project.md")
         let second = button("project-dashboard.md")
@@ -75,12 +120,23 @@ final class SearchKeyTests: XCTestCase {
         XCTAssertFalse(app.textViews["note-text"].firstMatch.exists)
     }
 
-    private func open(_ key: String, named label: String) -> XCUIElement {
-        // Switch XCTest from software typing to hardware key events on relaunch.
-        app.typeKey(.rightArrow, modifierFlags: [])
-        app.typeKey(key, modifierFlags: .command)
+    private func openSearch() -> XCUIElement {
+        app.buttons["library.search"].firstMatch.tap()
+        return searchField("Search notes")
+    }
+
+    private func openPalette() throws -> XCUIElement {
+        app.buttons["library.more"].firstMatch.tap()
+        let commands = app.buttons.matching(NSPredicate(format: "label == 'Command Palette'"))
+        let visible = try XCTUnwrap(commands.allElementsBoundByIndex.first(where: { $0.isHittable }))
+        visible.tap()
+        return searchField("Search")
+    }
+
+    private func searchField(_ label: String) -> XCUIElement {
         let field = app.searchFields[label].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 6))
+        field.tap()
         return field
     }
 

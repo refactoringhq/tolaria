@@ -205,7 +205,7 @@ With a table open, an incoming note link waited while typing continued. Saving o
 
 The 18.6 iPhone and iPad Debug runs verified three keyboard scenarios. With two matches, one Down press followed by Return opened the second note. A changed query reset selection. Command–Period closed Quick Open without opening a note. The command palette stopped at the first and last results, then opened Archive. Quick Open announced the title and path once when the snippet repeated the title.
 
-Plain Escape failed to close Quick Open while the search field had focus. In one iPhone run, Command–K after relaunch did not present the palette. The same build passed on rerun. Physical keyboard shortcuts and accessibility settings still need device checks.
+Before the cancellation fix, pressing Escape with the focused search field cleared the query but left Quick Open on screen. XCTest also sometimes left the text unchanged. The [hardware event check](../Tests/Keyboard/CheckEscape.swift) sent HID key 41 using AXe. On an iPhone 16 Pro and an 11-inch iPad Air running 18.6, one Escape returned from each filtered search to Inbox. The Inbox columns command still opened its settings sheet on iPhone. Some XCTest runs missed Command–K or Command–O after relaunch. Check physical keyboard shortcuts and accessibility settings on devices.
 
 ## Files imports and removal
 

@@ -5,7 +5,7 @@ struct CommandPalette: View {
     @Environment(\.dismiss) private var dismiss
     var compact = false
     @State private var search = ""
-    @State private var focus = true
+    @State private var searchPresented = true
     @State private var cursor: Int?
     @State private var customizing: PaletteColumns?
     var local: [PaletteCommand]?
@@ -29,7 +29,7 @@ struct CommandPalette: View {
                 if let value { reader.scrollTo(value) }
             }
         }
-        .searchable(text: $search, isPresented: $focus, placement: .navigationBarDrawer(displayMode: .always))
+        .searchable(text: $search, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .always))
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
         .onSubmit(of: .search) {
@@ -37,7 +37,8 @@ struct CommandPalette: View {
             guard current.indices.contains(cursor ?? 0) else { return }
             run(current[cursor ?? 0])
         }
-        .resultKeys(selection: $cursor, count: commands.count, focused: focus, enabled: customizing == nil) {
+        .resultKeys(selection: $cursor, count: commands.count, searchPresented: searchPresented,
+                    enabled: customizing == nil) {
             if local == nil { model.presented = nil } else { dismiss() }
         }
         .navigationTitle(tr("menu.view.commandPalette"))
@@ -77,7 +78,7 @@ struct CommandPalette: View {
     private func run(_ command: PaletteCommand) {
         switch command.action {
         case .columns(let target):
-            focus = false
+            searchPresented = false
             customizing = target
         case .run(let handler):
             if let selected { selected(handler); return }
@@ -88,16 +89,21 @@ struct CommandPalette: View {
 }
 
 extension View {
-    func resultKeys(selection: Binding<Int?>, count: Int, focused: Bool, enabled: Bool = true,
+    func resultKeys(selection: Binding<Int?>, count: Int, searchPresented: Bool, enabled: Bool = true,
                     cancel: @escaping () -> Void) -> some View {
         background {
-            if enabled {
-                ResultKeys(selection: selection, count: count, focused: focused, cancel: cancel)
+            if enabled && searchPresented {
+                ResultKeys(selection: selection, count: count, cancel: cancel)
                     .frame(width: 0, height: 0)
                     .clipped()
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
             }
+        }
+        // UIKit can consume Escape in the search bar before it reaches a key command.
+        // Track the search session so keyboard focus can change freely. Columns opens its own sheet.
+        .onChange(of: searchPresented) { _, active in
+            if !active && enabled { cancel() }
         }
     }
 }
@@ -107,32 +113,12 @@ private struct ResultKeys: View {
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @Binding var selection: Int?
     let count: Int
-    let focused: Bool
     let cancel: () -> Void
 
     var body: some View {
         if !voiceOver && !switchControl {
-            if focused {
-                SearchFieldCommands(selection: $selection, count: count, cancel: cancel)
-            } else {
-                ResultKey(key: .upArrow, delta: -1, count: count, selection: $selection)
-                ResultKey(key: .downArrow, delta: 1, count: count, selection: $selection)
-            }
+            SearchFieldCommands(selection: $selection, count: count, cancel: cancel)
         }
-    }
-}
-
-private struct ResultKey: View {
-    let key: KeyEquivalent
-    let delta: Int
-    let count: Int
-    @Binding var selection: Int?
-
-    var body: some View {
-        Button("") {
-            selection = PaletteEntry.step(selection, by: delta, count: count)
-        }
-        .keyboardShortcut(key, modifiers: [])
     }
 }
 

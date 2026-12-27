@@ -93,6 +93,18 @@ xcodebuild test-without-building \
 
 The Debug build accepts `TOLARIA_MOTION_FRAME_PROBE=1` together with a short, filesystem-safe `TOLARIA_MOTION_BUILD_ID`. Copy the newest `tmp/tolaria-motion-*.log` from the app data container after each recorded scenario. The display link samples mounted views and logs geometry and timing without note identifiers or content. Set `TOLARIA_PREPARATION_DELAY_MS` to a value from 1 to 30000 to test selection during a delayed cold start after a cache has been written. Set `TOLARIA_READ_DELAY_MS` from 1 to 30000 to delay individual note reads. Set `TOLARIA_FAIL_FIRST_FLAG_WRITE=1` to interrupt the first row flag write during snapshot validation. The delays, simulated failure and frame recording are absent from Release.
 
+### Testing Escape with a hardware key event
+
+On an isolated simulator with the development build installed, open a disposable vault that starts in Inbox. The [Escape check](Tests/Keyboard/CheckEscape.swift) sends Command–O, types a query, presses Escape once and verifies that the search field has gone and Inbox is visible. It checks for Project Dashboard in the results and repeats with Command–K and Command–P, looking for Go to Archived in the palette and Project Dashboard in Quick Open. The check compares the foreground process with the simulator launch receipt before typing. Use AXe on macOS, with a freshly booted simulator if a previous XCTest session left the accessibility tree empty.
+
+```sh
+export MOBILE_QA_SIMULATOR_UDID="${TOLARIA_QA_DEVICE:?}"
+export MOBILE_QA_AXE_PATH="$(command -v axe)"
+swift apps/ios/Tests/Keyboard/CheckEscape.swift
+```
+
+XCTest on the 18.6 simulator can leave the search text untouched when it synthesizes Escape. This separate check sends HID key 41. Run [SearchKeyTests](UITests/SearchKeyTests.swift) with the starter Project and Project Dashboard notes to check touch cancellation, query changes, arrows, Return and Command–Period. The hardware event check covers the simulator. A physical keyboard still needs a device run.
+
 ### Testing vault links after an import
 
 `VaultLinkTests` opens the Editor guide in the starter vault by default. It checks the destination's heading and the vault shown after a fresh launch. To exercise legacy import and backup recovery, run this test alone in a new disposable simulator with the development app installed. Seed the app's Documents folder before first launch and pass `TOLARIA_LINK_FIXTURE` to the UI test runner under `EnvironmentVariables` in the test manifest.

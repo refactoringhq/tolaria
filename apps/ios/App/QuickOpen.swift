@@ -3,7 +3,7 @@ import SwiftUI
 struct QuickOpen: View {
     @Environment(Workspace.self) private var model
     @State private var query = ""
-    @State private var focus = true
+    @State private var searchPresented = true
     @State private var cursor: Int?
 
     var body: some View {
@@ -27,8 +27,10 @@ struct QuickOpen: View {
                 if let value, paths.indices.contains(value) { reader.scrollTo(paths[value]) }
             }
         }
-        .resultKeys(selection: $cursor, count: matches.count, focused: focus) { model.presented = nil }
-        .searchable(text: $query, isPresented: $focus, placement: .navigationBarDrawer(displayMode: .always),
+        .resultKeys(selection: $cursor, count: matches.count, searchPresented: searchPresented) {
+            model.presented = nil
+        }
+        .searchable(text: $query, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: tr("noteList.searchAction"))
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
