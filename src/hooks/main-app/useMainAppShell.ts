@@ -2,7 +2,6 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import type { NoteListMultiSelectionCommands } from '../../components/note-list/multiSelectionCommands'
 import type { WebDialog } from '../../components/web-chrome/WebDialogs'
 import { CONTRIBUTION_ANALYTICS_EVENT, TOLARIA_DISCORD_INVITE_URL, TOLARIA_DOCS_URL } from '../../constants/feedback'
-import { areAiFeaturesEnabled } from '../../lib/aiFeatures'
 import type { AiTarget } from '../../lib/aiTargets'
 import { trackEvent } from '../../lib/telemetry'
 import type { VaultEntry } from '../../types'
@@ -10,6 +9,7 @@ import { aiWorkspaceWindowContextForPath } from '../../utils/appOrchestration'
 import { INBOX_SELECTION } from '../../utils/organizationWorkflow'
 import { openExternalUrl } from '../../utils/url'
 import type { NoteWindowParams } from '../../utils/windowMode'
+import { useAiFeatures } from '../useAiFeatures'
 import { useAppAiWorkspaceBridge } from '../useAppAiWorkspaceBridge'
 import { useAppCollectionNavigation } from '../useAppCollectionNavigation'
 import { useAppShellPlatform } from '../useAppShellPlatform'
@@ -72,7 +72,7 @@ export function useMainAppStartup(ctx: MainAppShell, { getNotes }: MainAppLateNo
   const feedback = useMainAppFeedback()
   const networkStatus = useNetworkStatus()
   const { settings, loaded: settingsLoaded, saveSettings } = useSettings()
-  const aiFeaturesEnabled = areAiFeaturesEnabled(settings)
+  const aiFeaturesEnabled = useAiFeatures(settings)
 
   // The switch callback is called on user interaction, after note actions are ready.
   const { vaultSwitcher, onboarding, cloneGettingStartedVault, resolvedPath } = useAppVaultStartup({

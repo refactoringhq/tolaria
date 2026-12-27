@@ -1,7 +1,7 @@
 import { useSharing } from "../../hooks/useSharing";
 import { useVaultAccess } from "../../hooks/useVaultAccess";
 import type { TranslationKey } from "../../lib/i18n";
-import { currentSharedVaultId } from "../../lib/sharing/sharedVaultLocation";
+import { showsOthersVault } from "../../lib/sharing/sharedVaultLocation";
 import {
 	isLinkVisitor,
 	type SharedRole,
@@ -36,7 +36,7 @@ function roleLabelOf(access: VaultAccessState): TranslationKey | null {
 export function useSharingEntry(): SharingEntry {
 	const sharing = useSharing();
 	const access = useVaultAccess();
-	const shared = currentSharedVaultId() !== null;
+	const shared = showsOthersVault();
 	return {
 		available: shared || sharing.status === "available",
 		role: shared ? sharedRoleOf(access) : null,

@@ -3,13 +3,15 @@ import type { WebSyncInputs } from "../../hooks/useWebSyncState";
 import { trackVaultExportStarted } from "../../lib/account/accountAnalytics";
 import { downloadVaultZip } from "../../lib/account/vaultExport";
 import { translate } from "../../lib/i18n";
+import { SharedNotesCorner } from "../shared-notes/SharedNotesCorner";
+import { SharedNotesList } from "../shared-notes/SharedNotesList";
 import {
 	SidebarUtilityRow,
 	SidebarWorkspaceHeader,
 } from "../sidebar/SidebarChrome";
 import { vaultLabelAt } from "../status-bar/vaultLabel";
 import { AccountButton } from "../web-chrome/AccountButton";
-import { SidebarSyncProblem, WindowSyncPill } from "../web-chrome/WebSyncPills";
+import { SidebarSyncProblem } from "../web-chrome/WebSyncPills";
 import { SharedVaultNote, WebVaultMenu } from "../web-chrome/WebVaultMenu";
 
 function webSyncInputs(ctx: MainAppContext): WebSyncInputs {
@@ -82,7 +84,23 @@ export function webSidebarChrome(ctx: MainAppContext) {
 /** What a browser window shows besides the panes; the desktop app's window shows none of it. */
 export function browserWindow(ctx: MainAppContext) {
 	if (!ctx.webShell) return undefined;
-	return { syncPill: <WindowSyncPill {...webSyncInputs(ctx)} /> };
+	return {
+		corner: (
+			<SharedNotesCorner
+				sync={webSyncInputs(ctx)}
+				onOpenSettings={ctx.handleOpenSettings}
+			/>
+		),
+		sharedList: (
+			<SharedNotesList
+				entries={ctx.visibleEntries}
+				activePath={ctx.activeTabEntry?.path ?? null}
+				onOpenNote={ctx.notes.handleSelectNote}
+				onOpenSettings={ctx.handleOpenSettings}
+				locale={ctx.appLocale}
+			/>
+		),
+	};
 }
 
 export function webWorkspaceNotices(ctx: MainAppContext) {

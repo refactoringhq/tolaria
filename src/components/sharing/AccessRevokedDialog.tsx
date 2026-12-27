@@ -1,5 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useHasNoVault } from '../../hooks/useAccount'
+import { openPage } from '../../lib/account/accountPages'
 import { translate, type AppLocale } from '../../lib/i18n'
 
 interface AccessRevokedDialogProps {
@@ -11,12 +13,21 @@ interface AccessRevokedDialogProps {
 }
 
 function WayOut({ onShowSharedWithMe, locale }: Pick<AccessRevokedDialogProps, 'onShowSharedWithMe' | 'locale'>) {
+  if (useHasNoVault()) {
+    return (
+      <DialogFooter>
+        <Button type="button" onClick={() => openPage('/shared')} data-testid="access-revoked-shared-with-me">
+          {translate(locale, 'sharing.sharedWithMe.title')}
+        </Button>
+      </DialogFooter>
+    )
+  }
   return (
     <DialogFooter>
       <Button type="button" variant="outline" onClick={onShowSharedWithMe} data-testid="access-revoked-shared-with-me">
         {translate(locale, 'sharing.sharedWithMe.title')}
       </Button>
-      <Button type="button" onClick={() => window.location.assign('/')} data-testid="access-revoked-home">
+      <Button type="button" onClick={() => openPage('/')} data-testid="access-revoked-home">
         {translate(locale, 'sharing.sharedWithMe.myVault')}
       </Button>
     </DialogFooter>

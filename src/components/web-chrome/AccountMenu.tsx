@@ -1,19 +1,19 @@
 import {
 	BookOpen,
 	CreditCard,
+	GearSix,
 	SignIn,
 	SignOut,
 	UserCircle,
+	Vault,
 } from "@phosphor-icons/react";
 import { TOLARIA_DOCS_URL } from "../../constants/feedback";
 import { shownName } from "../../lib/account/accountNames";
 import { openLogIn, openPage } from "../../lib/account/accountPages";
 import type { AccountState } from "../../lib/account/accountStore";
-import type {
-	AccountBilling,
-	AccountUser,
-} from "../../lib/account/accountTypes";
+import type { Account, AccountUser } from "../../lib/account/accountTypes";
 import { type AppLocale, translate } from "../../lib/i18n";
+import { showsOthersVault } from "../../lib/sharing/sharedVaultLocation";
 import { openExternalUrl } from "../../utils/url";
 import { AccountAvatar } from "./AccountAvatar";
 import { billingDetail } from "./billingDetail";
@@ -23,6 +23,8 @@ interface AccountMenuProps {
 	state: AccountState;
 	/** Closes the menu before a row does what it says. */
 	pick: (action: () => void) => () => void;
+	/** Only where no sidebar has a button for the settings. */
+	onOpenSettings?: () => void;
 	onLogOut: () => void;
 	locale: AppLocale;
 }
@@ -56,15 +58,24 @@ function AccountHead({ user }: { user: AccountUser }) {
 	);
 }
 
+/** The person's own places; in someone else's vault, the way back to their own comes first. */
 function PersonRows({
-	billing,
+	account: { vault, billing },
 	pick,
 	locale,
 }: Pick<AccountMenuProps, "pick" | "locale"> & {
-	billing: AccountBilling | null;
+	account: Account;
 }) {
 	return (
 		<>
+			{vault && showsOthersVault() && (
+				<WebMenuRow
+					icon={Vault}
+					label={translate(locale, "sharing.sharedWithMe.myVault")}
+					onSelect={pick(() => openPage("/"))}
+					testId="account-menu-my-vault"
+				/>
+			)}
 			<WebMenuRow
 				icon={UserCircle}
 				label={translate(locale, "accountMenu.settings")}
@@ -88,6 +99,7 @@ function PersonRows({
 export function AccountMenu({
 	state: { status, account },
 	pick,
+	onOpenSettings,
 	onLogOut,
 	locale,
 }: AccountMenuProps) {
@@ -96,12 +108,8 @@ export function AccountMenu({
 	return (
 		<>
 			{user && <AccountHead user={user} />}
-			{loggedIn && (
-				<PersonRows
-					billing={account?.billing ?? null}
-					pick={pick}
-					locale={locale}
-				/>
+			{loggedIn && account && (
+				<PersonRows account={account} pick={pick} locale={locale} />
 			)}
 			{!loggedIn && status !== "unknown" && (
 				<WebMenuRow
@@ -109,6 +117,14 @@ export function AccountMenu({
 					label={translate(locale, "accountMenu.logIn")}
 					onSelect={pick(openLogIn)}
 					testId="account-menu-log-in"
+				/>
+			)}
+			{onOpenSettings && (
+				<WebMenuRow
+					icon={GearSix}
+					label={translate(locale, "settings.title")}
+					onSelect={pick(onOpenSettings)}
+					testId="account-menu-settings"
 				/>
 			)}
 			<WebMenuRow

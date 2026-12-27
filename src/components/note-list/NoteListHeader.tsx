@@ -16,6 +16,7 @@ import {
 import { ActionTooltip } from "@/components/ui/action-tooltip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { getAppCommandShortcutDisplay } from "../../hooks/appCommandCatalog";
 import {
 	APP_COMMAND_EVENT_NAME,
@@ -51,6 +52,10 @@ interface NoteListHeaderProps {
 	listDirection: SortDirection;
 	customProperties: string[];
 	sidebarCollapsed?: boolean;
+	/** No sidebar belongs to this list: there is none to open, and looking for a note starts here. */
+	withoutSidebar?: boolean;
+	/** Puts the list away, where it only stands beside a note for a while. */
+	onClose?: () => void;
 	searchVisible: boolean;
 	search: string;
 	isSearching: boolean;
@@ -183,7 +188,7 @@ function LayoutSortActions({ options }: { options: NoteListHeaderProps }) {
 }
 
 function SearchAction({ options }: { options: NoteListHeaderProps }) {
-	const { locale = "en", onToggleSearch } = options;
+	const { locale = "en", onToggleSearch, withoutSidebar } = options;
 	return (
 		<ActionTooltip
 			copy={{
@@ -195,11 +200,38 @@ function SearchAction({ options }: { options: NoteListHeaderProps }) {
 				type="button"
 				variant="ghost"
 				size="icon-xs"
-				className={`note-list-search-action ${NOTE_LIST_ACTION_BUTTON_CLASSNAME}`}
+				className={cn(
+					NOTE_LIST_ACTION_BUTTON_CLASSNAME,
+					!withoutSidebar && "note-list-search-action",
+				)}
 				onClick={onToggleSearch}
 				aria-label={translate(locale, "noteList.tooltip.search")}
 			>
 				<MagnifyingGlass size={16} />
+			</Button>
+		</ActionTooltip>
+	);
+}
+
+function CloseListAction({
+	onClose,
+	locale,
+}: {
+	onClose: () => void;
+	locale: AppLocale;
+}) {
+	const label = translate(locale, "sharedNotes.closeList");
+	return (
+		<ActionTooltip copy={{ label }}>
+			<Button
+				type="button"
+				variant="ghost"
+				size="icon-xs"
+				className={NOTE_LIST_ACTION_BUTTON_CLASSNAME}
+				onClick={onClose}
+				aria-label={label}
+			>
+				<X size={16} />
 			</Button>
 		</ActionTooltip>
 	);
@@ -299,8 +331,11 @@ function HeaderActions(options: NoteListHeaderProps) {
 		sidebarCollapsed,
 		onCreateNote,
 		locale = "en",
+		withoutSidebar,
+		onClose,
 	} = options;
 	const tablet = useTabletLayout();
+	const opensSidebar = !withoutSidebar && (sidebarCollapsed || tablet);
 	return (
 		<div
 			className="ml-3 flex shrink-0 items-center justify-end gap-1 [html[data-touch-input]_&]:!ml-0 [html[data-touch-input]_&]:!w-full [html[data-touch-input]_&]:!justify-end"
@@ -308,7 +343,7 @@ function HeaderActions(options: NoteListHeaderProps) {
 		>
 			{options.leadingActions}
 			<div className="note-list-general-actions flex shrink-0 items-center justify-end gap-1">
-				{(sidebarCollapsed || tablet) && !shouldUseCustomWindowChrome() && (
+				{opensSidebar && !shouldUseCustomWindowChrome() && (
 					<SidebarToggleButton locale={locale} collapsed={sidebarCollapsed} />
 				)}
 				<LayoutSortActions options={options} />
@@ -321,6 +356,7 @@ function HeaderActions(options: NoteListHeaderProps) {
 				{onCreateNote && (
 					<CreateNoteAction onCreateNote={onCreateNote} locale={locale} />
 				)}
+				{onClose && <CloseListAction onClose={onClose} locale={locale} />}
 			</div>
 		</div>
 	);
@@ -448,6 +484,7 @@ function HeaderPrimaryRow({
 		onOpenType,
 		locale = "en",
 		sidebarCollapsed,
+		withoutSidebar,
 	} = options;
 	const { dragRegionRef } = useDragRegion<HTMLDivElement>();
 
@@ -458,7 +495,7 @@ function HeaderPrimaryRow({
 			style={{ cursor: "default", paddingLeft: collapsedSidebarPadding }}
 		>
 			<div className="flex min-w-0 flex-1 items-center gap-2 [html[data-touch-input]_&]:!basis-full [html[data-touch-input]_&]:ps-2.5">
-				{shouldUseCustomWindowChrome() && (
+				{!withoutSidebar && shouldUseCustomWindowChrome() && (
 					<SidebarToggleButton locale={locale} collapsed={sidebarCollapsed} />
 				)}
 				<HeaderTitle

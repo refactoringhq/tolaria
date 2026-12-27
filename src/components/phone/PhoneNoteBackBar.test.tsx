@@ -9,7 +9,7 @@ describe('PhoneNoteBackBar', () => {
   it('goes back to the note list on the phone layout', () => {
     const backToList = vi.fn()
     act(() => { publishPhoneNoteStack({ active: true, backToList, showNote: vi.fn() }) })
-    render(<PhoneNoteBackBar locale="en" />)
+    render(<PhoneNoteBackBar notePath={null} locale="en" />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to notes' }))
 
@@ -18,7 +18,7 @@ describe('PhoneNoteBackBar', () => {
   })
 
   it('renders nothing off the phone layout, and appears when the phone layout starts', () => {
-    const { container } = render(<PhoneNoteBackBar locale="en" />)
+    const { container } = render(<PhoneNoteBackBar notePath={null} locale="en" />)
     expect(container.childElementCount).toBe(0)
 
     act(() => { publishPhoneNoteStack({ active: true, backToList: vi.fn(), showNote: vi.fn() }) })

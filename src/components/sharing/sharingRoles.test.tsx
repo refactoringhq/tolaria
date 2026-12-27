@@ -12,12 +12,13 @@ import { isSharedRole } from '../../lib/sharing/shareListGuards'
 import { isLinkChoice } from './useShareLink'
 
 // TOL-431: members take a paid seat, named guests are free at five per seat, and anyone with a
-// note's link can view, comment or edit it as a link visitor until the owner turns it off.
+// note's link can view or edit it as a link visitor until the owner turns it off.
 
 type RemoteWindow = { TOLARIA_REMOTE_URL?: string; TOLARIA_REMOTE_TOKEN?: string }
 
 const NOTE = 'notes/plan.md'
-const LINK: ShareLink = { id: 'l_1', scope: NOTE, role: 'editor', url: 'https://front.test/s/abc' }
+const TITLE = 'The plan'
+const LINK: ShareLink = { id: 'l_1', scope: NOTE, role: 'editor', url: 'https://front.test/links/abc.def/?note=notes/plan.md' }
 
 function guest(index: number): OutgoingShare {
   const id = `g${index}`
@@ -67,7 +68,7 @@ afterEach(() => {
 
 async function openDialog(state: SharingState) {
   resetSharingForTests(state)
-  render(<TooltipProvider><ShareNoteButton notePath={NOTE} /></TooltipProvider>)
+  render(<TooltipProvider><ShareNoteButton notePath={NOTE} noteTitle={TITLE} /></TooltipProvider>)
   fireEvent.click(screen.getByTestId('share-note-button'))
   await screen.findByTestId('share-dialog')
 }
@@ -168,7 +169,7 @@ describe('named guests are free, five per paid seat', () => {
 
 describe('anyone with the link', () => {
   it('is off until the owner picks what the link allows, then shows the link', async () => {
-    const fetch = shareApi({ 'PUT /api/shares/links': () => Response.json({ link: LINK }) })
+    const fetch = shareApi({ 'POST /api/links': () => Response.json({ link: LINK }, { status: 201 }) })
     await openDialog(available())
 
     expect(screen.getByTestId('share-link-role')).toHaveTextContent('No access')
@@ -176,19 +177,19 @@ describe('anyone with the link', () => {
     chooseOption(screen.getByTestId('share-link-role'), 'Can edit')
 
     expect(await screen.findByTestId('share-link-url')).toHaveValue(LINK.url)
-    expect(JSON.parse(String(sent(fetch, 'PUT')[0]?.[1]?.body))).toEqual({ vaultId: 'v_1', path: NOTE, role: 'editor' })
+    expect(JSON.parse(String(sent(fetch, 'POST')[0]?.[1]?.body))).toEqual({ path: NOTE, title: TITLE, role: 'editor' })
     expect(screen.getByTestId('share-link-section')).toHaveTextContent('appear as “Link visitor”')
   })
 
-  it('changes the link to view or comment, and turns it off at once', async () => {
+  it('changes what the link allows, and turns it off at once', async () => {
     const fetch = shareApi({
-      'PUT /api/shares/links': (init) => Response.json({ link: { ...LINK, role: JSON.parse(String(init.body)).role } }),
-      'DELETE /api/shares/links/l_1': () => Response.json({ revoked: true }),
+      'POST /api/links': (init) => Response.json({ link: { ...LINK, role: JSON.parse(String(init.body)).role } }),
+      'DELETE /api/links/l_1': () => Response.json({ revoked: true }),
     })
     await openDialog(available({ links: [LINK] }))
 
-    chooseOption(screen.getByTestId('share-link-role'), 'Can comment')
-    await waitFor(() => expect(screen.getByTestId('share-link-role')).toHaveTextContent('Can comment'))
+    chooseOption(screen.getByTestId('share-link-role'), 'Can view')
+    await waitFor(() => expect(screen.getByTestId('share-link-role')).toHaveTextContent('Can view'))
     chooseOption(screen.getByTestId('share-link-role'), 'No access')
 
     expect(await screen.findByTestId('share-link-status')).toHaveTextContent('Link turned off. Anyone using it lost access.')
@@ -209,7 +210,7 @@ describe('anyone with the link', () => {
   })
 
   it('reports a link change that failed', async () => {
-    shareApi({ 'PUT /api/shares/links': () => Response.json({ error: { code: 'internal' } }, { status: 500 }) })
+    shareApi({ 'POST /api/links': () => Response.json({ error: { code: 'internal' } }, { status: 500 }) })
     await openDialog(available())
 
     chooseOption(screen.getByTestId('share-link-role'), 'Can view')
@@ -219,19 +220,39 @@ describe('anyone with the link', () => {
 })
 
 describe('a link visitor', () => {
-  it('is told the link was turned off, with no way into an account they do not have', async () => {
+  /** The note is open through its link, and then the owner turns that link off. */
+  function turnLinkOff(reload: () => void) {
     shareApi()
-    window.history.replaceState(null, '', '/vaults/v_9/')
+    window.history.replaceState(null, '', '/links/abc.def/')
+    vi.stubGlobal('location', { ...window.location, pathname: '/links/abc.def/', reload })
     act(() => resetVaultAccessForTests({ kind: 'shared', access: { subject: 'link:l_1', grants: [{ scope: NOTE, role: 'editor' }] } }))
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })))
-    render(<TooltipProvider><VaultMenuHarness /></TooltipProvider>)
-
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
+    const { unmount } = render(<TooltipProvider><VaultMenuHarness /></TooltipProvider>)
     act(() => reportAccessDenied())
+    return unmount
+  }
+
+  afterEach(() => sessionStorage.clear())
+
+  it('gets the page about links that do not work, once the link was turned off', async () => {
+    const reload = vi.fn()
+    turnLinkOff(reload)
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce())
+    expect(screen.queryByTestId('access-revoked-dialog')).toBeNull()
+  })
+
+  it('is told so in the app when that page does not come, with no way into an account they do not have', async () => {
+    const reload = vi.fn()
+    const unmount = turnLinkOff(reload)
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce())
+    unmount()
+    turnLinkOff(reload)
 
     const dialog = await screen.findByTestId('access-revoked-dialog')
     expect(dialog).toHaveTextContent('The owner turned this link off.')
     expect(screen.queryByTestId('access-revoked-home')).toBeNull()
     expect(screen.queryByTestId('access-revoked-shared-with-me')).toBeNull()
+    expect(reload).toHaveBeenCalledOnce()
   })
 
   it.each([
@@ -239,7 +260,7 @@ describe('a link visitor', () => {
     ['viewer', 'Link visitor · View only'],
   ] as const)('is told they are a link visitor who can %s', (role, label) => {
     shareApi()
-    window.history.replaceState(null, '', '/vaults/v_9/')
+    window.history.replaceState(null, '', '/links/abc.def/')
     act(() => resetVaultAccessForTests({ kind: 'shared', access: { subject: 'link:l_1', grants: [{ scope: NOTE, role }] } }))
     render(<TooltipProvider><VaultMenuHarness /></TooltipProvider>)
 
@@ -250,7 +271,7 @@ describe('a link visitor', () => {
 describe('the select values', () => {
   it('only takes the scopes and link permissions the dialog offers', () => {
     expect(['note', 'vault', '*', 'owner'].map(isShareScopeChoice)).toEqual([true, true, false, false])
-    expect(['off', 'viewer', 'commenter', 'editor', 'owner', ''].map(isLinkChoice)).toEqual([true, true, true, true, false, false])
+    expect(['off', 'viewer', 'commenter', 'editor', 'owner', ''].map(isLinkChoice)).toEqual([true, true, false, true, false, false])
     expect(['editor', 'viewer', 'owner', 'commenter'].map(isSharedRole)).toEqual([true, true, false, false])
   })
 })

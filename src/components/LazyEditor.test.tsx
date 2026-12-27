@@ -38,9 +38,9 @@ vi.mock('./Editor', async () => {
   return { Editor: () => <div>Loaded editor</div> }
 })
 
-async function renderLazyEditor(activeTabPath: string | null) {
+async function renderLazyEditor(activeTabPath: string | null, isVaultLoading = false) {
   const { LazyEditor } = await import('./LazyEditor')
-  return { LazyEditor, ...render(<LazyEditor {...({ activeTabPath } as EditorProps)} />) }
+  return { LazyEditor, ...render(<LazyEditor {...({ activeTabPath, isVaultLoading } as EditorProps)} />) }
 }
 
 function editorRequested(): boolean {
@@ -56,6 +56,8 @@ describe('LazyEditor', () => {
   })
 
   afterEach(() => {
+    window.history.replaceState(null, '', '/')
+    vi.unstubAllGlobals()
     vi.unstubAllEnvs()
     vi.useRealTimers()
   })
@@ -76,6 +78,19 @@ describe('LazyEditor', () => {
     expect(await screen.findByText('Loaded editor')).toBeInTheDocument()
     expect(startup.markStartupPhase).toHaveBeenCalledWith('editor_module_loaded')
     expect(startup.markStartupPhase).toHaveBeenCalledWith('editor_committed')
+  })
+
+  it('says that a shared note is gone, once it had the time to open (TOL-637)', async () => {
+    window.history.replaceState(null, '', '/links/abc.def/')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
+    const { LazyEditor, rerender } = await renderLazyEditor(null, true)
+    expect(screen.queryByTestId('shared-note-gone')).toBeNull()
+
+    rerender(<LazyEditor {...({ activeTabPath: null } as EditorProps)} />)
+    expect(screen.getByTestId('shared-note-gone')).toBeInTheDocument()
+
+    rerender(<LazyEditor {...({ activeTabPath: 'bread.md' } as EditorProps)} />)
+    expect(screen.queryByTestId('shared-note-gone')).toBeNull()
   })
 
   async function renderWebEditorAfterShell() {

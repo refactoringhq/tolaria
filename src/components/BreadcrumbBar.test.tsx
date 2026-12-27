@@ -1,8 +1,9 @@
 import type { ComponentProps } from 'react'
 import { render, screen, fireEvent, act, within, waitFor } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { BreadcrumbBar } from './BreadcrumbBar'
 import { formatShortcutDisplay } from '../hooks/appCommandCatalog'
+import { leaveHostedFront, openHostedFront } from '../lib/account/account.testUtils'
 import type { VaultEntry } from '../types'
 
 const dragRegionMouseDown = vi.fn()
@@ -316,6 +317,8 @@ describe('BreadcrumbBar — archive/unarchive', () => {
 })
 
 describe('BreadcrumbBar — file actions', () => {
+  afterEach(leaveHostedFront)
+
   it('reveals the current file from the breadcrumb toolbar', () => {
     const onRevealFile = vi.fn()
     render(<BreadcrumbBar entry={baseEntry} {...defaultProps} onRevealFile={onRevealFile} />)
@@ -340,6 +343,18 @@ describe('BreadcrumbBar — file actions', () => {
 
     const menu = await openOverflowMenu()
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Copy note deeplink' }))
+
+    expect(onCopyDeepLink).toHaveBeenCalledWith(baseEntry)
+  })
+
+  it("offers the note's web address instead of a deep link in a browser", async () => {
+    openHostedFront('/')
+    const onCopyDeepLink = vi.fn()
+    render(<BreadcrumbBar entry={baseEntry} {...defaultProps} onCopyDeepLink={onCopyDeepLink} />)
+
+    const menu = await openOverflowMenu()
+    expect(within(menu).queryByRole('menuitem', { name: 'Copy note deeplink' })).not.toBeInTheDocument()
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Copy link' }))
 
     expect(onCopyDeepLink).toHaveBeenCalledWith(baseEntry)
   })

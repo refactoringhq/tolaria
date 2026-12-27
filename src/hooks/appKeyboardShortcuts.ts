@@ -1,3 +1,5 @@
+import { isCommandFor } from '../lib/sharing/sharedNotesCommands'
+import { getSharedNotesReader } from '../lib/sharing/sharedNotesReader'
 import { trackEvent } from '../lib/telemetry'
 import { isEditingSurfaceFocused } from '../utils/editingSurfaceFocus'
 import {
@@ -120,7 +122,7 @@ function handleRichEditorCreateLinkShortcut(event: KeyboardEvent): boolean {
 
 export function handleAppKeyboardEvent(actions: KeyboardActions, event: KeyboardEvent) {
   const commandId = findShortcutCommandIdForEvent(event)
-  if (commandId === null) return
+  if (commandId === null || !isCommandFor(getSharedNotesReader(), commandId)) return
   if (commandId === APP_COMMAND_IDS.editFindInNote && !isEditorFindScopeFocused()) return
   if (
     commandId === APP_COMMAND_IDS.viewCommandPalette

@@ -1,4 +1,8 @@
-import { accountOf, vaultDescriptionOf } from "./accountGuards";
+import {
+	accountOf,
+	linkDescriptionOf,
+	vaultDescriptionOf,
+} from "./accountGuards";
 import type { Account, VaultDescription } from "./accountTypes";
 
 /**
@@ -80,6 +84,14 @@ export async function readVaultDescription(
 	vaultId: string,
 ): Promise<VaultDescription> {
 	return known(vaultDescriptionOf(await call(vaultAddress(vaultId))));
+}
+
+/** The title of a public link's note, and who shares it. Asks without an account. */
+export async function readLinkDescription(
+	token: string,
+): Promise<VaultDescription> {
+	const about = await call(`/links/${encodeURIComponent(token)}/about`);
+	return known(linkDescriptionOf(about));
 }
 
 /** Renames the own vault for everyone who can open it; resolves with the name as saved. */

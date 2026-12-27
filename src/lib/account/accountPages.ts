@@ -1,5 +1,12 @@
 /** The front's own pages the app leads to (`docs/web/hosted-api.md`). */
-export type AccountPage = "/account" | "/billing" | "/login";
+export type AccountPage =
+	| "/"
+	| "/account"
+	| "/billing"
+	| "/login"
+	| "/onboarding"
+	| "/shared"
+	| "/signup";
 
 /** Leaves the app for a page of the front, in this tab. */
 export function openPage(address: AccountPage | `/login?${string}`): void {

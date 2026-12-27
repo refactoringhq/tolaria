@@ -77,6 +77,41 @@ describe("the vault on screen", () => {
 		expect(getVaultDescription()).toEqual({ name: "Notes", owner: null });
 	});
 
+	it("is the note a public link opens, with who shares it", async () => {
+		openHostedFront("/links/abc.def/");
+		const about = { path: "budget.md", title: "Budget", role: "viewer" };
+		stubFront({
+			"/links/abc.def/about": () =>
+				Response.json({ ...about, owner: { name: "Nora Lindqvist" } }),
+		});
+
+		await refreshVaultDescription();
+
+		const owner = { ...OWNER, userId: "" };
+		expect(getVaultDescription()).toEqual({ name: "Budget", owner });
+	});
+
+	it("names nobody for a link whose owner has no name", async () => {
+		openHostedFront("/links/abc.def/");
+		const about = { title: "Budget", owner: { name: null } };
+		stubFront({ "/links/abc.def/about": () => Response.json(about) });
+
+		await refreshVaultDescription();
+
+		expect(getVaultDescription()).toEqual({ name: "Budget", owner: null });
+	});
+
+	it("keeps nothing about a public link in this browser", async () => {
+		openHostedFront("/links/abc.def/");
+		const about = { title: "Budget", owner: { name: null } };
+		stubFront({ "/links/abc.def/about": () => Response.json(about) });
+		await refreshVaultDescription();
+		resetVaultDescriptionForTests();
+
+		expect(getVaultDescription()).toBeNull();
+		expect(JSON.stringify({ ...localStorage })).not.toContain("abc.def");
+	});
+
 	it("has no name on this computer or on demo data", async () => {
 		const fetch = stubFront({});
 		const leave = subscribeVaultDescription(() => {});

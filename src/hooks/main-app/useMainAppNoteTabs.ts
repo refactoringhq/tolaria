@@ -8,6 +8,7 @@ import { useAppNavigation } from '../useAppNavigation'
 import type { useAutoSync } from '../useAutoSync'
 import type { useNoteActions } from '../useNoteActions'
 import { syncVaultAssetScope, useNoteWindowLifecycle } from '../useNoteWindowLifecycle'
+import { useSharedNotesReader } from '../useSharedNotesView'
 import { useVaultBridge } from '../useVaultBridge'
 import { useVaultRefreshHandlers } from '../useVaultRefreshHandlers'
 import { useVaultWatcher } from '../useVaultWatcher'
@@ -28,7 +29,8 @@ export function useMainAppNoteTabs(ctx: MainAppEditorFlush, notes: NoteActions) 
       properties: { ...pinnedSavedView.creationProperties, ...options?.properties },
     })
   }
-  useActiveNoteLocation({
+  const sharedNotesOnly = useSharedNotesReader() !== null
+  const { ready } = useActiveNoteLocation({
     activeNotePath: notes.activeTabPath,
     enabled: !noteWindowParams,
     entries: ctx.visibleEntries,
@@ -48,7 +50,9 @@ export function useMainAppNoteTabs(ctx: MainAppEditorFlush, notes: NoteActions) 
     setToastMessage: ctx.setToastMessage,
     tabs: notes.tabs,
   })
-  return { ...ctx, notes, createNoteInPinnedView }
+  /** Whether a shared note is still on its way: only then may an empty editor say that it is gone. */
+  const openingSharedNote = sharedNotesOnly && !ready && notes.activeTabPath === null
+  return { ...ctx, notes, createNoteInPinnedView, openingSharedNote }
 }
 
 function useVaultAssetScopeSync(watchedVaultPaths: string[]) {

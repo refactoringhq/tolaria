@@ -1318,6 +1318,8 @@ The relative path is encoded per segment, preserving `/` as the separator while 
 
 Deep links are navigation-only. Opening one can focus Tolaria, hand the request to an already-open window whose current vault matches the link, switch to a registered vault when no matching window claims it, reload the index once, and open an existing item; it never creates missing files, imports external files, or silently falls back to another vault. v1 links are path-based, so renaming or moving a file changes the canonical link. macOS and Windows are the verified v1 desktop targets; Linux registration is best-effort until package-level QA covers the supported desktop environments.
 
+Only the desktop app hands out `tolaria://` links. In a browser the same menu item reads "Copy link" and copies the note's web address (`noteAddress` in `src/lib/sharing/noteAddress.ts`): `/vaults/<id>/?note=<path>`, which works for everyone with access because the front sends the owner on to `/`, and the link's own address on a public link's page.
+
 ### File kinds and binary previews
 
 `VaultEntry.fileKind` comes from the Rust vault scanner and intentionally stays coarse-grained:
@@ -1630,9 +1632,9 @@ URL routing on the web (ADR 0284) adds `src/utils/webRoute.ts` (`WebRoute`, `par
 Sharing on the web (ADR 0298, TOL-237) adds:
 
 - **`src/lib/sharing`:**
-  - `sharedVaultLocation`: `sharedVaultIdFromPath`, `vaultBasePath` and `sharedVaultHref` for the `/vaults/<id>/` page of a shared vault.
+  - `sharedVaultLocation`: which page this is and where its vault answers: `currentSharedVaultId`, `currentLinkToken`, `showsOthersVault`, `isPublicLinkPage`, `isSharedWithMePage`, `vaultBasePath`, and `sharedVaultHref` for the address of a shared vault or note.
   - `vaultAccess`: `VaultAccessState` (`owner`, `checking`, `shared`, `revoked`), `roleOn`, `canWritePath`, `canChangeVault`, `isViewOnly`, `sharedRoleOf`; `checkVaultAccess`, `reportAccessDenied` and `assertSharedVaultWritable`, called by `assertVaultWritable`.
-  - `sharesApi`: `OutgoingShare`, `IncomingShare`, `parseInvitee`, `createShare`, `changeShareRole`, `revokeShare`, `ShareApiError` codes.
+  - `sharesApi`: `OutgoingShare`, `IncomingShare` (with its owner, title and vault name), `parseInvitee`, `createShare`, `changeShareRole`, `revokeShare`, `ShareApiError` codes.
   - `sharingStore`: whether sharing is offered, the own vault's shares and "Shared with me".
   - `sharingAnalytics`.
 - **Remote config:** `src/lib/vaultBackend/remoteConfig.ts` (`remoteVaultConfig`) and `createConfiguredRemoteBackend`.
@@ -1643,8 +1645,8 @@ Members, guests and public links (ADR 0327, TOL-431) add:
 
 - **`src/lib/sharing`:**
   - `guestSeats`: `accessKindOf` (member or guest), `guestPlaces` (used of the 5-per-seat cap), `isKnownPerson` and `inviteStep` (`send`, `confirm_seat` or `guest_limit`).
-  - `shareRecords`: `ShareLink`, `LINK_ROLES` (`viewer`, `commenter`, `editor`), `SeatSummary`, `isNotePath`, `isShareLink` and `seatSummaryOf`.
-  - `shareLinksApi`: `setShareLink` and `revokeShareLink` on `/api/shares/links`.
+  - `shareRecords`: `ShareLink`, `LINK_ROLES` (`viewer`, `editor`), `SeatSummary`, `isNotePath`, `shareLinkOf` and `seatSummaryOf`.
+  - `shareLinksApi`: `setShareLink` and `revokeShareLink` on `/api/links`.
   - `shareListGuards`: runtime checks of the share API's records and requests.
   - `vaultAccess.isLinkVisitor`; `sharesApi.createShare` takes `addSeat`; `sharingStore` keeps `seats` and `links`.
 - **Components:** `ShareAccessNote` and `SeatConfirmation` (`ShareSeatNotice.tsx`), `ShareLinkSection` with `useShareLink`; `SharePeopleList` labels Member or Guest.
@@ -1654,6 +1656,23 @@ Members, guests and public links (ADR 0327, TOL-431) add:
   - `CollabProvider`'s `onDenied`, for a `4403` close or a 401/403/404 ticket, after which it stays closed.
   - `RemoteOptions.onAccessDenied`.
   - `entriesCacheKey`, so each vault keeps its own snapshot.
+
+Shared notes without the vault around them (ADR 0347, TOL-637) add:
+
+- **`src/lib/sharing`:**
+  - `sharedNotesReader`: `SharedNotesReader` (`guest`, `visitor`, or null for a whole vault), the one question every part of the shell asks through `useSharedNotesReader`. `accountMemory` remembers the answer per vault for the next visit.
+  - `sharedNotesCommands.isCommandFor`: the commands left for these people, by name.
+  - `sharedList`: whether "Shared with me" stands open beside the note, for this tab.
+  - `sharedNotesLoad`: whether a shared note is missing from the list because it couldn't be loaded, and not because it is gone.
+- **`src/lib/vaultBackend/sharedNotesBackend.ts`** (`withSharedNotes`): list, reload and search made from the notes a person's grants name.
+- **Hooks:** `useSharedNotesView` (the panes instead of the view mode: no sidebar, the list on demand) and `useAiFeatures` (off without a whole vault).
+- **Components** (`src/components/shared-notes`):
+  - In the note's bar: `SharedNoteCrumbs` (back to the list, who shared the note, `SharedRoleBadge`) and `SharedNoteActions` (`VisitorButtons`, or a guest's `GuestNoteMenu`); on a phone `SharedNotePhoneBar`.
+  - `SharedNotesList` with `SharedNoteRow`, `useSharedRows` / `sharedRows` (one row per share, across owners) and `useSharedListKeys`; `OwnVaultHint` below it for people without a vault.
+  - `SharedNotesCorner`: the account button, `LinkVisitorPill` and the sync problem at the window's bottom left.
+  - `SharedNoteGone`: in the editor's place when the note can't be opened (`LazyEditor`), with why.
+  - `SharedStart`: the page `/shared`, which goes on to the first note (`sharedStartPlan`).
+- **`LinkTurnedOff`** (`src/components/sharing`) loads the page of a refused link once more, so that the front says it is off.
 
 AI chat on the web (ADR 0316, TOL-423) adds `src/lib/accountAi`:
 
@@ -1670,7 +1689,7 @@ The tablet layout on the web (ADR 0287) adds `useMediaQueryMatch` (which `usePho
 
 Touch input on the web (ADR 0288) adds `installTouchInput` (`TOUCH_INPUT_QUERY`, `TOUCH_INPUT_ATTRIBUTE`, `LONG_PRESS_MS`) in `src/lib/touchInput.ts`, `useTouchInput` (web build and `pointer: coarse`), and `TouchEmptyState`, the editor empty state for a finger. `tooltipTouchGate` (`installTooltipTouchGate`, `tooltipMayOpen`; TOL-419) decides whether a tooltip may open after a tap; `installTouchInput` installs it.
 
-Presence in the web note view (ADR 0291) adds `NotePresence` (`src/components/NotePresence.tsx`, the avatars of the others in the active live document, rendered in the breadcrumb bar's actions and listed by name in a `Popover`), `useLocalPresence` / `announcePresence` (announce this window in an opened document, withdraw it while offline), `localPresenceUser` / `deviceName` in `src/lib/presenceIdentity.ts` (the "Safari · iPhone" name and a per-client colour), and `renderCollabCursor` (`src/components/collabCursor.ts`, BlockNote's `renderCursor` with a phone-sized name label). In `packages/collab-client`, `awarenessPacing.ts` holds `AwarenessThrottle`, `keepPresenceFresh` and `BROWSER_PRESENCE_PACING`, which `CollabProvider` takes as the opt-in `awarenessThrottleMs` and `presenceTimeoutMs` options; `presence.ts` adds `clientColor`, `safeColor` and `safeName`.
+Presence in the web note view (ADR 0291) adds `NotePresence` (`src/components/NotePresence.tsx`, the avatars of the others in the active live document, rendered in the breadcrumb bar's actions and listed by name in a `Popover`; not for someone who only reads through a public link), `useLocalPresence` / `announcePresence` (announce this window in an opened document, withdraw it while offline), `localPresenceUser` / `deviceName` in `src/lib/presenceIdentity.ts` (the "Safari · iPhone" name and a per-client colour), and `renderCollabCursor` (`src/components/collabCursor.ts`, BlockNote's `renderCursor` with a phone-sized name label). In `packages/collab-client`, `awarenessPacing.ts` holds `AwarenessThrottle`, `keepPresenceFresh` and `BROWSER_PRESENCE_PACING`, which `CollabProvider` takes as the opt-in `awarenessThrottleMs` and `presenceTimeoutMs` options; `presence.ts` adds `clientColor`, `safeColor` and `safeName`.
 
 The workspace frame on the web (ADR 0344 and 0346, TOL-633, TOL-634) adds, in `src/components/web-chrome`: `WebVaultMenu` and `SharedVaultNote` (the vault's menu, and the role line in a shared vault), `webMenu` (`WebMenuRow`, `WebMenuSeparator`), `AccountButton` with `AccountMenu` and `AccountAvatar` (the first button under the sidebar), `WebSyncControl` (the pill of a sync problem and its popover, or a flat button in a phone's top bar), `WebSyncPills` (`SidebarSyncProblem`, `WindowSyncPill`, `PhoneSyncStatus`, `SyncAnnouncement`), `WebWorkspaceNotices` and `WebDialogs` (`RenameVaultDialog` and the sharing dialogs). `useWebSyncState` (`src/hooks/useWebSyncState.ts`) turns the network, the live document, the outbox and reloads into one `SyncPillState`, and into a `SyncProblem` with its label and sentence when edits don't get through. `SidebarWorkspaceHeader` and `SidebarUtilityRow` (`src/components/sidebar/SidebarChrome.tsx`) are the slots the desktop and the web share; `titleBar` says whether the sidebar has the desktop's window row. The capability `localVaults` stands for vaults that are folders on this computer.
 

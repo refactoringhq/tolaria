@@ -4,13 +4,16 @@ import { accountOf, vaultDescriptionOf } from "./accountGuards";
 import type { Account, VaultDescription } from "./accountTypes";
 
 /**
- * The names this browser showed last (TOL-634), so a page has them before the front answers.
- * They belong to one account: once the browser has another one, or none, they are dropped.
+ * What this browser showed last (TOL-634), so a page has it before the front answers: names, and
+ * whose vaults the person knows only single notes of (TOL-637). It belongs to one account: once
+ * the browser has another one, or none, it is dropped.
  */
 interface Memory {
 	account: unknown;
 	/** By the path the vault is opened under; "/" for a server without accounts. */
 	vaults: Record<string, unknown>;
+	/** By the same path: whether only single notes of the vault were shared with the person. */
+	guests: Record<string, unknown>;
 }
 
 const KEY = APP_STORAGE_KEYS.hostedAccount;
@@ -22,7 +25,7 @@ function belongsHere(memory: Memory): boolean {
 }
 
 function read(): Memory {
-	const empty: Memory = { account: null, vaults: {} };
+	const empty: Memory = { account: null, vaults: {}, guests: {} };
 	try {
 		const stored = JSON.parse(localStorage.getItem(KEY) ?? "null") as Memory;
 		return stored && belongsHere(stored) ? { ...empty, ...stored } : empty;
@@ -58,6 +61,17 @@ export function rememberVault(path: string, vault: VaultDescription): void {
 		...memory,
 		vaults: { ...memory.vaults, [path]: { vault: { name }, owner } },
 	});
+}
+
+/** Whether only single notes of the vault at `path` were shared; null when that isn't known. */
+export function rememberedGuest(path: string): boolean | null {
+	const guest = new Map(Object.entries(read().guests)).get(path);
+	return typeof guest === "boolean" ? guest : null;
+}
+
+export function rememberGuest(path: string, guest: boolean): void {
+	const memory = read();
+	write({ ...memory, guests: { ...memory.guests, [path]: guest } });
 }
 
 export function forgetAccount(): void {

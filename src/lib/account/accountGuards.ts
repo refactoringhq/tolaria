@@ -109,3 +109,16 @@ export function vaultDescriptionOf(value: unknown): VaultDescription | null {
 	const name = textOf(fieldsOf(fields.vault).name);
 	return name ? { name, owner: namedPersonOf(fields.owner) } : null;
 }
+
+/**
+ * What a public link says about its note: the title, and who shares it. Whoever opens a link
+ * learns the owner's name at most, never their addresses.
+ */
+export function linkDescriptionOf(value: unknown): VaultDescription | null {
+	const fields = fieldsOf(value);
+	const title = textOf(fields.title);
+	if (!title) return null;
+	const name = textOf(fieldsOf(fields.owner).name);
+	const owner = name ? { userId: "", name, email: null, github: null } : null;
+	return { name: title, owner };
+}

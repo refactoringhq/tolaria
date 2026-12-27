@@ -1,3 +1,4 @@
+import { isPublicLinkPage } from "../sharing/sharedVaultLocation";
 import { AccountError, readAccount } from "./accountApi";
 import {
 	forgetAccount,
@@ -16,6 +17,9 @@ import { isHostedFront } from "./hostedFront";
 /**
  * Who uses this page, with their vault and plan (TOL-634). What this browser remembers is shown
  * at once and corrected by the front's answer; a failed read keeps what was known.
+ *
+ * A public link's page has no account, whoever is logged in to this browser: the note shows its
+ * reader to others as a link visitor, so the page never says otherwise (TOL-637).
  */
 export interface AccountState {
 	/**
@@ -34,13 +38,17 @@ let reading: Promise<void> | null = null;
 /** Bumped by every change made here, so a read that started before one never undoes it. */
 let generation = 0;
 const listeners = listenersOf(() =>
-	isHostedFront()
+	hasAccounts()
 		? keepFresh(refreshAccount, getAccount().account ? AFTER_STARTUP_MS : 0)
 		: askNothing(),
 );
 
+function hasAccounts(): boolean {
+	return isHostedFront() && !isPublicLinkPage();
+}
+
 function initialState(): AccountState {
-	if (!isHostedFront()) return OFF;
+	if (!hasAccounts()) return OFF;
 	const account = rememberedAccount();
 	return account ? { status: "ready", account } : UNKNOWN;
 }
@@ -76,7 +84,7 @@ async function read(): Promise<void> {
 
 /** Asks the front again, one read at a time. */
 export function refreshAccount(): Promise<void> {
-	if (!isHostedFront()) return Promise.resolve();
+	if (!hasAccounts()) return Promise.resolve();
 	reading ??= read().finally(() => {
 		reading = null;
 	});

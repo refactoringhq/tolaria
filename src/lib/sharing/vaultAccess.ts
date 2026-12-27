@@ -8,7 +8,7 @@ import {
   type VaultAccess,
 } from '../../../packages/protocol/src/index'
 import { remoteVaultConfig } from '../vaultBackend/remoteConfig'
-import { currentSharedVaultId } from './sharedVaultLocation'
+import { isPublicLinkPage, showsOthersVault } from './sharedVaultLocation'
 import { isNotePath } from './shareRecords'
 
 /**
@@ -141,7 +141,7 @@ let retry: ReturnType<typeof setTimeout> | null = null
 const listeners = new Set<() => void>()
 
 function initialState(): VaultAccessState {
-  return remoteVaultConfig() && currentSharedVaultId() ? CHECKING : OWNER
+  return remoteVaultConfig() && showsOthersVault() ? CHECKING : OWNER
 }
 
 export function getVaultAccess(): VaultAccessState {
@@ -186,7 +186,7 @@ function scheduleRetry(): void {
  * vault needs no answer. A failure keeps what is known and tries again while still unknown.
  */
 export function checkVaultAccess(): Promise<void> {
-  if (!currentSharedVaultId() || getVaultAccess().kind === 'revoked') return Promise.resolve()
+  if (!showsOthersVault() || getVaultAccess().kind === 'revoked') return Promise.resolve()
   check ??= fetchAccess()
     .then((next) => {
       if (next) publish(next)
@@ -219,9 +219,9 @@ export function assertSharedVaultWritable(action: string): void {
   if (isViewOnly(getVaultAccess())) throw new ViewOnlyAccessError(action)
 }
 
-/** True once this page has been a public link's visitor (TOL-431), revoked or not: it has no account to go back to. */
+/** True on a public link's page (TOL-431), whether or not the link still works: it has no account to go back to. */
 export function wasLinkVisitor(): boolean {
-  return linkVisitorPage
+  return linkVisitorPage || isPublicLinkPage()
 }
 
 /** Tests only: forget the page's state. */

@@ -7,8 +7,6 @@ import type { AppLocale } from "../../lib/i18n";
 import { isRemoteBrowserShell } from "./syncPillState";
 import { WebSyncControl } from "./WebSyncControl";
 
-const WINDOW_CORNER = "calc(2 * var(--workspace-inset))";
-
 /**
  * A sync problem, on a line of its own above the floating controls at the bottom of the
  * sidebar. The cloud syncs by itself, so nothing shows while all is well.
@@ -26,18 +24,12 @@ export function SidebarSyncProblem(inputs: WebSyncInputs) {
 	);
 }
 
-/**
- * The pill in the window's bottom corner, opposite the AI button, for when no sidebar holds
- * it. A phone says it in its top bar.
- */
+/** The pill in the window's corner, for when no sidebar holds it. A phone says it in its top bar. */
 export function WindowSyncPill(inputs: WebSyncInputs) {
 	const { problem } = useWebSyncState(inputs);
 	if (!problem) return null;
 	return (
-		<div
-			className="absolute z-30 flex [html[data-phone-pane]_&]:hidden"
-			style={{ insetInlineStart: WINDOW_CORNER, bottom: WINDOW_CORNER }}
-		>
+		<div className="flex [html[data-phone-pane]_&]:hidden">
 			<WebSyncControl problem={problem} locale={inputs.locale} />
 		</div>
 	);

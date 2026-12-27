@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type { AppLocale } from '../lib/i18n'
 import { translate } from '../lib/i18n'
+import { hasWebAddresses, noteAddress } from '../lib/sharing/noteAddress'
 import { trackEvent } from '../lib/telemetry'
 import { isTauri } from '../mock-tauri'
 import type { VaultEntry } from '../types'
@@ -16,6 +17,7 @@ import {
 } from '../utils/deepLinks'
 import { notePathsMatch } from '../utils/notePathIdentity'
 import { cleanupTauriEventListener, type TauriUnlisten } from '../utils/tauriEventCleanup'
+import { routeNotePath } from '../utils/webRoute'
 import { vaultPathForEntry } from '../utils/workspaces'
 
 interface UseDeepLinksConfig {
@@ -583,14 +585,19 @@ function reportDeepLinkCopyFailure(context: CopyEntryDeepLinkContext, error: unk
   })
 }
 
-function copyEntryDeepLinkWith(context: CopyEntryDeepLinkContext, entry: VaultEntry) {
-  const { currentVaultPath, knownVaults, locale, setToastMessage } = context
+type NoteLink = { ok: true; url: string } | { ok: false; error: DeepLinkBuildError }
+
+/** The note's page in a browser, or a link that opens the desktop app. */
+function linkToEntry({ currentVaultPath, knownVaults }: CopyEntryDeepLinkContext, entry: VaultEntry): NoteLink {
   const vaultPath = vaultPathForEntry(entry, currentVaultPath)
-  const result = buildTolariaDeepLinkForEntry({
-    entry,
-    vaultPath,
-    vaults: knownVaults,
-  })
+  if (!hasWebAddresses()) return buildTolariaDeepLinkForEntry({ entry, vaultPath, vaults: knownVaults })
+  const notePath = routeNotePath({ notePath: entry.path, vaultPath })
+  return notePath ? { ok: true, url: noteAddress(notePath) } : { ok: false, error: 'outside_vault' }
+}
+
+function copyEntryDeepLinkWith(context: CopyEntryDeepLinkContext, entry: VaultEntry) {
+  const { locale, setToastMessage } = context
+  const result = linkToEntry(context, entry)
   if (!result.ok) {
     setToastMessage(deepLinkBuildErrorMessage(result.error, locale))
     trackEvent('deep_link_copied', {
@@ -602,7 +609,7 @@ function copyEntryDeepLinkWith(context: CopyEntryDeepLinkContext, entry: VaultEn
 
   void writeClipboardText(result.url)
     .then(() => {
-      setToastMessage(translate(locale, 'deepLinks.copied'))
+      setToastMessage(translate(locale, hasWebAddresses() ? 'sharing.link.copied' : 'deepLinks.copied'))
       trackEvent('deep_link_copied', { outcome: 'success' })
     })
     .catch((error) => reportDeepLinkCopyFailure(context, error))

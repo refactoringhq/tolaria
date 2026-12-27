@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { isCommandFor } from '../lib/sharing/sharedNotesCommands'
 import { localizeCommandActions } from './commands/localizeCommands'
 import type { CommandAction } from './commands/types'
 import type { CommandRegistryConfig } from './commandRegistryConfig'
@@ -13,6 +14,7 @@ import {
   useTypeCommandGroup,
   useViewCommandGroup,
 } from './useCommandRegistryGroups'
+import { useSharedNotesReader } from './useSharedNotesView'
 
 // Re-export types and helpers for backward compatibility
 export type { CommandAction, CommandGroup } from './commands/types'
@@ -22,6 +24,7 @@ export { extractVaultTypes } from '../utils/vaultTypes'
 export { buildViewCommands } from './commands/viewCommands'
 
 export function useCommandRegistry(config: CommandRegistryConfig): CommandAction[] {
+  const reader = useSharedNotesReader()
   const activeEntry = useActiveCommandEntry(config)
   const navigationCommands = useNavigationCommandGroup(config)
   const noteCommands = useNoteCommandGroup(config, activeEntry)
@@ -45,5 +48,8 @@ export function useCommandRegistry(config: CommandRegistryConfig): CommandAction
     settingsCommands, aiCommands, typeCommands, filterCommands,
   ])
 
-  return useMemo(() => localizeCommandActions(commands, config.locale), [commands, config.locale])
+  return useMemo(
+    () => localizeCommandActions(commands.filter(({ id }) => isCommandFor(reader, id)), config.locale),
+    [commands, config.locale, reader],
+  )
 }

@@ -213,4 +213,13 @@ describe("the sidebar's button over the note list in a browser", () => {
 			screen.queryByRole("button", { name: "Collapse sidebar" }),
 		).toBeNull();
 	});
+
+	it("is missing over a list no sidebar belongs to, which is searched from here", () => {
+		stubMediaQueries({ [TABLET_LAYOUT_QUERY]: true });
+		renderHeader({ sidebarCollapsed: true, withoutSidebar: true });
+		expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
+		expect(
+			screen.getByRole("button", { name: "Search notes" }),
+		).not.toHaveClass("note-list-search-action");
+	});
 });

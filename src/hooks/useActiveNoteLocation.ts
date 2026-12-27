@@ -1,8 +1,10 @@
 import { useCallback, useState } from 'react'
+import { getSharedNotesReader } from '../lib/sharing/sharedNotesReader'
 import type { VaultEntry } from '../types'
 import { findRouteEntry, parseWebRoute, routeMatchesVault, routeVaultSlug, type WebRoute } from '../utils/webRoute'
 import { useLastActiveNote } from './useLastActiveNote'
 import { usePhoneNoteStack, type PhoneNoteStack } from './usePhoneNoteStack'
+import { useSharedNotesReader } from './useSharedNotesView'
 import { useWebRouting, type WebRoutingOptions } from './useWebRouting'
 
 export interface ActiveNoteLocationOptions extends Omit<WebRoutingOptions, 'enabled' | 'initialRoute' | 'noteListPane' | 'ready'> {
@@ -16,22 +18,34 @@ function isWebBuild(): boolean {
   return import.meta.env.VITE_TOLARIA_WEB_BUILD === 'true'
 }
 
-type RouteEntryResolver = (entries: VaultEntry[]) => VaultEntry | undefined
+interface ActiveNoteLocation {
+  /** Whether the note to start with is open, or it is known that there is none. */
+  ready: boolean
+  stack: PhoneNoteStack
+}
+
+type RouteEntryResolver = (entries: VaultEntry[]) => VaultEntry | null | undefined
 
 function useInitialWebRoute(enabled: boolean): WebRoute | null {
   const [route] = useState(() => (enabled ? parseWebRoute(window.location.search) : null))
   return route
 }
 
+/** A shared note that is gone is said to be gone: no other note may pass for it (TOL-637). */
 function useRouteEntryResolver(
   route: WebRoute | null,
   { vaultPath, vaults }: Pick<ActiveNoteLocationOptions, 'vaultPath' | 'vaults'>,
 ): RouteEntryResolver | undefined {
   const resolve = useCallback<RouteEntryResolver>((entries) => {
     if (!route?.note || !routeMatchesVault(route, routeVaultSlug({ vaultPath, vaults }))) return undefined
-    return findRouteEntry(entries, { notePath: route.note, vaultPath })
+    return findRouteEntry(entries, { notePath: route.note, vaultPath }) ?? (getSharedNotesReader() ? null : undefined)
   }, [route, vaultPath, vaults])
   return route?.note ? resolve : undefined
+}
+
+/** Single shared notes have no home to start from: the first one opens (TOL-637). */
+function firstSharedNote(entries: VaultEntry[]): VaultEntry | undefined {
+  return getSharedNotesReader() ? entries.at(0) : undefined
 }
 
 /**
@@ -39,8 +53,9 @@ function useRouteEntryResolver(
  * shared or reloaded URL names wins over the last open note, then the URL follows (TOL-175).
  * At phone width the web build shows the list or the note, and the URL says which (TOL-193).
  */
-export function useActiveNoteLocation({ enabled, isVaultLoading, ...routing }: ActiveNoteLocationOptions): PhoneNoteStack {
+export function useActiveNoteLocation({ enabled, isVaultLoading, ...routing }: ActiveNoteLocationOptions): ActiveNoteLocation {
   const webRouting = enabled && isWebBuild()
+  const sharedNotesOnly = useSharedNotesReader() !== null
   const initialRoute = useInitialWebRoute(webRouting)
   const preferredEntry = useRouteEntryResolver(initialRoute, routing)
   const ready = useLastActiveNote({
@@ -50,6 +65,7 @@ export function useActiveNoteLocation({ enabled, isVaultLoading, ...routing }: A
     isVaultLoading,
     openNote: routing.openNote,
     preferredEntry,
+    fallbackEntry: firstSharedNote,
   })
   const { noteListPane, stack } = usePhoneNoteStack({
     activeNotePath: routing.activeNotePath,
@@ -57,6 +73,8 @@ export function useActiveNoteLocation({ enabled, isVaultLoading, ...routing }: A
     initialRoute,
     ready,
   })
-  useWebRouting({ ...routing, enabled: webRouting, initialRoute, noteListPane, ready })
-  return stack
+  // The address keeps naming a shared note that is gone, so that loading the page again asks for it again.
+  const nothingToName = sharedNotesOnly && routing.activeNotePath === null
+  useWebRouting({ ...routing, enabled: webRouting, initialRoute, noteListPane, ready: ready && !nothingToName })
+  return { ready, stack }
 }

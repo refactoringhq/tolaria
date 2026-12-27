@@ -7,7 +7,7 @@ import {
 	subscribeVaultDescription,
 } from "../lib/account/vaultDescription";
 import { type AppLocale, translate } from "../lib/i18n";
-import { currentSharedVaultId } from "../lib/sharing/sharedVaultLocation";
+import { showsOthersVault } from "../lib/sharing/sharedVaultLocation";
 import { useAccount } from "./useAccount";
 
 /**
@@ -16,7 +16,7 @@ import { useAccount } from "./useAccount";
  */
 export function useCurrentVault(): VaultDescription | null {
 	const { status, account } = useAccount();
-	const own = currentSharedVaultId() === null ? (account?.vault ?? null) : null;
+	const own = showsOthersVault() ? null : (account?.vault ?? null);
 	const asks = !own && status !== "unknown";
 	const description = useSyncExternalStore(
 		asks ? subscribeVaultDescription : askNothing,
@@ -28,7 +28,7 @@ export function useCurrentVault(): VaultDescription | null {
 /** The person's own vault, while it is what this page shows and they are logged in. */
 export function useOwnVault(): OwnVault | null {
 	const { status, account } = useAccount();
-	if (status !== "ready" || currentSharedVaultId() !== null) return null;
+	if (status !== "ready" || showsOthersVault()) return null;
 	return account?.vault ?? null;
 }
 

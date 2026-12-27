@@ -1,4 +1,4 @@
-import type { OutgoingHttpHeaders } from "node:http";
+import { type FrontAnswer, json, page, refusal } from "./shareFrontAnswers";
 
 /**
  * The accounts of the stand-in front end (TOL-634), kept apart from its routing in
@@ -10,7 +10,8 @@ import type { OutgoingHttpHeaders } from "node:http";
  *   gives it another name, for its owner only. Anyone else is told there is no such vault.
  * - `GET /api/vaults/export/zip`: the owner's vault as a download.
  * - `POST /auth/signout`: ends the session and leads to the log-in page.
- * - `/login`, `/account` and `/billing`: pages of the front, empty but for their title.
+ * - `/login`, `/signup`, `/account`, `/billing` and `/onboarding`: pages of the front, empty but
+ *   for their title.
  */
 
 export const ACCOUNT_COOKIE = "tolaria_account";
@@ -27,20 +28,16 @@ const EMPTY_ZIP = Buffer.concat([
 ]);
 const PAGES = new Map([
 	["GET /login", "Log in to Tolaria"],
+	["GET /signup", "Create your account"],
 	["GET /account", "Account settings"],
 	["GET /billing", "Billing"],
+	["GET /onboarding", "Where do you want your notes?"],
 ]);
 
 interface Person {
 	userId: string;
 	email: string;
 	github: string;
-}
-
-export interface FrontAnswer {
-	status: number;
-	headers: OutgoingHttpHeaders;
-	body?: string | Buffer;
 }
 
 /** Whoever sent the request, with what they may open. */
@@ -56,34 +53,6 @@ interface DeskOptions {
 	vaultId: string;
 	/** The cookie that stands for the session. */
 	sessionCookie: string;
-}
-
-function json(
-	status: number,
-	body: object,
-	headers: OutgoingHttpHeaders = {},
-): FrontAnswer {
-	return {
-		status,
-		headers: {
-			"content-type": "application/json",
-			"cache-control": "no-store",
-			...headers,
-		},
-		body: JSON.stringify(body),
-	};
-}
-
-function refusal(status: number, code: string): FrontAnswer {
-	return json(status, { error: { code, message: code } });
-}
-
-function page(title: string): FrontAnswer {
-	return {
-		status: 200,
-		headers: { "content-type": "text/html; charset=utf-8" },
-		body: `<!doctype html><title>${title}</title><h1>${title}</h1>`,
-	};
 }
 
 function cookie(name: string, value: string, attributes = ""): string {
@@ -153,7 +122,8 @@ export class AccountDesk {
 		return json(200, body, { "set-cookie": cookie(ACCOUNT_COOKIE, userId) });
 	}
 
-	private vault() {
+	/** The vault as everyone who can open it knows it. */
+	vault() {
 		return { id: this.options.vaultId, name: this.vaultName };
 	}
 

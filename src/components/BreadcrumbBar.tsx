@@ -2,6 +2,10 @@ import { memo, useEffect, useImperativeHandle, useRef } from 'react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { WorkspaceInitialsBadge } from './WorkspaceInitialsBadge'
 import { NotePresence } from './NotePresence'
+import { SharedNoteActions } from './shared-notes/SharedNoteActions'
+import { SharedNoteCrumbs } from './shared-notes/SharedNoteCrumbs'
+import { useSharedNotesReader } from '../hooks/useSharedNotesView'
+import type { SharedNotesReader } from '../lib/sharing/sharedNotesReader'
 import { useDragRegion } from '../hooks/useDragRegion'
 import { NoteHistoryDrawer } from './note-history/NoteHistoryDrawer'
 import { BreadcrumbTooltipContext, useBreadcrumbTooltipController } from './breadcrumb-bar/breadcrumbTooltip'
@@ -23,11 +27,27 @@ function BreadcrumbTitleSkeleton() {
   )
 }
 
-function BreadcrumbActions(options: Omit<BreadcrumbBarProps, 'wordCount' | 'barRef' | 'onRenameFilename' | 'vaultPath'> & {
-  actionsRef: React.RefObject<HTMLDivElement | null>
+type NoteActionsProps = Omit<BreadcrumbBarProps, 'wordCount' | 'barRef' | 'onRenameFilename' | 'vaultPath'> & {
   overflowCollapsed: boolean
+}
+
+function VaultNoteActions(options: NoteActionsProps) {
+  const { entry, overflowCollapsed, locale = 'en' } = options
+  return (
+    <>
+      <NoteToolbarActions {...options} locale={locale} />
+      <BreadcrumbOverflowMenu {...options} showResponsiveActions={overflowCollapsed} locale={locale} />
+      <InspectorAction inspectorCollapsed={options.inspectorCollapsed} locale={locale} onToggleInspector={options.onToggleInspector} />
+      <NoteHistoryDrawer notePath={entry.path} locale={locale} />
+    </>
+  )
+}
+
+function BreadcrumbActions({ actionsRef, reader, ...options }: NoteActionsProps & {
+  actionsRef: React.RefObject<HTMLDivElement | null>
+  reader: SharedNotesReader | null
 }) {
-  const { entry, actionsRef, overflowCollapsed, locale = 'en' } = options
+  const { entry, overflowCollapsed, locale = 'en' } = options
 
   return (
     <div
@@ -36,11 +56,10 @@ function BreadcrumbActions(options: Omit<BreadcrumbBarProps, 'wordCount' | 'barR
       data-overflow-collapsed={overflowCollapsed}
       style={{ gap: 8 }}
     >
-      <NotePresence locale={locale} />
-      <NoteToolbarActions {...options} locale={locale} />
-      <BreadcrumbOverflowMenu {...options} showResponsiveActions={overflowCollapsed} locale={locale} />
-      <InspectorAction inspectorCollapsed={options.inspectorCollapsed} locale={locale} onToggleInspector={options.onToggleInspector} />
-      <NoteHistoryDrawer notePath={entry.path} locale={locale} />
+      <NotePresence noteTitle={entry.title} locale={locale} />
+      {reader
+        ? <SharedNoteActions {...options} reader={reader} locale={locale} />
+        : <VaultNoteActions {...options} locale={locale} />}
     </div>
   )
 }
@@ -130,6 +149,7 @@ export const BreadcrumbBar = memo(function BreadcrumbBar({
   const titleRef = useRef<HTMLDivElement | null>(null)
   const overflowCollapsed = useBreadcrumbOverflow(titleRef, actionsRef)
   const tooltipController = useBreadcrumbTooltipController()
+  const reader = useSharedNotesReader()
 
   return (
     <TooltipProvider>
@@ -142,14 +162,16 @@ export const BreadcrumbBar = memo(function BreadcrumbBar({
           style={BAR_STYLE}
         >
           <div ref={titleRef} className="breadcrumb-bar__title min-w-0 flex-1 overflow-hidden">
-            <BreadcrumbTitle
-              content={content}
-              entry={entry}
-              locale={locale}
-              loadingTitle={loadingTitle}
-              onRenameFilename={onRenameFilename}
-              vaultPath={vaultPath}
-            />
+            {reader ? <SharedNoteCrumbs reader={reader} notePath={entry.path} locale={locale} /> : (
+              <BreadcrumbTitle
+                content={content}
+                entry={entry}
+                locale={locale}
+                loadingTitle={loadingTitle}
+                onRenameFilename={onRenameFilename}
+                vaultPath={vaultPath}
+              />
+            )}
           </div>
           <BreadcrumbDragSpacer />
           <BreadcrumbActions
@@ -157,6 +179,7 @@ export const BreadcrumbBar = memo(function BreadcrumbBar({
             entry={entry}
             locale={locale}
             overflowCollapsed={overflowCollapsed}
+            reader={reader}
             {...actionProps}
           />
         </div>

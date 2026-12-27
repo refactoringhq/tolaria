@@ -38,10 +38,11 @@ vi.mock("../../utils/url", async (importOriginal) => ({
 }));
 
 const LOGGED_IN: AccountState = { status: "ready", account: NORA };
+const SHARED_NOTE = "/vaults/v_1/?note=bread.md";
 
-function openMenu(state = LOGGED_IN): HTMLElement {
+function openMenu(state = LOGGED_IN, onOpenSettings?: () => void): HTMLElement {
 	resetAccountForTests(state);
-	render(<AccountButton locale="en" />);
+	render(<AccountButton locale="en" onOpenSettings={onOpenSettings} />);
 	fireEvent.click(screen.getByRole("button", { name: "Account" }));
 	return screen.getByTestId("account-menu");
 }
@@ -136,6 +137,32 @@ describe("the account menu", () => {
 	])("leads to %s", (row, address) => {
 		choose(row);
 		expect(openPage).toHaveBeenCalledWith(address);
+		expect(screen.queryByTestId("account-menu")).toBeNull();
+	});
+
+	it("leads back to the own vault first, in someone else's", () => {
+		openHostedFront(SHARED_NOTE);
+		const menu = openMenu();
+		const [first] = within(menu).getAllByRole("button");
+		expect(first).toHaveTextContent("Go to my vault");
+		fireEvent.click(first);
+		expect(openPage).toHaveBeenCalledWith("/");
+	});
+
+	it("has no way back for someone without a vault", () => {
+		openHostedFront(SHARED_NOTE);
+		const menu = openMenu({
+			status: "ready",
+			account: { ...NORA, vault: null },
+		});
+		expect(within(menu).queryByText("Go to my vault")).toBeNull();
+	});
+
+	it("opens the settings where no sidebar has a button for them", () => {
+		const onOpenSettings = vi.fn();
+		const menu = openMenu(LOGGED_IN, onOpenSettings);
+		fireEvent.click(within(menu).getByText("Settings"));
+		expect(onOpenSettings).toHaveBeenCalledOnce();
 		expect(screen.queryByTestId("account-menu")).toBeNull();
 	});
 

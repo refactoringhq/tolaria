@@ -1187,6 +1187,20 @@ files:
     webVaultMenu.exportLoggedOut: 4731c3ab876f4e155e10d92a95ae7ad4
     webVaultMenu.rename: 72d3a0e26ba1368170fa0035c9581995
     webVaultMenu.sharedBy: 906e5ea01a72ac1e21e40f5a707d2fed
+    sharedNotes.viewOnly: 488dc508ca92d7cbcd701b0363d19527
+    sharedNotes.tryTolaria: 31ce51a4052d5ec4efa1615774f356b4
+    sharedNotes.failed: 65686baa4ecd9ceb000632e65fe23397
+    sharedNotes.tryAgain: f915a95e609bbd517a8a1e7bdcceef37
+    sharedNotes.closeList: bc60fe4d4a4494c1791105919ac711a1
+    sharedNotes.gone.title: 8e351e9955e018ff299e20a111c664bf
+    sharedNotes.gone.hint: f5e049abb4c59160e5164319e47b4e7d
+    sharedNotes.gone.hintUnnamed: 0b997a2936763823fc36c61bbc22bfdd
+    sharedNotes.gone.failed: e11713fc27cd0713a1649a9db3149c7a
+    sharedNotes.visitor.label: 776439de4804bccc971e55e9ca2cd82a
+    sharedNotes.visitor.hint: f7c70f81d9798e5c9e4acacf0e5f7f8b
+    sharedNotes.ownVault.title: d519abdab59ffff4cfb9b1237ff8f14b
+    sharedNotes.ownVault.hint: 121b6cc332276cb72c5166aaa23a3131
+    sharedNotes.ownVault.create: 1665a1924fecdc54867331db757141f5
     accountMenu.label: 08bd40c7543007ad06e4fce31618f6ec
     accountMenu.settings: 8af703b2bf59cc9742883ae7f4cb0e5b
     accountMenu.billing: 780c462e85ba4399a5d42e88f69a15ca
@@ -1589,7 +1603,6 @@ files:
     sharing.link.label: 49ea0956d7b8a95a6fbbf3d85dde882a
     sharing.link.off: 7573b8110a24d08a0625c0af718c7ffb
     sharing.link.viewer: 0b19e616a6f965a1fee427de877c3fd7
-    sharing.link.commenter: 7856546c1234a5315ed50848c5ba5941
     sharing.link.editor: 02bde09c886a1ba339ef4768df372281
     sharing.link.hint: 45d4ed24cb815e8dc51b44260e6b107e
     sharing.link.copy: b75833669968adbef634495636e3fe50
