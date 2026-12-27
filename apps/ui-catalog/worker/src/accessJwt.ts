@@ -126,17 +126,17 @@ function claimsAreValid(input: ClaimCheckInput): boolean {
 
 async function loadJwksKeys(params: {
 	issuerOrigin: string;
-	fetchImpl: typeof fetch;
+	fetchImpl?: typeof fetch;
 }): Promise<Array<JsonWebKey & { kid?: string }>> {
 	const cached = jwksCache.get(params.issuerOrigin);
 	const now = Date.now();
 	if (cached && now - cached.fetchedAt < JWKS_TTL_MS) {
 		return cached.keys;
 	}
+	const url = `${params.issuerOrigin}/cdn-cgi/access/certs`;
+	const customFetch = params.fetchImpl;
 	try {
-		const res = await params.fetchImpl(
-			`${params.issuerOrigin}/cdn-cgi/access/certs`,
-		);
+		const res = customFetch ? await customFetch(url) : await fetch(url);
 		if (!res.ok) return [];
 		const body = (await res.json()) as JwksResponse;
 		const keys = Array.isArray(body.keys) ? body.keys : [];
@@ -193,7 +193,7 @@ export async function verifyCloudflareAccessJwt(
 
 	const keys = await loadJwksKeys({
 		issuerOrigin,
-		fetchImpl: config.fetchImpl ?? fetch,
+		fetchImpl: config.fetchImpl,
 	});
 	const candidates = parsed.header.kid
 		? keys.filter((k) => k.kid === parsed.header.kid)
