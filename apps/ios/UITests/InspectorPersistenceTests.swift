@@ -253,6 +253,33 @@ final class InspectorPersistenceTests: XCTestCase {
 }
 
 extension InspectorPersistenceTests {
+    // Details belongs to Brief and contains 2,455 words. Link mentions Brief only in its body.
+    func testWordCountFollowsInverseRelationship() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_WORDS_FIXTURE"] == "1")
+        reopen()
+        let details = button("Details")
+        XCTAssertTrue(details.waitForExistence(timeout: 8))
+        XCTAssertFalse(button("Body link").exists)
+        capture("Incoming relationship")
+        checkWords("9")
+        capture("Brief statistics")
+        if !details.isHittable { app.swipeDown(velocity: 650) }
+        details.tap()
+        waitForBody("The last marker.")
+        inspect()
+        XCTAssertTrue(button("inspector.relationship.open.Work/Brief.md").waitForExistence(timeout: 6))
+        capture("Details relationship")
+        checkWords("2,455")
+        capture("Details statistics")
+    }
+
+    private func checkWords(_ expected: String) {
+        let row = app.staticTexts["Words, " + expected].firstMatch
+        let form = app.collectionViews.containing(.any, identifier: "inspector.type").firstMatch
+        if !row.isHittable { form.swipeUp() }
+        XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    }
+
     func testPropertyAndDisplayUndoTogether() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_PROPERTY_FIXTURE"] == "1")
         changePublishedToOff()

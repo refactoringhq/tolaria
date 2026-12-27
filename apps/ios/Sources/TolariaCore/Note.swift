@@ -61,6 +61,16 @@ struct Note: Hashable, Identifiable {
     var aliases: [String] { header?.items("aliases") ?? [] }
     var fields: [String: String] { header?.fields ?? [:] }
 
+    // A broken revision may borrow display metadata from the last good revision.
+    // Only the current document can supply editable inspector rows.
+    var inspectorProperties: [String: NoteProperty] {
+        invalidFrontmatter ? [:] : header?.properties ?? [:]
+    }
+
+    var hasEmptyFrontmatter: Bool {
+        !invalidFrontmatter && document.yaml.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private static func typeName(_ header: NoteHeader?) -> String {
         guard let value = header?.first("type"), !value.isEmpty else { return "Note" }
         let name = value.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))

@@ -1,5 +1,26 @@
 import Foundation
 
+enum InspectorWordCount {
+    /// Match whitespace splitting without building an array of substrings for a long note.
+    static func count(_ body: String) throws -> Int {
+        try Task.checkCancellation()
+        var words = 0
+        var inWord = false
+        var remaining = 4096
+        for character in body {
+            if remaining == 0 {
+                try Task.checkCancellation()
+                remaining = 4096
+            }
+            remaining -= 1
+            let isWordCharacter = !character.isWhitespace
+            if isWordCharacter && !inWord { words += 1 }
+            inWord = isWordCharacter
+        }
+        return words
+    }
+}
+
 struct InspectorField: Identifiable, Hashable {
     let key: String
     let text: String
@@ -85,8 +106,7 @@ struct InspectorSnapshot {
     let relationships: [InspectorRelationship]
 
     init(note: Note, displayModes: [String: InspectorKind] = [:]) {
-        let header = try? NoteHeader(MarkdownDocument(note.source).yaml)
-        let properties = header?.properties ?? [:]
+        let properties = note.inspectorProperties
         occupied = Set(properties.keys)
         var simple = [InspectorField]()
         var related = [InspectorRelationship]()

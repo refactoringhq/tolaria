@@ -4,10 +4,12 @@ struct NeighborhoodReader<Content: View>: View {
     @Environment(Workspace.self) private var model
     @State private var snapshot: NeighborhoodSnapshot?
     let path: String
+    var scope: NeighborhoodRequest.Scope = .full
     @ViewBuilder let content: (Neighborhood?) -> Content
 
     var body: some View {
-        let request = NeighborhoodRequest(path: path, alias: model.active?.alias, revision: model.libraryRevision)
+        let request = NeighborhoodRequest(path: path, alias: model.active?.alias,
+                                          revision: model.libraryRevision, scope: scope)
         content(snapshot?.matching(request))
             .task(id: request) {
                 let library = model.library

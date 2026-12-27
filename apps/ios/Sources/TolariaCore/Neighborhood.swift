@@ -50,10 +50,13 @@ struct NeighborhoodGroup: Identifiable {
 }
 
 extension Library {
-    func neighborhood(for source: Note, workspaceAlias: String? = nil) -> Neighborhood {
+    func neighborhood(
+        for source: Note, workspaceAlias: String? = nil, scope: NeighborhoodRequest.Scope = .full
+    ) -> Neighborhood {
         let resolver = NeighborhoodLinks(library: self, workspaceAlias: workspaceAlias)
-        let direct = resolver.outgoing(source)
-        let incoming = resolver.incoming(source)
+        // Properties renders editable outgoing links directly from the note header.
+        let direct = scope == .full ? resolver.outgoing(source) : []
+        let incoming = resolver.incoming(source, scope: scope)
         let groups = incoming.instances + direct + incoming.inverse + incoming.backlinks
         return Neighborhood(source: source, groups: groups, library: self)
     }
@@ -93,13 +96,13 @@ private extension NeighborhoodLinks {
         }
     }
 
-    func incoming(_ source: Note) -> IncomingNotes {
+    func incoming(_ source: Note, scope: NeighborhoodRequest.Scope) -> IncomingNotes {
         var groups = IncomingNotes()
         var seen: Set<String> = [source.path]
         let typeName = source.type == "Type" ? source.title : nil
         for note in library.notes where seen.insert(note.path).inserted {
             if let typeName, note.type == typeName { groups.typed.append(note) }
-            if note.links.contains(where: { bodyTarget($0, from: note.path)?.path == source.path }) {
+            if scope == .full, note.links.contains(where: { bodyTarget($0, from: note.path)?.path == source.path }) {
                 groups.linked.append(note)
             }
             for label in inverseLabels(from: note, to: source) { groups.byLabel[label, default: []].append(note) }

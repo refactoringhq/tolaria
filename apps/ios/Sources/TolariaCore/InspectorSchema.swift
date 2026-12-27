@@ -50,14 +50,14 @@ struct InspectorSchema {
         }
     }
 
-    init(note: Note, catalog: TypeCollection) {
+    init(note: Note, catalog: TypeCollection, snapshot: InspectorSnapshot? = nil) {
         guard !note.invalidFrontmatter else { return }
-        canInitialize = MarkdownDocument(note.source).yaml.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        canInitialize = note.hasEmptyFrontmatter
         let section = catalog[note.type]
         let declared = section?.definition.map { TypeField.read(from: $0.note) } ?? []
         typeSlots = Set(declared.map { Self.slot($0.key) })
         if section?.definition == nil && !canInitialize { missingType = section?.name ?? note.type }
-        let snapshot = InspectorSnapshot(note: note)
+        let snapshot = snapshot ?? InspectorSnapshot(note: note)
         var used = Set(snapshot.occupied.map(Self.slot))
         let missing = (declared + Self.standard).filter {
             snapshot.canAdd($0.key) && used.insert(Self.slot($0.key)).inserted

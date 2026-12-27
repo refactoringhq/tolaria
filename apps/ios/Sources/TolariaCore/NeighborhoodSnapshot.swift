@@ -1,13 +1,16 @@
 import Foundation
 
 struct NeighborhoodRequest: Equatable, Sendable {
+    enum Scope: Sendable { case full, inspector }
+
     let path: String
     let alias: String?
     let revision: UUID
+    var scope: Scope = .full
 
     func resolve(in library: Library) throws -> NeighborhoodSnapshot {
         try Task.checkCancellation()
-        let result = library[path].map { library.neighborhood(for: $0, workspaceAlias: alias) }
+        let result = library[path].map { library.neighborhood(for: $0, workspaceAlias: alias, scope: scope) }
         try Task.checkCancellation()
         return NeighborhoodSnapshot(request: self, result: result)
     }

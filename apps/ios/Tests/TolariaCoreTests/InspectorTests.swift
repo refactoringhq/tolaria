@@ -2,6 +2,40 @@ import XCTest
 @testable import TolariaCore
 
 final class InspectorTests: XCTestCase {
+    func testInspectorNeverOffersRetainedMetadataWhileTheHeaderNeedsRepair() {
+        let valid = document("topic: Work\nhas: '[[Release]]'")
+        for broken in ["---\ntopic: [\n---\nBody", "---\ntopic: Work\nBody"] {
+            let current = valid.revised(source: broken, modified: .distantFuture)
+            XCTAssertTrue(current.invalidFrontmatter)
+            XCTAssertEqual(current.field("topic"), "Work")
+            let snapshot = InspectorSnapshot(note: current)
+            XCTAssertTrue(snapshot.occupied.isEmpty)
+            XCTAssertTrue(snapshot.fields.isEmpty)
+            XCTAssertTrue(snapshot.relationships.isEmpty)
+        }
+    }
+
+    func testWordCountMatchesWhitespaceSplittingWithoutCountingTheHeader() throws {
+        let note = document("title: Ignore all these words")
+        for body in ["", note.body, " \t\r\n", "a\u{00a0}b\tc\r\n\n🇮🇹  東京 \u{2003} café",
+                     "# Title\n- [x] One **word**\n", String(repeating: "a b\n", count: 40_000)] {
+            XCTAssertEqual(try InspectorWordCount.count(body), body.split(whereSeparator: \.isWhitespace).count)
+        }
+    }
+
+    func testCancelledWordCountDoesNotPublishAValue() async {
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try InspectorWordCount.count("obsolete body")
+        }
+        do {
+            _ = try await task.value
+            XCTFail("Cancelled work returned a word count")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+    }
+
     func testValueKindsAndDateValidation() throws {
         XCTAssertEqual(InspectorKind.allCases, [.text, .number, .date, .boolean, .status, .url, .list, .color])
         XCTAssertEqual(InspectorKind.date.value("2/29/24"), "2024-02-29")

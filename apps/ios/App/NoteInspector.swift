@@ -24,9 +24,9 @@ struct NoteInspector: View {
     var body: some View {
         let note = editor.note
         let snapshot = InspectorSnapshot(note: note, displayModes: model.listPreferences.displayModes)
-        let schema = InspectorSchema(note: note, catalog: model.typeCatalog)
+        let schema = InspectorSchema(note: note, catalog: model.typeCatalog, snapshot: snapshot)
         NavigationStack {
-            NeighborhoodReader(path: note.path) { result in
+            NeighborhoodReader(path: note.path, scope: .inspector) { result in
                 Form {
                     overview(schema, snapshot)
                     if model.failed == "mobile.settings.saveFailed" {
@@ -42,7 +42,7 @@ struct NoteInspector: View {
                     }
                     InspectorReferences(result: result)
                     if !note.invalidFrontmatter { additions(schema) }
-                    info(note)
+                    InspectorInfo(editor: editor)
                 }
             }
             .contentMargins(.top, 12, for: .scrollContent)
@@ -306,36 +306,6 @@ extension NoteInspector {
                 .listRowInsets(InspectorLabelStyle.insets)
             } header: {
                 Text(InspectorSuggestionRow.title(group.key)).font(.subheadline.weight(.semibold)).textCase(nil)
-            }
-        }
-    }
-
-    private func info(_ note: Note) -> some View {
-        Section(tr("inspector.info.title")) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(note.title).font(.headline).lineLimit(3)
-                Text(note.path).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
-            }
-            .accessibilityElement(children: .combine)
-            if !note.invalidFrontmatter { NoteIconRow(editor: editor) }
-            if let vault = model.active {
-                LabeledContent(tr("inspector.properties.workspace"), value: vault.label)
-            }
-            LabeledContent(tr("inspector.info.created")) {
-                if let created = note.created {
-                    Text(created, format: .dateTime.month().day().year().hour().minute())
-                } else {
-                    Text(verbatim: "–")
-                }
-            }
-            .accessibilityIdentifier("property-row-created")
-            LabeledContent(tr("inspector.info.modified")) {
-                Text(note.modified, format: .dateTime.month().day().year().hour().minute())
-            }
-            let words = note.body.split(whereSeparator: \.isWhitespace).count
-            LabeledContent(tr("inspector.info.words"), value: words, format: .number)
-            LabeledContent(tr("inspector.info.size")) {
-                Text(Int64(note.source.utf8.count), format: .byteCount(style: .file))
             }
         }
     }
