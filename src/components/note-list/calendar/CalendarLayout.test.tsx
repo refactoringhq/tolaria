@@ -12,6 +12,7 @@ import { AppPreferencesProvider } from "../../../hooks/useAppPreferences";
 import type { AppLocale } from "../../../lib/i18n";
 import { makeEntry } from "../../../test-utils/noteListTestUtils";
 import type { VaultEntry } from "../../../types";
+import { CalendarDateMenu } from "./CalendarDateMenu";
 import { CalendarLayout } from "./CalendarLayout";
 
 const { trackEvent, dndMonitor } = vi.hoisted(() => ({
@@ -137,6 +138,42 @@ describe("CalendarLayout", () => {
 		vi.setSystemTime(new Date(2026, 10, 19, 12));
 	});
 	afterEach(() => vi.useRealTimers());
+
+	it.each([true, false])(
+		"numbers January rows across the ISO year boundary with weekends %s",
+		(showWeekends) => {
+			vi.setSystemTime(new Date(2027, 0, 10, 12));
+			const settings = {
+				...bindings().settings,
+				showWeekends,
+				showWeekNumbers: true,
+			};
+			renderCalendar({ calendar: bindings({ settings }) });
+			expect(
+				screen
+					.getAllByTestId("calendar-week-number")
+					.map((label) => label.textContent),
+			).toEqual([53, 1, 2, 3, 4, 5].map((n) => `Week ${n}`));
+		},
+	);
+
+	it("keeps week numbers out of web even with a desktop setting", async () => {
+		vi.stubEnv("VITE_TOLARIA_WEB_BUILD", "true");
+		try {
+			const settings = { ...bindings().settings, showWeekNumbers: true };
+			const calendar = bindings({ settings });
+			renderCalendar({ calendar });
+			expect(screen.queryAllByTestId("calendar-week-number")).toHaveLength(0);
+			render(<CalendarDateMenu {...calendar} locale="en" onChange={vi.fn()} />);
+			fireEvent.keyDown(screen.getByTestId("calendar-date-menu-button"), {
+				key: "ArrowDown",
+			});
+			expect(await screen.findByTestId("calendar-show-icons")).toBeVisible();
+			expect(screen.queryByTestId("calendar-show-week-numbers")).toBeNull();
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
 
 	it("opens on the current month with today highlighted and neighbouring days muted", () => {
 		renderCalendar();

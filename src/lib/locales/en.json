@@ -12,6 +12,7 @@
   "calendar.created": "Created",
   "calendar.modified": "Modified",
   "calendar.showWeekends": "Show weekends",
+  "calendar.showWeekNumbers": "Show week numbers",
   "calendar.viewLabel": "Calendar view",
   "calendar.month": "Month",
   "calendar.week": "Week",

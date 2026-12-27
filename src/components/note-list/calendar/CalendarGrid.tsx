@@ -1,5 +1,6 @@
 import { useDndMonitor, useDroppable } from "@dnd-kit/core";
 import { Plus } from "@phosphor-icons/react";
+import { getISOWeek, parseISO } from "date-fns";
 import { type CSSProperties, memo, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +23,7 @@ import {
 	isWeekend,
 	monthDayLabel,
 	weekdayLabels,
+	weekdayOf,
 } from "./calendarDates";
 import {
 	DAY_HEADER_PX,
@@ -48,6 +50,7 @@ export interface CalendarGridState {
 	/** Any day in the month being shown; days outside it are muted. */
 	anchor: DayKey;
 	monthView: boolean;
+	showWeekNumbers?: boolean;
 	view?: string;
 	selectedNotePath?: string | null;
 	droppedPath: string | null;
@@ -319,6 +322,7 @@ function segmentStyle(segment: CalendarSegment, top = 0): CSSProperties {
 }
 
 interface WeekRowProps extends RowState {
+	showWeekNumbers?: boolean;
 	week: DayKey[];
 	items: CalendarItem[];
 	context: CalendarItemContext;
@@ -353,6 +357,20 @@ function stackStyle(week: DayKey[], expanded: boolean): CSSProperties {
 	};
 }
 
+function WeekNumber({ week, locale }: { week: DayKey[]; locale: AppLocale }) {
+	// Thursday determines the ISO week-year, even for Sunday-first rows.
+	const thursday = week[4 - weekdayOf(week[0])];
+	return (
+		<span
+			className="calendar-weekday absolute -left-10 top-0 flex h-[30px] w-10 items-center justify-center tabular-nums"
+			data-testid="calendar-week-number"
+		>
+			<span className="sr-only">{translate(locale, "calendar.week")} </span>
+			{getISOWeek(parseISO(thursday))}
+		</span>
+	);
+}
+
 function WeekRowView(props: WeekRowProps) {
 	const { week, items, context, locale, selectedNotePath, droppedPath } = props;
 	const segments = useMemo(() => weekSegments(items, week), [items, week]);
@@ -365,11 +383,12 @@ function WeekRowView(props: WeekRowProps) {
 	);
 	return (
 		<div
-			className="calendar-week"
+			className={cn("calendar-week", props.showWeekNumbers && "ml-10")}
 			style={{ minHeight: Math.max(MIN_WEEK_ROW_PX, layout.minHeight) }}
 			data-testid="calendar-week"
 			data-week-start={week[0]}
 		>
+			{props.showWeekNumbers && <WeekNumber week={week} locale={locale} />}
 			<div
 				className="calendar-week__days"
 				style={{
@@ -464,7 +483,7 @@ export function CalendarGrid({
 		>
 			{state.monthView && (
 				<div
-					className="calendar-weekdays"
+					className={cn("calendar-weekdays", state.showWeekNumbers && "ml-10")}
 					style={{
 						gridTemplateColumns: `repeat(${weeks[0].length}, minmax(0, 1fr))`,
 					}}
@@ -487,6 +506,7 @@ export function CalendarGrid({
 					<WeekRow
 						key={week[0]}
 						week={week}
+						showWeekNumbers={state.showWeekNumbers}
 						items={visibleItems}
 						context={context}
 						locale={locale}
