@@ -1,0 +1,230 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { getScenarioByKey } from "../scenarios/registry.ts";
+import type { CatalogScreenEntry } from "../scenarios/schema.ts";
+import {
+	buildAgentReference,
+	buildPermanentUrl,
+	parseRouteSearch,
+	serializeRouteSearch,
+} from "../src/state/catalogRoute.ts";
+import { clearJwksCache } from "../worker/src/accessJwt.ts";
+import {
+	type CatalogWorkerEnv,
+	handleCatalogWorkerRequest,
+} from "../worker/src/index.ts";
+
+function toBase64Url(input: Uint8Array): string {
+	return Buffer.from(input)
+		.toString("base64")
+		.replace(/\+/gu, "-")
+		.replace(/\//gu, "_")
+		.replace(/=+$/u, "");
+}
+
+async function createTestSigner() {
+	const pair = await crypto.subtle.generateKey(
+		{
+			name: "RSASSA-PKCS1-v1_5",
+			modulusLength: 2048,
+			publicExponent: new Uint8Array([1, 0, 1]),
+			hash: "SHA-256",
+		},
+		true,
+		["sign", "verify"],
+	);
+	const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+	const kid = "test-kid-1";
+	const signJwt = async (claims: Record<string, unknown>) => {
+		const header = toBase64Url(
+			new TextEncoder().encode(JSON.stringify({ alg: "RS256", kid })),
+		);
+		const payload = toBase64Url(
+			new TextEncoder().encode(JSON.stringify(claims)),
+		);
+		const signingInput = `${header}.${payload}`;
+		const sig = await crypto.subtle.sign(
+			"RSASSA-PKCS1-v1_5",
+			pair.privateKey,
+			new TextEncoder().encode(signingInput),
+		);
+		return `${signingInput}.${toBase64Url(new Uint8Array(sig))}`;
+	};
+	const fetchImpl: typeof fetch = async () =>
+		new Response(JSON.stringify({ keys: [{ ...jwk, kid }] }), { status: 200 });
+	return { signJwt, fetchImpl };
+}
+
+describe("catalog URL routing and permanent links", () => {
+	it("round-trips platform, view, flow, screen, viewport, theme, version, and compare mode", () => {
+		const parsed = parseRouteSearch(
+			"?platform=web&view=changes&flow=web-invitations&screen=invite.email&viewport=phone&theme=dark&version=proposed&compare=slider&q=invite&source=web-email",
+		);
+		expect(parsed).toEqual({
+			platform: "web",
+			view: "changes",
+			flowId: "web-invitations",
+			screenKey: "invite.email",
+			viewport: "phone",
+			theme: "dark",
+			version: "proposed",
+			compare: "slider",
+			search: "invite",
+			sourceFilter: "web-email",
+		});
+
+		const serialized = serializeRouteSearch(parsed);
+		expect(parseRouteSearch(serialized)).toEqual(parsed);
+	});
+
+	it("builds clean permanent URLs and Markdown references for Linear and agents", () => {
+		const scenario = getScenarioByKey("invite.email");
+		expect(scenario).toBeDefined();
+		if (!scenario) return;
+
+		const entry: CatalogScreenEntry = {
+			scenario,
+			availability: "captured",
+			current: {},
+			previous: {},
+			proposals: [],
+			diffs: {},
+			hasChanges: false,
+			maxDiffRatio: 0,
+			changeStatus: "unchanged",
+		};
+		const route = parseRouteSearch(
+			"?platform=web&view=flows&flow=web-invitations&screen=invite.email&viewport=desktop&theme=dark",
+		);
+		const url = buildPermanentUrl(route, "https://ui.tolaria.md/");
+		expect(url).toContain("https://ui.tolaria.md/?platform=web");
+		expect(url).toContain("screen=invite.email");
+		expect(url).toContain("theme=dark");
+
+		const ref = buildAgentReference(entry, route, "https://ui.tolaria.md/");
+		expect(ref).toBe(`[invite.email · Tolaria Web · desktop · dark](${url})`);
+	});
+});
+
+describe("Cloudflare Worker private catalog handler", () => {
+	afterEach(() => {
+		clearJwksCache();
+	});
+
+	function makeEnv(
+		objects: Map<string, string>,
+		overrides: Partial<CatalogWorkerEnv> = {},
+	): CatalogWorkerEnv {
+		return {
+			REQUIRE_ACCESS: "true",
+			ACCESS_TEAM_DOMAIN: "tolaria.cloudflareaccess.com",
+			ACCESS_AUD: "aud-tag-123",
+			CATALOG_PREFIX: "latest",
+			ASSETS: {
+				fetch: async () =>
+					new Response("<html>catalog</html>", { status: 200 }),
+			},
+			CATALOG_BUCKET: {
+				get: async (key) => {
+					const val = objects.get(key);
+					if (val === undefined) return null;
+					return {
+						body: new Response(val).body as ReadableStream,
+						httpEtag: '"etag-1"',
+					};
+				},
+			},
+			...overrides,
+		};
+	}
+
+	it("fails closed on missing config, missing/forged JWTs, and disallowed methods", async () => {
+		const unconfigured = await handleCatalogWorkerRequest(
+			new Request("https://ui.tolaria.md/"),
+			makeEnv(new Map(), { ACCESS_TEAM_DOMAIN: undefined }),
+		);
+		expect(unconfigured.status).toBe(503);
+
+		const unauthed = await handleCatalogWorkerRequest(
+			new Request("https://ui.tolaria.md/"),
+			makeEnv(new Map()),
+		);
+		expect(unauthed.status).toBe(401);
+		expect(unauthed.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+
+		const postRes = await handleCatalogWorkerRequest(
+			new Request("https://ui.tolaria.md/", { method: "POST" }),
+			makeEnv(new Map()),
+		);
+		expect(postRes.status).toBe(405);
+
+		const { fetchImpl } = await createTestSigner();
+		const forgedRes = await handleCatalogWorkerRequest(
+			new Request("https://ui.tolaria.md/", {
+				headers: {
+					"CF-Access-Authenticated-User-Email": "spoof@example.com",
+					"CF-Access-Jwt-Assertion": "eyJhbGciOiJSUzI1NiJ9.e30.!!!",
+				},
+			}),
+			makeEnv(new Map(), { FETCH_IMPL: fetchImpl }),
+		);
+		expect(forgedRes.status).toBe(401);
+		expect(forgedRes.headers.get("X-Frame-Options")).toBe("DENY");
+	});
+
+	it("verifies RS256 Cloudflare Access JWTs (including CI Service Tokens) and blocks traversal/unsafe MIME", async () => {
+		const { signJwt, fetchImpl } = await createTestSigner();
+		const serviceTokenJwt = await signJwt({
+			iss: "https://tolaria.cloudflareaccess.com",
+			aud: ["aud-tag-123"],
+			exp: Math.floor(Date.now() / 1000) + 300,
+		});
+		const env = makeEnv(
+			new Map([
+				["latest/catalog.json", '{"schemaVersion":1}'],
+				["latest/evil.html", "<script>alert(1)</script>"],
+			]),
+			{ FETCH_IMPL: fetchImpl },
+		);
+		const serviceHeaders = { "CF-Access-Jwt-Assertion": serviceTokenJwt };
+
+		const dataRes = await handleCatalogWorkerRequest(
+			new Request("https://ui.tolaria.md/catalog-data/catalog.json", {
+				headers: serviceHeaders,
+			}),
+			env,
+		);
+		expect(dataRes.status).toBe(200);
+		expect(dataRes.headers.get("Cache-Control")).toBe("no-store");
+		expect(dataRes.headers.get("Content-Security-Policy")).not.toContain(
+			"script-src 'self' 'unsafe-inline'",
+		);
+		expect(await dataRes.text()).toContain("schemaVersion");
+
+		const capRes = await handleCatalogWorkerRequest(
+			new Request("https://ui.tolaria.md/api/catalog/capabilities", {
+				headers: serviceHeaders,
+			}),
+			env,
+		);
+		expect(await capRes.json()).toEqual({
+			writable: false,
+			mode: "cloudflare-r2",
+		});
+
+		const traversalRes = await handleCatalogWorkerRequest(
+			new Request("https://ui.tolaria.md/catalog-data/..%2Fsecret.json", {
+				headers: serviceHeaders,
+			}),
+			env,
+		);
+		expect(traversalRes.status).toBe(400);
+
+		const htmlRes = await handleCatalogWorkerRequest(
+			new Request("https://ui.tolaria.md/catalog-data/evil.html", {
+				headers: serviceHeaders,
+			}),
+			env,
+		);
+		expect(htmlRes.status).toBe(400);
+	});
+});
