@@ -560,6 +560,18 @@ Use [SelectionBarTests](../UITests/SelectionBarTests.swift) on iPhone and iPad. 
 
 Record [the delayed deletion scenario](../UITests/IndependentBatchTests.swift) with the motion probe. Watch two unaffected notes above the selected pair as selection starts and after deletion. Their title and icon should each appear once. Check for visible normal and selection rows within eight points of the same top edge in the same frame. Review any overlap against the recording. The probe changes roles when a checkbox appears, so a new probe ID alone does not mean the row was replaced. Verify that Undo and restart recover the original files.
 
+## Folder names, links and Undo · L40, W22, W23
+
+Run [SidebarCreationTests](../UITests/SidebarCreationTests.swift) with `TOLARIA_FOLDER_FIXTURE=1` in the UI test runner. Use a disposable local vault. Start each write scenario with a fresh copy. The fixture has four files and an empty directory.
+
+- `Field/Maps/Stop.md` has the heading Stop, `![Lake](../lake.png)` and `[Guide](../../Guide.md)`. Include a PNG at `Field/lake.png` and an empty directory at `Field/Maps/Empty`.
+- `Guide.md` links to `[[Field/Maps/Stop#View|map]]`, `[Stop](Field/Maps/Stop.md#View)`, `![](Field/lake.png)` and `[[Field notes/Keep]]`. Repeat the first target inside inline code. Use CRLF line endings here and LF in Stop.
+- `Field notes/Keep.md` is an unrelated note. Its path and bytes must stay unchanged.
+
+In the sidebar, hold Field. Try creating maps or LAKE.png. Both already exist under that parent. Field notes is an available child name even though it exists at the root. Create it and check both locations after restart. For Rename, try the current name, field NOTES, Guide.md and CON. Check the disabled button and the error below the field. The unchanged name needs no warning. Cancel without a write.
+
+Rename Field to Field trip. Reopen Stop, compare links and hash the image. Only the three live references into Field in Guide should change. Spaces in Markdown destinations become `%20`. Keep the code span, line endings and empty directories. On another copy rename, restart, choose Undo and restart again. Compare every path and byte with the original inventory. [VaultOperationTests](../Tests/TolariaCoreTests/VaultOperationTests.swift) also exercises redo and ambiguous links. [VaultOperationSafetyTests](../Tests/TolariaCoreTests/VaultOperationSafetyTests.swift) covers interrupted writes and a new child appearing before Undo.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

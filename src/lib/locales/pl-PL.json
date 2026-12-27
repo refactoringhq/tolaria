@@ -1450,5 +1450,6 @@
   "mobile.swipe.favorite": "Dodaj do ulubionych",
   "mobile.swipe.unfavorite": "Usuń z ulubionych",
   "mobile.swipe.delete": "Usuń",
-  "mobile.swipe.organize": "Uporządkuj"
+  "mobile.swipe.organize": "Uporządkuj",
+  "mobile.native.invalidFolderName": "Ta nazwa folderu jest niedozwolona."
 }

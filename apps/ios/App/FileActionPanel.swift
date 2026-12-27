@@ -6,6 +6,7 @@ struct FileActionPanel: View {
     let action: FileAction
     @State private var name = ""
     @State private var filename: NoteFilename?
+    @State private var occupied: Set<String> = []
 
     var body: some View {
         Form {
@@ -24,12 +25,15 @@ struct FileActionPanel: View {
                         .replacingOccurrences(of: "{count}", with: model.count(for: .folder(path)).formatted()))
                 }
             case .createFolder:
-                entry("sidebar.folder.name")
-            case .rename(let path, let directory):
-                entry(directory ? "sidebar.folder.newName" : "noteList.rename.nameLabel")
+                folderEntry("sidebar.folder.name")
+            case .rename(_, true):
+                folderEntry("sidebar.folder.newName")
+                    .onAppear { name = action.filename }
+            case .rename(let path, false):
+                entry("noteList.rename.nameLabel")
                     .onAppear {
                         name = action.filename
-                        if !directory { filename = model.filename(for: path) }
+                        filename = model.filename(for: path)
                     }
             }
         }
@@ -75,10 +79,36 @@ struct FileActionPanel: View {
     }
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var error: String? { filename?.validate(trimmed).errorKey }
+    private var unchanged: Bool {
+        guard case .rename(_, true) = action else { return false }
+        return trimmed == action.filename
+    }
 
-    private var valid: Bool {
-        error == nil && !trimmed.isEmpty && !trimmed.contains("/") && !trimmed.contains("\\")
+    private var error: String? {
+        if let filename { return filename.validate(trimmed).errorKey }
+        guard !trimmed.isEmpty, !unchanged else { return nil }
+        guard VaultOperationCatalog.validName(trimmed) else { return "mobile.native.invalidFolderName" }
+        return occupied.contains(trimmed.lowercased()) ? "workspace.action.nameAlreadyExists" : nil
+    }
+
+    private var valid: Bool { !trimmed.isEmpty && !unchanged && error == nil }
+
+    private func folderEntry(_ key: String) -> some View {
+        entry(key)
+            .onChange(of: model.libraryRevision, initial: true) { loadNames() }
+            .onChange(of: model.assetRevision) { loadNames() }
+            .onChange(of: model.folders) { loadNames() }
+    }
+
+    // Index siblings on inventory changes so typing never scans the vault.
+    private func loadNames() {
+        let parent = action.folder.lowercased()
+        let paths = model.library.notes.map(\.path) + model.assets + model.folders
+        occupied = Set(paths.compactMap { path -> String? in
+            let item = path as NSString
+            guard item.deletingLastPathComponent.lowercased() == parent else { return nil }
+            return item.lastPathComponent.lowercased()
+        })
     }
 
     private func entry(_ key: String) -> some View {
@@ -86,6 +116,7 @@ struct FileActionPanel: View {
             TextField(tr(key), text: $name)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .accessibilityIdentifier("file.name")
+        } footer: {
             if let error { Text(tr(error)).font(.footnote).foregroundStyle(.red) }
         }
     }

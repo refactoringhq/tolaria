@@ -1450,5 +1450,6 @@
   "mobile.swipe.favorite": "Favorit",
   "mobile.swipe.unfavorite": "Aus Favoriten entfernen",
   "mobile.swipe.delete": "Löschen",
-  "mobile.swipe.organize": "Organisieren"
+  "mobile.swipe.organize": "Organisieren",
+  "mobile.native.invalidFolderName": "Dieser Ordnername ist nicht zulässig."
 }

@@ -1450,5 +1450,6 @@
   "mobile.swipe.favorite": "Yêu thích",
   "mobile.swipe.unfavorite": "Bỏ yêu thích",
   "mobile.swipe.delete": "Xóa",
-  "mobile.swipe.organize": "Sắp xếp"
+  "mobile.swipe.organize": "Sắp xếp",
+  "mobile.native.invalidFolderName": "Tên thư mục này không được phép."
 }

@@ -1450,5 +1450,6 @@
   "mobile.swipe.favorite": "즐겨찾기",
   "mobile.swipe.unfavorite": "즐겨찾기에서 삭제",
   "mobile.swipe.delete": "삭제",
-  "mobile.swipe.organize": "정리"
+  "mobile.swipe.organize": "정리",
+  "mobile.native.invalidFolderName": "이 폴더 이름은 허용되지 않습니다."
 }

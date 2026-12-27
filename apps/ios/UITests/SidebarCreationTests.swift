@@ -48,6 +48,125 @@ final class SidebarCreationTests: XCTestCase {
         XCTAssertFalse(app.buttons["sidebar.Project"].firstMatch.exists)
     }
 
+    func testRenameKeepsUnchangedAndOccupiedNamesOutOfTheWriteQueue() throws {
+        let field = try folderForm("Rename folder")
+        XCTAssertEqual(field.value as? String, "Field")
+        let confirm = app.buttons["file.confirmName"].firstMatch
+        capture("Original folder name")
+        XCTAssertFalse(confirm.isEnabled)
+        replace(field, with: "field NOTES")
+        capture("Existing sibling")
+        assertOccupied(confirm)
+        replace(field, with: "Guide.md")
+        assertOccupied(confirm)
+        replace(field, with: "CON")
+        capture("Reserved name")
+        XCTAssertFalse(confirm.isEnabled)
+        XCTAssertTrue(app.staticTexts["This folder name isn’t allowed."].firstMatch.exists)
+        replace(field, with: "Field trip")
+        XCTAssertTrue(confirm.isEnabled)
+        tap("Cancel")
+        XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["sidebar.Field"].firstMatch.exists)
+    }
+
+    func testCreateChecksOnlyTheChosenParentAndIncludesAttachments() throws {
+        let field = try folderForm("Create folder")
+        let confirm = app.buttons["file.confirmName"].firstMatch
+        fill(field, with: "maps")
+        capture("Subfolder already exists")
+        assertOccupied(confirm)
+        replace(field, with: "LAKE.png")
+        capture("Existing picture")
+        assertOccupied(confirm)
+        replace(field, with: "bad:name")
+        XCTAssertFalse(confirm.isEnabled)
+        replace(field, with: "Field notes")
+        XCTAssertTrue(confirm.isEnabled)
+        tap("Cancel")
+        XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+    }
+
+    func testNewChildCanShareAnotherParentsNameAcrossRelaunch() throws {
+        let field = try folderForm("Create folder")
+        fill(field, with: "Field notes")
+        tap("file.confirmName")
+        XCTAssertTrue(field.waitForNonExistence(timeout: 7))
+        let rows = app.buttons.matching(identifier: "sidebar.Field notes")
+        XCTAssertEqual(rows.count, 2)
+        app.terminate()
+        launchSidebar()
+        reveal(rows.element(boundBy: 1))
+        XCTAssertEqual(rows.count, 2)
+        capture("Two folders with the same name after relaunch")
+    }
+
+    func testRenamingFolderPreservesSiblingAndReopensTheMovedNote() throws {
+        try renameFixture()
+        tap("note.Field trip/Maps/Stop.md")
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 6))
+        XCTAssertTrue((editor.value as? String)?.contains("![Lake](../lake.png)") == true)
+        capture("Moved note after relaunch")
+    }
+
+    func testUndoAfterRelaunchRestoresTheWholeFolder() throws {
+        try renameFixture()
+        tap("library.more")
+        tap("Undo")
+        let original = app.buttons["note.Field/Maps/Stop.md"].firstMatch
+        XCTAssertTrue(original.waitForExistence(timeout: 8))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(original.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["note.Field trip/Maps/Stop.md"].firstMatch.exists)
+        capture("Original folder after Undo and relaunch")
+    }
+
+    private func renameFixture() throws {
+        let field = try folderForm("Rename folder")
+        replace(field, with: "Field trip")
+        tap("file.confirmName")
+        XCTAssertTrue(field.waitForNonExistence(timeout: 8))
+        let moved = app.buttons["sidebar.Field trip"].firstMatch
+        reveal(moved)
+        XCTAssertTrue(moved.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["sidebar.Field notes"].firstMatch.exists)
+        capture("Renamed folder with sibling")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["note.Field trip/Maps/Stop.md"].firstMatch.waitForExistence(timeout: 16))
+        XCTAssertTrue(app.buttons["note.Field notes/Keep.md"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["note.Field/Maps/Stop.md"].firstMatch.exists)
+        capture("Reopened folder paths")
+    }
+
+    private func folderForm(_ action: String) throws -> XCUIElement {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_FOLDER_FIXTURE"] == "1")
+        launchSidebar()
+        let folder = app.buttons["sidebar.Field"].firstMatch
+        reveal(folder)
+        XCTAssertTrue(folder.isHittable)
+        folder.press(forDuration: 0.8)
+        tap(action)
+        let field = app.textFields["file.name"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        return field
+    }
+
+    private func replace(_ field: XCUIElement, with value: String) {
+        field.tap()
+        let count = (field.value as? String)?.count ?? 0
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count) + value)
+        XCTAssertEqual(field.value as? String, value)
+    }
+
+    private func assertOccupied(_ confirm: XCUIElement) {
+        XCTAssertFalse(confirm.isEnabled)
+        XCTAssertTrue(app.staticTexts["An item with this name already exists."].firstMatch.exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
     private func exercise(_ section: Section) {
         let title = section.prefix + String(UUID().uuidString.prefix(6))
         launchSidebar()

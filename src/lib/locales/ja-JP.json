@@ -1450,5 +1450,6 @@
   "mobile.swipe.favorite": "お気に入り",
   "mobile.swipe.unfavorite": "お気に入りを解除",
   "mobile.swipe.delete": "削除",
-  "mobile.swipe.organize": "整理する"
+  "mobile.swipe.organize": "整理する",
+  "mobile.native.invalidFolderName": "このフォルダ名は使用できません。"
 }

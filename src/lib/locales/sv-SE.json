@@ -1450,5 +1450,6 @@
   "mobile.swipe.favorite": "Favorit",
   "mobile.swipe.unfavorite": "Ta bort från favoriter",
   "mobile.swipe.delete": "Radera",
-  "mobile.swipe.organize": "Organisera"
+  "mobile.swipe.organize": "Organisera",
+  "mobile.native.invalidFolderName": "Det här mappnamnet är inte tillåtet."
 }

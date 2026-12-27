@@ -1450,5 +1450,6 @@
   "mobile.swipe.favorite": "加入最愛",
   "mobile.swipe.unfavorite": "取消收藏",
   "mobile.swipe.delete": "刪除",
-  "mobile.swipe.organize": "整理"
+  "mobile.swipe.organize": "整理",
+  "mobile.native.invalidFolderName": "此資料夾名稱不被允許。"
 }

@@ -1450,5 +1450,6 @@
   "mobile.swipe.favorite": "Obľúbené",
   "mobile.swipe.unfavorite": "Odhodiť z obľúbených",
   "mobile.swipe.delete": "Odstrániť",
-  "mobile.swipe.organize": "Usporiadať"
+  "mobile.swipe.organize": "Usporiadať",
+  "mobile.native.invalidFolderName": "Tento názov priečinka nie je povolený."
 }

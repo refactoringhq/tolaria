@@ -1450,5 +1450,6 @@
   "mobile.swipe.favorite": "Додати до вибраного",
   "mobile.swipe.unfavorite": "Вилучити з вибраного",
   "mobile.swipe.delete": "Видалити",
-  "mobile.swipe.organize": "Упорядкувати"
+  "mobile.swipe.organize": "Упорядкувати",
+  "mobile.native.invalidFolderName": "Ця назва папки не дозволена."
 }

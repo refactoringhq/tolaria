@@ -1453,3 +1453,4 @@ files:
     mobile.swipe.unfavorite: fbe0203fc5c6959bb90bde3336b4e693
     mobile.swipe.delete: f2a6c498fb90ee345d997f888fce3b18
     mobile.swipe.organize: cc47cd58c237fa1d22abc2714272c5a6
+    mobile.native.invalidFolderName: 7d6173f063a6d0551b6d705893482072
