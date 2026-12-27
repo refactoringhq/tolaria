@@ -46,7 +46,7 @@ function useMainAppStartupState(ctx: MainAppActiveEditor) {
     vaultIsLoading: ctx.vault.isLoading,
     vaultSwitcher: ctx.vaultSwitcher,
   }, {
-    enabled: ctx.showPrimaryDesktopChrome,
+    enabled: !ctx.secondaryWindow,
     sidebarVisible: ctx.sidebarVisible,
     zoomLevel: ctx.zoom.zoomLevel,
   })

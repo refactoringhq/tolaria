@@ -39,7 +39,7 @@ export function useActiveCommandEntry(config: CommandRegistryConfig): VaultEntry
 export function useNavigationCommandGroup(config: CommandRegistryConfig) {
   const {
     onQuickOpen, onSelect, selection, onRenameFolder, onDeleteFolder,
-    onRevealSelectedFolder, onCopySelectedFolderPath, showInbox,
+    onRevealSelectedFolder, onCopySelectedFolderPath, gitFeaturesEnabled, showInbox,
     onGoBack, onGoForward, canGoBack, canGoForward,
   } = config
   return useMemo(() => buildNavigationCommands({
@@ -50,6 +50,7 @@ export function useNavigationCommandGroup(config: CommandRegistryConfig) {
     onDeleteFolder,
     onRevealSelectedFolder,
     onCopySelectedFolderPath,
+    gitFeaturesEnabled,
     showInbox,
     onGoBack,
     onGoForward,
@@ -57,7 +58,7 @@ export function useNavigationCommandGroup(config: CommandRegistryConfig) {
     canGoForward,
   }), [
     onQuickOpen, onSelect, selection, onRenameFolder, onDeleteFolder,
-    onRevealSelectedFolder, onCopySelectedFolderPath, showInbox,
+    onRevealSelectedFolder, onCopySelectedFolderPath, gitFeaturesEnabled, showInbox,
     onGoBack, onGoForward, canGoBack, canGoForward,
   ])
 }

@@ -6,6 +6,7 @@ import { Button } from './ui/button'
 
 interface SettingsBodyNavProps {
   t: (key: TranslationKey) => string
+  showGit?: boolean
   showFeatureFlags?: boolean
 }
 
@@ -15,11 +16,11 @@ interface SettingsNavItem {
   Icon: ComponentType<IconProps>
 }
 
-export function SettingsBodyNav({ t, showFeatureFlags = false }: SettingsBodyNavProps) {
+export function SettingsBodyNav({ t, showGit = true, showFeatureFlags = false }: SettingsBodyNavProps) {
   const items: SettingsNavItem[] = [
     { id: SETTINGS_SECTION_IDS.sync, label: t('settings.sync.title'), Icon: RefreshCw },
     { id: SETTINGS_SECTION_IDS.workspaces, label: t('settings.workspaces.title'), Icon: Cube },
-    { id: SETTINGS_SECTION_IDS.autogit, label: t('settings.autogit.title'), Icon: GitBranch },
+    ...(showGit ? [{ id: SETTINGS_SECTION_IDS.autogit, label: t('settings.autogit.title'), Icon: GitBranch }] : []),
     { id: SETTINGS_SECTION_IDS.appearance, label: t('settings.appearance.title'), Icon: Palette },
     { id: SETTINGS_SECTION_IDS.content, label: t('settings.vaultContent.title'), Icon: Article },
     { id: SETTINGS_SECTION_IDS.ai, label: t('settings.aiAgents.title'), Icon: Bot },

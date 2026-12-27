@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import type { UpdateStatus } from '../hooks/useUpdater'
 import { AiWorkspaceFloatingButton } from './AiWorkspaceFloatingButton'
 import { LazyEditor } from './LazyEditor'
@@ -26,13 +26,14 @@ interface WorkspaceAiOptions extends Omit<AiButtonProps, 'defaultTarget' | 'prov
 }
 
 interface AppWorkspacePanesProps {
-  desktopChrome: boolean
+  primaryWindow: boolean
+  /** Only in a browser window. The sync pill floats in its corner when no sidebar holds one. */
+  browserWindow?: { syncPill: ReactNode }
   collectionLayout: 'list' | 'kanban'
   noteOpen: boolean
   layout: PaneLayout
   highlightedPane: string | null | undefined
   onCollapseSidebar: () => void
-  desktopSidebar: boolean
   sidebar: Omit<SidebarProps, 'pluralizeTypeLabels'>
   pluralizeTypeLabels?: SidebarProps['pluralizeTypeLabels'] | null
   canReorderSavedViews: boolean
@@ -43,10 +44,9 @@ interface AppWorkspacePanesProps {
 }
 
 function WorkspaceSidebar({
-  canReorderSavedViews, desktopSidebar, layout, list, onCollapseSidebar, pluralizeTypeLabels, sidebar,
+  canReorderSavedViews, layout, list, onCollapseSidebar, pluralizeTypeLabels, sidebar,
 }: Pick<AppWorkspacePanesProps,
-  'canReorderSavedViews' | 'desktopSidebar' | 'layout' | 'list' |
-  'onCollapseSidebar' | 'pluralizeTypeLabels' | 'sidebar'
+  'canReorderSavedViews' | 'layout' | 'list' | 'onCollapseSidebar' | 'pluralizeTypeLabels' | 'sidebar'
 >) {
   if (!list.sidebarVisible) return null
   return (
@@ -57,8 +57,6 @@ function WorkspaceSidebar({
       >
         <Sidebar
           {...sidebar}
-          workspaceHeader={desktopSidebar && sidebar.workspaceHeader}
-          utilities={desktopSidebar && sidebar.utilities}
           onReorderViews={canReorderSavedViews ? sidebar.onReorderViews : undefined}
           pluralizeTypeLabels={pluralizeTypeLabels ?? true}
         />
@@ -116,11 +114,12 @@ function WorkspaceAiLauncher({ visible, options }: { visible: boolean; options: 
 }
 
 export function AppWorkspacePanes(props: AppWorkspacePanesProps) {
-  const { ai, collectionLayout, desktopChrome, editor, highlightedPane, layout, list, noteOpen } = props
+  const { ai, browserWindow, collectionLayout, editor, highlightedPane, layout, list, noteOpen, primaryWindow } = props
   return (
     <div
       className="app"
-      data-desktop-sidebar-chrome={desktopChrome ? '' : undefined}
+      data-desktop-sidebar-chrome={primaryWindow ? '' : undefined}
+      data-browser-window={browserWindow ? '' : undefined}
       data-collection-layout={collectionLayout}
       data-collection-note-open={noteOpen ? 'true' : 'false'}
     >
@@ -128,6 +127,7 @@ export function AppWorkspacePanes(props: AppWorkspacePanesProps) {
       <WorkspaceNoteList highlightedPane={highlightedPane} layout={layout} list={list} />
       <WorkspaceEditor {...props} />
       <WorkspaceAiLauncher visible={!editor.showAIChat} options={ai} />
+      {!list.sidebarVisible && browserWindow?.syncPill}
     </div>
   )
 }

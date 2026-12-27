@@ -14,7 +14,7 @@ import { COLLAB_TOKEN, REMOTE_GIT_DIR } from "../playwright.config";
  * which the git remote the desktop pulls receives. Another tab of the same vault follows
  * without a reload: the new folder appears in its tree, and a deleted folder's note closes.
  * Nothing outside the deleted folder goes with it. Names Windows cannot hold are refused with
- * the desktop's message before anything is sent.
+ * the desktop's message before anything is sent. A chosen folder lists its notes (TOL-647).
  */
 
 test.describe.configure({ retries: 0 });
@@ -168,6 +168,33 @@ test("deleting a folder on the web takes its notes in one commit and closes them
 	} finally {
 		await context.close();
 		for (const path of [folder, `${folder}-kept`]) await removeFolder(request, path);
+	}
+});
+
+test("choosing a folder on the web lists its notes, and a new note goes into it", async ({ page, request }, testInfo) => {
+	skipUnlessDesktop(testInfo);
+	const stamp = stampOf(testInfo);
+	const folder = `listed-${stamp}`;
+	const inner = note(`${folder}/inner.md`, `Inner ${stamp}`);
+	await createNote(request, inner);
+	try {
+		await configureRemoteVault(page.context());
+		await openApp(page);
+
+		await page.getByTestId(`folder-row:${folder}`).click();
+
+		const list = page.getByTestId("note-list-container");
+		await expect(list.getByText(inner.title, { exact: true })).toBeVisible();
+		await expect(list.getByText("Welcome", { exact: true })).toHaveCount(0);
+
+		await page.getByRole("button", { name: "Create new note", exact: true }).click();
+		await expect
+			.poll(async () => (await serverPaths(request)).filter((path) => path.startsWith(`${folder}/`)).length, {
+				timeout: 10_000,
+			})
+			.toBe(2);
+	} finally {
+		await removeFolder(request, folder);
 	}
 });
 

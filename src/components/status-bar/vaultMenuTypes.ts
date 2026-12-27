@@ -17,8 +17,6 @@ export interface VaultMenuProps {
   onReorderVaults?: (orderedPaths: string[]) => void
   multiWorkspaceEnabled?: boolean
   onUpdateWorkspaceIdentity?: (path: string, patch: Partial<VaultOption>) => void
-  compact?: boolean
-  sidebar?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
   locale?: AppLocale

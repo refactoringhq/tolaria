@@ -11,6 +11,7 @@ describe('resolvePlatformCapabilities', () => {
     expect(capabilities.multiWindow).toBe(true)
     expect(capabilities.openCode).toBe(true)
     expect(capabilities.cliAgents).toBe(true)
+    expect(capabilities.localVaults).toBe(true)
     expect(capabilities.perNoteEditors).toBe(false)
   })
 
@@ -23,6 +24,7 @@ describe('resolvePlatformCapabilities', () => {
     expect(capabilities.multiWindow).toBe(true)
     expect(capabilities.openCode).toBe(true)
     expect(capabilities.cliAgents).toBe(true)
+    expect(capabilities.localVaults).toBe(true)
     expect(capabilities.perNoteEditors).toBe(false)
   })
 
@@ -35,6 +37,7 @@ describe('resolvePlatformCapabilities', () => {
     expect(capabilities.multiWindow).toBe(false)
     expect(capabilities.openCode).toBe(false)
     expect(capabilities.cliAgents).toBe(false)
+    expect(capabilities.localVaults).toBe(false)
     expect(capabilities.perNoteEditors).toBe(true)
   })
 
@@ -47,6 +50,7 @@ describe('resolvePlatformCapabilities', () => {
     expect(capabilities).toHaveProperty('multiWindow')
     expect(capabilities).toHaveProperty('openCode')
     expect(capabilities).toHaveProperty('cliAgents')
+    expect(capabilities).toHaveProperty('localVaults')
     expect(capabilities).toHaveProperty('perNoteEditors')
   })
 })

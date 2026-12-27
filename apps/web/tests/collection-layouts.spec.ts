@@ -254,8 +254,24 @@ async function captureLayout(
 	});
 }
 
-async function expectSearchFilter(page: Page, view: (typeof VIEWS)[number]) {
-	await page.getByRole("button", { name: "Search notes", exact: true }).click();
+/** The list's own search: a button for a finger, the find shortcut with a mouse and a keyboard. */
+async function openListSearch(page: Page, testInfo: TestInfo): Promise<void> {
+	if (testInfo.project.name !== "chromium") {
+		await page
+			.getByRole("button", { name: "Search notes", exact: true })
+			.click();
+		return;
+	}
+	await page.getByTestId("layout-menu-button").focus();
+	await page.keyboard.press("ControlOrMeta+f");
+}
+
+async function expectSearchFilter(
+	page: Page,
+	view: (typeof VIEWS)[number],
+	testInfo: TestInfo,
+): Promise<void> {
+	await openListSearch(page, testInfo);
 	const search = page.getByPlaceholder("Search notes...");
 	await search.fill("people/ada");
 	await expect(page.getByTestId("note-list-search-loading")).toHaveCount(0);
@@ -342,7 +358,7 @@ test("collection layouts switch, filter, and persist on touch-sized web viewport
 		await expect(page.getByTestId(view.surface)).toBeVisible({
 			timeout: 10_000,
 		});
-		await expectSearchFilter(page, view);
+		await expectSearchFilter(page, view, testInfo);
 	}
 
 	await page.getByTestId("layout-menu-button").click();

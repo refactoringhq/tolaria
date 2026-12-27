@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	isRemoteBrowserShell,
 	isSyncPillBusy,
+	isSyncProblem,
 	resolveConflictCopy,
 	resolveSyncPillState,
 	type SyncPillInputs,
@@ -43,14 +44,21 @@ describe("isSyncPillBusy", () => {
 	});
 });
 
-describe("syncPillLabel", () => {
-	it("says edits are kept on this device while the browser is offline (TOL-422)", () => {
-		expect(syncPillLabel("offline", true)).toBe("status.offline.keptLabel");
+describe("isSyncProblem", () => {
+	it("is a state the user should know about", () => {
+		expect(isSyncProblem("offline")).toBe(true);
+		expect(isSyncProblem("conflict")).toBe(true);
+		expect(isSyncProblem("connecting")).toBe(false);
+		expect(isSyncProblem("syncing")).toBe(false);
+		expect(isSyncProblem("synced")).toBe(false);
 	});
+});
 
-	it("names the state otherwise", () => {
-		expect(syncPillLabel("offline", false)).toBe("status.offline.label");
-		expect(syncPillLabel("conflict", true)).toBe("status.sync.conflict");
+describe("syncPillLabel", () => {
+	it("names the state", () => {
+		expect(syncPillLabel("offline")).toBe("status.offline.label");
+		expect(syncPillLabel("conflict")).toBe("status.sync.conflict");
+		expect(syncPillLabel("synced")).toBe("status.sync.synced");
 	});
 });
 
@@ -64,8 +72,9 @@ describe("syncPillDescription", () => {
 
 	it("describes the other states", () => {
 		expect(syncPillDescription("conflict", false)).toBe("collab.conflictCopy");
-		expect(syncPillDescription("synced", false)).toBe("collab.status.synced");
-		expect(syncPillDescription("syncing", false)).toBe("collab.status.syncing");
+		expect(syncPillDescription("synced", false)).toBe("webSync.synced");
+		expect(syncPillDescription("syncing", false)).toBe("webSync.syncing");
+		expect(syncPillDescription("connecting", false)).toBe("webSync.connecting");
 	});
 });
 
@@ -97,9 +106,9 @@ describe("resolveConflictCopy (TOL-422)", () => {
 			path: "b 2.md",
 			message: "collab.offlineConflictCopy",
 		});
-		expect(syncPillDescription("conflict", false, "collab.offlineConflictCopy")).toBe(
-			"collab.offlineConflictCopy",
-		);
+		expect(
+			syncPillDescription("conflict", false, "collab.offlineConflictCopy"),
+		).toBe("collab.offlineConflictCopy");
 	});
 
 	it("announces a stale save's copy as changes to a version the note no longer had", () => {

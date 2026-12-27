@@ -16,7 +16,7 @@ export function Toast({ message, onDismiss }: ToastProps) {
   if (!message) return null
 
   return (
-    <div className={cn(
+    <div role="status" data-slot="toast" className={cn(
       "fixed bottom-8 left-1/2 -translate-x-1/2 z-[1100]",
       "bg-secondary text-foreground px-5 py-2 rounded-lg text-[13px]",
       "shadow-[0_4px_16px_var(--shadow-dialog)]",

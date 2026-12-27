@@ -2,19 +2,15 @@ import type { ComponentProps } from 'react'
 import { DesktopAddRemoteDialog } from './DesktopAddRemoteDialog'
 import { GitSetupDialog } from './GitRequiredModal'
 import { RenameDetectedBanner } from './RenameDetectedBanner'
-import { StatusBar } from './StatusBar'
 import { UpdateBanner } from './UpdateBanner'
+import { WebWorkspaceNotices } from './web-chrome/WebWorkspaceNotices'
 
-type StatusBarProps = ComponentProps<typeof StatusBar>
 type UpdateBannerProps = ComponentProps<typeof UpdateBanner>
 
 interface AppWorkspaceStatusProps {
-  desktopSidebar: boolean
   primaryDesktopWindow: boolean
-  statusBar: StatusBarProps
-  vaultReloading: boolean
-  vaultContentLoading: boolean
-  settingsLoaded: boolean
+  /** Only in the web app. */
+  web?: ComponentProps<typeof WebWorkspaceNotices>
   updaterAvailable: boolean
   update: UpdateBannerProps
   rename: ComponentProps<typeof RenameDetectedBanner>
@@ -31,19 +27,6 @@ function WorkspaceBanners({ updaterAvailable, update, rename }: Pick<
       {updaterAvailable && <UpdateBanner {...update} />}
       <RenameDetectedBanner {...rename} />
     </div>
-  )
-}
-
-function WorkspaceStatusBar({ desktopSidebar, settingsLoaded, statusBar, vaultReloading, vaultContentLoading }: Pick<
-  AppWorkspaceStatusProps, 'desktopSidebar' | 'settingsLoaded' | 'statusBar' | 'vaultReloading' | 'vaultContentLoading'
->) {
-  if (desktopSidebar) return null
-  return (
-    <StatusBar
-      {...statusBar}
-      isVaultReloading={vaultReloading || vaultContentLoading}
-      onToggleThemeMode={settingsLoaded ? statusBar.onToggleThemeMode : undefined}
-    />
   )
 }
 
@@ -68,13 +51,7 @@ export function AppWorkspaceStatus(props: AppWorkspaceStatusProps) {
   return (
     <>
       <WorkspaceBanners updaterAvailable={props.updaterAvailable} update={props.update} rename={props.rename} />
-      <WorkspaceStatusBar
-        desktopSidebar={props.desktopSidebar}
-        statusBar={props.statusBar}
-        settingsLoaded={props.settingsLoaded}
-        vaultReloading={props.vaultReloading}
-        vaultContentLoading={props.vaultContentLoading}
-      />
+      {props.web && <WebWorkspaceNotices {...props.web} />}
       <WorkspaceGitDialogs
         primaryDesktopWindow={props.primaryDesktopWindow}
         gitFeaturesEnabled={props.gitFeaturesEnabled}

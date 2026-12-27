@@ -23,6 +23,32 @@ body.mac-chrome.mac-chrome-fullscreen {
 	--tolaria-macos-traffic-light-padding: 16px;
 }
 
+/* A browser window has no window buttons. The account button takes their corner, and the panes'
+   headers keep clear of it through the same padding as on a Mac (TOL-633). */
+.app[data-browser-window] {
+	--tolaria-macos-traffic-light-padding: 18px;
+}
+
+.app[data-account-button] {
+	--tolaria-macos-traffic-light-padding: 52px;
+}
+
+.app > .account-button {
+	position: absolute;
+	top: 12px;
+	left: 12px;
+	z-index: 31;
+}
+
+.app:not(:has(> .app__sidebar)) > .account-button {
+	top: calc(var(--workspace-inset) + 12px);
+	left: calc(var(--workspace-inset) + 12px);
+}
+
+.app[data-account-button]:not(:has(.app__sidebar), :has(.app__note-list)) .breadcrumb-bar {
+	--breadcrumb-bar-left-padding: var(--tolaria-macos-traffic-light-padding);
+}
+
 /* The side panes give width back down to their minimums before the editor
    drops below its own, so the window can narrow past the saved pane widths (TOL-601). */
 .app__sidebar {
@@ -154,6 +180,71 @@ html[data-phone-pane="navigation"]
 	flex: 0 0 48px;
 }
 
+/* On a phone each pane fills the screen, so the desktop's inset card has nothing to frame (TOL-633). */
+html[data-phone-pane] .app-shell .app[data-desktop-sidebar-chrome] {
+	padding-inline: 0;
+}
+
+html[data-phone-pane]
+	.app-shell
+	.app[data-desktop-sidebar-chrome]
+	> :is(.app__note-list, .app__editor) {
+	margin-block: 0;
+	border-radius: 0;
+	box-shadow: none;
+}
+
+html[data-phone-pane]
+	.app-shell
+	.app[data-desktop-sidebar-chrome]
+	> .app__note-list
+	~ .app__editor {
+	background: var(--surface-note-list);
+}
+
+html[data-phone-pane]
+	.app-shell
+	.app[data-desktop-sidebar-chrome]
+	> .app__editor
+	> .editor {
+	border-radius: 0;
+	box-shadow: none;
+}
+
+html[data-phone-pane]
+	.app-shell
+	.app[data-desktop-sidebar-chrome]
+	> .app__note-list::after,
+html[data-phone-pane]
+	.app-shell
+	.app[data-desktop-sidebar-chrome]
+	> .app__editor::before,
+html[data-phone-pane]
+	.app-shell
+	.app[data-desktop-sidebar-chrome]
+	.editor
+	> .relative
+	> :first-child::after {
+	content: none;
+}
+
+/* The phone's own bar leads back to the notes, so the desktop's toggle and arrows drop their row. */
+html[data-phone-pane] .app-shell .sidebar-heading > .border-b {
+	display: none;
+}
+
+/* A message appears above the pill and the "+" under the list, not on them. */
+html[data-phone-pane="list"] [data-slot="toast"] {
+	bottom: 4.75rem;
+}
+
+/* The list's own "+" has this corner; on the navigation there is nothing to ask about. */
+html:is([data-phone-pane="list"], [data-phone-pane="navigation"])
+	.app
+	> [data-testid="ai-workspace-floating-button"] {
+	display: none;
+}
+
 /* Tablet web layout (TOL-194): the note list and the note, the sidebar collapsed until asked for. */
 html[data-tablet-layout] {
 	--tolaria-macos-traffic-light-padding: 16px;
@@ -177,6 +268,10 @@ html[data-tablet-layout] .app-shell .app__editor {
 
 /* In portrait the sidebar floats over the note list, so the note keeps its width. */
 @media (orientation: portrait) {
+	html[data-tablet-layout] .app-shell .app[data-desktop-sidebar-chrome] {
+		padding-inline-start: var(--workspace-inset);
+	}
+
 	html[data-tablet-layout] .app-shell .app__sidebar {
 		position: absolute;
 		top: 0;
@@ -216,15 +311,14 @@ html[data-touch-input][data-phone-pane="navigation"]
  * The note list header's buttons force `!min-w-0` and add TOUCH_TARGET_CLASSNAME
  * (src/lib/touchInput.ts) for their width; the sidebar's icon buttons get it from their flex basis.
  */
-html[data-touch-input] .app-shell .app__phone-back-bar [data-slot="button"],
 html[data-touch-input]
 	.app-shell
-	.app__phone-navigation-bar
-	[data-slot="button"],
+	:is(.app__phone-back-bar, .app__phone-navigation-bar)
+	:is([data-slot="button"], [data-slot$="-trigger"]),
 html[data-touch-input]
 	.app-shell
 	.app__sidebar
-	[data-slot="button"][data-size^="icon"],
+	:is([data-slot="button"], [data-slot$="-trigger"])[data-size^="icon"],
 html[data-touch-input]
 	.app-shell
 	.app__note-list
@@ -240,8 +334,60 @@ html[data-touch-input]
 html[data-touch-input]
 	.app-shell
 	.app__sidebar
-	[data-slot="button"][data-size^="icon"] {
+	:is([data-slot="button"], [data-slot$="-trigger"])[data-size^="icon"] {
 	flex: 0 0 44px;
+}
+
+/* On a tablet the sidebar's floating buttons keep their size beside the sync pill; their hit areas grow. */
+html[data-touch-input]:not([data-phone-pane]) .app-shell .sidebar-utilities {
+	gap: 16px;
+}
+
+html[data-touch-input]:not([data-phone-pane])
+	.app-shell
+	.app__sidebar
+	.sidebar-utilities
+	button {
+	flex: 0 0 auto;
+	min-width: 0;
+	min-height: 0;
+}
+
+html[data-touch-input]:not([data-phone-pane])
+	.app-shell
+	.sidebar-utilities
+	button::before {
+	position: absolute;
+	inset: -8px;
+	content: "";
+}
+
+/* The AI button is as large as the "+" under the note list. */
+html[data-touch-input]
+	.app-shell
+	.app
+	> [data-testid="ai-workspace-floating-button"] {
+	width: 44px;
+	height: 44px;
+}
+
+/* The pill under the note list is as high as the round "+" beside it, with its active tab inside. */
+html[data-touch-input]
+	.app-shell
+	.note-list-bottom-controls
+	[data-slot="tabs-list"] {
+	height: 44px;
+	padding: 0;
+	border: 0;
+	box-shadow: 0 3px 9px -2px var(--shadow-soft),
+		inset 0 0 0 1px var(--border-strong);
+}
+
+html[data-touch-input] .app-shell .note-list-bottom-controls [role="tab"] {
+	padding-inline: 12px;
+	border: 3px solid transparent;
+	background-clip: padding-box;
+	box-shadow: none;
 }
 
 /*
@@ -254,12 +400,12 @@ html[data-touch-input] .app-shell .app__note-list :has(> [data-slot="button"]) {
 }
 
 /*
- * The editor's toolbars and the status bar (TOL-419) get the same 44 px targets. Their hit areas
- * space the icons apart, so the rows drop their gaps; the status bar scrolls sideways on a phone.
+ * The editor's toolbars (TOL-419) get the same 44 px targets. Their hit areas space the icons
+ * apart, so the rows drop their gaps.
  */
 html[data-touch-input]
 	.app-shell
-	:is(.breadcrumb-bar__actions, [data-testid="status-bar"])
+	.breadcrumb-bar__actions
 	:is(button, [role="button"]),
 html[data-touch-input]
 	.bn-container
@@ -272,7 +418,7 @@ html[data-touch-input]
 html[data-touch-input] .app-shell .breadcrumb-bar__actions,
 html[data-touch-input]
 	.app-shell
-	:is(.breadcrumb-bar__actions, [data-testid="status-bar"])
+	.breadcrumb-bar__actions
 	:has(> :is(button, [role="button"])),
 html[data-touch-input]
 	.bn-container
@@ -288,15 +434,6 @@ html[data-touch-input]
 	max-width: calc(100vw - 16px);
 	overflow-x: auto;
 	scrollbar-width: none;
-}
-
-html[data-touch-input] .app-shell [data-testid="status-bar"] {
-	overflow-x: auto;
-	scrollbar-width: none;
-}
-
-html[data-touch-input] .app-shell [data-testid="status-bar"] > * {
-	flex-shrink: 0;
 }
 
 /* A browser has no window buttons to clear: the macOS traffic-light inset shrinks to the edge margin. */

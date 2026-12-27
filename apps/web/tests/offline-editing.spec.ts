@@ -13,6 +13,7 @@ import {
 	configurePage,
 	deleteNote,
 	editor,
+	expectOfflinePill,
 	isCached,
 	noteList,
 	openNote,
@@ -20,6 +21,7 @@ import {
 	setDeviceOnline,
 	uncachedAssets,
 } from "./offlineSession";
+import { syncStatus } from "./syncStatus";
 
 /**
  * TOL-422: with the network gone the user keeps editing a note and creates another. Both
@@ -217,9 +219,7 @@ test("edits and new notes made offline survive a reload and reach the server on 
 	const page = await startOffline(context, note);
 
 	// Offline, nothing claims the vault is read-only, and the note is editable.
-	const syncPill = page.getByTestId("status-sync-pill");
-	await expect(syncPill).toHaveAttribute("data-state", "offline");
-	await expect(syncPill).toHaveText("Offline · saved on this device");
+	await expectOfflinePill(page);
 	await expect(page.getByText(/read-only/i)).toHaveCount(0);
 	await typeOffline(page, note);
 	const newPath = await createOffline(page, newTitle);
@@ -310,7 +310,7 @@ test("a note open when the network drops stays editable and its live document se
 	await page.goto("/");
 	await openNote(page, note.title);
 	await expect(editor(page)).toContainText("First line.", { timeout: 10_000 });
-	await expect(page.getByTestId("status-sync-pill")).toHaveAttribute("data-state", "synced", {
+	await expect(syncStatus(page)).toHaveAttribute("data-sync", "synced", {
 		timeout: 10_000,
 	});
 

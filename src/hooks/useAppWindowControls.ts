@@ -3,7 +3,6 @@ import { useCallback, useRef } from 'react'
 import type { NotePdfExportSource } from '../utils/notePdfExport'
 import { isWindows } from '../utils/platform'
 import { isWebBuild } from '../utils/webBuild'
-import { useBuildNumber } from './useBuildNumber'
 import type { useLayoutPanels } from './useLayoutPanels'
 import {
   applyMainWindowSizeConstraints,
@@ -38,7 +37,6 @@ interface AppWindowActionRefs {
 }
 
 interface AppWindowControls {
-  buildNumber: string | undefined
   diffToggleRef: MutableRefObject<() => void>
   findInNoteRef: MutableRefObject<FindInNoteHandler | null>
   handleCollapseSidebar: () => void
@@ -143,7 +141,6 @@ export function useAppWindowControls({
   } = useAppWindowActionRefs()
 
   const zoom = useZoom()
-  const buildNumber = useBuildNumber()
   const updateMainWindowConstraints = useMainWindowConstraintUpdater(layout, windowMode)
   const {
     handleCollapseSidebar,
@@ -158,7 +155,6 @@ export function useAppWindowControls({
   useWindowSizeConstraints(windowMode, layout, sidebarVisible, noteListVisible)
 
   return {
-    buildNumber,
     diffToggleRef,
     findInNoteRef,
     handleCollapseSidebar,

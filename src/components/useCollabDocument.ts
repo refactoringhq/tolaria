@@ -159,7 +159,7 @@ function useDocumentSession(
 	useEffect(() => () => sessionRef.current?.leave(), []);
 }
 
-/** What the status bar's sync pill reads: the document, or that one is being opened. */
+/** What the sync pill reads: the document, or that one is being opened. */
 function activeDocumentOf(
 	target: string | null,
 	state: CollabDocumentState,
