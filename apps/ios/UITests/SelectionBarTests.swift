@@ -57,6 +57,32 @@ final class SelectionBarTests: XCTestCase {
         capture("Inbox after selection")
     }
 
+    func testSelectingKeepsTheSameNoteAndDisablesIndividualSwipes() {
+        let notes = app.collectionViews.descendants(matching: .any)
+        let button = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'note.'")).firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        let identifier = button.identifier
+        let label = button.label
+        button.press(forDuration: 1.1)
+        let selected = app.staticTexts["1 selected"].firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
+        let row = notes[identifier].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 4))
+        XCTAssertEqual(row.label, label)
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+        start.press(forDuration: 0.04, thenDragTo: end, withVelocity: 450, thenHoldForDuration: 0)
+        capture("Trailing swipe during selection")
+        XCTAssertTrue(selected.exists)
+        XCTAssertFalse(app.buttons["Mark as Organized"].firstMatch.exists)
+        row.tap()
+        XCTAssertTrue(app.staticTexts["0 selected"].firstMatch.waitForExistence(timeout: 4))
+        row.tap()
+        XCTAssertTrue(selected.waitForExistence(timeout: 4))
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons[identifier].firstMatch.waitForExistence(timeout: 4))
+    }
+
     private func capture(_ name: String) {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name

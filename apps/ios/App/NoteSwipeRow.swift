@@ -7,6 +7,7 @@ struct NoteSwipeRow: View {
     @Environment(\.scenePhase) private var phase
     let note: Note
     let tablet: Bool
+    let selecting: Bool
     let swipes: NoteSwipeState
     let openNote: () -> Void
     let select: () -> Void
@@ -22,7 +23,12 @@ struct NoteSwipeRow: View {
     private var open: Bool { swipes.revealed == note.path }
     private var swipe: NoteSwipe { NoteSwipe(width: width, rtl: direction == .rightToLeft, open: open) }
     private var armed: Bool { drag.map(swipe.armed) ?? false }
-    private var distance: CGFloat { confirming ? releaseWidth ?? width : swipe.reveal(drag ?? 0) }
+    private var interactive: Bool { !selecting && !confirming }
+    private var distance: CGFloat {
+        guard !selecting else { return 0 }
+        return confirming ? releaseWidth ?? width : swipe.reveal(drag ?? 0)
+    }
+    private var highlighted: Bool { tablet && !selecting && model.selected?.id == note.id }
     private var primary: SwipeChoice {
         if model.scope == .inbox { return .organize }
         return model.pendingRows.state(of: note).archived ? .restore : .archive
@@ -44,6 +50,7 @@ struct NoteSwipeRow: View {
                 width = newWidth
                 reset()
             }
+            .onChange(of: selecting) { reset() }
             .onChange(of: phase) { if phase != .active { reset() } }
             .onChange(of: receipt, initial: true) { _, value in
                 if let value { expand(value) }
@@ -52,7 +59,8 @@ struct NoteSwipeRow: View {
                 reset()
                 if let receipt { swipes.finish(receipt) }
             }
-            .allowsHitTesting(!confirming)
+            // Keep the row and its loaded preview mounted while List takes over taps.
+            .allowsHitTesting(interactive)
             .accessibilityHidden(confirming)
             .sensoryFeedback(.selection, trigger: crossed) { _, current in current }
             .sensoryFeedback(.impact(weight: .light), trigger: performed)
@@ -66,21 +74,24 @@ struct NoteSwipeRow: View {
                 .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
                 .background {
                     RoundedRectangle(cornerRadius: 13)
-                        .fill(Color.accentColor.opacity(tablet && model.selected?.id == note.id ? 0.11 : 0))
+                        .fill(Color.accentColor.opacity(highlighted ? 0.11 : 0))
                         .padding(.horizontal, 7)
                 }
-                .motionProbe(.row)
+                .motionProbe(selecting ? .selectedRow : .row)
                 .offset(x: direction == .rightToLeft ? distance : -distance)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(NotePressStyle {
-            if drag == nil && swipes.revealed == nil && !confirming { select() }
+        .buttonStyle(NotePressStyle(selecting: selecting) {
+            if interactive && drag == nil && swipes.revealed == nil { select() }
         })
+        .accessibilityRemoveTraits(selecting ? .isButton : [])
         .accessibilityIdentifier("note." + note.path)
         .accessibilityActions {
-            Button(tr(primary.title)) { choose(primary) }
-            Button(tr(favorite.title)) { choose(favorite) }
-            Button(tr(SwipeChoice.delete.title), role: .destructive) { choose(.delete) }
+            if !selecting {
+                Button(tr(primary.title)) { choose(primary) }
+                Button(tr(favorite.title)) { choose(favorite) }
+                Button(tr(SwipeChoice.delete.title), role: .destructive) { choose(.delete) }
+            }
         }
     }
 
@@ -94,7 +105,7 @@ struct NoteSwipeRow: View {
     }
 
     private func tap() {
-        guard drag == nil && !confirming else { return }
+        guard interactive && drag == nil else { return }
         if swipes.revealed != nil {
             settle { swipes.revealed = nil }
         } else {
@@ -103,17 +114,21 @@ struct NoteSwipeRow: View {
     }
 
     private func accepts(_ velocity: CGPoint) -> Bool {
-        !confirming && phase == .active && swipe.accepts(horizontal: velocity.x, vertical: velocity.y)
+        guard !confirming && phase == .active else { return false }
+        // List treats a sideways drag as a tap unless the pan cancels the touch.
+        if selecting { return abs(velocity.x) > abs(velocity.y) * 1.25 }
+        return swipe.accepts(horizontal: velocity.x, vertical: velocity.y)
     }
 
     private func move(_ translation: CGFloat) {
+        guard interactive else { return }
         if drag == nil && !open { swipes.revealed = nil }
         drag = translation
         if swipe.armed(translation) { crossed = true }
     }
 
     private func end(_ translation: CGFloat, cancelled: Bool) {
-        guard drag != nil else { return }
+        guard interactive && drag != nil else { return }
         let result = swipe.finish(translation, cancelled: cancelled)
         if result == .apply {
             choose(primary)
@@ -127,7 +142,7 @@ struct NoteSwipeRow: View {
     }
 
     private func choose(_ choice: SwipeChoice) {
-        guard !confirming else { return }
+        guard interactive else { return }
         performed.toggle()
         if choice == primary {
             releaseWidth = distance
@@ -172,8 +187,8 @@ final class NoteSwipeState {
     private var receipts: [SwipeReceipt] = []
 
     func reset() {
-        revealed = nil
-        receipts.removeAll()
+        if revealed != nil { revealed = nil }
+        if !receipts.isEmpty { receipts.removeAll() }
     }
 
     func receipt(for note: Note) -> UUID? {

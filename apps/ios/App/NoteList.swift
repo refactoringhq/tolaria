@@ -59,17 +59,7 @@ struct NoteList: View {
     private func day(_ group: Day, edge: String?, count: Int) -> some View {
         Section {
             ForEach(group.notes) { note in
-                DeferredListRow {
-                    if editMode.isEditing {
-                        NoteRow(note: note, tablet: tablet, display: model.displayedFields(for: note))
-                            .padding(.horizontal, tablet ? 16 : 20)
-                            .padding(.vertical, 14)
-                            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-                            .motionProbe(.selectedRow)
-                    } else {
-                        row(note)
-                    }
-                }
+                DeferredListRow { row(note) }
                 .listRowInsets(EdgeInsets())
                 .tag(note.path)
                 .selectionDisabled(!editMode.isEditing)
@@ -136,9 +126,9 @@ struct NoteList: View {
     var body: some View {
         ScrollViewReader { reader in
             collection.onChange(of: heldPath) {
-                // Keep the initiating row visible as List remeasures for the checkboxes.
+                // After the checkboxes settle, scroll only if reflow hid the pressed row.
                 if let path = heldPath {
-                    reader.scrollTo(path, anchor: .center)
+                    reader.scrollTo(path)
                     heldPath = nil
                 }
             }
@@ -204,14 +194,16 @@ struct NoteList: View {
     }
 
     private func row(_ note: Note) -> some View {
-        NoteSwipeRow(note: note, tablet: tablet, swipes: swipes,
+        NoteSwipeRow(note: note, tablet: tablet, selecting: editMode.isEditing, swipes: swipes,
                      openNote: { if !editMode.isEditing { model.open(note) } },
                      select: { select(note) }, perform: { perform($0, on: note) })
         .modifier(NoteDeletionDialog(deletion: $deletion, source: .row(note.path), finish: finish))
         .swipeActions(edge: .leading, allowsFullSwipe: false) {
-            NoteLocationActions(note: note).tint(.blue)
-            Button(tr("filePreview.copyDeepLink"), systemImage: "link") { model.copyLink(note) }
-                .tint(.secondary)
+            if !editMode.isEditing {
+                NoteLocationActions(note: note).tint(.blue)
+                Button(tr("filePreview.copyDeepLink"), systemImage: "link") { model.copyLink(note) }
+                    .tint(.secondary)
+            }
         }
     }
 
@@ -236,8 +228,9 @@ struct NoteList: View {
         guard canSelect, model.canOrganizeSelection, !editMode.isEditing else { return }
         withAnimation(reducedMotion ? nil : .snappy) {
             marked = MarkedNotes(selecting: note)
-            heldPath = note.path
             editMode = .active
+        } completion: {
+            if editMode.isEditing && marked.paths.contains(note.path) { heldPath = note.path }
         }
     }
 

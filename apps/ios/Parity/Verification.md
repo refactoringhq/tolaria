@@ -554,6 +554,12 @@ Use the four-file disposable fixture above. Run on a compact phone and an iPad i
 
 The UI tests log the source and destructive action frames on wide windows. Check both rectangles as well as the screenshots. Run the delayed swipe case above to verify confirmation and Undo while another file read is pending.
 
+## Row continuity during selection · L34, L35, L57
+
+Use [SelectionBarTests](../UITests/SelectionBarTests.swift) on iPhone and iPad. Start with a visible thumbnail and enough notes to scroll. Hold a note, then drag horizontally across three quarters of its width. Verify that the count stays at one, the thumbnail stays visible and no swipe action opens. Tap the title twice to clear and restore the checkmark. Done should return to the same row and the original Compose position. Repeat with a row near the lower edge and enlarged text.
+
+Record [the delayed deletion scenario](../UITests/IndependentBatchTests.swift) with the motion probe. Watch two unaffected notes above the selected pair as selection starts and after deletion. Their title and icon should each appear once. Check for visible normal and selection rows within eight points of the same top edge in the same frame. Review any overlap against the recording. The probe changes roles when a checkbox appears, so a new probe ID alone does not mean the row was replaced. Verify that Undo and restart recover the original files.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.
