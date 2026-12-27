@@ -1015,11 +1015,11 @@ describe('install-mcp command', () => {
     expect(cmd!.enabled).toBe(true)
   })
 
-  it('is enabled even when no handler provided', () => {
+  it('is left out without a handler', () => {
     const config = makeConfig({ mcpStatus: 'not_installed' })
     const { result } = renderHook(() => useCommandRegistry(config))
     const cmd = findCommand(result.current, 'install-mcp')
-    expect(cmd!.enabled).toBe(true)
+    expect(cmd!.enabled).toBe(false)
   })
 
   it('has setup keywords for discoverability', () => {

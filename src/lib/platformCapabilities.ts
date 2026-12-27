@@ -1,6 +1,6 @@
 /**
  * Platform capabilities: which features are available in the current runtime.
- * Web builds hide desktop-only features (git, MCP, updater, multi-window, CLI agents, OpenCode).
+ * Web builds hide desktop-only features (git, MCP, updater, multi-window, CLI agents, OpenCode, local vaults).
  * Desktop shows everything.
  */
 
@@ -19,6 +19,8 @@ export interface PlatformCapabilities {
   openCode: boolean
   /** CLI agents (AI agents that run in the terminal) */
   cliAgents: boolean
+  /** Vaults are folders on this computer: people open, create and repair them */
+  localVaults: boolean
   /** Per-note editor instances (web: one editor per note for Yjs binding; desktop: single shared editor) */
   perNoteEditors: boolean
   /** Offline read (web): a service worker caches the shell and recent notes, and the vault turns read-only offline */
@@ -41,6 +43,7 @@ export function resolvePlatformCapabilities(backendKind: VaultBackendKind): Plat
     multiWindow: isDesktop,
     openCode: isDesktop,
     cliAgents: isDesktop,
+    localVaults: isDesktop,
     perNoteEditors: !isDesktop,
     offlineRead: backendKind === 'remote',
   }

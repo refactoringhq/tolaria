@@ -76,8 +76,6 @@ function layoutCommandOptions(ctx: MainAppEditorState) {
     onSelectNote: notes.handleSelectNote,
     onGoBack: ctx.handleGoBack, onGoForward: ctx.handleGoForward,
     canGoBack: ctx.canGoBack, canGoForward: ctx.canGoForward,
-    onOpenVault: ctx.vaultSwitcher.handleOpenLocalFolder,
-    onCreateEmptyVault: ctx.vaultSwitcher.handleCreateEmptyVault,
     onCreateType: ctx.dialogs.openCreateType,
   }
 }
@@ -85,7 +83,6 @@ function layoutCommandOptions(ctx: MainAppEditorState) {
 function vaultCommandOptions(ctx: MainAppEditorState) {
   const { vaultSwitcher, mcpSetupDialog } = ctx
   return {
-    onCheckForUpdates: ctx.handleCheckForUpdates,
     onRemoveActiveVault: ctx.removeActiveVaultCommand,
     onRestoreGettingStarted: ctx.cloneGettingStartedVault,
     isGettingStartedHidden: vaultSwitcher.isGettingStartedHidden,
@@ -96,9 +93,21 @@ function vaultCommandOptions(ctx: MainAppEditorState) {
     onSetUiLanguage: ctx.handleSetUiLanguage,
     onSetThemeMode: ctx.handleSetThemeMode,
     mcpStatus: mcpSetupDialog.status,
-    onInstallMcp: mcpSetupDialog.openDialog,
     onReloadVault: ctx.handleManualVaultReload,
-    onRepairVault: ctx.handleRepairVault,
+  }
+}
+
+/** What only the desktop can do. The palette leaves out commands without a handler. */
+function desktopCommandOptions(ctx: MainAppEditorState) {
+  const { platformCapabilities, vaultSwitcher, mcpSetupDialog } = ctx
+  return {
+    ...(platformCapabilities.localVaults && {
+      onOpenVault: vaultSwitcher.handleOpenLocalFolder,
+      onCreateEmptyVault: vaultSwitcher.handleCreateEmptyVault,
+      onRepairVault: ctx.handleRepairVault,
+    }),
+    ...(platformCapabilities.mcp && { onInstallMcp: mcpSetupDialog.openDialog }),
+    ...(platformCapabilities.updater && { onCheckForUpdates: ctx.handleCheckForUpdates }),
   }
 }
 
@@ -137,6 +146,7 @@ export function mainAppCommandOptions(ctx: MainAppEditorState): AppCommandOption
     ...layoutCommandOptions(ctx),
     ...ctx.commandAiActions,
     ...vaultCommandOptions(ctx),
+    ...desktopCommandOptions(ctx),
     ...activeNoteCommandOptions(ctx),
   }
 }
