@@ -2,6 +2,21 @@ import XCTest
 @testable import TolariaCore
 
 final class VaultDiskTests: XCTestCase {
+    func testSnapshotKeepsChildrenWithTheirParentAheadOfSimilarSiblings() async throws {
+        let fixture = try VaultStorageFixture(self)
+        let leaves = ["Field notes/Maps", "Field/Maps/Empty", "Field/Maps 2", "Field/Chapter 10", "Field/Chapter 2"]
+        for path in leaves {
+            let directory = fixture.root.appendingPathComponent(path, isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        let snapshot = try await fixture.disk.snapshot()
+        XCTAssertEqual(snapshot.folders, [
+            "Field", "Field/Chapter 2", "Field/Chapter 10", "Field/Maps", "Field/Maps/Empty",
+            "Field/Maps 2", "Field notes", "Field notes/Maps"
+        ])
+        XCTAssertTrue(snapshot.files.isEmpty)
+    }
+
     func testCreateCompareAndSwapAndDeleteUseExactUTF8() async throws {
         let fixture = try VaultStorageFixture(self)
         try FileManager.default.createDirectory(at: fixture.root, withIntermediateDirectories: true)

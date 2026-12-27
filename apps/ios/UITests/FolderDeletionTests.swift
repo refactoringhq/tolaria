@@ -64,6 +64,11 @@ final class FolderDeletionTests: XCTestCase {
         XCTAssertTrue(folder.isHittable)
         XCTAssertTrue(app.buttons["sidebar.Field notes"].firstMatch.exists)
         capture("Cancelled in sidebar")
+        let rows = ["Field", "Maps", "Empty", "Field notes"].map { app.buttons["sidebar." + $0].firstMatch }
+        for (prior, next) in zip(rows, rows.dropFirst()) {
+            XCTAssertTrue(prior.exists && next.exists)
+            XCTAssertLessThan(prior.frame.midY, next.frame.midY, "Keep descendants beside their parent")
+        }
         relaunch(restored: true)
         capture("Unchanged after cancellation")
     }

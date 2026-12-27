@@ -35,7 +35,20 @@ actor VaultDisk {
             throw CocoaError(.fileReadCorruptFile)
         }
         let files = try entries.map(indexedFile) + SavedView.legacyFiles(in: directory)
-        return VaultSnapshot(files: files.sorted { $0.path < $1.path }, folders: folders.sorted())
+        return VaultSnapshot(files: files.sorted { $0.path < $1.path }, folders: Self.folderOrder(folders))
+    }
+
+    // Group an entire subtree before the next sibling, even if a space in
+    // the sibling's name sorts before "/". Prepare the components off the UI thread.
+    private static func folderOrder(_ paths: [String]) -> [String] {
+        let entries = paths.map { (path: $0, names: $0.split(separator: "/").map(String.init)) }
+        return entries.sorted { left, right in
+            left.names.lexicographicallyPrecedes(right.names) { lhs, rhs in
+                guard lhs != rhs else { return false }
+                let order = lhs.localizedStandardCompare(rhs)
+                return order == .orderedSame ? lhs < rhs : order == .orderedAscending
+            }
+        }.map(\.path)
     }
 
     func read(_ path: String) throws -> String {

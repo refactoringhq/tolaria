@@ -156,8 +156,7 @@ struct MoveDestinations: View {
 
     @ViewBuilder private func choices(_ occupied: Set<String>, compact: Bool) -> some View {
         destination("", name: model.active?.label ?? tr("menu.vault"), occupied: occupied, compact: compact)
-        let folders = model.folders.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-        ForEach(folders, id: \.self) { path in
+        ForEach(model.folders, id: \.self) { path in
             destination(path, name: path, occupied: occupied, compact: compact)
         }
     }
