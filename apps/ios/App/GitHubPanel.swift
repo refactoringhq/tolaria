@@ -9,6 +9,7 @@ struct GitHubPanel: View {
 
     #if DEBUG && targetEnvironment(simulator)
     @State private var fixture = GitHubPickerFixture.account()
+    @State private var fixtureClones = [String]()
     #endif
 
     private var account: GitHubAccount {
@@ -19,12 +20,23 @@ struct GitHubPanel: View {
     }
 
     private func clone(_ url: String) {
-        guard account === model.account else { return }
+        guard account === model.account else {
+            #if DEBUG && targetEnvironment(simulator)
+            fixtureClones.append(url)
+            #endif
+            return
+        }
         model.clone(url)
     }
 
     var body: some View {
         VStack(spacing: 0) {
+            #if DEBUG && targetEnvironment(simulator)
+            if !fixtureClones.isEmpty {
+                Text(verbatim: fixtureClones.joined(separator: "\n"))
+                    .accessibilityIdentifier("github.fixture.clones")
+            }
+            #endif
             if model.cloning {
                 Form {
                     OperationStatus()

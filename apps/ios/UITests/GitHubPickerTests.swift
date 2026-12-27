@@ -88,6 +88,70 @@ final class GitHubPickerTests: XCTestCase {
         XCTAssertTrue(app.buttons["GitHub repository URL"].firstMatch.isHittable)
     }
 
+    func testArrowKeysReviewTheChosenOwnerBeforeCloning() {
+        openPicker("catalog")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 8))
+        search.tap()
+        search.typeText("archive")
+        let first = app.buttons["github.repo.5"].firstMatch
+        let second = app.buttons["github.repo.6"].firstMatch
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        search.typeKey(.downArrow, modifierFlags: [])
+        capture("Keyboard selection across owners")
+        XCTAssertTrue(second.wait(for: \.isSelected, toEqual: true, timeout: 4))
+        XCTAssertFalse(first.isSelected)
+        search.typeKey(.upArrow, modifierFlags: [])
+        XCTAssertTrue(first.wait(for: \.isSelected, toEqual: true, timeout: 4))
+        search.typeKey(.downArrow, modifierFlags: [])
+        XCTAssertTrue(second.wait(for: \.isSelected, toEqual: true, timeout: 4))
+        search.typeText("\n")
+        let review = app.alerts["studio/observations-archive"].firstMatch
+        XCTAssertTrue(review.waitForExistence(timeout: 6))
+        XCTAssertTrue(review.buttons["Clone and open"].isHittable)
+        XCTAssertTrue(review.staticTexts["Public repository"].exists)
+        capture("Keyboard review before cloning")
+        review.buttons["Cancel"].tap()
+        XCTAssertTrue(review.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(search.isHittable)
+        let receipt = app.staticTexts["github.fixture.clones"].firstMatch
+        XCTAssertFalse(receipt.exists)
+        second.tap()
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        review.buttons["Clone and open"].tap()
+        XCTAssertTrue(receipt.waitForExistence(timeout: 5))
+        XCTAssertEqual(receipt.label, "https://github.com/studio/observations-archive.git")
+    }
+
+    func testRefiningRepositorySearchResetsSelectionAndKeepsManualURL() {
+        openPicker("catalog")
+        let manual = app.buttons["GitHub repository URL"].firstMatch
+        XCTAssertTrue(manual.waitForExistence(timeout: 8))
+        manual.tap()
+        let field = app.textFields["github.url"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let url = "https://github.com/north/atlas"
+        field.tap()
+        field.typeText(url)
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("archive")
+        search.typeKey(.downArrow, modifierFlags: [])
+        let second = app.buttons["github.repo.6"].firstMatch
+        XCTAssertTrue(second.wait(for: \.isSelected, toEqual: true, timeout: 4))
+        search.typeText(" research")
+        XCTAssertTrue(second.waitForNonExistence(timeout: 4))
+        let first = app.buttons["github.repo.5"].firstMatch
+        XCTAssertTrue(first.wait(for: \.isSelected, toEqual: true, timeout: 4))
+        // Switch XCTest from software typing back to hardware key events.
+        search.typeKey(.leftArrow, modifierFlags: [])
+        app.typeKey(".", modifierFlags: .command)
+        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        XCTAssertEqual(field.value as? String, url)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        capture("Manual URL after keyboard dismissal")
+    }
+
     private func openPicker(_ fixture: String, largeText: Bool = false) {
         continueAfterFailure = false
         app.launchEnvironment["TOLARIA_TEST_GITHUB"] = fixture

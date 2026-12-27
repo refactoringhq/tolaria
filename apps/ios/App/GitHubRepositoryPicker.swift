@@ -10,21 +10,39 @@ struct GitHubRepositoryPicker: View {
     @Binding var url: String
     @State private var search = ""
     @State private var searching = false
+    @State private var cursor: Int?
     @State private var selected: GitHubRepository?
     @State private var manual = false
     @State private var checkingAccess = false
 
     var body: some View {
-        List {
-            if !searching { accountSection }
-            Section {
-                catalog
-            } header: {
-                if !searching { Text(tr("mobile.vaults.repositories")) }
+        let matches = searchResults
+        ScrollViewReader { reader in
+            List {
+                if !searching { accountSection }
+                Section {
+                    catalog(matches)
+                } header: {
+                    if !searching { Text(tr("mobile.vaults.repositories")) }
+                }
             }
+            .onChange(of: search) {
+                cursor = nil
+                if searching, let first = matches.first { reader.scrollTo(first.id, anchor: .top) }
+            }
+            .onChange(of: cursor) { _, value in
+                if let value, matches.indices.contains(value) { reader.scrollTo(matches[value].id) }
+            }
+            .onChange(of: connection.loading) { cursor = nil }
         }
         .searchable(text: $search, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: Text(tr("mobile.vaults.searchRepositories")))
+        .resultKeys(selection: $cursor, count: matches.count, searchPresented: searching, enabled: selected == nil) {
+            cursor = nil
+            search = ""
+            searching = false
+        }
+        .onSubmit(of: .search) { reviewSelection() }
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .scrollDismissesKeyboard(.interactively)
@@ -42,6 +60,20 @@ struct GitHubRepositoryPicker: View {
         } message: { repo in
             Text(visibility(repo))
         }
+    }
+
+    private var searchResults: [GitHubRepository] {
+        guard !connection.loading, connection.failure == nil else { return [] }
+        if search.isEmpty { return connection.repos }
+        return connection.repos.filter { $0.matches(search) }
+    }
+
+    private func reviewSelection() {
+        guard searching, selected == nil, !model.busy else { return }
+        let matches = searchResults
+        let index = cursor ?? 0
+        guard matches.indices.contains(index) else { return }
+        selected = matches[index]
     }
 
     private var confirming: Binding<Bool> {
@@ -103,7 +135,7 @@ struct GitHubRepositoryPicker: View {
         }
     }
 
-    @ViewBuilder private var catalog: some View {
+    @ViewBuilder private func catalog(_ matches: [GitHubRepository]) -> some View {
         if connection.loading {
             HStack {
                 Spacer()
@@ -123,7 +155,7 @@ struct GitHubRepositoryPicker: View {
             access
             reload
         } else {
-            results
+            results(matches)
         }
     }
 
@@ -132,8 +164,9 @@ struct GitHubRepositoryPicker: View {
             .accessibilityIdentifier("github.reload")
     }
 
-    @ViewBuilder private var results: some View {
-        let matches = connection.repos.filter { $0.matches(search) }
+    @ViewBuilder private func results(_ matches: [GitHubRepository]) -> some View {
+        let index = cursor ?? 0
+        let active = searching && matches.indices.contains(index) ? matches[index].id : nil
         if matches.isEmpty {
             Label(tr("mobile.vaults.noRepositoryMatches"), systemImage: "magnifyingglass")
                 .foregroundStyle(.secondary)
@@ -156,6 +189,8 @@ struct GitHubRepositoryPicker: View {
                 .labelStyle(InspectorLabelStyle())
                 .contentShape(Rectangle())
             }
+            .accessibilityAddTraits(active == repo.id ? .isSelected : [])
+            .listRowBackground(active == repo.id ? Color.accentColor.opacity(0.13) : nil)
             .accessibilityLabel(repo.fullName)
             .accessibilityValue(visibility(repo))
             .accessibilityHint(tr("mobile.vaults.clone"))
