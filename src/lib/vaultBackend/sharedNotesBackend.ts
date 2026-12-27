@@ -144,6 +144,15 @@ async function searchNotes(
 export function withSharedNotes(backend: VaultBackend): VaultBackend {
 	const { chrome, files } = backend;
 
+	/** One note. When it is refused, what the person was given has changed since: that is asked again. */
+	const read: VaultFileOps["read"] = (path) =>
+		files.read(path).catch((reason: unknown) => {
+			const gone = isGone(reason);
+			reportSharedNotesLoad(gone ? "loaded" : "failed");
+			if (gone) void checkVaultAccess();
+			throw reason;
+		});
+
 	/** Answers from the notes someone was given, or asks the server when it is the whole vault. */
 	const answer = async <T>(
 		fromNotes: (paths: string[]) => T | Promise<T>,
@@ -176,6 +185,7 @@ export function withSharedNotes(backend: VaultBackend): VaultBackend {
 		...backend,
 		files: {
 			...files,
+			read,
 			list: () => answer(listNotes, files.list),
 			reload: () => answer(listNotes, files.reload),
 			reloadEntry: (path) =>

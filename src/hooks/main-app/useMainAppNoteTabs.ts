@@ -9,6 +9,7 @@ import type { useAutoSync } from '../useAutoSync'
 import type { useNoteActions } from '../useNoteActions'
 import { syncVaultAssetScope, useNoteWindowLifecycle } from '../useNoteWindowLifecycle'
 import { useSharedNotesReader } from '../useSharedNotesView'
+import { useTakenBackNote } from '../useTakenBackNote'
 import { useVaultBridge } from '../useVaultBridge'
 import { useVaultRefreshHandlers } from '../useVaultRefreshHandlers'
 import { useVaultWatcher } from '../useVaultWatcher'
@@ -50,6 +51,7 @@ export function useMainAppNoteTabs(ctx: MainAppEditorFlush, notes: NoteActions) 
     setToastMessage: ctx.setToastMessage,
     tabs: notes.tabs,
   })
+  useTakenBackNote(notes.activeTabPath, notes.closeAllTabs)
   /** Whether a shared note is still on its way: only then may an empty editor say that it is gone. */
   const openingSharedNote = sharedNotesOnly && !ready && notes.activeTabPath === null
   return { ...ctx, notes, createNoteInPinnedView, openingSharedNote }

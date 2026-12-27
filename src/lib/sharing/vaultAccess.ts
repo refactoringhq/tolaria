@@ -69,6 +69,11 @@ export function canWritePath(state: VaultAccessState, path: string): boolean {
   return writesWith(roleOn(sharedGrants(state), path))
 }
 
+/** True for a note that is no longer shared with the user, while others of the vault still are. */
+export function isTakenBack(state: VaultAccessState, path: string): boolean {
+  return state.kind === 'shared' && roleOn(state.access.grants, path) === null
+}
+
 /** True when the user may add, move or delete files: the owner, or an editor of the whole vault. */
 export function canChangeVault(state: VaultAccessState): boolean {
   if (state.kind === 'owner') return true

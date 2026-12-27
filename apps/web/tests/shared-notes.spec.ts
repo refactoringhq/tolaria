@@ -8,6 +8,7 @@ import {
 	OPEN_MS,
 	openFromFrontPage,
 	openNote,
+	sharedAddress,
 	sharedRows,
 	typeAtLine,
 } from "./sharedNote";
@@ -123,6 +124,65 @@ test("a guest finds everything shared with them in one list, and nothing else", 
 	const read = phone ? readFromThePhonesList : readBesideTheList;
 	await read(page, testInfo, second);
 	await expectNoWayFurther(page);
+});
+
+/** The way from a note that is gone back to what is still shared. */
+async function openTheList(page: Page, testInfo: TestInfo): Promise<void> {
+	const phone = testInfo.project.name.startsWith("iphone");
+	await page
+		.getByTestId(phone ? "phone-back-to-notes" : "open-shared-list")
+		.click();
+	await expect(sharedRows(page).first()).toBeVisible({ timeout: OPEN_MS });
+}
+
+async function expectNoteGone(page: Page, note: VaultNote): Promise<void> {
+	const gone = page.getByTestId("shared-note-gone");
+	await expect(gone).toContainText("This note isn’t here anymore", {
+		timeout: OPEN_MS,
+	});
+	await expect(page.locator(".bn-editor")).toHaveCount(0);
+	expect(decodeURIComponent(page.url())).toContain(note.path);
+}
+
+test("a note that is taken back while it is open closes, and the others stay", async ({
+	browser,
+	request,
+}, testInfo) => {
+	const kept = await notes.create(request, testInfo, "kept");
+	const taken = await notes.create(request, testInfo, "taken");
+	front.share(GRANTEE, kept.path, "editor");
+	front.share(GRANTEE, taken.path, "editor");
+	const page = await hostedPage({ browser, testInfo, front, user: GRANTEE });
+	await openNote(page, sharedAddress(taken), taken);
+	await expectNoteRole(page, "Can edit");
+
+	await front.takeBack(GRANTEE, taken.path);
+	await expectNoteGone(page, taken);
+	await shot(page, testInfo, "guest-note-taken-back");
+	await openTheList(page, testInfo);
+	await expect(sharedRows(page)).toHaveCount(1);
+	await sharedRows(page).filter({ hasText: kept.title }).click();
+	await expectNoteOpen(page, kept);
+	await expectNoteRole(page, "Can edit");
+});
+
+test("a note that was taken back meanwhile is said to be gone when it is opened", async ({
+	browser,
+	request,
+}, testInfo) => {
+	const kept = await notes.create(request, testInfo, "kept");
+	const taken = await notes.create(request, testInfo, "taken");
+	front.share(GRANTEE, kept.path, "editor");
+	front.share(GRANTEE, taken.path, "editor");
+	const page = await hostedPage({ browser, testInfo, front, user: GRANTEE });
+	await openNote(page, sharedAddress(kept), kept);
+	await openTheList(page, testInfo);
+	await expect(sharedRows(page)).toHaveCount(2);
+
+	await front.takeBack(GRANTEE, taken.path);
+	await sharedRows(page).filter({ hasText: taken.title }).click();
+	await expectNoteGone(page, taken);
+	await shot(page, testInfo, "guest-note-gone-from-list");
 });
 
 test("a visitor with a link to view reads the note, with ways to log in and to try Tolaria", async ({

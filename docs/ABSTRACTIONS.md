@@ -1664,8 +1664,8 @@ Shared notes without the vault around them (ADR 0347, TOL-637) add:
   - `sharedNotesCommands.isCommandFor`: the commands left for these people, by name.
   - `sharedList`: whether "Shared with me" stands open beside the note, for this tab.
   - `sharedNotesLoad`: whether a shared note is missing from the list because it couldn't be loaded, and not because it is gone.
-- **`src/lib/vaultBackend/sharedNotesBackend.ts`** (`withSharedNotes`): list, reload and search made from the notes a person's grants name.
-- **Hooks:** `useSharedNotesView` (the panes instead of the view mode: no sidebar, the list on demand) and `useAiFeatures` (off without a whole vault).
+- **`src/lib/vaultBackend/sharedNotesBackend.ts`** (`withSharedNotes`): list, reload and search made from the notes a person's grants name. A note that is refused asks again what is shared.
+- **Hooks:** `useSharedNotesView` (the panes instead of the view mode: no sidebar, the list on demand), `useTakenBackNote` (closes the open note when it is no longer shared and others still are, `vaultAccess.isTakenBack`) and `useAiFeatures` (off without a whole vault).
 - **Components** (`src/components/shared-notes`):
   - In the note's bar: `SharedNoteCrumbs` (back to the list, who shared the note, `SharedRoleBadge`) and `SharedNoteActions` (`VisitorButtons`, or a guest's `GuestNoteMenu`); on a phone `SharedNotePhoneBar`.
   - `SharedNotesList` with `SharedNoteRow`, `useSharedRows` / `sharedRows` (one row per share, across owners) and `useSharedListKeys`; `OwnVaultHint` below it for people without a vault.

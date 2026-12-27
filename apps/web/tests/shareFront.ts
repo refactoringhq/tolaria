@@ -344,6 +344,12 @@ export class ShareFront {
 		this.upsert(user, { scope, title, role, addSeat: false });
 	}
 
+	/** Takes back what was shared with someone under this scope, as if the owner had done it. */
+	async takeBack(user: FrontUser, scope: string): Promise<void> {
+		for (const share of [...this.shares.values()])
+			if (share.granteeUserId === user.userId && share.scope === scope) await this.revoke(share);
+	}
+
 	/** Turns a note's public link on and answers its address, as if the owner had done it. */
 	openLinkTo(scope: string, role: LinkChoice["role"]): string {
 		const link = this.links.set({ scope, title: titleOf({}, scope), role });

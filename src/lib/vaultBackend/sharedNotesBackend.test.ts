@@ -158,6 +158,37 @@ describe("someone who was given single notes", () => {
 		]);
 	});
 
+	it.each([403, 404])(
+		"asks again what is shared when a note is refused with %s",
+		async (status) => {
+			openHostedFront("/vaults/v_1/?note=budget.md");
+			resetVaultAccessForTests(given("budget.md", "trips/lisbon.md"));
+			const left = given("trips/lisbon.md");
+			const fetch = vi.fn(async () =>
+				Response.json({ access: left.kind === "shared" && left.access }),
+			);
+			vi.stubGlobal("fetch", fetch);
+			const { backend, read } = serverBackend();
+			read.mockRejectedValue(new RemoteError(status, "refused"));
+
+			await expect(backend.files.read("budget.md")).rejects.toThrow("refused");
+			await vi.waitFor(() => expect(getVaultAccess()).toEqual(left));
+
+			expect(fetch).toHaveBeenCalledTimes(1);
+			expect(sharedNotesFailed()).toBe(false);
+		},
+	);
+
+	it("knows that a note it opens is missing for a failure", async () => {
+		resetVaultAccessForTests(given("budget.md"));
+		const { backend, read } = serverBackend();
+		read.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+		await expect(backend.files.read("budget.md")).rejects.toThrow();
+
+		expect(sharedNotesFailed()).toBe(true);
+	});
+
 	it("sees nothing any more when the share was taken back", async () => {
 		resetVaultAccessForTests({ kind: "revoked" });
 

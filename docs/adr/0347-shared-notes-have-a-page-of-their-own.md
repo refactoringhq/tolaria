@@ -46,8 +46,9 @@ lists anything for them.**
   opens the first note, or says that nothing is shared yet.
 - An address names one note. When its owner deleted it, moved it or stopped sharing
   it, the page says so and opens no other note in its place: whoever follows a link
-  would take that one for the note they were sent. A note that only couldn't be
-  loaded is said to be that, and can be tried again.
+  would take that one for the note they were sent. The same happens to a note that
+  is taken back while it is open and others stay: it closes, and leaves the list. A
+  note that only couldn't be loaded is said to be that, and can be tried again.
 - A public link is `/links/<token>/`, turned on with `POST /api/links` and off
   with `DELETE /api/links/<id>`. Its role is `viewer` or `editor`; `commenter`,
   which ADR 0327 already granted as `viewer`, is no longer offered. When a link
