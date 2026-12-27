@@ -7,6 +7,8 @@
     <key>TolariaSentryDSN</key><string>$(TOLARIA_SENTRY_DSN)</string>
     <key>TolariaReleaseChannel</key><string>$(TOLARIA_RELEASE_CHANNEL)</string>
     <key>TolariaDistribution</key><string>$(TOLARIA_DISTRIBUTION)</string>
+    <key>TolariaUpdatePublicKey</key><string>$(TOLARIA_UPDATE_PUBLIC_KEY)</string>
+    <key>TolariaStoreID</key><string>$(TOLARIA_STORE_ID)</string>
     <key>UIFileSharingEnabled</key>
     <true/>
     <key>UIAppFonts</key>

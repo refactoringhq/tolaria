@@ -1,6 +1,6 @@
 # Moving an installed iOS client to Swift
 
-This is a proposed cutover and recovery test for [V01, V31 and V32](Storage.md). The Swift target currently has a development identity. None of the following steps have changed the public beta, the signing setup or the live update service.
+This is a proposed cutover and recovery test for [V01, V31 and V32](Storage.md). The Swift target currently has a development identity. The separate USB preview uses development signing. The public beta and live update service remain unchanged.
 
 ## Keep the two delivery paths distinct
 
@@ -12,6 +12,33 @@ This is a proposed cutover and recovery test for [V01, V31 and V32](Storage.md).
 | Install | Install the local Simulator archive in a disposable container. | Seek explicit confirmation, finish saving and hand off to the signed distribution system. Verify the installed identity on the next launch. A link opening successfully only records a handoff. |
 
 The existing [Alpha publication and Stable promotion](../../../docs/adr/0247-automatic-alpha-manual-stable-mobile-ota.md) and [runtime checks](../../../docs/adr/0263-mobile-release-channel-compatible-fingerprints.md) continue serving compatible React Native binaries. The current public beta invitation gives no evidence that a Swift binary is available or eligible. The desktop feed cannot serve as the iOS build inventory.
+
+## Native iOS release checks
+
+The Swift client can check an eligible distribution on launch, on a foreground return after a minute, after a saved channel change and from Settings. The service and distribution configuration are pending. Development and preview installations make no request. The Debug simulator scenario `TOLARIA_RELEASE_SCENARIO=interrupted` tests the controls with a simulated response and a failed handoff. It cannot open a store.
+
+### Release configuration
+
+The signed app bundle supplies `md.tolaria.mobile`, the installed version and build, `TOLARIA_RELEASE_CHANNEL` (`stable` or `alpha`), `TOLARIA_DISTRIBUTION` (`testflight` or `store`) and `TOLARIA_UPDATE_PUBLIC_KEY` (the base64 representation of the raw Ed25519 public key). A store build also needs `TOLARIA_STORE_ID`, its numeric Apple listing ID. A TestFlight build uses the single Tolaria Beta invitation already linked from the project README. No private signing material belongs in the app, repository or release response.
+
+The proposed release service must expose an HTTPS GET at `https://tolaria.md/ios/updates/v1/{distribution}/{channel}.json`. A successful response must have HTTP status 200, media type `application/json` and at most 16 KiB. Redirects are rejected. Its two JSON fields are `payload` and `signature`, both base64-encoded byte strings. The signature covers the original payload bytes. The client verifies them with [CryptoKit](https://developer.apple.com/documentation/cryptokit/curve25519/signing/publickey/isvalidsignature%28_%3Afor%3A%29) before decoding the inner JSON.
+
+| Payload field | Required value |
+| --- | --- |
+| `app`, `platform`, `runtime` | `md.tolaria.mobile`, `ios`, `swift-1` |
+| `distribution`, `channel` | The installed distribution and the user's selected channel |
+| `embeddedChannel` | Channel embedded in the promoted binary. A Stable promotion can retain the tested Alpha identity. |
+| `release` | Object with a numeric dotted `version` string and an integer `build` from 1 through 9999 |
+| `destination` | Exact TestFlight invitation or App Store listing from the installed configuration |
+| `minimumOS` | Numeric dotted minimum iOS version |
+| `issued`, `expires` | Unix seconds with a positive validity interval of at most 24 hours |
+| `available` | Boolean reflecting current availability and approval for this distribution and channel |
+
+Every publication or withdrawal needs a new, increasing issue time. Serve a signed withdrawal when a build becomes unavailable. Consult the actual distribution system before publication and check that the destination really offers the recorded build. A static beta invitation by itself cannot establish eligibility. The service must refresh the signed response before expiry. Hold publication when eligibility cannot be verified.
+
+### Handoff checks
+
+The client saves the last successful check for each distribution and channel outside the vault. Errors clear any actionable offer. Signed withdrawals prevent replay of the withdrawn listing even after relaunch. If only the installed OS is too old, upgrading iOS can make that same listing eligible. Before handing off, the app checks the selected offer again, drains pending work through the existing save path and verifies the active context. A successful [open](https://developer.apple.com/documentation/uikit/uiapplication/open(_:options:completionhandler:)) records the requested build. The next launch compares the actual installed version, build, distribution and embedded channel with that request. An unchanged binary leaves the request pending. An unexpected new binary is recorded as a mismatch.
 
 ## Distribution proposal
 

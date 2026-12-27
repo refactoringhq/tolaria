@@ -4,21 +4,34 @@ import SwiftUI
 @main
 struct TolariaApp: App {
     @State private var workspace = Workspace()
+    @State private var releases = ReleaseChecks.native()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
             WorkspaceRoot()
                 .environment(workspace)
+                .environment(releases)
+                .task(id: releaseSelection) {
+                    if let releaseSelection { await releases?.resume(releaseSelection) }
+                }
                 .preferredColorScheme(workspace.state.appearance)
                 .onChange(of: workspace.state.automaticGitEnabled) { workspace.resetSchedule() }
                 .task {
                     await workspace.start()
+                    if let outcome = ReleaseCatalog.installed?.reconcile(defaults: .standard), outcome != .unchanged {
+                        workspace.state.telemetry.capture(.releaseInstallation(outcome))
+                    }
                     await monitorConnection()
                 }
                 .onOpenURL { workspace.receive($0) }
                 .onChange(of: phase) { _, value in workspace.phaseChanged(value) }
         }
+    }
+
+    private var releaseSelection: MobileSettings.Channel? {
+        guard phase == .active, workspace.state.loaded else { return nil }
+        return workspace.state.settings.updateChannel
     }
 
     @MainActor private func monitorConnection() async {

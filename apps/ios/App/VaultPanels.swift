@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct SettingsPanel: View {
+    @Environment(ReleaseChecks.self) private var releases: ReleaseChecks?
     @Environment(Workspace.self) private var model
 
     var body: some View {
@@ -32,13 +33,18 @@ struct SettingsPanel: View {
                 }
                 .disabled(!model.state.loaded || model.state.saving || model.busy)
                 .accessibilityIdentifier("settings.releaseChannel")
+                if let releases {
+                    ReleasePanel(checks: releases).disabled(!model.state.loaded || model.state.saving)
+                }
                 #if DEBUG && targetEnvironment(simulator)
                 if UpdateRehearsal.enabled { UpdateRehearsal() }
                 #endif
-            } header: {
-                Text(tr("settings.releaseChannel"))
             } footer: {
-                if runningChannel == nil { Text(tr("mobile.native.buildDelivery")) }
+                if let releases {
+                    ReleaseStatus(checks: releases, channel: model.state.settings.updateChannel)
+                } else if runningChannel == nil {
+                    Text(tr("mobile.native.buildDelivery"))
+                }
             }
             Section {
                 Toggle(tr("settings.privacy.analytics"), isOn: model.state.binding(\.analytics))
@@ -85,8 +91,10 @@ struct SettingsPanel: View {
         } header: {
             Text(tr("mobile.updates.embedded"))
         } footer: {
-            Text(tr(runningChannel == nil ? "mobile.updates.disabled" : "mobile.native.buildDelivery"))
-                .accessibilityIdentifier("settings-update-status")
+            if releases == nil {
+                Text(tr(runningChannel == nil ? "mobile.updates.disabled" : "mobile.native.buildDelivery"))
+                    .accessibilityIdentifier("settings-update-status")
+            }
         }
     }
 

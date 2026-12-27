@@ -113,6 +113,14 @@ struct TelemetryEvent: Sendable {
         Self("mobile_update_channel_selected", ["channel": channel.rawValue, "outcome": outcome.rawValue])
     }
 
+    static func releaseInstallation(_ status: ReleaseCatalog.Installation) -> Self {
+        Self("mobile_release_installation", ["outcome": status.rawValue])
+    }
+
+    static func releaseCheck(_ channel: MobileSettings.Channel, phase: ReleaseChecks.Phase) -> Self {
+        Self("mobile_release_check", ["channel": channel.rawValue, "outcome": phase.rawValue])
+    }
+
     static func setting(_ setting: Setting) -> Self {
         Self("mobile_setting_changed", ["setting": setting.rawValue])
     }
@@ -126,8 +134,8 @@ struct TelemetryEvent: Sendable {
         if current.uiScale != next.uiScale { result.append(.setting(.uiScale)) }
         if current.autoGit != next.autoGit { result.append(.setting(.autoGit)) }
         if current.updateChannel != next.updateChannel {
-            // The preference was saved, but this build has no signed update provider.
-            result.append(.update(next.updateChannel, outcome: .unavailable))
+            let outcome: Update = ReleaseCatalog.installed == nil ? .unavailable : .idle
+            result.append(.update(next.updateChannel, outcome: outcome))
         }
         return result
     }
