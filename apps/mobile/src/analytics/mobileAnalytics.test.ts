@@ -70,6 +70,13 @@ describe("consent-bound mobile analytics", () => {
 		);
 	});
 
+	it("records the inserted timestamp kind without the inserted value", () => {
+		expectEvent(
+			{ name: "mobile_editor_timestamp_inserted", kind: "datetime" },
+			{ kind: "datetime" },
+		);
+	});
+
 	it("records GitHub auth provider without account or repository identifiers", () => {
 		expectEvent(
 			{ name: "mobile_github_auth_completed", provider: "github-app" },

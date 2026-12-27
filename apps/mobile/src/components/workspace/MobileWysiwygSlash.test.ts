@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readMobileSlash, runMobileSlash } from './MobileWysiwygSlashExtension'
 import { createTestTentapEditor, undoTestTentapEditor } from './MobileTentapTestHarness'
 import { mobileSlashCommands } from './MobileWysiwygSlashCommands'
@@ -11,6 +11,7 @@ async function editorWith(content: string) {
   return editor
 }
 afterEach(async () => {
+  vi.useRealTimers()
   for (const dispose of disposals.splice(0)) dispose()
   // TenTap's 10ms trailing bridge notification must settle before jsdom closes.
   await new Promise(resolve => setTimeout(resolve, 25))
@@ -22,6 +23,35 @@ describe('native rich editor slash commands', () => {
     expect(runMobileSlash(editor, action)).toBe(true)
     expect(editor.getText()).not.toContain('/')
   })
+  it.each([
+    ['date', '2026-12-27'],
+    ['time', '09:05'],
+    ['datetime', '2026-12-27 09:05'],
+  ] as const)('inserts the local %s at the moment of the insert', async (action, expected) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 27, 9, 5, 42))
+    const editor = await editorWith('<p>Unchanged</p><p>/</p>')
+    expect(runMobileSlash(editor, action)).toBe(true)
+    expect(editor.getHTML()).toBe(`<p>Unchanged</p><p>${expected}</p>`)
+    editor.commands.insertContent(' after')
+    expect(editor.getText()).toContain(`${expected} after`)
+  })
+
+  it('finds the date and time commands from their names and aliases', async () => {
+    const actionsFor = async (query: string) => readMobileSlash(await editorWith(`<p>/${query}</p>`))?.commands.map((item) => item.action)
+    expect(await actionsFor('date')).toEqual(['date', 'datetime'])
+    expect(await actionsFor('time')).toEqual(['time', 'datetime'])
+    expect(await actionsFor('timestamp')).toEqual(['datetime'])
+    expect(await actionsFor('today')).toEqual(['date'])
+  })
+
+  it('keeps every earlier slash command in the menu', async () => {
+    expect(readMobileSlash(await editorWith('<p>/</p>'))?.commands.map((item) => item.action)).toEqual([
+      'paragraph', 'heading1', 'heading2', 'heading3', 'heading4', 'heading5', 'heading6', 'bulletList', 'orderedList',
+      'taskList', 'quote', 'codeBlock', 'divider', 'table', 'mathBlock', 'date', 'time', 'datetime',
+    ])
+  })
+
   it('filters at the caret without treating URLs as slash commands', async () => {
     expect(readMobileSlash(await editorWith('<p>/heading 2</p>'))?.commands.map((item) => item.action)).toEqual(['heading2'])
     expect(readMobileSlash(await editorWith('<p>https://example.com/heading</p>'))).toBeNull()
