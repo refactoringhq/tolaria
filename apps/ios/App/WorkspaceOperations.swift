@@ -5,8 +5,15 @@ extension Workspace {
         _ action: @escaping @MainActor () throws -> VaultOperation, completion: @escaping @MainActor () -> Void = {}
     ) {
         perform { [self] in
-            try await applyOperation(action)
-            completion()
+            do {
+                try await applyOperation(action)
+                completion()
+            } catch RelationshipCollision.occupied(let note) {
+                replace(note)
+                failed = "workspace.action.nameAlreadyExists"
+            } catch RelationshipCollision.changed {
+                failed = "mobile.native.historyConflict"
+            }
         }
     }
 
@@ -167,6 +174,7 @@ extension Workspace {
         do {
             if operation.affectsPaths { try await preserveExclusions() }
             let snapshot = try await disk.snapshot()
+            try checkRelationshipDestination(of: operation, in: snapshot)
             try verifyContents(snapshot)
             if retry != nil { try checkListInterruption() }
             change = try await operations.perform(operation, expecting: snapshot, trackSubmission: retry != nil)
@@ -252,7 +260,7 @@ extension Workspace {
         #endif
     }
 
-    private func verifyContents(_ snapshot: VaultSnapshot) throws {
+    func verifyContents(_ snapshot: VaultSnapshot) throws {
         let documents = snapshot.files.filter { $0.path.isMarkdownPath }
         guard documents.count == library.notes.count, folders == snapshot.folders else {
             throw WorkspaceFileError.externalChange

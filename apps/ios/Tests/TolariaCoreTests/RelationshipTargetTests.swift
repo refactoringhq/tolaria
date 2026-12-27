@@ -85,6 +85,45 @@ final class RelationshipTargetTests: XCTestCase {
         XCTAssertThrowsError(try make(source, [change.target]).resolving(group, at: 0, now: .distantPast))
     }
 
+    func testCreationChecksTheFilenameWhenTheExistingHeadingDiffers() throws {
+        let source = note("A/Source.md", "type: Writing")
+        let existing = note("A/launch-beta.md", "title: Other")
+        let editor = make(source, [existing])
+        XCTAssertEqual(editor.occupiedDestination("Launch Beta!", for: "Has")?.path, existing.path)
+        XCTAssertNil(editor.occupiedDestination("B/Launch Beta!", for: "Has"))
+        XCTAssertFalse(editor.canCreate("Launch Beta!", for: "Has"))
+        XCTAssertFalse(editor.canCreate("A/Launch Beta!", for: "Has"))
+        XCTAssertTrue(editor.canCreate("B/Launch Beta!", for: "Has"))
+        let change = try editor.creating("Launch Beta!", for: "Has", folder: "B", now: .distantPast)
+        XCTAssertEqual(change.target.path, "B/launch-beta.md")
+    }
+
+    func testTypeRelationshipUsesVaultRootEvenWhenTheSourceFolderHasTheSameFilename() throws {
+        let source = note("Work/Source.md", "type: Index")
+        let schema = note("Index.md", "type: Type\ntitle: Index\nhas: Type")
+        let local = note("Work/harbor-light.md", "title: Other")
+        let editor = make(source, [schema, local])
+        let result = try editor.creating("Harbor Light", for: "has", now: .distantPast)
+        XCTAssertEqual(result.target.path, "harbor-light.md")
+        XCTAssertEqual(result.target.type, "Type")
+        let root = note("harbor-light.md", "title: Another")
+        let updated = make(source, [schema, local, root])
+        XCTAssertEqual(updated.occupiedDestination("Harbor Light", for: "has")?.path, root.path)
+        XCTAssertFalse(updated.canCreate("Harbor Light", for: "has"))
+    }
+
+    func testMissingRelationshipCanBeExplicitlyRedirectedWithoutLosingItsLabel() throws {
+        let source = note("A/Source.md", #"Has: ["[[Launch Beta#Plan|Our goal]]"]"#)
+        let existing = note("A/launch-beta.md", "title: Other")
+        let editor = make(source, [existing])
+        let group = try XCTUnwrap(editor.snapshot.group(for: "has"))
+        let match = try XCTUnwrap(editor.replacementCandidate(for: group.links[0], key: group.key))
+        XCTAssertEqual(match.path, existing.path)
+        XCTAssertTrue(editor.selected(group.key).isEmpty)
+        let linked = try editor.replacing(group, at: 0, with: match)
+        XCTAssertTrue(linked.contains("[[A/launch-beta|Our goal]]"))
+    }
+
     func testRejectsCollisionsMalformedTargetsAndMixedFieldsBeforePlanningAnyWrite() {
         let source = note("A/Source.md", "Has: [plain, '[[Keep]]']")
         let editor = make(source, [note("A/beta.md", "title: Other")])

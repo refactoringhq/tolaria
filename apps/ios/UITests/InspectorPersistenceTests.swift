@@ -103,6 +103,81 @@ final class InspectorPersistenceTests: XCTestCase {
         capture("Creation undone")
     }
 
+    // The host adds Work/harbor-light.md after the vault opens and checks both
+    // files when the alert appears. Only a separate tap may add the link.
+    func testLateTargetCollisionOffersTheExistingNote() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_INSPECTOR_COLLISION"] == "1")
+        attemptCreation(message: "An item with this name already exists.")
+        let existing = "inspector.target.Work/harbor-light.md"
+        XCTAssertTrue(button(existing).waitForExistence(timeout: 5))
+        XCTAssertFalse(button("inspector.relationship.create").exists)
+        capture("Available existing target")
+        tap(existing)
+        XCTAssertTrue(button(target).waitForExistence(timeout: 6))
+        tap("inspector.close")
+        XCTAssertTrue(editor.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        reopen()
+        tap(target)
+        waitForBody("Made in another window.")
+        capture("Reopened external target")
+    }
+
+    // The host also appends a paragraph to Brief while the form is open.
+    func testCollisionWithChangedSourceRequiresReview() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_INSPECTOR_COLLISION"] == "source")
+        let warning = "Files or folders have changed. Check for recent edits or a name conflict before trying again."
+        attemptCreation(message: warning)
+        XCTAssertFalse(button("inspector.target.Work/harbor-light.md").exists)
+        restart()
+        source.tap()
+        waitForBody("Changed in another window.")
+        inspect()
+        XCTAssertTrue(button("inspector.suggest.has").waitForExistence(timeout: 6))
+        XCTAssertFalse(button(target).exists)
+        capture("New source preserved")
+    }
+
+    // Brief contains [[Harbor Light#Plan|Our goal]]. The occupied filename
+    // belongs to a note with a different heading. Only an explicit edit may link it.
+    func testUnresolvedRelationshipReviewsTheOccupiedPathBeforeReplacing() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_INSPECTOR_COLLISION"] == "unresolved")
+        let review = "inspector.relationship.review.Work/harbor-light.md"
+        let existing = "inspector.target.Work/harbor-light.md"
+        reopen()
+        XCTAssertTrue(button(review).waitForExistence(timeout: 5))
+        capture("Unresolved relationship")
+        tap(review)
+        XCTAssertTrue(button(existing).waitForExistence(timeout: 5))
+        capture("Choose replacement")
+        reopen()
+        XCTAssertFalse(button(target).exists)
+        tap(review)
+        tap(existing)
+        XCTAssertTrue(button(target).waitForExistence(timeout: 6))
+        reopen()
+        XCTAssertTrue(button(target).waitForExistence(timeout: 6))
+        XCTAssertTrue(button(target).label.contains("Our goal"))
+        capture("Reopened label")
+        tap(target)
+        waitForBody("Made in another window.")
+    }
+
+    private func attemptCreation(message: String) {
+        reopen()
+        tap("inspector.suggest.has")
+        let query = app.textFields["inspector.relationship.target"].firstMatch
+        XCTAssertTrue(query.waitForExistence(timeout: 5))
+        query.tap()
+        query.typeText("Harbor Light")
+        tap("inspector.relationship.create")
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 8))
+        capture("Collision message")
+        XCTAssertTrue(alert.staticTexts[message].exists)
+        alert.buttons["Done"].tap()
+        XCTAssertEqual(query.value as? String, "Harbor Light")
+    }
+
     private func checkTarget() {
         let file = button("editor-filename-action")
         XCTAssertTrue(file.wait(for: \.label, toEqual: "harbor-light.md", timeout: 8))

@@ -58,13 +58,38 @@ struct RelationshipEditor {
         return try source.setting(group.key, to: value, kind: list ? .list : .text)
     }
 
-    func canCreate(_ title: String) -> Bool {
-        let destination = try? RelationshipDestination(title, folder: nil, source: source)
-        return destination != nil && links.candidates(title).isEmpty
+    // The title and filename can differ, especially after an external rename.
+    // Resolve only the destination the note factory would actually write.
+    func occupiedDestination(_ title: String, for key: String, folder: String? = nil) -> Note? {
+        guard let destination = try? RelationshipDestination(title, folder: folder, source: source) else { return nil }
+        let local = occupant(title: destination.title, folder: destination.folder)
+        let root = occupant(title: TypeName(destination.title).normalized, folder: nil)
+        // Avoid scanning Type definitions on every keystroke when both paths are free.
+        guard local != nil || root != nil, let type = try? targetType(key) else { return nil }
+        return TypeName(type).isDefinition ? root : local
+    }
+
+    private func occupant(title: String, folder: String?) -> Note? {
+        let paths = CreationPaths([])
+        guard let path = try? paths.destination(stem: title, folder: folder, unique: false) else { return nil }
+        let stem = path.stem.lowercased()
+        return links.library.referenceCandidates(path).first { $0.path.stem.lowercased() == stem }
+    }
+
+    func replacementCandidate(for link: InspectorLink, key: String) -> Note? {
+        guard links.candidates(link.target).isEmpty else { return nil }
+        let path = links.localPath(link.path)
+        let folder = path != link.path && !path.contains("/") ? "" : nil
+        return occupiedDestination(path, for: key, folder: folder)
+    }
+
+    func canCreate(_ title: String, for key: String, folder: String? = nil) -> Bool {
+        guard (try? RelationshipDestination(title, folder: folder, source: source)) != nil else { return false }
+        return links.candidates(title).isEmpty && occupiedDestination(title, for: key, folder: folder) == nil
     }
 
     func creating(_ title: String, for key: String, folder: String? = nil, now: Date) throws -> RelationshipCreation {
-        guard snapshot.canAddRelationship(key), canCreate(title) else {
+        guard snapshot.canAddRelationship(key), canCreate(title, for: key, folder: folder) else {
             throw NotePropertyError.unsafeReplacement
         }
         let target = try makeTarget(title, key: key, folder: folder, now: now)

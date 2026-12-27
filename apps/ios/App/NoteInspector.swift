@@ -275,7 +275,7 @@ extension NoteInspector {
                 ForEach(group.links.indices, id: \.self) { index in
                     HStack(spacing: 8) {
                         InspectorTarget(editor: editor, link: group.links[index], links: links,
-                                        relationship: (group, index))
+                                        relationship: (group, index)) { editRelationship(index, from: group) }
                             .accessibilityActions {
                                 neighborhood(group.links[index], links: links)
                                 editButton(index, from: group)
@@ -355,10 +355,14 @@ extension NoteInspector {
 
     private func editButton(_ index: Int, from group: InspectorRelationship) -> some View {
         Button(tr("menu.edit"), systemImage: "pencil") {
-            model.state.telemetry.capture(.editor(.relationship))
-            destination = .replace(group, index)
+            editRelationship(index, from: group)
         }
         .disabled(!model.canEditAppearance(editor))
+    }
+
+    private func editRelationship(_ index: Int, from group: InspectorRelationship) {
+        model.state.telemetry.capture(.editor(.relationship))
+        destination = .replace(group, index)
     }
 
     private func removeButton(_ index: Int, from group: InspectorRelationship) -> some View {

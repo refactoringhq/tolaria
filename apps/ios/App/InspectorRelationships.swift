@@ -82,9 +82,9 @@ struct InspectorRelationshipForm: View {
 
     private func targets(_ relationships: RelationshipEditor) -> some View {
         let title = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let match = relationships.links.resolve(title)
+        let match = relationships.links.resolve(title) ?? relationships.occupiedDestination(title, for: key)
         let selected = relationships.selected(key)
-        let notes = choices(title, matching: match)
+        let notes = choices(title, matching: match, in: relationships)
         return Section(tr("noteList.title.notes")) {
             ForEach(notes) { note in
                 choice(note, linked: selected.contains(note.path), links: relationships.links)
@@ -95,7 +95,7 @@ struct InspectorRelationshipForm: View {
                         try $0.creating(title, for: key, now: Date())
                     }
                 }
-                .disabled(!relationships.canCreate(title))
+                .disabled(!relationships.canCreate(title, for: key))
                 .accessibilityIdentifier("inspector.relationship.create")
             }
         }
@@ -112,9 +112,12 @@ struct InspectorRelationshipForm: View {
         .accessibilityAddTraits(linked ? .isSelected : [])
     }
 
-    private func choices(_ title: String, matching match: Note?) -> [Note] {
+    private func choices(_ title: String, matching match: Note?, in relationships: RelationshipEditor) -> [Note] {
         let notes = title.isEmpty ? Array(model.library.notes.prefix(24)) : model.library.quickOpen(title)
-        let current = selection.flatMap { model.referenceLinks.resolve($0.group.links[$0.index].target) }
+        let current = selection.flatMap { row in
+            let link = row.group.links[row.index]
+            return relationships.links.resolve(link.target) ?? relationships.replacementCandidate(for: link, key: key)
+        }
         let first = title.isEmpty ? current : match
         let ordered = [first].compactMap { $0 } + notes.filter { $0.path != first?.path }
         return ordered.filter { $0.path != editor.note.path }
@@ -183,6 +186,7 @@ struct InspectorTarget: View {
     let link: InspectorLink
     let links: NeighborhoodLinks
     let relationship: (group: InspectorRelationship, index: Int)
+    let edit: () -> Void
 
     var body: some View {
         let matches = links.candidates(link.target)
@@ -198,6 +202,16 @@ struct InspectorTarget: View {
                     .contentShape(Rectangle())
             }
             .disabled(model.busy)
+        } else if let candidate = replacementCandidate {
+            Button(action: edit) {
+                Label { Text(link.display) } icon: { PhosphorMark("pencil-simple") }
+                    .labelStyle(InspectorLabelStyle())
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityValue(tr("menu.edit"))
+            .accessibilityIdentifier("inspector.relationship.review." + candidate.path)
+            .disabled(!model.canEditAppearance(editor))
         } else {
             let title = String(link.target.prefix { $0 != "#" })
             Button {
@@ -213,6 +227,11 @@ struct InspectorTarget: View {
             .disabled(title.isEmpty || model.busy || model.syncing)
             .accessibilityHint(tr("inspector.relationship.createAndOpen"))
         }
+    }
+
+    private var replacementCandidate: Note? {
+        let current = RelationshipEditor(source: editor.note, links: links)
+        return current.replacementCandidate(for: link, key: relationship.group.key)
     }
 
     private func navigate(_ note: Note, alias: String? = nil) -> some View {
