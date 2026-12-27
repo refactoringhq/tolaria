@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { makeEntry } from "../../test-utils/noteListTestUtils";
 import { KanbanLayout } from "./KanbanLayout";
@@ -252,6 +258,29 @@ describe("KanbanLayout", () => {
 		expect(screen.getByRole("button", { name: "No value" }).tagName).toBe(
 			"BUTTON",
 		);
+	});
+
+	it("signals only the directions with more board content", async () => {
+		renderBoard();
+		const board = screen.getByTestId("kanban-board");
+		let width = 900;
+		Object.defineProperties(board, {
+			clientWidth: { get: () => width },
+			scrollWidth: { value: 1500 },
+		});
+		async function scrollTo(left: number, earlier: boolean, later: boolean) {
+			board.scrollLeft = left;
+			fireEvent.scroll(board);
+			await waitFor(() => {
+				expect(board.hasAttribute("data-more-left")).toBe(earlier);
+				expect(board.hasAttribute("data-more-right")).toBe(later);
+			});
+		}
+		await scrollTo(0, false, true);
+		await scrollTo(300, true, true);
+		await scrollTo(599.75, true, false);
+		width = 1500;
+		await scrollTo(0, false, false);
 	});
 
 	it("hides board and column scrollbars without disabling scrolling", () => {
