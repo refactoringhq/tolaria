@@ -1,0 +1,58 @@
+# Moving an installed iOS client to Swift
+
+This is a proposed cutover and recovery test for [V01, V31 and V32](Storage.md). The Swift target currently has a development identity. None of the following steps have changed the public beta, the signing setup or the live update service.
+
+## Keep the two delivery paths distinct
+
+| What the user can do | Development Swift app | Proposed signed Swift client |
+| --- | --- | --- |
+| Select Stable or Alpha | Save the preference outside the vault. Default to Stable. | Retain that preference across upgrades. Offer an eligible signed build only after the release service can establish its identity and availability. |
+| See what is running | Display the version, build, operating system and development status. | Display the channel and distribution attached to the installed build, even when a different channel is selected. |
+| Check for an update | Explain that delivery is unavailable. | Show the last successful check for the selected channel. Keep the last confirmed value on timeout, offline response, malformed data or a rejected rollback. |
+| Install | Install the local Simulator archive in a disposable container. | Seek explicit confirmation, finish saving and hand off to the signed distribution system. Verify the installed identity on the next launch. A link opening successfully only records a handoff. |
+
+The existing [Alpha publication and Stable promotion](../../../docs/adr/0247-automatic-alpha-manual-stable-mobile-ota.md) and [runtime checks](../../../docs/adr/0263-mobile-release-channel-compatible-fingerprints.md) continue serving compatible React Native binaries. The current public beta invitation gives no evidence that a Swift binary is available or eligible. The desktop feed cannot serve as the iOS build inventory.
+
+## Distribution proposal
+
+1. Keep development isolated under `md.tolaria.mobile.swift.dev`. For an approved release candidate, prepare the [distribution identity](../../../docs/adr/0227-mobile-ios-distribution-identity.md) with the existing team, `md.tolaria.mobile` and a build number in 1–9999 higher than the last upload for that version. Verify signed capabilities, file sharing, keychain access groups, URL handling, icons, app privacy declarations and symbol upload before replacing a disposable previous installation.
+2. Keep the [single external Tolaria Beta group](../../../docs/adr/0272-mobile-settings-ota-channel-selection.md). Test the exact approved archive through TestFlight. Record version, build, commit, distribution, runtime compatibility, artifact digest and dSYM identities. After explicit approval, promote only the tested build, preserving its embedded identity. Verify the actual installed distribution and running channel separately on the release path.
+3. Before enabling automatic checks, define the source of eligible iOS builds in the release pipeline. Require the exact app identity, platform, channel, version, build, minimum OS, data compatibility and the approved destination. Treat a version mismatch, unavailable build or unexpected destination as a failed check. Exercise revoked and older candidates. Never silently change update origin or write to a vault on a channel switch.
+4. For a confirmed handoff, wait for outstanding settings writes, stop admitting edits and finish input composition. Use the existing `Workspace.perform` and editor flush path, then require a successful throwing `MobileState.persistHistory()`. Recheck the selected channel and active vault before the handoff. A failed operation must keep the original editor and contents available for retry. Test typing from an external keyboard, an open property editor, a disk-full error, a save conflict, cancellation and an unavailable destination.
+
+## Rehearse the save step locally
+
+Run `UpdateRecoveryTests` in the Debug simulator scheme on a disposable phone or tablet. Only the test launch enables `TOLARIA_REHEARSE_UPDATE`. The rehearsal delays autosave and makes the first editor write fail with an out-of-space error. Cancel the first confirmation. After the failure, return to the draft, keep typing and retry. The destination deliberately throws an offline error. Reopen the app with the rehearsal off and compare the entire note.
+
+The app calls `Workspace.confirmUpdate` after explicit confirmation. It refuses overlapping work, unsent commit messages, conflict reviews and draft panels. The ordinary editor save runs with editing suspended. `UpdateHandoff` waits for queued settings and sync writes and verifies the history on disk. Leaving Settings or the foreground invalidates the request. The app checks the editor, vault and channel again immediately before opening the destination. The production Settings screen has no eligible destination yet.
+
+## Prepare vault preferences before switching clients
+
+The existing mobile app uses a hash of the full vault URL for each settings filename. iOS can move the app container during installation. A valid catalog then identifies the vault while leaving its former settings filename unknown.
+
+1. Test the preparatory React Native change on an approved build that includes the Apple workspace module. Launch that client **before** installing Swift. Verify a successful catalog read or write records the current vault IDs, relative directories and numeric home prefix in `Documents/.tolaria-mobile-config/list-settings-homes-v1`. Its recovery journal is separate from the preference files. This change is on the development branch only.
+2. Keep a local vault active and leave a Git vault unopened. Set different list fields and note widths for each vault. Save both original files and a manifest of the notes. Upgrade while preserving the container contents, then launch Swift.
+3. Check that the selected vault uses the original fields. Open the other vault after a second container change. Compare the original and restored settings byte for byte, including unknown fields. Edit one setting and relaunch. Check that the new choice persists, the previous installation's files are intact and no vault content changed.
+4. Repeat with a damaged record, conflicting files and an interrupted write. A damaged record that could refer to a surviving file must prevent writing defaults for that vault until repaired. A current or already registered file keeps its association. Rehearse restoring the original client with the backup and check its actual preferences.
+
+Someone who skips the preparatory update may have neither a record nor a Swift association after a move. Preserve unrecognized files. A lone leftover filename cannot identify its owner. Measure how often this happens on disposable upgrades and validate a recovery path before rollout.
+
+## Rehearse on disposable signed installations
+
+Use one phone and one iPad with backed-up test data. Save a manifest for each run with checksums, active vault, counts, preference values, expected link targets, pending changes, branch and conflict state. Keep secrets and personal notes out of the evidence.
+
+| Starting state | Required observation on first launch, relaunch and return to the previous client |
+| --- | --- |
+| Fresh install, explicit empty vault list, removed vault with its folder left on disk | Only a fresh install offers the starter automatically. A forgotten vault stays absent. |
+| Single legacy local directory, custom label, valid and stale Git selections | The existing directory and links still resolve. A valid selection wins. A stale selection must allow the imported local vault to open. |
+| Corrupt primary, valid backup, incomplete pending file, unreadable note | Recovery preserves the last usable copy. Repair and retry do not duplicate notes or replace a registered vault with a starter. |
+| A linked Files folder and its cache | Reuse the bookmark when allowed. Revocation leads to reconnect without destructive publication. Test external edits, conflicts and provider cancellation while offline. |
+| Authenticated private Git checkout with ignored files, unpublished work and a conflict | Confirm the expected keychain session, branch and local-only exclusions. Validate recovery before any network operation. Review, resolve and push only to a disposable remote. |
+| Unsaved composition, pending write and interrupted bulk change | Complete each accepted write once. Reconcile title, selection, links and attachment bytes after an offline restart. Compare files after Undo and Redo. |
+| A tester who selected Alpha while running a Stable build | Confirm preference, installed identity, last successful check and eligible destination separately. Verify consent and diagnostic symbolication against the test build. |
+
+## If a check fails
+
+Hold promotion. Preserve the affected sandbox and its evidence. Repeat the failure against a backup with the previous compatible binary. Verify the old client can read data written by Swift before allowing a return. If the previous format cannot read the data, keep the backup intact and ship a reviewed forward repair. Never use an Expo rollback to replace a Swift executable.
+
+[Current verification record](Verification.md) lists which checks have only simulator or fixture evidence.

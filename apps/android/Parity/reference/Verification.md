@@ -1,0 +1,415 @@
+# Native iOS verification
+
+The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfdb1`. The following checks apply to the development app on `mobile-native-ui`. They cover selected paths through the 214 requirements. Every path still needs its own acceptance evidence before the native app can replace the installed client.
+
+## Local checks
+
+| Check | Result |
+| --- | --- |
+| Swift document, storage and workspace package | 921 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
+| Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
+| iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
+| UI tests | Before the link gesture change, ran 28 XCUITest cases using the [local test manifest](../README.md) against the same Debug app executable. On iOS 18.6, iPhone 16 Pro passed 24 cases and skipped four tablet cases. On iPadOS 18.6, iPad Air passed 26 and skipped two phone cases. Each iPhone 15 Pro run on 17.5 passed 23, skipped four tablet cases and failed one. All 74 applicable test and device combinations passed at least once across the runs. See the 17.5 failures below. |
+| Localization | Verified 21 locale catalogs against 1,442 English keys and matched the app’s declared languages against all 21 catalogs. Eight language and region combinations ran on each device size. |
+
+## Simulator runs
+
+All exercises used isolated development containers and disposable vaults. Runs used iOS or iPadOS 18.6 unless otherwise specified. Screenshots, Markdown snapshots, transfer logs and recordings stay outside the source tree. No account credentials or existing customer vaults were used.
+
+- **iPhone 16 Pro** — Switched vaults, created a local vault, opened Settings and the GitHub connection panel, composed a note with a task, checked it, edited a property and reopened the document. Checked title changes and inbound links, move and undo, cancellation, smart punctuation and redo. Compared saved bytes and restored content on disk. Followed internal links and previewed a PDF. Backgrounding during a plain-text edit preserved CRLF line endings. Checked the system Find and Replace panel. Deleted a text file from its own command palette and used Undo to restore identical bytes. In source mode, Return accepted the suggested wikilink and the exact path was present on disk.
+- **Git working copy on iPhone** — Made a local commit and checked its ID. A pull gesture with pending edits in manual mode requested a commit. Renaming a previously ignored file required explicit review before committing it. Checked the working tree, index and branch head without contacting a remote.
+- **iPad Air 11-inch** — Exercised portrait and landscape, sidebar changes, text reflow, touch and keyboard selection, reading mode, task checkboxes, Type configuration, list filters, visible fields, inspector opening and dismissal. Replaced an open file externally, continued editing and verified that Keep Both preserved the incoming and local contents independently.
+- **6,000 notes** — Tested cached selection, scrolling beyond the first window, note history, property gestures, link aliases, link following, icon persistence and list preferences across a restart. A separate delayed-start run exercised selecting a cached note before live indexing completed.
+
+## Files, local pictures, Properties and the sidebar
+
+- On iPhone and iPad, cancelling the attachment picker left the note intact. Cancelling folder selection twice left the vault and editor available. Automated tests also exercised stale file requests and a conflict after copying an attachment. The local attachment remained recoverable.
+- In the editor a local picture appeared over its reference. Focusing the line revealed its source. Switching modes, saving, reopening the document and opening the original image retained the exact Markdown and starter image. The reader and editor resolve the same file when root and relative names overlap.
+- Both devices showed standard property suggestions on a note with no matching Type definition. Cancelling Status, saving URL and reopening produced just the expected URL on disk. Long-pressing a relationship opened the target’s Neighborhood. Back returned to the original source. On iPad the target opened beside the list. Tests cover hyphenated, legacy and nested property spellings.
+- Opening creation from collapsed Views and Folders, cancelling and then saving tested both the immediate result and a relaunch. The saved view was in the vault’s views directory. The folder was at the root. On a long iPhone sidebar a new folder originally landed below the visible area. Both devices now check that the new view, root folder and subfolder can be tapped immediately. Both devices also opened Customize Types with the section collapsed. The iPad test taps the Views controls immediately after the slide. It caught an earlier version that reported offscreen positions for visible buttons.
+
+## Markdown and split-view selection
+
+- The iPhone and iPad simulators opened a note containing an HTTPS wiki image. Reading mode offered an explicit download for the example host. No request was made to that host in the test. Both devices accepted the Heading 2 command at the initial title. Direct file checks found exactly one heading marker and the expected template newlines.
+- On iPad, rich Replace All changed the word in the paragraph, preserved the matching language label and kept the exact code body after closing and reopening. The package checks cover longer closers, joining delimiter runs, unusual line breaks, mixed line endings, adjacent tables, literal HTML examples and a one-million-character whiteboard. Source mode can still edit the literal Markdown.
+- In the initial iPad runs, creating a note in Archive left the selected row outside the collection. Organizing the selected Inbox note also left the removed note open. After the changes, creating the note revealed Inbox and Back returned to Archive. An injected write failure kept the editor on the original note. Retry advanced to the next visible note after saving. Five test files matched their expected bytes. XCTest waited 60 seconds for an animation notification during the initial Back check and then continued successfully.
+- A repeat in portrait exercised an Inbox with over 140 notes. Organizing a different row preserved the selected editor. With title sorting a newly created row could be outside the initial 48-row window and later land under the toolbar. The final rerun found the selected row visible and tappable after its title moved it near the end. Its 37 bytes matched the expected note.
+
+## Inspector, editing and undo
+
+- On iPhone and iPad, completing an unfinished quoted tag after an existing tag preserved both values through Save and relaunch. The raw Markdown contained two entries. Package tests cover quoted commas, punctuation, escaped characters, unfinished input and saved view filters.
+- On both devices, rich Replace All changed the hyphen in a table cell without removing any divider hyphens. The reopened file retained the column count, alignment and frontmatter. Package cases include pipes, backslashes, line breaks, inline math and linked pictures.
+- Switching a note with identical text between source and rich mode showed two URL matches, then none, then two again. Replace All was unavailable while the destinations were protected. The fixture inserts text before the default header and checks the full buffer. Simulated Command-A at the start of this test was inconsistent.
+- With a custom Type, the existing relationship appeared above Priority on iPhone and below it on iPad. Selecting the suggested row opened a property form prefilled with Priority. Cancel retained the suggestion. In landscape on iPad a swipe on a property draft left the typed key in place. The overview dismissed on a separate drag after Cancel.
+- On iPhone and iPad the note menu test adds a favorite, uses Edit to undo and redo it, relaunches and verifies both the menu and the saved favorite flag. The menu also checks that the original editor is still active at the time of the tap. A deep link during dismissal remains untested.
+
+## Automated navigation and editing regressions
+
+- A controlled delay tested Cancel, a newer selection, Quick Open, timeout and Retry, with Back where applicable. These passed five cases on each phone and four on iPad. A package test checks that Retry of a failed Back action preserves Forward. A stalled file read lets a different note finish saving after recovery.
+- On both phones and iPad, the native Select All menu and Code action wrapped a literal backtick with longer markers. The second toggle returned the original text. The check compares the text in the editor. Simulator hardware key injection was inconsistent.
+- The toolbar test opens the vault choices, manages vaults, cancels a read and opens the local status destination. The iPad test also passed with enlarged accessibility text, increased contrast and Dark Mode. The full vault name remains available to accessibility when the visible text truncates.
+- A failed Organize action left the row in Inbox. Retry removed it once and Undo restored it across relaunch. Markdown checksums matched on all three devices. An external file triggered the iOS 18.6 failure. The other devices used a Debug write interruption. Package tests cover a switched vault, a stale, missing or malformed note, independent changes, both directions of all three flags and recovery of an interrupted write.
+
+- A rapid first line could end up split between the title and end of the document. On iOS 17.5, saving and reopening a new note now preserves the full first line and body. A UIKit edit in progress no longer receives its own intermediate SwiftUI state as a replacement.
+- An iOS 17 list gesture captured vertical scroll. The revised long press tracks the button state, cancels when a row loses its press and allows the list to move. The UI test scrolls to a guide, holds to enter selection and checks that no editor opened.
+- The iPad test drags the divider through the list and editor-only positions, restores the full library and verifies that the editor still contains the typed text. Other tests select Inbox twice in portrait and send Down with the list hidden and visible.
+- New note focus is preserved on iPad even when the system prepares a hidden inspector. Opening Properties relinquishes the note keyboard. The form tests check cancellation, typed text, Return, button visibility and rotation. The iPad test distinguishes an attached keyboard from the full on-screen keyboard. Hardware input in Simulator still needs confirmation on a device.
+- Rich task lists continue with an unchecked row, exit on an empty row and survive relaunch. The inline toolbar test types plain text after bold without inserting extra markup. The package checks checked tasks with extra spaces, literal regions, ordered numbering, indentation and delimiter boundaries.
+- Quick Open searches notes and files, preserving the 16-result limit and excluding hidden metadata. On iPhone and iPad the UI test enters the numeric prefix of a starter image, opens the result with Return, closes the reader and reopens the same file from Recents. The system can disable Return for an empty query.
+- Replace All in rich editing could remove both bullets when changing hyphens inside words. A test types two rows, replaces the hyphens and reopens the note. On iOS 17.5, the previous saved file lost both bullets and the new one kept them. The Find and Replace fields have individual identifiers. On the same phone the form and replacement checks passed with the first accessibility content size, increased contrast and dark appearance. This covers selected controls and one size.
+- Quoted tasks, spaced dividers, nonbreaking separators, regex captures, mixed inline styles, CRLF boundaries and a 1,000-row list have package regressions. Rich search excludes line separators. Source search still allows multiline matches.
+- Saved view tests use times on the same day, explicit offsets, fractions of a second and mixed day and timestamp values. The nine filter tests passed with the process time zone set to Europe/Rome, America/Los_Angeles, Asia/Kathmandu and UTC.
+- A first tap on an unfocused link could open the destination. After that was corrected, inserting a character revealed it could land on the line below. A plain heading could lose a word. The editor now places the caret at the text position resolved before keyboard focus. The metadata row stays in place. Two new tests check insertion within a link and a heading, the surrounding text, and opening a link via long-press. On iPhone 17.5, iPhone 18.6 and iPad 18.6, the menu preview highlighted just the link. Command and Control were checked at the rule level. Actual pointer input still needs hardware.
+- Moving an attachment or the note that references it preserves explicit relative paths and link labels. Disk checks compare Markdown before, after and following Undo. A separate case checks that a Markdown link rewrite leaves a literal MDX example unchanged. Deferred recovery retains a mixed-case `.MARKDOWN` path.
+- The note menu keeps Delete directly reachable with grouped File and Share actions. The menu test reads the accessible titles because the iOS 17 menu omits the SwiftUI identifiers. A separate flow creates, deletes, undoes and reopens a note and verifies there is only one matching row after launch.
+- Favorites tests reopen the saved metadata, handle quoted and legacy keys, preserve archived notes during reordering and check that boundary moves have no effect on Undo.
+- Offline Git tests cover clearing checkpointed paths, keeping an unpublished commit visible after restart and identifying a saved checkout despite spelling differences in a GitHub URL. Navigation tests rename a Type or saved view while Back and Forward retain the prior locations.
+
+- With a note open, the keyboard missed its newly saved title. On iOS 18.6, iPadOS 18.6 and iOS 17.5, typing a unique heading and a wikilink query now produces a match in the same editor. The saved Markdown contained the underlying note path on each simulator. Package tests cover renamed and removed choices, archive, tags, aliases, Person membership and retaining the highlighted path after a reorder. Body-only edits and favorite changes keep the previous suggestion list.
+
+## Recovery regressions
+
+- A forced quit on iPhone 16 Pro with iOS 18.6 interrupted startup after the app restored a note. On relaunch the note matched the input bytes, both copies of sync history recorded the pending path, and the upload indicator appeared in the list. Tests also cover a blocked history backup, stale acknowledgements, both paths of a move, typing during a transfer and a protected rescue copy.
+- Git tests import tracked executables saved on disk as ordinary files. Editing a note, committing an unrelated change and recovering a fast-forward retain the Git mode. Added permissions still produce a change. Interrupted checkouts with matching additions and file-to-folder replacements in both directions preserve existing data. Different bytes and unrelated staged paths block recovery.
+- An unopened Git vault retained the original list settings, including unknown fields, across two simulated container changes. Reading its settings on the first launch was unnecessary. Duplicate filename candidates block assignment.
+- A synthetic React Native catalog, home record, note and per-vault settings file were installed in disposable iPhone and iPad simulators on 18.6. Before restoration, the note appeared without its status or tag. After upgrading the development app, the status and tag appeared on both devices and survived a cold launch. The restored settings matched the original bytes. The note, catalog and source files stayed unchanged. This used synthetic inputs and two Swift builds. A signed client-to-client upgrade remains open.
+- The preference tests cover a skipped startup after checkout recovery, inactive vaults, two previous homes, damaged records, unsafe files and both forms of the directory URL. The React Native tests cover serialized reads and writes, failed publication, recovery and skipping devices without Apple metadata support.
+- Settings tests repeat failed writes and reject a stale Retry action after another failure replaces the original. A delayed history retry cannot submit a previous analytics choice. On iPhone 16 Pro with iOS 18.6 the packaged app hit a real file obstruction. Removing the obstruction, tapping Retry and relaunching confirmed the new channel choice. Both settings flows also passed in the Debug iPad app. On a reused iPad with 87 inbox entries, the test stopped scrolling before reaching its target. The test now locates the guide beyond the initial window. Inspector expansion and settings recovery both passed on repeat.
+- With an offline Git fixture on iOS 18.6, a failed AutoGit disable kept Sync now unavailable. Retry saved manual mode and a cold launch restored it. A separate run started with two unreadable settings copies. Restoring those files allowed the Sync sheet to reload them without leaving the vault. The repeatable Debug test simulates a single bad read against valid files.
+- Package tests check the transition to background during a settings write. They also cover retaining manual controls after a failed enable, avoiding a stale Git action after a failed disable and leaving linked Files independent of unrelated consent errors.
+- Recovery tests import legacy labels and links, protect an empty catalog when a primary list is invalid, reject unreadable folders before migration, preserve valid Git selections and let stale selections fall away.
+- On-disk Type tests replay an interrupted rename once, undo and redo the new name and links, restore a deleted definition and preserve the order of two inferred sections across relaunch. A batch that references a missing file leaves the previous Undo entry intact.
+- Channel tests apply Stable to fresh and legacy settings, preserve a saved Alpha preference across relaunch, reject an invalid preference and leave the prior selection intact on a failed write. The UI flow checks the installed development identity after opting into Alpha and restores Stable.
+- Files tests check incoming and outgoing changes, explicit conflict resolution, interrupted journals and an externally changed working copy. A provider returning invalid UTF-8 for a previously empty file forces a retry. A selected note can be read under the mutation lock during a Files merge. The read permission ends on success and failure and excludes unlinked checkouts.
+- A failed catalog write after checkout left a copy outside the vault list. Repeating the operation now reuses a matching completed checkout. Tests cover a missing copy, an incomplete download, a different remote configuration and a later deliberate removal from the vault list. A recovered checkout does not advance the last successful sync.
+- A previewed file replaced at the same path could be moved. Both move and delete compare the original preview with the file fingerprint. Tests verify that rejected actions leave the new content and inbound links alone.
+- Atomic writes changed the file creation date, which moved notes in views sorted by Created. Tests now preserve a backdated local file across a draft write, a journaled revision and Undo. Restoring timestamps is best effort. A provider, interrupted recovery or a Git checkout can still supply a different creation date.
+
+## Motion and responsiveness
+
+The latest Files, editing, sidebar and tablet checks collected 895,893 display-link samples across 66 Debug processes on the two 18.6 simulators. Of 3,097 movement windows, 2,925 exceeded a 60 Hz frame interval and 160 had direction changes. These include startup, typing, keyboard resizing, automated swipes and retries. The checks record callback gaps under simulator load. They do not measure physical device frame presentation. Real-device timing remains open.
+
+Debug display-link samples were analyzed with the TOL-339 frame checks. In the `pad45` portrait run the list and editor stayed fixed across 678 samples. Both inspector slides met the 60 Hz threshold during motion. The complete windows failed with peak gaps of 93.85 ms before opening and 78.41 ms before closing. The first editor sample followed a 601 ms gap. The comparison build `pad43` recorded 165 ms and 180 ms respectively. These samples measure callback spacing. They do not measure touch latency.
+
+In `pad63home`, the inspector completed both slides within the 60 Hz frame budget. Three divider movements showed no reversals. Peak callback gaps during the drags were 84.0, 72.3 and 62.6 ms. On iPhone with iOS 17.5, `list60before` showed no row movement. In `list60after` a tracked row traveled 655 points with no reversal and a 36 ms peak gap. These remain performance issues.
+
+On an 11-inch iPad Air simulator the same three XCUITest divider moves were measured before and after the travel and list changes. The first list movement in `drag75keys` peaked at 16.7 ms. The two remaining movements peaked at 138.8 and 57.5 ms. The longest gap occurred in the final point of the snap. None reversed. The earlier `drag74before` run showed gaps of 43.9, 133.8 and 80.7 ms across the same three gestures, including the release. In `drag78`, the maximum gaps were 53.5, 52.1 and 55.6 ms. All three reached the expected position without reversing. The combined results do not meet the 60 Hz target consistently.
+
+In the menu86 Undo flow, the horizontal editor slide had a 16.67 ms maximum gap on iOS 18.6 and a 16.93 ms gap on 17.5. Neither reversed. The iPad detail stayed fixed horizontally. Larger gaps occurred in composition and list transitions. Samples for list views that disappeared behind the phone editor include periods off screen.
+
+During delayed reads, horizontal editor moves had no reversals. Peak callback gaps were 90.64 and 153.25 ms on iOS 18.6 (read96-d) and 167.61 and 35.26 ms on iOS 17.5 (read98-legacy). In read96-pad, editor geometry was fixed and the largest callback interval was 330.21 ms. These Debug gaps include setup time. They require separate verification in a Release build on a device.
+
+In the retry and Undo flow, the frame harness detected 21 moving row windows on iOS 18.6 (flag102-after), 22 on iOS 17.5 (flag102-legacy) and 31 on iPad (flag102-pad). Peak gaps were 172.13, 140.12 and 232.46 ms respectively. The 18.6 phone had one non-monotonic row window. The probe did not separate the system swipe action from the list changes. This sample did not meet the 60 Hz target consistently.
+
+Staging long lists in windows reduced a multi-second stall on the 6,000-note fixture. Runs `scale30` and `scale31` still showed occasional stalls of hundreds of milliseconds during setup. Inspect cold and warm opens separately. The probe did not isolate every system toolbar, context menu, compose button or swipe action. Those tracks need separate measurements. Check Reduce Motion, accessibility text sizes and high refresh rates on hardware.
+
+The settings recovery and compose repeat on iOS 17.5 recorded 5,669 samples with 62 of 76 moving windows over budget. On iPadOS 18.6 the settings and inspector repeat recorded 50,152 samples with 147 of 320 moving windows over budget. Neither trace showed a reversal. The phone AutoGit recovery test recorded 2,355 samples with all 40 moving windows over budget. These simulator results leave the motion target open.
+
+While composing and inserting the link, the frame probe collected 1,086 samples on iPhone 18.6, 1,336 on iPhone 17.5 and 4,915 on iPad. Respectively 27 of 27, 24 of 24 and 37 of 38 moving windows exceeded the callback budget. Three iPad pane height tracks reversed by 14.63 points during keyboard presentation. The phone traces had no reversals. These runs did not exercise the floating action button, a swipe or controlled loading.
+
+## Local upgrade compatibility
+
+A separate iPhone 16 Pro simulator ran the packaged executable against a disposable interrupted Git checkout. An incoming file had already been written, a tracked executable had lost its disk permission, and a local note still needed syncing. The app finished the checkout on launch. HEAD and the index matched the target, the executable mode survived, and the existing addition kept its inode. All four notes matched their expected bytes. This check covered local Git recovery without a remote account.
+
+Two fresh Simulator containers ran the packaged Release executable with disposable data in the [mobile storage layout](../README.md#testing-vault-links-after-an-import). The iPhone registered the original Tolaria Vault in place. The iPad opened the correct vault from a valid backup when the primary catalog was unreadable. A cold link to a second vault with the same relative note path opened the correct heading and retained the new selection on relaunch.
+
+The React Native catalog parser at `b258dfdb1` read the resulting catalogs. All nine note and attachment files across the two containers matched their initial checksums. The iPad retained both aliases, both directory entries and the valid backup. Neither import created a starter. The UI test launched the app with the URL. The external system confirmation sheet was not tested through completion. These exercises do not cover a signed in-place binary upgrade.
+
+## Full suite observations
+
+The three iOS 17.5 runs had two process exits and one test setup error. In the first run the app restored Alpha after relaunch and exited during an accessibility query in Settings. On retry the test started in Alpha and only read the picker's value. The system had put the selection in the label. The corrected test reads both, resets Stable and passed from either starting state. On the third run the app exited while opening a new note, before any text entry. Both crash stacks show a null address in system logging code, reached from XCTest automation and UIKit respectively. The cause remains unresolved. A subsequent focused run passed both a failed preference write with relaunch and the compose case.
+
+The iOS 18.6 phone Undo test passed after two 60-second waits for an animation notification. During the full Debug runs, a separate check isolated visible horizontal slides spanning at least 100 points over five or more consecutive moving samples. None reversed beyond the harness tolerance. Three of seven iPad inspector slides and none of thirteen iPhone 18.6 editor slides met all frame criteria. Peak callback gaps were 72.08 ms for those inspector slides and 232.69 ms for those editor slides. Check Release performance on hardware.
+
+The packaged Release app passed the three focused checks for the channel preference, property editing and folder creation on all three simulators. Each installed executable matched the archive. This exercise used the development identity and excluded the Debug recorder. It does not resolve the failures in the full 17.5 runs.
+
+## Editor checks after the full runs
+
+At the time of those focused editor checks the suite contained 30 cases. Two new cases exercise the first tap on an unfocused link and on a plain heading. After the caret fix, I ran the following focused checks. The full runs above used the previous editor.
+
+| Simulator | Debug cases passed | Packaged Release cases passed |
+| --- | ---: | ---: |
+| iPhone 16 Pro · 18.6 | 6 | 2 |
+| iPad Air · 18.6 | 7 | 2 |
+| iPhone 15 Pro · 17.5 | 6 | 2 |
+
+The Debug cases covered property form focus, ending bold text, creation and reopening after termination, first-tap typing in a link and a heading, and task list continuation. The iPad run also moved the divider through the available pane layouts with an active draft. In all three isolated containers, the restored link matched the original Markdown and the test character was inside the heading with the body unchanged. The phone on 18.6 ran before the final test assertion that checks the first nonempty line. The installed app executable stayed identical across the test rebuild.
+
+Both first-tap cases then passed using the extracted Release app on all three devices with the final assertions. The installed executables matched the ZIP. These focused passes leave the earlier 17.5 crashes unresolved.
+
+In the focused Debug runs the editor's longest callback gaps were 243.58 ms on iPhone 18.6, 185.50 ms on iPad and 348.72 ms on iPhone 17.5. The probe recorded reversals on row tracks and during height changes. These measurements include keyboard transitions and simulator overhead. They do not prove smooth device performance.
+
+## Channel selection
+
+The Swift settings tests verified the existing channel-selection event with an in-memory transport. Its additional fields are the selected channel and the outcome. They distinguish a failed write from a saved preference when distribution is unavailable. Restoring settings, a repeated save, opting in during the same change, and withdrawing consent do not generate that event. No real usage or crash data was sent.
+
+## Image, formatting and iPad navigation checks
+
+The UI suite at the time of this check contained 39 cases. The new cases cover three iPad Neighborhood routes, replacing text around image references and typing with two active traits. The full runs above used earlier builds.
+
+- On iPadOS 18.6, opening Neighborhood from the editor revealed the list and kept the same body through Back and Forward. Selecting a favorite among two notes with identical titles reopened the original file. Back restored the second note. After abandoning a pristine source, its replacement appeared under All Notes. An outstanding read also yielded to Search. Selecting a favorite during a real provider transfer still needs verification.
+- On the earlier iPhone build, Replace All changed two image paths and a caption. After the fix, the iPhone and iPad tests saved the prose change, reopened the document and retained all three references on disk. Tests cover a linked picture with additional prose, nested parentheses, quoted titles and incomplete syntax. Removing adjacent matches no longer leaves empty markers. Both a direct match and a replacement expanded to remove a wrapper must preserve composed character boundaries.
+- The earlier iPad editor lost Bold after tapping Italic. The updated editor preserved both in the saved Markdown and after reopening. Swift tests also covered selecting a complete formatted run, literal asterisks around whitespace, Find across a run and extraction of visible text from PDF.
+- The Debug iPad replacement test twice waited 60 seconds for an XCTest animation completion notification. The app process was still running. All four cases in that run passed. The iPad Neighborhood runs showed five horizontal editor movements with no reversals and a longest callback gap of 86.97 ms. In the duplicate-title run the four horizontal movements had no reversals and a longest gap of 40.40 ms. List, sidebar and inspector height changes reversed during that run. Timing on physical devices remains open.
+- The packaged editor build passed both relaunch tests on iPhone 18.6, iPhone 17.5 and iPadOS 18.6. Checks covered the exact application executable installed, the editor contents and the saved file on both phones. The iPad test also passed the untouched-draft case. In a separate part of that run, XCTest again waited for animation notifications after the keyboard closed, this time in the favorite test. Screenshots taken during the waits showed the completed toolbar and pane changes. Their timing still needs a device check.
+- In a further 34-case iOS 17.5 Debug run, 27 passed, six were skipped and the app exited during the folder form accessibility query. The three recorded process exits share a logging quarantine stack. The most recent stack resolves the callback to XCTest automation support. The folder test then passed three times alone and once beside both editor regressions. Settings and creation passed in the 34-case run. These outcomes do not establish the cause outside automation.
+
+## Rich search and editor controls
+
+The prior iPhone and iPad simulator package passed its 12 phone and 16 tablet cases on 18.6. Comparing the development preview files before and after the install found no differences in either starter vault or its vault catalog. This check covers an upgrade between two Swift development builds. A signed migration from React Native remains open.
+
+A subsequent iPhone test saved a note containing the word Sun in prose, a link to Sun Map and an equation. Replacing Sun with Star redirected the link and rewrote the equation in the earlier package. After the fix, the iPhone and iPad tests each found two matches. Both reopened the changed text, and reading the files confirmed `[[Sun Map|Star Map]]` and the original equation. Focused tests also cover partial label changes, several matches in a single link, escaped table separators, unsafe delimiters and literal source editing.
+
+The editor refreshes its note suggestions after a title save. Tests cover keeping the same files available while discarding old note titles during the refresh, rejecting a removed or differently encoded path, and clearing the menu for another editor session or inventory revision. On iPhone and iPad the UI tests selected the new title as a wikilink, inserted a starter image from the attachment menu and separately canceled a system import. Each saved Markdown document contained one original relative path. The image bytes matched the packaged starter file.
+
+The Debug motion probe still samples geometry on each display callback. After startup it searches the full accessibility tree of a toolbar less often if it has no active controls that require this fallback. A repeated iPhone heading and live suggestion test showed 112 of 1,089 intervals above 16.77 ms before the change and 102 of 1,000 after it. Both traces captured editor, list, loading and row geometry. Their 95th percentiles were 41.38 ms and 47.89 ms. These measurements do not show a reliable performance improvement. The simulator tests do not establish device frame timing.
+
+## Active collection commands
+
+An iPhone test in the starter saved view previously returned two unrelated commands, for Inbox and All Notes. On iOS and iPadOS 18.6, the updated palette returns one matching command and Return opens the selected saved view, Project Type or Inbox settings. On the first phone run the Inbox test tried to use the list filter behind the sheet. After targeting the palette's own Search field, all three routes passed. The tests inspect settings without changing the saved view or Type. Swift tests cover the All Notes, folder, archive, missing item and Neighborhood cases, the active collection label and a Chinese query without word separators.
+
+## Vault switcher and note rows
+
+The text and the chevron in the vault menu both supplied the same accessibility label. On iOS and iPadOS 18.6 the earlier button read “Getting Started, Getting Started”. UI tests now check the full name once, verify that the control does not overlap Sync or the split-view toggle and open the menu at standard and Accessibility XL sizes. The iPad's narrower chevron lets the standard title fit in the portrait list. Enlarged or long names can still be abbreviated visually. The menu shows the complete name.
+
+At Accessibility XL the narrow iPad list used to break “PM” across lines. Both devices now allow a multi-line title and give the timestamp and pending status their own line at accessibility sizes. Standard text keeps the original title and timestamp on one line. The selected text sizes and English screenshots cover a subset of Dynamic Type. They do not establish VoiceOver or Switch Control behavior.
+
+The controlled-loading checks use Debug builds. With a 3.5-second delay, cancellation left the list in place and reopening succeeded. With a 9-second delay, the cancellation notice left the bottom toolbar clear and the sync control remained usable after cancellation. A local vault opens vault management from Sync. The packaged build ignores these delay settings, so its startup checks do not exercise cancellation.
+
+## Keeping a selection on screen
+
+The original long-press test checked the selection count and confirmed the editor stayed closed. Its screenshots showed that the list returned to the beginning and the selected row had disappeared from view. The new check failed on the previous simulator package. On an iPhone 16 Pro and an iPad Air running 18.6, the revised list kept the Editor guide visible when entering selection and after Done. The test scrolls beyond the initial 48-row window in a reused starter vault. If the guide is hidden beneath the navigation bar, the test now brings it back toward the center before pressing it.
+
+The list keeps its selection binding during ordinary browsing and enables selection only for note rows in edit mode. The same row actions handle tapping, pressing and swiping. Check Shift–Arrow extension on a hardware keyboard and rapid selection changes during a live provider refresh separately.
+
+## Pending sync work and update recovery
+
+The core suite includes seven checks for sync history integrity. A stale primary for the same vault used to pass verification and overwrite the newer backup. The new checks compare pending revisions, exact paths, local-only exclusions and unpublished work after cold-start normalization. They also cover a different valid primary appearing while a recovery copy is being checked.
+
+Seven update checks cover queued settings and sync writes, a failed channel choice, stale history, a changed vault or editor, invalidated consent, cancellation and an unavailable destination. With only a queue drain, five of the seven cases failed.
+
+On iPhone and iPad simulators running 18.6, the [Debug rehearsal](SignedUpgrade.md#rehearse-the-save-step-locally) canceled once, interrupted the first save, accepted further typing, and reached the offline destination on retry. Both notes matched the complete revised editor text after relaunch. Separate file reads verified the empty starter document and the saved Markdown. XCTest first sent a literal comma when switching from software typing to a modified key. The test now moves the caret with an arrow key before invoking Command–Comma. Check a physical keyboard separately.
+
+The phone and tablet traces recorded 3,181 and 34,583 frame samples. Of 122 moving windows, 119 exceeded the frame budget and six reversed direction. Of 3,554 distinct callback intervals, 192 exceeded 50 ms across app launches, keyboard presentation, automation and the retry. These simulator results leave physical motion quality open.
+
+## Inspector, deletion and interrupted navigation
+
+On iPhone 16 Pro and iPad Air running 18.6, separate inspector targets open or remove a relationship. Each is at least 44 points tall. The picker marks existing links as selected and disables them. Removing one of two links and relaunching left the other intact.
+
+Cancelling a two-note deletion retained both notes. Confirming the same selection and choosing Undo restored the pair. Swift tests cover a different vault, missing notes and replacement at the same path, including visually equivalent text with different UTF-8 bytes. The external Files provider case still needs a device test.
+
+With a table open, an incoming note link waited while typing continued. Saving opened the requested destination and the revised cell survived a restart. Cancelling an unfinished link edit kept the original text. A Debug-only failed write verified that Retry resumes the pending link, Back on iPhone cancels it, and choosing a different note on iPad supersedes it. After relaunch, both simulators reopened the original draft. Core tests cover a later successful autosave, another failed operation and a queued selection during a failed retry. They also cover sync scheduling during an open form and deferred refresh after a transfer.
+
+## Quick Open and the command palette
+
+The 18.6 iPhone and iPad Debug runs verified three keyboard scenarios. With two matches, one Down press followed by Return opened the second note. A changed query reset selection. Command–Period closed Quick Open without opening a note. The command palette stopped at the first and last results, then opened Archive. Quick Open announced the title and path once when the snippet repeated the title.
+
+Plain Escape failed to close Quick Open while the search field had focus. In one iPhone run, Command–K after relaunch did not present the palette. The same build passed on rerun. Physical keyboard shortcuts and accessibility settings still need device checks.
+
+## Files imports and removal
+
+On the iOS 18.6 phone and tablet simulators, the system Files picker opened a disposable folder with an unreadable note. The alert returned to the existing vault. The on-disk catalog, set of working copies and set of access records were unchanged. After repairing the note, the same folder opened successfully. Relaunch restored it. A manual sync after editing produced matching Markdown in the working copy and original folder.
+
+On both devices, cancelling the removal sheet kept the linked vault. Confirming deletion of the app copy kept the original note byte for byte, removed the working copy and its access record, and left the starter available after relaunch. Separate Swift tests covered listing removal, folder collisions, changed documents, interrupted restores, committed removal with delayed cleanup, and a Files source inside another vault. Interrupted installation tests stopped at the move boundaries and reopened the same storage. They simulate the on-disk states that follow termination.
+
+The six Debug runs recorded 62,828 frame samples across ten launches. Of 222 moving windows, 209 exceeded the frame budget and 40 reversed direction. Of 7,675 distinct callback intervals, 316 exceeded 50 ms. The runs include the system picker, keyboard and automation. They do not establish device performance. The tablet removal run recorded stationary list and sidebar frames. Real iCloud and third-party providers, permission loss and physical-device timing still need acceptance checks.
+
+## Startup recovery
+
+The opt-in [recovery tests](../UITests/VaultRecoveryTests.swift) use an isolated development container on each device. The five scenarios passed in Debug on iPhone 16 Pro and iPad Air 11-inch simulators running 18.6. A failed read leaves Retry on screen. When the saved list is readable, Manage vaults can switch away from a missing folder. The cached list remains browsable after an indexing failure. Its note buttons are disabled until fresh contents are available. An empty list opens vault management.
+
+To reproduce, use a fresh simulator owned by this test. Set `TOLARIA_RECOVERY_FIXTURE=harbor` for the test runner and start one test at a time. Use `simctl get_app_container` to locate the development app’s data directory after each install. The example uses a local vault with ID `harbor`, label `Harbor`, directory `Local Vaults/harbor` and a UTF-8 note at `Documents/Local Vaults/harbor/Field.md` containing the line `Waiting for the tide.`. The two catalog files are `Documents/.tolaria-mobile-config/git-vaults.json` and its `.backup` sibling. The normal contents are
+
+```json
+{"vaults":[],"localVaults":[{"id":"harbor","directory":"Local Vaults/harbor","label":"Harbor"}],"activeLocalId":"harbor"}
+```
+
+- **Cold link.** Start with invalid bytes in both catalogs. Watch the test output for the attachment named `Ready for fixture repair`. In the three-second window that follows, compare both files with the original fixture and atomically replace them with the valid catalog, backup first. The requested note opens after the second Retry. Restart returns to the list.
+- **Index failure.** First launch a working Harbor to warm its preview. Add `Unreadable.md` containing the three bytes `ff fe 80` in the same folder. On the repair signal, verify the catalog bytes match the healthy fixture and move only the malformed test file out of the vault. The selected ID and original note bytes must remain intact.
+- **Manual choice.** Add a second local record with ID `missing`, label `Missing` and directory `Local Vaults/missing`. Leave the directory absent and select that ID in both catalogs. Run both link cases, restoring this fixture before each. Choosing Harbor honors a pending Harbor link and supersedes a link to Missing.
+- **Empty list.** Set both arrays to empty and omit the selected ID. Verify that vault management opens without a retry prompt or a new starter vault.
+
+These checks cover ordinary catalog and indexing failures. Recovery of a pending transaction or legacy installation can legitimately write files.
+
+## Background conflict review
+
+The review, dismissal and timeout scenarios passed in Debug on iPhone 16 Pro and iPad Air 11-inch simulators running 18.6. Both folders retained each version byte for byte. The opt-in [sync tests](../UITests/SyncNoticeTests.swift) use a linked folder selected in the system Files picker. Use a disposable development container. Set `TOLARIA_CONFLICT_FIXTURE=linked-additions` for the runner. After a successful sync, terminate the app and add two different Markdown files with the same unused relative path. Put one in the original folder and one in its managed copy. Keep the saved baseline unchanged. Use a fresh filename for each test. The interrupted review case starts with a previously detected, unresolved conflict.
+
+- Wait for a live conflict. Verify that the list and compose action remain usable and no sheet opens until Review conflicts is tapped. The review should show both short previews in the initial viewport.
+- Close the review, compose a new note and check that the keyboard stays up for eight seconds. Relaunch and reopen Sync. Sync now rebuilds the review from the current files. Keep both must preserve the two original byte sequences under distinct names and also sync the new draft.
+- Repeat with Dismiss and with the ten-second timeout. In both cases the sync status must still open the review. The notice stays available while VoiceOver or an accessibility text size is enabled. That behavior still needs assistive-technology testing.
+
+These checks use the local Files provider. The Git path shares the live notice but still needs a private remote and real authentication for end-to-end verification.
+
+The 17 Debug runs on iOS 18.6 covered 27 launches. Across 104,670 geometry samples, 364 of 373 moving windows exceeded the frame budget and 25 reversed direction. A single delayed callback can affect many rows and axes in the same frame. Of 16,674 distinct callback intervals, 409 exceeded 50 ms. Median interval was 16.67 ms and the 95th percentile was 18.38 ms. The runs include UI automation, keyboard and sheet transitions. One iPhone run waited 60 seconds for an animation notification after a menu closed. These results call for further profiling on devices. They do not establish smooth animation at 60 Hz.
+
+## Language preferences and list recovery
+
+On iPhone and iPad simulators running 18.6, the empty vault picker followed Italian with US formatting, German after unsupported Hungarian, English with Italian formatting and the English fallback for Hungarian alone. Mexican and European Spanish used their respective labels. Traditional and Simplified Chinese used their respective scripts. The original bundle failed the Italian check. These launches verify preference selection in the picker. Further review of translated editing and sync screens remains open.
+
+The Debug tests used a disposable local vault. Two notes used different line endings. Another note stayed outside the selection.
+
+- Fail the first write, then tap Retry. Both Organize and confirmed deletion kept the selected pair for recovery. One Undo restored both original files. The app showed both notes after relaunch. Single-note Organize also passed.
+- Fail the refresh after the batch reached disk. Retry refreshed the committed result. Undo restored both files byte for byte.
+- Move a note with an outbound relative link and another note linking to it. Retry completed the move and Undo restored both files and paths. A package test interrupted the move before rewriting links and verified recovery and one Undo. Another rejected a destination already reserved by a file with the other Markdown extension.
+- Replace a note externally while the alert is open. Retry rejected the changed note, closed the obsolete folder chooser and kept the replacement at its original path.
+- Fail the refresh after an inline rename. Done brought the editor back with the new name. The new path persisted across launch and the referring link pointed to the renamed note.
+
+These checks cover the tested note actions only. Independent writes, folder operations, attachment moves and adverse behavior on external providers need separate verification.
+
+The ten Debug runs on 18.6 included 42 launches, 88,582 geometry samples and 11,535 display callback intervals. Of 83 moving windows, 74 exceeded the frame budget and seven reversed direction. Some windows share a callback. The 95th percentile callback interval was 28.37 ms, with 373 intervals above 50 ms. The runs include concurrent local analysis and automation. Smoothness remains unverified.
+
+## Keyboard navigation and editor continuity
+
+[PaneShortcutTests](../UITests/PaneShortcutTests.swift) and [EditorPaneTests](../UITests/EditorPaneTests.swift) cover the compact workspace and regular-width iPad. These are XCUITest keyboard events on the 18.6 simulators. A physical keyboard, marked text and rapid reversals during a live provider transfer still need device checks.
+
+- On iPhone, ⌘2 showed the list and ⌘3 showed the sidebar. ⌘1 returned to the edited note. A leading-edge swipe then closed the note and relaunch showed the saved title. ⌘F searched the vault while the editor was hidden. Editor Only also worked from the palette.
+- A new untouched note stayed open through a sidebar visit. Switching to the list discarded it. Go Back reopened the previous note and Go Forward returned to the list. A delayed open survived ⌘1. System Back still canceled a delayed read.
+- A forced first save failure left the draft visible. Switching again saved the title, which survived a cold launch.
+- Typing resumed at the caret and replaced only the selected letter. Undo after a list visit and Redo after a sidebar visit worked. Find retained the query and the second match. Replace retained the active field. The editor reuses the detached text input only for the same session, mode and bytes.
+- The scroll fixture was a Markdown note titled Pane viewport with 150 task lines. Edit mode returned the same checkbox within three points without opening the keyboard. In Read mode, the same checkbox was initially displaced by more than 500 points. The restored position on iOS 18.6 passed a one-row tolerance of 47 points. The iOS 17 fallback uses the source line and still needs verification, particularly on rows taller than the screen.
+- On iPad, the shortcuts and divider drag changed the number of columns while keeping the same editor and note text.
+
+The frame probe captured 108,976 samples in 26 Debug processes, including failed attempts. It flagged 1,365 of 1,392 moving windows and 33 reversals. Shared display callbacks can affect multiple views at once. Of 19,658 distinct callback intervals, 746 exceeded 50 ms. The median was 16.67 ms and the 95th percentile was 35.33 ms. The probe and the simulator share resources with the build and test tools. These measurements leave animation quality on hardware open.
+
+## Rename to Title
+
+- [TitleRenameTests](../UITests/TitleRenameTests.swift) uses an isolated Inbox with a file named `Harrier 203.md`, the heading `Salt Marsh 203` and the test environment variable `TOLARIA_TITLE_FIXTURE=203`. The Debug app delays the read by 7.4 seconds. Open the note and swipe its row before the read completes. The original build kept the old filename. On both 18.6 simulators the editor now showed `salt-marsh-203.md`. Undo restored the old filename and the note still had its original bytes after relaunch.
+- [PaletteRenameTests](../UITests/PaletteRenameTests.swift) creates a uniquely titled note and runs the command with ⌘K and Return. After relaunch the title must appear at its new path and the previous path must be absent.
+- [DraftBufferTests](../Tests/TolariaCoreTests/DraftBufferTests.swift) exercises a preview whose heading looks identical to the list row but has different UTF-8 bytes. The editor accepts a request for its saved or displayed revision. The prior saved revision expires after the next save. A live provider transfer still needs separate verification.
+- The Debug frame probe collected 40,840 samples over nine processes including the initial failing run. It flagged 85 of 91 moving windows and three direction reversals. Among 3,686 distinct display callback intervals, 142 exceeded 50 ms. The median was 16.67 ms and the 95th percentile was 29.05 ms. These simulator results warrant profiling on hardware.
+
+## Immediate list feedback and interrupted writes
+
+[PendingRowTests](../UITests/PendingRowTests.swift) uses an isolated Inbox with two fresh Markdown files named `QA Bulk <tag> A.md` and `QA Bulk <tag> B.md` and a local note named `Field.md` in the Harbor test vault. Set `TOLARIA_BULK_FIXTURE` to the tag in the test runner. The Debug simulator holds the read for B until cancellation with a 40-second safety limit. Other reads retain their normal timeout. The test issues the gestures while that read still owns the workspace.
+
+- Organizing A removes it from the visible list while B is loading. Canceling the read lets the write run. A simulated first write failure restores A. Retry removes it and Undo restores both notes through relaunch.
+- Add and then remove a favorite during the read. The second swipe offers Remove before the first change reaches disk. Undo twice to check that both operations happened in order. Repeat with an interrupted first write and a failed refresh after the first write. The later tap survives both Retry and dismissal of the failed refresh.
+- Open a link to Field while Retry is visible. The link waits for both favorite changes before the editor opens. This check uses the running app through the system URL handler. Launching a new process would discard the transient queue.
+- [BulkRetryTests](../UITests/BulkRetryTests.swift) uses the same visible pair and a third visible note. Two selected rows return after a pre-write failure. Retry and Undo restore the pair. A refresh failure after publication recovers the original action without another write.
+
+The display uses [ListProjection](../Sources/TolariaCore/ListProjection.swift). It keeps the original note data intact and checks each pending action against its vault and source bytes. [FlagEditTests](../Tests/TolariaCoreTests/FlagEditTests.swift) verifies that a later tap follows only the matching committed revision. The next section describes how individual archive and organization changes can proceed during a slow read.
+
+The 18.6 simulators ran all six pending-row cases on each device. On iPad a failed organize retained the active editor until Retry selected the next visible note. On iPhone the normal timeout still offered Retry and Cancel. The two test files on each simulator retained the original Markdown bytes after the final run.
+
+The Debug frame probe captured 603,742 samples in 72 processes, including failed attempts. It flagged 796 of 941 moving windows and 30 reversals. Among 39,767 distinct display callback intervals, 1,786 exceeded 50 ms. Median was 16.67 ms and the 95th percentile was 41.2 ms. The probe covered list, loading, row, selection, bulk, editor, inspector and sidebar views. The scenarios did not exercise a floating button. Repeat on physical hardware with lighter instrumentation before accepting the animation timing.
+
+## Independent reads for Organize and Archive
+
+[PreparedFlagTests](../Tests/TolariaCoreTests/PreparedFlagTests.swift) reproduces a failure where invalid UTF-8 in a different note prevented organizing the selected one. Individual Organize and Archive writes now check the selected Markdown file, including its original bytes, before publishing. The same journal entry supports targeted readback on Undo and Redo. Retry after a completed write reads the current file and validates the receipt before it can acknowledge success. A changed note stays intact. The iPad editor also verifies the next visible note before selecting it automatically.
+
+[FlagReadsTests](../Tests/TolariaCoreTests/FlagReadsTests.swift) holds a read for A open while B reaches disk. Undo follows the order of the committed changes. Tests also cover case aliases, timeout and clearing a queue. [IndependentRowTests](../UITests/IndependentRowTests.swift) uses the same disposable Inbox pair as PendingRowTests. Delay the first read and fail it after ten seconds. Organize A, then B. Check B's acknowledgment before A fails, the return of A alone, the absence of B after relaunch and the restoration of both after Undo.
+
+This covers a slow read of an individual note. A slow journal commit, a shared favorites update or a multi-file action can still delay another operation. The app has one history per vault and serializes final publication. Full path locking and independent configuration writes remain open under R05 and V12.
+
+The iPhone and iPad simulators on 18.6 both passed the two-note failure, relaunch and Undo sequence. The iPad also kept a different open editor selected and advanced after a successful Retry. The mobile change from the map's reference through `36f7711c9` added Android storage access framework import. It introduced no additional iOS requirement.
+
+## Bold and italic inside a phrase
+
+In the rich editor, start with `**red green blue**` and select just “green”. Tapping Bold used to save `**red **green** blue**`. The two stray spaces inside those delimiters made the result ambiguous. [CombinedToolbarTests](../UITests/CombinedToolbarTests.swift) now checks the exact Markdown, keyboard Undo and Redo, explicit save, termination and reopening.
+
+| Action on “green” | Markdown after reopening | Visible result |
+| --- | --- | --- |
+| Bold | `**red** green **blue**` | Only red and blue stay bold. |
+| Italic | `**red *green* blue**` | All three words stay bold. Only green gains italics. |
+
+[Selection tests](../Tests/TolariaCoreTests/EmphasisSelectionTests.swift) cover selections that start and end in different runs, active toolbar state, Unicode, reading, export and Find. [Boundary tests](../Tests/TolariaCoreTests/EmphasisBoundaryTests.swift) cover punctuation, removal at style boundaries, images, tables and equations. The editor parses a proposed change before applying it. If escaped or literal punctuation would alter the text or produce unintended styles, both source and selection stay unchanged. These checks cover one nested level of bold and italic. Other combinations of inline styles still need testing.
+
+The iPhone and iPad 18.6 simulators each passed the three Debug scenarios, including composing both styles before typing. For each device the before and after files from both selection tests differed only by the expected Markdown change.
+
+The Debug motion probe captured 131,781 samples across 27 processes including the original failed run. It flagged 549 of 579 moving windows and 13 reversals. Among 15,218 unique callback intervals, 869 exceeded 50 ms. Median was 16.67 ms and the 95th percentile was 60.02 ms. The latest phone and tablet runs had 95th percentiles of 33.91 and 88.04 ms respectively. The probe covered editor, list, row, loading, sidebar and inspector views. No floating action button or controlled loading transition was part of these formatting actions. Hardware profiling remains open.
+
+## Strike, highlight and mixed styles
+
+[CombinedToolbarTests](../UITests/CombinedToolbarTests.swift) selects “green” inside three previously formatted phrases. The original implementation put markers on the wrong side of both spaces. Undo and Redo must restore the exact buffer. Saving and reopening must keep the new style.
+
+| Starting Markdown | Toolbar action | Saved Markdown |
+| --- | --- | --- |
+| `~~red green blue~~` | Strikethrough | `~~red~~ green ~~blue~~` |
+| `==red green blue==` | Highlight | `==red== green ==blue==` |
+| `**red green blue**` | Highlight | `**red ==green== blue**` |
+
+[Selection tests](../Tests/TolariaCoreTests/DecorationSelectionTests.swift) also exercise whole runs, word fragments, multiple paragraphs, combined characters and protected links and code. [PDF tests](../Tests/TolariaCoreTests/DecorationExportTests.swift) render the exported page and sample a blank region between words. They check for yellow behind the text and a thin stroke across it, while retaining the text in the PDF.
+
+[RichReplaceTests](../UITests/RichReplaceTests.swift) checks two saved notes after Replace All and relaunch. Replacing “red green” with “cyan” in `red ==**green blue**==` leaves `cyan ==**blue**==`. Removing “red” in `~~red ~~` leaves the original space and the following paragraph. Empty strike markers previously risked turning the rest of the note into a fenced code block. [Replacement tests](../Tests/TolariaCoreTests/DecorationReplacementTests.swift) cover nested boundaries and regex deletion of all words, retaining the exact intervening whitespace.
+
+The 18.6 phone and tablet simulators each passed six Debug toolbar cases and two rich replacement cases. Both sets of saved Markdown attachments matched the expected edits byte for byte. The toolbar cases cover applying and removing individual styles, including Undo and Redo for the five selection cases. They do not establish parity for arbitrary combinations of four marks, foreign renderers or malformed Markdown.
+
+The TOL-339 Debug probe recorded 199,272 view samples across 34 processes including the two original failures. It flagged 775 of 816 moving windows and 25 direction reversals. Across 20,794 unique callback intervals, 1,133 exceeded 50 ms. Median was 16.67 ms and the 95th percentile was 56.50 ms. The probe covered editor, list, loading and rows on iPhone, plus sidebar and inspector on iPad. These actions have no floating action button transition. Controlled loading was outside the tested scenarios. The measurements warrant profiling on physical devices.
+
+## iPad keyboard and library controls
+
+[TabletKeyboardTests](../UITests/TabletKeyboardTests.swift) covers the list and sidebar beside a focused editor on the 18.6 iPad simulator. Originally, the bottom of Search and New Note fell 361 points below the top of the formatting bar in portrait and 446 points below it in landscape. The buttons now end 6.5 points above the bar in both orientations. Rotating from 820 × 1180 to 1180 × 820 and back preserved the insertion point. Arrow input followed by insertion produced the expected word. Dismissing the software keyboard kept the selected row within three points of its original position.
+
+Creating a second note preserved the first through relaunch. Both closing Quick Open by touch and pressing Command-Period in simulated keyboard mode returned to the draft. In one earlier [pane run](../UITests/TabletPaneFlowTests.swift), the first screenshot after dragging showed an empty note. The repeat passed. Checks now capture the title before and after keyboard dismissal and after each of three divider moves. The cause of the earlier blank note remains unconfirmed.
+
+The TOL-339 Debug probe recorded 275,204 samples from 28 iPad traces across seven runs, including the original failures and an intermediate layout. It flagged 1,270 of 1,436 moving windows as over budget and 43 reversals, 24 in windows with visible samples. Of 16,655 unique callback intervals, 1,171 exceeded 50 ms. Median was 16.67 ms and the 95th percentile was 83.64 ms. The two isolated software keyboard dismissal cases showed no visible reversals. List height changed direction during simulated arrow input, Search or rotation. The final three pane tests showed no reversals, with 210 of 264 moving windows over budget. These measurements cover the editor, list, rows, sidebar, inspector and loading views. This flow has no floating action button. Measure responsiveness on hardware before accepting animation quality.
+
+## Keeping a long note in view on iPad
+
+[TabletReadingTests](../UITests/TabletReadingTests.swift) uses a disposable vault containing `Coastal survey.md`. Start the file with `# Coastal survey` and a blank line. Repeat the two paragraphs below 100 times with a blank line after each paragraph, numbering the stations from 1 through 100. Use LF and a final blank line. The repeated text gives each section the same height at any particular width.
+
+```markdown
+- [ ] Station 1
+
+Compare the position of the headland with the previous chart before marking the shoreline. At low tide follow the path along the dunes to the old stone pier.
+```
+
+The test tracks the first fully visible task and its neighbor after two or four vertical swipes. Widening the viewport may shorten the preceding paragraph. Bound that change by the measured decrease in the distance between the two tasks. At the original width, the position and spacing must both return within three points. Checking position alone missed an overlap after rotating back to portrait. One pair of checkboxes was 34 points apart instead of 172, with the first label out of view.
+
+On iPadOS 18.6, hiding the list used to move the tracked task by 641 points in the editor. Rotation shifted it by 141 points. In Read mode, hiding the list moved the same passage offscreen. With the new layout, all 16 measurements in the Release simulator build stayed within 0.25 points of the original vertical position across divider drags, list toggles, rotations in both directions and scrolling to a new passage. The file stayed byte-for-byte identical. The active draft test also passed through rotation with the keyboard open.
+
+On iPhone 18.6, the same Release package passed four checks for the caret and selection, Undo and Redo, the editing viewport and Read mode after switching panes. The 150-task Markdown file stayed unchanged.
+
+With frame recording enabled, Command–3 intermittently failed to open the sidebar in [EditorPaneTests](../UITests/EditorPaneTests.swift). It failed twice on the previous build as well. Switching XCTest to hardware input before opening Read mode passed three isolated runs and one grouped run. These simulator results leave physical keyboard behavior open.
+
+The TOL-339 Debug probe recorded 166,138 samples across the final two iPad groups and the four iPhone cases. It flagged timing gaps in 975 of 989 moving windows and 17 direction reversals. These windows can span multiple actions and include offscreen views. They do not measure the percentage of frames dropped. The editor had no detected reversals. List, row and sidebar motion still needs profiling on hardware. The test did not simulate controlled slow loading. No floating action button participates in these flows.
+
+## File previews and literal editing
+
+[FilePreviewTests](../UITests/FilePreviewTests.swift) opens files through Quick Open. Use a disposable vault on each simulator. The tests skip absent fixtures. A complete run must execute all eight cases with no skips. The text test changes its fixture, then reopens it after terminating the app.
+
+| Fixture | Contents |
+| --- | --- |
+| `Buoys.png` | A 480 × 240 image with distinct features either side of center. |
+| `Channel.pdf` | Two 720 × 1100 portrait pages. Use a solid blue background on page one and orange on page two. Put any titles near the top. |
+| `Incomplete.pdf` | The UTF-8 string `page unavailable` with a final newline. |
+| `Sonar.txt` | Six bytes from 0x00 to 0x05 in ascending order. |
+| `Offshore.mdx` | `# At sea`, a blank line and `<Sounding depth={8} />` with a final newline. The test types into the document, discards and reopens it after relaunch. |
+| `Soundings.md` | The first sample below, with LF line endings and a final newline. |
+| `Lowwater.md` | The same sample with `_format` in place of `_display` and `Lowwater` as its title. |
+| `Logbook.txt` | The second sample with LF line endings and a final newline. The test alternates between this content and the same bytes with `# Chart \| *depth*` appended without a trailing newline. |
+
+```markdown
+---
+_display: sheet
+title: Soundings
+---
+Place,Depth
+Bay,12
+Pier,8
+Total,=SUM(B2:B3)
+```
+
+```text
+---
+type: Sample
+---
+**Tide** ==1== [[pier]]
+```
+
+In the Release simulator package on iOS and iPadOS 18.6 all eight cases passed on each device. Rotation used to reduce a zoomed image from 2.5× to 1× on iPhone. The test double taps at 35% of the width, checks both magnification and center after rotation, then returns to fit and checks both orientations. The iPad sheet retained its size in this test.
+
+The PDF check reads the pixel at the exact center of the preview and verifies a transition from blue to orange on a swipe. Resampling the whole preview to one pixel could select the gray border. A malformed PDF and a binary file named as text both offered Open In without an Edit action. The sheet notes preserved source text after two round trips each. The MDX file stayed unchanged after discard.
+
+On iPad the first simulated Command–A missed the selection. The test detected the appended text before Save and the file remained unchanged. After switching XCTest to hardware input before Select All, both devices saved and reopened the replacement. Independently comparing the on-disk files confirmed both versions of the text fixture and unchanged bytes for the other seven files. External apps, physical keyboards and provider revocation remain unverified.
+
+The TOL-339 Debug probe recorded 166,972 samples from 23 launches in ten groups, including the initial failures. It flagged timing gaps in 1,511 of 1,620 moving windows and 79 direction reversals. These cover the list, rows and sidebar behind the preview. The probe does not track the image pixels themselves. The rotation test checks position and zoom at rest. Smoothness under continuous pinch and pan still needs physical device checks.
+
+## Release checks outstanding
+
+- Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.
+- Follow the [signed upgrade and recovery plan](SignedUpgrade.md). Rehearse a signed upgrade with backed-up disposable data, including the vault catalog, Keychain, Files bookmarks, a deferred write and a pending conflict. Verify real provider revocation and reconnection, real GitHub authorization, private clone, network recovery and push.
+- Check consent changes, symbolication and diagnostic delivery under an approved release configuration. The optional crash driver compiled against the pinned SDK in an isolated local build. Its delivery path has not been exercised.
+- Validate a signed distribution and rollback path. The current Stable and Alpha preference does not install a new native executable. An Expo update cannot carry the Swift app. No production cutover, TestFlight submission or channel change was made.

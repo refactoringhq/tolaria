@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tolaria for Android — Improved M3 Expressive Interactive Prototype</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+:root { color-scheme: light dark; }
+html, body {
+  margin: 0;
+  min-height: 100vh;
+  background: light-dark(#e9e7e2, #12110f);
+  font-family: Inter, Roboto, "Noto Sans", system-ui, sans-serif;
+  color: light-dark(#32302b, #e1dfdb);
+}
+.proto-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px;
+  padding: 12px 16px 4px; font-size: 13px;
+}
+.proto-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: light-dark(#ffffff, #25231f); border: 1px solid light-dark(#dbdad6, #32302b);
+  border-radius: 999px; padding: 3px;
+}
+.proto-pill button {
+  border: 0; background: transparent; color: inherit; cursor: pointer;
+  padding: 6px 12px; border-radius: 999px; font: 500 12px/1 Inter, sans-serif;
+}
+.proto-pill button.on {
+  background: light-dark(#155dff, #7ea9ff); color: light-dark(#ffffff, #091124);
+}
+#tolaria-android {
+  --face: Inter, Roboto, "Noto Sans", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Normal Tolaria Brand Colors (TOL-406 palette) — Default */
+  --paper: light-dark(#faf9f7, #191713);
+  --tile: light-dark(#ffffff, #25231f);
+  --panel: light-dark(#f9f9f6, #1f1d19);
+  --well: light-dark(#f0efec, #32302b);
+  --line: light-dark(#eae9e6, #32302b);
+  --outline: light-dark(#8a8782, #6e6b66);
+  --text: light-dark(#32302b, #e1dfdb);
+  --heading: light-dark(#32302b, #f7f6f2);
+  --sub: light-dark(#6e6b66, #aaa7a2);
+  --dim: light-dark(#8a8782, #8a8782);
+  --tint: light-dark(#155dff, #7ea9ff);
+  --on: light-dark(#ffffff, #091124);
+  --container: light-dark(#e8efff, #172a50);
+  --containerInk: light-dark(#13398c, #e4edff);
+  --accentA: light-dark(#fff7eb, #603000);
+  --accentB: light-dark(#f2edfa, #472e7c);
+  --accentC: light-dark(#e8efff, #172a50);
+  --accentGreen: light-dark(#ebf6f0, #014f2c);
+  --accentRed: light-dark(#fcecec, #741d1c);
+  --gold: light-dark(#d69e2e, #dc9e08);
+  --green-note: light-dark(#007f49, #44c782);
+  --violet-note: light-dark(#7d50d8, #cabcff);
+  --red-note: light-dark(#d4202b, #ff7f76);
+  --orange-note: light-dark(#b95500, #fa8923);
+  --warn: light-dark(#d4202b, #ff7f76);
+  --mask: light-dark(rgb(25 23 19 / 0.36), rgb(18 17 15 / 0.62));
+  --shadow: 0 3px 10px rgb(25 23 19 / 0.10), 0 1px 3px rgb(25 23 19 / 0.12);
+  --press: color-mix(in srgb, var(--tint) 10%, var(--tile));
+  --ease: cubic-bezier(.22, .85, .25, 1);
+  display: flex; justify-content: center; align-items: center;
+  padding: 12px 12px 24px; isolation: isolate;
+  font: 400 16px/1.45 var(--face); color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+/* Optional Material You / Dynamic Color Personalization Examples */
+#tolaria-android[data-palette=Jade] {
+  --paper: light-dark(#eff5f0, #0e1513); --tile: light-dark(#fcfefb, #19221f);
+  --panel: light-dark(#f5fbf6, #151e1c); --well: light-dark(#deeae4, #26332f);
+  --line: light-dark(#d5dfd9, #374640); --tint: light-dark(#006a5d, #7ed9c6);
+  --on: light-dark(#ffffff, #00372f); --container: light-dark(#b4f1de, #005145);
+  --containerInk: light-dark(#004b40, #bcf6e8);
+}
+#tolaria-android[data-palette=Iris] {
+  --paper: light-dark(#f2effa, #14121b); --tile: light-dark(#fffbff, #211f2a);
+  --panel: light-dark(#f9f6ff, #1d1b24); --well: light-dark(#e9e3f3, #302d3b);
+  --line: light-dark(#d9d4e4, #423e4b); --tint: light-dark(#6448ab, #cfbdff);
+  --on: light-dark(#ffffff, #361574); --container: light-dark(#e5dcff, #4a2d8e);
+  --containerInk: light-dark(#3d2577, #eadfff);
+}
+#tolaria-android[data-palette=Clay] {
+  --paper: light-dark(#fcf0ea, #1e1310); --tile: light-dark(#fffbf9, #2b201e);
+  --panel: light-dark(#fff6f1, #231917); --well: light-dark(#f3e2d9, #392a26);
+  --line: light-dark(#e9d8cd, #58433b); --tint: light-dark(#944622, #ffb591);
+  --on: light-dark(#ffffff, #542000); --container: light-dark(#ffdbca, #723516);
+  --containerInk: light-dark(#6f2e12, #ffded0);
+}
+#tolaria-android * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+#tolaria-android [hidden] { display: none !important; }
+#tolaria-android .t-case {
+  width: min(412px, 100%); height: 844px; border-radius: 44px; position: relative; padding: 8px;
+  background: linear-gradient(135deg, #4b4945, #24221e 48%, #5b5852 78%, #2e2c28);
+  box-shadow: inset 0 0 0 1px #1e1c18, inset 0 0 0 2px #7c7870, inset 0 0 0 8px #12110f, 0 16px 36px -12px rgb(25 23 19 / 0.35);
+  transition: width .28s var(--ease), height .28s var(--ease), border-radius .28s var(--ease);
+}
+#tolaria-android[data-form=tablet] .t-case {
+  width: min(1140px, calc(100vw - 32px)); height: 740px; border-radius: 30px;
+}
+#tolaria-android .t-panel {
+  position: relative; height: 100%; isolation: isolate; overflow: hidden;
+  border-radius: 36px; background: var(--paper); display: flex; flex-direction: column;
+}
+#tolaria-android[data-form=tablet] .t-panel { border-radius: 22px; }
+#tolaria-android .a-status {
+  position: absolute; inset: 0 0 auto; z-index: 39; height: 36px;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 2px 24px 0; pointer-events: none; user-select: none; font-size: 13px; font-weight: 600;
+}
+#tolaria-android .a-status span.cam {
+  position: absolute; top: 10px; left: calc(50% - 7px); width: 14px; height: 14px;
+  background: #12110f; border-radius: 50%;
+}
+#tolaria-android[data-form=tablet] .a-status span.cam { display: none; }
+#tolaria-android .t-indicator {
+  position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+  width: 128px; height: 4px; background: color-mix(in srgb, var(--text) 45%, transparent);
+  border-radius: 8px; pointer-events: none; z-index: 41;
+}
+#tolaria-android button, #tolaria-android input, #tolaria-android textarea {
+  font: inherit; background: transparent; border: 0; color: inherit; min-width: 0; margin: 0; padding: 0;
+}
+#tolaria-android button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+  flex-shrink: 0; text-align: left; user-select: none;
+  transition: background .16s, opacity .18s, transform .18s var(--ease), border-radius .2s var(--ease);
+}
+#tolaria-android button:active:not(:disabled) { background: var(--press); transform: scale(.97); }
+#tolaria-android .t-icon { width: 48px; height: 48px; border-radius: 50%; }
+#tolaria-android .t-clip { min-width: 0; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tolaria-android .t-viewport { position: absolute; inset: 0; display: flex; padding-top: 36px; }
+#tolaria-android .t-layer { position: absolute; inset: 0; pointer-events: none; z-index: 28; }
+#tolaria-android .t-pane-rail {
+  display: none; width: 256px; flex: none; background: var(--panel);
+  border-right: 1px solid var(--line); flex-direction: column; padding: 8px 10px 22px; overflow: hidden;
+}
+#tolaria-android[data-form=tablet] .t-pane-rail { display: flex; }
+#tolaria-android .t-pane-list {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; background: var(--paper);
+}
+#tolaria-android[data-form=tablet] .t-pane-list { flex: 0 0 338px; border-right: 1px solid var(--line); }
+#tolaria-android .t-pane-detail {
+  position: absolute; inset: 36px 0 0; display: flex; flex-direction: column; background: var(--tile); z-index: 5;
+}
+#tolaria-android[data-form=tablet] .t-pane-detail { position: relative; inset: auto; flex: 1; min-width: 0; z-index: 1; }
+#tolaria-android .t-pane-inspector {
+  display: none; width: 320px; flex: none; background: var(--paper);
+  border-left: 1px solid var(--line); flex-direction: column; overflow: hidden;
+}
+#tolaria-android[data-form=tablet] .t-pane-inspector.open { display: flex; }
+#tolaria-android .t-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; padding: 0 12px 96px; }
+#tolaria-android .t-scroll::-webkit-scrollbar { display: none; }
+/* M3 Expressive Docked Pill Search Bar */
+#tolaria-android .a-appbar {
+  margin: 8px 14px 6px; padding: 0 6px 0 4px; display: flex; align-items: center; min-height: 56px;
+  background: var(--well); border-radius: 28px; transition: box-shadow .24s;
+}
+#tolaria-android .a-find {
+  flex: 1; font-size: 15px; color: var(--sub); justify-content: flex-start; min-height: 48px; padding-inline: 6px;
+}
+#tolaria-android .a-avatar {
+  display: inline-grid; place-items: center; height: 34px; width: 34px;
+  background: var(--tint); color: var(--on); border-radius: 12px; font: 600 16px/1 var(--face);
+}
+#tolaria-android .t-headline {
+  display: flex; align-items: center; gap: 10px; margin: 10px 4px 8px; padding-left: 8px; min-height: 48px;
+}
+#tolaria-android .t-headline h1 { font: 600 30px/1.15 var(--face); letter-spacing: -.6px; margin: 0; color: var(--heading); }
+#tolaria-android .t-badge {
+  display: inline-grid; place-items: center; min-width: 28px; height: 26px; padding: 0 9px;
+  border-radius: 13px; font: 600 13px/1 var(--face); background: var(--container); color: var(--containerInk);
+}
+#tolaria-android .a-listactions { display: flex; align-items: center; margin-left: auto; color: var(--sub); }
+#tolaria-android .t-when, #tolaria-android .t-label {
+  font: 600 13px/1.3 var(--face); letter-spacing: .16px; margin: 16px 10px 8px; color: var(--tint);
+}
+/* M3 Expressive Grouped Cards */
+#tolaria-android .a-set { display: flex; flex-direction: column; gap: 2px; border-radius: 24px; overflow: hidden; }
+#tolaria-android .t-entry {
+  background: var(--tile); display: flex; width: 100%; min-height: 82px; align-items: flex-start; gap: 12px;
+  padding: 14px 15px; border-radius: 6px;
+}
+#tolaria-android .t-entry.active { background: var(--container); }
+#tolaria-android .a-kind {
+  flex: none; display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 13px;
+  background: var(--accentC); color: var(--tint); font-size: 16px; font-weight: 600;
+}
+#tolaria-android .a-kind.k-Meeting { background: var(--accentA); color: var(--orange-note); }
+#tolaria-android .a-kind.k-Place { background: var(--accentGreen); color: var(--green-note); border-radius: 50%; }
+#tolaria-android .a-kind.k-Essay { background: var(--accentB); color: var(--violet-note); border-radius: 50% 50% 10px 50%; }
+#tolaria-android .a-kind.k-Book { background: var(--accentRed); color: var(--red-note); }
+#tolaria-android .a-kind.k-Project { background: var(--accentC); color: var(--tint); }
+#tolaria-android .t-summary { min-width: 0; flex: 1; }
+#tolaria-android .t-summary-top { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+#tolaria-android .t-summary strong { font: 600 15.5px/1.35 var(--face); color: var(--heading); }
+#tolaria-android .t-summary time { font: 500 12px/1.3 var(--face); color: var(--dim); flex: none; }
+#tolaria-android .t-snippet {
+  margin-top: 3px; font: 400 13.5px/1.42 var(--face); color: var(--sub);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+#tolaria-android .t-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+#tolaria-android .t-chip {
+  font: 500 11.5px/1 var(--face); padding: 4px 8px; border-radius: 8px;
+  background: var(--well); color: var(--sub);
+}
+#tolaria-android .t-chip.blue { background: var(--accentC); color: var(--tint); }
+#tolaria-android .t-chip.green { background: var(--accentGreen); color: var(--green-note); }
+#tolaria-android .t-chip.orange { background: var(--accentA); color: var(--orange-note); }
+/* M3 Expressive Extended FAB */
+#tolaria-android .t-foot {
+  position: absolute; inset: auto 0 0; padding: 28px 16px 26px; display: flex; justify-content: flex-end;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--paper) 88%, transparent) 75%, var(--paper));
+  pointer-events: none; z-index: 4;
+}
+#tolaria-android .t-compose {
+  pointer-events: auto; background: var(--tint); color: var(--on); font: 600 15px/1 var(--face);
+  height: 56px; padding: 0 20px; border-radius: 18px; box-shadow: var(--shadow);
+}
+/* Kanban View */
+#tolaria-android .t-kanban { display: flex; gap: 12px; overflow-x: auto; padding: 4px 12px 90px; scroll-snap-type: x mandatory; flex: 1; }
+#tolaria-android .t-kcol {
+  flex: 0 0 calc(100% - 12px); scroll-snap-align: center; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 22px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+}
+#tolaria-android[data-form=tablet] .t-kcol { flex: 0 0 280px; }
+#tolaria-android .t-kcol-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 6px 6px; font-weight: 600; font-size: 14px; }
+/* Editor */
+#tolaria-android .t-chrome { display: flex; align-items: center; gap: 2px; padding: 4px 6px; min-height: 56px; border-bottom: 1px solid transparent; }
+#tolaria-android .t-chrome strong { font: 600 17px/1.25 var(--face); margin-right: auto; }
+#tolaria-android .t-doc { max-width: 700px; margin: 0 auto; padding: 8px 20px 40px; }
+#tolaria-android .t-docmeta {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px;
+  border-radius: 12px; background: var(--paper); border: 1px solid var(--line);
+  font: 500 13px/1 var(--face); color: var(--sub); margin-bottom: 14px;
+}
+#tolaria-android .t-writing h1 { font: 700 28px/1.2 var(--face); letter-spacing: -.5px; margin: 0 0 14px; color: var(--heading); }
+#tolaria-android .t-writing h2 { font: 600 20px/1.3 var(--face); margin: 22px 0 10px; color: var(--heading); display: flex; align-items: center; justify-content: space-between; }
+#tolaria-android .t-writing p { margin: 0 0 12px; line-height: 1.56; }
+#tolaria-android .t-writing a { color: var(--tint); text-decoration: underline; text-underline-offset: 3px; }
+#tolaria-android .t-writing blockquote { margin: 14px 0; border-left: 3.5px solid var(--tint); padding: 4px 14px; color: var(--sub); font-style: italic; }
+#tolaria-android .t-raw {
+  width: 100%; min-height: 440px; font: 400 14px/1.6 var(--mono); color: var(--text);
+  background: var(--paper); border-radius: 16px; padding: 14px; resize: none; outline: none;
+}
+#tolaria-android .t-task { display: flex; align-items: center; gap: 10px; padding: 6px 0; cursor: pointer; }
+#tolaria-android .t-task.done { color: var(--dim); text-decoration: line-through; }
+#tolaria-android .t-box {
+  width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--outline);
+  display: inline-grid; place-items: center; font-size: 13px; flex: none;
+}
+#tolaria-android .t-task.done .t-box { background: var(--tint); border-color: var(--tint); color: var(--on); }
+/* M3 Expressive Floating Editor Toolbar */
+#tolaria-android .t-floating-bar {
+  margin: 6px 12px 20px; background: var(--well); border-radius: 28px;
+  padding: 4px 8px; display: flex; align-items: center; justify-content: space-around;
+  box-shadow: var(--shadow);
+}
+#tolaria-android .t-floating-bar button { height: 44px; min-width: 44px; border-radius: 22px; font-weight: 600; font-size: 14px; }
+#tolaria-android .t-floating-bar button.on { background: var(--tint); color: var(--on); }
+/* Drawer / Sheets / Command Palette */
+#tolaria-android .t-shade {
+  position: absolute; inset: 0; background: var(--mask); pointer-events: auto;
+  display: flex; flex-direction: column; justify-content: flex-end;
+}
+#tolaria-android .a-drawer {
+  position: absolute; inset: 0 auto 0 0; width: min(320px, 84%); background: var(--panel);
+  border-radius: 0 28px 28px 0; padding: 40px 12px 22px; display: flex; flex-direction: column;
+  box-shadow: 4px 0 28px rgb(25 23 19 / 0.2);
+}
+#tolaria-android .a-dest {
+  width: 100%; min-height: 48px; padding: 0 14px; border-radius: 24px; justify-content: flex-start;
+  font: 500 14.5px/1 var(--face); color: var(--text);
+}
+#tolaria-android .a-dest[aria-current=true] { background: var(--container); color: var(--containerInk); font-weight: 600; }
+#tolaria-android .a-dest small { margin-left: auto; color: var(--sub); font-size: 13px; }
+#tolaria-android .t-sheet {
+  background: var(--paper); border-radius: 28px 28px 0 0; max-height: 85%; display: flex; flex-direction: column;
+  padding-bottom: 20px; box-shadow: 0 -4px 24px rgb(25 23 19 / 0.16);
+}
+#tolaria-android .t-handle { width: 36px; height: 4px; border-radius: 4px; background: var(--outline); margin: 10px auto 4px; }
+#tolaria-android .t-group { margin: 4px 14px 12px; border-radius: 20px; overflow: hidden; background: var(--tile); }
+#tolaria-android .t-row {
+  width: 100%; min-height: 52px; padding: 10px 16px; display: flex; align-items: center; gap: 12px;
+  border-bottom: 2px solid var(--paper); justify-content: space-between; font-size: 15px;
+}
+#tolaria-android .t-row:last-child { border-bottom: 0; }
+#tolaria-android .t-row small { color: var(--sub); font-size: 13.5px; }
+#tolaria-android .t-palette {
+  margin: auto 16px; background: var(--tile); border-radius: 24px; max-height: 75%;
+  display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 16px 40px rgb(25 23 19 / 0.3);
+}
+#tolaria-android .t-palette input { padding: 16px 18px; border-bottom: 1px solid var(--line); font-size: 16px; outline: none; }
+#tolaria-android .t-toast {
+  position: absolute; inset: auto 14px 92px; z-index: 36; background: var(--heading); color: var(--tile);
+  border-radius: 12px; padding: 10px 16px; font-size: 14px; display: flex; align-items: center; justify-content: space-between;
+  box-shadow: var(--shadow);
+}
+#tolaria-android .t-toast button { color: var(--container); font-weight: 600; padding: 4px 8px; }
+</style>
+</head>
+<body>
+<div class="proto-bar" aria-label="Prototype controls">
+  <div class="proto-pill" role="group" aria-label="Form factor">
+    <button class="on" data-set-form="phone">Phone (Compact)</button>
+    <button data-set-form="tablet">Tablet (Adaptive 3-Pane)</button>
+  </div>
+  <div class="proto-pill" role="group" aria-label="Theme">
+    <button class="on" data-set-theme="system">System</button>
+    <button data-set-theme="light">Light</button>
+    <button data-set-theme="dark">Dark</button>
+  </div>
+  <div class="proto-pill" role="group" aria-label="Color palette">
+    <button class="on" data-set-pal="Tolaria">Tolaria (Default)</button>
+    <button data-set-pal="Jade">Material You: Jade</button>
+    <button data-set-pal="Iris">Material You: Iris</button>
+    <button data-set-pal="Clay">Material You: Clay</button>
+  </div>
+</div>
+
+<div id="tolaria-android" data-form="phone" data-palette="Tolaria">
+  <div class="t-case">
+    <div class="t-panel">
+      <div class="a-status"><b>9:41</b><span class="cam"></span><span>5G · 87%</span></div>
+      <div class="t-viewport" id="viewport"></div>
+      <div class="t-layer" id="layer"></div>
+      <div class="t-toast" id="toast" hidden></div>
+      <div class="t-indicator"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const root = document.getElementById('tolaria-android');
+  const vp = document.getElementById('viewport');
+  const layer = document.getElementById('layer');
+  const toastEl = document.getElementById('toast');
+
+  const notes = [
+    { id:'meet', title:'Launch meeting', type:'Meeting', status:'In progress', folder:'Work', favorite:false, organized:false, archived:false, day:'Today', time:'9:32 AM', tags:['beta','editor'], related:'launch',
+      snippet:'Move the review to Friday. Let’s give the team one more day to try the new editor.',
+      raw:'---\ntype: Meeting\nstatus: In progress\ntags:\n  - beta\n  - editor\nbelongs_to: "[[launch]]"\n---\n# Launch meeting\n\nMove the review to Friday. Let’s give the team one more day to try the new editor.\n\nWe’ll walk through the [[launch|launch plan]] together and decide what ships in the first beta.\n\n## Next steps\n- [x] Confirm the room\n- [ ] Invite the design team\n- [ ] Share the release notes\n\n## Open question\nCan a new user capture a thought before setting up sync?' },
+    { id:'lake', title:'Dolomites in July', type:'Place', status:'Draft', folder:'Travel', favorite:true, organized:false, archived:false, day:'Today', time:'8:54 AM', tags:['alps'],
+      snippet:'Take the early train to Bolzano, then head up to the lake before sunset.',
+      raw:'---\ntype: Place\nstatus: Draft\n_favorite: true\ntags:\n  - alps\n---\n# Dolomites in July\n\nTake the early train to Bolzano, then head up to the lake before sunset.\n\n## Pack light\n- [ ] Walking shoes\n- [ ] Film for the Contax' },
+    { id:'writing', title:'The craft of editing', type:'Essay', status:'Draft', folder:'Writing', favorite:false, organized:false, archived:false, day:'Today', time:'7:12 AM', tags:['craft'],
+      snippet:'Good editing starts with knowing what to leave alone.',
+      raw:'---\ntype: Essay\nstatus: Draft\n---\n# The craft of editing\n\nGood editing starts with knowing what to leave alone.\n\n> The shortest route to clarity is often a better question.' },
+    { id:'launch', title:'Launch plan', type:'Project', status:'In progress', folder:'Work', favorite:true, organized:true, archived:false, day:'Today', time:'9:28 AM', tags:['release'],
+      snippet:'Make the first minute of Tolaria feel effortless, even without a connection.',
+      raw:'---\ntype: Project\nstatus: In progress\n_organized: true\n_favorite: true\n---\n# Launch plan\n\nMake the first minute of Tolaria feel effortless, even without a connection.\n\n## Private beta\n- [x] Prepare a starter vault\n- [ ] Review the capture flow\n- [ ] Send ten invitations' },
+    { id:'book', title:'The Creative Act', type:'Book', status:'In progress', folder:'Library', favorite:true, organized:false, archived:false, day:'Yesterday', time:'3:45 PM', tags:['reading'],
+      snippet:'Rick Rubin on noticing the details we usually filter out.',
+      raw:'---\ntype: Book\nstatus: In progress\n_favorite: true\n---\n# The Creative Act\n\nRick Rubin on noticing the details we usually filter out.' }
+  ];
+
+  let state = {
+    collection: 'Inbox',
+    selectedId: 'meet',
+    phoneOpenNote: false,
+    rawMode: false,
+    kanbanMode: false,
+    inspectorOpen: false,
+    vault: 'Personal',
+    syncStatus: 'Up to date',
+    searchQuery: '',
+    searching: false,
+    layer: '',
+    autoGit: false,
+    analytics: false,
+    crashReporting: false,
+    channel: 'Stable'
+  };
+
+  function notify(msg) {
+    toastEl.innerHTML = `<span>${msg}</span><button data-act="dismiss-toast">OK</button>`;
+    toastEl.hidden = false;
+    clearTimeout(notify._t);
+    notify._t = setTimeout(() => { toastEl.hidden = true; }, 3200);
+  }
+
+  function filteredNotes() {
+    return notes.filter(n => {
+      if (state.searching && state.searchQuery.trim()) {
+        const q = state.searchQuery.toLowerCase();
+        return (n.title + ' ' + n.snippet + ' ' + n.type + ' ' + n.tags.join(' ')).toLowerCase().includes(q);
+      }
+      if (state.collection === 'Inbox') return !n.organized && !n.archived;
+      if (state.collection === 'All Notes') return !n.archived;
+      if (state.collection === 'Favorites') return n.favorite && !n.archived;
+      if (state.collection === 'Archive') return n.archived;
+      if (state.collection === 'Active projects') return n.type === 'Project' && n.status !== 'Done';
+      return n.folder === state.collection || (n.type + 's') === state.collection;
+    });
+  }
+
+  function navHtml() {
+    const dest = (label, icon, count) =>
+      `<button class="a-dest" data-act="nav:${label}" aria-current="${state.collection===label}"><span>${icon}</span><span class="t-clip">${label}</span><small>${count}</small></button>`;
+    return `
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 8px 10px">
+        <strong style="font-size:21px;letter-spacing:-.4px">Tolaria</strong>
+        <button class="t-icon" data-act="open:palette" title="Command palette (Ctrl+K)">⌘</button>
+      </div>
+      <button class="t-row" data-act="open:vaults" style="background:var(--well);border-radius:18px;margin-bottom:10px;border:0">
+        <span style="display:flex;align-items:center;gap:10px"><span class="a-avatar">${state.vault[0]}</span><span><b>${state.vault}</b><br><small>GitHub · ${state.syncStatus}</small></span></span><span>▾</span>
+      </button>
+      <div style="flex:1;overflow:auto">
+        ${dest('Inbox','📥',notes.filter(n=>!n.organized&&!n.archived).length)}
+        ${dest('All Notes','📚',notes.filter(n=>!n.archived).length)}
+        ${dest('Favorites','★',notes.filter(n=>n.favorite&&!n.archived).length)}
+        ${dest('Archive','📦',notes.filter(n=>n.archived).length)}
+        <div class="t-label">Views</div>
+        ${dest('Active projects','📋',notes.filter(n=>n.type==='Project').length)}
+        <div class="t-label">Folders</div>
+        ${['Work','Travel','Writing','Library'].map(f=>dest(f,'📁',notes.filter(n=>n.folder===f).length)).join('')}
+        <div class="t-label">Types</div>
+        ${['Meeting','Place','Essay','Book','Project'].map(t=>dest(t+'s','◆',notes.filter(n=>n.type===t).length)).join('')}
+      </div>
+      <div style="border-top:1px solid var(--line);padding-top:6px">
+        <button class="a-dest" data-act="open:settings"><span>⚙</span><span>Settings</span></button>
+      </div>`;
+  }
+
+  function renderNoteBody(n) {
+    if (state.rawMode) {
+      return `<textarea class="t-raw" id="rawEditor">${n.raw}</textarea>`;
+    }
+    const body = n.raw.replace(/^---[\s\S]*?---\n/, '');
+    return body.split('\n').map((line, i) => {
+      if (line.startsWith('# ')) return `<h1>${line.slice(2)}</h1>`;
+      if (line.startsWith('## ')) return `<h2><span>${line.slice(3)}</span><span style="font-size:13px;color:var(--dim)">▾</span></h2>`;
+      if (line.startsWith('- [x] ')) return `<div class="t-task done" data-act="task:${i}"><span class="t-box">✓</span><span>${line.slice(6)}</span></div>`;
+      if (line.startsWith('- [ ] ')) return `<div class="t-task" data-act="task:${i}"><span class="t-box"></span><span>${line.slice(6)}</span></div>`;
+      if (line.startsWith('> ')) return `<blockquote>${line.slice(2)}</blockquote>`;
+      if (!line.trim()) return '';
+      const linked = line.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, label) => `<a href="#" data-act="open-note:${target}">${label||target}</a>`);
+      return `<p>${linked}</p>`;
+    }).join('');
+  }
+
+  function inspectorContent(n) {
+    return `
+      <div class="t-chrome">
+        <strong style="margin-left:10px">Properties</strong>
+        <button class="t-icon" data-act="close-inspector">✕</button>
+      </div>
+      <div style="flex:1;overflow:auto;padding-bottom:20px">
+        <div class="t-group">
+          <button class="t-row" data-act="cycle-type"><span>Type</span><small>${n.type} ▾</small></button>
+          <button class="t-row" data-act="cycle-status"><span>Status</span><small>${n.status} ▾</small></button>
+          <button class="t-row" data-act="cycle-folder"><span>Folder</span><small>${n.folder} ▾</small></button>
+          <div class="t-row"><span>Tags</span><small>${n.tags.map(t=>'#'+t).join(' ')||'None'}</small></div>
+        </div>
+        <div class="t-label">Belongs to</div>
+        <div class="t-group">
+          ${n.related ? `<button class="t-row" data-act="open-note:${n.related}"><span>◆ Launch plan</span><small>Open →</small></button>` : `<div class="t-row"><span>No parent link</span><small>+ Add</small></div>`}
+        </div>
+        <div class="t-label">Backlinks</div>
+        <div class="t-group"><div class="t-row"><span>No other notes link here yet</span></div></div>
+      </div>`;
+  }
+
+  function render() {
+    const isTablet = root.dataset.form === 'tablet';
+    const items = filteredNotes();
+    const active = notes.find(n => n.id === state.selectedId) || notes[0];
+
+    const listTop = state.searching
+      ? `<div class="a-appbar"><button class="t-icon" data-act="end-search">←</button><input id="searchInput" style="flex:1;padding:0 6px;outline:none" placeholder="Search notes..." value="${state.searchQuery}"><button class="t-icon" data-act="clear-search">✕</button></div>`
+      : `<div class="a-appbar">
+          ${isTablet ? '' : '<button class="t-icon" data-act="open:drawer" aria-label="Menu">☰</button>'}
+          <button class="a-find" data-act="start-search"><span class="t-clip">Search in ${state.vault}</span></button>
+          <button class="t-icon" data-act="open:sync" title="Sync status" style="color:var(--tint)">☁✓</button>
+          <button class="t-icon" data-act="open:vaults" title="Switch vault"><span class="a-avatar">${state.vault[0]}</span></button>
+        </div>`;
+
+    const listBody = state.kanbanMode
+      ? `<div class="t-kanban">${['Draft','In progress','Done'].map(col => {
+          const colNotes = items.filter(n => n.status === col);
+          return `<div class="t-kcol"><div class="t-kcol-head"><span>${col}</span><span class="t-badge">${colNotes.length}</span></div>${colNotes.map(n=>`
+            <button class="t-entry ${n.id===active.id?'active':''}" data-act="open-note:${n.id}" style="border-radius:16px">
+              <span class="t-summary"><span class="t-summary-top"><strong class="t-clip">${n.title}</strong><time>${n.time}</time></span><span class="t-snippet">${n.snippet}</span>
+              <span class="t-chips"><span class="t-chip blue">${n.type}</span>${n.tags.map(t=>`<span class="t-chip">#${t}</span>`).join('')}</span></span>
+            </button>`).join('') || '<div style="padding:14px;color:var(--dim);font-size:13px">No notes</div>'}</div>`;
+        }).join('')}</div>`
+      : `<div class="t-scroll">
+          <div class="t-headline">
+            <h1>${state.collection}</h1><span class="t-badge">${items.length}</span>
+            <div class="a-listactions">
+              <button class="t-icon" data-act="toggle-kanban" title="Toggle Kanban / List">${state.kanbanMode?'☰':'▦'}</button>
+              <button class="t-icon" data-act="open:palette" title="Command Palette">⌘</button>
+            </div>
+          </div>
+          <div class="t-when">Today</div>
+          <div class="a-set">
+            ${items.map(n => `
+              <button class="t-entry ${isTablet && n.id===active.id ? 'active' : ''}" data-act="open-note:${n.id}">
+                <span class="a-kind k-${n.type}">${n.type[0]}</span>
+                <span class="t-summary">
+                  <span class="t-summary-top"><strong class="t-clip">${n.title}</strong><time>${n.favorite?'★ ':''}${n.time}</time></span>
+                  <span class="t-snippet">${n.snippet}</span>
+                  <span class="t-chips"><span class="t-chip ${n.status==='In progress'?'blue':'orange'}">${n.status}</span>${n.tags.map(t=>`<span class="t-chip">#${t}</span>`).join('')}</span>
+                </span>
+              </button>`).join('')}
+          </div>
+        </div>`;
+
+    const showDetail = isTablet || state.phoneOpenNote;
+    const detailHtml = showDetail ? `
+      <section class="t-pane-detail">
+        <div class="t-chrome">
+          ${isTablet ? '' : '<button class="t-icon" data-act="back-list" aria-label="Back">←</button>'}
+          <strong class="t-clip">${active.title}</strong>
+          <button class="t-icon" data-act="toggle-fav" style="color:${active.favorite?'var(--gold)':'var(--sub)'}">${active.favorite?'★':'☆'}</button>
+          <button class="t-icon" data-act="toggle-raw" title="Raw Markdown" style="color:${state.rawMode?'var(--tint)':'var(--sub)'}">&lt;/&gt;</button>
+          <button class="t-icon" data-act="toggle-inspector" title="Properties" style="color:${state.inspectorOpen?'var(--tint)':'var(--sub)'}">sliders</button>
+        </div>
+        <div class="t-scroll" style="padding-bottom:24px">
+          <div class="t-doc">
+            <button class="t-docmeta" data-act="toggle-inspector">
+              <span>${active.type}</span><span>·</span><span>${active.status}</span><span>·</span><span>${active.time}</span><span>▾</span>
+            </button>
+            <div class="t-writing">${renderNoteBody(active)}</div>
+          </div>
+        </div>
+        <div class="t-floating-bar" role="toolbar" aria-label="Formatting">
+          <button data-act="fmt:h2">H2</button>
+          <button data-act="fmt:bold"><b>B</b></button>
+          <button data-act="fmt:italic"><i>I</i></button>
+          <button data-act="fmt:task">☑</button>
+          <button data-act="fmt:link">[[</button>
+          <button data-act="toggle-raw" class="${state.rawMode?'on':''}">MD</button>
+        </div>
+      </section>` : '';
+
+    vp.innerHTML = `
+      <nav class="t-pane-rail">${navHtml()}</nav>
+      <section class="t-pane-list">${listTop}${listBody}<div class="t-foot"><button class="t-compose" data-act="new-note">✎ New note</button></div></section>
+      ${detailHtml}
+      <aside class="t-pane-inspector ${state.inspectorOpen?'open':''}">${inspectorContent(active)}</aside>`;
+
+    renderLayer(active, isTablet);
+    if (state.searching) document.getElementById('searchInput')?.focus();
+  }
+
+  function renderLayer(active, isTablet) {
+    if (!state.layer && !(state.inspectorOpen && !isTablet)) { layer.innerHTML = ''; return; }
+    if (state.inspectorOpen && !isTablet && !state.layer) {
+      layer.innerHTML = `<div class="t-shade" data-act="close-layer"><section class="t-sheet" onclick="event.stopPropagation()"><div class="t-handle"></div>${inspectorContent(active)}</section></div>`;
+      return;
+    }
+    if (state.layer === 'drawer') {
+      layer.innerHTML = `<div class="t-shade" data-act="close-layer"><nav class="a-drawer" onclick="event.stopPropagation()">${navHtml()}</nav></div>`;
+    } else if (state.layer === 'palette') {
+      layer.innerHTML = `<div class="t-shade" data-act="close-layer"><div class="t-palette" onclick="event.stopPropagation()"><input placeholder="Type a command or note..." autofocus><div style="overflow:auto;padding:8px">
+        <button class="t-row" data-act="new-note"><span>✎ New note</span><small>Ctrl+N</small></button>
+        <button class="t-row" data-act="toggle-raw"><span>&lt;/&gt; Toggle raw Markdown</span><small>Ctrl+\\</small></button>
+        <button class="t-row" data-act="toggle-kanban"><span>▦ Toggle Kanban board</span><small>View</small></button>
+        <button class="t-row" data-act="open:sync"><span>☁ Sync vault</span><small>Git</small></button>
+        <button class="t-row" data-act="open:settings"><span>⚙ Open Settings</span><small>App</small></button>
+      </div></div></div>`;
+    } else if (state.layer === 'sync') {
+      layer.innerHTML = `<div class="t-shade" data-act="close-layer"><section class="t-sheet" onclick="event.stopPropagation()"><div class="t-handle"></div>
+        <div class="t-chrome"><strong style="margin-left:12px">Sync status</strong><button class="t-icon" data-act="close-layer">✕</button></div>
+        <div style="text-align:center;padding:8px 16px 14px"><div style="font-size:34px;color:var(--tint)">☁✓</div><b style="font-size:20px">${state.syncStatus}</b><div style="color:var(--sub);font-size:14px">${state.vault} · luca/personal</div></div>
+        <div class="t-group"><div class="t-row"><span>Mode</span><small>${state.autoGit?'AutoGit (30s idle)':'Manual Git'}</small></div><div class="t-row"><span>Last synced</span><small>Just now</small></div></div>
+        <button class="t-compose" style="margin:4px 16px 0;justify-content:center" data-act="run-sync">Sync now</button>
+      </section></div>`;
+    } else if (state.layer === 'vaults') {
+      layer.innerHTML = `<div class="t-shade" data-act="close-layer"><section class="t-sheet" onclick="event.stopPropagation()"><div class="t-handle"></div>
+        <div class="t-chrome"><strong style="margin-left:12px">Switch vault</strong><button class="t-icon" data-act="close-layer">✕</button></div>
+        <div class="t-group">
+          ${['Personal','Studio','Getting Started'].map(v=>`<button class="t-row" data-act="switch-vault:${v}"><span><b>${v}</b><br><small>${v==='Getting Started'?'On this device':'GitHub'}</small></span><small>${state.vault===v?'✓':''}</small></button>`).join('')}
+        </div>
+      </section></div>`;
+    } else if (state.layer === 'settings') {
+      layer.innerHTML = `<div class="t-shade" data-act="close-layer"><section class="t-sheet" onclick="event.stopPropagation()"><div class="t-handle"></div>
+        <div class="t-chrome"><strong style="margin-left:12px">Settings</strong><button class="t-icon" data-act="close-layer">✕</button></div>
+        <div style="overflow:auto;padding-bottom:16px">
+          <div class="t-label">Vault & Sync</div>
+          <div class="t-group">
+            <button class="t-row" data-act="toggle-autogit"><span>AutoGit</span><small>${state.autoGit?'On':'Off (Manual)'}</small></button>
+          </div>
+          <div class="t-label">Privacy (Opt-in, Off by default)</div>
+          <div class="t-group">
+            <button class="t-row" data-act="toggle-analytics"><span>Anonymous usage analytics</span><small>${state.analytics?'On':'Off'}</small></button>
+            <button class="t-row" data-act="toggle-crash"><span>Sanitized crash reports</span><small>${state.crashReporting?'On':'Off'}</small></button>
+          </div>
+          <div class="t-label">Updates & Build</div>
+          <div class="t-group">
+            <button class="t-row" data-act="toggle-channel"><span>Release channel</span><small>${state.channel}</small></button>
+            <div class="t-row"><span>Running build</span><small>0.2.0-native · Stable</small></div>
+          </div>
+        </div>
+      </section></div>`;
+    }
+  }
+
+  document.addEventListener('click', e => {
+    const f = e.target.closest('[data-set-form]');
+    if (f) { root.dataset.form = f.dataset.setForm; document.querySelectorAll('[data-set-form]').forEach(b=>b.classList.toggle('on',b===f)); render(); return; }
+    const t = e.target.closest('[data-set-theme]');
+    if (t) { document.documentElement.style.colorScheme = t.dataset.setTheme === 'system' ? 'light dark' : t.dataset.setTheme; document.querySelectorAll('[data-set-theme]').forEach(b=>b.classList.toggle('on',b===t)); return; }
+    const p = e.target.closest('[data-set-pal]');
+    if (p) { root.dataset.palette = p.dataset.setPal; document.querySelectorAll('[data-set-pal]').forEach(b=>b.classList.toggle('on',b===p)); return; }
+
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const [act, arg] = btn.dataset.act.split(':');
+    if (act === 'open') { state.layer = arg; render(); }
+    else if (act === 'close-layer') { state.layer = ''; state.inspectorOpen = false; render(); }
+    else if (act === 'close-inspector') { state.inspectorOpen = false; render(); }
+    else if (act === 'toggle-inspector') { state.inspectorOpen = !state.inspectorOpen; render(); }
+    else if (act === 'nav') { state.collection = arg; state.layer = ''; state.phoneOpenNote = false; render(); }
+    else if (act === 'open-note') { state.selectedId = arg; state.phoneOpenNote = true; state.layer = ''; render(); }
+    else if (act === 'back-list') { state.phoneOpenNote = false; state.inspectorOpen = false; render(); }
+    else if (act === 'toggle-raw') { state.rawMode = !state.rawMode; state.layer = ''; render(); }
+    else if (act === 'toggle-kanban') { state.kanbanMode = !state.kanbanMode; state.layer = ''; render(); }
+    else if (act === 'toggle-fav') { const n = notes.find(x=>x.id===state.selectedId); n.favorite=!n.favorite; notify(n.favorite?'Added to Favorites':'Removed from Favorites'); render(); }
+    else if (act === 'start-search') { state.searching = true; render(); }
+    else if (act === 'end-search') { state.searching = false; state.searchQuery = ''; render(); }
+    else if (act === 'clear-search') { state.searchQuery = ''; render(); }
+    else if (act === 'switch-vault') { state.vault = arg; state.layer = ''; notify('Switched to '+arg); render(); }
+    else if (act === 'run-sync') { state.syncStatus = 'Synced just now'; state.layer = ''; notify('Vault synced'); render(); }
+    else if (act === 'toggle-autogit') { state.autoGit = !state.autoGit; render(); }
+    else if (act === 'toggle-analytics') { state.analytics = !state.analytics; render(); }
+    else if (act === 'toggle-crash') { state.crashReporting = !state.crashReporting; render(); }
+    else if (act === 'toggle-channel') { state.channel = state.channel === 'Stable' ? 'Alpha' : 'Stable'; render(); }
+    else if (act === 'new-note') {
+      const id = 'n' + Date.now().toString(36);
+      notes.unshift({ id, title:'Untitled', type:'Note', status:'Draft', folder:'Writing', favorite:false, organized:false, archived:false, day:'Today', time:'Now', tags:[], snippet:'Start writing...', raw:'# \n' });
+      state.selectedId = id; state.phoneOpenNote = true; state.layer = ''; render(); notify('Created new note');
+    } else if (act === 'dismiss-toast') { toastEl.hidden = true; }
+    else if (act === 'task') {
+      const n = notes.find(x=>x.id===state.selectedId);
+      const lines = n.raw.replace(/^---[\s\S]*?---\n/, '').split('\n');
+      const fm = n.raw.match(/^---[\s\S]*?---\n/)?.[0] || '';
+      const idx = Number(arg);
+      if (lines[idx]?.startsWith('- [x] ')) lines[idx] = '- [ ] ' + lines[idx].slice(6);
+      else if (lines[idx]?.startsWith('- [ ] ')) lines[idx] = '- [x] ' + lines[idx].slice(6);
+      n.raw = fm + lines.join('\n');
+      render();
+    } else if (act === 'cycle-status') {
+      const n = notes.find(x=>x.id===state.selectedId);
+      const list = ['Draft','In progress','Done'];
+      n.status = list[(list.indexOf(n.status)+1)%list.length]; render();
+    } else if (act === 'cycle-type') {
+      const n = notes.find(x=>x.id===state.selectedId);
+      const list = ['Note','Meeting','Project','Essay','Book','Place'];
+      n.type = list[(list.indexOf(n.type)+1)%list.length]; render();
+    } else if (act === 'cycle-folder') {
+      const n = notes.find(x=>x.id===state.selectedId);
+      const list = ['Work','Writing','Travel','Library'];
+      n.folder = list[(list.indexOf(n.folder)+1)%list.length]; render();
+    } else if (act === 'fmt') { notify('Applied formatting: ' + arg); }
+  });
+
+  document.addEventListener('input', e => {
+    if (e.target.id === 'searchInput') { state.searchQuery = e.target.value; render(); }
+    if (e.target.id === 'rawEditor') {
+      const n = notes.find(x=>x.id===state.selectedId);
+      if (n) n.raw = e.target.value;
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
