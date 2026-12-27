@@ -219,7 +219,12 @@ final class SidebarCreationTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["library.compose"].firstMatch.waitForExistence(timeout: 14))
         if phone {
-            app.navigationBars.buttons.firstMatch.tap()
+            // The cached Inbox also has Compose. Wait for the live navigation bar.
+            let bar = app.navigationBars.firstMatch
+            XCTAssertTrue(bar.buttons["vault.switcher"].firstMatch.waitForExistence(timeout: 8))
+            let back = bar.buttons.firstMatch
+            XCTAssertTrue(back.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            back.tap()
         } else if !app.buttons["sidebar.Inbox"].firstMatch.isHittable {
             tap("tablet.toggleSidebar")
         }

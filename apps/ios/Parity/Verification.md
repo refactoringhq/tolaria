@@ -572,6 +572,12 @@ In the sidebar, hold Field. Try creating maps or LAKE.png. Both already exist un
 
 Rename Field to Field trip. Reopen Stop, compare links and hash the image. Only the three live references into Field in Guide should change. Spaces in Markdown destinations become `%20`. Keep the code span, line endings and empty directories. On another copy rename, restart, choose Undo and restart again. Compare every path and byte with the original inventory. [VaultOperationTests](../Tests/TolariaCoreTests/VaultOperationTests.swift) also exercises redo and ambiguous links. [VaultOperationSafetyTests](../Tests/TolariaCoreTests/VaultOperationSafetyTests.swift) covers interrupted writes and a new child appearing before Undo.
 
+## Thumbnail continuity on Undo · L23, L40, L57
+
+Use the folder fixture above on both iPhone and iPad. Run `testUndoAfterRelaunchRestoresTheWholeFolder` and record the screen from the first relaunch until the second. Before choosing Undo, locate Guide, Stop and Keep. Both Guide and Stop show the lake. Compare frames while the menu closes and the old path replaces the new one. The menu may cover a picture. As soon as Guide is visible again, look for a blank space beside Stop or overlapping titles. Track the vertical center of the icon beside Keep. It should stay level through the move. Exclude the app's termination and launch frames from that comparison.
+
+Repeat with an edited image and after switching vaults. Check that the row never borrows a preview from a different note or vault. At accessibility sizes there should be no thumbnail column. [NoteThumbnailTests](../Tests/TolariaCoreTests/NoteThumbnailTests.swift) covers the request identity and the bounded Markdown excerpt. Use the screen recording to check the visual result.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

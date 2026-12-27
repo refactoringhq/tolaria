@@ -4,13 +4,14 @@ struct NoteRow: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric private var iconWidth = 24.0
-    @State private var thumbnail: CGImage?
+    @State private var preview: Preview?
     let note: Note
     let tablet: Bool
     var display: [String] = []
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        let request = NoteThumbnail.Request(note: note, vault: model.active, revision: model.assetRevision)
+        return HStack(alignment: .top, spacing: 10) {
             NoteIcon(value: note.noteIcon, fallbackType: note.type)
                 .frame(width: iconWidth, height: iconWidth)
             VStack(alignment: .leading, spacing: 4) {
@@ -26,26 +27,33 @@ struct NoteRow: View {
                     }
                     if tablet {
                         Spacer(minLength: 0)
-                        picture(size: 50)
+                        picture(request, size: 50)
                     }
                 }
                 ListPropertyChips(note: note, keys: display)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !tablet { picture(size: 60) }
+            if !tablet { picture(request, size: 60) }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .alignmentGuide(.listRowSeparatorLeading) { _ in iconWidth + 10 }
-        .task(id: PreviewKey(note: note, revision: model.assetRevision)) { await loadPreview() }
+        .task(id: request) { await loadPreview(request) }
     }
 
-    @ViewBuilder private func picture(size: CGFloat) -> some View {
-        if let thumbnail, !textSize.isAccessibilitySize {
-            Image(decorative: thumbnail, scale: 1)
-                .resizable().scaledToFill()
-                .frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
+    @ViewBuilder private func picture(_ request: NoteThumbnail.Request, size: CGFloat) -> some View {
+        if !textSize.isAccessibilitySize {
+            if let preview, preview.request.matches(request, departing: model.library[note.path] == nil) {
+                if let image = preview.image {
+                    Image(decorative: image, scale: 1)
+                        .resizable().scaledToFill()
+                        .frame(width: size, height: size)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+            } else if !model.assets.isEmpty, NoteThumbnail.mayHavePicture(in: note.body) {
+                // Keep both the text width and row height stable until the local image resolves.
+                Color.clear.frame(width: size, height: size)
+            }
         }
     }
 
@@ -75,17 +83,20 @@ struct NoteRow: View {
         }
     }
 
-    private struct PreviewKey: Equatable {
-        let note: Note
-        let revision: UUID
+    private struct Preview {
+        let request: NoteThumbnail.Request
+        let image: CGImage?
     }
 
-    private func loadPreview() async {
-        thumbnail = nil
-        guard let root = model.active?.root, !model.assets.isEmpty else { return }
-        let result = await ReadingPictureLoader.shared.listImage(for: note, assets: model.assets, root: root)
-        guard !Task.isCancelled, root == model.active?.root else { return }
-        thumbnail = result
+    private func loadPreview(_ request: NoteThumbnail.Request) async {
+        guard let vault = request.vault, !model.assets.isEmpty else {
+            preview = nil
+            return
+        }
+        if let preview, preview.request.matches(request, departing: model.library[note.path] == nil) { return }
+        let result = await ReadingPictureLoader.shared.listImage(for: note, assets: model.assets, root: vault.root)
+        guard !Task.isCancelled, vault == model.active, request.revision == model.assetRevision else { return }
+        preview = Preview(request: request, image: result)
     }
 }
 
