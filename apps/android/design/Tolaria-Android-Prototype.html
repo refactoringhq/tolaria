@@ -582,7 +582,7 @@ html, body {
     const compactRailHtml = `
       <nav class="t-pane-compact-rail" aria-label="Compact navigation rail">
         <button class="t-icon" data-act="toggle-rail" title="Expand sidebar">☰</button>
-        <button class="t-compose" data-act="new-note" style="width:50px;height:50px;padding:0;justify-content:center;border-radius:18px" title="New note">✎</button>
+        <button class="t-compose" data-act="new-note" style="width:52px;height:52px;padding:0;justify-content:center;border-radius:999px" title="New note">✎</button>
         <button class="a-dest" style="justify-content:center;width:54px;padding:0" data-act="nav:Inbox" aria-current="${state.collection==='Inbox'}" title="Inbox">📥</button>
         <button class="a-dest" style="justify-content:center;width:54px;padding:0" data-act="nav:All Notes" aria-current="${state.collection==='All Notes'}" title="All Notes">📚</button>
         <button class="a-dest" style="justify-content:center;width:54px;padding:0" data-act="nav:Favorites" aria-current="${state.collection==='Favorites'}" title="Favorites">★</button>
@@ -595,7 +595,7 @@ html, body {
     vp.innerHTML = `
       <nav class="t-pane-rail">${navHtml()}</nav>
       ${compactRailHtml}
-      <section class="t-pane-list">${listTop}${listBody}${isTablet ? '' : '<div class="t-foot"><button class="t-compose" data-act="new-note">✎ New note</button></div>'}</section>
+      <section class="t-pane-list">${listTop}${listBody}${isTablet ? '' : '<div class="t-foot"><button class="t-compose" data-act="new-note" aria-label="New note" style="width:56px;height:56px;padding:0;justify-content:center;border-radius:999px">✎</button></div>'}</section>
       ${detailHtml}
       <aside class="t-pane-inspector ${state.inspectorOpen?'open':''}">${inspectorContent(active)}</aside>`;
 

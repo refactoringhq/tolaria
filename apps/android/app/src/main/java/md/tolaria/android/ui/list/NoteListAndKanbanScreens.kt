@@ -52,8 +52,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,7 +84,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import md.tolaria.android.core.library.CollectionScope
 import md.tolaria.android.core.library.KanbanColumn
 import md.tolaria.android.core.library.KanbanEngine
@@ -195,9 +195,6 @@ fun NoteListPane(
     LaunchedEffect(state.activeScope, state.isSearching) {
         listState.scrollToItem(0)
     }
-    val fabExpanded by remember {
-        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 80 }
-    }
     val listScrolled by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 8 }
     }
@@ -215,19 +212,20 @@ fun NoteListPane(
         floatingActionButton = {
             if (!isTabletWidth && !state.isBulkSelecting && state.activeScope !is CollectionScope.NeighborhoodScope) {
                 val fabInteraction = remember { MutableInteractionSource() }
-                ExtendedFloatingActionButton(
+                FloatingActionButton(
                     onClick = { viewModel.createNewNote() },
-                    expanded = fabExpanded,
                     interactionSource = fabInteraction,
-                    icon = { Icon(Icons.Outlined.Edit, contentDescription = "New note") },
-                    text = { Text("New note", style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)) },
-                    shape = RoundedCornerShape(20.dp),
+                    shape = CircleShape,
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
+                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
                     modifier = Modifier
                         .navigationBarsPadding()
-                        .expressivePressScale(fabInteraction, pressedScale = 0.94f),
-                )
+                        .size(56.dp)
+                        .expressivePressScale(fabInteraction, pressedScale = 0.92f),
+                ) {
+                    Icon(Icons.Outlined.Edit, contentDescription = "New note", modifier = Modifier.size(24.dp))
+                }
             }
         },
     ) { innerPadding ->
