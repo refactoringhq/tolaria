@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,6 +68,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -181,6 +184,9 @@ fun NoteListPane(
     val fabExpanded by remember {
         derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 80 }
     }
+    val listScrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 8 }
+    }
 
     val scopeHeadline = when (val sc = state.activeScope) {
         is CollectionScope.NeighborhoodScope -> snapshot?.noteById(sc.sourceNoteId)?.title ?: "Neighborhood"
@@ -193,15 +199,15 @@ fun NoteListPane(
             .background(ext.paper),
         containerColor = ext.paper,
         floatingActionButton = {
-            if (!state.isBulkSelecting && state.activeScope !is CollectionScope.NeighborhoodScope) {
+            if (!isTabletWidth && !state.isBulkSelecting && state.activeScope !is CollectionScope.NeighborhoodScope) {
                 ExtendedFloatingActionButton(
                     onClick = { viewModel.createNewNote() },
                     expanded = fabExpanded,
                     icon = { Icon(Icons.Outlined.Edit, contentDescription = "New note") },
-                    text = { Text("New note", style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.5.sp)) },
-                    shape = RoundedCornerShape(18.dp),
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    text = { Text("New note", style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)) },
+                    shape = RoundedCornerShape(20.dp),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.navigationBarsPadding(),
                 )
             }
@@ -240,6 +246,7 @@ fun NoteListPane(
                         isSyncing = state.isSyncing,
                         syncRecord = state.syncRecord,
                         showMenuButton = showDrawerButton,
+                        elevated = listScrolled,
                         onOpenDrawer = { viewModel.setDrawerOpen(true) },
                         onStartSearch = { viewModel.startSearch() },
                         onSyncClick = { viewModel.pushOverlay(ActiveOverlay.SyncStatus) },
@@ -388,17 +395,31 @@ fun NoteListPane(
                 }
             }
 
-            if (isGitVault && !isKanbanActive && !state.isSearching) {
-                PullToRefreshBox(
-                    isRefreshing = state.isSyncing,
-                    onRefresh = { viewModel.triggerManualSync() },
-                    modifier = Modifier.weight(1f),
-                ) {
+            Box(modifier = Modifier.weight(1f)) {
+                if (isGitVault && !isKanbanActive && !state.isSearching) {
+                    PullToRefreshBox(
+                        isRefreshing = state.isSyncing,
+                        onRefresh = { viewModel.triggerManualSync() },
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        contentBody()
+                    }
+                } else {
                     contentBody()
                 }
-            } else {
-                Box(modifier = Modifier.weight(1f)) {
-                    contentBody()
+                // Subtle bottom paper fade scrim behind Phone Extended FAB matching prototype `.t-foot`
+                if (!isTabletWidth && !state.isBulkSelecting && !isKanbanActive) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(68.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color.Transparent, ext.paper.copy(alpha = 0.88f), ext.paper),
+                                ),
+                            ),
+                    )
                 }
             }
         }
@@ -532,13 +553,21 @@ private fun CollectionScopeHeader(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.titleMedium,
-            color = ext.textFaint,
-            modifier = Modifier.weight(1f),
-        )
+        Spacer(Modifier.width(10.dp))
+        Surface(
+            shape = RoundedCornerShape(13.dp),
+            color = MaterialTheme.colorScheme.primaryContainer,
+            modifier = Modifier.height(26.dp).defaultMinSize(minWidth = 28.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 9.dp)) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
 
         if (isKanbanCapable) {
             IconButton(onClick = { viewModel.toggleKanbanOverride(isKanbanActive) }, modifier = Modifier.size(44.dp)) {

@@ -108,6 +108,10 @@ object NoteDeriver {
         val outgoingLinks = WikilinkResolver.extractBodyTargets(parsed.body)
         val totalLinks = outgoingLinks.size + relationships.sumOf { it.values.size }
         val thumbnailPath = extractFirstImagePath(parsed.body)
+        val fmModifiedMs = parseFrontmatterTimestamp(FrontmatterParser.scalar(fm, "modified", "updated", "date"))
+        val fmCreatedMs = parseFrontmatterTimestamp(FrontmatterParser.scalar(fm, "created", "date"))
+        val resolvedModifiedAt = fmModifiedMs ?: modifiedAt
+        val resolvedCreatedAt = fmCreatedMs ?: createdAt ?: resolvedModifiedAt
 
         return Note(
             id = relativePath,
@@ -133,8 +137,8 @@ object NoteDeriver {
             relationships = relationships,
             outgoingLinks = outgoingLinks,
             links = totalLinks,
-            createdAt = createdAt,
-            modifiedAt = modifiedAt,
+            createdAt = resolvedCreatedAt,
+            modifiedAt = resolvedModifiedAt,
             workspace = workspaceLabel,
             workspaceAlias = workspaceAlias,
             rawContent = rawContent,
@@ -266,6 +270,16 @@ object NoteDeriver {
         val match = markdownImageRegex.find(body) ?: return null
         val path = match.groupValues[2].trim()
         return if (path.startsWith("http://") || path.startsWith("https://")) null else path
+    }
+
+    private fun parseFrontmatterTimestamp(raw: String?): Long? {
+        val trimmed = raw?.trim()?.ifEmpty { null } ?: return null
+        return runCatching { java.time.Instant.parse(trimmed).toEpochMilli() }.getOrNull()
+            ?: runCatching { java.time.OffsetDateTime.parse(trimmed).toInstant().toEpochMilli() }.getOrNull()
+            ?: runCatching {
+                java.time.LocalDate.parse(trimmed.take(10), java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
+                    .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            }.getOrNull()
     }
 
     private fun findTypeDef(defs: Map<String, TypeDefinition>, typeName: String): TypeDefinition? =

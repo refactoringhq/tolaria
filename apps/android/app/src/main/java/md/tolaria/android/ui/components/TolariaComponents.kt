@@ -3,9 +3,11 @@ package md.tolaria.android.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -58,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,9 +70,11 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -100,11 +105,15 @@ fun GroupedCardContainer(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val ext = LocalTolariaColors.current
+    val shape = RoundedCornerShape(24.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(ext.paper),
+            .clip(shape)
+            .background(ext.paper)
+            .then(
+                if (!ext.dark) Modifier.border(1.dp, ext.line.copy(alpha = 0.7f), shape) else Modifier,
+            ),
         verticalArrangement = Arrangement.spacedBy(2.dp),
         content = content,
     )
@@ -272,6 +281,7 @@ fun DockedSearchAppBar(
     isSyncing: Boolean,
     syncRecord: VaultSyncRecord,
     showMenuButton: Boolean,
+    elevated: Boolean = false,
     onOpenDrawer: () -> Unit,
     onStartSearch: () -> Unit,
     onSyncClick: () -> Unit,
@@ -279,13 +289,19 @@ fun DockedSearchAppBar(
     modifier: Modifier = Modifier,
 ) {
     val ext = LocalTolariaColors.current
+    val elevation by animateDpAsState(
+        targetValue = if (elevated) 6.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+        label = "searchBarElevation",
+    )
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 6.dp)
             .height(56.dp),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(32.dp),
         color = ext.well,
+        shadowElevation = elevation,
     ) {
         Row(
             modifier = Modifier
@@ -429,8 +445,10 @@ fun NoteRowCard(
 ) {
     val ext = LocalTolariaColors.current
     val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
     var rowWidthPx by remember { mutableFloatStateOf(1f) }
     var offsetX by remember { mutableFloatStateOf(0f) }
+    var crossedFullThreshold by remember { mutableStateOf(false) }
     val trayWidthPx = with(density) { 216.dp.toPx() }
 
     val rowBg by animateColorAsState(
@@ -456,7 +474,7 @@ fun NoteRowCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(5.dp))
             .background(ext.well)
             .onSizeChanged { rowWidthPx = it.width.toFloat().coerceAtLeast(1f) },
     ) {
@@ -504,9 +522,15 @@ fun NoteRowCard(
                             orientation = Orientation.Horizontal,
                             state = rememberDraggableState { delta ->
                                 offsetX = (offsetX + delta).coerceIn(-rowWidthPx * 0.85f, 0f)
+                                val nowCrossed = (-offsetX / rowWidthPx) >= 0.68f
+                                if (nowCrossed && !crossedFullThreshold) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                crossedFullThreshold = nowCrossed
                             },
                             onDragStopped = {
                                 val ratio = -offsetX / rowWidthPx
+                                crossedFullThreshold = false
                                 when {
                                     ratio >= 0.68f -> {
                                         offsetX = 0f
@@ -523,7 +547,10 @@ fun NoteRowCard(
                     onClick = {
                         if (offsetX < -10f) offsetX = 0f else onOpen()
                     },
-                    onLongClick = onLongPress,
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongPress()
+                    },
                 )
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.Top,
@@ -708,11 +735,15 @@ fun EmptyCollectionView(
 fun formatRowTimestamp(timestampMs: Long?): String {
     if (timestampMs == null || timestampMs <= 0L) return ""
     val now = System.currentTimeMillis()
-    val diff = now - timestampMs
+    val diff = (now - timestampMs).coerceAtLeast(0L)
+    val oneMinute = 60_000L
+    val oneHour = 3_600_000L
     val oneDay = 86_400_000L
     return when {
-        diff < 60_000L -> "Now"
-        diff < oneDay -> SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(timestampMs))
+        diff < oneMinute -> "Just now"
+        diff < oneHour -> "${diff / oneMinute}m ago"
+        diff < oneDay -> "${diff / oneHour}h ago"
+        diff < 2 * oneDay -> "Yesterday"
         diff < 7 * oneDay -> SimpleDateFormat("EEE", Locale.getDefault()).format(Date(timestampMs))
         else -> SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(timestampMs))
     }

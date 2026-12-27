@@ -122,10 +122,13 @@ class TolariaUiParityTest {
         assertTrue(vm.uiState.value.phoneEditorOpen)
         composeRule.onAllNodesWithText(firstNote.title).onFirst().assertIsDisplayed()
 
-        // Start editing, apply Bold formatting, verify dirty -> flushed to disk
+        // Start editing, verify single solid Finish editing confirm pill & format toolbar
         vm.startEditing()
         composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Finish editing").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Format text").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Undo").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Redo").assertIsDisplayed()
         vm.updateEditorDraft(vm.uiState.value.editor.draftText + "\n\nNative Compose verification line.")
         vm.finishEditing()
         composeRule.waitUntil(timeoutMillis = 5_000L) {

@@ -16,8 +16,10 @@ import md.tolaria.android.model.Tone
 object TolariaPalette {
     val White = Color(0xFFFFFFFF)
     val Gray50Light = Color(0xFFFAF9F7)
+    val Gray75Light = Color(0xFFF3F2EE)
     val Gray100Light = Color(0xFFF9F9F6)
     val Gray150Light = Color(0xFFF0EFEC)
+    val Gray175Light = Color(0xFFE9E7E2)
     val Gray200Light = Color(0xFFEAE9E6)
     val Gray300Light = Color(0xFFDBDAD6)
     val Gray400 = Color(0xFFAAA7A2)
@@ -162,10 +164,10 @@ data class TolariaExtendedColors(
 }
 
 val TolariaLightExtended = TolariaExtendedColors(
-    paper = TolariaPalette.Gray50Light,
+    paper = TolariaPalette.Gray75Light,
     tile = TolariaPalette.White,
-    panel = TolariaPalette.Gray100Light,
-    well = TolariaPalette.Gray150Light,
+    panel = TolariaPalette.Gray50Light,
+    well = TolariaPalette.Gray175Light,
     line = TolariaPalette.Gray200Light,
     textHeading = TolariaPalette.Gray800,
     textSecondary = TolariaPalette.Gray600,
@@ -234,15 +236,15 @@ val tolariaLightColorScheme = lightColorScheme(
     onTertiary = TolariaPalette.White,
     tertiaryContainer = TolariaPalette.Purple50,
     onTertiaryContainer = TolariaPalette.Purple700,
-    background = TolariaPalette.Gray50Light,
+    background = TolariaPalette.Gray75Light,
     onBackground = TolariaPalette.Gray800,
-    surface = TolariaPalette.Gray50Light,
+    surface = TolariaPalette.Gray75Light,
     onSurface = TolariaPalette.Gray800,
-    surfaceVariant = TolariaPalette.Gray150Light,
+    surfaceVariant = TolariaPalette.Gray175Light,
     onSurfaceVariant = TolariaPalette.Gray600,
     surfaceContainerLowest = TolariaPalette.White,
-    surfaceContainerLow = TolariaPalette.Gray100Light,
-    surfaceContainer = TolariaPalette.Gray150Light,
+    surfaceContainerLow = TolariaPalette.Gray50Light,
+    surfaceContainer = TolariaPalette.Gray175Light,
     surfaceContainerHigh = TolariaPalette.Gray200Light,
     surfaceContainerHighest = TolariaPalette.Gray300Light,
     outline = TolariaPalette.Gray500,

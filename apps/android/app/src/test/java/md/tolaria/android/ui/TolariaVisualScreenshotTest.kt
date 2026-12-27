@@ -193,4 +193,139 @@ class TolariaVisualScreenshotTest {
         vm.setThemeMode(ThemeMode.DARK)
         savePng("11-tablet-dark-3pane.png")
     }
+
+    @Test
+    fun capturePrototypeComparisonPersonalVaultPhone() {
+        val vm = launchPrototypeSampleVault(ThemeMode.LIGHT)
+
+        // Exact prototype journey: Personal -> Inbox -> Launch meeting (Phone Light & Dark)
+        savePng("12-proto-phone-light-inbox.png")
+
+        vm.setThemeMode(ThemeMode.DARK)
+        savePng("13-proto-phone-dark-inbox.png")
+        vm.setThemeMode(ThemeMode.LIGHT)
+
+        // Open Launch meeting in Rich View (top-bar title hidden until scrolled, rich meta pill + tasks + wikilinks)
+        vm.openNote("launch-meeting.md")
+        savePng("14-proto-phone-light-launch-meeting-view.png")
+
+        // Active Rich Editing (live styled H1/H2/bold/blue wikilinks, single solid blue check pill, floating toolbar)
+        vm.startEditing()
+        vm.setToolbarTray("format")
+        savePng("15-proto-phone-light-launch-meeting-edit.png")
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w1280dp-h800dp-mdpi")
+    fun capturePrototypeComparisonPersonalVaultTablet() {
+        val vm = launchPrototypeSampleVault(ThemeMode.LIGHT)
+        vm.openNote("launch-meeting.md")
+        vm.toggleInspector(windowWidthDp = 1280)
+        savePng("16-proto-tablet-light-3pane.png")
+
+        vm.setThemeMode(ThemeMode.DARK)
+        savePng("17-proto-tablet-dark-3pane.png")
+    }
+
+    private fun launchPrototypeSampleVault(theme: ThemeMode): TolariaViewModel {
+        val now = System.currentTimeMillis()
+        val vaultDir = File(app.filesDir, "Local Vaults/personal").apply { mkdirs() }
+        fun writeNote(filename: String, content: String, ageMs: Long) {
+            val f = File(vaultDir, filename)
+            f.writeText(content)
+            f.setLastModified(now - ageMs)
+        }
+        writeNote(
+            "type-meeting.md",
+            "---\ntype: Type\n_icon: calendar\n_color: orange\n_sidebar_label: Meetings\n---\n\n# Meeting\n",
+            86_400_000L * 10,
+        )
+        writeNote(
+            "type-project.md",
+            "---\ntype: Type\n_icon: rocket\n_color: blue\n_sidebar_label: Projects\n---\n\n# Project\n",
+            86_400_000L * 10,
+        )
+        writeNote(
+            "type-essay.md",
+            "---\ntype: Type\n_icon: book-open\n_color: purple\n_sidebar_label: Essays\n---\n\n# Essay\n",
+            86_400_000L * 10,
+        )
+        writeNote(
+            "type-place.md",
+            "---\ntype: Type\n_icon: map-pin\n_color: green\n_sidebar_label: Places\n---\n\n# Place\n",
+            86_400_000L * 10,
+        )
+        writeNote(
+            "launch-meeting.md",
+            """---
+type: Meeting
+status: Active
+tags:
+  - android
+  - launch
+_favorite: true
+Belongs to:
+  - "[[Sync engine]]"
+Related to:
+  - "[[Dolomites route]]"
+---
+
+# Launch meeting
+
+Final review before shipping the **native Android** rewrite with full Material 3 Expressive polish.
+
+## Decisions
+
+- [x] Default to normal Tolaria colors in Light and Dark mode
+- [x] Move tablet New note button into the left navigation rail
+- [ ] Run physical device TalkBack & Gboard verification
+
+> Files-first Markdown means every note stays portable and readable forever.
+
+Next up: align [[Sync engine]] conflict UX and prepare offline testing notes for [[Dolomites route]].
+""",
+            2 * 3_600_000L, // 2h ago
+        )
+        writeNote(
+            "dolomites-route.md",
+            "---\ntype: Place\nstatus: Planned\ntags:\n  - travel\n---\n\n# Dolomites route\n\nThree-day ridge loop starting from Cortina with offline GPX maps and hut reservations.\n",
+            5 * 3_600_000L, // 5h ago
+        )
+        writeNote(
+            "good-writing.md",
+            "---\ntype: Essay\nstatus: Draft\ntags:\n  - craft\n---\n\n# Good writing\n\nClear writing starts with short sentences, concrete nouns, and cutting every throat-clearing opening.\n",
+            28 * 3_600_000L, // Yesterday
+        )
+        writeNote(
+            "sync-engine.md",
+            "---\ntype: Project\nstatus: Active\ntags:\n  - git\n---\n\n# Sync engine\n\nJGit fast-forward, two-parent merge, 3x push retry without force-push, and 3-choice conflict resolution.\n",
+            3 * 86_400_000L, // 3 days ago
+        )
+        val catalogStore = md.tolaria.android.core.storage.VaultCatalogStore(app.filesDir)
+        catalogStore.registerLocalVault(
+            md.tolaria.android.model.ManagedLocalVault(
+                id = "personal",
+                label = "Personal",
+                directory = "Local Vaults/personal",
+                alias = "personal",
+            ),
+            activate = true,
+        )
+
+        val vm = TolariaViewModel(app)
+        composeRule.setContent {
+            TolariaAppRoot(viewModel = vm)
+        }
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
+            ShadowLooper.idleMainLooper()
+            !vm.uiState.value.isLoading
+        }
+        val ready = vm.uiState.value
+        assertTrue("Startup failed: ${ready.startupError}", ready.startupError == null)
+        vm.setThemeMode(theme)
+        vm.setPalette(ColorPalettePreset.TOLARIA)
+        vm.selectScope(CollectionScope.Inbox)
+        settle()
+        return vm
+    }
 }

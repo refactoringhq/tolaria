@@ -5,6 +5,14 @@ import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.webkit.WebView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,12 +22,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -36,6 +47,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.Star
@@ -82,11 +94,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
@@ -135,6 +151,7 @@ import md.tolaria.android.state.TabletPaneMode
 import md.tolaria.android.state.TolariaViewModel
 import md.tolaria.android.state.WorkspaceUiState
 import md.tolaria.android.ui.components.EmptyCollectionView
+import md.tolaria.android.ui.components.formatRowTimestamp
 import md.tolaria.android.ui.theme.LocalTolariaColors
 import md.tolaria.android.ui.theme.TolariaExtendedColors
 import java.io.File
@@ -182,6 +199,13 @@ fun NoteEditorPane(
         EditorFontChoice.SERIF -> FontFamily.Serif
     }
     val bodyFontSize = state.settings.editorTextSizeSp.sp
+    val docScrollState = rememberScrollState()
+    val isDocScrolled = docScrollState.value >= 52
+    val backlinksCount = remember(state.snapshot?.notes, note.id) {
+        val snap = state.snapshot ?: return@remember 0
+        md.tolaria.android.core.library.NeighborhoodBuilder.inspectorReferenceGroups(note, snap.notes)
+            .sumOf { it.notes.size }
+    }
 
     Column(
         modifier = modifier
@@ -196,6 +220,7 @@ fun NoteEditorPane(
             viewModel = viewModel,
             showBackButton = showBackButton,
             isTablet = isTablet,
+            isDocScrolled = isDocScrolled,
             windowWidthDp = windowWidthDp,
             onCopyLink = {
                 val active = state.catalog.activeSummary()
@@ -245,7 +270,6 @@ fun NoteEditorPane(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentAlignment = Alignment.TopCenter,
         ) {
-            val scrollState = rememberScrollState()
             val draftText = state.editor.draftText
             val parsedFm = remember(draftText) { FrontmatterParser.parse(draftText) }
             val sheetDisplay = (parsedFm.frontmatter["_display"] as? FrontmatterValue.Scalar)
@@ -255,10 +279,14 @@ fun NoteEditorPane(
                 modifier = Modifier
                     .widthIn(max = maxContentWidth)
                     .fillMaxSize()
-                    .verticalScroll(scrollState)
+                    .verticalScroll(docScrollState)
                     .padding(horizontal = 20.dp, vertical = 10.dp),
             ) {
-                EditorMetaPill(note = note, onClick = { viewModel.toggleInspector(windowWidthDp) })
+                EditorMetaPill(
+                    note = note,
+                    backlinksCount = backlinksCount,
+                    onClick = { viewModel.toggleInspector(windowWidthDp) },
+                )
 
                 when {
                     !parsedFm.hasFrontmatter -> {
@@ -345,6 +373,7 @@ private fun EditorTopBar(
     viewModel: TolariaViewModel,
     showBackButton: Boolean,
     isTablet: Boolean,
+    isDocScrolled: Boolean,
     windowWidthDp: Int,
     onCopyLink: () -> Unit,
     onCopyPath: () -> Unit,
@@ -352,194 +381,235 @@ private fun EditorTopBar(
     onShareNote: () -> Unit,
 ) {
     val ext = LocalTolariaColors.current
+    val haptics = LocalHapticFeedback.current
     var moreOpen by remember { mutableStateOf(false) }
 
-    Row(
-        modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (showBackButton) {
-            IconButton(onClick = { viewModel.handleAndroidBack() }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
-            }
-        } else if (isTablet) {
-            IconButton(
-                onClick = {
-                    val next = when (state.tabletPaneMode) {
-                        TabletPaneMode.ALL_PANES -> TabletPaneMode.LIST_AND_EDITOR
-                        TabletPaneMode.LIST_AND_EDITOR -> TabletPaneMode.EDITOR_ONLY
-                        TabletPaneMode.EDITOR_ONLY -> TabletPaneMode.ALL_PANES
-                    }
-                    viewModel.setTabletPaneMode(next)
-                },
-                modifier = Modifier.size(44.dp),
-            ) {
-                Icon(Icons.AutoMirrored.Outlined.ViewSidebar, contentDescription = "Toggle pane layout", tint = ext.textSecondary)
-            }
-        }
+    // Scroll-revealed compact title matching prototype `.t-chrome .t-compact`
+    val showCompactTitle = !note.isMarkdown || isDocScrolled
+    val compactTitleAlpha by animateFloatAsState(
+        targetValue = if (showCompactTitle) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 450f),
+        label = "compactTitleAlpha",
+    )
+    val barBg by animateColorAsState(
+        targetValue = if (isDocScrolled) ext.paper else ext.tile,
+        label = "editorBarBg",
+    )
 
-        Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
-            if (state.canRetraceLinkTrail && state.linkTrailPreviousTitle != null) {
+    Column(modifier = Modifier.fillMaxWidth().background(barBg)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showBackButton) {
+                IconButton(onClick = { viewModel.handleAndroidBack() }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
+                }
+            } else if (isTablet) {
+                IconButton(
+                    onClick = {
+                        val next = when (state.tabletPaneMode) {
+                            TabletPaneMode.ALL_PANES -> TabletPaneMode.LIST_AND_EDITOR
+                            TabletPaneMode.LIST_AND_EDITOR -> TabletPaneMode.EDITOR_ONLY
+                            TabletPaneMode.EDITOR_ONLY -> TabletPaneMode.ALL_PANES
+                        }
+                        viewModel.setTabletPaneMode(next)
+                    },
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.ViewSidebar, contentDescription = "Toggle pane layout", tint = ext.textSecondary)
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                if (state.canRetraceLinkTrail && state.linkTrailPreviousTitle != null) {
+                    Text(
+                        text = "← ${state.linkTrailPreviousTitle}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable { viewModel.handleAndroidBack() },
+                    )
+                }
                 Text(
-                    text = "← ${state.linkTrailPreviousTitle}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    text = note.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ext.textHeading,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clickable { viewModel.handleAndroidBack() },
+                    modifier = Modifier.alpha(compactTitleAlpha),
                 )
             }
-            Text(
-                text = note.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = ext.textHeading,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
 
-        if (state.editor.isEditing) {
-            TextButton(onClick = { viewModel.finishEditing() }) {
-                Text("Done", fontWeight = FontWeight.SemiBold)
+            // Single solid Tolaria Blue confirm pill when editing (matching prototype `.t-editnav .t-confirm`)
+            if (state.editor.isEditing) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .size(width = 54.dp, height = 40.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.finishEditing()
+                        },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Check,
+                            contentDescription = "Finish editing",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                }
+            } else if (note.isMarkdown) {
+                IconButton(onClick = { viewModel.startEditing() }, modifier = Modifier.size(44.dp)) {
+                    Icon(Icons.Outlined.Edit, contentDescription = "Edit note", tint = MaterialTheme.colorScheme.primary)
+                }
             }
-        } else if (note.isMarkdown) {
-            IconButton(onClick = { viewModel.startEditing() }, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Outlined.Edit, contentDescription = "Edit note", tint = MaterialTheme.colorScheme.primary)
-            }
-        }
 
-        IconButton(
-            onClick = {
-                viewModel.applyWorkspaceEdit(
-                    WorkspaceEdit.ToggleFavorite(note.id),
-                    if (note.favorite) "Removed from Favorites" else "Added to Favorites",
-                )
-            },
-            modifier = Modifier.size(44.dp),
-        ) {
-            Icon(
-                imageVector = if (note.favorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                contentDescription = if (note.favorite) "Remove favorite" else "Add favorite",
-                tint = if (note.favorite) ext.gold else ext.textSecondary,
-            )
-        }
-
-        if (note.isMarkdown) {
             IconButton(
                 onClick = {
-                    val nextMode = when (state.editor.mode) {
-                        EditorViewMode.RICH -> EditorViewMode.RAW
-                        EditorViewMode.RAW -> EditorViewMode.READ
-                        EditorViewMode.READ -> EditorViewMode.RICH
-                    }
-                    viewModel.setEditorMode(nextMode)
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.applyWorkspaceEdit(
+                        WorkspaceEdit.ToggleFavorite(note.id),
+                        if (note.favorite) "Removed from Favorites" else "Added to Favorites",
+                    )
                 },
                 modifier = Modifier.size(44.dp),
             ) {
                 Icon(
-                    imageVector = if (state.editor.mode == EditorViewMode.RAW) Icons.Outlined.Code else Icons.Outlined.TextFields,
-                    contentDescription = "Switch editor mode (${state.editor.mode.name})",
-                    tint = if (state.editor.mode == EditorViewMode.RAW) MaterialTheme.colorScheme.primary else ext.textSecondary,
+                    imageVector = if (note.favorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                    contentDescription = if (note.favorite) "Remove favorite" else "Add favorite",
+                    tint = if (note.favorite) ext.gold else ext.textSecondary,
                 )
             }
-        }
 
-        IconButton(onClick = { viewModel.toggleInspector(windowWidthDp) }, modifier = Modifier.size(44.dp)) {
-            Icon(
-                imageVector = Icons.Outlined.Info,
-                contentDescription = "Properties and links",
-                tint = if (state.inspectorOpen) MaterialTheme.colorScheme.primary else ext.textSecondary,
-            )
-        }
-
-        Box {
-            IconButton(onClick = { moreOpen = true }, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Outlined.MoreVert, contentDescription = "Note options", tint = ext.textSecondary)
+            if (note.isMarkdown) {
+                IconButton(
+                    onClick = {
+                        val nextMode = when (state.editor.mode) {
+                            EditorViewMode.RICH -> EditorViewMode.RAW
+                            EditorViewMode.RAW -> EditorViewMode.READ
+                            EditorViewMode.READ -> EditorViewMode.RICH
+                        }
+                        viewModel.setEditorMode(nextMode)
+                    },
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(
+                        imageVector = if (state.editor.mode == EditorViewMode.RAW) Icons.Outlined.Code else Icons.Outlined.TextFields,
+                        contentDescription = "Switch editor mode (${state.editor.mode.name})",
+                        tint = if (state.editor.mode == EditorViewMode.RAW) MaterialTheme.colorScheme.primary else ext.textSecondary,
+                    )
+                }
             }
-            DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
-                if (note.isMarkdown) {
-                    DropdownMenuItem(text = { Text("Rich view") }, onClick = { moreOpen = false; viewModel.setEditorMode(EditorViewMode.RICH) })
-                    DropdownMenuItem(text = { Text("Read-only mode") }, onClick = { moreOpen = false; viewModel.setEditorMode(EditorViewMode.READ) })
-                    DropdownMenuItem(text = { Text("Raw Markdown") }, onClick = { moreOpen = false; viewModel.setEditorMode(EditorViewMode.RAW) })
-                    HorizontalDivider()
-                    DropdownMenuItem(text = { Text("Find & replace") }, onClick = { moreOpen = false; viewModel.setFindBarOpen(true, true) })
-                    DropdownMenuItem(text = { Text("Outline (Table of contents)") }, onClick = { moreOpen = false; viewModel.pushOverlay(ActiveOverlay.Outline) })
-                    DropdownMenuItem(text = { Text("Open Neighborhood") }, onClick = { moreOpen = false; viewModel.selectScope(CollectionScope.NeighborhoodScope(note.id)) })
-                    HorizontalDivider()
-                }
-                DropdownMenuItem(
-                    text = { Text(if (note.organized) "Move to Inbox" else "Mark organized") },
-                    onClick = {
-                        moreOpen = false
-                        viewModel.applyWorkspaceEdit(WorkspaceEdit.SetOrganized(note.id, !note.organized), if (note.organized) "Moved to Inbox" else "Marked organized")
-                    },
+
+            IconButton(onClick = { viewModel.toggleInspector(windowWidthDp) }, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = "Properties and links",
+                    tint = if (state.inspectorOpen) MaterialTheme.colorScheme.primary else ext.textSecondary,
                 )
-                DropdownMenuItem(
-                    text = { Text(if (note.archived) "Restore from Archive" else "Archive note") },
-                    onClick = {
-                        moreOpen = false
-                        viewModel.applyWorkspaceEdit(WorkspaceEdit.SetArchived(note.id, !note.archived), if (note.archived) "Restored" else "Archived")
-                    },
-                )
-                DropdownMenuItem(text = { Text("Rename file") }, onClick = { moreOpen = false; viewModel.pushOverlay(ActiveOverlay.RenameNote(note.id)) })
-                if (note.isMarkdown) {
-                    DropdownMenuItem(text = { Text("Rename file to title") }, onClick = { moreOpen = false; viewModel.renameSelectedNoteToTitle() })
-                    DropdownMenuItem(text = { Text("Duplicate note") }, onClick = { moreOpen = false; viewModel.duplicateSelectedNote() })
+            }
+
+            Box {
+                IconButton(onClick = { moreOpen = true }, modifier = Modifier.size(44.dp)) {
+                    Icon(Icons.Outlined.MoreVert, contentDescription = "Note options", tint = ext.textSecondary)
                 }
-                DropdownMenuItem(text = { Text("Move to folder") }, onClick = { moreOpen = false; viewModel.pushOverlay(ActiveOverlay.MoveNote(note.id)) })
-                HorizontalDivider()
-                DropdownMenuItem(text = { Text("Copy Tolaria link") }, onClick = { moreOpen = false; onCopyLink() })
-                DropdownMenuItem(text = { Text("Copy relative path") }, onClick = { moreOpen = false; onCopyPath() })
-                DropdownMenuItem(text = { Text("Share") }, onClick = { moreOpen = false; onShareNote() })
-                if (note.isMarkdown) {
-                    DropdownMenuItem(text = { Text("Export as PDF") }, onClick = { moreOpen = false; onExportPdf() })
+                DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
+                    if (note.isMarkdown) {
+                        DropdownMenuItem(text = { Text("Rich view") }, onClick = { moreOpen = false; viewModel.setEditorMode(EditorViewMode.RICH) })
+                        DropdownMenuItem(text = { Text("Read-only mode") }, onClick = { moreOpen = false; viewModel.setEditorMode(EditorViewMode.READ) })
+                        DropdownMenuItem(text = { Text("Raw Markdown") }, onClick = { moreOpen = false; viewModel.setEditorMode(EditorViewMode.RAW) })
+                        HorizontalDivider()
+                        DropdownMenuItem(text = { Text("Find & replace") }, onClick = { moreOpen = false; viewModel.setFindBarOpen(true, true) })
+                        DropdownMenuItem(text = { Text("Outline (Table of contents)") }, onClick = { moreOpen = false; viewModel.pushOverlay(ActiveOverlay.Outline) })
+                        DropdownMenuItem(text = { Text("Open Neighborhood") }, onClick = { moreOpen = false; viewModel.selectScope(CollectionScope.NeighborhoodScope(note.id)) })
+                        HorizontalDivider()
+                    }
                     DropdownMenuItem(
-                        text = { Text(if (note.noteWidth == NoteWidth.WIDE) "Normal width" else "Wide width") },
+                        text = { Text(if (note.organized) "Move to Inbox" else "Mark organized") },
                         onClick = {
                             moreOpen = false
-                            val nextVal = if (note.noteWidth == NoteWidth.WIDE) "normal" else "wide"
-                            viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdateProperty(note.id, "_width", PropertyValue.Text(nextVal)))
+                            viewModel.applyWorkspaceEdit(WorkspaceEdit.SetOrganized(note.id, !note.organized), if (note.organized) "Moved to Inbox" else "Marked organized")
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (note.archived) "Restore from Archive" else "Archive note") },
+                        onClick = {
+                            moreOpen = false
+                            viewModel.applyWorkspaceEdit(WorkspaceEdit.SetArchived(note.id, !note.archived), if (note.archived) "Restored" else "Archived")
+                        },
+                    )
+                    DropdownMenuItem(text = { Text("Rename file") }, onClick = { moreOpen = false; viewModel.pushOverlay(ActiveOverlay.RenameNote(note.id)) })
+                    if (note.isMarkdown) {
+                        DropdownMenuItem(text = { Text("Rename file to title") }, onClick = { moreOpen = false; viewModel.renameSelectedNoteToTitle() })
+                        DropdownMenuItem(text = { Text("Duplicate note") }, onClick = { moreOpen = false; viewModel.duplicateSelectedNote() })
+                    }
+                    DropdownMenuItem(text = { Text("Move to folder") }, onClick = { moreOpen = false; viewModel.pushOverlay(ActiveOverlay.MoveNote(note.id)) })
+                    HorizontalDivider()
+                    DropdownMenuItem(text = { Text("Copy Tolaria link") }, onClick = { moreOpen = false; onCopyLink() })
+                    DropdownMenuItem(text = { Text("Copy relative path") }, onClick = { moreOpen = false; onCopyPath() })
+                    DropdownMenuItem(text = { Text("Share") }, onClick = { moreOpen = false; onShareNote() })
+                    if (note.isMarkdown) {
+                        DropdownMenuItem(text = { Text("Export as PDF") }, onClick = { moreOpen = false; onExportPdf() })
+                        DropdownMenuItem(
+                            text = { Text(if (note.noteWidth == NoteWidth.WIDE) "Normal width" else "Wide width") },
+                            onClick = {
+                                moreOpen = false
+                                val nextVal = if (note.noteWidth == NoteWidth.WIDE) "normal" else "wide"
+                                viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdateProperty(note.id, "_width", PropertyValue.Text(nextVal)))
+                            },
+                        )
+                    }
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Delete note", color = MaterialTheme.colorScheme.error) },
+                        onClick = {
+                            moreOpen = false
+                            viewModel.applyWorkspaceEdit(WorkspaceEdit.DeleteNote(note.id), "Deleted ${note.title}")
+                            viewModel.closePhoneEditorToList()
                         },
                     )
                 }
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text("Delete note", color = MaterialTheme.colorScheme.error) },
-                    onClick = {
-                        moreOpen = false
-                        viewModel.applyWorkspaceEdit(WorkspaceEdit.DeleteNote(note.id), "Deleted ${note.title}")
-                        viewModel.closePhoneEditorToList()
-                    },
-                )
             }
+        }
+        if (isDocScrolled) {
+            HorizontalDivider(color = ext.line)
         }
     }
 }
 
 @Composable
-private fun EditorMetaPill(note: Note, onClick: () -> Unit) {
+private fun EditorMetaPill(note: Note, backlinksCount: Int, onClick: () -> Unit) {
     val ext = LocalTolariaColors.current
     val parts = buildList {
         add(note.type)
         if (note.status.isNotBlank()) add(note.status)
         if (note.folderPath.isNotBlank()) add(note.folderPath)
-        val linkCount = note.outgoingLinks.size + note.relationships.sumOf { it.values.size }
+        val stamp = formatRowTimestamp(note.modifiedAt)
+        if (stamp.isNotBlank()) add(stamp)
+        val linkCount = note.outgoingLinks.size + note.relationships.sumOf { it.values.size } + backlinksCount
         if (linkCount > 0) add(if (linkCount == 1) "1 link" else "$linkCount links")
     }
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = ext.well,
+        shape = RoundedCornerShape(12.dp),
+        color = ext.paper,
         modifier = Modifier.clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(ext.toneInk(note.typeTone)))
             Text(
                 text = parts.joinToString(" · "),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                 color = ext.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -805,8 +875,12 @@ private fun RichInteractiveMarkdownDocument(
             val lineIndex = idx
             val checked = taskMatch.groupValues[2].equals("x", ignoreCase = true)
             val taskText = taskMatch.groupValues[3]
+            val taskHaptics = LocalHapticFeedback.current
             Row(
-                modifier = Modifier.fillMaxWidth().clickable { onToggleTaskLine(lineIndex) }.padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().clickable {
+                    taskHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggleTaskLine(lineIndex)
+                }.padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -850,13 +924,20 @@ private fun RichInteractiveMarkdownDocument(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
                         .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(ext.well.copy(alpha = 0.6f))
-                        .padding(10.dp),
+                        .padding(12.dp),
                 ) {
-                    Box(modifier = Modifier.width(3.dp).height(20.dp).background(MaterialTheme.colorScheme.primary))
-                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(3.5.dp)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                    Spacer(Modifier.width(12.dp))
                     InlineRichTextLine(
                         text = trimmed.removePrefix("> "),
                         fontFamily = fontFamily,
@@ -1081,6 +1162,13 @@ private fun ActiveRichMarkdownComposer(
             }
         }
 
+        val primaryColor = MaterialTheme.colorScheme.primary
+        val liveRichTransform = remember(ext, primaryColor, bodyFontSize) {
+            VisualTransformation { annotated ->
+                TransformedText(styleRichMarkdownLive(annotated.text, ext, primaryColor, bodyFontSize), OffsetMapping.Identity)
+            }
+        }
+
         BasicTextField(
             value = fieldValue,
             onValueChange = { incoming ->
@@ -1096,14 +1184,97 @@ private fun ActiveRichMarkdownComposer(
                 }
             },
             enabled = !ed.isFrozenForSync,
+            visualTransformation = liveRichTransform,
             textStyle = TextStyle(
                 fontFamily = fontFamily,
                 fontSize = bodyFontSize,
                 lineHeight = (bodyFontSize.value * 1.55f).sp,
                 color = MaterialTheme.colorScheme.onSurface,
             ),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.fillMaxWidth().height(480.dp),
+            cursorBrush = SolidColor(primaryColor),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp),
+        )
+    }
+}
+
+/**
+ * Live WYSIWYG-styled VisualTransformation for active Rich editing using 1:1 OffsetMapping.Identity
+ * so cursor, Gboard IME composition, selection, and slash/wikilink menus stay exact while headings,
+ * bold, italic, strikethrough, inline code, quotes, tasks, and wikilinks render styled live.
+ */
+private fun styleRichMarkdownLive(
+    src: String,
+    ext: TolariaExtendedColors,
+    primary: Color,
+    bodySize: TextUnit,
+): AnnotatedString = buildAnnotatedString {
+    append(src)
+    val lines = src.split("\n")
+    var offset = 0
+    for (line in lines) {
+        val end = offset + line.length
+        val trimmed = line.trimStart()
+        val leadingWs = line.length - trimmed.length
+        when {
+            trimmed.startsWith("# ") -> {
+                addStyle(SpanStyle(color = ext.textFaint, fontSize = 14.sp), offset + leadingWs, (offset + leadingWs + 2).coerceAtMost(end))
+                addStyle(SpanStyle(color = ext.textHeading, fontSize = (bodySize.value + 9f).sp, fontWeight = FontWeight.Bold), (offset + leadingWs + 2).coerceAtMost(end), end)
+            }
+            trimmed.startsWith("## ") -> {
+                addStyle(SpanStyle(color = ext.textFaint, fontSize = 14.sp), offset + leadingWs, (offset + leadingWs + 3).coerceAtMost(end))
+                addStyle(SpanStyle(color = ext.textHeading, fontSize = (bodySize.value + 4f).sp, fontWeight = FontWeight.SemiBold), (offset + leadingWs + 3).coerceAtMost(end), end)
+            }
+            trimmed.startsWith("### ") -> {
+                addStyle(SpanStyle(color = ext.textFaint, fontSize = 13.sp), offset + leadingWs, (offset + leadingWs + 4).coerceAtMost(end))
+                addStyle(SpanStyle(color = ext.textHeading, fontSize = (bodySize.value + 1.5f).sp, fontWeight = FontWeight.SemiBold), (offset + leadingWs + 4).coerceAtMost(end), end)
+            }
+            trimmed.startsWith("> ") -> {
+                addStyle(SpanStyle(color = primary, fontWeight = FontWeight.Bold), offset + leadingWs, (offset + leadingWs + 2).coerceAtMost(end))
+                addStyle(SpanStyle(color = ext.textSecondary, fontStyle = FontStyle.Italic), (offset + leadingWs + 2).coerceAtMost(end), end)
+            }
+            trimmed.startsWith("- [x] ") || trimmed.startsWith("- [X] ") -> {
+                addStyle(SpanStyle(color = primary, fontWeight = FontWeight.Bold), offset + leadingWs, (offset + leadingWs + 6).coerceAtMost(end))
+                addStyle(SpanStyle(color = ext.textFaint, textDecoration = TextDecoration.LineThrough), (offset + leadingWs + 6).coerceAtMost(end), end)
+            }
+            trimmed.startsWith("- [ ] ") -> {
+                addStyle(SpanStyle(color = primary, fontWeight = FontWeight.SemiBold), offset + leadingWs, (offset + leadingWs + 6).coerceAtMost(end))
+            }
+        }
+        offset = end + 1
+    }
+    Regex("""\[\[([^]]+)]]""").findAll(src).forEach { m ->
+        val s = m.range.first
+        val e = m.range.last + 1
+        addStyle(SpanStyle(color = ext.textFaint, fontSize = 12.sp), s, (s + 2).coerceAtMost(e))
+        addStyle(SpanStyle(color = primary, fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline), (s + 2).coerceAtMost(e), (e - 2).coerceAtLeast(s))
+        addStyle(SpanStyle(color = ext.textFaint, fontSize = 12.sp), (e - 2).coerceAtLeast(s), e)
+    }
+    Regex("""\*\*([^*]+)\*\*""").findAll(src).forEach { m ->
+        val s = m.range.first
+        val e = m.range.last + 1
+        addStyle(SpanStyle(color = ext.textFaint), s, (s + 2).coerceAtMost(e))
+        addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = ext.textHeading), (s + 2).coerceAtMost(e), (e - 2).coerceAtLeast(s))
+        addStyle(SpanStyle(color = ext.textFaint), (e - 2).coerceAtLeast(s), e)
+    }
+    Regex("""(?<!\*)\*([^*]+)\*(?!\*)""").findAll(src).forEach { m ->
+        val s = m.range.first
+        val e = m.range.last + 1
+        addStyle(SpanStyle(color = ext.textFaint), s, (s + 1).coerceAtMost(e))
+        addStyle(SpanStyle(fontStyle = FontStyle.Italic), (s + 1).coerceAtMost(e), (e - 1).coerceAtLeast(s))
+        addStyle(SpanStyle(color = ext.textFaint), (e - 1).coerceAtLeast(s), e)
+    }
+    Regex("""~~([^~]+)~~""").findAll(src).forEach { m ->
+        val s = m.range.first
+        val e = m.range.last + 1
+        addStyle(SpanStyle(color = ext.textFaint), s, (s + 2).coerceAtMost(e))
+        addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = ext.textSecondary), (s + 2).coerceAtMost(e), (e - 2).coerceAtLeast(s))
+        addStyle(SpanStyle(color = ext.textFaint), (e - 2).coerceAtLeast(s), e)
+    }
+    Regex("""`([^`]+)`""").findAll(src).forEach { m ->
+        addStyle(
+            SpanStyle(fontFamily = FontFamily.Monospace, color = ext.syntaxCode, background = ext.syntaxCodeBg),
+            m.range.first,
+            m.range.last + 1,
         )
     }
 }
@@ -1150,7 +1321,7 @@ private fun RawSyntaxHighlightedEditor(
             color = MaterialTheme.colorScheme.onSurface,
         ),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        modifier = Modifier.fillMaxWidth().height(540.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 480.dp),
     )
 }
 
@@ -1211,14 +1382,19 @@ private fun FloatingEditorToolbar(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (activeTray != null) {
+        AnimatedVisibility(
+            visible = activeTray != null,
+            enter = fadeIn(spring(stiffness = 500f)) + expandVertically(spring(dampingRatio = 0.78f, stiffness = 420f)),
+            exit = fadeOut(spring(stiffness = 550f)) + shrinkVertically(spring(dampingRatio = 0.85f, stiffness = 480f)),
+        ) {
+            val shownTray = activeTray ?: "format"
             Surface(shape = RoundedCornerShape(22.dp), color = ext.well, tonalElevation = 6.dp, shadowElevation = 4.dp) {
                 FlowRow(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    val trayActions: List<Pair<String, FormatAction>> = when (activeTray) {
+                    val trayActions: List<Pair<String, FormatAction>> = when (shownTray) {
                         "format" -> listOf(
                             "Bold" to FormatAction.BOLD,
                             "Italic" to FormatAction.ITALIC,
@@ -1277,7 +1453,7 @@ private fun FloatingEditorToolbar(
                         }
                     }
 
-                    if (activeTray == "insert") {
+                    if (shownTray == "insert") {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.primaryContainer,
@@ -1297,7 +1473,7 @@ private fun FloatingEditorToolbar(
             }
         }
 
-        Surface(shape = RoundedCornerShape(28.dp), color = ext.tile, tonalElevation = 8.dp, shadowElevation = 6.dp) {
+        Surface(shape = RoundedCornerShape(28.dp), color = ext.well, tonalElevation = 6.dp, shadowElevation = 6.dp) {
             Row(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1321,11 +1497,8 @@ private fun FloatingEditorToolbar(
                 IconButton(onClick = { viewModel.undoLastWorkspaceEdit() }, enabled = state.canUndo, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo")
                 }
-                IconButton(
-                    onClick = { viewModel.finishEditing() },
-                    modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-                ) {
-                    Icon(Icons.Outlined.Check, contentDescription = "Finish editing", tint = MaterialTheme.colorScheme.onPrimary)
+                IconButton(onClick = { viewModel.redoLastWorkspaceEdit() }, enabled = state.canRedo, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.AutoMirrored.Outlined.Redo, contentDescription = "Redo")
                 }
             }
         }
