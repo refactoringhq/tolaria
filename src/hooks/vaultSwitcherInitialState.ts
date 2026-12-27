@@ -1,5 +1,5 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
-import type { VaultOption } from '../components/StatusBar'
+import type { VaultOption } from '../components/status-bar/types'
 import { loadVaultList } from '../utils/vaultListStore'
 import { sanitizeDefaultWorkspacePath } from './vaultSwitcherSanitization'
 import { serializePersistedVaultSnapshot } from './useVaultRegistryRefresh'

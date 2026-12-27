@@ -12,12 +12,14 @@ import {
 	configurePage,
 	deleteNote,
 	editor,
+	expectOfflinePill,
 	isCached,
 	noteList,
 	openNote,
 	setDeviceOnline,
 	uncachedAssets,
 } from "./offlineSession";
+import { syncStatus } from "./syncStatus";
 
 /**
  * TOL-198: a note opened in an earlier session opens with the network gone, from the
@@ -123,10 +125,8 @@ test("opens the last vault with the network gone", async ({
 	const unopened = await createUnopenedNote(request, testInfo.project.name);
 	const page = await startOffline(context);
 
-	const syncPill = page.getByTestId("status-sync-pill");
-	await expect(syncPill).toHaveAttribute("data-state", "offline");
-	await expect(syncPill).not.toHaveAttribute("data-read-only");
-	await expect(syncPill).toHaveText("Offline · saved on this device");
+	await expectOfflinePill(page);
+	await expect(page.getByText(/read-only/i)).toHaveCount(0);
 	await expect(page.getByTestId("vault-loading-skeleton")).toHaveCount(0);
 
 	// The note opened in the earlier session reads from the cache.
@@ -140,7 +140,7 @@ test("opens the last vault with the network gone", async ({
 	// Back online, the same request reaches the server.
 	await origin.start();
 	await setDeviceOnline(page, true);
-	await expect(syncPill).not.toHaveAttribute("data-state", "offline");
+	await expect(syncStatus(page)).not.toHaveAttribute("data-sync", "offline");
 	expect(await pageFetchStatus(page, unopened)).toBe(200);
 	await deleteNote(request, unopened);
 	await page.close();

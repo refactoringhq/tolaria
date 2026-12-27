@@ -27,6 +27,6 @@ export function useAppShellPlatform() {
     const remote = remoteVaultConfig()
     return remote ? createRemoteVaultBackend(remote) : null
   }, [perNoteEditors])
-  const showDesktopSidebarChrome = !isWebBuild() && !perNoteEditors
-  return { platformCapabilities, vaultBackend, showDesktopSidebarChrome }
+  const webShell = isWebBuild() || perNoteEditors
+  return { platformCapabilities, vaultBackend, webShell }
 }

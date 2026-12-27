@@ -4,7 +4,7 @@ import type { AiAgentsStatus } from '../lib/aiAgents'
 import { THEME_MODE_STORAGE_KEY } from '../lib/themeMode'
 import type { Settings } from '../types'
 import { SettingsPanel } from './SettingsPanel'
-import type { VaultOption } from './StatusBar'
+import type { VaultOption } from './status-bar/types'
 
 const { trackEventMock, registerEscapeSurfaceMock, unregisterEscapeSurfaceMock } = vi.hoisted(() => ({
   trackEventMock: vi.fn(),

@@ -9,6 +9,7 @@ import {
 } from "@playwright/test";
 import { COLLAB_TOKEN, REMOTE_URL } from "../playwright.config";
 import { GRANTEE, OWNER, ShareFront, USER_COOKIE } from "./shareFront";
+import { expectSharedRole, showSidebar } from "./sidebar";
 
 /**
  * TOL-237: the owner invites another beta user to a note or the whole vault from the note's
@@ -169,10 +170,12 @@ async function invite(page: Page, who: string): Promise<void> {
 	await page.getByTestId("share-invite").click();
 }
 
-/** The invitee opens the share from "Shared with me" in the status bar of their own page. */
+/** The invitee opens the share from "Shared with me" in the vault menu of their own page. */
 async function openFromSharedWithMe(page: Page): Promise<void> {
 	await page.goto("/", { waitUntil: "load" });
-	await page.getByTestId("status-shared-with-me").click({ timeout: OPEN_MS });
+	await showSidebar(page);
+	await page.getByTestId("status-vault-trigger").click();
+	await page.getByTestId("vault-menu-shared-with-me").click();
 	const item = page.getByTestId("shared-with-me-item");
 	await expect(item).toHaveCount(1, { timeout: OPEN_MS });
 	await item.getByTestId("shared-with-me-open").click();
@@ -213,9 +216,7 @@ test("an editor invited to a note by email edits it, and a revoke closes the ope
 	await expect(editorHeading(inviteePage)).toContainText(note.title, {
 		timeout: OPEN_MS,
 	});
-	await expect(inviteePage.getByTestId("status-shared-role")).toHaveText(
-		"Shared · Can edit",
-	);
+	await expectSharedRole(inviteePage, "Shared · Can edit");
 	await expect(inviteePage.getByTestId("shared-read-only-banner")).toHaveCount(
 		0,
 	);
@@ -289,10 +290,7 @@ test("a viewer invited to the vault by GitHub handle reads it but cannot change 
 
 	const inviteePage = await invitee.newPage();
 	await openFromSharedWithMe(inviteePage);
-	await expect(inviteePage.getByTestId("status-shared-role")).toHaveText(
-		"Shared · View only",
-		{ timeout: OPEN_MS },
-	);
+	await expectSharedRole(inviteePage, "Shared · View only");
 	await inviteePage.goto(
 		`/vaults/v_e2e/?note=${encodeURIComponent(note.path)}`,
 		{ waitUntil: "load" },

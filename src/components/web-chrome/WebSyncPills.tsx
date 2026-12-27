@@ -1,0 +1,73 @@
+import { useNetworkStatus } from "../../hooks/useNetworkStatus";
+import {
+	useWebSyncState,
+	type WebSyncInputs,
+} from "../../hooks/useWebSyncState";
+import type { AppLocale } from "../../lib/i18n";
+import { isRemoteBrowserShell, isSyncProblem } from "./syncPillState";
+import { WebSyncControl } from "./WebSyncControl";
+
+const WINDOW_CORNER = "calc(2 * var(--workspace-inset))";
+
+/** The pill in the row of floating controls at the bottom of the sidebar. */
+export function SidebarSyncPill(inputs: WebSyncInputs) {
+	return (
+		<WebSyncControl sync={useWebSyncState(inputs)} locale={inputs.locale} />
+	);
+}
+
+/**
+ * The pill in the window's bottom corner, opposite the AI button, for when no sidebar holds
+ * it. It only comes up when there is something to say; a phone says it in its top bar.
+ */
+export function WindowSyncPill(inputs: WebSyncInputs) {
+	const sync = useWebSyncState(inputs);
+	if (!isSyncProblem(sync.state)) return null;
+	return (
+		<div
+			className="absolute z-30 flex [html[data-phone-pane]_&]:hidden"
+			style={{ insetInlineStart: WINDOW_CORNER, bottom: WINDOW_CORNER }}
+		>
+			<WebSyncControl sync={sync} locale={inputs.locale} />
+		</div>
+	);
+}
+
+function PhoneSyncProblem({ locale }: { locale: AppLocale }) {
+	const { isOffline } = useNetworkStatus();
+	const sync = useWebSyncState({ isOffline, isReloading: false, locale });
+	if (!isSyncProblem(sync.state)) return null;
+	return (
+		<div className="ms-auto flex shrink-0">
+			<WebSyncControl
+				sync={sync}
+				locale={locale}
+				inBar
+				testId="phone-sync-status"
+			/>
+		</div>
+	);
+}
+
+/**
+ * The sync state for screen readers. It stays mounted, as a region that comes up together with
+ * its text isn't read out, and where the pill is depends on the open panes.
+ */
+export function SyncAnnouncement(inputs: WebSyncInputs) {
+	const { state, label } = useWebSyncState(inputs);
+	return (
+		<span
+			role="status"
+			className="sr-only"
+			data-sync={state}
+			data-testid="sync-status"
+		>
+			{label}
+		</span>
+	);
+}
+
+/** What a phone's top bar says about syncing: only a problem, as the panes have no room for more. */
+export function PhoneSyncStatus({ locale }: { locale: AppLocale }) {
+	return isRemoteBrowserShell() ? <PhoneSyncProblem locale={locale} /> : null;
+}

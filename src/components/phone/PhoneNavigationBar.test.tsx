@@ -23,6 +23,8 @@ describe('PhoneNavigationBar', () => {
   afterEach(() => {
     publishPhoneNoteStack(null)
     trackEvent.mockReset()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   it('renders nothing off the phone layout', () => {
@@ -49,6 +51,20 @@ describe('PhoneNavigationBar', () => {
 
     expect(controls.showList).toHaveBeenCalledOnce()
     expect(trackEvent).not.toHaveBeenCalled()
+  })
+
+  it('leaves an offline browser to the pill below in the navigation pane, and says it over the list', () => {
+    vi.stubGlobal('TOLARIA_REMOTE_URL', 'https://vault.test')
+    vi.stubGlobal('TOLARIA_REMOTE_TOKEN', 'token')
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const { rerender } = render(<PhoneNavigationBar locale="en" placement="navigation" />)
+
+    publishPhone('navigation')
+    expect(screen.queryByTestId('phone-sync-status')).toBeNull()
+
+    publishPhone('list')
+    rerender(<PhoneNavigationBar locale="en" placement="list" />)
+    expect(screen.getByTestId('phone-sync-status')).toHaveTextContent('Offline')
   })
 
   it('shows only the bar that belongs to the visible pane', () => {
