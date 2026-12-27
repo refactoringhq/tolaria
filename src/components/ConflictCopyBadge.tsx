@@ -1,7 +1,7 @@
 import { useAppLocale } from "../hooks/useAppPreferences";
 import { isConflictCopyPath } from "../lib/conflictCopyPaths";
 import { translate } from "../lib/i18n";
-import { isRemoteBrowserShell } from "./status-bar/syncPillState";
+import { isRemoteBrowserShell } from "./web-chrome/syncPillState";
 
 /** Marks a conflict copy the Tolaria server kept, in the web build's note list. */
 export function ConflictCopyBadge({ path }: { path: string }) {

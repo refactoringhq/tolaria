@@ -1141,15 +1141,8 @@ files:
     update.readyRestart: 4d7487b02d955a44d599189ec383e469
     update.restartNow: 2d9c2140c53daf05855033aaceeaa8fd
     status.update.check: eb1b4bb3667dd670210c7822badc2f1d
-    status.zoom.reset: dbf36ab275e5fbd256590e65aa1ca9a3
     status.feedback.contribute: 96ab5025e38aef43fdb73c9830795264
-    status.feedback.label: 9887a4451812854f0f1b6f669a874307
-    status.docs.open: 2066997d2262d4a9b79de68f255dc4a9
-    status.docs.label: a3907cd461d8739aa3266047bc4b8c0c
-    status.theme.light: 4abf27a209985375949aaa426c7c7f3d
-    status.theme.dark: 541be2a55a52b518b8e510c476c7cc95
     status.settings.open: bae08226d065231df6f01b08cd681c9b
-    status.build.unknown: d250349dd489bdfeb0cb0750b8b3ff89
     status.vault.switch: 8a2ad262643c556ff0cfa99497aaa529
     status.vault.default: 5b70a213f150f01f0776fa9481ef2ddf
     status.vault.createEmpty: f37c03f236fbf1516222360a936249e8
@@ -1174,81 +1167,28 @@ files:
     workspace.manager.label: ce0aa8f9a9fad0faf99b6185fbc09a1f
     workspace.manager.alias: e89ff14f985995ab3af3bd8af66d019c
     workspace.manager.mounted: 38ca22b706f01504d11883bc1984d45b
-    status.remote.noneConfigured: 18a4edd4e8d862ccb343937f45585fb1
-    status.remote.inSync: a56f571b4df55d88fb06e61e343b3c91
-    status.remote.aheadTitle: 1516f4b92671b83c17441b4cddf25a7a
-    status.remote.behindTitle: 55ee20469bc46b7c61e7515fbfdc0b5d
-    status.remote.ahead: 681557ace3a84e15060ffca1623b75e6
-    status.remote.behind: 1825bb12c857a71861280e490e29debd
-    status.remote.add: f292f8ef85219f0acde6b66eb9c9c0f4
-    status.remote.none: ed3f2ebe0d847584fd62fc9e0db2df33
-    status.remote.noneDescription: f47636010c21c88a6f81cc41a962b26c
-    status.remote.noUpstream: 41c05263e8d71d526a70f01481ded660
-    status.git.currentBranch: db28ec1bca968fc1dc7a2d32006afc8e
-    status.git.branchLine: cfda131b88d16e9f47db17a9a8c40102
-    status.git.unknownBranch: 658240910e4c727d045070efe206beb6
     status.sync.syncing: b21888f3f83c224b3451901da243d00a
     status.sync.conflict: f1d4ac54357cc0932f385d56814ba7e4
     status.sync.failed: 85b08b086888f8ee2680ddd3398f3574
     status.sync.pullRequired: 1ea27a2d3048b078a18665b24e8dcd91
     status.sync.notSynced: d18d6927f7ffe96f72e18b4da12e306b
-    status.sync.justNow: 7b9275ee2786ef410555041b92b36bb3
-    status.sync.minutesAgo: b3ac76d1e2595531940035a8e2e2d13c
     status.sync.resolveConflicts: b9f44cc5ee01c964f004f16e3a2833ca
-    status.sync.inProgress: 278d2bf6768809fbf6e97e7bb319a7c0
-    status.sync.pullAndPush: e07c084a9e734a54bd079d5327a924e7
-    status.sync.retry: ca43e18d4f930e8a3e6d403f31d30a39
     status.sync.now: c03fafa3a653240e6104348e1293bb88
     status.sync.synced: 5befab0dde764b6dd8b24a34dc30afa7
-    status.sync.conflicts: d35cef9595a935771f5e8158f387227b
-    status.sync.error: 902b0d55fddef6f8d651fe1035b7d4bd
-    status.sync.status: 76590d5f9708692e3735891bdca40903
-    status.sync.pull: 718f59718640c6506b3721fbc8bf3a4d
     status.conflict.count: 46293d20ed2071fb30762b71fdaa5894
-    status.offline.title: 3bf45a7003646cc4f963810b0b7ac0f5
     status.offline.label: 8d9da4bc0e49a50e09ac9f7e56789d39
-    status.offline.readOnlyTitle: 08ebb02c7326c7e5cf59ae1ed6b166e2
-    status.offline.readOnlyLabel: 4ccb24e416cc4616a63df3e8a128a5ff
     status.offline.keptTitle: 496e5ec5f16927a339008254c2ba5d96
-    status.offline.keptLabel: b1c7403f5bc4b7e5419f44545f3a3a15
+    webSync.connecting: ba51e2e1f8879bb88e6b85c2967cb776
+    webSync.syncing: a4fb7a0505deb78a048a0a1e9c0c5996
+    webSync.synced: a64602044eb1e4bb8cfc1b579fa1323f
+    webVaultMenu.open: a13a5b83ba6c80e914a45a05812ae0a4
+    webVaultMenu.share: 2340bdf484d37ecd154e490e01ce00c9
     offline.rejected.title: b9c540f3a95d04b0ddde2108a29d0d97
     offline.rejected.message: 43046ea2345e41981c15faf0af5d0f01
     offline.rejected.copy: 3ebd868e347e9c1fdb4762f891bf6ce3
     offline.rejected.copied: a588b1abc58b8b758c4b34b69b9e10bb
-    status.changes.view: 6d60d24d8f475ddaef94bbbc58514b5a
-    status.changes.label: c112bb3542e98308d12d5ecb10a67abc
-    status.commit.local: 6474fe7e2ed525df3da3eb447943bfcd
-    status.commit.push: a4aaf10ef20cf17a982bb5b6dad198e0
-    status.commit.label: 59d5b10c3a447f036d85cb5ce524c96c
-    status.commit.openOnGitHub: 445ad18680a573c2aab062c3273ae16a
-    status.git.disabledTooltip: 6981fe5b4993e4b3299c774b185ecd70
-    status.git.disabled: 7f822b0ee91b8922b0c41723da867bd1
-    status.history.onlyGit: 7da5397c33ada1b73a81c5a449cbab16
-    status.history.open: 802ec1fd97592612c19ebef7bebbb5c2
-    status.history.label: 16d2b386b2034b9488996466aaae0b57
-    status.mcp.notConnected: 7e8850f4a564088ced4f592996a39309
-    status.mcp.unknown: 051ff29ff900592f75974d0ef554c2eb
-    status.claude.missing: 89021856e6152467f54ed33faed55e2f
-    status.claude.label: 38c66b824d5769e42c3866005296525b
-    status.claude.install: 1f4688bc2a2acc268811c9edcec810a1
-    status.ai.noAgents: 0876a176a6297e79366d0a2935851f81
-    status.ai.noAgentsTooltip: 1bdc02ec2dd7f9701b4371ffd5770318
-    status.ai.selectedMissing: a37f3dbc73725219e90d709fe0d3ad97
-    status.ai.defaultAgent: 79650d57d1678e56c75dbbcba6ea87f7
-    status.ai.defaultTarget: 65ea5bdb609833c4baffd2cbd0e86542
-    status.ai.restoreDetails: 47a913b58ce40add6521bc93e807476f
-    status.ai.withGuidance: 1eafd34810db6bba54dac7aa549b5182
-    status.ai.active: 059e3a3167c2ab00f4ca872e82a48d98
-    status.ai.unavailable: 0d3e6e3afef545710aa24ed2ea4990af
     status.ai.install: 349838fb1d851d3e2014b9fe39203275
     status.ai.installAgent: 78ac3395d977f8b86ca9a02f781f4af8
-    status.ai.vaultGuidance: 7bb4644efe6ae7cec9993c8bd85f1519
-    status.ai.restoreGuidance: 23331fecc692d11d85cf24838ed273f2
-    status.ai.openOptions: d387b1ab67586c7a2d83db8900a4dd8e
-    status.ai.openWorkspace: 178247429f30251ce21265570b612e9f
-    status.ai.modelTargets: 8f3ceb96e088f8bdaecc236778401ac9
-    status.ai.localChat: 215a24e3d38fb8b68deea6dad0142326
-    status.ai.apiChat: 6dffd5b9997885efe701631cea5c470d
     pulse.title: 16d2b386b2034b9488996466aaae0b57
     pulse.today: 1dd1c5fb7f25cd41b291d43a89e3aefd
     pulse.yesterday: ebfe9ce86e6e9fb953aa7a25b59c1956

@@ -2,13 +2,13 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { RemoteError } from "../../../packages/collab-client/src/remoteHttp";
 import { replayOfflineEdits } from "../../lib/offline/offlineEditReplay";
+import { memoryOfflineEditStorage } from "../../lib/offline/offlineEditStorage.testUtils";
 import {
 	keepOfflineEdit,
 	rejectedOfflineEdits,
 	resetOfflineEditsForTests,
 } from "../../lib/offline/offlineEdits";
-import { memoryOfflineEditStorage } from "../../lib/offline/offlineEditStorage.testUtils";
-import { WebSyncPill } from "./WebSyncPill";
+import { RejectedOfflineEditNotice } from "./RejectedOfflineEditNotice";
 
 describe("an offline edit the server refused (TOL-422)", () => {
 	it("tells the user, lets them copy the text, and lets it go once closed", async () => {
@@ -16,7 +16,7 @@ describe("an offline edit the server refused (TOL-422)", () => {
 		const writeText = vi.fn(async () => {});
 		Object.assign(navigator, { clipboard: { writeText } });
 		resetOfflineEditsForTests(memoryOfflineEditStorage());
-		render(<WebSyncPill isOffline={false} isReloading={false} locale="en" />);
+		render(<RejectedOfflineEditNotice locale="en" />);
 		await keepOfflineEdit({
 			path: "projects/plan.md",
 			content: "# Plan\n\ntyped offline",
@@ -34,9 +34,9 @@ describe("an offline edit the server refused (TOL-422)", () => {
 			});
 		});
 
-		expect(screen.getByTestId("rejected-offline-edit-notice")).toHaveTextContent(
-			"The server refused your offline changes to plan.md",
-		);
+		expect(
+			screen.getByTestId("rejected-offline-edit-notice"),
+		).toHaveTextContent("The server refused your offline changes to plan.md");
 		await act(async () => {
 			fireEvent.click(screen.getByTestId("rejected-offline-edit-copy"));
 		});

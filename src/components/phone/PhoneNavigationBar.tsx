@@ -3,11 +3,26 @@ import { Button } from "@/components/ui/button";
 import { usePhoneNoteStackControls } from "../../hooks/phoneNoteStackStore";
 import { type AppLocale, translate } from "../../lib/i18n";
 import { trackEvent } from "../../lib/telemetry";
+import { PhoneSyncStatus } from "../web-chrome/WebSyncPills";
 
 type PhoneNavigationBarProps = {
 	locale: AppLocale;
 	placement: "navigation" | "list";
 };
+
+/** The button that leaves the navigation. */
+const TO_LIST = {
+	label: "phone.action.notes",
+	testId: "phone-back-to-list",
+	Icon: CaretLeft,
+} as const;
+
+/** The button that leaves the note list. */
+const TO_NAVIGATION = {
+	label: "command.group.navigation",
+	testId: "phone-open-navigation",
+	Icon: List,
+} as const;
 
 /** Switches between the phone's navigation drawer and its matching note list. */
 export function PhoneNavigationBar({
@@ -17,36 +32,27 @@ export function PhoneNavigationBar({
 	const controls = usePhoneNoteStackControls();
 	if (!controls.active || controls.pane !== placement) return null;
 
-	const isNavigation = placement === "navigation";
+	const { label, testId, Icon } =
+		placement === "navigation" ? TO_LIST : TO_NAVIGATION;
+	const switchPane = () => {
+		if (placement === "navigation") return controls.showList();
+		trackEvent("phone_navigation_opened");
+		controls.showNavigation();
+	};
 	return (
 		<div className="app__phone-navigation-bar">
 			<Button
 				type="button"
 				variant="ghost"
 				size="sm"
-				onClick={() => {
-					if (!isNavigation) trackEvent("phone_navigation_opened");
-					if (isNavigation) controls.showList();
-					else controls.showNavigation();
-				}}
-				aria-label={translate(
-					locale,
-					isNavigation ? "phone.action.notes" : "command.group.navigation",
-				)}
-				data-testid={
-					isNavigation ? "phone-back-to-list" : "phone-open-navigation"
-				}
+				onClick={switchPane}
+				aria-label={translate(locale, label)}
+				data-testid={testId}
 			>
-				{isNavigation ? (
-					<CaretLeft size={16} weight="regular" />
-				) : (
-					<List size={16} weight="regular" />
-				)}
-				{translate(
-					locale,
-					isNavigation ? "phone.action.notes" : "command.group.navigation",
-				)}
+				<Icon size={16} weight="regular" />
+				{translate(locale, label)}
 			</Button>
+			{placement === "list" && <PhoneSyncStatus locale={locale} />}
 		</div>
 	);
 }

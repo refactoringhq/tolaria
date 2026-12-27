@@ -332,3 +332,5 @@ proposed → active → superseded
 | [0340](0340-patch-tao-dead-key-panic-in-windows-releases.md) | Patch tao's dead-key panic in Windows releases and upload Windows debug symbols | active |
 | [0341](0341-android-note-swipe-keeps-action-selection-window.md) | Android note-row full swipes leave a selection window for revealed actions | active |
 | [0342](0342-sheet-columns-fit-content-unless-width-is-saved.md) | Sheet columns fit their content unless the note saves a width | active |
+| [0343](0343-pdf-preview-legacy-build-and-webview-polyfills.md) | PDF preview uses the PDF.js legacy build plus webview polyfills | active |
+| [0344](0344-web-uses-the-desktop-frame.md) | Tolaria Web uses the desktop's frame, with web content in the sidebar's slots | active |

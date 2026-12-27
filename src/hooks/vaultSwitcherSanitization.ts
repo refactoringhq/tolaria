@@ -1,4 +1,4 @@
-import type { VaultOption } from '../components/StatusBar'
+import type { VaultOption } from '../components/status-bar/types'
 
 export function sanitizeDefaultWorkspacePath({
   activeVault,

@@ -5,6 +5,7 @@ import {
 	test,
 } from "@playwright/test";
 import { COLLAB_TOKEN } from "../playwright.config";
+import { syncStatus } from "./syncStatus";
 
 /**
  * TOL-190: an edit typed into the web editor reaches the server through the note's live
@@ -92,12 +93,11 @@ test("an edit in the web editor is saved to the server and survives a reload", a
 	await configureRemoteVault(page);
 	await openNote(page);
 
-	// Git runs on the server: the shell shows its sync pill, not the mock git controls.
-	const statusBar = page.getByTestId("status-bar");
-	await expect(statusBar).toBeVisible();
-	await expect(statusBar.getByTestId("status-sync-pill")).toBeVisible();
-	await expect(statusBar).not.toContainText("Not synced");
-	await expect(statusBar).not.toContainText("Changes");
+	// Git runs on the server: the shell shows its sync state, not the desktop's git sync.
+	await expect(syncStatus(page)).toHaveAttribute("data-sync", "synced", {
+		timeout: 10_000,
+	});
+	await expect(page.getByTestId("sidebar-sync")).toHaveCount(0);
 
 	await typeAtEndOfLastLine(page, marker);
 

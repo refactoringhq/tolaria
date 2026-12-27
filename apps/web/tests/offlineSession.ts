@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { COLLAB_TOKEN } from "../playwright.config";
+import { syncPill, syncStatus } from "./syncStatus";
 
 /** What offline.spec.ts and offline-editing.spec.ts share: the device's network and the vault. */
 
@@ -31,6 +32,20 @@ export async function setDeviceOnline(page: Page, online: boolean): Promise<void
 	await page.evaluate((next) => {
 		(Reflect.get(window, "__setDeviceOnline") as (value: boolean) => void)(next);
 	}, online);
+}
+
+/** The pill says the device is offline and, opened, that changes are kept on it. */
+export async function expectOfflinePill(page: Page): Promise<void> {
+	await expect(syncStatus(page)).toHaveAttribute("data-sync", "offline");
+	const pill = syncPill(page);
+	await expect(pill).toHaveText("Offline");
+	await pill.click();
+	const description = page.getByTestId("sync-description");
+	await expect(description).toHaveText(
+		"No internet connection. Your changes are saved on this device and sent when you reconnect.",
+	);
+	await page.keyboard.press("Escape");
+	await expect(description).toHaveCount(0);
 }
 
 export function noteList(page: Page) {
