@@ -1440,5 +1440,9 @@
   "mobile.native.openIn": "Open In…",
   "mobile.native.rotateClockwise": "Rotate Clockwise",
   "mobile.native.deleteFile": "Delete File",
-  "mobile.native.moveFile": "Move File to Folder…"
+  "mobile.native.moveFile": "Move File to Folder…",
+  "mobile.properties.type": "Type",
+  "mobile.properties.folder": "Folder",
+  "mobile.properties.expand": "Expand properties",
+  "mobile.properties.collapse": "Collapse properties"
 }

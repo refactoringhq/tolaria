@@ -1440,5 +1440,9 @@
   "mobile.native.openIn": "Mở bằng…",
   "mobile.native.rotateClockwise": "Xoay theo chiều kim đồng hồ",
   "mobile.native.deleteFile": "Xóa tệp",
-  "mobile.native.moveFile": "Chuyển tệp vào thư mục…"
+  "mobile.native.moveFile": "Chuyển tệp vào thư mục…",
+  "mobile.properties.type": "Loại",
+  "mobile.properties.folder": "Thư mục",
+  "mobile.properties.expand": "Mở rộng các thuộc tính",
+  "mobile.properties.collapse": "Thu gọn các thuộc tính"
 }

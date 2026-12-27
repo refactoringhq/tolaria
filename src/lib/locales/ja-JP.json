@@ -1440,5 +1440,9 @@
   "mobile.native.openIn": "次で開く…",
   "mobile.native.rotateClockwise": "時計回りに回転",
   "mobile.native.deleteFile": "ファイルを削除",
-  "mobile.native.moveFile": "ファイルをフォルダに移動…"
+  "mobile.native.moveFile": "ファイルをフォルダに移動…",
+  "mobile.properties.type": "タイプ",
+  "mobile.properties.folder": "フォルダ",
+  "mobile.properties.expand": "プロパティを展開",
+  "mobile.properties.collapse": "プロパティを折りたたむ"
 }

@@ -1440,5 +1440,9 @@
   "mobile.native.openIn": "在以下应用中打开…",
   "mobile.native.rotateClockwise": "顺时针旋转",
   "mobile.native.deleteFile": "删除文件",
-  "mobile.native.moveFile": "将文件移至文件夹…"
+  "mobile.native.moveFile": "将文件移至文件夹…",
+  "mobile.properties.type": "类型",
+  "mobile.properties.folder": "文件夹",
+  "mobile.properties.expand": "展开属性",
+  "mobile.properties.collapse": "折叠属性"
 }

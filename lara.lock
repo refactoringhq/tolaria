@@ -1443,3 +1443,7 @@ files:
     mobile.native.rotateClockwise: 7c288d49c544978a90dc3cc490961beb
     mobile.native.deleteFile: 7d1e2483f22443e6aa5e0c3212fc312a
     mobile.native.moveFile: 9094a0f4098bd7e8aa8302e08be3522e
+    mobile.properties.type: a1fa27779242b4902f7ae3bdd5c6d508
+    mobile.properties.folder: b0f2b97dc5d2b76b26e040408bb1d8af
+    mobile.properties.expand: 1a17a9f051d50dd0a3363633ff1ae646
+    mobile.properties.collapse: d543534a0aedb6adbddfebfee4b2fe8f

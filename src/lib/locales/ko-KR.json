@@ -1440,5 +1440,9 @@
   "mobile.native.openIn": "다음에서 열기…",
   "mobile.native.rotateClockwise": "시계 방향으로 회전",
   "mobile.native.deleteFile": "파일 삭제",
-  "mobile.native.moveFile": "파일을 폴더로 이동…"
+  "mobile.native.moveFile": "파일을 폴더로 이동…",
+  "mobile.properties.type": "유형",
+  "mobile.properties.folder": "폴더",
+  "mobile.properties.expand": "속성 펼치기",
+  "mobile.properties.collapse": "속성 접기"
 }

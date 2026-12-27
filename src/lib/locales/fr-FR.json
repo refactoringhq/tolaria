@@ -1440,5 +1440,9 @@
   "mobile.native.openIn": "Ouvrir dans…",
   "mobile.native.rotateClockwise": "Faire pivoter dans le sens des aiguilles d’une montre",
   "mobile.native.deleteFile": "Supprimer le fichier",
-  "mobile.native.moveFile": "Déplacer le fichier vers le dossier…"
+  "mobile.native.moveFile": "Déplacer le fichier vers le dossier…",
+  "mobile.properties.type": "Type",
+  "mobile.properties.folder": "Dossier",
+  "mobile.properties.expand": "Développer les propriétés",
+  "mobile.properties.collapse": "Réduire les propriétés"
 }

@@ -1440,5 +1440,9 @@
   "mobile.native.openIn": "Adkryć u…",
   "mobile.native.rotateClockwise": "Paviarnuć pa hadzińnikavaj strełcy",
   "mobile.native.deleteFile": "Vydalić fajł",
-  "mobile.native.moveFile": "Pieramiascić fajł u papku…"
+  "mobile.native.moveFile": "Pieramiascić fajł u papku…",
+  "mobile.properties.type": "Typ",
+  "mobile.properties.folder": "Papka",
+  "mobile.properties.expand": "Razharnuć ulascivasci",
+  "mobile.properties.collapse": "Zharnuć ulascivasci"
 }

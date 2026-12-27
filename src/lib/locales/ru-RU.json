@@ -1440,5 +1440,9 @@
   "mobile.native.openIn": "Открыть в…",
   "mobile.native.rotateClockwise": "Повернуть по часовой стрелке",
   "mobile.native.deleteFile": "Удалить файл",
-  "mobile.native.moveFile": "Переместить файл в папку…"
+  "mobile.native.moveFile": "Переместить файл в папку…",
+  "mobile.properties.type": "Тип",
+  "mobile.properties.folder": "Папка",
+  "mobile.properties.expand": "Развернуть свойства",
+  "mobile.properties.collapse": "Свернуть свойства"
 }

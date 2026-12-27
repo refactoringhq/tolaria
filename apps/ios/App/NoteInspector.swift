@@ -5,6 +5,8 @@ struct NoteInspector: View {
     @Environment(\.layoutDirection) private var direction
     let editor: EditorSession
     var inSplitView = false
+    var detent: Binding<PresentationDetent>?
+    @State private var moving: FileAction?
     @State private var inspectorWidth: CGFloat = 0
     @State private var destination: InspectorPage?
     @State private var error = false
@@ -22,7 +24,7 @@ struct NoteInspector: View {
         let schema = InspectorSchema(note: note, catalog: model.typeCatalog)
         NavigationStack {
             Form {
-                overview(note)
+                overview(schema, snapshot)
                 if model.failed == "mobile.settings.saveFailed" {
                     Text(tr("mobile.settings.saveFailed")).foregroundStyle(.red)
                 }
@@ -36,6 +38,8 @@ struct NoteInspector: View {
                 InspectorReferences(editor: editor)
                 info(note)
             }
+            .contentMargins(.top, 12, for: .scrollContent)
+            .listSectionSpacing(14)
             .motionProbe(.inspector)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { inspectorWidth = $0 }
             .simultaneousGesture(inSplitView ? dismissInspector : nil)
@@ -54,22 +58,24 @@ struct NoteInspector: View {
                     InspectorRelationshipForm(editor: editor, initialKey: key)
                 }
             }
-            .defersVaultChange(while: creatingType != nil || destination != nil)
+            .defersVaultChange(while: creatingType != nil || destination != nil || moving != nil)
+            .sheet(item: $moving) { action in
+                NavigationStack { FileActionPanel(action: action) }
+            }
             .sheet(item: $creatingType) { TypeEditor(draft: $0) }
             .toolbar {
-                if !note.invalidFrontmatter {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button(tr("inspector.properties.addProperty"), systemImage: "plus") {
-                            destination = .property(nil)
-                        }
-                        .accessibilityIdentifier("inspector.add")
-                        .disabled(model.syncing)
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(tr("common.done")) { editor.inspector = false }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { editor.inspector = false } label: { PhosphorMark("x") }
+                        .accessibilityLabel(tr("window.close"))
                         .accessibilityIdentifier("inspector.close")
                         .keyboardShortcut(.cancelAction)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if let detent {
+                        InspectorResizeButton(detent: detent)
+                    } else if !note.invalidFrontmatter {
+                        addProperty.labelStyle(.iconOnly)
+                    }
                 }
             }
             .alert(tr("inspector.empty.invalidProperties"), isPresented: $error) {
@@ -81,7 +87,7 @@ struct NoteInspector: View {
 
     private var dismissInspector: some Gesture {
         DragGesture(minimumDistance: 20).onEnded { value in
-            guard destination == nil, creatingType == nil else { return }
+            guard destination == nil, creatingType == nil, moving == nil else { return }
             let gesture = PanelGesture(start: value.startLocation.x, width: inspectorWidth,
                                        rtl: direction == .rightToLeft)
             if gesture.closesInspector(horizontal: value.translation.width, vertical: value.translation.height) {
@@ -90,12 +96,24 @@ struct NoteInspector: View {
         }
     }
 
+    private var addProperty: some View {
+        Button { destination = .property(nil) } label: {
+            Label {
+                Text(tr("inspector.properties.addProperty"))
+            } icon: { PhosphorMark("plus") }
+        }
+        .accessibilityLabel(tr("inspector.properties.addProperty"))
+        .accessibilityIdentifier("inspector.add")
+        .disabled(model.syncing)
+    }
+
     @ViewBuilder private func suggestionsAndLinks(
         _ schema: InspectorSchema, _ snapshot: InspectorSnapshot
     ) -> some View {
         let phone = UIDevice.current.userInterfaceIdiom == .phone
         if !phone { placeholders(schema) }
         relationships(snapshot)
+        if detent != nil { Section { addProperty } }
         if phone { placeholders(schema) }
         Section {
             Button(tr("mobile.properties.addRelationships"), systemImage: "link") {
@@ -125,9 +143,10 @@ struct NoteInspector: View {
     }
 
     @ViewBuilder private func placeholders(_ schema: InspectorSchema) -> some View {
-        if !schema.properties.isEmpty {
+        let other = schema.properties.filter { NoteHeader.canonical($0.key) != "status" }
+        if !other.isEmpty {
             Section {
-                ForEach(schema.properties) { field in
+                ForEach(other) { field in
                     InspectorSuggestionRow(field: field) { destination = .placeholder(field.key) }
                 }
             }
@@ -143,25 +162,31 @@ struct NoteInspector: View {
         }
     }
 
-    private func overview(_ note: Note) -> some View {
-        Section {
-            HStack(spacing: 12) {
-                TypeBadge(name: note.type)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(note.title).font(.headline).lineLimit(3)
-                    Text(note.path).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
-                }
+    @ViewBuilder private func overview(_ schema: InspectorSchema, _ snapshot: InspectorSnapshot) -> some View {
+        let note = editor.note
+        if !note.invalidFrontmatter {
+            Section {
+                InspectorTypePicker(selection: Binding(get: { note.type }, set: selectType))
+                status(schema, snapshot)
+                InspectorFolderRow(path: note.path) { moving = $0 }
             }
-            .accessibilityElement(children: .combine)
-            if !note.invalidFrontmatter {
-                NoteIconRow(editor: editor)
-                let binding = Binding(get: { note.type }, set: selectType)
-                Picker(tr("sidebar.section.typeName"), selection: binding) {
-                    ForEach(Set(model.library.types + [note.type]).sorted(), id: \.self) { type in
-                        Text(type).tag(type)
-                    }
-                }
+            .listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14))
+            .disabled(!model.canEditAppearance(editor))
+        }
+    }
+
+    @ViewBuilder private func status(_ schema: InspectorSchema, _ snapshot: InspectorSnapshot) -> some View {
+        if let field = snapshot.fields.first(where: { NoteHeader.canonical($0.key) == "status" }) {
+            if field.kind == .status {
+                InspectorStatusRow(value: field.text) { destination = .property(field) }
+                    .accessibilityIdentifier("inspector.edit." + field.key)
+                    .contextMenu { InspectorDisplayMenu(editor: editor, field: field) }
+            } else {
+                property(field)
             }
+        } else if let field = schema.properties.first(where: { NoteHeader.canonical($0.key) == "status" }) {
+            InspectorStatusRow(value: "") { destination = .placeholder(field.key) }
+                .accessibilityIdentifier("inspector.suggest." + field.key)
         }
     }
 
@@ -177,16 +202,19 @@ struct NoteInspector: View {
     }
 
     private func properties(_ snapshot: InspectorSnapshot) -> some View {
-        Section {
-            ForEach(snapshot.fields) { field in
-                InspectorPropertyRow(field: field) {
-                    destination = .property(field)
-                } apply: { value in
-                    change(field.key, to: value, kind: .boolean)
-                }
-                .contextMenu { InspectorDisplayMenu(editor: editor, field: field) }
-            }
+        let other = snapshot.fields.filter { NoteHeader.canonical($0.key) != "status" }
+        return Section {
+            ForEach(other) { field in property(field) }
         }
+    }
+
+    private func property(_ field: InspectorField) -> some View {
+        InspectorPropertyRow(field: field) {
+            destination = .property(field)
+        } apply: { value in
+            change(field.key, to: value, kind: .boolean)
+        }
+        .contextMenu { InspectorDisplayMenu(editor: editor, field: field) }
     }
 }
 
@@ -223,6 +251,12 @@ extension NoteInspector {
 
     private func info(_ note: Note) -> some View {
         Section(tr("inspector.info.title")) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(note.title).font(.headline).lineLimit(3)
+                Text(note.path).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+            }
+            .accessibilityElement(children: .combine)
+            if !note.invalidFrontmatter { NoteIconRow(editor: editor) }
             if let vault = model.active {
                 LabeledContent(tr("inspector.properties.workspace"), value: vault.label)
             }
@@ -300,68 +334,5 @@ extension NoteInspector {
     private func change(_ key: String, to value: String?, kind: InspectorKind? = nil) {
         guard model.canEditAppearance(editor) else { error = true; return }
         do { try editor.change(key, to: value, kind: kind) } catch { self.error = true }
-    }
-}
-
-private struct InspectorPropertyRow: View {
-    let field: InspectorField
-    let edit: () -> Void
-    let apply: (String) -> Void
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Button(action: edit) {
-                LabeledContent {
-                    if field.switchValue == nil { InspectorDisplayValue(field: field) }
-                } label: {
-                    Label(field.displayName, systemImage: field.kind.icon)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("inspector.edit." + field.key)
-            if let checked = field.switchValue {
-                let state = Binding(get: { checked }, set: { apply(String($0)) })
-                Toggle(field.displayName, isOn: state).labelsHidden()
-            } else if field.kind == .url, let url = InspectorKind.webURL(field.text) {
-                Link(destination: url) {
-                    Label(tr("mobile.status.open"), systemImage: "arrow.up.right.square")
-                        .labelStyle(.iconOnly)
-                }
-                .buttonStyle(.borderless)
-            } else {
-                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
-        }
-    }
-}
-
-extension InspectorField {
-    var displayName: String {
-        switch NoteHeader.canonical(key) {
-        case "status": InspectorKind.status.label
-        case "tags": InspectorKind.list.label
-        case "title": tr("inspector.relationship.noteTitle")
-        default: key
-        }
-    }
-}
-
-extension InspectorKind {
-    var label: String { tr("inspector.properties.valueKind." + rawValue) }
-
-    var icon: String {
-        switch self {
-        case .text: "text.alignleft"
-        case .number: "number"
-        case .date: "calendar"
-        case .boolean: "switch.2"
-        case .status: "circle.dotted"
-        case .url: "link"
-        case .list: "tag"
-        case .color: "paintpalette"
-        }
     }
 }
