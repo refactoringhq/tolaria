@@ -28,10 +28,10 @@ final class FlagBatchTests: XCTestCase {
             if flag.note.path == "A.md" { for await _ in hold.stream { break } }
             return try await PreparedFlag(flag, on: disk)
         }
-        let first = (UUID(), try group([rows[1], rows[0]]))
-        let overlap = (UUID(), try group([rows[0], rows[2]], .archive))
-        let dependent = (UUID(), try group([rows[2]]))
-        let independent = (UUID(), try group([rows[3]]))
+        let first = (UUID(), ListReadBatch.flags(try group([rows[1], rows[0]])))
+        let overlap = (UUID(), ListReadBatch.flags(try group([rows[0], rows[2]], .archive)))
+        let dependent = (UUID(), ListReadBatch.flags(try group([rows[2]])))
+        let independent = (UUID(), ListReadBatch.flags(try group([rows[3]])))
         let jobs = [first, overlap, dependent, independent]
         queue.start(jobs, on: fixture.disk)
         await fulfillment(of: [started], timeout: 2)
@@ -81,24 +81,30 @@ final class FlagBatchTests: XCTestCase {
     }
 
     func testChangedMemberRejectsTheEntireBatchBeforeAndAfterReading() async throws {
+        try await assertRejectsReplacement("# Replacement") { .flags(try group($0)) }
+    }
+
+    private func assertRejectsReplacement(
+        _ replacement: String, batchFor: ([Note]) throws -> ListReadBatch
+    ) async throws {
         let fixture = try OperationFixture()
         defer { try? fixture.close() }
         let rows = try notes(["A.md", "B.md"], in: fixture)
-        let batch = try group(rows)
-        let sample = try await PreparedFlag(batch, on: fixture.disk)
-        try fixture.save("B.md", "# Replacement")
+        let batch = try batchFor(rows)
+        let sample = try await PreparedListEdit(batch, on: fixture.disk)
+        try fixture.save("B.md", replacement)
         do {
             try await fixture.operations.perform(sample)
             XCTFail("Published after a target changed")
         } catch WorkspaceFileError.externalChange {}
         do {
-            _ = try await PreparedFlag(batch, on: fixture.disk)
+            _ = try await PreparedListEdit(batch, on: fixture.disk)
             XCTFail("Prepared a replacement")
         } catch WorkspaceFileError.externalChange {}
         let state = try await fixture.operations.recover()
         XCTAssertFalse(state.canUndo)
         XCTAssertEqual(try fixture.bytes("A.md"), Data(rows[0].source.utf8))
-        XCTAssertEqual(try fixture.bytes("B.md"), Data("# Replacement".utf8))
+        XCTAssertEqual(try fixture.bytes("B.md"), Data(replacement.utf8))
     }
 
     func testRecoveryAcknowledgesAnInterruptedBatchOnceAndUndoRestoresEveryByte() async throws {
@@ -211,5 +217,142 @@ final class FlagBatchTests: XCTestCase {
         XCTAssertNil(FlagBatch(.delete(request)))
         XCTAssertNil(FlagBatch(.bulk(request, .delete)))
         XCTAssertNil(FlagBatch(.flag(FlagEdit(vault: "desk", note: row, key: "_favorite", enabled: true))))
+    }
+}
+
+extension FlagBatchTests {
+    private func deletion(_ notes: [Note]) throws -> ListReadBatch {
+        try XCTUnwrap(ListReadBatch(.delete(ListAdmission(vault: "desk", notes: notes))))
+    }
+
+    func testDeletionReservesEveryPathAndCanPassADisjointSwipe() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        let rows = try notes(["A.md", "B.md", "C.md", "D.md"], in: fixture)
+        let hold = AsyncStream<Void>.makeStream()
+        defer { hold.continuation.finish() }
+        let queue = FlagReads { flag, disk in
+            if flag.note.path == "A.md" { for await _ in hold.stream { break } }
+            return try await PreparedFlag(flag, on: disk)
+        }
+        let first = (UUID(), ListReadBatch.flags(try group([rows[0]])))
+        let blocked = (UUID(), try deletion([rows[1], rows[0]]))
+        let dependent = (UUID(), try deletion([rows[1]]))
+        let free = (UUID(), try deletion([rows[3], rows[2]]))
+        queue.start([first, blocked, dependent, free], on: fixture.disk)
+        let ready = try await queue.next()
+        XCTAssertEqual(ready.id, free.0)
+        let change = try await fixture.operations.perform(ready.value.get())
+        XCTAssertEqual(change.deleted, ["C.md", "D.md"])
+        XCTAssertTrue(change.localFlags.isEmpty)
+        hold.continuation.finish()
+        let next = try await queue.next()
+        XCTAssertEqual(next.id, first.0)
+        try await fixture.operations.perform(next.value.get())
+        queue.start([blocked, dependent], on: fixture.disk)
+        let stale = try await queue.next()
+        XCTAssertEqual(stale.id, blocked.0)
+        XCTAssertThrowsError(try stale.value.get())
+        XCTAssertTrue(fixture.exists("B.md"))
+        let reopened = VaultOperations(root: fixture.root, home: fixture.home)
+        try await reopened.undo()
+        XCTAssertFalse(fixture.exists("C.md"))
+        try await reopened.undo()
+        for row in rows { XCTAssertEqual(try fixture.bytes(row.path), Data(row.source.utf8)) }
+    }
+
+    func testChangedConfirmedBytesRejectTheWholeDeletionAndRetry() async throws {
+        try await assertRejectsReplacement("# B.md\n", batchFor: deletion)
+    }
+
+    func testConfirmedDeletionRecoversOnceWithAnUnreadableSiblingAndUndoesAsOne() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        let rows = try notes(["A.md", "Folder/B.md"], in: fixture)
+        try fixture.save("Other.md", Data([0xff]))
+        let edit = ListEdit.delete(ListAdmission(vault: "desk", notes: rows))
+        let sample = try await PreparedListEdit(deletion(rows), on: fixture.disk)
+        let crash = VaultOperations(root: fixture.root, home: fixture.home) { _ in throw CocoaError(.fileWriteUnknown) }
+        do {
+            try await crash.perform(sample)
+            XCTFail("Missing interrupted deletion")
+        } catch let pending as InterruptedSubmission {
+            let saved = try await fixture.operations.recover()
+            XCTAssertEqual(saved.completedSubmission, pending.record)
+            let step = try edit.resolve(in: "desk", library: Library(notes: []), accepted: pending.record, after: saved)
+            guard case .finished = step else { return XCTFail("Attempted a second submission") }
+            let undo = try await fixture.operations.undo()
+            XCTAssertFalse(undo.canUndo)
+            for row in rows { XCTAssertEqual(try fixture.bytes(row.path), Data(row.source.utf8)) }
+            try await fixture.operations.redo()
+            for row in rows { XCTAssertFalse(fixture.exists(row.path)) }
+            XCTAssertEqual(try fixture.bytes("Other.md"), Data([0xff]))
+        }
+    }
+
+    func testDeletionReadbackIgnoresUnrelatedDamageAndKeepsARecreatedNote() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        let rows = try notes(["A.md", "B.md", "C.md"], in: fixture)
+        let original = Library(notes: rows, assets: ["image.png"])
+        try fixture.save("A.md", Data([0xff]))
+        let sample = try await PreparedListEdit(deletion(Array(rows.dropFirst())), on: fixture.disk)
+        let change = try await fixture.operations.perform(sample)
+        XCTAssertEqual(change.noteRemovalPaths, ["B.md", "C.md"])
+        let removed = try await original.refreshing(change.noteRemovalPaths, on: fixture.disk)
+        XCTAssertEqual(removed.notes.map(\.path), ["A.md"])
+        XCTAssertNotNil(removed.fileSearch["image.png"])
+        let undo = try await fixture.operations.undo()
+        let restored = try await removed.refreshing(undo.noteRemovalPaths, on: fixture.disk)
+        XCTAssertEqual(restored.notes.count, 3)
+        let redo = try await fixture.operations.redo()
+        try fixture.save("B.md", "# New note")
+        let current = try await restored.refreshing(redo.noteRemovalPaths, on: fixture.disk)
+        XCTAssertEqual(current["B.md"]?.source, "# New note")
+        XCTAssertNil(current["C.md"])
+        XCTAssertEqual(current["A.md"]?.source, rows[0].source)
+    }
+
+    func testDeletionCannotFollowACaseOnlyRenameAfterConfirmation() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        let rows = try notes(["Folder/B.md"], in: fixture)
+        let sample = try await PreparedListEdit(deletion(rows), on: fixture.disk)
+        let newPath = "folder/B.md"
+        try FileManager.default.moveItem(at: fixture.root.appending(path: "Folder"),
+                                         to: fixture.root.appending(path: "folder"))
+        do {
+            try await fixture.operations.perform(sample)
+            XCTFail("Followed a renamed directory")
+        } catch {
+            XCTAssertTrue(fixture.exists(newPath))
+        }
+        let state = try await fixture.operations.recover()
+        XCTAssertFalse(state.canUndo)
+        let current = Library(notes: rows)
+        do {
+            let update = try await current.refreshing(["Folder/B.md"], on: fixture.disk)
+            XCTAssertNil(update["Folder/B.md"])
+        } catch WorkspaceFileError.externalChange {
+            // A changed spelling requires a fresh inventory on case-insensitive volumes.
+            XCTAssertTrue(fixture.exists(newPath))
+        }
+    }
+
+    func testDeletionRejectsAliasesAndNeverUsesADifferentVault() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        let rows = try notes(["A.md"], in: fixture)
+        let alias = Note(path: "a.md", source: rows[0].source, modified: .now)
+        do {
+            _ = try await PreparedListEdit(deletion(rows + [alias]), on: fixture.disk)
+            XCTFail("Accepted the same path twice")
+        } catch WorkspaceFileError.invalidPath {}
+        let sample = try await PreparedListEdit(deletion(rows), on: fixture.disk)
+        XCTAssertThrowsError(try sample.plan(in: fixture.home))
+        let saved = try await fixture.operations.perform(sample)
+        XCTAssertEqual(saved.deleted, ["A.md"])
+        try await fixture.operations.undo()
+        XCTAssertEqual(try fixture.bytes("A.md"), Data(rows[0].source.utf8))
     }
 }

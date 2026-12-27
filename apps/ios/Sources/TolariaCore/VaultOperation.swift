@@ -80,6 +80,7 @@ struct VaultChange: Sendable {
     var relocatedContent: Data?
     var singleRevision: VaultRevision?
     var submittedFlags: [VaultRevision] = []
+    var noteRemovalPaths: Set<String> = []
     var localFlags: [ListNoteReadback] = []
     var localFlag: ListNoteReadback? { localFlags.count == 1 ? localFlags.first : nil }
     var needsRefresh: Bool { recoveredStorage || !changedPaths.isEmpty }
@@ -111,7 +112,12 @@ actor VaultOperations {
 
     @discardableResult
     func perform(_ flag: PreparedFlag) throws -> VaultChange {
-        try coordinate { try $0.submit(flag) }
+        try perform(.flags(flag))
+    }
+
+    @discardableResult
+    func perform(_ edit: PreparedListEdit) throws -> VaultChange {
+        try coordinate { try $0.submit(edit) }
     }
 
     func customize(from prior: VaultListPreferences, to updated: VaultListPreferences) throws -> VaultChange {

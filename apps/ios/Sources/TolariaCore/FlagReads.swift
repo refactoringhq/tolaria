@@ -1,13 +1,13 @@
 import Foundation
 
 /// A queue belongs to one Workspace. The caller offers only the leading
-/// group of local flags. A shared operation, Retry or a new vault ends it.
+/// group of independent note edits. A shared operation, Retry or a new vault ends it.
 @MainActor
 final class FlagReads {
     typealias Read = @Sendable (FlagEdit, VaultDisk) async throws -> PreparedFlag
     struct Ready {
         let id: UUID
-        let value: Result<PreparedFlag, Error>
+        let value: Result<PreparedListEdit, Error>
     }
 
     private let read: Read
@@ -25,19 +25,19 @@ final class FlagReads {
     }
 
     func start(_ id: UUID, flag: FlagEdit, on disk: VaultDisk) {
-        guard let batch = FlagBatch(.flag(flag)) else { return }
+        guard let batch = ListReadBatch(.flag(flag)) else { return }
         start([(id, batch)], on: disk)
     }
 
-    func start(_ jobs: [(UUID, FlagBatch)], on disk: VaultDisk) {
-        for (id, batch) in FlagBatch.eligible(jobs) {
+    func start(_ jobs: [(UUID, ListReadBatch)], on disk: VaultDisk) {
+        for (id, batch) in ListReadBatch.eligible(jobs) {
             guard workers[id] == nil, batch.paths.allSatisfy({ owners[$0] == nil }) else { continue }
             for path in batch.paths { owners[path] = id }
             prepare(id, batch: batch, disk: disk)
         }
     }
 
-    private func prepare(_ id: UUID, batch: FlagBatch, disk: VaultDisk) {
+    private func prepare(_ id: UUID, batch: ListReadBatch, disk: VaultDisk) {
         timers[id] = Task { [weak self, timeout] in
             try? await Task.sleep(for: timeout)
             guard !Task.isCancelled else { return }
@@ -45,9 +45,9 @@ final class FlagReads {
             self?.complete(Ready(id: id, value: .failure(CocoaError(.fileReadUnknown))))
         }
         workers[id] = Task { [weak self, read] in
-            let value: Result<PreparedFlag, Error>
+            let value: Result<PreparedListEdit, Error>
             do {
-                value = .success(try await PreparedFlag(batch, on: disk, read: read))
+                value = .success(try await PreparedListEdit(batch, on: disk, read: read))
             } catch {
                 value = .failure(error)
             }

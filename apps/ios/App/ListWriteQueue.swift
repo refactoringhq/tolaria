@@ -10,9 +10,9 @@ final class ListWriteQueue {
         var write: ListWrite
         let retrying: Bool
 
-        @MainActor var batch: FlagBatch? {
+        @MainActor var batch: ListReadBatch? {
             guard !retrying, write.accepted == nil else { return nil }
-            return FlagBatch(write.edit)
+            return ListReadBatch(write.edit)
         }
 
         @MainActor var singleFlag: Bool {
@@ -104,7 +104,7 @@ final class ListWriteQueue {
 
     // Preparation starts after editor flush and recovery. No provider read
     // holds the mutation lock. Shared actions retain their submission order.
-    func nextFlag(on disk: VaultDisk?) async throws -> (write: ListWrite, sample: FlagReads.Ready)? {
+    func nextPreparedEdit(on disk: VaultDisk?) async throws -> (write: ListWrite, sample: FlagReads.Ready)? {
         guard let first = running, first.batch != nil, let disk else { return nil }
         preparing = disk
         defer { preparing = nil }
@@ -121,7 +121,7 @@ final class ListWriteQueue {
     private func startReads() {
         guard let disk = preparing, let first = running else { return }
         let vault = first.write.edit.target.vault
-        var jobs: [(UUID, FlagBatch)] = []
+        var jobs: [(UUID, ListReadBatch)] = []
         for item in [first] + waiting {
             guard item.write.edit.target.vault == vault, let batch = item.batch else { break }
             jobs.append((item.id, batch))

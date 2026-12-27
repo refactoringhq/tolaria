@@ -533,6 +533,17 @@ For a controlled handoff, also set `TOLARIA_DELAYED_PREVIEW=1` in the Debug test
 
 [StartupPreviewTests](../Tests/TolariaCoreTests/StartupPreviewTests.swift) checks older cache entries, safe badge metadata, the first pending action, changed vault identity and a missing file. The editor always loads current content. Neither note bodies nor remote picture URLs are needed for the badges.
 
+## Confirmed deletion during another read · W06, W07, V12, R05
+
+Use a disposable vault with four Inbox files. Name them `Field.md` and `QA Bulk <tag> A.md` through `QA Bulk <tag> C.md`. Set `TOLARIA_BULK_FIXTURE` to the tag in the Debug simulator test runner.
+
+- Run [IndependentBatchTests](../UITests/IndependentBatchTests.swift). Swipe A to organize it. While its read is delayed, select B and C. Confirm deletion. Undo appears but remains disabled while A is pending. When A fails, only A should return. Dismiss, relaunch, undo once and relaunch again. Compare every original byte.
+- During the same test, add an unrelated invalid UTF-8 Markdown file after selecting B. Verify B and C disappear from storage and Undo appears before removing the invalid fixture. Move that fixture outside the vault before relaunch, which performs a full index.
+- Interrupt refresh after publication. Done should reconcile the change and one Undo should restore the pair. Separately, [BulkRetryTests](../UITests/BulkRetryTests.swift) interrupts before commitment. Retry must use the confirmed selection.
+- On Release, use [ConfirmedDeletionTests](../UITests/ConfirmedDeletionTests.swift) for cancellation and confirmation, and [RestoredNoteTests](../UITests/RestoredNoteTests.swift) for the open editor. Check that Undo restores exactly one row per original note.
+
+[FlagBatchTests](../Tests/TolariaCoreTests/FlagBatchTests.swift) checks an overlapping selection, a case-only parent rename, duplicate aliases, a changed line ending, a recreated target, a different root, an unreadable sibling and recovery after an interrupted transfer. Ordinary readback updates only affected paths. A spelling or file-type mismatch requires a new inventory. Git exclusions and final journal publication still use shared coordination.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

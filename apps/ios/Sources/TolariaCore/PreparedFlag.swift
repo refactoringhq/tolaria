@@ -45,9 +45,99 @@ struct PreparedFlag: Sendable {
     }
 }
 
+enum PreparedListEdit: Sendable {
+    case flags(PreparedFlag)
+    case deletion(PreparedDeletion)
+
+    init(_ batch: ListReadBatch, on disk: VaultDisk, read: @escaping FlagReads.Read = {
+        try await PreparedFlag($0, on: $1)
+    }) async throws {
+        switch batch {
+        case .flags(let flags): self = .flags(try await PreparedFlag(flags, on: disk, read: read))
+        case .deletion(let notes): self = .deletion(try await PreparedDeletion(notes, on: disk))
+        }
+    }
+
+    func plan(in directory: URL) throws -> VaultOperationPlan {
+        switch self {
+        case .flags(let flags): try flags.plan(in: directory)
+        case .deletion(let deletion): try deletion.plan(in: directory)
+        }
+    }
+}
+
+struct PreparedDeletion: Sendable {
+    private let root: URL
+    private let notes: [Note]
+
+    init(_ notes: [Note], on disk: VaultDisk) async throws {
+        guard !notes.isEmpty, Set(notes.map { $0.path.lowercased() }).count == notes.count else {
+            throw WorkspaceFileError.invalidPath
+        }
+        root = disk.root.standardizedFileURL
+        self.notes = try await ListNoteReadback.readAll(notes.map(ListNoteReadback.init), on: disk)
+    }
+
+    func plan(in directory: URL) throws -> VaultOperationPlan {
+        guard root == directory.standardizedFileURL else { throw WorkspaceFileError.externalChange }
+        var result = VaultOperationPlan()
+        var names = DirectoryNames()
+        for note in notes {
+            let path = note.path
+            try ListNoteReadback.requireIndexed(path, in: directory)
+            try names.requireSpelling(of: path, in: directory)
+            let file = try workspaceFileURL(root: directory, path: path)
+            let transfer = try VaultTransfer(from: .file(path), to: .archive(UUID()), observing: file)
+            // Bind the journal's own fingerprint to the approved bytes. A
+            // separate read here could observe a different file version.
+            let expected = textRecoveryDigest(Data(note.source.utf8))
+            guard !transfer.before.directory, transfer.before.digest == expected else {
+                throw WorkspaceFileError.externalChange
+            }
+            result.transfers.append(transfer)
+            result.deleted.insert(path)
+        }
+        return result
+    }
+}
+
+/// Opening a URL on a case-insensitive volume can follow a renamed file
+/// or parent. Check each component once per directory before archiving.
+private struct DirectoryNames {
+    private var entries: [URL: Set<String>] = [:]
+
+    mutating func requireSpelling(of path: String, in directory: URL) throws {
+        var parent = directory
+        for part in path.split(separator: "/").map(String.init) {
+            if entries[parent] == nil {
+                entries[parent] = Set(try FileManager.default.contentsOfDirectory(atPath: parent.path))
+            }
+            guard entries[parent]?.contains(part) == true else { throw WorkspaceFileError.externalChange }
+            parent.appendPathComponent(part)
+        }
+    }
+}
+
 struct ListNoteReadback: Sendable {
     private let path: String
     private let expected: Data
+
+    private init(path: String) {
+        self.path = path
+        expected = Data()
+    }
+
+    static func existing(_ path: String, on disk: VaultDisk) async throws -> Note? {
+        let root = try managedWorkspaceText(disk.root.absoluteString, home: disk.home).root
+        try requireWorkspaceMutationRoot(root)
+        let file = try workspaceFileURL(root: root, path: path)
+        do {
+            _ = try FileManager.default.attributesOfItem(atPath: file.path)
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
+        }
+        return try await Self(path: path).readback(on: disk, checkingBytes: false)
+    }
 
     init(_ note: Note) {
         path = note.path
@@ -86,6 +176,33 @@ struct ListNoteReadback: Sendable {
         let dates = try file.resourceValues(forKeys: [.contentModificationDateKey, .creationDateKey])
         return Note(path: path, source: text, modified: dates.contentModificationDate ?? .distantPast,
                     created: dates.creationDate)
+    }
+}
+
+extension VaultOperationPlan {
+    /// A pure note removal and its Undo or Redo affect the same paths.
+    /// Folders, metadata and compound edits still require a full refresh.
+    var noteRemovalPaths: Set<String> {
+        guard !deleted.isEmpty, changedPaths == deleted, transfers.count == deleted.count,
+              edits.isEmpty, preferences == nil else { return [] }
+        for transfer in transfers {
+            guard case .file(let path) = transfer.source, case .archive = transfer.destination,
+                  !transfer.before.directory, path.isMarkdownPath, deleted.contains(path) else { return [] }
+        }
+        return deleted
+    }
+}
+
+extension Library {
+    /// A second writer may already have recreated a removed path. Reconcile
+    /// what is there now without touching an unrelated blocked provider read.
+    func refreshing(_ paths: Set<String>, on disk: VaultDisk) async throws -> Library {
+        let current = try await readListNotes(paths.sorted()) { try await ListNoteReadback.existing($0, on: disk) }
+        let visible = current.compactMap { $0 }
+        var names = DirectoryNames()
+        for note in visible { try names.requireSpelling(of: note.path, in: disk.root) }
+        let unchanged = notes.filter { !paths.contains($0.path) }
+        return Library(notes: unchanged + visible, files: fileSearch)
     }
 }
 

@@ -123,7 +123,7 @@ struct SelectionBar: View {
         .tint(.red)
         .librarySurface()
         .accessibilityLabel(tr("noteList.bulk.delete"))
-        .disabled(!hasSelection || model.busy)
+        .disabled(!hasSelection || !model.canOrganizeSelection)
     }
 
     private func control(_ choice: SwipeChoice, title: String, action: @escaping () -> Void) -> some View {

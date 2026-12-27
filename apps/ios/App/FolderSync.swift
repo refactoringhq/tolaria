@@ -107,6 +107,24 @@ extension Workspace {
         reconcileEditor(disk: disk, moved: moved)
     }
 
+    func refreshRemoval(_ paths: Set<String>) async throws {
+        guard let disk else { throw WorkspaceFileError.externalChange }
+        let version = libraryRevision
+        let updated: Library
+        do {
+            updated = try await library.refreshing(paths, on: disk)
+        } catch WorkspaceFileError.externalChange, WorkspaceFileError.invalidPath {
+            // A renamed parent or a folder replacing a note needs a new inventory.
+            guard self.disk === disk, version == libraryRevision else { throw WorkspaceFileError.externalChange }
+            return try await reload()
+        }
+        guard self.disk === disk, version == libraryRevision else { throw WorkspaceFileError.externalChange }
+        library = updated
+        updateDefinitions()
+        updateStartupList()
+        reconcileEditor(disk: disk, moved: [:])
+    }
+
     func refreshFlags(_ requests: [ListNoteReadback], checkingBytes: Bool = true) async throws {
         guard let disk else { throw WorkspaceFileError.externalChange }
         let notes = try await ListNoteReadback.readAll(requests, on: disk, checkingBytes: checkingBytes)

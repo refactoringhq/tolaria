@@ -5,6 +5,14 @@ final class IndependentBatchTests: XCTestCase {
     let app = XCUIApplication()
 
     func testBulkOrganizeFinishesWhileUnrelatedSwipeIsStillWaiting() throws {
+        try finishPair(deleting: false)
+    }
+
+    func testConfirmedDeletionFinishesWhileUnrelatedSwipeIsStillWaiting() throws {
+        try finishPair(deleting: true)
+    }
+
+    private func finishPair(deleting: Bool) throws {
         continueAfterFailure = false
         guard let tag = ProcessInfo.processInfo.environment["TOLARIA_BULK_FIXTURE"] else {
             throw XCTSkip("Requires three disposable Inbox notes")
@@ -22,7 +30,7 @@ final class IndependentBatchTests: XCTestCase {
         let single = app.buttons["Mark as Organized"].firstMatch
         if single.exists && single.isHittable { single.tap() }
         XCTAssertTrue(slow.waitForNonExistence(timeout: 2))
-        applyPair(first, other: prefix + "C")
+        applyPair(first, other: prefix + "C", deleting: deleting)
         let undo = app.buttons["workspace.undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 3))
         XCTAssertFalse(undo.isEnabled)
@@ -93,7 +101,7 @@ final class IndependentBatchTests: XCTestCase {
         capture("Single Undo after dismissal and restart")
     }
 
-    private func applyPair(_ first: XCUIElement, other: String, deleting: Bool = false) {
+    private func applyPair(_ first: XCUIElement, other: String, deleting: Bool) {
         first.press(forDuration: 0.9)
         let name = deleting ? "Permanently delete selected notes" : "Organize selected notes"
         let action = app.buttons[name].firstMatch

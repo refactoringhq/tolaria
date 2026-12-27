@@ -25,7 +25,7 @@ extension Workspace {
         } catch {
             return try offerRetry(write, after: error)
         }
-        let ready = try await listRequests.writes.nextFlag(on: disk)
+        let ready = try await listRequests.writes.nextPreparedEdit(on: disk)
         try await finish(ready?.write ?? write, recovered: recovered, sample: ready?.sample)
     }
 
@@ -60,6 +60,8 @@ extension Workspace {
             // Acknowledgment needs the actual bytes. resolve() then checks
             // the receipt and reports a stale note without replaying the edit.
             try await refreshResult(change, acknowledging: true)
+        } else if case .delete(let selection) = write.edit, write.accepted == nil {
+            try await refreshRemoval(Set(selection.notes.map(\.path)))
         } else if let batch = FlagBatch(write.edit), write.accepted == nil {
             try await refreshFlags(batch.flags.map { ListNoteReadback($0.note) }, checkingBytes: false)
         } else {
@@ -137,8 +139,8 @@ extension Workspace {
         _ operation: VaultOperation, retry: ListWrite? = nil, sample: FlagReads.Ready? = nil
     ) async throws {
         guard let operations, let disk else { throw WorkspaceFileError.externalChange }
-        if let retry, let batch = FlagBatch(retry.edit) {
-            return try await submitFlags(batch, operation: operation, write: retry, sample: sample)
+        if let retry, let batch = ListReadBatch(retry.edit) {
+            return try await submitBatch(batch, operation: operation, write: retry, sample: sample)
         }
         let change: VaultChange
         do {
@@ -154,18 +156,19 @@ extension Workspace {
         try await confirm(operation, change: change, retry: retry)
     }
 
-    private func submitFlags(
-        _ batch: FlagBatch, operation: VaultOperation, write: ListWrite, sample: FlagReads.Ready?
+    private func submitBatch(
+        _ batch: ListReadBatch, operation: VaultOperation, write: ListWrite, sample: FlagReads.Ready?
     ) async throws {
         guard let operations, let disk else { throw WorkspaceFileError.externalChange }
-        let prepared: PreparedFlag
+        let prepared: PreparedListEdit
         let change: VaultChange
         do {
             if let sample {
                 prepared = try sample.value.get()
             } else {
-                prepared = try await PreparedFlag(batch, on: disk)
+                prepared = try await PreparedListEdit(batch, on: disk)
             }
+            if case .deletion = batch { try await preserveExclusions() }
             try checkListInterruption()
             change = try await operations.perform(prepared)
         } catch {
@@ -252,7 +255,11 @@ extension Workspace {
     private func refreshViews(after change: VaultChange) async throws {
         let priorType = selectedType
         let previousNames = collectionNames
-        try await reload(moved: change.moved)
+        if !change.noteRemovalPaths.isEmpty, !change.recoveredStorage {
+            try await refreshRemoval(change.noteRemovalPaths)
+        } else {
+            try await reload(moved: change.moved)
+        }
         history.relabel(previousNames.changes(to: collectionNames, moved: change.moved))
         followType(priorType, change: change)
         switch scope {

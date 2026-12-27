@@ -19,6 +19,30 @@ struct FlagBatch: Sendable {
         }
         paths = flags.map { $0.note.path.lowercased() }.sorted()
     }
+}
+
+/// Destructive requests keep the original selection, even after an earlier
+/// flag on the same path succeeds. They never inherit a replacement revision.
+enum ListReadBatch: Sendable {
+    case flags(FlagBatch)
+    case deletion([Note])
+
+    init?(_ edit: ListEdit) {
+        if case .delete(let selection) = edit, !selection.notes.isEmpty {
+            self = .deletion(selection.notes)
+        } else if let batch = FlagBatch(edit) {
+            self = .flags(batch)
+        } else {
+            return nil
+        }
+    }
+
+    var paths: [String] {
+        switch self {
+        case .flags(let batch): batch.paths
+        case .deletion(let notes): notes.map { $0.path.lowercased() }.sorted()
+        }
+    }
 
     /// A blocked command reserves its remaining paths too. With A, AB, B, C
     /// queued, C can proceed, but B must not overtake AB.
