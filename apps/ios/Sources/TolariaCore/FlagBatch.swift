@@ -27,12 +27,15 @@ enum ListReadBatch: Sendable {
     case flags(FlagBatch)
     case deletion([Note])
     case favorite(FlagEdit, Library)
+    case reorder(FavoriteMove)
 
     // This key cannot name a Markdown file. The index includes archived favorites.
     private static let favoriteOrder = "/favorite-order"
 
     init?(_ edit: ListEdit, indexed library: Library? = nil) {
-        if case .delete(let selection) = edit, !selection.notes.isEmpty {
+        if case .reorder(let move) = edit, library != nil {
+            self = .reorder(move)
+        } else if case .delete(let selection) = edit, !selection.notes.isEmpty {
             self = .deletion(selection.notes)
         } else if case .flag(let flag) = edit, flag.key == "_favorite", let library {
             self = .favorite(flag, library)
@@ -45,7 +48,11 @@ enum ListReadBatch: Sendable {
 
     var paths: [String] {
         switch self {
-        case .flags(let batch): return batch.paths
+        case .flags(let batch):
+            let changesMembership = batch.flags.contains { $0.key == "_archived" && $0.note.favorite }
+            return changesMembership ? [Self.favoriteOrder] + batch.paths : batch.paths
+        case .reorder(let move):
+            return ([Self.favoriteOrder] + move.notes.map { $0.path.lowercased() }).sorted()
         case .favorite(let flag, _): return [Self.favoriteOrder, flag.note.path.lowercased()].sorted()
         case .deletion(let notes):
             let shared = notes.contains(where: \.favorite) ? [Self.favoriteOrder] : []
@@ -72,28 +79,22 @@ extension ListEdit {
             return flag.following(first, receipt: receipt, library: library).map(Self.flag)
         }
         guard target.vault == prior.target.vault, receipt.completedSubmission != nil else { return nil }
-        if case .flag(let first) = prior, first.key == "_favorite" {
-            return followingFavorite(first, receipt: receipt, library: library)
-        }
-        guard let batch = FlagBatch(prior) else { return nil }
-        return followingBatch(batch, receipt: receipt, library: library)
-    }
-
-    private func followingBatch(_ batch: FlagBatch, receipt: VaultChange, library: Library) -> Self? {
-        let updated = batch.verifiedChanges(receipt, library: library)
+        guard let updated = prior.verifiedMembers(receipt, library: library) else { return nil }
         return replacingVerifiedNotes { note in
             guard let before = updated[note.path], note.source.utf8.elementsEqual(before) else { return nil }
             return library[note.path]
         }
     }
 
-    private func followingFavorite(_ first: FlagEdit, receipt: VaultChange, library: Library) -> Self? {
-        guard let saved = first.following(first, receipt: receipt, library: library) else { return nil }
-        return replacingVerifiedNotes { note in
-            guard note.path == first.note.path,
-                  note.source.utf8.elementsEqual(first.note.source.utf8) else { return nil }
-            return saved.note
+    private func verifiedMembers(_ receipt: VaultChange, library: Library) -> [String: Data]? {
+        if case .flag(let first) = self, first.key == "_favorite" {
+            guard first.following(first, receipt: receipt, library: library) != nil else { return nil }
+            return [first.note.path: Data(first.note.source.utf8)]
         }
+        if case .reorder(let move) = self {
+            return try? move.verifiedChanges(receipt, library: library)
+        }
+        return FlagBatch(self)?.verifiedChanges(receipt, library: library)
     }
 
     private func replacingVerifiedNotes(using successor: (Note) -> Note?) -> Self? {
@@ -101,6 +102,10 @@ extension ListEdit {
         case .flag(let flag):
             guard let note = successor(flag.note) else { return nil }
             return .flag(FlagEdit(vault: flag.vault, note: note, key: flag.key, enabled: flag.enabled))
+        case .reorder(let move):
+            guard move.notes.contains(where: { successor($0) != nil }) else { return nil }
+            let rows = move.notes.map { successor($0) ?? $0 }
+            return .reorder(FavoriteMove(vault: move.vault, notes: rows, path: move.path, offset: move.offset))
         case .bulk(let request, let action) where action != .delete:
             guard request.notes.contains(where: { successor($0) != nil }) else { return nil }
             let notes = request.notes.map { successor($0) ?? $0 }

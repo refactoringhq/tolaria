@@ -29,6 +29,12 @@ struct PreparedFlag: Sendable {
         revisions = [try FavoriteMutation.toggling(note, desired: flag.enabled, notes: library.notes)]
     }
 
+    init(order move: FavoriteMove, on disk: VaultDisk) async throws {
+        revisions = try move.revisions()
+        root = disk.root.standardizedFileURL
+        _ = try await ListNoteReadback.readAll(move.notes.map(ListNoteReadback.init), on: disk)
+    }
+
     init(_ batch: FlagBatch, on disk: VaultDisk, read: @escaping FlagReads.Read = {
         try await PreparedFlag($0, on: $1)
     }) async throws {
@@ -77,6 +83,8 @@ enum PreparedListEdit: Sendable {
         case .flags(let flags): self = .flags(try await PreparedFlag(flags, on: disk, read: read))
         case .favorite(let flag, let library):
             self = .flags(try await PreparedFlag(favorite: flag, indexed: library, on: disk))
+        case .reorder(let move):
+            self = .flags(try await PreparedFlag(order: move, on: disk))
         case .deletion(let notes): self = .deletion(try await PreparedDeletion(notes, on: disk))
         }
     }

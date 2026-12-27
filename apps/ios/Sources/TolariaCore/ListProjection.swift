@@ -64,7 +64,7 @@ struct ListProjection {
                 guard !request.notes.contains(where: \.invalidFrontmatter) else { continue }
                 apply(action, to: request)
             case .delete(let request): apply(.delete, to: request)
-            case .move: continue
+            case .move, .reorder: continue
             }
         }
     }

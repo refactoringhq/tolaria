@@ -311,7 +311,7 @@ Another failure left a saved pair selected in Inbox after an interrupted refresh
 
 [BatchArchiveTests](../UITests/BatchArchiveTests.swift) archived two of three notes, relaunched into Inbox, unarchived the pair from Archive and relaunched again. Two separate Undos restored the archived state and then the original Inbox. Debug on both simulators produced the expected flag values and byte-for-byte originals. The final Debug runs recorded 198,565 samples in 22 processes. Across 479 measured movements, 427 exceeded the frame interval budget and 45 reversed beyond the tolerance. Device timing remains unverified.
 
-The history journal still serializes final publication. A slow commit, manual favorite reordering, a configuration change or an operation that needs the full catalog can delay other work under R05 and V12.
+The history journal still serializes final publication. A slow commit, a configuration change or an operation that needs the full catalog can delay other work under R05 and V12.
 
 The iPhone and iPad simulators on 18.6 both passed the two-note failure, relaunch and Undo sequence. The iPad also kept a different open editor selected and advanced after a successful Retry. The mobile change from the map's reference through `36f7711c9` added Android storage access framework import. It introduced no additional iOS requirement.
 
@@ -611,3 +611,12 @@ Use [PreparedFavoriteTests](../Tests/TolariaCoreTests/PreparedFavoriteTests.swif
 - Follow the [signed upgrade and recovery plan](SignedUpgrade.md). Rehearse a signed upgrade with backed-up disposable data, including the vault catalog, Keychain, Files bookmarks, a deferred write and a pending conflict. Verify real provider revocation and reconnection, real GitHub authorization, private clone, network recovery and push.
 - Check consent changes, symbolication and diagnostic delivery under an approved release configuration. The optional crash driver compiled against the pinned SDK in an isolated local build. Its delivery path has not been exercised.
 - Validate a signed distribution and rollback path. The current Stable and Alpha preference does not install a new native executable. An Expo update cannot carry the Swift app. No production cutover, TestFlight submission or channel change was made.
+
+## Reordering favorites · W18, R05, V12
+
+Use [PreparedOrderTests](../Tests/TolariaCoreTests/PreparedOrderTests.swift) and [FavoriteMoveTests](../UITests/FavoriteMoveTests.swift). In a disposable local Inbox create QA Bulk May A.md, B and C with their matching headings, a separate Field.md and an archived favorite Old.md at index 7. Use CRLF on the three May notes. Give B and C indexes 3 and 5.
+
+- Set TOLARIA_ORDER_FIXTURE to May. Move C above B. Restart and check C at index 0, B at 1 and Old still at 7. One Undo and another restart must restore every byte.
+- In Debug, hold an unrelated Organize swipe on A. Move C before A fails, then restart without dismissing the failure. Separately, interrupt the first refresh after publication, tap Retry and verify the move occurs once.
+- For the duplicate title test set TOLARIA_DUPLICATE_ORDER_FIXTURE to May and give B and C the same heading, Review. Check the paths in both rows and the accessible labels. Only the upward move is available on the last row. After moving and restarting, only the downward move is available on the first. Verify both file indexes before Undo.
+- Interrupt a journal write, recover and replace an unchanged member. Retry must reject the changed membership. A later archive may follow only the recorded bytes. Include a physical provider and an open composition on iPad in device checks.

@@ -17,7 +17,7 @@ struct ListWrite {
         case .flag(let flag):
             workspace.listRequests.writes.advance(after: edit, in: workspace)
             await workspace.followOrganization(flag)
-        case .bulk: workspace.listRequests.writes.advance(after: edit, in: workspace)
+        case .bulk, .reorder: workspace.listRequests.writes.advance(after: edit, in: workspace)
         case .move: break
         }
         completion()
@@ -40,6 +40,21 @@ struct ListWrite {
 }
 
 extension Workspace {
+    func moveFavorite(_ path: String, by offset: Int, in rows: [Note]) {
+        guard let vault = active?.id else { return }
+        var originals = rows
+        if let editor, let index = rows.firstIndex(where: { $0.path == editor.note.path }) {
+            guard editor.represents(rows[index]) else {
+                failed = "mobile.sync.stale"
+                return
+            }
+            guard editor.finishComposition() else { return }
+            originals[index] = editor.currentNote()
+        }
+        let move = FavoriteMove(vault: vault, notes: originals, path: path, offset: offset)
+        schedule(ListWrite(edit: .reorder(move)))
+    }
+
     func remove(_ request: ListAdmission, completion: @escaping @MainActor () -> Void = {}) {
         schedule(ListWrite(edit: .delete(request), completion: completion))
     }

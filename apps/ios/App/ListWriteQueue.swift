@@ -15,9 +15,13 @@ final class ListWriteQueue {
             return ListReadBatch(write.edit, indexed: library)
         }
 
-        @MainActor var singleFlag: Bool {
-            guard case .flag(let flag) = write.edit else { return false }
-            return (flag.isIndependent || flag.key == "_favorite") && !retrying && write.accepted == nil
+        @MainActor var allowsBatch: Bool {
+            guard !retrying, write.accepted == nil else { return false }
+            switch write.edit {
+            case .flag(let flag): return flag.isIndependent || flag.key == "_favorite"
+            case .reorder: return true
+            default: return false
+            }
         }
 
         @MainActor func preview(in model: Workspace) -> ListEdit? {
@@ -52,7 +56,7 @@ final class ListWriteQueue {
     var isEmpty: Bool { waiting.isEmpty && running == nil }
 
     var canAddBatch: Bool {
-        running?.singleFlag == true && waiting.allSatisfy(\.singleFlag)
+        running?.allowsBatch == true && waiting.allSatisfy(\.allowsBatch)
     }
 
     func projection(in workspace: Workspace) -> ListProjection {
@@ -114,9 +118,12 @@ final class ListWriteQueue {
     }
 
     func restoreOrder(for write: ListWrite, in model: Workspace) async throws {
-        guard needsFavoriteRefresh, write.accepted == nil, case .flag(let flag) = write.edit,
-              flag.key == "_favorite", flag.enabled else { return }
-        try await model.reload()
+        guard needsFavoriteRefresh, write.accepted == nil else { return }
+        switch write.edit {
+        case .flag(let flag) where flag.key == "_favorite" && flag.enabled: try await model.reload()
+        case .reorder: try await model.reload()
+        default: break
+        }
     }
 
     func clear() {

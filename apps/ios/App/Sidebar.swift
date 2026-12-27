@@ -54,11 +54,13 @@ struct Sidebar: View {
                     let visible = Array(starred.prefix(8))
                     ForEach(visible) { note in
                         Button { model.showNeighborhood(note.path, split: inSplitView) } label: {
-                            Label { Text(note.title).lineLimit(1) } icon: { PhosphorMark("star") }
+                            favoriteLabel(note, among: visible)
                         }
-                        .contextMenu { favoriteActions(note, in: visible) }
-                        .accessibilityActions { favoriteActions(note, in: visible) }
+                        .accessibilityIdentifier("sidebar.favorite." + note.path)
+                        .contextMenu { favoriteActions(note, in: starred) }
+                        .accessibilityActions { favoriteActions(note, in: starred) }
                     }
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: visible.map(\.path))
                 }
             }
             SavedViewSection(expanded: $viewsExpanded) {
@@ -108,15 +110,34 @@ struct Sidebar: View {
         }
     }
 
-    @ViewBuilder private func favoriteActions(_ note: Note, in visible: [Note]) -> some View {
+    private func favoriteLabel(_ note: Note, among visible: [Note]) -> some View {
+        let duplicate = visible.contains { $0.path != note.path && $0.title == note.title }
+        return Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(note.title).lineLimit(1)
+                if duplicate {
+                    Text(note.path)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+        } icon: {
+            PhosphorMark("star")
+        }
+    }
+
+    @ViewBuilder private func favoriteActions(_ note: Note, in starred: [Note]) -> some View {
+        let visible = starred.prefix(8)
         if note.path != visible.first?.path {
             Button(tr("sidebar.action.moveFavoriteUp"), systemImage: "arrow.up") {
-                model.execute { .favorites(.move(note.path, -1)) }
+                model.moveFavorite(note.path, by: -1, in: starred)
             }
         }
         if note.path != visible.last?.path {
             Button(tr("sidebar.action.moveFavoriteDown"), systemImage: "arrow.down") {
-                model.execute { .favorites(.move(note.path, 1)) }
+                model.moveFavorite(note.path, by: 1, in: starred)
             }
         }
         Button(tr("mobile.native.showInFiles"), systemImage: "folder") {

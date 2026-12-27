@@ -12,7 +12,8 @@ enum FavoriteMutation: Sendable {
             if note.favorite == desired { return [] }
             return [try Self.toggling(note, desired: desired, notes: notes)]
         case .move(let path, let offset):
-            return try reorder(path, by: offset, in: Library(notes: notes).favorites)
+            return try Self.reorder(path, by: offset, in: Library(notes: notes).favorites)
+                .filter { $0.before != $0.after }
         }
     }
 
@@ -33,15 +34,16 @@ enum FavoriteMutation: Sendable {
         return String(next)
     }
 
-    private func reorder(_ path: String, by offset: Int, in favorites: [Note]) throws -> [VaultRevision] {
+    static func reorder(_ path: String, by offset: Int, in favorites: [Note]) throws -> [VaultRevision] {
         guard [-1, 1].contains(offset) else { throw WorkspaceFileError.invalidPath }
         guard let current = favorites.firstIndex(where: { $0.path == path }),
               favorites.indices.contains(current + offset) else { return [] }
         var sorted = favorites
         sorted.swapAt(current, current + offset)
-        return try sorted.enumerated().compactMap { index, note in
-            if note.favoriteOrder == Double(index) { return nil }
-            let updated = try note.setting("_favorite_index", to: String(index), kind: .number)
+        // Prepared moves also validate unchanged members before publication.
+        return try sorted.enumerated().map { index, note in
+            let updated = note.favoriteOrder == Double(index)
+                ? note.source : try note.setting("_favorite_index", to: String(index), kind: .number)
             return VaultRevision(note: note, content: updated, path: note.path)
         }
     }

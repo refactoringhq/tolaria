@@ -21,7 +21,7 @@ extension Workspace {
         let recovered: VaultChange?
         do {
             recovered = try await recoverOperations()
-            if retrying, recovered == nil { try await refresh(for: write) }
+            if retrying { try await refresh(for: write, recovered: recovered) }
             try await listRequests.writes.restoreOrder(for: write, in: self)
         } catch {
             return try offerRetry(write, after: error)
@@ -56,7 +56,19 @@ extension Workspace {
         }
     }
 
-    private func refresh(for write: ListWrite) async throws {
+    private func refresh(for write: ListWrite, recovered: VaultChange?) async throws {
+        if let members = write.edit.orderReadback {
+            try await refreshFlags(members, checkingBytes: false)
+            if let change = lastOperation, let id = write.accepted, change.completedSubmission == id {
+                listRequests.writes.verified(change)
+            }
+            return
+        }
+        guard recovered == nil else { return }
+        try await refreshSubmission(write)
+    }
+
+    private func refreshSubmission(_ write: ListWrite) async throws {
         if let record = write.accepted, let change = lastOperation, change.completedSubmission == record {
             // Acknowledgment needs the actual bytes. resolve() then checks
             // the receipt and reports a stale note without replaying the edit.
@@ -83,7 +95,7 @@ extension Workspace {
         }
         guard let write else { return }
         switch write.edit {
-        case .flag, .bulk, .delete: reconcileDismissedWrite(write)
+        case .flag, .bulk, .delete, .reorder: reconcileDismissedWrite(write)
         case .move(let move): dismissMove(move, write: write)
         }
     }
@@ -122,8 +134,12 @@ extension Workspace {
 
     private func acknowledge(_ write: ListWrite, record: UUID) async throws {
         try checkAcknowledgement()
-        if try await recoverOperations() == nil { try await refresh(for: write) }
-        guard lastOperation?.completedSubmission == record else { throw FlagEdit.Changed() }
+        let recovered = try await recoverOperations()
+        try await refresh(for: write, recovered: recovered)
+        guard let change = lastOperation, change.completedSubmission == record else { throw FlagEdit.Changed() }
+        if case .reorder(let move) = write.edit {
+            _ = try move.verifiedChanges(change, library: library)
+        }
         listRequests.writes.advance(after: write.edit, in: self)
     }
 
