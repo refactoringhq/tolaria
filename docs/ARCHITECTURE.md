@@ -1550,3 +1550,14 @@ Inline `/File` PDF attachments use `TolariaFileBlock` through `tolariaFileBlockS
 
 
 Calendar collection views support persisted month, week, quarter and year modes. Quarter and year provide compact date overviews, and `showIcons` controls note icons independently of the selected card properties.
+
+## Living UI Catalog (`apps/ui-catalog`)
+
+`apps/ui-catalog` provides a private, living UI review catalog with strict separation between **Tolaria Desktop** and **Tolaria Web** (ADR 0345). Scenarios and ordered flows live in version control (`apps/ui-catalog/scenarios/`), while screenshots are generated automatically from the real apps:
+
+- **Desktop captures** (`apps/ui-catalog/capture/desktop.capture.spec.ts`) drive the desktop Vite target across light and dark modes without mutating `demo-vault-v2/`.
+- **Web App captures** (`apps/ui-catalog/capture/web.capture.spec.ts`) drive the built `apps/web/dist` static bundle against the real `apps/server` collaboration backend and `ShareFront` across desktop, tablet, and phone viewports.
+- **Website captures** (`apps/ui-catalog/capture/site.capture.spec.ts`) capture built public pages from `site/`.
+- **Private Cloud & Email captures** stay inside the proprietary `tolaria-cloud` repository (`tools/ui-catalog-capture/`) and emit standard JSON capture fragments that `apps/ui-catalog/engine/manifestMerger.ts` ingests without leaking private source into this public repository.
+
+The catalog engine (`pngCodec.ts`, `pixelDiff.ts`, `manifestMerger.ts`, `baselineEngine.ts`) performs zero-dependency perceptual pixel diffing against reviewed baselines and supports connected `Proposed` design explorations. The React viewer (`apps/ui-catalog/src/`) exposes Flows, Screens, and Changes views with permanent deep-link URLs and interactive Split Slider, Side-by-Side, Heatmap, and Onion Skin comparison modes. `apps/ui-catalog/worker/` packages a Cloudflare Worker + R2 + Access deployment target for `ui.tolaria.md`.

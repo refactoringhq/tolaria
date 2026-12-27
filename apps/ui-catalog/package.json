@@ -1,0 +1,18 @@
+{
+	"name": "@tolaria/ui-catalog",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"scripts": {
+		"dev": "vite --config vite.config.ts",
+		"build": "tsc --noEmit && vite build --config vite.config.ts",
+		"preview": "vite preview --config vite.config.ts",
+		"test": "vitest run --config vitest.config.ts",
+		"typecheck": "tsc --noEmit",
+		"validate": "node --experimental-strip-types engine/cli.ts validate",
+		"merge": "node --experimental-strip-types engine/cli.ts merge",
+		"stats": "node --experimental-strip-types engine/cli.ts stats",
+		"approve": "node --experimental-strip-types engine/cli.ts approve",
+		"propose": "node --experimental-strip-types engine/cli.ts propose"
+	}
+}
