@@ -1,15 +1,20 @@
 import SwiftUI
 
+private let libraryActionSize: CGFloat = 54
+
 struct LibraryBar: View {
     @Environment(Workspace.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduced
     @FocusState private var focused: Bool
     @Binding var filtering: Bool
     @Binding var query: String
+    let selection: SelectionBar?
 
     var body: some View {
         HStack(spacing: 12) {
-            if filtering {
+            if let selection {
+                selection
+            } else if filtering {
                 filter
             } else {
                 search
@@ -47,7 +52,7 @@ struct LibraryBar: View {
         Button { model.create() } label: {
             PhosphorMark("note-pencil", size: 25)
                 .foregroundStyle(.white)
-                .frame(width: 54, height: 54)
+                .frame(width: libraryActionSize, height: libraryActionSize)
                 .contentShape(Circle())
                 .motionProbe(.compose)
         }
@@ -77,6 +82,52 @@ struct LibraryBar: View {
         }
         .frame(minHeight: 44)
         .accessibilityIdentifier("library.clearFilter")
+    }
+}
+
+/// Keep the same bottom inset while the native list adds its selection controls.
+struct SelectionBar: View {
+    @Environment(Workspace.self) private var model
+    let hasSelection: Bool
+    let restoring: Bool
+    let apply: (VaultBulkAction) -> Void
+    let delete: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if model.scope == .inbox {
+                control(.organize, title: "noteList.bulk.organize") { apply(.organize) }
+                Divider().frame(height: 22)
+            }
+            if restoring {
+                control(.restore, title: "noteList.bulk.unarchive") { apply(.restore) }
+            } else {
+                control(.archive, title: "noteList.bulk.archive") { apply(.archive) }
+            }
+        }
+        .disabled(!hasSelection || !model.canOrganizeSelection)
+        .librarySurface()
+
+        Button(role: .destructive, action: delete) {
+            PhosphorMark(SwipeChoice.delete.symbol, size: 23)
+                .frame(width: libraryActionSize, height: libraryActionSize)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.borderless)
+        .tint(.red)
+        .librarySurface()
+        .accessibilityLabel(tr("noteList.bulk.delete"))
+        .disabled(!hasSelection || model.busy)
+    }
+
+    private func control(_ choice: SwipeChoice, title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            PhosphorMark(choice.symbol, size: 23)
+                .frame(maxWidth: .infinity, minHeight: libraryActionSize)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(tr(title))
     }
 }
 

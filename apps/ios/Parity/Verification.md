@@ -443,6 +443,16 @@ The previous iPhone swipe exposed Delete ahead of Favorite. A long press in a sc
 
 On the iPhone 16 Pro and 11-inch iPad Air M3 simulators running 18.6, the long-press test kept the selected note visible through Done. Each recording of the slow Organize gesture showed 17 frames with green at both sides and a white check in the center. The Debug probes reached the full 402-point phone row and 340-point tablet row. The same note returned once after Undo and relaunch. The simulator still recorded frame intervals over budget. Physical haptics, interrupted gestures on a device and assistive input remain unverified.
 
+## Selection bar and selected note icons
+
+[SelectionBarTests](../UITests/SelectionBarTests.swift) runs in an Inbox with at least one note. It holds a row, checks the three action buttons, closes with Done and checks that the original note remains available. It also opens Edit with no selection and checks that the actions are disabled.
+
+Before the change, Organize settled 13 points below the compose button on the iPhone 16 Pro simulator and 10 points below it on the 11-inch iPad Air M3. The note list first shrank and then grew on entry. Leaving selection reversed the movement. All 20 captured switches in the earlier bulk tests spanned about 70 points of list height.
+
+The new buttons share the same inset and center line as Compose. On both 18.6 simulators the action targets measured at least 44 points high. The selected iPad row now lets the system choose the foreground for its Type icon against the highlight. In the previous capture, the blue icon matched the blue background exactly. The icon was visible in the new light and dark captures.
+
+The Debug motion probe sampled the same list throughout 12 switches between Compose and the selection count across both simulators and both appearances. List height stayed constant in every sampled transition. The probe still recorded gaps between display callbacks above the frame budget. This verifies layout stability in the sampled frames. Smoothness on physical devices and iOS 26 glass rendering are still open.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

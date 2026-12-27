@@ -34,11 +34,6 @@ struct NoteList: View {
 
     private var acceptsArrows: Bool { deletion == nil && editingView == nil && !customizing }
 
-    private var shouldRestore: Bool {
-        let paths = selected
-        return !paths.isEmpty && paths.allSatisfy { model.library[$0]?.archived == true }
-    }
-
     private var visibleNotes: [Note] {
         CollectionFilter(query, preferences: model.listPreferences)
             .filter(model.listRows, in: model.library, display: model.displayedFields)
@@ -150,7 +145,7 @@ struct NoteList: View {
         }
         .pullToSync(model)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !editMode.isEditing { LibraryBar(filtering: $searching, query: $query) }
+            LibraryBar(filtering: $searching, query: $query, selection: selectionBar)
         }
         .navigationTitle(title)
         .toolbarRole(.editor)
@@ -332,24 +327,14 @@ private extension NoteList {
         ToolbarItem(placement: .topBarTrailing) {
             Button(tr("common.done"), action: finish)
         }
-        ToolbarItemGroup(placement: .bottomBar) {
-            if model.scope == .inbox {
-                Button(tr("noteList.bulk.organize"), systemImage: "checkmark") { apply(.organize) }
-                    .disabled(selected.isEmpty || !model.canOrganizeSelection)
-                Spacer()
-            }
-            if shouldRestore {
-                Button(tr("noteList.bulk.unarchive"), systemImage: "arrow.uturn.left") { apply(.restore) }
-                    .disabled(selected.isEmpty || !model.canOrganizeSelection)
-            } else {
-                Button(tr("noteList.bulk.archive"), systemImage: "archivebox") { apply(.archive) }
-                    .disabled(selected.isEmpty || !model.canOrganizeSelection)
-            }
-            Spacer()
-            Button(tr("noteList.bulk.delete"), systemImage: "trash", role: .destructive) {
-                deletion = NoteListDeletion(marked, order: selected, in: model, stale: finish)
-            }
-                .disabled(selected.isEmpty || model.busy)
+    }
+
+    var selectionBar: SelectionBar? {
+        guard editMode.isEditing else { return nil }
+        let paths = selected
+        let restoring = !paths.isEmpty && paths.allSatisfy { model.library[$0]?.archived == true }
+        return SelectionBar(hasSelection: !paths.isEmpty, restoring: restoring, apply: apply) {
+            deletion = NoteListDeletion(marked, order: selected, in: model, stale: finish)
         }
     }
 

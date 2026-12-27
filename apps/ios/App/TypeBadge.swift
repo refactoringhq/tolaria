@@ -32,6 +32,7 @@ enum Phosphor {
 
 struct TypeBadge: View {
     @Environment(Workspace.self) private var model
+    @Environment(\.backgroundProminence) private var prominence
     @ScaledMetric(relativeTo: .body) private var size = 21.0
     let name: String
     var icon: String?
@@ -44,11 +45,17 @@ struct TypeBadge: View {
 
     var body: some View {
         let type = model.definitions[name.folded]
-        Text(Phosphor.glyph(icon ?? type?.icon ?? fallback))
-            .font(.custom("Phosphor", size: 21, relativeTo: .body))
-            .foregroundStyle(Phosphor.color(color ?? type?.color))
-            .frame(width: size + 3, height: size + 3)
-            .accessibilityLabel(name)
+        let glyph = Text(Phosphor.glyph(icon ?? type?.icon ?? fallback))
+        Group {
+            if prominence == .increased {
+                glyph
+            } else {
+                glyph.foregroundStyle(Phosphor.color(color ?? type?.color))
+            }
+        }
+        .font(.custom("Phosphor", size: 21, relativeTo: .body))
+        .frame(width: size + 3, height: size + 3)
+        .accessibilityLabel(name)
     }
 }
 
