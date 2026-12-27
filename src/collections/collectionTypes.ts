@@ -49,6 +49,7 @@ export interface CalendarSettings {
 	view: CalendarViewMode;
 	showWeekends: boolean;
 	showIcons: boolean;
+	showWeekNumbers?: boolean;
 }
 
 export interface CalendarCollectionPresentationConfig extends CalendarSettings {

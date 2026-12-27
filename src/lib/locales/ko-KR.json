@@ -12,6 +12,7 @@
   "calendar.created": "생성됨",
   "calendar.modified": "수정됨",
   "calendar.showWeekends": "주말 표시",
+  "calendar.showWeekNumbers": "주 번호 표시",
   "calendar.viewLabel": "캘린더 보기",
   "calendar.month": "월",
   "calendar.week": "주",
