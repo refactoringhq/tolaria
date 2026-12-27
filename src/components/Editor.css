@@ -192,6 +192,15 @@ body.mac-chrome
 	padding: 20px 0;
 }
 
+/* BlockNote puts children beside the item. Resolve their logical indent
+   from the parent item's reading edge, even in a mixed-direction note. */
+.editor__blocknote-container
+	[data-content-type$="ListItem"]:dir(rtl)
+	+ .bn-block-group {
+	margin-inline-start: 0;
+	margin-inline-end: var(--lists-indent-size);
+}
+
 .editor__blocknote-container .bn-suggestion-menu {
 	border: 1px solid var(--border-dialog);
 	background: var(--surface-popover);
