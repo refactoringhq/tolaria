@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import type { NoteWidthMode, Settings, VaultEntry } from '../types'
 import type { FrontmatterValue } from '../components/Inspector'
 import type { FrontmatterOpOptions } from './frontmatterOps'
+import { canChangeVault, getVaultAccess } from '../lib/sharing/vaultAccess'
 import { createVaultBackend } from '../lib/vaultBackend'
 import { trackEvent } from '../lib/telemetry'
 import { canPersistNoteWidthMode, resolveNoteWidthMode, toggleNoteWidthMode } from '../utils/noteWidth'
@@ -95,6 +96,12 @@ async function persistOrRememberNoteWidth({
 }: PersistWidthRequest): Promise<void> {
   const path = activeTab?.entry.path
   if (!path) return
+  // How wide someone else's note is on this screen is nothing to write into it (TOL-637).
+  if (!canChangeVault(getVaultAccess())) {
+    rememberTransientWidth(path, mode)
+    trackEvent('note_width_mode_changed', { mode, scope: 'transient' })
+    return
+  }
 
   const persistedContent = await readNoteContentForWidthPersistence({
     path,

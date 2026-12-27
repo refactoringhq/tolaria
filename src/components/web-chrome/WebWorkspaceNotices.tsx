@@ -2,22 +2,22 @@ import {
 	useWebConflictCopy,
 	type WebSyncInputs,
 } from "../../hooks/useWebSyncState";
-import { type SharingDialog, SharingDialogs } from "../sharing/SharingDialogs";
 import { ConflictCopyNotice } from "./ConflictCopyNotice";
 import { RejectedOfflineEditNotice } from "./RejectedOfflineEditNotice";
+import { type WebDialog, WebDialogs } from "./WebDialogs";
 import { SyncAnnouncement } from "./WebSyncPills";
 
 export interface WebWorkspaceNoticesProps {
 	sync: WebSyncInputs;
-	sharingDialog: SharingDialog;
-	onSharingDialogChange: (dialog: SharingDialog) => void;
+	webDialog: WebDialog;
+	onWebDialogChange: (dialog: WebDialog) => void;
 }
 
-/** The web's dialogs and notices about syncing and sharing: always there, whatever is on screen. */
+/** The web's own dialogs and its notices about syncing: always there, whatever is on screen. */
 export function WebWorkspaceNotices({
 	sync,
-	sharingDialog,
-	onSharingDialogChange,
+	webDialog,
+	onWebDialogChange,
 }: WebWorkspaceNoticesProps) {
 	const { path, message } = useWebConflictCopy();
 	const { locale } = sync;
@@ -30,9 +30,9 @@ export function WebWorkspaceNotices({
 				locale={locale}
 			/>
 			<RejectedOfflineEditNotice locale={locale} />
-			<SharingDialogs
-				dialog={sharingDialog}
-				onDialogChange={onSharingDialogChange}
+			<WebDialogs
+				dialog={webDialog}
+				onDialogChange={onWebDialogChange}
 				locale={locale}
 			/>
 		</>

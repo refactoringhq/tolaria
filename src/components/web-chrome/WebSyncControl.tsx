@@ -1,41 +1,19 @@
-import {
-	ArrowsClockwise,
-	CheckCircle,
-	CloudSlash,
-	type Icon,
-	Warning,
-} from "@phosphor-icons/react";
-import { createElement } from "react";
+import { CloudSlash, Warning } from "@phosphor-icons/react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Popover,
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
-import type { WebSyncState } from "../../hooks/useWebSyncState";
+import type { WebSyncProblem } from "../../hooks/useWebSyncState";
 import { type AppLocale, translate } from "../../lib/i18n";
-import { isSyncPillBusy, type SyncPillState } from "./syncPillState";
+import type { SyncProblem } from "./syncPillState";
 
-const STATE_ICONS = new Map<SyncPillState, Icon>([
-	["connecting", ArrowsClockwise],
-	["syncing", ArrowsClockwise],
-	["synced", CheckCircle],
-	["offline", CloudSlash],
-	["conflict", Warning],
+const PROBLEM_ICONS: ReadonlyMap<SyncProblem, ReactNode> = new Map([
+	["offline", <CloudSlash size={16} className="text-[var(--destructive)]" />],
+	["conflict", <Warning size={16} className="text-[var(--accent-orange)]" />],
 ]);
-
-const STATE_COLORS = new Map<SyncPillState, string>([
-	["offline", "text-[var(--destructive)]"],
-	["conflict", "text-[var(--accent-orange)]"],
-]);
-
-function stateIcon(state: SyncPillState, busy: boolean) {
-	return createElement(STATE_ICONS.get(state) ?? CheckCircle, {
-		size: 16,
-		className: cn(STATE_COLORS.get(state), busy && "motion-safe:animate-spin"),
-	});
-}
 
 interface Placement {
 	className: string;
@@ -60,23 +38,21 @@ const IN_BAR: Placement = {
 };
 
 interface WebSyncControlProps {
-	sync: WebSyncState;
+	problem: WebSyncProblem;
 	locale: AppLocale;
 	/** Flat, in a phone's top bar, instead of floating like the desktop's sync pill. */
 	inBar?: boolean;
 	testId?: string;
 }
 
-/** The desktop's sync pill, with what a browser has to say about the user's changes. */
+/** A problem with the user's changes, in the look of the desktop's sync pill. */
 export function WebSyncControl({
-	sync,
+	problem: { kind, label, description },
 	locale,
 	inBar = false,
 	testId = "status-sync-pill",
 }: WebSyncControlProps) {
-	const { state, label, description } = sync;
 	const placement = inBar ? IN_BAR : FLOATING;
-	const busy = isSyncPillBusy(state);
 	return (
 		<Popover>
 			<PopoverTrigger asChild>
@@ -86,11 +62,10 @@ export function WebSyncControl({
 					size="sm"
 					className={placement.className}
 					aria-label={`${translate(locale, "sidebar.chrome.sync")}: ${label}`}
-					aria-busy={busy || undefined}
-					data-sync={state}
+					data-sync={kind}
 					data-testid={testId}
 				>
-					{stateIcon(state, busy)}
+					{PROBLEM_ICONS.get(kind)}
 					<span className="truncate text-xs font-medium">{label}</span>
 				</Button>
 			</PopoverTrigger>

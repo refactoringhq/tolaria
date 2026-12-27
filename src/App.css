@@ -23,30 +23,9 @@ body.mac-chrome.mac-chrome-fullscreen {
 	--tolaria-macos-traffic-light-padding: 16px;
 }
 
-/* A browser window has no window buttons. The account button takes their corner, and the panes'
-   headers keep clear of it through the same padding as on a Mac (TOL-633). */
+/* A browser window has no window buttons for the panes' headers to keep clear of, not even on a Mac (TOL-633). */
 .app[data-browser-window] {
 	--tolaria-macos-traffic-light-padding: 18px;
-}
-
-.app[data-account-button] {
-	--tolaria-macos-traffic-light-padding: 52px;
-}
-
-.app > .account-button {
-	position: absolute;
-	top: 12px;
-	left: 12px;
-	z-index: 31;
-}
-
-.app:not(:has(> .app__sidebar)) > .account-button {
-	top: calc(var(--workspace-inset) + 12px);
-	left: calc(var(--workspace-inset) + 12px);
-}
-
-.app[data-account-button]:not(:has(.app__sidebar), :has(.app__note-list)) .breadcrumb-bar {
-	--breadcrumb-bar-left-padding: var(--tolaria-macos-traffic-light-padding);
 }
 
 /* The side panes give width back down to their minimums before the editor
@@ -228,11 +207,6 @@ html[data-phone-pane]
 	content: none;
 }
 
-/* The phone's own bar leads back to the notes, so the desktop's toggle and arrows drop their row. */
-html[data-phone-pane] .app-shell .sidebar-heading > .border-b {
-	display: none;
-}
-
 /* A message appears above the pill and the "+" under the list, not on them. */
 html[data-phone-pane="list"] [data-slot="toast"] {
 	bottom: 4.75rem;
@@ -338,7 +312,7 @@ html[data-touch-input]
 	flex: 0 0 44px;
 }
 
-/* On a tablet the sidebar's floating buttons keep their size beside the sync pill; their hit areas grow. */
+/* On a tablet the sidebar's floating buttons keep their size; their hit areas grow. */
 html[data-touch-input]:not([data-phone-pane]) .app-shell .sidebar-utilities {
 	gap: 16px;
 }

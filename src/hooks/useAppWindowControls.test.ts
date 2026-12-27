@@ -47,6 +47,18 @@ describe('useAppWindowControls on a tablet (TOL-194)', () => {
     expect(result.current.noteListVisible).toBe(true)
   })
 
+  it("keeps the vault's view mode when the note list's button or a shortcut puts the sidebar away", () => {
+    const { result } = renderControls()
+    act(() => { result.current.handleSetViewMode('all') })
+
+    act(() => { result.current.handleSetViewMode('editor-list') })
+    expect(result.current.sidebarVisible).toBe(false)
+
+    // Were the view mode stored, a window off the tablet would come up without its sidebar.
+    vi.stubEnv('VITE_TOLARIA_WEB_BUILD', '')
+    expect(renderControls().result.current.sidebarVisible).toBe(true)
+  })
+
   it('collapses the sidebar through the view mode off the tablet', () => {
     vi.stubEnv('VITE_TOLARIA_WEB_BUILD', '')
     const { result } = renderControls()

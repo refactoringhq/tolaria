@@ -44,3 +44,8 @@ export function trackShareLinkRevoked(): void {
 export function trackShareLinkCopied(role: LinkRole): void {
   trackEvent('share_link_copied', { role })
 }
+
+/** A visitor of a public link went on to an account of their own. */
+export function trackVisitorLeft(choice: 'log_in' | 'try'): void {
+  trackEvent('share_link_visitor_left', { choice })
+}

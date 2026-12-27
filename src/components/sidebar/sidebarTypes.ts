@@ -5,6 +5,8 @@ import type { FolderCreationParent, FolderNode, SidebarSelection, VaultEntry, Vi
 import type { AllNotesFileVisibility } from '../../utils/allNotesFileVisibility'
 
 export interface SidebarProps {
+  /** The window's own row, with the toggle and the arrows; a browser window has none. */
+  titleBar?: boolean
   workspaceHeader?: ReactNode
   utilities?: ReactNode
   entries: VaultEntry[]

@@ -107,9 +107,14 @@ async function expectSidebarHidesDesktopControls(page: Page) {
   await page.goto('/')
   await showSidebar(page)
 
-  // The desktop's Git sync gives way to the browser's sync pill
+  // The cloud syncs by itself: no Git sync, and no pill while all is well
   await expect(page.getByTestId('sidebar-sync')).toHaveCount(0)
-  await expect(page.getByTestId('status-sync-pill').filter({ visible: true })).toHaveCount(1)
+  await expect(page.getByTestId('status-sync-pill').filter({ visible: true })).toHaveCount(0)
+
+  // The browser has its own back and forward, and no window buttons to share a row with
+  for (const name of ['Collapse sidebar', 'Go Back', 'Go Forward']) {
+    await expect(page.locator('.app__sidebar').getByRole('button', { name, exact: true })).toHaveCount(0)
+  }
 
   // Vaults on this computer can't be added or opened from a browser
   await page.getByTestId('status-vault-trigger').click()

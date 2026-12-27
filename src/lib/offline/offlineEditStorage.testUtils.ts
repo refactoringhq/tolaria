@@ -21,6 +21,7 @@ export function memoryOfflineEditStorage(initial: OfflineEdit[] = []): OfflineEd
       else records.set(key, next)
       return next ?? undefined
     },
+    count: async () => records.size,
     clear: async () => {
       records.clear()
     },

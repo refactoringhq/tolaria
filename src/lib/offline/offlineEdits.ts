@@ -194,6 +194,16 @@ export async function dismissRejectedOfflineEdit(rejectedId: string): Promise<vo
 }
 
 /**
+ * How many changes would be lost if the account left this browser now: everything
+ * `clearOfflineEdits` deletes, in every vault, refused changes included.
+ */
+export async function countOfflineEdits(): Promise<number> {
+  const onPage = edits.size + rejected.size
+  if (!sharesStorage()) return onPage
+  return storage.count().catch(() => onPage)
+}
+
+/**
  * Deletes every kept edit, of every vault: the account left this browser, and like every
  * other offline copy (ADR 0282) nothing of it may stay behind, unsent edits included.
  */

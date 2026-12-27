@@ -4,43 +4,49 @@ import {
 	type WebSyncInputs,
 } from "../../hooks/useWebSyncState";
 import type { AppLocale } from "../../lib/i18n";
-import { isRemoteBrowserShell, isSyncProblem } from "./syncPillState";
+import { isRemoteBrowserShell } from "./syncPillState";
 import { WebSyncControl } from "./WebSyncControl";
 
-const WINDOW_CORNER = "calc(2 * var(--workspace-inset))";
-
-/** The pill in the row of floating controls at the bottom of the sidebar. */
-export function SidebarSyncPill(inputs: WebSyncInputs) {
+/**
+ * A sync problem, on a line of its own above the floating controls at the bottom of the
+ * sidebar. The cloud syncs by itself, so nothing shows while all is well.
+ */
+export function SidebarSyncProblem(inputs: WebSyncInputs) {
+	const { problem } = useWebSyncState(inputs);
+	if (!problem) return null;
 	return (
-		<WebSyncControl sync={useWebSyncState(inputs)} locale={inputs.locale} />
+		<div
+			className="absolute start-3 bottom-full mb-2 flex max-w-[calc(100%-1.5rem)]"
+			data-sync-problem=""
+		>
+			<WebSyncControl problem={problem} locale={inputs.locale} />
+		</div>
 	);
 }
 
-/**
- * The pill in the window's bottom corner, opposite the AI button, for when no sidebar holds
- * it. It only comes up when there is something to say; a phone says it in its top bar.
- */
+/** The pill in the window's corner, for when no sidebar holds it. A phone says it in its top bar. */
 export function WindowSyncPill(inputs: WebSyncInputs) {
-	const sync = useWebSyncState(inputs);
-	if (!isSyncProblem(sync.state)) return null;
+	const { problem } = useWebSyncState(inputs);
+	if (!problem) return null;
 	return (
-		<div
-			className="absolute z-30 flex [html[data-phone-pane]_&]:hidden"
-			style={{ insetInlineStart: WINDOW_CORNER, bottom: WINDOW_CORNER }}
-		>
-			<WebSyncControl sync={sync} locale={inputs.locale} />
+		<div className="flex [html[data-phone-pane]_&]:hidden">
+			<WebSyncControl problem={problem} locale={inputs.locale} />
 		</div>
 	);
 }
 
 function PhoneSyncProblem({ locale }: { locale: AppLocale }) {
 	const { isOffline } = useNetworkStatus();
-	const sync = useWebSyncState({ isOffline, isReloading: false, locale });
-	if (!isSyncProblem(sync.state)) return null;
+	const { problem } = useWebSyncState({
+		isOffline,
+		isReloading: false,
+		locale,
+	});
+	if (!problem) return null;
 	return (
 		<div className="ms-auto flex shrink-0">
 			<WebSyncControl
-				sync={sync}
+				problem={problem}
 				locale={locale}
 				inBar
 				testId="phone-sync-status"
@@ -50,11 +56,11 @@ function PhoneSyncProblem({ locale }: { locale: AppLocale }) {
 }
 
 /**
- * The sync state for screen readers. It stays mounted, as a region that comes up together with
+ * Sync problems for screen readers. The region stays mounted, as one that comes up together with
  * its text isn't read out, and where the pill is depends on the open panes.
  */
 export function SyncAnnouncement(inputs: WebSyncInputs) {
-	const { state, label } = useWebSyncState(inputs);
+	const { state, problem } = useWebSyncState(inputs);
 	return (
 		<span
 			role="status"
@@ -62,7 +68,7 @@ export function SyncAnnouncement(inputs: WebSyncInputs) {
 			data-sync={state}
 			data-testid="sync-status"
 		>
-			{label}
+			{problem?.label}
 		</span>
 	);
 }

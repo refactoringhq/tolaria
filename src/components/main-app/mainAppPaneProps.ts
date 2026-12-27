@@ -72,6 +72,7 @@ export function mainAppSidebarProps(
   chrome: { workspaceHeader: ReactNode, utilities: ReactNode },
 ): PanesProps['sidebar'] {
   return {
+    titleBar: !ctx.webShell,
     workspaceHeader: chrome.workspaceHeader,
     utilities: chrome.utilities,
     ...sidebarNavigationProps(ctx),

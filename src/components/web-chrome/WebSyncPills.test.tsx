@@ -11,7 +11,7 @@ import { publishActiveCollabDocument } from "../../lib/activeCollabDocument";
 import type { VaultCollabDoc } from "../../lib/vaultBackend/types";
 import {
 	PhoneSyncStatus,
-	SidebarSyncPill,
+	SidebarSyncProblem,
 	SyncAnnouncement,
 	WindowSyncPill,
 } from "./WebSyncPills";
@@ -39,16 +39,19 @@ function publishDocument(status: CollabStatus) {
 	return doc;
 }
 
-function renderPill(
-	props: { isOffline?: boolean; isReloading?: boolean } = {},
-) {
+function renderSidebar({ isOffline = false, isReloading = false } = {}) {
 	render(
-		<SidebarSyncPill
-			isOffline={props.isOffline ?? false}
-			isReloading={props.isReloading ?? false}
+		<SidebarSyncProblem
+			isOffline={isOffline}
+			isReloading={isReloading}
 			locale="en"
 		/>,
 	);
+}
+
+/** The pill that has come up in the sidebar. */
+function problemPill(inputs = {}) {
+	renderSidebar(inputs);
 	return screen.getByTestId("status-sync-pill");
 }
 
@@ -62,58 +65,44 @@ afterEach(() => {
 	withdraw = null;
 });
 
-describe("the sync pill in the sidebar", () => {
-	it("is synced with no note open and nothing loading", () => {
-		const pill = renderPill();
-		expect(pill).toHaveAttribute("data-sync", "synced");
-		expect(pill).toHaveTextContent("Synced");
-		expect(pill).toHaveAccessibleName("Sync: Synced");
-		expect(explain(pill)).toHaveTextContent("All your changes are saved.");
+describe("what the sidebar says about syncing", () => {
+	it("is nothing while the cloud does it by itself", () => {
+		renderSidebar({ isReloading: true });
+		expect(screen.queryByTestId("status-sync-pill")).toBeNull();
 	});
 
-	it("syncs while the vault reloads in the background", () => {
-		const pill = renderPill({ isReloading: true });
-		expect(pill).toHaveAttribute("data-sync", "syncing");
-		expect(pill).toHaveAttribute("aria-busy", "true");
-		expect(explain(pill)).toHaveTextContent(
-			"Your notes are being brought up to date.",
-		);
-	});
+	it.each<CollabStatus>(["connecting", "syncing", "synced"])(
+		"is nothing while the note's document is %s",
+		(status) => {
+			publishDocument(status);
+			renderSidebar();
+			expect(screen.queryByTestId("status-sync-pill")).toBeNull();
+		},
+	);
 
-	it("connects while the note's document is opened", () => {
-		withdraw = publishActiveCollabDocument("opening");
-		const pill = renderPill();
-		expect(pill).toHaveAttribute("data-sync", "connecting");
-		expect(pill).toHaveTextContent("Connecting…");
-		expect(explain(pill)).toHaveTextContent("Connecting to the server.");
-	});
-
-	it("follows the note's live document", () => {
-		publishDocument("syncing");
-		expect(renderPill()).toHaveAttribute("data-sync", "syncing");
-	});
-
-	it("is offline when the server is unreachable", () => {
+	it("is that the server is unreachable", () => {
 		publishDocument("offline");
-		const pill = renderPill();
+		const pill = problemPill();
 		expect(pill).toHaveAttribute("data-sync", "offline");
+		expect(pill).toHaveAccessibleName("Sync: Offline");
 		expect(pill).toHaveTextContent("Offline");
 	});
 
-	it("is offline without a network, and says edits are kept on this device (TOL-422)", () => {
-		const pill = renderPill({ isOffline: true });
+	it("is that edits are kept on this device without a network (TOL-422)", () => {
+		const pill = problemPill({ isOffline: true });
 		expect(pill).toHaveAttribute("data-sync", "offline");
 		expect(explain(pill)).toHaveTextContent(
 			"No internet connection. Your changes are saved on this device and sent when you reconnect.",
 		);
 	});
 
-	it("names the conflict copy the server kept", () => {
+	it("is the conflict copy the server kept", () => {
 		const doc = publishDocument("synced");
-		const pill = renderPill();
+		renderSidebar();
 		act(() =>
 			doc.getMap<string>(DOC_META_MAP).set(DOC_META.conflictCopy, "idea 2.md"),
 		);
+		const pill = screen.getByTestId("status-sync-pill");
 		expect(pill).toHaveAttribute("data-sync", "conflict");
 		expect(pill).toHaveTextContent("Conflict");
 		expect(explain(pill)).toHaveTextContent("idea 2.md");
@@ -127,7 +116,7 @@ describe("what screen readers hear about syncing", () => {
 		);
 		const { rerender } = render(announce(false));
 		const region = screen.getByRole("status");
-		expect(region).toHaveTextContent("Synced");
+		expect(region).toBeEmptyDOMElement();
 		expect(region).toHaveAttribute("data-sync", "synced");
 
 		rerender(announce(true));
@@ -138,7 +127,7 @@ describe("what screen readers hear about syncing", () => {
 	});
 
 	it("is not said twice by the pill", () => {
-		renderPill({ isReloading: true });
+		renderSidebar({ isOffline: true });
 		expect(screen.queryByRole("status")).toBeNull();
 	});
 });

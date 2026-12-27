@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import type { VaultOption } from "../components/status-bar/types";
+import { canChangeVault, getVaultAccess } from "../lib/sharing/vaultAccess";
 import { trackEvent } from "../lib/telemetry";
 import type { VaultEntry } from "../types";
 import {
@@ -203,6 +204,8 @@ function useCreateNoteFromWikilink(options: NamedCreationOptions) {
 	} = options;
 	return useCallback(
 		(target: string, sourceEntry?: VaultEntry): Promise<boolean> => {
+			// Nobody creates notes in a vault they only read, or of which they only got a few notes (TOL-637).
+			if (!canChangeVault(getVaultAccess())) return Promise.resolve(false);
 			const request = resolveWikilinkCreationRequest({
 				fallbackVaultPath: vaultPath,
 				sourceEntry,

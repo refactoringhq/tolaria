@@ -4,11 +4,12 @@ import { ActionTooltip } from '@/components/ui/action-tooltip'
 import { Button } from '@/components/ui/button'
 import { useSharing } from '../../hooks/useSharing'
 import { translate, type AppLocale } from '../../lib/i18n'
-import { currentSharedVaultId } from '../../lib/sharing/sharedVaultLocation'
+import { showsOthersVault } from '../../lib/sharing/sharedVaultLocation'
 import { ShareDialog } from './ShareDialog'
 
 interface ShareNoteButtonProps {
   notePath: string
+  noteTitle?: string
   locale?: AppLocale
 }
 
@@ -16,11 +17,11 @@ interface ShareNoteButtonProps {
  * The note bar's Share button (TOL-237): only where the hosted share API answers, in the
  * user's own vault. A vault shared with the user is not theirs to share on.
  */
-export function ShareNoteButton({ notePath, locale = 'en' }: ShareNoteButtonProps) {
+export function ShareNoteButton({ notePath, noteTitle, locale = 'en' }: ShareNoteButtonProps) {
   const sharing = useSharing()
   const [open, setOpen] = useState(false)
   const vaultId = sharing.status === 'available' ? sharing.vaultId : null
-  if (!vaultId || currentSharedVaultId()) return null
+  if (!vaultId || showsOthersVault()) return null
   const label = translate(locale, 'sharing.share.button')
   return (
     <>
@@ -37,7 +38,7 @@ export function ShareNoteButton({ notePath, locale = 'en' }: ShareNoteButtonProp
           <ShareNetwork />
         </Button>
       </ActionTooltip>
-      <ShareDialog open={open} onOpenChange={setOpen} vaultId={vaultId} notePath={notePath} locale={locale} />
+      <ShareDialog open={open} onOpenChange={setOpen} vaultId={vaultId} notePath={notePath} noteTitle={noteTitle} locale={locale} />
     </>
   )
 }

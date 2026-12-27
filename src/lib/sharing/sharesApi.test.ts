@@ -39,7 +39,8 @@ describe('who to invite', () => {
     expect(parseInvitee('')).toBeNull()
   })
 
-  it('names a person by GitHub login, else by email', () => {
+  it('calls a person by their name, else by GitHub login, else by email', () => {
+    expect(personLabel({ ...SHARE.grantee, name: 'Ana Ruiz' })).toBe('Ana Ruiz')
     expect(personLabel(SHARE.grantee)).toBe('@ana')
     expect(personLabel({ userId: 'u_2', email: 'bo@example.com', github: null })).toBe('bo@example.com')
     expect(personLabel({ userId: 'u_3', email: null, github: null })).toBe('u_3')
@@ -75,7 +76,7 @@ describe('the share API', () => {
 
   it('lists the paid seats and the public links next to the shares (TOL-431)', async () => {
     const seats = { paidSeats: 2, guestsPerSeat: 5, guests: 3 }
-    const link = { id: 'l_1', scope: 'notes/a.md', role: 'commenter', url: 'https://front.test/s/abc' }
+    const link = { id: 'l_1', scope: 'notes/a.md', role: 'editor', url: 'https://front.test/links/abc.def/' }
     vi.stubGlobal('fetch', answer(200, { vaultId: 'v_1', shares: [SHARE], seats, links: [link, { id: 'bad' }] }))
 
     await expect(listOutgoingShares()).resolves.toEqual({ vaultId: 'v_1', shares: [SHARE], seats, links: [link] })
@@ -89,6 +90,14 @@ describe('the share API', () => {
     const incoming = { id: 's_9', vaultId: 'v_9', scope: '*', role: 'viewer', owner: null }
     vi.stubGlobal('fetch', answer(200, { shares: [incoming, { ...incoming, vaultId: 'a/b' }, { ...incoming, owner: 'x' }] }))
     await expect(listIncomingShares()).resolves.toEqual([incoming])
+  })
+
+  it('keeps the titles of the notes and the names of the vaults shared with the user (TOL-637)', async () => {
+    const note = { id: 's_8', vaultId: 'v_9', scope: 'plan.md', role: 'editor', owner: null, title: 'The plan', vault: { name: 'Lantern Studio' } }
+    const nameless = { ...note, id: 's_7', title: null, vault: null }
+    vi.stubGlobal('fetch', answer(200, { shares: [note, nameless, { ...note, title: 7 }, { ...note, vault: 'Lantern' }] }))
+
+    await expect(listIncomingShares()).resolves.toEqual([note, nameless])
   })
 
   it('ignores seats that are not counts', async () => {

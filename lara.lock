@@ -103,6 +103,7 @@ files:
     command.openH1Setting: 05b4f6edc0e98b29670e8ee902cdb9bf
     command.toggleGitignoredFilesVisibility: 0a2d3ea4e8ff8b00a801183caeb97a03
     command.contribute: 9887a4451812854f0f1b6f669a874307
+    command.openDocs: 734f5e8764b09f46084b2107998e98fd
     command.checkUpdates: f77f38f684c8b974dd4a56bb321cfd5f
     menu.application: bc16b1fbe2e90ace4991cafc5149955c
     menu.file: 0b27918290ff5323bea1e3b78a9cf04e
@@ -1179,11 +1180,50 @@ files:
     status.conflict.count: 46293d20ed2071fb30762b71fdaa5894
     status.offline.label: 8d9da4bc0e49a50e09ac9f7e56789d39
     status.offline.keptTitle: 496e5ec5f16927a339008254c2ba5d96
-    webSync.connecting: ba51e2e1f8879bb88e6b85c2967cb776
-    webSync.syncing: a4fb7a0505deb78a048a0a1e9c0c5996
-    webSync.synced: a64602044eb1e4bb8cfc1b579fa1323f
     webVaultMenu.open: a13a5b83ba6c80e914a45a05812ae0a4
     webVaultMenu.share: 2340bdf484d37ecd154e490e01ce00c9
+    webVaultMenu.export: c0b34295cfaa4873e8498245ee31eae1
+    webVaultMenu.exportStarted: 58dbc628d8bef8b7c351b9a3a10556bf
+    webVaultMenu.exportLoggedOut: 4731c3ab876f4e155e10d92a95ae7ad4
+    webVaultMenu.rename: 72d3a0e26ba1368170fa0035c9581995
+    webVaultMenu.sharedBy: 906e5ea01a72ac1e21e40f5a707d2fed
+    sharedNotes.viewOnly: 488dc508ca92d7cbcd701b0363d19527
+    sharedNotes.tryTolaria: 31ce51a4052d5ec4efa1615774f356b4
+    sharedNotes.failed: 65686baa4ecd9ceb000632e65fe23397
+    sharedNotes.tryAgain: f915a95e609bbd517a8a1e7bdcceef37
+    sharedNotes.closeList: bc60fe4d4a4494c1791105919ac711a1
+    sharedNotes.gone.title: 8e351e9955e018ff299e20a111c664bf
+    sharedNotes.gone.hint: f5e049abb4c59160e5164319e47b4e7d
+    sharedNotes.gone.hintUnnamed: 0b997a2936763823fc36c61bbc22bfdd
+    sharedNotes.gone.failed: e11713fc27cd0713a1649a9db3149c7a
+    sharedNotes.visitor.label: 776439de4804bccc971e55e9ca2cd82a
+    sharedNotes.visitor.hint: f7c70f81d9798e5c9e4acacf0e5f7f8b
+    sharedNotes.ownVault.title: d519abdab59ffff4cfb9b1237ff8f14b
+    sharedNotes.ownVault.hint: 121b6cc332276cb72c5166aaa23a3131
+    sharedNotes.ownVault.create: 1665a1924fecdc54867331db757141f5
+    accountMenu.label: 08bd40c7543007ad06e4fce31618f6ec
+    accountMenu.settings: 8af703b2bf59cc9742883ae7f4cb0e5b
+    accountMenu.billing: 780c462e85ba4399a5d42e88f69a15ca
+    accountMenu.trialEnds: 9e6f20016afac23827f00ab5cc347fa0
+    accountMenu.paymentFailed: 1305a2b0c6c0eaf556d3ac2b18e25155
+    accountMenu.ended: 56aa315c6c13bf09d9a96f1f1750ff24
+    accountMenu.docs: a3907cd461d8739aa3266047bc4b8c0c
+    accountMenu.logIn: bffe9a3c9a7e00ba00a11749e022d911
+    accountMenu.logOut: 4394c8d8e63c470de62ced3ae85de5ae
+    logOut.unsentTitle: 58df8ee66dee0d70f5c6392e2ac6ca71
+    logOut.unsentOne: 496ba556600d41ccec17331a516449f6
+    logOut.unsentMany: fe224b7ccf37c5dfd04fe0dbd8f8fc53
+    logOut.anyway: 60031ffa3197b205a590a36b5d653477
+    logOut.failedTitle: 831512e480460ebad97df35a1732a73f
+    logOut.failedText: 898023828b579ec5a903edf9a63e00e7
+    logOut.tryAgain: f915a95e609bbd517a8a1e7bdcceef37
+    renameVault.title: 4aeec81ecf99a9458e03f20651728197
+    renameVault.description: ea00a5e42817f1d9e3945d0f99cde08e
+    renameVault.name: 49ee3087348e8d44e1feda1917443987
+    renameVault.submit: 904a8304056d77e4547744781b7ceb50
+    renameVault.invalid: 0fc6f1611f2b3aedeed5ea9b5ca8a93f
+    renameVault.loggedOut: 83f62db1b76142e4f38c9fedbdf3de71
+    renameVault.failed: 6f4653a95476013929ea134dd81bff3a
     offline.rejected.title: b9c540f3a95d04b0ddde2108a29d0d97
     offline.rejected.message: 43046ea2345e41981c15faf0af5d0f01
     offline.rejected.copy: 3ebd868e347e9c1fdb4762f891bf6ce3
@@ -1563,7 +1603,6 @@ files:
     sharing.link.label: 49ea0956d7b8a95a6fbbf3d85dde882a
     sharing.link.off: 7573b8110a24d08a0625c0af718c7ffb
     sharing.link.viewer: 0b19e616a6f965a1fee427de877c3fd7
-    sharing.link.commenter: 7856546c1234a5315ed50848c5ba5941
     sharing.link.editor: 02bde09c886a1ba339ef4768df372281
     sharing.link.hint: 45d4ed24cb815e8dc51b44260e6b107e
     sharing.link.copy: b75833669968adbef634495636e3fe50

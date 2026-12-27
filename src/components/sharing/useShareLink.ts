@@ -19,9 +19,9 @@ export function isLinkChoice(value: unknown): value is LinkChoice {
   return LINK_CHOICES.includes(value as LinkChoice)
 }
 
-interface ShareLinkOptions {
-  vaultId: string
+export interface ShareLinkOptions {
   notePath: string
+  noteTitle: string
   locale: AppLocale
 }
 
@@ -31,7 +31,7 @@ function errorKey(error: unknown): TranslationKey {
 
 async function applyChoice(options: ShareLinkOptions, link: ShareLink | null, choice: LinkChoice): Promise<TranslationKey | null> {
   if (choice !== 'off') {
-    rememberShareLink(await setShareLink({ vaultId: options.vaultId, path: options.notePath, role: choice }))
+    rememberShareLink(await setShareLink({ path: options.notePath, title: options.noteTitle, role: choice }))
     trackShareLinkSet(choice)
     return null
   }

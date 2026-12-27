@@ -6,8 +6,10 @@ import {
 } from "../../../packages/collab-client/src/remoteVaultBackend";
 import { isTauri, mockInvoke } from "../../mock-tauri";
 import { withOfflineEdits } from "../offline/offlineEditBackend";
+import { showsOthersVault } from "../sharing/sharedVaultLocation";
 import { createCommandVaultBackend } from "./commandVaultBackend";
 import { type RemoteVaultConfig, remoteVaultConfig } from "./remoteConfig";
+import { withSharedNotes } from "./sharedNotesBackend";
 import type { VaultBackend } from "./types";
 
 export type {
@@ -45,6 +47,12 @@ export function createMockVaultBackend(vaultPath?: string): VaultBackend {
 	});
 }
 
+/** The Tolaria remote; in someone else's vault, only as far as it was shared (TOL-637). */
+function createWebVaultBackend(config: RemoteVaultConfig): VaultBackend {
+	const remote = createRemoteVaultBackend(config);
+	return showsOthersVault() ? withSharedNotes(remote) : remote;
+}
+
 /**
  * Picks the backend for the current runtime. When a remote server is configured
  * (TOLARIA_REMOTE_URL and TOLARIA_REMOTE_TOKEN on window), uses the remote backend, read
@@ -55,7 +63,7 @@ export function createVaultBackend(vaultPath?: string): VaultBackend {
 	if (isTauri()) return createTauriVaultBackend(vaultPath);
 
 	const remoteConfig = remoteVaultConfig();
-	if (remoteConfig) return withOfflineEdits(createRemoteVaultBackend(remoteConfig));
+	if (remoteConfig) return withOfflineEdits(createWebVaultBackend(remoteConfig));
 
 	return createMockVaultBackend(vaultPath);
 }
