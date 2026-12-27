@@ -588,6 +588,15 @@ Use the disposable Field fixture described above. Run [FolderDeletionTests](../U
 - Compare the directory inventory after deletion. Only Guide and the Field notes subtree should remain. Restart before choosing Undo in More, then restart again. Open Stop and compare all files and directories including the empty folder, the PNG, CRLF and LF endings.
 - For the collision case set `TOLARIA_FOLDER_COLLISION=1` in the runner as well. In the disposable vault, create a different Field directory containing Outside.md after deletion and before relaunch. Check that Undo leaves Outside.md intact. The alert should mention changed files and conflicting names. Dismiss it, move the incoming directory to Elsewhere outside the app, then reopen. Choose Undo again and verify the original subtree, unmodified sibling and Elsewhere/Outside.md after a further restart. Moving the incoming directory aside is an explicit action by the test fixture owner. The app must leave it untouched.
 
+## Typography in the editor and list · L52
+
+Use the Personal fixture on both devices. Capture Inbox and open Launch meeting. Compare the same words at the same display scale, since the prototype frame and the simulator can have different widths.
+
+- Compare the title, first paragraph and Next steps with the prototype before and after focusing the editor. On iPhone the default sizes are 32, 17 and 21 points with −1.1, −0.24 and −0.6 points of additional spacing. On regular-width iPad the corresponding sizes are 33, 17 and 21 with −1.3, −0.3 and −0.5 points.
+- Compare styled text with reading mode. Check that the code font remains monospaced, then switch to source and back. Compare the Markdown bytes after closing the note.
+- Resize the iPad window across the compact boundary. Change Dynamic Type while the note stays open. At accessibility sizes the list and document should grow without negative tracking. Check that the checklist buttons remain separate.
+- Run [MarkdownLayoutTests](../Tests/TolariaCoreTests/MarkdownLayoutTests.swift) for metrics and [TaskAppearanceTests](../UITests/TaskAppearanceTests.swift) for checklist geometry, reading mode and toggles.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

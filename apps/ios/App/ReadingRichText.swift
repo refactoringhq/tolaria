@@ -5,6 +5,7 @@ import UIKit
 struct ReadingRichText: UIViewRepresentable {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var width
     let parts: [ReadingInline]
     let actions: ReadingActions
     let level: Int
@@ -29,7 +30,8 @@ struct ReadingRichText: UIViewRepresentable {
 
     func updateUIView(_ view: UITextView, context: Context) {
         let format = ReadingFormat(parts: parts, level: level, completed: completed, editable: actions.editable,
-                                   dark: scheme == .dark, size: dynamicTypeSize)
+                                   dark: scheme == .dark, size: dynamicTypeSize,
+                                   tablet: width == .regular && UIDevice.current.userInterfaceIdiom == .pad)
         context.coordinator.refresh(view, owner: self, format: format)
     }
 
@@ -105,6 +107,7 @@ private struct ReadingFormat: Equatable {
     let editable: Bool
     let dark: Bool
     let size: DynamicTypeSize
+    let tablet: Bool
 
     @MainActor
     func richText(images: [Int: UIImage]) -> NSAttributedString {
@@ -120,24 +123,21 @@ private struct ReadingFormat: Equatable {
             output.append(text)
         }
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 3
+        if level == 0 {
+            paragraph.minimumLineHeight = MarkdownTypography.minimumHeight(
+                size: font.pointSize, lineHeight: font.lineHeight, tablet: tablet, source: false
+            )
+        } else {
+            paragraph.lineSpacing = 3
+        }
         output.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: output.length))
         return output
     }
 
     @MainActor private var baseFont: UIFont {
-        let style: UIFont.TextStyle = switch level {
-        case 0: .body
-        case 1: .largeTitle
-        case 2: .title2
-        case 3: .title3
-        default: .headline
-        }
-        if level == 0 {
-            let font = UIFont.systemFont(ofSize: MarkdownTypography.bodySize)
-            return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
-        }
-        return trait(.traitBold, font: UIFont.preferredFont(forTextStyle: style))
+        if level > 0 { return MarkdownTypography.headingFont(level, tablet: tablet) }
+        let font = UIFont.systemFont(ofSize: MarkdownTypography.bodySize)
+        return UIFontMetrics(forTextStyle: .body).scaledFont(for: font)
     }
 
     @MainActor private func fragment(
@@ -165,12 +165,20 @@ private struct ReadingFormat: Equatable {
     @MainActor private func textAttributes(_ item: ReadingInline, font: UIFont) -> [NSAttributedString.Key: Any] {
         let color = completed ? UIColor.secondaryLabel : UIColor.label
         var values: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+        let tracking = MarkdownTypography.tracking(
+            level: level, tablet: tablet, accessibility: size.isAccessibilitySize
+        )
+        if tracking != 0 { values[.kern] = tracking }
         switch item.style {
         case .bold: values[.font] = trait(.traitBold, font: font)
         case .italic: values[.font] = trait(.traitItalic, font: font)
         case .boldItalic: values[.font] = trait([.traitBold, .traitItalic], font: font)
         case .code, .math:
-            values[.font] = UIFont.monospacedSystemFont(ofSize: font.pointSize * 0.94, weight: .regular)
+            values.removeValue(forKey: .kern)
+            let ratio = MarkdownTypography.codeSize(source: false) / MarkdownTypography.bodySize
+            values[.font] = UIFont.monospacedSystemFont(
+                ofSize: font.pointSize * ratio, weight: .regular
+            )
             values[.backgroundColor] = UIColor.tertiarySystemFill
         default: break
         }

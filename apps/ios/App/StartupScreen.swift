@@ -92,7 +92,7 @@ struct StartupScreen: View {
                             .listRowInsets(EdgeInsets())
                             .onAppear { if edge == note.path { window.reveal(after: count) } }
                     }
-                } header: { DayHeading(date: date) }
+                } header: { DayHeading(date: date, tablet: split) }
                 .listSectionSeparator(.hidden, edges: .top)
             }
         }
@@ -118,9 +118,10 @@ struct StartupScreen: View {
                 HStack(alignment: .top, spacing: 10) {
                     badge(note.badge).frame(width: 24, height: 24).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(note.title).font(.body.weight(.semibold)).lineLimit(2)
+                        Text(note.title).modifier(LibraryText(.title, tablet: split)).lineLimit(2)
                         if let type = note.badge?.type {
-                            Text(type).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                            Text(type).modifier(LibraryText(.preview, tablet: split))
+                                .foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                     Spacer(minLength: 0)
@@ -174,7 +175,8 @@ struct StartupScreen: View {
                         .foregroundStyle(.orange)
                         .accessibilityLabel(tr("sidebar.group.favorites"))
                 }
-                Text(note.modified, style: .time).font(.footnote).foregroundStyle(.secondary)
+                Text(note.modified, style: .time).modifier(LibraryText(.time, tablet: split))
+                    .foregroundStyle(.secondary)
             }
         }
         .fixedSize()

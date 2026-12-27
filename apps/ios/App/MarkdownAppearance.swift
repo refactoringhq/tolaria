@@ -1,5 +1,18 @@
 import UIKit
 
+extension MarkdownTypography {
+    @MainActor static func headingFont(_ level: Int, tablet: Bool) -> UIFont {
+        let styles: [UIFont.TextStyle] = [.largeTitle, .title2, .title3, .headline, .subheadline, .footnote]
+        let style = styles[min(max(level, 1), styles.count) - 1]
+        if level > 2 {
+            return .systemFont(ofSize: UIFont.preferredFont(forTextStyle: style).pointSize, weight: .semibold)
+        }
+        let size = headingSize(level: level, tablet: tablet)
+        let font = UIFont.systemFont(ofSize: size, weight: level == 1 ? .bold : .semibold)
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+    }
+}
+
 @MainActor
 final class MarkdownAppearance {
     private(set) var initialized = false
@@ -8,11 +21,16 @@ final class MarkdownAppearance {
     private var activeLine: NSRange?
     private var activeMark: NSRange?
     private var source = false
+    private var tablet = false
+    private var accessibility = false
     private var length = 0
 
     func rebuild(_ view: MarkdownTextInput, source: Bool) {
         guard !painting, view.markedTextRange == nil else { return }
         self.source = source
+        let traits = view.traitCollection
+        tablet = traits.userInterfaceIdiom == .pad && traits.horizontalSizeClass == .regular
+        accessibility = traits.preferredContentSizeCategory.isAccessibilityCategory
         length = view.textStorage.length
         tokens = MarkdownSyntax.tokens(in: view.text)
         let text = view.textStorage.string as NSString
@@ -86,7 +104,15 @@ final class MarkdownAppearance {
         let font = bodyFont
         paragraph.minimumLineHeight = bodyHeight(font)
         paragraph.paragraphSpacing = source ? 0 : 4
-        return [.font: font, .foregroundColor: UIColor.label, .paragraphStyle: paragraph]
+        var attributes: [NSAttributedString.Key: Any] = [
+            .font: font, .foregroundColor: UIColor.label, .paragraphStyle: paragraph
+        ]
+        if !source && !accessibility { attributes[.kern] = tracking(0) }
+        return attributes
+    }
+
+    private func tracking(_ level: Int) -> CGFloat {
+        MarkdownTypography.tracking(level: level, tablet: tablet, accessibility: accessibility)
     }
 
     private var bodyFont: UIFont {
@@ -96,7 +122,8 @@ final class MarkdownAppearance {
     }
 
     private func bodyHeight(_ font: UIFont) -> CGFloat {
-        MarkdownTypography.minimumHeight(size: font.pointSize, lineHeight: font.lineHeight)
+        MarkdownTypography.minimumHeight(size: font.pointSize, lineHeight: font.lineHeight,
+                                         tablet: tablet, source: source)
     }
 
     private var codeFont: UIFont {
@@ -116,6 +143,7 @@ final class MarkdownAppearance {
             styleTask(token, checked: checked, in: storage)
             return
         case .fence, .code:
+            storage.removeAttribute(.kern, range: range)
             storage.addAttributes([.font: codeFont, .backgroundColor: UIColor.secondarySystemFill], range: range)
         case .marker, .quote, .rule:
             storage.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range)
@@ -141,9 +169,8 @@ final class MarkdownAppearance {
 
     private func styleHeading(_ level: Int, storage: NSTextStorage, range: NSRange) {
         guard !source else { return }
-        let styles: [UIFont.TextStyle] = [.largeTitle, .title2, .title3, .headline, .subheadline, .footnote]
-        let base = UIFont.preferredFont(forTextStyle: styles[level - 1])
-        let font = UIFont.systemFont(ofSize: base.pointSize, weight: level == 1 ? .bold : .semibold)
+        let font = MarkdownTypography.headingFont(level, tablet: tablet)
+        storage.addAttribute(.kern, value: tracking(level), range: range)
         let paragraph = NSMutableParagraphStyle()
         let opening = range.location == 0 || range.location == titleSeparator?.length
         paragraph.paragraphSpacingBefore = opening ? 0 : 12
@@ -174,6 +201,7 @@ final class MarkdownAppearance {
         case .highlight:
             attributes[.backgroundColor] = UIColor.systemYellow.withAlphaComponent(0.35)
         case .math:
+            storage.removeAttribute(.kern, range: token.content)
             attributes[.font] = codeFont
             attributes[.foregroundColor] = UIColor.systemIndigo
             attributes[.backgroundColor] = UIColor.tertiarySystemFill
@@ -207,6 +235,7 @@ final class MarkdownAppearance {
         }
         // Keep five character advances for the button without replacing a source byte.
         let font = UIFont.monospacedSystemFont(ofSize: 10.5, weight: .regular)
+        storage.removeAttribute(.kern, range: token.range)
         storage.addAttributes([.font: font, .foregroundColor: UIColor.clear], range: token.range)
         let paragraph = taskParagraph(line: line, start: start, storage: storage)
         storage.addAttribute(.paragraphStyle, value: paragraph, range: line)
@@ -244,6 +273,7 @@ final class MarkdownAppearance {
             let color = visible ? UIColor.tertiaryLabel : UIColor.clear
             storage.addAttribute(.foregroundColor, value: color, range: range)
             if !visible {
+                storage.removeAttribute(.kern, range: range)
                 storage.addAttribute(.font, value: UIFont.systemFont(ofSize: 0.1), range: range)
             }
         }

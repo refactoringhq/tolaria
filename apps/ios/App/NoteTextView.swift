@@ -353,7 +353,7 @@ extension NoteTextView.Coordinator {
         let interaction = UIContextMenuInteraction(delegate: self)
         view.addInteraction(interaction)
         menu = interaction
-        let changes = [UITraitPreferredContentSizeCategory.self]
+        let changes: [UITrait] = [UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self]
         traits = view.registerForTraitChanges(changes) { [weak self] (view: MarkdownTextInput, _: UITraitCollection) in
             self?.refresh(view)
         }

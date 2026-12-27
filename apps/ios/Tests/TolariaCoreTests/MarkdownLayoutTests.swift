@@ -6,14 +6,32 @@ import XCTest
 @testable import TolariaCore
 
 final class MarkdownLayoutTests: XCTestCase {
-    func testRichAndSourceBodyStartAtMobileDensityBeforeDynamicTypeScaling() {
-        let size = MarkdownTypography.bodySize
-        XCTAssertEqual(size, 18)
-        XCTAssertEqual(MarkdownTypography.codeSize(source: true), size)
+    func testDocumentTrackingMatchesTheDesignAndRelaxesForAccessibilityText() {
+        for tablet in [false, true] {
+            let tracking = (0...3).map {
+                MarkdownTypography.tracking(level: $0, tablet: tablet, accessibility: false)
+            }
+            XCTAssertEqual(tracking, tablet ? [-0.3, -1.3, -0.5, 0] : [-0.24, -1.1, -0.6, 0])
+            for level in 0...3 {
+                XCTAssertEqual(MarkdownTypography.tracking(level: level, tablet: tablet, accessibility: true), 0)
+            }
+            XCTAssertEqual(MarkdownTypography.headingSize(level: 1, tablet: tablet), tablet ? 33 : 32)
+            XCTAssertEqual(MarkdownTypography.headingSize(level: 2, tablet: tablet), 21)
+        }
+    }
+
+    func testStyledBodyAndSourceScaleIndependentlyWithoutClippingTallGlyphs() {
+        XCTAssertEqual(MarkdownTypography.bodySize, 17)
+        XCTAssertEqual(MarkdownTypography.codeSize(source: true), 18)
         XCTAssertEqual(MarkdownTypography.codeSize(source: false), 16.8, accuracy: 0.001)
-        XCTAssertEqual(MarkdownTypography.minimumHeight(size: size, lineHeight: 22), 27.6, accuracy: 0.001)
-        XCTAssertEqual(MarkdownTypography.minimumHeight(size: 36, lineHeight: 44), 55.2, accuracy: 0.001)
-        XCTAssertEqual(MarkdownTypography.minimumHeight(size: 36, lineHeight: 58), 58)
+        func height(_ size: CGFloat, _ line: CGFloat, tablet: Bool = false, source: Bool = false) -> CGFloat {
+            MarkdownTypography.minimumHeight(size: size, lineHeight: line, tablet: tablet, source: source)
+        }
+        XCTAssertEqual(height(17, 22), 25.84, accuracy: 0.001)
+        XCTAssertEqual(height(17, 22, tablet: true), 26.69, accuracy: 0.001)
+        XCTAssertEqual(height(18, 22, source: true), 27.6, accuracy: 0.001)
+        XCTAssertEqual(height(36, 44), 54.72, accuracy: 0.001)
+        XCTAssertEqual(height(36, 58), 58)
     }
 
     func testCompactSeparatorsExcludeCodeAndPreserveCRLF() {

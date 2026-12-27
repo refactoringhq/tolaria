@@ -66,7 +66,7 @@ struct NoteList: View {
                 .onAppear { if note.path == edge { window.reveal(after: count) } }
             }
         } header: {
-            if let date = group.date { DayHeading(date: date) }
+            if let date = group.date { DayHeading(date: date, tablet: tablet) }
         }
         .listSectionSeparator(.hidden, edges: .top)
     }

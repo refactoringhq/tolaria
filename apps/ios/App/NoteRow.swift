@@ -19,7 +19,7 @@ struct NoteRow: View {
                 HStack(alignment: .top, spacing: 10) {
                     if !note.snippet.isEmpty {
                         Text(note.snippet)
-                            .font(.subheadline)
+                            .modifier(LibraryText(.preview, tablet: tablet))
                             .foregroundStyle(.secondary)
                             .lineSpacing(1)
                             .lineLimit(textSize.isAccessibilitySize ? 3 : 2)
@@ -63,7 +63,7 @@ struct NoteRow: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
         return layout {
             Text(note.title)
-                .font(.body.weight(.semibold))
+                .modifier(LibraryText(.title, tablet: tablet))
                 .lineLimit(textSize.isAccessibilitySize ? nil : 1)
                 .fixedSize(horizontal: false, vertical: true)
             if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
@@ -76,7 +76,7 @@ struct NoteRow: View {
                         .accessibilityLabel(tr("sidebar.group.favorites"))
                 }
                 Text(note.modified, style: .time)
-                    .font(.footnote)
+                    .modifier(LibraryText(.time, tablet: tablet))
                     .foregroundStyle(.secondary)
             }
             .fixedSize()
@@ -108,6 +108,40 @@ private extension ReadingPictureLoader {
     }
 }
 
+/// Use the same Dynamic Type scale during the cached preview and the live list.
+struct LibraryText: ViewModifier {
+    struct Role {
+        let phone: (size: CGFloat, tracking: CGFloat)
+        let tablet: (size: CGFloat, tracking: CGFloat)
+        let weight: Font.Weight
+        let style: Font.TextStyle
+
+        static let collection = Role(phone: (35, -1.5), tablet: (30, -1.1), weight: .bold, style: .largeTitle)
+        static let count = Role(phone: (22, -0.8), tablet: (19, -0.25), weight: .regular, style: .title2)
+        static let day = Role(phone: (19, -0.55), tablet: (17, -0.5), weight: .semibold, style: .headline)
+        static let title = Role(phone: (17, -0.46), tablet: (16, -0.4), weight: .semibold, style: .body)
+        static let preview = Role(phone: (15, -0.2), tablet: (14, -0.14), weight: .regular, style: .subheadline)
+        static let time = Role(phone: (13, -0.15), tablet: (12, -0.15), weight: .regular, style: .footnote)
+    }
+
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric private var size: CGFloat
+    private let tracking: CGFloat
+    private let weight: Font.Weight
+
+    init(_ role: Role, tablet: Bool) {
+        let metrics = tablet ? role.tablet : role.phone
+        _size = ScaledMetric(wrappedValue: metrics.size, relativeTo: role.style)
+        tracking = metrics.tracking
+        weight = role.weight
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight))
+            .tracking(textSize.isAccessibilitySize ? 0 : tracking)
+    }
+}
+
 struct CollectionHeading: View {
     let title: String
     let tablet: Bool
@@ -116,11 +150,10 @@ struct CollectionHeading: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
-                .font(tablet ? .title.bold() : .largeTitle.bold())
+                .modifier(LibraryText(.collection, tablet: tablet))
                 .lineLimit(2)
-                .tracking(-0.9)
             Text(count, format: .number)
-                .font(.title3.weight(.medium))
+                .modifier(LibraryText(.count, tablet: tablet))
                 .foregroundStyle(.secondary)
                 .contentTransition(.numericText())
                 .layoutPriority(1)
@@ -132,11 +165,12 @@ struct CollectionHeading: View {
 
 struct DayHeading: View {
     let date: Date
+    let tablet: Bool
 
     var body: some View {
         Text(label)
             .foregroundStyle(Color.primary)
-            .font(.title3.weight(.semibold))
+            .modifier(LibraryText(.day, tablet: tablet))
             .textCase(nil)
             .padding(.top, 8)
             .accessibilityAddTraits(.isHeader)
