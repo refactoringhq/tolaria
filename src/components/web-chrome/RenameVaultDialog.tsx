@@ -45,7 +45,7 @@ function useVaultName({ id, name }: RenameVaultFormProps["vault"]) {
 		if (next === name) return true;
 		setBusy(true);
 		try {
-			renameOwnVault(await renameVault(id, next));
+			renameOwnVault(await renameVault({ id, name: next }));
 			trackVaultRenamed();
 			return true;
 		} catch (error) {

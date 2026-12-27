@@ -78,6 +78,10 @@ export class AccountDesk {
 		this.vaultName = VAULT_NAME;
 	}
 
+	private get vaultAddress(): string {
+		return `/api/vaults/${this.options.vaultId}`;
+	}
+
 	/** The answer to `route` ("GET /api/account"), or null when another part of the front has it. */
 	async answer(route: string, visitor: Visitor): Promise<FrontAnswer | null> {
 		const title = PAGES.get(route);
@@ -93,15 +97,22 @@ export class AccountDesk {
 		visitor: Visitor,
 		user: Person,
 	): Promise<FrontAnswer> {
-		const vault = `/api/vaults/${this.options.vaultId}`;
 		const owns = user.userId === this.options.owner.userId;
 		if (route === "GET /api/account")
 			return this.account(user, owns, visitor.shared);
-		if (route === `GET ${vault}` && (owns || visitor.shared > 0))
-			return this.describe();
-		if (route === `PATCH ${vault}` && owns)
+		if (owns) return this.ownerAnswer(route, visitor);
+		const known = route === `GET ${this.vaultAddress}` && visitor.shared > 0;
+		return known ? this.describe() : refusal(404, "not_found");
+	}
+
+	private async ownerAnswer(
+		route: string,
+		visitor: Visitor,
+	): Promise<FrontAnswer> {
+		if (route === `GET ${this.vaultAddress}`) return this.describe();
+		if (route === `PATCH ${this.vaultAddress}`)
 			return this.rename(await visitor.body());
-		if (route === "GET /api/vaults/export/zip" && owns) return this.zip();
+		if (route === "GET /api/vaults/export/zip") return this.zip();
 		return refusal(404, "not_found");
 	}
 

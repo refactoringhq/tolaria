@@ -1,4 +1,10 @@
-import { expect, type Page, type TestInfo, test } from "@playwright/test";
+import {
+	expect,
+	type Locator,
+	type Page,
+	type TestInfo,
+	test,
+} from "@playwright/test";
 import { COLLAB_TOKEN, REMOTE_URL } from "../playwright.config";
 import { closeHostedPages, hostedPage } from "./hostedPage";
 import {
@@ -57,18 +63,25 @@ async function expectNoWayFurther(page: Page): Promise<void> {
 	).toHaveCount(0);
 }
 
+/** Where something that has to be on the page begins and ends, from the top. */
+async function heightsOf(
+	target: Locator,
+): Promise<{ top: number; bottom: number }> {
+	const box = await target.boundingBox();
+	if (!box) throw new Error(`Not on the page: ${target}`);
+	return { top: box.y, bottom: box.y + box.height };
+}
+
 /** The way to a vault of one's own follows the rows, and nothing floats above it. */
 async function expectVaultHintInReach(page: Page): Promise<void> {
-	const lastRow = await sharedRows(page).last().boundingBox();
-	const hint = await page.getByTestId("own-vault-hint").boundingBox();
-	const gap = (hint?.y ?? 0) - (lastRow?.y ?? 0) - (lastRow?.height ?? 0);
-	expect(gap).toBeGreaterThanOrEqual(0);
-	expect(gap).toBeLessThan(40);
-	const account = page.getByTestId("account-button").filter({ visible: true });
-	const button = await account.boundingBox();
-	const covered =
-		(button?.y ?? 0) < (hint?.y ?? 0) + (hint?.height ?? 0) &&
-		(button?.y ?? 0) + (button?.height ?? 0) > (hint?.y ?? 0);
+	const lastRow = await heightsOf(sharedRows(page).last());
+	const hint = await heightsOf(page.getByTestId("own-vault-hint"));
+	expect(hint.top).toBeGreaterThanOrEqual(lastRow.bottom);
+	expect(hint.top).toBeLessThan(lastRow.bottom + 40);
+	const account = await heightsOf(
+		page.getByTestId("account-button").filter({ visible: true }),
+	);
+	const covered = account.top < hint.bottom && account.bottom > hint.top;
 	expect(covered).toBe(false);
 }
 

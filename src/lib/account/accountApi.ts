@@ -3,7 +3,7 @@ import {
 	linkDescriptionOf,
 	vaultDescriptionOf,
 } from "./accountGuards";
-import type { Account, VaultDescription } from "./accountTypes";
+import type { Account, OwnVault, VaultDescription } from "./accountTypes";
 
 /**
  * The hosted front's account routes and vault names (TOL-634), on the page's own origin with
@@ -47,8 +47,12 @@ function errorOf(response: Response): AccountError {
 	return new AccountError(CODES.get(response.status) ?? "failed");
 }
 
+interface FrontRequest extends RequestInit {
+	path: string;
+}
+
 /** Any answer of the front; an error only where it can't be reached. */
-function answerOf(path: string, init: RequestInit): Promise<Response> {
+function answerOf({ path, ...init }: FrontRequest): Promise<Response> {
 	return fetch(path, {
 		...init,
 		credentials: "same-origin",
@@ -56,9 +60,9 @@ function answerOf(path: string, init: RequestInit): Promise<Response> {
 	}).catch(() => Promise.reject(new AccountError("failed")));
 }
 
-async function call(path: string, init: RequestInit = {}): Promise<unknown> {
+async function call(request: FrontRequest): Promise<unknown> {
 	const headers = { "content-type": "application/json" };
-	const response = await answerOf(path, { ...init, headers });
+	const response = await answerOf({ ...request, headers });
 	if (!response.ok) throw errorOf(response);
 	return response.json().catch(() => null);
 }
@@ -76,30 +80,33 @@ function known<T>(answer: T | null): T {
 
 /** The person, their vault and their plan. */
 export async function readAccount(): Promise<Account> {
-	return known(accountOf(await call(ACCOUNT)));
+	return known(accountOf(await call({ path: ACCOUNT })));
 }
 
 /** The name and the owner of a vault this person may open. */
 export async function readVaultDescription(
 	vaultId: string,
 ): Promise<VaultDescription> {
-	return known(vaultDescriptionOf(await call(vaultAddress(vaultId))));
+	const vault = await call({ path: vaultAddress(vaultId) });
+	return known(vaultDescriptionOf(vault));
 }
 
 /** The title of a public link's note, and who shares it. Asks without an account. */
 export async function readLinkDescription(
 	token: string,
 ): Promise<VaultDescription> {
-	const about = await call(`/links/${encodeURIComponent(token)}/about`);
+	const path = `/links/${encodeURIComponent(token)}/about`;
+	const about = await call({ path });
 	return known(linkDescriptionOf(about));
 }
 
 /** Renames the own vault for everyone who can open it; resolves with the name as saved. */
-export async function renameVault(
-	vaultId: string,
-	name: string,
-): Promise<string> {
-	const answer = await call(vaultAddress(vaultId), {
+export async function renameVault({
+	id,
+	name,
+}: Pick<OwnVault, "id" | "name">): Promise<string> {
+	const answer = await call({
+		path: vaultAddress(id),
 		method: "PATCH",
 		body: JSON.stringify({ name }),
 	});
@@ -108,8 +115,12 @@ export async function renameVault(
 
 /** Ends the session. The answer leads to the log-in page, which the caller opens itself. */
 export function endSession(): Promise<void> {
-	const signOut = { method: "POST", redirect: "manual" } as const;
-	return answerOf(SIGN_OUT, signOut).then((answer) => {
+	const signOut = answerOf({
+		path: SIGN_OUT,
+		method: "POST",
+		redirect: "manual",
+	});
+	return signOut.then((answer) => {
 		if (!answer.ok && answer.type !== "opaqueredirect") throw errorOf(answer);
 	});
 }

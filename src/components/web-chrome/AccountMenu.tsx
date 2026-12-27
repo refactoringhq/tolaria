@@ -95,6 +95,33 @@ function PersonRows({
 	);
 }
 
+/** What the menu has for everyone, with or without an account. */
+function AppRows({
+	pick,
+	onOpenSettings,
+	locale,
+}: Pick<AccountMenuProps, "pick" | "onOpenSettings" | "locale">) {
+	return (
+		<>
+			{onOpenSettings && (
+				<WebMenuRow
+					icon={GearSix}
+					label={translate(locale, "settings.title")}
+					onSelect={pick(onOpenSettings)}
+					testId="account-menu-settings"
+				/>
+			)}
+			<WebMenuRow
+				icon={BookOpen}
+				label={translate(locale, "accountMenu.docs")}
+				leaves
+				onSelect={pick(openDocs)}
+				testId="account-menu-docs"
+			/>
+		</>
+	);
+}
+
 /** What the account button opens: the person's pages for one who is logged in, else the way in. */
 export function AccountMenu({
 	state: { status, account },
@@ -119,21 +146,7 @@ export function AccountMenu({
 					testId="account-menu-log-in"
 				/>
 			)}
-			{onOpenSettings && (
-				<WebMenuRow
-					icon={GearSix}
-					label={translate(locale, "settings.title")}
-					onSelect={pick(onOpenSettings)}
-					testId="account-menu-settings"
-				/>
-			)}
-			<WebMenuRow
-				icon={BookOpen}
-				label={translate(locale, "accountMenu.docs")}
-				leaves
-				onSelect={pick(openDocs)}
-				testId="account-menu-docs"
-			/>
+			<AppRows pick={pick} onOpenSettings={onOpenSettings} locale={locale} />
 			{loggedIn && (
 				<>
 					<WebMenuSeparator />

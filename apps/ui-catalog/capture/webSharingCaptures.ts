@@ -63,7 +63,7 @@ async function captureGuest(scene: Scene): Promise<void> {
 	await page.goto("/", { waitUntil: "load" });
 	const rows = page.getByTestId("shared-notes-list").getByRole("option");
 	await expect(rows).toHaveCount(2, { timeout: OPEN_MS });
-	if (ctx.viewport === "desktop") await waitForNoteHeading(page, note.title);
+	if (ctx.viewport === "desktop") await waitForNoteHeading(page, note);
 	await stage.snap(page, "onboarding.no-vault", ctx);
 }
 
@@ -96,7 +96,7 @@ async function capturePublicLink(scene: Scene): Promise<void> {
 
 	stage.front.openLinkTo(note.path, "viewer");
 	await page.reload({ waitUntil: "load" });
-	await waitForNoteHeading(page, note.title);
+	await waitForNoteHeading(page, note);
 	await expect(page.locator(".bn-editor")).toHaveAttribute(
 		"contenteditable",
 		"false",
@@ -180,7 +180,7 @@ async function captureSeatAndCapStates(
 	await stage.front.reset();
 	stage.front.seedGuests(guests, note.path);
 	await page.goto(ownAddress(note), { waitUntil: "load" });
-	await waitForNoteHeading(page, note.title);
+	await waitForNoteHeading(page, note);
 	await openShareDialog(page);
 	await page.getByTestId("share-invitee").fill(last?.email ?? "");
 	await page.getByTestId("share-invite").click();

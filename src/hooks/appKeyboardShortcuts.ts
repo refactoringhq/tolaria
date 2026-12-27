@@ -120,9 +120,15 @@ function handleRichEditorCreateLinkShortcut(event: KeyboardEvent): boolean {
   return true
 }
 
-export function handleAppKeyboardEvent(actions: KeyboardActions, event: KeyboardEvent) {
+/** The command behind a shortcut, unless whoever reads someone else's notes doesn't have it. */
+function availableCommandIdForEvent(event: KeyboardEvent): AppCommandId | null {
   const commandId = findShortcutCommandIdForEvent(event)
-  if (commandId === null || !isCommandFor(getSharedNotesReader(), commandId)) return
+  return commandId !== null && isCommandFor(getSharedNotesReader(), commandId) ? commandId : null
+}
+
+export function handleAppKeyboardEvent(actions: KeyboardActions, event: KeyboardEvent) {
+  const commandId = availableCommandIdForEvent(event)
+  if (commandId === null) return
   if (commandId === APP_COMMAND_IDS.editFindInNote && !isEditorFindScopeFocused()) return
   if (
     commandId === APP_COMMAND_IDS.viewCommandPalette

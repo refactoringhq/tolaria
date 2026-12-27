@@ -81,7 +81,7 @@ export function sharedAddress({ path }: SeededNote): string {
 
 export async function waitForNoteHeading(
 	page: Page,
-	title: string,
+	{ title }: SeededNote,
 ): Promise<void> {
 	await expect(page.locator(".bn-editor h1").first()).toContainText(title, {
 		timeout: OPEN_MS,
@@ -188,7 +188,7 @@ export class WebStage {
 	): Promise<Page> {
 		const page = await this.openActorPage(actor);
 		await page.goto(address, { waitUntil: "load" });
-		await waitForNoteHeading(page, note.title);
+		await waitForNoteHeading(page, note);
 		await applyThemeOnPage(page, actor.ctx.theme);
 		return page;
 	}

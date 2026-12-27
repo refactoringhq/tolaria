@@ -118,9 +118,9 @@ describe("a vault's name", () => {
 			}),
 		});
 
-		await expect(renameVault("v_nora", " Workshops ")).resolves.toBe(
-			"Workshops",
-		);
+		await expect(
+			renameVault({ id: "v_nora", name: " Workshops " }),
+		).resolves.toBe("Workshops");
 		expect(fetch.mock.calls[0]?.[1]).toMatchObject({
 			method: "PATCH",
 			body: JSON.stringify({ name: " Workshops " }),
