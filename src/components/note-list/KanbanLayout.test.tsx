@@ -79,6 +79,42 @@ describe("KanbanLayout", () => {
 		).toHaveAttribute("aria-checked", "true");
 	});
 
+	it("hides the empty No value stage when empty stages are off", () => {
+		renderBoard({
+			entries: [entries[0]],
+			allEntries: [entries[0]],
+			columnOrder: ["", "Doing", "Review"],
+		});
+		expect(
+			screen
+				.getAllByTestId("kanban-column")
+				.map((column) => column.dataset.kanbanColumn),
+		).toEqual(["Doing"]);
+		expect(screen.queryByText("No value")).not.toBeInTheDocument();
+	});
+
+	it("leaves a hidden empty No value stage out of the hidden stages when empty stages are off", () => {
+		renderBoard({
+			entries: [entries[0]],
+			allEntries: [entries[0]],
+			hiddenColumns: [""],
+		});
+		expect(screen.queryByText("No value")).not.toBeInTheDocument();
+	});
+
+	it("passes the full stage order, with the empty No value stage, when enabling empty stages", () => {
+		const props = renderBoard({
+			entries: [entries[0]],
+			allEntries: [entries[0]],
+			columnOrder: ["", "Doing"],
+		});
+		fireEvent.click(screen.getByRole("switch", { name: "Show empty stages" }));
+		expect(props.onShowEmptyColumnsChange).toHaveBeenCalledWith(true, [
+			"",
+			"Doing",
+		]);
+	});
+
 	it("discovers empty stages from cards outside the current collection", () => {
 		const outsideCollection = makeEntry({
 			path: "/vault/review.md",

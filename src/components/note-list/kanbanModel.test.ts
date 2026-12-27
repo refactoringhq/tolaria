@@ -7,6 +7,7 @@ import {
 	cardId,
 	columnFromId,
 	columnId,
+	columnsWithCards,
 	groupEntries,
 	groupValueFor,
 	hiddenColumnSummaries,
@@ -36,6 +37,13 @@ describe("kanbanModel", () => {
 		expect(
 			allStageColumns(["Doing", ""], ["Backlog", "Doing", "Review", ""]),
 		).toEqual(["Backlog", "Doing", "Review", ""]);
+	});
+	it("keeps only stages that have cards, in their order", () => {
+		const grouped = groupEntries([alpha, gamma], "status");
+		expect(columnsWithCards(["Done", "Review", "Doing", ""], grouped)).toEqual([
+			"Done",
+			"Doing",
+		]);
 	});
 	it("matches Rust's UTF-8 URL-safe layout filename contract", () => {
 		expect(encodeCollectionLayoutKey("type:Café")).toBe("dHlwZTpDYWbDqQ");
