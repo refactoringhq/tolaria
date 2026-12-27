@@ -4,6 +4,9 @@ struct InspectorRelationshipForm: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dismiss) private var dismiss
     let editor: EditorSession
+    typealias Selection = (group: InspectorRelationship, index: Int)
+    private let selection: Selection?
+    @State private var baseline: InspectorBaseline
     @State private var key: String
     @State private var query = ""
     @State private var failed = false
@@ -11,7 +14,9 @@ struct InspectorRelationshipForm: View {
 
     private enum Input { case key, query }
 
-    init(editor: EditorSession, initialKey: String) {
+    init(editor: EditorSession, initialKey: String, selection: Selection? = nil) {
+        self.selection = selection
+        _baseline = State(initialValue: InspectorBaseline(editor.note.source))
         self.editor = editor
         _key = State(initialValue: initialKey)
     }
@@ -20,18 +25,7 @@ struct InspectorRelationshipForm: View {
         let relationships = RelationshipEditor(source: editor.note, links: model.referenceLinks)
         let valid = relationships.snapshot.canAddRelationship(key)
         Form {
-            Section {
-                TextField(tr("inspector.relationship.name"), text: $key)
-                    .focused($focus, equals: .key)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.next)
-                    .onSubmit { focus = .query }
-                    .accessibilityIdentifier("inspector.relationship.key")
-                if focus == .key || key.isEmpty { suggestions(relationships) }
-            } footer: {
-                if !key.isEmpty && !valid { Text(tr("workspace.action.nameAlreadyExists")).foregroundStyle(.red) }
-            }
+            if selection == nil { nameField(relationships, valid: valid) }
             Section {
                 TextField(tr("inspector.relationship.noteTitle"), text: $query)
                     .focused($focus, equals: .query)
@@ -39,14 +33,41 @@ struct InspectorRelationshipForm: View {
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("inspector.relationship.target")
             }
-            targets(relationships).disabled(!valid || model.syncing || model.busy)
+            if let selection, query.isEmpty {
+                Button(role: .destructive) {
+                    revise(selection, target: nil)
+                } label: {
+                    Label { Text(tr("common.remove")) } icon: { PhosphorMark("minus-circle") }
+                }
+                .tint(.red)
+                .accessibilityValue(selection.group.links[selection.index].display)
+                .accessibilityIdentifier("inspector.relationship.remove")
+                .disabled(!model.canEditAppearance(editor))
+            }
+            targets(relationships).disabled(!valid || !model.canEditAppearance(editor))
         }
-        .navigationTitle(tr("mobile.properties.addRelationships"))
+        .navigationTitle(selection == nil
+                         ? tr("mobile.properties.addRelationships") : InspectorSuggestionRow.title(key))
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .releaseNoteKeyboard(editor)
         .alert(tr("inspector.empty.invalidProperties"), isPresented: $failed) {
             Button(tr("common.done"), role: .cancel) {}
+        }
+    }
+
+    private func nameField(_ relationships: RelationshipEditor, valid: Bool) -> some View {
+        Section {
+            TextField(tr("inspector.relationship.name"), text: $key)
+                .focused($focus, equals: .key)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.next)
+                .onSubmit { focus = .query }
+                .accessibilityIdentifier("inspector.relationship.key")
+            if focus == .key || key.isEmpty { suggestions(relationships) }
+        } footer: {
+            if !key.isEmpty && !valid { Text(tr("workspace.action.nameAlreadyExists")).foregroundStyle(.red) }
         }
     }
 
@@ -66,15 +87,9 @@ struct InspectorRelationshipForm: View {
         let notes = choices(title, matching: match)
         return Section(tr("noteList.title.notes")) {
             ForEach(notes) { note in
-                Button {
-                    add(note)
-                } label: {
-                    InspectorNoteLabel(note: note, linked: selected.contains(note.path))
-                }
-                .disabled(selected.contains(note.path))
-                .accessibilityAddTraits(selected.contains(note.path) ? .isSelected : [])
+                choice(note, linked: selected.contains(note.path), links: relationships.links)
             }
-            if !title.isEmpty && match == nil {
+            if selection == nil, !title.isEmpty, match == nil {
                 Button(tr("editor.wikilink.createNote").replacingOccurrences(of: "{title}", with: title)) {
                     model.createRelationship(from: editor) { [key] in
                         try $0.creating(title, for: key, now: Date())
@@ -86,10 +101,41 @@ struct InspectorRelationshipForm: View {
         }
     }
 
+    private func choice(_ note: Note, linked: Bool, links: NeighborhoodLinks) -> some View {
+        Button {
+            if let selection { revise(selection, target: note) } else { add(note) }
+        } label: {
+            InspectorNoteLabel(note: note, linked: linked)
+        }
+        .accessibilityIdentifier("inspector.target." + note.path)
+        .disabled(linked || links.relationshipPath(to: note) == nil)
+        .accessibilityAddTraits(linked ? .isSelected : [])
+    }
+
     private func choices(_ title: String, matching match: Note?) -> [Note] {
         let notes = title.isEmpty ? Array(model.library.notes.prefix(24)) : model.library.quickOpen(title)
-        let ordered = [match].compactMap { $0 } + notes.filter { $0.path != match?.path }
+        let current = selection.flatMap { model.referenceLinks.resolve($0.group.links[$0.index].target) }
+        let first = title.isEmpty ? current : match
+        let ordered = [first].compactMap { $0 } + notes.filter { $0.path != first?.path }
         return ordered.filter { $0.path != editor.note.path }
+    }
+
+    private func revise(_ selection: Selection, target: Note?) {
+        guard model.canEditAppearance(editor) else { failed = true; return }
+        focus = nil
+        model.execute {
+            guard model.editor === editor, baseline.matches(editor.source) else {
+                throw WorkspaceFileError.externalChange
+            }
+            let source = editor.currentNote()
+            let (group, index) = selection
+            guard let target else { return try .removeRelationship(from: source, group: group, index: index) }
+            let current = RelationshipEditor(source: source, links: model.referenceLinks)
+            let after = try current.replacing(group, at: index, with: target)
+            return .revise(path: source.path, before: source.source, after: after)
+        } completion: {
+            dismiss()
+        }
     }
 
     private func add(_ target: Note) {

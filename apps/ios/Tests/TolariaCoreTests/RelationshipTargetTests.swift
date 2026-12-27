@@ -119,6 +119,49 @@ final class RelationshipTargetTests: XCTestCase {
         XCTAssertThrowsError(try stale.resolvingBodyLink(link, now: .distantPast))
     }
 
+    func testReplacingOneOfSeveralLinksPreservesAliasesEmptySlotsAndOtherValues() throws {
+        let source = note("A.md", "Reports To: ['[[First]]', '', '[[Old#Tasks| lead ]]', '[[Last]]']\ncount: 2")
+        let target = note("B/jules.md", "title: Jules")
+        let editor = make(source, [target, note("C/jules.md", "title: Jules")])
+        let group = try XCTUnwrap(editor.snapshot.group(for: "Reports To"))
+        let content = try editor.replacing(group, at: 1, with: target)
+        let revised = Note(path: source.path, source: content, modified: .distantPast)
+        XCTAssertEqual(revised.property(group.key)?.items, ["[[First]]", "", "[[B/jules| lead ]]", "[[Last]]"])
+        XCTAssertTrue(revised.property(group.key)?.isList == true)
+        XCTAssertEqual(revised.body, source.body)
+        XCTAssertTrue(content.contains("\ncount: 2\n"))
+    }
+
+    func testReplacingOneLinkRetainsScalarOrSingletonList() throws {
+        let target = note("Team/New.md", "title: New")
+        for value in ["'[[Old]]'", "['[[Old]]']"] {
+            let source = note("A.md", "team: " + value)
+            let editor = make(source, [target])
+            let group = try XCTUnwrap(editor.snapshot.group(for: "team"))
+            let content = try editor.replacing(group, at: 0, with: target)
+            let revised = Note(path: source.path, source: content, modified: .distantPast)
+            XCTAssertEqual(revised.property("team")?.isList, value.hasPrefix("["))
+            XCTAssertEqual(revised.property("team")?.items, ["[[Team/New]]"])
+        }
+    }
+
+    func testReplacementRejectsStalePositionsAndInvalidOrRepeatedTargets() throws {
+        let source = note("A.md", "team: ['[[Old]]', '[[Next]]']")
+        let target = note("B.md", "title: New")
+        let other = note("Next.md", "title: Next")
+        let unsafe = note("Bad#Page.md", "title: Bad")
+        let editor = make(source, [target, other, unsafe])
+        let group = try XCTUnwrap(editor.snapshot.group(for: "team"))
+        XCTAssertNil(editor.links.relationshipPath(to: unsafe))
+        XCTAssertEqual(editor.links.relationshipPath(to: target), "B")
+        for candidate in [source, other, unsafe, note("Missing.md", "title: Gone")] {
+            XCTAssertThrowsError(try editor.replacing(group, at: 0, with: candidate))
+        }
+        XCTAssertThrowsError(try editor.replacing(group, at: 2, with: target))
+        let changed = make(note(source.path, "team: ['[[Next]]', '[[Old]]']"), [target])
+        XCTAssertThrowsError(try changed.replacing(group, at: 0, with: target))
+    }
+
     private func note(_ path: String, _ yaml: String) -> Note {
         Note(path: path, source: "---\n\(yaml)\n---\n\nBody.\n", modified: .distantPast)
     }

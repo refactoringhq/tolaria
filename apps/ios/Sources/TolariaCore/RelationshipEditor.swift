@@ -38,6 +38,26 @@ struct RelationshipEditor {
         return try appendedValue(target, for: key, in: links)
     }
 
+    func replacing(_ group: InspectorRelationship, at index: Int, with target: Note) throws -> String {
+        guard snapshot.group(for: group.key) == group, group.links.indices.contains(index),
+              target.path != source.path, links.library[target.path] != nil,
+              !selected(group.key).contains(target.path) else { throw NotePropertyError.unsafeReplacement }
+        let old = group.links[index]
+        // Keep the author's label. A section fragment belongs to the previous document.
+        guard let path = links.relationshipPath(to: target),
+              let range = old.raw.range(of: old.target),
+              let link = InspectorLink(old.raw.replacingCharacters(in: range, with: path)),
+              link.target == path else { throw NotePropertyError.invalidKey }
+        return try revising(group, at: index, with: link)
+    }
+
+    private func revising(_ group: InspectorRelationship, at index: Int, with link: InspectorLink) throws -> String {
+        let items = try group.replacing(index, with: link)
+        let list = source.property(group.key)?.isList == true
+        let value = list ? try NoteValue.quoted(items) : link.raw
+        return try source.setting(group.key, to: value, kind: list ? .list : .text)
+    }
+
     func canCreate(_ title: String) -> Bool {
         let destination = try? RelationshipDestination(title, folder: nil, source: source)
         return destination != nil && links.candidates(title).isEmpty
@@ -69,10 +89,7 @@ struct RelationshipEditor {
         var content = source.source
         if links.including(target).resolve(link.target)?.path != target.path {
             let replacement = try link.retargeting(to: target, links: links)
-            let items = try group.replacing(index, with: replacement)
-            let list = source.property(group.key)?.isList == true
-            let value = list ? try NoteValue.quoted(items) : replacement.raw
-            content = try source.setting(group.key, to: value, kind: list ? .list : .text)
+            content = try revising(group, at: index, with: replacement)
         }
         return RelationshipCreation(source: source, content: content, target: target)
     }
@@ -114,12 +131,19 @@ struct RelationshipEditor {
     }
 
     private func appendedValue(_ target: Note, for key: String, in index: NeighborhoodLinks) throws -> String {
-        guard snapshot.canAddRelationship(key), let path = index.reference(to: target.path),
-              let link = InspectorLink("[[\(path)]]"), link.target == path, !path.contains("#") else {
+        guard snapshot.canAddRelationship(key), let path = index.relationshipPath(to: target) else {
             throw NotePropertyError.invalidKey
         }
         let previous = snapshot.group(for: key)?.values ?? []
-        return try NoteValue.quoted(previous + [link.raw])
+        return try NoteValue.quoted(previous + ["[[\(path)]]"])
+    }
+}
+
+extension NeighborhoodLinks {
+    func relationshipPath(to note: Note) -> String? {
+        guard let path = reference(to: note.path), !path.contains("#"),
+              InspectorLink("[[\(path)]]")?.target == path else { return nil }
+        return path
     }
 }
 

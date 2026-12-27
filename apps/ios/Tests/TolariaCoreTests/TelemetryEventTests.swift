@@ -16,6 +16,7 @@ final class TelemetryEventTests: XCTestCase {
         XCTAssertEqual(TelemetryEvent.git(.commit).values, ["operation": "commit"])
         XCTAssertEqual(TelemetryEvent.folder(.sync).values, ["operation": "sync"])
         XCTAssertEqual(TelemetryEvent.editor(.filename).values, ["tool": "filename"])
+        XCTAssertEqual(TelemetryEvent.editor(.relationship).values, ["tool": "relationship"])
         XCTAssertEqual(TelemetryEvent.link(.wikilink).values, ["kind": "wikilink"])
         XCTAssertEqual(TelemetryEvent.task(checked: false).values, ["state": "unchecked"])
         XCTAssertEqual(TelemetryEvent.catalog(.add, kind: .git).values, ["action": "add", "kind": "git"])

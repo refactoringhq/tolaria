@@ -21,7 +21,7 @@ struct TelemetryEvent: Sendable {
 
     enum Preview: String { case image, pdf }
     enum Swipe: String { case favorite, archive, organize, delete }
-    enum Tool: String { case find, replace, slash, filename }
+    enum Tool: String { case find, replace, slash, filename, relationship }
     enum Link: String { case external, wikilink }
     enum Git: String { case commit, sync, autoSync, resolveConflicts }
     enum Folder: String { case sync, resolveConflicts }

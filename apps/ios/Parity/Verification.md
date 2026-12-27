@@ -195,7 +195,7 @@ The phone and tablet traces recorded 3,181 and 34,583 frame samples. Of 122 movi
 
 ## Inspector, deletion and interrupted navigation
 
-On iPhone 16 Pro and iPad Air running 18.6, separate inspector targets open or remove a relationship. Each is at least 44 points tall. The picker marks existing links as selected and disables them. Removing one of two links and relaunching left the other intact.
+On iPhone 16 Pro and iPad Air running 18.6, separate inspector targets open a linked note or edit the relationship. Each is at least 44 points tall. The picker marks existing links as selected and disables them. Removing one of two links and relaunching left the other intact.
 
 Cancelling a two-note deletion retained both notes. Confirming the same selection and choosing Undo restored the pair. Swift tests cover a different vault, missing notes and replacement at the same path, including visually equivalent text with different UTF-8 bytes. The external Files provider case still needs a device test.
 
@@ -502,6 +502,14 @@ In separate runs, change Status to Done or Type to Idea, close Properties, send 
 [TabletLayoutTests](../Tests/TolariaCoreTests/TabletLayoutTests.swift) covers every integral window width from 615 through 1,600 points. At accessibility sizes the inspector takes up to 48% of the width, capped at 390 points. The editor keeps at least 335 points. The list stays visible only if the editor beside it can keep 390 points. Standard text keeps the original widths.
 
 At Accessibility Large, the iPhone fields had been 46 points high. The iPad's 268-point-wide Status field broke the name across lines and truncated the current value. The new layout stacks labels above values. In portrait on the 820-point iPad, the field measured 358 by 101 points and showed In progress in full. The editor's time now appears below Type and Status at accessibility sizes. The header control grew from 44 to 70.5 points and stayed tappable. Check both panes when changing sizes and opening the inspector. The largest text size and VoiceOver still need device checks.
+
+## Changing one relationship in Properties
+
+[InspectorBacklinkTests](../UITests/InspectorBacklinkTests.swift) requires a fresh disposable Personal vault for each replacement run. Set `TOLARIA_ISOLATED_RELATIONSHIP=1` in the UI test runner only for that copy. On iPhone and iPad 18.6, open Launch meeting and expand Properties. Tap Edit or the circular arrows beside Launch plan. The checked note is unavailable and the meeting itself is absent. Go back without changing anything, then search for Dolomites. Choose the note in Travel and restart. The independent link to Launch plan in the body and its backlink should still work.
+
+Both simulators reopened the changed relationship. Only the Belongs to line changed in the 17-file sample. A second run added Work/Dolomites in July.md alongside Travel/Dolomites in July.md. The picker showed both paths. Choosing Travel in a list kept an empty slot and a second link with the alias Read this. The saved files matched the expected contents byte for byte after restart.
+
+[RelationshipTargetTests](../Tests/TolariaCoreTests/RelationshipTargetTests.swift) covers aliases, a missing target, empty list positions, duplicate titles, unsupported paths, stale row order, self-links, repeated targets and the difference between a scalar and a one-element list. An explicit replacement keeps an alias and drops a fragment that referred to the old note. A changed header invalidates the picker. The action uses the latest body after pending edits settle.
 
 ## Release checks outstanding
 

@@ -17,6 +17,7 @@ struct NoteInspector: View {
         case property(InspectorField?)
         case placeholder(String)
         case relationship(String)
+        case replace(InspectorRelationship, Int)
     }
 
     var body: some View {
@@ -61,6 +62,8 @@ struct NoteInspector: View {
                                           suggestedKind: model.listPreferences.suggestedKind(for: key))
                 case .relationship(let key):
                     InspectorRelationshipForm(editor: editor, initialKey: key)
+                case .replace(let group, let index):
+                    InspectorRelationshipForm(editor: editor, initialKey: group.key, selection: (group, index))
                 }
             }
             .defersVaultChange(while: creatingType != nil || destination != nil || expanded != nil)
@@ -263,7 +266,7 @@ extension NoteInspector {
                                 neighborhood(group.links[index], links: links)
                                 removeButton(index, from: group)
                             }
-                        removalControl(index, from: group)
+                        editControl(index, from: group)
                     }
                     .buttonStyle(.borderless)
                     .swipeActions(allowsFullSwipe: false) { removeButton(index, from: group) }
@@ -328,18 +331,25 @@ extension NoteInspector {
         }
     }
 
-    private func removalControl(_ index: Int, from group: InspectorRelationship) -> some View {
-        Button(role: .destructive) {
-            remove(index, from: group)
+    private func editControl(_ index: Int, from group: InspectorRelationship) -> some View {
+        Button {
+            model.state.telemetry.capture(.editor(.relationship))
+            destination = .replace(group, index)
         } label: {
-            PhosphorMark("minus-circle")
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+            Group {
+                if inSplitView {
+                    PhosphorMark("arrows-clockwise")
+                } else {
+                    Text(tr("menu.edit")).font(.subheadline)
+                }
+            }
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .disabled(!model.canEditAppearance(editor))
-        .accessibilityLabel(tr("common.remove"))
+        .accessibilityLabel(tr("menu.edit"))
         .accessibilityValue(group.links[index].display)
-        .accessibilityIdentifier("inspector.relationship.remove")
+        .accessibilityIdentifier("inspector.relationship.edit")
     }
 
     private func removeButton(_ index: Int, from group: InspectorRelationship) -> some View {
