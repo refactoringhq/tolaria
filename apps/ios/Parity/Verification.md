@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 924 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 925 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -416,6 +416,10 @@ Using a disposable vault, the same seven Inbox notes and the Launch meeting docu
 On iPhone, the form focus, URL shortcut, quoted tag completion, linked neighborhood and reader position checks passed. The local picture and tag completion checks first ran without the Getting Started picture and spreadsheet. They passed after the fixture vault received the corresponding resources from the starter manifest. The remote picture test required explicit download and retained the source.
 
 `AccessoryLayoutTests` checks that all six primary keyboard actions fit together with at least 44-point targets. Both devices checked checklist text after hiding the keyboard. An iPad regression also caught the Insert menu showing a selected state alongside Checklist. Restricting that highlight to bulleted and numbered lists passed the repeat. Existing attachment insertion and typing plain text after bold also passed. The iPad Type suggestion order test passed after a 60-second wait for an animation notification while the More menu was open. Frame measurements still contain intervals above the 60 Hz target. These checks do not establish device performance or full prototype fidelity.
+
+## iPad Properties through rotation
+
+The original overlay covered the note in portrait and failed the editor hit test. On an iPad mini running iPadOS 18.6, the new trailing pane kept Launch meeting visible and interactive in portrait, landscape and portrait again. The test checked the note's visible width and right edge against the Properties navigation bar, checked the list search control at each width, then closed Properties and compared the full text with the original. The folder picker still opened and cancelled without changing the note.
 
 ## Release checks outstanding
 

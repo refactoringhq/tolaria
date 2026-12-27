@@ -2,19 +2,34 @@ import XCTest
 @testable import TolariaCore
 
 final class TabletLayoutTests: XCTestCase {
-    func testLibraryDoesNotStartHiddenInPortrait() {
+    func testPortraitPropertiesUseTheListSpaceAndKeepTheEditorVisible() {
         let portrait = TabletLayout(width: 820)
         XCTAssertEqual(portrait.initial, .notes)
-        XCTAssertEqual(portrait.inspecting(from: .notes), .notes)
+        XCTAssertEqual(portrait.inspecting(from: .notes), .editor)
         XCTAssertEqual(portrait.inspecting(from: .editor), .editor)
-        XCTAssertEqual(portrait.inspecting(from: .library), .library)
+        XCTAssertEqual(portrait.inspecting(from: .library), .editor)
+        XCTAssertEqual(portrait.inspectorWidth, 300)
     }
 
     func testInspectorKeepsTheListOnlyIfTheDocumentStillFits() {
         XCTAssertEqual(TabletLayout(width: 1180).initial, .library)
-        XCTAssertEqual(TabletLayout(width: 1249).inspecting(from: .notes), .editor)
-        XCTAssertEqual(TabletLayout(width: 1250).inspecting(from: .library), .notes)
-        XCTAssertEqual(TabletLayout(width: 1510).inspecting(from: .library), .library)
+        XCTAssertEqual(TabletLayout(width: 914).inspecting(from: .notes), .editor)
+        XCTAssertEqual(TabletLayout(width: 915).inspecting(from: .library), .notes)
+        XCTAssertEqual(TabletLayout(width: 1024).inspecting(from: .notes), .notes)
+        XCTAssertEqual(TabletLayout(width: 1510).inspecting(from: .library), .notes)
         XCTAssertEqual(TabletLayout(width: 1510).inspecting(from: .editor), .editor)
+    }
+
+    func testRegularWindowsReserveAnUnobstructedWritingArea() {
+        for width in stride(from: 615.0, through: 1600.0, by: 1) {
+            let layout = TabletLayout(width: width)
+            let space = width - layout.inspectorWidth
+            let slide = TabletSlide(width: space)
+            let stage = layout.inspecting(from: .library)
+            let list = slide.leading(at: slide.position(stage))
+            XCTAssertGreaterThanOrEqual(space - list, 328, "Window width \(width)")
+            XCTAssertLessThanOrEqual(layout.inspectorWidth, 300)
+            XCTAssertGreaterThanOrEqual(layout.inspectorWidth, 250)
+        }
     }
 }

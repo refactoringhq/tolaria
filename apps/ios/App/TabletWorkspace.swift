@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TabletWorkspace<Detail: View>: View {
     @Environment(Workspace.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var layout = TabletLayout(width: 0)
     @ViewBuilder let detail: () -> Detail
 
@@ -11,14 +12,17 @@ struct TabletWorkspace<Detail: View>: View {
     }
 
     var body: some View {
-        TabletColumns(stage: stage, detail: detail)
-        .animation(nil, value: model.editor?.inspector == true)
-        .inspector(isPresented: inspector) {
-            if let editor = model.editor {
+        HStack(spacing: 0) {
+            TabletColumns(stage: stage, detail: detail)
+            if let editor = model.editor, editor.inspector {
                 NoteInspector(editor: editor, inSplitView: true)
-                    .inspectorColumnWidth(min: 320, ideal: 390, max: 430)
+                    .id(editor.id)
+                    .frame(width: layout.inspectorWidth)
+                    .overlay(alignment: .leading) { Divider().ignoresSafeArea() }
+                    .transition(.move(edge: .trailing))
             }
         }
+        .animation(reduced ? nil : .smooth(duration: 0.24), value: model.editor?.inspector == true)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             let previous = layout
             layout = TabletLayout(width: width)
@@ -31,10 +35,6 @@ struct TabletWorkspace<Detail: View>: View {
             guard stage == .editor || (layout.initial == .notes && stage == .library) else { return }
             model.chooseLayout(.notes, compact: false)
         }
-    }
-
-    private var inspector: Binding<Bool> {
-        Binding(get: { model.editor?.inspector == true }, set: { model.editor?.inspector = $0 })
     }
 }
 

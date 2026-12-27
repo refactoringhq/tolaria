@@ -93,30 +93,50 @@ final class LibraryFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["inspector.add"].firstMatch.waitForExistence(timeout: 5))
     }
 
-    func testTabletEditorExpandsAfterInspectorMovesListOffscreen() throws {
+    func testTabletInspectorKeepsTheNoteVisibleThroughRotation() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
         let device = XCUIDevice.shared
         let previous = device.orientation
         defer { device.orientation = previous }
-        device.orientation = .landscapeLeft
-        let row = try sample("tolaria-sidebar")
+        device.orientation = .portrait
+        let row = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'note.' AND identifier ENDSWITH[c] '.md'"
+        )).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
         row.tap()
-        let properties = app.buttons["note.properties"].firstMatch
-        XCTAssertTrue(properties.waitForExistence(timeout: 8))
-        capture("Landscape workspace")
-        properties.tap()
+        let input = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 8))
+        let original = try XCTUnwrap(input.value as? String)
+        capture("Portrait with note list")
+        app.buttons["note.properties"].firstMatch.tap()
         let close = app.buttons["inspector.close"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5))
-        let input = app.textViews["note-text"].firstMatch
-        let resized = NSPredicate { _, _ in
+        checkWorkspace(input, title: "Properties beside note in portrait")
+        device.orientation = .landscapeLeft
+        checkWorkspace(input, title: "Properties beside note in landscape")
+        device.orientation = .portrait
+        checkWorkspace(input, title: "Properties after rotating back")
+        close.tap()
+        let search = app.buttons["library.search"].firstMatch
+        XCTAssertTrue(search.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(input.value as? String, original)
+        capture("List restored beside same note")
+    }
+
+    private func checkWorkspace(_ input: XCUIElement, title: String) {
+        let bar = app.navigationBars["Properties"].firstMatch
+        let search = app.buttons["library.search"].firstMatch
+        let fits = NSPredicate { _, _ in
             MainActor.assumeIsolated {
-                input.frame.width > 700 && input.frame.maxX < close.frame.minX
+                input.isHittable && input.frame.width >= 328 && input.frame.maxX <= bar.frame.minX + 1
             }
         }
-        let fits = XCTNSPredicateExpectation(predicate: resized, object: input)
-        XCTAssertEqual(XCTWaiter.wait(for: [fits], timeout: 4), .completed)
-        capture("Inspector alongside expanded editor")
-        close.tap()
+        let visible = XCTNSPredicateExpectation(predicate: fits, object: input)
+        let result = XCTWaiter.wait(for: [visible], timeout: 6)
+        capture(title)
+        XCTAssertEqual(result, .completed)
+        XCTAssertLessThanOrEqual(bar.frame.width, 301)
+        XCTAssertEqual(search.exists && search.isHittable, app.frame.width >= 915)
     }
 
     func testComposeProjectWithEmptyTaskList() throws {
