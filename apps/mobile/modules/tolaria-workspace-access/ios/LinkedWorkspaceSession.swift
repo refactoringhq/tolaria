@@ -13,12 +13,15 @@ struct LinkedWorkspaceSession {
   var isLinked: Bool { FileManager.default.fileExists(atPath: stateFile.path) }
 
   func connect(source: URL) throws {
-    guard !isLinked, !FileManager.default.fileExists(atPath: cache.path) else { throw LinkedWorkspaceError.invalidState }
-    guard !cache.path.hasPrefix(source.path + "/"), !source.path.hasPrefix(cache.path + "/") else { throw LinkedWorkspaceError.invalidState }
-    try withLinkedWorkspaceAccess(source) { coordinated in
+    guard !isLinked, !FileManager.default.fileExists(atPath: cache.path) else {
+      throw LinkedWorkspaceError.invalidState
+    }
+    guard !cache.path.hasPrefix(source.path + "/"), !source.path.hasPrefix(cache.path + "/") else {
+      throw LinkedWorkspaceError.invalidState
+    }
+    try withLinkedWorkspaceAccess(source) { coordinated, bookmark in
       let tree = LinkedWorkspaceTree(root: coordinated)
       let entries = try tree.snapshot()
-      let bookmark = try source.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
       try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
       try LinkedWorkspaceTree(root: cache).apply(entries, previous: [:], source: tree)
       try save(LinkedWorkspaceState(bookmark: bookmark, baseline: entries))
@@ -54,8 +57,14 @@ struct LinkedWorkspaceSession {
     guard state.version == 1 else { throw LinkedWorkspaceError.invalidState }
     var stale = false
     let source = try URL(resolvingBookmarkData: state.bookmark, options: .withoutUI, bookmarkDataIsStale: &stale)
-    return try withLinkedWorkspaceAccess(source) { coordinated in
-      if stale { state.bookmark = try source.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) }
+    let current = stale ? nil : state.bookmark
+    return try withLinkedWorkspaceAccess(source, bookmark: current) { coordinated, bookmark in
+      // A conflict can interrupt the merge. Retain the renewed grant with the
+      // previous baseline so opening the review does not need another renewal.
+      if stale {
+        state.bookmark = bookmark
+        try save(state)
+      }
       let external = LinkedWorkspaceTree(root: coordinated)
       let result = try action(&state, external)
       try save(state)
@@ -64,19 +73,48 @@ struct LinkedWorkspaceSession {
   }
 
   func save(_ state: LinkedWorkspaceState) throws {
-    try FileManager.default.createDirectory(at: stateFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let directory = stateFile.deletingLastPathComponent()
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     try JSONEncoder().encode(state).write(to: stateFile, options: .atomic)
   }
 }
 
-private func withLinkedWorkspaceAccess<T>(_ root: URL, action: (URL) throws -> T) throws -> T {
+/// The provider may replace a directory at the same path while a writer
+/// waits its turn. Read fresh attributes on each side of coordination.
+private struct LinkedFolderIdentity: Equatable {
+  let volume: UInt64
+  let inode: UInt64
+
+  init(_ url: URL) throws {
+    let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+    guard attributes[.type] as? FileAttributeType == .typeDirectory,
+          let volume = attributes[.systemNumber] as? NSNumber,
+          let inode = attributes[.systemFileNumber] as? NSNumber else {
+      throw WorkspaceFileError.externalChange
+    }
+    self.volume = volume.uint64Value
+    self.inode = inode.uint64Value
+  }
+}
+
+private func withLinkedWorkspaceAccess<T>(
+  _ root: URL, bookmark: Data? = nil, action: (URL, Data) throws -> T
+) throws -> T {
   let scoped = root.startAccessingSecurityScopedResource()
   defer { if scoped { root.stopAccessingSecurityScopedResource() } }
   try requireWorkspaceMutationRoot(root)
+  let identity = try LinkedFolderIdentity(root)
+  // Creating a bookmark can call File Provider synchronously. Finish that
+  // request before asking for exclusive access to the provider directory.
+  let grant = try bookmark ?? root.bookmarkData(options: .minimalBookmark)
   var error: NSError?
   var result: Result<T, Error>?
   NSFileCoordinator().coordinate(writingItemAt: root, options: [], error: &error) { coordinated in
-    result = Result { try action(coordinated) }
+    result = Result {
+      guard try LinkedFolderIdentity(coordinated) == identity else { throw WorkspaceFileError.externalChange }
+      try requireWorkspaceMutationRoot(coordinated)
+      return try action(coordinated, grant)
+    }
   }
   if let error { throw error }
   guard let result else { throw WorkspaceFileError.coordinationFailed }
