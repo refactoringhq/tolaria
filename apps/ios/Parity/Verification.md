@@ -409,7 +409,7 @@ The TOL-339 Debug probe recorded 166,972 samples from 23 launches in ten groups,
 
 ## Inbox, editor and Properties
 
-Using a disposable vault, the same seven Inbox notes and the Launch meeting document were exercised in the iPhone and iPad simulators. `LibraryPresentationTests` checks the position and hit areas of Search and compose, collection filtering and clearing, rename access without a filename in the navigation bar, opening Properties, and ending editing. The iPad mini initially truncated a photo note’s title. Moving the thumbnail beside the summary on iPad left room for the full title.
+Using a disposable vault, the same seven Inbox notes and the Launch meeting document were exercised in the iPhone and iPad simulators. `LibraryPresentationTests` checks the position and hit areas of Search and compose, collection filtering and clearing, rename access without a filename in the navigation bar, opening Properties, and ending editing. The iPad Air 11-inch initially truncated a photo note’s title. Moving the thumbnail beside the summary on iPad left room for the full title.
 
 `InspectorOverviewTests` checks the order and visibility of Type, Status and Folder, sheet resizing on iPhone, the iPad toolbar, cancellation and draft retention. `InspectorFolderTests` uses the disposable Filing check note and Filed directory. Both devices moved the open note, reopened the new location after restart, and matched the original file byte for byte. Cancelling the folder picker left the 17 sample files unchanged.
 
@@ -419,7 +419,7 @@ On iPhone, the form focus, URL shortcut, quoted tag completion, linked neighborh
 
 ## iPad Properties through rotation
 
-The original overlay covered the note in portrait and failed the editor hit test. On an iPad mini running iPadOS 18.6, the new trailing pane kept Launch meeting visible and interactive in portrait, landscape and portrait again. The test checked the note's visible width and right edge against the Properties navigation bar, checked the list search control at each width, then closed Properties and compared the full text with the original. The folder picker still opened and cancelled without changing the note.
+The original overlay covered the note in portrait and failed the editor hit test. On an iPad Air 11-inch running iPadOS 18.6, the new trailing pane kept Launch meeting visible and interactive in portrait, landscape and portrait again. The test checked the note's visible width and right edge against the Properties navigation bar, checked the list search control at each width, then closed Properties and compared the full text with the original. The folder picker still opened and cancelled without changing the note.
 
 ## Release checks outstanding
 
