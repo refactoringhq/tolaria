@@ -643,3 +643,5 @@ Run [NoteWidthTests](../UITests/NoteWidthTests.swift) on iPhone and iPad with `T
 ### iPad sidebar controls
 
 In portrait, start with the note list and editor. Show the sidebar and use the Settings button by its accessibility identifier. Verify that Settings appears on first open, after relaunch and after Undo. The sidebar stays at its final origin while the list moves over it. Run [TabletPaneFlowTests](../UITests/TabletPaneFlowTests.swift) to verify collection reselection, arrow-key routing while the list is hidden and divider dragging in landscape. Confirm that the editor text is still present when the library returns.
+
+Press Down immediately after showing the sidebar in portrait. The detail pane must remain empty. Select Inbox to show the note list and press Down again. Verify that a note opens. The list keeps its keyboard handler mounted and unregisters the arrow commands as soon as the list becomes unavailable. In landscape, drag to the editor-only stage and back. The Compose button must be interactive once the divider has snapped into place, with the original editor width and typed text preserved.

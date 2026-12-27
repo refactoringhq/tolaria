@@ -35,10 +35,13 @@ final class TabletPaneFlowTests: XCTestCase {
         tap("tablet.toggleSidebar")
         let editor = app.textViews["note-text"].firstMatch
         app.typeKey(.downArrow, modifierFlags: [])
-        XCTAssertFalse(editor.waitForExistence(timeout: 1.5))
+        let opened = editor.waitForExistence(timeout: 1.5)
+        capture("Arrow in sidebar")
+        XCTAssertFalse(opened)
         tap("sidebar.Inbox")
         app.typeKey(.downArrow, modifierFlags: [])
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        capture("Arrow in list")
     }
 
     func testDividerMovesBothStagesWithoutLosingTheEditor() {
@@ -68,7 +71,9 @@ final class TabletPaneFlowTests: XCTestCase {
         verifyTitle(title, in: editor, stage: "Editor only")
         drag(to: 576)
         let destination = app.frame.width >= 1120 ? "library.compose" : "sidebar.Inbox"
-        XCTAssertTrue(app.buttons[destination].firstMatch.isHittable)
+        // The drag ends before the snap animation publishes the interactive stage.
+        let restored = app.buttons[destination].firstMatch
+        XCTAssertTrue(restored.wait(for: \.isHittable, toEqual: true, timeout: 2))
         XCTAssertEqual(editor.frame.width, full, accuracy: 3)
         verifyTitle(title, in: editor, stage: "Restored library")
     }

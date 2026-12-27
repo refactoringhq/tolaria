@@ -39,11 +39,11 @@ struct NoteListArrows<Content: View>: View {
         ScrollViewReader { reader in
             content
                 .background {
-                    if available {
-                        ListKeyCommands(move: move)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
+                    // Update registration immediately. An outgoing animated view can
+                    // otherwise keep the old move closure until the transition ends.
+                    ListKeyCommands(move: available ? move : nil)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
                 .onChange(of: model.tabletReveal, initial: true) {
                     if let path = model.tabletReveal {
@@ -128,7 +128,7 @@ struct NoteListArrows<Content: View>: View {
 /// Register on the existing responder chain. A background view must never
 /// take first responder from a text field or intercept the list's gestures.
 private struct ListKeyCommands: UIViewRepresentable {
-    let move: (ListArrowCursor.Direction, Bool) -> Void
+    let move: ((ListArrowCursor.Direction, Bool) -> Void)?
 
     func makeUIView(context: Context) -> ListKeyAnchor { ListKeyAnchor() }
 
@@ -161,7 +161,7 @@ private final class ListKeyAnchor: UIView {
     }
 
     func install() {
-        guard let window, let root = window.rootViewController else { return uninstall() }
+        guard move != nil, let window, let root = window.rootViewController else { return uninstall() }
         guard host !== root else { return }
         uninstall()
         Self.anchors.object(forKey: window)?.uninstall()
