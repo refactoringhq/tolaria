@@ -176,15 +176,16 @@ private struct NoteEditorPanels: ViewModifier {
             }
             .defersVaultChange(while: tools.editingForm)
             .sheet(item: $tools.blockSession, onDismiss: model.processIncomingLink) { session in
-                MarkdownBlockSheet(session: session)
+                MarkdownBlockSheet(session: session).workspaceSheet()
             }
             .sheet(item: $tools.linkSession, onDismiss: model.processIncomingLink) { session in
-                MarkdownLinkForm(session: session)
+                MarkdownLinkForm(session: session).workspaceSheet()
             }
             .sheet(isPresented: $tools.showingOutline) {
                 NoteHeadings(tools: tools)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
+                    .workspaceSheet()
             }
     }
 }

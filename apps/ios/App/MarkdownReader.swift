@@ -33,6 +33,7 @@ struct MarkdownReader: View {
                 ReadingEquationSheet(document: document, equation: formula) { mutation in
                     if mayChange(document) { change(mutation) }
                 }
+                .workspaceSheet()
             }
         }
     }
