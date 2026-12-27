@@ -511,6 +511,16 @@ Both simulators reopened the changed relationship. Only the Belongs to line chan
 
 [RelationshipTargetTests](../Tests/TolariaCoreTests/RelationshipTargetTests.swift) covers aliases, a missing target, empty list positions, duplicate titles, unsupported paths, stale row order, self-links, repeated targets and the difference between a scalar and a one-element list. An explicit replacement keeps an alias and drops a fragment that referred to the old note. A changed header invalidates the picker. The action uses the latest body after pending edits settle.
 
+## Returning from a linked note
+
+Run the three history checks in [LinkTapTests](../UITests/LinkTapTests.swift) with `TOLARIA_LINK_HISTORY=1` in the UI test runner. For each run, make a fresh disposable copy of Personal. Keep the header and title in Work/Launch meeting.md and replace the rest with 110 tasks like `- [ ] [[Launch plan]] - Station 1`, numbered from 1 to 110.
+
+1. Scroll down in the editor. Record a visible task, its label and its height from the top of the editor. Long press its link and choose Open. Use system Back on iPhone or More → Navigation → Go Back on iPad. Check that the same task returns within three points of its original position with the keyboard closed.
+2. Repeat in reading view with a tap on the link. Then give the test vault the unique name Passage and repeat using `[Launch plan](tolaria://passage/Work/Launch%20plan.md)` in place of each wiki link. The test should stay in reading view and leave all 17 files unchanged.
+3. On a fresh copy, check the first task and follow the second link. On iPhone, cancel an edge swipe and verify the project stays open before completing a second swipe. On iPad, use Go Back. Check the first task, use Go Forward to return to the project, restart and inspect the meeting again. Only the first checkbox should differ on disk.
+
+[NativeHistoryTests](../Tests/TolariaCoreTests/NativeHistoryTests.swift) covers repeated visits, moves, missing files, changed text and delayed navigation. [ReadRetryTests](../Tests/TolariaCoreTests/ReadRetryTests.swift) checks retries including a jump over multiple notes.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

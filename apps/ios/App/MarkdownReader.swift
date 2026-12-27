@@ -55,23 +55,24 @@ struct MarkdownReader: View {
                             }
                         }
                             .padding(.horizontal, inset)
+                            .padding(.top, row.line == document.rows.first?.line ? 8 : 0)
                             .padding(.bottom, gap(for: row))
                             .background {
                                 GeometryReader { geometry in
+                                    let visible = ReaderLandmark(line: row.line, geometry: geometry)
                                     Color.clear.preference(key: ReaderLandmarkKey.self,
-                                                           value: ReaderLandmark(line: row.line, geometry: geometry))
+                                                           value: visible.map { [$0] } ?? [])
                                 }
                             }
                     }
                 }
                 .scrollTargetLayout()
-                .padding(.top, 8)
                 .padding(.bottom, 50)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .modifier(ReaderPosition(editor: editor))
-        .modifier(ReaderViewport())
+        .modifier(ReaderViewport(editor: editor))
         .pullToSync(model, editor: editor)
     }
 
@@ -151,15 +152,41 @@ private struct ReaderPosition: ViewModifier {
 private struct ReaderOffset: ViewModifier {
     let editor: EditorSession
     @State private var position: ScrollPosition
+    @State private var returning: ReaderLandmark?
+    @State private var measured: ReaderLandmark?
+    @State private var adjustments = 0
 
     init(editor: EditorSession) {
         self.editor = editor
         _position = State(initialValue: ScrollPosition(y: editor.readingOffset))
+        _returning = State(initialValue: editor.readingLandmark)
     }
 
     func body(content: Content) -> some View {
         content
             .scrollPosition($position)
+            .onPreferenceChange(ReaderLandmarkKey.self) { visible in
+                guard let returning else { return }
+                measured = visible.first { $0.line == returning.line }
+            }
+            .task(id: measured) {
+                // Scroll geometry and lazy row preferences arrive separately during layout.
+                // Wait for the matching offset and recheck when the stack revises its estimate.
+                await Task.yield()
+                guard !Task.isCancelled, let returning, let measured, adjustments < 3 else { return }
+                let difference = measured.frame.minY - returning.frame.minY
+                guard abs(difference) > 0.5 else { return }
+                adjustments += 1
+                position.scrollTo(y: max(0, editor.readingOffset + difference))
+            }
+            .task {
+                guard returning != nil else { return }
+                try? await Task.sleep(for: .milliseconds(500))
+                returning = nil
+            }
+            .onScrollPhaseChange { _, phase in
+                if phase == .tracking || phase == .interacting { returning = nil }
+            }
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 max(0, geometry.contentOffset.y + geometry.contentInsets.top)
             } action: { _, offset in

@@ -4,11 +4,11 @@ struct NoteTrail: View {
     @Environment(Workspace.self) private var model
 
     var body: some View {
-        if let prior = model.history.previousNote, let note = model.library[prior] {
+        if let prior = model.navigationTrail.previousNote, let note = model.library[prior] {
             destination(note, backward: true)
         }
         Spacer()
-        if let next = model.history.nextNote, let note = model.library[next] {
+        if let next = model.navigationTrail.nextNote, let note = model.library[next] {
             destination(note, backward: false)
         }
     }

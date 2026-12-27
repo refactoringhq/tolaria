@@ -35,6 +35,18 @@ final class ReadRetryTests: XCTestCase {
         XCTAssertEqual(value, "receipt")
     }
 
+    func testRetryAfterLongPressBackStillUsesTheRequestedVisit() {
+        var history = sample
+        let retry = ReadRetry(vault: "desk", path: "A.md", query: "", backward: true, steps: 2)
+        retry.resume(in: history, open: { _ in XCTFail("New visit") }, travel: { backward in
+            XCTAssertTrue(backward)
+            _ = history.back(steps: retry.steps)
+        })
+        XCTAssertEqual(history.current?.path, "A.md")
+        XCTAssertEqual(history.nextNote, "B.md")
+        retry.resume(in: history, open: { _ in XCTFail("New visit") }, travel: { _ in XCTFail("Stale target") })
+    }
+
     private var sample: NavigationHistory {
         var history = NavigationHistory()
         history.visit(Location(scope: .inbox, path: "A.md"))

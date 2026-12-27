@@ -16,7 +16,7 @@ struct WorkspaceRoot: View {
             } else if model.active == nil {
                 NavigationStack { VaultManager() }
             } else if width == .regular && UIDevice.current.userInterfaceIdiom == .pad {
-                TabletWorkspace { detail }
+                TabletWorkspace { WorkspaceDetail() }
             } else {
                 phone
             }
@@ -56,30 +56,34 @@ struct WorkspaceRoot: View {
         }, set: { if !$0 { model.failed = nil } })
     }
 
+    private enum Route: Hashable {
+        case list
+        case note(Int)
+    }
+
+    private var routes: [Route] {
+        guard model.pages.last == .editor else { return model.pages.isEmpty ? [] : [.list] }
+        return [.list] + (0...model.navigationTrail.linkedSources.count).map(Route.note)
+    }
+
     private var phone: some View {
-        NavigationStack(path: Binding(get: { model.pages }, set: model.changePhonePath)) {
+        NavigationStack(path: Binding(get: { routes }, set: changeRoutes)) {
             ZStack { Sidebar() }
-                .navigationDestination(for: PhonePage.self) { page in
+                .navigationDestination(for: Route.self) { page in
                     switch page {
                     case .list: NoteList(tablet: false)
-                    case .editor: detail
+                    case .note(let level): WorkspaceDetail(level: level)
                     }
                 }
         }
     }
 
-    @ViewBuilder private var detail: some View {
-        if let editor = model.editor {
-            // A move replaces the document session. Keep the sheet and its chosen height alive.
-            NoteScreen(editor: editor)
-                .id(editor.id)
-                .modifier(PropertyPresentation(editor: editor))
+    private func changeRoutes(_ path: [Route]) {
+        if case .note(let level) = path.last {
+            let steps = model.navigationTrail.linkedSources.count - level
+            if steps > 0 { model.travel(backward: true, steps: steps) }
         } else {
-            ContentUnavailableView {
-                Label(tr("inspector.empty.noNoteSelected"), systemImage: "doc.text")
-            } actions: {
-                Button(tr("command.note.newNote")) { model.create() }
-            }
+            model.changePhonePath(path.isEmpty ? [] : [.list])
         }
     }
 
@@ -167,11 +171,76 @@ struct Panel: View {
     }
 }
 
+private struct WorkspaceDetail: View {
+    @Environment(Workspace.self) private var model
+    var level: Int?
+
+    var body: some View {
+        if let level {
+            note(at: level)
+        } else {
+            detail
+        }
+    }
+
+    @ViewBuilder private func note(at level: Int) -> some View {
+        let sources = model.navigationTrail.linkedSources
+        if level == sources.count {
+            detail
+        } else if sources.indices.contains(level), let path = sources[level].location.path,
+                  let note = model.library[path], let disk = model.disk {
+            LinkPreviewPage(note: note, disk: disk, position: sources[level].position)
+                .id(path)
+        }
+    }
+
+    @ViewBuilder private var detail: some View {
+        if let editor = model.editor {
+            // A move replaces the document session. Keep the sheet and its chosen height alive.
+            NoteScreen(editor: editor)
+                .id(editor.id)
+                .modifier(PropertyPresentation(editor: editor))
+        } else {
+            ContentUnavailableView {
+                Label(tr("inspector.empty.noNoteSelected"), systemImage: "doc.text")
+            } actions: {
+                Button(tr("command.note.newNote")) { model.create() }
+            }
+        }
+    }
+}
+
+/// During an interactive pop the previous page must not share the live input.
+/// Only a completed gesture asks the workspace to open the saved destination.
+private struct LinkPreviewPage: View {
+    let note: Note
+    let disk: VaultDisk
+    let position: NotePosition?
+    @State private var preview: EditorSession?
+
+    var body: some View {
+        ZStack {
+            if let preview { NoteScreen(editor: preview) }
+        }
+        .disabled(true)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear {
+            let session = EditorSession(note: note, disk: disk)
+            session.restoreVisit(position)
+            session.suspended = true
+            preview = session
+        }
+        .onDisappear { preview = nil }
+    }
+}
+
 private extension Workspace {
     func retryRead(_ retry: ReadRetry) {
         guard retry.vault == active?.id, let note = library[retry.path] else { return }
         if retry.neighborhood { return showNeighborhood(note.path, split: true) }
-        retry.resume(in: history, open: { open(note, query: $0) }, travel: { travel(backward: $0) })
+        retry.resume(in: navigationTrail, open: { open(note, query: $0, linked: retry.linked) },
+                     travel: { travel(backward: $0, steps: retry.steps) })
     }
 }
 

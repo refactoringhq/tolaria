@@ -171,16 +171,21 @@ extension Workspace {
         try requireCurrentLink(link)
         switch link.destination(in: library, assets: assets) {
         case .note(let note):
-            if switching, let disk {
-                display(EditorSession(note: note, disk: disk))
-            } else {
-                try await read(note)
-            }
-            history.visit(Location(scope: scope, path: note.path, archived: showArchived))
+            try await openLinkedNote(note, from: link, switching: switching)
         case .asset(let asset):
             linkedAsset = asset
         case nil:
             throw VaultLinkError.missingFile
         }
+    }
+
+    private func openLinkedNote(_ note: Note, from link: NoteLink, switching: Bool) async throws {
+        let linked = !switching && link.sourceSession != nil && link.sourceSession == editor?.id
+        if switching, let disk {
+            display(EditorSession(note: note, disk: disk))
+        } else {
+            try await read(note, linked: linked)
+        }
+        history.visit(Location(scope: scope, path: note.path, archived: showArchived), linked: linked)
     }
 }

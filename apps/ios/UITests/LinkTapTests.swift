@@ -65,6 +65,139 @@ final class LinkTapTests: XCTestCase {
         XCTAssertEqual(updated.replacingOccurrences(of: "7", with: ""), original)
     }
 
+    func testReaderReturnsToTheSamePassageAfterFollowingALink() throws {
+        try checkReturn(reading: true)
+    }
+
+    func testEditorReturnsToTheSamePassageAfterFollowingALink() throws {
+        try checkReturn(reading: false)
+    }
+
+    private func checkReturn(reading: Bool) throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_LINK_HISTORY"] == "1",
+                          "Requires a fresh disposable Launch meeting with linked stations")
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        tap("note.Work/Launch meeting.md")
+        if reading {
+            tap("note.more")
+            tap("note.reader.toggle")
+        }
+        let viewport = reading ? app.scrollViews["note.reader"].firstMatch : app.textViews["note-text"].firstMatch
+        XCTAssertTrue(viewport.waitForExistence(timeout: 7))
+        let prefix = reading ? "note.reader.task." : "note.task."
+        let buttons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
+        XCTAssertTrue(buttons.firstMatch.waitForExistence(timeout: 6))
+        for _ in 0..<2 { viewport.swipeUp(velocity: .slow) }
+        let frame = viewport.frame
+        let visible = frame.insetBy(dx: 0, dy: 80)
+        let task = try XCTUnwrap(buttons.allElementsBoundByIndex.first { visible.contains($0.frame) })
+        let checkpoint = task.identifier
+        let offset = task.frame.minY - frame.minY
+        let label = task.label
+        XCTAssertFalse(label.hasSuffix("Station 1"))
+        print("Before link", label, checkpoint, offset, frame)
+        capture("At the source passage")
+        followLink(beside: task, reading: reading)
+        let file = app.buttons["editor-filename-action"].firstMatch
+        let opened = file.wait(for: \.label, toEqual: "Launch plan.md", timeout: 7)
+        capture("Opened the project")
+        XCTAssertTrue(opened)
+        goBack()
+        let returned = file.waitForExistence(timeout: 5)
+            && file.wait(for: \.label, toEqual: "Launch meeting.md", timeout: 7)
+        capture("Back from the project")
+        XCTAssertTrue(returned)
+        XCTAssertTrue(viewport.waitForExistence(timeout: 6))
+        let restored = app.buttons[checkpoint].firstMatch
+        XCTAssertTrue(restored.waitForExistence(timeout: 5))
+        XCTAssertEqual(restored.label, label)
+        let after = restored.frame.minY - viewport.frame.minY
+        print("After Back", restored.label, after, viewport.frame)
+        capture("Restored link position")
+        XCTAssertEqual(after, offset, accuracy: 3)
+        XCTAssertFalse(app.buttons["note.done"].firstMatch.exists)
+    }
+
+    func testBackPreservesAnEditAndForwardReopensTheLinkedNote() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_LINK_HISTORY"] == "1",
+                          "Requires a fresh disposable Launch meeting with linked stations")
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        tap("note.Work/Launch meeting.md")
+        let tasks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'note.task.'"))
+        let first = tasks.firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 7))
+        XCTAssertFalse(first.isSelected)
+        first.tap()
+        XCTAssertTrue(first.isSelected)
+        followLink(beside: tasks.element(boundBy: 1), reading: false)
+        let file = app.buttons["editor-filename-action"].firstMatch
+        XCTAssertTrue(file.wait(for: \.label, toEqual: "Launch plan.md", timeout: 7))
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            swipeFromEdge(to: 0.10)
+            XCTAssertTrue(file.wait(for: \.label, toEqual: "Launch plan.md", timeout: 4))
+            capture("Cancelled edge swipe")
+            swipeFromEdge(to: 0.86)
+        } else {
+            goBack()
+        }
+        XCTAssertTrue(file.wait(for: \.label, toEqual: "Launch meeting.md", timeout: 8))
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertTrue(first.isSelected)
+        capture("Checked after Back")
+        navigate("Go Forward")
+        XCTAssertTrue(file.wait(for: \.label, toEqual: "Launch plan.md", timeout: 7))
+        capture("Forward to project")
+        XCUIDevice.shared.press(.home)
+        app.terminate()
+        app.launch()
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCTAssertTrue(app.buttons["tablet.toggleList"].firstMatch.waitForExistence(timeout: 12))
+        }
+        tap("note.Work/Launch meeting.md")
+        XCTAssertTrue(first.waitForExistence(timeout: 7))
+        XCTAssertTrue(first.isSelected)
+        capture("Checked after relaunch")
+    }
+
+    private func swipeFromEdge(to fraction: CGFloat) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.004, dy: 0.45))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: fraction, dy: 0.45))
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: 430, thenHoldForDuration: 0.3)
+    }
+
+    private func followLink(beside task: XCUIElement, reading: Bool) {
+        let link = task.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .withOffset(CGVector(dx: 72, dy: 0))
+        if reading {
+            link.tap()
+        } else {
+            link.press(forDuration: 1)
+            capture("Link commands")
+            tap("Open")
+        }
+    }
+
+    private func goBack() {
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.navigationBars.buttons.firstMatch.tap()
+        } else {
+            navigate("Go Back")
+        }
+    }
+
+    private func navigate(_ label: String) {
+        let action = app.buttons[label].firstMatch
+        if !action.exists || !action.isHittable {
+            tap("note.more")
+            tap("Navigation")
+        }
+        tap(label)
+    }
+
     private func snapshot(_ editor: XCUIElement, name: String) throws -> String {
         let value = try XCTUnwrap(editor.value as? String)
         let text = XCTAttachment(string: value)

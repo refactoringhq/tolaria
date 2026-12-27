@@ -12,6 +12,7 @@ final class EditorSession: Identifiable {
     var reading = false
     @ObservationIgnored var readingOffset: CGFloat = 0
     @ObservationIgnored var readingLine: Int?
+    @ObservationIgnored var readingLandmark: ReaderLandmark?
     private(set) var note: Note
     private(set) var raw = false
     private(set) var pristine: Bool

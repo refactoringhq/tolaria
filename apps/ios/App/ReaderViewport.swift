@@ -1,10 +1,8 @@
 import SwiftUI
 
-struct ReaderLandmark: Equatable {
-    let line: Int
-    let frame: CGRect
-    let viewport: CGSize
+typealias ReaderLandmark = NotePosition.Landmark
 
+extension NotePosition.Landmark {
     init?(line: Int, geometry: GeometryProxy) {
         guard let bounds = geometry.bounds(of: .scrollView) else { return nil }
         let visible = geometry.frame(in: .scrollView)
@@ -27,24 +25,33 @@ struct ReaderLandmark: Equatable {
 }
 
 struct ReaderLandmarkKey: PreferenceKey {
-    static let defaultValue: ReaderLandmark? = nil
+    static let defaultValue: [ReaderLandmark] = []
 
-    static func reduce(value: inout ReaderLandmark?, nextValue: () -> ReaderLandmark?) {
-        guard let next = nextValue() else { return }
-        if next.distance < (value?.distance ?? .infinity) { value = next }
+    static func reduce(value: inout [ReaderLandmark], nextValue: () -> [ReaderLandmark]) {
+        value.append(contentsOf: nextValue())
     }
 }
 
 struct ReaderViewport: ViewModifier {
+    let editor: EditorSession
     @State private var previous: ReaderLandmark?
     @State private var retained: ReaderLandmark?
 
     func body(content: Content) -> some View {
         ScrollViewReader { proxy in
-            trackScroll(content).onPreferenceChange(ReaderLandmarkKey.self) { next in
-                guard let next else { return }
-                defer { previous = next }
-                guard let previous, previous.viewport.width != next.viewport.width else { return }
+            trackScroll(content).onPreferenceChange(ReaderLandmarkKey.self) { visible in
+                guard let next = visible.min(by: { $0.distance < $1.distance }) else { return }
+                defer {
+                    previous = next
+                    editor.readingLandmark = next
+                }
+                guard let previous else {
+                    if let origin = editor.readingLandmark, !visible.contains(where: { $0.line == origin.line }) {
+                        proxy.scrollTo(origin.line, anchor: origin.alignment(in: next))
+                    }
+                    return
+                }
+                guard previous.viewport.width != next.viewport.width else { return }
                 // During a drag, newly wrapped rows can cross the top of the page.
                 // Keep following the line that was visible before the first change.
                 let anchor = retained ?? previous

@@ -1,20 +1,23 @@
 import SwiftUI
 
 extension Workspace {
+    var navigationTrail: NavigationHistory { history.available(in: library) }
+
     func cancelNoteSelection() {
         readRequest?.cancel()
         listRequests.cancelNoteSelection()
     }
 
-    func open(_ note: Note, query: String = "") {
+    func open(_ note: Note, query: String = "", linked: Bool = false) {
         if busy {
             readRequest?.cancel()
-            listRequests.open(note, query: query, in: self)
+            listRequests.open(note, query: query, in: self, linked: linked)
             return
         }
         perform("mobile.editor.readFailed", reading: NoteReadRequest()) { [self] in
-            try await read(note, query: query)
-            rememberVisit(note.path, query: query)
+            rememberPosition()
+            try await read(note, route: Route(query: query, linked: linked))
+            withAnimation { rememberVisit(note.path, query: query, linked: linked) }
         }
     }
 
@@ -31,16 +34,40 @@ extension Workspace {
         }
         guard let note = library[path] else { return }
         perform("mobile.editor.readFailed", reading: NoteReadRequest()) { [self] in
-            try await read(note, neighborhood: true)
+            rememberPosition()
+            try await read(note, route: Route(neighborhood: true))
             revealCollection(.neighborhood(path), archived: false)
             rememberVisit(path, query: "")
         }
     }
 
-    func read(_ note: Note, query: String = "", backward: Bool? = nil, neighborhood: Bool = false) async throws {
+    private func rememberPosition() {
+        guard let editor else { return }
+        history.remember(editor.visitPosition, for: editor.note.path)
+    }
+
+    private struct Route {
+        var query = ""
+        var linked = false
+        var neighborhood = false
+        var backward: Bool?
+        var steps = 1
+
+        func retry(vault: Vault, path: String) -> ReadRetry {
+            ReadRetry(vault: vault.id, path: path, query: query, backward: backward,
+                      neighborhood: neighborhood, steps: steps, linked: linked)
+        }
+    }
+
+    func read(_ note: Note, linked: Bool) async throws {
+        rememberPosition()
+        try await read(note, route: Route(linked: linked))
+    }
+
+    private func read(_ note: Note, route: Route, returning position: NotePosition? = nil) async throws {
         guard let disk, let request = readRequest else { throw CancellationError() }
         try request.check()
-        if selected?.path == note.path {
+        if selected?.path == note.path, position == nil {
             presented = nil
             withAnimation { pages = [.list, .editor] }
             return
@@ -50,10 +77,7 @@ extension Workspace {
             source = try await Self.load(note.path, from: disk, request: request)
         } catch {
             try request.check()
-            if let vault = active {
-                failedRead = ReadRetry(vault: vault.id, path: note.path, query: query,
-                                       backward: backward, neighborhood: neighborhood)
-            }
+            failedRead = active.map { route.retry(vault: $0, path: note.path) }
             throw error
         }
         try request.check()
@@ -61,7 +85,9 @@ extension Workspace {
         try request.check()
         let exact = Note(path: note.path, source: source, modified: note.modified, created: note.created)
         if !exact.source.utf8.elementsEqual(note.source.utf8) { replace(exact) }
-        display(EditorSession(note: exact, disk: disk))
+        let session = EditorSession(note: exact, disk: disk)
+        session.restoreVisit(position)
+        display(session)
     }
 
     private static func load(_ path: String, from disk: VaultDisk, request: NoteReadRequest) async throws -> String {
@@ -87,26 +113,52 @@ extension Workspace {
         return try await disk.readSelection(path)
     }
 
-    func travel(backward: Bool) {
+    private func deferTravel(backward: Bool, steps: Int) {
+        let session = editor?.id
+        let vault = active?.id
+        guard let destination = navigationTrail.destination(backward: backward, steps: steps) else { return }
+        cancelNoteSelection()
+        listRequests.visit(selectingNote: true) { workspace in
+            guard workspace.active?.id == vault, workspace.editor?.id == session,
+                  let distance = workspace.navigationTrail.distance(to: destination, backward: backward) else { return }
+            workspace.travel(backward: backward, steps: distance)
+        }
+    }
+
+    func travel(backward: Bool, steps: Int = 1) {
+        if incoming?.sourceSession != nil { incoming = nil }
+        if busy { return deferTravel(backward: backward, steps: steps) }
         perform("mobile.editor.readFailed", reading: NoteReadRequest()) { [self] in
             let leaving = selected?.path
-            var proposed = history
-            guard let target = backward ? proposed.back() : proposed.forward() else { return }
-            if let path = target.path, let note = library[path] {
-                try await read(note, backward: backward)
-            } else {
-                try await discardPristine()
-                editor = nil
-                pages = [.list]
-            }
+            rememberPosition()
+            var proposed = navigationTrail
+            guard let target = backward ? proposed.back(steps: steps) : proposed.forward() else { return }
+            let route = Route(backward: backward, steps: steps)
+            try await restore(target, route: route, position: proposed.position)
             if let leaving, library[leaving] == nil {
                 proposed.reconcile(moved: [:], deleted: [leaving])
             }
-            let changedCollection = scope != target.scope || showArchived != target.archived
-            if editor == nil || changedCollection {
-                revealCollection(target.scope, archived: target.archived)
-            }
-            history = proposed
+            finishTravel(to: target, history: proposed)
+        }
+    }
+
+    private func finishTravel(to target: Location, history proposed: NavigationHistory) {
+        let changedCollection = scope != target.scope || showArchived != target.archived
+        if editor == nil || changedCollection {
+            revealCollection(target.scope, archived: target.archived)
+        }
+        // The navigation controller already owns the interactive pop.
+        // Swap the live editor and its trail together in the same transaction.
+        history = proposed
+    }
+
+    private func restore(_ target: Location, route: Route, position: NotePosition?) async throws {
+        if let path = target.path, let note = library[path] {
+            try await read(note, route: route, returning: position)
+        } else {
+            try await discardPristine()
+            editor = nil
+            pages = [.list]
         }
     }
 }

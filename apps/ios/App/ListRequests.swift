@@ -26,13 +26,13 @@ final class ListRequests {
         navigation = (.pane(stage), select)
     }
 
-    func open(_ note: Note, query: String, in model: Workspace) {
+    func open(_ note: Note, query: String, in model: Workspace, linked: Bool = false) {
         let vault = model.active?.id
         visit(selectingNote: true) { workspace in
             guard workspace.active?.id == vault, let current = workspace.library[note.path] else { return }
-            workspace.open(current, query: query)
+            workspace.open(current, query: query, linked: linked)
         }
-        guard writes.isEmpty else { return }
+        guard writes.isEmpty, !linked else { return }
         preview.open(note, in: model) { [weak self, weak model] in
             self?.navigation = nil
             model?.rememberVisit(note.path, query: query)
@@ -63,8 +63,8 @@ final class ListRequests {
 }
 
 extension Workspace {
-    func rememberVisit(_ path: String, query: String) {
+    func rememberVisit(_ path: String, query: String, linked: Bool = false) {
         recents.remember(query: query, path: path)
-        history.visit(Location(scope: scope, path: path, archived: showArchived))
+        history.visit(Location(scope: scope, path: path, archived: showArchived), linked: linked)
     }
 }

@@ -38,34 +38,32 @@ struct EditorViewport {
         }
     }
 
-    @MainActor
-    private struct Anchor {
-        let index: Int
-        let length: Int
-        let distance: CGFloat
+    private typealias Anchor = NotePosition.Anchor
+}
 
-        init?(_ view: UITextView) {
-            guard view.contentOffset.y > 0 else { return nil }
-            let point = CGPoint(x: view.textContainerInset.left, y: view.bounds.minY + 64)
-            guard let position = view.closestPosition(to: point) else { return nil }
-            index = view.offset(from: view.beginningOfDocument, to: position)
-            length = view.textStorage.length
-            distance = view.caretRect(for: position).minY - view.bounds.minY
-        }
+@MainActor
+extension NotePosition.Anchor {
+    init?(_ view: UITextView) {
+        guard view.contentOffset.y > 0 else { return nil }
+        let point = CGPoint(x: view.textContainerInset.left, y: view.bounds.minY + 64)
+        guard let position = view.closestPosition(to: point) else { return nil }
+        index = view.offset(from: view.beginningOfDocument, to: position)
+        length = view.textStorage.length
+        distance = view.caretRect(for: position).minY - view.bounds.minY
+    }
 
-        func restore(in view: UITextView, relocate: Bool) {
-            guard view.textStorage.length == length,
-                  let position = view.position(from: view.beginningOfDocument, offset: index) else { return }
-            // Reposition TextKit's viewport as well as the scroll view. Offscreen
-            // fragments can otherwise retain estimated positions after rotation.
-            if relocate, let manager = view.textLayoutManager, let content = manager.textContentManager,
-               let location = content.location(content.documentRange.location, offsetBy: index) {
-                manager.textViewportLayoutController.relocateViewport(to: location)
-            }
-            let origin = view.caretRect(for: position).minY - distance
-            let bottom = view.contentSize.height + view.adjustedContentInset.bottom - view.bounds.height
-            let target = max(-view.adjustedContentInset.top, min(origin, bottom))
-            view.setContentOffset(CGPoint(x: view.contentOffset.x, y: target), animated: false)
+    func restore(in view: UITextView, relocate: Bool) {
+        guard view.textStorage.length == length,
+              let position = view.position(from: view.beginningOfDocument, offset: index) else { return }
+        // Reposition TextKit's viewport as well as the scroll view. Offscreen
+        // fragments can otherwise retain estimated positions after rotation.
+        if relocate, let manager = view.textLayoutManager, let content = manager.textContentManager,
+           let location = content.location(content.documentRange.location, offsetBy: index) {
+            manager.textViewportLayoutController.relocateViewport(to: location)
         }
+        let origin = view.caretRect(for: position).minY - distance
+        let bottom = view.contentSize.height + view.adjustedContentInset.bottom - view.bounds.height
+        let target = max(-view.adjustedContentInset.top, min(origin, bottom))
+        view.setContentOffset(CGPoint(x: view.contentOffset.x, y: target), animated: false)
     }
 }

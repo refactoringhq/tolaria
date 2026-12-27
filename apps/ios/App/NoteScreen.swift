@@ -293,14 +293,15 @@ extension NoteScreen {
     }
 
     private var showsTrail: Bool {
-        model.history.previousNote != nil || model.history.nextNote != nil
+        let trail = model.navigationTrail
+        return !trail.hasLinkedRoute && (trail.previousNote != nil || trail.nextNote != nil)
     }
 
     @ViewBuilder private var history: some View {
-        if model.history.canGoBack {
+        if model.navigationTrail.canGoBack {
             Button(tr("command.navigation.goBack"), systemImage: "chevron.backward") { model.travel(backward: true) }
         }
-        if model.history.canGoForward {
+        if model.navigationTrail.canGoForward {
             Button(tr("command.navigation.goForward"), systemImage: "chevron.forward") { model.travel(backward: false) }
         }
     }
@@ -360,10 +361,10 @@ extension NoteScreen {
 
     private func follow(_ link: String) {
         if let url = URL(string: link), let scheme = url.scheme?.lowercased() {
-            if scheme == "tolaria" { model.receive(url) }
+            if scheme == "tolaria" { model.receive(url, from: editor) }
             if ["http", "https", "mailto"].contains(scheme) { openURL(url) }
         } else if let note = model.referenceLinks.resolveDocument(link, from: editor.note.path) {
-            model.open(note)
+            model.open(note, linked: true)
         } else if let file = AssetReference.resolve(link, from: editor.note.path, assets: model.assets) {
             model.linkedAsset = file
         } else {

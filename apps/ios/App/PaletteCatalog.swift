@@ -70,12 +70,12 @@ struct PaletteCatalog {
             PaletteCommand("command.navigation.goAllNotes", "doc.on.doc", "menu.view") { model.show(.all) },
             PaletteCommand("command.navigation.goArchived", "archivebox", "menu.view") { model.show(.archive) }
         ]
-        if model.history.canGoBack {
+        if model.navigationTrail.canGoBack {
             result.append(PaletteCommand("command.navigation.goBack", "chevron.left", "menu.view") {
                 model.travel(backward: true)
             })
         }
-        if model.history.canGoForward {
+        if model.navigationTrail.canGoForward {
             result.append(PaletteCommand("command.navigation.goForward", "chevron.right", "menu.view") {
                 model.travel(backward: false)
             })

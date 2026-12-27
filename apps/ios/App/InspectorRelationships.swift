@@ -215,7 +215,7 @@ struct InspectorReferences: View {
     private func jump(to note: Note) -> some View {
         Button {
             editor.inspector = false
-            model.open(note)
+            model.open(note, linked: true)
         } label: { InspectorNoteLabel(note: note, navigates: true) }
         .buttonStyle(.plain)
         .disabled(model.busy)
@@ -272,7 +272,7 @@ struct InspectorTarget: View {
     private func navigate(_ note: Note, alias: String? = nil) -> some View {
         Button {
             editor.inspector = false
-            model.open(note)
+            model.open(note, linked: true)
         } label: { InspectorNoteLabel(note: note, alias: alias, navigates: true) }
         .buttonStyle(.plain)
         .disabled(model.busy)
