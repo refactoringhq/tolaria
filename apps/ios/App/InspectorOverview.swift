@@ -245,10 +245,12 @@ private struct InspectorChoice<Icon: View>: View {
     }
 
     private var heading: some View {
-        HStack(spacing: 9) {
-            icon().frame(minWidth: 24).accessibilityHidden(true)
+        Label {
             Text(name).foregroundStyle(.primary)
+        } icon: {
+            icon().accessibilityHidden(true)
         }
+        .labelStyle(InspectorLabelStyle())
     }
 
     private var ink: Color { expanded ? .blue : .secondary }

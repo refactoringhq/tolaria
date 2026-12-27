@@ -4,6 +4,7 @@ struct FileActionPanel: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dismiss) private var dismiss
     let action: FileAction
+    var matchingTitle: String?
     @State private var name = ""
     @State private var filename: NoteFilename?
     @State private var occupied: Set<String> = []
@@ -24,6 +25,7 @@ struct FileActionPanel: View {
                         name = action.filename
                         filename = model.filename(for: path)
                     }
+                matchTitle
             }
         }
         .releaseNoteKeyboard(model.editor)
@@ -48,6 +50,20 @@ struct FileActionPanel: View {
         .alert(tr("status.sync.error"), isPresented: showError) {
             model.errorButtons
         } message: { Text(tr(model.failed ?? "")) }
+    }
+
+    @ViewBuilder private var matchTitle: some View {
+        if let filename, let matchingTitle, let path = filename.fromTitle(matchingTitle).destination {
+            let proposed = (path as NSString).lastPathComponent
+            Button { execute(proposed) } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(tr("editor.filename.renameToTitle"))
+                    Text(verbatim: proposed).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .disabled(model.editor?.note.path != filename.path || model.syncing)
+            .accessibilityIdentifier("inspector.filename.match")
+        }
     }
 
     private var detents: Set<PresentationDetent> {

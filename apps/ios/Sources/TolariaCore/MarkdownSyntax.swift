@@ -57,6 +57,7 @@ struct MarkdownToken: Equatable {
 /// The marker stays in the source while a native button covers its rendered bounds.
 struct MarkdownTaskMarker: Equatable {
     static let targetSize: CGFloat = 44
+    static let rowHeight: CGFloat = 36
     let range: NSRange
     let checked: Bool
     let label: String
@@ -73,7 +74,8 @@ struct MarkdownTaskMarker: Equatable {
 
     func buttonFrame(over prefix: CGRect) -> CGRect {
         let size = Self.targetSize
-        return CGRect(x: prefix.maxX - size, y: prefix.midY - size / 2, width: size, height: size)
+        let height = Self.rowHeight
+        return CGRect(x: prefix.maxX - size, y: prefix.midY - height / 2, width: size, height: height)
     }
 }
 

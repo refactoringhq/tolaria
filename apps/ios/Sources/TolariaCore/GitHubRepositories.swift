@@ -6,6 +6,9 @@ struct GitHubRepository: Decodable, Identifiable, Hashable, Sendable {
     let cloneURL: URL
     let isPrivate: Bool
 
+    var owner: String { String(fullName.prefix { $0 != "/" }) }
+    var name: String { String(fullName.dropFirst(owner.count + 1)) }
+
     private enum CodingKeys: String, CodingKey {
         case id, fullName, cloneUrl
         case isPrivate = "private"
@@ -52,10 +55,17 @@ struct GitHubRepository: Decodable, Identifiable, Hashable, Sendable {
 struct GitHubRepositories: Sendable {
     let api: GitHubAPI
 
-    func list(for session: GitHubSession, page: Int) async throws -> [GitHubRepository] {
-        guard page > 0, page <= Int.max / 100 else { throw GitHubError.request }
+    /// A picker needs the entire searchable catalog. Explicit page requests retain the paged API.
+    func list(for session: GitHubSession, page: Int?) async throws -> [GitHubRepository] {
+        if let page, !(1...(Int.max / 100)).contains(page) { throw GitHubError.request }
         let token = session.accessToken
-        if session.needsReconnect { return try await api.get(.legacy(page), token: token) }
+        if session.needsReconnect { return try await legacy(token, page: page) }
+        let unique = try await installedRepositories(token)
+        guard let page else { return unique }
+        return Array(unique.dropFirst((page - 1) * 100).prefix(100))
+    }
+
+    private func installedRepositories(_ token: String) async throws -> [GitHubRepository] {
         let installations = try await collect(\.installations, token: token, endpoint: GitHubEndpoint.installations)
         var unique = [GitHubRepository]()
         var seen = Set<Int>()
@@ -66,7 +76,21 @@ struct GitHubRepositories: Sendable {
             }
             unique += repos.filter { seen.insert($0.id).inserted }
         }
-        return Array(unique.dropFirst((page - 1) * 100).prefix(100))
+        return unique
+    }
+
+    private func legacy(_ token: String, page: Int?) async throws -> [GitHubRepository] {
+        if let page { return try await api.get(.legacy(page), token: token) }
+        var unique = [GitHubRepository]()
+        var seen = Set<Int>()
+        for index in 1...10_000 {
+            let batch: [GitHubRepository] = try await api.get(.legacy(index), token: token)
+            let additions = batch.filter { seen.insert($0.id).inserted }
+            unique += additions
+            if batch.count < 100 { return unique }
+            guard !additions.isEmpty else { throw GitHubError.request }
+        }
+        throw GitHubError.request
     }
 
     private struct Installation: Decodable {

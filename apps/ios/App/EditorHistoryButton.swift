@@ -9,8 +9,7 @@ struct EditorHistoryButton: View {
     var body: some View {
         Button { tools.editor?.command(redo ? .redo : .undo) } label: {
             PhosphorMark(redo ? "arrow-u-up-right" : "arrow-u-up-left")
-                .foregroundStyle(enabled ? Color.primary : Color.secondary)
-                .toolbarHitArea()
+                .frame(minWidth: 44, minHeight: 44)
         }
         .disabled(!enabled)
         .accessibilityLabel(tr(redo ? "command.note.redo" : "command.note.undo"))

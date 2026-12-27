@@ -147,6 +147,7 @@ final class MarkdownAppearance {
             storage.addAttributes([.font: codeFont, .backgroundColor: UIColor.secondarySystemFill], range: range)
         case .marker, .quote, .rule:
             storage.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range)
+            if token.kind == .marker && !source { styleListItem(range, in: storage) }
         default:
             applyInline(token, to: storage)
         }
@@ -219,6 +220,14 @@ final class MarkdownAppearance {
         storage.addAttributes([.paragraphStyle: paragraph, .font: UIFont.systemFont(ofSize: height)], range: range)
     }
 
+    private func styleListItem(_ range: NSRange, in storage: NSTextStorage) {
+        let line = (storage.string as NSString).lineRange(for: range)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.minimumLineHeight = bodyHeight(bodyFont)
+        paragraph.paragraphSpacing = 2
+        storage.addAttribute(.paragraphStyle, value: paragraph, range: line)
+    }
+
     private func styleTask(_ token: MarkdownToken, checked: Bool, in storage: NSTextStorage) {
         guard !source else {
             let tone = checked ? UIColor.tintColor : UIColor.secondaryLabel
@@ -245,7 +254,7 @@ final class MarkdownAppearance {
         let font = bodyFont
         let paragraph = NSMutableParagraphStyle()
         let height = bodyHeight(font)
-        let padding = max(4, (MarkdownTaskMarker.targetSize - height) / 2)
+        let padding = max(3, (MarkdownTaskMarker.rowHeight - height) / 2)
         paragraph.minimumLineHeight = height
         paragraph.paragraphSpacingBefore = padding
         paragraph.paragraphSpacing = padding

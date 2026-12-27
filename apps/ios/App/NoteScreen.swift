@@ -211,38 +211,38 @@ extension NoteScreen {
         if showsBottomTrail {
             ToolbarItemGroup(placement: .bottomBar) { NoteTrail() }
         }
-        ToolbarItem(placement: .topBarTrailing) {
-            ToolbarCapsule {
-                if editor.focused {
-                    EditorHistoryButton(tools: tools, redo: false)
-                    EditorHistoryButton(tools: tools, redo: true)
-                }
-                propertiesButton
-                more.menuStyle(.borderlessButton)
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if editor.focused {
+                EditorHistoryButton(tools: tools, redo: false)
+                EditorHistoryButton(tools: tools, redo: true)
             }
+            propertiesButton
+            more
         }
         if editor.focused {
             ToolbarItem(placement: .confirmationAction) {
-                Button {
-                    editor.focused = false
-                    model.perform {}
-                } label: {
-                    PhosphorMark("check")
-                        .foregroundStyle(.white)
-                        .frame(width: 38, height: 38)
-                        .background(Color.accentColor, in: Circle())
-                }
-                .accessibilityLabel(tr("common.done"))
-                .accessibilityIdentifier("note.done")
+                doneButton.accessibilityIdentifier("note.done")
             }
         }
+    }
+
+    @ViewBuilder private var doneButton: some View {
+        if #available(iOS 26, *) {
+            Button(role: .confirm, action: finishEditing)
+        } else {
+            Button(tr("common.done"), action: finishEditing)
+        }
+    }
+
+    private func finishEditing() {
+        editor.focused = false
+        model.perform {}
     }
 
     private var propertiesButton: some View {
         Button { editor.inspector.toggle() } label: {
             PhosphorMark("info", size: 23)
-                .foregroundStyle(editor.inspector ? Color.accentColor : Color.primary)
-                .toolbarHitArea()
+                .frame(minWidth: 44, minHeight: 44)
                 .motionProbe(.header)
         }
         .accessibilityLabel(tr("inspector.title.properties"))
@@ -258,7 +258,8 @@ extension NoteScreen {
         } label: {
             NoteIcon(value: editor.note.noteIcon, fallbackType: editor.note.type)
                 .foregroundStyle(Phosphor.color(model.definitions[editor.note.type.folded]?.color))
-                .toolbarHitArea()
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .disabled(editor.suspended || model.busy)
         .accessibilityLabel(title)
@@ -320,8 +321,7 @@ extension NoteScreen {
             Button(tr("command.note.deleteNote"), systemImage: "trash", role: .destructive) { editor.deleting = true }
         } label: {
             PhosphorMark("dots-three", size: 25)
-                .foregroundStyle(Color.primary)
-                .toolbarHitArea()
+                .frame(minWidth: 44, minHeight: 44)
                 .motionProbe(.toolbar)
         }
         .accessibilityLabel(tr("editor.toolbar.moreActions"))

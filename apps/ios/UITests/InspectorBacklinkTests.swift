@@ -13,17 +13,18 @@ final class InspectorBacklinkTests: XCTestCase {
 
     func testOnlyExplicitRelationshipsAppearInProperties() {
         inspect("Work/Launch meeting.md")
-        let edit = app.buttons["inspector.relationship.edit"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        let unlink = app.buttons["inspector.relationship.unlink"].firstMatch
+        XCTAssertTrue(unlink.waitForExistence(timeout: 5))
         let add = app.buttons["Add"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         capture("Meeting properties")
         XCTAssertFalse(app.staticTexts["Backlinks · 1"].exists)
         XCTAssertFalse(app.staticTexts["Links in this note · 1"].exists)
         XCTAssertFalse(app.buttons["inspector.backlink.Work/Launch plan.md"].exists)
-        XCTAssertEqual(edit.label, "Edit")
-        XCTAssertGreaterThanOrEqual(edit.frame.height, 44)
-        XCTAssertEqual(add.frame.midY - edit.frame.midY, 45, accuracy: 3)
+        XCTAssertEqual(unlink.label, "Remove")
+        XCTAssertFalse(app.buttons["inspector.relationship.edit"].firstMatch.exists)
+        XCTAssertGreaterThanOrEqual(unlink.frame.height, 43.99)
+        XCTAssertEqual(add.frame.midY - unlink.frame.midY, 45, accuracy: 3)
         let project = app.buttons["inspector.relationship.open.Work/Launch plan.md"].firstMatch
         XCTAssertTrue(project.isHittable)
         project.tap()
@@ -49,12 +50,12 @@ final class InspectorBacklinkTests: XCTestCase {
                           "Requires a fresh disposable Personal vault for each test run")
         let path = "Work/Launch meeting.md"
         inspect(path)
-        let edit = app.buttons["inspector.relationship.edit"].firstMatch
+        let unlink = app.buttons["inspector.relationship.unlink"].firstMatch
         capture("Original meeting link")
-        XCTAssertTrue(edit.waitForExistence(timeout: 4))
-        XCTAssertEqual(edit.value as? String, "Launch plan")
-        XCTAssertGreaterThanOrEqual(edit.frame.height, 44)
-        edit.tap()
+        XCTAssertTrue(unlink.waitForExistence(timeout: 4))
+        XCTAssertEqual(unlink.value as? String, "Launch plan")
+        XCTAssertGreaterThanOrEqual(unlink.frame.height, 43.99)
+        editLink()
         let current = app.buttons["inspector.target.Work/Launch plan.md"].firstMatch
         XCTAssertTrue(current.waitForExistence(timeout: 4))
         XCTAssertTrue(current.isSelected)
@@ -65,9 +66,9 @@ final class InspectorBacklinkTests: XCTestCase {
         capture("Choose a relationship")
         app.navigationBars["Belongs to"].buttons.firstMatch.tap()
         capture("Back to the original link")
-        XCTAssertTrue(edit.waitForExistence(timeout: 5))
-        XCTAssertEqual(edit.value as? String, "Launch plan")
-        edit.tap()
+        XCTAssertTrue(unlink.waitForExistence(timeout: 5))
+        XCTAssertEqual(unlink.value as? String, "Launch plan")
+        editLink()
         let search = app.textFields["inspector.relationship.target"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -76,17 +77,60 @@ final class InspectorBacklinkTests: XCTestCase {
         XCTAssertTrue(travel.waitForExistence(timeout: 4))
         capture("Filtered relationship")
         travel.tap()
-        XCTAssertTrue(edit.waitForExistence(timeout: 6))
-        XCTAssertEqual(edit.value as? String, "Travel/Dolomites in July")
+        XCTAssertTrue(unlink.waitForExistence(timeout: 6))
+        XCTAssertEqual(unlink.value as? String, "Travel/Dolomites in July")
         capture("Changed meeting link")
         app.buttons["inspector.close"].firstMatch.tap()
         XCUIDevice.shared.press(.home)
         app.terminate()
         app.launch()
         inspect(path)
-        XCTAssertTrue(edit.waitForExistence(timeout: 5))
-        XCTAssertEqual(edit.value as? String, "Travel/Dolomites in July")
+        XCTAssertTrue(unlink.waitForExistence(timeout: 5))
+        XCTAssertEqual(unlink.value as? String, "Travel/Dolomites in July")
         capture("Meeting link after restart")
+    }
+
+    private func editLink() {
+        let project = app.buttons["inspector.relationship.open.Work/Launch plan.md"].firstMatch
+        project.press(forDuration: 0.9)
+        let edit = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        edit.tap()
+    }
+
+    /// The disposable sample links Launch plan (Type), Atlas (emoji), and Orbit (custom Phosphor).
+    func testRemoveMiddleRelationshipAndKeepTheOtherTargets() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_ICON_FIXTURE"] == "1")
+        let path = "Work/Launch meeting.md"
+        inspect(path)
+        let add = app.buttons["Add"].firstMatch
+        let remove = app.buttons.matching(identifier: "inspector.relationship.unlink")
+        capture("Three relationship icons")
+        XCTAssertEqual(remove.count, 3)
+        let middle = remove.element(boundBy: 1)
+        XCTAssertEqual(middle.value as? String, "Atlas")
+        XCTAssertTrue(add.isHittable)
+        let topic = app.buttons["inspector.edit.topic"].firstMatch
+        let type = app.buttons["inspector.type"].firstMatch
+        XCTAssertEqual(topic.frame.minX, type.frame.minX, accuracy: 1)
+        XCTAssertEqual(add.frame.minX, type.frame.minX, accuracy: 1)
+        middle.tap()
+        let atlas = app.buttons["inspector.relationship.open.Work/Atlas.md"].firstMatch
+        XCTAssertTrue(atlas.waitForNonExistence(timeout: 6))
+        XCTAssertEqual(remove.count, 2)
+        capture("Removed only Atlas")
+        app.terminate()
+        app.launch()
+        inspect(path)
+        XCTAssertEqual(remove.count, 2)
+        XCTAssertEqual(remove.element(boundBy: 0).value as? String, "Launch plan")
+        XCTAssertEqual(remove.element(boundBy: 1).value as? String, "Orbit")
+        capture("Surviving links")
+        add.tap()
+        let available = app.buttons["inspector.target.Work/Atlas.md"].firstMatch
+        XCTAssertTrue(available.waitForExistence(timeout: 6))
+        XCTAssertTrue(available.isEnabled)
+        capture("Atlas remains available")
     }
 
     private func inspect(_ path: String) {

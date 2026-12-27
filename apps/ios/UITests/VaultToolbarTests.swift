@@ -16,7 +16,9 @@ final class VaultToolbarTests: XCTestCase {
         let more = app.navigationBars.buttons["library.more"].firstMatch
         XCTAssertTrue(sync.isHittable && more.isHittable)
         XCTAssertEqual(sync.frame.midY, more.frame.midY, accuracy: 1)
-        XCTAssertEqual(sync.frame.maxX, more.frame.minX, accuracy: 1)
+        let spacing = more.frame.minX - sync.frame.maxX
+        XCTAssertGreaterThanOrEqual(spacing, -0.001)
+        XCTAssertLessThanOrEqual(spacing, 8.001)
         XCTAssertGreaterThanOrEqual(sync.frame.width, 44)
         XCTAssertGreaterThanOrEqual(more.frame.width, 44)
         sync.tap()

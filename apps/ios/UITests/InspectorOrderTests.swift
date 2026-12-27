@@ -41,14 +41,13 @@ final class InspectorOrderTests: XCTestCase {
     func testRelationshipTargetsRemoveOnlyTheChosenLink() throws {
         let title = startLinks()
         let unresolved = app.buttons["Lookout"].firstMatch
-        let edit = editControl(for: "Lookout")
+        let unlink = unlinkControl(for: "Lookout")
         let linked = editorGuide
         capture("Relationship controls")
-        checkTargets(open: unresolved, edit: edit)
-        checkTargets(open: linked, edit: editControl(for: "Editor guide"))
-        edit.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.15)).tap()
-        tap("inspector.relationship.remove")
-        XCTAssertTrue(edit.waitForNonExistence(timeout: 6))
+        checkTargets(open: unresolved, unlink: unlink)
+        checkTargets(open: linked, unlink: unlinkControl(for: "Editor guide"))
+        unlink.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.15)).tap()
+        XCTAssertTrue(unlink.waitForNonExistence(timeout: 6))
         XCTAssertTrue(linked.waitForExistence(timeout: 5))
         capture("Only the chosen link was removed")
         app.terminate()
@@ -58,7 +57,7 @@ final class InspectorOrderTests: XCTestCase {
         note.tap()
         openInspector()
         XCTAssertTrue(linked.waitForExistence(timeout: 5))
-        XCTAssertFalse(edit.exists)
+        XCTAssertFalse(unlink.exists)
         capture("Remaining link after restart")
         linked.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.15)).tap()
         let name = app.buttons["editor-filename-action"].firstMatch
@@ -90,16 +89,16 @@ final class InspectorOrderTests: XCTestCase {
         return app.buttons.matching(match).firstMatch
     }
 
-    private func editControl(for name: String) -> XCUIElement {
-        let match = NSPredicate(format: "identifier == 'inspector.relationship.edit' AND value == %@", name)
+    private func unlinkControl(for name: String) -> XCUIElement {
+        let match = NSPredicate(format: "identifier == 'inspector.relationship.unlink' AND value == %@", name)
         return app.buttons.matching(match).firstMatch
     }
 
-    private func checkTargets(open: XCUIElement, edit: XCUIElement) {
-        XCTAssertTrue(edit.waitForExistence(timeout: 4))
+    private func checkTargets(open: XCUIElement, unlink: XCUIElement) {
+        XCTAssertTrue(unlink.waitForExistence(timeout: 4))
         XCTAssertTrue(open.waitForExistence(timeout: 4))
         let link = open.frame
-        let control = edit.frame
+        let control = unlink.frame
         XCTAssertGreaterThanOrEqual(control.width, 43.99)
         XCTAssertGreaterThanOrEqual(control.height, 43.99)
         XCTAssertGreaterThanOrEqual(link.height, 43.99)

@@ -193,6 +193,7 @@ struct InspectorTarget: View {
                 ForEach(matches) { note in navigate(note) }
             } label: {
                 Label { Text(link.display) } icon: { PhosphorMark("list-bullets") }
+                    .labelStyle(InspectorLabelStyle())
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
@@ -205,6 +206,7 @@ struct InspectorTarget: View {
                 }
             } label: {
                 Label { Text(link.display) } icon: { PhosphorMark("plus-circle") }
+                    .labelStyle(InspectorLabelStyle())
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
@@ -236,25 +238,47 @@ private struct InspectorNoteLabel: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
-            TypeBadge(name: note.type)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(alias ?? note.title).lineLimit(2)
-                if needsPath {
-                    Text(note.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                }
+        Label {
+            HStack(spacing: 10) {
+                title
+                Spacer(minLength: 0)
+                if linked { PhosphorMark("check") }
             }
-            .foregroundStyle(.primary)
-            Spacer(minLength: 0)
-            if linked { PhosphorMark("check") }
-            if navigates {
-                PhosphorMark("caret-right", size: 15)
-                    .foregroundStyle(.secondary)
-                    .flipsForRightToLeftLayoutDirection(true)
-            }
+        } icon: {
+            NoteIcon(value: note.noteIcon, fallbackType: note.type)
+                .foregroundStyle(Phosphor.color(model.definitions[note.type.folded]?.color))
         }
+        .labelStyle(InspectorLabelStyle())
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(alias ?? note.title).lineLimit(2)
+            if needsPath {
+                Text(note.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            }
+        }
+        .foregroundStyle(.primary)
+    }
+}
+
+struct InspectorUnlinkButton: View {
+    let name: String
+    let remove: () -> Void
+
+    var body: some View {
+        Button(action: remove) {
+            PhosphorMark("x", size: 17)
+                .foregroundStyle(.secondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tr("common.remove"))
+        .accessibilityValue(name)
+        .accessibilityIdentifier("inspector.relationship.unlink")
     }
 }

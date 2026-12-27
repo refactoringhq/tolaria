@@ -3,63 +3,77 @@ import SwiftUI
 struct GitHubPanel: View {
     @Environment(Workspace.self) private var model
     @State private var connection = GitHubConnection()
-    @State private var url = ""
-    @State private var search = ""
     @State private var copied = false
+    @State private var restoring = true
+    @State private var url = ""
+
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var fixture = GitHubPickerFixture.account()
+    #endif
+
+    private var account: GitHubAccount {
+        #if DEBUG && targetEnvironment(simulator)
+        if let fixture { return fixture }
+        #endif
+        return model.account
+    }
+
+    private func clone(_ url: String) {
+        guard account === model.account else { return }
+        model.clone(url)
+    }
 
     var body: some View {
-        Form {
+        VStack(spacing: 0) {
             if model.cloning {
-                Section {
+                Form {
                     OperationStatus()
                     Button(tr("common.cancel"), role: .cancel) {
                         model.state.telemetry.capture(.cancelClone)
                         model.operation?.cancel()
                     }
                 }
+            } else if restoring {
+                ProgressView()
+            } else if let code = connection.code {
+                Form { verification(code) }
+            } else if let session = connection.session {
+                GitHubRepositoryPicker(connection: connection, session: session, account: account,
+                                       clone: clone, url: $url)
+                    .id(session.userID)
             } else {
-                if let code = connection.code {
-                    verification(code)
-                } else {
-                    account
-                }
-                if let failure = connection.failure {
-                    Label(tr(failure), systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
-                }
-                byURL
-                if connection.session != nil { repositories }
+                signIn
             }
         }
         .navigationTitle(tr("mobile.vaults.github"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(model.cloning)
         .interactiveDismissDisabled(model.cloning)
-        .task { await connection.restore(model.account) }
+        .task {
+            await connection.restore(account)
+            restoring = false
+        }
         .onDisappear { connection.cancel() }
     }
 
-    private var account: some View {
-        Section {
-            if let session = connection.session {
-                Label(tr("mobile.vaults.connectedAs").replacingOccurrences(of: "{login}", with: session.login),
-                      systemImage: "person.crop.circle")
-                if let destination = GitHubAccount.installationSettings {
-                    Link(tr("mobile.vaults.openGitHub"), destination: destination)
-                        .simultaneousGesture(TapGesture().onEnded {
-                            model.state.telemetry.capture(.installationsOpened)
-                        })
+    private var signIn: some View {
+        Form {
+            Section {
+                Button {
+                    connection.signIn(account, telemetry: model.state.telemetry)
+                } label: {
+                    Label { Text(tr("mobile.vaults.signIn")) } icon: { PhosphorMark("github-logo") }
+                        .labelStyle(InspectorLabelStyle())
                 }
-                Button(tr("mobile.vaults.signOut"), role: .destructive) { connection.signOut(model.account) }
-            }
-            if connection.session?.needsReconnect != false {
-                Button(tr("mobile.vaults.signIn"), systemImage: "person.badge.key") {
-                    connection.signIn(model.account, telemetry: model.state.telemetry)
-                }
+                .disabled(connection.loading)
                 .accessibilityIdentifier("github.sign-in")
+                if connection.loading { ProgressView() }
+                if let failure = connection.failure {
+                    Label(tr(failure), systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+                }
             }
-            if connection.loading { ProgressView() }
+            Section(tr("mobile.vaults.repositoryUrl")) { GitHubURLFields(clone: clone, url: $url) }
         }
-        .disabled(connection.loading)
     }
 
     private func verification(_ code: GitHubDeviceCode) -> some View {
@@ -81,51 +95,42 @@ struct GitHubPanel: View {
         }
         .onAppear { copied = false }
     }
+}
 
-    private var byURL: some View {
-        Section(tr("mobile.vaults.repositoryUrl")) {
-            TextField(tr("mobile.vaults.repositoryUrl"), text: $url)
-                .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                .accessibilityIdentifier("github.url")
-            Button(tr("mobile.vaults.clone"), systemImage: "arrow.down.circle") { model.clone(url) }
-                .disabled((try? GitHubRepository.normalizedURL(url)) == nil || model.busy)
-        }
-    }
+struct GitHubURLFields: View {
+    @Environment(Workspace.self) private var model
+    let clone: (String) -> Void
+    @Binding var url: String
 
-    private var repositories: some View {
-        Section(tr("mobile.vaults.repositories")) {
-            TextField(tr("mobile.vaults.searchRepositories"), text: $search)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-            ForEach(connection.repos.filter { $0.matches(search) }) { repo in
-                Button { model.clone(repo.cloneURL.absoluteString) } label: {
-                    Label(repo.fullName, systemImage: repo.isPrivate ? "lock" : "globe")
-                        .accessibilityHint(tr("mobile.vaults.clone"))
-                }
-            }
-            if connection.more || connection.repos.isEmpty {
-                Button(tr(connection.repos.isEmpty ? "mobile.vaults.loadRepositories" : "mobile.vaults.more")) {
-                    connection.loadPage(model.account)
-                }
-                .disabled(connection.loading)
-            }
-        }
+    var body: some View {
+        TextField(tr("mobile.vaults.repositoryUrl"), text: $url)
+            .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+            .accessibilityIdentifier("github.url")
+        Button(tr("mobile.vaults.clone"), systemImage: "arrow.down.circle") { clone(url) }
+            .disabled((try? GitHubRepository.normalizedURL(url)) == nil || model.busy)
     }
 }
 
 @Observable @MainActor
-private final class GitHubConnection {
+final class GitHubConnection {
     var session: GitHubSession?
     var code: GitHubDeviceCode?
     var repos = [GitHubRepository]()
     var failure: String?
-    var more = true
+    var needsSignIn = false
     var loading = false
-    private var page = 1
     @ObservationIgnored private var current: Task<Void, Never>?
     private var attempt = UUID()
 
     func restore(_ account: GitHubAccount) async {
-        do { session = try await account.restore() } catch { failure = "mobile.vaults.credentialFailed" }
+        do {
+            let restored = try await account.restore()
+            try Task.checkCancellation()
+            session = restored
+            if restored != nil { load(account) }
+        } catch {
+            if !Task.isCancelled { failure = "mobile.vaults.credentialFailed" }
+        }
     }
 
     func signIn(_ account: GitHubAccount, telemetry: MobileTelemetry) {
@@ -136,7 +141,9 @@ private final class GitHubConnection {
                 code = challenge
                 let connected = try await account.finish(challenge)
                 try Task.checkCancellation()
-                reset()
+                repos = []
+                code = nil
+                needsSignIn = false
                 session = connected
                 telemetry.capture(.authorized(connected.provider == .app ? .gitHubApp : .oauth))
                 telemetry.capture(.signIn(.success))
@@ -145,24 +152,33 @@ private final class GitHubConnection {
                 telemetry.capture(.signIn(outcome))
                 throw error
             }
+            try await fetch(account)
         }
     }
 
-    func loadPage(_ account: GitHubAccount) {
-        run { [self] in
-            let result = try await account.repositories(page: page)
-            try Task.checkCancellation()
-            more = result.count == 100
-            if !result.isEmpty { page += 1 }
-            let seen = Set(repos.map(\.id))
-            repos += result.filter { !seen.contains($0.id) }
-        }
+    func load(_ account: GitHubAccount) {
+        run { [self] in try await fetch(account) }
+    }
+
+    private func fetch(_ account: GitHubAccount) async throws {
+        let catalog = try await account.repositories()
+        try Task.checkCancellation()
+        needsSignIn = false
+        repos = catalog
+    }
+
+    func refresh(_ account: GitHubAccount) async {
+        guard !loading else { return }
+        load(account)
+        await current?.value
     }
 
     func signOut(_ account: GitHubAccount) {
         run { [self] in
             try await account.signOut()
-            reset()
+            try Task.checkCancellation()
+            repos = []
+            needsSignIn = false
             session = nil
         }
     }
@@ -173,12 +189,7 @@ private final class GitHubConnection {
         current = nil
         code = nil
         loading = false
-    }
-
-    private func reset() {
-        repos = []
-        page = 1
-        more = true
+        if needsSignIn && failure == nil { failure = "mobile.vaults.authFailed" }
     }
 
     private func run(_ action: @escaping @MainActor () async throws -> Void) {
@@ -192,6 +203,10 @@ private final class GitHubConnection {
             } catch {
                 if identity == attempt {
                     failure = (error as? GitHubError)?.messageKey ?? "mobile.vaults.requestFailed"
+                    if failure == "mobile.vaults.authFailed" {
+                        repos = []
+                        needsSignIn = true
+                    }
                 }
             }
             if identity == attempt { cancel() }

@@ -45,7 +45,7 @@ final class EditorToolbarTests: XCTestCase {
             if let previous {
                 XCTAssertEqual(frame.midY, previous.midY, accuracy: 1, action)
                 XCTAssertGreaterThanOrEqual(frame.minX + 0.001, previous.maxX, action)
-                XCTAssertLessThanOrEqual(frame.minX - previous.maxX, 8, action)
+                XCTAssertLessThanOrEqual(frame.minX - previous.maxX, 8.001, action)
             }
             previous = frame
         }

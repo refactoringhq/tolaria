@@ -98,7 +98,7 @@ extension GitHubAccount {
         return refreshed
     }
 
-    func repositories(page: Int = 1) async throws -> [GitHubRepository] {
+    func repositories(page: Int? = nil) async throws -> [GitHubRepository] {
         guard let active = try await currentSession() else { throw GitHubError.expired }
         let id = revision
         let requestID = UUID()

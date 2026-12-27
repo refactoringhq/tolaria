@@ -124,6 +124,11 @@ struct SettingsPanel: View {
 
 struct VaultManager: View {
     @Environment(Workspace.self) private var model
+    private func vaultAction(_ key: String, icon: String) -> some View {
+        Label { Text(tr(key)) } icon: { PhosphorMark(icon).foregroundStyle(.tint) }
+            .labelStyle(InspectorLabelStyle())
+    }
+
     private struct FolderOrigin { let vault: Vault? }
     @State private var folder = DocumentPickerSession<FolderOrigin>()
     @State private var aliasTarget: Vault?
@@ -137,15 +142,19 @@ struct VaultManager: View {
             Section {
                 ForEach(model.catalog.vaults) { vault in
                     Button { model.selectVault(vault) } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: vault.repositoryURL == nil ? "folder" : "arrow.triangle.branch")
-                            VStack(alignment: .leading) {
-                                Text(vault.label).foregroundStyle(.primary)
-                                Text(links.slug(for: vault)).font(.caption).foregroundStyle(.secondary)
+                        Label {
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(vault.label).foregroundStyle(.primary)
+                                    Text(links.slug(for: vault)).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if vault == model.active { Image(systemName: "checkmark") }
                             }
-                            Spacer()
-                            if vault == model.active { Image(systemName: "checkmark") }
+                        } icon: {
+                            PhosphorMark(vault.repositoryURL == nil ? "folder" : "git-branch")
                         }
+                        .labelStyle(InspectorLabelStyle())
                     }
                     .accessibilityAddTraits(vault == model.active ? .isSelected : [])
                     .contextMenu { actions(vault) }
@@ -154,14 +163,16 @@ struct VaultManager: View {
             } header: { Text(tr("status.vault.availableHeader")) }
             Section {
                 NavigationLink { GitHubPanel() } label: {
-                    Label(tr("mobile.vaults.github"), systemImage: "arrow.triangle.branch")
+                    vaultAction("mobile.vaults.github", icon: "github-logo")
                 }
                 .accessibilityIdentifier("vault.github")
                 NavigationLink { CreateVault() } label: {
-                    Label(tr("status.vault.createEmpty"), systemImage: "plus")
+                    vaultAction("status.vault.createEmpty", icon: "plus")
                 }
-                Button(tr("status.vault.openLocal"), systemImage: "folder.badge.plus") {
+                Button {
                     folder.open(FolderOrigin(vault: model.active))
+                } label: {
+                    vaultAction("status.vault.openLocal", icon: "folder-plus")
                 }
             } footer: { Text(tr("mobile.vaults.folderOpenHint")) }
         }

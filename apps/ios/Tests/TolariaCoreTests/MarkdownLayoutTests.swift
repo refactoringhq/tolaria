@@ -48,15 +48,15 @@ final class MarkdownLayoutTests: XCTestCase {
         XCTAssertEqual(markers.map { (text as NSString).substring(with: $0.range) }, ["- [ ]", "* [X]"])
     }
 
-    func testAdjacentControlsKeep44PointHitAreaClearOfTaskText() throws {
+    func testCompactChecklistKeepsWideNonOverlappingTargetsClearOfTaskText() throws {
         let text = "- [ ] Read"
         let token = try XCTUnwrap(MarkdownSyntax.tokens(in: text).first)
         let marker = try XCTUnwrap(MarkdownTaskMarker(token, in: text as NSString))
         let first = CGRect(x: 21, y: 12, width: 34, height: 20)
         let target = marker.buttonFrame(over: first)
-        XCTAssertEqual(target, CGRect(x: 11, y: 0, width: 44, height: 44))
+        XCTAssertEqual(target, CGRect(x: 11, y: 4, width: 44, height: 36))
         XCTAssertFalse(target.contains(CGPoint(x: first.maxX + 1, y: first.midY)))
-        let next = marker.buttonFrame(over: first.offsetBy(dx: 0, dy: 44))
+        let next = marker.buttonFrame(over: first.offsetBy(dx: 0, dy: 36))
         XCTAssertLessThanOrEqual(target.maxY, next.minY)
     }
 }

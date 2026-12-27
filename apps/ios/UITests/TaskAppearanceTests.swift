@@ -47,9 +47,10 @@ final class TaskAppearanceTests: XCTestCase {
     private func checkTargets() {
         for button in [first, second, last] {
             XCTAssertTrue(button.isHittable)
-            XCTAssertEqual(button.frame.height, 44, accuracy: 0.01)
+            XCTAssertEqual(button.frame.height, 36, accuracy: 0.5)
             XCTAssertEqual(button.frame.width, 44, accuracy: 0.01)
         }
+        XCTAssertEqual(second.frame.midY - first.frame.midY, 36, accuracy: 2)
         XCTAssertLessThanOrEqual(first.frame.maxY, second.frame.minY + 0.5)
         XCTAssertLessThanOrEqual(second.frame.maxY, last.frame.minY + 0.5)
     }

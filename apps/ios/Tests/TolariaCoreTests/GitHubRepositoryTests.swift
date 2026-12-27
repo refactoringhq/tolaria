@@ -4,6 +4,31 @@ import XCTest
 @testable import TolariaCore
 
 final class GitHubRepositoryTests: XCTestCase {
+    func testPickerSearchIncludesLaterPagesWithoutReloadingInstallations() async throws {
+        let first = (1...100).map(Fixtures.repository).joined(separator: ",")
+        let wire = FixtureHTTP([
+            .json(#"{"total_count":1,"installations":[{"id":7}]}"#),
+            .json(#"{"total_count":101,"repositories":[\#(first)]}"#),
+            .json(#"{"total_count":101,"repositories":[\#(Fixtures.repository(101))]}"#)
+        ])
+        let account = GitHubAccount(transport: wire, storage: FixtureStore(try Fixtures.app()), clock: FixtureClock())
+        let result = try await account.repositories()
+        XCTAssertEqual(result.filter { $0.matches("Org 101") }.map(\.id), [101])
+        let requests = await wire.sent.count
+        XCTAssertEqual(requests, 3)
+    }
+
+    func testLegacyPickerLoadsUntilLastPageAndDeduplicates() async throws {
+        let first = (1...100).map(Fixtures.repository).joined(separator: ",")
+        let wire = FixtureHTTP([.json("[\(first)]"), .json("[\(Fixtures.repository(1)),\(Fixtures.repository(101))]")])
+        let store = FixtureStore(try Fixtures.legacy())
+        let account = GitHubAccount(transport: wire, storage: store, clock: FixtureClock())
+        let result = try await account.repositories()
+        XCTAssertEqual(result.map(\.id), Array(1...101))
+        let pages = await wire.sent.compactMap { $0.url?.query }
+        XCTAssertEqual(pages, ["sort=updated&per_page=100&page=1", "sort=updated&per_page=100&page=2"])
+    }
+
     func testAppInstallationsArePagedAndDeduplicatedAcrossOwners() async throws {
         let page = (1...100).map(Fixtures.repository).joined(separator: ",")
         let wire = FixtureHTTP([

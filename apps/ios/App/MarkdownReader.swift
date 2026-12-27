@@ -79,7 +79,7 @@ struct MarkdownReader: View {
     private func gap(for row: ReadingRow) -> CGFloat {
         switch row.kind {
         case .task: 0
-        case .list: 6
+        case .list: 4
         default: 14
         }
     }
@@ -296,7 +296,7 @@ private struct ReadingRowContent: View {
                 Image(uiImage: checked ? TaskMark.complete : TaskMark.open)
                     .renderingMode(.template)
                     .foregroundStyle(checked ? Color.accentColor : .secondary)
-                    .frame(width: 44, height: 44)
+                    .frame(width: MarkdownTaskMarker.targetSize, height: MarkdownTaskMarker.rowHeight)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -304,7 +304,7 @@ private struct ReadingRowContent: View {
             .accessibilityAddTraits(checked ? .isSelected : [])
             .accessibilityIdentifier("note.reader.task.\(row.line)")
             .disabled(!actions.editable)
-            ReadingFlow(row: row, actions: actions, completed: checked).padding(.top, 11)
+            ReadingFlow(row: row, actions: actions, completed: checked).padding(.top, 7)
         }
         .padding(.leading, inset - 12)
     }

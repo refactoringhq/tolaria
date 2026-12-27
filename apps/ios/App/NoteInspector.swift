@@ -14,6 +14,7 @@ struct NoteInspector: View {
     @State private var creatingType: TypeDraft?
 
     private enum InspectorPage: Hashable {
+        case filename(String, String)
         case property(InspectorField?)
         case placeholder(String)
         case relationship(String)
@@ -55,6 +56,9 @@ struct NoteInspector: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(item: $destination) { page in
                 switch page {
+                case .filename(let path, let title):
+                    FileActionPanel(action: .rename(path, folder: false), matchingTitle: title)
+                        .navigationBarBackButtonHidden()
                 case .property(let field):
                     InspectorPropertyForm(editor: editor, field: field)
                 case .placeholder(let key):
@@ -119,6 +123,7 @@ struct NoteInspector: View {
                 Label {
                     Text(tr("inspector.properties.addProperty"))
                 } icon: { PhosphorMark("plus") }
+                .labelStyle(InspectorLabelStyle())
             }
         }
         .accessibilityLabel(tr("inspector.properties.addProperty"))
@@ -127,14 +132,17 @@ struct NoteInspector: View {
     }
 
     @ViewBuilder private func additions(_ schema: InspectorSchema) -> some View {
-        if detent != nil { Section { addProperty } }
+        if detent != nil { Section { addProperty.frame(minHeight: 46).listRowInsets(InspectorLabelStyle.insets) } }
         placeholders(schema, beforeLinks: false)
         Section {
             Button {
                 destination = .relationship("")
             } label: {
                 Label { Text(tr("mobile.properties.addRelationships")) } icon: { PhosphorMark("link") }
+                    .labelStyle(InspectorLabelStyle())
+                    .frame(minHeight: 46)
             }
+            .listRowInsets(InspectorLabelStyle.insets)
             .accessibilityIdentifier("inspector.relationship")
         }
     }
@@ -202,8 +210,13 @@ struct NoteInspector: View {
                                     expanded: expansion(.type))
                 status(schema, snapshot)
                 InspectorFolderRow(path: note.path, expanded: expansion(.folder))
+                InspectorFilenameRow(path: note.path) {
+                    guard editor.finishComposition() else { return }
+                    expanded = nil
+                    destination = .filename(note.path, editor.currentNote().title)
+                }
             }
-            .listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14))
+            .listRowInsets(InspectorLabelStyle.insets)
             .disabled(!model.canEditAppearance(editor))
         }
     }
@@ -249,6 +262,7 @@ struct NoteInspector: View {
         } apply: { value in
             change(field.key, to: value, kind: .boolean)
         }
+        .listRowInsets(InspectorLabelStyle.insets)
         .contextMenu { InspectorDisplayMenu(editor: editor, field: field) }
     }
 }
@@ -264,15 +278,17 @@ extension NoteInspector {
                                         relationship: (group, index))
                             .accessibilityActions {
                                 neighborhood(group.links[index], links: links)
-                                removeButton(index, from: group)
+                                editButton(index, from: group)
                             }
-                        editControl(index, from: group)
+                        InspectorUnlinkButton(name: group.links[index].display) { remove(index, from: group) }
+                            .disabled(!model.canEditAppearance(editor))
                     }
                     .buttonStyle(.borderless)
                     .frame(minHeight: 46)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14))
+                    .listRowInsets(InspectorLabelStyle.insets)
                     .swipeActions(allowsFullSwipe: false) { removeButton(index, from: group) }
                     .contextMenu {
+                        editButton(index, from: group)
                         neighborhood(group.links[index], links: links)
                         removeButton(index, from: group)
                     }
@@ -283,7 +299,11 @@ extension NoteInspector {
                     Label {
                         Text(tr("inspector.relationship.add"))
                     } icon: { PhosphorMark("plus") }
+                    .labelStyle(InspectorLabelStyle())
+                    .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .listRowInsets(InspectorLabelStyle.insets)
             } header: {
                 Text(InspectorSuggestionRow.title(group.key)).font(.subheadline.weight(.semibold)).textCase(nil)
             }
@@ -333,20 +353,12 @@ extension NoteInspector {
         }
     }
 
-    private func editControl(_ index: Int, from group: InspectorRelationship) -> some View {
-        Button {
+    private func editButton(_ index: Int, from group: InspectorRelationship) -> some View {
+        Button(tr("menu.edit"), systemImage: "pencil") {
             model.state.telemetry.capture(.editor(.relationship))
             destination = .replace(group, index)
-        } label: {
-            Text(tr("menu.edit"))
-                .font(.subheadline)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
         }
         .disabled(!model.canEditAppearance(editor))
-        .accessibilityLabel(tr("menu.edit"))
-        .accessibilityValue(group.links[index].display)
-        .accessibilityIdentifier("inspector.relationship.edit")
     }
 
     private func removeButton(_ index: Int, from group: InspectorRelationship) -> some View {

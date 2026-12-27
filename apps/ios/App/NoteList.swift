@@ -242,11 +242,9 @@ struct NoteList: View {
                 VaultMenu(placement: tablet ? .splitList : .list)
             }
         }
-        ToolbarItem(placement: .topBarTrailing) {
-            ToolbarCapsule {
-                SyncButton()
-                more.menuStyle(.borderlessButton)
-            }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            SyncButton()
+            more
         }
     }
 }
@@ -375,8 +373,7 @@ private extension NoteList {
             Button(tr("settings.title"), systemImage: "gearshape") { model.presented = .settings }
         } label: {
             PhosphorMark("dots-three", size: 25)
-                .foregroundStyle(Color.primary)
-                .toolbarHitArea()
+                .frame(minWidth: 44, minHeight: 44)
                 .motionProbe(.menu)
         }
         .accessibilityLabel(tr("editor.toolbar.moreActions"))

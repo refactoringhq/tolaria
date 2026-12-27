@@ -11,9 +11,14 @@ struct InspectorPropertyRow: View {
                 LabeledContent {
                     if field.switchValue == nil { InspectorDisplayValue(field: field) }
                 } label: {
-                    Label(field.displayName, systemImage: field.kind.icon)
+                    Label {
+                        Text(verbatim: field.displayName).foregroundStyle(.primary)
+                    } icon: {
+                        PhosphorMark(field.kind.mark).foregroundStyle(.tint)
+                    }
+                    .labelStyle(InspectorLabelStyle())
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -28,7 +33,8 @@ struct InspectorPropertyRow: View {
                 }
                 .buttonStyle(.borderless)
             } else {
-                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+                PhosphorMark("caret-right", size: 15).foregroundStyle(.tertiary)
+                    .flipsForRightToLeftLayoutDirection(true)
                     .accessibilityHidden(true)
             }
         }
@@ -48,6 +54,19 @@ extension InspectorField {
 
 extension InspectorKind {
     var label: String { tr("inspector.properties.valueKind." + rawValue) }
+
+    var mark: String {
+        switch self {
+        case .text: "text-align-left"
+        case .number: "hash"
+        case .date: "calendar-blank"
+        case .boolean: "toggle-right"
+        case .status: "circle-dashed"
+        case .url: "link"
+        case .list: "tag"
+        case .color: "palette"
+        }
+    }
 
     var icon: String {
         switch self {
