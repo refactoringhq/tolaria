@@ -111,40 +111,75 @@ struct InspectorRelationshipForm: View {
 struct InspectorReferences: View {
     @Environment(Workspace.self) private var model
     let editor: EditorSession
+    let result: Neighborhood?
 
     var body: some View {
-        let note = editor.note
-        let links = model.referenceLinks
-        Section {
-            if !note.links.isEmpty {
-                DisclosureGroup {
-                    ForEach(note.links, id: \.self) { target in
-                        if let link = InspectorLink("[[" + target + "]]") {
-                            InspectorTarget(editor: editor, link: link, links: links)
-                        }
+        if let result {
+            let incoming = result.references
+            backlinks(incoming.first { $0.kind == .backlinks }?.notes ?? [])
+            outgoing
+            let groups = incoming.filter { $0.kind != .backlinks }
+            if !groups.isEmpty {
+                Section {
+                    NeighborhoodReferences(groups: groups) { reference in
+                        jump(to: reference)
                     }
-                } label: {
-                    counter("editor.formatting.wikilink", icon: "arrow.up.right", count: note.links.count)
                 }
             }
-            NeighborhoodReader(path: note.path) { result in
-                NeighborhoodReferences(groups: result?.references ?? []) { reference in
-                    Button {
-                        editor.inspector = false
-                        model.open(reference)
-                    } label: { InspectorNoteLabel(note: reference) }
-                    .disabled(model.busy)
+        } else if model.library[editor.note.path] == nil {
+            backlinks([])
+            outgoing
+        } else {
+            ProgressView().frame(maxWidth: .infinity)
+        }
+    }
+
+    private func backlinks(_ notes: [Note]) -> some View {
+        Section {
+            if notes.isEmpty {
+                Text(tr("mobile.properties.noBacklinks"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(notes) { note in
+                jump(to: note)
+                    .accessibilityIdentifier("inspector.backlink." + note.path)
+            }
+        } header: {
+            heading("neighborhood.backlinks", count: notes.count)
+        }
+    }
+
+    @ViewBuilder private var outgoing: some View {
+        let targets = editor.note.links
+        if !targets.isEmpty {
+            let links = model.referenceLinks
+            Section {
+                ForEach(targets, id: \.self) { target in
+                    if let link = InspectorLink("[[" + target + "]]") {
+                        InspectorTarget(editor: editor, link: link, links: links)
+                    }
                 }
+            } header: {
+                heading("mobile.properties.linksInNote", count: targets.count)
             }
         }
     }
 
-    private func counter(_ key: String, icon: String, count: Int) -> some View {
-        LabeledContent {
-            Text(count, format: .number).monospacedDigit()
-        } label: { Label(tr(key), systemImage: icon) }
+    private func jump(to note: Note) -> some View {
+        Button {
+            editor.inspector = false
+            model.open(note)
+        } label: { InspectorNoteLabel(note: note, navigates: true) }
+        .buttonStyle(.plain)
+        .disabled(model.busy)
     }
 
+    private func heading(_ key: String, count: Int) -> some View {
+        Text(verbatim: tr(key) + " · " + count.formatted())
+            .font(.subheadline.weight(.semibold))
+            .textCase(nil)
+    }
 }
 
 struct InspectorTarget: View {
@@ -162,7 +197,7 @@ struct InspectorTarget: View {
             Menu {
                 ForEach(matches) { note in navigate(note) }
             } label: {
-                Label(link.display, systemImage: "list.bullet")
+                Label { Text(link.display) } icon: { PhosphorMark("list-bullets") }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
@@ -177,7 +212,7 @@ struct InspectorTarget: View {
                     return try current.resolvingBodyLink(link, now: Date())
                 }
             } label: {
-                Label(link.display, systemImage: "plus.circle")
+                Label { Text(link.display) } icon: { PhosphorMark("plus-circle") }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
@@ -190,25 +225,40 @@ struct InspectorTarget: View {
         Button {
             editor.inspector = false
             model.open(note)
-        } label: { InspectorNoteLabel(note: note, alias: alias) }
+        } label: { InspectorNoteLabel(note: note, alias: alias, navigates: true) }
+        .buttonStyle(.plain)
         .disabled(model.busy)
     }
 }
 
 private struct InspectorNoteLabel: View {
+    @Environment(Workspace.self) private var model
     let note: Note
     var alias: String?
     var linked = false
+    var navigates = false
+
+    private var needsPath: Bool {
+        !navigates || alias != nil || model.library.referenceCandidates(note.title).map(\.path) != [note.path]
+    }
 
     var body: some View {
         HStack(spacing: 10) {
             TypeBadge(name: note.type)
             VStack(alignment: .leading, spacing: 2) {
                 Text(alias ?? note.title).lineLimit(2)
-                Text(note.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                if needsPath {
+                    Text(note.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
             }
-            Spacer()
-            if linked { Image(systemName: "checkmark").accessibilityHidden(true) }
+            .foregroundStyle(.primary)
+            Spacer(minLength: 0)
+            if linked { PhosphorMark("check") }
+            if navigates {
+                PhosphorMark("caret-right", size: 15)
+                    .foregroundStyle(.secondary)
+                    .flipsForRightToLeftLayoutDirection(true)
+            }
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())

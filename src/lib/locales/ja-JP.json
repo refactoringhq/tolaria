@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "タイプ",
   "mobile.properties.folder": "フォルダ",
   "mobile.properties.expand": "プロパティを展開",
-  "mobile.properties.collapse": "プロパティを折りたたむ"
+  "mobile.properties.collapse": "プロパティを折りたたむ",
+  "mobile.properties.noBacklinks": "ここにリンクしている他のノートはまだありません。",
+  "mobile.properties.linksInNote": "このノート内のリンク"
 }

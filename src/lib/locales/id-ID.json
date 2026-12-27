@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "Tipe",
   "mobile.properties.folder": "Folder",
   "mobile.properties.expand": "Perluas properti",
-  "mobile.properties.collapse": "Ciutkan properti"
+  "mobile.properties.collapse": "Ciutkan properti",
+  "mobile.properties.noBacklinks": "Belum ada catatan lain yang tertaut ke sini.",
+  "mobile.properties.linksInNote": "Tautan di catatan ini"
 }

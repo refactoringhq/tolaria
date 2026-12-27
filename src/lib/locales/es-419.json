@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "Tipo",
   "mobile.properties.folder": "Carpeta",
   "mobile.properties.expand": "Expandir propiedades",
-  "mobile.properties.collapse": "Contraer propiedades"
+  "mobile.properties.collapse": "Contraer propiedades",
+  "mobile.properties.noBacklinks": "Aún no hay ninguna otra nota que enlace aquí.",
+  "mobile.properties.linksInNote": "Enlaces en esta nota"
 }

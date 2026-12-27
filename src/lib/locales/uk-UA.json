@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "Тип",
   "mobile.properties.folder": "Папка",
   "mobile.properties.expand": "Розгорнути властивості",
-  "mobile.properties.collapse": "Згорнути властивості"
+  "mobile.properties.collapse": "Згорнути властивості",
+  "mobile.properties.noBacklinks": "Поки що сюди не посилаються інші нотатки.",
+  "mobile.properties.linksInNote": "Посилання в цій нотатці"
 }

@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "Typ",
   "mobile.properties.folder": "Ordner",
   "mobile.properties.expand": "Eigenschaften erweitern",
-  "mobile.properties.collapse": "Eigenschaften einklappen"
+  "mobile.properties.collapse": "Eigenschaften einklappen",
+  "mobile.properties.noBacklinks": "Hier verlinken noch keine weiteren Notizen.",
+  "mobile.properties.linksInNote": "Links in dieser Notiz"
 }

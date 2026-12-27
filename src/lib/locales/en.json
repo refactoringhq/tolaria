@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "Type",
   "mobile.properties.folder": "Folder",
   "mobile.properties.expand": "Expand properties",
-  "mobile.properties.collapse": "Collapse properties"
+  "mobile.properties.collapse": "Collapse properties",
+  "mobile.properties.noBacklinks": "No other notes link here yet.",
+  "mobile.properties.linksInNote": "Links in this note"
 }

@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "Тип",
   "mobile.properties.folder": "Папка",
   "mobile.properties.expand": "Развернуть свойства",
-  "mobile.properties.collapse": "Свернуть свойства"
+  "mobile.properties.collapse": "Свернуть свойства",
+  "mobile.properties.noBacklinks": "Пока здесь нет ссылок на другие заметки.",
+  "mobile.properties.linksInNote": "Ссылки в этой заметке"
 }

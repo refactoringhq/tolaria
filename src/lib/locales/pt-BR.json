@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "Tipo",
   "mobile.properties.folder": "Pasta",
   "mobile.properties.expand": "Expandir propriedades",
-  "mobile.properties.collapse": "Recolher propriedades"
+  "mobile.properties.collapse": "Recolher propriedades",
+  "mobile.properties.noBacklinks": "Ainda não há nenhuma outra nota vinculada aqui.",
+  "mobile.properties.linksInNote": "Links nesta nota"
 }

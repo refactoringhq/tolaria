@@ -1447,3 +1447,5 @@ files:
     mobile.properties.folder: b0f2b97dc5d2b76b26e040408bb1d8af
     mobile.properties.expand: 1a17a9f051d50dd0a3363633ff1ae646
     mobile.properties.collapse: d543534a0aedb6adbddfebfee4b2fe8f
+    mobile.properties.noBacklinks: 9eaee19144066c3b197ba37d111fe633
+    mobile.properties.linksInNote: 4817f0f5de43cdc5c72d1e8a79445ea2

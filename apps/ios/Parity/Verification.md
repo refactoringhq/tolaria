@@ -11,7 +11,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
 | UI tests | Before the link gesture change, ran 28 XCUITest cases using the [local test manifest](../README.md) against the same Debug app executable. On iOS 18.6, iPhone 16 Pro passed 24 cases and skipped four tablet cases. On iPadOS 18.6, iPad Air passed 26 and skipped two phone cases. Each iPhone 15 Pro run on 17.5 passed 23, skipped four tablet cases and failed one. All 74 applicable test and device combinations passed at least once across the runs. See the 17.5 failures below. |
-| Localization | Verified 21 locale catalogs against 1,446 English keys and matched the app’s declared languages against all 21 catalogs. Eight language and region combinations ran on each device size. |
+| Localization | Verified 21 locale catalogs against 1,448 English keys and matched the app’s declared languages against all 21 catalogs. Eight language and region combinations ran on each device size. |
 
 ## Simulator runs
 
@@ -420,6 +420,10 @@ On iPhone, the form focus, URL shortcut, quoted tag completion, linked neighborh
 ## iPad Properties through rotation
 
 The original overlay covered the note in portrait and failed the editor hit test. On an iPad Air 11-inch running iPadOS 18.6, the new trailing pane kept Launch meeting visible and interactive in portrait, landscape and portrait again. The test checked the note's visible width and right edge against the Properties navigation bar, checked the list search control at each width, then closed Properties and compared the full text with the original. The folder picker still opened and cancelled without changing the note.
+
+## Backlinks and links in the note
+
+On the earlier iPad build, Launch meeting showed a link to Launch plan but missed the backlink from that same project. An unlinked note had no indication that the lookup was complete. [InspectorBacklinkTests](../UITests/InspectorBacklinkTests.swift) checks the count, the position of each section, a 44-point target and navigation to the referring note. It also checks the empty state and the original note after closing Properties. Both cases passed on iPhone 16 Pro and 11-inch iPad Air M3 simulators running 18.6. After the inspection and folder cancellation checks, all 17 files in the disposable Personal sample still matched their hashes on each simulator.
 
 ## Release checks outstanding
 

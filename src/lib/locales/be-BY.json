@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "Тып",
   "mobile.properties.folder": "Папка",
   "mobile.properties.expand": "Разгарнуць уласцівасці",
-  "mobile.properties.collapse": "Згарнуць уласцівасці"
+  "mobile.properties.collapse": "Згарнуць уласцівасці",
+  "mobile.properties.noBacklinks": "Пакуль няма іншых нататак, якія спасылаюцца сюды.",
+  "mobile.properties.linksInNote": "Спасылкі ў гэтай нататцы"
 }

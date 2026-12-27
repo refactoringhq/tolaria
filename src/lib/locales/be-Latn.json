@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "Typ",
   "mobile.properties.folder": "Papka",
   "mobile.properties.expand": "Razharnuć ulascivasci",
-  "mobile.properties.collapse": "Zharnuć ulascivasci"
+  "mobile.properties.collapse": "Zharnuć ulascivasci",
+  "mobile.properties.noBacklinks": "Inšyja natatki pakuĺ nie spasyłajucca siudy.",
+  "mobile.properties.linksInNote": "Spasyłki ŭ hetaj natatcy"
 }

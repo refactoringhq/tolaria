@@ -23,20 +23,24 @@ struct NoteInspector: View {
         let snapshot = InspectorSnapshot(note: note, displayModes: model.listPreferences.displayModes)
         let schema = InspectorSchema(note: note, catalog: model.typeCatalog)
         NavigationStack {
-            Form {
-                overview(schema, snapshot)
-                if model.failed == "mobile.settings.saveFailed" {
-                    Text(tr("mobile.settings.saveFailed")).foregroundStyle(.red)
+            NeighborhoodReader(path: note.path) { result in
+                Form {
+                    overview(schema, snapshot)
+                    if model.failed == "mobile.settings.saveFailed" {
+                        Text(tr("mobile.settings.saveFailed")).foregroundStyle(.red)
+                    }
+                    if note.invalidFrontmatter {
+                        invalidProperties
+                    } else {
+                        setupActions(schema)
+                        properties(snapshot)
+                        if inSplitView { placeholders(schema, beforeLinks: true) }
+                        relationships(snapshot)
+                    }
+                    InspectorReferences(editor: editor, result: result)
+                    if !note.invalidFrontmatter { additions(schema) }
+                    info(note)
                 }
-                if note.invalidFrontmatter {
-                    invalidProperties
-                } else {
-                    setupActions(schema)
-                    properties(snapshot)
-                    suggestionsAndLinks(schema, snapshot)
-                }
-                InspectorReferences(editor: editor)
-                info(note)
             }
             .contentMargins(.top, 12, for: .scrollContent)
             .listSectionSpacing(14)
@@ -111,16 +115,14 @@ struct NoteInspector: View {
         .disabled(model.syncing)
     }
 
-    @ViewBuilder private func suggestionsAndLinks(
-        _ schema: InspectorSchema, _ snapshot: InspectorSnapshot
-    ) -> some View {
-        if inSplitView { placeholders(schema, beforeLinks: true) }
-        relationships(snapshot)
+    @ViewBuilder private func additions(_ schema: InspectorSchema) -> some View {
         if detent != nil { Section { addProperty } }
         placeholders(schema, beforeLinks: false)
         Section {
-            Button(tr("mobile.properties.addRelationships"), systemImage: "link") {
+            Button {
                 destination = .relationship("")
+            } label: {
+                Label { Text(tr("mobile.properties.addRelationships")) } icon: { PhosphorMark("link") }
             }
             .accessibilityIdentifier("inspector.relationship")
         }
@@ -128,14 +130,18 @@ struct NoteInspector: View {
 
     @ViewBuilder private func setupActions(_ schema: InspectorSchema) -> some View {
         if schema.canInitialize {
-            Button(tr("inspector.empty.initializeProperties"), systemImage: "list.bullet.rectangle") {
+            Button {
                 change("type", to: editor.note.type)
+            } label: {
+                Label { Text(tr("inspector.empty.initializeProperties")) } icon: { PhosphorMark("list-bullets") }
             }
             .disabled(!model.canEditAppearance(editor))
             .accessibilityIdentifier("inspector.initialize")
         } else if let missing = schema.missingType {
-            Button(tr("inspector.properties.missingType"), systemImage: "exclamationmark.triangle") {
+            Button {
                 creatingType = TypeDraft(name: missing)
+            } label: {
+                Label { Text(tr("inspector.properties.missingType")) } icon: { PhosphorMark("warning") }
             }
             .accessibilityLabel(tr("inspector.properties.missingTypeAria").replacingOccurrences(
                 of: "{type}", with: missing
@@ -197,7 +203,7 @@ struct NoteInspector: View {
 
     private var invalidProperties: some View {
         Section {
-            Label(tr("inspector.empty.invalidProperties"), systemImage: "exclamationmark.triangle")
+            Label { Text(tr("inspector.empty.invalidProperties")) } icon: { PhosphorMark("warning") }
             Button(tr("inspector.empty.fixInEditor")) {
                 if !editor.raw { editor.toggleSource() }
                 editor.inspector = false
@@ -245,11 +251,15 @@ extension NoteInspector {
                         removeButton(index, from: group)
                     }
                 }
-                Button(tr("inspector.relationship.add"), systemImage: "plus") {
+                Button {
                     destination = .relationship(group.key)
+                } label: {
+                    Label {
+                        Text(tr("inspector.relationship.add"))
+                    } icon: { PhosphorMark("plus") }
                 }
             } header: {
-                Text(InspectorSuggestionRow.title(group.key)).textCase(nil)
+                Text(InspectorSuggestionRow.title(group.key)).font(.subheadline.weight(.semibold)).textCase(nil)
             }
         }
     }
@@ -301,7 +311,7 @@ extension NoteInspector {
         Button(role: .destructive) {
             remove(index, from: group)
         } label: {
-            Image(systemName: "minus.circle")
+            PhosphorMark("minus-circle")
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }

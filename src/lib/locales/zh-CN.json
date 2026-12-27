@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "类型",
   "mobile.properties.folder": "文件夹",
   "mobile.properties.expand": "展开属性",
-  "mobile.properties.collapse": "折叠属性"
+  "mobile.properties.collapse": "折叠属性",
+  "mobile.properties.noBacklinks": "此处尚无其他笔记链接。",
+  "mobile.properties.linksInNote": "此笔记中的链接"
 }

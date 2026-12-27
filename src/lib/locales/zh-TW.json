@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "類型",
   "mobile.properties.folder": "資料夾",
   "mobile.properties.expand": "展開屬性",
-  "mobile.properties.collapse": "摺疊屬性"
+  "mobile.properties.collapse": "摺疊屬性",
+  "mobile.properties.noBacklinks": "目前還沒有其他筆記連結到這裡。",
+  "mobile.properties.linksInNote": "此筆記中的連結"
 }

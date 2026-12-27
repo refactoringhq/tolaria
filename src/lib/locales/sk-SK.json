@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "Typ",
   "mobile.properties.folder": "Priečinok",
   "mobile.properties.expand": "Rozbaliť vlastnosti",
-  "mobile.properties.collapse": "Zbaliť vlastnosti"
+  "mobile.properties.collapse": "Zbaliť vlastnosti",
+  "mobile.properties.noBacklinks": "Zatiaľ sem nevedú žiadne ďalšie odkazy na poznámky.",
+  "mobile.properties.linksInNote": "Odkazy v tejto poznámke"
 }

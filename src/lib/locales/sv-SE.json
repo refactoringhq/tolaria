@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "Typ",
   "mobile.properties.folder": "Mapp",
   "mobile.properties.expand": "Expandera egenskaper",
-  "mobile.properties.collapse": "Dölj egenskaper"
+  "mobile.properties.collapse": "Dölj egenskaper",
+  "mobile.properties.noBacklinks": "Det finns inga andra anteckningar som länkar hit än.",
+  "mobile.properties.linksInNote": "Länkar i den här anteckningen"
 }

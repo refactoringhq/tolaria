@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "Loại",
   "mobile.properties.folder": "Thư mục",
   "mobile.properties.expand": "Mở rộng các thuộc tính",
-  "mobile.properties.collapse": "Thu gọn các thuộc tính"
+  "mobile.properties.collapse": "Thu gọn các thuộc tính",
+  "mobile.properties.noBacklinks": "Chưa có ghi chú nào khác liên kết đến đây.",
+  "mobile.properties.linksInNote": "Các liên kết trong ghi chú này"
 }

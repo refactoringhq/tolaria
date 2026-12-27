@@ -1444,5 +1444,7 @@
   "mobile.properties.type": "유형",
   "mobile.properties.folder": "폴더",
   "mobile.properties.expand": "속성 펼치기",
-  "mobile.properties.collapse": "속성 접기"
+  "mobile.properties.collapse": "속성 접기",
+  "mobile.properties.noBacklinks": "아직 여기에 연결된 다른 노트가 없습니다.",
+  "mobile.properties.linksInNote": "이 노트의 링크"
 }
