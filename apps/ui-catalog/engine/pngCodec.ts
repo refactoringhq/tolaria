@@ -149,22 +149,43 @@ function expandRowToRgba(task: RowExpandTask): void {
 	}
 }
 
-function parseHeader(data: Buffer): PngHeader {
-	const bitDepth = data[8] ?? 0;
-	const interlace = data[12] ?? 0;
-	if (bitDepth !== 8) {
-		throw new Error(`Unsupported PNG bit depth: ${bitDepth}`);
+const MAX_PNG_DIMENSION = 16_384;
+const MAX_INFLATED_BYTES = 64 * 1024 * 1024;
+
+function isSupportedDimension(size: number): boolean {
+	return size > 0 && size <= MAX_PNG_DIMENSION;
+}
+
+function assertSupportedHeader(header: PngHeader): void {
+	if (
+		!isSupportedDimension(header.width) ||
+		!isSupportedDimension(header.height)
+	) {
+		throw new Error(
+			`Unsupported PNG dimensions: ${header.width}x${header.height}`,
+		);
 	}
-	if (interlace !== 0) {
+	if (header.bitDepth !== 8) {
+		throw new Error(`Unsupported PNG bit depth: ${header.bitDepth}`);
+	}
+	if (header.interlace !== 0) {
 		throw new Error("Interlaced PNG images are not supported");
 	}
-	return {
+}
+
+function parseHeader(data: Buffer): PngHeader {
+	if (data.length < 13) {
+		throw new Error("PNG IHDR chunk is truncated");
+	}
+	const header: PngHeader = {
 		width: data.readUInt32BE(0),
 		height: data.readUInt32BE(4),
-		bitDepth,
+		bitDepth: data[8] ?? 0,
 		colorType: data[9] ?? 0,
-		interlace,
+		interlace: data[12] ?? 0,
 	};
+	assertSupportedHeader(header);
+	return header;
 }
 
 function collectChunks(buffer: Buffer): PngChunk[] {
@@ -201,7 +222,7 @@ function extractImageData(buffer: Buffer): { header: PngHeader; idat: Buffer } {
 
 export function decodePng(buffer: Buffer): RgbaImage {
 	const { header, idat } = extractImageData(buffer);
-	const inflated = inflateSync(idat);
+	const inflated = inflateSync(idat, { maxOutputLength: MAX_INFLATED_BYTES });
 	const bpp = channelsForHeader(header);
 	const stride = header.width * bpp;
 	const rgba = new Uint8Array(header.width * header.height * 4);

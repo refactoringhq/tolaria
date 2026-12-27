@@ -17,23 +17,26 @@ const MIME = {
 const port = Number(process.argv[2] ?? "41775");
 const roots = process.argv.slice(3).map((dir) => resolve(dir));
 
-function isInsideRoot(rootDir, target) {
-	return target === rootDir || target.startsWith(`${rootDir}${sep}`);
+function isStrictlyInsideRoot(rootDir, target) {
+	return target.startsWith(`${rootDir}${sep}`);
 }
 
-async function existingFile(path) {
-	const info = await stat(path).catch(() => null);
-	return info?.isFile() ? path : null;
+async function existingFileInside(rootDir, candidate) {
+	if (!isStrictlyInsideRoot(rootDir, candidate)) return null;
+	const info = await stat(candidate).catch(() => null);
+	return info?.isFile() ? candidate : null;
 }
 
 async function resolveInRoot(rootDir, cleaned) {
 	const candidate = resolve(rootDir, cleaned || "index.html");
-	if (!isInsideRoot(rootDir, candidate)) return null;
-	const direct = await existingFile(candidate);
+	const direct = await existingFileInside(rootDir, candidate);
 	if (direct) return direct;
-	const nested = await existingFile(join(candidate, "index.html"));
+	const nested = await existingFileInside(
+		rootDir,
+		join(candidate, "index.html"),
+	);
 	if (nested) return nested;
-	return existingFile(`${candidate}.html`);
+	return existingFileInside(rootDir, `${candidate}.html`);
 }
 
 async function resolveAcrossRoots(requestPath) {
@@ -46,17 +49,22 @@ async function resolveAcrossRoots(requestPath) {
 }
 
 const server = createServer(async (req, res) => {
-	const filePath = await resolveAcrossRoots(req.url ?? "/");
-	if (!filePath) {
-		res.writeHead(404);
-		res.end("Not Found");
-		return;
+	try {
+		const filePath = await resolveAcrossRoots(req.url ?? "/");
+		if (!filePath) {
+			res.writeHead(404);
+			res.end("Not Found");
+			return;
+		}
+		const body = await readFile(filePath);
+		const mime =
+			MIME[extname(filePath).toLowerCase()] ?? "application/octet-stream";
+		res.writeHead(200, { "content-type": mime });
+		res.end(body);
+	} catch {
+		res.writeHead(500);
+		res.end("Internal Server Error");
 	}
-	const body = await readFile(filePath);
-	const mime =
-		MIME[extname(filePath).toLowerCase()] ?? "application/octet-stream";
-	res.writeHead(200, { "content-type": mime });
-	res.end(body);
 });
 
 server.listen(port, "127.0.0.1", () => {

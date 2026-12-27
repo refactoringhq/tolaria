@@ -2,13 +2,19 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 
+export {
+	assertValidPlatform,
+	assertValidTheme,
+	assertValidViewport,
+} from "../scenarios/schema.ts";
+
 export function assertWithinRoot(rootDir: string, targetPath: string): string {
 	const resolvedRoot = resolve(rootDir);
 	const resolvedTarget = resolve(resolvedRoot, targetPath);
 	const rel = relative(resolvedRoot, resolvedTarget);
 	if (rel.startsWith("..") || isAbsolute(rel)) {
 		throw new Error(
-			`Refusing to access path outside catalog root: ${targetPath}`,
+			`Refusing to access path outside allowed root: ${targetPath}`,
 		);
 	}
 	return resolvedTarget;
@@ -53,7 +59,7 @@ export async function writeBinaryFile(
 
 export function sanitizeSlug(raw: string): string {
 	const cleaned = raw
-		.replace(/[^a-zA-Z0-9._-]+/gu, "-")
+		.replace(/[^a-zA-Z0-9_-]+/gu, "-")
 		.replace(/^-+|-+$/gu, "");
 	return cleaned.length > 0 ? cleaned : "item";
 }

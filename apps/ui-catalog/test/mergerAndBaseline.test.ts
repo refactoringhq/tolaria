@@ -5,7 +5,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { approveBaseline, registerProposal } from "../engine/baselineEngine.ts";
 import { mergeCatalog } from "../engine/manifestMerger.ts";
 import {
+	assertValidPlatform,
+	assertValidTheme,
+	assertValidViewport,
 	assertWithinRoot,
+	sanitizeSlug,
 	writeBinaryFile,
 	writeJsonFile,
 } from "../engine/pathSafety.ts";
@@ -79,10 +83,17 @@ function findDefaultScreen(manifest: Awaited<ReturnType<typeof mergeCatalog>>) {
 }
 
 describe("manifest merger, baseline approval, and proposals", () => {
-	it("rejects path traversal outside catalog root", () => {
+	it("rejects path traversal, dot slugs, and invalid platform/viewport/theme values", () => {
 		expect(() => assertWithinRoot("/tmp/catalog", "../../etc/passwd")).toThrow(
-			/outside catalog root/u,
+			/outside allowed root/u,
 		);
+		expect(sanitizeSlug("..")).toBe("item");
+		expect(sanitizeSlug("desktop.workspace.default")).toBe(
+			"desktop-workspace-default",
+		);
+		expect(() => assertValidPlatform("../evil")).toThrow(/Invalid catalog/u);
+		expect(() => assertValidViewport("../evil")).toThrow(/Invalid catalog/u);
+		expect(() => assertValidTheme("../evil")).toThrow(/Invalid catalog/u);
 	});
 
 	it("merges fragments, approves baselines, and detects visual changes", async () => {

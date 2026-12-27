@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { getScenarioByKey } from "../scenarios/registry.ts";
 import type { CatalogScreenEntry } from "../scenarios/schema.ts";
 import {
@@ -7,10 +7,52 @@ import {
 	parseRouteSearch,
 	serializeRouteSearch,
 } from "../src/state/catalogRoute.ts";
+import { clearJwksCache } from "../worker/src/accessJwt.ts";
 import {
 	type CatalogWorkerEnv,
 	handleCatalogWorkerRequest,
 } from "../worker/src/index.ts";
+
+function toBase64Url(input: Uint8Array): string {
+	return Buffer.from(input)
+		.toString("base64")
+		.replace(/\+/gu, "-")
+		.replace(/\//gu, "_")
+		.replace(/=+$/u, "");
+}
+
+async function createTestSigner() {
+	const pair = await crypto.subtle.generateKey(
+		{
+			name: "RSASSA-PKCS1-v1_5",
+			modulusLength: 2048,
+			publicExponent: new Uint8Array([1, 0, 1]),
+			hash: "SHA-256",
+		},
+		true,
+		["sign", "verify"],
+	);
+	const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+	const kid = "test-kid-1";
+	const signJwt = async (claims: Record<string, unknown>) => {
+		const header = toBase64Url(
+			new TextEncoder().encode(JSON.stringify({ alg: "RS256", kid })),
+		);
+		const payload = toBase64Url(
+			new TextEncoder().encode(JSON.stringify(claims)),
+		);
+		const signingInput = `${header}.${payload}`;
+		const sig = await crypto.subtle.sign(
+			"RSASSA-PKCS1-v1_5",
+			pair.privateKey,
+			new TextEncoder().encode(signingInput),
+		);
+		return `${signingInput}.${toBase64Url(new Uint8Array(sig))}`;
+	};
+	const fetchImpl: typeof fetch = async () =>
+		new Response(JSON.stringify({ keys: [{ ...jwk, kid }] }), { status: 200 });
+	return { signJwt, fetchImpl };
+}
 
 describe("catalog URL routing and permanent links", () => {
 	it("round-trips platform, view, flow, screen, viewport, theme, version, and compare mode", () => {
@@ -64,12 +106,18 @@ describe("catalog URL routing and permanent links", () => {
 });
 
 describe("Cloudflare Worker private catalog handler", () => {
+	afterEach(() => {
+		clearJwksCache();
+	});
+
 	function makeEnv(
 		objects: Map<string, string>,
-		requireAccess = "true",
+		overrides: Partial<CatalogWorkerEnv> = {},
 	): CatalogWorkerEnv {
 		return {
-			REQUIRE_ACCESS: requireAccess,
+			REQUIRE_ACCESS: "true",
+			ACCESS_TEAM_DOMAIN: "tolaria.cloudflareaccess.com",
+			ACCESS_AUD: "aud-tag-123",
 			CATALOG_PREFIX: "latest",
 			ASSETS: {
 				fetch: async () =>
@@ -85,40 +133,75 @@ describe("Cloudflare Worker private catalog handler", () => {
 					};
 				},
 			},
+			...overrides,
 		};
 	}
 
-	it("blocks unauthenticated requests when REQUIRE_ACCESS is enabled", async () => {
-		const res = await handleCatalogWorkerRequest(
+	it("fails closed on missing config, missing/forged JWTs, and disallowed methods", async () => {
+		const unconfigured = await handleCatalogWorkerRequest(
+			new Request("https://ui.tolaria.md/"),
+			makeEnv(new Map(), { ACCESS_TEAM_DOMAIN: undefined }),
+		);
+		expect(unconfigured.status).toBe(503);
+
+		const unauthed = await handleCatalogWorkerRequest(
 			new Request("https://ui.tolaria.md/"),
 			makeEnv(new Map()),
 		);
-		expect(res.status).toBe(401);
-		expect(res.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+		expect(unauthed.status).toBe(401);
+		expect(unauthed.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+
+		const postRes = await handleCatalogWorkerRequest(
+			new Request("https://ui.tolaria.md/", { method: "POST" }),
+			makeEnv(new Map()),
+		);
+		expect(postRes.status).toBe(405);
+
+		const { fetchImpl } = await createTestSigner();
+		const forgedRes = await handleCatalogWorkerRequest(
+			new Request("https://ui.tolaria.md/", {
+				headers: {
+					"CF-Access-Authenticated-User-Email": "spoof@example.com",
+					"CF-Access-Jwt-Assertion": "not.a.validjwt",
+				},
+			}),
+			makeEnv(new Map(), { FETCH_IMPL: fetchImpl }),
+		);
+		expect(forgedRes.status).toBe(401);
 	});
 
-	it("serves R2 catalog data, capabilities, and SPA assets with security headers when authenticated", async () => {
+	it("verifies RS256 Cloudflare Access JWTs (including CI Service Tokens) and blocks traversal/unsafe MIME", async () => {
+		const { signJwt, fetchImpl } = await createTestSigner();
+		const serviceTokenJwt = await signJwt({
+			iss: "https://tolaria.cloudflareaccess.com",
+			aud: ["aud-tag-123"],
+			exp: Math.floor(Date.now() / 1000) + 300,
+		});
 		const env = makeEnv(
-			new Map([["latest/catalog.json", '{"schemaVersion":1}']]),
+			new Map([
+				["latest/catalog.json", '{"schemaVersion":1}'],
+				["latest/evil.html", "<script>alert(1)</script>"],
+			]),
+			{ FETCH_IMPL: fetchImpl },
 		);
-		const authHeaders = {
-			"CF-Access-Authenticated-User-Email": "luca@example.com",
-			"CF-Access-Jwt-Assertion": "signed.jwt.token",
-		};
+		const serviceHeaders = { "CF-Access-Jwt-Assertion": serviceTokenJwt };
 
 		const dataRes = await handleCatalogWorkerRequest(
 			new Request("https://ui.tolaria.md/catalog-data/catalog.json", {
-				headers: authHeaders,
+				headers: serviceHeaders,
 			}),
 			env,
 		);
 		expect(dataRes.status).toBe(200);
 		expect(dataRes.headers.get("Cache-Control")).toBe("no-store");
+		expect(dataRes.headers.get("Content-Security-Policy")).not.toContain(
+			"script-src 'self' 'unsafe-inline'",
+		);
 		expect(await dataRes.text()).toContain("schemaVersion");
 
 		const capRes = await handleCatalogWorkerRequest(
 			new Request("https://ui.tolaria.md/api/catalog/capabilities", {
-				headers: authHeaders,
+				headers: serviceHeaders,
 			}),
 			env,
 		);
@@ -128,11 +211,19 @@ describe("Cloudflare Worker private catalog handler", () => {
 		});
 
 		const traversalRes = await handleCatalogWorkerRequest(
-			new Request("https://ui.tolaria.md/catalog-data/..%2Fsecret", {
-				headers: authHeaders,
+			new Request("https://ui.tolaria.md/catalog-data/..%2Fsecret.json", {
+				headers: serviceHeaders,
 			}),
 			env,
 		);
-		expect([400, 404]).toContain(traversalRes.status);
+		expect(traversalRes.status).toBe(400);
+
+		const htmlRes = await handleCatalogWorkerRequest(
+			new Request("https://ui.tolaria.md/catalog-data/evil.html", {
+				headers: serviceHeaders,
+			}),
+			env,
+		);
+		expect(htmlRes.status).toBe(400);
 	});
 });

@@ -5,22 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Tolaria UI Catalog</title>
-    <script>
-      (() => {
-        try {
-          const saved = localStorage.getItem("tolaria-ui-catalog:chrome-theme");
-          const dark =
-            saved === "dark" ||
-            (saved !== "light" &&
-              window.matchMedia("(prefers-color-scheme: dark)").matches);
-          const theme = dark ? "dark" : "light";
-          document.documentElement.dataset.theme = theme;
-          document.documentElement.classList.toggle("dark", dark);
-        } catch (_err) {
-          document.documentElement.dataset.theme = "light";
-        }
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

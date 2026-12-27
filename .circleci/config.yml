@@ -1856,9 +1856,18 @@ jobs:
       - run:
           name: Build Tolaria Web bundle
           command: pnpm build:web
+      - restore_cache:
+          keys:
+            - ui-catalog-playwright-v1-{{ checksum "pnpm-lock.yaml" }}
+            - web-gates-playwright-v1-{{ checksum "pnpm-lock.yaml" }}
+            - playwright-v1-
       - run:
           name: Install Playwright Chromium for UI catalog capture
-          command: pnpm exec playwright install chromium
+          command: pnpm exec playwright install --with-deps chromium
+      - save_cache:
+          key: ui-catalog-playwright-v1-{{ checksum "pnpm-lock.yaml" }}
+          paths:
+            - ~/.cache/ms-playwright
       - run:
           name: Capture Tolaria Desktop screens
           command: pnpm ui-catalog:capture:desktop

@@ -12,6 +12,7 @@
 		"validate": "node --experimental-strip-types engine/cli.ts validate",
 		"merge": "node --experimental-strip-types engine/cli.ts merge",
 		"stats": "node --experimental-strip-types engine/cli.ts stats",
-		"approve": "node --experimental-strip-types engine/cli.ts approve"
+		"approve": "node --experimental-strip-types engine/cli.ts approve",
+		"propose": "node --experimental-strip-types engine/cli.ts propose"
 	}
 }

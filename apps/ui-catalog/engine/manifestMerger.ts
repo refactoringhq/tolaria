@@ -16,6 +16,9 @@ import {
 	variantId,
 } from "../scenarios/schema.ts";
 import {
+	assertValidPlatform,
+	assertValidTheme,
+	assertValidViewport,
 	assertWithinRoot,
 	readJsonFile,
 	sanitizeSlug,
@@ -99,10 +102,18 @@ async function copyCaptureAsset(params: {
 	entry: CaptureFragmentEntry;
 }): Promise<CopiedCapture> {
 	const { catalogRoot, dirName, fragment, entry } = params;
-	const sourceRel = join("data/fragments", dirName, entry.relativeImagePath);
-	const bytes = await readFile(assertWithinRoot(catalogRoot, sourceRel));
-	const filename = `${sanitizeSlug(entry.screenKey)}__${entry.viewport}__${entry.theme}.png`;
-	const publicRel = join("current", entry.platform, filename);
+	const platform = assertValidPlatform(entry.platform);
+	const viewport = assertValidViewport(entry.viewport);
+	const theme = assertValidTheme(entry.theme);
+	const fragmentRoot = assertWithinRoot(
+		catalogRoot,
+		join("data/fragments", dirName),
+	);
+	const bytes = await readFile(
+		assertWithinRoot(fragmentRoot, entry.relativeImagePath),
+	);
+	const filename = `${sanitizeSlug(entry.screenKey)}__${viewport}__${theme}.png`;
+	const publicRel = join("current", platform, filename);
 	await writeBinaryFile(
 		catalogRoot,
 		join("public/catalog-data", publicRel),
@@ -111,8 +122,8 @@ async function copyCaptureAsset(params: {
 	return {
 		bytes,
 		record: {
-			viewport: entry.viewport,
-			theme: entry.theme,
+			viewport,
+			theme,
 			imagePath: `catalog-data/${publicRel}`,
 			width: entry.width,
 			height: entry.height,
@@ -164,13 +175,14 @@ async function loadBaselineAsset(
 	entry: BaselineVariantEntry,
 ): Promise<{ publicPath: string; bytes: Buffer } | null> {
 	try {
-		const sourceAbs = assertWithinRoot(
-			catalogRoot,
-			join("data/baselines", entry.imagePath),
-		);
+		const platform = assertValidPlatform(entry.platform);
+		const viewport = assertValidViewport(entry.viewport);
+		const theme = assertValidTheme(entry.theme);
+		const baselinesRoot = assertWithinRoot(catalogRoot, "data/baselines");
+		const sourceAbs = assertWithinRoot(baselinesRoot, entry.imagePath);
 		const bytes = await readFile(sourceAbs);
-		const filename = `${sanitizeSlug(entry.screenKey)}__${entry.viewport}__${entry.theme}.png`;
-		const publicRel = join("baselines", entry.platform, filename);
+		const filename = `${sanitizeSlug(entry.screenKey)}__${viewport}__${theme}.png`;
+		const publicRel = join("baselines", platform, filename);
 		await writeBinaryFile(
 			catalogRoot,
 			join("public/catalog-data", publicRel),
@@ -294,21 +306,24 @@ async function copyProposals(
 	);
 	const grouped = new Map<string, ProposalRecord[]>();
 	if (!store) return grouped;
+	const proposalsRoot = assertWithinRoot(catalogRoot, "data/proposals");
 	for (const proposal of store.proposals) {
-		const srcAbs = assertWithinRoot(
-			catalogRoot,
-			join("data/proposals", proposal.imagePath),
-		);
+		const platform = assertValidPlatform(proposal.platform);
+		const srcAbs = assertWithinRoot(proposalsRoot, proposal.imagePath);
 		const bytes = await readFile(srcAbs);
 		const filename = `${sanitizeSlug(proposal.id)}__${sanitizeSlug(proposal.screenKey)}.png`;
-		const publicRel = join("proposals", proposal.platform, filename);
+		const publicRel = join("proposals", platform, filename);
 		await writeBinaryFile(
 			catalogRoot,
 			join("public/catalog-data", publicRel),
 			bytes,
 		);
 		const list = grouped.get(proposal.screenKey) ?? [];
-		list.push({ ...proposal, imagePath: `catalog-data/${publicRel}` });
+		list.push({
+			...proposal,
+			platform,
+			imagePath: `catalog-data/${publicRel}`,
+		});
 		grouped.set(proposal.screenKey, list);
 	}
 	return grouped;

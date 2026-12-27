@@ -244,3 +244,28 @@ export function baselineEntryKey(
 export function isValidScenarioKey(key: string): boolean {
 	return SCENARIO_KEY_PATTERN.test(key);
 }
+
+const VALID_PLATFORMS = new Set<string>(["desktop", "web"]);
+const VALID_VIEWPORTS = new Set<string>(["desktop", "tablet", "phone"]);
+const VALID_THEMES = new Set<string>(["light", "dark"]);
+
+export function assertValidPlatform(value: unknown): CatalogPlatform {
+	if (typeof value !== "string" || !VALID_PLATFORMS.has(value)) {
+		throw new Error(`Invalid catalog platform: ${String(value)}`);
+	}
+	return value as CatalogPlatform;
+}
+
+export function assertValidViewport(value: unknown): CatalogViewport {
+	if (typeof value !== "string" || !VALID_VIEWPORTS.has(value)) {
+		throw new Error(`Invalid catalog viewport: ${String(value)}`);
+	}
+	return value as CatalogViewport;
+}
+
+export function assertValidTheme(value: unknown): CatalogTheme {
+	if (typeof value !== "string" || !VALID_THEMES.has(value)) {
+		throw new Error(`Invalid catalog theme: ${String(value)}`);
+	}
+	return value as CatalogTheme;
+}

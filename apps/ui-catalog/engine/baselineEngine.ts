@@ -15,12 +15,15 @@ import {
 } from "../scenarios/schema.ts";
 import { mergeCatalog } from "./manifestMerger.ts";
 import {
+	assertValidTheme,
+	assertValidViewport,
 	assertWithinRoot,
 	readJsonFile,
 	sanitizeSlug,
 	writeBinaryFile,
 	writeJsonFile,
 } from "./pathSafety.ts";
+import { decodePng } from "./pngCodec.ts";
 
 export interface ApproveOptions {
 	catalogRoot: string;
@@ -142,6 +145,45 @@ export async function approveBaseline(
 	return { approvedVariants, manifest };
 }
 
+function normalizeOptionalText(value: string | undefined): string | undefined {
+	const trimmed = typeof value === "string" ? value.trim() : "";
+	return trimmed || undefined;
+}
+
+function isSameProposalSlot(a: ProposalRecord, b: ProposalRecord): boolean {
+	return (
+		a.screenKey === b.screenKey &&
+		a.viewport === b.viewport &&
+		a.theme === b.theme &&
+		a.title === b.title
+	);
+}
+
+function buildProposalRecord(params: {
+	id: string;
+	platform: CatalogPlatform;
+	viewport: CatalogViewport;
+	theme: CatalogTheme;
+	relImagePath: string;
+	options: RegisterProposalOptions;
+}): ProposalRecord {
+	const { id, platform, viewport, theme, relImagePath, options } = params;
+	return {
+		id,
+		screenKey: options.screenKey,
+		platform,
+		viewport,
+		theme,
+		imagePath: relImagePath,
+		title: normalizeOptionalText(options.title) ?? "Design exploration",
+		author: normalizeOptionalText(options.author) ?? "Design",
+		rationale: normalizeOptionalText(options.rationale) ?? "",
+		createdAt: new Date().toISOString(),
+		linearIssue: normalizeOptionalText(options.linearIssue),
+		status: options.status ?? "review",
+	};
+}
+
 export async function registerProposal(
 	options: RegisterProposalOptions,
 ): Promise<{ proposal: ProposalRecord; manifest: CatalogManifest }> {
@@ -149,44 +191,32 @@ export async function registerProposal(
 	if (!scenario) {
 		throw new Error(`Unknown scenario key: ${options.screenKey}`);
 	}
+	const viewport = assertValidViewport(options.viewport);
+	const theme = assertValidTheme(options.theme);
+	decodePng(options.imageBytes);
+
 	const store: ProposalStore = (await readJsonFile<ProposalStore>(
 		options.catalogRoot,
 		"data/proposals/proposals.json",
 	)) ?? { schemaVersion: 1, proposals: [] };
 
 	const id = `prop-${randomUUID().slice(0, 8)}`;
-	const filename = `${sanitizeSlug(id)}__${sanitizeSlug(options.screenKey)}__${options.viewport}__${options.theme}.png`;
+	const filename = `${sanitizeSlug(id)}__${sanitizeSlug(options.screenKey)}__${viewport}__${theme}.png`;
 	const relImagePath = join(scenario.platform, filename);
-	await writeBinaryFile(
-		options.catalogRoot,
-		join("data/proposals", relImagePath),
-		options.imageBytes,
-	);
+	const proposalsRoot = assertWithinRoot(options.catalogRoot, "data/proposals");
+	await writeBinaryFile(proposalsRoot, relImagePath, options.imageBytes);
 
-	const proposal: ProposalRecord = {
+	const proposal = buildProposalRecord({
 		id,
-		screenKey: options.screenKey,
 		platform: scenario.platform,
-		viewport: options.viewport,
-		theme: options.theme,
-		imagePath: relImagePath,
-		title: options.title,
-		author: options.author,
-		rationale: options.rationale,
-		createdAt: new Date().toISOString(),
-		linearIssue: options.linearIssue,
-		status: options.status ?? "review",
-	};
-
+		viewport,
+		theme,
+		relImagePath,
+		options,
+	});
 	store.proposals = [
 		proposal,
-		...store.proposals.filter(
-			(item) =>
-				item.screenKey !== proposal.screenKey ||
-				item.viewport !== proposal.viewport ||
-				item.theme !== proposal.theme ||
-				item.title !== proposal.title,
-		),
+		...store.proposals.filter((item) => !isSameProposalSlot(item, proposal)),
 	];
 	await writeJsonFile(
 		options.catalogRoot,

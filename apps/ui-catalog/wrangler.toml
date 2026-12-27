@@ -16,6 +16,9 @@ bucket_name = "tolaria-ui-catalog"
 [vars]
 REQUIRE_ACCESS = "true"
 CATALOG_PREFIX = "latest"
+# Set both before deploying to verify Cloudflare Access JWTs (supports owner login + CI Service Tokens):
+# ACCESS_TEAM_DOMAIN = "<your-team>.cloudflareaccess.com"
+# ACCESS_AUD = "<your-access-application-aud-tag>"
 
 # Bind custom domain once provisioned in Cloudflare:
 # routes = [{ pattern = "ui.tolaria.md", custom_domain = true }]
