@@ -60,8 +60,8 @@ extension Workspace {
 struct TypeSectionList: View {
     @Environment(Workspace.self) private var model
     @State private var expanded = true
+    @Binding var editing: TypeDraft?
     let customize: () -> Void
-    @State private var editing: TypeDraft?
     @State private var deletion: TypeSection?
 
     var body: some View {
@@ -81,8 +81,7 @@ struct TypeSectionList: View {
             SidebarCreationHeader(content: .types, expanded: $expanded,
                                   customize: customize, create: { model.presented = .newType })
         }
-        .sheet(item: $editing) { TypeEditor(draft: $0) }
-        .defersVaultChange(while: editing != nil || deletion != nil)
+        .defersVaultChange(while: deletion != nil)
         .confirmationDialog(tr("sidebar.action.deleteType"), isPresented: confirming, presenting: deletion) { section in
             Button(tr("sidebar.action.deleteType"), role: .destructive) {
                 if let definition = section.definition {

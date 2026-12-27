@@ -52,11 +52,13 @@ struct TypeEditor: View {
         Section {
             TextField(tr("sidebar.section.typeName"), text: $draft.name)
                 .textInputAutocapitalization(.words)
+                .autocorrectionDisabled()
                 .accessibilityIdentifier("type.canonical")
             LabeledContent(tr("sidebar.section.name")) {
                 TextField(tr("sidebar.section.name"), text: $draft.label,
                           prompt: Text(TypeCollection.plural(draft.normalized)))
                     .multilineTextAlignment(.trailing)
+                    .autocorrectionDisabled()
                     .accessibilityIdentifier("type.label")
             }
             Toggle(tr("sidebar.section.showInSidebar"), isOn: $draft.visible)
@@ -105,29 +107,36 @@ struct TypeEditor: View {
                 ViewSorting(sort: $draft.sort, fields: displayChoices)
             } label: {
                 let item = ViewSort(draft.sort)
-                Label(sortTitle(item), systemImage: item.descending ? "arrow.down" : "arrow.up")
+                rowLabel(sortTitle(item), icon: item.descending ? "sort-descending" : "sort-ascending")
             }
             .accessibilityIdentifier("type.sort")
             NavigationLink {
                 DisplayFields(selection: $draft.display, fields: displayChoices)
             } label: {
-                LabeledContent(tr("noteList.properties.showInNoteList")) {
+                LabeledContent {
                     Text(draft.display.count, format: .number)
+                } label: {
+                    rowLabel(tr("noteList.properties.showInNoteList"), icon: "list-dashes")
                 }
             }
             .accessibilityIdentifier("type.display")
             NavigationLink {
                 TemplateEditor(template: $draft.template)
             } label: {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(tr("customize.template"))
-                    if !draft.template.isEmpty {
-                        Text(verbatim: draft.template)
-                            .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
+                Label {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(tr("customize.template"))
+                        if !draft.template.isEmpty {
+                            Text(verbatim: draft.template)
+                                .font(.system(.caption, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
                     }
+                } icon: {
+                    PhosphorMark("file-text").foregroundStyle(.tint)
                 }
+                .labelStyle(InspectorLabelStyle())
             }
             .accessibilityIdentifier("type.template")
         }
@@ -148,17 +157,26 @@ struct TypeEditor: View {
     @ViewBuilder private var schema: some View {
         Section(tr("inspector.title.properties")) {
             fields(.property)
-            Button(tr("inspector.properties.addProperty"), systemImage: "plus.circle") {
-                activeField = TypeFieldRequest(field: TypeField(key: "", value: ""))
-            }
-            .accessibilityIdentifier("type.property.add")
+            addField(TypeField(key: "", value: ""), title: tr("inspector.properties.addProperty"))
+                .accessibilityIdentifier("type.property.add")
         }
         Section {
             fields(.relationship)
-            Button(tr("inspector.relationship.addRelationship")) {
-                activeField = TypeFieldRequest(field: TypeField(key: "", links: []))
-            }
-            .accessibilityIdentifier("type.relationship.add")
+            addField(TypeField(key: "", links: []), title: tr("mobile.properties.addRelationships"))
+                .accessibilityIdentifier("type.relationship.add")
+        }
+    }
+
+    private func rowLabel(_ title: String, icon: String) -> some View {
+        Label { Text(verbatim: title) } icon: { PhosphorMark(icon).foregroundStyle(.tint) }
+            .labelStyle(InspectorLabelStyle())
+    }
+
+    private func addField(_ field: TypeField, title: String) -> some View {
+        Button {
+            activeField = TypeFieldRequest(field: field)
+        } label: {
+            rowLabel(title, icon: "plus")
         }
     }
 
@@ -167,9 +185,11 @@ struct TypeEditor: View {
             Button {
                 activeField = TypeFieldRequest(field: field, previous: field.key)
             } label: {
-                LabeledContent(field.key) {
+                LabeledContent {
                     let display = field.links.compactMap(InspectorLink.init).map(\.display)
                     Text(display.isEmpty ? field.value : display.joined(separator: ", ")).lineLimit(2)
+                } label: {
+                    rowLabel(field.key, icon: kind == .property ? "text-align-left" : "link")
                 }
                 .contentShape(Rectangle())
             }

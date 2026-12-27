@@ -110,6 +110,8 @@ The comparison uses mobile revision `860b4a1f1`. These are source paths and diff
 
 ## Workspace mutations
 
+[Type definition tests](../UITests/TypeDefinitionTests.swift) cover creation, duplicate names, sidebar order, rename, delete, restart and Undo for W26 and W28–W31. [Template tests](../UITests/TypeTemplateTests.swift) cover W27 with a property default and an existing relationship. See the [fixture and checks](Verification.md#type-definitions-and-templates) for both screen sizes.
+
 | ID | Mobile edit | Native path and differences |
 | --- | --- | --- |
 | W01 | `hydrateNoteContent` | `Workspace.read` reads exact bytes and retains the indexed date. |

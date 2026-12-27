@@ -10,6 +10,7 @@ struct Sidebar: View {
     @State private var viewsExpanded = true
     @State private var addingView = false
     @State private var editingView: SavedView?
+    @State private var editingType: TypeDraft?
     @State private var managingTypes = false
     @State private var priorViews = Set<String>()
     @State private var reveal: CollectionScope?
@@ -68,7 +69,7 @@ struct Sidebar: View {
                 priorViews = Set(model.savedViews.map(\.path))
                 addingView = true
             }
-            TypeSectionList { managingTypes = true }
+            TypeSectionList(editing: $editingType) { managingTypes = true }
             Section {
                 if folders {
                     ForEach(model.folders, id: \.self) { folder in
@@ -91,7 +92,8 @@ struct Sidebar: View {
         .motionProbe(.sidebar)
         // A collapsed section has no persistent row to host its sheets.
         .defersVaultChange(while: deletion != nil || browsing != nil ||
-                           addingView || editingView != nil || managingTypes)
+                           addingView || editingView != nil || managingTypes || editingType != nil)
+        .sheet(item: $editingType) { TypeEditor(draft: $0) }
         .sheet(isPresented: $managingTypes) { TypeVisibility() }
         .sheet(item: $editingView) { SavedViewEditor(view: $0) }
         .sheet(isPresented: $addingView, onDismiss: revealCreatedView) { SavedViewEditor(view: nil) }

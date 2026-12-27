@@ -605,6 +605,22 @@ Use [PreparedFavoriteTests](../Tests/TolariaCoreTests/PreparedFavoriteTests.swif
 - Star A and then B. Reopen, verify the sidebar order and compare the files before Undo. A and B should have indexes 8 and 9. The archived favorite stays unchanged. After both undos and relaunch, all files should match the originals.
 - Repeat on the Debug simulator with the readback and dismissal failures in the test. The next star must wait for a current index. Confirm the saved indexes and order again. Use [PendingRowTests](../UITests/PendingRowTests.swift) for successive opposite taps and Retry before and after publication.
 
+## Type definitions and templates
+
+Use a fresh disposable vault per test. Set `TOLARIA_TYPE_FIXTURE=1` in the UI test runner. Seed it with two Type definitions, Project before Procedure. Give Procedure the sidebar label Guides, the property Priority set to Medium and a Belongs to link to Atlas. Include the Project note Atlas.md with a link to procedure.md and the Procedure note Check.md with its own Priority value of Low. Use the same fixture on iPhone and iPad.
+
+- W26 checks that an equivalent name and occupied file prevent creation. Create Session, reopen and undo.
+- W27 opens Edit from the sidebar context menu. Change Guides to Handbooks, add a two-line checklist template and change the default Priority to High. Relaunch and create a Procedure. Check the template, High and the link to Atlas. The older note must still have Low.
+- W28 checks that renaming Procedure to Project is unavailable. Rename to Playbook, reopen Guides and check that Check.md is still there. Undo and compare the files.
+- W29 moves Guides above Projects. Reopen, check the top boundary and undo.
+- W30 and W31 cancel deletion once and then delete the definition. The existing Procedure note should remain available with a missing-Type warning. Undo after a restart should restore the original label and clear the warning.
+
+Compare the entire vault with its initial bytes after Undo. For W27 compare against the expected definition and new note as well as the unchanged files. These checks cover normal restarts. A forced interruption during a write needs its own recovery check.
+
+## Local timestamps
+
+Run [TimestampSuggestionTests](../UITests/TimestampSuggestionTests.swift) with `TOLARIA_TIMESTAMP_FIXTURE=1` and an isolated Time log.md containing a heading and bold text. Insert the date with `/today`, undo and redo, accept `/clock` with Return and tap the suggestion for `/timestamp`. Reopen the note. Compare the three values with the local clock during the test and verify the preexisting content including front matter byte for byte.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.
