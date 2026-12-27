@@ -489,6 +489,14 @@ Moving the linked note used to expand a half-height iPhone sheet by 338 points. 
 
 For Undo, move the linked note while Properties is open, wait for Filed and tap Undo in the notice. The folder returns to Personal. Close Properties and reopen the original note after restarting. Both simulators restored the original editor text and all six original file paths and hashes, including both sides of the link.
 
+## Choosing Type and Status in Properties
+
+[InspectorOverviewTests](../UITests/InspectorOverviewTests.swift) uses a disposable copy of Personal with seven Type documents. Give Meeting and Idea a status list containing Draft, In progress and Done. Set the status of Monday reflections to Awaiting review and Letters in the city to DONE. Leave Launch meeting at Meeting and In progress. The two upper rows previously opened a floating menu and a separate form. They now expand inside Properties. Opening Type also closes the Folder choices.
+
+The original full editor offered the Type's three statuses as one string. [InspectorCompletionTests](../Tests/TolariaCoreTests/InspectorCompletionTests.swift) checks spelling, duplicates, punctuation, priority and the limit of eight alternatives. The full Status form and the inline picker use the same choices. On both 18.6 simulators selecting Draft in the form, cancelling and then choosing the current status in place left all 17 files unchanged after restart.
+
+In separate runs, change Status to Done or Type to Idea, close Properties, send the app to the background and restart. Both devices reopened the changed value. The other field, relationship, Markdown, checkboxes and all 16 neighboring files matched their original bytes. Type choices kept the close button in place. Accessibility Large uses individual stacked choices. Its first iPad run exposed wrapping in the labels and truncation in the current value despite accessible option targets.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

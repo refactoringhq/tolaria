@@ -171,6 +171,10 @@ struct InspectorPropertyForm: View {
 
     private func suggestionsForKind() -> [String] {
         let notes = model.library.notes
+        if kind == .status && NoteHeader.canonical(name) == "status" {
+            let type = model.typeCatalog[editor.note.type]?.definition?.note
+            return InspectorSchema.statusChoices(current: field?.text ?? "", definition: type, notes: notes)
+        }
         if kind == .status {
             let statuses = notes.map { $0.field(name) ?? $0.status }
             return Array(Set(statuses).filter { !$0.isEmpty }.sorted().prefix(12))

@@ -6,7 +6,8 @@ struct NoteInspector: View {
     let editor: EditorSession
     var inSplitView = false
     var detent: Binding<PresentationDetent>?
-    @State private var choosingFolder = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var expanded: OverviewField?
     @State private var inspectorWidth: CGFloat = 0
     @State private var destination: InspectorPage?
     @State private var error = false
@@ -62,7 +63,7 @@ struct NoteInspector: View {
                     InspectorRelationshipForm(editor: editor, initialKey: key)
                 }
             }
-            .defersVaultChange(while: creatingType != nil || destination != nil || choosingFolder)
+            .defersVaultChange(while: creatingType != nil || destination != nil || expanded != nil)
             .alert(tr("status.sync.error"), isPresented: workspaceFailure) {
                 model.errorButtons
             } message: { Text(tr(model.failed ?? "")) }
@@ -180,13 +181,24 @@ struct NoteInspector: View {
         }
     }
 
+    private enum OverviewField { case type, status, folder }
+
+    private func expansion(_ field: OverviewField) -> Binding<Bool> {
+        Binding(get: { expanded == field }, set: { showing in
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.26)) {
+                expanded = showing ? field : nil
+            }
+        })
+    }
+
     @ViewBuilder private func overview(_ schema: InspectorSchema, _ snapshot: InspectorSnapshot) -> some View {
         let note = editor.note
         if !note.invalidFrontmatter {
             Section {
-                InspectorTypePicker(selection: Binding(get: { note.type }, set: selectType))
+                InspectorTypePicker(selection: Binding(get: { note.type }, set: selectType),
+                                    expanded: expansion(.type))
                 status(schema, snapshot)
-                InspectorFolderRow(path: note.path, expanded: $choosingFolder)
+                InspectorFolderRow(path: note.path, expanded: expansion(.folder))
             }
             .listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14))
             .disabled(!model.canEditAppearance(editor))
@@ -195,17 +207,19 @@ struct NoteInspector: View {
 
     @ViewBuilder private func status(_ schema: InspectorSchema, _ snapshot: InspectorSnapshot) -> some View {
         if let field = snapshot.fields.first(where: { NoteHeader.canonical($0.key) == "status" }) {
-            if field.kind == .status {
-                InspectorStatusRow(value: field.text) { destination = .property(field) }
-                    .accessibilityIdentifier("inspector.edit." + field.key)
-                    .contextMenu { InspectorDisplayMenu(editor: editor, field: field) }
+            if field.kind == .status && editor.note.property(field.key)?.isList != true {
+                statusPicker(field.key, field: field, page: .property(field))
             } else {
                 property(field)
             }
         } else if let field = schema.properties.first(where: { NoteHeader.canonical($0.key) == "status" }) {
-            InspectorStatusRow(value: "") { destination = .placeholder(field.key) }
-                .accessibilityIdentifier("inspector.suggest." + field.key)
+            statusPicker(field.key, field: nil, page: .placeholder(field.key))
         }
+    }
+
+    private func statusPicker(_ key: String, field: InspectorField?, page: InspectorPage) -> some View {
+        InspectorStatusPicker(editor: editor, key: key, field: field, expanded: expansion(.status),
+                              edit: { destination = page }, select: { change(key, to: $0, kind: .status) })
     }
 
     private var invalidProperties: some View {

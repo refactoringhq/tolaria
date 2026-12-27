@@ -14,6 +14,7 @@ final class InspectorShortcutsTests: XCTestCase {
         inspector()
         capture("Suggested properties and links")
         tap("inspector.suggest.status")
+        if !key.waitForExistence(timeout: 1) { tap("inspector.customStatus") }
         XCTAssertTrue(key.waitForExistence(timeout: 5))
         XCTAssertEqual(key.value as? String, "status")
         tap("Cancel")

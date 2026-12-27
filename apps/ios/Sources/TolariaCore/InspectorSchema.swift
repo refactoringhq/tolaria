@@ -12,6 +12,28 @@ struct InspectorSchema {
         typeSlots.contains(Self.slot(field.key))
     }
 
+    /// Keep the draft's spelling, then prefer the Type's values over recent vault values.
+    static func statusChoices(current: String, definition: Note?, notes: [Note]) -> [String] {
+        let declared = definition?.property("status")?.items ?? []
+        var choices = current.isEmpty ? [] : [current]
+        var seen = Set([statusKey(current)])
+        let limit = choices.count + 8
+        func include(_ values: some Sequence<String>) {
+            for value in values {
+                if choices.count == limit { break }
+                let key = statusKey(value)
+                if !key.isEmpty && seen.insert(key).inserted { choices.append(value) }
+            }
+        }
+        include(declared)
+        include(notes.lazy.map(\.status))
+        return choices
+    }
+
+    private static func statusKey(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
     // The dedicated icon row owns both icon and _icon. Never offer a second editable key for it.
     private static let standard = [
         TypeField(key: "status", value: ""), TypeField(key: "date", value: ""),

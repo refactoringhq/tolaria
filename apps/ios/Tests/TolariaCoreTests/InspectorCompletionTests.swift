@@ -67,6 +67,20 @@ final class InspectorCompletionTests: XCTestCase {
         }
     }
 
+    func testStatusChoicesKeepTheSelectedSpellingAndPrioritizeTheCurrentType() {
+        let type = note(#"Status: [Draft, "In progress", Done, "Ready, pending review"]"#)
+        let notes = [note("status: DONE"), note("Status: Awaiting review"), note("status: ' '")]
+        let choices = InspectorSchema.statusChoices(current: "In Progress", definition: type, notes: notes)
+        XCTAssertEqual(choices, ["In Progress", "Draft", "Done", "Ready, pending review", "Awaiting review"])
+    }
+
+    func testStatusChoicesAreBoundedWithoutDroppingTheActiveDraft() {
+        let notes = (1...30).map { note("status: Stage " + String($0)) }
+        let choices = InspectorSchema.statusChoices(current: "Pending", definition: nil, notes: notes)
+        XCTAssertEqual(choices, ["Pending"] + (1...8).map { "Stage " + String($0) })
+        XCTAssertTrue(InspectorSchema.statusChoices(current: "", definition: nil, notes: []).isEmpty)
+    }
+
     private func note(_ yaml: String) -> Note {
         Note(path: "Plan.md", source: "---\n" + yaml + "\n---\n# Plan\n", modified: .distantPast)
     }
