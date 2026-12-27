@@ -68,7 +68,8 @@ final class EditorPictures {
         guard let source else { return }
         var placed: [Int: EditorPictureButton] = [:]
         for row in rows where visible.contains(row.range.location) {
-            guard let area = region(for: row, in: view), area.intersects(view.bounds) else { continue }
+            guard !view.sections.contains(row.range.location), let area = region(for: row, in: view),
+                  area.intersects(view.bounds) else { continue }
             place(row, within: area, in: view, source: source, placed: &placed)
         }
         discard()

@@ -2,6 +2,7 @@ import UIKit
 
 final class MarkdownTextInput: UITextView {
     let pictures = EditorPictures()
+    let sections = EditorSections()
     var onCompositionEnd: (() -> Void)?
     var onWindow: (() -> Void)?
     var onShortcut: ((MarkdownTool) -> Void)?
@@ -28,16 +29,17 @@ final class MarkdownTextInput: UITextView {
         layingOutText = true
         defer { layingOutText = false }
         viewport.layout(in: self)
-        guard pictures.needsLayout || !taskMarkers.isEmpty || !buttons.isEmpty else { return }
+        guard sections.needsLayout || pictures.needsLayout || !taskMarkers.isEmpty || !buttons.isEmpty else { return }
         let visible = visibleOffsets()
         pictures.layout(in: self, visible: visible)
         placeTasks(in: visible)
+        sections.layout(in: self, visible: visible)
     }
 
     private func placeTasks(in visible: ClosedRange<Int>) {
         var placed: [Int: TaskButton] = [:]
         for marker in taskMarkers where visible.contains(marker.range.location) {
-            guard let range = textRange(for: marker.range) else { continue }
+            guard !sections.contains(marker.range.location), let range = textRange(for: marker.range) else { continue }
             let prefix = firstRect(for: range)
             guard !prefix.isEmpty, prefix.intersects(bounds) else { continue }
             let button = button(for: marker)

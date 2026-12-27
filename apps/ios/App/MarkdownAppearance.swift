@@ -17,11 +17,17 @@ final class MarkdownAppearance {
         tokens = MarkdownSyntax.tokens(in: view.text)
         let text = view.textStorage.string as NSString
         view.taskMarkers = source ? [] : tokens.compactMap { MarkdownTaskMarker($0, in: text) }
+        view.sections.refresh(view, tokens: tokens, raw: source)
         view.pictures.rebuild(in: view, syntax: tokens, raw: source)
         initialized = true
         activeLine = focusedLine(view)
         activeMark = focusedMark(view)
         paint(view, range: NSRange(location: 0, length: length))
+    }
+
+    func refreshSections(_ view: MarkdownTextInput) {
+        guard initialized, view.markedTextRange == nil, length == view.textStorage.length else { return }
+        view.sections.refresh(view, tokens: tokens, raw: source)
     }
 
     func revealSelection(_ view: UITextView) {
@@ -122,6 +128,7 @@ final class MarkdownAppearance {
         let paragraph = NSMutableParagraphStyle()
         paragraph.paragraphSpacingBefore = range.location == 0 ? 0 : 12
         paragraph.paragraphSpacing = 6
+        if level == 2 { paragraph.tailIndent = -36 }
         storage.addAttributes([.font: font, .paragraphStyle: paragraph], range: range)
     }
 

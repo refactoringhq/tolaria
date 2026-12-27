@@ -11,6 +11,8 @@ struct MarkdownReader: View {
     let editBlock: (MarkdownBlockSession.Category, Int) -> Void
 
     @State private var document: ReadingDocument?
+    @State private var sections = ReadingSections([])
+    @State private var folded = Set<Int>()
     @State private var equation: ReadingEquation?
 
     var body: some View {
@@ -43,8 +45,14 @@ struct MarkdownReader: View {
                     .containerRelativeFrame(.vertical)
             } else {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(document.rows) { row in
-                        ReadingRowContent(row: row, actions: actions)
+                    ForEach(sections.visible(folding: folded)) { row in
+                        Group {
+                            if sections.headings.contains(row.line) {
+                                ReadingHeading(row: row, actions: actions, folded: $folded)
+                            } else {
+                                ReadingRowContent(row: row, actions: actions)
+                            }
+                        }
                             .padding(.bottom, gap(for: row))
                             .background {
                                 GeometryReader { geometry in
@@ -76,11 +84,16 @@ struct MarkdownReader: View {
 
     private func load(_ version: ReadingVersion) async {
         equation = nil
-        let work = Task.detached(priority: .userInitiated) { ReadingDocument(source: version.text) }
-        let result = await withTaskCancellationHandler {
+        let work = Task.detached(priority: .userInitiated) {
+            let document = ReadingDocument(source: version.text)
+            return (document, ReadingSections(document.rows))
+        }
+        let (result, layout) = await withTaskCancellationHandler {
             await work.value
         } onCancel: { work.cancel() }
         guard !Task.isCancelled, result.matches(editor.source) else { return }
+        sections = layout
+        folded.formIntersection(layout.headings)
         document = result
     }
 
@@ -167,6 +180,41 @@ struct ReadingActions {
     let math: (ReadingEquation) -> Void
     let block: (MarkdownBlockSession.Category, Int) -> Void
     let cell: (MarkdownTable, MarkdownTable.Position) -> Void
+}
+
+private struct ReadingHeading: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.layoutDirection) private var direction
+    let row: ReadingRow
+    let actions: ReadingActions
+    @Binding var folded: Set<Int>
+
+    var body: some View {
+        let closed = folded.contains(row.line)
+        HStack(alignment: .top, spacing: 4) {
+            ReadingFlow(row: row, actions: actions, level: 2)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                withAnimation(reduced ? nil : .snappy(duration: 0.2)) {
+                    if closed { folded.remove(row.line) } else { folded.insert(row.line) }
+                }
+            } label: {
+                PhosphorMark("caret-down", size: 18)
+                    .foregroundStyle(closed ? Color.accentColor : Color.secondary)
+                    .rotationEffect(.degrees(closed ? (direction == .rightToLeft ? 90 : -90) : 0))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .padding(.trailing, -11)
+            .padding(.vertical, -9)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("note.reader.section.\(row.line)")
+            .accessibilityLabel(row.text)
+            .accessibilityHint(tr(closed ? "editor.sideMenu.expandSection" : "editor.sideMenu.collapseSection"))
+        }
+        .padding(.top, row.line == 0 ? 0 : 10)
+    }
 }
 
 private struct ReadingRowContent: View {

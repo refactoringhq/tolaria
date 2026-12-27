@@ -105,6 +105,7 @@ final class NoteEditorTools: ObservableObject {
         }
         showingOutline = false
         let target = NSRange(location: offset, length: 0)
+        input.sections.reveal(target, in: input)
         input.selectedRange = target
         input.scrollRangeToVisible(target)
     }
@@ -140,7 +141,10 @@ extension NoteTextView.Coordinator {
         guard let input, input.markedTextRange == nil else { return }
         style.rebuild(input, source: sourceMode)
         paintMatches(matches, current: current)
-        if matches.indices.contains(current) { input.scrollRangeToVisible(matches[current]) }
+        if matches.indices.contains(current) {
+            input.sections.reveal(matches[current], in: input)
+            input.scrollRangeToVisible(matches[current])
+        }
     }
 
     func paintMatches(_ matches: [NSRange], current: Int) {

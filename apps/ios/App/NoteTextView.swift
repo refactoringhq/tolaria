@@ -151,11 +151,13 @@ extension NoteTextView {
 
         func textViewDidBeginEditing(_ textView: UITextView) {
             owner.focused = true
+            if let input { style.refreshSections(input) }
             refreshSelection()
         }
 
         func textViewDidEndEditing(_ textView: UITextView) {
             owner.focused = false
+            if let input { style.refreshSections(input) }
             refreshSelection()
         }
 

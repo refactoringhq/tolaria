@@ -6,7 +6,7 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 938 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 942 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
@@ -452,6 +452,14 @@ Before the change, Organize settled 13 points below the compose button on the iP
 The new buttons share the same inset and center line as Compose. On both 18.6 simulators the action targets measured at least 44 points high. The selected iPad row now lets the system choose the foreground for its Type icon against the highlight. In the previous capture, the blue icon matched the blue background exactly. The icon was visible in the new light and dark captures.
 
 The Debug motion probe sampled the same list throughout 12 switches between Compose and the selection count across both simulators and both appearances. List height stayed constant in every sampled transition. The probe still recorded gaps between display callbacks above the frame budget. This verifies layout stability in the sampled frames. Smoothness on physical devices and iOS 26 glass rendering are still open.
+
+## Collapsing sections in a note
+
+[MarkdownSectionTests](../Tests/TolariaCoreTests/MarkdownSectionTests.swift) covers nested headings, fenced examples, empty sections, repeated titles, emoji, CRLF and task offsets. [SectionDisclosureTests](../UITests/SectionDisclosureTests.swift) uses a disposable Launch meeting note with two sections. The earlier editor had no control. During development, reopening a section sometimes left a task button over a heading. The test checks the restored positions within two points and compares the underlying text.
+
+The tests cover collapsing and reopening, tapping the next heading to edit, toolbar Undo and Done, keyboard Undo and Redo, source mode, Find and the separate reading view. The keyboard cases include hardware typing and mixed input with the simulated hardware keyboard already active. When Command-Z was the very first external input after touch typing on 18.6, the text view received no key press and the edit remained. The tests establish the external keyboard with a left arrow before touch entry. Check the first shortcut after attaching a physical keyboard separately.
+
+The comparison uses the prototype's Personal vault. The iPhone and iPad simulators showed the section controls in the resting editor and removed them while typing. The 17 sample files matched their original hashes. The 18.6 bars, metadata spacing and green checked task still differ from the prototype. The recordings cover opening and closing a section. The motion probe covers the surrounding workspace and does not measure individual TextKit paragraphs or caret rotation. Verify frame timing, VoiceOver and Reduce Motion on hardware.
 
 ## Release checks outstanding
 
