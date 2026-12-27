@@ -9,6 +9,7 @@ import {
 	horizontalListSortingStrategy,
 	SortableContext,
 } from "@dnd-kit/sortable";
+import { CaretDoubleLeft, CaretDoubleRight } from "@phosphor-icons/react";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import type {
@@ -16,6 +17,7 @@ import type {
 	KanbanLayoutBindings,
 } from "../../collections/layoutRegistry";
 import { type AppLocale, translate } from "../../lib/i18n";
+import { isWebBuild } from "../../utils/webBuild";
 import { Switch } from "../ui/switch";
 import { type KanbanCardContext, KanbanCardFace } from "./KanbanCard";
 import {
@@ -162,7 +164,23 @@ function EmptyStageToggle({
 }: EmptyStageToggleProps) {
 	const label = translate(locale, "layout.showEmptyStages");
 	return (
-		<div className="relative inline-flex shrink-0 self-start items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
+		<div className="relative inline-flex shrink-0 self-start items-center gap-2 px-3 py-2 text-xs text-muted-foreground peer-data-[more-left]/board:pl-10 peer-data-[more-right]/board:pl-10 peer-data-[more-right]/board:self-stretch peer-data-[more-left]/board:[&>.earlier]:block peer-data-[more-right]/board:[&>.later]:block">
+			{!isWebBuild() && (
+				<>
+					<CaretDoubleLeft
+						aria-hidden
+						weight="bold"
+						size={20}
+						className="earlier pointer-events-none absolute left-3 hidden text-primary"
+					/>
+					<CaretDoubleRight
+						aria-hidden
+						weight="bold"
+						size={20}
+						className="later pointer-events-none absolute right-14 hidden text-primary"
+					/>
+				</>
+			)}
 			<span>{label}</span>
 			<Switch
 				aria-label={label}
@@ -309,7 +327,7 @@ function KanbanBoard(props: KanbanBoardProps) {
 	return (
 		<section
 			ref={boardRef}
-			className="kanban-board kanban-scroll relative flex min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
+			className="kanban-board kanban-scroll peer/board relative flex min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
 			data-testid="kanban-board"
 			aria-label={translate(locale, "layout.boardLabel", {
 				property: groupBy,
