@@ -1,5 +1,28 @@
 import UIKit
 
+/// Keep the same TextKit session while the reader covers it. Hide the entire subtree,
+/// including the text view itself, from accessibility while only the reader is interactive.
+final class NoteInputContainer: UIView {
+    let input: MarkdownTextInput
+
+    init(input: MarkdownTextInput) {
+        self.input = input
+        super.init(frame: CGRect(origin: .zero, size: input.bounds.size))
+        input.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func displayInput(_ visible: Bool) {
+        if visible, input.superview == nil {
+            input.frame = bounds
+            addSubview(input)
+        } else if !visible, input.superview === self {
+            input.removeFromSuperview()
+        }
+    }
+}
+
 final class MarkdownTextInput: UITextView {
     let pictures = EditorPictures()
     let sections = EditorSections()
@@ -7,6 +30,7 @@ final class MarkdownTextInput: UITextView {
     var onWindow: (() -> Void)?
     var onShortcut: ((MarkdownTool) -> Void)?
     var onTask: ((MarkdownTaskMarker) -> Void)?
+    var taskBaselineAdjustment: CGFloat = 0
     var taskMarkers: [MarkdownTaskMarker] = [] {
         didSet { setNeedsLayout() }
     }
@@ -43,7 +67,7 @@ final class MarkdownTextInput: UITextView {
             let prefix = firstRect(for: range)
             guard !prefix.isEmpty, prefix.intersects(bounds) else { continue }
             let button = button(for: marker)
-            let frame = marker.buttonFrame(over: prefix)
+            let frame = marker.buttonFrame(over: prefix).offsetBy(dx: 0, dy: taskBaselineAdjustment)
             if button.frame != frame { button.frame = frame }
             button.isEnabled = isEditable
             placed[marker.range.location] = button
@@ -63,11 +87,13 @@ final class MarkdownTextInput: UITextView {
 
     private func button(for marker: MarkdownTaskMarker) -> TaskButton {
         if let button = buttons.removeValue(forKey: marker.range.location) {
-            if button.marker == marker { return button }
-            button.removeFromSuperview()
+            button.update(marker)
+            return button
         }
         let button = TaskButton(marker: marker)
-        button.addAction(UIAction { [weak self] _ in self?.onTask?(marker) }, for: .touchUpInside)
+        button.addAction(UIAction { [weak self, weak button] _ in
+            if let button { self?.onTask?(button.marker) }
+        }, for: .touchUpInside)
         addSubview(button)
         return button
     }
@@ -110,21 +136,59 @@ final class MarkdownTextInput: UITextView {
     }
 }
 
+/// Both text systems use the same template, with a transparent Phosphor tick over the accent.
+@MainActor
+enum TaskMark {
+    static let open = icon(checked: false)
+    static let complete = icon(checked: true)
+
+    private static func icon(checked: Bool) -> UIImage {
+        let bounds = CGRect(x: 0, y: 0, width: 24, height: 24)
+        let glyph = Phosphor.glyph(checked ? "check" : "circle") as NSString
+        let size: CGFloat = checked ? 16 : 24
+        let font = UIFont(name: "Phosphor", size: size) ?? UIFont.systemFont(ofSize: size)
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font, .foregroundColor: UIColor.black, .strokeWidth: checked ? -5 : 0
+        ]
+        let extent = glyph.size(withAttributes: attributes)
+        let origin = CGPoint(x: bounds.midX - extent.width / 2, y: bounds.midY - extent.height / 2)
+        return UIGraphicsImageRenderer(bounds: bounds).image { renderer in
+            if checked {
+                renderer.cgContext.fillEllipse(in: bounds.insetBy(dx: 2, dy: 2))
+                renderer.cgContext.setBlendMode(.destinationOut)
+            }
+            glyph.draw(at: origin, withAttributes: attributes)
+        }.withRenderingMode(.alwaysTemplate)
+    }
+}
+
 private final class TaskButton: UIButton {
-    let marker: MarkdownTaskMarker
+    private(set) var marker: MarkdownTaskMarker
 
     init(marker: MarkdownTaskMarker) {
         self.marker = marker
         super.init(frame: .zero)
-        let icon = marker.checked ? "checkmark.circle.fill" : "circle"
-        let size = UIImage.SymbolConfiguration(pointSize: 21, weight: .regular)
-        setImage(UIImage(systemName: icon, withConfiguration: size), for: .normal)
-        tintColor = marker.checked ? .systemGreen : .secondaryLabel
-        isSelected = marker.checked
         accessibilityIdentifier = "note.task.\(marker.range.location)"
-        accessibilityLabel = marker.label.isEmpty ? MarkdownAction.taskList.label : marker.label
-        if marker.checked { accessibilityTraits.insert(.selected) }
+        display()
     }
 
     required init?(coder: NSCoder) { nil }
+
+    func update(_ next: MarkdownTaskMarker) {
+        guard marker != next else { return }
+        let animate = marker.checked != next.checked && marker.label == next.label
+        marker = next
+        guard animate, !UIAccessibility.isReduceMotionEnabled else { return display() }
+        UIView.transition(with: self, duration: 0.16,
+                          options: [.transitionCrossDissolve, .beginFromCurrentState, .allowUserInteraction]) {
+            self.display()
+        }
+    }
+
+    private func display() {
+        setImage(marker.checked ? TaskMark.complete : TaskMark.open, for: .normal)
+        tintColor = marker.checked ? .tintColor : .secondaryLabel
+        isSelected = marker.checked
+        accessibilityLabel = marker.label.isEmpty ? MarkdownAction.taskList.label : marker.label
+    }
 }

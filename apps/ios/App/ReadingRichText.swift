@@ -8,6 +8,7 @@ struct ReadingRichText: UIViewRepresentable {
     let parts: [ReadingInline]
     let actions: ReadingActions
     let level: Int
+    let completed: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(owner: self) }
 
@@ -27,7 +28,7 @@ struct ReadingRichText: UIViewRepresentable {
     }
 
     func updateUIView(_ view: UITextView, context: Context) {
-        let format = ReadingFormat(parts: parts, level: level, editable: actions.editable,
+        let format = ReadingFormat(parts: parts, level: level, completed: completed, editable: actions.editable,
                                    dark: scheme == .dark, size: dynamicTypeSize)
         context.coordinator.refresh(view, owner: self, format: format)
     }
@@ -100,6 +101,7 @@ struct ReadingRichText: UIViewRepresentable {
 private struct ReadingFormat: Equatable {
     let parts: [ReadingInline]
     let level: Int
+    let completed: Bool
     let editable: Bool
     let dark: Bool
     let size: DynamicTypeSize
@@ -131,8 +133,11 @@ private struct ReadingFormat: Equatable {
         case 3: .title3
         default: .headline
         }
-        let font = UIFont.preferredFont(forTextStyle: style)
-        return level == 0 ? font : trait(.traitBold, font: font)
+        if level == 0 {
+            let font = UIFont.systemFont(ofSize: MarkdownTypography.bodySize)
+            return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+        }
+        return trait(.traitBold, font: UIFont.preferredFont(forTextStyle: style))
     }
 
     @MainActor private func fragment(
@@ -147,7 +152,19 @@ private struct ReadingFormat: Equatable {
             attachment.bounds = CGRect(x: 0, y: font.descender, width: height * ratio, height: height)
             return NSMutableAttributedString(attachment: attachment)
         }
-        var values: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.label]
+        var values = textAttributes(item, font: font)
+        if completed || item.decorations.contains(.strike) {
+            values[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+        }
+        if item.decorations.contains(.highlight) {
+            values[.backgroundColor] = UIColor.systemYellow.withAlphaComponent(0.33)
+        }
+        return NSMutableAttributedString(string: item.label, attributes: values)
+    }
+
+    @MainActor private func textAttributes(_ item: ReadingInline, font: UIFont) -> [NSAttributedString.Key: Any] {
+        let color = completed ? UIColor.secondaryLabel : UIColor.label
+        var values: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
         switch item.style {
         case .bold: values[.font] = trait(.traitBold, font: font)
         case .italic: values[.font] = trait(.traitItalic, font: font)
@@ -157,11 +174,7 @@ private struct ReadingFormat: Equatable {
             values[.backgroundColor] = UIColor.tertiarySystemFill
         default: break
         }
-        if item.decorations.contains(.strike) { values[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
-        if item.decorations.contains(.highlight) {
-            values[.backgroundColor] = UIColor.systemYellow.withAlphaComponent(0.33)
-        }
-        return NSMutableAttributedString(string: item.label, attributes: values)
+        return values
     }
 
     @MainActor private func trait(_ flag: UIFontDescriptor.SymbolicTraits, font: UIFont) -> UIFont {

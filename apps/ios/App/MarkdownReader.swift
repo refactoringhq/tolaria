@@ -50,9 +50,11 @@ struct MarkdownReader: View {
                             if sections.headings.contains(row.line) {
                                 ReadingHeading(row: row, actions: actions, folded: $folded)
                             } else {
-                                ReadingRowContent(row: row, actions: actions)
+                                ReadingRowContent(row: row, actions: actions,
+                                                  opening: row.line == document.rows.first?.line)
                             }
                         }
+                            .padding(.horizontal, inset)
                             .padding(.bottom, gap(for: row))
                             .background {
                                 GeometryReader { geometry in
@@ -63,7 +65,6 @@ struct MarkdownReader: View {
                     }
                 }
                 .scrollTargetLayout()
-                .padding(.horizontal, inset)
                 .padding(.top, 8)
                 .padding(.bottom, 50)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -220,6 +221,7 @@ private struct ReadingHeading: View {
 private struct ReadingRowContent: View {
     let row: ReadingRow
     let actions: ReadingActions
+    let opening: Bool
 
     var body: some View {
         switch row.kind {
@@ -240,7 +242,7 @@ private struct ReadingRowContent: View {
         switch row.kind {
         case .heading(let level):
             ReadingFlow(row: row, actions: actions, level: level)
-                .padding(.top, row.line == 0 ? 0 : 10)
+                .padding(.top, opening ? 2 : 10)
                 .accessibilityAddTraits(.isHeader)
         case .task(let checked, _):
             task(checked)
@@ -264,8 +266,8 @@ private struct ReadingRowContent: View {
     private func task(_ checked: Bool) -> some View {
         HStack(alignment: .top, spacing: 0) {
             Button { actions.toggle(row.line) } label: {
-                Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
+                Image(uiImage: checked ? TaskMark.complete : TaskMark.open)
+                    .renderingMode(.template)
                     .foregroundStyle(checked ? Color.accentColor : .secondary)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
@@ -275,9 +277,9 @@ private struct ReadingRowContent: View {
             .accessibilityAddTraits(checked ? .isSelected : [])
             .accessibilityIdentifier("note.reader.task.\(row.line)")
             .disabled(!actions.editable)
-            ReadingFlow(row: row, actions: actions).padding(.top, 10)
+            ReadingFlow(row: row, actions: actions, completed: checked).padding(.top, 11)
         }
-        .padding(.leading, inset - 10)
+        .padding(.leading, inset - 12)
     }
 }
 
@@ -285,6 +287,7 @@ private struct ReadingFlow: View {
     let row: ReadingRow
     let actions: ReadingActions
     var level = 0
+    var completed = false
 
     var body: some View {
         let pieces = groups
@@ -296,7 +299,7 @@ private struct ReadingFlow: View {
                 } else if let formula = tokens.first?.equation, formula.display {
                     ReadingFormula(equation: formula, actions: actions)
                 } else {
-                    ReadingRichText(parts: tokens, actions: actions, level: level)
+                    ReadingRichText(parts: tokens, actions: actions, level: level, completed: completed)
                 }
             }
         }

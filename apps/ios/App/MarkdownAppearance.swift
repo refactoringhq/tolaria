@@ -17,8 +17,13 @@ final class MarkdownAppearance {
         tokens = MarkdownSyntax.tokens(in: view.text)
         let text = view.textStorage.string as NSString
         view.taskMarkers = source ? [] : tokens.compactMap { MarkdownTaskMarker($0, in: text) }
+        // TextKit includes extra leading above the task label in the line rect.
+        let font = bodyFont
+        view.taskBaselineAdjustment = (bodyHeight(font) - font.lineHeight) / 2
         view.sections.refresh(view, tokens: tokens, raw: source)
         view.pictures.rebuild(in: view, syntax: tokens, raw: source)
+        let top = topMargin + view.pictures.leadingSpace
+        if view.textContainerInset.top != top { view.textContainerInset.top = top }
         initialized = true
         activeLine = focusedLine(view)
         activeMark = focusedMark(view)
@@ -120,14 +125,29 @@ final class MarkdownAppearance {
         stylePunctuation(token, storage: storage)
     }
 
+    private var topMargin: CGFloat {
+        guard !source, let first = tokens.first, first.range.location == 0 else { return 14 }
+        return first.kind == .heading(1) || titleSeparator != nil ? 2 : 14
+    }
+
+    // Keep the blank separator after frontmatter in the source without doubling the title margin.
+    private var titleSeparator: NSRange? {
+        guard tokens.count >= 2, tokens[0].kind == .spacer, tokens[0].range.location == 0,
+              tokens[1].kind == .heading(1), tokens[1].range.location == NSMaxRange(tokens[0].range) else {
+            return nil
+        }
+        return tokens[0].range
+    }
+
     private func styleHeading(_ level: Int, storage: NSTextStorage, range: NSRange) {
         guard !source else { return }
         let styles: [UIFont.TextStyle] = [.largeTitle, .title2, .title3, .headline, .subheadline, .footnote]
         let base = UIFont.preferredFont(forTextStyle: styles[level - 1])
         let font = UIFont.systemFont(ofSize: base.pointSize, weight: level == 1 ? .bold : .semibold)
         let paragraph = NSMutableParagraphStyle()
-        paragraph.paragraphSpacingBefore = range.location == 0 ? 0 : 12
-        paragraph.paragraphSpacing = 6
+        let opening = range.location == 0 || range.location == titleSeparator?.length
+        paragraph.paragraphSpacingBefore = opening ? 0 : 12
+        paragraph.paragraphSpacing = opening ? 4 : 6
         if level == 2 { paragraph.tailIndent = -36 }
         storage.addAttributes([.font: font, .paragraphStyle: paragraph], range: range)
     }
@@ -165,7 +185,7 @@ final class MarkdownAppearance {
     private func styleSpacer(_ range: NSRange, in storage: NSTextStorage) {
         guard !source, !revealed(range) else { return }
         let paragraph = NSMutableParagraphStyle()
-        let height = UIFontMetrics.default.scaledValue(for: 7)
+        let height = range == titleSeparator ? 0.5 : UIFontMetrics.default.scaledValue(for: 7)
         paragraph.minimumLineHeight = height
         paragraph.maximumLineHeight = height
         storage.addAttributes([.paragraphStyle: paragraph, .font: UIFont.systemFont(ofSize: height)], range: range)
@@ -173,7 +193,7 @@ final class MarkdownAppearance {
 
     private func styleTask(_ token: MarkdownToken, checked: Bool, in storage: NSTextStorage) {
         guard !source else {
-            let tone = checked ? UIColor.systemGreen : UIColor.secondaryLabel
+            let tone = checked ? UIColor.tintColor : UIColor.secondaryLabel
             storage.addAttribute(.foregroundColor, value: tone, range: token.range)
             return
         }
@@ -186,7 +206,7 @@ final class MarkdownAppearance {
             storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: label)
         }
         // Keep five character advances for the button without replacing a source byte.
-        let font = UIFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        let font = UIFont.monospacedSystemFont(ofSize: 10.5, weight: .regular)
         storage.addAttributes([.font: font, .foregroundColor: UIColor.clear], range: token.range)
         let paragraph = taskParagraph(line: line, start: start, storage: storage)
         storage.addAttribute(.paragraphStyle, value: paragraph, range: line)

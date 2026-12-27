@@ -14,11 +14,12 @@ struct NoteTextView: UIViewRepresentable {
     var tools: NoteEditorTools?
     var suggestions = MarkdownCatalog()
     var horizontalInset: CGFloat = 24
+    var reading = false
     var onRefresh: EditorPullToSync.Action?
 
     func makeCoordinator() -> Coordinator { Coordinator(owner: self) }
 
-    func makeUIView(context: Context) -> MarkdownTextInput {
+    func makeUIView(context: Context) -> NoteInputContainer {
         // The UIKit factory bypasses Swift subclass storage initialization on iOS 18.
         // The designated initializer gives us TextKit 2 and initialized checkbox state.
         let view = context.coordinator.makeInput()
@@ -32,18 +33,20 @@ struct NoteTextView: UIViewRepresentable {
         view.accessibilityIdentifier = "note-text"
         view.accessibilityHint = tr("editor.placeholder")
         context.coordinator.install(on: view)
-        return view
+        return NoteInputContainer(input: view)
     }
 
     func sizeThatFits(
-        _ proposal: ProposedViewSize, uiView: MarkdownTextInput, context: Context
+        _ proposal: ProposedViewSize, uiView: NoteInputContainer, context: Context
     ) -> CGSize? {
         guard let width = proposal.width, let height = proposal.height,
               width.isFinite, height.isFinite else { return nil }
         return CGSize(width: width, height: height)
     }
 
-    func updateUIView(_ view: MarkdownTextInput, context: Context) {
+    func updateUIView(_ container: NoteInputContainer, context: Context) {
+        let view = container.input
+        container.displayInput(!reading)
         if view.textContainerInset.left != horizontalInset {
             view.textContainerInset.left = horizontalInset
             view.textContainerInset.right = horizontalInset
@@ -51,8 +54,9 @@ struct NoteTextView: UIViewRepresentable {
         context.coordinator.update(self, in: view)
     }
 
-    static func dismantleUIView(_ view: MarkdownTextInput, coordinator: Coordinator) {
-        coordinator.detach(view)
+    static func dismantleUIView(_ container: NoteInputContainer, coordinator: Coordinator) {
+        coordinator.detach(container.input)
+        container.input.removeFromSuperview()
     }
 }
 

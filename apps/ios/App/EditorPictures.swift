@@ -7,6 +7,7 @@ final class EditorPictures {
     private var rows: [EditorPictureRow] = []
     private var buttons: [Int: EditorPictureButton] = [:]
     private let space = EditorPictureRow.height + 2 * EditorPictureRow.gap
+    var leadingSpace: CGFloat { rows.first?.range.location == 0 ? space : 0 }
     var needsLayout: Bool { !rows.isEmpty || !buttons.isEmpty }
 
     func update(_ next: EditorPictureSource?) -> Bool {
@@ -29,8 +30,6 @@ final class EditorPictures {
         } else {
             rows.removeAll()
         }
-        let top = 14 + (rows.first?.range.location == 0 ? space : 0)
-        if view.textContainerInset.top != top { view.textContainerInset.top = top }
         if rows.isEmpty { discard() }
         view.setNeedsLayout()
     }

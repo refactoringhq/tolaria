@@ -37,7 +37,8 @@ final class TabletReadingTests: XCTestCase {
         XCTAssertGreaterThan(editor.frame.width, width + 140)
         verify(marker, "Full width")
         toggle.tap()
-        XCTAssertEqual(editor.frame.width, width, accuracy: 3)
+        // XCTest can return from tap while the last few frames of the pane animation are still running.
+        XCTAssertTrue(editor.wait(for: \.frame.size.width, toEqual: width, timeout: 3))
         verify(marker, "List restored")
     }
 

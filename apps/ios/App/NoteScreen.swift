@@ -107,7 +107,6 @@ struct NoteScreen: View {
 
     private func editorContent(inset: CGFloat) -> some View {
         textInput(inset: inset)
-            .opacity(editor.reading ? 0 : 1)
             .allowsHitTesting(!editor.reading)
             .accessibilityHidden(editor.reading)
             .overlay {
@@ -149,7 +148,8 @@ struct NoteScreen: View {
             text: $editor.text, focused: $editor.focused, sourceMode: editor.raw,
             readOnly: editor.suspended, openLink: follow, currentMode: { editor.raw },
             attach: chooseAttachment, pictureSource: EditorPictureSource(model, editing: editor), tools: tools,
-            suggestions: catalog, horizontalInset: inset, onRefresh: model.editorRefresh(for: editor)
+            suggestions: catalog, horizontalInset: inset, reading: editor.reading,
+            onRefresh: model.editorRefresh(for: editor)
         )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .noteEditorTools(tools)
