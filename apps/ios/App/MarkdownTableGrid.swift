@@ -75,11 +75,11 @@ struct MarkdownTableGrid: View {
         Menu {
             Picker(tr("editor.table.alignment"), selection: selectedAlignment) {
                 ForEach(MarkdownTable.Alignment.allCases, id: \.self) { alignment in
-                    Label(alignment.title, systemImage: alignment.symbol).tag(alignment)
+                    Label(alignment.title, phosphor: alignment.symbol).tag(alignment)
                 }
             }
         } label: {
-            Image(systemName: selectedAlignment.wrappedValue.symbol).frame(width: 44, height: 44)
+            Image(phosphor: selectedAlignment.wrappedValue.symbol).frame(width: 44, height: 44)
         }
         .accessibilityLabel(tr("editor.table.alignment"))
         .accessibilityIdentifier("note.table.alignment")
@@ -92,11 +92,11 @@ struct MarkdownTableGrid: View {
                     selected = operation.perform(on: &table, at: selected)
                     focused = selected
                 } label: {
-                    Label(operation.title, systemImage: operation.symbol)
+                    Label(operation.title, phosphor: operation.symbol)
                 }
             }
         } label: {
-            Image(systemName: "tablecells").frame(width: 44, height: 44)
+            Image(phosphor: "table").frame(width: 44, height: 44)
         }
         .accessibilityLabel(tr("editor.table.edit"))
         .accessibilityIdentifier("note.table.structure")

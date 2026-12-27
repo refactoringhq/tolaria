@@ -15,6 +15,7 @@ struct NoteTextView: UIViewRepresentable {
     var tools: NoteEditorTools?
     var suggestions = MarkdownCatalog()
     var horizontalInset: CGFloat = 24
+    var scrollTitle: EditorScrollTitle?
     var reading = false
     var onRefresh: EditorPullToSync.Action?
 
@@ -63,8 +64,9 @@ struct NoteTextView: UIViewRepresentable {
 
 extension NoteTextView {
     @MainActor
+
     final class Coordinator: NSObject, UITextViewDelegate {
-        private var owner: NoteTextView
+        private(set) var owner: NoteTextView
         private(set) weak var input: MarkdownTextInput?
         var sourceMode: Bool { owner.sourceMode }
         var blockTools: NoteEditorTools? { owner.tools }
@@ -80,7 +82,6 @@ extension NoteTextView {
         private weak var linkTap: UITapGestureRecognizer?
         private weak var menu: UIContextMenuInteraction?
         var linkCatalog: MarkdownCatalog { owner.suggestions }
-
         init(owner: NoteTextView) { self.owner = owner }
 
         func update(_ next: NoteTextView, in view: MarkdownTextInput) {
@@ -135,11 +136,6 @@ extension NoteTextView {
             refresh(view)
         }
 
-        private func initialCursor(in text: String) -> Int {
-            let range = (text as NSString).range(of: #"(?m)^# "#, options: .regularExpression)
-            return range.location == NSNotFound ? 0 : NSMaxRange(range)
-        }
-
         private func setFocus() {
             guard let input, input.window != nil else { return }
             if let position {
@@ -192,6 +188,11 @@ extension NoteTextView {
 
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
             guard !updating else { return true }
+            if let edit = richEdit(in: textView, range: range, replacement: text) {
+                typing.cancel()
+                apply(edit)
+                return false
+            }
             guard !owner.readOnly, textView.markedTextRange == nil,
                   range == textView.selectedRange else {
                 typing.cancel()
@@ -212,7 +213,10 @@ extension NoteTextView {
         }
 
         private func refresh(_ view: MarkdownTextInput) {
+            guard view.markedTextRange == nil else { return }
             style.rebuild(view, source: owner.sourceMode)
+            owner.scrollTitle?.refresh(view.text, tokens: style.tokens, raw: owner.sourceMode)
+            owner.scrollTitle?.scroll(view)
             refreshSelection()
             if owner.tools?.searching == true {
                 DispatchQueue.main.async { [weak self] in
@@ -256,10 +260,10 @@ extension NoteTextView {
             case .done: input.resignFirstResponder()
             }
         }
-
         private func pastePlainText(_ input: UITextView) {
             guard let value = UIPasteboard.general.string else { return }
-            apply(MarkdownEdit(input.selectedRange, value))
+            let range = input.selectedRange
+            apply(richEdit(in: input, range: range, replacement: value) ?? MarkdownEdit(range, value))
         }
 
         func apply(_ edit: MarkdownEdit, focus: Bool = true) {
@@ -285,10 +289,7 @@ extension NoteTextView {
             input.scrollRangeToVisible(input.selectedRange)
         }
 
-        func followLink(_ target: String) {
-            owner.openLink(target)
-        }
-
+        func followLink(_ target: String) { owner.openLink(target) }
         private var editableBody: MarkdownTextInput? {
             guard let input, input.isEditable, !owner.sourceMode, !owner.readOnly else { return nil }
             return input
@@ -310,6 +311,7 @@ extension NoteTextView {
 }
 
 extension NoteTextView.Coordinator {
+
     func makeInput() -> MarkdownTextInput {
         position = owner.tools?.resumePane(owner)
         return position?.takeInput() ?? MarkdownTextInput(frame: .zero, textContainer: nil)
@@ -363,6 +365,7 @@ extension NoteTextView.Coordinator {
 }
 
 extension NoteTextView.Coordinator: UIGestureRecognizerDelegate {
+
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let input, input.markedTextRange == nil, !(touch.view is UIControl) else { return false }
         startsEditing = !input.isFirstResponder && input.isEditable
@@ -376,7 +379,6 @@ extension NoteTextView.Coordinator: UIGestureRecognizerDelegate {
         }
         return startsEditing && flags.isEmpty
     }
-
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
         guard let input, input.markedTextRange == nil else { return }
         let point = gesture.location(in: input)

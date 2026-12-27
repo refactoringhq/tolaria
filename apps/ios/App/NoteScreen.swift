@@ -11,6 +11,7 @@ struct NoteScreen: View {
     @Bindable var editor: EditorSession
     private var tools: NoteEditorTools { editor.tools }
     @Environment(\.tabletEditorWidth) private var tabletEditorWidth
+    @State private var scrollTitle = EditorScrollTitle()
     @State private var columnWidth: CGFloat = 0
     @State private var displayedSuggestions: SuggestionSnapshot?
 
@@ -23,6 +24,8 @@ struct NoteScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             editorHeader
+                .background(.background)
+                .zIndex(1)
             if !editor.raw && editor.note.displaysAsSheet {
                 SpreadsheetFallback(editor: editor)
             } else {
@@ -81,13 +84,21 @@ struct NoteScreen: View {
             DraftFailureBar(editor: editor)
         }
         if editor.raw && editor.note.invalidFrontmatter {
-            Label(tr("inspector.empty.invalidProperties"), systemImage: "exclamationmark.triangle")
+            Label(tr("inspector.empty.invalidProperties"), phosphor: "warning")
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(.orange)
                 .accessibilityIdentifier("source.propertyWarning")
         }
         // Keep the text under the touch while TextKit places the first caret.
         if !editor.raw { context }
+    }
+
+    private var compactHistory: Bool { columnWidth < 600 && !navigationHeading.isEmpty }
+
+    private var navigationHeading: String {
+        guard !renaming, !editor.raw else { return "" }
+        guard editor.reading else { return scrollTitle.value }
+        return scrollTitle.readingScrolled ? scrollTitle.current : ""
     }
 
     private var title: String {
@@ -106,7 +117,8 @@ struct NoteScreen: View {
             .overlay {
                 if editor.reading && !editor.raw {
                     MarkdownReader(
-                        editor: editor, inset: inset, writable: !editor.suspended, openLink: follow,
+                        editor: editor, scrollTitle: scrollTitle, inset: inset, writable: !editor.suspended,
+                        openLink: follow,
                         change: { mutation in
                             guard editor.applyReadingChange(mutation) else { return }
                             if let checked = mutation.checked {
@@ -126,7 +138,7 @@ struct NoteScreen: View {
     }
 
     private var readerToggle: some View {
-        Button(tr(editor.readingAction), systemImage: editor.readingSymbol) {
+        Button(tr(editor.readingAction), phosphor: editor.readingSymbol) {
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) { editor.toggleReading() }
         }
         .accessibilityIdentifier("note.reader.toggle")
@@ -143,7 +155,7 @@ struct NoteScreen: View {
             readOnly: editor.suspended, openLink: follow, currentMode: { editor.raw },
             attach: chooseAttachment, insertedTimestamp: { model.state.telemetry.capture(.timestamp($0)) },
             pictureSource: EditorPictureSource(model, editing: editor), tools: tools,
-            suggestions: catalog, horizontalInset: inset, reading: editor.reading,
+            suggestions: catalog, horizontalInset: inset, scrollTitle: scrollTitle, reading: editor.reading,
             onRefresh: model.editorRefresh(for: editor)
         )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -209,11 +221,17 @@ extension NoteScreen {
     }
 
     @ToolbarContentBuilder private var actions: some ToolbarContent {
+        if !navigationHeading.isEmpty {
+            ToolbarItem(placement: .principal) {
+                Text(navigationHeading).font(.headline).lineLimit(1).truncationMode(.tail)
+                    .frame(maxWidth: max(64, columnWidth - (editor.focused ? 278 : 210)))
+            }
+        }
         if showsBottomTrail {
             ToolbarItemGroup(placement: .bottomBar) { NoteTrail() }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            if editor.focused {
+            if editor.focused && !compactHistory {
                 EditorHistoryButton(tools: tools, redo: false)
                 EditorHistoryButton(tools: tools, redo: true)
             }
@@ -270,7 +288,7 @@ extension NoteScreen {
 
     private var source: some View {
         Button(tr(editor.raw ? "editor.toolbar.rawReturn" : "editor.toolbar.rawOpen"),
-               systemImage: editor.raw ? "textformat" : "chevron.left.forwardslash.chevron.right") {
+               phosphor: editor.raw ? "textformat" : "chevron.left.forwardslash.chevron.right") {
             editor.toggleSource()
         }
     }
@@ -278,7 +296,7 @@ extension NoteScreen {
     private var favorite: some View {
         let status = model.pendingRows.state(of: editor.note)
         return Button(tr(status.favorite ? "command.note.removeFavorite" : "command.note.addFavorite"),
-               systemImage: status.favorite ? "star.fill" : "star") {
+               phosphor: status.favorite ? "star.fill" : "star") {
             model.flag(editor.note, "_favorite", enabled: !status.favorite)
         }
     }
@@ -290,28 +308,32 @@ extension NoteScreen {
 
     @ViewBuilder private var history: some View {
         if model.navigationTrail.canGoBack {
-            Button(tr("command.navigation.goBack"), systemImage: "chevron.backward") { model.travel(backward: true) }
+            Button(tr("command.navigation.goBack"), phosphor: "caret-left") { model.travel(backward: true) }
         }
         if model.navigationTrail.canGoForward {
-            Button(tr("command.navigation.goForward"), systemImage: "chevron.forward") { model.travel(backward: false) }
+            Button(tr("command.navigation.goForward"), phosphor: "caret-right") { model.travel(backward: false) }
         }
     }
 
     private var more: some View {
         Menu {
+            if editor.focused && compactHistory {
+                EditorHistoryButton(tools: tools, redo: false, inMenu: true)
+                EditorHistoryButton(tools: tools, redo: true, inMenu: true)
+            }
             if editor.canToggleReading { readerToggle }
             favorite
             organization
             Divider()
             navigation
             NoteHistoryMenu(editor: editor)
-            Button(tr("command.note.findInNote"), systemImage: "magnifyingglass") { tools.find() }
-            Button(tr("command.note.replaceInNote"), systemImage: "arrow.triangle.2.circlepath") {
+            Button(tr("command.note.findInNote"), phosphor: "magnifying-glass") { tools.find() }
+            Button(tr("command.note.replaceInNote"), phosphor: "arrows-clockwise") {
                 tools.find(replace: true)
             }
             source
-            if !model.appearanceActions(for: editor).isEmpty {
-                Menu(tr("settings.appearance.title"), systemImage: "paintbrush") {
+            if model.appearanceActions(for: editor).contains(.chooseIcon) {
+                Menu(tr("settings.appearance.title"), phosphor: "paint-brush") {
                     NoteAppearanceActions(editor: editor)
                 }
             }
@@ -319,7 +341,7 @@ extension NoteScreen {
             Divider()
             NoteFileMenus(editor: editor)
             Divider()
-            Button(tr("command.note.deleteNote"), systemImage: "trash", role: .destructive) { editor.deleting = true }
+            Button(tr("command.note.deleteNote"), phosphor: "trash", role: .destructive) { editor.deleting = true }
         } label: {
             PhosphorMark("dots-three", size: 25)
                 .frame(minWidth: 44, minHeight: 44)
@@ -338,20 +360,20 @@ extension NoteScreen {
     @ViewBuilder private var organization: some View {
         let status = model.pendingRows.state(of: editor.note)
         Button(tr(status.organized ? "command.note.markUnorganized" : "command.note.markOrganized"),
-               systemImage: "tray") { model.flag(editor.note, "_organized", enabled: !status.organized) }
+               phosphor: "tray") { model.flag(editor.note, "_organized", enabled: !status.organized) }
         Button(tr(status.archived ? "command.note.unarchiveNote" : "command.note.archiveNote"),
-               systemImage: "archivebox") { model.flag(editor.note, "_archived", enabled: !status.archived) }
+               phosphor: "archive") { model.flag(editor.note, "_archived", enabled: !status.archived) }
     }
 
     private var navigation: some View {
-        Menu(tr("command.group.navigation"), systemImage: "arrow.triangle.turn.up.right.diamond") {
+        Menu(tr("command.group.navigation"), phosphor: "navigation-arrow") {
             history
             if !editor.note.displaysAsSheet {
-                Button(tr("editor.toolbar.openTableOfContents"), systemImage: "list.bullet.indent") {
+                Button(tr("editor.toolbar.openTableOfContents"), phosphor: "list-dashes") {
                     tools.outline()
                 }
             }
-            Button(tr("editor.toolbar.openNeighborhood"), systemImage: "point.3.connected.trianglepath.dotted") {
+            Button(tr("editor.toolbar.openNeighborhood"), phosphor: "graph") {
                 model.showNeighborhood(editor.note.path, split: tabletEditorWidth != nil)
             }
         }

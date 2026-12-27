@@ -56,7 +56,7 @@ final class EditorPictureButton: UIButton {
             let bitmap = await ReadingPictureLoader.shared.preview(picture.file, root: root, pixels: dimension)
             guard !Task.isCancelled, let self else { return }
             guard let bitmap else {
-                setImage(UIImage(systemName: "photo.badge.exclamationmark"), for: .normal)
+                setImage(UIImage.phosphor("image-broken"), for: .normal)
                 imageView?.contentMode = .center
                 accessibilityValue = tr("filePreview.previewUnavailable")
                 isAccessibilityElement = true

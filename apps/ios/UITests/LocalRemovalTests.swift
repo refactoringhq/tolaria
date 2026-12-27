@@ -23,6 +23,7 @@ final class LocalRemovalTests: XCTestCase {
     }
 
     func testReviewAndRemoveOnlyTheLinkedAppCopy() throws {
+        app.showVaultSidebar()
         let query = app.navigationBars.descendants(matching: .any).matching(identifier: "vault.switcher")
         let switcher = try XCTUnwrap(query.allElementsBoundByIndex.first { $0.isHittable })
         XCTAssertTrue(switcher.label.contains(fixtureName))
@@ -49,7 +50,7 @@ final class LocalRemovalTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["library.search"].firstMatch.waitForExistence(timeout: 25))
         XCTAssertFalse(app.buttons["note.Aster.md"].firstMatch.exists)
-        let active = try XCTUnwrap(query.allElementsBoundByIndex.first { $0.isHittable })
+        let active = app.showVaultSidebar()
         XCTAssertTrue(active.label.contains("Getting Started"))
         capture("Starter vault after restart")
     }

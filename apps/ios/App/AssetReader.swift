@@ -121,48 +121,46 @@ struct AssetDetail: View {
                 FileExportActions(file: content.file)
                 Menu {
                     if content.draft != nil {
-                        Button(tr("menu.edit"), systemImage: "pencil") { editing = true }
+                        Button(tr("menu.edit"), phosphor: "pencil") { editing = true }
                             .disabled(model.busy || model.syncing)
                             .accessibilityIdentifier("file.edit")
                     }
                     if content.image != nil {
-                        Button(tr("mobile.native.rotateClockwise"), systemImage: "rotate.right") {
+                        Button(tr("mobile.native.rotateClockwise"), phosphor: "arrow-clockwise") {
                             rotation.turnClockwise()
                         }
                         .accessibilityIdentifier("file.rotate")
                     }
-                    Button(tr("mobile.native.openIn"), systemImage: "arrow.up.forward.app") {
+                    Button(tr("mobile.native.openIn"), phosphor: "arrow-square-out") {
                         files.open(content.file)
                     }
                     .accessibilityIdentifier("file.openIn")
-                    Button(tr("filePreview.copyDeepLink"), systemImage: "link") {
+                    Button(tr("filePreview.copyDeepLink"), phosphor: "link") {
                         model.copyLink(path: asset.path)
                     }
                     .accessibilityIdentifier("file.copyLink")
-                    Button(tr("editor.toolbar.copyFilePath"), systemImage: "doc.on.doc") {
+                    Button(tr("editor.toolbar.copyFilePath"), phosphor: "copy") {
                         UIPasteboard.general.string = asset.path
                     }
-                    Button(tr("mobile.native.showInFiles"), systemImage: "folder") {
+                    Button(tr("mobile.native.showInFiles"), phosphor: "folder") {
                         files.reveal(asset.folder, in: model)
                     }
                     .accessibilityIdentifier("file.reveal")
                     if !asset.metadata {
-                        Button(tr("mobile.native.moveFile"), systemImage: "folder.badge.plus") {
+                        Button(tr("mobile.native.moveFile"), phosphor: "folder-plus") {
                             moving = .move(asset.path, preview: content.file)
                         }
                         .disabled(model.busy || model.syncing)
                         .accessibilityIdentifier("file.move")
                     }
-                    Button(tr("menu.view.commandPalette"), systemImage: "command") { commands = true }
-                        .accessibilityIdentifier("file.commands")
                     if !asset.metadata {
-                        Button(tr("mobile.native.deleteFile"), systemImage: "trash", role: .destructive) {
+                        Button(tr("mobile.native.deleteFile"), phosphor: "trash", role: .destructive) {
                             deleting = true
                         }
                         .disabled(model.busy || model.syncing)
                         .accessibilityIdentifier("file.delete")
                     }
-                } label: { Label(tr("editor.toolbar.moreActions"), systemImage: "ellipsis") }
+                } label: { Label(tr("editor.toolbar.moreActions"), phosphor: "dots-three") }
                 .accessibilityIdentifier("file.actions")
             }
         }
@@ -301,15 +299,14 @@ private struct AssetTextEditor: View {
     @ToolbarContentBuilder private var actions: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                Button(tr("command.note.findInNote"), systemImage: "magnifyingglass") { search.find(replace: false) }
+                Button(tr("command.note.findInNote"), phosphor: "magnifying-glass") { search.find(replace: false) }
                     .keyboardShortcut("f")
-                Button(tr("command.note.replaceInNote"), systemImage: "arrow.triangle.2.circlepath") {
+                Button(tr("command.note.replaceInNote"), phosphor: "arrows-clockwise") {
                     search.find(replace: true)
                 }
                 .keyboardShortcut("f", modifiers: [.command, .option])
                 .accessibilityIdentifier("file.replace")
-                Button(tr("menu.view.commandPalette"), systemImage: "command") { commands = true }
-            } label: { Label(tr("editor.toolbar.moreActions"), systemImage: "ellipsis") }
+            } label: { Label(tr("editor.toolbar.moreActions"), phosphor: "dots-three") }
             .accessibilityIdentifier("file.edit.actions")
         }
         ToolbarItem(placement: .cancellationAction) {

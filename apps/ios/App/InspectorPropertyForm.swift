@@ -106,7 +106,7 @@ struct InspectorPropertyForm: View {
         let selection = Binding(get: { kind }, set: select)
         return Picker(tr("inspector.properties.valueKind"), selection: selection) {
             ForEach(InspectorKind.allCases, id: \.self) { option in
-                Label(option.label, systemImage: option.icon).tag(option)
+                Label(option.label, phosphor: option.icon).tag(option)
             }
         }
         .accessibilityIdentifier("inspector.kind")

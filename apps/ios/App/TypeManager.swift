@@ -74,7 +74,7 @@ struct TypeSectionList: View {
                     row(section, in: entries, count: counts[section.name] ?? 0)
                 }
                 if entries.isEmpty {
-                    Button(tr("sidebar.action.createType"), systemImage: "plus.circle") { model.presented = .newType }
+                    Button(tr("sidebar.action.createType"), phosphor: "plus-circle") { model.presented = .newType }
                 }
             }
         } header: {
@@ -106,7 +106,7 @@ struct TypeSectionList: View {
                 Spacer(minLength: 4)
                 Text(count, format: .number).font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
-                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+                Image(phosphor: "caret-right").font(.caption.bold()).foregroundStyle(.tertiary)
             }
             .contentShape(Rectangle())
         }
@@ -123,22 +123,22 @@ struct TypeSectionList: View {
         Group {
             edit(section)
             Button(tr("command.note.newTypedNote").replacingOccurrences(of: "{type}", with: section.name),
-                   systemImage: "square.and.pencil") {
+                   phosphor: "note-pencil") {
                 model.create(type: section.name)
             }
-            Button(tr("sidebar.action.moveSectionUp"), systemImage: "arrow.up") {
+            Button(tr("sidebar.action.moveSectionUp"), phosphor: "arrow-up") {
                 model.moveType(section, offset: -1)
             }
             .disabled(visible.first?.id == section.id)
-            Button(tr("sidebar.action.moveSectionDown"), systemImage: "arrow.down") {
+            Button(tr("sidebar.action.moveSectionDown"), phosphor: "arrow-down") {
                 model.moveType(section, offset: 1)
             }
             .disabled(visible.last?.id == section.id)
             hide(section)
             if let definition = section.definition {
                 Divider()
-                Button(definition.note.path, systemImage: "doc.text") { model.open(definition.note) }
-                Button(tr("sidebar.action.deleteType"), systemImage: "trash", role: .destructive) {
+                Button(definition.note.path, phosphor: "file-text") { model.open(definition.note) }
+                Button(tr("sidebar.action.deleteType"), phosphor: "trash", role: .destructive) {
                     deletion = section
                 }
             }
@@ -147,7 +147,7 @@ struct TypeSectionList: View {
     }
 
     private func edit(_ section: TypeSection) -> some View {
-        Button(tr("menu.edit"), systemImage: "pencil") { editing = section.draft }
+        Button(tr("menu.edit"), phosphor: "pencil") { editing = section.draft }
             .accessibilityIdentifier("type.edit." + section.name)
     }
 
@@ -168,7 +168,7 @@ struct TypeCollectionTitle: View {
             HStack(spacing: 5) {
                 TypeBadge(name: section.name).accessibilityHidden(true)
                 Text(section.label).lineLimit(1).font(.headline)
-                Image(systemName: "slider.horizontal.3").imageScale(.small).foregroundStyle(.secondary)
+                Image(phosphor: "sliders-horizontal").imageScale(.small).foregroundStyle(.secondary)
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
@@ -199,7 +199,7 @@ struct TypeVisibility: View {
                     ForEach(matches) { section in
                         HStack(spacing: 12) {
                             Button { editing = section.draft } label: {
-                                Label(section.label, systemImage: "pencil")
+                                Label(section.label, phosphor: "pencil")
                                     .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
                             }
                             .buttonStyle(.borderless)

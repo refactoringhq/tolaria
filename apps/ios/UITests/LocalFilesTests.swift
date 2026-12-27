@@ -33,8 +33,8 @@ final class LocalFilesTests: XCTestCase {
         app.alerts.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Open local folder"].firstMatch.waitForExistence(timeout: 6))
         tap("Done")
-        XCTAssertTrue(app.buttons["library.search"].firstMatch.waitForExistence(timeout: 8))
         XCTAssertEqual(try switcher().label, original)
+        app.showInboxFromSidebar()
         XCTAssertFalse(row.exists)
         capture("Original vault retained")
     }
@@ -43,11 +43,13 @@ final class LocalFilesTests: XCTestCase {
         try openFolder()
         XCTAssertTrue(row.waitForExistence(timeout: 60))
         XCTAssertTrue(try switcher().label.contains(folderName))
+        app.showInboxFromSidebar()
         capture("Linked folder opened")
         app.terminate()
         app.launch()
         XCTAssertTrue(row.waitForExistence(timeout: 25))
         XCTAssertTrue(try switcher().label.contains(folderName))
+        app.showInboxFromSidebar()
         row.tap()
         let editor = app.textViews["note-text"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 8))
@@ -71,12 +73,7 @@ final class LocalFilesTests: XCTestCase {
     }
 
     private func switcher() throws -> XCUIElement {
-        let query = app.navigationBars.descendants(matching: .any).matching(identifier: "vault.switcher")
-        // A newly indexed row can appear before the iPad sheet finishes closing.
-        let visible = NSPredicate { _, _ in query.allElementsBoundByIndex.contains { $0.isHittable } }
-        let ready = XCTNSPredicateExpectation(predicate: visible, object: nil)
-        wait(for: [ready], timeout: 10)
-        return try XCTUnwrap(query.allElementsBoundByIndex.first { $0.isHittable })
+        app.showVaultSidebar()
     }
 
     private func openFolder() throws {

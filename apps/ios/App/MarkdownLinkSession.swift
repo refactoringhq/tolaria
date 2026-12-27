@@ -98,7 +98,7 @@ final class MarkdownLinkSession: Identifiable {
     }
 
     private func action(_ key: String, _ symbol: String, run: @escaping @MainActor () -> Void) -> UIAction {
-        UIAction(title: tr(key), image: UIImage(systemName: symbol)) { _ in run() }
+        UIAction(title: tr(key), image: UIImage.phosphor(symbol)) { _ in run() }
     }
 
     private func share(_ target: String) {

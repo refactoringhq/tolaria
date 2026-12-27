@@ -65,11 +65,11 @@ struct SavedViewSection: View {
     @ViewBuilder private func actions(_ view: SavedView, in views: [SavedView]) -> some View {
         Group {
             edit(view)
-            Button(tr("sidebar.action.moveViewUp"), systemImage: "arrow.up") {
+            Button(tr("sidebar.action.moveViewUp"), phosphor: "arrow-up") {
                 model.editViews(make: { try .move(view, offset: -1, in: views) })
             }
             .disabled(view.id == views.first?.id)
-            Button(tr("sidebar.action.moveViewDown"), systemImage: "arrow.down") {
+            Button(tr("sidebar.action.moveViewDown"), phosphor: "arrow-down") {
                 model.editViews(make: { try .move(view, offset: 1, in: views) })
             }
             .disabled(view.id == views.last?.id)
@@ -80,13 +80,13 @@ struct SavedViewSection: View {
     }
 
     private func edit(_ view: SavedView) -> some View {
-        Button(tr("sidebar.action.editView"), systemImage: "pencil") {
+        Button(tr("sidebar.action.editView"), phosphor: "pencil") {
             editing = view
         }
     }
 
     private func remove(_ view: SavedView) -> some View {
-        Button(tr("sidebar.action.deleteView"), systemImage: "trash", role: .destructive) {
+        Button(tr("sidebar.action.deleteView"), phosphor: "trash", role: .destructive) {
             deletion = view
         }
     }

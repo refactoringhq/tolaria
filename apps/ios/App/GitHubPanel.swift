@@ -86,7 +86,7 @@ struct GitHubPanel: View {
                 .accessibilityIdentifier("github.sign-in")
                 if connection.loading { ProgressView() }
                 if let failure = connection.failure {
-                    Label(tr(failure), systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+                    Label(tr(failure), phosphor: "warning").foregroundStyle(.secondary)
                 }
             }
             Section(tr("mobile.vaults.repositoryUrl")) { GitHubURLFields(clone: clone, url: $url) }
@@ -100,7 +100,7 @@ struct GitHubPanel: View {
                     .font(.title2.monospaced().weight(.medium)).textSelection(.enabled).privacySensitive()
                 Spacer()
                 Button(tr(copied ? "mobile.vaults.codeCopied" : "editor.codeBlock.copy"),
-                       systemImage: copied ? "checkmark" : "doc.on.doc") {
+                       phosphor: copied ? "checkmark" : "doc.on.doc") {
                     UIPasteboard.general.setItems([["public.utf8-plain-text": code.userCode]],
                                                   options: [.localOnly: true, .expirationDate: code.expiresAt])
                     copied = true
@@ -132,7 +132,7 @@ struct GitHubURLFields: View {
         TextField(tr("mobile.vaults.repositoryUrl"), text: $url)
             .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
             .accessibilityIdentifier("github.url")
-        Button(tr("mobile.vaults.clone"), systemImage: "arrow.down.circle") { clone(url) }
+        Button(tr("mobile.vaults.clone"), phosphor: "arrow-circle-down") { clone(url) }
             .disabled((try? GitHubRepository.normalizedURL(url)) == nil || model.busy)
     }
 }

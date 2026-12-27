@@ -26,6 +26,7 @@ struct StartupScreen: View {
     @Environment(Workspace.self) private var model
     @Environment(\.horizontalSizeClass) private var width
     @State private var columns: NavigationSplitViewVisibility = .automatic
+    @State private var collapsed = false
     @State private var window = LibraryWindow()
 
     private var split: Bool { width == .regular && UIDevice.current.userInterfaceIdiom == .pad }
@@ -61,9 +62,9 @@ struct StartupScreen: View {
 
     private var navigation: some View {
         List {
-            Button(CollectionScope.inbox.title, systemImage: "tray") { session.choose(.inbox) }
-            Button(CollectionScope.all.title, systemImage: "doc.on.doc") { session.choose(.all) }
-            Button(CollectionScope.archive.title, systemImage: "archivebox") { session.choose(.archive) }
+            Button(CollectionScope.inbox.title, phosphor: "tray") { session.choose(.inbox) }
+            Button(CollectionScope.all.title, phosphor: "copy") { session.choose(.all) }
+            Button(CollectionScope.archive.title, phosphor: "archive") { session.choose(.archive) }
         }
         .listStyle(.sidebar)
         .navigationTitle(tr("noteList.title.notes"))
@@ -83,22 +84,21 @@ struct StartupScreen: View {
                     .listRowInsets(EdgeInsets())
             }
             CollectionHeading(title: session.preview.scope.title, tablet: split, count: rows.count)
+                .reportsTitleVisibility($collapsed)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 6, leading: split ? 16 : 20, bottom: 14, trailing: 16))
             ForEach(groups.keys.sorted(by: >), id: \.self) { date in
-                Section {
-                    ForEach(groups[date] ?? []) { note in
+                LibraryDate(date: date, tablet: split)
+                ForEach(groups[date] ?? []) { note in
                         row(note)
                             .listRowInsets(EdgeInsets())
                             .onAppear { if edge == note.path { window.reveal(after: count) } }
-                    }
-                } header: { DayHeading(date: date, tablet: split) }
-                .listSectionSeparator(.hidden, edges: .top)
+                }
             }
         }
         .listStyle(.plain)
         .motionProbe(.list)
-        .navigationTitle(session.preview.scope.title)
+        .navigationTitle(collapsed ? session.preview.scope.title : "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarRole(.editor)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -142,16 +142,15 @@ struct StartupScreen: View {
     @ToolbarContentBuilder private var actions: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             Menu {
-                Button(CollectionScope.inbox.title, systemImage: "tray") { session.choose(.inbox) }
-                Button(CollectionScope.all.title, systemImage: "doc.on.doc") { session.choose(.all) }
-                Button(CollectionScope.archive.title, systemImage: "archivebox") { session.choose(.archive) }
+                Button(CollectionScope.inbox.title, phosphor: "tray") { session.choose(.inbox) }
+                Button(CollectionScope.all.title, phosphor: "copy") { session.choose(.all) }
+                Button(CollectionScope.archive.title, phosphor: "archive") { session.choose(.archive) }
             } label: {
-                Label(session.preview.scope.title, systemImage: split ? "list.bullet" : "sidebar.left")
+                Label(session.preview.scope.title, phosphor: split ? "list.bullet" : "sidebar.left")
                     .motionProbe(.menu)
             }
             .accessibilityIdentifier("startup.browse")
         }
-        ToolbarItem(placement: .principal) { Text(session.label).font(.headline).lineLimit(1) }
         if model.startupFailure == nil {
             ToolbarItem(placement: .topBarTrailing) { ProgressView() }
         }

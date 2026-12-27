@@ -8,35 +8,18 @@ struct NoteAppearanceActions: View {
         ForEach(model.appearanceActions(for: editor), id: \.self) { action in
             switch action {
             case .chooseIcon:
-                Button(tr("command.note.setIcon"), systemImage: action.symbol) {
+                Button(tr("command.note.setIcon"), phosphor: action.symbol) {
                     model.applyAppearance(action, to: editor)
                 }
                 .accessibilityIdentifier("note.icon.set")
             case .removeIcon:
-                Button(tr("command.note.removeIcon"), systemImage: action.symbol) {
+                Button(tr("command.note.removeIcon"), phosphor: action.symbol) {
                     model.applyAppearance(action, to: editor)
                 }
                 .accessibilityIdentifier("note.icon.remove")
             case .width:
-                widthChoice
+                EmptyView()
             }
-        }
-    }
-
-    private var widthChoice: some View {
-        let selection = Binding(
-            get: { editor.note.noteWidth },
-            set: { model.setNoteWidth($0, in: editor) }
-        )
-        return Section(tr("editor.whiteboard.width")) {
-            Picker(tr("editor.whiteboard.width"), selection: selection) {
-                Text(tr("settings.noteWidth.default")).tag(NoteWidth?.none)
-                Label(tr("settings.noteWidth.normal"), systemImage: NoteAppearanceAction.width(.normal).symbol)
-                    .tag(NoteWidth?.some(.normal))
-                Label(tr("settings.noteWidth.wide"), systemImage: NoteAppearanceAction.width(.wide).symbol)
-                    .tag(NoteWidth?.some(.wide))
-            }
-            .pickerStyle(.inline)
         }
     }
 }
@@ -142,18 +125,18 @@ struct DefaultNoteWidthPicker: View {
                 get: { model.listPreferences.defaultNoteWidth ?? .normal },
                 set: { model.saveDefaultNoteWidth($0, in: vault) }
             )
-            Section {
-                Picker(tr("settings.noteWidth.default"), selection: mode) {
+            Group {
+                Picker(selection: mode) {
                     Text(tr("settings.noteWidth.normal")).tag(NoteWidth.normal)
                     Text(tr("settings.noteWidth.wide")).tag(NoteWidth.wide)
+                } label: {
+                    SettingsLabel(tr("settings.noteWidth.default"), "arrows-horizontal", .purple)
                 }
                 .disabled(model.busy || model.syncing)
                 .accessibilityIdentifier("settings.noteWidth.default")
                 if model.failed == "mobile.settings.saveFailed" {
                     Text(tr("mobile.settings.saveFailed")).foregroundStyle(.red)
                 }
-            } footer: {
-                Text(tr("settings.noteWidth.defaultDescription"))
             }
         }
     }

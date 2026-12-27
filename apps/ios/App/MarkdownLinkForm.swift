@@ -40,7 +40,7 @@ struct MarkdownLinkForm: View {
                 if session.draft.wiki { suggestions }
                 if session.draft.existing {
                     Section {
-                        Button(tr("common.remove"), systemImage: "minus.circle") {
+                        Button(tr("common.remove"), phosphor: "minus-circle") {
                             session.unlink()
                             dismiss()
                         }
@@ -83,7 +83,7 @@ struct MarkdownLinkForm: View {
                         destination = String(choice.insertion.dropFirst(2).dropLast(2))
                         focus = nil
                     } label: {
-                        Label(choice.title, systemImage: "doc.text")
+                        Label(choice.title, phosphor: "file-text")
                     }
                 }
             }

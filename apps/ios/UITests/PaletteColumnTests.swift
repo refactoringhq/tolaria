@@ -39,8 +39,7 @@ final class PaletteColumnTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["library.more"].firstMatch.waitForExistence(timeout: 20))
         if let item { select(item) }
-        tap("library.more")
-        tap("Command Palette")
+        app.typeKey("k", modifierFlags: .command)
         let search = paletteSearch
         XCTAssertTrue(search.waitForExistence(timeout: 6))
         search.tap()

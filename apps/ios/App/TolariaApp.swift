@@ -10,6 +10,7 @@ struct TolariaApp: App {
     var body: some Scene {
         WindowGroup {
             WorkspaceRoot()
+                .headerProminence(.increased)
                 .environment(workspace)
                 .environment(releases)
                 .task(id: releaseSelection) {

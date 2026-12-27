@@ -38,7 +38,7 @@ enum NestedEmphasis {
         Pattern(.italic, outside: #"\*"#)
     ]
 
-    static func append(in text: String, line: NSRange, to tokens: inout [MarkdownToken]) {
+    static func append(in text: String, line: NSRange, to tokens: inout [MarkdownToken], allowLinks: Bool) {
         let source = text as NSString
         let end = NSMaxRange(line)
         var cursor = line.location
@@ -46,10 +46,20 @@ enum NestedEmphasis {
             let group = sequence(text, from: match.range.location, until: end)
             guard let first = group.first else { continue }
             let whole = group.reduce(first.range) { NSUnionRange($0, $1.range) }
-            guard !tokens.contains(where: { NSIntersectionRange($0.range, whole).length > 0 }),
+            guard !tokens.contains(where: { overlaps($0, whole: whole, group: group, allowLinks: allowLinks) }),
                   group.allSatisfy({ valid($0, in: source) }) else { continue }
             cursor = NSMaxRange(whole)
             tokens += group
+        }
+    }
+
+    private static func overlaps(_ item: MarkdownToken, whole: NSRange, group: [MarkdownToken],
+                                 allowLinks: Bool) -> Bool {
+        guard NSIntersectionRange(item.range, whole).length > 0 else { return false }
+        guard allowLinks, item.kind == .link else { return true }
+        return group.contains { wrapper in
+            NSIntersectionRange(item.range, wrapper.range).length > 0 &&
+                NSIntersectionRange(item.range, wrapper.content) != item.range
         }
     }
 

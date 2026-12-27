@@ -76,7 +76,7 @@ struct CommandPalette: View {
             run(command)
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: command.icon).frame(width: 24).foregroundStyle(.tint)
+                Image(phosphor: command.icon).frame(width: 24).foregroundStyle(.tint)
                 Text(command.title)
                 Spacer()
                 Text(command.group).font(.caption).foregroundStyle(.secondary)

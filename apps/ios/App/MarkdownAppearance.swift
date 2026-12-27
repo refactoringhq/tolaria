@@ -19,7 +19,7 @@ final class MarkdownAppearance {
     private(set) var painting = false
     private(set) var tokens: [MarkdownToken] = []
     private var activeLine: NSRange?
-    private var activeMark: NSRange?
+    private var lastCaret = 0
     private var source = false
     private var tablet = false
     private var accessibility = false
@@ -32,8 +32,9 @@ final class MarkdownAppearance {
         tablet = traits.userInterfaceIdiom == .pad && traits.horizontalSizeClass == .regular
         accessibility = traits.preferredContentSizeCategory.isAccessibilityCategory
         length = view.textStorage.length
-        tokens = MarkdownSyntax.tokens(in: view.text)
+        tokens = MarkdownSyntax.tokens(in: view.text, editor: !source)
         let text = view.textStorage.string as NSString
+        view.decorations.update(source ? [] : tokens, in: text)
         view.taskMarkers = source ? [] : tokens.compactMap { MarkdownTaskMarker($0, in: text) }
         // TextKit includes extra leading above the task label in the line rect.
         let font = bodyFont
@@ -44,7 +45,7 @@ final class MarkdownAppearance {
         if view.textContainerInset.top != top { view.textContainerInset.top = top }
         initialized = true
         activeLine = focusedLine(view)
-        activeMark = focusedMark(view)
+        lastCaret = view.selectedRange.location
         paint(view, range: NSRange(location: 0, length: length))
     }
 
@@ -55,21 +56,22 @@ final class MarkdownAppearance {
 
     func revealSelection(_ view: UITextView) {
         guard !painting, initialized, length == view.textStorage.length else { return }
+        normalizeCaret(view)
         let previous = activeLine
-        let priorMark = activeMark
         activeLine = focusedLine(view)
-        activeMark = focusedMark(view)
-        guard previous != activeLine || priorMark != activeMark else { return }
+        guard previous != activeLine else { return }
         if let previous { paint(view, range: previous) }
         if let activeLine { paint(view, range: activeLine) }
     }
 
-    private func focusedMark(_ view: UITextView) -> NSRange? {
-        guard activeLine != nil else { return nil }
-        return tokens.first { token in
-            guard token.kind == .math || token.kind == .highlight else { return false }
-            return (token.range.location...NSMaxRange(token.range)).contains(view.selectedRange.location)
-        }?.range
+    private func normalizeCaret(_ view: UITextView) {
+        let selection = view.selectedRange
+        guard !source, selection.length == 0, view.isFirstResponder, view.markedTextRange == nil else { return }
+        let point = EditorDisplay.caret(selection.location, previous: lastCaret, tokens: tokens)
+        lastCaret = point
+        if point != selection.location, point <= length {
+            view.selectedRange = NSRange(location: point, length: 0)
+        }
     }
 
     private func focusedLine(_ view: UITextView) -> NSRange? {
@@ -94,7 +96,7 @@ final class MarkdownAppearance {
         for token in tokens where NSIntersectionRange(token.range, range).length > 0 {
             apply(token, to: storage)
         }
-        (view as? MarkdownTextInput)?.pictures.decorate(storage, range: range, active: activeLine)
+        (view as? MarkdownTextInput)?.pictures.decorate(storage, range: range, active: nil)
         storage.endEditing()
         view.typingAttributes = base
     }
@@ -146,12 +148,18 @@ final class MarkdownAppearance {
             storage.removeAttribute(.kern, range: range)
             storage.addAttributes([.font: codeFont, .backgroundColor: UIColor.secondarySystemFill], range: range)
         case .marker, .quote, .rule:
-            storage.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range)
-            if token.kind == .marker && !source { styleListItem(range, in: storage) }
+            styleMarker(token, storage: storage)
         default:
             applyInline(token, to: storage)
         }
         stylePunctuation(token, storage: storage)
+    }
+
+    private func styleMarker(_ token: MarkdownToken, storage: NSTextStorage) {
+        let mark = EditorDecoration(token, in: storage.string as NSString)
+        let color = source || mark == nil ? UIColor.secondaryLabel : UIColor.clear
+        storage.addAttribute(.foregroundColor, value: color, range: token.range)
+        if token.kind == .marker && !source { styleListItem(token.range, in: storage) }
     }
 
     private var topMargin: CGFloat {
@@ -268,10 +276,12 @@ final class MarkdownAppearance {
         activeLine.map { NSIntersectionRange(range, $0).length > 0 } ?? false
     }
 
-    private func stylePunctuation(_ token: MarkdownToken, storage: NSTextStorage) {
+}
+
+private extension MarkdownAppearance {
+    func stylePunctuation(_ token: MarkdownToken, storage: NSTextStorage) {
         guard token.range != token.content else { return }
-        let inline = token.kind == .highlight || token.kind == .math
-        let visible = source || (inline ? activeMark == token.range : revealed(token.range))
+        let visible = source
         let before = token.range.location
         let end = NSMaxRange(token.content)
         let ranges = [
@@ -283,6 +293,9 @@ final class MarkdownAppearance {
             storage.addAttribute(.foregroundColor, value: color, range: range)
             if !visible {
                 storage.removeAttribute(.kern, range: range)
+                storage.removeAttribute(.underlineStyle, range: range)
+                storage.removeAttribute(.strikethroughStyle, range: range)
+                storage.removeAttribute(.backgroundColor, range: range)
                 storage.addAttribute(.font, value: UIFont.systemFont(ofSize: 0.1), range: range)
             }
         }

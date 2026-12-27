@@ -27,9 +27,9 @@ struct InspectorSuggestionRow: View {
             LabeledContent {
                 let icon = field.kind == .property ? "plus.circle" : "link.badge.plus"
                 if field.kind == .property && !["status", "date", "url"].contains(field.key) {
-                    Label(action, systemImage: icon).foregroundStyle(.tint)
+                    Label(action, phosphor: icon).foregroundStyle(.tint)
                 } else {
-                    Image(systemName: icon).foregroundStyle(.tint).accessibilityHidden(true)
+                    Image(phosphor: icon).foregroundStyle(.tint).accessibilityHidden(true)
                 }
             } label: {
                 Text(verbatim: name).foregroundStyle(.primary)

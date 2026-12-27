@@ -88,7 +88,7 @@ struct TypeFieldEditor: View {
                     Button {
                         field.links.remove(at: index)
                     } label: {
-                        Label(InspectorLink(link)?.display ?? link, systemImage: "minus.circle.fill")
+                        Label(InspectorLink(link)?.display ?? link, phosphor: "minus-circle")
                     }
                     .tint(.red)
                     .accessibilityHint(tr("common.remove"))
@@ -106,7 +106,7 @@ struct TypeFieldEditor: View {
                     append(target.link)
                 } label: {
                     HStack {
-                        Image(systemName: "plus.circle")
+                        Image(phosphor: "plus-circle")
                         VStack(alignment: .leading, spacing: 2) {
                             Text(target.label).foregroundStyle(.primary)
                             Text(target.path).font(.caption).foregroundStyle(.secondary)
@@ -116,7 +116,7 @@ struct TypeFieldEditor: View {
                 .accessibilityIdentifier("type.target." + target.path)
             }
             if let custom {
-                Button(tr("inspector.relationship.add") + " " + custom, systemImage: "link.badge.plus") {
+                Button(tr("inspector.relationship.add") + " " + custom, phosphor: "link-simple") {
                     append(custom)
                 }
             }

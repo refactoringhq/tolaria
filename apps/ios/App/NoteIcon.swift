@@ -70,7 +70,7 @@ private struct RemoteIconPreview: View {
             requested = true
         } label: {
             HStack {
-                Label(tr("editor.imageLightbox.title"), systemImage: "arrow.down.circle")
+                Label(tr("editor.imageLightbox.title"), phosphor: "arrow-circle-down")
                 Spacer()
                 Text(verbatim: photo.host).font(.footnote).foregroundStyle(.secondary)
                 if requested { ProgressView() }

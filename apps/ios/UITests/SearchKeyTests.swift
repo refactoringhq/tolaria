@@ -126,10 +126,7 @@ final class SearchKeyTests: XCTestCase {
     }
 
     private func openPalette() throws -> XCUIElement {
-        app.buttons["library.more"].firstMatch.tap()
-        let commands = app.buttons.matching(NSPredicate(format: "label == 'Command Palette'"))
-        let visible = try XCTUnwrap(commands.allElementsBoundByIndex.first(where: { $0.isHittable }))
-        visible.tap()
+        app.typeKey("k", modifierFlags: .command)
         return searchField("Search")
     }
 

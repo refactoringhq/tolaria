@@ -1,5 +1,11 @@
 import SwiftUI
 
+func sidebarHeading(_ key: String) -> String {
+    let title = tr(key)
+    guard title == title.localizedUppercase else { return title }
+    return title.prefix(1) + title.dropFirst().localizedLowercase
+}
+
 struct SidebarCreationHeader: View {
     enum Content: String {
         case views = "view"
@@ -32,7 +38,7 @@ struct SidebarCreationHeader: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            HeaderButton(id: content.rawValue + ".collapse", title: tr(content.title),
+            HeaderButton(id: content.rawValue + ".collapse", title: sidebarHeading(content.title),
                          symbol: expanded ? "chevron.down" : "chevron.forward",
                          hint: tr(expanded ? "editor.sideMenu.collapseSection" : "editor.sideMenu.expandSection")) {
                 withAnimation(reduceMotion ? nil : .snappy(duration: 0.24)) { expanded.toggle() }
@@ -76,15 +82,17 @@ private struct HeaderButton: UIViewRepresentable {
     func updateUIView(_ button: UIButton, context: Context) {
         var config = UIButton.Configuration.plain()
         config.contentInsets = .zero
-        config.image = UIImage(systemName: symbol)
+        config.image = UIImage.phosphor(symbol, size: hint == nil ? 20 : 15)
         if hint != nil {
-            config.title = title.localizedUppercase
+            config.title = title
+            config.baseForegroundColor = .label
+            config.imageColorTransformer = UIConfigurationColorTransformer { _ in .secondaryLabel }
             config.imagePlacement = .trailing
             config.imagePadding = 7
-            config.preferredSymbolConfigurationForImage = .init(textStyle: .caption2)
             config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
                 var style = incoming
-                style.font = .preferredFont(forTextStyle: .subheadline)
+                let size = UIFont.preferredFont(forTextStyle: .title3).pointSize
+                style.font = .systemFont(ofSize: size, weight: .bold)
                 return style
             }
         }

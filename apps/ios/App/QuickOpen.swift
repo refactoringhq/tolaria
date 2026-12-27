@@ -144,7 +144,7 @@ private struct QuickOpenResults: View {
         } else if !query.folded.isEmpty {
             ContentUnavailableView.search(text: query)
             Button(tr("noteList.quickOpenCreate").replacingOccurrences(of: "{title}", with: query),
-                   systemImage: "plus") {
+                   phosphor: "plus") {
                 model.create(title: query.trimmingCharacters(in: .whitespacesAndNewlines))
             }
         }
@@ -154,7 +154,7 @@ private struct QuickOpenResults: View {
         if !model.recents.queries.isEmpty {
             Section(tr("noteList.recentSearches")) {
                 ForEach(model.recents.queries, id: \.self) { previous in
-                    Button(previous, systemImage: "clock") { query = previous }
+                    Button(previous, phosphor: "clock") { query = previous }
                 }
             }
         }
@@ -170,7 +170,7 @@ private struct QuickOpenResults: View {
                     NoteRow(note: note, tablet: UIDevice.current.userInterfaceIdiom == .pad, highlight: highlighted)
                 case .asset(let file):
                     HStack(spacing: 12) {
-                        Image(systemName: file.icon).foregroundStyle(.tint)
+                        Image(phosphor: file.icon).foregroundStyle(.tint)
                         Text(highlighted(item.title)).font(.headline).lineLimit(1).truncationMode(.middle)
                     }
                 }

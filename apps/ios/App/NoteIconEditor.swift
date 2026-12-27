@@ -36,7 +36,7 @@ struct NoteIconEditor: View {
                         .submitLabel(.done)
                 }
                 if original != nil {
-                    Button(tr("command.note.removeIcon"), systemImage: "minus.circle", role: .destructive) {
+                    Button(tr("command.note.removeIcon"), phosphor: "minus-circle", role: .destructive) {
                         save(nil)
                     }
                     .disabled(!allowed)

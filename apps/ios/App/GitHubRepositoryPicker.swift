@@ -119,7 +119,7 @@ struct GitHubRepositoryPicker: View {
 
     @ViewBuilder private var access: some View {
         if let url = GitHubAccount.installationSettings {
-            Button(tr("mobile.vaults.configureRepositories"), systemImage: "arrow.up.right") {
+            Button(tr("mobile.vaults.configureRepositories"), phosphor: "arrow-up-right") {
                 checkingAccess = true
                 model.state.telemetry.capture(.installationsOpened)
                 openURL(url)
@@ -143,7 +143,7 @@ struct GitHubRepositoryPicker: View {
                 Spacer()
             }
         } else if let failure = connection.failure {
-            Label(tr(failure), systemImage: "exclamationmark.triangle")
+            Label(tr(failure), phosphor: "warning")
                 .foregroundStyle(.secondary)
             if connection.needsSignIn { reconnect }
             reload
@@ -160,7 +160,7 @@ struct GitHubRepositoryPicker: View {
     }
 
     private var reload: some View {
-        Button(tr("pulse.retry"), systemImage: "arrow.clockwise") { connection.load(account) }
+        Button(tr("pulse.retry"), phosphor: "arrow-clockwise") { connection.load(account) }
             .accessibilityIdentifier("github.reload")
     }
 
@@ -168,7 +168,7 @@ struct GitHubRepositoryPicker: View {
         let index = cursor ?? 0
         let active = searching && matches.indices.contains(index) ? matches[index].id : nil
         if matches.isEmpty {
-            Label(tr("mobile.vaults.noRepositoryMatches"), systemImage: "magnifyingglass")
+            Label(tr("mobile.vaults.noRepositoryMatches"), phosphor: "magnifying-glass")
                 .foregroundStyle(.secondary)
         }
         ForEach(matches) { repo in

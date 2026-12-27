@@ -86,7 +86,8 @@ enum MarkdownSyntax {
     }
 
     static func tokens(
-        in text: String, inlineOnly: IndexSet = [], fenced: [Int: NSRange] = [:]
+        in text: String, inlineOnly: IndexSet = [], fenced: [Int: NSRange] = [:],
+        editor: Bool = false
     ) -> [MarkdownToken] {
         let source = text as NSString
         var output: [MarkdownToken] = []
@@ -107,7 +108,7 @@ enum MarkdownSyntax {
             if let block { output.append(block) }
             if block?.kind != .fence {
                 let start = block?.paragraphPrefix(in: source).map(NSMaxRange) ?? index
-                output += inlineTokens(in: text, NSRange(location: start, length: NSMaxRange(line) - start))
+                output += inlineTokens(in: text, NSRange(start..<NSMaxRange(line)), editor: editor)
             }
             index = NSMaxRange(line)
         }
@@ -191,10 +192,10 @@ enum MarkdownSyntax {
         Rule(.math, #"(?<!\$)\$((?!\s)(?:\\[^\r\n]|[^\\$\r\n])+?)(?<!\s)\$(?=[ \t])"#)
     ]
 
-    private static func inlineTokens(in text: String, _ line: NSRange) -> [MarkdownToken] {
+    private static func inlineTokens(in text: String, _ line: NSRange, editor: Bool) -> [MarkdownToken] {
         var tokens = InlineCode.tokens(in: text, line: line)
         append(linkRules, in: text, line: line, to: &tokens)
-        NestedEmphasis.append(in: text, line: line, to: &tokens)
+        NestedEmphasis.append(in: text, line: line, to: &tokens, allowLinks: editor)
         append(inlineRules, in: text, line: line, to: &tokens)
         // Outer wrappers precede their children for rendering and rich Find.
         return tokens.sorted { $0.range.location < $1.range.location }

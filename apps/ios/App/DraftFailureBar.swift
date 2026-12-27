@@ -12,7 +12,7 @@ struct DraftFailureBar: View {
     var body: some View {
         VStack(spacing: 8) {
             Label(tr(editor.hasConflict ? "editor.banner.conflict" : "mobile.vaults.saveFailed"),
-                  systemImage: "exclamationmark.triangle")
+                  phosphor: "warning")
                 .foregroundStyle(.red)
             HStack(spacing: 20) {
                 Button(tr("pulse.retry")) { model.perform(recovering: DraftRecovery(editor: editor)) {} }

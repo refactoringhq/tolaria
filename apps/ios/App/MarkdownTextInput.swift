@@ -24,6 +24,7 @@ final class NoteInputContainer: UIView {
 }
 
 final class MarkdownTextInput: UITextView {
+    let decorations = EditorDecorations()
     let pictures = EditorPictures()
     let sections = EditorSections()
     var onCompositionEnd: (() -> Void)?
@@ -53,9 +54,11 @@ final class MarkdownTextInput: UITextView {
         layingOutText = true
         defer { layingOutText = false }
         viewport.layout(in: self)
-        guard sections.needsLayout || pictures.needsLayout || !taskMarkers.isEmpty || !buttons.isEmpty else { return }
+        guard sections.needsLayout || pictures.needsLayout || decorations.needsLayout ||
+                !taskMarkers.isEmpty || !buttons.isEmpty else { return }
         let visible = visibleOffsets()
         pictures.layout(in: self, visible: visible)
+        decorations.layout(in: self, visible: visible)
         placeTasks(in: visible)
         sections.layout(in: self, visible: visible)
     }

@@ -10,7 +10,7 @@ struct KanbanBoard: View {
     var body: some View {
         let columns = layout.columns(notes)
         if columns.isEmpty {
-            ContentUnavailableView(tr("noteList.empty.noNotes"), systemImage: "rectangle.split.3x1")
+            PhosphorUnavailable(tr("noteList.empty.noNotes"), phosphor: "columns")
         } else {
             GeometryReader { area in
                 let split = area.size.width >= 620 && !textSize.isAccessibilitySize && columns.count > 1
@@ -45,7 +45,7 @@ struct KanbanBoard: View {
                     visible = column.id
                 } label: {
                     if column.id == columns[first].id {
-                        Label(label(column), systemImage: "checkmark")
+                        Label(label(column), phosphor: "check")
                     } else {
                         Text(label(column))
                     }
@@ -53,9 +53,9 @@ struct KanbanBoard: View {
             }
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "rectangle.split.3x1")
+                Image(phosphor: "columns")
                 Text(layout.groupBy)
-                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                Image(phosphor: "caret-up-down").imageScale(.small)
                 Spacer()
                 Text("\(first + 1) / \(columns.count)").monospacedDigit().foregroundStyle(.secondary)
             }
@@ -74,7 +74,7 @@ struct KanbanBoard: View {
     private func columnView(_ column: KanbanColumn) -> some View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if column.collapsed { Image(systemName: "rectangle.compress.vertical") }
+                if column.collapsed { Image(phosphor: "arrows-in-line-vertical") }
                 Text(label(column)).font(.headline)
                 Spacer(minLength: 0)
                 Text(column.notes.count, format: .number)

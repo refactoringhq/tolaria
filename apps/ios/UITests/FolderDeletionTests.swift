@@ -20,7 +20,7 @@ final class FolderDeletionTests: XCTestCase {
         XCTAssertTrue(keep.exists)
         if phone {
             let bar = app.navigationBars.firstMatch
-            XCTAssertTrue(bar.buttons["vault.switcher"].firstMatch.waitForExistence(timeout: 8))
+            XCTAssertTrue(bar.buttons["library.more"].firstMatch.waitForExistence(timeout: 8))
             let back = bar.buttons.firstMatch
             XCTAssertTrue(back.wait(for: \.isHittable, toEqual: true, timeout: 5))
             back.tap()
@@ -107,8 +107,7 @@ final class FolderDeletionTests: XCTestCase {
         folder.tap()
         XCTAssertTrue(stop.waitForExistence(timeout: 8))
         XCTAssertTrue(keep.waitForNonExistence(timeout: 6))
-        tap("library.more")
-        tap("Command Palette")
+        app.typeKey("k", modifierFlags: .command)
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 6))
         search.tap()

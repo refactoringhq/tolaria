@@ -18,12 +18,12 @@ struct NoteTrail: View {
             model.travel(backward: backward)
         } label: {
             HStack(spacing: 5) {
-                if backward { Image(systemName: "chevron.backward") }
+                if backward { Image(phosphor: "caret-left") }
                 Text(note.title)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .font(.subheadline.weight(.medium))
-                if !backward { Image(systemName: "chevron.forward") }
+                if !backward { Image(phosphor: "caret-right") }
             }
             .frame(maxWidth: 152, minHeight: 44, alignment: backward ? .leading : .trailing)
             .contentShape(Rectangle())

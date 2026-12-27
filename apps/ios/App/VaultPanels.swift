@@ -1,135 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct SettingsPanel: View {
-    @Environment(ReleaseChecks.self) private var releases: ReleaseChecks?
-    @Environment(Workspace.self) private var model
-
-    var body: some View {
-        Form {
-            recoverySection
-            Section(tr("settings.appearance.title")) {
-                Picker(tr("settings.theme.label"), selection: model.state.binding(\.theme)) {
-                    Text(tr("settings.theme.system")).tag(MobileSettings.Theme.system)
-                    Text(tr("settings.theme.light")).tag(MobileSettings.Theme.light)
-                    Text(tr("settings.theme.dark")).tag(MobileSettings.Theme.dark)
-                }
-                .pickerStyle(.segmented)
-                .disabled(!model.state.loaded || model.state.saving)
-            }
-            DefaultNoteWidthPicker()
-            Section {
-                NavigationLink { VaultManager() } label: {
-                    Label(tr("settings.workspaces.title"), systemImage: "folder")
-                }
-                NavigationLink { SyncPanel() } label: {
-                    Label(tr("mobile.sync.action"), systemImage: "arrow.triangle.2.circlepath")
-                }
-            }
-            Section {
-                Picker(tr("settings.releaseChannel"), selection: model.state.binding(\.updateChannel)) {
-                    Text(tr("settings.releaseStable")).tag(MobileSettings.Channel.stable)
-                    Text(tr("settings.releaseAlpha")).tag(MobileSettings.Channel.alpha)
-                }
-                .disabled(!model.state.loaded || model.state.saving || model.busy)
-                .accessibilityIdentifier("settings.releaseChannel")
-                if let releases {
-                    ReleasePanel(checks: releases).disabled(!model.state.loaded || model.state.saving)
-                }
-                #if DEBUG && targetEnvironment(simulator)
-                if UpdateRehearsal.enabled { UpdateRehearsal() }
-                #endif
-            } footer: {
-                if let releases {
-                    ReleaseStatus(checks: releases, channel: model.state.settings.updateChannel)
-                } else if runningChannel == nil {
-                    Text(tr("mobile.native.buildDelivery"))
-                }
-            }
-            Section {
-                Toggle(tr("settings.privacy.analytics"), isOn: model.state.binding(\.analytics))
-                    .disabled(!model.state.telemetry.usageAvailable && !model.state.settings.analytics)
-                Toggle(tr("settings.privacy.crashReporting"), isOn: model.state.binding(\.crashReporting))
-                    .disabled(!model.state.telemetry.crashesAvailable && !model.state.settings.crashReporting)
-            } header: {
-                Text(tr("settings.privacy.title"))
-            } footer: {
-                if !model.state.telemetry.usageAvailable && !model.state.telemetry.crashesAvailable {
-                    Text(tr("mobile.native.unavailableTelemetry"))
-                } else {
-                    Text(tr("settings.privacy.description"))
-                }
-            }
-            .disabled(!model.state.loaded || model.state.saving)
-            buildDetails
-        }
-        .disabled(model.preparingUpdate)
-        .navigationTitle(tr("settings.title"))
-    }
-
-    @ViewBuilder private var recoverySection: some View {
-        if let failure = model.state.failure {
-            Section {
-                Text(tr(failure.message)).foregroundStyle(.secondary)
-                Button(tr("pulse.retry")) {
-                    Task { await model.state.retry(failure) }
-                }
-                .disabled(model.busy || model.state.saving)
-            }
-        }
-    }
-
-    private var buildDetails: some View {
-        Section {
-            Text(build)
-                .textSelection(.enabled)
-                .accessibilityIdentifier("settings-update-build")
-            Text(installed)
-                .accessibilityIdentifier("settings-update-running")
-            Text(tr("mobile.updates.runtime").replacingOccurrences(of: "{runtime}", with: runtime))
-                .accessibilityIdentifier("settings-update-runtime")
-        } header: {
-            Text(tr("mobile.updates.embedded"))
-        } footer: {
-            if releases == nil {
-                Text(tr(runningChannel == nil ? "mobile.updates.disabled" : "mobile.native.buildDelivery"))
-                    .accessibilityIdentifier("settings-update-status")
-            }
-        }
-    }
-
-    private var runtime: String {
-        let device = UIDevice.current
-        let platform = device.userInterfaceIdiom == .pad ? "iPadOS" : device.systemName
-        return "\(platform) \(device.systemVersion)"
-    }
-
-    private var runningChannel: MobileSettings.Channel? {
-        guard let value = Bundle.main.infoDictionary?["TolariaReleaseChannel"] as? String else { return nil }
-        return MobileSettings.Channel(rawValue: value)
-    }
-
-    private var installed: String {
-        let info = Bundle.main.infoDictionary ?? [:]
-        guard let channel = runningChannel else { return tr("mobile.native.development") }
-        let name = tr(channel == .stable ? "settings.releaseStable" : "settings.releaseAlpha")
-        let distribution = info["TolariaDistribution"] as? String
-        let platforms = ["store": "App Store", "testflight": "TestFlight"]
-        let destination = platforms[distribution ?? ""] ?? tr("mobile.native.development")
-        return tr("mobile.updates.running").replacingOccurrences(of: "{channel}", with: name)
-            .replacingOccurrences(of: "{update}", with: destination)
-    }
-
-    private var build: String {
-        let info = Bundle.main.infoDictionary ?? [:]
-        let version = info["CFBundleShortVersionString"] as? String ?? tr("mobile.updates.unknown")
-        let number = info["CFBundleVersion"] as? String ?? tr("mobile.updates.unknown")
-        return tr("mobile.updates.nativeBuild")
-            .replacingOccurrences(of: "{version}", with: version)
-            .replacingOccurrences(of: "{build}", with: number)
-    }
-}
-
 struct VaultManager: View {
     @Environment(Workspace.self) private var model
     private func vaultAction(_ key: String, icon: String) -> some View {
@@ -157,7 +28,7 @@ struct VaultManager: View {
                                     Text(links.slug(for: vault)).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                if vault == model.active { Image(systemName: "checkmark") }
+                                if vault == model.active { Image(phosphor: "check") }
                             }
                         } icon: {
                             PhosphorMark(vault.repositoryURL == nil ? "folder" : "git-branch")
@@ -212,12 +83,12 @@ struct VaultManager: View {
     }
 
     @ViewBuilder private func actions(_ vault: Vault) -> some View {
-        Button(tr("workspace.manager.alias"), systemImage: "pencil") {
+        Button(tr("workspace.manager.alias"), phosphor: "pencil") {
             alias = vault.linkBase
             aliasTarget = vault
         }
         .tint(.indigo)
-        Button(tr("status.vault.removeConfirmAction"), systemImage: "minus.circle", role: .destructive) {
+        Button(tr("status.vault.removeConfirmAction"), phosphor: "minus-circle", role: .destructive) {
             if vault.repositoryURL != nil || LocalCopyApproval.eligible(vault) {
                 checkout = vault
             } else {
@@ -255,7 +126,7 @@ struct CreateVault: View {
 
 struct SyncButton: View {
     @Environment(Workspace.self) private var model
-    var minimumIconWidth: CGFloat = 44
+    var inSidebar = false
 
     var body: some View {
         Button {
@@ -266,17 +137,17 @@ struct SyncButton: View {
                     ProgressView()
                 } else {
                     let state = model.remoteVault ? model.syncPresentation : .localOnly
-                    PhosphorMark(state.iconName, size: 25)
+                    Image(phosphor: state.iconName, size: 25)
                         .foregroundStyle(model.syncNeedsAttention ? Color.orange : Color.primary)
                         .contentTransition(.opacity)
                 }
             }
-            .frame(minWidth: minimumIconWidth, minHeight: 44)
+            .frame(minWidth: inSidebar ? nil : 36, minHeight: inSidebar ? nil : 44)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(tr("mobile.sync.action"))
         .accessibilityValue(model.syncStatus)
-        .accessibilityIdentifier("sync.status")
+        .accessibilityIdentifier(inSidebar ? "sidebar.sync" : "sync.status")
     }
 
 }
@@ -345,7 +216,7 @@ struct SyncPanel: View {
                 .id(revision)
             } else if model.linked {
                 Section {
-                    Button(tr("status.sync.now"), systemImage: "arrow.triangle.2.circlepath") { model.synchronize() }
+                    Button(tr("status.sync.now"), phosphor: "arrows-clockwise") { model.synchronize() }
                         .disabled(model.busy)
                 } footer: { Text(tr("mobile.vaults.folderLinked")) }
             }
@@ -359,7 +230,7 @@ struct SyncPanel: View {
     }
 
     private var destination: some View {
-        Label(model.active?.label ?? tr("menu.vault"), systemImage: "folder")
+        Label(model.active?.label ?? tr("menu.vault"), phosphor: "folder")
     }
 
     private var comparisonDestination: some View {
@@ -375,7 +246,7 @@ struct SyncPanel: View {
                     Text(verbatim: model.active?.label ?? tr("menu.vault"))
                     service.font(.subheadline).foregroundStyle(.secondary)
                 }
-            } icon: { Image(systemName: "folder") }
+            } icon: { Image(phosphor: "folder") }
         }
     }
 

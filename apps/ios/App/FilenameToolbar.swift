@@ -8,7 +8,7 @@ struct FilenameToolbar: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(tr("common.cancel"), systemImage: "xmark", action: close)
+            Button(tr("common.cancel"), phosphor: "x", action: close)
                 .labelStyle(.iconOnly)
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("editor-filename-cancel")
@@ -26,7 +26,7 @@ struct FilenameToolbar: ToolbarContent {
                 .task { focused = true }
         }
         ToolbarItem(placement: .confirmationAction) {
-            Button(tr("common.save"), systemImage: "checkmark", action: save)
+            Button(tr("common.save"), phosphor: "check", action: save)
                 .labelStyle(.iconOnly)
                 .disabled(draft.status.errorKey != nil || model.busy)
                 .accessibilityIdentifier("editor-filename-save")

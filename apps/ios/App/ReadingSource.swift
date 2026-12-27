@@ -10,7 +10,7 @@ struct ReadingSource: View {
                 Text(verbatim: title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 Spacer()
                 if actions.editable {
-                    Button(tr("editor.sourceBlock.edit"), systemImage: "pencil") {
+                    Button(tr("editor.sourceBlock.edit"), phosphor: "pencil") {
                         actions.block(.source, source.range.location)
                     }
                     .labelStyle(.iconOnly)

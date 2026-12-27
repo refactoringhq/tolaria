@@ -12,7 +12,7 @@
     <key>UIFileSharingEnabled</key>
     <true/>
     <key>UIAppFonts</key>
-    <array><string>Phosphor.ttf</string></array>
+    <array><string>Phosphor.ttf</string><string>Phosphor-Fill.ttf</string></array>
     <key>CFBundleLocalizations</key>
     <array>
         <string>en</string>

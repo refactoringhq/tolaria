@@ -258,14 +258,14 @@ struct NoteLocationActions: View {
     let note: Note
 
     var body: some View {
-        Button(tr("noteList.rename.title"), systemImage: "pencil") {
+        Button(tr("noteList.rename.title"), phosphor: "pencil") {
             model.fileAction = .rename(note.path, folder: false)
         }
-        Button(tr("editor.filename.renameToTitle"), systemImage: "textformat") {
+        Button(tr("editor.filename.renameToTitle"), phosphor: "text-aa") {
             model.renameToTitle(note)
         }
         .accessibilityIdentifier("editor-filename-title")
-        Button(tr("command.note.moveToFolder"), systemImage: "folder") {
+        Button(tr("command.note.moveToFolder"), phosphor: "folder") {
             model.fileAction = .move(note.path)
         }
     }

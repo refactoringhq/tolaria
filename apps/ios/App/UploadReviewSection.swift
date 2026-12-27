@@ -17,7 +17,7 @@ struct UploadReviewSection: View {
         Section(tr("mobile.native.privateFiles")) {
             Text(tr("mobile.native.uploadWarning")).font(.subheadline)
             ForEach(request.review.paths, id: \.self) { path in
-                Label(path, systemImage: "lock.doc")
+                Label(path, phosphor: "file-lock")
             }
             Button(tr("mobile.native.uploadConfirm")) { confirming = true }
                 .disabled(model.busy)

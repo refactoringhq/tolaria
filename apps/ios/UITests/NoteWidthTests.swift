@@ -16,30 +16,13 @@ final class NoteWidthTests: XCTestCase {
         launch()
     }
 
-    func testPinWidthAndReturnToDefault() {
+    func testNoteMenuShowsIconControlsWithoutWidthOptions() {
         open("Atlas")
-        capture("Normal editor")
         appearance()
-        capture("Initial appearance")
-        XCTAssertTrue(button("Default note width").isSelected)
-        tap("Wide")
-        checkEditor("Wide editor")
-        read("Wide reader")
-        launch()
-        open("Atlas")
-        capture("Saved width after restart")
-        appearance()
-        XCTAssertTrue(button("Wide").isSelected)
-        capture("Explicit choice")
-        tap("Default note width")
-        checkEditor("Following default")
-        read("Default reader")
-        launch()
-        open("Atlas")
-        capture("Restored editor")
-        appearance()
-        capture("Inherited choice")
-        XCTAssertTrue(button("Default note width").isSelected)
+        XCTAssertFalse(button("Default note width").exists)
+        XCTAssertFalse(button("Wide").exists)
+        XCTAssertFalse(button("Normal").exists)
+        capture("Note appearance")
     }
 
     func testVaultWidthWithExplicitOverride() {
@@ -62,13 +45,13 @@ final class NoteWidthTests: XCTestCase {
         open("Atlas")
         capture("Inherited wide editor")
         appearance()
-        XCTAssertTrue(button("Default note width").isSelected)
+        XCTAssertFalse(button("Default note width").exists)
         capture("Inherited wide menu")
         launch()
         open("Beach")
         capture("Pinned normal editor")
         appearance()
-        XCTAssertTrue(button("Normal").isSelected)
+        XCTAssertFalse(button("Normal").exists)
         capture("Pinned normal menu")
         launch()
         tap("library.more")
@@ -90,20 +73,6 @@ final class NoteWidthTests: XCTestCase {
         tap("note." + name + ".md")
         XCTAssertTrue(input.waitForExistence(timeout: 8))
         XCTAssertTrue((input.value as? String)?.contains("Launch meeting") == true)
-    }
-
-    private func checkEditor(_ name: String) {
-        XCTAssertTrue(button("Wide").waitForNonExistence(timeout: 5))
-        XCTAssertTrue(input.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        capture(name)
-    }
-
-    private func read(_ name: String) {
-        tap("note.more")
-        tap("note.reader.toggle")
-        let reader = app.scrollViews["note.reader"].firstMatch
-        XCTAssertTrue(reader.wait(for: \.isHittable, toEqual: true, timeout: 7))
-        capture(name)
     }
 
     private func appearance() {

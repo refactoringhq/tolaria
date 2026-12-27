@@ -22,7 +22,7 @@ struct SavedViewEditor: View {
                     } label: {
                         LabeledContent(tr("viewDialog.filtersLabel")) {
                             Text(draft.filters.children.count, format: .number)
-                            if !draft.filters.valid { Image(systemName: "exclamationmark.triangle") }
+                            if !draft.filters.valid { Image(phosphor: "warning") }
                         }
                     }
                     .accessibilityIdentifier("view.filters")
@@ -30,7 +30,7 @@ struct SavedViewEditor: View {
                         ViewSorting(sort: $draft.sort, fields: fields)
                     } label: {
                         let selected = ViewSort(draft.sort)
-                        Label(selected.label, systemImage: selected.descending ? "arrow.down" : "arrow.up")
+                        Label(selected.label, phosphor: selected.descending ? "arrow.down" : "arrow.up")
                     }
                     .accessibilityIdentifier("view.sort")
                     NavigationLink {
@@ -67,7 +67,7 @@ struct SavedViewEditor: View {
             NavigationLink {
                 IconPicker(draft: $draft)
             } label: {
-                Label(tr("sidebar.action.customizeIconColor"), systemImage: "paintpalette")
+                Label(tr("sidebar.action.customizeIconColor"), phosphor: "palette")
             }
         }
     }
@@ -202,7 +202,7 @@ struct ViewSorting: View {
                 HStack {
                     Text(item.label).foregroundStyle(.primary)
                     Spacer()
-                    if key == current { Image(systemName: "checkmark") }
+                    if key == current { Image(phosphor: "check") }
                 }
                 .contentShape(Rectangle())
             }
@@ -222,7 +222,7 @@ struct DisplayFields: View {
                 Section(tr("noteList.properties.showInNoteList")) {
                     ForEach(selection, id: \.self) { key in
                         Button { selection.removeAll { $0 == key } } label: {
-                            Label(key, systemImage: "minus.circle.fill")
+                            Label(key, phosphor: "minus-circle")
                         }
                         .tint(.red)
                     }
@@ -232,7 +232,7 @@ struct DisplayFields: View {
             Section(tr("inspector.title.properties")) {
                 ForEach(remaining, id: \.self) { key in
                     Button { selection.append(key) } label: {
-                        Label(key, systemImage: "plus.circle.fill")
+                        Label(key, phosphor: "plus-circle")
                     }
                 }
                 if remaining.isEmpty { Text(tr("noteList.properties.noMatches")).foregroundStyle(.secondary) }

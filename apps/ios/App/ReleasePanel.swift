@@ -17,7 +17,11 @@ struct ReleasePanel: View {
         if channel == checks.channel {
             if let offer = checks.offer {
                 Button { confirm(offer) } label: {
-                    LabeledContent(tr("update.updateNow"), value: build(offer))
+                    LabeledContent {
+                        Text(build(offer))
+                    } label: {
+                        SettingsLabel(tr("update.updateNow"), "cloud-arrow-down", .blue)
+                    }
                 }
                 .disabled(model.busy || model.updateContext == nil)
                 .accessibilityIdentifier("settings-update-apply")
@@ -29,7 +33,8 @@ struct ReleasePanel: View {
             }
             Button { check() } label: {
                 HStack {
-                    Text(tr(checks.phase == .checking ? "mobile.updates.checking" : "status.update.check"))
+                    let key = checks.phase == .checking ? "mobile.updates.checking" : "status.update.check"
+                    SettingsLabel(tr(key), "arrow-clockwise", .green)
                     if checks.phase == .checking { ProgressView() }
                 }
             }

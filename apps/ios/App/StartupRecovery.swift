@@ -117,7 +117,7 @@ struct StartupRecovery: View {
     var body: some View {
         if compact {
             VStack(alignment: .leading, spacing: 8) {
-                Label(failure.title, systemImage: symbol)
+                Label(failure.title, phosphor: symbol)
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
                 description.font(.subheadline).foregroundStyle(.secondary)
@@ -128,7 +128,7 @@ struct StartupRecovery: View {
             .background(.bar)
         } else {
             ContentUnavailableView {
-                Label(failure.title, systemImage: symbol)
+                Label(failure.title, phosphor: symbol)
             } description: {
                 description
             } actions: {
@@ -177,7 +177,7 @@ struct StartupRecovery: View {
             Task { await model.start() }
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "arrow.clockwise").accessibilityHidden(true)
+                Image(phosphor: "arrow-clockwise").accessibilityHidden(true)
                 Text(tr("pulse.retry"))
             }
             .frame(minHeight: 32)

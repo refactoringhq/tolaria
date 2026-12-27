@@ -210,14 +210,14 @@ private struct NoteHeadings: View {
             }
             .overlay {
                 if tools.headings.items.isEmpty {
-                    ContentUnavailableView(tr("tableOfContents.empty"), systemImage: "list.bullet.indent")
+                    PhosphorUnavailable(tr("tableOfContents.empty"), phosphor: "list-dashes")
                 }
             }
             .navigationTitle(tr("tableOfContents.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(tr("tableOfContents.close"), systemImage: "xmark") { tools.showingOutline = false }
+                    Button(tr("tableOfContents.close"), phosphor: "x") { tools.showingOutline = false }
                 }
             }
         }
@@ -267,7 +267,7 @@ private struct NoteFindBar: View {
             Toggle(tr("editor.find.regex"), isOn: $tools.regex)
             Toggle(tr("editor.find.showReplace"), isOn: $tools.replacing)
         } label: {
-            Image(systemName: "magnifyingglass.circle").frame(width: 44, height: 44)
+            Image(phosphor: "magnifying-glass").frame(width: 44, height: 44)
         }
         .accessibilityLabel(tr("editor.find.findLabel"))
     }
@@ -290,7 +290,7 @@ private struct NoteFindBar: View {
 
     private func control(_ key: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).frame(width: 44, height: 44).contentShape(Rectangle())
+            Image(phosphor: symbol).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .accessibilityLabel(tr(key))
     }

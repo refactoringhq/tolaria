@@ -54,7 +54,7 @@ struct ConflictNotice: View {
     private func content(_ notice: ConflictNotices.Notice) -> some View {
         HStack(alignment: .top, spacing: 10) {
             if !size.isAccessibilitySize {
-                Image(systemName: "exclamationmark.icloud")
+                Image(phosphor: "cloud-warning")
                     .font(.title3.weight(.medium))
                     .foregroundStyle(.orange)
                     .accessibilityHidden(true)
@@ -83,7 +83,7 @@ struct ConflictNotice: View {
                 guard model.conflicts.dismiss(notice) else { return }
                 model.state.telemetry.capture(.conflictNotice(.dismiss))
             } label: {
-                Image(systemName: "xmark.circle.fill")
+                Image(phosphor: "x-circle")
                     .symbolRenderingMode(.hierarchical)
                     .font(.title3)
                     .foregroundStyle(.secondary)

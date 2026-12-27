@@ -140,7 +140,7 @@ struct Panel: View {
             .overlay(alignment: .bottom) { NoteReadProgress() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(tr("common.done"), systemImage: "xmark") { model.presented = nil }
+                    Button(tr("common.done"), phosphor: "x") { model.presented = nil }
                         .labelStyle(.iconOnly)
                         .keyboardShortcut(.cancelAction)
                 }
@@ -206,7 +206,7 @@ private struct WorkspaceDetail: View {
                 .modifier(PropertyPresentation(editor: editor))
         } else {
             ContentUnavailableView {
-                Label(tr("inspector.empty.noNoteSelected"), systemImage: "doc.text")
+                Label(tr("inspector.empty.noNoteSelected"), phosphor: "file-text")
             } actions: {
                 Button(tr("command.note.newNote")) { model.create() }
             }

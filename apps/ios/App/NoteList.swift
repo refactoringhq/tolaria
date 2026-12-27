@@ -11,6 +11,7 @@ struct NoteList: View {
     @State private var query = ""
     @State private var searching = false
     @State private var window = LibraryWindow()
+    @State private var collapsed = false
     @State private var customizing = false
 
     @State private var editMode: EditMode = .inactive
@@ -58,19 +59,17 @@ struct NoteList: View {
         return groups.keys.sorted(by: >).map { Day(date: $0, notes: groups[$0] ?? []) }
     }
 
-    private func day(_ group: Day, edge: String?, count: Int) -> some View {
-        Section {
-            ForEach(group.notes) { note in
-                DeferredListRow { row(note) }
+    @ViewBuilder private func day(_ group: Day, edge: String?, count: Int) -> some View {
+        if let date = group.date {
+            LibraryDate(date: date, tablet: tablet).selectionDisabled()
+        }
+        ForEach(group.notes) { note in
+            DeferredListRow { row(note) }
                 .listRowInsets(EdgeInsets())
                 .tag(note.path)
                 .selectionDisabled(!editMode.isEditing)
                 .onAppear { if note.path == edge { window.reveal(after: count) } }
-            }
-        } header: {
-            if let date = group.date { DayHeading(date: date, tablet: tablet) }
         }
-        .listSectionSeparator(.hidden, edges: .top)
     }
 
     private var list: some View {
@@ -82,6 +81,7 @@ struct NoteList: View {
         // Changing the binding to nil rebuilds the list at the top on mode changes.
         return List(selection: selection) {
             CollectionHeading(title: title, tablet: tablet, count: allGroups.reduce(files.count) { $0 + $1.count })
+                .reportsTitleVisibility($collapsed)
                 .selectionDisabled()
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 6, leading: tablet ? 16 : 20, bottom: 14, trailing: 16))
@@ -99,7 +99,7 @@ struct NoteList: View {
         .motionProbe(.list)
         .overlay {
             if groups.first?.notes.isEmpty != false && files.isEmpty {
-                ContentUnavailableView(emptyMessage, systemImage: "tray")
+                PhosphorUnavailable(emptyMessage, phosphor: "tray")
             }
         }
         .id(model.scope)
@@ -139,7 +139,7 @@ struct NoteList: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             LibraryBar(filtering: $searching, query: $query, selection: selectionBar)
         }
-        .navigationTitle(title)
+        .navigationTitle(!canSelect || collapsed ? title : "")
         .toolbarRole(.editor)
         .navigationBarTitleDisplayMode(canSelect ? .inline : .large)
         .toolbar {
@@ -204,7 +204,7 @@ struct NoteList: View {
         .swipeActions(edge: .leading, allowsFullSwipe: false) {
             if !editMode.isEditing {
                 NoteLocationActions(note: note).tint(.blue)
-                Button(tr("filePreview.copyDeepLink"), systemImage: "link") { model.copyLink(note) }
+                Button(tr("filePreview.copyDeepLink"), phosphor: "link") { model.copyLink(note) }
                     .tint(.secondary)
             }
         }
@@ -238,16 +238,14 @@ struct NoteList: View {
     }
 
     @ToolbarContentBuilder private var actions: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
-            if let section = model.selectedType {
+        if !canSelect || collapsed, let section = model.selectedType {
+            ToolbarItem(placement: .principal) {
                 TypeCollectionTitle(section: section) { editingType = section.draft }
-            } else {
-                VaultMenu(placement: tablet ? .splitList : .list)
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             // The navigation bar adds horizontal padding around the icon.
-            SyncButton(minimumIconWidth: 36)
+            SyncButton()
             more
         }
     }
@@ -255,6 +253,7 @@ struct NoteList: View {
 
 private extension NoteList {
     func resetList() {
+        collapsed = false
         swipes.reset()
         searching = false
         query = ""
@@ -286,7 +285,7 @@ private extension NoteList {
     func fileRow(_ file: AssetReference) -> some View {
         Button { model.linkedAsset = file } label: {
             HStack(spacing: 12) {
-                Image(systemName: file.icon).foregroundStyle(.tint)
+                Image(phosphor: file.icon).foregroundStyle(.tint)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(file.name).font(.body.weight(.medium)).lineLimit(2)
                     if !file.folder.isEmpty { Text(file.folder).font(.caption).foregroundStyle(.secondary) }
@@ -340,7 +339,7 @@ private extension NoteList {
 
     @ViewBuilder var sorting: some View {
         if let current = model.currentView {
-            Button(tr("sidebar.action.editView"), systemImage: "slider.horizontal.3") { editingView = current }
+            Button(tr("sidebar.action.editView"), phosphor: "sliders-horizontal") { editingView = current }
         } else if model.board == nil && (model.selectedType?.definition?.sort ?? "").isEmpty {
             Picker(tr("noteList.title.notes"), selection: $sortByTitle) {
                 Text(tr("noteList.sort.modified")).tag(false)
@@ -351,30 +350,32 @@ private extension NoteList {
 
     var more: some View {
         Menu {
-            Button(tr("mobile.native.filter"), systemImage: "line.3.horizontal.decrease") { searching = true }
+            Button(tr("mobile.native.filter"), phosphor: "funnel-simple") { searching = true }
                 .accessibilityIdentifier("library.filter")
             if canSelect && !model.listRows.isEmpty {
-                Button(tr("menu.edit"), systemImage: "checklist") {
+                Button(tr("menu.edit"), phosphor: "list-checks") {
                     withAnimation(reducedMotion ? nil : .snappy) { editMode = .active }
                 }
                 .accessibilityIdentifier("library.edit")
             }
-            Button(tr("sidebar.action.createFolder"), systemImage: "folder.badge.plus") {
+            Button(tr("sidebar.action.createFolder"), phosphor: "folder-plus") {
                 model.fileAction = .createFolder(model.currentFolder)
             }
             if model.scope == .all || model.scope == .inbox {
-                Button(tr("mobile.native.listSettings"), systemImage: "slider.horizontal.3") { customizing = true }
+                Button(tr("mobile.native.listSettings"), phosphor: "sliders-horizontal") { customizing = true }
                     .accessibilityIdentifier("library.customize")
             }
+            if let section = model.selectedType {
+                Button(tr("menu.edit"), phosphor: "sliders-horizontal") { editingType = section.draft }
+            }
             sorting
-            Button(tr("command.note.newType"), systemImage: "tag") { model.presented = .newType }
-            Button(tr("command.note.undo"), systemImage: "arrow.uturn.backward") { model.undo() }
+            Button(tr("command.note.newType"), phosphor: "tag") { model.presented = .newType }
+            Button(tr("command.note.undo"), phosphor: "arrow-u-up-left") { model.undo() }
                 .disabled(model.lastOperation?.canUndo != true)
-            Button(tr("command.note.redo"), systemImage: "arrow.uturn.forward") { model.undo(redo: true) }
+            Button(tr("command.note.redo"), phosphor: "arrow-u-up-right") { model.undo(redo: true) }
                 .disabled(model.lastOperation?.canRedo != true)
             Divider()
-            Button(tr("menu.view.commandPalette"), systemImage: "command") { model.presented = .commands }
-            Button(tr("settings.title"), systemImage: "gearshape") { model.presented = .settings }
+            Button(tr("settings.title"), phosphor: "gear-six") { model.presented = .settings }
         } label: {
             PhosphorMark("dots-three", size: 25)
                 .frame(minWidth: 44, minHeight: 44)

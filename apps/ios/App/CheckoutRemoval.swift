@@ -102,7 +102,7 @@ struct CheckoutRemoval: View {
     }
 
     private func warning(_ key: String) -> some View {
-        Label(tr(key), systemImage: "exclamationmark.triangle")
+        Label(tr(key), phosphor: "warning")
     }
 }
 

@@ -9,9 +9,9 @@ struct InspectorDisplayMenu: View {
     var body: some View {
         let selection = Binding(get: { current }, set: apply)
         Picker(tr("inspector.properties.displayAs"), selection: selection) {
-            Label(tr("mobile.git.auto"), systemImage: "wand.and.stars").tag(InspectorKind.text)
+            Label(tr("mobile.git.auto"), phosphor: "magic-wand").tag(InspectorKind.text)
             ForEach(InspectorKind.allCases.filter { $0 != .text }, id: \.self) { kind in
-                Label(kind.label, systemImage: kind.icon).tag(kind)
+                Label(kind.label, phosphor: kind.icon).tag(kind)
             }
         }
         .pickerStyle(.menu)

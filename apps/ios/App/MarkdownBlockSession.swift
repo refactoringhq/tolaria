@@ -91,13 +91,13 @@ struct MarkdownBlockOptions: View {
     var body: some View {
         let blocks = MarkdownBlocks(text)
         if !blocks.tables.isEmpty {
-            Button(tr("editor.table.edit"), systemImage: "tablecells") {
+            Button(tr("editor.table.edit"), phosphor: "table") {
                 tools.blockSession = MarkdownBlockSession(tools: tools, blocks: blocks, category: .table)
             }
             .accessibilityIdentifier("note.table.edit")
         }
         if !blocks.sources.isEmpty {
-            Button(tr("editor.sourceBlock.edit"), systemImage: "chevron.left.forwardslash.chevron.right") {
+            Button(tr("editor.sourceBlock.edit"), phosphor: "code") {
                 tools.blockSession = MarkdownBlockSession(tools: tools, blocks: blocks, category: .source)
             }
             .accessibilityIdentifier("note.source.edit")
@@ -139,7 +139,7 @@ extension NoteTextView.Coordinator {
         let edit = openAction(.table, blocks: blocks, at: index)
         let operations = TableOperation.available(for: cell, in: table)
         let commands = operations.map { command in
-            UIAction(title: command.title, image: UIImage(systemName: command.symbol)) { [weak self] _ in
+            UIAction(title: command.title, image: UIImage.phosphor(command.symbol)) { [weak self] _ in
                 guard let self, !sourceMode, let input, input.markedTextRange == nil else { return }
                 var draft = table
                 command.perform(on: &draft, at: cell)

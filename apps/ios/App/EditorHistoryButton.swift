@@ -4,14 +4,19 @@ import SwiftUI
 struct EditorHistoryButton: View {
     let tools: NoteEditorTools
     let redo: Bool
+    var inMenu = false
     @State private var enabled = false
 
     var body: some View {
         Button { tools.editor?.command(redo ? .redo : .undo) } label: {
-            PhosphorMark(redo ? "arrow-u-up-right" : "arrow-u-up-left")
-                .frame(minWidth: 44, minHeight: 44)
+            let icon = redo ? "arrow-u-up-right" : "arrow-u-up-left"
+            if inMenu {
+                Label(tr(redo ? "command.note.redo" : "command.note.undo"), phosphor: icon)
+            } else {
+                PhosphorMark(icon).frame(minWidth: 44, minHeight: 44)
+            }
         }
-        .disabled(!enabled)
+        .disabled(inMenu ? !available : !enabled)
         .accessibilityLabel(tr(redo ? "command.note.redo" : "command.note.undo"))
         .accessibilityIdentifier(redo ? "note.redo" : "note.undo")
         .onAppear(perform: refresh)
@@ -22,8 +27,10 @@ struct EditorHistoryButton: View {
             .receive(on: RunLoop.main)) { _ in refresh() }
     }
 
-    private func refresh() {
+    private func refresh() { enabled = available }
+
+    private var available: Bool {
         let manager = tools.editor?.input?.undoManager
-        enabled = (redo ? manager?.canRedo : manager?.canUndo) == true
+        return (redo ? manager?.canRedo : manager?.canUndo) == true
     }
 }

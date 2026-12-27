@@ -63,24 +63,24 @@ struct AssetBrowser: View {
     private var filters: some View {
         Menu {
             Picker(tr("filePreview.file"), selection: $type) {
-                Label(tr("noteList.filter.all"), systemImage: "square.grid.2x2").tag(AssetReference.Kind?.none)
-                Label(tr("settings.allNotesVisibility.images"), systemImage: "photo")
+                Label(tr("noteList.filter.all"), phosphor: "squares-four").tag(AssetReference.Kind?.none)
+                Label(tr("settings.allNotesVisibility.images"), phosphor: "image")
                     .tag(AssetReference.Kind?.some(.image))
-                Label(tr("settings.allNotesVisibility.pdfs"), systemImage: "doc.richtext")
+                Label(tr("settings.allNotesVisibility.pdfs"), phosphor: "file-text")
                     .tag(AssetReference.Kind?.some(.pdf))
-                Label(tr("filePreview.textFile"), systemImage: "text.alignleft")
+                Label(tr("filePreview.textFile"), phosphor: "text-align-left")
                     .tag(AssetReference.Kind?.some(.text))
             }
         } label: {
             let symbol = type == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
-            Label(tr("filePreview.file"), systemImage: symbol)
+            Label(tr("filePreview.file"), phosphor: symbol)
         }
         .accessibilityIdentifier("files.filter")
     }
 
     @ViewBuilder private func results(_ entries: [AssetReference]) -> some View {
         if entries.isEmpty {
-            ContentUnavailableView(tr("noteList.noResults"), systemImage: "doc.text.magnifyingglass")
+            PhosphorUnavailable(tr("noteList.noResults"), phosphor: "file-magnifying-glass")
         } else if type == .image && !textSize.isAccessibilitySize {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 146), spacing: 12)], spacing: 18) {
@@ -142,7 +142,7 @@ private struct AssetTile: View {
                         .resizable()
                         .scaledToFill()
                 } else {
-                    Image(systemName: asset.icon).font(.title2).foregroundStyle(.secondary)
+                    Image(phosphor: asset.icon).font(.title2).foregroundStyle(.secondary)
                 }
             }
             .task(id: asset.id) {

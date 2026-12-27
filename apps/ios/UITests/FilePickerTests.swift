@@ -6,6 +6,7 @@ final class FilePickerTests: XCTestCase {
 
     func testCancellingTwoFolderSelectionsKeepsTheSameVaultAndEditorAvailable() throws {
         launch()
+        app.showVaultSidebar()
         let switcher = app.navigationBars.descendants(matching: .any).matching(identifier: "vault.switcher")
         let current = try XCTUnwrap(switcher.allElementsBoundByIndex.first { $0.isHittable })
         current.tap()
@@ -20,6 +21,7 @@ final class FilePickerTests: XCTestCase {
         capture("Same vault selected")
         tap("Done")
         XCTAssertTrue(switcher.firstMatch.waitForExistence(timeout: 6))
+        app.showInboxFromSidebar()
         XCTAssertTrue(app.buttons["library.compose"].firstMatch.isHittable)
         capture("Original vault")
     }

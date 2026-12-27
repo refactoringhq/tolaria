@@ -69,7 +69,7 @@ struct TypeEditor: View {
             if let error {
                 Text(tr(error)).foregroundStyle(.red)
             } else if draft.renaming {
-                Label(draft.filename, systemImage: "doc.text")
+                Label(draft.filename, phosphor: "file-text")
             }
         }
     }
@@ -196,7 +196,7 @@ struct TypeEditor: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("type.field." + field.key)
             .swipeActions(allowsFullSwipe: false) {
-                Button(tr("common.remove"), systemImage: "trash", role: .destructive) {
+                Button(tr("common.remove"), phosphor: "trash", role: .destructive) {
                     draft.fields.removeAll { $0.id == field.id }
                 }
             }

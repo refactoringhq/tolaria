@@ -12,11 +12,11 @@ struct NoteExportActions: View {
     @Binding var export: NoteExport?
 
     var body: some View {
-        Button(tr("editor.toolbar.exportPdf"), systemImage: "doc.richtext") {
+        Button(tr("editor.toolbar.exportPdf"), phosphor: "file-text") {
             export = NoteExport(editor: editor, format: .pdf)
         }
         .accessibilityIdentifier("note.export.pdf")
-        Button(tr("sharing.share.button") + " .md", systemImage: "square.and.arrow.up") {
+        Button(tr("sharing.share.button") + " .md", phosphor: "export") {
             export = NoteExport(editor: editor, format: .markdown)
         }
         .accessibilityIdentifier("note.export.markdown")
@@ -104,7 +104,7 @@ struct FileExportActions: View {
     let file: PreparedFile
 
     var body: some View {
-        Button(tr("common.save"), systemImage: "arrow.down.doc") { saving = true }
+        Button(tr("common.save"), phosphor: "file-arrow-down") { saving = true }
             .accessibilityIdentifier("file.export")
             .fileExporter(isPresented: $saving, document: OutgoingFile(snapshot: file),
                           contentType: contentType, defaultFilename: filename) { result in
@@ -117,7 +117,7 @@ struct FileExportActions: View {
                 Button(tr("common.cancel"), role: .cancel) {}
             } message: { Text(tr("mobile.vaults.saveFailed")) }
         ShareLink(item: file.url) {
-            Label(tr("sharing.share.button"), systemImage: "square.and.arrow.up")
+            Label(tr("sharing.share.button"), phosphor: "export")
         }
         .accessibilityIdentifier("file.share")
     }
@@ -149,7 +149,7 @@ struct FileRetry: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label(tr("filePreview.previewUnavailable"), systemImage: "exclamationmark.triangle")
+            Label(tr("filePreview.previewUnavailable"), phosphor: "warning")
         } description: {
             Text(tr("mobile.editor.readFailed"))
         } actions: {

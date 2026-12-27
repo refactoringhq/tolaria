@@ -18,11 +18,11 @@ struct NoteHistoryMenu: View {
 
     var body: some View {
         if let change = model.lastOperation, change.canUndo || change.canRedo {
-            Menu(tr("menu.edit"), systemImage: "arrow.uturn.backward") {
+            Menu(tr("menu.edit"), phosphor: "arrow-u-up-left") {
                 Section(tr("menu.vault")) {
-                    Button(tr("command.note.undo"), systemImage: "arrow.uturn.backward") { perform(redo: false) }
+                    Button(tr("command.note.undo"), phosphor: "arrow-u-up-left") { perform(redo: false) }
                         .disabled(!change.canUndo)
-                    Button(tr("command.note.redo"), systemImage: "arrow.uturn.forward") { perform(redo: true) }
+                    Button(tr("command.note.redo"), phosphor: "arrow-u-up-right") { perform(redo: true) }
                         .disabled(!change.canRedo)
                 }
             }

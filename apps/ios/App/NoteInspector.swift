@@ -326,7 +326,7 @@ extension NoteInspector {
                 }
                 .listRowInsets(InspectorLabelStyle.insets)
             } header: {
-                Text(InspectorSuggestionRow.title(group.key)).font(.subheadline.weight(.semibold)).textCase(nil)
+                Text(InspectorSuggestionRow.title(group.key)).font(.title3.bold()).textCase(nil)
             }
         }
     }
@@ -334,7 +334,7 @@ extension NoteInspector {
     @ViewBuilder private func neighborhood(_ link: InspectorLink, links: NeighborhoodLinks) -> some View {
         let matches = links.candidates(link.target)
         if matches.count == 1, let note = matches.first {
-            Button(tr("editor.toolbar.openNeighborhood"), systemImage: "point.3.connected.trianglepath.dotted") {
+            Button(tr("editor.toolbar.openNeighborhood"), phosphor: "graph") {
                 guard model.editor === editor, !model.busy,
                       model.referenceLinks.candidates(link.target).map(\.path) == [note.path] else { return }
                 follow(note, action: .neighborhood)
@@ -344,7 +344,7 @@ extension NoteInspector {
     }
 
     private func editButton(_ index: Int, from group: InspectorRelationship) -> some View {
-        Button(tr("menu.edit"), systemImage: "pencil") {
+        Button(tr("menu.edit"), phosphor: "pencil") {
             editRelationship(index, from: group)
         }
         .disabled(!model.canEditAppearance(editor))
@@ -356,7 +356,7 @@ extension NoteInspector {
     }
 
     private func removeButton(_ index: Int, from group: InspectorRelationship) -> some View {
-        Button(tr("common.remove"), systemImage: "minus.circle", role: .destructive) {
+        Button(tr("common.remove"), phosphor: "minus-circle", role: .destructive) {
             remove(index, from: group)
         }
     }

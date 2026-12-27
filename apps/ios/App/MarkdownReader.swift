@@ -4,6 +4,7 @@ import SwiftUI
 struct MarkdownReader: View {
     @Environment(Workspace.self) private var model
     let editor: EditorSession
+    let scrollTitle: EditorScrollTitle
     let inset: CGFloat
     let writable: Bool
     let openLink: (String) -> Void
@@ -42,7 +43,7 @@ struct MarkdownReader: View {
         let actions = interactions(document)
         return ScrollView {
             if document.rows.isEmpty {
-                ContentUnavailableView(tr("mobile.native.previewEmpty"), systemImage: "doc.text")
+                PhosphorUnavailable(tr("mobile.native.previewEmpty"), phosphor: "file-text")
                     .containerRelativeFrame(.vertical)
             } else {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -66,6 +67,9 @@ struct MarkdownReader: View {
                                 }
                             }
                     }
+                }
+                .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -8 } action: {
+                    scrollTitle.readingScrolled = $0
                 }
                 .scrollTargetLayout()
                 .padding(.bottom, 50)

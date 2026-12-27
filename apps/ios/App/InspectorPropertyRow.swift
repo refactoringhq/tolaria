@@ -28,7 +28,7 @@ struct InspectorPropertyRow: View {
                 Toggle(field.displayName, isOn: state).labelsHidden()
             } else if field.kind == .url, let url = InspectorKind.webURL(field.text) {
                 Link(destination: url) {
-                    Label(tr("mobile.status.open"), systemImage: "arrow.up.right.square")
+                    Label(tr("mobile.status.open"), phosphor: "arrow-square-out")
                         .labelStyle(.iconOnly)
                 }
                 .buttonStyle(.borderless)

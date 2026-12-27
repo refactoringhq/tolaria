@@ -147,7 +147,7 @@ struct LocalPicture: UIViewRepresentable {
 
 struct UnsupportedFile: View {
     var body: some View {
-        ContentUnavailableView(tr("filePreview.previewUnavailable"), systemImage: "doc",
+        PhosphorUnavailable(tr("filePreview.previewUnavailable"), phosphor: "file",
                                description: Text(tr("filePreview.previewUnavailableDescription")))
             .accessibilityIdentifier("file.unavailable")
     }
@@ -178,7 +178,7 @@ struct SpreadsheetFallback: View {
         VStack(spacing: 0) {
             SheetExplanation()
             LiteralText(text: Note(path: editor.note.path, source: editor.source, modified: editor.note.modified).body)
-            Button(tr("editor.toolbar.rawOpen"), systemImage: "chevron.left.forwardslash.chevron.right") {
+            Button(tr("editor.toolbar.rawOpen"), phosphor: "code") {
                 if !editor.raw { editor.toggleSource() }
             }
             .buttonStyle(.bordered)
@@ -190,7 +190,7 @@ struct SpreadsheetFallback: View {
 
 struct SheetExplanation: View {
     var body: some View {
-        Label(tr("mobile.editor.spreadsheetUnsupported"), systemImage: "tablecells")
+        Label(tr("mobile.editor.spreadsheetUnsupported"), phosphor: "table")
             .font(.callout)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)

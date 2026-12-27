@@ -50,21 +50,21 @@ struct WhiteboardPanel: View {
         if let drawing = summary.drawing {
             Section { WhiteboardCanvas(drawing: drawing) }
         } else if summary.unsupported {
-            Section { Label(tr("editor.whiteboard.errorTitle"), systemImage: "doc.text") }
+            Section { Label(tr("editor.whiteboard.errorTitle"), phosphor: "file-text") }
         }
         if summary.compatible {
             Section(tr("inspector.properties.valueKind.text")) {
                 ForEach(summary.labels) { item in
                     Button { selection = item } label: {
-                        Label(item.title, systemImage: "pencil").lineLimit(3)
+                        Label(item.title, phosphor: "pencil").lineLimit(3)
                     }
                     .swipeActions(allowsFullSwipe: false) {
-                        Button(tr("common.remove"), systemImage: "trash", role: .destructive) {
+                        Button(tr("common.remove"), phosphor: "trash", role: .destructive) {
                             if let key = item.identifier { change { $0.removing(key) } }
                         }
                     }
                 }
-                Button(tr("inspector.relationship.add"), systemImage: "plus") {
+                Button(tr("inspector.relationship.add"), phosphor: "plus") {
                     selection = BoardLabel(identifier: nil, text: "")
                 }
                 .accessibilityIdentifier("note.board.add")

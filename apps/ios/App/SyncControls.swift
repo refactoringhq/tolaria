@@ -70,10 +70,10 @@ struct GitSyncControls: View {
                     TextField(tr("mobile.git.commitMessage"), text: $workspace.commitDraft, axis: .vertical)
                         .lineLimit(1...4).accessibilityIdentifier("git.message")
                     Group {
-                        Button(tr("mobile.git.commitLocal"), systemImage: "internaldrive") {
+                        Button(tr("mobile.git.commitLocal"), phosphor: "hard-drive") {
                             model.commit(model.commitDraft, push: false)
                         }
-                        Button(tr("mobile.git.commitAndSync"), systemImage: "arrow.up.circle") {
+                        Button(tr("mobile.git.commitAndSync"), phosphor: "arrow-circle-up") {
                             model.commit(model.commitDraft, push: true)
                         }
                     }
@@ -84,7 +84,7 @@ struct GitSyncControls: View {
                 if model.state.automaticGitEnabled { Text(tr("mobile.settings.autoGitForeground")) }
             }
             Section {
-                Button(tr("status.sync.now"), systemImage: "arrow.triangle.2.circlepath") { model.synchronize() }
+                Button(tr("status.sync.now"), phosphor: "arrows-clockwise") { model.synchronize() }
                     .disabled(needsDecision)
                     .accessibilityIdentifier("git.sync")
                 if let id = model.syncRecord.lastCommitId {
@@ -96,7 +96,7 @@ struct GitSyncControls: View {
         if !model.syncRecord.localOnlyPaths.isEmpty {
             Section(tr("mobile.vaults.localOnly")) {
                 ForEach(model.syncRecord.localOnlyPaths.sorted(), id: \.self) { path in
-                    Label(path, systemImage: "icloud.slash").font(.subheadline)
+                    Label(path, phosphor: "cloud-slash").font(.subheadline)
                 }
             }
             .accessibilityIdentifier("git.localOnly")
@@ -121,12 +121,12 @@ struct PendingIndicator: View {
 
     var body: some View {
         if model.gitVault, model.syncRecord.localOnlyPaths.contains(path) {
-            Image(systemName: "icloud.slash")
+            Image(phosphor: "cloud-slash")
                 .font(.caption)
                 .foregroundStyle(.orange)
                 .accessibilityLabel(tr("mobile.vaults.localOnly"))
         } else if model.remoteVault, model.syncRecord.pending(path) {
-            Image(systemName: "icloud.and.arrow.up")
+            Image(phosphor: "cloud-arrow-up")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(tr("mobile.sync.pendingShort"))

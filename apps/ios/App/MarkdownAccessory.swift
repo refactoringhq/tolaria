@@ -57,6 +57,8 @@ final class MarkdownAccessory: UIInputView {
     init() {
         super.init(frame: CGRect(x: 0, y: 0, width: 390, height: Self.rowHeight), inputViewStyle: .keyboard)
         autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        backgroundColor = .systemBackground
+        isOpaque = true
         allowsSelfSizing = true
         accessibilityLabel = tr("editor.formatting.toolbar")
         let done = button("keyboard", tr("editor.formatting.hideKeyboard"), .done)

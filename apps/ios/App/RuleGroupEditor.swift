@@ -21,12 +21,12 @@ struct RuleGroupEditor: View {
                 }
             }
             Section {
-                Button(tr("viewDialog.filter.addFilter"), systemImage: "plus.circle") {
+                Button(tr("viewDialog.filter.addFilter"), phosphor: "plus-circle") {
                     group.children.append(.rule(ViewRule()))
                 }
                 .accessibilityIdentifier("view.addFilter")
                 if level < 32 {
-                    Button(tr("viewDialog.filter.addGroup"), systemImage: "rectangle.stack.badge.plus") {
+                    Button(tr("viewDialog.filter.addGroup"), phosphor: "stack-plus") {
                         group.children.append(.group(RuleGroup(any: !group.any)))
                     }
                     .accessibilityIdentifier("view.addGroup")
@@ -49,11 +49,11 @@ struct RuleGroupEditor: View {
                 } label: {
                     LabeledContent(tr(nested.any ? "viewDialog.filter.matchAny" : "viewDialog.filter.matchAll")) {
                         Text(nested.children.count, format: .number)
-                        if !nested.valid { Image(systemName: "exclamationmark.triangle") }
+                        if !nested.valid { Image(phosphor: "warning") }
                     }
                 }
             }
-            Button(tr("common.remove"), systemImage: "minus.circle", role: .destructive) {
+            Button(tr("common.remove"), phosphor: "minus-circle", role: .destructive) {
                 group.children.remove(at: index)
             }
         } header: {
@@ -103,7 +103,7 @@ private struct RuleEditor: View {
                     Button(key) { rule.field = key }
                 }
             } label: {
-                Label(tr("viewDialog.filter.fieldLabel"), systemImage: "chevron.up.chevron.down")
+                Label(tr("viewDialog.filter.fieldLabel"), phosphor: "caret-up-down")
                     .labelStyle(.iconOnly)
                     .frame(minWidth: 44, minHeight: 44)
             }
@@ -140,7 +140,7 @@ private struct RuleEditor: View {
             .focused($active, equals: .value)
             .accessibilityIdentifier("view.value")
         if rule.regex && !rule.valid && !rule.value.isEmpty {
-            Label(tr("editor.find.invalidRegex"), systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+            Label(tr("editor.find.invalidRegex"), phosphor: "warning").foregroundStyle(.red)
         }
         if rule.operation.date { datePicker }
         if active == .value && !rule.regex && !rule.operation.date { completions }
@@ -156,7 +156,7 @@ private struct RuleEditor: View {
             if let preview {
                 Text(preview.formatted(date: .long, time: .omitted)).font(.footnote).foregroundStyle(.secondary)
             } else if !rule.value.isEmpty {
-                Label(InspectorDate.format(Date()), systemImage: "calendar.badge.exclamationmark")
+                Label(InspectorDate.format(Date()), phosphor: "calendar-x")
                     .foregroundStyle(.red)
             }
         }

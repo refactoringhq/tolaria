@@ -69,7 +69,7 @@ private struct MarkdownSourcePanel: View {
                 Button {
                     UIPasteboard.general.string = block.content
                 } label: {
-                    Image(systemName: "doc.on.doc").frame(width: 44, height: 44)
+                    Image(phosphor: "copy").frame(width: 44, height: 44)
                 }
                 .accessibilityLabel(tr("editor.codeBlock.copy"))
             }

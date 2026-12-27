@@ -50,7 +50,7 @@ private struct ReadingPictureView: View {
                     requested = true
                     failed = false
                 } label: {
-                    Label(tr("editor.imageLightbox.title"), systemImage: "arrow.down.circle")
+                    Label(tr("editor.imageLightbox.title"), phosphor: "arrow-circle-down")
                     Text(verbatim: remote.host).font(.footnote).foregroundStyle(.secondary)
                 }
                 .buttonStyle(.bordered)
@@ -59,7 +59,7 @@ private struct ReadingPictureView: View {
                 ProgressView().frame(minHeight: 44)
             }
             if failed {
-                Label(tr("filePreview.previewUnavailable"), systemImage: "photo.badge.exclamationmark")
+                Label(tr("filePreview.previewUnavailable"), phosphor: "image-broken")
                     .foregroundStyle(.secondary).font(.footnote)
             }
             if !picture.alt.isEmpty {
@@ -67,7 +67,7 @@ private struct ReadingPictureView: View {
                     .accessibilityHidden(bitmap != nil)
             }
             if bitmap == nil, let link = picture.link {
-                Button(tr("editor.formatting.link"), systemImage: "link") { follow(link) }
+                Button(tr("editor.formatting.link"), phosphor: "link") { follow(link) }
             }
         }
         .task(id: requested) { await load() }

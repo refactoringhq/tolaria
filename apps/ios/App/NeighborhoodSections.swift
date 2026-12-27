@@ -59,7 +59,7 @@ private struct NeighborhoodDisclosure<Row: View>: View {
             LabeledContent {
                 Text(group.notes.count, format: .number).monospacedDigit()
             } label: {
-                Label(group.title, systemImage: group.symbol)
+                Label(group.title, phosphor: group.symbol)
             }
         }
     }

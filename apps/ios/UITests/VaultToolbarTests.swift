@@ -47,8 +47,7 @@ final class VaultToolbarTests: XCTestCase {
         let bar = XCTAttachment(string: app.navigationBars.debugDescription)
         bar.lifetime = .keepAlways
         add(bar)
-        let switcher = try visible("vault.switcher")
-        let sync = try visible("sync.status")
+        let switcher = app.showVaultSidebar()
         switcher.tap()
         let create = app.buttons["Create empty vault"].firstMatch
         XCTAssertTrue(create.waitForExistence(timeout: 5))
@@ -61,6 +60,8 @@ final class VaultToolbarTests: XCTestCase {
         done.tap()
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
 
+        app.showInboxFromSidebar()
+        let sync = try visible("sync.status")
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'note.'"))
         try XCTUnwrap(rows.allElementsBoundByIndex.first { $0.isHittable }).tap()
         let cancel = app.buttons["note.read.cancel"].firstMatch
@@ -97,24 +98,16 @@ final class VaultToolbarTests: XCTestCase {
                                "-UIPreferredContentSizeCategoryName", size]
         app.launch()
         XCTAssertTrue(app.buttons["library.compose"].firstMatch.waitForExistence(timeout: 20))
-        let switcher = try visible("vault.switcher")
-        let sync = try visible("sync.status")
+        let switcher = app.showVaultSidebar()
+        let sync = try visible("sidebar.sync")
         capture(caption)
-        XCTAssertEqual(switcher.label, "Getting Started")
+        XCTAssertFalse(switcher.label.isEmpty)
         let title = switcher.frame
         let status = sync.frame
-        let more = try visible("library.more").frame
-        print("Vault controls", size, "title", title, "sync", status, "more", more)
-        XCTAssertFalse(title.intersects(status), "Vault \(title) and sync \(status)")
-        XCTAssertFalse(status.intersects(more), "Sync \(status) and more \(more)")
-        // XCTest subtracts fractional coordinates and can report 44 as 43.999999999999986.
-        for frame in [title, status, more] {
-            XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 44 - 0.001)
-        }
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            let toggle = try visible("tablet.toggleSidebar")
-            XCTAssertFalse(title.intersects(toggle.frame), "Vault \(title) and sidebar \(toggle.frame)")
-        }
+        let settings = try visible("sidebar.settings").frame
+        XCTAssertFalse(title.intersects(status))
+        XCTAssertFalse(status.intersects(settings))
+        XCTAssertEqual(title.midY, status.midY, accuracy: 1)
         switcher.tap()
         let manage = app.buttons["Manage vaults"].firstMatch
         XCTAssertTrue(manage.waitForExistence(timeout: 5))

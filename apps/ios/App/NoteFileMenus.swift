@@ -11,14 +11,14 @@ struct NoteFileMenus: View {
     }
 
     private var fileMenu: some View {
-        Menu(tr("menu.file"), systemImage: "doc") {
-            Button(tr("command.note.saveNote"), systemImage: "checkmark") { model.perform {} }
+        Menu(tr("menu.file"), phosphor: "file") {
+            Button(tr("command.note.saveNote"), phosphor: "check") { model.perform {} }
             NoteLocationActions(note: editor.note)
             Divider()
-            Button(tr("editor.toolbar.copyFilePath"), systemImage: "doc.on.doc") {
+            Button(tr("editor.toolbar.copyFilePath"), phosphor: "copy") {
                 UIPasteboard.general.string = editor.note.path
             }
-            Button(tr("mobile.native.showInFiles"), systemImage: "folder") {
+            Button(tr("mobile.native.showInFiles"), phosphor: "folder") {
                 files.reveal((editor.note.path as NSString).deletingLastPathComponent, in: model)
             }
             .accessibilityIdentifier("note.reveal")
@@ -27,10 +27,10 @@ struct NoteFileMenus: View {
     }
 
     private var shareMenu: some View {
-        Menu(tr("sharing.share.button"), systemImage: "square.and.arrow.up") {
-            Button(tr("filePreview.copyDeepLink"), systemImage: "link") { model.copyLink(editor.note) }
+        Menu(tr("sharing.share.button"), phosphor: "export") {
+            Button(tr("filePreview.copyDeepLink"), phosphor: "link") { model.copyLink(editor.note) }
             NoteExportActions(editor: editor, export: $editor.export)
-            Button(tr("mobile.native.openIn"), systemImage: "arrow.up.forward.app") {
+            Button(tr("mobile.native.openIn"), phosphor: "arrow-square-out") {
                 files.open(editor, in: model)
             }
             .accessibilityIdentifier("note.openIn")

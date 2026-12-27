@@ -2,6 +2,7 @@ import SwiftUI
 
 struct Sidebar: View {
     @Environment(Workspace.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     var inSplitView = false
     @State private var favorites = true
     @State private var folders = true
@@ -56,7 +57,7 @@ struct Sidebar: View {
             }
             let starred = model.favoriteRows
             if !starred.isEmpty {
-                Section(tr("sidebar.group.favorites"), isExpanded: $favorites) {
+                Section(sidebarHeading("sidebar.group.favorites"), isExpanded: $favorites) {
                     let visible = Array(starred.prefix(8))
                     ForEach(visible) { note in
                         Button { model.showNeighborhood(note.path, split: inSplitView) } label: {
@@ -93,6 +94,8 @@ struct Sidebar: View {
         }
         .onChange(of: model.fileAction?.id) { trackFolderCreation() }
         .listStyle(.sidebar)
+        .headerProminence(.increased)
+        .textCase(nil)
         .motionProbe(.sidebar)
         // A collapsed section has no persistent row to host its sheets.
         .defersVaultChange(while: deletion != nil || presentingSheet)
@@ -105,15 +108,13 @@ struct Sidebar: View {
         .navigationTitle(inSplitView ? tr("noteList.title.notes") : model.active?.label ?? tr("menu.vault"))
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button { model.presented = .settings } label: { PhosphorMark("gear-six") }
+                Button { model.presented = .settings } label: { Image(phosphor: "gear-six") }
                     .accessibilityLabel(tr("settings.title"))
                     .accessibilityIdentifier("sidebar.settings")
             }
-            ToolbarItem(placement: .topBarTrailing) { VaultMenu(placement: .sidebar) }
-            ToolbarItem(placement: .bottomBar) { SyncButton() }
-            ToolbarItem(placement: .bottomBar) {
-                Button { model.presented = .commands } label: { PhosphorMark("command") }
-                    .accessibilityLabel(tr("menu.view.commandPalette"))
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                SyncButton(inSidebar: true)
+                VaultMenu()
             }
         }
     }
@@ -122,7 +123,7 @@ struct Sidebar: View {
         let duplicate = visible.contains { $0.path != note.path && $0.title == note.title }
         return Label {
             VStack(alignment: .leading, spacing: 2) {
-                Text(note.title).lineLimit(1)
+                Text(note.title).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 if duplicate {
                     Text(note.path)
                         .font(.caption)
@@ -139,46 +140,46 @@ struct Sidebar: View {
     @ViewBuilder private func favoriteActions(_ note: Note, in starred: [Note]) -> some View {
         let visible = starred.prefix(8)
         if note.path != visible.first?.path {
-            Button(tr("sidebar.action.moveFavoriteUp"), systemImage: "arrow.up") {
+            Button(tr("sidebar.action.moveFavoriteUp"), phosphor: "arrow-up") {
                 model.moveFavorite(note.path, by: -1, in: starred)
             }
         }
         if note.path != visible.last?.path {
-            Button(tr("sidebar.action.moveFavoriteDown"), systemImage: "arrow.down") {
+            Button(tr("sidebar.action.moveFavoriteDown"), phosphor: "arrow-down") {
                 model.moveFavorite(note.path, by: 1, in: starred)
             }
         }
-        Button(tr("mobile.native.showInFiles"), systemImage: "folder") {
+        Button(tr("mobile.native.showInFiles"), phosphor: "folder") {
             files.reveal((note.path as NSString).deletingLastPathComponent, in: model)
         }
-        Button(tr("command.note.removeFavorite"), systemImage: "star.slash") {
+        Button(tr("command.note.removeFavorite"), phosphor: "star-half") {
             model.flag(note, "_favorite", enabled: false)
         }
     }
 
     @ViewBuilder private func folderMenu(_ folder: String) -> some View {
-        Button(tr("sidebar.action.createNoteInFolderMenu"), systemImage: "square.and.pencil") {
+        Button(tr("sidebar.action.createNoteInFolderMenu"), phosphor: "note-pencil") {
             model.create(type: "Note", in: folder)
         }
         .disabled(model.busy || model.syncing)
         .accessibilityIdentifier("sidebar.folder.createNote")
-        Button(tr("sidebar.action.createFolder"), systemImage: "folder.badge.plus") {
+        Button(tr("sidebar.action.createFolder"), phosphor: "folder-plus") {
             model.fileAction = .createFolder(folder)
         }
-        Button(tr("sidebar.action.renameFolder"), systemImage: "pencil") {
+        Button(tr("sidebar.action.renameFolder"), phosphor: "pencil") {
             model.fileAction = .rename(folder, folder: true)
         }
-        Button(tr("sidebar.action.copyFolderPathMenu"), systemImage: "doc.on.doc") {
+        Button(tr("sidebar.action.copyFolderPathMenu"), phosphor: "copy") {
             UIPasteboard.general.string = folder
         }
-        Button(tr("mobile.native.showInFiles"), systemImage: "folder") {
+        Button(tr("mobile.native.showInFiles"), phosphor: "folder") {
             files.reveal(folder, in: model)
         }
         .accessibilityIdentifier("sidebar.folder.reveal")
         if model.assets.contains(where: { $0.hasPrefix(folder + "/") }) {
-            Button(tr("mobile.native.files"), systemImage: "paperclip") { browsing = FolderBrowser(path: folder) }
+            Button(tr("mobile.native.files"), phosphor: "paperclip") { browsing = FolderBrowser(path: folder) }
         }
-        Button(tr("sidebar.action.deleteFolder"), systemImage: "trash", role: .destructive) {
+        Button(tr("sidebar.action.deleteFolder"), phosphor: "trash", role: .destructive) {
             deletion = FolderDeletion(folder, in: model)
         }
         .disabled(model.busy || model.syncing)
@@ -205,25 +206,34 @@ struct Sidebar: View {
         reveal = .view(path)
     }
 
-    private func destination(_ scope: CollectionScope, icon: String?) -> some View {
+    private func destination(_ scope: CollectionScope, icon: String) -> some View {
         let count = model.pendingRows.count(in: scope, library: model.library)
+        let title = Text(model.sidebarTitle(scope)).font(.body)
+        let total = Text(count, format: .number).font(.subheadline).foregroundStyle(.secondary)
         return Button {
             model.show(scope)
         } label: {
-            HStack {
-                if let icon {
-                    PhosphorMark(icon).foregroundStyle(.tint).frame(width: 24)
-                } else {
-                    TypeBadge(name: scope.title)
+            Label {
+                HStack(spacing: 12) {
+                    if typeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 2) {
+                            title.lineLimit(3)
+                            total
+                        }
+                        Spacer(minLength: 0)
+                    } else {
+                        title.lineLimit(1)
+                        Spacer(minLength: 0)
+                        total
+                    }
+                    if model.scope == scope {
+                        PhosphorMark("check", size: 17).foregroundStyle(.tint)
+                    } else if !inSplitView {
+                        PhosphorMark("caret-right", size: 15).foregroundStyle(.tertiary)
+                    }
                 }
-                Text(model.sidebarTitle(scope)).lineLimit(1)
-                Spacer()
-                Text(count, format: .number).font(.subheadline).foregroundStyle(.secondary)
-                if model.scope == scope {
-                    PhosphorMark("check", size: 17).foregroundStyle(.tint)
-                } else if !inSplitView {
-                    PhosphorMark("caret-right", size: 15).foregroundStyle(.tertiary)
-                }
+            } icon: {
+                PhosphorMark(icon, size: 25)
             }
             .contentShape(Rectangle())
         }
@@ -291,11 +301,6 @@ extension Workspace {
 
 struct VaultMenu: View {
     @Environment(Workspace.self) private var model
-    enum Placement { case sidebar, list, splitList }
-    let placement: Placement
-
-    private var split: Bool { placement == .splitList }
-
     private var name: String { model.active?.label ?? tr("menu.vault") }
 
     var body: some View {
@@ -305,40 +310,20 @@ struct VaultMenu: View {
                     if vault != model.active { model.selectVault(vault) }
                 } label: {
                     if vault == model.active {
-                        Label(vault.label, systemImage: "checkmark")
+                        Label(vault.label, phosphor: "check")
                     } else {
                         Text(vault.label)
                     }
                 }
             }
             Divider()
-            Button(tr("status.vault.createEmpty"), systemImage: "plus") { model.presented = .create }
-            Button(tr("status.vault.manageWorkspaces"), systemImage: "folder") { model.presented = .vaults }
+            Button(tr("status.vault.createEmpty"), phosphor: "plus") { model.presented = .create }
+            Button(tr("status.vault.manageWorkspaces"), phosphor: "folder") { model.presented = .vaults }
         } label: {
-            if placement == .sidebar {
-                PhosphorMark("folder-open").accessibilityLabel(tr("status.vault.switch"))
-            } else {
-                HStack(spacing: 5) {
-                    Text(name)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .allowsTightening(split)
-                    // Hiding the glyph from accessibility also hides the menu's hit target on iOS 18.
-                    Text(verbatim: Phosphor.glyph("caret-down"))
-                        .font(.custom("Phosphor", size: 11, relativeTo: .body))
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        .accessibilityLabel("")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 17, height: 17)
-                        .background(.quaternary, in: Circle())
-                }
-                .font(split ? .subheadline.weight(.semibold) : .headline)
-                .foregroundStyle(Color.primary)
-                .frame(maxWidth: split ? 132 : 182)
-                .accessibilityHint(tr("status.vault.switch"))
-                .accessibilityShowsLargeContentViewer { Label(name, systemImage: "externaldrive") }
-            }
+            Label(name, phosphor: "folder-open").labelStyle(.iconOnly)
         }
+        .accessibilityLabel(name)
+        .accessibilityHint(tr("status.vault.switch"))
         .accessibilityIdentifier("vault.switcher")
     }
 }

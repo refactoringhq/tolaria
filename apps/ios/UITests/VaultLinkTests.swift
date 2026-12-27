@@ -18,7 +18,8 @@ final class VaultLinkTests: XCTestCase {
 
         app.terminate()
         app.launch()
-        let vault = app.navigationBars.buttons["vault.switcher"].firstMatch
+        XCTAssertTrue(app.buttons["library.more"].firstMatch.waitForExistence(timeout: 20))
+        let vault = app.showVaultSidebar()
         XCTAssertTrue(vault.waitForExistence(timeout: 20))
         capture("Library on relaunch")
         XCTAssertTrue(vault.label.contains(target.vault))

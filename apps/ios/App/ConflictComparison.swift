@@ -116,7 +116,7 @@ struct ConflictComparison: View {
                 Button { selected = index } label: {
                     Text(verbatim: item.path)
                     if let choice = choices[item.path] { Text(choice.title) }
-                    if selected == index { Image(systemName: "checkmark") }
+                    if selected == index { Image(phosphor: "check") }
                 }
             }
         } label: {
@@ -152,7 +152,7 @@ private struct ConflictFileList: View {
                         if let choice = choices[path] { Text(choice.title).font(.subheadline) }
                     }
                     Spacer()
-                    if selected == index { Image(systemName: "checkmark") }
+                    if selected == index { Image(phosphor: "check") }
                 }
             }
             .accessibilityAddTraits(selected == index ? .isSelected : [])

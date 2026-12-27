@@ -7,7 +7,7 @@ extension MarkdownChoice {
         var config = UIButton.Configuration.plain()
         config.title = title
         config.titleLineBreakMode = .byTruncatingTail
-        config.image = action?.suggestionIcon ?? symbol.flatMap { UIImage(systemName: $0) }
+        config.image = action?.suggestionIcon ?? symbol.flatMap { UIImage.phosphor($0) }
         config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .callout, scale: .small)
         config.imagePadding = 7
         config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12)
@@ -57,7 +57,7 @@ private extension MarkdownAction {
 extension MarkdownMedia {
     func menuItem(select: @escaping () -> Void) -> UIAction {
         let option = choice
-        let image = option.symbol.flatMap { UIImage(systemName: $0) }
+        let image = option.symbol.flatMap { UIImage.phosphor($0) }
         let item = UIAction(title: option.title, image: image) { _ in select() }
         item.subtitle = option.detail
         return item
