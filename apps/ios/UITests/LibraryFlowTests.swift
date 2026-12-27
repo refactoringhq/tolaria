@@ -196,3 +196,108 @@ final class LibraryFlowTests: XCTestCase {
         add(attachment)
     }
 }
+
+@MainActor
+final class StartupInteractionTests: XCTestCase {
+    let app = XCUIApplication()
+    private let meeting = "note.Work/Launch meeting.md"
+
+    override func setUpWithError() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_STARTUP_INTERACTION"] == "1",
+                          "Requires a disposable copy of Personal with the long Launch meeting")
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.buttons[meeting].firstMatch.waitForExistence(timeout: 20))
+    }
+
+    func testOnePressAcrossPreparationOpensTheChosenNote() throws {
+        try relaunchWithPreview()
+        let row = app.buttons[meeting].firstMatch
+        XCTAssertTrue(row.isHittable)
+        capture("Cached meeting")
+        row.press(forDuration: 6)
+        capture("Released meeting")
+        assertMeeting()
+    }
+
+    func testOnePressAcrossPreparationCreatesOneEditableNote() throws {
+        try relaunchWithPreview()
+        let compose = app.buttons["library.compose"].firstMatch
+        XCTAssertTrue(compose.isHittable)
+        capture("Cached creation")
+        compose.press(forDuration: 6)
+        capture("Released creation")
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 8))
+        editor.typeText("Morning train")
+        XCTAssertTrue((editor.value as? String)?.contains("# Morning train") == true)
+        app.buttons["note.done"].firstMatch.tap()
+        capture("Edited new note")
+    }
+
+    func testSearchWaitsForTheLiveVault() throws {
+        try relaunchWithPreview()
+        let search = app.buttons["library.search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 2))
+        search.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.typeText("Launch meeting")
+        let found = app.buttons["Launch meeting, Work/Launch meeting.md"].firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 4))
+        capture("Search after preparation")
+        found.tap()
+        assertMeeting()
+    }
+
+    func testCanceledPressDoesNotSelectTheMeeting() throws {
+        try relaunchWithPreview()
+        let row = app.buttons[meeting].firstMatch
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = start.withOffset(CGVector(dx: 0, dy: 175))
+        start.press(forDuration: 6, thenDragTo: end)
+        XCTAssertTrue(app.buttons["startup.browse"].firstMatch.waitForNonExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["library.search"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textViews["note-text"].firstMatch.exists)
+        capture("Canceled selection")
+        row.tap()
+        assertMeeting()
+    }
+
+    func testFirstTapAfterLaunchOpensOnlyTheChosenNote() {
+        for _ in 0..<4 {
+            app.terminate()
+            app.launch()
+            let row = app.buttons[meeting].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 12))
+            row.tap()
+            assertMeeting()
+        }
+    }
+
+    private func relaunchWithPreview() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_DELAYED_PREVIEW"] == "1",
+                          "Requires a Debug simulator build with a controlled preparation delay")
+        app.terminate()
+        app.launchEnvironment["TOLARIA_PREPARATION_DELAY_MS"] = "6000"
+        app.launch()
+        XCTAssertTrue(app.buttons["startup.browse"].firstMatch.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.textViews["note-text"].firstMatch.exists)
+    }
+
+    private func assertMeeting() {
+        let input = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 9))
+        XCTAssertTrue((input.value as? String)?.contains("Station 110") == true)
+        XCTAssertEqual(app.buttons["editor-filename-action"].firstMatch.label, "Launch meeting.md")
+        capture("Live meeting")
+    }
+
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

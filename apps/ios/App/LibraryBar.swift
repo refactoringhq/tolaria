@@ -9,6 +9,7 @@ struct LibraryBar: View {
     @Binding var filtering: Bool
     @Binding var query: String
     let selection: SelectionBar?
+    var startup: StartupSession?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -33,7 +34,9 @@ struct LibraryBar: View {
     }
 
     private var search: some View {
-        Button { model.presented = .search } label: {
+        Button {
+            if let startup { startup.preview.enqueue(.search) } else { model.presented = .search }
+        } label: {
             HStack(spacing: 9) {
                 PhosphorMark("magnifying-glass")
                 Text(tr("noteList.mobileSearchPlaceholder")).lineLimit(1)
@@ -49,7 +52,9 @@ struct LibraryBar: View {
     }
 
     private var compose: some View {
-        Button { model.create() } label: {
+        Button {
+            if let startup { startup.preview.enqueue(.create) } else { model.create() }
+        } label: {
             PhosphorMark("note-pencil", size: 25)
                 .foregroundStyle(.white)
                 .frame(width: libraryActionSize, height: libraryActionSize)
@@ -60,6 +65,7 @@ struct LibraryBar: View {
         .librarySurface(accent: true)
         .accessibilityLabel(tr("command.note.newNote"))
         .accessibilityIdentifier("library.compose")
+        .keyboardShortcut(startup == nil ? nil : KeyboardShortcut("n"))
     }
 
     @ViewBuilder private var filter: some View {

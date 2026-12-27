@@ -2,16 +2,20 @@ import SwiftUI
 
 @Observable @MainActor
 final class StartupSession {
+    let vaultID: String
     let label: String
+    fileprivate let contact = StartupContact()
     var preview: StartupPreview
     var navigated = false
 
     init(vault: Vault, preview: StartupPreview) {
+        vaultID = vault.id
         label = vault.label
         self.preview = preview
     }
 
     func choose(_ scope: CollectionScope) {
+        guard preview.request == nil else { return }
         navigated = true
         preview.scope = scope
     }
@@ -27,6 +31,10 @@ struct StartupScreen: View {
     private var split: Bool { width == .regular && UIDevice.current.userInterfaceIdiom == .pad }
 
     var body: some View {
+        layout.background { StartupContactMonitor(contact: session.contact) }
+    }
+
+    @ViewBuilder private var layout: some View {
         if split {
             NavigationSplitView(columnVisibility: $columns) {
                 navigation.navigationSplitViewColumnWidth(min: 238, ideal: 260, max: 320)
@@ -63,7 +71,10 @@ struct StartupScreen: View {
     }
 
     private var list: some View {
-        let choices = session.preview.rows(in: session.preview.scope).prefix(window.limit)
+        let rows = session.preview.rows(in: session.preview.scope)
+        let choices = rows.prefix(window.limit)
+        let calendar = Calendar.current
+        let groups = Dictionary(grouping: choices) { calendar.startOfDay(for: $0.modified) }
         let edge = choices.last?.path
         let count = choices.count
         return List {
@@ -71,14 +82,30 @@ struct StartupScreen: View {
                 StartupRecovery(failure: failure, preview: true, compact: true)
                     .listRowInsets(EdgeInsets())
             }
-            ForEach(choices, id: \.path) { note in
-                row(note)
-                    .onAppear { if edge == note.path { window.reveal(after: count) } }
+            CollectionHeading(title: session.preview.scope.title, tablet: split, count: rows.count)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 6, leading: split ? 16 : 20, bottom: 14, trailing: 16))
+            ForEach(groups.keys.sorted(by: >), id: \.self) { date in
+                Section {
+                    ForEach(groups[date] ?? []) { note in
+                        row(note)
+                            .listRowInsets(EdgeInsets())
+                            .onAppear { if edge == note.path { window.reveal(after: count) } }
+                    }
+                } header: { DayHeading(date: date) }
+                .listSectionSeparator(.hidden, edges: .top)
             }
         }
         .listStyle(.plain)
         .motionProbe(.list)
         .navigationTitle(session.preview.scope.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarRole(.editor)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if model.startupFailure == nil {
+                LibraryBar(filtering: .constant(false), query: .constant(""), selection: nil, startup: session)
+            }
+        }
         .toolbar { actions }
         .disabled(session.preview.request != nil)
     }
@@ -86,18 +113,22 @@ struct StartupScreen: View {
     private func row(_ note: StartupPreview.Item) -> some View {
         DeferredListRow {
             Button {
-                session.preview.request = .open(note.path)
+                session.preview.enqueue(.open(note.path))
             } label: {
-                HStack {
-                    Text(note.title).font(.body.weight(.semibold)).lineLimit(1)
-                    Spacer()
-                    if session.preview.request == .open(note.path) {
-                        ProgressView()
-                    } else {
-                        Text(note.modified, style: .time).font(.caption).foregroundStyle(.secondary)
+                HStack(alignment: .top, spacing: 10) {
+                    badge(note.badge).frame(width: 24, height: 24).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(note.title).font(.body.weight(.semibold)).lineLimit(2)
+                        if let type = note.badge?.type {
+                            Text(type).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        }
                     }
+                    Spacer(minLength: 0)
+                    status(note)
                 }
-                .frame(minHeight: 50)
+                .padding(.horizontal, split ? 16 : 20)
+                .padding(.vertical, 14)
+                .frame(minHeight: 60)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -120,22 +151,107 @@ struct StartupScreen: View {
             .accessibilityIdentifier("startup.browse")
         }
         ToolbarItem(placement: .principal) { Text(session.label).font(.headline).lineLimit(1) }
-        if model.startupFailure == nil { loadingActions }
+        if model.startupFailure == nil {
+            ToolbarItem(placement: .topBarTrailing) { ProgressView() }
+        }
     }
 
-    @ToolbarContentBuilder private var loadingActions: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) { ProgressView() }
-        ToolbarItem(placement: .bottomBar) { Spacer() }
-        ToolbarItem(placement: .bottomBar) {
-            Button { session.preview.request = .create } label: {
-                Label(tr("command.note.newNote"), systemImage: "square.and.pencil")
-                    .labelStyle(.iconOnly)
-                    .font(.title3.weight(.medium))
-                    .frame(minWidth: 48, minHeight: 44)
-                    .motionProbe(.compose)
+    @ViewBuilder private func badge(_ badge: StartupPreview.Badge?) -> some View {
+        if let custom = badge?.custom, NoteIcon.catalog.resolve(custom) != nil {
+            NoteIcon(value: custom, fallbackType: badge?.type)
+        } else {
+            TypeBadge(name: badge?.type ?? "", icon: badge?.symbol, color: badge?.color)
+        }
+    }
+
+    private func status(_ note: StartupPreview.Item) -> some View {
+        HStack(spacing: 5) {
+            if session.preview.request == .open(note.path) {
+                ProgressView()
+            } else {
+                if note.badge?.favorite == true {
+                    PhosphorMark("star", size: 14)
+                        .foregroundStyle(.orange)
+                        .accessibilityLabel(tr("sidebar.group.favorites"))
+                }
+                Text(note.modified, style: .time).font(.footnote).foregroundStyle(.secondary)
             }
-            .keyboardShortcut("n")
-            .accessibilityIdentifier("library.compose")
+        }
+        .fixedSize()
+    }
+}
+
+/// Keep the same buttons mounted while a finger is down. The observer never
+/// recognizes a gesture. UIKit still handles scrolling, cancellation and taps.
+@MainActor
+private final class StartupContact: UIGestureRecognizer {
+    private var contacts = Set<ObjectIdentifier>()
+    private var completion: CheckedContinuation<Void, Never>?
+
+    func waitForRelease() async {
+        guard !contacts.isEmpty else { return }
+        await withCheckedContinuation { completion = $0 }
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        contacts.formUnion(touches.map(ObjectIdentifier.init))
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        contacts.subtract(touches.map(ObjectIdentifier.init))
+        if contacts.isEmpty { state = .failed }
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        state = .failed
+    }
+
+    override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+
+    override func reset() {
+        super.reset()
+        finish()
+    }
+
+    func finish() {
+        contacts.removeAll()
+        guard let completion else { return }
+        self.completion = nil
+        // Let the button dispatch its action before consuming the preview request.
+        DispatchQueue.main.async { completion.resume() }
+    }
+}
+
+private struct StartupContactMonitor: UIViewRepresentable {
+    let contact: StartupContact
+
+    func makeUIView(context: Context) -> Anchor {
+        let anchor = Anchor()
+        anchor.isUserInteractionEnabled = false
+        anchor.contact = contact
+        return anchor
+    }
+
+    func updateUIView(_ view: Anchor, context: Context) {}
+
+    static func dismantleUIView(_ view: Anchor, coordinator: ()) { view.detach() }
+
+    final class Anchor: UIView {
+        var contact: StartupContact?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard let contact, contact.view !== window else { return }
+            detach()
+            contact.cancelsTouchesInView = false
+            contact.delaysTouchesEnded = false
+            window?.addGestureRecognizer(contact)
+        }
+
+        func detach() {
+            guard let contact else { return }
+            contact.view?.removeGestureRecognizer(contact)
+            contact.finish()
         }
     }
 }
@@ -160,6 +276,7 @@ extension Workspace {
         }
         #endif
         try await load(catalog, restoring: true)
+        await startup?.contact.waitForRelease()
         resumeStartup()
         startup = nil
     }
@@ -170,10 +287,15 @@ extension Workspace {
             scope = startup.preview.scope
             history.visit(Location(scope: scope, path: nil))
         }
-        switch startup.preview.consume(for: active, fresh: library) {
+        applyStartupRequest(startup.preview.consume(for: active, fresh: library))
+    }
+
+    private func applyStartupRequest(_ request: StartupPreview.Request?) {
+        switch request {
         case .open(let path):
             if let note = library[path] { open(note) }
         case .create: create()
+        case .search: presented = .search
         case .missing: failed = "mobile.editor.readFailed"
         case nil: break
         }

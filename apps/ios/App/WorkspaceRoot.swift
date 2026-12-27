@@ -21,7 +21,8 @@ struct WorkspaceRoot: View {
                 phone
             }
         }
-        .id(model.active?.id)
+        // Installing the fresh catalog must not unmount a pressed preview row.
+        .id(model.startup?.vaultID ?? model.active?.id)
         .background { if !model.loading && model.startupFailure == nil { shortcuts } }
         .overlay(alignment: .bottom) {
             VStack(spacing: 0) {

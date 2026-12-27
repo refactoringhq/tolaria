@@ -4,8 +4,31 @@ import Foundation
 struct StartupPreview: Codable {
     enum Request: Equatable {
         case create
+        case search
         case open(String)
         case missing
+    }
+
+    struct Badge: Codable {
+        let type: String
+        let favorite: Bool
+        let symbol: String?
+        let color: String?
+        let custom: String?
+
+        init(note: Note, definition: TypeDefinition?) {
+            type = String(note.type.prefix(80))
+            favorite = note.favorite
+            symbol = Self.local(definition?.icon)
+            color = Self.local(definition?.color)
+            custom = Self.local(note.noteIcon)
+        }
+
+        // Remote picture addresses and paths have no place in the startup list.
+        private static func local(_ value: String?) -> String? {
+            guard let value, value.utf8.count <= 80 else { return nil }
+            return value.rangeOfCharacter(from: CharacterSet(charactersIn: ":/\\\n")) == nil ? value : nil
+        }
     }
 
     struct Item: Codable, Identifiable {
@@ -15,9 +38,11 @@ struct StartupPreview: Codable {
         let inbox: Bool
         let all: Bool
         let archived: Bool
+        let badge: Badge?
         var id: String { path }
 
-        init(_ note: Note) {
+        init(_ note: Note, definition: TypeDefinition?) {
+            badge = Badge(note: note, definition: definition)
             path = note.path
             title = String(note.title.prefix(250))
             modified = note.modified
@@ -40,7 +65,9 @@ struct StartupPreview: Codable {
     init(vault: Vault, library: Library) {
         id = vault.id
         folder = Self.key(vault)
-        notes = library.notes.prefix(10_000).map(Item.init)
+        let types = library.notes.filter { $0.type == "Type" }.compactMap(TypeDefinition.init)
+        let definitions = Dictionary(types.map { ($0.name.folded, $0) }, uniquingKeysWith: { first, _ in first })
+        notes = library.notes.prefix(10_000).map { Item($0, definition: definitions[$0.type.folded]) }
         resetScope()
     }
 
@@ -62,6 +89,11 @@ struct StartupPreview: Codable {
 
     func matches(_ vault: Vault) -> Bool {
         id == vault.id && folder == Self.key(vault)
+    }
+
+    mutating func enqueue(_ action: Request) {
+        guard request == nil else { return }
+        request = action
     }
 
     mutating func consume(for vault: Vault, fresh: Library) -> Request? {

@@ -521,6 +521,18 @@ Run the three history checks in [LinkTapTests](../UITests/LinkTapTests.swift) wi
 
 [NativeHistoryTests](../Tests/TolariaCoreTests/NativeHistoryTests.swift) covers repeated visits, moves, missing files, changed text and delayed navigation. [ReadRetryTests](../Tests/TolariaCoreTests/ReadRetryTests.swift) checks retries including a jump over multiple notes.
 
+## First interaction during startup
+
+[StartupInteractionTests](../UITests/LibraryFlowTests.swift) uses an isolated copy of the 110-task meeting described above. Enable `TOLARIA_STARTUP_INTERACTION=1` only for this fixture. On each device, open the app four times and tap the meeting as soon as the row appears. Verify the file name through accessibility and the last task in the live editor. Compare the original 17 files after the run.
+
+For a controlled handoff, also set `TOLARIA_DELAYED_PREVIEW=1` in the Debug test runner. Each test first opens the live vault to prime the cache. The test then sets the existing six-second preparation delay for the second launch.
+
+- Press the meeting while the preview is visible and release after indexing. The live meeting should open. Repeat with a drag away from the row. The list should stay open and the next tap should work.
+- Press New Note across the same transition. Type Morning train, finish editing and verify that the vault has exactly one additional note. Its heading should contain the typed text. Compare all preexisting files.
+- Tap Search in the preview and find Launch meeting when Quick Open appears. Select the result with the path Work/Launch meeting.md. Check the same live body.
+
+[StartupPreviewTests](../Tests/TolariaCoreTests/StartupPreviewTests.swift) checks older cache entries, safe badge metadata, the first pending action, changed vault identity and a missing file. The editor always loads current content. Neither note bodies nor remote picture URLs are needed for the badges.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.
