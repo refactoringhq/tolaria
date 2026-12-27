@@ -12,6 +12,7 @@
   "calendar.created": "作成済み",
   "calendar.modified": "変更済み",
   "calendar.showWeekends": "週末を表示",
+  "calendar.showWeekNumbers": "週番号を表示",
   "calendar.viewLabel": "カレンダービュー",
   "calendar.month": "月",
   "calendar.week": "週",
