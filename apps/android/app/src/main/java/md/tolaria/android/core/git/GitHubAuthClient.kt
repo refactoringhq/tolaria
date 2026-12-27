@@ -155,44 +155,79 @@ class GitHubAuthClient(
         )
     }
 
+    data class RepositoryListResult(
+        val repositories: List<GitHubRepository>,
+        val installationsCount: Int,
+    )
+
     /**
      * Lists installation-authorized repositories for GitHub App sessions, or user repos for legacy OAuth (V15).
      */
-    suspend fun listRepositories(session: GitHubSession, page: Int = 1): List<GitHubRepository> = withContext(Dispatchers.IO) {
+    suspend fun listRepositories(session: GitHubSession, page: Int = 1): List<GitHubRepository> {
+        val result = listRepositoriesDetailed(session, page)
+        return result.repositories
+    }
+
+    suspend fun listRepositoriesDetailed(session: GitHubSession, page: Int = 1): RepositoryListResult = withContext(Dispatchers.IO) {
         if (session.provider == "github-app") {
             val installations = fetchInstallations(session.accessToken)
-            val all = mutableListOf<GitHubRepository>()
+            val all = LinkedHashMap<Long, GitHubRepository>()
+            var lastError: Throwable? = null
+            var succeededAny = installations.isEmpty()
             for (installId in installations) {
-                var p = 1
-                while (p <= 10) {
-                    val url = "${apiBaseUrl.trimEnd('/')}/user/installations/$installId/repositories?per_page=100&page=$p"
-                    val obj = apiGet(url, session.accessToken).jsonObject
-                    val repos = obj["repositories"]?.jsonArray.orEmpty().mapNotNull(::parseRepo)
-                    all.addAll(repos)
-                    if (repos.size < 100) break
-                    p++
+                val res = runCatching {
+                    var p = 1
+                    var fetched = 0
+                    while (p <= 20) {
+                        val url = "${apiBaseUrl.trimEnd('/')}/user/installations/$installId/repositories?per_page=100&page=$p"
+                        val obj = apiGet(url, session.accessToken).jsonObject
+                        val rawArr = obj["repositories"]?.jsonArray.orEmpty()
+                        val totalCount = obj["total_count"]?.jsonPrimitive?.intOrNull ?: rawArr.size
+                        rawArr.mapNotNull(::parseRepo).forEach { repo -> all[repo.id] = repo }
+                        fetched += rawArr.size
+                        if (rawArr.isEmpty() || rawArr.size < 100 || fetched >= totalCount) break
+                        p++
+                    }
+                }
+                if (res.isSuccess) {
+                    succeededAny = true
+                } else {
+                    val err = res.exceptionOrNull()
+                    if (err?.message == "githubAuthorizationExpired") throw err
+                    lastError = err
                 }
             }
-            val startIdx = ((page - 1).coerceAtLeast(0)) * 100
-            if (startIdx >= all.size) emptyList() else all.subList(startIdx, minOf(startIdx + 100, all.size))
+            if (!succeededAny && lastError != null) throw lastError
+            val unique = all.values.toList()
+            val sliced = if (page <= 1) {
+                unique
+            } else {
+                val startIdx = (page - 1) * 100
+                if (startIdx >= unique.size) emptyList() else unique.subList(startIdx, minOf(startIdx + 100, unique.size))
+            }
+            RepositoryListResult(repositories = sliced, installationsCount = installations.size)
         } else {
             val url = "${apiBaseUrl.trimEnd('/')}/user/repos?sort=updated&per_page=100&page=$page"
-            apiGet(url, session.accessToken).jsonArray.mapNotNull(::parseRepo)
+            val repos = apiGet(url, session.accessToken).jsonArray.mapNotNull(::parseRepo).distinctBy { it.id }
+            RepositoryListResult(repositories = repos, installationsCount = 1)
         }
     }
 
     private fun fetchInstallations(token: String): List<Long> {
-        val ids = mutableListOf<Long>()
+        val ids = LinkedHashSet<Long>()
         var p = 1
+        var fetched = 0
         while (p <= 10) {
             val url = "${apiBaseUrl.trimEnd('/')}/user/installations?per_page=100&page=$p"
             val obj = apiGet(url, token).jsonObject
             val arr = obj["installations"]?.jsonArray.orEmpty()
+            val totalCount = obj["total_count"]?.jsonPrimitive?.intOrNull ?: arr.size
             arr.forEach { el -> el.jsonObject["id"]?.jsonPrimitive?.longOrNull?.let(ids::add) }
-            if (arr.size < 100) break
+            fetched += arr.size
+            if (arr.isEmpty() || arr.size < 100 || fetched >= totalCount) break
             p++
         }
-        return ids
+        return ids.toList()
     }
 
     private fun parseRepo(el: kotlinx.serialization.json.JsonElement): GitHubRepository? {

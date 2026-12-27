@@ -194,6 +194,11 @@ class TolariaVisualScreenshotTest {
         vm.pushOverlay(ActiveOverlay.VaultSwitcher)
         savePng("19-phone-light-vault-switcher.png")
         vm.popOverlay()
+
+        // 13. Phone Light — Dynamic Customize List bottom sheet
+        vm.pushOverlay(ActiveOverlay.CustomizeList)
+        savePng("21-phone-light-customize-list.png")
+        vm.popOverlay()
     }
 
     @Test

@@ -153,9 +153,49 @@ class GitSyncAndTelemetryTest {
             assertEquals(session, sessionStore.load())
             sessionStore.clear()
             assertEquals(null, sessionStore.load())
+
+            // 5. Partial installation failure resilience + deduplication + zero installations count
+            server.enqueue(MockResponse().setBody("""{"total_count":2,"installations":[{"id":77},{"id":88}]}"""))
+            server.enqueue(MockResponse().setResponseCode(403).setBody("""{"message":"Forbidden"}"""))
+            server.enqueue(
+                MockResponse().setBody(
+                    """{"total_count":2,"repositories":[{"id":9,"full_name":"luca/vault","clone_url":"https://github.com/luca/vault.git","private":true},{"id":9,"full_name":"luca/vault","clone_url":"https://github.com/luca/vault.git","private":true}]}""",
+                ),
+            )
+            val detailed = client.listRepositoriesDetailed(session)
+            assertEquals(2, detailed.installationsCount)
+            assertEquals(1, detailed.repositories.size)
         } finally {
             server.shutdown()
         }
+    }
+
+    @Test
+    fun githubRepositoryUrlNormalizationAcceptsHttpShorthandAndRejectsUnsafeUrls() {
+        assertEquals(
+            "https://github.com/refactoringhq/refactoring-vault.git",
+            md.tolaria.android.core.storage.VaultCatalogStore.normalizeGitHubRepositoryUrl("http://github.com/refactoringhq/refactoring-vault"),
+        )
+        assertEquals(
+            "https://github.com/refactoringhq/refactoring-vault.git",
+            md.tolaria.android.core.storage.VaultCatalogStore.normalizeGitHubRepositoryUrl("https://github.com/refactoringhq/refactoring-vault/"),
+        )
+        assertEquals(
+            "https://github.com/refactoringhq/refactoring-vault.git",
+            md.tolaria.android.core.storage.VaultCatalogStore.normalizeGitHubRepositoryUrl("github.com/refactoringhq/refactoring-vault"),
+        )
+        assertEquals(
+            "https://github.com/refactoringhq/refactoring-vault.git",
+            md.tolaria.android.core.storage.VaultCatalogStore.normalizeGitHubRepositoryUrl("refactoringhq/refactoring-vault"),
+        )
+        assertEquals(
+            null,
+            md.tolaria.android.core.storage.VaultCatalogStore.normalizeGitHubRepositoryUrl("https://secret@github.com/owner/repo"),
+        )
+        assertEquals(
+            null,
+            md.tolaria.android.core.storage.VaultCatalogStore.normalizeGitHubRepositoryUrl("https://gitlab.com/owner/repo"),
+        )
     }
 
     @Test

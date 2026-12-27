@@ -236,5 +236,35 @@ class VaultCatalogStore(private val appFilesRoot: File) {
             if (trimmed.contains('@') || trimmed.contains('?') || trimmed.contains('#')) return false
             return githubHttpsRegex.matches(trimmed)
         }
+
+        /**
+         * Normalizes user-entered GitHub URLs or `owner/repo` shorthand into a canonical
+         * `https://github.com/owner/repo.git` HTTPS URL, while rejecting embedded credentials,
+         * query strings, fragments, or non-GitHub hosts.
+         */
+        fun normalizeGitHubRepositoryUrl(raw: String): String? {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty() || trimmed.contains('@') || trimmed.contains('?') || trimmed.contains('#') || trimmed.contains(' ')) {
+                return null
+            }
+            val withoutScheme = when {
+                trimmed.startsWith("https://", ignoreCase = true) -> trimmed.substring(8)
+                trimmed.startsWith("http://", ignoreCase = true) -> trimmed.substring(7)
+                trimmed.contains("://") -> return null
+                else -> trimmed
+            }
+            val pathPart = when {
+                withoutScheme.startsWith("github.com/", ignoreCase = true) -> withoutScheme.substring("github.com/".length)
+                withoutScheme.startsWith("www.github.com/", ignoreCase = true) -> withoutScheme.substring("www.github.com/".length)
+                withoutScheme.contains('.') -> return null
+                else -> withoutScheme
+            }.trimEnd('/')
+
+            val match = Regex("^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$").matchEntire(pathPart) ?: return null
+            val owner = match.groupValues[1]
+            val repo = match.groupValues[2].removeSuffix(".git")
+            if (owner.isEmpty() || repo.isEmpty()) return null
+            return "https://github.com/$owner/$repo.git"
+        }
     }
 }

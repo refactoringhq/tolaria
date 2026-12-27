@@ -131,6 +131,7 @@ class TolariaViewModel(
 
     private var autosaveJob: Job? = null
     private var githubPollJob: Job? = null
+    private var githubReposJob: Job? = null
     private var cloneCancelled: Boolean = false
     private var vaultGeneration: Long = 0L
 
@@ -1172,48 +1173,118 @@ class TolariaViewModel(
 
     fun signOutGitHub() {
         githubPollJob?.cancel()
+        githubReposJob?.cancel()
         viewModelScope.launch {
             withContext(Dispatchers.IO) { githubSessionStore.clear() }
-            _uiState.update { it.copy(githubSession = null, githubRepos = emptyList(), githubDeviceCode = null) }
+            _uiState.update {
+                it.copy(
+                    githubSession = null,
+                    githubRepos = emptyList(),
+                    githubReposLoaded = false,
+                    githubInstallationsCount = 0,
+                    githubDeviceCode = null,
+                    githubError = null,
+                    cloneError = null,
+                )
+            }
             showSnackbar("Signed out of GitHub")
         }
     }
 
     fun loadGitHubRepositories() {
         val session = _uiState.value.githubSession ?: return
-        viewModelScope.launch {
+        githubReposJob?.cancel()
+        githubReposJob = viewModelScope.launch {
             _uiState.update { it.copy(githubLoading = true, githubError = null) }
+            val clientId = if (session.provider == "github-app") BuildConfig.GITHUB_APP_CLIENT_ID else BuildConfig.GITHUB_LEGACY_CLIENT_ID
             val res = runCatching {
-                val valid = githubAuth.refreshSessionIfNeeded(session, BuildConfig.GITHUB_APP_CLIENT_ID)
+                var valid = githubAuth.refreshSessionIfNeeded(session, clientId)
                 if (valid != session) withContext(Dispatchers.IO) { githubSessionStore.save(valid) }
-                valid to githubAuth.listRepositories(valid, page = 1)
+                try {
+                    valid to githubAuth.listRepositoriesDetailed(valid, page = 1)
+                } catch (err: Exception) {
+                    if (err.message == "githubAuthorizationExpired" && !valid.refreshToken.isNullOrBlank()) {
+                        val forced = githubAuth.refreshSessionIfNeeded(valid.copy(expiresAt = 0L), clientId)
+                        withContext(Dispatchers.IO) { githubSessionStore.save(forced) }
+                        forced to githubAuth.listRepositoriesDetailed(forced, page = 1)
+                    } else {
+                        throw err
+                    }
+                }
             }
-            res.onSuccess { (validSession, repos) ->
-                _uiState.update { it.copy(githubSession = validSession, githubRepos = repos, githubLoading = false) }
+            res.onSuccess { (validSession, result) ->
+                _uiState.update {
+                    it.copy(
+                        githubSession = validSession,
+                        githubRepos = result.repositories,
+                        githubReposLoaded = true,
+                        githubInstallationsCount = result.installationsCount,
+                        githubLoading = false,
+                        githubError = null,
+                    )
+                }
             }.onFailure { err ->
-                _uiState.update { it.copy(githubLoading = false, githubError = err.message ?: "Failed to load repositories") }
+                if (err is kotlinx.coroutines.CancellationException) return@onFailure
+                val msg = when {
+                    err.message?.contains("githubAuthorizationExpired") == true ->
+                        "GitHub authorization expired. Please sign in again."
+                    err.message?.contains("Unable to resolve host", true) == true ||
+                        err.message?.contains("timeout", true) == true ->
+                        "Could not reach GitHub. Check your internet connection and tap Retry."
+                    else -> err.message ?: "Failed to load repositories from GitHub"
+                }
+                _uiState.update {
+                    it.copy(
+                        githubLoading = false,
+                        githubReposLoaded = true,
+                        githubError = msg,
+                    )
+                }
             }
         }
     }
 
+    fun clearCloneError() {
+        _uiState.update { it.copy(cloneError = null) }
+    }
+
     fun cloneGitHubRepository(repositoryUrl: String, displayName: String) {
-        val cleanUrl = repositoryUrl.trim()
-        if (!VaultCatalogStore.isValidGitHubRepositoryUrl(cleanUrl)) {
-            showSnackbar("Enter a valid https://github.com/owner/repo URL")
+        val normalizedUrl = VaultCatalogStore.normalizeGitHubRepositoryUrl(repositoryUrl)
+        if (normalizedUrl == null) {
+            val msg = "Enter a GitHub repository URL (e.g. https://github.com/owner/repo or owner/repo)"
+            _uiState.update { it.copy(cloneError = msg) }
+            showSnackbar(msg)
             return
         }
         viewModelScope.launch {
             flushEditorNow()
             cloneCancelled = false
-            val label = displayName.trim().ifEmpty { cleanUrl.substringAfterLast('/').removeSuffix(".git") }
+            val label = displayName.trim().ifEmpty { normalizedUrl.substringAfterLast('/').removeSuffix(".git") }
             val vaultId = "git-${VaultCatalogStore.slugifyAlias(label).ifEmpty { UUID.randomUUID().toString().take(8) }}"
             val targetDir = File(appFilesRoot, "Git Vaults/$vaultId")
-            val token = _uiState.value.githubSession?.accessToken
 
-            _uiState.update { it.copy(cloneProgress = md.tolaria.android.core.git.CloneProgress("Connecting", 0, 0)) }
+            _uiState.update {
+                it.copy(
+                    cloneError = null,
+                    cloneProgress = md.tolaria.android.core.git.CloneProgress("Connecting to GitHub…", 0, 0),
+                )
+            }
+
+            // Refresh GitHub session token if needed before cloning
+            val refreshedSession = _uiState.value.githubSession?.let { sess ->
+                val clientId = if (sess.provider == "github-app") BuildConfig.GITHUB_APP_CLIENT_ID else BuildConfig.GITHUB_LEGACY_CLIENT_ID
+                runCatching { githubAuth.refreshSessionIfNeeded(sess, clientId) }.getOrDefault(sess).also { updated ->
+                    if (updated != sess) {
+                        withContext(Dispatchers.IO) { githubSessionStore.save(updated) }
+                        _uiState.update { it.copy(githubSession = updated) }
+                    }
+                }
+            }
+            val token = refreshedSession?.accessToken
+
             val cloneRes = runCatching {
                 gitEngine.cloneShallow(
-                    repositoryUrl = cleanUrl,
+                    repositoryUrl = normalizedUrl,
                     targetDir = targetDir,
                     token = token,
                     onProgress = { prog -> _uiState.update { it.copy(cloneProgress = prog) } },
@@ -1225,15 +1296,32 @@ class TolariaViewModel(
                 val managed = ManagedGitVault(
                     id = vaultId,
                     label = label,
-                    repositoryUrl = cleanUrl,
+                    repositoryUrl = normalizedUrl,
                     alias = VaultCatalogStore.slugifyAlias(label),
                 )
                 val nextCatalog = withContext(Dispatchers.IO) { catalogStore.registerGitVault(managed, activate = true) }
-                _uiState.update { it.copy(catalog = nextCatalog, overlay = ActiveOverlay.None, overlayStack = emptyList()) }
+                _uiState.update {
+                    it.copy(
+                        catalog = nextCatalog,
+                        overlay = ActiveOverlay.None,
+                        overlayStack = emptyList(),
+                        cloneError = null,
+                    )
+                }
                 nextCatalog.activeSummary()?.let { openVaultInternal(it) }
                 showSnackbar("Cloned $label")
             }.onFailure { err ->
-                showSnackbar(if (cloneCancelled) "Clone cancelled" else "Clone failed: ${err.message ?: "Network error"}")
+                val rawMsg = err.message.orEmpty()
+                val friendly = when {
+                    cloneCancelled -> "Clone cancelled"
+                    rawMsg.contains("not authorized", true) || rawMsg.contains("401") || rawMsg.contains("403") ->
+                        "Access denied. Sign in with GitHub and grant the Tolaria GitHub App access to this repository in GitHub settings."
+                    rawMsg.contains("not found", true) || rawMsg.contains("404") ->
+                        "Repository not found (or private without GitHub App access). Check the URL and repository permissions."
+                    else -> "Clone failed: ${rawMsg.ifBlank { "Check your internet connection and try again." }}"
+                }
+                _uiState.update { it.copy(cloneError = if (cloneCancelled) null else friendly) }
+                showSnackbar(friendly)
             }
         }
     }

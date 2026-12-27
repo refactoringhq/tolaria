@@ -96,7 +96,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -353,7 +355,7 @@ fun SyncStatusIconButton(
     modifier: Modifier = Modifier,
 ) {
     val ext = LocalTolariaColors.current
-    val pendingCount = record.pendingPaths.size
+    val pendingCount = if (isGit) record.pendingPaths.size else 0
     val rotation = if (isSyncing) {
         val transition = rememberInfiniteTransition(label = "syncSpin")
         val angle by transition.animateFloat(
@@ -366,12 +368,12 @@ fun SyncStatusIconButton(
     } else 0f
 
     val (icon, tint, label) = when {
+        !isGit -> Triple(Icons.Outlined.Folder, ext.textSecondary, "Saved on device")
         isSyncing -> Triple(Icons.Outlined.Sync, MaterialTheme.colorScheme.primary, "Syncing")
         record.status == VaultSyncState.FAILED || record.status == VaultSyncState.DIVERGED ->
             Triple(Icons.Outlined.CloudOff, ext.errorText, "Sync issue")
         pendingCount > 0 ->
-            Triple(if (isGit) Icons.Outlined.CloudUpload else Icons.Outlined.Folder, MaterialTheme.colorScheme.primary, "$pendingCount pending")
-        !isGit -> Triple(Icons.Outlined.Folder, ext.textSecondary, "Saved on device")
+            Triple(Icons.Outlined.CloudUpload, MaterialTheme.colorScheme.primary, "$pendingCount pending")
         else -> Triple(Icons.Outlined.CloudDone, ext.successText, "Up to date")
     }
 
@@ -381,30 +383,40 @@ fun SyncStatusIconButton(
             .size(48.dp)
             .semantics { contentDescription = "Sync status: $label" },
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier.size(34.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier
-                    .size(23.dp)
+                    .size(22.dp)
                     .then(if (isSyncing) Modifier.rotate(rotation) else Modifier),
             )
-            if (!isSyncing && pendingCount > 0) {
+            if (isGit && !isSyncing && pendingCount > 0) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 5.dp, y = (-4).dp)
-                        .size(16.dp)
+                        .defaultMinSize(minWidth = 17.dp)
+                        .height(17.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
+                        .background(MaterialTheme.colorScheme.primary)
+                        .border(1.5.dp, ext.well, CircleShape)
+                        .padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = if (pendingCount > 9) "9+" else pendingCount.toString(),
                         color = MaterialTheme.colorScheme.onPrimary,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = TextStyle(
+                            fontSize = 10.sp,
+                            lineHeight = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                        maxLines = 1,
                     )
                 }
             }

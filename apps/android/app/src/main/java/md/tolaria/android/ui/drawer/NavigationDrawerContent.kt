@@ -178,12 +178,12 @@ fun NavigationDrawerContent(
                     )
                     val syncCaption = when {
                         activeVault == null -> "Tap to add a vault"
+                        !activeVault.isGit -> "On this device · Saved"
                         state.isSyncing -> "Syncing…"
                         state.syncRecord.status == VaultSyncState.DIVERGED -> "Conflict needs review"
                         state.syncRecord.status == VaultSyncState.FAILED -> "Sync failed"
                         state.syncRecord.pendingPaths.isNotEmpty() -> "${state.syncRecord.pendingPaths.size} pending"
-                        activeVault.isGit -> "GitHub · Up to date"
-                        else -> "On this device · Saved"
+                        else -> "GitHub · Up to date"
                     }
                     Text(
                         text = syncCaption,

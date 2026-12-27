@@ -93,6 +93,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -110,6 +111,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -212,11 +214,41 @@ fun NoteEditorPane(
     }
     val bodyFontSize = state.settings.editorTextSizeSp.sp
     val docScrollState = rememberScrollState()
-    val isDocScrolled = docScrollState.value >= 52
+    var wysiwygScrollY by remember(note.id) { mutableIntStateOf(0) }
+    val useLiveWysiwyg = remember { isWysiwygWebViewSupported() } && note.isMarkdown && state.editor.mode != EditorViewMode.RAW
+    val wysiwygController = remember { TolariaWysiwygController() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val isDocScrolled = if (useLiveWysiwyg) wysiwygScrollY >= 44 else docScrollState.value >= 52
     val backlinksCount = remember(state.snapshot?.notes, note.id) {
         val snap = state.snapshot ?: return@remember 0
         md.tolaria.android.core.library.NeighborhoodBuilder.inspectorReferenceGroups(note, snap.notes)
             .sumOf { it.notes.size }
+    }
+
+    // Auto-focus WYSIWYG when opening a brand-new note in editing mode
+    LaunchedEffect(useLiveWysiwyg, wysiwygController.isReady, note.id) {
+        if (useLiveWysiwyg && wysiwygController.isReady && state.editor.isEditing) {
+            wysiwygController.focus()
+        }
+    }
+
+    // Sync Find & Replace highlights directly into TipTap WYSIWYG when open
+    LaunchedEffect(
+        useLiveWysiwyg,
+        wysiwygController.isReady,
+        state.editor.findBarOpen,
+        state.editor.findQuery,
+        state.editor.findOptions,
+        state.editor.activeFindIndex,
+    ) {
+        if (!useLiveWysiwyg || !wysiwygController.isReady) return@LaunchedEffect
+        val q = if (state.editor.findBarOpen) state.editor.findQuery else ""
+        wysiwygController.setFind(
+            query = q,
+            caseSensitive = state.editor.findOptions.caseSensitive,
+            regex = state.editor.findOptions.regex,
+            activeIndex = state.editor.activeFindIndex,
+        )
     }
 
     Column(
@@ -234,6 +266,15 @@ fun NoteEditorPane(
             isTablet = isTablet,
             isDocScrolled = isDocScrolled,
             windowWidthDp = windowWidthDp,
+            onStartEditing = {
+                viewModel.startEditing()
+                if (useLiveWysiwyg) wysiwygController.focus()
+            },
+            onFinishEditing = {
+                if (useLiveWysiwyg) wysiwygController.blur()
+                keyboardController?.hide()
+                viewModel.finishEditing()
+            },
             onCopyLink = {
                 val active = state.catalog.activeSummary()
                 val link = DeepLinkCodec.buildForNote(note, active?.alias, active?.label ?: "vault")
@@ -283,6 +324,7 @@ fun NoteEditorPane(
                         onClick = {
                             viewModel.setEditorMode(EditorViewMode.RICH)
                             viewModel.startEditing()
+                            if (isWysiwygWebViewSupported()) wysiwygController.focus()
                         },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                     ) {
@@ -297,7 +339,11 @@ fun NoteEditorPane(
             enter = expandVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) + fadeIn(),
             exit = shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
         ) {
-            EditorFindReplaceBar(state = state, viewModel = viewModel)
+            EditorFindReplaceBar(
+                state = state,
+                viewModel = viewModel,
+                wysiwygController = if (useLiveWysiwyg) wysiwygController else null,
+            )
         }
 
         if (!note.isMarkdown) {
@@ -319,90 +365,205 @@ fun NoteEditorPane(
         ) {
             val draftText = state.editor.draftText
             val parsedFm = remember(draftText) { FrontmatterParser.parse(draftText) }
+            val fmPrefix = remember(draftText, parsedFm.body) {
+                val prefixLen = (draftText.length - parsedFm.body.length).coerceAtLeast(0)
+                draftText.substring(0, prefixLen)
+            }
             val sheetDisplay = (parsedFm.frontmatter["_display"] as? FrontmatterValue.Scalar)
                 ?.scalar?.asStringOrNull() == "sheet"
 
-            Column(
-                modifier = Modifier
-                    .widthIn(max = maxContentWidth)
-                    .fillMaxSize()
-                    .verticalScroll(docScrollState)
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-            ) {
-                EditorMetaPill(
-                    note = note,
-                    backlinksCount = backlinksCount,
-                    onClick = { viewModel.toggleInspector(windowWidthDp) },
-                )
-
-                when {
-                    !parsedFm.hasFrontmatter -> {
-                        FrontmatterNoticeCard(
-                            message = "This note has no YAML frontmatter yet.",
-                            actionLabel = "Initialize",
-                            onAction = { viewModel.initializeNoteFrontmatter() },
-                        )
-                    }
-                    parsedFm.malformed -> {
-                        FrontmatterNoticeCard(
-                            message = "Frontmatter YAML has a syntax issue and is kept verbatim until repaired.",
-                            actionLabel = "Repair",
-                            onAction = { viewModel.repairNoteFrontmatter() },
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                when {
-                    state.editor.mode == EditorViewMode.RAW -> {
-                        RawSyntaxHighlightedEditor(
-                            text = draftText,
-                            selectionStart = state.editor.selectionStart,
-                            selectionEnd = state.editor.selectionEnd,
-                            enabled = !state.editor.isFrozenForSync,
-                            fontSize = bodyFontSize,
-                            onValueChange = { text, s, e -> viewModel.updateEditorDraft(text, s, e) },
-                            onSelectionChange = { s, e -> viewModel.updateEditorSelection(s, e) },
-                        )
-                    }
-                    state.editor.mode == EditorViewMode.READ || !state.editor.isEditing -> {
-                        RichInteractiveMarkdownDocument(
+            if (useLiveWysiwyg) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Compact Note Metadata Pill & Frontmatter notices above live TipTap WYSIWYG canvas
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = maxContentWidth)
+                            .align(Alignment.CenterHorizontally)
+                            .padding(horizontal = 20.dp, vertical = 6.dp),
+                    ) {
+                        EditorMetaPill(
                             note = note,
-                            rawContent = draftText,
-                            bodyText = parsedFm.body,
-                            isSheetDisplay = sheetDisplay,
-                            collapsedHeadings = state.editor.collapsedHeadings,
-                            vaultRoot = vaultRoot,
-                            fontFamily = fontFamily,
-                            bodyFontSize = bodyFontSize,
-                            onToggleHeading = { viewModel.toggleHeadingFold(it) },
-                            onToggleTaskLine = { viewModel.toggleTaskAtBodyLine(it) },
-                            onFollowWikilink = { viewModel.followWikilink(it) },
-                            onOpenExternalUrl = onOpenExternalUrl,
-                            onEditSourceBlock = { key -> viewModel.pushOverlay(ActiveOverlay.SourceBlockEditor(key)) },
-                            onEditTable = { key -> viewModel.pushOverlay(ActiveOverlay.TableEditor(key)) },
-                            onEditWhiteboard = { key -> viewModel.pushOverlay(ActiveOverlay.WhiteboardEditor(key)) },
-                            onTapToEdit = { if (state.editor.mode != EditorViewMode.READ) viewModel.startEditing() },
+                            backlinksCount = backlinksCount,
+                            onClick = { viewModel.toggleInspector(windowWidthDp) },
                         )
+                        when {
+                            !parsedFm.hasFrontmatter -> {
+                                FrontmatterNoticeCard(
+                                    message = "This note has no YAML frontmatter yet.",
+                                    actionLabel = "Initialize",
+                                    onAction = { viewModel.initializeNoteFrontmatter() },
+                                )
+                            }
+                            parsedFm.malformed -> {
+                                FrontmatterNoticeCard(
+                                    message = "Frontmatter YAML has a syntax issue and is kept verbatim until repaired.",
+                                    actionLabel = "Repair",
+                                    onAction = { viewModel.repairNoteFrontmatter() },
+                                )
+                            }
+                        }
                     }
-                    else -> {
-                        ActiveRichMarkdownComposer(
-                            state = state,
-                            viewModel = viewModel,
-                            fontFamily = fontFamily,
-                            bodyFontSize = bodyFontSize,
+
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        TolariaWysiwygWebEditor(
+                            noteId = note.id,
+                            markdownBody = parsedFm.body,
+                            noteFolderPath = note.folderPath,
+                            vaultRoot = vaultRoot,
+                            editable = state.editor.mode == EditorViewMode.RICH && !state.editor.isFrozenForSync,
+                            fontChoice = state.settings.editorFont,
+                            fontSizeSp = state.settings.editorTextSizeSp,
+                            wideWidth = effectiveWidth == NoteWidth.WIDE,
+                            controller = wysiwygController,
+                            onBodyMarkdownChanged = { newBody ->
+                                val combined = if (newBody.isEmpty()) fmPrefix else "$fmPrefix$newBody\n"
+                                viewModel.updateEditorDraft(combined, combined.length, combined.length)
+                            },
+                            onFocusChanged = { focused ->
+                                if (focused && state.editor.mode == EditorViewMode.RICH && !state.editor.isEditing) {
+                                    viewModel.startEditing()
+                                }
+                            },
+                            onWikilinkClicked = { viewModel.followWikilink(it) },
+                            onExternalLinkClicked = onOpenExternalUrl,
+                            onScrollChanged = { wysiwygScrollY = it },
+                            modifier = Modifier.fillMaxSize(),
                         )
+
+                        // Instant native rich preview while Chromium WebView boots (~80ms) to avoid white flash
+                        if (!wysiwygController.isReady) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(ext.tile)
+                                    .verticalScroll(docScrollState)
+                                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                            ) {
+                                RichInteractiveMarkdownDocument(
+                                    note = note,
+                                    rawContent = draftText,
+                                    bodyText = parsedFm.body,
+                                    isSheetDisplay = sheetDisplay,
+                                    collapsedHeadings = state.editor.collapsedHeadings,
+                                    vaultRoot = vaultRoot,
+                                    fontFamily = fontFamily,
+                                    bodyFontSize = bodyFontSize,
+                                    onToggleHeading = { viewModel.toggleHeadingFold(it) },
+                                    onToggleTaskLine = { viewModel.toggleTaskAtBodyLine(it) },
+                                    onFollowWikilink = { viewModel.followWikilink(it) },
+                                    onOpenExternalUrl = onOpenExternalUrl,
+                                    onEditSourceBlock = { key -> viewModel.pushOverlay(ActiveOverlay.SourceBlockEditor(key)) },
+                                    onEditTable = { key -> viewModel.pushOverlay(ActiveOverlay.TableEditor(key)) },
+                                    onEditWhiteboard = { key -> viewModel.pushOverlay(ActiveOverlay.WhiteboardEditor(key)) },
+                                    onTapToEdit = { if (state.editor.mode != EditorViewMode.READ) viewModel.startEditing() },
+                                )
+                            }
+                        }
                     }
                 }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = maxContentWidth)
+                        .fillMaxSize()
+                        .verticalScroll(docScrollState)
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                ) {
+                    EditorMetaPill(
+                        note = note,
+                        backlinksCount = backlinksCount,
+                        onClick = { viewModel.toggleInspector(windowWidthDp) },
+                    )
 
-                Spacer(Modifier.height(100.dp))
+                    when {
+                        !parsedFm.hasFrontmatter -> {
+                            FrontmatterNoticeCard(
+                                message = "This note has no YAML frontmatter yet.",
+                                actionLabel = "Initialize",
+                                onAction = { viewModel.initializeNoteFrontmatter() },
+                            )
+                        }
+                        parsedFm.malformed -> {
+                            FrontmatterNoticeCard(
+                                message = "Frontmatter YAML has a syntax issue and is kept verbatim until repaired.",
+                                actionLabel = "Repair",
+                                onAction = { viewModel.repairNoteFrontmatter() },
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    when {
+                        state.editor.mode == EditorViewMode.RAW -> {
+                            RawSyntaxHighlightedEditor(
+                                text = draftText,
+                                selectionStart = state.editor.selectionStart,
+                                selectionEnd = state.editor.selectionEnd,
+                                enabled = !state.editor.isFrozenForSync,
+                                fontSize = bodyFontSize,
+                                onValueChange = { text, s, e -> viewModel.updateEditorDraft(text, s, e) },
+                                onSelectionChange = { s, e -> viewModel.updateEditorSelection(s, e) },
+                            )
+                        }
+                        state.editor.mode == EditorViewMode.READ || !state.editor.isEditing -> {
+                            RichInteractiveMarkdownDocument(
+                                note = note,
+                                rawContent = draftText,
+                                bodyText = parsedFm.body,
+                                isSheetDisplay = sheetDisplay,
+                                collapsedHeadings = state.editor.collapsedHeadings,
+                                vaultRoot = vaultRoot,
+                                fontFamily = fontFamily,
+                                bodyFontSize = bodyFontSize,
+                                onToggleHeading = { viewModel.toggleHeadingFold(it) },
+                                onToggleTaskLine = { viewModel.toggleTaskAtBodyLine(it) },
+                                onFollowWikilink = { viewModel.followWikilink(it) },
+                                onOpenExternalUrl = onOpenExternalUrl,
+                                onEditSourceBlock = { key -> viewModel.pushOverlay(ActiveOverlay.SourceBlockEditor(key)) },
+                                onEditTable = { key -> viewModel.pushOverlay(ActiveOverlay.TableEditor(key)) },
+                                onEditWhiteboard = { key -> viewModel.pushOverlay(ActiveOverlay.WhiteboardEditor(key)) },
+                                onTapToEdit = { if (state.editor.mode != EditorViewMode.READ) viewModel.startEditing() },
+                            )
+                        }
+                        else -> {
+                            ActiveRichMarkdownComposer(
+                                state = state,
+                                viewModel = viewModel,
+                                fontFamily = fontFamily,
+                                bodyFontSize = bodyFontSize,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(100.dp))
+                }
+            }
+
+            // Native inline completion popup ([[wikilink]], /slash, @person, :emoji:) above WYSIWYG toolbar
+            if (useLiveWysiwyg && wysiwygController.inlineTrigger != null) {
+                WysiwygInlineTriggerPopup(
+                    trigger = wysiwygController.inlineTrigger!!,
+                    notes = state.snapshot?.notes.orEmpty(),
+                    onApplyCompletion = { replaceChars, kind, label, insertValue ->
+                        wysiwygController.applyInlineCompletion(replaceChars, kind, label, insertValue)
+                    },
+                    onApplySlash = { replaceChars, action ->
+                        wysiwygController.applySlashCommand(replaceChars, action)
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 74.dp),
+                )
             }
 
             if (state.editor.isEditing || state.editor.mode == EditorViewMode.RAW) {
                 FloatingEditorToolbar(
                     state = state,
                     viewModel = viewModel,
+                    wysiwygController = if (useLiveWysiwyg) wysiwygController else null,
                     onAttachFile = onAttachFile,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -423,6 +584,8 @@ private fun EditorTopBar(
     isTablet: Boolean,
     isDocScrolled: Boolean,
     windowWidthDp: Int,
+    onStartEditing: () -> Unit,
+    onFinishEditing: () -> Unit,
     onCopyLink: () -> Unit,
     onCopyPath: () -> Unit,
     onExportPdf: () -> Unit,
@@ -506,7 +669,7 @@ private fun EditorTopBar(
                             indication = LocalIndication.current,
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.finishEditing()
+                                onFinishEditing()
                             },
                         ),
                 ) {
@@ -520,7 +683,7 @@ private fun EditorTopBar(
                     }
                 }
             } else if (note.isMarkdown && state.editor.mode != EditorViewMode.RAW) {
-                IconButton(onClick = { viewModel.startEditing() }, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = onStartEditing, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.Outlined.Edit, contentDescription = "Edit note", tint = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -739,12 +902,18 @@ private fun FrontmatterNoticeCard(message: String, actionLabel: String, onAction
 }
 
 @Composable
-private fun EditorFindReplaceBar(state: WorkspaceUiState, viewModel: TolariaViewModel) {
+private fun EditorFindReplaceBar(
+    state: WorkspaceUiState,
+    viewModel: TolariaViewModel,
+    wysiwygController: TolariaWysiwygController? = null,
+) {
     val ext = LocalTolariaColors.current
     val ed = state.editor
     val snap = remember(ed.draftText, ed.findQuery, ed.findOptions, ed.activeFindIndex) {
         EditorFindEngine.search(ed.draftText, ed.findQuery, ed.findOptions, ed.activeFindIndex)
     }
+    val matchCount = wysiwygController?.findMatchCount ?: snap.matchCount
+    val activeIdx = wysiwygController?.findActiveIndex ?: snap.activeIndex
 
     Surface(color = ext.well, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -763,16 +932,16 @@ private fun EditorFindReplaceBar(state: WorkspaceUiState, viewModel: TolariaView
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                 )
                 Text(
-                    text = if (snap.matchCount == 0) "0" else "${snap.activeIndex + 1}/${snap.matchCount}",
+                    text = if (matchCount == 0) "0" else "${activeIdx + 1}/$matchCount",
                     style = MaterialTheme.typography.labelMedium,
                     color = ext.textSecondary,
                 )
                 IconButton(
-                    onClick = { viewModel.updateFindState(activeIndex = EditorFindEngine.nextIndex(snap.activeIndex, snap.matchCount, -1)) },
+                    onClick = { viewModel.updateFindState(activeIndex = EditorFindEngine.nextIndex(activeIdx, matchCount, -1)) },
                     modifier = Modifier.size(36.dp),
                 ) { Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = "Previous match") }
                 IconButton(
-                    onClick = { viewModel.updateFindState(activeIndex = EditorFindEngine.nextIndex(snap.activeIndex, snap.matchCount, 1)) },
+                    onClick = { viewModel.updateFindState(activeIndex = EditorFindEngine.nextIndex(activeIdx, matchCount, 1)) },
                     modifier = Modifier.size(36.dp),
                 ) { Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Next match") }
                 IconButton(onClick = { viewModel.setFindBarOpen(false) }, modifier = Modifier.size(36.dp)) {
@@ -794,8 +963,18 @@ private fun EditorFindReplaceBar(state: WorkspaceUiState, viewModel: TolariaView
                             .background(ext.tile)
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                     )
-                    TextButton(onClick = { viewModel.replaceActiveFindMatch() }) { Text("Replace") }
-                    TextButton(onClick = { viewModel.replaceAllFindMatches() }) { Text("All") }
+                    TextButton(
+                        onClick = {
+                            if (wysiwygController != null) wysiwygController.replaceActiveFind(ed.replaceQuery)
+                            else viewModel.replaceActiveFindMatch()
+                        },
+                    ) { Text("Replace") }
+                    TextButton(
+                        onClick = {
+                            if (wysiwygController != null) wysiwygController.replaceAllFind(ed.replaceQuery)
+                            else viewModel.replaceAllFindMatches()
+                        },
+                    ) { Text("All") }
                 }
             }
 
@@ -1465,12 +1644,23 @@ private fun highlightMarkdownAndYaml(src: String, ext: TolariaExtendedColors): A
 private fun FloatingEditorToolbar(
     state: WorkspaceUiState,
     viewModel: TolariaViewModel,
+    wysiwygController: TolariaWysiwygController? = null,
     onAttachFile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ext = LocalTolariaColors.current
     val activeTray = state.editor.activeToolbarTray
     val clipboard = LocalClipboardManager.current
+    val activeMarks = wysiwygController?.activeState
+
+    fun dispatchFormat(action: FormatAction, plainText: String = "") {
+        if (wysiwygController != null) {
+            val payload = if (plainText.isNotEmpty()) mapOf("text" to plainText) else emptyMap()
+            wysiwygController.execCommand(action, payload)
+        } else {
+            viewModel.applyFormatAction(action, plainText = plainText)
+        }
+    }
 
     Column(
         modifier = modifier,
@@ -1531,18 +1721,21 @@ private fun FloatingEditorToolbar(
                     }
 
                     trayActions.forEach { (label, action) ->
+                        val isMarkActive = activeMarks?.isFormatActive(action) == true
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = ext.tile,
+                            color = if (isMarkActive) MaterialTheme.colorScheme.primaryContainer else ext.tile,
                             modifier = Modifier.clickable {
                                 val paste = if (action == FormatAction.PASTE_PLAIN_TEXT) clipboard.getText()?.text.orEmpty() else ""
-                                viewModel.applyFormatAction(action, plainText = paste)
+                                dispatchFormat(action, plainText = paste)
                             },
                         ) {
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = ext.textHeading,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (isMarkActive) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                color = if (isMarkActive) MaterialTheme.colorScheme.onPrimaryContainer else ext.textHeading,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             )
                         }
@@ -1577,20 +1770,20 @@ private fun FloatingEditorToolbar(
                 FloatingToolbarButton(
                     icon = Icons.Outlined.FormatBold,
                     contentDescription = "Format text",
-                    active = activeTray == "format",
+                    active = activeTray == "format" || activeMarks?.bold == true || activeMarks?.italic == true,
                     onClick = { viewModel.setToolbarTray("format") },
                 )
                 FloatingToolbarButton(
                     icon = Icons.AutoMirrored.Outlined.FormatListBulleted,
                     contentDescription = "Lists and blocks",
-                    active = activeTray == "lists",
+                    active = activeTray == "lists" || activeMarks?.bulletList == true || activeMarks?.taskList == true,
                     onClick = { viewModel.setToolbarTray("lists") },
                 )
                 FloatingToolbarButton(
                     icon = Icons.Outlined.Link,
                     contentDescription = "Insert wikilink",
-                    active = false,
-                    onClick = { viewModel.applyFormatAction(FormatAction.WIKILINK) },
+                    active = activeMarks?.link == true,
+                    onClick = { dispatchFormat(FormatAction.WIKILINK) },
                 )
                 FloatingToolbarButton(
                     icon = Icons.Outlined.Add,
@@ -1604,11 +1797,130 @@ private fun FloatingEditorToolbar(
                     active = activeTray == "more",
                     onClick = { viewModel.setToolbarTray("more") },
                 )
-                IconButton(onClick = { viewModel.undoLastWorkspaceEdit() }, enabled = state.canUndo, modifier = Modifier.size(40.dp)) {
+                val undoEnabled = (wysiwygController?.activeState?.canUndo == true) || state.canUndo
+                val redoEnabled = (wysiwygController?.activeState?.canRedo == true) || state.canRedo
+                IconButton(
+                    onClick = {
+                        if (wysiwygController?.activeState?.canUndo == true) wysiwygController.undo()
+                        else viewModel.undoLastWorkspaceEdit()
+                    },
+                    enabled = undoEnabled,
+                    modifier = Modifier.size(40.dp),
+                ) {
                     Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo")
                 }
-                IconButton(onClick = { viewModel.redoLastWorkspaceEdit() }, enabled = state.canRedo, modifier = Modifier.size(40.dp)) {
+                IconButton(
+                    onClick = {
+                        if (wysiwygController?.activeState?.canRedo == true) wysiwygController.redo()
+                        else viewModel.redoLastWorkspaceEdit()
+                    },
+                    enabled = redoEnabled,
+                    modifier = Modifier.size(40.dp),
+                ) {
                     Icon(Icons.AutoMirrored.Outlined.Redo, contentDescription = "Redo")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WysiwygInlineTriggerPopup(
+    trigger: WysiwygInlineTrigger,
+    notes: List<Note>,
+    onApplyCompletion: (replaceChars: Int, kind: String, label: String, insertValue: String) -> Unit,
+    onApplySlash: (replaceChars: Int, action: FormatAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ext = LocalTolariaColors.current
+    val needle = trigger.query.lowercase()
+    when (trigger.kind) {
+        "slash" -> {
+            val cmds = remember(needle) {
+                SlashCommand.entries.filter {
+                    it.formatAction != null && (needle.isEmpty() || it.label.lowercase().contains(needle) || it.aliases.contains(needle))
+                }.take(6)
+            }
+            if (cmds.isEmpty()) return
+            Surface(
+                modifier = modifier.fillMaxWidth().widthIn(max = 460.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = ext.panel,
+                tonalElevation = 8.dp,
+                shadowElevation = 8.dp,
+            ) {
+                Column(modifier = Modifier.padding(8.dp)) {
+                    Text(
+                        text = "Slash commands",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                    cmds.forEach { cmd ->
+                        val action = cmd.formatAction ?: return@forEach
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onApplySlash(trigger.replaceChars, action) }
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(cmd.label, style = MaterialTheme.typography.bodyMedium, color = ext.textHeading)
+                            Text("/${cmd.name.lowercase()}", style = MaterialTheme.typography.labelMedium, color = ext.textFaint)
+                        }
+                    }
+                }
+            }
+        }
+
+        "wikilink", "mention", "emoji" -> {
+            val synthetic = when (trigger.kind) {
+                "wikilink" -> "[[${trigger.query}"
+                "mention" -> "@${trigger.query}"
+                else -> ":${trigger.query}"
+            }
+            val completion = remember(synthetic, notes) {
+                InlineAutocompleteEngine.detect(synthetic, synthetic.length, notes)
+            } ?: return
+            if (completion.suggestions.isEmpty()) return
+            Surface(
+                modifier = modifier.fillMaxWidth().widthIn(max = 460.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = ext.panel,
+                tonalElevation = 8.dp,
+                shadowElevation = 8.dp,
+            ) {
+                Column(modifier = Modifier.padding(8.dp)) {
+                    Text(
+                        text = when (trigger.kind) {
+                            "wikilink" -> "Link to note"
+                            "mention" -> "Mention person"
+                            else -> "Emoji"
+                        },
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                    completion.suggestions.take(6).forEach { suggestion ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    onApplyCompletion(trigger.replaceChars, trigger.kind, suggestion.label, suggestion.insertValue)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(suggestion.label, style = MaterialTheme.typography.bodyMedium, color = ext.textHeading, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            suggestion.subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
+                                Spacer(Modifier.width(8.dp))
+                                Text(sub, style = MaterialTheme.typography.labelMedium, color = ext.textFaint)
+                            }
+                        }
+                    }
                 }
             }
         }

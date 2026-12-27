@@ -215,4 +215,28 @@ class TolariaUiParityTest {
         composeRule.onNodeWithContentDescription("Expand sidebar").assertIsDisplayed()
         composeRule.onNodeWithText("Stars").assertIsDisplayed()
     }
+
+    @Test
+    fun customizeListDisplaysDynamicVaultPropertiesAndWysiwygAssetExists() {
+        val vm = launchApp()
+        val snap = vm.uiState.value.snapshot!!
+        val firstNote = snap.notes.first { it.isMarkdown }
+
+        // Add a custom frontmatter property and verify dynamic discovery in availableDisplayPropertyFields
+        vm.applyWorkspaceEdit(WorkspaceEdit.UpdateProperty(firstNote.id, "owner_team", PropertyValue.Text("Android")))
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            ShadowLooper.idleMainLooper()
+            vm.uiState.value.snapshot?.notes?.any { n -> n.properties.any { it.key == "owner_team" } } == true
+        }
+        val fields = md.tolaria.android.core.library.NoteLibraryEngine.availableDisplayPropertyFields(
+            vm.uiState.value.snapshot!!,
+            CollectionScope.AllNotes,
+        )
+        assertTrue("Expected dynamic custom property owner_team in $fields", fields.any { it.first == "owner_team" })
+        assertTrue("Expected folder field in $fields", fields.any { it.first == "folder" })
+
+        // Verify offline TipTap 3 WYSIWYG editor bundle is packaged in APK assets
+        val wysiwygHtml = app.assets.open("wysiwyg-editor.html").bufferedReader().use { it.readText() }
+        assertTrue("Expected TipTap WYSIWYG bundle", wysiwygHtml.contains("tolariaEditor") && wysiwygHtml.contains("ProseMirror"))
+    }
 }

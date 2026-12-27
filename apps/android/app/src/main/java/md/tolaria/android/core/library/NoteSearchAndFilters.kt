@@ -146,6 +146,56 @@ object NoteLibraryEngine {
         }
     }
 
+    fun availableDisplayPropertyFields(
+        snapshot: WorkspaceSnapshot,
+        scope: CollectionScope,
+    ): List<Pair<String, String>> {
+        val out = LinkedHashMap<String, String>()
+        fun addField(key: String, label: String) {
+            val trimmed = key.trim()
+            if (trimmed.isEmpty()) return
+            val norm = SystemMetadata.normalizeKey(trimmed)
+            if (norm.isEmpty() || norm in setOf("title", "archived", "favorite", "organized", "order", "icon", "color", "width", "display")) return
+            val existingKey = out.keys.firstOrNull { SystemMetadata.normalizeKey(it) == norm }
+            if (existingKey == null) out[trimmed] = label
+        }
+
+        // Core built-in fields
+        addField("type", "Type")
+        addField("status", "Status")
+        addField("tags", "Tags")
+        addField("folder", "Folder")
+
+        // Prioritize properties & relationships present in the active scope first, then across the whole vault
+        val scopedNotes = notesForScope(snapshot, scope, ScopeArchiveFilter.OPEN)
+        val orderedNotes = (scopedNotes + snapshot.notes).distinctBy { it.id }
+
+        orderedNotes.forEach { note ->
+            note.relationships.forEach { rel ->
+                if (rel.values.isNotEmpty()) addField(rel.key, rel.label.ifBlank { SystemMetadata.humanizeKey(rel.key) })
+            }
+            note.properties.forEach { prop ->
+                if (!SystemMetadata.isReservedKey(prop.key)) {
+                    addField(prop.key, prop.label.ifBlank { SystemMetadata.humanizeKey(prop.key) })
+                }
+            }
+        }
+
+        // Also include any keys configured in Type definitions or display modes
+        snapshot.typeDefinitions.values.forEach { td ->
+            td.listPropertiesDisplay.forEach { key ->
+                addField(key, SystemMetadata.humanizeKey(key))
+            }
+        }
+        snapshot.vaultConfig.resolvedDisplayModes().keys.forEach { key ->
+            if (!SystemMetadata.isReservedKey(key)) {
+                addField(key, SystemMetadata.humanizeKey(key))
+            }
+        }
+
+        return out.entries.map { it.key to it.value }
+    }
+
     fun displayChipsForNote(
         note: Note,
         explicitKeys: List<String>,
@@ -166,6 +216,7 @@ object NoteLibraryEngine {
         if (norm in setOf("type", "isa", "is_a")) return listOf(NoteDisplayChip(note.type, note.typeTone))
         if (norm == "status") return if (note.status.isNotBlank()) listOf(NoteDisplayChip(note.status, statusTone(note.status))) else emptyList()
         if (norm == "tags") return note.tags.map { NoteDisplayChip("#$it", tagTone(it)) }
+        if (norm == "folder") return if (note.folderPath.isNotBlank()) listOf(NoteDisplayChip(note.folderPath, Tone.GRAY)) else emptyList()
 
         note.relationships.firstOrNull {
             SystemMetadata.normalizeKey(it.key) == SystemMetadata.normalizeKey(key)

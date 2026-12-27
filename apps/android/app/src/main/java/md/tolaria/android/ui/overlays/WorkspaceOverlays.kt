@@ -47,7 +47,9 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.OpenInBrowser
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
@@ -73,6 +75,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +87,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -93,10 +98,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import md.tolaria.android.core.library.CollectionScope
 import md.tolaria.android.core.library.CommandGroup
 import md.tolaria.android.core.library.CommandPaletteContext
 import md.tolaria.android.core.library.CommandPaletteEngine
+import md.tolaria.android.core.library.NoteLibraryEngine
 import md.tolaria.android.core.markdown.MarkdownSourceBlocks
 import md.tolaria.android.core.markdown.MarkdownTables
 import md.tolaria.android.core.markdown.TableAlignment
@@ -147,7 +156,7 @@ fun WorkspaceOverlayHost(
         ActiveOverlay.VaultManager -> VaultManagerScreen(state, viewModel)
         ActiveOverlay.AddVault -> AddVaultSheet(viewModel, onPickSafFolder)
         ActiveOverlay.GitHubSignIn -> GitHubSignInScreen(state, viewModel, onOpenBrowserUrl)
-        ActiveOverlay.GitHubRepos -> GitHubReposScreen(state, viewModel)
+        ActiveOverlay.GitHubRepos -> GitHubReposScreen(state, viewModel, onOpenBrowserUrl)
         ActiveOverlay.SyncStatus -> SyncStatusSheet(state, viewModel)
         ActiveOverlay.CommitAndSync -> CommitAndSyncSheet(state, viewModel)
         is ActiveOverlay.ConflictReview -> ConflictReviewScreen(overlay.review, viewModel)
@@ -503,8 +512,18 @@ private fun GitHubSignInScreen(state: WorkspaceUiState, viewModel: TolariaViewMo
                             Text("Signed in as @${state.githubSession.login}", style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
                             Text("Your GitHub token is encrypted in Android Keystore.", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(onClick = { viewModel.loadGitHubRepositories(); viewModel.pushOverlay(ActiveOverlay.GitHubRepos) }) { Text("Choose repository") }
+                                Button(onClick = { viewModel.pushOverlay(ActiveOverlay.GitHubRepos) }) { Text("Choose repository") }
                                 OutlinedButton(onClick = { viewModel.signOutGitHub() }) { Text("Sign out") }
+                            }
+                            if (state.githubSession.provider == "github-app") {
+                                OutlinedButton(
+                                    onClick = { onOpenBrowserUrl("https://github.com/settings/installations") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Configure repositories on GitHub")
+                                }
                             }
                         }
                     }
@@ -566,13 +585,31 @@ private fun GitHubSignInScreen(state: WorkspaceUiState, viewModel: TolariaViewMo
 }
 
 @Composable
-private fun GitHubReposScreen(state: WorkspaceUiState, viewModel: TolariaViewModel) {
+private fun GitHubReposScreen(
+    state: WorkspaceUiState,
+    viewModel: TolariaViewModel,
+    onOpenBrowserUrl: (String) -> Unit,
+) {
     val ext = LocalTolariaColors.current
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var search by remember { mutableStateOf("") }
     var directUrl by remember { mutableStateOf("") }
 
     LaunchedEffect(state.githubSession?.login) {
-        if (state.githubSession != null && state.githubRepos.isEmpty()) viewModel.loadGitHubRepositories()
+        if (state.githubSession != null) viewModel.loadGitHubRepositories()
+    }
+
+    // Automatically refresh repositories when returning from GitHub installation settings
+    DisposableEffect(lifecycleOwner, state.githubSession?.login) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && state.githubSession != null && state.githubRepos.isEmpty()) {
+                viewModel.loadGitHubRepositories()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val filtered = remember(state.githubRepos, search) {
@@ -581,9 +618,9 @@ private fun GitHubReposScreen(state: WorkspaceUiState, viewModel: TolariaViewMod
 
     Surface(modifier = Modifier.fillMaxSize(), color = ext.paper) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            OverlayTopBar(title = "Clone GitHub vault", onBack = { viewModel.popOverlay() }) {
+            OverlayTopBar(title = "Clone GitHub vault", onBack = { viewModel.clearCloneError(); viewModel.popOverlay() }) {
                 if (state.githubSession != null) {
-                    IconButton(onClick = { viewModel.loadGitHubRepositories() }) {
+                    IconButton(onClick = { viewModel.loadGitHubRepositories() }, enabled = !state.githubLoading) {
                         Icon(Icons.Outlined.Refresh, contentDescription = "Refresh repositories")
                     }
                 }
@@ -593,17 +630,60 @@ private fun GitHubReposScreen(state: WorkspaceUiState, viewModel: TolariaViewMod
                 val p = state.cloneProgress
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().padding(14.dp), shape = RoundedCornerShape(16.dp)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${p.phase} (${p.completed}/${p.total})", style = MaterialTheme.typography.titleMedium)
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text(
+                            text = if (p.total > 0) "${p.phase} (${p.completed}/${p.total})" else p.phase,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        if (p.total > 0) {
+                            LinearProgressIndicator(
+                                progress = { (p.completed.toFloat() / p.total.toFloat()).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
                         TextButton(onClick = { viewModel.cancelClone() }) { Text("Cancel clone") }
                     }
                 }
             }
 
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(value = directUrl, onValueChange = { directUrl = it }, label = { Text("https://github.com/owner/repo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Button(onClick = { viewModel.cloneGitHubRepository(directUrl, "") }, enabled = directUrl.isNotBlank() && state.cloneProgress == null, modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = directUrl,
+                    onValueChange = {
+                        directUrl = it
+                        if (state.cloneError != null) viewModel.clearCloneError()
+                    },
+                    label = { Text("https://github.com/owner/repo or owner/repo") },
+                    singleLine = true,
+                    isError = state.cloneError != null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = {
+                        focusManager.clearFocus()
+                        keyboard?.hide()
+                        viewModel.cloneGitHubRepository(directUrl, "")
+                    },
+                    enabled = directUrl.isNotBlank() && state.cloneProgress == null,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text("Clone repository URL")
+                }
+                if (state.cloneError != null) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = ext.errorBg,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = state.cloneError,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ext.errorText,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
                 }
             }
 
@@ -612,21 +692,142 @@ private fun GitHubReposScreen(state: WorkspaceUiState, viewModel: TolariaViewMod
                     value = search,
                     onValueChange = { search = it },
                     placeholder = { Text("Filter your repositories…") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                 )
-                LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(filtered, key = { it.id }) { repo ->
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = ext.tile,
-                            modifier = Modifier.fillMaxWidth().clickable(enabled = state.cloneProgress == null) {
-                                viewModel.cloneGitHubRepository(repo.cloneUrl, repo.fullName.substringAfterLast('/'))
-                            },
+
+                when {
+                    state.githubLoading && state.githubRepos.isEmpty() -> {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                CircularProgressIndicator()
+                                Text("Loading your GitHub repositories…", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
+                            }
+                        }
+                    }
+
+                    state.githubError != null && state.githubRepos.isEmpty() -> {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(20.dp), contentAlignment = Alignment.TopCenter) {
+                            Surface(shape = RoundedCornerShape(20.dp), color = ext.tile, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text("Couldn't load repositories", style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
+                                    Text(state.githubError, style = MaterialTheme.typography.bodyMedium, color = ext.errorText)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Button(onClick = { viewModel.loadGitHubRepositories() }) { Text("Retry") }
+                                        OutlinedButton(onClick = { viewModel.signOutGitHub(); viewModel.popOverlay() }) { Text("Sign in again") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    state.githubRepos.isEmpty() && state.githubReposLoaded -> {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(20.dp), contentAlignment = Alignment.TopCenter) {
+                            Surface(shape = RoundedCornerShape(20.dp), color = ext.tile, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(
+                                        text = "No accessible repositories yet",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = ext.textHeading,
+                                    )
+                                    Text(
+                                        text = "Tolaria connects as a GitHub App so you control exactly which repositories it can access. Install or grant repository access in GitHub settings, then return here.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = ext.textSecondary,
+                                    )
+                                    Button(
+                                        onClick = { onOpenBrowserUrl("https://github.com/settings/installations") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Configure repositories on GitHub")
+                                    }
+                                    OutlinedButton(
+                                        onClick = { viewModel.loadGitHubRepositories() },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Refresh list")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    filtered.isEmpty() && search.isNotBlank() -> {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.TopCenter) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("No repositories match \"$search\"", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
+                                TextButton(onClick = { search = "" }) { Text("Clear filter") }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Text(repo.fullName, style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
-                                Text(if (repo.isPrivate) "Private repository" else "Public repository", style = MaterialTheme.typography.labelMedium, color = ext.textSecondary)
+                            items(filtered, key = { it.id }) { repo ->
+                                val owner = repo.fullName.substringBefore('/', "")
+                                val repoName = repo.fullName.substringAfter('/', repo.fullName)
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = ext.tile,
+                                    modifier = Modifier.fillMaxWidth().clickable(enabled = state.cloneProgress == null) {
+                                        focusManager.clearFocus()
+                                        keyboard?.hide()
+                                        viewModel.cloneGitHubRepository(repo.cloneUrl, repoName)
+                                    },
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(38.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = if (repo.isPrivate) Icons.Outlined.Lock else Icons.Outlined.Public,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(repoName, style = MaterialTheme.typography.titleMedium, color = ext.textHeading, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(
+                                                text = "$owner · ${if (repo.isPrivate) "Private" else "Public"}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = ext.textSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = ext.textFaint)
+                                    }
+                                }
+                            }
+                            if (state.githubSession.provider == "github-app") {
+                                item(key = "configure-installations-footer") {
+                                    OutlinedButton(
+                                        onClick = { onOpenBrowserUrl("https://github.com/settings/installations") },
+                                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                    ) {
+                                        Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Missing a repo? Configure access on GitHub")
+                                    }
+                                }
                             }
                         }
                     }
@@ -995,35 +1196,98 @@ private fun OutlineSheet(state: WorkspaceUiState, viewModel: TolariaViewModel) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun CustomizeListSheet(state: WorkspaceUiState, viewModel: TolariaViewModel) {
     val ext = LocalTolariaColors.current
     val snapshot = state.snapshot ?: return
     val vis = snapshot.vaultConfig.resolvedFileVisibility()
-    val fields = listOf("type", "status", "tags")
-    val target = if (state.activeScope == CollectionScope.AllNotes) PrimaryListTarget.ALL_NOTES else PrimaryListTarget.INBOX
-    val currentFields = when (target) {
-        PrimaryListTarget.INBOX -> snapshot.vaultConfig.inbox?.noteListProperties ?: listOf("type", "status", "tags")
-        PrimaryListTarget.ALL_NOTES -> snapshot.vaultConfig.allNotes?.noteListProperties ?: listOf("type", "status", "tags")
+    val scope = state.activeScope
+
+    val currentFields: List<String> = remember(snapshot, scope) {
+        when (scope) {
+            CollectionScope.Inbox -> snapshot.vaultConfig.inbox?.noteListProperties ?: listOf("type", "status", "tags")
+            CollectionScope.AllNotes -> snapshot.vaultConfig.allNotes?.noteListProperties ?: listOf("type", "status", "tags")
+            is CollectionScope.TypeScope -> snapshot.typeDefinitions[scope.typeName]?.listPropertiesDisplay.orEmpty().ifEmpty { listOf("status", "tags") }
+            is CollectionScope.SavedViewScope -> snapshot.views.firstOrNull { it.id == scope.viewId }?.definition?.listPropertiesDisplay.orEmpty().ifEmpty { listOf("type", "status", "tags") }
+            else -> snapshot.vaultConfig.inbox?.noteListProperties ?: listOf("type", "status", "tags")
+        }
+    }
+    val availableFields: List<Pair<String, String>> = remember(snapshot, scope, currentFields) {
+        val dynamic = NoteLibraryEngine.availableDisplayPropertyFields(snapshot, scope).toMutableList()
+        currentFields.forEach { key ->
+            if (dynamic.none { it.first.equals(key, ignoreCase = true) }) {
+                dynamic.add(key to key.replace('_', ' ').replaceFirstChar { it.uppercase() })
+            }
+        }
+        dynamic
     }
     var selected by remember(currentFields) { mutableStateOf(currentFields.toList()) }
 
+    fun persistFields(next: List<String>) {
+        selected = next
+        when (scope) {
+            CollectionScope.AllNotes ->
+                viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdatePrimaryNoteListProperties(PrimaryListTarget.ALL_NOTES, next))
+            is CollectionScope.TypeScope ->
+                viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdateTypeDefinition(scope.typeName, TypeDefinitionPatch(listPropertiesDisplay = next)))
+            is CollectionScope.SavedViewScope -> {
+                val existing = snapshot.views.firstOrNull { it.id == scope.viewId }
+                if (existing != null) {
+                    viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdateView(existing.id, existing.definition.copy(listPropertiesDisplay = next)))
+                }
+            }
+            else ->
+                viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdatePrimaryNoteListProperties(PrimaryListTarget.INBOX, next))
+        }
+    }
+
     ModalBottomSheet(onDismissRequest = { viewModel.popOverlay() }, containerColor = ext.panel) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Customize list", style = MaterialTheme.typography.titleLarge, color = ext.textHeading)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Customize list", style = MaterialTheme.typography.titleLarge, color = ext.textHeading)
+                    Text(
+                        text = "Properties found in ${scope.displayTitle} & vault (${availableFields.size})",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ext.textSecondary,
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        val defaults = if (scope is CollectionScope.TypeScope) listOf("status", "tags") else listOf("type", "status", "tags")
+                        persistFields(defaults)
+                    },
+                ) { Text("Reset") }
+            }
+
             Text("Displayed chips", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
             val chipColors = tolariaFilterChipColors()
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                fields.forEach { f ->
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                availableFields.forEach { (key, label) ->
+                    val isSelected = selected.any { it.equals(key, ignoreCase = true) }
                     FilterChip(
-                        selected = f in selected,
+                        selected = isSelected,
                         onClick = {
-                            selected = if (f in selected) selected - f else selected + f
-                            viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdatePrimaryNoteListProperties(target, selected))
+                            val next = if (isSelected) {
+                                selected.filterNot { it.equals(key, ignoreCase = true) }
+                            } else {
+                                selected + key
+                            }
+                            persistFields(next)
                         },
                         colors = chipColors,
-                        label = { Text(f.replaceFirstChar { it.uppercase() }) },
+                        label = { Text(label) },
                     )
                 }
             }
