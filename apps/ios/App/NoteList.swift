@@ -246,7 +246,8 @@ struct NoteList: View {
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            SyncButton()
+            // The navigation bar adds horizontal padding around the icon.
+            SyncButton(minimumIconWidth: 36)
             more
         }
     }

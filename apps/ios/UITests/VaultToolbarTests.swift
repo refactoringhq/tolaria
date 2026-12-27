@@ -84,6 +84,10 @@ final class VaultToolbarTests: XCTestCase {
         try checkVaultControls("UICTContentSizeCategoryAccessibilityXL", caption: "Vault toolbar with large text")
     }
 
+    func testVaultNameAtLargestAccessibilitySize() throws {
+        try checkVaultControls("UICTContentSizeCategoryAccessibilityXXXL", caption: "Vault toolbar at largest size")
+    }
+
     private func checkVaultControls(_ size: String, caption: String) throws {
         continueAfterFailure = false
         let previous = XCUIDevice.shared.orientation
@@ -99,7 +103,14 @@ final class VaultToolbarTests: XCTestCase {
         XCTAssertEqual(switcher.label, "Getting Started")
         let title = switcher.frame
         let status = sync.frame
+        let more = try visible("library.more").frame
+        print("Vault controls", size, "title", title, "sync", status, "more", more)
         XCTAssertFalse(title.intersects(status), "Vault \(title) and sync \(status)")
+        XCTAssertFalse(status.intersects(more), "Sync \(status) and more \(more)")
+        // XCTest subtracts fractional coordinates and can report 44 as 43.999999999999986.
+        for frame in [title, status, more] {
+            XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 44 - 0.001)
+        }
         if UIDevice.current.userInterfaceIdiom == .pad {
             let toggle = try visible("tablet.toggleSidebar")
             XCTAssertFalse(title.intersects(toggle.frame), "Vault \(title) and sidebar \(toggle.frame)")

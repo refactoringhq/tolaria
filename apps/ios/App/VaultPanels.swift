@@ -247,6 +247,7 @@ struct CreateVault: View {
 
 struct SyncButton: View {
     @Environment(Workspace.self) private var model
+    var minimumIconWidth: CGFloat = 44
 
     var body: some View {
         Button {
@@ -262,7 +263,7 @@ struct SyncButton: View {
                         .contentTransition(.opacity)
                 }
             }
-            .frame(width: 44, height: 44)
+            .frame(minWidth: minimumIconWidth, minHeight: 44)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(tr("mobile.sync.action"))
