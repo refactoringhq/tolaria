@@ -70,7 +70,10 @@ struct WorkspaceRoot: View {
 
     @ViewBuilder private var detail: some View {
         if let editor = model.editor {
-            NoteScreen(editor: editor).id(editor.id)
+            // A move replaces the document session. Keep the sheet and its chosen height alive.
+            NoteScreen(editor: editor)
+                .id(editor.id)
+                .modifier(PropertyPresentation(editor: editor))
         } else {
             ContentUnavailableView {
                 Label(tr("inspector.empty.noNoteSelected"), systemImage: "doc.text")

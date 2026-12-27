@@ -50,7 +50,6 @@ struct NoteScreen: View {
             }
         }
         .defersVaultChange(while: renaming || attachments.origin != nil || editor.deleting || editor.choosingIcon)
-        .modifier(PropertyPresentation(editor: editor))
         .fileImporter(isPresented: $attachments.presented, allowedContentTypes: [.item],
                       allowsMultipleSelection: false) { result in
             guard let request = attachments.finish() else { return }
@@ -363,21 +362,21 @@ extension NoteScreen {
     }
 }
 
-private struct PropertyPresentation: ViewModifier {
+struct PropertyPresentation: ViewModifier {
     @Environment(\.horizontalSizeClass) private var width
     @Bindable var editor: EditorSession
     @State private var detent: PresentationDetent = .medium
 
     func body(content: Content) -> some View {
         if width == .compact || UIDevice.current.userInterfaceIdiom == .phone {
-            content.sheet(isPresented: $editor.inspector) {
+            content.sheet(isPresented: $editor.inspector, onDismiss: { detent = .medium }, content: {
                 NoteInspector(editor: editor, detent: $detent)
-                    .onDisappear { detent = .medium }
+                    .id(editor.id)
                     .overlay(alignment: .bottom) { UndoNotice() }
                     .presentationDetents([.medium, .large], selection: $detent)
                     .presentationDragIndicator(.visible)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-            }
+            })
         } else {
             content
         }

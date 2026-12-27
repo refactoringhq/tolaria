@@ -483,6 +483,12 @@ After moving to Filed and restarting, the original path was absent and the note 
 
 Before the change, explicit relative wikilinks produced zero backlinks and the outgoing link offered to create a note. [NeighborhoodTests](../Tests/TolariaCoreTests/NeighborhoodTests.swift) checks resolution against the referring folder, duplicate titles, live edits, removal, percent-encoded paths, a literal percent spelling and paths outside the vault. The body link index continues to cover wikilinks. Markdown links are checked separately in the persisted files.
 
+### Keeping Properties open during a move
+
+Moving the linked note used to expand a half-height iPhone sheet by 338 points. The regression test measures the close button before and after the operation, allowing three points for rounding. After moving the sheet outside the document session, both readings were 438.17 points at half height and 100.17 points when expanded. The iPad inspector held at 49 points. The half-height check also passed after Retry and Undo.
+
+For Undo, move the linked note while Properties is open, wait for Filed and tap Undo in the notice. The folder returns to Personal. Close Properties and reopen the original note after restarting. Both simulators restored the original editor text and all six original file paths and hashes, including both sides of the link.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

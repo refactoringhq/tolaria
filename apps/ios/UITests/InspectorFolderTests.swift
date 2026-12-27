@@ -15,13 +15,13 @@ final class InspectorFolderTests: XCTestCase {
         XCTAssertTrue(text.waitForExistence(timeout: 6))
         let original = try XCTUnwrap(text.value as? String)
         XCTAssertTrue(original.contains("Keep the body unchanged."))
-        tap("note.properties")
-        tap("inspector.folder")
+        let top = openProperties(expanded: true)
         capture("Move the open note")
         checkNumberedFolders()
         tap("move.destination.Filed")
         XCTAssertTrue(app.buttons["move.destination."].firstMatch.waitForNonExistence(timeout: 8))
         let folder = app.buttons["inspector.folder"].firstMatch
+        verifyHeight(top)
         if folder.exists && folder.isHittable {
             XCTAssertEqual(folder.value as? String, "Filed")
             tap("inspector.close")
@@ -43,8 +43,7 @@ final class InspectorFolderTests: XCTestCase {
     func testMovingLinkedNoteRewritesOnlyLiveTargetsAcrossRelaunch() throws {
         try openLinkedNote()
         let original = try XCTUnwrap(app.textViews["note-text"].firstMatch.value as? String)
-        tap("note.properties")
-        tap("inspector.folder")
+        let top = openProperties(expanded: false)
         capture("Destinations in Properties")
         let current = app.buttons["move.destination."].firstMatch
         XCTAssertTrue(current.waitForExistence(timeout: 4))
@@ -58,6 +57,7 @@ final class InspectorFolderTests: XCTestCase {
         XCTAssertTrue(folder.waitForExistence(timeout: 6))
         XCTAssertEqual(folder.value as? String, "Filed")
         capture("Updated folder")
+        verifyHeight(top)
         tap("inspector.close")
         let revised = original.replacingOccurrences(of: "(Guide%20book.md#", with: "(../Guide%20book.md#")
             .replacingOccurrences(of: "[[./Guide book", with: "[[../Guide book")
@@ -90,8 +90,7 @@ final class InspectorFolderTests: XCTestCase {
     func testRetryInPropertiesMovesOnceAfterAnInterruptedWrite() throws {
         app.launchEnvironment["TOLARIA_FAIL_FIRST_FLAG_WRITE"] = "1"
         try openLinkedNote()
-        tap("note.properties")
-        tap("inspector.folder")
+        let top = openProperties(expanded: false)
         tap("move.destination.Filed")
         let retry = app.alerts.buttons["Retry"].firstMatch
         let offered = retry.waitForExistence(timeout: 7)
@@ -104,12 +103,55 @@ final class InspectorFolderTests: XCTestCase {
         XCTAssertTrue(folder.waitForExistence(timeout: 7))
         XCTAssertEqual(folder.value as? String, "Filed")
         capture("Filed after one retry")
+        verifyHeight(top)
         app.terminate()
         app.launchEnvironment.removeValue(forKey: "TOLARIA_FAIL_FIRST_FLAG_WRITE")
         app.launch()
         tap("note.Filed/Filing check.md")
         XCTAssertTrue(app.textViews["note-text"].firstMatch.waitForExistence(timeout: 7))
         openBacklink()
+    }
+
+    func testUndoInPropertiesRestoresBothDirectionsAndTheSheet() throws {
+        try openLinkedNote()
+        let field = app.textViews["note-text"].firstMatch
+        let text = try XCTUnwrap(field.value as? String)
+        let top = openProperties(expanded: false)
+        tap("move.destination.Filed")
+        let undo = app.buttons["workspace.undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 7))
+        let folder = app.buttons["inspector.folder"].firstMatch
+        XCTAssertEqual(folder.value as? String, "Filed")
+        undo.tap()
+        let restored = NSPredicate(format: "identifier == 'inspector.folder' AND value == 'Personal'")
+        XCTAssertTrue(app.buttons.matching(restored).firstMatch.waitForExistence(timeout: 7))
+        verifyHeight(top)
+        capture("Original folder after Undo")
+        tap("inspector.close")
+        XCTAssertEqual(field.value as? String, text)
+        app.terminate()
+        app.launch()
+        tap("note.Filing check.md")
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        XCTAssertEqual(field.value as? String, text)
+        capture("Restored note after restarting")
+    }
+
+    private func openProperties(expanded: Bool) -> CGFloat {
+        tap("note.properties")
+        if expanded && UIDevice.current.userInterfaceIdiom == .phone {
+            tap("inspector.resize")
+            let resize = app.buttons["inspector.resize"].firstMatch
+            XCTAssertTrue(resize.wait(for: \.label, toEqual: "Collapse properties", timeout: 5))
+        }
+        tap("inspector.folder")
+        return app.buttons["inspector.close"].firstMatch.frame.midY
+    }
+
+    private func verifyHeight(_ original: CGFloat) {
+        let current = app.buttons["inspector.close"].firstMatch.frame.midY
+        print("Properties close button before and after the move", original, current)
+        XCTAssertEqual(current, original, accuracy: 3)
     }
 
     private func openLinkedNote() throws {
