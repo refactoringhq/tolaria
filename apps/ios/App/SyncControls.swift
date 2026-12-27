@@ -26,7 +26,6 @@ struct OperationStatus: View {
 
 struct GitSyncControls: View {
     @Environment(Workspace.self) private var model
-    @State private var choices: [String: GitChoice] = [:]
 
     private var needsDecision: Bool {
         model.busy || !model.state.gitModeReady
@@ -60,7 +59,7 @@ struct GitSyncControls: View {
         }
         if let review = model.gitReview {
             if model.state.automaticFailure != nil { Section { automaticRecovery } }
-            reviewSection(review)
+            comparison(review)
         } else {
             Section {
                 Toggle(tr("settings.autogit.enable"), isOn: model.state.binding(\.autoGit))
@@ -106,43 +105,13 @@ struct GitSyncControls: View {
             .disabled(model.busy)
     }
 
-    @ViewBuilder private func reviewSection(_ review: GitReview) -> some View {
-        ForEach(model.versions) { version in
-            Section(version.path) {
-                preview(version.local, key: "mobile.sync.localVersion")
-                preview(version.remote, key: "mobile.sync.remoteVersion")
-                Picker(tr("mobile.sync.review"), selection: Binding(
-                    get: { choices[version.path] }, set: { choices[version.path] = $0 }
-                )) {
-                    Text(tr("mobile.sync.review")).tag(nil as GitChoice?)
-                    Text(tr("mobile.sync.localVersion")).tag(GitChoice.local as GitChoice?)
-                    Text(tr("mobile.sync.remoteVersion")).tag(GitChoice.remote as GitChoice?)
-                    Text(tr("mobile.sync.keepBoth")).tag(GitChoice.both as GitChoice?)
-                }
-            }
+    private func comparison(_ review: GitReview) -> some View {
+        let files = model.versions.map(ConflictComparison.File.init)
+        return ConflictComparison(files: files, revision: review) { choices in
+            guard review == model.gitReview, !needsDecision else { return }
+            model.runGit(resolution: GitResolution(review: review, choices: choices.mapValues(\.git)))
         }
-        Button(tr("mobile.sync.continue")) {
-            model.runGit(resolution: GitResolution(review: review, choices: choices))
-        }
-        .disabled(needsDecision || review.paths.contains { choices[$0] == nil })
-        .onChange(of: model.gitReview) { choices.removeAll() }
-    }
-
-    private func preview(_ value: GitPreview, key: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(tr(key)).font(.headline)
-            switch value {
-            case .deleted: Text(tr("mobile.sync.deleted"))
-            case .binary: Text(tr("mobile.sync.binary"))
-            case .text(let body, let truncated):
-                ScrollView {
-                    Text(body).textSelection(.enabled).font(.system(.footnote, design: .monospaced))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxHeight: 240)
-                if truncated { Text(tr("mobile.sync.previewTruncated")).font(.caption) }
-            }
-        }
+        .disabled(needsDecision || files.map(\.path) != review.paths)
     }
 }
 

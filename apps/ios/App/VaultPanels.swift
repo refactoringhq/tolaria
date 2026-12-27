@@ -307,12 +307,20 @@ extension Workspace {
 struct SyncPanel: View {
     @Environment(Workspace.self) private var model
 
+    private var comparing: Bool {
+        !model.syncing && (model.gitReview != nil || model.review != nil)
+    }
+
     var body: some View {
         Form {
             Section {
-                Label(model.active?.label ?? tr("menu.vault"), systemImage: "folder")
-                Text(model.syncStatus).font(.subheadline).foregroundStyle(.secondary)
-                if model.remoteVault { history }
+                if comparing {
+                    comparisonDestination
+                } else {
+                    destination
+                    Text(model.syncStatus).font(.subheadline).foregroundStyle(.secondary)
+                    if model.remoteVault { history }
+                }
             }
             if model.syncing {
                 OperationStatus()
@@ -320,7 +328,13 @@ struct SyncPanel: View {
             } else if model.gitVault {
                 GitSyncControls()
             } else if let review = model.review {
-                LinkedReviewForm(review: review).id(model.reviewID)
+                let revision = model.reviewID
+                ConflictComparison(files: review.files.map(ConflictComparison.File.init)) { choices in
+                    guard model.reviewID == revision, !model.busy else { return }
+                    model.synchronize(choices: choices.mapValues(\.rawValue))
+                }
+                .disabled(model.busy)
+                .id(revision)
             } else if model.linked {
                 Section {
                     Button(tr("status.sync.now"), systemImage: "arrow.triangle.2.circlepath") { model.synchronize() }
@@ -329,10 +343,31 @@ struct SyncPanel: View {
             }
             NavigationLink(tr("status.vault.manageWorkspaces")) { VaultManager() }
         }
-        .navigationTitle(tr("mobile.sync.action"))
+        .navigationTitle(tr(comparing ? "mobile.sync.review" : "mobile.sync.action"))
         // Settings can present this panel without changing the root sheet.
         .onChange(of: model.conflicts.pending, initial: true) { _, notice in
             if let notice { model.conflicts.dismiss(notice) }
+        }
+    }
+
+    private var destination: some View {
+        Label(model.active?.label ?? tr("menu.vault"), systemImage: "folder")
+    }
+
+    private var comparisonDestination: some View {
+        let service = Text(tr(model.gitVault ? "mobile.vaults.github" : "mobile.sync.folderDestination"))
+        return ViewThatFits(in: .horizontal) {
+            HStack {
+                destination.fixedSize()
+                Spacer()
+                service.foregroundStyle(.secondary).fixedSize()
+            }
+            Label {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: model.active?.label ?? tr("menu.vault"))
+                    service.font(.subheadline).foregroundStyle(.secondary)
+                }
+            } icon: { Image(systemName: "folder") }
         }
     }
 
@@ -352,39 +387,5 @@ struct SyncPanel: View {
     private func timestamp(_ key: String, date: Date) -> some View {
         let time = date.formatted(date: .abbreviated, time: .shortened)
         return Text(tr(key).replacingOccurrences(of: "{time}", with: time)).font(.footnote).foregroundStyle(.secondary)
-    }
-}
-
-private struct LinkedReviewForm: View {
-    @Environment(Workspace.self) private var model
-    @State private var choices: [String: String] = [:]
-    let review: LinkedConflictReview
-
-    var body: some View {
-        ForEach(review.files, id: \.path) { file in
-            Section(file.path) {
-                preview(file.local, key: "mobile.sync.localVersion")
-                preview(file.remote, key: "mobile.sync.remoteVersion")
-                Picker(tr("mobile.sync.review"), selection: Binding(
-                    get: { choices[file.path] ?? "" }, set: { choices[file.path] = $0 }
-                )) {
-                    Text(tr("mobile.sync.review")).tag("")
-                    Text(tr("mobile.sync.localVersion")).tag("local")
-                    Text(tr("mobile.sync.remoteVersion")).tag("remote")
-                    Text(tr("mobile.sync.keepBoth")).tag("both")
-                }
-            }
-        }
-        Button(tr("mobile.sync.continue")) { model.synchronize(choices: choices) }
-            .disabled(model.busy || review.files.contains { choices[$0.path, default: ""].isEmpty })
-    }
-
-    private func preview(_ version: LinkedConflictVersion, key: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(tr(key)).font(.headline)
-            Text(version.kind == "text" ? version.text : tr("mobile.sync." + version.kind))
-                .font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
-            if version.truncated { Text(tr("mobile.sync.previewTruncated")).font(.caption) }
-        }
     }
 }
