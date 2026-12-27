@@ -9,6 +9,7 @@ struct Sidebar: View {
     @State private var priorFolders: Set<String>?
     @State private var viewsExpanded = true
     @State private var addingView = false
+    @State private var editingView: SavedView?
     @State private var managingTypes = false
     @State private var priorViews = Set<String>()
     @State private var reveal: CollectionScope?
@@ -63,7 +64,7 @@ struct Sidebar: View {
                     .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: visible.map(\.path))
                 }
             }
-            SavedViewSection(expanded: $viewsExpanded) {
+            SavedViewSection(expanded: $viewsExpanded, editing: $editingView) {
                 priorViews = Set(model.savedViews.map(\.path))
                 addingView = true
             }
@@ -89,8 +90,10 @@ struct Sidebar: View {
         .listStyle(.sidebar)
         .motionProbe(.sidebar)
         // A collapsed section has no persistent row to host its sheets.
-        .defersVaultChange(while: deletion != nil || browsing != nil || addingView || managingTypes)
+        .defersVaultChange(while: deletion != nil || browsing != nil ||
+                           addingView || editingView != nil || managingTypes)
         .sheet(isPresented: $managingTypes) { TypeVisibility() }
+        .sheet(item: $editingView) { SavedViewEditor(view: $0) }
         .sheet(isPresented: $addingView, onDismiss: revealCreatedView) { SavedViewEditor(view: nil) }
         .sheet(item: $browsing) { AssetBrowser(folder: $0.path) }
         .nativeFileActions(files)

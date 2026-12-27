@@ -10,9 +10,13 @@ struct ViewEdit: Sendable {
     }
 
     fileprivate let changes: [Change]
+    // Unchanged definitions matter to a relative move, but never belong in the journal.
+    private var neighbors: [String: Data]?
 
     var paths: [String] { changes.map(\.path) }
-    var reversed: ViewEdit { ViewEdit(changes: changes.reversed().map(\.reversed)) }
+    var reversed: ViewEdit {
+        ViewEdit(changes: changes.reversed().map(\.reversed), neighbors: neighbors)
+    }
 
     static func save(_ draft: ViewDraft, replacing view: SavedView?, in views: [SavedView]) throws -> ViewEdit {
         let path = view?.path ?? filename(draft.name, in: views)
@@ -31,6 +35,9 @@ struct ViewEdit: Sendable {
     static func move(_ view: SavedView, offset: Int, in views: [SavedView]) throws -> ViewEdit {
         guard [-1, 1].contains(offset), let index = views.firstIndex(where: { $0.path == view.path }),
               views.indices.contains(index + offset) else { throw CocoaError(.fileNoSuchFile) }
+        guard views[index].source.utf8.elementsEqual(view.source.utf8) else {
+            throw WorkspaceFileError.externalChange
+        }
         var sorted = views
         sorted.swapAt(index, index + offset)
         let changes: [Change] = try sorted.enumerated().compactMap { order, entry in
@@ -38,11 +45,26 @@ struct ViewEdit: Sendable {
             let updated = try ViewMap(entry.source).replacing(["order": String(order)], in: entry.source)
             return Change(path: entry.path, before: entry.source, after: updated)
         }
-        return ViewEdit(changes: changes)
+        let changed = Set(changes.map(\.path))
+        let others = views.filter { !changed.contains($0.path) }
+        let originals = others.map { ($0.path, Data($0.source.utf8)) }
+        let neighbors = Dictionary(originals, uniquingKeysWith: { first, _ in first })
+        return ViewEdit(changes: changes, neighbors: neighbors)
+    }
+
+    private func checkOrder(_ current: [String: SavedView]) throws {
+        guard let neighbors else { return }
+        guard current.count == changes.count + neighbors.count else { throw WorkspaceFileError.externalChange }
+        for (path, expected) in neighbors {
+            guard current[path]?.source.utf8.elementsEqual(expected) == true else {
+                throw WorkspaceFileError.externalChange
+            }
+        }
     }
 
     func applying(to views: [SavedView]) throws -> [SavedView] {
         var result = Dictionary(views.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+        try checkOrder(result)
         for change in changes {
             let current = result[change.path]?.source
             guard current.map({ Data($0.utf8) }) == change.before.map({ Data($0.utf8) }) else {
@@ -141,24 +163,27 @@ extension VaultOperationPlan {
 }
 
 struct SavedViewSelection {
-    private var removed: String?
+    private var removed: SavedView?
 
     mutating func refresh(
         _ current: SavedView?, scope: CollectionScope, views: [SavedView], change: VaultChange?
     ) -> SavedView? {
         if let current {
             let match = views.first { $0.path == current.path }
-            removed = match == nil && change?.deleted.contains(current.path) == true ? current.path : nil
+            removed = match == nil && change?.deleted.contains(current.path) == true ? current : nil
             return match
         }
         guard scope == .all else {
             removed = nil
             return nil
         }
-        guard let removed, let change, change.changedPaths.contains(removed),
-              !change.deleted.contains(removed) else { return nil }
+        guard let removed, let change, change.changedPaths.contains(removed.path),
+              !change.deleted.contains(removed.path) else { return nil }
         self.removed = nil
-        return views.first { $0.path == removed }
+        // A fresh creation can reuse even identical bytes. Undo and Redo
+        // replay a prior record without completing a new submission.
+        guard change.completedSubmission == nil else { return nil }
+        return views.first { $0.path == removed.path && $0.source.utf8.elementsEqual(removed.source.utf8) }
     }
 }
 

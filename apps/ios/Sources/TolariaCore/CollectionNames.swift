@@ -12,7 +12,7 @@ struct CollectionNames {
         let counts = Dictionary(grouping: views, by: \.name)
         for view in views {
             let unique = counts[view.name]?.count == 1
-            scopes[view.path] = .view(unique ? view.name : view.path)
+            scopes[view.path] = view.destination(uniqueName: unique)
         }
     }
 
@@ -27,5 +27,12 @@ struct CollectionNames {
             }
         }
         return result
+    }
+}
+
+extension SavedView {
+    // File keys take precedence over names in navigation history.
+    func destination(uniqueName: Bool) -> CollectionScope {
+        .view(uniqueName && !Self.supports(name) ? name : path)
     }
 }

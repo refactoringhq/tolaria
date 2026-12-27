@@ -139,10 +139,10 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | W30 | `deleteTypeDefinition` | `TypeManager` deletes the definition. Instances can still generate an implicit sidebar section and a missing-Type warning. |
 | W31 | `restoreTypeDefinition` | History restores original bytes and the index rebuilds the schema. |
 | W32 | `createView` | `ViewEdit.save` allocates a unique path and order. |
-| W33 | `updateView` | `SavedViewEditor` and `ViewDocument` retain the path while editing rules and appearance. |
-| W34 | `moveView` | `ViewEdit.move` computes dense order. |
-| W35 | `deleteView` | `ViewEdit.delete` removes the chosen document and reconciles the selected view. |
-| W36 | `restoreView` | The vault journal reverses a view edit using the recorded file and previous contents. |
+| W33 | `updateView` | The sidebar presents `SavedViewEditor` from the list. [ViewDefinitionTests](../UITests/ViewDefinitionTests.swift) checks Cancel, field changes, sort, visible notes, restart and Undo. |
+| W34 | `moveView` | Duplicate names show their paths. `ViewEdit.move` checks the original definitions, including unchanged neighbors, before applying dense order. [SavedViewOrderTests](../Tests/TolariaCoreTests/SavedViewOrderTests.swift) covers conflicting changes. |
+| W35 | `deleteView` | [ViewSidebarTests](../UITests/ViewSidebarTests.swift) checks the selected row, confirmation with its path, cancellation and fallback to All Notes. |
+| W36 | `restoreView` | Undo restores the recorded bytes, path and order across restart. `SavedViewSelection` can reselect a restored view in the same session and ignores a fresh creation at the same path. An occupied path prevents restoration. |
 | W37 | `updatePrimaryNoteListProperties` | `PrimaryListSettings` and `VaultOperations.customize` persist independent scopes and reset choices. |
 | W38 | `setDefaultNoteWidth` | `NoteAppearance` and vault preferences keep defaults independent of the per-note width. |
 

@@ -19,7 +19,7 @@ extension Workspace {
 
     func destination(for view: SavedView) -> CollectionScope {
         let duplicate = savedViews.contains { $0.path != view.path && $0.name == view.name }
-        return .view(duplicate ? view.path : view.name)
+        return view.destination(uniqueName: !duplicate)
     }
 
     func loadViews(_ files: [VaultFile]) {

@@ -2,70 +2,77 @@ import SwiftUI
 
 struct SavedViewSection: View {
     @Environment(Workspace.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var expanded: Bool
+    @Binding var editing: SavedView?
     let create: () -> Void
-    @State private var editing: SavedView?
     @State private var deletion: SavedView?
 
     var body: some View {
         Section {
             if expanded {
-                ForEach(model.savedViews) { view in
-                    row(view).id(CollectionScope.view(view.path))
+                let views = model.savedViews
+                ForEach(views) { view in
+                    row(view, among: views).id(CollectionScope.view(view.path))
                 }
+                .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: views.map(\.path))
             }
         } header: {
             SidebarCreationHeader(content: .views, expanded: $expanded, create: create)
         }
-        .defersVaultChange(while: editing != nil || deletion != nil)
-        .sheet(item: $editing) { SavedViewEditor(view: $0) }
-        .confirmationDialog(tr("sidebar.action.deleteView"), isPresented: confirming, presenting: deletion) { view in
-            Button(tr("sidebar.action.deleteView"), role: .destructive) {
-                model.editViews(make: { .delete(view) })
-            }
-        } message: { view in Text(view.name) }
+        .defersVaultChange(while: deletion != nil)
     }
 
-    private var confirming: Binding<Bool> {
-        Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } })
-    }
-
-    private func row(_ view: SavedView) -> some View {
+    private func row(_ view: SavedView, among views: [SavedView]) -> some View {
         let scope = model.destination(for: view)
         return Button {
             model.show(scope)
         } label: {
             HStack {
                 SavedViewIcon(draft: view.draft)
-                Text(view.name).lineLimit(2)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(view.name).lineLimit(2)
+                    if views.contains(where: { $0.path != view.path && $0.name == view.name }) {
+                        Text(view.path)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
                 Spacer(minLength: 4)
                 Text(model.count(for: scope), format: .number)
                     .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+                if model.scope == scope {
+                    PhosphorMark("check", size: 17).foregroundStyle(.tint)
+                } else {
+                    PhosphorMark("caret-right", size: 15).foregroundStyle(.tertiary)
+                }
             }
             .contentShape(Rectangle())
         }
         .accessibilityAddTraits(model.scope == scope ? .isSelected : [])
         .accessibilityIdentifier("view." + view.path)
-        .contextMenu { actions(view) }
-        .accessibilityActions { actions(view) }
+        .contextMenu { actions(view, in: views) }
+        .accessibilityActions { actions(view, in: views) }
+        .modifier(ViewDeletionDialog(deletion: $deletion, path: view.path))
         .swipeActions(allowsFullSwipe: false) {
             remove(view)
             edit(view).tint(.indigo)
         }
     }
 
-    @ViewBuilder private func actions(_ view: SavedView) -> some View {
+    @ViewBuilder private func actions(_ view: SavedView, in views: [SavedView]) -> some View {
         Group {
             edit(view)
             Button(tr("sidebar.action.moveViewUp"), systemImage: "arrow.up") {
-                model.editViews(make: { try .move(view, offset: -1, in: model.savedViews) })
+                model.editViews(make: { try .move(view, offset: -1, in: views) })
             }
-            .disabled(view.id == model.savedViews.first?.id)
+            .disabled(view.id == views.first?.id)
             Button(tr("sidebar.action.moveViewDown"), systemImage: "arrow.down") {
-                model.editViews(make: { try .move(view, offset: 1, in: model.savedViews) })
+                model.editViews(make: { try .move(view, offset: 1, in: views) })
             }
-            .disabled(view.id == model.savedViews.last?.id)
+            .disabled(view.id == views.last?.id)
             Divider()
             remove(view)
         }
@@ -82,6 +89,32 @@ struct SavedViewSection: View {
         Button(tr("sidebar.action.deleteView"), systemImage: "trash", role: .destructive) {
             deletion = view
         }
+    }
+}
+
+private struct ViewDeletionDialog: ViewModifier {
+    @Environment(Workspace.self) private var model
+    @Binding var deletion: SavedView?
+    let path: String
+
+    private var choice: SavedView? { deletion?.path == path ? deletion : nil }
+
+    private var presented: Binding<Bool> {
+        Binding(get: { choice != nil }, set: { if !$0 { dismiss() } })
+    }
+
+    private func dismiss() {
+        if choice != nil { deletion = nil }
+    }
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(Text(verbatim: choice?.name ?? ""), isPresented: presented,
+                                   titleVisibility: .visible, presenting: choice) { view in
+            Button(tr("sidebar.action.deleteView"), role: .destructive) {
+                model.editViews(make: { .delete(view) })
+            }
+        } message: { view in Text(verbatim: view.path) }
+        .onDisappear(perform: dismiss)
     }
 }
 
