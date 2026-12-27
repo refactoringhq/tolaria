@@ -11,15 +11,16 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: readonly ScenarioDefinition[] = [
 		title: "Account menu",
 		platform: "web",
 		flowId: "web-account-vault",
-		source: "planned",
+		source: "web-app",
 		role: "Vault owner",
 		summary:
-			"Owner opens the account menu in the browser workspace. Tracked against ADR 0344 slot placement.",
-		notes:
-			"Check current web entry point: vault actions live in WebVaultMenu while hosted account links live in tolaria-cloud.",
+			"Round button with the person's initials, first in the sidebar's bottom row. Its menu says who is logged in and leads to account settings, billing with the plan's state, the docs, and logging out.",
 		viewports: DESKTOP_AND_PHONE,
 		themes: WEB_THEMES,
-		componentHints: ["src/components/web-chrome/WebVaultMenu.tsx"],
+		componentHints: [
+			"src/components/web-chrome/AccountButton.tsx",
+			"src/components/web-chrome/AccountMenu.tsx",
+		],
 	},
 	{
 		key: "vault.menu",
@@ -30,7 +31,7 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: readonly ScenarioDefinition[] = [
 		source: "web-app",
 		role: "Vault owner",
 		summary:
-			"Web vault switcher popover exposing Shared with me and Share vault actions in the sidebar header slot.",
+			"Menu behind the vault's name: renaming it, downloading it as a .zip, sharing the whole vault, and what others share.",
 		viewports: ALL_WEB_VIEWPORTS,
 		themes: WEB_THEMES,
 		componentHints: ["src/components/web-chrome/WebVaultMenu.tsx"],
@@ -64,6 +65,34 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: readonly ScenarioDefinition[] = [
 		componentHints: ["tolaria-cloud/worker/src/accountPage.ts"],
 	},
 	{
+		key: "vault.rename",
+		step: "1.5",
+		title: "Renaming the vault",
+		platform: "web",
+		flowId: "web-account-vault",
+		source: "web-app",
+		role: "Vault owner",
+		summary:
+			"Dialog that gives the vault another name; everyone who can open the vault sees it.",
+		viewports: DESKTOP_AND_PHONE,
+		themes: WEB_THEMES,
+		componentHints: ["src/components/web-chrome/RenameVaultDialog.tsx"],
+	},
+	{
+		key: "account.log-out",
+		step: "1.6",
+		title: "Logging out with unsent changes",
+		platform: "web",
+		flowId: "web-account-vault",
+		source: "web-app",
+		role: "Vault owner",
+		summary:
+			"Question before logging out when changes are saved only on this device, because logging out deletes them.",
+		viewports: DESKTOP_AND_PHONE,
+		themes: WEB_THEMES,
+		componentHints: ["src/components/web-chrome/LogOutDialog.tsx"],
+	},
+	{
 		key: "sharing.received",
 		step: "2.1",
 		title: "Opening a shared note",
@@ -72,10 +101,13 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: readonly ScenarioDefinition[] = [
 		source: "web-app",
 		role: "Named guest (editor)",
 		summary:
-			"Named collaborator opens a single shared note from Shared with me and edits it live via signed access ticket.",
+			"Named guest opens a single shared note: no sidebar, the note's bar says whose it is and what they may do, and “Shared with me” opens the list of everything shared with them.",
 		viewports: ALL_WEB_VIEWPORTS,
 		themes: WEB_THEMES,
-		componentHints: ["src/components/sharing/SharedWithMeDialog.tsx"],
+		componentHints: [
+			"src/components/shared-notes/SharedNoteCrumbs.tsx",
+			"src/components/shared-notes/SharedNotesCorner.tsx",
+		],
 	},
 	{
 		key: "sharing.enable-link",
@@ -100,10 +132,13 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: readonly ScenarioDefinition[] = [
 		source: "web-app",
 		role: "Anonymous link visitor",
 		summary:
-			"Anonymous visitor reading a public note downgraded to View only with non-editable editor and role badge.",
+			"Visitor without an account reads a public note under Tolaria's logo, with “View only” and ways to log in and to try Tolaria.",
 		viewports: ALL_WEB_VIEWPORTS,
 		themes: WEB_THEMES,
-		componentHints: ["src/components/sharing/SharedReadOnlyBanner.tsx"],
+		componentHints: [
+			"src/components/shared-notes/SharedNoteActions.tsx",
+			"src/components/shared-notes/SharedRoleBadge.tsx",
+		],
 	},
 	{
 		key: "sharing.link-edit",
@@ -114,10 +149,10 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: readonly ScenarioDefinition[] = [
 		source: "web-app",
 		role: "Anonymous link visitor",
 		summary:
-			"Anonymous visitor actively editing a note via a Can edit link, attributed as Link visitor.",
+			"Visitor without an account types into a note right away; a pill says that others see them as “Link visitor”.",
 		viewports: ALL_WEB_VIEWPORTS,
 		themes: WEB_THEMES,
-		componentHints: ["apps/web/tests/sharingRoles.spec.ts"],
+		componentHints: ["src/components/shared-notes/LinkVisitorPill.tsx"],
 	},
 	{
 		key: "sharing.link-off",
@@ -140,9 +175,9 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: readonly ScenarioDefinition[] = [
 		platform: "web",
 		flowId: "web-sharing",
 		source: "web-app",
-		role: "Active link visitor",
+		role: "Guest with the note open",
 		summary:
-			"Distinct in-app AccessRevokedDialog triggered within 2 seconds when the owner disables an already-open link.",
+			"In-app dialog within seconds after the owner removes a guest who has the note open. A link that is turned off reloads its visitors to the page of sharing.link-off instead.",
 		viewports: DESKTOP_AND_PHONE,
 		themes: WEB_THEMES,
 		componentHints: ["src/components/sharing/AccessRevokedDialog.tsx"],
@@ -160,6 +195,34 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: readonly ScenarioDefinition[] = [
 		viewports: DESKTOP_AND_PHONE,
 		themes: WEB_THEMES,
 		componentHints: ["src/components/note-history/"],
+	},
+	{
+		key: "sharing.note-gone",
+		step: "2.8",
+		title: "A shared note that is gone",
+		platform: "web",
+		flowId: "web-sharing",
+		source: "web-app",
+		role: "Named guest",
+		summary:
+			"In the note's place: whoever shared it moved it, deleted it or stopped sharing it. No other note opens instead.",
+		viewports: DESKTOP_AND_PHONE,
+		themes: WEB_THEMES,
+		componentHints: ["src/components/shared-notes/SharedNoteGone.tsx"],
+	},
+	{
+		key: "sharing.nothing-shared",
+		step: "2.9",
+		title: "Nothing shared yet",
+		platform: "web",
+		flowId: "web-sharing",
+		source: "web-app",
+		role: "Signed-in user without own vault",
+		summary:
+			"Page for what others share, for someone who has neither shared notes nor a vault: it leads to creating a vault.",
+		viewports: DESKTOP_AND_PHONE,
+		themes: WEB_THEMES,
+		componentHints: ["src/components/shared-notes/SharedStart.tsx"],
 	},
 	{
 		key: "invite.compose",
@@ -338,13 +401,15 @@ export const WEB_ACCOUNT_SHARING_FLOWS: readonly FlowDefinition[] = [
 		platform: "web",
 		title: "1. Account & Vault Menu",
 		description:
-			"Entry points for workspace vault actions, hosted account settings, and account deletion.",
+			"The account button and menu, renaming and downloading the vault, logging out, hosted account settings, and account deletion.",
 		category: "Account & Access",
 		screenKeys: [
 			"account.menu",
 			"vault.menu",
 			"account.settings",
 			"account.delete-dialog",
+			"vault.rename",
+			"account.log-out",
 		],
 	},
 	{
@@ -353,7 +418,7 @@ export const WEB_ACCOUNT_SHARING_FLOWS: readonly FlowDefinition[] = [
 		platform: "web",
 		title: "2. Shared Notes & Public Links",
 		description:
-			"Named guest editing, public link creation, view-only downgrade, live revocation, and disabled-link 404.",
+			"What others share, named guest editing, public links to read or edit, live revocation, and what shows when a note or link is gone.",
 		category: "Collaboration",
 		screenKeys: [
 			"sharing.received",
@@ -363,6 +428,8 @@ export const WEB_ACCOUNT_SHARING_FLOWS: readonly FlowDefinition[] = [
 			"sharing.link-off",
 			"sharing.link-revoked-live",
 			"sharing.viewer-history",
+			"sharing.note-gone",
+			"sharing.nothing-shared",
 		],
 	},
 	{

@@ -247,7 +247,7 @@ tolaria/
 │   │   ├── AiAgentsOnboardingPrompt.tsx # First-launch AI agent installer prompt
 │   │   ├── SearchPanel.tsx       # Search interface
 │   │   ├── SettingsPanel.tsx     # App settings
-│   │   ├── web-chrome/           # Tolaria Web's vault menu, sync pill and notices in the desktop's frame
+│   │   ├── web-chrome/           # Tolaria Web's vault menu, account button, sync problems and notices in the desktop's frame
 │   │   ├── CommandPalette.tsx    # Cmd+K command launcher
 │   │   ├── BreadcrumbBar.tsx     # Breadcrumb + word count + actions
 │   │   ├── breadcrumb-bar/       # BreadcrumbBar parts: toolbar actions, overflow menu, filename crumb, overflow measurement

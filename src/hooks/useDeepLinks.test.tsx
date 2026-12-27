@@ -1,8 +1,10 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { leaveHostedFront, openHostedFront } from '../lib/account/account.testUtils'
 import { isTauri } from '../mock-tauri'
 import { useDeepLinks } from './useDeepLinks'
 import type { VaultEntry } from '../types'
+import { writeClipboardText } from '../utils/clipboardText'
 import type { DeepLinkVault } from '../utils/deepLinks'
 
 const { getCurrent, onOpenUrl } = vi.hoisted(() => ({
@@ -12,6 +14,10 @@ const { getCurrent, onOpenUrl } = vi.hoisted(() => ({
 
 vi.mock('../mock-tauri', () => ({
   isTauri: vi.fn(),
+}))
+
+vi.mock('../utils/clipboardText', () => ({
+  writeClipboardText: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('@tauri-apps/plugin-deep-link', () => ({
@@ -97,6 +103,7 @@ describe('useDeepLinks', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    leaveHostedFront()
   })
 
   it('swallows stale native deep-link unlisten failures on unmount', async () => {
@@ -112,6 +119,24 @@ describe('useDeepLinks', () => {
 
     expect(() => unmount()).not.toThrow()
     await waitFor(() => expect(stopListening).toHaveBeenCalledOnce())
+  })
+
+  it('copies an address anyone with access can open when the note is open in a browser', async () => {
+    openHostedFront('/vaults/v_1/?note=other.md')
+    const setToastMessage = vi.fn()
+    const entry = { ...makeEntry('recipes/bread.md', teamVault), workspace: undefined } as VaultEntry
+    const { result } = renderDeepLinks({ setToastMessage })
+    act(() => result.current.copyEntryDeepLink(entry))
+    await waitFor(() => expect(setToastMessage).toHaveBeenCalledWith('Link copied.'))
+    expect(writeClipboardText).toHaveBeenCalledWith(`${window.location.origin}/vaults/v_1/?note=recipes%2Fbread.md`)
+  })
+
+  it('copies a link for the desktop app when it is open there', async () => {
+    const setToastMessage = vi.fn()
+    const { result } = renderDeepLinks({ setToastMessage })
+    act(() => result.current.copyEntryDeepLink(makeEntry('/personal/bread.md', personalVault)))
+    await waitFor(() => expect(setToastMessage).toHaveBeenCalledWith('Deep link copied'))
+    expect(writeClipboardText).toHaveBeenCalledWith(expect.stringMatching(/^tolaria:\/\/.*bread\.md$/u))
   })
 
   it('routes deep links to the already-open vault window that owns the target vault', async () => {

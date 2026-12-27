@@ -91,7 +91,7 @@ describe("App platform capabilities", () => {
 		expect(container).toBeTruthy();
 	});
 
-	test("shows the browser's sync pill instead of the Git menu when a remote server is configured", async () => {
+	test("has neither a window row nor a sync control in a browser, which syncs by itself", async () => {
 		vi.stubGlobal("TOLARIA_REMOTE_URL", "https://example.com");
 		vi.stubGlobal("TOLARIA_REMOTE_TOKEN", "test-token");
 		// A returning user: the remote's stand-ins answer at once (TOL-206), so the AI agents
@@ -101,15 +101,18 @@ describe("App platform capabilities", () => {
 		const { container } = render(<App />);
 
 		const floatingRow = within(await screen.findByTestId("sidebar-utilities"));
+		const sidebar = within(screen.getByRole("complementary"));
+		const shell = container.querySelector(".app");
 		expect(floatingRow.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
-			expect.stringMatching(/^Sync: /),
 			"Open settings",
 			"Contribute to Tolaria",
 			"Join the Tolaria Discord",
 		]);
-		expect(floatingRow.queryByTestId("sidebar-sync")).not.toBeInTheDocument();
+		// The browser has its own back and forward, and the note list opens the sidebar.
+		for (const name of ["Collapse sidebar", "Go Back", "Go Forward"]) {
+			expect(sidebar.queryByRole("button", { name })).not.toBeInTheDocument();
+		}
 		// The same floating buttons and inset card as on the desktop.
-		const shell = container.querySelector(".app");
 		expect(shell).toHaveAttribute("data-desktop-sidebar-chrome");
 		expect(shell).toHaveAttribute("data-browser-window");
 	});

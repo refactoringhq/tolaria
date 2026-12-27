@@ -96,8 +96,8 @@ describe("SidebarUtilities sync count", () => {
 describe("SidebarUtilityRow", () => {
 	it("names its floating buttons and calls what was pressed", async () => {
 		const actions = { onOpenSettings: vi.fn(), onContribute: vi.fn(), onDiscord: vi.fn() };
-		render(<SidebarUtilityRow {...actions} locale="en" sync={<span>Synced</span>} />, { wrapper: TooltipProvider });
-		expect(screen.getByTestId("sidebar-utilities")).toHaveTextContent("Synced");
+		render(<SidebarUtilityRow {...actions} locale="en" leading={<span>First</span>} />, { wrapper: TooltipProvider });
+		expect(screen.getByTestId("sidebar-utilities")).toHaveTextContent("First");
 
 		for (const [name, run] of [
 			["Open settings", actions.onOpenSettings],

@@ -5,12 +5,15 @@ import {
 	type PresentUser,
 	presentUsers,
 } from "../../packages/collab-client/src/presence";
+import { useSharedNotesReader } from "../hooks/useSharedNotesView";
+import { useVaultAccess } from "../hooks/useVaultAccess";
 import {
 	type ActiveCollabDocument,
 	getActiveCollabDocument,
 	subscribeActiveCollabDocument,
 } from "../lib/activeCollabDocument";
 import { type AppLocale, translate } from "../lib/i18n";
+import { canWritePath } from "../lib/sharing/vaultAccess";
 import { ShareNoteButton } from "./sharing/ShareNoteButton";
 import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
@@ -18,7 +21,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 /** Avatars shown in the bar before the rest is counted, so a phone's bar keeps its room. */
 const SHOWN_AVATARS = 3;
 
+type LiveDocument = Exclude<ActiveCollabDocument, null | "opening">;
+
 interface NotePresenceProps {
+	/** What the note is called now: people invited to it read it before they open the note. */
+	noteTitle?: string;
 	locale?: AppLocale;
 }
 
@@ -144,22 +151,42 @@ function PresenceStrip({
 	);
 }
 
+/** The others in the note, unless this person only reads it through a public link. */
+function OtherPeople({
+	document,
+	locale,
+}: {
+	document: LiveDocument;
+	locale: AppLocale;
+}) {
+	const visitor = useSharedNotesReader() === "visitor";
+	const writes = canWritePath(useVaultAccess(), document.path);
+	if (visitor && !writes) return null;
+	return (
+		<PresenceStrip
+			key={document.awareness.clientID}
+			awareness={document.awareness}
+			locale={locale}
+		/>
+	);
+}
+
 /**
  * The others in the open live note, as avatars in the note's bar, and its Share button
  * (TOL-237). Nothing on the desktop, where no note is a live document; no avatars while the
  * viewer is alone.
  */
-export function NotePresence({ locale = "en" }: NotePresenceProps) {
+export function NotePresence({ noteTitle, locale = "en" }: NotePresenceProps) {
 	const active = useActiveCollabDocument();
 	if (active === null || active === "opening") return null;
 	return (
 		<>
-			<PresenceStrip
-				key={active.awareness.clientID}
-				awareness={active.awareness}
+			<OtherPeople document={active} locale={locale} />
+			<ShareNoteButton
+				notePath={active.path}
+				noteTitle={noteTitle}
 				locale={locale}
 			/>
-			<ShareNoteButton notePath={active.path} locale={locale} />
 		</>
 	);
 }

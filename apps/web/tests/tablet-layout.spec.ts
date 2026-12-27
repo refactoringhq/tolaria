@@ -76,7 +76,7 @@ test("tablet: two panes, and the sidebar expands and collapses", async ({ page }
 		expect(await leftEdge(page.getByTestId("note-list-container"))).toBe(listLeft);
 		await page.locator(".bn-editor").first().click();
 	} else {
-		await sidebar.getByRole("button", { name: "Collapse sidebar" }).click();
+		await page.locator(".app__note-list").getByRole("button", { name: "Collapse sidebar" }).click();
 	}
 	await expectTwoPanes(page);
 });

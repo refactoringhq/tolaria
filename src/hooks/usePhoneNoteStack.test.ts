@@ -2,6 +2,8 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_STORAGE_KEYS } from '../constants/appStorage'
+import { isSharedListOpen, resetSharedListForTests, setSharedListOpen } from '../lib/sharing/sharedList'
+import { resetVaultAccessForTests } from '../lib/sharing/vaultAccess'
 import { stubPhoneMedia } from '../test-utils/phoneLayout'
 import type { SidebarSelection, VaultEntry } from '../types'
 import { usePhoneNoteOpener } from './phoneNoteStackStore'
@@ -19,7 +21,7 @@ function useHarness() {
   const [selection, setSelection] = useState<SidebarSelection>(INBOX)
   const [entries, setEntries] = useState(ENTRIES)
   const [openNote] = useState(() => vi.fn(async (entry: VaultEntry) => { setActiveNotePath(entry.path) }))
-  const stack = useActiveNoteLocation({
+  const { stack } = useActiveNoteLocation({
     activeNotePath,
     enabled: true,
     entries,
@@ -201,5 +203,61 @@ describe('usePhoneNoteStack', () => {
     unmount()
 
     expect(document.documentElement.hasAttribute(PHONE_PANE_ATTRIBUTE)).toBe(false)
+  })
+
+  describe('with notes someone else shared (TOL-637)', () => {
+    const SHARED_NOTE = '/vaults/v_1/?note=people/ada.md'
+
+    beforeEach(() => {
+      sessionStorage.clear()
+      resetSharedListForTests()
+      const grants = [{ scope: ADA.path, role: 'viewer' as const }]
+      resetVaultAccessForTests({ kind: 'shared', access: { subject: 'u_iris', grants } })
+    })
+
+    afterEach(() => {
+      resetVaultAccessForTests()
+      resetSharedListForTests()
+    })
+
+    it('starts on the note the URL names', async () => {
+      const { result } = renderAt(SHARED_NOTE)
+
+      await waitFor(() => { expect(result.current.activeNotePath).toBe(ADA.path) })
+      expect(result.current.stack.pane).toBe('note')
+    })
+
+    it('stays there when that note is gone, and the list is a step back', async () => {
+      const { result } = renderAt('/vaults/v_1/?note=gone.md')
+      expect(result.current.stack.pane).toBe('note')
+      await act(() => new Promise((resolve) => { setTimeout(resolve) }))
+      expect(result.current.activeNotePath).toBeNull()
+      expect(result.current.stack.pane).toBe('note')
+
+      act(() => { result.current.stack.backToList() })
+      expect(result.current.stack.pane).toBe('list')
+    })
+
+    it('starts on the list when that was asked for, until a note is on the screen', async () => {
+      setSharedListOpen(true)
+      const { result } = renderAt(SHARED_NOTE)
+      await waitFor(() => { expect(result.current.activeNotePath).toBe(ADA.path) })
+      expect(result.current.stack.pane).toBe('list')
+      expect(isSharedListOpen()).toBe(true)
+
+      await tapInList(result.current, ADA)
+
+      expect(result.current.stack.pane).toBe('note')
+      expect(isSharedListOpen()).toBe(false)
+    })
+
+    it('has no list on the page of a public link, not even before its note is open', () => {
+      setSharedListOpen(true)
+      const { result } = renderAt('/links/l_1.sig/?note=people/ada.md')
+      expect(result.current.stack.pane).toBe('note')
+
+      act(() => { result.current.stack.showList() })
+      expect(result.current.stack.pane).toBe('note')
+    })
   })
 })

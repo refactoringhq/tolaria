@@ -6,8 +6,8 @@ export function syncStatus(page: Page): Locator {
 }
 
 /**
- * The sync pill on screen: at the bottom of the sidebar, in the window's corner without a
- * sidebar, or in a phone's top bar. The last two only come up when something is wrong.
+ * The sync pill on screen, which only comes up when something is wrong: above the buttons at the
+ * bottom of the sidebar, in the window's corner without a sidebar, or in a phone's top bar.
  */
 export function syncPill(page: Page): Locator {
 	return page

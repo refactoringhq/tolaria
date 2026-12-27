@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { NoteWidthMode, VaultEntry } from '../../types'
 import { translate, type AppLocale } from '../../lib/i18n'
+import { hasWebAddresses } from '../../lib/sharing/noteAddress'
 import { isHtmlFileEntry } from '../../utils/filePreview'
 import {
   DropdownMenu,
@@ -129,7 +130,7 @@ function NoteManagementMenuItems(options: BreadcrumbOverflowMenuProps & { showMa
     <>
       <DropdownMenuItem disabled={!runCopyDeepLinkAction} onSelect={runCopyDeepLinkAction}>
         <Link size={16} />
-        {translate(locale, 'editor.toolbar.copyNoteDeepLink')}
+        {translate(locale, hasWebAddresses() ? 'sharing.link.copy' : 'editor.toolbar.copyNoteDeepLink')}
       </DropdownMenuItem>
       <CopyGitUrlMenuItem action={entryAction(options.onCopyGitUrl, entry)} locale={locale} />
       {options.showMarkdownActions && (

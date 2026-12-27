@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VaultOption } from '../components/status-bar/types'
+import { resetVaultAccessForTests } from '../lib/sharing/vaultAccess'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import type { VaultEntry, WorkspaceIdentity } from '../types'
 import { clearNoteContentCache } from './noteContentCache'
@@ -102,6 +103,7 @@ describe('unresolved wikilink creation', () => {
     vi.mocked(isTauri).mockReturnValue(false)
     vi.mocked(mockInvoke).mockResolvedValue('')
     clearNoteContentCache()
+    resetVaultAccessForTests()
   })
 
   it('creates an unqualified target beside the source note and opens it', async () => {
@@ -141,5 +143,17 @@ describe('unresolved wikilink creation', () => {
     expect(result.current.activeTabPath).toBe(target.path)
     expect(noteConfig.addEntry).not.toHaveBeenCalled()
     expect(mockInvoke).not.toHaveBeenCalledWith('save_note_content', expect.anything())
+  })
+
+  it('leaves the vault alone for someone who only got the note it stands in', async () => {
+    resetVaultAccessForTests({
+      kind: 'shared',
+      access: { subject: 'u_iris', grants: [{ scope: 'projects/source.md', role: 'editor' }] },
+    })
+
+    const { result, noteConfig } = await openSourceAndFollow('new-note-topic')
+
+    expect(noteConfig.addEntry).not.toHaveBeenCalled()
+    expect(result.current.activeTabPath).toBe('/personal/projects/source.md')
   })
 })

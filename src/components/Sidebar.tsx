@@ -467,14 +467,16 @@ export const Sidebar = memo(function Sidebar(props: SidebarProps) {
 		<aside className="relative flex h-full flex-col overflow-hidden border-r border-[var(--sidebar-border)] bg-sidebar text-sidebar-foreground">
 			<PhoneNavigationBar locale={locale} placement="navigation" />
 			<div className="sidebar-heading shrink-0">
-				<SidebarTitleBar
-					locale={locale}
-					onCollapse={props.onCollapse}
-					onGoBack={props.onGoBack}
-					onGoForward={props.onGoForward}
-					canGoBack={props.canGoBack}
-					canGoForward={props.canGoForward}
-				/>
+				{props.titleBar !== false && (
+					<SidebarTitleBar
+						locale={locale}
+						onCollapse={props.onCollapse}
+						onGoBack={props.onGoBack}
+						onGoForward={props.onGoForward}
+						canGoBack={props.canGoBack}
+						canGoForward={props.canGoForward}
+					/>
+				)}
 				{props.workspaceHeader}
 			</div>
 			<SidebarPinnedSlot

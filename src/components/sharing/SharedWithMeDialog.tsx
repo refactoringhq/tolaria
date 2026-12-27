@@ -2,9 +2,10 @@ import { useEffect } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useHasNoVault } from '../../hooks/useAccount'
 import { useSharing } from '../../hooks/useSharing'
 import { translate, type AppLocale } from '../../lib/i18n'
-import { currentSharedVaultId } from '../../lib/sharing/sharedVaultLocation'
+import { showsOthersVault } from '../../lib/sharing/sharedVaultLocation'
 import { type IncomingShare, personLabel } from '../../lib/sharing/sharesApi'
 import { refreshSharing } from '../../lib/sharing/sharingStore'
 import { noteName, openIncomingShare, roleKey } from './shareView'
@@ -59,8 +60,9 @@ function IncomingShares({ locale }: { locale: AppLocale }) {
 }
 
 function SharedWithMeFooter({ onShareVault, locale }: Pick<SharedWithMeDialogProps, 'onShareVault' | 'locale'>) {
-  const inSharedVault = currentSharedVaultId() !== null
-  if (!inSharedVault && !onShareVault) return null
+  const inSharedVault = showsOthersVault()
+  const hasNoVault = useHasNoVault()
+  if (inSharedVault ? hasNoVault : !onShareVault) return null
   return (
     <DialogFooter>
       {inSharedVault

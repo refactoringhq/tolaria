@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NO_ACCOUNT, NORA } from '../../lib/account/account.testUtils'
+import { resetAccountForTests } from '../../lib/account/accountStore'
 import type { IncomingShare, OutgoingShare } from '../../lib/sharing/sharesApi'
 import { resetSharingForTests, type SharingState } from '../../lib/sharing/sharingStore'
 import { resetVaultAccessForTests, type VaultAccessState } from '../../lib/sharing/vaultAccess'
@@ -185,12 +187,12 @@ function openVaultMenu() {
 }
 
 describe('sharing in the vault menu', () => {
-  it('is absent where there is no sharing', () => {
+  it('is absent where there is no sharing, and so is the name until the server says it', () => {
     shareApi()
     resetSharingForTests({ status: 'unavailable', vaultId: null, outgoing: [], incoming: [], seats: null, links: [] })
     renderVaultMenu()
     openVaultMenu()
-    expect(screen.getByTestId('vault-menu-current')).toHaveTextContent('My vault')
+    expect(screen.getByTestId('vault-menu-current')).toHaveTextContent('Vault')
     expect(screen.queryByTestId('vault-menu-shared-with-me')).toBeNull()
     expect(screen.queryByTestId('vault-menu-share-vault')).toBeNull()
   })
@@ -267,6 +269,22 @@ describe('sharing in the vault menu', () => {
     expect(screen.queryByTestId('access-revoked-dialog')).toBeNull()
     expect(screen.getByTestId('shared-with-me-home')).toBeInTheDocument()
   })
+
+  it('leads someone without a vault to what else is shared, not to a vault they do not have', async () => {
+    shareApi()
+    const assign = vi.fn()
+    window.history.replaceState(null, '', '/vaults/v_9/')
+    vi.stubGlobal('location', { ...window.location, pathname: '/vaults/v_9/', assign })
+    resetAccountForTests({ status: 'ready', account: { ...NO_ACCOUNT, user: NORA.user } })
+    resetVaultAccessForTests({ kind: 'revoked' })
+    renderVaultMenu()
+
+    expect(await screen.findByTestId('access-revoked-dialog')).toBeInTheDocument()
+    expect(screen.queryByTestId('access-revoked-home')).toBeNull()
+    fireEvent.click(screen.getByTestId('access-revoked-shared-with-me'))
+    expect(assign).toHaveBeenCalledWith('/shared')
+    resetAccountForTests()
+  })
 })
 
 describe('the read-only banner', () => {
@@ -281,5 +299,12 @@ describe('the read-only banner', () => {
     act(() => resetVaultAccessForTests({ kind: 'shared', access: { subject: 'u_1', grants: [{ scope: '*', role: 'viewer' }] } }))
     rerender(<SharedReadOnlyBanner path={NOTE} />)
     expect(screen.getByTestId('shared-read-only-banner')).toHaveTextContent('View only: you can read this note but not change it.')
+  })
+
+  it('leaves it to the note bar for a single note', () => {
+    window.history.replaceState(null, '', `/vaults/v_9/?note=${NOTE}`)
+    act(() => resetVaultAccessForTests({ kind: 'shared', access: { subject: 'u_1', grants: [{ scope: NOTE, role: 'viewer' }] } }))
+    render(<SharedReadOnlyBanner path={NOTE} />)
+    expect(screen.queryByTestId('shared-read-only-banner')).toBeNull()
   })
 })
