@@ -201,7 +201,7 @@ test("touch: a tap leaves no tooltip on screen", async ({ page }, testInfo) => {
 
 	// A menu hands focus back to its button when an item is chosen: no press precedes that focus.
 	await page.getByRole("button", { name: "More note actions" }).tap();
-	await page.getByRole("menuitem", { name: "Copy note deeplink" }).tap();
+	await page.getByRole("menuitem", { name: "Copy link" }).tap();
 	await page.waitForTimeout(300);
 	await expect(tooltips(page), "after choosing a menu item").toHaveCount(0);
 	const screenshot = testInfo.outputPath("touch-no-sticky-tooltip.png");
