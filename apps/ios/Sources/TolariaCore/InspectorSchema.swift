@@ -6,6 +6,11 @@ struct InspectorSchema {
     private(set) var relationships = [TypeField]()
     private(set) var missingType: String?
     private(set) var canInitialize = false
+    private var typeSlots = Set<String>()
+
+    func isTypeField(_ field: TypeField) -> Bool {
+        typeSlots.contains(Self.slot(field.key))
+    }
 
     // The dedicated icon row owns both icon and _icon. Never offer a second editable key for it.
     private static let standard = [
@@ -28,6 +33,7 @@ struct InspectorSchema {
         canInitialize = MarkdownDocument(note.source).yaml.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let section = catalog[note.type]
         let declared = section?.definition.map { TypeField.read(from: $0.note) } ?? []
+        typeSlots = Set(declared.map { Self.slot($0.key) })
         if section?.definition == nil && !canInitialize { missingType = section?.name ?? note.type }
         let snapshot = InspectorSnapshot(note: note)
         var used = Set(snapshot.occupied.map(Self.slot))

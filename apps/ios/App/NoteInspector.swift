@@ -74,7 +74,7 @@ struct NoteInspector: View {
                     if let detent {
                         InspectorResizeButton(detent: detent)
                     } else if !note.invalidFrontmatter {
-                        addProperty.labelStyle(.iconOnly)
+                        addProperty
                     }
                 }
             }
@@ -98,9 +98,13 @@ struct NoteInspector: View {
 
     private var addProperty: some View {
         Button { destination = .property(nil) } label: {
-            Label {
-                Text(tr("inspector.properties.addProperty"))
-            } icon: { PhosphorMark("plus") }
+            if detent == nil {
+                PhosphorMark("plus")
+            } else {
+                Label {
+                    Text(tr("inspector.properties.addProperty"))
+                } icon: { PhosphorMark("plus") }
+            }
         }
         .accessibilityLabel(tr("inspector.properties.addProperty"))
         .accessibilityIdentifier("inspector.add")
@@ -110,11 +114,10 @@ struct NoteInspector: View {
     @ViewBuilder private func suggestionsAndLinks(
         _ schema: InspectorSchema, _ snapshot: InspectorSnapshot
     ) -> some View {
-        let phone = UIDevice.current.userInterfaceIdiom == .phone
-        if !phone { placeholders(schema) }
+        if inSplitView { placeholders(schema, beforeLinks: true) }
         relationships(snapshot)
         if detent != nil { Section { addProperty } }
-        if phone { placeholders(schema) }
+        placeholders(schema, beforeLinks: false)
         Section {
             Button(tr("mobile.properties.addRelationships"), systemImage: "link") {
                 destination = .relationship("")
@@ -142,8 +145,10 @@ struct NoteInspector: View {
         }
     }
 
-    @ViewBuilder private func placeholders(_ schema: InspectorSchema) -> some View {
-        let other = schema.properties.filter { NoteHeader.canonical($0.key) != "status" }
+    @ViewBuilder private func placeholders(_ schema: InspectorSchema, beforeLinks: Bool) -> some View {
+        let include: (TypeField) -> Bool = { (inSplitView && schema.isTypeField($0)) == beforeLinks }
+        let other = schema.properties.filter { include($0) && NoteHeader.canonical($0.key) != "status" }
+        let links = schema.relationships.filter(include)
         if !other.isEmpty {
             Section {
                 ForEach(other) { field in
@@ -152,9 +157,9 @@ struct NoteInspector: View {
             }
             .disabled(!model.canEditAppearance(editor))
         }
-        if !schema.relationships.isEmpty {
+        if !links.isEmpty {
             Section {
-                ForEach(schema.relationships) { field in
+                ForEach(links) { field in
                     InspectorSuggestionRow(field: field) { destination = .relationship(field.key) }
                 }
             }

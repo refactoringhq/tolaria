@@ -90,6 +90,8 @@ extension LibraryParityTests {
         let schema = InspectorSchema(note: current, catalog: TypeCollection(notes: [current, type]))
         XCTAssertEqual(schema.properties.map(\.key), ["Editor", "status", "date"])
         XCTAssertEqual(schema.relationships.map(\.key), ["has-part", "Related To", "has"])
+        XCTAssertEqual(schema.properties.filter(schema.isTypeField).map(\.key), ["Editor"])
+        XCTAssertEqual(schema.relationships.filter(schema.isTypeField).map(\.key), ["has-part", "Related To"])
         XCTAssertEqual(current.property("_icon")?.text, "star")
     }
 
