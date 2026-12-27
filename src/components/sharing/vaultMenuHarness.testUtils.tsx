@@ -1,22 +1,27 @@
 import { useState } from "react";
+import { type WebDialog, WebDialogs } from "../web-chrome/WebDialogs";
 import { SharedVaultNote, WebVaultMenu } from "../web-chrome/WebVaultMenu";
-import { type SharingDialog, SharingDialogs } from "./SharingDialogs";
 
 /** The web's vault menu with the dialogs it opens, wired as the app's window wires them. */
-export function VaultMenuHarness() {
+export function VaultMenuHarness({
+	onExport = () => {},
+}: {
+	onExport?: () => void;
+}) {
 	const [open, setOpen] = useState(false);
-	const [dialog, setDialog] = useState<SharingDialog>("none");
+	const [dialog, setDialog] = useState<WebDialog>("none");
 	return (
 		<>
 			<WebVaultMenu
 				vaultLabel="My vault"
 				open={open}
 				onOpenChange={setOpen}
-				onOpenSharing={setDialog}
+				onOpenDialog={setDialog}
+				onExport={onExport}
 				locale="en"
 			/>
 			<SharedVaultNote locale="en" />
-			<SharingDialogs dialog={dialog} onDialogChange={setDialog} locale="en" />
+			<WebDialogs dialog={dialog} onDialogChange={setDialog} locale="en" />
 		</>
 	);
 }

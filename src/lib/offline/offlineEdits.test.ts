@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearOfflineEdits,
+  countOfflineEdits,
   dismissRejectedOfflineEdit,
   type OfflineEdit,
   keepOfflineEdit,
@@ -88,6 +89,7 @@ describe('the offline outbox (TOL-422)', () => {
     resetOfflineEditsForTests({
       durable: true,
       load: () => new Promise((resolve) => { finishRead = resolve }),
+      count: async () => 0,
       update: async () => undefined,
       clear: async () => {},
     })
@@ -104,6 +106,7 @@ describe('the offline outbox (TOL-422)', () => {
     resetOfflineEditsForTests({
       durable: true,
       load: () => Promise.reject(new Error('blocked')),
+      count: () => Promise.reject(new Error('blocked')),
       update: () => Promise.reject(new Error('blocked')),
       clear: async () => {},
     })
@@ -111,8 +114,19 @@ describe('the offline outbox (TOL-422)', () => {
     await keepOfflineEdit({ path: 'a.md', content: 'two', baseRevision: 'rev-2' })
     await refreshOfflineEdits()
     expect(offlineEdit('a.md')).toMatchObject({ content: 'two', baseRevision: null })
+    expect(await countOfflineEdits()).toBe(1)
     expect(warn).toHaveBeenCalledTimes(2)
     warn.mockRestore()
+  })
+
+  it('counts what only this device has: refused edits and other vaults too', async () => {
+    await keepOfflineEdit({ path: 'a.md', content: 'refused', baseRevision: 'rev-1' })
+    await keepOfflineEdit({ path: 'b.md', content: 'waiting', baseRevision: 'rev-1' })
+    await rejectOfflineEdit('a.md')
+    expect(await countOfflineEdits()).toBe(2)
+
+    resetOfflineEditsForTests({ ...storage, count: async () => 3 })
+    expect(await countOfflineEdits()).toBe(3)
   })
 
   it('keeps a refused edit apart, across a reload, until the user dismisses it', async () => {

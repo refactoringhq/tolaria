@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
+import { useSharedNotesReader } from '../hooks/useSharedNotesView'
 import type { UpdateStatus } from '../hooks/useUpdater'
 import { AiWorkspaceFloatingButton } from './AiWorkspaceFloatingButton'
 import { LazyEditor } from './LazyEditor'
@@ -25,10 +26,17 @@ interface WorkspaceAiOptions extends Omit<AiButtonProps, 'defaultTarget' | 'prov
   providers?: AiButtonProps['providers'] | null
 }
 
+interface BrowserWindow {
+  /** The floating controls of the window's bottom corner while no sidebar holds them. */
+  corner: ReactNode
+  /** In place of the note list for people who have single notes of a vault (TOL-637). */
+  sharedList: ReactNode
+}
+
 interface AppWorkspacePanesProps {
   primaryWindow: boolean
-  /** Only in a browser window. The sync pill floats in its corner when no sidebar holds one. */
-  browserWindow?: { syncPill: ReactNode }
+  /** Only in a browser window. */
+  browserWindow?: BrowserWindow
   collectionLayout: 'list' | 'kanban'
   noteOpen: boolean
   layout: PaneLayout
@@ -66,18 +74,24 @@ function WorkspaceSidebar({
   )
 }
 
-function WorkspaceNoteList({ highlightedPane, layout, list }: Pick<
-  AppWorkspacePanesProps, 'highlightedPane' | 'layout' | 'list'
->) {
+function VaultNoteList({ list }: Pick<AppWorkspacePanesProps, 'list'>) {
   const content = createWorkspaceList(list)
   if (!content) return null
+  return content.kind === 'pulse' ? <PulseView {...content.props} /> : <NoteList {...content.props} />
+}
+
+function WorkspaceNoteList({ browserWindow, highlightedPane, layout, list }: Pick<
+  AppWorkspacePanesProps, 'browserWindow' | 'highlightedPane' | 'layout' | 'list'
+>) {
+  const guest = useSharedNotesReader() === 'guest'
+  if (!list.visible) return null
   return (
     <>
       <div
         className={highlightedPane === 'notelist' ? 'app__note-list ai-highlight' : 'app__note-list'}
         style={{ width: layout.noteListWidth }}
       >
-        {content.kind === 'pulse' ? <PulseView {...content.props} /> : <NoteList {...content.props} />}
+        {guest ? browserWindow?.sharedList : <VaultNoteList list={list} />}
       </div>
       <ResizeHandle onResize={layout.handleNoteListResize} />
     </>
@@ -124,10 +138,10 @@ export function AppWorkspacePanes(props: AppWorkspacePanesProps) {
       data-collection-note-open={noteOpen ? 'true' : 'false'}
     >
       <WorkspaceSidebar {...props} />
-      <WorkspaceNoteList highlightedPane={highlightedPane} layout={layout} list={list} />
+      <WorkspaceNoteList browserWindow={browserWindow} highlightedPane={highlightedPane} layout={layout} list={list} />
       <WorkspaceEditor {...props} />
       <WorkspaceAiLauncher visible={!editor.showAIChat} options={ai} />
-      {!list.sidebarVisible && browserWindow?.syncPill}
+      {!list.sidebarVisible && browserWindow?.corner}
     </div>
   )
 }

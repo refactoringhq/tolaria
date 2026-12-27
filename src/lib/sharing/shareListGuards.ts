@@ -22,7 +22,7 @@ function isNullableText(value: unknown): value is string | null {
 
 function isPerson(value: unknown): value is SharePerson {
   if (!isRecord(value) || typeof value.userId !== 'string' || value.userId === '') return false
-  return isNullableText(value.email) && isNullableText(value.github)
+  return [value.name ?? null, value.email, value.github].every(isNullableText)
 }
 
 function isShareBase(value: Record<string, unknown>): boolean {
@@ -39,9 +39,14 @@ export function isOutgoingShare(value: unknown): value is OutgoingShare {
   return isRecord(value) && isShareBase(value) && isPerson(value.grantee)
 }
 
+/** The names an incoming share may come with: the note's title and what its vault is called. */
+function hasReadableNames({ title = null, vault = null }: Record<string, unknown>): boolean {
+  return isNullableText(title) && (vault === null || (isRecord(vault) && typeof vault.name === 'string'))
+}
+
 export function isIncomingShare(value: unknown): value is IncomingShare {
   if (!isRecord(value) || !isShareBase(value) || !isVaultId(value.vaultId)) return false
-  return value.owner === null || isPerson(value.owner)
+  return hasReadableNames(value) && (value.owner === null || isPerson(value.owner))
 }
 
 /** Exactly one of `email`, `github` or `userId`, as non-empty text. */

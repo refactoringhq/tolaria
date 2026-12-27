@@ -1,5 +1,7 @@
+import { shownName } from '../account/accountNames'
+import type { NamedPerson } from '../account/accountTypes'
 import { isIncomingShare, isInvitee, isOutgoingShare, isSharedRole, isVaultId } from './shareListGuards'
-import { isNotePath, isShareLink, seatSummaryOf, type SeatSummary, type ShareLink } from './shareRecords'
+import { isNotePath, seatSummaryOf, type SeatSummary, type ShareLink, shareLinkOf } from './shareRecords'
 import type { SharedRole } from './vaultAccess'
 
 /**
@@ -10,15 +12,12 @@ import type { SharedRole } from './vaultAccess'
 
 const SHARES = '/api/shares'
 const INCOMING = '/api/shares/incoming'
+const LINKS = '/api/links'
 
 /** `*` for the whole vault, or the path of one note. */
 export type ShareScope = string
 
-export interface SharePerson {
-  userId: string
-  email: string | null
-  github: string | null
-}
+export type SharePerson = NamedPerson
 
 /** A share of the user's own vault. */
 export interface OutgoingShare {
@@ -35,6 +34,9 @@ export interface IncomingShare {
   scope: ShareScope
   role: SharedRole
   owner: SharePerson | null
+  /** What the note was called when it was shared; the front end may not know. */
+  title?: string | null
+  vault?: { name: string } | null
 }
 
 export interface OutgoingShares {
@@ -84,8 +86,7 @@ export function parseInvitee(text: string): { email: string } | { github: string
 
 /** How a person is named in the sharing UI: their GitHub login, else their email. */
 export function personLabel(person: SharePerson | null): string {
-  if (!person) return ''
-  return person.github ? `@${person.github}` : person.email ?? person.userId
+  return person ? shownName(person) : ''
 }
 
 const KNOWN_ERRORS = new Set<ShareErrorCode>([
@@ -118,9 +119,9 @@ async function errorOf(response: Response): Promise<ShareApiError> {
 }
 
 /** The only routes this module calls: the share API of the page's own origin. */
-const SHARE_ROUTES = new Set([SHARES])
+const SHARE_ROUTES = new Set([SHARES, LINKS])
 
-/** `/api/shares`, `/api/shares/incoming` and `/api/shares/<id>` all belong to the share API. */
+/** `/api/shares`, `/api/shares/incoming`, `/api/shares/<id>` and `/api/links/<id>` all belong to the share API. */
 function routeOf(path: string): string {
   return path.split('/').slice(0, 3).join('/')
 }
@@ -158,7 +159,7 @@ interface OutgoingBody {
 }
 
 function linksOf(value: unknown): ShareLink[] {
-  return Array.isArray(value) ? value.filter(isShareLink) : []
+  return Array.isArray(value) ? value.map(shareLinkOf).filter((link) => link !== null) : []
 }
 
 /** The shares of the user's own vault, with its seats and public links; malformed records are left out. */

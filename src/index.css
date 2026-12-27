@@ -1198,6 +1198,11 @@ body.custom-window-chrome {
   scroll-padding-bottom: calc(2.5rem + 2 * var(--workspace-inset, 0.75rem));
 }
 
+.app__sidebar aside:has(> .sidebar-utilities > [data-sync-problem]) > nav {
+  padding-bottom: calc(5rem + 2 * var(--workspace-inset, 0.75rem));
+  scroll-padding-bottom: calc(5rem + 2 * var(--workspace-inset, 0.75rem));
+}
+
 @media (hover: hover) {
   [data-testid="vault-menu-popover"] [data-testid^="vault-menu-item-"]:hover button:is(
     [data-testid^="vault-menu-open-window-"], [data-testid^="vault-menu-remove-"]
@@ -1272,13 +1277,15 @@ button:is(.floating-pane-control, .app[data-desktop-sidebar-chrome] > [data-test
   display: none;
 }
 
-.custom-window-chrome .app[data-desktop-sidebar-chrome] .sidebar-heading > [data-testid="sidebar-workspace-header"] {
+.custom-window-chrome .app[data-desktop-sidebar-chrome] .sidebar-heading > [data-testid="sidebar-workspace-header"],
+html:not([data-phone-pane]) .app[data-browser-window] .sidebar-heading > [data-testid="sidebar-workspace-header"] {
   height: 52px;
   margin-block-start: var(--workspace-inset);
   padding-block-end: 0;
 }
 
-.custom-window-chrome .app[data-desktop-sidebar-chrome]:has(> .app__note-list > :is([data-collection-layout="kanban"], [data-collection-layout="calendar"])) .sidebar-heading > [data-testid="sidebar-workspace-header"] {
+.custom-window-chrome .app[data-desktop-sidebar-chrome]:has(> .app__note-list > :is([data-collection-layout="kanban"], [data-collection-layout="calendar"])) .sidebar-heading > [data-testid="sidebar-workspace-header"],
+html:not([data-phone-pane]) .app[data-browser-window]:has(> .app__note-list > :is([data-collection-layout="kanban"], [data-collection-layout="calendar"])) .sidebar-heading > [data-testid="sidebar-workspace-header"] {
   margin-block-start: 0;
 }
 

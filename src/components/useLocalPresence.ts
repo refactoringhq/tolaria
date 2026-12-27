@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 import type { Awareness } from "y-protocols/awareness";
 import type { RemoteBindings } from "../../packages/collab-client/src/remoteVaultBackend";
+import { useAccount } from "../hooks/useAccount";
 import { useNetworkStatus } from "../hooks/useNetworkStatus";
+import { publicName } from "../lib/account/accountNames";
 import { localPresenceUser } from "../lib/presenceIdentity";
 import type {
 	VaultCollabDoc,
@@ -40,12 +42,13 @@ export function useLocalPresence(
 	doc: VaultCollabDoc<RemoteBindings> | null,
 ): void {
 	const { isOffline } = useNetworkStatus();
+	const name = publicName(useAccount().account?.user ?? null);
 	useEffect(() => {
 		if (!doc) return;
 		announcePresence(
 			doc.awareness,
-			localPresenceUser(doc.doc.clientID),
+			localPresenceUser(doc.doc.clientID, name),
 			!isOffline,
 		);
-	}, [doc, isOffline]);
+	}, [doc, isOffline, name]);
 }

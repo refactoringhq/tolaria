@@ -4,6 +4,8 @@ import { EditorStartupFallback } from './EditorStartupFallback'
 import { markStartupPhase } from '../lib/startupPerformance'
 import { waitForEditorTurn } from './editorLoadTurn'
 import { PhoneNoteBackBar } from './phone/PhoneNoteBackBar'
+import { SharedNoteGone } from './shared-notes/SharedNoteGone'
+import { useSharedNotesReader } from '../hooks/useSharedNotesView'
 
 let editorModulePromise: Promise<{ Editor: ComponentType<EditorProps> }> | null = null
 
@@ -22,6 +24,14 @@ function LoadedEditor(props: EditorProps & { Editor: ComponentType<EditorProps> 
   const { Editor, ...editorProps } = props
   useEffect(() => { markStartupPhase('editor_committed') }, [])
   return <Editor {...editorProps} />
+}
+
+/** The editor, or its place until it is loaded. A shared note that is gone says so (TOL-637). */
+function EditorSurface({ Editor, ...props }: EditorProps & { Editor: ComponentType<EditorProps> | null }) {
+  const reader = useSharedNotesReader()
+  const nothingOpen = !props.isVaultLoading && props.activeTabPath === null
+  if (reader && nothingOpen) return <SharedNoteGone reader={reader} locale={props.locale ?? 'en'} />
+  return Editor ? <LoadedEditor Editor={Editor} {...props} /> : <EditorStartupFallback {...props} />
 }
 
 function commitLoadedEditor(
@@ -48,8 +58,8 @@ export function LazyEditor(props: EditorProps) {
 
   return (
     <>
-      <PhoneNoteBackBar locale={props.locale ?? 'en'} />
-      {Editor ? <LoadedEditor Editor={Editor} {...props} /> : <EditorStartupFallback {...props} />}
+      <PhoneNoteBackBar notePath={props.activeTabPath} locale={props.locale ?? 'en'} />
+      <EditorSurface Editor={Editor} {...props} />
     </>
   )
 }

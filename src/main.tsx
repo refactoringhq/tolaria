@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense, type ReactNode } from 'react'
+import { lazy, StrictMode, Suspense, type ComponentType, type ReactNode } from 'react'
 import * as Sentry from '@sentry/react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter/wght.css'
@@ -39,13 +39,14 @@ import {
 import { prefetchCache } from '../packages/collab-client/src/entriesCachePrefetch'
 import { entriesCacheKey } from '../packages/collab-client/src/entriesCache'
 import { applySharedVaultBase, remoteVaultConfig } from './lib/vaultBackend/remoteConfig'
+import { isSharedWithMePage } from './lib/sharing/sharedVaultLocation'
 import { installTouchInput } from './lib/touchInput'
 
 markStartupPhase('renderer_module_loaded')
 // Web only (TOL-206): the cached note list is read while the rest of the shell loads; a
 // shared vault (TOL-237) is served under its own prefix and has a list of its own.
 applySharedVaultBase()
-if (hasOfflineRead()) prefetchCache(entriesCacheKey(remoteVaultConfig()?.baseUrl ?? ''))
+if (hasOfflineRead() && !isSharedWithMePage()) prefetchCache(entriesCacheKey(remoteVaultConfig()?.baseUrl ?? ''))
 
 const TLDRAW_CONTEXT_MENU_SELECTOR = '.tldraw-whiteboard'
 const MACOS_FULLSCREEN_CHROME_CLASS = 'mac-chrome-fullscreen'
@@ -302,6 +303,12 @@ function renderLazyRoot(): void {
   renderRoot(<><RootApp /><FrontendReadyMarker /></>)
 }
 
+/** What this address shows. `/shared` is no vault but the way to what others share (TOL-637). */
+async function loadWebPage(): Promise<ComponentType> {
+  if (!isSharedWithMePage()) return (await loadAppModule()).default
+  return (await import('./components/shared-notes/SharedStart')).SharedStart
+}
+
 /**
  * Web (TOL-206): the app mounts as soon as its module arrives. Behind a lazy boundary React
  * holds the reveal until 300 ms after the fallback appeared, which delayed the cached list.
@@ -309,8 +316,8 @@ function renderLazyRoot(): void {
  */
 function renderWebRoot(): void {
   renderRoot(<StartupShellFallback />)
-  loadAppModule().then(
-    ({ default: App }) => { renderRoot(<><App /><FrontendReadyMarker /></>) },
+  loadWebPage().then(
+    (Page) => { renderRoot(<><Page /><FrontendReadyMarker /></>) },
     renderLazyRoot,
   )
 }

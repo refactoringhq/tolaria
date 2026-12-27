@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { isSharedListOpen, setSharedListOpen } from '../lib/sharing/sharedList'
+import { getSharedNotesReader } from '../lib/sharing/sharedNotesReader'
+import { isPublicLinkPage } from '../lib/sharing/sharedVaultLocation'
 import type { WebRoute } from '../utils/webRoute'
 import { publishPhoneNoteStack } from './phoneNoteStackStore'
 import { useKeyboardAwareViewport } from './useKeyboardAwareViewport'
@@ -61,6 +64,13 @@ function useBlurHiddenEditor(listShown: boolean): void {
   }, [listShown])
 }
 
+/** With a note on the screen the list is a step back again, not what a reload starts with (TOL-637). */
+function useNoteReplacesAskedList(noteShown: boolean): void {
+  useEffect(() => {
+    if (noteShown) setSharedListOpen(false)
+  }, [noteShown])
+}
+
 /** Marks the page before it paints, so the phone never shows the three panes first. */
 function usePhonePaneAttribute(pane: PhonePane | null): void {
   useLayoutEffect(() => {
@@ -84,12 +94,24 @@ function noteListPaneFor(active: boolean, shown: boolean, show: (shown: boolean)
   return active ? { shown, show } : undefined
 }
 
-function visiblePhonePane(pane: PhonePane, shown: boolean): PhonePane {
-  return shown && pane === 'note' ? 'list' : pane
+/**
+ * The list while no note is open. A public link opens one note, with no list behind it, and a
+ * guest's note that is gone says so in its own place (TOL-637).
+ */
+function visiblePhonePane(pane: PhonePane, activeNotePath: string | null): PhonePane {
+  if (isPublicLinkPage()) return 'note'
+  const withoutNote = pane === 'note' && !activeNotePath
+  return withoutNote && !getSharedNotesReader() ? 'list' : pane
+}
+
+/** The list, unless the URL names a note; a guest who asked for their list came by such a URL too (TOL-637). */
+function firstPhonePane(initialRoute: WebRoute | null): PhonePane {
+  const cameForList = getSharedNotesReader() === 'guest' && isSharedListOpen()
+  return initialRoute?.note && !cameForList ? 'note' : 'list'
 }
 
 function usePhonePaneControls(initialRoute: WebRoute | null) {
-  const [pane, setPane] = useState<PhonePane>(() => initialRoute?.note ? 'note' : 'list')
+  const [pane, setPane] = useState<PhonePane>(() => firstPhonePane(initialRoute))
   const showNote = useCallback(() => { setPane('note') }, [])
   const showNavigation = useCallback(() => { setPane('navigation') }, [])
   const showList = useCallback(() => { setPane('list') }, [])
@@ -114,10 +136,11 @@ export function usePhoneNoteStack({ activeNotePath, enabled, initialRoute, ready
   useShowOpenedNote(activeNotePath, enabled && ready, showNote)
   useKeyboardAwareViewport(active)
 
-  const shown = pane !== 'note' || !activeNotePath
-  const stack: PhoneNoteStack = { active, pane: visiblePhonePane(pane, shown), backToList, showNavigation, showList, showNote }
-  useBlurHiddenEditor(active && pane !== 'note')
+  const stack: PhoneNoteStack = { active, pane: visiblePhonePane(pane, activeNotePath), backToList, showNavigation, showList, showNote }
+  useBlurHiddenEditor(active && stack.pane !== 'note')
+  useNoteReplacesAskedList(active && stack.pane === 'note')
   usePhonePaneAttribute(active ? stack.pane : null)
   usePublishedControls(stack)
-  return { noteListPane: noteListPaneFor(active, pane === 'list' && shown, (isShown) => setPane(isShown ? 'list' : 'note')), stack }
+  const hasList = active && !isPublicLinkPage()
+  return { noteListPane: noteListPaneFor(hasList, pane === 'list', (isShown) => setPane(isShown ? 'list' : 'note')), stack }
 }

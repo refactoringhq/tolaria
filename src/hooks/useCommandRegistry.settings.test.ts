@@ -50,6 +50,20 @@ describe('install-mcp command', () => {
   })
 })
 
+describe('open-docs command', () => {
+  it('opens the documentation from the Settings group', () => {
+    const onOpenDocs = vi.fn()
+    const cmd = registeredCommand('open-docs', { onOpenDocs })
+    expect(cmd).toMatchObject({ label: 'Open documentation', group: 'Settings', enabled: true })
+    cmd?.execute()
+    expect(onOpenDocs).toHaveBeenCalledOnce()
+  })
+
+  it('is left out without a handler', () => {
+    expect(registeredCommand('open-docs')?.enabled).toBe(false)
+  })
+})
+
 describe('reload-vault command', () => {
   it('is present in Settings group', () => {
     const cmd = registeredCommand('reload-vault', { onReloadVault: vi.fn() })

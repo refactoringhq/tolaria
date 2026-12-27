@@ -26,12 +26,12 @@ function openNoteMetadata() {
 	return doc.getMap<string>(DOC_META_MAP);
 }
 
-function renderNotices() {
+function renderNotices(isOffline = false) {
 	render(
 		<WebWorkspaceNotices
-			sync={{ isOffline: false, isReloading: false, locale: "en" }}
-			sharingDialog="none"
-			onSharingDialogChange={() => {}}
+			sync={{ isOffline, isReloading: false, locale: "en" }}
+			webDialog="none"
+			onWebDialogChange={() => {}}
 		/>,
 	);
 }
@@ -42,9 +42,9 @@ describe("the web's notices", () => {
 		withdraw = null;
 	});
 
-	it("announce the sync state, wherever the pill is", () => {
-		renderNotices();
-		expect(screen.getByTestId("sync-status")).toHaveTextContent("Synced");
+	it("announce that there is no network, wherever the pill is", () => {
+		renderNotices(true);
+		expect(screen.getByTestId("sync-status")).toHaveTextContent("Offline");
 	});
 
 	it("name the conflict copy the server kept, and list the vault again", () => {
