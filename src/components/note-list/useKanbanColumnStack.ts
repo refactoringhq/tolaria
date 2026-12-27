@@ -1,5 +1,6 @@
 import { type CollisionDetection, useDndContext } from "@dnd-kit/core";
 import { type RefObject, useLayoutEffect } from "react";
+import { isWebBuild } from "../../utils/webBuild";
 import { listenForBoardWheel } from "./kanbanBoardWheel";
 import { columnId, isCardId } from "./kanbanModel";
 import { kanbanCollisionDetection } from "./useKanbanDrag";
@@ -153,11 +154,23 @@ function applySideShadow(slot: ColumnSlot, neighbors: SlotNeighbors) {
 	);
 }
 
+function updateScrollHints(board: HTMLElement) {
+	if (isWebBuild()) return;
+	const range = board.scrollWidth - board.clientWidth;
+	// Scroll offsets can be fractional even though the widths are rounded.
+	board.toggleAttribute("data-more-left", range > 1 && board.scrollLeft > 1);
+	board.toggleAttribute(
+		"data-more-right",
+		range > 1 && board.scrollLeft < range - 1,
+	);
+}
+
 function updateColumnStack(
 	board: HTMLElement,
 	track: HTMLElement,
 	columns: HTMLElement[],
 ) {
+	updateScrollHints(board);
 	const { left, right, positions } = measureColumnSlots(board, track, columns);
 	const columnHeight = track.clientHeight;
 	const widest = Math.max(...positions.map(({ width }) => width), 0);
