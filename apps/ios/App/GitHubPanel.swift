@@ -2,6 +2,7 @@ import SwiftUI
 
 struct GitHubPanel: View {
     @Environment(Workspace.self) private var model
+    @Environment(\.scenePhase) private var phase
     @State private var connection = GitHubConnection()
     @State private var copied = false
     @State private var restoring = true
@@ -65,6 +66,10 @@ struct GitHubPanel: View {
             await connection.restore(account)
             restoring = false
         }
+        .onChange(of: phase) {
+            guard phase == .active, let code = connection.code else { return }
+            Task { await code.polling.resume() }
+        }
         .onDisappear { connection.cancel() }
     }
 
@@ -103,6 +108,15 @@ struct GitHubPanel: View {
                 .labelStyle(.iconOnly)
             }
             Link(tr("mobile.vaults.openGitHub"), destination: code.verificationURL)
+            HStack {
+                ProgressView()
+                Text(code.expiresAt, style: .timer)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button(tr("pulse.retry")) { Task { await code.polling.resume() } }
+                    .accessibilityIdentifier("github.recheck")
+            }
             Button(tr("common.cancel"), role: .cancel) { connection.cancel() }
         }
         .onAppear { copied = false }

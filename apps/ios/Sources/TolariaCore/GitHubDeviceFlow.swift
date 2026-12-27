@@ -10,11 +10,48 @@ struct GitHubSystemClock: GitHubClock {
     func sleep(seconds: TimeInterval) async throws { try await Task.sleep(for: .seconds(seconds)) }
 }
 
+/// Only interrupt the backoff. Never cancel an in-flight grant or start another exchange.
+actor GitHubPollWait {
+    private var sleeper: Task<Void, Error>?
+
+    private var requested = false
+
+    func resume() {
+        if let sleeper { sleeper.cancel() } else { requested = true }
+    }
+
+    func wait(_ clock: any GitHubClock, until deadline: Date, minimum: TimeInterval,
+              interval: TimeInterval) async throws -> Bool {
+        try Task.checkCancellation()
+        let start = await clock.now()
+        let remaining = deadline.timeIntervalSince(start)
+        guard remaining > 0 else { return false }
+        let duration = min(remaining, requested ? minimum : interval)
+        requested = false
+        let delay = Task { try await clock.sleep(seconds: duration) }
+        sleeper = delay
+        defer { sleeper = nil }
+        do {
+            try await withTaskCancellationHandler {
+                try await delay.value
+            } onCancel: { delay.cancel() }
+        } catch is CancellationError {
+            try Task.checkCancellation()
+            let earliest = min(deadline, start.addingTimeInterval(minimum))
+            let rest = earliest.timeIntervalSince(await clock.now())
+            if rest > 0 { try await clock.sleep(seconds: rest) }
+        }
+        try Task.checkCancellation()
+        return await clock.now() < deadline
+    }
+}
+
 struct GitHubDeviceCode: GitHubSensitive, Sendable {
     let userCode: String
     let verificationURL: URL
     let expiresAt: Date
     let id = UUID()
+    let polling = GitHubPollWait()
     fileprivate let deviceCode: String
     fileprivate let interval: TimeInterval
 }
@@ -63,18 +100,19 @@ struct GitHubDeviceFlow: Sendable {
     }
 
     func finish(_ code: GitHubDeviceCode) async throws -> GitHubSession {
-        var interval = code.interval
+        var minimum = code.interval
+        var interval = minimum
         var issued: IssuedToken?
-        while try await nextPoll(code.expiresAt, interval: interval) {
+        while try await code.polling.wait(clock, until: code.expiresAt, minimum: minimum, interval: interval) {
             do {
                 if issued == nil { issued = try await exchange(code) }
                 if let issued { return try await identify(issued, provider: .app) }
+                interval = minimum
             } catch PollError.slowDown {
-                interval += 5
-            } catch GitHubError.network {
-                interval *= 2
-            } catch GitHubError.timeout {
-                interval *= 2
+                minimum += 5
+                interval = minimum
+            } catch GitHubError.network, GitHubError.timeout {
+                interval = max(minimum, min(interval * 2, 30))
             }
         }
         throw GitHubError.expired
@@ -101,15 +139,6 @@ struct GitHubDeviceFlow: Sendable {
     }
 
     private enum PollError: Error { case slowDown }
-
-    private func nextPoll(_ deadline: Date, interval: TimeInterval) async throws -> Bool {
-        try Task.checkCancellation()
-        let remaining = deadline.timeIntervalSince(await clock.now())
-        guard remaining > 0 else { return false }
-        try await clock.sleep(seconds: min(remaining, interval))
-        try Task.checkCancellation()
-        return await clock.now() < deadline
-    }
 
     private func exchange(_ code: GitHubDeviceCode) async throws -> IssuedToken? {
         let fields = [
