@@ -311,7 +311,7 @@ Another failure left a saved pair selected in Inbox after an interrupted refresh
 
 [BatchArchiveTests](../UITests/BatchArchiveTests.swift) archived two of three notes, relaunched into Inbox, unarchived the pair from Archive and relaunched again. Two separate Undos restored the archived state and then the original Inbox. Debug on both simulators produced the expected flag values and byte-for-byte originals. The final Debug runs recorded 198,565 samples in 22 processes. Across 479 measured movements, 427 exceeded the frame interval budget and 45 reversed beyond the tolerance. Device timing remains unverified.
 
-The history journal still serializes final publication. A slow commit, a shared favorites update, a configuration change or an operation that needs the full catalog can delay other work under R05 and V12.
+The history journal still serializes final publication. A slow commit, manual favorite reordering, a configuration change or an operation that needs the full catalog can delay other work under R05 and V12.
 
 The iPhone and iPad simulators on 18.6 both passed the two-note failure, relaunch and Undo sequence. The iPad also kept a different open editor selected and advanced after a successful Retry. The mobile change from the map's reference through `36f7711c9` added Android storage access framework import. It introduced no additional iOS requirement.
 
@@ -596,6 +596,14 @@ Use the Personal fixture on both devices. Capture Inbox and open Launch meeting.
 - Compare styled text with reading mode. Check that the code font remains monospaced, then switch to source and back. Compare the Markdown bytes after closing the note.
 - Resize the iPad window across the compact boundary. Change Dynamic Type while the note stays open. At accessibility sizes the list and document should grow without negative tracking. Check that the checklist buttons remain separate.
 - Run [MarkdownLayoutTests](../Tests/TolariaCoreTests/MarkdownLayoutTests.swift) for metrics and [TaskAppearanceTests](../UITests/TaskAppearanceTests.swift) for checklist geometry, reading mode and toggles.
+
+## Favorites alongside other list actions · W17, V12, R05
+
+Use [PreparedFavoriteTests](../Tests/TolariaCoreTests/PreparedFavoriteTests.swift) and [IndependentFavoriteTests](../UITests/IndependentFavoriteTests.swift). In a disposable vault set `TOLARIA_BULK_FIXTURE` on the UI test runner. Seed three plain Inbox notes named `QA Bulk <tag> A.md`, `QA Bulk <tag> B.md` and `QA Bulk <tag> C.md`, with matching titles and CRLF bytes. Include an archived favorite at index 7. Use a fresh vault for each scenario.
+
+- Delay A’s Organize read in the Debug simulator. Star B and organize C while A is waiting. Restart at the failure alert without touching Done. A must still be in the Inbox, B should be starred with index 8 and C should be organized. Undo twice and reopen. Compare the original bytes of every file. An Undo notice can clear when another operation completes, so its presence alone cannot prove persistence.
+- Star A and then B. Reopen, verify the sidebar order and compare the files before Undo. A and B should have indexes 8 and 9. The archived favorite stays unchanged. After both undos and relaunch, all files should match the originals.
+- Repeat on the Debug simulator with the readback and dismissal failures in the test. The next star must wait for a current index. Confirm the saved indexes and order again. Use [PendingRowTests](../UITests/PendingRowTests.swift) for successive opposite taps and Retry before and after publication.
 
 ## Release checks outstanding
 

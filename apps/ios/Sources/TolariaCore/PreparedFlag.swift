@@ -1,7 +1,7 @@
 import Foundation
 
-/// Organize, archive and restore affect only the submitted notes. Favorites need
-/// the full catalog to maintain their order. A sample is never authority to write.
+/// The submitted notes supply the only bytes a flag can replace. Favorites also
+/// need the indexed order. A sample is never authority to write.
 /// The history executor compares the bytes again before publishing the intent.
 struct PreparedFlag: Sendable {
     private let root: URL
@@ -14,6 +14,19 @@ struct PreparedFlag: Sendable {
         let content = try flag.note.setting(flag.key, to: String(flag.enabled))
         root = disk.root.standardizedFileURL
         revisions = [VaultRevision(note: flag.note, content: content, path: path)]
+    }
+
+    // The queue reserves favorite order until the prior change is reflected.
+    // Use the authoritative index, never the projected sidebar order.
+    init(favorite flag: FlagEdit, indexed library: Library, on disk: VaultDisk) async throws {
+        let note = flag.note
+        guard flag.key == "_favorite", !note.invalidFrontmatter, flag.enabled != note.favorite,
+              library[note.path]?.source.utf8.elementsEqual(note.source.utf8) == true else {
+            throw WorkspaceFileError.externalChange
+        }
+        _ = try await ListNoteReadback(note).readback(on: disk)
+        root = disk.root.standardizedFileURL
+        revisions = [try FavoriteMutation.toggling(note, desired: flag.enabled, notes: library.notes)]
     }
 
     init(_ batch: FlagBatch, on disk: VaultDisk, read: @escaping FlagReads.Read = {
@@ -37,6 +50,14 @@ struct PreparedFlag: Sendable {
 
     private func needsWrite(_ revision: VaultRevision, in directory: URL) throws -> Bool {
         try ListNoteReadback.requireIndexed(revision.path, in: directory)
+        // Query the stored name of each component without enumerating sibling files.
+        var parent = directory
+        for part in revision.path.split(separator: "/") {
+            parent.appendPathComponent(String(part))
+            guard try parent.resourceValues(forKeys: [.nameKey]).name == String(part) else {
+                throw WorkspaceFileError.externalChange
+            }
+        }
         guard revision.before == revision.after else { return true }
         // Unchanged members are absent from the journal's normal preflight.
         let file = try workspaceFileURL(root: directory, path: revision.path)
@@ -54,6 +75,8 @@ enum PreparedListEdit: Sendable {
     }) async throws {
         switch batch {
         case .flags(let flags): self = .flags(try await PreparedFlag(flags, on: disk, read: read))
+        case .favorite(let flag, let library):
+            self = .flags(try await PreparedFlag(favorite: flag, indexed: library, on: disk))
         case .deletion(let notes): self = .deletion(try await PreparedDeletion(notes, on: disk))
         }
     }

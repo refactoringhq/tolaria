@@ -10,14 +10,14 @@ final class ListWriteQueue {
         var write: ListWrite
         let retrying: Bool
 
-        @MainActor var batch: ListReadBatch? {
+        @MainActor func batch(in library: Library?) -> ListReadBatch? {
             guard !retrying, write.accepted == nil else { return nil }
-            return ListReadBatch(write.edit)
+            return ListReadBatch(write.edit, indexed: library)
         }
 
         @MainActor var singleFlag: Bool {
             guard case .flag(let flag) = write.edit else { return false }
-            return flag.isIndependent && !retrying && write.accepted == nil
+            return (flag.isIndependent || flag.key == "_favorite") && !retrying && write.accepted == nil
         }
 
         @MainActor func preview(in model: Workspace) -> ListEdit? {
@@ -42,7 +42,9 @@ final class ListWriteQueue {
     }
 
     @ObservationIgnored private let reads = FlagReads { try await ListWriteQueue.prepare($0, disk: $1) }
-    @ObservationIgnored private var preparing: VaultDisk?
+    @ObservationIgnored private var preparing: (disk: VaultDisk, library: Library?)?
+    @ObservationIgnored private var unverifiedOrder = Set<UUID?>()
+    private var needsFavoriteRefresh: Bool { !unverifiedOrder.isEmpty }
     private var revision = UUID()
     @ObservationIgnored private var cached: (Version, ListProjection)?
     private var waiting: [Submission] = [] { didSet { revision = UUID() } }
@@ -96,6 +98,27 @@ final class ListWriteQueue {
         }
     }
 
+    // A durable change may have succeeded even when its readback failed.
+    // Never allocate another index from an unverified list of favorites.
+    func invalidateFavoriteOrder(after change: VaultChange) {
+        unverifiedOrder.insert(change.completedSubmission)
+        reads.clear()
+    }
+
+    func verified(_ change: VaultChange) {
+        if let record = change.completedSubmission { unverifiedOrder.remove(record) }
+    }
+
+    func reindexed() {
+        unverifiedOrder.removeAll()
+    }
+
+    func restoreOrder(for write: ListWrite, in model: Workspace) async throws {
+        guard needsFavoriteRefresh, write.accepted == nil, case .flag(let flag) = write.edit,
+              flag.key == "_favorite", flag.enabled else { return }
+        try await model.reload()
+    }
+
     func clear() {
         reads.clear()
         waiting.removeAll()
@@ -104,9 +127,12 @@ final class ListWriteQueue {
 
     // Preparation starts after editor flush and recovery. No provider read
     // holds the mutation lock. Shared actions retain their submission order.
-    func nextPreparedEdit(on disk: VaultDisk?) async throws -> (write: ListWrite, sample: FlagReads.Ready)? {
-        guard let first = running, first.batch != nil, let disk else { return nil }
-        preparing = disk
+    func nextPreparedEdit(
+        on disk: VaultDisk?, indexed library: Library
+    ) async throws -> (write: ListWrite, sample: FlagReads.Ready)? {
+        let available = needsFavoriteRefresh ? nil : library
+        guard let first = running, first.batch(in: available) != nil, let disk else { return nil }
+        preparing = (disk, available)
         defer { preparing = nil }
         startReads()
         let sample = try await reads.next()
@@ -119,11 +145,11 @@ final class ListWriteQueue {
     }
 
     private func startReads() {
-        guard let disk = preparing, let first = running else { return }
+        guard let (disk, library) = preparing, let first = running else { return }
         let vault = first.write.edit.target.vault
         var jobs: [(UUID, ListReadBatch)] = []
         for item in [first] + waiting {
-            guard item.write.edit.target.vault == vault, let batch = item.batch else { break }
+            guard item.write.edit.target.vault == vault, let batch = item.batch(in: library) else { break }
             jobs.append((item.id, batch))
         }
         reads.start(jobs, on: disk)

@@ -22,10 +22,11 @@ extension Workspace {
         do {
             recovered = try await recoverOperations()
             if retrying, recovered == nil { try await refresh(for: write) }
+            try await listRequests.writes.restoreOrder(for: write, in: self)
         } catch {
             return try offerRetry(write, after: error)
         }
-        let ready = try await listRequests.writes.nextPreparedEdit(on: disk)
+        let ready = try await listRequests.writes.nextPreparedEdit(on: disk, indexed: library)
         try await finish(ready?.write ?? write, recovered: recovered, sample: ready?.sample)
     }
 
@@ -60,8 +61,11 @@ extension Workspace {
             // Acknowledgment needs the actual bytes. resolve() then checks
             // the receipt and reports a stale note without replaying the edit.
             try await refreshResult(change, acknowledging: true)
+            listRequests.writes.verified(change)
         } else if case .delete(let selection) = write.edit, write.accepted == nil {
             try await refreshRemoval(Set(selection.notes.map(\.path)))
+        } else if case .flag(let flag) = write.edit, write.accepted == nil {
+            try await refreshFlags([ListNoteReadback(flag.note)], checkingBytes: false)
         } else if let batch = FlagBatch(write.edit), write.accepted == nil {
             try await refreshFlags(batch.flags.map { ListNoteReadback($0.note) }, checkingBytes: false)
         } else {
@@ -117,6 +121,7 @@ extension Workspace {
     }
 
     private func acknowledge(_ write: ListWrite, record: UUID) async throws {
+        try checkAcknowledgement()
         if try await recoverOperations() == nil { try await refresh(for: write) }
         guard lastOperation?.completedSubmission == record else { throw FlagEdit.Changed() }
         listRequests.writes.advance(after: write.edit, in: self)
@@ -139,7 +144,7 @@ extension Workspace {
         _ operation: VaultOperation, retry: ListWrite? = nil, sample: FlagReads.Ready? = nil
     ) async throws {
         guard let operations, let disk else { throw WorkspaceFileError.externalChange }
-        if let retry, let batch = ListReadBatch(retry.edit) {
+        if let retry, let batch = ListReadBatch(retry.edit, indexed: library) {
             return try await submitBatch(batch, operation: operation, write: retry, sample: sample)
         }
         let change: VaultChange
@@ -216,6 +221,14 @@ extension Workspace {
         }
     }
 
+    private func checkAcknowledgement() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["TOLARIA_FAIL_FAVORITE_ACK"] == "1" {
+            throw CocoaError(.fileReadUnknown)
+        }
+        #endif
+    }
+
     private func checkListInterruption() throws {
         #if DEBUG
         defer { Self.interruptFlag = false }
@@ -242,6 +255,15 @@ extension Workspace {
         guard !change.changedPaths.isEmpty else { return }
         history.reconcile(moved: change.moved, deleted: change.deleted)
         markChanged(Array(change.changedPaths))
+        do {
+            try await readPublishedChange(change)
+        } catch {
+            listRequests.writes.invalidateFavoriteOrder(after: change)
+            throw error
+        }
+    }
+
+    private func readPublishedChange(_ change: VaultChange) async throws {
         #if DEBUG
         if Self.interruptRefresh, change.completedSubmission != nil {
             Self.interruptRefresh = false

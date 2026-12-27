@@ -10,13 +10,13 @@ enum FavoriteMutation: Sendable {
         case .set(let path, let desired):
             guard let note = catalog.note(path) else { throw WorkspaceFileError.externalChange }
             if note.favorite == desired { return [] }
-            return [try toggling(note, desired: desired, notes: notes)]
+            return [try Self.toggling(note, desired: desired, notes: notes)]
         case .move(let path, let offset):
             return try reorder(path, by: offset, in: Library(notes: notes).favorites)
         }
     }
 
-    private func toggling(_ note: Note, desired: Bool, notes: [Note]) throws -> VaultRevision {
+    static func toggling(_ note: Note, desired: Bool, notes: [Note]) throws -> VaultRevision {
         let source = try note.setting("_favorite", to: desired ? "true" : nil, kind: .boolean)
         let intermediate = Note(path: note.path, source: source, modified: note.modified)
         let order = desired ? try nextIndex(in: notes) : nil
@@ -24,7 +24,7 @@ enum FavoriteMutation: Sendable {
         return VaultRevision(note: note, content: result, path: note.path)
     }
 
-    private func nextIndex(in notes: [Note]) throws -> String {
+    private static func nextIndex(in notes: [Note]) throws -> String {
         let indices = notes.lazy.filter(\.favorite).map(\.favoriteOrder).filter(\.isFinite)
         let highest = max(0, indices.max() ?? 0)
         let next = highest + 1

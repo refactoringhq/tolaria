@@ -246,6 +246,7 @@ extension Workspace {
     }
 
     func useMetadata(_ snapshot: VaultSnapshot) {
+        listRequests.writes.reindexed()
         folders = snapshot.folders
         indexedAssets = snapshot.files.compactMap(FolderIndex.Resource.init)
         assets = indexedAssets.map(\.path)

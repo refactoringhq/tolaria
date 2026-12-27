@@ -69,8 +69,7 @@ enum ListEdit {
 private extension FlagEdit {
     func recovered(_ change: VaultChange, library: Library) throws -> ListEdit.Step {
         if key == "_favorite" {
-            guard change.changedPaths.contains(note.path),
-                  library[note.path]?.favorite == enabled else { throw FlagEdit.Changed() }
+            guard following(self, receipt: change, library: library) != nil else { throw FlagEdit.Changed() }
             return .finished(nil)
         }
         guard let notice = feedback(after: change, library: library) else { throw FlagEdit.Changed() }
