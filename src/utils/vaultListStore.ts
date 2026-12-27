@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { isTauri, mockInvoke } from '../mock-tauri'
-import type { VaultOption } from '../components/StatusBar'
+import type { VaultOption } from '../components/status-bar/types'
 
 export interface PersistedVaultList {
   vaults: Array<{

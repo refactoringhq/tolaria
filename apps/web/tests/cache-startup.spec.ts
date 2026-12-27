@@ -123,9 +123,8 @@ test("cache-first startup paints under 1s on 4G, no blocking screens", async ({
 	expect(listPaintTime).toBeLessThan(1000);
 	expect(paintTime).toBeLessThan(1000);
 
-	// No blocking or reloading screens should appear
+	// No blocking screen should appear
 	await expect(page.getByTestId("vault-loading-skeleton")).not.toBeVisible();
-	await expect(page.getByTestId("status-vault-reloading")).not.toBeVisible();
 
 	// Wait for background revalidation to complete
 	await page.waitForTimeout(2000);

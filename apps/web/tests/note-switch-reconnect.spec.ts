@@ -6,6 +6,7 @@ import {
 	test,
 } from "@playwright/test";
 import { COLLAB_TOKEN } from "../playwright.config";
+import { syncStatus } from "./syncStatus";
 
 /**
  * TOL-230: a WebKit page that has just left a live note opens the next one too. Two notes
@@ -83,11 +84,9 @@ async function expectConnected(page: Page, { title }: LinkedNote) {
 	await expect(page.locator(".bn-editor h1").first()).toContainText(title, {
 		timeout: CONNECT_MS,
 	});
-	await expect(page.getByTestId("status-sync-pill")).toHaveAttribute(
-		"data-state",
-		"synced",
-		{ timeout: CONNECT_MS },
-	);
+	await expect(syncStatus(page)).toHaveAttribute("data-sync", "synced", {
+		timeout: CONNECT_MS,
+	});
 }
 
 /** Follows the note's link to the other note by the keyboard, as the presence spec does. */

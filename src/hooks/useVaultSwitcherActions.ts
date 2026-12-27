@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
-import type { VaultOption } from '../components/StatusBar'
+import type { VaultOption } from '../components/status-bar/types'
 import { formatFolderPickerActionError, pickFolder } from '../utils/vault-dialog'
 import { labelFromWorkspacePath } from '../utils/workspaces'
 import { useVaultReorderAction } from './useVaultReorderAction'

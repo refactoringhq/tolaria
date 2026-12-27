@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { SettingsPanel } from './SettingsPanel'
 import type { ComponentProps } from 'react'
 import type { PlatformCapabilities } from '../lib/platformCapabilities'
@@ -83,6 +83,10 @@ function queryGitSection(root: ParentNode) {
   return root.querySelector('#settings-section-autogit')
 }
 
+function queryGitNavigation() {
+  return screen.queryByRole('button', { name: 'Git' })
+}
+
 function queryUpdaterSettings(container: HTMLElement) {
   return {
     releaseChannelSetting: container.querySelector('[data-testid="settings-release-channel"]'),
@@ -108,6 +112,7 @@ describe('SettingsPanel platform capabilities', () => {
 
     // Git section should be in the document
     expect(queryGitSection(document)).toBeTruthy()
+    expect(queryGitNavigation()).toBeTruthy()
   })
 
   test('hides git section when git capability is disabled', () => {
@@ -115,6 +120,7 @@ describe('SettingsPanel platform capabilities', () => {
 
     // Git section should not be in the document
     expect(queryGitSection(document)).toBeNull()
+    expect(queryGitNavigation()).toBeNull()
   })
 
   test('shows updater settings when updater capability is enabled', () => {

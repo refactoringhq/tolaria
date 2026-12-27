@@ -16,6 +16,7 @@ import {
 	ShareFront,
 	USER_COOKIE,
 } from "./shareFront";
+import { expectSharedRole } from "./sidebar";
 
 /**
  * TOL-431: the member, guest and public-link model on top of TOL-237's Share dialog. Named
@@ -285,10 +286,7 @@ async function shareLinkToEdit(ownerPage: Page, testInfo: TestInfo): Promise<str
 
 /** The visitor edits; git history names "Link visitor", and the owner sees them as one. */
 async function expectAttributedEdit({ request, testInfo, ownerPage, visitorPage, note }: LinkScene): Promise<void> {
-	await expect(visitorPage.getByTestId("status-shared-role")).toHaveText(
-		"Link visitor · Can edit",
-		{ timeout: OPEN_MS },
-	);
+	await expectSharedRole(visitorPage, "Link visitor · Can edit");
 	const marker = ` link edit ${Date.now()}`;
 	await typeAtLine(visitorPage, marker);
 	await expect
@@ -316,10 +314,7 @@ async function expectDowngradeToView({ request, testInfo, ownerPage, visitorPage
 		"false",
 		{ timeout: REVOKE_MS },
 	);
-	await expect(visitorPage.getByTestId("status-shared-role")).toHaveText(
-		"Link visitor · View only",
-		{ timeout: OPEN_MS },
-	);
+	await expectSharedRole(visitorPage, "Link visitor · View only");
 	const viewOnly = await noteContent(request, note);
 	await typeAtLine(visitorPage, " after the downgrade");
 	await visitorPage.waitForTimeout(1_500);

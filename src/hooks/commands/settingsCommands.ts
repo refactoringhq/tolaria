@@ -133,7 +133,7 @@ function buildPrimarySettingsCommands({
 			label: t("command.checkUpdates"),
 			group: "Settings",
 			keywords: ["update", "version", "upgrade", "release"],
-			enabled: true,
+			enabled: !!onCheckForUpdates,
 			execute: () => onCheckForUpdates?.(),
 		},
 	];
@@ -244,7 +244,7 @@ function buildVaultLifecycleCommands({
 			label: "Open Vault…",
 			group: "Settings",
 			keywords: ["vault", "folder", "switch", "open", "workspace"],
-			enabled: true,
+			enabled: !!onOpenVault,
 			execute: () => onOpenVault?.(),
 		},
 		{
@@ -321,7 +321,7 @@ function buildInstallMcpCommand({
 				"cursor",
 				"consent",
 			],
-			enabled: true,
+			enabled: !!onInstallMcp,
 			execute: () => onInstallMcp?.(),
 		},
 	];

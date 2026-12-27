@@ -7,7 +7,7 @@ import {
 } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { isSyncPillBusy, type SyncPillState } from "./status-bar/syncPillState";
+import { isSyncPillBusy, type SyncPillState } from "./web-chrome/syncPillState";
 import { Badge } from "./ui/badge";
 
 const ICONS = new Map<SyncPillState, (props: IconProps) => ReactNode>([

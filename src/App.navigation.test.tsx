@@ -250,18 +250,15 @@ describe("App.navigation", () => {
 		expect(window.__laputaTest?.activeTabPath).toBe("/vault/gamma.md");
 	}, 10_000);
 
-	it("renders status bar", async () => {
+	it("renders the floating buttons at the bottom of the sidebar", async () => {
 		render(<App />);
-		// StatusBar should be present
 		await waitFor(() => {
 			expect(screen.getByText("All Notes")).toBeInTheDocument();
 		});
-		// The status bar element should exist in the DOM
-		const appShell = document.querySelector(".app-shell");
-		expect(appShell).toBeInTheDocument();
+		expect(screen.getByTestId("sidebar-utilities")).toBeInTheDocument();
 	});
 
-	it("switches vaults from the bottom bar after onboarding is ready", async () => {
+	it("switches vaults from the sidebar after onboarding is ready", async () => {
 		let resolveSwitchedVaultScan: ((value: typeof mockEntries) => void) | null =
 			null;
 		const switchedVaultScan = new Promise<typeof mockEntries>((resolve) => {

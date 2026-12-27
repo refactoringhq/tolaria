@@ -3,7 +3,7 @@ import type { TranslationKey } from "../../lib/i18n";
 import { resolveBrowserBackendKind } from "../../lib/platformCapabilities";
 import { isTauri } from "../../mock-tauri";
 
-/** What the web status bar's sync pill shows, in place of the desktop's git controls. */
+/** What the web's sync pill shows, where the desktop has its Git sync. */
 export type SyncPillState =
 	| "connecting"
 	| "syncing"
@@ -54,21 +54,14 @@ const SYNC_PILL_LABELS = new Map<SyncPillState, TranslationKey>([
 	["conflict", "status.sync.conflict"],
 ]);
 
-function stateLabel(state: SyncPillState): TranslationKey {
+/** The state in a word or two; the sentence behind it is `syncPillDescription`. */
+export function syncPillLabel(state: SyncPillState): TranslationKey {
 	return SYNC_PILL_LABELS.get(state) ?? "status.sync.synced";
 }
 
-/**
- * Without a network the web vault keeps edits on this device until it reconnects (TOL-422),
- * and the pill says so.
- */
-export function syncPillLabel(
-	state: SyncPillState,
-	browserOffline: boolean,
-): TranslationKey {
-	return state === "offline" && browserOffline
-		? "status.offline.keptLabel"
-		: stateLabel(state);
+/** States that need the user's attention: the pill then shows even where it has no fixed place. */
+export function isSyncProblem(state: SyncPillState): boolean {
+	return state === "offline" || state === "conflict";
 }
 
 export interface ConflictCopy {
@@ -99,7 +92,16 @@ export function resolveConflictCopy(
 	};
 }
 
-/** The description behind the pill's label; offline depends on what is offline. */
+const SYNC_PILL_DESCRIPTIONS = new Map<SyncPillState, TranslationKey>([
+	["connecting", "webSync.connecting"],
+	["syncing", "webSync.syncing"],
+	["synced", "webSync.synced"],
+]);
+
+/**
+ * The state in a sentence. Offline depends on what is offline: without a network the web
+ * vault keeps edits on this device until it reconnects (TOL-422).
+ */
 export function syncPillDescription(
 	state: SyncPillState,
 	browserOffline: boolean,
@@ -109,12 +111,10 @@ export function syncPillDescription(
 		return browserOffline
 			? "status.offline.keptTitle"
 			: "collab.status.offline";
-	if (state === "conflict") return conflictMessage;
-	if (state === "synced") return "collab.status.synced";
-	return stateLabel(state);
+	return SYNC_PILL_DESCRIPTIONS.get(state) ?? conflictMessage;
 }
 
-/** The browser build talking to a Tolaria server: the web status bar shows the sync pill. */
+/** The browser build talking to a Tolaria server: the sync pill stands for its connection. */
 export function isRemoteBrowserShell(): boolean {
 	return !isTauri() && resolveBrowserBackendKind() === "remote";
 }

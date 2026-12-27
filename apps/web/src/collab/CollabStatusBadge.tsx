@@ -1,7 +1,7 @@
 import type * as Y from 'yjs'
 import type { CollabProvider, CollabStatus } from '../../../../packages/collab-client/src/collabProvider'
 import { SyncPill } from '../../../../src/components/SyncPill'
-import { resolveSyncPillState } from '../../../../src/components/status-bar/syncPillState'
+import { resolveSyncPillState } from '../../../../src/components/web-chrome/syncPillState'
 import { useCollabStatus, useConflictCopy } from '../../../../src/hooks/useCollabSyncState'
 import { type AppLocale, type TranslationKey, translate } from '../../../../src/lib/i18n'
 
