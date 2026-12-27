@@ -14,8 +14,7 @@ interface SidebarSelectionHandlers {
 export function usePhoneSidebarSelection({ onSelect: selectItem, onSelectFavorite: selectFavorite }: SidebarSelectionHandlers): SidebarSelectionHandlers {
   const { active, showList, showNote } = usePhoneNoteStackControls()
   const onSelect = useCallback((selection: SidebarSelection) => {
-    // A phone folder pick lists the whole folder, not a scope left from a wider layout.
-    selectItem(active && selection.kind === 'folder' ? { ...selection, rootPath: undefined } : selection)
+    selectItem(selection)
     if (active) showList()
   }, [active, selectItem, showList])
   const onSelectFavorite = useMemo(() => selectFavorite
