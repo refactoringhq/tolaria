@@ -37,6 +37,10 @@ struct Sidebar: View {
         }
     }
 
+    private var presentingSheet: Bool {
+        browsing != nil || addingView || editingView != nil || managingTypes || editingType != nil
+    }
+
     private var sidebar: some View {
         List {
             Section {
@@ -91,13 +95,12 @@ struct Sidebar: View {
         .listStyle(.sidebar)
         .motionProbe(.sidebar)
         // A collapsed section has no persistent row to host its sheets.
-        .defersVaultChange(while: deletion != nil || browsing != nil ||
-                           addingView || editingView != nil || managingTypes || editingType != nil)
-        .sheet(item: $editingType) { TypeEditor(draft: $0) }
-        .sheet(isPresented: $managingTypes) { TypeVisibility() }
-        .sheet(item: $editingView) { SavedViewEditor(view: $0) }
-        .sheet(isPresented: $addingView, onDismiss: revealCreatedView) { SavedViewEditor(view: nil) }
-        .sheet(item: $browsing) { AssetBrowser(folder: $0.path) }
+        .defersVaultChange(while: deletion != nil || presentingSheet)
+        .sheet(item: $editingType) { TypeEditor(draft: $0).workspaceSheet() }
+        .sheet(isPresented: $managingTypes) { TypeVisibility().workspaceSheet() }
+        .sheet(item: $editingView) { SavedViewEditor(view: $0).workspaceSheet() }
+        .sheet(isPresented: $addingView, onDismiss: revealCreatedView) { SavedViewEditor(view: nil).workspaceSheet() }
+        .sheet(item: $browsing) { AssetBrowser(folder: $0.path).workspaceSheet() }
         .nativeFileActions(files)
         .navigationTitle(inSplitView ? tr("noteList.title.notes") : model.active?.label ?? tr("menu.vault"))
         .toolbar {

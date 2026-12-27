@@ -4,6 +4,8 @@ struct WorkspaceRoot: View {
     @Environment(Workspace.self) private var model
     @Environment(\.horizontalSizeClass) private var width
 
+    @State private var tabletSheets = Set<UUID>()
+
     var body: some View {
         @Bindable var workspace = model
         Group {
@@ -16,7 +18,7 @@ struct WorkspaceRoot: View {
             } else if model.active == nil {
                 NavigationStack { VaultManager() }
             } else if width == .regular && UIDevice.current.userInterfaceIdiom == .pad {
-                TabletWorkspace { WorkspaceDetail() }
+                TabletWorkspace(covered: !tabletSheets.isEmpty) { WorkspaceDetail() }
             } else {
                 phone
             }
@@ -32,14 +34,15 @@ struct WorkspaceRoot: View {
         }
         .overlay(alignment: .bottom) { ConflictNotice() }
         .sheet(item: $workspace.fileAction, onDismiss: model.processIncomingLink) { action in
-            NavigationStack { FileActionPanel(action: action) }
+            NavigationStack { FileActionPanel(action: action) }.workspaceSheet()
         }
         .sheet(item: $workspace.linkedAsset, onDismiss: model.processIncomingLink) { asset in
-            AssetReader(asset: asset)
+            AssetReader(asset: asset).workspaceSheet()
         }
         .sheet(item: $workspace.presented, onDismiss: resumeWorkspace) { page in
-            NavigationStack { Panel(page: page, compact: compact) }
+            NavigationStack { Panel(page: page, compact: compact) }.workspaceSheet()
         }
+        .environment(\.tabletSheetIDs, UIDevice.current.userInterfaceIdiom == .pad ? $tabletSheets : nil)
         .alert(tr("status.sync.error"), isPresented: showError) {
             model.errorButtons
         } message: { Text(tr(model.failed ?? "")) }

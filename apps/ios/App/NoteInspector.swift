@@ -74,7 +74,7 @@ struct NoteInspector: View {
             .alert(tr("status.sync.error"), isPresented: workspaceFailure) {
                 model.errorButtons
             } message: { Text(tr(model.failed ?? "")) }
-            .sheet(item: $creatingType) { TypeEditor(draft: $0) }
+            .sheet(item: $creatingType) { TypeEditor(draft: $0).workspaceSheet() }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { editor.inspector = false } label: { PhosphorMark("x") }

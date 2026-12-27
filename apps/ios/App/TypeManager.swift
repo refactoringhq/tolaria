@@ -161,12 +161,10 @@ struct TypeSectionList: View {
 
 struct TypeCollectionTitle: View {
     let section: TypeSection
-    @State private var editing: TypeDraft?
+    let edit: () -> Void
 
     var body: some View {
-        Button {
-            editing = section.draft
-        } label: {
+        Button(action: edit) {
             HStack(spacing: 5) {
                 TypeBadge(name: section.name).accessibilityHidden(true)
                 Text(section.label).lineLimit(1).font(.headline)
@@ -178,8 +176,6 @@ struct TypeCollectionTitle: View {
         .tint(.primary)
         .accessibilityHint(tr("menu.edit"))
         .accessibilityIdentifier("type.title")
-        .defersVaultChange(while: editing != nil)
-        .sheet(item: $editing) { TypeEditor(draft: $0) }
     }
 }
 

@@ -58,8 +58,8 @@ struct NoteScreen: View {
         } onCancellation: {
             attachments.cancel()
         }
-        .sheet(isPresented: $editor.choosingIcon) { NoteIconSheet(editor: editor) }
-        .sheet(item: $editor.export) { NoteExportPreview(export: $0) }
+        .sheet(isPresented: $editor.choosingIcon) { NoteIconSheet(editor: editor).workspaceSheet() }
+        .sheet(item: $editor.export) { NoteExportPreview(export: $0).workspaceSheet() }
         .nativeFileActions(files)
     }
 

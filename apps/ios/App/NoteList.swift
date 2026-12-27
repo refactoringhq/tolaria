@@ -6,6 +6,7 @@ struct NoteList: View {
     let tablet: Bool
     @State private var deletion: NoteListDeletion?
     @State private var editingView: SavedView?
+    @State private var editingType: TypeDraft?
     @State private var sortByTitle = false
     @State private var query = ""
     @State private var searching = false
@@ -32,7 +33,8 @@ struct NoteList: View {
         return model.board == nil
     }
 
-    private var acceptsArrows: Bool { deletion == nil && editingView == nil && !customizing }
+    private var presentingSheet: Bool { editingView != nil || editingType != nil || customizing }
+    private var acceptsArrows: Bool { deletion == nil && !presentingSheet }
 
     private var visibleNotes: [Note] {
         CollectionFilter(query, preferences: model.listPreferences)
@@ -149,8 +151,9 @@ struct NoteList: View {
         .modifier(TabletListTracking(tablet: tablet, query: $query, sortByTitle: sortByTitle))
         .onChange(of: model.scope) { resetList() }
         .onChange(of: model.active?.id) { resetList() }
-        .sheet(isPresented: $customizing) { PrimaryListSettings(scope: model.scope) }
-        .defersVaultChange(while: customizing || editingView != nil || deletion != nil)
+        .sheet(isPresented: $customizing) { PrimaryListSettings(scope: model.scope).workspaceSheet() }
+        .defersVaultChange(while: presentingSheet || deletion != nil)
+        .sheet(item: $editingType) { TypeEditor(draft: $0).workspaceSheet() }
         .onChange(of: model.showArchived) { resetList() }
         .onChange(of: searching) { if !searching { query = "" } }
         .onChange(of: query) {
@@ -158,7 +161,7 @@ struct NoteList: View {
             swipes.reset()
         }
         .onChange(of: editMode.isEditing) { swipes.reset() }
-        .sheet(item: $editingView) { SavedViewEditor(view: $0) }
+        .sheet(item: $editingView) { SavedViewEditor(view: $0).workspaceSheet() }
     }
 
     private var title: String {
@@ -237,7 +240,7 @@ struct NoteList: View {
     @ToolbarContentBuilder private var actions: some ToolbarContent {
         ToolbarItem(placement: .principal) {
             if let section = model.selectedType {
-                TypeCollectionTitle(section: section)
+                TypeCollectionTitle(section: section) { editingType = section.draft }
             } else {
                 VaultMenu(placement: tablet ? .splitList : .list)
             }

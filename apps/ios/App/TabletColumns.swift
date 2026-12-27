@@ -13,6 +13,7 @@ struct TabletColumns<Detail: View>: View {
     @State private var travel = TabletTravel()
     @GestureState private var dragging = false
     let stage: TabletLayout.Stage
+    let keyboardEdges: Edge.Set
     @ViewBuilder let detail: () -> Detail
 
     var body: some View {
@@ -33,7 +34,9 @@ struct TabletColumns<Detail: View>: View {
                 .clipped()
                 .overlay { if travel.position != nil { Color.clear.contentShape(Rectangle()) } }
                 NavigationStack {
+                    // Each native stack applies keyboard insets again inside its own hosting view.
                     detail()
+                        .ignoresSafeArea(.keyboard, edges: keyboardEdges)
                         .environment(\.tabletEditorWidth, max(0, proxy.size.width - slide.leading(at: rest)))
                         .toolbar {
                             ToolbarItem(placement: .topBarLeading) {
@@ -64,6 +67,7 @@ struct TabletColumns<Detail: View>: View {
         return HStack(spacing: 0) {
             NavigationStack {
                 Sidebar(inSplitView: true)
+                    .ignoresSafeArea(.keyboard, edges: keyboardEdges)
                     .toolbar {
                         ToolbarItem(placement: .bottomBar) {
                             toggle(.notes, id: "tablet.hideSidebar")
@@ -76,6 +80,7 @@ struct TabletColumns<Detail: View>: View {
             .allowsHitTesting(sidebarVisible)
             NavigationStack {
                 NoteList(tablet: true)
+                    .ignoresSafeArea(.keyboard, edges: keyboardEdges)
                     .environment(\.tabletListVisible, listVisible)
                     .environment(\.tabletListMoving, travel.position != nil)
                     .toolbar {
