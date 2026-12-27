@@ -11,7 +11,7 @@ import {
 } from '../utils/deepLinks'
 import { notePathsMatch } from '../utils/notePathIdentity'
 import { cleanupTauriEventListener, type TauriUnlisten } from '../utils/tauriEventCleanup'
-import { deepLinkOpenErrorMessage, errorDetail } from './deepLinkMessages'
+import { deepLinkErrorMessage, errorDetail } from './deepLinkMessages'
 import {
   requestPeerDeepLinkRoute,
   useDeepLinkPeerRouteListener,
@@ -126,7 +126,7 @@ function resolvePendingDeepLinkUrl({
   })
   setPendingUrl(null)
   if (!resolved.ok) {
-    setToastMessage(deepLinkOpenErrorMessage(resolved.error, locale))
+    setToastMessage(deepLinkErrorMessage(resolved.error, locale))
     trackEvent('deep_link_opened', {
       outcome: 'failed',
       reason: resolved.error,
@@ -271,7 +271,7 @@ function useDeepLinkNavigation(options: DeepLinkNavigationConfig) {
       }
 
       setPendingNavigation(null)
-      setToastMessage(deepLinkOpenErrorMessage('missing_file', locale))
+      setToastMessage(deepLinkErrorMessage('missing_file', locale))
       trackEvent('deep_link_opened', {
         outcome: 'failed',
         reason: 'missing_file',

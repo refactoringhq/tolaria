@@ -50,8 +50,8 @@
       );
 
       const knowsOnlySingleNotes = (vaultPath, search) => {
-        const memory = JSON.parse(window.localStorage.getItem('tolaria:hosted-account') || '{}');
-        const known = new Map(Object.entries((memory && memory.guests) || {})).get(vaultPath);
+        const { guests = {} } = JSON.parse(window.localStorage.getItem('tolaria:hosted-account') || '{}');
+        const known = new Map(Object.entries(guests)).get(vaultPath);
         return typeof known === 'boolean' ? known : new URLSearchParams(search).has('note');
       };
 

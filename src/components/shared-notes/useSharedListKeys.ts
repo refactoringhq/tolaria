@@ -14,12 +14,13 @@ function focusNextRow(event: KeyboardEvent<HTMLElement>): void {
 	const step = STEPS.get(event.key);
 	if (!step) return;
 	event.preventDefault();
-	const rows = Array.from(
-		event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]'),
+	const rows =
+		event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]');
+	const focused = Array.from<Element | null>(rows).indexOf(
+		document.activeElement,
 	);
-	const focused = rows.findIndex((row) => row === document.activeElement);
 	const next = Math.min(rows.length - 1, Math.max(0, focused + step));
-	rows.at(next)?.focus();
+	rows.item(next)?.focus();
 }
 
 /** The keys of "Shared with me": the same as the note list's, for its rows and for its search. */

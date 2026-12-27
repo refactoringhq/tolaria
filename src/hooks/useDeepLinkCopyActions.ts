@@ -12,11 +12,7 @@ import {
 import { notePathsMatch } from "../utils/notePathIdentity";
 import { routeNotePath } from "../utils/webRoute";
 import { vaultPathForEntry } from "../utils/workspaces";
-import {
-	deepLinkBuildErrorMessage,
-	deepLinkOpenErrorMessage,
-	errorDetail,
-} from "./deepLinkMessages";
+import { deepLinkErrorMessage, errorDetail } from "./deepLinkMessages";
 
 interface DeepLinkCopyActionsConfig {
 	activeEntry: VaultEntry | null;
@@ -78,7 +74,7 @@ function copyEntryDeepLinkWith(
 	const { locale, setToastMessage } = context;
 	const result = linkToEntry(context, entry);
 	if (!result.ok) {
-		setToastMessage(deepLinkBuildErrorMessage(result.error, locale));
+		setToastMessage(deepLinkErrorMessage(result.error, locale));
 		trackEvent("deep_link_copied", {
 			outcome: "failed",
 			reason: result.error,
@@ -123,7 +119,7 @@ export function useDeepLinkCopyActions({
 				notePathsMatch(candidate.path, path),
 			);
 			if (!entry) {
-				setToastMessage(deepLinkOpenErrorMessage("missing_file", locale));
+				setToastMessage(deepLinkErrorMessage("missing_file", locale));
 				return;
 			}
 			copyEntryDeepLink(entry);
