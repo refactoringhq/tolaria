@@ -318,7 +318,11 @@ struct VaultMenu: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .allowsTightening(split)
-                    PhosphorMark("caret-down", size: 11)
+                    // Hiding the glyph from accessibility also hides the menu's hit target on iOS 18.
+                    Text(verbatim: Phosphor.glyph("caret-down"))
+                        .font(.custom("Phosphor", size: 11, relativeTo: .body))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityLabel("")
                         .foregroundStyle(.secondary)
                         .frame(width: 17, height: 17)
                         .background(.quaternary, in: Circle())
