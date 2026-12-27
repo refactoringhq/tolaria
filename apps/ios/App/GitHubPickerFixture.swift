@@ -37,7 +37,10 @@ actor GitHubPickerFixture: GitHubTransport {
     }
 
     private func repositories() -> String {
-        let names = scenario == "empty" ? [] : ["river/notebook", "studio/handbook", "river/recipes", "north/atlas"]
+        let names = scenario == "empty" ? [] : [
+            "river/notebook", "studio/handbook", "river/recipes", "north/atlas",
+            "field-research/observations-archive", "studio/observations-archive"
+        ]
         let rows = names.enumerated().map { index, name in
             """
             {"id":\(index + 1),"full_name":"\(name)","private":\(index.isMultiple(of: 2)),

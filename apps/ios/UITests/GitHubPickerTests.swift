@@ -54,10 +54,47 @@ final class GitHubPickerTests: XCTestCase {
         XCTAssertTrue(app.buttons["github.repo.1"].waitForExistence(timeout: 8))
     }
 
-    private func openPicker(_ fixture: String) {
+    func testRepositorySearchLeavesRoomForResultWithAccessibilityText() throws {
+        openPicker("catalog", largeText: true)
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        let account = app.buttons["github.account"].firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: 7))
+        capture("Account with accessibility text")
+        search.tap()
+        search.typeText("archive research")
+        let result = app.buttons["github.repo.5"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 7))
+        XCTAssertTrue(app.buttons["github.repo.6"].firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(result.label, "field-research/observations-archive")
+        XCTAssertEqual(result.value as? String, "Private repository")
+        let keyboard = app.keyboards.firstMatch
+        let bottom = keyboard.exists ? keyboard.frame.minY : app.frame.maxY
+        let row = result.frame
+        print("Repository", row, "search", search.frame, "keyboard top", bottom)
+        capture("Matching repository with accessibility text")
+        XCTAssertGreaterThanOrEqual(row.minY, search.frame.maxY - 1)
+        XCTAssertLessThanOrEqual(row.maxY, bottom + 1)
+        XCTAssertTrue(result.isHittable)
+        try app.performAccessibilityAudit(for: .textClipped)
+        result.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        capture("Private repository confirmation")
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 6))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(account.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        XCTAssertTrue(app.buttons["GitHub repository URL"].firstMatch.isHittable)
+    }
+
+    private func openPicker(_ fixture: String, largeText: Bool = false) {
         continueAfterFailure = false
         app.launchEnvironment["TOLARIA_TEST_GITHUB"] = fixture
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        if largeText {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        }
         app.launch()
         let sync = app.navigationBars.buttons["sync.status"].firstMatch
         XCTAssertTrue(sync.waitForExistence(timeout: 20))

@@ -9,26 +9,21 @@ struct GitHubRepositoryPicker: View {
     let clone: (String) -> Void
     @Binding var url: String
     @State private var search = ""
+    @State private var searching = false
     @State private var selected: GitHubRepository?
     @State private var manual = false
     @State private var checkingAccess = false
 
     var body: some View {
         List {
+            if !searching { accountSection }
             Section {
-                accountMenu
-                DisclosureGroup(isExpanded: $manual) {
-                    GitHubURLFields(clone: clone, url: $url)
-                } label: {
-                    Label { Text(tr("mobile.vaults.repositoryUrl")) } icon: { PhosphorMark("link") }
-                        .labelStyle(InspectorLabelStyle())
-                }
-            }
-            Section(tr("mobile.vaults.repositories")) {
                 catalog
+            } header: {
+                if !searching { Text(tr("mobile.vaults.repositories")) }
             }
         }
-        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
+        .searchable(text: $search, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: Text(tr("mobile.vaults.searchRepositories")))
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
@@ -53,6 +48,18 @@ struct GitHubRepositoryPicker: View {
         Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })
     }
 
+    private var accountSection: some View {
+        Section {
+            accountMenu
+            DisclosureGroup(isExpanded: $manual) {
+                GitHubURLFields(clone: clone, url: $url)
+            } label: {
+                Label { Text(tr("mobile.vaults.repositoryUrl")) } icon: { PhosphorMark("link") }
+                    .labelStyle(InspectorLabelStyle())
+            }
+        }
+    }
+
     private var accountMenu: some View {
         Menu {
             access
@@ -65,6 +72,7 @@ struct GitHubRepositoryPicker: View {
                 Label {
                     Text(tr("mobile.vaults.connectedAs").replacingOccurrences(of: "{login}", with: session.login))
                         .foregroundStyle(Color.primary)
+                        .multilineTextAlignment(.leading)
                 } icon: {
                     PhosphorMark("github-logo").foregroundStyle(Color.primary)
                 }
@@ -132,17 +140,20 @@ struct GitHubRepositoryPicker: View {
         }
         ForEach(matches) { repo in
             Button { selected = repo } label: {
-                HStack(spacing: 12) {
-                    PhosphorMark(repo.isPrivate ? "lock" : "globe").foregroundStyle(Color.secondary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: repo.name)
-                            .foregroundStyle(Color.primary)
-                        Text(verbatim: repo.owner)
-                            .font(.subheadline).foregroundStyle(Color.secondary)
+                Label {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: repo.name).foregroundStyle(Color.primary)
+                            Text(verbatim: repo.owner).font(.subheadline).foregroundStyle(Color.secondary)
+                        }
+                        .multilineTextAlignment(.leading)
+                        Spacer()
+                        PhosphorMark("arrow-circle-down")
                     }
-                    Spacer()
-                    PhosphorMark("arrow-circle-down")
+                } icon: {
+                    PhosphorMark(repo.isPrivate ? "lock" : "globe").foregroundStyle(Color.secondary)
                 }
+                .labelStyle(InspectorLabelStyle())
                 .contentShape(Rectangle())
             }
             .accessibilityLabel(repo.fullName)
