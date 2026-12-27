@@ -122,6 +122,41 @@ function AppRows({
 	);
 }
 
+/** The way in, as soon as the page knows that nobody is logged in. */
+function LogInRow({
+	status,
+	pick,
+	locale,
+}: Pick<AccountState, "status"> & Pick<AccountMenuProps, "pick" | "locale">) {
+	if (status === "unknown") return null;
+	return (
+		<WebMenuRow
+			icon={SignIn}
+			label={translate(locale, "accountMenu.logIn")}
+			onSelect={pick(openLogIn)}
+			testId="account-menu-log-in"
+		/>
+	);
+}
+
+function LogOutRow({
+	pick,
+	onLogOut,
+	locale,
+}: Pick<AccountMenuProps, "pick" | "onLogOut" | "locale">) {
+	return (
+		<>
+			<WebMenuSeparator />
+			<WebMenuRow
+				icon={SignOut}
+				label={translate(locale, "accountMenu.logOut")}
+				onSelect={pick(onLogOut)}
+				testId="account-menu-log-out"
+			/>
+		</>
+	);
+}
+
 /** What the account button opens: the person's pages for one who is logged in, else the way in. */
 export function AccountMenu({
 	state: { status, account },
@@ -131,33 +166,17 @@ export function AccountMenu({
 	locale,
 }: AccountMenuProps) {
 	const user = account?.user ?? null;
-	const loggedIn = status === "ready" && user !== null;
+	const own = status === "ready" && user ? account : null;
 	return (
 		<>
 			{user && <AccountHead user={user} />}
-			{loggedIn && account && (
-				<PersonRows account={account} pick={pick} locale={locale} />
-			)}
-			{!loggedIn && status !== "unknown" && (
-				<WebMenuRow
-					icon={SignIn}
-					label={translate(locale, "accountMenu.logIn")}
-					onSelect={pick(openLogIn)}
-					testId="account-menu-log-in"
-				/>
+			{own ? (
+				<PersonRows account={own} pick={pick} locale={locale} />
+			) : (
+				<LogInRow status={status} pick={pick} locale={locale} />
 			)}
 			<AppRows pick={pick} onOpenSettings={onOpenSettings} locale={locale} />
-			{loggedIn && (
-				<>
-					<WebMenuSeparator />
-					<WebMenuRow
-						icon={SignOut}
-						label={translate(locale, "accountMenu.logOut")}
-						onSelect={pick(onLogOut)}
-						testId="account-menu-log-out"
-					/>
-				</>
-			)}
+			{own && <LogOutRow pick={pick} onLogOut={onLogOut} locale={locale} />}
 		</>
 	);
 }

@@ -83,6 +83,18 @@ function leaveFor({ share }: SharedRow, phone: boolean): void {
 	openIncomingShare(share);
 }
 
+function isShown({ entry }: SharedRow, activePath: string | null): boolean {
+	return entry !== null && entry.path === activePath;
+}
+
+function NothingHere({ text }: { text: string }) {
+	return (
+		<p className="m-0 px-4 py-8 text-center text-[13px] text-muted-foreground">
+			{text}
+		</p>
+	);
+}
+
 /**
  * "Shared with me" beside the note (TOL-637), for people who were given single notes. It holds
  * everything others share with them, whichever vault it is in.
@@ -109,8 +121,6 @@ export function SharedNotesList({
 		if (row.entry) void openHere(row.entry);
 		else leaveFor(row, phone);
 	};
-	const isOpen = ({ entry }: SharedRow) =>
-		entry !== null && entry.path === activePath;
 	return (
 		<>
 			<PhoneListBar locale={locale} onOpenSettings={onOpenSettings} />
@@ -144,15 +154,11 @@ export function SharedNotesList({
 							key={row.share.id}
 							row={row}
 							index={index}
-							selected={isOpen(row)}
+							selected={isShown(row, activePath)}
 							onOpen={open}
 						/>
 					))}
-					{empty && (
-						<p className="m-0 px-4 py-8 text-center text-[13px] text-muted-foreground">
-							{translate(locale, empty)}
-						</p>
-					)}
+					{empty && <NothingHere text={translate(locale, empty)} />}
 					{!withoutVault && <div className="h-14" />}
 				</Rows>
 				{withoutVault && <OwnVaultHint locale={locale} />}

@@ -16,10 +16,10 @@ function firstOf(shares: readonly IncomingShare[]): IncomingShare | undefined {
 	return shares.find((share) => !isWholeVault(share)) ?? shares.at(0);
 }
 
-function openInstead(share: IncomingShare): void {
-	setSharedListOpen(true);
-	window.location.replace(
-		sharedVaultHref(share.vaultId, isWholeVault(share) ? null : share.scope),
+function addressOf(share: IncomingShare): string {
+	return sharedVaultHref(
+		share.vaultId,
+		isWholeVault(share) ? null : share.scope,
 	);
 }
 
@@ -40,6 +40,7 @@ export async function openSharedStart(): Promise<SharedStartState> {
 		await refreshAccount();
 		return "empty";
 	}
-	openInstead(first);
+	setSharedListOpen(true);
+	window.location.replace(addressOf(first));
 	return "leaving";
 }

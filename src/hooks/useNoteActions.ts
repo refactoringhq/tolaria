@@ -8,7 +8,6 @@ import {
 } from '../lib/gitignoredVisibilityEvents'
 import { resolveEntry, wikilinkHeadingParts } from '../utils/wikilink'
 import { requestHeadingReveal } from '../utils/wikilinkHeadingNavigation'
-import { canChangeVault, getVaultAccess } from '../lib/sharing/vaultAccess'
 import { useNoteCreation } from './useNoteCreation'
 import { useVaultHeadingRenameLinks } from './useVaultHeadingRenameLinks'
 import {
@@ -258,8 +257,7 @@ async function navigateWikilink({ createNote, entries, sourceEntry, target, sele
     if (heading) requestHeadingReveal({ path: found.path, heading })
     return
   }
-  // Nobody creates notes in a vault they only read, or of which they only got a few notes (TOL-637).
-  if (!noteTarget || !canChangeVault(getVaultAccess())) return
+  if (!noteTarget) return
   console.warn(`Navigation target not found: ${target}`)
   await createNote(heading ? noteTarget : target, sourceEntry)
 }
