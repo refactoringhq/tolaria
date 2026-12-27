@@ -39,7 +39,7 @@ struct NoteInspector: View {
                         if inSplitView { placeholders(schema, beforeLinks: true) }
                         relationships(snapshot)
                     }
-                    InspectorReferences(editor: editor, result: result)
+                    InspectorReferences(result: result)
                     if !note.invalidFrontmatter { additions(schema) }
                     info(note)
                 }
@@ -269,6 +269,8 @@ extension NoteInspector {
                         editControl(index, from: group)
                     }
                     .buttonStyle(.borderless)
+                    .frame(minHeight: 46)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14))
                     .swipeActions(allowsFullSwipe: false) { removeButton(index, from: group) }
                     .contextMenu {
                         neighborhood(group.links[index], links: links)
@@ -336,15 +338,10 @@ extension NoteInspector {
             model.state.telemetry.capture(.editor(.relationship))
             destination = .replace(group, index)
         } label: {
-            Group {
-                if inSplitView {
-                    PhosphorMark("arrows-clockwise")
-                } else {
-                    Text(tr("menu.edit")).font(.subheadline)
-                }
-            }
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
+            Text(tr("menu.edit"))
+                .font(.subheadline)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .disabled(!model.canEditAppearance(editor))
         .accessibilityLabel(tr("menu.edit"))

@@ -156,75 +156,24 @@ struct InspectorRelationshipForm: View {
 
 struct InspectorReferences: View {
     @Environment(Workspace.self) private var model
-    let editor: EditorSession
     let result: Neighborhood?
 
     var body: some View {
         if let result {
-            let incoming = result.references
-            backlinks(incoming.first { $0.kind == .backlinks }?.notes ?? [])
-            outgoing
-            let groups = incoming.filter { $0.kind != .backlinks }
+            let groups = result.references.filter { $0.kind != .backlinks }
             if !groups.isEmpty {
                 Section {
-                    NeighborhoodReferences(groups: groups) { reference in
-                        jump(to: reference)
+                    NeighborhoodReferences(groups: groups) { note in
+                        Button {
+                            model.editor?.inspector = false
+                            model.open(note, linked: true)
+                        } label: { InspectorNoteLabel(note: note, navigates: true) }
+                        .buttonStyle(.plain)
+                        .disabled(model.busy)
                     }
                 }
             }
-        } else if model.library[editor.note.path] == nil {
-            backlinks([])
-            outgoing
-        } else {
-            ProgressView().frame(maxWidth: .infinity)
         }
-    }
-
-    private func backlinks(_ notes: [Note]) -> some View {
-        Section {
-            if notes.isEmpty {
-                Text(tr("mobile.properties.noBacklinks"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(notes) { note in
-                jump(to: note)
-                    .accessibilityIdentifier("inspector.backlink." + note.path)
-            }
-        } header: {
-            heading("neighborhood.backlinks", count: notes.count)
-        }
-    }
-
-    @ViewBuilder private var outgoing: some View {
-        let targets = editor.note.links
-        if !targets.isEmpty {
-            let links = model.referenceLinks
-            Section {
-                ForEach(targets, id: \.self) { target in
-                    if let link = InspectorLink("[[" + target + "]]") {
-                        InspectorTarget(editor: editor, link: link, links: links)
-                    }
-                }
-            } header: {
-                heading("mobile.properties.linksInNote", count: targets.count)
-            }
-        }
-    }
-
-    private func jump(to note: Note) -> some View {
-        Button {
-            editor.inspector = false
-            model.open(note, linked: true)
-        } label: { InspectorNoteLabel(note: note, navigates: true) }
-        .buttonStyle(.plain)
-        .disabled(model.busy)
-    }
-
-    private func heading(_ key: String, count: Int) -> some View {
-        Text(verbatim: tr(key) + " · " + count.formatted())
-            .font(.subheadline.weight(.semibold))
-            .textCase(nil)
     }
 }
 
@@ -233,12 +182,10 @@ struct InspectorTarget: View {
     let editor: EditorSession
     let link: InspectorLink
     let links: NeighborhoodLinks
-    var relationship: (group: InspectorRelationship, index: Int)?
+    let relationship: (group: InspectorRelationship, index: Int)
 
     var body: some View {
-        let matches = relationship == nil
-            ? links.bodyCandidates(link.target, from: editor.note.path)
-            : links.candidates(link.target)
+        let matches = links.candidates(link.target)
         if matches.count == 1, let note = matches.first {
             navigate(note, alias: link.display == link.target ? nil : link.display)
         } else if !matches.isEmpty {
@@ -253,11 +200,8 @@ struct InspectorTarget: View {
         } else {
             let title = String(link.target.prefix { $0 != "#" })
             Button {
-                model.createRelationship(from: editor) { [relationship, link] current in
-                    if let relationship {
-                        return try current.resolving(relationship.group, at: relationship.index, now: Date())
-                    }
-                    return try current.resolvingBodyLink(link, now: Date())
+                model.createRelationship(from: editor) { [relationship] current in
+                    try current.resolving(relationship.group, at: relationship.index, now: Date())
                 }
             } label: {
                 Label { Text(link.display) } icon: { PhosphorMark("plus-circle") }
@@ -274,6 +218,7 @@ struct InspectorTarget: View {
             editor.inspector = false
             model.open(note, linked: true)
         } label: { InspectorNoteLabel(note: note, alias: alias, navigates: true) }
+        .accessibilityIdentifier("inspector.relationship.open." + note.path)
         .buttonStyle(.plain)
         .disabled(model.busy)
     }

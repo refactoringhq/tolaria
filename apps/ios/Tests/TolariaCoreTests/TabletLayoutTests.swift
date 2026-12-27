@@ -11,6 +11,19 @@ final class TabletLayoutTests: XCTestCase {
         XCTAssertEqual(portrait.inspectorWidth, 300)
     }
 
+    func testSwappingListForInspectorPreservesTheLineLength() {
+        for width in stride(from: 670.0, through: 914.0, by: 1) {
+            let layout = TabletLayout(width: width)
+            let previous = TabletSlide(width: width).list
+            XCTAssertEqual(layout.inspectorWidth(replacing: .notes), previous)
+            XCTAssertGreaterThanOrEqual(width - layout.inspectorWidth(replacing: .notes), 390)
+        }
+        XCTAssertEqual(TabletLayout(width: 820).inspectorWidth(replacing: .editor), 300)
+        XCTAssertEqual(TabletLayout(width: 1180).inspectorWidth(replacing: .notes), 300)
+        XCTAssertEqual(TabletLayout(width: 820, accessibilityText: true).inspectorWidth(replacing: .notes), 390)
+        XCTAssertEqual(TabletLayout(width: 620).inspectorWidth(replacing: .notes), 254)
+    }
+
     func testInspectorKeepsTheListOnlyIfTheDocumentStillFits() {
         XCTAssertEqual(TabletLayout(width: 1180).initial, .library)
         XCTAssertEqual(TabletLayout(width: 914).inspecting(from: .notes), .editor)

@@ -22,7 +22,7 @@ Use the saved iPhone prototype from this design session as the visual reference.
 | Inbox and collections | Place the count beside the title. Align two-line previews under their titles. Keep distinct day headings, favorite and time indicators, thumbnails, the bottom Search field and prominent compose action. Preserve filtering, swipe gestures and selection. |
 | Navigation | Compare the sidebar, vault menu, sync status, manual sync, Settings, search and creation flows. Keep the current note, scroll position and selection across pane changes. |
 | Editor | Remove the filename from the header. Keep rename and file operations available. Match the compact metadata row, reading and typing controls, keyboard toolbar, task styling and section disclosure. |
-| Properties | Group Type, Status and Folder first. Compare the relationship and backlink rows, medium and expanded sheets on iPhone, and the trailing inspector on iPad. Keep custom fields and file identity accessible. |
+| Properties | Group Type, Status and Folder first. Show named relationships with an Edit action. Keep backlinks in Neighborhood and follow body links in the note. Compare medium and expanded sheets on iPhone, and the trailing inspector on iPad. Keep custom fields and file identity accessible. |
 | iPad | Check the sidebar, list, editor and inspector at full and compact widths, in both orientations, with touch and hardware keyboard input. Preserve the writing area as panels appear and disappear. |
 | Motion and accessibility | Compare opening, dismissing, scrolling, dragging, typing and switching notes. Check interruption, focus and gestures, including Reduce Motion, VoiceOver, larger text, light and dark appearances. |
 

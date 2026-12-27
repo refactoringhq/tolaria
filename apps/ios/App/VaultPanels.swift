@@ -241,13 +241,18 @@ struct SyncButton: View {
         Button {
             model.presented = model.remoteVault ? .sync : .vaults
         } label: {
-            if model.syncing {
-                ProgressView()
-            } else {
-                PhosphorMark(model.remoteVault ? model.syncPresentation.iconName : "hard-drive", size: 23)
-                    .foregroundStyle(model.syncNeedsAttention ? Color.orange : Color.primary)
-                    .contentTransition(.opacity)
+            ZStack {
+                if model.syncing {
+                    ProgressView()
+                } else {
+                    let state = model.remoteVault ? model.syncPresentation : .localOnly
+                    PhosphorMark(state.iconName, size: 25)
+                        .foregroundStyle(model.syncNeedsAttention ? Color.orange : Color.primary)
+                        .contentTransition(.opacity)
+                }
             }
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
         }
         .accessibilityLabel(tr("mobile.sync.action"))
         .accessibilityValue(model.syncStatus)

@@ -242,8 +242,24 @@ struct NoteList: View {
                 VaultMenu(placement: tablet ? .splitList : .list)
             }
         }
-        ToolbarItem(placement: .topBarTrailing) { SyncButton() }
-        ToolbarItem(placement: .topBarTrailing) { more }
+        ToolbarItem(placement: .topBarTrailing) {
+            HStack(spacing: 0) {
+                SyncButton()
+                more.menuStyle(.borderlessButton)
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .contain)
+            .fixedSize()
+            .background {
+                // A single toolbar item already has a shared glass surface on iOS 26.
+                if #unavailable(iOS 26) {
+                    Capsule()
+                        .fill(.regularMaterial)
+                        .overlay { Capsule().strokeBorder(.quaternary, lineWidth: 0.5) }
+                        .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
+                }
+            }
+        }
     }
 }
 
@@ -370,7 +386,11 @@ private extension NoteList {
             Button(tr("menu.view.commandPalette"), systemImage: "command") { model.presented = .commands }
             Button(tr("settings.title"), systemImage: "gearshape") { model.presented = .settings }
         } label: {
-            PhosphorMark("dots-three", size: 25).foregroundStyle(Color.primary).motionProbe(.menu)
+            PhosphorMark("dots-three", size: 25)
+                .foregroundStyle(Color.primary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+                .motionProbe(.menu)
         }
         .accessibilityLabel(tr("editor.toolbar.moreActions"))
         .accessibilityIdentifier("library.more")

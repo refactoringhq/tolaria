@@ -14,6 +14,15 @@ struct TabletLayout {
         return min(390, (width * 0.48).rounded(), max(0, width - 335))
     }
 
+    func inspectorWidth(replacing stage: Stage) -> Double {
+        // Keep the text column unchanged when Properties takes the list's place.
+        guard stage == .notes, !accessibilityText, inspecting(from: stage) == .editor else {
+            return inspectorWidth
+        }
+        let previous = TabletSlide(width: width).list
+        return width - previous >= 390 ? previous : inspectorWidth
+    }
+
     func inspecting(from stage: Stage) -> Stage {
         // Leave the sidebar preference intact so closing Properties restores it.
         // At 615 points the narrowest list still leaves 335 points for the note.

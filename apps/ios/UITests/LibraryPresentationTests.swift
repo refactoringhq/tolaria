@@ -43,6 +43,35 @@ final class LibraryPresentationTests: XCTestCase {
         XCTAssertTrue(search.isHittable && compose.isHittable)
     }
 
+    func testTypingHistoryMirrorsTheCurrentNote() {
+        let row = firstRow
+        guard row.wait(for: \.isHittable, toEqual: true, timeout: 8) else { return XCTFail("No active row") }
+        row.tap()
+        let field = app.textViews["note-text"].firstMatch
+        guard field.wait(for: \.isHittable, toEqual: true, timeout: 8) else { return XCTFail("No editor") }
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.14)).tap()
+        let undo = app.buttons["note.undo"].firstMatch
+        let redo = app.buttons["note.redo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        let original = field.value as? String
+        capture("Before typing")
+        XCTAssertFalse(undo.isEnabled)
+        XCTAssertFalse(redo.isEnabled)
+        field.typeText("z")
+        XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: true, timeout: 4))
+        XCTAssertFalse(redo.isEnabled)
+        capture("Ready to undo")
+        undo.tap()
+        XCTAssertTrue(redo.wait(for: \.isEnabled, toEqual: true, timeout: 4))
+        XCTAssertEqual(field.value as? String, original)
+        capture("Ready to redo")
+        redo.tap()
+        XCTAssertTrue(redo.wait(for: \.isEnabled, toEqual: false, timeout: 4))
+        XCTAssertNotEqual(field.value as? String, original)
+        undo.tap()
+        XCTAssertEqual(field.value as? String, original)
+    }
+
     func testRenameAndPropertiesRemainAvailableWithoutANavigationBarFilename() {
         let row = firstRow
         guard row.waitForExistence(timeout: 8) else { return XCTFail("No notes visible") }

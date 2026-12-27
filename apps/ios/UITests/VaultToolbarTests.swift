@@ -4,6 +4,32 @@ import XCTest
 final class VaultToolbarTests: XCTestCase {
     let app = XCUIApplication()
 
+    func testSyncAndMoreAreAdjacentIndependentActions() throws {
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.buttons["library.compose"].firstMatch.waitForExistence(timeout: 20))
+        let bar = XCTAttachment(string: app.navigationBars.debugDescription)
+        bar.lifetime = .keepAlways
+        add(bar)
+        capture("List toolbar")
+        let sync = app.navigationBars.buttons["sync.status"].firstMatch
+        let more = app.navigationBars.buttons["library.more"].firstMatch
+        XCTAssertTrue(sync.isHittable && more.isHittable)
+        XCTAssertEqual(sync.frame.midY, more.frame.midY, accuracy: 1)
+        XCTAssertEqual(sync.frame.maxX, more.frame.minX, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(sync.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(more.frame.width, 44)
+        sync.tap()
+        let done = app.buttons["Done"].firstMatch
+        guard done.waitForExistence(timeout: 6) else { return XCTFail("Sync must open the vault panel") }
+        capture("Local vault options")
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        more.tap()
+        XCTAssertTrue(app.buttons["library.filter"].firstMatch.waitForExistence(timeout: 5))
+        capture("List menu")
+    }
+
     func testListControlsStayReachableDuringALongRead() throws {
         continueAfterFailure = false
         let previous = XCUIDevice.shared.orientation

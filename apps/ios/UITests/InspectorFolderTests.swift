@@ -70,7 +70,7 @@ final class InspectorFolderTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 7))
         XCTAssertEqual(field.value as? String, revised)
         capture("Moved note reopened")
-        openBacklink()
+        openGuideBook()
     }
 
     func testFileMenuIdentifiesOccupiedFolderAndCancelKeepsTheOriginal() throws {
@@ -109,7 +109,7 @@ final class InspectorFolderTests: XCTestCase {
         app.launch()
         tap("note.Filed/Filing check.md")
         XCTAssertTrue(app.textViews["note-text"].firstMatch.waitForExistence(timeout: 7))
-        openBacklink()
+        openGuideBook()
     }
 
     func testUndoInPropertiesRestoresBothDirectionsAndTheSheet() throws {
@@ -185,11 +185,11 @@ final class InspectorFolderTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(available.frame.height, 44)
     }
 
-    private func openBacklink() {
-        tap("note.properties")
-        let expand = app.buttons["inspector.resize"].firstMatch
-        if expand.exists && expand.label == "Expand properties" { expand.tap() }
-        tap("inspector.backlink.Guide book.md")
+    private func openGuideBook() {
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+        tap("note.Guide book.md")
         let field = app.textViews["note-text"].firstMatch
         let title = app.buttons["editor-filename-action"].firstMatch
         XCTAssertTrue(title.wait(for: \.label, toEqual: "Guide book.md", timeout: 6))

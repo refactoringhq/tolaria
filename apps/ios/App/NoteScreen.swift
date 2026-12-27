@@ -213,8 +213,8 @@ extension NoteScreen {
         }
         if editor.focused {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                historyButton(redo: false)
-                historyButton(redo: true)
+                EditorHistoryButton(tools: tools, redo: false)
+                EditorHistoryButton(tools: tools, redo: true)
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
@@ -242,15 +242,6 @@ extension NoteScreen {
                 .accessibilityIdentifier("note.done")
             }
         }
-    }
-
-    private func historyButton(redo: Bool) -> some View {
-        Button { tools.editor?.command(redo ? .redo : .undo) } label: {
-            PhosphorMark(redo ? "arrow-u-up-right" : "arrow-u-up-left")
-                .foregroundStyle(Color.primary)
-        }
-        .accessibilityLabel(tr(redo ? "command.note.redo" : "command.note.undo"))
-        .accessibilityIdentifier(redo ? "note.redo" : "note.undo")
     }
 
     private var filenameButton: some View {

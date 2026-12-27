@@ -11,39 +11,34 @@ final class InspectorBacklinkTests: XCTestCase {
         app.launch()
     }
 
-    func testBacklinkOpensTheReferringDocumentAboveSuggestedFields() {
+    func testOnlyExplicitRelationshipsAppearInProperties() {
         inspect("Work/Launch meeting.md")
-        let header = app.staticTexts["Backlinks · 1"].firstMatch
-        let countAppeared = header.waitForExistence(timeout: 6)
-        capture("Meeting references")
-        XCTAssertTrue(countAppeared)
-        let backlink = app.buttons["inspector.backlink.Work/Launch plan.md"].firstMatch
-        XCTAssertTrue(backlink.isHittable)
-        XCTAssertTrue(backlink.label.contains("Launch plan"))
-        XCTAssertGreaterThanOrEqual(backlink.frame.height, 44)
-        let relationship = app.buttons["inspector.relationship.edit"].firstMatch
-        XCTAssertTrue(relationship.isHittable)
-        XCTAssertLessThan(relationship.frame.maxY, header.frame.minY)
-        XCTAssertLessThan(header.frame.maxY, backlink.frame.midY)
-        let outgoing = app.staticTexts["Links in this note · 1"].firstMatch
-        XCTAssertTrue(outgoing.waitForExistence(timeout: 5))
-        XCTAssertLessThan(backlink.frame.maxY, outgoing.frame.minY)
-        backlink.tap()
+        let edit = app.buttons["inspector.relationship.edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        let add = app.buttons["Add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        capture("Meeting properties")
+        XCTAssertFalse(app.staticTexts["Backlinks · 1"].exists)
+        XCTAssertFalse(app.staticTexts["Links in this note · 1"].exists)
+        XCTAssertFalse(app.buttons["inspector.backlink.Work/Launch plan.md"].exists)
+        XCTAssertEqual(edit.label, "Edit")
+        XCTAssertGreaterThanOrEqual(edit.frame.height, 44)
+        XCTAssertEqual(add.frame.midY - edit.frame.midY, 45, accuracy: 3)
+        let project = app.buttons["inspector.relationship.open.Work/Launch plan.md"].firstMatch
+        XCTAssertTrue(project.isHittable)
+        project.tap()
         let close = app.buttons["inspector.close"].firstMatch
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         let file = app.buttons["editor-filename-action"].firstMatch
         XCTAssertTrue(file.wait(for: \.label, toEqual: "Launch plan.md", timeout: 7))
-        capture("Opened the referring project")
+        capture("Opened the related project")
     }
 
-    func testUnlinkedNoteShowsAnEmptyGroupWithoutCreatingALink() {
+    func testUnlinkedNoteOmitsEmptyReferences() {
         inspect("Travel/Dolomites in July.md")
-        let empty = app.staticTexts["No other notes link here yet."].firstMatch
-        let appeared = empty.waitForExistence(timeout: 6)
         capture("No incoming links")
-        XCTAssertTrue(appeared)
-        XCTAssertTrue(app.staticTexts["Backlinks · 0"].firstMatch.exists)
-        XCTAssertFalse(app.buttons["inspector.backlink.Work/Launch plan.md"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["No other notes link here yet."].exists)
+        XCTAssertFalse(app.staticTexts["Backlinks · 0"].exists)
         app.buttons["inspector.close"].firstMatch.tap()
         let file = app.buttons["editor-filename-action"].firstMatch
         XCTAssertTrue(file.wait(for: \.label, toEqual: "Dolomites in July.md", timeout: 5))

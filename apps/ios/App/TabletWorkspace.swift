@@ -22,7 +22,7 @@ struct TabletWorkspace<Detail: View>: View {
             if let editor = model.editor, editor.inspector {
                 NoteInspector(editor: editor, inSplitView: true)
                     .id(editor.id)
-                    .frame(width: layout.inspectorWidth)
+                    .frame(width: layout.inspectorWidth(replacing: TabletLayout.Stage(model.columns)))
                     .overlay(alignment: .leading) { Divider().ignoresSafeArea() }
                     .transition(.move(edge: .trailing))
             }

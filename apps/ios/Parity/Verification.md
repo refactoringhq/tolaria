@@ -433,7 +433,7 @@ The original overlay covered the note in portrait and failed the editor hit test
 
 ## Backlinks and links in the note
 
-On the earlier iPad build, Launch meeting showed a link to Launch plan but missed the backlink from that same project. An unlinked note had no indication that the lookup was complete. [InspectorBacklinkTests](../UITests/InspectorBacklinkTests.swift) checks the count, the position of each section, a 44-point target and navigation to the referring note. It also checks the empty state and the original note after closing Properties. Both cases passed on iPhone 16 Pro and 11-inch iPad Air M3 simulators running 18.6. After the inspection and folder cancellation checks, all 17 files in the disposable Personal sample still matched their hashes on each simulator.
+Properties shows explicit relationships. The design review removed the separate Backlinks, Links in this note and empty reference sections on both devices. [InspectorBacklinkTests](../UITests/InspectorBacklinkTests.swift) checks for those omissions, follows an explicit relationship and checks its row spacing. Neighborhood retains backlinks and the note still supports following body links.
 
 ## Note gestures and selection
 
