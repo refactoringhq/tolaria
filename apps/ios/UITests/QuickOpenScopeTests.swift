@@ -66,7 +66,7 @@ final class QuickOpenScopeTests: XCTestCase {
     func testBroadenAnEmptyFolderSearchAndDismissWithCommandPeriod() {
         search.tap()
         XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 6))
-        app.buttons["search.folder.Work"].firstMatch.tap()
+        chooseFilter("search.folder.Work")
         app.typeText("Dolomites")
         let reset = app.buttons["search.broaden"].firstMatch
         let available = reset.wait(for: \.isHittable, toEqual: true, timeout: 5)
@@ -87,8 +87,7 @@ final class QuickOpenScopeTests: XCTestCase {
         search.tap()
         XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 6))
         let favorite = app.buttons["search.favorite"].firstMatch
-        favorite.tap()
-        XCTAssertTrue(favorite.wait(for: \.isSelected, toEqual: true, timeout: 4))
+        chooseFilter("search.favorite")
         XCTAssertTrue(result("Travel/Dolomites in July.md").isHittable)
         XCTAssertFalse(meeting.exists)
         capture("Favorites")
@@ -100,6 +99,23 @@ final class QuickOpenScopeTests: XCTestCase {
         XCTAssertTrue(meeting.waitForExistence(timeout: 4))
         XCTAssertFalse(favorite.isSelected)
         capture("All results restored")
+    }
+
+    private func chooseFilter(_ id: String) {
+        // The iPad panel moves when the keyboard appears, after the field is already hittable.
+        let chip = app.buttons[id].firstMatch
+        XCTAssertTrue(chip.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        var previous = chip.frame
+        let steady = NSPredicate { object, _ in
+            guard let element = object as? XCUIElement else { return false }
+            let frame = element.frame
+            defer { previous = frame }
+            return frame == previous && element.isHittable
+        }
+        let stable = XCTNSPredicateExpectation(predicate: steady, object: chip)
+        XCTAssertEqual(XCTWaiter.wait(for: [stable], timeout: 5), .completed)
+        chip.tap()
+        XCTAssertTrue(chip.wait(for: \.isSelected, toEqual: true, timeout: 4))
     }
 
     private func findLaunch() {
