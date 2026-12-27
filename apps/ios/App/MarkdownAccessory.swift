@@ -260,7 +260,8 @@ private extension MarkdownAccessory {
             action(.clipboard, tr("command.note.pastePlainText"))
         ]
         let control = menu("dots-three", "insert", [.link] + MarkdownAction.blocks, extra: extra)
-        if !active.isDisjoint(with: lists) { markActive(control) }
+        // Checklist has its own selected button beside Formatting.
+        if !active.isDisjoint(with: [.bulletList, .orderedList]) { markActive(control) }
         return control
     }
 

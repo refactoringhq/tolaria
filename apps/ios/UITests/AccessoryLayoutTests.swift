@@ -33,6 +33,8 @@ final class AccessoryLayoutTests: XCTestCase {
         let source = try XCTUnwrap(editor.value as? String)
         XCTAssertTrue(source.contains("- [ ] Pack the map"))
         capture("Checklist active")
+        XCTAssertTrue(app.buttons["Checklist"].firstMatch.isSelected)
+        XCTAssertFalse(app.buttons["Insert"].firstMatch.isSelected)
         app.buttons["Hide keyboard"].firstMatch.tap()
         XCTAssertTrue(app.buttons["note.done"].firstMatch.waitForNonExistence(timeout: 5))
         XCTAssertEqual(editor.value as? String, source)
