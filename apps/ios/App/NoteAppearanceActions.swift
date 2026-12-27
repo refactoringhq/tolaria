@@ -6,10 +6,37 @@ struct NoteAppearanceActions: View {
 
     var body: some View {
         ForEach(model.appearanceActions(for: editor), id: \.self) { action in
-            Button(tr(action.title), systemImage: action.symbol) {
-                model.applyAppearance(action, to: editor)
+            switch action {
+            case .chooseIcon:
+                Button(tr("command.note.setIcon"), systemImage: action.symbol) {
+                    model.applyAppearance(action, to: editor)
+                }
+                .accessibilityIdentifier("note.icon.set")
+            case .removeIcon:
+                Button(tr("command.note.removeIcon"), systemImage: action.symbol) {
+                    model.applyAppearance(action, to: editor)
+                }
+                .accessibilityIdentifier("note.icon.remove")
+            case .width:
+                widthChoice
             }
-            .accessibilityIdentifier(action.identifier)
+        }
+    }
+
+    private var widthChoice: some View {
+        let selection = Binding(
+            get: { editor.note.noteWidth },
+            set: { model.setNoteWidth($0, in: editor) }
+        )
+        return Section(tr("editor.whiteboard.width")) {
+            Picker(tr("editor.whiteboard.width"), selection: selection) {
+                Text(tr("settings.noteWidth.default")).tag(NoteWidth?.none)
+                Label(tr("settings.noteWidth.normal"), systemImage: NoteAppearanceAction.width(.normal).symbol)
+                    .tag(NoteWidth?.some(.normal))
+                Label(tr("settings.noteWidth.wide"), systemImage: NoteAppearanceAction.width(.wide).symbol)
+                    .tag(NoteWidth?.some(.wide))
+            }
+            .pickerStyle(.inline)
         }
     }
 }
@@ -18,15 +45,6 @@ enum NoteAppearanceAction: Hashable {
     case chooseIcon
     case removeIcon
     case width(NoteWidth)
-
-    var title: String {
-        switch self {
-        case .chooseIcon: "command.note.setIcon"
-        case .removeIcon: "command.note.removeIcon"
-        case .width(.normal): "editor.toolbar.noteWidthNormal"
-        case .width(.wide): "editor.toolbar.noteWidthWide"
-        }
-    }
 
     var symbol: String {
         switch self {
@@ -37,21 +55,14 @@ enum NoteAppearanceAction: Hashable {
         }
     }
 
-    var identifier: String {
-        switch self {
-        case .chooseIcon: "note.icon.set"
-        case .removeIcon: "note.icon.remove"
-        case .width: "note.width.toggle"
-        }
-    }
-
     func command(handler: @escaping () -> Void) -> PaletteCommand {
         switch self {
         case .width(let width):
             let key = width == .wide ? "command.view.noteWidthWide" : "command.view.noteWidthNormal"
             return PaletteCommand(key, symbol, "menu.view", handler: handler)
         case .chooseIcon, .removeIcon:
-            return PaletteCommand(title, symbol, keywords: ["editor.formatting.emoji"], handler: handler)
+            let key = self == .chooseIcon ? "command.note.setIcon" : "command.note.removeIcon"
+            return PaletteCommand(key, symbol, keywords: ["editor.formatting.emoji"], handler: handler)
         }
     }
 }
@@ -59,7 +70,9 @@ enum NoteAppearanceAction: Hashable {
 extension Workspace {
     func canEditAppearance(_ session: EditorSession) -> Bool {
         guard editor === session, !busy, !syncing, !session.suspended, !session.hasConflict else { return false }
-        return !session.raw || session.source.utf8.elementsEqual(session.note.source.utf8)
+        guard session.raw else { return true }
+        let marked = session.tools.editor?.input?.markedTextRange != nil
+        return session.note.allowsRawAppearanceEdit(session.source, marked: marked)
     }
 
     func appearanceActions(for session: EditorSession) -> [NoteAppearanceAction] {
@@ -76,6 +89,16 @@ extension Workspace {
         return actions
     }
 
+    func setNoteWidth(_ width: NoteWidth?, in session: EditorSession) {
+        guard canEditAppearance(session), session.note.canSetWidth(width) else { return }
+        do {
+            try session.change("_width", to: width?.rawValue, kind: width == nil ? nil : .text)
+            state.telemetry.capture(.noteWidth(width))
+        } catch {
+            failed = "inspector.empty.invalidProperties"
+        }
+    }
+
     func applyAppearance(_ action: NoteAppearanceAction, to editor: EditorSession) {
         guard appearanceActions(for: editor).contains(action) else { return }
         do {
@@ -85,7 +108,7 @@ extension Workspace {
             case .removeIcon:
                 try editor.change("_icon", to: nil)
             case .width(let width):
-                try editor.change("_width", to: width.rawValue, kind: .text)
+                setNoteWidth(width, in: editor)
             }
         } catch {
             failed = "inspector.empty.invalidProperties"

@@ -85,11 +85,14 @@ struct TabletColumns<Detail: View>: View {
                     }
             }
             .frame(width: slide.list)
+            // Reveal the sidebar underneath the list. Keeping the sidebar at its
+            // final origin keeps the toolbar's accessibility targets on screen.
+            .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+            .offset(x: signed(current - slide.extent))
             .accessibilityHidden(!listVisible)
             .allowsHitTesting(listVisible)
         }
         .frame(width: slide.extent)
-        .offset(x: signed(current - slide.extent))
     }
 
     private func signed(_ translation: CGFloat) -> CGFloat {

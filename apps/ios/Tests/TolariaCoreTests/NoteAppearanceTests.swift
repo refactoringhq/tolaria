@@ -78,8 +78,55 @@ final class NoteAppearanceTests: XCTestCase {
         let wide = NoteMeasure(width: .wide, available: 1200, compact: false)
         XCTAssertEqual(wide.column, 1200)
         XCTAssertEqual(wide.inset, 48)
-        XCTAssertEqual(NoteMeasure(width: .wide, available: 393, compact: true).inset, 24)
+        XCTAssertEqual(NoteMeasure(width: .wide, available: 393, compact: true).inset, 16)
         XCTAssertEqual(NoteMeasure(width: .wide, available: 2400, compact: false).inset, 72)
+    }
+
+    func testWideEditorHasMoreRoomThanNormalAcrossPhoneAndTabletPanes() {
+        for available in stride(from: CGFloat(320), through: 1400, by: 4) {
+            for compact in [true, false] {
+                let normal = NoteMeasure(width: .normal, available: available, compact: compact)
+                let wide = NoteMeasure(width: .wide, available: available, compact: compact)
+                let extra = wide.column - 2 * wide.inset - (normal.column - 2 * normal.inset)
+                XCTAssertGreaterThanOrEqual(extra, 12, "Width \(available), compact \(compact)")
+            }
+        }
+    }
+
+    func testWidthPickerDistinguishesInheritedAndExplicitChoicesAndProtectsUnknownData() throws {
+        let options = try VaultListPreferences(source: #"{"defaultNoteWidth":"wide"}"#)
+        let inherited = note("status: Active")
+        XCTAssertFalse(inherited.canSetWidth(nil))
+        XCTAssertTrue(inherited.canSetWidth(.wide))
+        let pinned = note("Width: ' WIDE '")
+        XCTAssertFalse(pinned.canSetWidth(.wide))
+        XCTAssertTrue(pinned.canSetWidth(nil))
+        let cleared = try note(source: pinned.setting("_width", to: nil))
+        XCTAssertNil(cleared.noteWidth)
+        XCTAssertEqual(cleared.resolvedWidth(in: options), .wide)
+        XCTAssertEqual(cleared.resolvedWidth(in: VaultListPreferences()), .normal)
+        for header in ["_width: [wide]", "_width: {custom: 2}", "_width: ["] {
+            XCTAssertFalse(note(header).canSetWidth(.normal))
+            XCTAssertFalse(note(header).canSetWidth(nil))
+        }
+        XCTAssertFalse(note("_width: expanded").canSetWidth(nil))
+    }
+
+    func testRawAppearanceWaitsForCompositionAndAnExactSourceMatch() {
+        let pinned = note("_width: wide\nlabel: Café")
+        XCTAssertTrue(pinned.allowsRawAppearanceEdit(pinned.source, marked: false))
+        XCTAssertFalse(pinned.allowsRawAppearanceEdit(pinned.source, marked: true))
+        let changed = pinned.source.replacingOccurrences(of: "wide", with: "normal")
+        XCTAssertFalse(pinned.allowsRawAppearanceEdit(changed, marked: false))
+        XCTAssertFalse(pinned.allowsRawAppearanceEdit(pinned.source.decomposedStringWithCanonicalMapping,
+                                                     marked: false))
+    }
+
+    func testWidthEventOnlyRecordsTheChoice() {
+        XCTAssertEqual(TelemetryEvent.noteWidth(nil).name, "mobile_note_width_changed")
+        XCTAssertEqual(TelemetryEvent.noteWidth(nil).values, ["width": "default"])
+        XCTAssertEqual(TelemetryEvent.noteWidth(.normal).values, ["width": "normal"])
+        XCTAssertEqual(TelemetryEvent.noteWidth(.wide).values, ["width": "wide"])
     }
 
     private func note(_ yaml: String) -> Note {

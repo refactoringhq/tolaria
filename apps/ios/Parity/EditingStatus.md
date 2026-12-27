@@ -144,7 +144,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | W35 | `deleteView` | [ViewSidebarTests](../UITests/ViewSidebarTests.swift) checks the selected row, confirmation with its path, cancellation and fallback to All Notes. |
 | W36 | `restoreView` | Undo restores the recorded bytes, path and order across restart. `SavedViewSelection` can reselect a restored view in the same session and ignores a fresh creation at the same path. An occupied path prevents restoration. |
 | W37 | `updatePrimaryNoteListProperties` | `PrimaryListSettings` and `VaultOperations.customize` persist independent scopes and reset choices. |
-| W38 | `setDefaultNoteWidth` | `NoteAppearance` and vault preferences keep defaults independent of the per-note width. |
+| W38 | `setDefaultNoteWidth` | Settings controls the vault default. The Appearance menu pins Normal or Wide or removes the note override with Default note width. [NoteWidthTests](../UITests/NoteWidthTests.swift) covers relaunch, Undo and notes that follow or override the vault. [NoteAppearanceTests](../Tests/TolariaCoreTests/NoteAppearanceTests.swift) checks layout and safe editing. |
 
 ## Saving and recovery
 

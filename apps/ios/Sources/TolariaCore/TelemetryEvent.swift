@@ -57,6 +57,10 @@ struct TelemetryEvent: Sendable {
         Self("mobile_note_link_activated", ["kind": kind.rawValue])
     }
 
+    static func noteWidth(_ choice: NoteWidth?) -> Self {
+        Self("mobile_note_width_changed", ["width": choice?.rawValue ?? "default"])
+    }
+
     static func task(checked: Bool) -> Self {
         Self("mobile_note_task_toggled", ["state": checked ? "checked" : "unchecked"])
     }

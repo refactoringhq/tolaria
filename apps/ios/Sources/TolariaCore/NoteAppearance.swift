@@ -29,7 +29,7 @@ struct NoteMeasure: Equatable {
             inset = compact ? 24 : 40
         case .wide:
             column = available
-            inset = min(72, max(24, available * 0.04))
+            inset = compact ? 16 : min(72, max(24, available * 0.04))
         }
     }
 }
@@ -48,6 +48,15 @@ extension Note {
 
     var noteWidth: NoteWidth? {
         acceptsNoteWidth ? NoteWidth(field("_width")) : nil
+    }
+
+    // A marked raw edit may already replace the field even while the draft still matches.
+    func allowsRawAppearanceEdit(_ draft: String, marked: Bool) -> Bool {
+        !marked && source.utf8.elementsEqual(draft.utf8)
+    }
+
+    func canSetWidth(_ width: NoteWidth?) -> Bool {
+        acceptsNoteWidth && noteWidth != width
     }
 
     func resolvedWidth(in preferences: VaultListPreferences) -> NoteWidth {
