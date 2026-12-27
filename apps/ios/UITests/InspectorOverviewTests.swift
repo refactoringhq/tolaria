@@ -146,6 +146,18 @@ final class InspectorOverviewTests: XCTestCase {
         let draft = button("inspector.status.Draft")
         XCTAssertTrue(draft.waitForExistence(timeout: 5))
         capture("Status with larger text")
+        let field = button("inspector.edit.status")
+        XCTAssertEqual(field.value as? String, "In progress")
+        print("Large-text field frames", field.frame, button("inspector.type").frame)
+        if UIDevice.current.userInterfaceIdiom == .pad && app.frame.width >= 820 {
+            XCTAssertGreaterThanOrEqual(field.frame.width, 300)
+            let metadata = button("note.metadata")
+            XCTAssertTrue(metadata.isHittable)
+            print("Large-text metadata frame", metadata.frame)
+            XCTAssertGreaterThan(metadata.frame.height, 48)
+        }
+        XCTAssertGreaterThanOrEqual(field.frame.height, 74)
+        XCTAssertGreaterThanOrEqual(button("inspector.type").frame.height, 74)
         XCTAssertTrue(current.isSelected)
         XCTAssertLessThanOrEqual(current.frame.maxY, draft.frame.minY)
         XCTAssertTrue(current.isHittable && draft.isHittable)

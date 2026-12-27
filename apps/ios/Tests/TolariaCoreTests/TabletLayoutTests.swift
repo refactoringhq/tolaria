@@ -20,6 +20,24 @@ final class TabletLayoutTests: XCTestCase {
         XCTAssertEqual(TabletLayout(width: 1510).inspecting(from: .editor), .editor)
     }
 
+    func testAccessibilityTextGivesPropertiesRoomWithoutCoveringTheDocument() {
+        let portrait = TabletLayout(width: 820, accessibilityText: true)
+        XCTAssertEqual(portrait.inspectorWidth, 390)
+        XCTAssertEqual(portrait.inspecting(from: .library), .editor)
+        XCTAssertEqual(TabletLayout(width: 1024, accessibilityText: true).inspecting(from: .notes), .editor)
+        XCTAssertEqual(TabletLayout(width: 1180, accessibilityText: true).inspecting(from: .library), .notes)
+        for width in stride(from: 615.0, through: 1600.0, by: 1) {
+            let layout = TabletLayout(width: width, accessibilityText: true)
+            let space = width - layout.inspectorWidth
+            let slide = TabletSlide(width: space)
+            let stage = layout.inspecting(from: .library)
+            let available = space - slide.leading(at: slide.position(stage))
+            XCTAssertGreaterThanOrEqual(available, stage == .notes ? 390 : 335)
+            XCTAssertGreaterThanOrEqual(layout.inspectorWidth, TabletLayout(width: width).inspectorWidth)
+            XCTAssertLessThanOrEqual(layout.inspectorWidth, min(390, width / 2))
+        }
+    }
+
     func testRegularWindowsReserveAnUnobstructedWritingArea() {
         for width in stride(from: 615.0, through: 1600.0, by: 1) {
             let layout = TabletLayout(width: width)

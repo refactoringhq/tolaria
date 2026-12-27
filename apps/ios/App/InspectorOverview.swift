@@ -209,27 +209,50 @@ struct InspectorOptions: View {
 }
 
 private struct InspectorChoice<Icon: View>: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let name: String
     let value: String
     let expanded: Bool
     @ViewBuilder let icon: () -> Icon
 
     var body: some View {
-        LabeledContent {
-            HStack(spacing: 6) {
-                Text(verbatim: value).multilineTextAlignment(.trailing).lineLimit(2).truncationMode(.middle)
-                PhosphorMark("caret-up-down", size: 15)
-            }
-            .foregroundStyle(expanded ? Color.blue : .secondary)
-        } label: {
-            HStack(spacing: 9) {
-                icon().frame(minWidth: 24).accessibilityHidden(true)
-                Text(name).foregroundStyle(.primary)
+        Group {
+            if textSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        heading
+                        Spacer(minLength: 0)
+                        arrow
+                    }
+                    Text(verbatim: value)
+                        .multilineTextAlignment(.leading)
+                        .foregroundStyle(ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 9)
+            } else {
+                LabeledContent {
+                    HStack(spacing: 6) {
+                        Text(verbatim: value).multilineTextAlignment(.trailing).lineLimit(2).truncationMode(.middle)
+                        arrow
+                    }
+                    .foregroundStyle(ink)
+                } label: { heading }
             }
         }
         .frame(minHeight: 46)
         .contentShape(Rectangle())
     }
+
+    private var heading: some View {
+        HStack(spacing: 9) {
+            icon().frame(minWidth: 24).accessibilityHidden(true)
+            Text(name).foregroundStyle(.primary)
+        }
+    }
+
+    private var ink: Color { expanded ? .blue : .secondary }
+    private var arrow: some View { PhosphorMark("caret-up-down", size: 15).foregroundStyle(ink) }
 }
 
 struct InspectorResizeButton: View {

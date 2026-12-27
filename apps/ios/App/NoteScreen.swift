@@ -5,6 +5,7 @@ struct NoteScreen: View {
     @Environment(Workspace.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.layoutDirection) private var direction
     @Environment(\.horizontalSizeClass) private var width
     @Bindable var editor: EditorSession
@@ -160,6 +161,26 @@ struct NoteScreen: View {
             .motionProbe(.editor)
     }
 
+    @ViewBuilder private var metadata: some View {
+        let note = editor.note
+        if textSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: [note.type, note.status].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .lineLimit(2).multilineTextAlignment(.leading)
+                Text(note.modified, style: .time).font(.footnote)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Text(note.type)
+            if !note.status.isEmpty {
+                Text("·")
+                Text(note.status)
+            }
+            Text("·")
+            Text(note.modified, style: .time)
+        }
+    }
+
     private var context: some View {
         let layout = measure(columnWidth)
         return HStack(spacing: 0) {
@@ -168,13 +189,7 @@ struct NoteScreen: View {
                 editor.inspector = true
             } label: {
                 HStack(spacing: 8) {
-                    Text(editor.note.type)
-                    if !editor.note.status.isEmpty {
-                        Text("·")
-                        Text(editor.note.status)
-                    }
-                    Text("·")
-                    Text(editor.note.modified, style: .time)
+                    metadata
                     PhosphorMark("caret-down", size: 13)
                 }
                 .font(.subheadline.weight(.medium))

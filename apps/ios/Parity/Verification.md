@@ -497,6 +497,12 @@ The original full editor offered the Type's three statuses as one string. [Inspe
 
 In separate runs, change Status to Done or Type to Idea, close Properties, send the app to the background and restart. Both devices reopened the changed value. The other field, relationship, Markdown, checkboxes and all 16 neighboring files matched their original bytes. Type choices kept the close button in place. Accessibility Large uses individual stacked choices. Its first iPad run exposed wrapping in the labels and truncation in the current value despite accessible option targets.
 
+### Accessibility text sizes in Properties
+
+[TabletLayoutTests](../Tests/TolariaCoreTests/TabletLayoutTests.swift) covers every integral window width from 615 through 1,600 points. At accessibility sizes the inspector takes up to 48% of the width, capped at 390 points. The editor keeps at least 335 points. The list stays visible only if the editor beside it can keep 390 points. Standard text keeps the original widths.
+
+At Accessibility Large, the iPhone fields had been 46 points high. The iPad's 268-point-wide Status field broke the name across lines and truncated the current value. The new layout stacks labels above values. In portrait on the 820-point iPad, the field measured 358 by 101 points and showed In progress in full. The editor's time now appears below Type and Status at accessibility sizes. The header control grew from 44 to 70.5 points and stayed tappable. Check both panes when changing sizes and opening the inspector. The largest text size and VoiceOver still need device checks.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

@@ -3,8 +3,13 @@ import SwiftUI
 struct TabletWorkspace<Detail: View>: View {
     @Environment(Workspace.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var layout = TabletLayout(width: 0)
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var availableWidth: CGFloat = 0
     @ViewBuilder let detail: () -> Detail
+
+    private var layout: TabletLayout {
+        TabletLayout(width: availableWidth, accessibilityText: textSize.isAccessibilitySize)
+    }
 
     private var stage: TabletLayout.Stage {
         let preferred = TabletLayout.Stage(model.columns)
@@ -25,7 +30,7 @@ struct TabletWorkspace<Detail: View>: View {
         .animation(reduced ? nil : .smooth(duration: 0.24), value: model.editor?.inspector == true)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             let previous = layout
-            layout = TabletLayout(width: width)
+            availableWidth = width
             if previous.width == 0 || model.columns == previous.initial.visibility {
                 model.columns = layout.initial.visibility
             }
