@@ -6,12 +6,12 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 921 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 924 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
 | UI tests | Before the link gesture change, ran 28 XCUITest cases using the [local test manifest](../README.md) against the same Debug app executable. On iOS 18.6, iPhone 16 Pro passed 24 cases and skipped four tablet cases. On iPadOS 18.6, iPad Air passed 26 and skipped two phone cases. Each iPhone 15 Pro run on 17.5 passed 23, skipped four tablet cases and failed one. All 74 applicable test and device combinations passed at least once across the runs. See the 17.5 failures below. |
-| Localization | Verified 21 locale catalogs against 1,442 English keys and matched the app’s declared languages against all 21 catalogs. Eight language and region combinations ran on each device size. |
+| Localization | Verified 21 locale catalogs against 1,446 English keys and matched the app’s declared languages against all 21 catalogs. Eight language and region combinations ran on each device size. |
 
 ## Simulator runs
 
@@ -406,6 +406,16 @@ The PDF check reads the pixel at the exact center of the preview and verifies a 
 On iPad the first simulated Command–A missed the selection. The test detected the appended text before Save and the file remained unchanged. After switching XCTest to hardware input before Select All, both devices saved and reopened the replacement. Independently comparing the on-disk files confirmed both versions of the text fixture and unchanged bytes for the other seven files. External apps, physical keyboards and provider revocation remain unverified.
 
 The TOL-339 Debug probe recorded 166,972 samples from 23 launches in ten groups, including the initial failures. It flagged timing gaps in 1,511 of 1,620 moving windows and 79 direction reversals. These cover the list, rows and sidebar behind the preview. The probe does not track the image pixels themselves. The rotation test checks position and zoom at rest. Smoothness under continuous pinch and pan still needs physical device checks.
+
+## Inbox, editor and Properties
+
+Using a disposable vault, the same seven Inbox notes and the Launch meeting document were exercised in the iPhone and iPad simulators. `LibraryPresentationTests` checks the position and hit areas of Search and compose, collection filtering and clearing, rename access without a filename in the navigation bar, opening Properties, and ending editing. The iPad mini initially truncated a photo note’s title. Moving the thumbnail beside the summary on iPad left room for the full title.
+
+`InspectorOverviewTests` checks the order and visibility of Type, Status and Folder, sheet resizing on iPhone, the iPad toolbar, cancellation and draft retention. `InspectorFolderTests` uses the disposable Filing check note and Filed directory. Both devices moved the open note, reopened the new location after restart, and matched the original file byte for byte. Cancelling the folder picker left the 17 sample files unchanged.
+
+On iPhone, the form focus, URL shortcut, quoted tag completion, linked neighborhood and reader position checks passed. The local picture and tag completion checks first ran without the Getting Started picture and spreadsheet. They passed after the fixture vault received the corresponding resources from the starter manifest. The remote picture test required explicit download and retained the source.
+
+`AccessoryLayoutTests` checks that all six primary keyboard actions fit together with at least 44-point targets. Both devices checked checklist text after hiding the keyboard. An iPad regression also caught the Insert menu showing a selected state alongside Checklist. Restricting that highlight to bulleted and numbered lists passed the repeat. Existing attachment insertion and typing plain text after bold also passed. The iPad Type suggestion order test passed after a 60-second wait for an animation notification while the More menu was open. Frame measurements still contain intervals above the 60 Hz target. These checks do not establish device performance or full prototype fidelity.
 
 ## Release checks outstanding
 
