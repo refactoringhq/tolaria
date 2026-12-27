@@ -162,12 +162,13 @@ describe("Cloudflare Worker private catalog handler", () => {
 			new Request("https://ui.tolaria.md/", {
 				headers: {
 					"CF-Access-Authenticated-User-Email": "spoof@example.com",
-					"CF-Access-Jwt-Assertion": "not.a.validjwt",
+					"CF-Access-Jwt-Assertion": "eyJhbGciOiJSUzI1NiJ9.e30.!!!",
 				},
 			}),
 			makeEnv(new Map(), { FETCH_IMPL: fetchImpl }),
 		);
 		expect(forgedRes.status).toBe(401);
+		expect(forgedRes.headers.get("X-Frame-Options")).toBe("DENY");
 	});
 
 	it("verifies RS256 Cloudflare Access JWTs (including CI Service Tokens) and blocks traversal/unsafe MIME", async () => {

@@ -68,6 +68,14 @@ function parseJsonSegment<T>(segment: string): T | null {
 	}
 }
 
+function tryDecodeBase64Url(segment: string): Uint8Array | null {
+	try {
+		return decodeBase64Url(segment);
+	} catch {
+		return null;
+	}
+}
+
 function parseRs256Jwt(token: string): ParsedJwt | null {
 	const parts = token.split(".");
 	if (parts.length !== 3) return null;
@@ -76,11 +84,13 @@ function parseRs256Jwt(token: string): ParsedJwt | null {
 	const claims = parseJsonSegment<JwtClaims>(payloadSeg);
 	if (!header || !claims) return null;
 	if (header.alg !== "RS256") return null;
+	const signature = tryDecodeBase64Url(sigSeg);
+	if (!signature) return null;
 	return {
 		header,
 		claims,
 		signingInput: `${headerSeg}.${payloadSeg}`,
-		signature: decodeBase64Url(sigSeg),
+		signature,
 	};
 }
 
@@ -123,14 +133,18 @@ async function loadJwksKeys(params: {
 	if (cached && now - cached.fetchedAt < JWKS_TTL_MS) {
 		return cached.keys;
 	}
-	const res = await params.fetchImpl(
-		`${params.issuerOrigin}/cdn-cgi/access/certs`,
-	);
-	if (!res.ok) return [];
-	const body = (await res.json()) as JwksResponse;
-	const keys = Array.isArray(body.keys) ? body.keys : [];
-	jwksCache.set(params.issuerOrigin, { fetchedAt: now, keys });
-	return keys;
+	try {
+		const res = await params.fetchImpl(
+			`${params.issuerOrigin}/cdn-cgi/access/certs`,
+		);
+		if (!res.ok) return [];
+		const body = (await res.json()) as JwksResponse;
+		const keys = Array.isArray(body.keys) ? body.keys : [];
+		jwksCache.set(params.issuerOrigin, { fetchedAt: now, keys });
+		return keys;
+	} catch {
+		return [];
+	}
 }
 
 async function verifyRs256Signature(

@@ -136,5 +136,27 @@ describe("PNG codec and perceptual pixel diff engine", () => {
 			}),
 		);
 		expect(Array.from(grayAlpha.data)).toEqual([200, 200, 200, 90]);
+
+		expect(() =>
+			decodePng(
+				buildCustomPng({
+					width: 16_384,
+					height: 16_384,
+					colorType: 6,
+					rows: [{ filter: 0, bytes: [0] }],
+				}),
+			),
+		).toThrow(/pixel count/u);
+
+		expect(() =>
+			decodePng(
+				buildCustomPng({
+					width: 4,
+					height: 4,
+					colorType: 6,
+					rows: [{ filter: 0, bytes: [0, 0] }],
+				}),
+			),
+		).toThrow(/truncated/u);
 	});
 });

@@ -150,13 +150,14 @@ function expandRowToRgba(task: RowExpandTask): void {
 }
 
 const MAX_PNG_DIMENSION = 16_384;
+const MAX_PNG_PIXELS = 16_000_000;
 const MAX_INFLATED_BYTES = 64 * 1024 * 1024;
 
 function isSupportedDimension(size: number): boolean {
 	return size > 0 && size <= MAX_PNG_DIMENSION;
 }
 
-function assertSupportedHeader(header: PngHeader): void {
+function assertSupportedDimensions(header: PngHeader): void {
 	if (
 		!isSupportedDimension(header.width) ||
 		!isSupportedDimension(header.height)
@@ -165,6 +166,15 @@ function assertSupportedHeader(header: PngHeader): void {
 			`Unsupported PNG dimensions: ${header.width}x${header.height}`,
 		);
 	}
+	if (header.width * header.height > MAX_PNG_PIXELS) {
+		throw new Error(
+			`PNG pixel count exceeds safety limit: ${header.width}x${header.height}`,
+		);
+	}
+}
+
+function assertSupportedHeader(header: PngHeader): void {
+	assertSupportedDimensions(header);
 	if (header.bitDepth !== 8) {
 		throw new Error(`Unsupported PNG bit depth: ${header.bitDepth}`);
 	}
@@ -220,11 +230,27 @@ function extractImageData(buffer: Buffer): { header: PngHeader; idat: Buffer } {
 	};
 }
 
+function inflateScanlines(
+	idat: Buffer,
+	header: PngHeader,
+	stride: number,
+): Buffer {
+	const expectedInflated = header.height * (stride + 1);
+	if (expectedInflated > MAX_INFLATED_BYTES) {
+		throw new Error("PNG image exceeds maximum decoded size");
+	}
+	const inflated = inflateSync(idat, { maxOutputLength: MAX_INFLATED_BYTES });
+	if (inflated.length < expectedInflated) {
+		throw new Error("PNG IDAT stream is truncated");
+	}
+	return inflated;
+}
+
 export function decodePng(buffer: Buffer): RgbaImage {
 	const { header, idat } = extractImageData(buffer);
-	const inflated = inflateSync(idat, { maxOutputLength: MAX_INFLATED_BYTES });
 	const bpp = channelsForHeader(header);
 	const stride = header.width * bpp;
+	const inflated = inflateScanlines(idat, header, stride);
 	const rgba = new Uint8Array(header.width * header.height * 4);
 	let prevRow: Uint8Array | null = null;
 

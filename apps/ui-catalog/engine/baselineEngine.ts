@@ -15,6 +15,7 @@ import {
 } from "../scenarios/schema.ts";
 import { mergeCatalog } from "./manifestMerger.ts";
 import {
+	assertValidPlatform,
 	assertValidTheme,
 	assertValidViewport,
 	assertWithinRoot,
@@ -71,28 +72,22 @@ async function promoteVariantToBaseline(params: {
 	reviewedAt: string;
 }): Promise<void> {
 	const { catalogRoot, screen, variant, baseline, reviewedAt } = params;
-	const sourceAbs = assertWithinRoot(
-		catalogRoot,
-		join("public", variant.imagePath),
-	);
+	const platform = assertValidPlatform(screen.scenario.platform);
+	const viewport = assertValidViewport(variant.viewport);
+	const theme = assertValidTheme(variant.theme);
+	const publicRoot = assertWithinRoot(catalogRoot, "public");
+	const sourceAbs = assertWithinRoot(publicRoot, variant.imagePath);
 	const bytes = await readFile(sourceAbs);
-	const filename = `${sanitizeSlug(screen.scenario.key)}__${variant.viewport}__${variant.theme}.png`;
-	const relImagePath = join(screen.scenario.platform, filename);
-	await writeBinaryFile(
-		catalogRoot,
-		join("data/baselines", relImagePath),
-		bytes,
-	);
-	const key = baselineEntryKey(
-		screen.scenario.key,
-		variant.viewport,
-		variant.theme,
-	);
+	const filename = `${sanitizeSlug(screen.scenario.key)}__${viewport}__${theme}.png`;
+	const relImagePath = join(platform, filename);
+	const baselinesRoot = assertWithinRoot(catalogRoot, "data/baselines");
+	await writeBinaryFile(baselinesRoot, relImagePath, bytes);
+	const key = baselineEntryKey(screen.scenario.key, viewport, theme);
 	baseline.entries[key] = {
 		screenKey: screen.scenario.key,
-		platform: screen.scenario.platform,
-		viewport: variant.viewport,
-		theme: variant.theme,
+		platform,
+		viewport,
+		theme,
 		imagePath: relImagePath,
 		sha256: variant.sha256,
 		width: variant.width,
