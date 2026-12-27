@@ -233,6 +233,22 @@ describe("buildSettingsCommands", () => {
 		window.removeEventListener(TOGGLE_GITIGNORED_VISIBILITY_EVENT, listener);
 	});
 
+	it.each([
+		["check-updates", "onCheckForUpdates"],
+		["install-mcp", "onInstallMcp"],
+		["open-vault", "onOpenVault"],
+	] as const)("leaves out %s where it can't be done", (id, handler) => {
+		const onOpenSettings = vi.fn();
+
+		expect(findCommand(id)?.enabled).toBe(false);
+		expect(
+			findCommand(
+				id,
+				buildSettingsCommands({ onOpenSettings, [handler]: vi.fn() }),
+			)?.enabled,
+		).toBe(true);
+	});
+
 	it("makes external AI setup discoverable for Antigravity CLI", () => {
 		const onInstallMcp = vi.fn();
 		const command = findCommand(

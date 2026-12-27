@@ -247,7 +247,7 @@ tolaria/
 │   │   ├── AiAgentsOnboardingPrompt.tsx # First-launch AI agent installer prompt
 │   │   ├── SearchPanel.tsx       # Search interface
 │   │   ├── SettingsPanel.tsx     # App settings
-│   │   ├── StatusBar.tsx         # Bottom bar: vault picker + sync
+│   │   ├── web-chrome/           # Tolaria Web's vault menu, sync pill and notices in the desktop's frame
 │   │   ├── CommandPalette.tsx    # Cmd+K command launcher
 │   │   ├── BreadcrumbBar.tsx     # Breadcrumb + word count + actions
 │   │   ├── breadcrumb-bar/       # BreadcrumbBar parts: toolbar actions, overflow menu, filename crumb, overflow measurement
@@ -416,7 +416,7 @@ tolaria/
 | `src/hooks/useVaultLoader.ts` | How vault data is loaded and managed. The Tauri/mock branching pattern. |
 | `src/hooks/useNoteActions.ts` | Orchestrates note operations: composes `useNoteCreation`, `useNoteRename`, frontmatter CRUD, and wikilink navigation. |
 | `src/hooks/useVaultSwitcher.ts` | Multi-vault management, vault switching, and persisting cloned vaults in the switcher list. |
-| `src/hooks/useGettingStartedClone.ts` | Shared "Clone Getting Started Vault" action for the status bar and command palette. |
+| `src/hooks/useGettingStartedClone.ts` | Shared "Clone Getting Started Vault" action for the vault menu and the command palette. |
 | `src/hooks/useNoteWindowLifecycle.ts` | Note-window URL opening, asset-scope sync, and window-title updates. |
 | `src/hooks/useVaultRenameDetection.ts` | Focus-triggered Git rename detection and wikilink update action wiring. |
 | `src/hooks/useStartupScreenState.ts` | Startup-screen and vault-content loading visibility decisions. |

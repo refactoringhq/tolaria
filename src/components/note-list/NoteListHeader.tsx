@@ -78,7 +78,9 @@ function dispatchSidebarLayout(collapsed: boolean) {
 	if (collapsed) trackEvent("sidebar_expanded_from_note_list_header");
 	window.dispatchEvent(
 		new CustomEvent(APP_COMMAND_EVENT_NAME, {
-			detail: collapsed ? APP_COMMAND_IDS.viewAll : APP_COMMAND_IDS.viewEditorList,
+			detail: collapsed
+				? APP_COMMAND_IDS.viewAll
+				: APP_COMMAND_IDS.viewEditorList,
 		}),
 	);
 }
@@ -260,9 +262,17 @@ export function CreateNoteAction({
 function SidebarToggleButton({
 	locale,
 	collapsed = false,
-}: { locale: AppLocale; collapsed?: boolean }) {
-	const label = translate(locale, collapsed ? "sidebar.action.expand" : "sidebar.action.collapse");
-	const shortcut = collapsed ? undefined : getAppCommandShortcutDisplay(APP_COMMAND_IDS.viewEditorList);
+}: {
+	locale: AppLocale;
+	collapsed?: boolean;
+}) {
+	const label = translate(
+		locale,
+		collapsed ? "sidebar.action.expand" : "sidebar.action.collapse",
+	);
+	const shortcut = collapsed
+		? undefined
+		: getAppCommandShortcutDisplay(APP_COMMAND_IDS.viewEditorList);
 
 	return (
 		<ActionTooltip copy={{ label, shortcut }}>
@@ -429,7 +439,13 @@ function HeaderPrimaryRow({
 	options: NoteListHeaderProps;
 	collapsedSidebarPadding: string | undefined;
 }) {
-	const { title, typeDocument, onOpenType, locale = "en", sidebarCollapsed } = options;
+	const {
+		title,
+		typeDocument,
+		onOpenType,
+		locale = "en",
+		sidebarCollapsed,
+	} = options;
 	const { dragRegionRef } = useDragRegion<HTMLDivElement>();
 
 	return (
@@ -438,7 +454,7 @@ function HeaderPrimaryRow({
 			className="flex h-[52px] shrink-0 items-center justify-between border-b border-border px-4 [html[data-touch-input]_&]:!h-auto [html[data-touch-input]_&]:!min-h-[92px] [html[data-touch-input]_&]:!flex-wrap [html[data-touch-input]_&]:!justify-start [html[data-touch-input]_&]:!content-center [html[data-touch-input]_&]:!gap-0 [html[data-touch-input]_&]:!px-1.5"
 			style={{ cursor: "default", paddingLeft: collapsedSidebarPadding }}
 		>
-			<div className="flex min-w-0 flex-1 items-center gap-2 [html[data-touch-input]_&]:!basis-full">
+			<div className="flex min-w-0 flex-1 items-center gap-2 [html[data-touch-input]_&]:!basis-full [html[data-touch-input]_&]:ps-2.5">
 				{shouldUseCustomWindowChrome() && (
 					<SidebarToggleButton locale={locale} collapsed={sidebarCollapsed} />
 				)}

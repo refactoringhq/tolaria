@@ -6,7 +6,7 @@ import { getSharing, resetSharingForTests, type SharingState } from '../../lib/s
 import { reportAccessDenied, resetVaultAccessForTests } from '../../lib/sharing/vaultAccess'
 import { TooltipProvider } from '../ui/tooltip'
 import { ShareNoteButton } from './ShareNoteButton'
-import { SharingStatusButton } from './SharingStatusButton'
+import { VaultMenuHarness } from './vaultMenuHarness.testUtils'
 import { isShareScopeChoice } from './useShareInvite'
 import { isSharedRole } from '../../lib/sharing/shareListGuards'
 import { isLinkChoice } from './useShareLink'
@@ -224,7 +224,7 @@ describe('a link visitor', () => {
     window.history.replaceState(null, '', '/vaults/v_9/')
     act(() => resetVaultAccessForTests({ kind: 'shared', access: { subject: 'link:l_1', grants: [{ scope: NOTE, role: 'editor' }] } }))
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })))
-    render(<TooltipProvider><SharingStatusButton /></TooltipProvider>)
+    render(<TooltipProvider><VaultMenuHarness /></TooltipProvider>)
 
     act(() => reportAccessDenied())
 
@@ -241,7 +241,7 @@ describe('a link visitor', () => {
     shareApi()
     window.history.replaceState(null, '', '/vaults/v_9/')
     act(() => resetVaultAccessForTests({ kind: 'shared', access: { subject: 'link:l_1', grants: [{ scope: NOTE, role }] } }))
-    render(<TooltipProvider><SharingStatusButton /></TooltipProvider>)
+    render(<TooltipProvider><VaultMenuHarness /></TooltipProvider>)
 
     expect(screen.getByTestId('status-shared-role')).toHaveTextContent(label)
   })

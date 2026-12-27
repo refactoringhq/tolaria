@@ -3,7 +3,7 @@ import type { VaultCollabDoc } from "./vaultBackend/types";
 
 /**
  * The live document of the note the web editor shows, for the surfaces outside the editor
- * that report its sync state (the status bar's sync pill). `opening` while the document is
+ * that report its sync state (the sync pill). `opening` while the document is
  * being opened, null when no note is bound to one.
  */
 export type ActiveCollabDocument =

@@ -1,5 +1,4 @@
-import { useMemo, useRef, useState } from "react";
-import { useDismissibleLayer } from "./useDismissibleLayer";
+import { useMemo, useState } from "react";
 import { buildVaultActions } from "./vaultMenuActions";
 import {
 	useIncludedVaults,
@@ -26,7 +25,6 @@ export function useVaultMenuModel(props: VaultMenuProps) {
 	const [internalOpen, setInternalOpen] = useState(false);
 	const open = controlledOpen ?? internalOpen;
 	const setOpen = onOpenChange ?? setInternalOpen;
-	const menuRef = useRef<HTMLDivElement>(null);
 	const defaultPath = multiWorkspaceEnabled
 		? (defaultWorkspacePath ?? vaultPath)
 		: vaultPath;
@@ -41,7 +39,6 @@ export function useVaultMenuModel(props: VaultMenuProps) {
 		setOpen,
 		vaultPath,
 	});
-	useDismissibleLayer(open && !props.sidebar, menuRef, () => setOpen(false));
 	const actions = useMemo(
 		() =>
 			buildVaultActions({
@@ -59,5 +56,5 @@ export function useVaultMenuModel(props: VaultMenuProps) {
 			onOpenLocalFolder,
 		],
 	);
-	return { actions, defaultPath, interactions, menuRef, open, setOpen };
+	return { actions, defaultPath, interactions, open, setOpen };
 }

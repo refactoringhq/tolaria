@@ -6,7 +6,7 @@ import { resetVaultAccessForTests, type VaultAccessState } from '../../lib/shari
 import { TooltipProvider } from '../ui/tooltip'
 import { ShareNoteButton } from './ShareNoteButton'
 import { SharedReadOnlyBanner } from './SharedReadOnlyBanner'
-import { SharingStatusButton } from './SharingStatusButton'
+import { VaultMenuHarness } from './vaultMenuHarness.testUtils'
 
 type RemoteWindow = { TOLARIA_REMOTE_URL?: string; TOLARIA_REMOTE_TOKEN?: string }
 
@@ -176,16 +176,23 @@ describe('the Share button of a note', () => {
   })
 })
 
-function renderStatus() {
-  return render(<TooltipProvider><SharingStatusButton /></TooltipProvider>)
+function renderVaultMenu() {
+  return render(<TooltipProvider><VaultMenuHarness /></TooltipProvider>)
 }
 
-describe('the status bar sharing entry', () => {
+function openVaultMenu() {
+  fireEvent.click(screen.getByTestId('status-vault-trigger'))
+}
+
+describe('sharing in the vault menu', () => {
   it('is absent where there is no sharing', () => {
     shareApi()
     resetSharingForTests({ status: 'unavailable', vaultId: null, outgoing: [], incoming: [], seats: null, links: [] })
-    renderStatus()
-    expect(screen.queryByTestId('status-shared-with-me')).toBeNull()
+    renderVaultMenu()
+    openVaultMenu()
+    expect(screen.getByTestId('vault-menu-current')).toHaveTextContent('My vault')
+    expect(screen.queryByTestId('vault-menu-shared-with-me')).toBeNull()
+    expect(screen.queryByTestId('vault-menu-share-vault')).toBeNull()
   })
 
   it('lists what is shared with the user and opens it', async () => {
@@ -193,9 +200,11 @@ describe('the status bar sharing entry', () => {
     resetSharingForTests(available({ incoming: [INCOMING] }))
     const assign = vi.fn()
     vi.stubGlobal('location', { ...window.location, assign, pathname: '/' })
-    renderStatus()
+    renderVaultMenu()
 
-    fireEvent.click(screen.getByTestId('status-shared-with-me'))
+    openVaultMenu()
+    fireEvent.click(screen.getByTestId('vault-menu-shared-with-me'))
+    expect(screen.queryByTestId('vault-menu-popover')).toBeNull()
     const item = await screen.findByTestId('shared-with-me-item')
     expect(item).toHaveTextContent('tea')
     expect(item).toHaveTextContent('from @luca')
@@ -208,9 +217,10 @@ describe('the status bar sharing entry', () => {
   it('shows an empty list and offers to share the own vault', async () => {
     shareApi()
     resetSharingForTests(available())
-    renderStatus()
+    renderVaultMenu()
 
-    fireEvent.click(screen.getByTestId('status-shared-with-me'))
+    openVaultMenu()
+    fireEvent.click(screen.getByTestId('vault-menu-shared-with-me'))
     expect(await screen.findByTestId('shared-with-me-empty')).toHaveTextContent('Nothing has been shared with you yet.')
     fireEvent.click(screen.getByTestId('shared-with-me-share-vault'))
 
@@ -218,24 +228,38 @@ describe('the status bar sharing entry', () => {
     expect(screen.queryByTestId('share-scope')).toBeNull()
   })
 
-  it.each<[VaultAccessState, string]>([
+  it('shares the whole vault', async () => {
+    shareApi()
+    resetSharingForTests(available())
+    renderVaultMenu()
+
+    openVaultMenu()
+    fireEvent.click(screen.getByTestId('vault-menu-share-vault'))
+
+    expect(await screen.findByTestId('share-dialog')).toHaveTextContent('Invite people with a Tolaria account to your vault.')
+  })
+
+  it.each<[VaultAccessState, string | null]>([
     [{ kind: 'shared', access: { subject: 'u_1', grants: [{ scope: '*', role: 'viewer' }] } }, 'Shared · View only'],
     [{ kind: 'shared', access: { subject: 'u_1', grants: [{ scope: NOTE, role: 'editor' }] } }, 'Shared · Can edit'],
-    [{ kind: 'checking' }, 'Shared with me'],
-  ])('says what the user may do in a shared vault', (access, label) => {
+    [{ kind: 'checking' }, null],
+  ])('says what the user may do in a shared vault, which they cannot share on', (access, label) => {
     shareApi()
     window.history.replaceState(null, '', '/vaults/v_9/')
     resetVaultAccessForTests(access)
-    renderStatus()
+    renderVaultMenu()
 
-    expect(screen.getByTestId('status-shared-role')).toHaveTextContent(label)
+    expect(screen.queryByTestId('status-shared-role')?.textContent ?? null).toBe(label)
+    openVaultMenu()
+    expect(screen.getByTestId('vault-menu-shared-with-me')).toBeInTheDocument()
+    expect(screen.queryByTestId('vault-menu-share-vault')).toBeNull()
   })
 
   it('says when the share was revoked, and still lets the user find what is left', async () => {
     shareApi()
     window.history.replaceState(null, '', '/vaults/v_9/')
     resetVaultAccessForTests({ kind: 'revoked' })
-    renderStatus()
+    renderVaultMenu()
 
     expect(await screen.findByTestId('access-revoked-dialog')).toHaveTextContent('This note or vault is no longer shared with you.')
     fireEvent.click(screen.getByTestId('access-revoked-shared-with-me'))
