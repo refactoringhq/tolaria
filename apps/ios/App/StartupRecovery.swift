@@ -2,10 +2,15 @@ import SwiftUI
 
 enum StartupFailure {
     case catalog
-    case selection(Vault)
+    case selection(Vault, conflict: StartupDraftConflict? = nil)
 
     var vault: Vault? {
-        if case .selection(let vault) = self { return vault }
+        if case .selection(let vault, _) = self { return vault }
+        return nil
+    }
+
+    var conflict: StartupDraftConflict? {
+        if case .selection(_, let conflict) = self { return conflict }
         return nil
     }
 
@@ -16,7 +21,7 @@ enum StartupFailure {
 }
 
 extension Workspace {
-    func start() async {
+    func start(resolving conflict: StartupDraftConflict? = nil) async {
         guard !starting, !busy, store == nil || startupFailure != nil else { return }
         starting = true
         defer { starting = false }
@@ -35,15 +40,20 @@ extension Workspace {
         self.store = store
         do {
             try await recoverActiveCheckout()
+            if let conflict {
+                try await ReaderWork.run { [home] in try conflict.keepBoth(home: home) }
+            }
             try await prepareStartup(store.start(), previous: previous)
+        } catch WorkspaceFileError.externalChange {
+            await recoverStartup(checkDraft: true)
         } catch {
-            await recoverStartup()
+            await recoverStartup(checkDraft: false)
         }
         loading = false
         if startupFailure == nil { processIncomingLink() }
     }
 
-    private func recoverStartup() async {
+    private func recoverStartup(checkDraft: Bool) async {
         guard let saved = try? await startupLibrary(), let vault = saved.active else {
             store = nil
             startup = nil
@@ -51,7 +61,10 @@ extension Workspace {
             return
         }
         reset(to: VaultLibrary(vaults: saved.vaults, active: nil))
-        startupFailure = .selection(vault)
+        let conflict = checkDraft ? try? await ReaderWork.run { [home] in
+            try StartupDraftConflict.read(vault: vault, home: home)
+        } : nil
+        startupFailure = .selection(vault, conflict: conflict)
         if startup?.preview.matches(vault) == true {
             startup?.preview.request = nil
         } else {
@@ -85,17 +98,29 @@ struct StartupRecovery: View {
     var compact = false
 
     private var message: String {
+        if failure.conflict != nil { return tr("editor.banner.conflict") }
         if preview { return tr("mobile.native.previewFailure") }
         return tr(failure.vault == nil ? "mobile.vaults.catalogFailed" : "mobile.native.selectionHelp")
+    }
+
+    private var symbol: String {
+        failure.conflict == nil ? "folder.badge.questionmark" : "doc.on.doc"
+    }
+
+    @ViewBuilder private var description: some View {
+        if let conflict = failure.conflict {
+            Text(verbatim: conflict.path).font(.headline).foregroundStyle(.primary)
+        }
+        Text(message)
     }
 
     var body: some View {
         if compact {
             VStack(alignment: .leading, spacing: 8) {
-                Label(failure.title, systemImage: "folder.badge.questionmark")
+                Label(failure.title, systemImage: symbol)
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
-                Text(message).font(.subheadline).foregroundStyle(.secondary)
+                description.font(.subheadline).foregroundStyle(.secondary)
                 actions
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -103,9 +128,9 @@ struct StartupRecovery: View {
             .background(.bar)
         } else {
             ContentUnavailableView {
-                Label(failure.title, systemImage: "folder.badge.questionmark")
+                Label(failure.title, systemImage: symbol)
             } description: {
-                Text(message)
+                description
             } actions: {
                 actions
             }
@@ -113,14 +138,40 @@ struct StartupRecovery: View {
     }
 
     private var actions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { buttons }.fixedSize()
-            VStack(spacing: 8) { buttons }
+        VStack(spacing: 12) {
+            if let conflict = failure.conflict {
+                Button {
+                    model.state.telemetry.capture(.startupKeepBoth)
+                    Task { await model.start(resolving: conflict) }
+                } label: {
+                    Text(tr("mobile.sync.keepBoth")).frame(minHeight: 32)
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("vault-recovery-keep-both")
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { buttons }.fixedSize()
+                VStack(spacing: 8) { buttons }
+            }
         }
         .disabled(model.busy)
     }
 
     @ViewBuilder private var buttons: some View {
+        if failure.conflict == nil {
+            retry.buttonStyle(.borderedProminent)
+        } else {
+            retry.buttonStyle(.bordered)
+        }
+        if failure.vault != nil {
+            Button { model.presented = .vaults } label: {
+                Text(tr("workspace.manager.title")).frame(minHeight: 32)
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    private var retry: some View {
         Button {
             model.state.telemetry.capture(.vaultRetry)
             Task { await model.start() }
@@ -131,13 +182,6 @@ struct StartupRecovery: View {
             }
             .frame(minHeight: 32)
         }
-        .buttonStyle(.borderedProminent)
         .accessibilityIdentifier("vault-recovery-retry")
-        if failure.vault != nil {
-            Button { model.presented = .vaults } label: {
-                Text(tr("workspace.manager.title")).frame(minHeight: 32)
-            }
-            .buttonStyle(.bordered)
-        }
     }
 }

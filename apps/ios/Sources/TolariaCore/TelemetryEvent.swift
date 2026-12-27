@@ -86,6 +86,7 @@ struct TelemetryEvent: Sendable {
     }
 
     static let vaultRetry = Self("mobile_vault_startup_retried")
+    static let startupKeepBoth = Self("mobile_vault_startup_keep_both_requested")
     enum NoticeAction: String { case review, dismiss }
 
     static func conflictNotice(_ action: NoticeAction) -> Self {

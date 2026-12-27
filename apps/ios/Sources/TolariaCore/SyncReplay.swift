@@ -19,6 +19,12 @@ struct SyncReplay {
         _ store: WorkspaceTextRecovery, ledger: SyncReplayLedger? = nil, recover: () throws -> Bool
     ) throws {
         let pending = try Self.pendingPaths(store)
+        // A blocked draft has not changed the external note. Keep the existing
+        // ledger intact until the owner chooses how to recover the draft.
+        if !pending.isEmpty, let ledger,
+           (try? StartupDraftConflict.read(vault: ledger.vault, home: ledger.home)) != nil {
+            throw WorkspaceFileError.externalChange
+        }
         let receipt = try ledger?.prepare(pending)
         let recovered = try recover()
         guard recovered || pending.isEmpty else { return }

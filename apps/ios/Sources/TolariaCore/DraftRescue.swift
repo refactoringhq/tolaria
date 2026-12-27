@@ -8,8 +8,12 @@ enum DraftRescue {
         let name = "recovered-" + token.uuidString.lowercased() + ".md"
         let files = CoordinatedWorkspaceFile(root: root)
         let url = try workspaceFileURL(root: root, path: name)
+        let exists = FileManager.default.fileExists(atPath: url.path)
+        if exists {
+            guard try files.read(name).data == bytes else { throw WorkspaceFileError.externalChange }
+        }
         try VaultUploadProtection(directory: directory).remember([name])
-        if !FileManager.default.fileExists(atPath: url.path) {
+        if !exists {
             try files.write(name, data: bytes, expectedRevision: nil)
         }
         guard try files.read(name).data == bytes else { throw WorkspaceFileError.externalChange }

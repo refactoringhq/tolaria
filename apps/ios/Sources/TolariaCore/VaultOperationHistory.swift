@@ -341,3 +341,23 @@ final class VaultOperationHistory {
         try JSONEncoder().encode(plan).write(to: url, options: .atomic)
     }
 }
+
+extension VaultOperationHistory {
+    /// Inspect a blocked editor save without running any history steps.
+    static func stagedDraft(_ token: UUID, at directory: URL) throws -> VaultRevision {
+        let file = try workspaceFileURL(root: directory, path: "history.json")
+        let history = try VaultHistoryState.read(from: file)
+        guard history.pending == nil, history.draft == token,
+              !history.undo.contains(token), !history.redo.contains(token) else {
+            throw WorkspaceFileError.externalChange
+        }
+        let planFile = try workspaceFileURL(root: directory, path: token.uuidString + "/plan.json")
+        let plan = try JSONDecoder().decode(VaultOperationPlan.self, from: Data(contentsOf: planFile))
+        guard plan.edits.count == 1, let edit = plan.edits.first, edit.path == edit.oldPath,
+              plan.transfers.isEmpty, plan.preferences == nil, plan.propertyPath == nil,
+              plan.moved.isEmpty, plan.deleted.isEmpty, plan.created.isEmpty, plan.localFlag == nil else {
+            throw WorkspaceTextRecoveryError.invalidRecord
+        }
+        return edit
+    }
+}
