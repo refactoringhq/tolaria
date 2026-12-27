@@ -2,7 +2,7 @@
 
 [Requirements and React Native sources](Editing.md) · [Swift views](../App/) · [Document and storage code](../Sources/TolariaCore/) · [Swift fixtures](../Tests/TolariaCoreTests/)
 
-The comparison uses mobile revision `b258dfdb1a`. These are source paths and differences. Device behavior, accessibility, byte-for-byte readback and interruption testing need independent evidence.
+The comparison uses mobile revision `860b4a1f1`. These are source paths and differences. Device behavior, accessibility, byte-for-byte readback and interruption testing need independent evidence.
 
 ## Documents and input
 
@@ -12,7 +12,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | E02 | `AssetReader`, `SpreadsheetFallback` | UTF-8 text, local images, PDFs, unsupported binaries and spreadsheet fallback have separate routes. MDX uses the literal text editor and stays outside automatic note edits. [File preview checks](Verification.md#file-previews-and-literal-editing) cover retaining zoom through rotation, PDF paging, unavailable files, both sheet metadata keys, text save and MDX discard on both devices. |
 | E03 | `NoteFactory`, `Workspace.create`, `NoteTextView` | Type defaults, template, title and first-heading caret placement are tied to the creation session. Synchronous binding updates cannot overwrite the first keystroke. A UI test checks contiguous heading and body text before saving and after relaunch. |
 | E04 | `EditorSession.pristine`, `Workspace.discardPristine` | Checks exact blank creation bytes before a journaled discard. Any accepted change ends eligibility. |
-| E05 | `NoteScreen`, `NoteFilename`, `Note` | The navigation bar omits the filename. Tap the icon in the metadata row or use File to rename. The app separates literal filename, title field and heading. Rename is explicit except for the title-property workflow in W09. Rename to Title takes the filename and expected bytes from the same draft. If another operation is running, the action waits and checks the original vault and revision before moving the note. |
+| E05 | `NoteScreen`, `NoteFilename`, `Note` | The navigation bar omits the filename. Use Filename in Properties or the File menu to rename. The one-tap suggestion follows the first heading. The app separates literal filename, title field and heading. Rename is explicit except for the title-property workflow in W09. Rename to Title takes the filename and expected bytes from the same draft. If another operation is running, the action waits and checks the original vault and revision before moving the note. |
 | E06 | `MarkdownAccessory`, `MarkdownAction.active` | The accessory groups formatting, checklist, wikilink, attachment, insertion and keyboard dismissal. Insert contains external links and list controls. Wider iPad layouts expose additional inline formatting. The editor header exposes undo and redo while typing. Verify selection, external keyboard and enlarged text when the keyboard changes size. |
 | E07 | `WorkspaceRoot`, `NoteListArrows`, `MarkdownTextInput`, `CommandPalette` | Shared shortcuts and input commands route by context. List arrows follow rendered row order on iPad. Check external keyboard and modal behavior on device. |
 | E08 | `TabletWorkspace`, `NoteScreen`, `EditorViewport`, `ReaderViewport` | Holds the session through pane changes. An unfocused editor keeps a visible character in place during reflow. Read mode follows a nearby row by source line. A completed phone departure can retire the session. See [navigation limits](LibraryStatus.md). |
@@ -68,7 +68,7 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 
 ## Slash commands
 
-`MarkdownAction.slashOptions`, `MarkdownCompletion` and `MarkdownPicker` share the accessory and hardware-key flow. They filter localized labels and aliases, preserve surrounding content and reject stale ranges or composing input. The query limit uses 48 UTF-16 units. In an empty heading, a slash command replaces the current marker. Wiki links and media references keep their slashes. Commands are suppressed inside code, display math and recognized HTML blocks.
+`MarkdownAction.slashOptions`, `MarkdownCompletion` and `MarkdownPicker` share the accessory and hardware-key flow. They filter localized labels and aliases, preserve surrounding content and reject stale ranges or composing input. The query limit uses 48 UTF-16 units. In an empty heading, block commands replace the marker and timestamps preserve it. Wiki links and media references keep their slashes. Commands are suppressed inside code, display math and recognized HTML blocks.
 
 | ID | Action | Inserted result |
 | --- | --- | --- |
@@ -87,6 +87,11 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | S13 | Divider | Inserts `***` so a divider on the first line cannot begin a YAML header. |
 | S14 | Table | Two-column table. |
 | S15 | Math | Editable square-root equation. |
+| S16 | Date | `MarkdownTimestamp.date` inserts the local date. |
+| S17 | Time | `MarkdownTimestamp.time` inserts hours and minutes. |
+| S18 | Date and time | `MarkdownTimestamp.datetime` inserts a date and time separated by a space. |
+
+[Core tests](../Tests/TolariaCoreTests/MarkdownTimestampTests.swift) check local formatting across midnight, multilingual search, range preservation and event privacy. [UI tests](../UITests/TimestampSuggestionTests.swift) exercise touch, Return, Undo, Redo and a saved Markdown file after reopening.
 
 ## Blocks and Properties
 
@@ -98,10 +103,10 @@ The comparison uses mobile revision `b258dfdb1a`. These are source paths and dif
 | B04 | `PreviewRenderer`, `PreviewScript` | Isolated Mermaid rendering with a bounded lifetime, inert image output and literal fallback. |
 | B05 | `WhiteboardPanel`, `WhiteboardSnapshot`, `WhiteboardAttributes` | Edit dimensions, JSON and text shapes, including associated binding cleanup. Full drawing tools are outside this baseline. |
 | P01 | `NoteInspector`, `PropertyPresentation`, `TabletWorkspace` | The iPhone sheet supports dragging and a resize button. The iPad inspector attaches to the editor. Both use the current session. The iPad edge gesture applies only to the overview, keeping an open form out of its path. A mutation that reloads changed bytes can replace the session. Properties keeps the chosen sheet height across that replacement. Closing Properties resets the height for the next presentation. |
-| P02 | `InspectorSchema`, `NoteInspector`, `InspectorOverview` | Type, Status and Folder share one group. Only one picker expands at a time. Type uses vault badges, Status offers quick choices and Edit, and Folder shows the current location and conflicts. The File menu uses the same destination checks in its sheet. Info includes the title, path, icon, workspace, creation and modification dates. Offers initialization, source repair and missing Type creation. |
+| P02 | `InspectorSchema`, `NoteInspector`, `InspectorOverview` | Type, Status, Folder and Filename share one group. Only one picker expands at a time. Type uses vault badges, Status offers quick choices and Edit, and Folder shows the current location and conflicts. The File menu uses the same destination checks in its sheet. Info includes the title, path, icon, workspace, creation and modification dates. Offers initialization, source repair and missing Type creation. |
 | P03 | `InspectorPropertyForm`, `InspectorKind`, `InspectorList` | Eight field kinds, typed validation, display overrides, list completion, deletion and cancellation. A suggestion can finish a quoted item without splitting or swallowing earlier values. The saved view editor uses the same completion rules. |
 | P04 | `NoteHeader`, `NoteValue`, `InspectorSnapshot`, `InspectorSchema` | Preserves field types and validates changes. After the overview, populated relationships precede generic suggestions. A split iPad inspector keeps suggestions from the note’s Type above those relationships. Type-specific suggestions appear first with a trailing Add property action. Date and URL slots open the matching editor. The existing icon row handles both icon spellings. Status keeps the current spelling, then shows up to eight distinct choices from the Type and recent notes. An empty Status slot without suggestions opens the full editor. List suggestions use vault-wide sorting. |
-| P05 | `InspectorRelationships`, `RelationshipEditor`, `Neighborhood` | Suggest missing relationships from the Type and then the standard keys. Follow, add, create, replace or remove one target and inspect inverse links. Edit opens the same searchable picker on both devices. Properties omits the body link and backlink lists. Find backlinks in Neighborhood. Changing the note preserves the relationship's position, alias and scalar or list representation. An old section reference applies only to the original note. A resolved target offers its Neighborhood in the context menu and accessibility actions. The Neighborhood list and the inspector use `NeighborhoodReader` to load relationship groups off the main thread. Explicit relative wikilinks in note bodies resolve from the referring document in both directions. |
+| P05 | `InspectorRelationships`, `RelationshipEditor`, `Neighborhood` | Suggest missing relationships from the Type and then the standard keys. Follow, add, create, replace or remove one target and inspect inverse links. Tap × to unlink one item. The context menu and accessibility actions offer Edit, which opens the same searchable picker on both devices. Properties omits the body link and backlink lists. Find backlinks in Neighborhood. Changing the note preserves the relationship's position, alias and scalar or list representation. An old section reference applies only to the original note. A resolved target offers its Neighborhood in the context menu and accessibility actions. The Neighborhood list and the inspector use `NeighborhoodReader` to load relationship groups off the main thread. Explicit relative wikilinks in note bodies resolve from the referring document in both directions. |
 
 ## Workspace mutations
 

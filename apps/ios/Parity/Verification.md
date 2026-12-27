@@ -1,6 +1,6 @@
 # Native iOS verification
 
-The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfdb1`. The following checks apply to the development app on `mobile-native-ui`. They cover selected paths through the 214 requirements. Every path still needs its own acceptance evidence before the native app can replace the installed client.
+The [capability map](README.md) compares the app with Tolaria Mobile through `860b4a1f1`. The following checks apply to the development app on `mobile-native-ui`. They cover selected paths through the 217 requirements. Every path still needs its own acceptance evidence before the native app can replace the installed client.
 
 ## Local checks
 

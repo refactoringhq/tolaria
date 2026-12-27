@@ -100,7 +100,7 @@ final class MarkdownCompletionTests: XCTestCase {
 
     func testSlashAliasesLocalizedLabelsAndUndoableRange() throws {
         let catalog = MarkdownCatalog()
-        XCTAssertEqual(catalog.choices(for: try completion("/")).count, 15)
+        XCTAssertEqual(catalog.choices(for: try completion("/")).count, 18)
         let french = try completion("/tit")
         let localized = catalog.choices(for: french, label: { $0 == .heading3 ? "Titre" : $0.rawValue })
         XCTAssertEqual(localized.map(\.action), [.heading3])

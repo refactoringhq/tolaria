@@ -142,16 +142,19 @@ enum MarkdownAction: String, CaseIterable {
     case paragraph, heading1, heading2, heading3, heading4, heading5, heading6
     case bulletList, orderedList, taskList, indent, outdent, quote
     case divider, codeBlock, mathBlock, mermaid, whiteboard, table
+    case date, time, datetime
 
     static let headings: [Self] = [.heading1, .heading2, .heading3, .heading4, .heading5, .heading6]
     static let lists: [Self] = [.bulletList, .orderedList, .taskList]
     static let blocks: [Self] = [.divider, .codeBlock, .mathBlock, .mermaid, .whiteboard, .table]
-    static let slashOptions = [Self.paragraph] + headings + lists + [.quote, .codeBlock, .divider, .table, .mathBlock]
+    static let slashOptions = [Self.paragraph] + headings + lists
+        + [.quote, .codeBlock, .divider, .table, .mathBlock, .date, .time, .datetime]
 
     func edit(
         in text: String, selection: NSRange, sourceMode: Bool = false, placeholder: MarkdownPlaceholder = ""
     ) -> MarkdownEdit {
         guard let selected = MarkdownSelection(selection, in: text) else { return MarkdownEdit(NSRange(), "") }
+        if let timestamp { return MarkdownEdit(selected.range, timestamp.text()) }
         if sourceMode { return sourceEdit(selected, placeholder: placeholder) }
         if let inline = inlineEdit(selected) { return inline }
         return Self.blocks.contains(self) ? block(selected) : lineEdit(selected, sourceMode: sourceMode)
@@ -179,6 +182,7 @@ enum MarkdownAction: String, CaseIterable {
 
     func slashEdit(in text: String, range: NSRange) -> MarkdownEdit {
         guard let selection = MarkdownSelection(range, in: text) else { return MarkdownEdit(NSRange(), "") }
+        if let timestamp { return timestamp.replacingQuery(in: selection) }
         if Self.blocks.contains(self) { return slashBlock(at: selection) }
         return MarkdownEdit(range, prefix(lineNumber: 1))
     }

@@ -141,7 +141,8 @@ struct NoteScreen: View {
         return NoteTextView(
             text: $editor.text, focused: $editor.focused, sourceMode: editor.raw,
             readOnly: editor.suspended, openLink: follow, currentMode: { editor.raw },
-            attach: chooseAttachment, pictureSource: EditorPictureSource(model, editing: editor), tools: tools,
+            attach: chooseAttachment, insertedTimestamp: { model.state.telemetry.capture(.timestamp($0)) },
+            pictureSource: EditorPictureSource(model, editing: editor), tools: tools,
             suggestions: catalog, horizontalInset: inset, reading: editor.reading,
             onRefresh: model.editorRefresh(for: editor)
         )

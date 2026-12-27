@@ -53,6 +53,10 @@ struct TelemetryEvent: Sendable {
         Self("mobile_editor_tool_opened", ["tool": tool.rawValue])
     }
 
+    static func timestamp(_ kind: MarkdownTimestamp) -> Self {
+        Self("mobile_editor_timestamp_inserted", ["kind": kind.rawValue])
+    }
+
     static func link(_ kind: Link) -> Self {
         Self("mobile_note_link_activated", ["kind": kind.rawValue])
     }

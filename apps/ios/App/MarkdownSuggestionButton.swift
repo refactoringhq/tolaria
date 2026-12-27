@@ -7,7 +7,7 @@ extension MarkdownChoice {
         var config = UIButton.Configuration.plain()
         config.title = title
         config.titleLineBreakMode = .byTruncatingTail
-        config.image = symbol.flatMap { UIImage(systemName: $0) }
+        config.image = action?.suggestionIcon ?? symbol.flatMap { UIImage(systemName: $0) }
         config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .callout, scale: .small)
         config.imagePadding = 7
         config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12)
@@ -26,21 +26,30 @@ extension MarkdownChoice {
         case .wiki: return "doc.text"
         case .media: return isImage ? "photo" : "paperclip"
         case .person: return "person"
-        case .slash: return action?.symbol
-        case .emoji, .tag: return nil
+        case .slash, .emoji, .tag: return nil
         }
     }
 }
 
+@MainActor
 private extension MarkdownAction {
-    var symbol: String {
-        if Self.headings.contains(self) { return "textformat.size" }
-        let icons: [Self: String] = [
-            .bulletList: "list.bullet", .orderedList: "list.number", .taskList: "checklist",
-            .quote: "text.quote", .codeBlock: "chevron.left.forwardslash.chevron.right",
-            .divider: "minus", .table: "tablecells", .mathBlock: "function"
-        ]
-        return icons[self] ?? "paragraph"
+    private static let icons: [Self: String] = [
+        .paragraph: "paragraph", .heading1: "text-h-one", .heading2: "text-h-two",
+        .heading3: "text-h-three", .heading4: "text-h-four", .heading5: "text-h-five",
+        .heading6: "text-h-six", .bulletList: "list-bullets", .orderedList: "list-numbers",
+        .taskList: "list-checks", .quote: "quotes", .codeBlock: "code-block", .divider: "minus",
+        .table: "table", .mathBlock: "function", .date: "calendar-blank", .time: "clock",
+        .datetime: "calendar-dots"
+    ]
+
+    var suggestionIcon: UIImage? {
+        guard let icon = Self.icons[self], let font = UIFont(name: "Phosphor", size: 19) else { return nil }
+        let glyph = Phosphor.glyph(icon) as NSString
+        let attributes: [NSAttributedString.Key: Any] = [.font: font]
+        let size = glyph.size(withAttributes: attributes)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            glyph.draw(at: .zero, withAttributes: attributes)
+        }.withRenderingMode(.alwaysTemplate)
     }
 }
 

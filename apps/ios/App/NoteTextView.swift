@@ -10,6 +10,7 @@ struct NoteTextView: UIViewRepresentable {
     let openLink: (String) -> Void
     let currentMode: () -> Bool
     let attach: (AttachmentInsertion) -> Void
+    let insertedTimestamp: (MarkdownTimestamp) -> Void
     var pictureSource: EditorPictureSource?
     var tools: NoteEditorTools?
     var suggestions = MarkdownCatalog()
@@ -232,12 +233,13 @@ extension NoteTextView {
         }
 
         func command(_ action: MarkdownTool) {
-            guard let input, input.isEditable, input.markedTextRange == nil else { return }
+            guard let input, input.isEditable, !owner.readOnly, input.markedTextRange == nil else { return }
             if case .apply(.link) = action, !sourceMode, blockTools != nil {
                 MarkdownLinkSession(editor: self, selection: input.selectedRange)?.present()
                 return
             }
             execute(action, on: input)
+            if let kind = action.timestamp { owner.insertedTimestamp(kind) }
         }
 
         private func execute(_ action: MarkdownTool, on input: MarkdownTextInput) {
@@ -245,7 +247,7 @@ extension NoteTextView {
             case .apply(let action):
                 apply(action.edit(in: input.text, selection: input.selectedRange, sourceMode: sourceMode,
                                   placeholder: MarkdownPlaceholder(action.sourcePlaceholder)))
-            case .complete(let edit): apply(edit)
+            case .complete(let edit, _): apply(edit)
             case .clipboard: pastePlainText(input)
             case .attachment:
                 owner.attach(AttachmentInsertion(text: input.text, raw: sourceMode, range: input.selectedRange))

@@ -1,6 +1,6 @@
 # Editing, properties and recovery on iPhone and iPad
 
-Use the mobile app at `origin/main` revision `b258dfdb1a16` as the behavioral baseline. The SwiftUI, UIKit and storage choices below are proposed mappings. Each row defines a testable requirement. Use its ID in fixtures, native tests and evidence. Apply rows to both devices unless a row specifies a device.
+Use the mobile app at `origin/main` revision `860b4a1f1` as the behavioral baseline. The SwiftUI, UIKit and storage choices below are proposed mappings. Each row defines a testable requirement. Use its ID in fixtures, native tests and evidence. Apply rows to both devices unless a row specifies a device.
 
 ## How to read the matrix
 
@@ -74,7 +74,7 @@ Match all 31 IDs in [mobileMarkdownFormatting.ts](../../mobile/src/workspace/mob
 
 ## Rich slash commands
 
-Use [MobileWysiwygSlashCommands.ts](../../mobile/src/components/workspace/MobileWysiwygSlashCommands.ts), [MobileWysiwygSlashExtension.ts](../../mobile/src/components/workspace/MobileWysiwygSlashExtension.ts) and `C/MobileWysiwygSlash.test.ts`. Present a native list when a text block starts with a slash followed by up to 48 letters, digits, spaces, underscores or hyphens. Filter by localized label and aliases. Ignore URLs, code, selected ranges and composing input. Arrow keys wrap, Return executes and Escape dismisses. Tapping or pressing Return must replace only the active query in one undoable edit. Revalidate the range and action before applying a delayed choice.
+See the [command list](https://github.com/refactoringhq/tolaria/blob/860b4a1f1a0e2e6b21b604a8c1b28a9e138638ce/apps/mobile/src/components/workspace/MobileWysiwygSlashCommands.ts), [extension](https://github.com/refactoringhq/tolaria/blob/860b4a1f1a0e2e6b21b604a8c1b28a9e138638ce/apps/mobile/src/components/workspace/MobileWysiwygSlashExtension.ts) and [timestamp formatting](https://github.com/refactoringhq/tolaria/blob/860b4a1f1a0e2e6b21b604a8c1b28a9e138638ce/apps/mobile/src/components/workspace/MobileWysiwygSlashTimestamps.ts). Present a native list when a text block starts with a slash followed by up to 48 letters, digits, spaces, underscores or hyphens. Filter by localized label and aliases. Ignore URLs, code, selected ranges and composing input. Arrow keys wrap, Return executes and Escape dismisses. Tapping or pressing Return must replace only the active query in one undoable edit. Revalidate the range and action before applying a delayed choice.
 
 | ID | Slash action | Native result |
 | --- | --- | --- |
@@ -93,6 +93,11 @@ Use [MobileWysiwygSlashCommands.ts](../../mobile/src/components/workspace/Mobile
 | S13 | `divider` | Insert a horizontal rule. |
 | S14 | `table` | Insert two columns with header and body rows. |
 | S15 | `mathBlock` | Insert the editable sample square-root equation. |
+| S16 | `date` | Insert today's local Gregorian date as `yyyy-MM-dd`. Match `today`. |
+| S17 | `time` | Insert local 24-hour time as `HH:mm`. Match `clock`. |
+| S18 | `datetime` | Insert both values from one instant as `yyyy-MM-dd HH:mm`. Match `timestamp`. |
+
+For S16–S18 calculate the time when the command is accepted. Keep the heading marker, following text, and original line endings. Undo returns to the slash query. Record only the chosen kind in `mobile_editor_timestamp_inserted`.
 
 ## Block editors and inspector
 

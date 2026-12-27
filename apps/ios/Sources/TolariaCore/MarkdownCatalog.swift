@@ -181,7 +181,8 @@ private extension MarkdownAction {
         let keywords: [Self: String] = [
             .paragraph: "text normal", .bulletList: "bullet unordered list", .taskList: "todo task check list",
             .orderedList: "numbered ordered list", .quote: "blockquote quote", .divider: "divider rule separator",
-            .mathBlock: "math equation latex", .codeBlock: "code block", .table: "table"
+            .mathBlock: "math equation latex", .codeBlock: "code block", .table: "table",
+            .date: "date today", .time: "time clock", .datetime: "datetime timestamp"
         ]
         return keywords[self] ?? rawValue
     }

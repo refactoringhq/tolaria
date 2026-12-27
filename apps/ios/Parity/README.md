@@ -1,12 +1,12 @@
 # Native iOS capability map
 
-The reference is [Tolaria Mobile at b258dfdb1](https://github.com/refactoringhq/tolaria/tree/b258dfdb1a16ca9bdeac2a4740d4e79dd5a93608/apps/mobile). The native UI branch predates some of those behaviors. Each matrix lists what to preserve, the intended native interaction and the checks required to claim parity. A mapped row is a requirement, not evidence that the feature has shipped.
+The original reference is [Tolaria Mobile at b258dfdb1](https://github.com/refactoringhq/tolaria/tree/b258dfdb1a16ca9bdeac2a4740d4e79dd5a93608/apps/mobile). [Mobile changes through 860b4a1f1](https://github.com/refactoringhq/tolaria/compare/b258dfdb1...860b4a1f1) add three slash commands. The other mobile change in this interval handles Android folder imports. iOS continues to link folders with Files. Each matrix lists what to preserve, the intended native interaction and the checks required to claim parity. Each row needs separate verification.
 
 | Capability | Where to find its reference behavior and native acceptance criteria |
 | --- | --- |
 | Browsing, iPad panels, collection membership, gestures, bulk actions, history, Quick Open, keyboard, palette, Type definitions, folder operations, saved views and boards | [Library and navigation](Library.md) |
 | Document lifecycle, Markdown, plain text, file previews, tables, diagrams, math, whiteboards, attachments, inspector, relationships and undo | [Editing and properties](Editing.md) |
-| Every workspace mutation and its corresponding persistence checks, all 31 formatting actions and 15 slash commands | [Command and edit inventories](Editing.md) |
+| Every workspace mutation and its corresponding persistence checks, all 31 formatting actions and 18 slash commands | [Command and edit inventories](Editing.md) |
 | Starter vault, upgrades, saved vaults, bookmarks, Files, GitHub authentication, Git, scheduling, recovery and conflicts | [Storage and sync](Storage.md) |
 | Settings, update channels, accessibility, privacy, sharing, deep links, crash diagnostics and release identity | [System integration](Storage.md) and [library acceptance](Library.md) |
 
@@ -22,7 +22,7 @@ Use the saved iPhone prototype from this design session as the visual reference.
 | Inbox and collections | Place the count beside the title. Align two-line previews under their titles. Keep distinct day headings, favorite and time indicators, thumbnails, the bottom Search field and prominent compose action. Preserve filtering, swipe gestures and selection. |
 | Navigation | Compare the sidebar, vault menu, sync status, manual sync, Settings, search and creation flows. Keep the current note, scroll position and selection across pane changes. |
 | Editor | Remove the filename from the header. Keep rename and file operations available. Match the compact metadata row, reading and typing controls, keyboard toolbar, task styling and section disclosure. |
-| Properties | Group Type, Status and Folder first. Show named relationships with an Edit action. Keep backlinks in Neighborhood and follow body links in the note. Compare medium and expanded sheets on iPhone, and the trailing inspector on iPad. Keep custom fields and file identity accessible. |
+| Properties | Group Type, Status, Folder and Filename first. Show each relationship with its target icon, an × to unlink it and an aligned Add row. Keep backlinks in Neighborhood and follow body links in the note. Compare medium and expanded sheets on iPhone, and the trailing inspector on iPad. Keep custom fields and file identity accessible. |
 | iPad | Check the sidebar, list, editor and inspector at full and compact widths, in both orientations, with touch and hardware keyboard input. Preserve the writing area as panels appear and disappear. |
 | Motion and accessibility | Compare opening, dismissing, scrolling, dragging, typing and switching notes. Check interruption, focus and gestures, including Reduce Motion, VoiceOver, larger text, light and dark appearances. |
 
@@ -30,7 +30,7 @@ Before marking a flow verified, inspect side-by-side captures of the prototype a
 
 ## What is implemented
 
-The three implementation tables cover all 214 requirements. Each entry points to its Swift implementation and names outstanding differences. The [verification record](Verification.md) separates automated checks from simulator evidence and untested conditions.
+The three implementation tables cover all 217 requirements. Each entry points to its Swift implementation and names outstanding differences. The [verification record](Verification.md) separates automated checks from simulator evidence and untested conditions.
 
 - [Library and navigation implementation](LibraryStatus.md)
 - [Editing and properties implementation](EditingStatus.md)

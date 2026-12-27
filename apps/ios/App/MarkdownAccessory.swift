@@ -2,8 +2,16 @@ import UIKit
 
 enum MarkdownTool {
     case apply(MarkdownAction)
-    case complete(MarkdownEdit)
+    case complete(MarkdownEdit, timestamp: MarkdownTimestamp? = nil)
     case attachment, clipboard, undo, redo, done
+
+    var timestamp: MarkdownTimestamp? {
+        switch self {
+        case .apply(let action): action.timestamp
+        case .complete(_, let kind): kind
+        default: nil
+        }
+    }
 }
 
 extension MarkdownAction {
@@ -19,6 +27,7 @@ extension MarkdownAction {
         switch self {
         case .paragraph: return tr("editor.blockType.paragraph")
         case .mathBlock: return tr("editor.slash.math")
+        case .date, .time, .datetime: return tr("editor.slash." + rawValue)
         default: return tr("editor.formatting." + rawValue)
         }
     }
@@ -203,7 +212,7 @@ final class MarkdownAccessory: UIInputView {
         guard let edit = picker.accept(option, in: host.text, selection: host.selectedRange,
                                        composing: host.markedTextRange != nil) else { return false }
         suspend()
-        onCommand?(.complete(edit))
+        onCommand?(.complete(edit, timestamp: option.action?.timestamp))
         return true
     }
 
