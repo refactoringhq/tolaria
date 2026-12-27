@@ -44,6 +44,8 @@ function useTabletLayoutAttribute(active: boolean): void {
 function isOverlayTap(target: EventTarget | null): boolean {
 	if (!(target instanceof Element)) return false;
 	if (!window.matchMedia(OVERLAY_SIDEBAR_QUERY).matches) return false;
+	// What was tapped can be gone already: the loaded editor takes its placeholder's place.
+	if (!target.isConnected) return true;
 	// Menus and dialogs opened from the sidebar render outside the shell: they keep it open.
 	// The note list's own button closes it with its click, which would open it again after this.
 	return (

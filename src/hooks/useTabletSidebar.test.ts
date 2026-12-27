@@ -72,6 +72,18 @@ describe('useTabletSidebar', () => {
     expect(result.current.sidebarVisible).toBe(false)
   })
 
+  it('closes the portrait sidebar on a tap beside it whose place the loaded editor just took', () => {
+    stubMediaQueries({ [TABLET_LAYOUT_QUERY]: true, [PORTRAIT]: true })
+    const byId = renderShell()
+    const { result } = renderSidebar()
+    act(() => { result.current.followViewMode('all') })
+    const placeholder = byId('list')
+    window.addEventListener('pointerdown', () => { placeholder.remove() }, { capture: true, once: true })
+
+    tapOn(placeholder)
+    expect(result.current.sidebarVisible).toBe(false)
+  })
+
   it('keeps the landscape sidebar open on a tap beside it', () => {
     stubMediaQueries({ [TABLET_LAYOUT_QUERY]: true, [PORTRAIT]: false })
     const byId = renderShell()
