@@ -1,18 +1,28 @@
 package md.tolaria.android.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -24,6 +34,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -52,9 +63,14 @@ import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +85,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -76,7 +93,11 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -129,8 +150,130 @@ fun SectionHeadingLabel(
         text = text,
         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
         color = color,
-        modifier = modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 8.dp),
+        modifier = modifier
+            .semantics { heading() }
+            .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 8.dp),
     )
+}
+
+/**
+ * Tolaria-branded FilterChip colors using primaryContainer blue instead of muted gray.
+ */
+@Composable
+fun tolariaFilterChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+)
+
+/**
+ * Material 3 Expressive SingleChoiceSegmentedButtonRow with Tolaria Blue active pill styling.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> TolariaSegmentedSelector(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ext = LocalTolariaColors.current
+    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
+        options.forEachIndexed { idx, (value, label) ->
+            SegmentedButton(
+                selected = value == selected,
+                onClick = { onSelect(value) },
+                shape = SegmentedButtonDefaults.itemShape(index = idx, count = options.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    activeBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                    inactiveContainerColor = ext.tile,
+                    inactiveContentColor = ext.textSecondary,
+                    inactiveBorderColor = ext.line,
+                ),
+            ) {
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/**
+ * Tactile spring press scale for Material 3 Expressive buttons and cards.
+ */
+@Composable
+fun Modifier.expressivePressScale(
+    interactionSource: MutableInteractionSource,
+    pressedScale: Float = 0.96f,
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "pressScale",
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/**
+ * Rolling mechanical count pill badge matching `.t-headline > span` with subtle vertical spring motion.
+ */
+@Composable
+fun AnimatedCountBadge(
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(13.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = modifier
+            .height(26.dp)
+            .defaultMinSize(minWidth = 28.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 9.dp)) {
+            AnimatedContent(
+                targetState = count,
+                transitionSpec = {
+                    val dir = if (targetState > initialState) 1 else -1
+                    (slideInVertically(spring(dampingRatio = 0.78f, stiffness = 500f)) { dir * it / 2 } + fadeIn())
+                        .togetherWith(slideOutVertically(spring(dampingRatio = 0.9f, stiffness = 500f)) { -dir * it / 2 } + fadeOut())
+                },
+                label = "animatedCountBadge",
+            ) { value ->
+                Text(
+                    text = value.toString(),
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+    }
+}
+
+fun highlightSearchMatches(
+    text: String,
+    query: String,
+    highlightBg: Color,
+    highlightFg: Color,
+): AnnotatedString {
+    val q = query.trim()
+    if (q.isEmpty()) return AnnotatedString(text)
+    return buildAnnotatedString {
+        append(text)
+        var start = text.indexOf(q, startIndex = 0, ignoreCase = true)
+        while (start >= 0) {
+            addStyle(
+                SpanStyle(background = highlightBg, color = highlightFg, fontWeight = FontWeight.SemiBold),
+                start,
+                start + q.length,
+            )
+            start = text.indexOf(q, startIndex = start + q.length, ignoreCase = true)
+        }
+    }
 }
 
 @Composable
@@ -436,6 +579,7 @@ fun NoteRowCard(
     previewLines: Int,
     showThumbnail: Boolean,
     vaultRoot: File?,
+    searchHighlight: String = "",
     onOpen: () -> Unit,
     onLongPress: () -> Unit,
     onSwipeStar: () -> Unit,
@@ -569,8 +713,10 @@ fun NoteRowCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    val highlightBg = MaterialTheme.colorScheme.primaryContainer
+                    val highlightFg = MaterialTheme.colorScheme.onPrimaryContainer
                     Text(
-                        text = note.title,
+                        text = highlightSearchMatches(note.title, searchHighlight, highlightBg, highlightFg),
                         style = MaterialTheme.typography.titleMedium,
                         color = ext.textHeading,
                         maxLines = 1,
@@ -602,8 +748,14 @@ fun NoteRowCard(
                 }
 
                 Spacer(Modifier.height(3.dp))
+                val snippetText = note.snippet.ifBlank { note.type }
                 Text(
-                    text = note.snippet.ifBlank { note.type },
+                    text = highlightSearchMatches(
+                        snippetText,
+                        searchHighlight,
+                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = ext.textSecondary,
                     maxLines = previewLines,

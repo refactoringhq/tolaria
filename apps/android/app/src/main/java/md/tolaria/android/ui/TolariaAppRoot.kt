@@ -7,10 +7,22 @@ import android.print.PrintAttributes
 import android.print.PrintManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -20,17 +32,37 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
@@ -38,9 +70,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -53,6 +90,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
+import md.tolaria.android.core.library.CollectionScope
 import md.tolaria.android.core.storage.AttachmentManager
 import md.tolaria.android.model.Note
 import md.tolaria.android.state.ActiveOverlay
@@ -72,8 +111,9 @@ import java.io.File
 
 /**
  * Adaptive root shell for Tolaria Android supporting Phone (<600dp), Medium (600–839dp),
- * and Tablet Expanded (>=840dp / 1120dp / 1250dp / 1510dp) layouts while keeping one live
- * Editor session across resize/orientation changes (L04–L13, L30, E07).
+ * and Tablet Expanded (>=840dp / 1120dp / 1250dp / 1510dp) with M3 Shared Axis transitions,
+ * Android 14–16 Predictive Back live gesture tracking, and Adaptive NavigationRail
+ * (L04–L13, L30, E07).
  */
 @Composable
 fun TolariaAppRoot(
@@ -83,21 +123,21 @@ fun TolariaAppRoot(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // SAF folder picker launcher (V09)
+    var predictiveBackProgress by remember { mutableFloatStateOf(0f) }
+    var predictiveBackEdge by remember { mutableIntStateOf(0) }
+
     val safFolderLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { uri: Uri? ->
         if (uri != null) viewModel.importSafFolder(context, uri)
     }
 
-    // File attachment picker launcher (E16)
     val attachmentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         if (uri != null) viewModel.importAttachmentUri(context, uri)
     }
 
-    // Snackbar effect
     LaunchedEffect(state.snackbar?.id) {
         val fb = state.snackbar ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
@@ -109,7 +149,6 @@ fun TolariaAppRoot(
         viewModel.clearSnackbar()
     }
 
-    // Single-layer Android Back / Predictive Back handler (L08, L09, L15)
     val shouldInterceptBack = state.overlay != ActiveOverlay.None ||
         state.drawerOpen ||
         state.inspectorOpen ||
@@ -119,10 +158,20 @@ fun TolariaAppRoot(
         state.editor.isEditing ||
         state.phoneEditorOpen ||
         state.isSearching ||
-        state.activeScope != md.tolaria.android.core.library.CollectionScope.Inbox
+        state.activeScope != CollectionScope.Inbox
 
-    BackHandler(enabled = shouldInterceptBack) {
-        viewModel.handleAndroidBack()
+    // Android 14-16 Predictive Back Handler with live progress feedback & safe cancellation (L08, L09, L15)
+    PredictiveBackHandler(enabled = shouldInterceptBack) { progressFlow ->
+        try {
+            progressFlow.collect { backEvent ->
+                predictiveBackProgress = backEvent.progress
+                predictiveBackEdge = backEvent.swipeEdge
+            }
+            predictiveBackProgress = 0f
+            viewModel.handleAndroidBack()
+        } catch (_: CancellationException) {
+            predictiveBackProgress = 0f
+        }
     }
 
     TolariaTheme(
@@ -131,85 +180,105 @@ fun TolariaAppRoot(
     ) {
         val ext = LocalTolariaColors.current
 
-        androidx.compose.material3.Surface(
+        Surface(
             modifier = Modifier.fillMaxSize(),
             color = ext.paper,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .onPreviewKeyEvent { ev -> handleHardwareShortcut(ev, state, viewModel) },
-        ) {
-            when {
-                state.isLoading && state.snapshot == null -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator()
-                            Spacer(Modifier.height(12.dp))
-                            Text("Opening Tolaria…", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
-                        }
-                    }
-                }
-
-                state.startupError != null && state.snapshot == null -> {
-                    Box(modifier = Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Vault recovery needed", style = MaterialTheme.typography.titleLarge, color = ext.textHeading)
-                            Spacer(Modifier.height(8.dp))
-                            Text(state.startupError.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
-                            Spacer(Modifier.height(16.dp))
-                            Button(onClick = { viewModel.initializeApp() }) { Text("Retry") }
-                        }
-                    }
-                }
-
-                else -> {
-                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                        val widthDp = maxWidth.value.toInt()
-                        val isTablet = widthDp >= 840
-                        val isMedium = widthDp in 600 until 840
-
-                        if (isTablet) {
-                            TabletAdaptiveShell(
-                                state = state,
-                                viewModel = viewModel,
-                                widthDp = widthDp,
-                                onAttachFile = { attachmentLauncher.launch(arrayOf("*/*")) },
-                                onExportPdf = { note -> exportNoteToPdf(context, note) },
-                                onShareNote = { note -> shareNoteFile(context, viewModel.vaultRootForCurrent(), note) },
-                            )
-                        } else {
-                            PhoneAndMediumShell(
-                                state = state,
-                                viewModel = viewModel,
-                                widthDp = widthDp,
-                                isMedium = isMedium,
-                                onAttachFile = { attachmentLauncher.launch(arrayOf("*/*")) },
-                                onExportPdf = { note -> exportNoteToPdf(context, note) },
-                                onShareNote = { note -> shareNoteFile(context, viewModel.vaultRootForCurrent(), note) },
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Modals, Sheets & Full-Screen Overlays
-            WorkspaceOverlayHost(
-                state = state,
-                viewModel = viewModel,
-                onPickSafFolder = { safFolderLauncher.launch(null) },
-                onOpenBrowserUrl = { url -> openExternalCustomTab(context, url) },
-            )
-
-            // Material 3 Snackbar Host
-            SnackbarHost(
-                hostState = snackbarHostState,
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 16.dp),
-            )
-        }
+                    .fillMaxSize()
+                    .onPreviewKeyEvent { ev -> handleHardwareShortcut(ev, state, viewModel) },
+            ) {
+                when {
+                    state.isLoading && state.snapshot == null -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                CircularProgressIndicator()
+                                Spacer(Modifier.height(12.dp))
+                                Text("Opening Tolaria…", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
+                            }
+                        }
+                    }
+
+                    state.startupError != null && state.snapshot == null -> {
+                        Box(modifier = Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("Vault recovery needed", style = MaterialTheme.typography.titleLarge, color = ext.textHeading)
+                                Spacer(Modifier.height(8.dp))
+                                Text(state.startupError.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary)
+                                Spacer(Modifier.height(16.dp))
+                                Button(onClick = { viewModel.initializeApp() }) { Text("Retry") }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            val widthDp = maxWidth.value.toInt()
+                            val isTablet = widthDp >= 840
+                            val isMedium = widthDp in 600 until 840
+
+                            if (isTablet) {
+                                TabletAdaptiveShell(
+                                    state = state,
+                                    viewModel = viewModel,
+                                    widthDp = widthDp,
+                                    onAttachFile = { attachmentLauncher.launch(arrayOf("*/*")) },
+                                    onExportPdf = { note -> exportNoteToPdf(context, note) },
+                                    onShareNote = { note -> shareNoteFile(context, viewModel.vaultRootForCurrent(), note) },
+                                    onOpenExternalUrl = { url -> openExternalCustomTab(context, url) },
+                                )
+                            } else {
+                                PhoneAndMediumShell(
+                                    state = state,
+                                    viewModel = viewModel,
+                                    widthDp = widthDp,
+                                    isMedium = isMedium,
+                                    predictiveBackProgress = if (state.overlay == ActiveOverlay.None) predictiveBackProgress else 0f,
+                                    predictiveBackEdge = predictiveBackEdge,
+                                    onAttachFile = { attachmentLauncher.launch(arrayOf("*/*")) },
+                                    onExportPdf = { note -> exportNoteToPdf(context, note) },
+                                    onShareNote = { note -> shareNoteFile(context, viewModel.vaultRootForCurrent(), note) },
+                                    onOpenExternalUrl = { url -> openExternalCustomTab(context, url) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Modals, Sheets & Full-Screen Overlays with live predictive back shrink
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (state.overlay != ActiveOverlay.None && predictiveBackProgress > 0f) {
+                                val scale = 1f - 0.06f * predictiveBackProgress
+                                Modifier
+                                    .graphicsLayer {
+                                        scaleX = scale
+                                        scaleY = scale
+                                        translationX = (if (predictiveBackEdge == 0) 1f else -1f) * 28f * predictiveBackProgress
+                                    }
+                                    .clip(RoundedCornerShape((24f * predictiveBackProgress).dp))
+                            } else Modifier,
+                        ),
+                ) {
+                    WorkspaceOverlayHost(
+                        state = state,
+                        viewModel = viewModel,
+                        onPickSafFolder = { safFolderLauncher.launch(null) },
+                        onOpenBrowserUrl = { url -> openExternalCustomTab(context, url) },
+                    )
+                }
+
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 16.dp),
+                )
+            }
         }
     }
 }
@@ -220,9 +289,12 @@ private fun PhoneAndMediumShell(
     viewModel: TolariaViewModel,
     widthDp: Int,
     isMedium: Boolean,
+    predictiveBackProgress: Float,
+    predictiveBackEdge: Int,
     onAttachFile: () -> Unit,
     onExportPdf: (Note) -> Unit,
     onShareNote: (Note) -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
 ) {
     val drawerState = rememberDrawerState(if (state.drawerOpen) DrawerValue.Open else DrawerValue.Closed)
 
@@ -242,6 +314,7 @@ private fun PhoneAndMediumShell(
             ModalDrawerSheet(
                 modifier = Modifier.width(316.dp),
                 drawerContainerColor = LocalTolariaColors.current.panel,
+                drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
             ) {
                 NavigationDrawerContent(
                     state = state,
@@ -252,14 +325,13 @@ private fun PhoneAndMediumShell(
         },
     ) {
         if (isMedium && state.phoneEditorOpen) {
-            // Medium width (600–839dp): split List + Editor
             Row(modifier = Modifier.fillMaxSize()) {
                 NoteListPane(
                     state = state,
                     viewModel = viewModel,
                     showDrawerButton = true,
                     isTabletWidth = false,
-                    modifier = Modifier.width(280.dp).fillMaxHeight(),
+                    modifier = Modifier.width(292.dp).fillMaxHeight(),
                 )
                 VerticalDivider(color = LocalTolariaColors.current.line)
                 NoteEditorPane(
@@ -271,27 +343,58 @@ private fun PhoneAndMediumShell(
                     onAttachFile = onAttachFile,
                     onExportPdf = onExportPdf,
                     onShareNote = onShareNote,
+                    onOpenExternalUrl = onOpenExternalUrl,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
             }
-        } else if (state.phoneEditorOpen) {
-            NoteEditorPane(
-                state = state,
-                viewModel = viewModel,
-                showBackButton = true,
-                isTablet = false,
-                windowWidthDp = widthDp,
-                onAttachFile = onAttachFile,
-                onExportPdf = onExportPdf,
-                onShareNote = onShareNote,
-            )
         } else {
-            NoteListPane(
-                state = state,
-                viewModel = viewModel,
-                showDrawerButton = true,
-                isTabletWidth = false,
-            )
+            // Material 3 Shared Axis X transition between List and Editor + Predictive Back live transform
+            AnimatedContent(
+                targetState = state.phoneEditorOpen,
+                transitionSpec = {
+                    if (targetState) {
+                        (slideInHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(200)))
+                            .togetherWith(slideOutHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeOut(tween(160)))
+                    } else {
+                        (slideInHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200)))
+                            .togetherWith(slideOutHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing)) { it / 4 } + fadeOut(tween(160)))
+                    }
+                },
+                label = "phoneListEditorTransition",
+            ) { editorOpen ->
+                if (editorOpen) {
+                    val backModifier = if (predictiveBackProgress > 0f) {
+                        val scale = 1f - 0.06f * predictiveBackProgress
+                        Modifier
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = (if (predictiveBackEdge == 0) 1f else -1f) * 32f * predictiveBackProgress
+                            }
+                            .clip(RoundedCornerShape((28f * predictiveBackProgress).dp))
+                    } else Modifier
+
+                    NoteEditorPane(
+                        state = state,
+                        viewModel = viewModel,
+                        showBackButton = true,
+                        isTablet = false,
+                        windowWidthDp = widthDp,
+                        onAttachFile = onAttachFile,
+                        onExportPdf = onExportPdf,
+                        onShareNote = onShareNote,
+                        onOpenExternalUrl = onOpenExternalUrl,
+                        modifier = backModifier,
+                    )
+                } else {
+                    NoteListPane(
+                        state = state,
+                        viewModel = viewModel,
+                        showDrawerButton = true,
+                        isTabletWidth = false,
+                    )
+                }
+            }
         }
     }
 
@@ -312,33 +415,64 @@ private fun TabletAdaptiveShell(
     onAttachFile: () -> Unit,
     onExportPdf: (Note) -> Unit,
     onShareNote: (Note) -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
 ) {
     val ext = LocalTolariaColors.current
-    val showSidebar = state.tabletPaneMode == TabletPaneMode.ALL_PANES
+    val showFullSidebar = state.tabletPaneMode == TabletPaneMode.ALL_PANES
+    val showCompactRail = state.tabletPaneMode == TabletPaneMode.LIST_AND_EDITOR
     val showList = state.tabletPaneMode != TabletPaneMode.EDITOR_ONLY
     val listWidth = if (widthDp >= 1250) 356.dp else 312.dp
     val sidebarWidth = if (widthDp >= 1510) 290.dp else 264.dp
 
     Row(modifier = Modifier.fillMaxSize()) {
-        if (showSidebar) {
-            NavigationDrawerContent(
-                state = state,
-                viewModel = viewModel,
-                isModalDrawer = false,
-                modifier = Modifier.width(sidebarWidth).fillMaxHeight(),
-            )
-            VerticalDivider(color = ext.line)
+        // Full Sidebar (ALL_PANES)
+        AnimatedVisibility(
+            visible = showFullSidebar,
+            enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
+            exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+        ) {
+            Row(modifier = Modifier.fillMaxHeight()) {
+                NavigationDrawerContent(
+                    state = state,
+                    viewModel = viewModel,
+                    isModalDrawer = false,
+                    modifier = Modifier.width(sidebarWidth).fillMaxHeight(),
+                )
+                VerticalDivider(color = ext.line)
+            }
         }
-        if (showList) {
-            NoteListPane(
-                state = state,
-                viewModel = viewModel,
-                showDrawerButton = !showSidebar,
-                isTabletWidth = true,
-                modifier = Modifier.width(listWidth).fillMaxHeight(),
-            )
-            VerticalDivider(color = ext.line)
+
+        // Material 3 Adaptive Compact NavigationRail when Sidebar is collapsed (LIST_AND_EDITOR)
+        AnimatedVisibility(
+            visible = showCompactRail,
+            enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
+            exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+        ) {
+            Row(modifier = Modifier.fillMaxHeight()) {
+                TabletCompactNavigationRail(state = state, viewModel = viewModel)
+                VerticalDivider(color = ext.line)
+            }
         }
+
+        // Note List Pane
+        AnimatedVisibility(
+            visible = showList,
+            enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
+            exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+        ) {
+            Row(modifier = Modifier.fillMaxHeight()) {
+                NoteListPane(
+                    state = state,
+                    viewModel = viewModel,
+                    showDrawerButton = false,
+                    isTabletWidth = true,
+                    modifier = Modifier.width(listWidth).fillMaxHeight(),
+                )
+                VerticalDivider(color = ext.line)
+            }
+        }
+
+        // Single Live Editor Pane
         NoteEditorPane(
             state = state,
             viewModel = viewModel,
@@ -348,17 +482,116 @@ private fun TabletAdaptiveShell(
             onAttachFile = onAttachFile,
             onExportPdf = onExportPdf,
             onShareNote = onShareNote,
+            onOpenExternalUrl = onOpenExternalUrl,
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
-        if (state.inspectorOpen) {
-            VerticalDivider(color = ext.line)
-            PropertiesInspectorContent(
-                state = state,
-                viewModel = viewModel,
-                onClose = { viewModel.toggleInspector(widthDp) },
-                modifier = Modifier.width(320.dp).fillMaxHeight(),
-            )
+
+        // Trailing Properties Inspector Pane
+        AnimatedVisibility(
+            visible = state.inspectorOpen,
+            enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
+            exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+        ) {
+            Row(modifier = Modifier.fillMaxHeight()) {
+                VerticalDivider(color = ext.line)
+                PropertiesInspectorContent(
+                    state = state,
+                    viewModel = viewModel,
+                    onClose = { viewModel.toggleInspector(widthDp) },
+                    modifier = Modifier.width(320.dp).fillMaxHeight(),
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun TabletCompactNavigationRail(
+    state: WorkspaceUiState,
+    viewModel: TolariaViewModel,
+) {
+    val ext = LocalTolariaColors.current
+    val itemColors = NavigationRailItemDefaults.colors(
+        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        unselectedIconColor = ext.textSecondary,
+        unselectedTextColor = ext.textSecondary,
+    )
+
+    NavigationRail(
+        containerColor = ext.panel,
+        modifier = Modifier
+            .width(80.dp)
+            .fillMaxHeight()
+            .statusBarsPadding(),
+        header = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(
+                    onClick = { viewModel.setTabletPaneMode(TabletPaneMode.ALL_PANES) },
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(Icons.Outlined.Menu, contentDescription = "Expand sidebar", tint = MaterialTheme.colorScheme.onSurface)
+                }
+                Spacer(Modifier.height(6.dp))
+                FloatingActionButton(
+                    onClick = { viewModel.createNewNote() },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(18.dp),
+                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
+                    modifier = Modifier.size(52.dp),
+                ) {
+                    Icon(Icons.Outlined.Edit, contentDescription = "New note")
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+        },
+    ) {
+        NavigationRailItem(
+            selected = state.activeScope == CollectionScope.Inbox,
+            onClick = { viewModel.selectScope(CollectionScope.Inbox) },
+            icon = { Icon(Icons.Outlined.Inbox, contentDescription = "Inbox") },
+            label = { Text("Inbox") },
+            colors = itemColors,
+        )
+        NavigationRailItem(
+            selected = state.activeScope == CollectionScope.AllNotes,
+            onClick = { viewModel.selectScope(CollectionScope.AllNotes) },
+            icon = { Icon(Icons.Outlined.Layers, contentDescription = "All Notes") },
+            label = { Text("All") },
+            colors = itemColors,
+        )
+        NavigationRailItem(
+            selected = state.activeScope == CollectionScope.Favorites,
+            onClick = { viewModel.selectScope(CollectionScope.Favorites) },
+            icon = { Icon(Icons.Outlined.StarOutline, contentDescription = "Favorites") },
+            label = { Text("Stars") },
+            colors = itemColors,
+        )
+        NavigationRailItem(
+            selected = state.activeScope == CollectionScope.Archive,
+            onClick = { viewModel.selectScope(CollectionScope.Archive) },
+            icon = { Icon(Icons.Outlined.Archive, contentDescription = "Archive") },
+            label = { Text("Archive") },
+            colors = itemColors,
+        )
+        Spacer(Modifier.weight(1f))
+        NavigationRailItem(
+            selected = false,
+            onClick = { viewModel.pushOverlay(ActiveOverlay.CommandPalette) },
+            icon = { Icon(Icons.Outlined.Terminal, contentDescription = "Command palette") },
+            label = { Text("Cmd") },
+            colors = itemColors,
+        )
+        NavigationRailItem(
+            selected = false,
+            onClick = { viewModel.pushOverlay(ActiveOverlay.Settings) },
+            icon = { Icon(Icons.Outlined.Settings, contentDescription = "Settings") },
+            label = { Text("Settings") },
+            colors = itemColors,
+        )
+        Spacer(Modifier.height(10.dp))
     }
 }
 

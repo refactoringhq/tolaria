@@ -1,7 +1,15 @@
 package md.tolaria.android.ui.drawer
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,9 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Inbox
@@ -52,8 +58,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +80,7 @@ import md.tolaria.android.state.TolariaViewModel
 import md.tolaria.android.state.WorkspaceUiState
 import md.tolaria.android.ui.components.SyncStatusIconButton
 import md.tolaria.android.ui.components.VaultAvatarBadge
+import md.tolaria.android.ui.components.expressivePressScale
 import md.tolaria.android.ui.theme.LocalTolariaColors
 import md.tolaria.android.ui.theme.TolariaIcons
 
@@ -134,12 +145,18 @@ fun NavigationDrawerContent(
         }
 
         // Current Vault Switcher Card (`.a-current`)
+        val vaultCardInteraction = remember { MutableInteractionSource() }
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 6.dp)
+                .expressivePressScale(vaultCardInteraction, pressedScale = 0.98f)
                 .clip(RoundedCornerShape(20.dp))
-                .clickable { viewModel.pushOverlay(ActiveOverlay.VaultSwitcher) },
+                .clickable(
+                    interactionSource = vaultCardInteraction,
+                    indication = androidx.compose.foundation.LocalIndication.current,
+                    onClick = { viewModel.pushOverlay(ActiveOverlay.VaultSwitcher) },
+                ),
             shape = RoundedCornerShape(20.dp),
             color = ext.well,
         ) {
@@ -182,12 +199,15 @@ fun NavigationDrawerContent(
 
         // Tablet Adaptive Compose Action in Sidebar Rail (keeps middle Note List unobstructed)
         if (!isModalDrawer) {
+            val newNoteInteraction = remember { MutableInteractionSource() }
             Button(
                 onClick = { viewModel.createNewNote() },
+                interactionSource = newNoteInteraction,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp, bottom = 8.dp)
-                    .height(48.dp),
+                    .height(48.dp)
+                    .expressivePressScale(newNoteInteraction, pressedScale = 0.96f),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -253,23 +273,29 @@ fun NavigationDrawerContent(
                     collapsed = collapsed,
                     onToggle = { viewModel.toggleDrawerSectionCollapse("favorites") },
                 )
-                if (!collapsed) {
-                    favorites.forEachIndexed { idx, fav ->
-                        DrawerFavoriteItemRow(
-                            title = fav.title,
-                            typeName = fav.type,
-                            tone = fav.typeTone,
-                            canMoveUp = idx > 0,
-                            canMoveDown = idx < favorites.lastIndex,
-                            onClick = {
-                                viewModel.setDrawerOpen(false)
-                                viewModel.openNote(fav.id)
-                            },
-                            onNeighborhood = { viewModel.selectScope(CollectionScope.NeighborhoodScope(fav.id)) },
-                            onMoveUp = { viewModel.applyWorkspaceEdit(WorkspaceEdit.MoveFavorite(fav.id, MoveDirection.UP)) },
-                            onMoveDown = { viewModel.applyWorkspaceEdit(WorkspaceEdit.MoveFavorite(fav.id, MoveDirection.DOWN)) },
-                            onUnstar = { viewModel.applyWorkspaceEdit(WorkspaceEdit.ToggleFavorite(fav.id), "Removed from Favorites") },
-                        )
+                AnimatedVisibility(
+                    visible = !collapsed,
+                    enter = expandVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) + fadeIn(),
+                    exit = shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+                ) {
+                    Column {
+                        favorites.forEachIndexed { idx, fav ->
+                            DrawerFavoriteItemRow(
+                                title = fav.title,
+                                typeName = fav.type,
+                                tone = fav.typeTone,
+                                canMoveUp = idx > 0,
+                                canMoveDown = idx < favorites.lastIndex,
+                                onClick = {
+                                    viewModel.setDrawerOpen(false)
+                                    viewModel.openNote(fav.id)
+                                },
+                                onNeighborhood = { viewModel.selectScope(CollectionScope.NeighborhoodScope(fav.id)) },
+                                onMoveUp = { viewModel.applyWorkspaceEdit(WorkspaceEdit.MoveFavorite(fav.id, MoveDirection.UP)) },
+                                onMoveDown = { viewModel.applyWorkspaceEdit(WorkspaceEdit.MoveFavorite(fav.id, MoveDirection.DOWN)) },
+                                onUnstar = { viewModel.applyWorkspaceEdit(WorkspaceEdit.ToggleFavorite(fav.id), "Removed from Favorites") },
+                            )
+                        }
                     }
                 }
             }
@@ -286,33 +312,39 @@ fun NavigationDrawerContent(
                     }
                 },
             )
-            if (!viewsCollapsed) {
-                val views = snapshot?.views.orEmpty()
-                if (views.isEmpty()) {
-                    Text(
-                        text = "No saved views yet",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = ext.textFaint,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    )
-                } else {
-                    views.forEachIndexed { idx, view ->
-                        val scope = CollectionScope.SavedViewScope(view.id, view.definition.name)
-                        val count = remember(notes, view) { md.tolaria.android.core.library.SavedViewsEngine.evaluate(view, notes).size }
-                        DrawerMenuDestinationRow(
-                            label = view.definition.name,
-                            icon = TolariaIcons.forIconOrType(view.definition.icon, null),
-                            iconTint = ext.toneInk(Tone.fromString(view.definition.color)),
-                            count = count,
-                            active = state.activeScope == scope,
-                            onClick = { viewModel.selectScope(scope) },
-                            menuItems = buildList {
-                                add("Edit view" to { viewModel.pushOverlay(ActiveOverlay.ViewEditor(view.id)) })
-                                if (idx > 0) add("Move up" to { viewModel.applyWorkspaceEdit(WorkspaceEdit.MoveView(view.id, MoveDirection.UP)) })
-                                if (idx < views.lastIndex) add("Move down" to { viewModel.applyWorkspaceEdit(WorkspaceEdit.MoveView(view.id, MoveDirection.DOWN)) })
-                                add("Delete view" to { viewModel.applyWorkspaceEdit(WorkspaceEdit.DeleteView(view.id), "Deleted view") })
-                            },
+            AnimatedVisibility(
+                visible = !viewsCollapsed,
+                enter = expandVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) + fadeIn(),
+                exit = shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+            ) {
+                Column {
+                    val views = snapshot?.views.orEmpty()
+                    if (views.isEmpty()) {
+                        Text(
+                            text = "No saved views yet",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ext.textFaint,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         )
+                    } else {
+                        views.forEachIndexed { idx, view ->
+                            val scope = CollectionScope.SavedViewScope(view.id, view.definition.name)
+                            val count = remember(notes, view) { md.tolaria.android.core.library.SavedViewsEngine.evaluate(view, notes).size }
+                            DrawerMenuDestinationRow(
+                                label = view.definition.name,
+                                icon = TolariaIcons.forIconOrType(view.definition.icon, null),
+                                iconTint = ext.toneInk(Tone.fromString(view.definition.color)),
+                                count = count,
+                                active = state.activeScope == scope,
+                                onClick = { viewModel.selectScope(scope) },
+                                menuItems = buildList {
+                                    add("Edit view" to { viewModel.pushOverlay(ActiveOverlay.ViewEditor(view.id)) })
+                                    if (idx > 0) add("Move up" to { viewModel.applyWorkspaceEdit(WorkspaceEdit.MoveView(view.id, MoveDirection.UP)) })
+                                    if (idx < views.lastIndex) add("Move down" to { viewModel.applyWorkspaceEdit(WorkspaceEdit.MoveView(view.id, MoveDirection.DOWN)) })
+                                    add("Delete view" to { viewModel.applyWorkspaceEdit(WorkspaceEdit.DeleteView(view.id), "Deleted view") })
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -344,32 +376,38 @@ fun NavigationDrawerContent(
                     }
                 },
             )
-            if (!typesCollapsed) {
-                visibleTypes.forEachIndexed { idx, typeDef ->
-                    val label = NoteLibraryEngine.pluralizeTypeLabel(typeDef.name, typeDef.label)
-                    val scope = CollectionScope.TypeScope(typeDef.name, label)
-                    val count = remember(notes, typeDef.name) {
-                        notes.count { it.isMarkdown && !it.archived && NoteLibraryEngine.canonicalTypeMatches(it.type, typeDef.name) }
+            AnimatedVisibility(
+                visible = !typesCollapsed,
+                enter = expandVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) + fadeIn(),
+                exit = shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+            ) {
+                Column {
+                    visibleTypes.forEachIndexed { idx, typeDef ->
+                        val label = NoteLibraryEngine.pluralizeTypeLabel(typeDef.name, typeDef.label)
+                        val scope = CollectionScope.TypeScope(typeDef.name, label)
+                        val count = remember(notes, typeDef.name) {
+                            notes.count { it.isMarkdown && !it.archived && NoteLibraryEngine.canonicalTypeMatches(it.type, typeDef.name) }
+                        }
+                        DrawerMenuDestinationRow(
+                            label = label,
+                            icon = TolariaIcons.forIconOrType(typeDef.icon, typeDef.name),
+                            iconTint = ext.toneInk(typeDef.tone ?: Tone.BLUE),
+                            count = count,
+                            active = state.activeScope == scope,
+                            onClick = { viewModel.selectScope(scope) },
+                            menuItems = buildList {
+                                add("Edit Type" to { viewModel.pushOverlay(ActiveOverlay.TypeEditor(typeDef.name)) })
+                                if (idx > 0) add("Move up" to { viewModel.applyWorkspaceEdit(WorkspaceEdit.MoveTypeSection(typeDef.name, MoveDirection.UP)) })
+                                if (idx < visibleTypes.lastIndex) add("Move down" to { viewModel.applyWorkspaceEdit(WorkspaceEdit.MoveTypeSection(typeDef.name, MoveDirection.DOWN)) })
+                                add((if (typeDef.visible) "Hide Type" else "Show Type") to {
+                                    viewModel.applyWorkspaceEdit(
+                                        WorkspaceEdit.UpdateTypeDefinition(typeDef.name, md.tolaria.android.model.TypeDefinitionPatch(visible = !typeDef.visible)),
+                                    )
+                                })
+                                add("Delete Type" to { viewModel.applyWorkspaceEdit(WorkspaceEdit.DeleteTypeDefinition(typeDef.name), "Deleted Type ${typeDef.name}") })
+                            },
+                        )
                     }
-                    DrawerMenuDestinationRow(
-                        label = label,
-                        icon = TolariaIcons.forIconOrType(typeDef.icon, typeDef.name),
-                        iconTint = ext.toneInk(typeDef.tone ?: Tone.BLUE),
-                        count = count,
-                        active = state.activeScope == scope,
-                        onClick = { viewModel.selectScope(scope) },
-                        menuItems = buildList {
-                            add("Edit Type" to { viewModel.pushOverlay(ActiveOverlay.TypeEditor(typeDef.name)) })
-                            if (idx > 0) add("Move up" to { viewModel.applyWorkspaceEdit(WorkspaceEdit.MoveTypeSection(typeDef.name, MoveDirection.UP)) })
-                            if (idx < visibleTypes.lastIndex) add("Move down" to { viewModel.applyWorkspaceEdit(WorkspaceEdit.MoveTypeSection(typeDef.name, MoveDirection.DOWN)) })
-                            add((if (typeDef.visible) "Hide Type" else "Show Type") to {
-                                viewModel.applyWorkspaceEdit(
-                                    WorkspaceEdit.UpdateTypeDefinition(typeDef.name, md.tolaria.android.model.TypeDefinitionPatch(visible = !typeDef.visible)),
-                                )
-                            })
-                            add("Delete Type" to { viewModel.applyWorkspaceEdit(WorkspaceEdit.DeleteTypeDefinition(typeDef.name), "Deleted Type ${typeDef.name}") })
-                        },
-                    )
                 }
             }
 
@@ -385,41 +423,47 @@ fun NavigationDrawerContent(
                     }
                 },
             )
-            if (!foldersCollapsed) {
-                val folders = snapshot?.folderPaths.orEmpty()
-                if (folders.isEmpty()) {
-                    Text(
-                        text = "No folders yet",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = ext.textFaint,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    )
-                } else {
-                    folders.forEach { folder ->
-                        val depth = folder.count { it == '/' }
-                        val leaf = folder.substringAfterLast('/')
-                        val scope = CollectionScope.FolderScope(folder)
-                        val count = remember(notes, folder) {
-                            notes.count { !it.archived && (it.folderPath == folder || it.folderPath.startsWith("$folder/")) }
-                        }
-                        DrawerMenuDestinationRow(
-                            label = leaf,
-                            icon = Icons.Outlined.Folder,
-                            iconTint = ext.textSecondary,
-                            count = count,
-                            active = state.activeScope == scope,
-                            indentDp = depth * 16,
-                            onClick = { viewModel.selectScope(scope) },
-                            menuItems = listOf(
-                                "New note in folder" to {
-                                    viewModel.setDrawerOpen(false)
-                                    viewModel.createNewNote(explicitDefaults = md.tolaria.android.model.CreateNoteDefaults(folderPath = folder))
-                                },
-                                "New subfolder" to { viewModel.pushOverlay(ActiveOverlay.FolderCreate(folder)) },
-                                "Rename folder" to { viewModel.pushOverlay(ActiveOverlay.FolderRename(folder)) },
-                                "Delete folder" to { viewModel.applyWorkspaceEdit(WorkspaceEdit.DeleteFolder(folder), "Deleted folder $leaf") },
-                            ),
+            AnimatedVisibility(
+                visible = !foldersCollapsed,
+                enter = expandVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) + fadeIn(),
+                exit = shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+            ) {
+                Column {
+                    val folders = snapshot?.folderPaths.orEmpty()
+                    if (folders.isEmpty()) {
+                        Text(
+                            text = "No folders yet",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ext.textFaint,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         )
+                    } else {
+                        folders.forEach { folder ->
+                            val depth = folder.count { it == '/' }
+                            val leaf = folder.substringAfterLast('/')
+                            val scope = CollectionScope.FolderScope(folder)
+                            val count = remember(notes, folder) {
+                                notes.count { !it.archived && (it.folderPath == folder || it.folderPath.startsWith("$folder/")) }
+                            }
+                            DrawerMenuDestinationRow(
+                                label = leaf,
+                                icon = Icons.Outlined.Folder,
+                                iconTint = ext.textSecondary,
+                                count = count,
+                                active = state.activeScope == scope,
+                                indentDp = depth * 16,
+                                onClick = { viewModel.selectScope(scope) },
+                                menuItems = listOf(
+                                    "New note in folder" to {
+                                        viewModel.setDrawerOpen(false)
+                                        viewModel.createNewNote(explicitDefaults = md.tolaria.android.model.CreateNoteDefaults(folderPath = folder))
+                                    },
+                                    "New subfolder" to { viewModel.pushOverlay(ActiveOverlay.FolderCreate(folder)) },
+                                    "Rename folder" to { viewModel.pushOverlay(ActiveOverlay.FolderRename(folder)) },
+                                    "Delete folder" to { viewModel.applyWorkspaceEdit(WorkspaceEdit.DeleteFolder(folder), "Deleted folder $leaf") },
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -444,6 +488,11 @@ private fun CollapsibleDrawerHeader(
     trailingAction: (@Composable () -> Unit)? = null,
 ) {
     val ext = LocalTolariaColors.current
+    val rotation by animateFloatAsState(
+        targetValue = if (collapsed) -90f else 0f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 450f),
+        label = "drawerChevronRotation",
+    )
     Column {
         HorizontalDivider(color = ext.line, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
         Row(
@@ -451,14 +500,15 @@ private fun CollapsibleDrawerHeader(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onToggle)
+                .semantics { heading() }
                 .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                if (collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess,
+                Icons.Outlined.ExpandMore,
                 contentDescription = if (collapsed) "Expand $title" else "Collapse $title",
                 tint = ext.textSecondary,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(18.dp).rotate(rotation),
             )
             Spacer(Modifier.width(6.dp))
             Text(
@@ -492,6 +542,7 @@ private fun DrawerDestinationRow(
             .height(48.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(bg)
+            .semantics { selected = active }
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -542,6 +593,7 @@ private fun DrawerMenuDestinationRow(
             .padding(start = indentDp.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(bg)
+            .semantics { selected = active }
             .clickable(onClick = onClick)
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

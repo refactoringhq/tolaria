@@ -300,6 +300,40 @@ html, body {
   box-shadow: var(--shadow);
 }
 #tolaria-android .t-toast button { color: var(--container); font-weight: 600; padding: 4px 8px; }
+/* M3 Expressive Segmented Controls, Palette Swatches & Subtle Spring Micro-interactions */
+#tolaria-android .t-seg {
+  display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--tile);
+}
+#tolaria-android .t-seg button {
+  flex: 1; height: 38px; font: 500 13px/1 var(--face); color: var(--sub); border-right: 1px solid var(--line);
+  transition: background .18s var(--ease), color .18s var(--ease);
+}
+#tolaria-android .t-seg button:last-child { border-right: 0; }
+#tolaria-android .t-seg button.on { background: var(--container); color: var(--containerInk); font-weight: 600; }
+#tolaria-android .t-swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#tolaria-android .t-swatch {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px;
+  border-radius: 16px; border: 1.5px solid var(--line); background: var(--paper); cursor: pointer;
+  transition: transform .22s cubic-bezier(.34,1.56,.64,1), border-color .18s var(--ease);
+}
+#tolaria-android .t-swatch:active { transform: scale(.94); }
+#tolaria-android .t-swatch.on { border-color: var(--tint); background: color-mix(in srgb, var(--container) 55%, var(--paper)); }
+#tolaria-android .t-swatch-ring {
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line);
+}
+#tolaria-android .t-swatch-dot {
+  width: 14px; height: 14px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 10px;
+  transition: width .22s cubic-bezier(.34,1.56,.64,1), height .22s cubic-bezier(.34,1.56,.64,1);
+}
+#tolaria-android .t-swatch.on .t-swatch-dot { width: 19px; height: 19px; }
+#tolaria-android .t-pane-compact-rail {
+  width: 78px; flex: none; background: var(--panel); border-right: 1px solid var(--line);
+  padding: 40px 8px 18px; display: none; flex-direction: column; align-items: center; gap: 10px;
+}
+#tolaria-android[data-form=tablet][data-rail=compact] .t-pane-rail { display: none; }
+#tolaria-android[data-form=tablet][data-rail=compact] .t-pane-compact-rail { display: flex; }
+@keyframes springPop { 0% { transform: scale(.74); } 65% { transform: scale(1.18); } 100% { transform: scale(1); } }
+#tolaria-android .pop { animation: springPop .34s cubic-bezier(.34,1.56,.64,1); }
 </style>
 </head>
 <body>
@@ -370,6 +404,7 @@ html, body {
     searchQuery: '',
     searching: false,
     layer: '',
+    compactRail: false,
     autoGit: false,
     analytics: false,
     crashReporting: false,
@@ -409,6 +444,7 @@ html, body {
       <button class="t-row" data-act="open:vaults" style="background:var(--well);border-radius:18px;margin-bottom:10px;border:0">
         <span style="display:flex;align-items:center;gap:10px"><span class="a-avatar">${state.vault[0]}</span><span><b>${state.vault}</b><br><small>GitHub · ${state.syncStatus}</small></span></span><span>▾</span>
       </button>
+      ${root.dataset.form === 'tablet' ? `<button class="t-compose" data-act="new-note" style="width:100%;justify-content:center;margin-bottom:10px;border-radius:18px">✎ New note</button>` : ''}
       <div style="flex:1;overflow:auto">
         ${dest('Inbox','📥',notes.filter(n=>!n.organized&&!n.archived).length)}
         ${dest('All Notes','📚',notes.filter(n=>!n.archived).length)}
@@ -450,11 +486,15 @@ html, body {
         <button class="t-icon" data-act="close-inspector">✕</button>
       </div>
       <div style="flex:1;overflow:auto;padding-bottom:20px">
+        <div class="t-group" style="padding:12px 14px;display:flex;align-items:center;gap:12px">
+          <span class="a-kind k-${n.type}">${n.type[0]}</span>
+          <div style="flex:1;min-width:0"><strong class="t-clip" style="display:block">${n.title}</strong><small style="color:var(--dim)">${n.id}.md</small></div>
+        </div>
         <div class="t-group">
-          <button class="t-row" data-act="cycle-type"><span>Type</span><small>${n.type} ▾</small></button>
-          <button class="t-row" data-act="cycle-status"><span>Status</span><small>${n.status} ▾</small></button>
-          <button class="t-row" data-act="cycle-folder"><span>Folder</span><small>${n.folder} ▾</small></button>
-          <div class="t-row"><span>Tags</span><small>${n.tags.map(t=>'#'+t).join(' ')||'None'}</small></div>
+          <button class="t-row" data-act="cycle-type"><span>Type</span><span class="t-chip blue">${n.type} ▾</span></button>
+          <button class="t-row" data-act="cycle-status"><span>Status</span><span class="t-chip ${n.status==='In progress'?'blue':'orange'}">${n.status}</span></button>
+          <button class="t-row" data-act="cycle-folder"><span>Folder</span><small>📁 ${n.folder}</small></button>
+          <div class="t-row"><span>Tags</span><span class="t-chips">${n.tags.map(t=>`<span class="t-chip blue">#${t}</span>`).join('')||'<small>None</small>'}</span></div>
         </div>
         <div class="t-label">Belongs to</div>
         <div class="t-group">
@@ -514,11 +554,11 @@ html, body {
     const detailHtml = showDetail ? `
       <section class="t-pane-detail">
         <div class="t-chrome">
-          ${isTablet ? '' : '<button class="t-icon" data-act="back-list" aria-label="Back">←</button>'}
+          ${isTablet ? '<button class="t-icon" data-act="toggle-rail" title="Toggle compact navigation rail">◧</button>' : '<button class="t-icon" data-act="back-list" aria-label="Back">←</button>'}
           <strong class="t-clip">${active.title}</strong>
           <button class="t-icon" data-act="toggle-fav" style="color:${active.favorite?'var(--gold)':'var(--sub)'}">${active.favorite?'★':'☆'}</button>
-          <button class="t-icon" data-act="toggle-raw" title="Raw Markdown" style="color:${state.rawMode?'var(--tint)':'var(--sub)'}">&lt;/&gt;</button>
-          <button class="t-icon" data-act="toggle-inspector" title="Properties" style="color:${state.inspectorOpen?'var(--tint)':'var(--sub)'}">sliders</button>
+          <button class="t-icon" data-act="toggle-raw" title="Raw Markdown" style="${state.rawMode?'background:var(--container);color:var(--containerInk);border-radius:16px;padding:0 10px;width:auto;font-size:12px;font-weight:600':'color:var(--sub)'}">&lt;/&gt;${state.rawMode?' Raw':''}</button>
+          <button class="t-icon" data-act="toggle-inspector" title="Properties" style="color:${state.inspectorOpen?'var(--tint)':'var(--sub)'}">ⓘ</button>
         </div>
         <div class="t-scroll" style="padding-bottom:24px">
           <div class="t-doc">
@@ -538,9 +578,24 @@ html, body {
         </div>
       </section>` : '';
 
+    root.dataset.rail = state.compactRail ? 'compact' : 'full';
+    const compactRailHtml = `
+      <nav class="t-pane-compact-rail" aria-label="Compact navigation rail">
+        <button class="t-icon" data-act="toggle-rail" title="Expand sidebar">☰</button>
+        <button class="t-compose" data-act="new-note" style="width:50px;height:50px;padding:0;justify-content:center;border-radius:18px" title="New note">✎</button>
+        <button class="a-dest" style="justify-content:center;width:54px;padding:0" data-act="nav:Inbox" aria-current="${state.collection==='Inbox'}" title="Inbox">📥</button>
+        <button class="a-dest" style="justify-content:center;width:54px;padding:0" data-act="nav:All Notes" aria-current="${state.collection==='All Notes'}" title="All Notes">📚</button>
+        <button class="a-dest" style="justify-content:center;width:54px;padding:0" data-act="nav:Favorites" aria-current="${state.collection==='Favorites'}" title="Favorites">★</button>
+        <button class="a-dest" style="justify-content:center;width:54px;padding:0" data-act="nav:Archive" aria-current="${state.collection==='Archive'}" title="Archive">📦</button>
+        <div style="flex:1"></div>
+        <button class="t-icon" data-act="open:palette" title="Command palette">⌘</button>
+        <button class="t-icon" data-act="open:settings" title="Settings">⚙</button>
+      </nav>`;
+
     vp.innerHTML = `
       <nav class="t-pane-rail">${navHtml()}</nav>
-      <section class="t-pane-list">${listTop}${listBody}<div class="t-foot"><button class="t-compose" data-act="new-note">✎ New note</button></div></section>
+      ${compactRailHtml}
+      <section class="t-pane-list">${listTop}${listBody}${isTablet ? '' : '<div class="t-foot"><button class="t-compose" data-act="new-note">✎ New note</button></div>'}</section>
       ${detailHtml}
       <aside class="t-pane-inspector ${state.inspectorOpen?'open':''}">${inspectorContent(active)}</aside>`;
 
@@ -557,10 +612,13 @@ html, body {
     if (state.layer === 'drawer') {
       layer.innerHTML = `<div class="t-shade" data-act="close-layer"><nav class="a-drawer" onclick="event.stopPropagation()">${navHtml()}</nav></div>`;
     } else if (state.layer === 'palette') {
-      layer.innerHTML = `<div class="t-shade" data-act="close-layer"><div class="t-palette" onclick="event.stopPropagation()"><input placeholder="Type a command or note..." autofocus><div style="overflow:auto;padding:8px">
+      layer.innerHTML = `<div class="t-shade" data-act="close-layer"><div class="t-palette" onclick="event.stopPropagation()"><input placeholder="Type a command or note..." autofocus><div style="overflow:auto;padding:8px 12px 14px">
+        <div class="t-label" style="color:var(--tint)">Note</div>
         <button class="t-row" data-act="new-note"><span>✎ New note</span><small>Ctrl+N</small></button>
+        <div class="t-label" style="color:var(--tint)">View</div>
         <button class="t-row" data-act="toggle-raw"><span>&lt;/&gt; Toggle raw Markdown</span><small>Ctrl+\\</small></button>
         <button class="t-row" data-act="toggle-kanban"><span>▦ Toggle Kanban board</span><small>View</small></button>
+        <div class="t-label" style="color:var(--tint)">Settings</div>
         <button class="t-row" data-act="open:sync"><span>☁ Sync vault</span><small>Git</small></button>
         <button class="t-row" data-act="open:settings"><span>⚙ Open Settings</span><small>App</small></button>
       </div></div></div>`;
@@ -579,9 +637,23 @@ html, body {
         </div>
       </section></div>`;
     } else if (state.layer === 'settings') {
+      const curPal = root.dataset.palette || 'Tolaria';
+      const pals = [
+        { id:'Tolaria', ring:'#f3f2ee', dot:'#155dff' },
+        { id:'Jade', ring:'#eff5f0', dot:'#006a5d' },
+        { id:'Iris', ring:'#f2effa', dot:'#6448ab' },
+        { id:'Clay', ring:'#fcf0ea', dot:'#944622' }
+      ];
       layer.innerHTML = `<div class="t-shade" data-act="close-layer"><section class="t-sheet" onclick="event.stopPropagation()"><div class="t-handle"></div>
         <div class="t-chrome"><strong style="margin-left:12px">Settings</strong><button class="t-icon" data-act="close-layer">✕</button></div>
         <div style="overflow:auto;padding-bottom:16px">
+          <div class="t-label">Appearance</div>
+          <div class="t-group" style="padding:14px;display:flex;flex-direction:column;gap:12px">
+            <div style="font-size:12px;color:var(--sub);font-weight:600">Color palette (Tolaria default)</div>
+            <div class="t-swatches">
+              ${pals.map(p=>`<button class="t-swatch ${curPal===p.id?'on':''}" data-act="set-pal:${p.id}"><span class="t-swatch-ring" style="background:${p.ring}"><span class="t-swatch-dot" style="background:${p.dot}">${curPal===p.id?'✓':''}</span></span><span style="font-size:11px;font-weight:600">${p.id}</span></button>`).join('')}
+            </div>
+          </div>
           <div class="t-label">Vault & Sync</div>
           <div class="t-group">
             <button class="t-row" data-act="toggle-autogit"><span>AutoGit</span><small>${state.autoGit?'On':'Off (Manual)'}</small></button>
@@ -592,9 +664,12 @@ html, body {
             <button class="t-row" data-act="toggle-crash"><span>Sanitized crash reports</span><small>${state.crashReporting?'On':'Off'}</small></button>
           </div>
           <div class="t-label">Updates & Build</div>
-          <div class="t-group">
-            <button class="t-row" data-act="toggle-channel"><span>Release channel</span><small>${state.channel}</small></button>
-            <div class="t-row"><span>Running build</span><small>0.2.0-native · Stable</small></div>
+          <div class="t-group" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+            <div class="t-seg">
+              <button class="${state.channel==='Stable'?'on':''}" data-act="set-channel:Stable">Stable</button>
+              <button class="${state.channel==='Alpha'?'on':''}" data-act="set-channel:Alpha">Alpha (opt-in)</button>
+            </div>
+            <div style="font-size:12px;color:var(--dim)">Running 0.2.0-native · ${state.channel}</div>
           </div>
         </div>
       </section></div>`;
@@ -616,6 +691,9 @@ html, body {
     else if (act === 'close-layer') { state.layer = ''; state.inspectorOpen = false; render(); }
     else if (act === 'close-inspector') { state.inspectorOpen = false; render(); }
     else if (act === 'toggle-inspector') { state.inspectorOpen = !state.inspectorOpen; render(); }
+    else if (act === 'toggle-rail') { state.compactRail = !state.compactRail; render(); }
+    else if (act === 'set-pal') { root.dataset.palette = arg; document.querySelectorAll('[data-set-pal]').forEach(b=>b.classList.toggle('on',b.dataset.setPal===arg)); render(); }
+    else if (act === 'set-channel') { state.channel = arg; render(); }
     else if (act === 'nav') { state.collection = arg; state.layer = ''; state.phoneOpenNote = false; render(); }
     else if (act === 'open-note') { state.selectedId = arg; state.phoneOpenNote = true; state.layer = ''; render(); }
     else if (act === 'back-list') { state.phoneOpenNote = false; state.inspectorOpen = false; render(); }

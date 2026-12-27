@@ -17,6 +17,7 @@ import md.tolaria.android.model.ReleaseChannel
 import md.tolaria.android.model.WorkspaceEdit
 import md.tolaria.android.state.ActiveOverlay
 import md.tolaria.android.state.EditorViewMode
+import md.tolaria.android.state.TabletPaneMode
 import md.tolaria.android.state.TolariaViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -207,5 +208,11 @@ class TolariaUiParityTest {
         composeRule.onAllNodesWithText("Tolaria").onFirst().assertIsDisplayed()
         composeRule.onAllNodesWithText("Inbox").onFirst().assertIsDisplayed()
         composeRule.onAllNodesWithText("Properties").onFirst().assertIsDisplayed()
+
+        // Switch to LIST_AND_EDITOR mode and verify Material 3 Adaptive Compact NavigationRail renders
+        vm.setTabletPaneMode(TabletPaneMode.LIST_AND_EDITOR)
+        pumpAll()
+        composeRule.onNodeWithContentDescription("Expand sidebar").assertIsDisplayed()
+        composeRule.onNodeWithText("Stars").assertIsDisplayed()
     }
 }

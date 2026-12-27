@@ -1,8 +1,12 @@
 package md.tolaria.android.ui.list
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +15,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +45,7 @@ import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewColumn
 import androidx.compose.material3.AlertDialog
@@ -60,6 +64,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +77,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -95,14 +101,19 @@ import md.tolaria.android.model.WorkspaceSnapshot
 import md.tolaria.android.state.ActiveOverlay
 import md.tolaria.android.state.TolariaViewModel
 import md.tolaria.android.state.WorkspaceUiState
+import md.tolaria.android.ui.components.AnimatedCountBadge
 import md.tolaria.android.ui.components.ContextualBulkActionBar
 import md.tolaria.android.ui.components.DockedSearchAppBar
 import md.tolaria.android.ui.components.EmptyCollectionView
 import md.tolaria.android.ui.components.GroupedCardContainer
+import md.tolaria.android.ui.components.NoteChipPill
 import md.tolaria.android.ui.components.NoteRowCard
 import md.tolaria.android.ui.components.SectionHeadingLabel
+import md.tolaria.android.ui.components.TolariaSegmentedSelector
 import md.tolaria.android.ui.components.TypeGlyphBadge
+import md.tolaria.android.ui.components.expressivePressScale
 import md.tolaria.android.ui.components.formatRowTimestamp
+import md.tolaria.android.ui.components.tolariaFilterChipColors
 import md.tolaria.android.ui.theme.LocalTolariaColors
 import java.io.File
 import java.util.Calendar
@@ -181,6 +192,9 @@ fun NoteListPane(
     }
 
     val listState = rememberLazyListState()
+    LaunchedEffect(state.activeScope, state.isSearching) {
+        listState.scrollToItem(0)
+    }
     val fabExpanded by remember {
         derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 80 }
     }
@@ -200,15 +214,19 @@ fun NoteListPane(
         containerColor = ext.paper,
         floatingActionButton = {
             if (!isTabletWidth && !state.isBulkSelecting && state.activeScope !is CollectionScope.NeighborhoodScope) {
+                val fabInteraction = remember { MutableInteractionSource() }
                 ExtendedFloatingActionButton(
                     onClick = { viewModel.createNewNote() },
                     expanded = fabExpanded,
+                    interactionSource = fabInteraction,
                     icon = { Icon(Icons.Outlined.Edit, contentDescription = "New note") },
                     text = { Text("New note", style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)) },
                     shape = RoundedCornerShape(20.dp),
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.navigationBarsPadding(),
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .expressivePressScale(fabInteraction, pressedScale = 0.94f),
                 )
             }
         },
@@ -278,21 +296,14 @@ fun NoteListPane(
 
             val showArchiveScopePills = !state.isSearching && state.activeScope.supportsArchiveFilter
             if (showArchiveScopePills) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilterChip(
-                        selected = state.scopeArchiveFilter == ScopeArchiveFilter.OPEN,
-                        onClick = { viewModel.setScopeArchiveFilter(ScopeArchiveFilter.OPEN) },
-                        label = { Text("Open") },
-                    )
-                    FilterChip(
-                        selected = state.scopeArchiveFilter == ScopeArchiveFilter.ARCHIVED,
-                        onClick = { viewModel.setScopeArchiveFilter(ScopeArchiveFilter.ARCHIVED) },
-                        label = { Text("Archived") },
+                Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).width(220.dp)) {
+                    TolariaSegmentedSelector(
+                        options = listOf(
+                            ScopeArchiveFilter.OPEN to "Open",
+                            ScopeArchiveFilter.ARCHIVED to "Archived",
+                        ),
+                        selected = state.scopeArchiveFilter,
+                        onSelect = { viewModel.setScopeArchiveFilter(it) },
                     )
                 }
             }
@@ -361,6 +372,7 @@ fun NoteListPane(
                                             previewLines = state.settings.previewLines,
                                             showThumbnail = state.settings.showThumbnails,
                                             vaultRoot = vaultRoot,
+                                            searchHighlight = if (state.isSearching) state.searchQuery else "",
                                             onOpen = {
                                                 if (state.isBulkSelecting) {
                                                     viewModel.toggleBulkSelect(note.id)
@@ -487,20 +499,21 @@ private fun ActiveSearchHeader(
             }
         }
 
+        val chipColors = tolariaFilterChipColors()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(selected = state.searchAllVault, onClick = { viewModel.setSearchAllVault(true) }, label = { Text("All notes") })
-            FilterChip(selected = !state.searchAllVault, onClick = { viewModel.setSearchAllVault(false) }, label = { Text("In $scopeLabel") })
-            FilterChip(selected = "favorites" in state.searchFilterChips, onClick = { viewModel.toggleSearchChip("favorites") }, label = { Text("Favorites") })
-            FilterChip(selected = "unorganized" in state.searchFilterChips, onClick = { viewModel.toggleSearchChip("unorganized") }, label = { Text("Inbox") })
-            FilterChip(selected = "archived" in state.searchFilterChips, onClick = { viewModel.toggleSearchChip("archived") }, label = { Text("Archived") })
+            FilterChip(selected = state.searchAllVault, onClick = { viewModel.setSearchAllVault(true) }, colors = chipColors, label = { Text("All notes") })
+            FilterChip(selected = !state.searchAllVault, onClick = { viewModel.setSearchAllVault(false) }, colors = chipColors, label = { Text("In $scopeLabel") })
+            FilterChip(selected = "favorites" in state.searchFilterChips, onClick = { viewModel.toggleSearchChip("favorites") }, colors = chipColors, label = { Text("Favorites") })
+            FilterChip(selected = "unorganized" in state.searchFilterChips, onClick = { viewModel.toggleSearchChip("unorganized") }, colors = chipColors, label = { Text("Inbox") })
+            FilterChip(selected = "archived" in state.searchFilterChips, onClick = { viewModel.toggleSearchChip("archived") }, colors = chipColors, label = { Text("Archived") })
             types.forEach { t ->
                 val key = "type:$t"
-                FilterChip(selected = key in state.searchFilterChips, onClick = { viewModel.toggleSearchChip(key) }, label = { Text(t) })
+                FilterChip(selected = key in state.searchFilterChips, onClick = { viewModel.toggleSearchChip(key) }, colors = chipColors, label = { Text(t) })
             }
         }
 
@@ -552,21 +565,10 @@ private fun CollectionScopeHeader(
             color = ext.textHeading,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.width(10.dp))
-        Surface(
-            shape = RoundedCornerShape(13.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.height(26.dp).defaultMinSize(minWidth = 28.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 9.dp)) {
-                Text(
-                    text = count.toString(),
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-        }
+        AnimatedCountBadge(count = count)
         Spacer(Modifier.weight(1f))
 
         if (isKanbanCapable) {
@@ -741,15 +743,18 @@ fun KanbanBoardPane(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Grouped by ${presentation.groupBy}", style = MaterialTheme.typography.labelMedium, color = ext.textSecondary)
+            val chipColors = tolariaFilterChipColors()
             FilterChip(
                 selected = presentation.showEmptyColumns,
                 onClick = { persistPresentationIfSavedView(presentation.copy(showEmptyColumns = !presentation.showEmptyColumns)) },
+                colors = chipColors,
                 label = { Text("Show empty") },
             )
             presentation.hiddenColumns.forEach { hiddenCol ->
                 FilterChip(
                     selected = false,
                     onClick = { persistPresentationIfSavedView(presentation.copy(hiddenColumns = presentation.hiddenColumns - hiddenCol)) },
+                    colors = chipColors,
                     label = { Text("Restore: ${hiddenCol.ifEmpty { "None" }}") },
                 )
             }
@@ -817,13 +822,22 @@ fun KanbanBoardPane(
                 ) {
                     columns.forEachIndexed { idx, col ->
                         val active = idx == pagerState.currentPage
+                        val dotWidth by animateDpAsState(
+                            targetValue = if (active) 22.dp else 6.dp,
+                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+                            label = "kanbanDotWidth",
+                        )
+                        val dotColor by animateColorAsState(
+                            targetValue = if (active) MaterialTheme.colorScheme.primary else ext.line,
+                            label = "kanbanDotColor",
+                        )
                         Box(
                             modifier = Modifier
                                 .padding(horizontal = 3.dp)
                                 .height(6.dp)
-                                .width(if (active) 22.dp else 6.dp)
+                                .width(dotWidth)
                                 .clip(CircleShape)
-                                .background(if (active) MaterialTheme.colorScheme.primary else ext.line)
+                                .background(dotColor)
                                 .semantics { contentDescription = "Column ${col.displayTitle}" },
                         )
                     }
@@ -933,6 +947,7 @@ fun KanbanBoardPane(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun KanbanColumnCard(
     column: KanbanColumn,
@@ -949,6 +964,7 @@ private fun KanbanColumnCard(
 ) {
     val ext = LocalTolariaColors.current
     var menuOpen by remember { mutableStateOf(false) }
+    val colTone = if (column.value.isBlank()) md.tolaria.android.model.Tone.GRAY else NoteLibraryEngine.statusTone(column.value)
 
     Surface(
         modifier = modifier.padding(bottom = 80.dp),
@@ -957,9 +973,19 @@ private fun KanbanColumnCard(
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(10.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { heading() }
+                    .padding(start = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(ext.toneInk(colTone)),
+                )
                 Text(
                     text = column.displayTitle,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -968,7 +994,14 @@ private fun KanbanColumnCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Text(text = column.notes.size.toString(), style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
+                Surface(shape = RoundedCornerShape(10.dp), color = ext.toneContainer(colTone)) {
+                    Text(
+                        text = column.notes.size.toString(),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = ext.toneInk(colTone),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                    )
+                }
                 IconButton(onClick = onAddCard, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Outlined.Add, contentDescription = "Add card in ${column.displayTitle}", modifier = Modifier.size(18.dp))
                 }
@@ -992,7 +1025,7 @@ private fun KanbanColumnCard(
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = ext.tile,
-                            modifier = Modifier.fillMaxWidth().clickable { onOpenNote(note) },
+                            modifier = Modifier.fillMaxWidth().animateItem().clickable { onOpenNote(note) },
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1015,6 +1048,18 @@ private fun KanbanColumnCard(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
+                                if (note.tags.isNotEmpty()) {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        note.tags.take(3).forEach { tag ->
+                                            NoteChipPill(
+                                                chip = md.tolaria.android.core.library.NoteDisplayChip(
+                                                    label = "#$tag",
+                                                    tone = NoteLibraryEngine.tagTone(tag),
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1022,6 +1067,8 @@ private fun KanbanColumnCard(
                                 ) {
                                     Text(text = formatRowTimestamp(note.modifiedAt), style = MaterialTheme.typography.labelMedium, color = ext.textFaint)
                                     TextButton(onClick = { onMoveCard(note) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                                        Icon(Icons.Outlined.SwapHoriz, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(4.dp))
                                         Text("Move", style = MaterialTheme.typography.labelMedium)
                                     }
                                 }

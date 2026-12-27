@@ -133,7 +133,9 @@ class StarterVaultInstaller(
         if (stagingDir.exists()) stagingDir.deleteRecursively()
         stagingDir.mkdirs()
         try {
-            for (entry in manifest.files) {
+            val baseNow = System.currentTimeMillis()
+            var mdIndex = 0
+            manifest.files.forEach { entry ->
                 val target = SafeAtomicFileStore.resolveSafeFile(stagingDir, entry.path)
                 val bytes = when {
                     entry.text != null -> entry.text.toByteArray(Charsets.UTF_8)
@@ -145,6 +147,18 @@ class StarterVaultInstaller(
                     throw IOException("Checksum mismatch for starter file ${entry.path}")
                 }
                 SafeAtomicFileStore.writeBytesAtomically(target, bytes)
+                // Preserve natural chronological stagger across Today / Yesterday / Earlier this week without modifying file bytes
+                if (entry.path.endsWith(".md", ignoreCase = true)) {
+                    val i = mdIndex++
+                    val staggerMs = when {
+                        entry.path.contains("get-familiar", ignoreCase = true) || entry.path.contains("welcome", ignoreCase = true) -> 20 * 60_000L
+                        entry.path.equals("tolaria.md", ignoreCase = true) -> 55 * 60_000L
+                        i < 4 -> (i + 2) * 55 * 60_000L
+                        i < 10 -> 26 * 3_600_000L + (i - 4) * 40 * 60_000L
+                        else -> 3 * 86_400_000L + (i - 10) * 90 * 60_000L
+                    }
+                    target.setLastModified(baseNow - staggerMs)
+                }
             }
             destinationDir.parentFile?.mkdirs()
             if (destinationDir.exists()) {

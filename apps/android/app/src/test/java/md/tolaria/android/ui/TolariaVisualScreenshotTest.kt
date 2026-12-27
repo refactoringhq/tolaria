@@ -6,12 +6,15 @@ import android.graphics.Canvas
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import md.tolaria.android.core.library.CollectionScope
 import md.tolaria.android.model.ColorPalettePreset
 import md.tolaria.android.model.ThemeMode
 import md.tolaria.android.state.ActiveOverlay
 import md.tolaria.android.state.EditorViewMode
+import md.tolaria.android.state.TabletPaneMode
 import md.tolaria.android.state.TolariaViewModel
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -168,14 +171,29 @@ class TolariaVisualScreenshotTest {
         vm.toggleKanbanOverride(currentlyKanban = false)
         savePng("08-phone-light-kanban.png")
 
-        // 9. Phone Light — Settings Screen
+        // 9. Phone Light — Settings Screen (Appearance swatches & segmented controls + scrolled Editor live preview)
         vm.pushOverlay(ActiveOverlay.Settings)
         savePng("09-phone-light-settings.png")
+        composeRule.onNodeWithText("LIVE PREVIEW").performScrollTo()
+        savePng("09c-phone-light-settings-editor.png")
         vm.popOverlay()
 
-        // 10. Phone Light — Command Palette
+        // 10. Phone Light — Command Palette (grouped with icons)
         vm.pushOverlay(ActiveOverlay.CommandPalette)
         savePng("09b-phone-light-command-palette.png")
+        vm.popOverlay()
+
+        // 11. Phone Light — Active Search with blue filter chips & live match highlights
+        vm.selectScope(CollectionScope.AllNotes)
+        vm.startSearch()
+        vm.updateSearchQuery("Tolaria")
+        savePng("18-phone-light-search-highlight.png")
+        vm.endSearch()
+
+        // 12. Phone Light — Vault Switcher bottom sheet
+        vm.pushOverlay(ActiveOverlay.VaultSwitcher)
+        savePng("19-phone-light-vault-switcher.png")
+        vm.popOverlay()
     }
 
     @Test
@@ -225,6 +243,12 @@ class TolariaVisualScreenshotTest {
 
         vm.setThemeMode(ThemeMode.DARK)
         savePng("17-proto-tablet-dark-3pane.png")
+
+        // Tablet Compact NavigationRail (LIST_AND_EDITOR mode) in Light mode
+        vm.setThemeMode(ThemeMode.LIGHT)
+        vm.toggleInspector(windowWidthDp = 1280)
+        vm.setTabletPaneMode(TabletPaneMode.LIST_AND_EDITOR)
+        savePng("20-tablet-light-nav-rail.png")
     }
 
     private fun launchPrototypeSampleVault(theme: ThemeMode): TolariaViewModel {

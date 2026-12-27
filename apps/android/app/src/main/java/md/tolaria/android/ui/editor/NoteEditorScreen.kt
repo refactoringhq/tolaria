@@ -7,6 +7,8 @@ import android.os.ParcelFileDescriptor
 import android.webkit.WebView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -14,9 +16,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,7 +65,6 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FormatBold
 import androidx.compose.material.icons.outlined.Info
@@ -73,8 +76,8 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.TableChart
-import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -88,6 +91,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,13 +100,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
@@ -151,7 +160,9 @@ import md.tolaria.android.state.TabletPaneMode
 import md.tolaria.android.state.TolariaViewModel
 import md.tolaria.android.state.WorkspaceUiState
 import md.tolaria.android.ui.components.EmptyCollectionView
+import md.tolaria.android.ui.components.expressivePressScale
 import md.tolaria.android.ui.components.formatRowTimestamp
+import md.tolaria.android.ui.components.tolariaFilterChipColors
 import md.tolaria.android.ui.theme.LocalTolariaColors
 import md.tolaria.android.ui.theme.TolariaExtendedColors
 import java.io.File
@@ -166,6 +177,7 @@ fun NoteEditorPane(
     onAttachFile: () -> Unit,
     onExportPdf: (Note) -> Unit,
     onShareNote: (Note) -> Unit,
+    onOpenExternalUrl: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val ext = LocalTolariaColors.current
@@ -249,7 +261,42 @@ fun NoteEditorPane(
             }
         }
 
-        if (state.editor.findBarOpen) {
+        AnimatedVisibility(
+            visible = state.editor.mode == EditorViewMode.READ && note.isMarkdown,
+            enter = expandVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) + fadeIn(),
+            exit = shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+        ) {
+            Surface(color = ext.well, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Outlined.Visibility, contentDescription = null, tint = ext.textSecondary, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = "Read-only mode",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ext.textSecondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            viewModel.setEditorMode(EditorViewMode.RICH)
+                            viewModel.startEditing()
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    ) {
+                        Text("Edit")
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = state.editor.findBarOpen,
+            enter = expandVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) + fadeIn(),
+            exit = shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(),
+        ) {
             EditorFindReplaceBar(state = state, viewModel = viewModel)
         }
 
@@ -332,6 +379,7 @@ fun NoteEditorPane(
                             onToggleHeading = { viewModel.toggleHeadingFold(it) },
                             onToggleTaskLine = { viewModel.toggleTaskAtBodyLine(it) },
                             onFollowWikilink = { viewModel.followWikilink(it) },
+                            onOpenExternalUrl = onOpenExternalUrl,
                             onEditSourceBlock = { key -> viewModel.pushOverlay(ActiveOverlay.SourceBlockEditor(key)) },
                             onEditTable = { key -> viewModel.pushOverlay(ActiveOverlay.TableEditor(key)) },
                             onEditWhiteboard = { key -> viewModel.pushOverlay(ActiveOverlay.WhiteboardEditor(key)) },
@@ -444,17 +492,23 @@ private fun EditorTopBar(
 
             // Single solid Tolaria Blue confirm pill when editing (matching prototype `.t-editnav .t-confirm`)
             if (state.editor.isEditing) {
+                val confirmInteraction = remember { MutableInteractionSource() }
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .padding(end = 4.dp)
                         .size(width = 54.dp, height = 40.dp)
+                        .expressivePressScale(confirmInteraction, pressedScale = 0.92f)
                         .clip(RoundedCornerShape(20.dp))
-                        .clickable {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.finishEditing()
-                        },
+                        .clickable(
+                            interactionSource = confirmInteraction,
+                            indication = LocalIndication.current,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.finishEditing()
+                            },
+                        ),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -465,12 +519,34 @@ private fun EditorTopBar(
                         )
                     }
                 }
-            } else if (note.isMarkdown) {
+            } else if (note.isMarkdown && state.editor.mode != EditorViewMode.RAW) {
                 IconButton(onClick = { viewModel.startEditing() }, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.Outlined.Edit, contentDescription = "Edit note", tint = MaterialTheme.colorScheme.primary)
                 }
             }
 
+            // Whimsical bouncy spring pop + smooth color transition on Favorite Star toggle
+            val starScale = remember { Animatable(1f) }
+            var prevFavorite by remember(note.id) { mutableStateOf(note.favorite) }
+            LaunchedEffect(note.favorite) {
+                if (note.favorite != prevFavorite) {
+                    prevFavorite = note.favorite
+                    if (note.favorite) {
+                        starScale.snapTo(0.72f)
+                        starScale.animateTo(
+                            targetValue = 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                        )
+                    }
+                }
+            }
+            val starTint by animateColorAsState(
+                targetValue = if (note.favorite) ext.gold else ext.textSecondary,
+                label = "favoriteStarTint",
+            )
             IconButton(
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -484,27 +560,51 @@ private fun EditorTopBar(
                 Icon(
                     imageVector = if (note.favorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
                     contentDescription = if (note.favorite) "Remove favorite" else "Add favorite",
-                    tint = if (note.favorite) ext.gold else ext.textSecondary,
+                    tint = starTint,
+                    modifier = Modifier.scale(starScale.value),
                 )
             }
 
             if (note.isMarkdown) {
-                IconButton(
-                    onClick = {
-                        val nextMode = when (state.editor.mode) {
-                            EditorViewMode.RICH -> EditorViewMode.RAW
-                            EditorViewMode.RAW -> EditorViewMode.READ
-                            EditorViewMode.READ -> EditorViewMode.RICH
+                val isRaw = state.editor.mode == EditorViewMode.RAW
+                if (isRaw) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier
+                            .padding(horizontal = 2.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { viewModel.setEditorMode(EditorViewMode.RICH) },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Code,
+                                contentDescription = "Switch to Rich view",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "Raw",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
                         }
-                        viewModel.setEditorMode(nextMode)
-                    },
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Icon(
-                        imageVector = if (state.editor.mode == EditorViewMode.RAW) Icons.Outlined.Code else Icons.Outlined.TextFields,
-                        contentDescription = "Switch editor mode (${state.editor.mode.name})",
-                        tint = if (state.editor.mode == EditorViewMode.RAW) MaterialTheme.colorScheme.primary else ext.textSecondary,
-                    )
+                    }
+                } else {
+                    IconButton(
+                        onClick = { viewModel.setEditorMode(EditorViewMode.RAW) },
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Code,
+                            contentDescription = "Switch to Raw Markdown",
+                            tint = ext.textSecondary,
+                        )
+                    }
                 }
             }
 
@@ -699,15 +799,18 @@ private fun EditorFindReplaceBar(state: WorkspaceUiState, viewModel: TolariaView
                 }
             }
 
+            val findChipColors = tolariaFilterChipColors()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = ed.findOptions.caseSensitive,
                     onClick = { viewModel.updateFindState(options = ed.findOptions.copy(caseSensitive = !ed.findOptions.caseSensitive)) },
+                    colors = findChipColors,
                     label = { Text("Aa") },
                 )
                 FilterChip(
                     selected = ed.findOptions.regex,
                     onClick = { viewModel.updateFindState(options = ed.findOptions.copy(regex = !ed.findOptions.regex)) },
+                    colors = findChipColors,
                     label = { Text(".*") },
                 )
                 if (!ed.findReplaceExpanded) {
@@ -734,6 +837,7 @@ private fun RichInteractiveMarkdownDocument(
     onToggleHeading: (String) -> Unit,
     onToggleTaskLine: (Int) -> Unit,
     onFollowWikilink: (String) -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
     onEditSourceBlock: (String) -> Unit,
     onEditTable: (String) -> Unit,
     onEditWhiteboard: (String) -> Unit,
@@ -761,23 +865,12 @@ private fun RichInteractiveMarkdownDocument(
             val hKey = "h2:$idx:${trimmed.removePrefix("## ").trim()}"
             val collapsed = hKey in collapsedHeadings
             activeFoldedH2 = if (collapsed) hKey else null
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp).clickable { onToggleHeading(hKey) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    if (collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess,
-                    contentDescription = if (collapsed) "Expand section" else "Collapse section",
-                    tint = ext.textFaint,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = trimmed.removePrefix("## ").trim(),
-                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold),
-                    color = ext.textHeading,
-                )
-            }
+            CollapsibleH2HeadingRow(
+                title = trimmed.removePrefix("## ").trim(),
+                collapsed = collapsed,
+                fontFamily = fontFamily,
+                onClick = { onToggleHeading(hKey) },
+            )
             idx++
             continue
         }
@@ -875,30 +968,16 @@ private fun RichInteractiveMarkdownDocument(
             val lineIndex = idx
             val checked = taskMatch.groupValues[2].equals("x", ignoreCase = true)
             val taskText = taskMatch.groupValues[3]
-            val taskHaptics = LocalHapticFeedback.current
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable {
-                    taskHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onToggleTaskLine(lineIndex)
-                }.padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = if (checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
-                    contentDescription = if (checked) "Completed task" else "Incomplete task",
-                    tint = if (checked) MaterialTheme.colorScheme.primary else ext.textSecondary,
-                    modifier = Modifier.size(22.dp),
-                )
-                InlineRichTextLine(
-                    text = taskText,
-                    fontFamily = fontFamily,
-                    fontSize = bodyFontSize,
-                    strikethrough = checked,
-                    onFollowWikilink = onFollowWikilink,
-                    onTapPlain = onTapToEdit,
-                )
-            }
+            InteractiveTaskRow(
+                checked = checked,
+                taskText = taskText,
+                fontFamily = fontFamily,
+                bodyFontSize = bodyFontSize,
+                onToggle = { onToggleTaskLine(lineIndex) },
+                onFollowWikilink = onFollowWikilink,
+                onOpenExternalUrl = onOpenExternalUrl,
+                onTapPlain = onTapToEdit,
+            )
             idx++
             continue
         }
@@ -944,6 +1023,7 @@ private fun RichInteractiveMarkdownDocument(
                         fontSize = bodyFontSize,
                         italic = true,
                         onFollowWikilink = onFollowWikilink,
+                        onOpenExternalUrl = onOpenExternalUrl,
                         onTapPlain = onTapToEdit,
                     )
                 }
@@ -952,11 +1032,11 @@ private fun RichInteractiveMarkdownDocument(
             trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("•", style = TextStyle(fontSize = bodyFontSize, color = MaterialTheme.colorScheme.primary))
-                    InlineRichTextLine(text = trimmed.drop(2), fontFamily = fontFamily, fontSize = bodyFontSize, onFollowWikilink = onFollowWikilink, onTapPlain = onTapToEdit)
+                    InlineRichTextLine(text = trimmed.drop(2), fontFamily = fontFamily, fontSize = bodyFontSize, onFollowWikilink = onFollowWikilink, onOpenExternalUrl = onOpenExternalUrl, onTapPlain = onTapToEdit)
                 }
             }
             trimmed.isEmpty() -> Spacer(Modifier.height(8.dp))
-            else -> InlineRichTextLine(text = line, fontFamily = fontFamily, fontSize = bodyFontSize, onFollowWikilink = onFollowWikilink, onTapPlain = onTapToEdit)
+            else -> InlineRichTextLine(text = line, fontFamily = fontFamily, fontSize = bodyFontSize, onFollowWikilink = onFollowWikilink, onOpenExternalUrl = onOpenExternalUrl, onTapPlain = onTapToEdit)
         }
         idx++
     }
@@ -971,13 +1051,14 @@ private fun InlineRichTextLine(
     strikethrough: Boolean = false,
     italic: Boolean = false,
     onFollowWikilink: (String) -> Unit,
+    onOpenExternalUrl: (String) -> Unit = {},
     onTapPlain: () -> Unit,
 ) {
     val ext = LocalTolariaColors.current
     val primary = MaterialTheme.colorScheme.primary
     val annotated = remember(text, ext, primary, strikethrough, italic) {
         buildAnnotatedString {
-            val tokenRegex = Regex("""\[\[([^]]+)]]|\*\*([^*]+)\*\*|`([^`]+)`|\*([^*]+)\*|~~([^~]+)~~""")
+            val tokenRegex = Regex("""\[\[([^]]+)]]|\[([^]]+)]\((https?://[^)]+)\)|\*\*([^*]+)\*\*|`([^`]+)`|\*([^*]+)\*|~~([^~]+)~~""")
             var cursor = 0
             for (m in tokenRegex.findAll(text)) {
                 if (m.range.first > cursor) append(text.substring(cursor, m.range.first))
@@ -992,24 +1073,33 @@ private fun InlineRichTextLine(
                         pop()
                         pop()
                     }
-                    m.groups[2] != null -> {
-                        pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
-                        append(m.groups[2]!!.value)
+                    m.groups[2] != null && m.groups[3] != null -> {
+                        val label = m.groups[2]!!.value
+                        val url = m.groups[3]!!.value
+                        pushStringAnnotation("url", url)
+                        pushStyle(SpanStyle(color = primary, fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline))
+                        append(label)
                         pop()
-                    }
-                    m.groups[3] != null -> {
-                        pushStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = ext.syntaxCode, background = ext.syntaxCodeBg))
-                        append(" ${m.groups[3]!!.value} ")
                         pop()
                     }
                     m.groups[4] != null -> {
-                        pushStyle(SpanStyle(fontStyle = FontStyle.Italic))
+                        pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
                         append(m.groups[4]!!.value)
                         pop()
                     }
                     m.groups[5] != null -> {
+                        pushStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = ext.syntaxCode, background = ext.syntaxCodeBg))
+                        append(" ${m.groups[5]!!.value} ")
+                        pop()
+                    }
+                    m.groups[6] != null -> {
+                        pushStyle(SpanStyle(fontStyle = FontStyle.Italic))
+                        append(m.groups[6]!!.value)
+                        pop()
+                    }
+                    m.groups[7] != null -> {
                         pushStyle(SpanStyle(textDecoration = TextDecoration.LineThrough))
-                        append(m.groups[5]!!.value)
+                        append(m.groups[7]!!.value)
                         pop()
                     }
                 }
@@ -1032,7 +1122,12 @@ private fun InlineRichTextLine(
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
         onClick = { offset ->
             val link = annotated.getStringAnnotations("wikilink", offset, offset).firstOrNull()
-            if (link != null) onFollowWikilink(link.item) else onTapPlain()
+            val url = annotated.getStringAnnotations("url", offset, offset).firstOrNull()
+            when {
+                link != null -> onFollowWikilink(link.item)
+                url != null -> onOpenExternalUrl(url.item)
+                else -> onTapPlain()
+            }
         },
     )
 }
@@ -1384,7 +1479,7 @@ private fun FloatingEditorToolbar(
     ) {
         AnimatedVisibility(
             visible = activeTray != null,
-            enter = fadeIn(spring(stiffness = 500f)) + expandVertically(spring(dampingRatio = 0.78f, stiffness = 420f)),
+            enter = fadeIn(spring(stiffness = 500f)) + expandVertically(spring(dampingRatio = 0.72f, stiffness = 420f)),
             exit = fadeOut(spring(stiffness = 550f)) + shrinkVertically(spring(dampingRatio = 0.85f, stiffness = 480f)),
         ) {
             val shownTray = activeTray ?: "format"
@@ -1475,25 +1570,40 @@ private fun FloatingEditorToolbar(
 
         Surface(shape = RoundedCornerShape(28.dp), color = ext.well, tonalElevation = 6.dp, shadowElevation = 6.dp) {
             Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                IconButton(onClick = { viewModel.setToolbarTray("format") }, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Outlined.FormatBold, contentDescription = "Format text", tint = if (activeTray == "format") MaterialTheme.colorScheme.primary else ext.textHeading)
-                }
-                IconButton(onClick = { viewModel.setToolbarTray("lists") }, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.AutoMirrored.Outlined.FormatListBulleted, contentDescription = "Lists and blocks", tint = if (activeTray == "lists") MaterialTheme.colorScheme.primary else ext.textHeading)
-                }
-                IconButton(onClick = { viewModel.applyFormatAction(FormatAction.WIKILINK) }, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Outlined.Link, contentDescription = "Insert wikilink", tint = ext.textHeading)
-                }
-                IconButton(onClick = { viewModel.setToolbarTray("insert") }, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Insert blocks", tint = if (activeTray == "insert") MaterialTheme.colorScheme.primary else ext.textHeading)
-                }
-                IconButton(onClick = { viewModel.setToolbarTray("more") }, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Outlined.MoreHoriz, contentDescription = "More edit actions", tint = if (activeTray == "more") MaterialTheme.colorScheme.primary else ext.textHeading)
-                }
+                FloatingToolbarButton(
+                    icon = Icons.Outlined.FormatBold,
+                    contentDescription = "Format text",
+                    active = activeTray == "format",
+                    onClick = { viewModel.setToolbarTray("format") },
+                )
+                FloatingToolbarButton(
+                    icon = Icons.AutoMirrored.Outlined.FormatListBulleted,
+                    contentDescription = "Lists and blocks",
+                    active = activeTray == "lists",
+                    onClick = { viewModel.setToolbarTray("lists") },
+                )
+                FloatingToolbarButton(
+                    icon = Icons.Outlined.Link,
+                    contentDescription = "Insert wikilink",
+                    active = false,
+                    onClick = { viewModel.applyFormatAction(FormatAction.WIKILINK) },
+                )
+                FloatingToolbarButton(
+                    icon = Icons.Outlined.Add,
+                    contentDescription = "Insert blocks",
+                    active = activeTray == "insert",
+                    onClick = { viewModel.setToolbarTray("insert") },
+                )
+                FloatingToolbarButton(
+                    icon = Icons.Outlined.MoreHoriz,
+                    contentDescription = "More edit actions",
+                    active = activeTray == "more",
+                    onClick = { viewModel.setToolbarTray("more") },
+                )
                 IconButton(onClick = { viewModel.undoLastWorkspaceEdit() }, enabled = state.canUndo, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo")
                 }
@@ -1502,6 +1612,151 @@ private fun FloatingEditorToolbar(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FloatingToolbarButton(
+    icon: ImageVector,
+    contentDescription: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    val ext = LocalTolariaColors.current
+    val interaction = remember { MutableInteractionSource() }
+    val bg by animateColorAsState(
+        targetValue = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        label = "toolbarBtnBg",
+    )
+    val tint by animateColorAsState(
+        targetValue = if (active) MaterialTheme.colorScheme.onPrimaryContainer else ext.textHeading,
+        label = "toolbarBtnTint",
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (active) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "toolbarBtnScale",
+    )
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .expressivePressScale(interaction, pressedScale = 0.9f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg)
+            .clickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(21.dp).scale(iconScale),
+        )
+    }
+}
+
+@Composable
+private fun CollapsibleH2HeadingRow(
+    title: String,
+    collapsed: Boolean,
+    fontFamily: FontFamily,
+    onClick: () -> Unit,
+) {
+    val ext = LocalTolariaColors.current
+    val rotation by animateFloatAsState(
+        targetValue = if (collapsed) -90f else 0f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 450f),
+        label = "h2ChevronRotation",
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .semantics { heading() }
+            .clickable(onClick = onClick)
+            .padding(top = 18.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.ExpandMore,
+            contentDescription = if (collapsed) "Expand section" else "Collapse section",
+            tint = ext.textFaint,
+            modifier = Modifier.size(18.dp).rotate(rotation),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold),
+            color = ext.textHeading,
+        )
+    }
+}
+
+@Composable
+private fun InteractiveTaskRow(
+    checked: Boolean,
+    taskText: String,
+    fontFamily: FontFamily,
+    bodyFontSize: TextUnit,
+    onToggle: () -> Unit,
+    onFollowWikilink: (String) -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
+    onTapPlain: () -> Unit,
+) {
+    val ext = LocalTolariaColors.current
+    val haptics = LocalHapticFeedback.current
+    val checkScale = remember { Animatable(1f) }
+    var prevChecked by remember { mutableStateOf(checked) }
+    LaunchedEffect(checked) {
+        if (checked != prevChecked) {
+            prevChecked = checked
+            if (checked) {
+                checkScale.snapTo(0.75f)
+                checkScale.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                )
+            }
+        }
+    }
+    val boxTint by animateColorAsState(
+        targetValue = if (checked) MaterialTheme.colorScheme.primary else ext.textSecondary,
+        label = "taskCheckboxTint",
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onToggle()
+            }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            imageVector = if (checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
+            contentDescription = if (checked) "Completed task" else "Incomplete task",
+            tint = boxTint,
+            modifier = Modifier.size(22.dp).scale(checkScale.value),
+        )
+        InlineRichTextLine(
+            text = taskText,
+            fontFamily = fontFamily,
+            fontSize = bodyFontSize,
+            strikethrough = checked,
+            onFollowWikilink = onFollowWikilink,
+            onOpenExternalUrl = onOpenExternalUrl,
+            onTapPlain = onTapPlain,
+        )
     }
 }
 

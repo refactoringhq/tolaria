@@ -1,7 +1,13 @@
 package md.tolaria.android.ui.overlays
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,22 +29,28 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -72,12 +84,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import md.tolaria.android.core.library.CollectionScope
+import md.tolaria.android.core.library.CommandGroup
 import md.tolaria.android.core.library.CommandPaletteContext
 import md.tolaria.android.core.library.CommandPaletteEngine
 import md.tolaria.android.core.markdown.MarkdownSourceBlocks
@@ -109,7 +126,11 @@ import md.tolaria.android.state.TolariaViewModel
 import md.tolaria.android.state.WorkspaceUiState
 import md.tolaria.android.ui.components.GroupedCardContainer
 import md.tolaria.android.ui.components.SectionHeadingLabel
+import md.tolaria.android.ui.components.TolariaSegmentedSelector
+import md.tolaria.android.ui.components.TypeGlyphBadge
 import md.tolaria.android.ui.components.VaultAvatarBadge
+import md.tolaria.android.ui.components.expressivePressScale
+import md.tolaria.android.ui.components.tolariaFilterChipColors
 import md.tolaria.android.ui.theme.LocalTolariaColors
 
 @Composable
@@ -207,31 +228,76 @@ private fun CommandPaletteModal(state: WorkspaceUiState, viewModel: TolariaViewM
                 )
                 Column(
                     modifier = Modifier
-                        .heightIn(max = 380.dp)
+                        .heightIn(max = 390.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    matches.forEach { cmd ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { viewModel.executeCommand(cmd.id) }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(cmd.label, style = MaterialTheme.typography.bodyMedium, color = ext.textHeading)
-                                Text(cmd.group.label, style = MaterialTheme.typography.labelMedium, color = ext.textFaint)
+                    if (matches.isEmpty()) {
+                        Text(
+                            text = "No matching commands",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ext.textFaint,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 20.dp),
+                        )
+                    } else {
+                        val grouped = remember(matches) {
+                            CommandGroup.entries.mapNotNull { grp ->
+                                val groupCmds = matches.filter { it.group == grp }
+                                if (groupCmds.isEmpty()) null else grp to groupCmds
                             }
-                            if (cmd.shortcutHint != null) {
-                                Surface(shape = RoundedCornerShape(8.dp), color = ext.well) {
-                                    Text(
-                                        text = cmd.shortcutHint,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = ext.textSecondary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        }
+                        grouped.forEachIndexed { grpIdx, (group, groupCmds) ->
+                            if (grpIdx > 0) {
+                                Spacer(Modifier.height(6.dp))
+                            }
+                            Text(
+                                text = group.label,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .semantics { heading() }
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                            )
+                            val groupIcon = when (group) {
+                                CommandGroup.NAVIGATION -> Icons.Outlined.Explore
+                                CommandGroup.NOTE -> Icons.Outlined.EditNote
+                                CommandGroup.VIEW -> Icons.AutoMirrored.Outlined.ViewQuilt
+                                CommandGroup.SETTINGS -> Icons.Outlined.Tune
+                            }
+                            groupCmds.forEach { cmd ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { viewModel.executeCommand(cmd.id) }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = groupIcon,
+                                        contentDescription = null,
+                                        tint = ext.textSecondary,
+                                        modifier = Modifier.size(18.dp),
                                     )
+                                    Text(
+                                        text = cmd.label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = ext.textHeading,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (cmd.shortcutHint != null) {
+                                        Surface(shape = RoundedCornerShape(8.dp), color = ext.well) {
+                                            Text(
+                                                text = cmd.shortcutHint,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = ext.textSecondary,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -282,15 +348,43 @@ private fun VaultSwitcherSheet(state: WorkspaceUiState, viewModel: TolariaViewMo
                             )
                         }
                         if (vault.isActive) {
-                            Icon(Icons.Outlined.Check, contentDescription = "Active vault", tint = MaterialTheme.colorScheme.primary)
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Check,
+                                        contentDescription = "Active vault",
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = "Active",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
+                            }
+                        } else {
+                            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = ext.textFaint)
                         }
                     }
                 }
             }
 
+            val addVaultInteraction = remember { MutableInteractionSource() }
             Button(
                 onClick = { viewModel.pushOverlay(ActiveOverlay.AddVault) },
-                modifier = Modifier.fillMaxWidth(),
+                interactionSource = addVaultInteraction,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .expressivePressScale(addVaultInteraction),
                 shape = RoundedCornerShape(24.dp),
             ) {
                 Icon(Icons.Outlined.Add, contentDescription = null)
@@ -639,11 +733,15 @@ private fun ConflictReviewScreen(review: GitConflictReview, viewModel: TolariaVi
                     Surface(shape = RoundedCornerShape(18.dp), color = ext.tile) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(cf.path, style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FilterChip(selected = currentChoice == ConflictChoice.LOCAL, onClick = { choices = choices + (cf.path to ConflictChoice.LOCAL) }, label = { Text("Keep local") })
-                                FilterChip(selected = currentChoice == ConflictChoice.REMOTE, onClick = { choices = choices + (cf.path to ConflictChoice.REMOTE) }, label = { Text("Keep remote") })
-                                FilterChip(selected = currentChoice == ConflictChoice.BOTH, onClick = { choices = choices + (cf.path to ConflictChoice.BOTH) }, label = { Text("Keep both") })
-                            }
+                            TolariaSegmentedSelector(
+                                options = listOf(
+                                    ConflictChoice.LOCAL to "Keep local",
+                                    ConflictChoice.REMOTE to "Keep remote",
+                                    ConflictChoice.BOTH to "Keep both",
+                                ),
+                                selected = currentChoice,
+                                onSelect = { choices = choices + (cf.path to it) },
+                            )
                         }
                     }
                 }
@@ -740,35 +838,29 @@ private fun SettingsFullScreen(state: WorkspaceUiState, viewModel: TolariaViewMo
 
                 SectionHeadingLabel(text = "Appearance")
                 GroupedCardContainer {
-                    Column(modifier = Modifier.fillMaxWidth().background(ext.tile).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().background(ext.tile).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Theme", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ThemeMode.entries.forEach { mode ->
-                                FilterChip(
-                                    selected = settings.theme == mode,
-                                    onClick = { viewModel.setThemeMode(mode) },
-                                    label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                                )
-                            }
-                        }
+                        TolariaSegmentedSelector(
+                            options = listOf(
+                                ThemeMode.SYSTEM to "System",
+                                ThemeMode.LIGHT to "Light",
+                                ThemeMode.DARK to "Dark",
+                            ),
+                            selected = settings.theme,
+                            onSelect = { viewModel.setThemeMode(it) },
+                        )
                         Text("Color palette (Tolaria default)", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(
-                                ColorPalettePreset.TOLARIA to "Tolaria",
-                                ColorPalettePreset.DYNAMIC to "Material You",
-                                ColorPalettePreset.JADE to "Jade",
-                                ColorPalettePreset.IRIS to "Iris",
-                                ColorPalettePreset.CLAY to "Clay",
-                            ).forEach { (preset, label) ->
-                                FilterChip(selected = settings.palette == preset, onClick = { viewModel.setPalette(preset) }, label = { Text(label) })
-                            }
-                        }
+                        PaletteSwatchRow(
+                            selected = settings.palette,
+                            isDark = ext.dark,
+                            onSelect = { viewModel.setPalette(it) },
+                        )
                         Text("List preview lines (${settings.previewLines})", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(1, 2, 3).forEach { n ->
-                                FilterChip(selected = settings.previewLines == n, onClick = { viewModel.setPreviewLines(n) }, label = { Text("$n") })
-                            }
-                        }
+                        TolariaSegmentedSelector(
+                            options = listOf(1 to "1 line", 2 to "2 lines", 3 to "3 lines"),
+                            selected = settings.previewLines,
+                            onSelect = { viewModel.setPreviewLines(it) },
+                        )
                     }
                     SettingsToggleRow(
                         title = "Show note thumbnails",
@@ -780,19 +872,51 @@ private fun SettingsFullScreen(state: WorkspaceUiState, viewModel: TolariaViewMo
 
                 SectionHeadingLabel(text = "Editor")
                 GroupedCardContainer {
-                    Column(modifier = Modifier.fillMaxWidth().background(ext.tile).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().background(ext.tile).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Typography", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            EditorFontChoice.entries.forEach { f ->
-                                FilterChip(
-                                    selected = settings.editorFont == f,
-                                    onClick = { viewModel.setEditorFont(f) },
-                                    label = { Text(f.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                        TolariaSegmentedSelector(
+                            options = listOf(
+                                EditorFontChoice.SYSTEM to "System Sans",
+                                EditorFontChoice.SERIF to "Editorial Serif",
+                            ),
+                            selected = settings.editorFont,
+                            onSelect = { viewModel.setEditorFont(it) },
+                        )
+                        Text("Text size (${settings.editorTextSizeSp} sp)", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
+                        Slider(value = settings.editorTextSizeSp.toFloat(), onValueChange = { viewModel.setEditorTextSize(it.toInt()) }, valueRange = 14f..24f, steps = 9)
+                        // Live Editor Typography Preview Card
+                        val previewFamily = if (settings.editorFont == EditorFontChoice.SERIF) FontFamily.Serif else FontFamily.SansSerif
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = ext.paper,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = "LIVE PREVIEW",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Text(
+                                    text = "Quiet craft",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = previewFamily,
+                                        fontSize = (settings.editorTextSizeSp + 3).sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = ext.textHeading,
+                                )
+                                Text(
+                                    text = "Plain Markdown notes stay fast, portable, and readable forever.",
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = previewFamily,
+                                        fontSize = settings.editorTextSizeSp.sp,
+                                        lineHeight = (settings.editorTextSizeSp * 1.45f).sp,
+                                    ),
+                                    color = ext.textSecondary,
                                 )
                             }
                         }
-                        Text("Text size (${settings.editorTextSizeSp} sp)", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                        Slider(value = settings.editorTextSizeSp.toFloat(), onValueChange = { viewModel.setEditorTextSize(it.toInt()) }, valueRange = 14f..24f, steps = 9)
                     }
                 }
 
@@ -816,10 +940,14 @@ private fun SettingsFullScreen(state: WorkspaceUiState, viewModel: TolariaViewMo
                 GroupedCardContainer {
                     Column(modifier = Modifier.fillMaxWidth().background(ext.tile).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Release channel", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = settings.updateChannel == ReleaseChannel.STABLE, onClick = { viewModel.setReleaseChannel(ReleaseChannel.STABLE) }, label = { Text("Stable") })
-                            FilterChip(selected = settings.updateChannel == ReleaseChannel.ALPHA, onClick = { viewModel.setReleaseChannel(ReleaseChannel.ALPHA) }, label = { Text("Alpha (opt-in)") })
-                        }
+                        TolariaSegmentedSelector(
+                            options = listOf(
+                                ReleaseChannel.STABLE to "Stable",
+                                ReleaseChannel.ALPHA to "Alpha (opt-in)",
+                            ),
+                            selected = settings.updateChannel,
+                            onSelect = { viewModel.setReleaseChannel(it) },
+                        )
                         if (diag != null) {
                             Text(
                                 text = "Version ${diag.versionName} (${diag.versionCode}) · Running ${diag.runningChannel.name.lowercase()} · ${diag.distribution}",
@@ -885,6 +1013,7 @@ private fun CustomizeListSheet(state: WorkspaceUiState, viewModel: TolariaViewMo
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Customize list", style = MaterialTheme.typography.titleLarge, color = ext.textHeading)
             Text("Displayed chips", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
+            val chipColors = tolariaFilterChipColors()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 fields.forEach { f ->
                     FilterChip(
@@ -893,6 +1022,7 @@ private fun CustomizeListSheet(state: WorkspaceUiState, viewModel: TolariaViewMo
                             selected = if (f in selected) selected - f else selected + f
                             viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdatePrimaryNoteListProperties(target, selected))
                         },
+                        colors = chipColors,
                         label = { Text(f.replaceFirstChar { it.uppercase() }) },
                     )
                 }
@@ -965,18 +1095,20 @@ private fun SavedViewEditorScreen(editingViewId: String?, state: WorkspaceUiStat
             Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("View name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Text("Layout", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !isKanban, onClick = { isKanban = false }, label = { Text("List") })
-                    FilterChip(selected = isKanban, onClick = { isKanban = true }, label = { Text("Kanban board") })
-                }
+                TolariaSegmentedSelector(
+                    options = listOf(false to "List", true to "Kanban board"),
+                    selected = isKanban,
+                    onSelect = { isKanban = it },
+                )
                 if (isKanban) {
                     OutlinedTextField(value = groupBy, onValueChange = { groupBy = it }, label = { Text("Group by field") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 Text("Filter rule", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
                 OutlinedTextField(value = filterField, onValueChange = { filterField = it }, label = { Text("Field (type, status, tags, folder…)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                val opChipColors = tolariaFilterChipColors()
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(FilterOp.EQUALS, FilterOp.CONTAINS, FilterOp.NOT_EQUALS, FilterOp.IS_NOT_EMPTY).forEach { op ->
-                        FilterChip(selected = filterOp == op, onClick = { filterOp = op }, label = { Text(op.label) })
+                        FilterChip(selected = filterOp == op, onClick = { filterOp = op }, colors = opChipColors, label = { Text(op.label) })
                     }
                 }
                 if (filterOp.needsValue) {
@@ -1028,13 +1160,48 @@ private fun TypeDefinitionEditorScreen(editingTypeName: String?, state: Workspac
                 ) { Text("Save") }
             }
             Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Live Type Glyph preview header
+                Surface(shape = RoundedCornerShape(18.dp), color = ext.tile, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        TypeGlyphBadge(
+                            typeName = name.ifBlank { "Note" },
+                            tone = selectedTone,
+                            customIcon = icon.ifBlank { null },
+                        )
+                        Column {
+                            Text(
+                                text = label.ifBlank { name.ifBlank { "New Type" } },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = ext.textHeading,
+                            )
+                            Text(
+                                text = "Preview in note list & drawer",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = ext.textSecondary,
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(value = name, onValueChange = { name = it }, enabled = existing == null, label = { Text("Type name (singular)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Plural sidebar label") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = icon, onValueChange = { icon = it }, label = { Text("Icon name or emoji") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Text("Accent tone", style = MaterialTheme.typography.labelLarge, color = ext.textSecondary)
+                val toneChipColors = tolariaFilterChipColors()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Tone.entries.forEach { tone ->
-                        FilterChip(selected = selectedTone == tone, onClick = { selectedTone = tone }, label = { Text(tone.name.lowercase().replaceFirstChar { it.uppercase() }) })
+                        FilterChip(
+                            selected = selectedTone == tone,
+                            onClick = { selectedTone = tone },
+                            colors = toneChipColors,
+                            leadingIcon = {
+                                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(ext.toneInk(tone)))
+                            },
+                            label = { Text(tone.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                        )
                     }
                 }
             }
@@ -1222,18 +1389,115 @@ private fun OverlayTopBar(title: String, onBack: () -> Unit, actions: (@Composab
 }
 
 @Composable
+private fun PaletteSwatchRow(
+    selected: ColorPalettePreset,
+    isDark: Boolean,
+    onSelect: (ColorPalettePreset) -> Unit,
+) {
+    val ext = LocalTolariaColors.current
+    val items = listOf(
+        Triple(ColorPalettePreset.TOLARIA, "Tolaria", if (isDark) Color(0xFF191713) to Color(0xFF7EA9FF) else Color(0xFFF3F2EE) to Color(0xFF155DFF)),
+        Triple(ColorPalettePreset.DYNAMIC, "Dynamic", if (isDark) Color(0xFF181C24) to Color(0xFF8AB4F8) else Color(0xFFEEF3FA) to Color(0xFF2D6CDF)),
+        Triple(ColorPalettePreset.JADE, "Jade", if (isDark) Color(0xFF131B16) to Color(0xFF7AD4A6) else Color(0xFFEEF3EF) to Color(0xFF1F7A52)),
+        Triple(ColorPalettePreset.IRIS, "Iris", if (isDark) Color(0xFF181620) to Color(0xFFB7A6FF) else Color(0xFFF1EFF7) to Color(0xFF5F4BB6)),
+        Triple(ColorPalettePreset.CLAY, "Clay", if (isDark) Color(0xFF1E1815) to Color(0xFFF2A582) else Color(0xFFF5EFEA) to Color(0xFFB85A34)),
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items.forEach { (preset, label, colors) ->
+            val isSelected = selected == preset
+            val interaction = remember { MutableInteractionSource() }
+            val shape = RoundedCornerShape(16.dp)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .expressivePressScale(interaction, pressedScale = 0.94f)
+                    .clip(shape)
+                    .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else ext.paper)
+                    .border(
+                        width = if (isSelected) 2.dp else 1.dp,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else ext.line,
+                        shape = shape,
+                    )
+                    .semantics { this.selected = isSelected }
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = LocalIndication.current,
+                        onClick = { onSelect(preset) },
+                    )
+                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                val dotSize by animateDpAsState(
+                    targetValue = if (isSelected) 19.dp else 14.dp,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                    label = "paletteDotSize",
+                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(colors.first)
+                        .border(1.dp, ext.line, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(dotSize)
+                            .clip(CircleShape)
+                            .background(colors.second),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                Icons.Outlined.Check,
+                                contentDescription = null,
+                                tint = if (isDark) Color(0xFF101318) else Color.White,
+                                modifier = Modifier.size(12.dp),
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 11.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else ext.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ActionListRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     val ext = LocalTolariaColors.current
     Row(
-        modifier = Modifier.fillMaxWidth().background(ext.tile).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp),
+        modifier = Modifier.fillMaxWidth().background(ext.tile).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = ext.textHeading)
             Text(subtitle, style = MaterialTheme.typography.labelMedium, color = ext.textSecondary)
         }
+        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = ext.textFaint, modifier = Modifier.size(20.dp))
     }
 }
 

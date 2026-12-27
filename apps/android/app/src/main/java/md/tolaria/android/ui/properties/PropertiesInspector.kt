@@ -24,6 +24,8 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -48,10 +50,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import md.tolaria.android.core.library.NeighborhoodBuilder
+import md.tolaria.android.core.library.NoteLibraryEngine
 import md.tolaria.android.core.markdown.SystemMetadata
 import md.tolaria.android.model.Note
 import md.tolaria.android.model.NoteWidth
@@ -64,7 +69,9 @@ import md.tolaria.android.state.TolariaViewModel
 import md.tolaria.android.state.WorkspaceUiState
 import md.tolaria.android.ui.components.GroupedCardContainer
 import md.tolaria.android.ui.components.SectionHeadingLabel
+import md.tolaria.android.ui.components.TypeGlyphBadge
 import md.tolaria.android.ui.components.formatRowTimestamp
+import md.tolaria.android.ui.components.tolariaFilterChipColors
 import md.tolaria.android.ui.theme.LocalTolariaColors
 
 private val SUGGESTED_REL_KEYS = listOf("belongs_to" to "Belongs to", "related_to" to "Related to", "has" to "Has")
@@ -132,7 +139,7 @@ fun PropertiesInspectorContent(
                 text = "Properties",
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = ext.textHeading,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
             IconButton(onClick = onClose, modifier = Modifier.size(44.dp)) {
                 Icon(Icons.Outlined.Close, contentDescription = "Close properties", tint = ext.textSecondary)
@@ -143,6 +150,47 @@ fun PropertiesInspectorContent(
             modifier = Modifier.weight(1f, fill = false).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // Note Identity Summary Header Card
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = ext.tile,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    TypeGlyphBadge(
+                        typeName = note.type,
+                        tone = note.typeTone,
+                        customIcon = note.icon,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = note.title,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = ext.textHeading,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = note.filename,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ext.textFaint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(
+                        onClick = { viewModel.pushOverlay(ActiveOverlay.RenameNote(note.id)) },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(Icons.Outlined.Edit, contentDescription = "Rename file", tint = ext.textSecondary, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+
             if (!hasTypeDefinition && note.type.isNotBlank()) {
                 Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                     Row(
@@ -166,17 +214,39 @@ fun PropertiesInspectorContent(
             }
 
             GroupedCardContainer {
-                InspectorKeyValueRow(
-                    label = "File",
-                    value = note.filename,
-                    trailing = {
-                        IconButton(onClick = { viewModel.pushOverlay(ActiveOverlay.RenameNote(note.id)) }, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.Outlined.Edit, contentDescription = "Rename file", tint = ext.textSecondary, modifier = Modifier.size(18.dp))
-                        }
-                    },
-                )
                 Box {
-                    InspectorKeyValueRow(label = "Type", value = note.type, onClick = { showTypePicker = true })
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ext.tile)
+                            .clickable { showTypePicker = true }
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Type", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary, modifier = Modifier.width(88.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = ext.toneContainer(note.typeTone),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = note.type,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = ext.toneInk(note.typeTone),
+                                )
+                                Icon(
+                                    Icons.Outlined.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = ext.toneInk(note.typeTone),
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
+                        }
+                    }
                     DropdownMenu(expanded = showTypePicker, onDismissRequest = { showTypePicker = false }) {
                         val types = (snapshot.typeDefinitions.keys + listOf("Note", "Meeting", "Project", "Person", "Book", "Essay")).distinct().sorted()
                         types.forEach { t ->
@@ -190,17 +260,30 @@ fun PropertiesInspectorContent(
                         }
                     }
                 }
-                InspectorEditableTextRow(
-                    label = "Status",
+                InspectorEditableStatusRow(
                     value = note.status,
-                    placeholder = "Add status…",
                     onCommit = { next -> viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdateProperty(note.id, "status", PropertyValue.Text(next))) },
                 )
-                InspectorKeyValueRow(
-                    label = "Folder",
-                    value = note.folderPath.ifBlank { "Vault root" },
-                    onClick = { viewModel.pushOverlay(ActiveOverlay.MoveNote(note.id)) },
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ext.tile)
+                        .clickable { viewModel.pushOverlay(ActiveOverlay.MoveNote(note.id)) }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Folder", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary, modifier = Modifier.width(88.dp))
+                    Icon(Icons.Outlined.Folder, contentDescription = null, tint = ext.textSecondary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = note.folderPath.ifBlank { "Vault root" },
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = ext.textHeading,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 InspectorKeyValueRow(
                     label = "Icon",
                     value = note.icon?.ifBlank { "Default" } ?: "Default",
@@ -212,6 +295,7 @@ fun PropertiesInspectorContent(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        val chipColors = tolariaFilterChipColors()
                         QUICK_ICONS.forEach { ic ->
                             FilterChip(
                                 selected = note.icon == ic,
@@ -219,6 +303,7 @@ fun PropertiesInspectorContent(
                                     viewModel.applyWorkspaceEdit(WorkspaceEdit.UpdateProperty(note.id, "_icon", PropertyValue.Text(ic)))
                                     showIconPicker = false
                                 },
+                                colors = chipColors,
                                 label = { Text(ic) },
                             )
                         }
@@ -228,6 +313,7 @@ fun PropertiesInspectorContent(
                                 viewModel.applyWorkspaceEdit(WorkspaceEdit.DeleteProperty(note.id, "_icon"))
                                 showIconPicker = false
                             },
+                            colors = chipColors,
                             label = { Text("Reset") },
                         )
                     }
@@ -253,12 +339,13 @@ fun PropertiesInspectorContent(
             SectionHeadingLabel(text = "Tags")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 note.tags.forEach { tag ->
-                    Surface(shape = RoundedCornerShape(16.dp), color = ext.tile) {
+                    val tagTone = NoteLibraryEngine.tagTone(tag)
+                    Surface(shape = RoundedCornerShape(16.dp), color = ext.toneContainer(tagTone)) {
                         Row(
-                            modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                            modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("#$tag", style = MaterialTheme.typography.labelLarge, color = ext.textHeading)
+                            Text("#$tag", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium), color = ext.toneInk(tagTone))
                             IconButton(
                                 onClick = {
                                     val nextTags = note.tags.filterNot { it == tag }
@@ -266,7 +353,7 @@ fun PropertiesInspectorContent(
                                 },
                                 modifier = Modifier.size(28.dp),
                             ) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Remove tag $tag", modifier = Modifier.size(14.dp))
+                                Icon(Icons.Outlined.Close, contentDescription = "Remove tag $tag", tint = ext.toneInk(tagTone), modifier = Modifier.size(14.dp))
                             }
                         }
                     }
@@ -477,24 +564,41 @@ private fun InspectorKeyValueRow(
 }
 
 @Composable
-private fun InspectorEditableTextRow(label: String, value: String, placeholder: String, onCommit: (String) -> Unit) {
+private fun InspectorEditableStatusRow(value: String, onCommit: (String) -> Unit) {
     val ext = LocalTolariaColors.current
     var editing by remember { mutableStateOf(false) }
     var input by remember(value) { mutableStateOf(value) }
     if (!editing) {
-        InspectorKeyValueRow(
-            label = label,
-            value = value.ifBlank { placeholder },
-            isPlaceholder = value.isBlank(),
-            onClick = { editing = true },
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(ext.tile)
+                .clickable { editing = true }
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Status", style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary, modifier = Modifier.width(88.dp))
+            if (value.isBlank()) {
+                Text("Add status…", style = MaterialTheme.typography.bodyMedium, color = ext.textFaint)
+            } else {
+                val tone = NoteLibraryEngine.statusTone(value)
+                Surface(shape = RoundedCornerShape(10.dp), color = ext.toneContainer(tone)) {
+                    Text(
+                        text = value,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                        color = ext.toneInk(tone),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
     } else {
         Row(
             modifier = Modifier.fillMaxWidth().background(ext.tile).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedTextField(value = input, onValueChange = { input = it }, label = { Text(label) }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(value = input, onValueChange = { input = it }, label = { Text("Status") }, singleLine = true, modifier = Modifier.weight(1f))
             TextButton(onClick = { onCommit(input.trim()); editing = false }) { Text("Save") }
         }
     }
@@ -585,9 +689,10 @@ private fun AddCustomPropertyDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(value = key, onValueChange = { key = it }, label = { Text("Property name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                val kindChipColors = tolariaFilterChipColors()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     PropertyValueKind.entries.forEach { k ->
-                        FilterChip(selected = selectedKind == k, onClick = { selectedKind = k }, label = { Text(k.label) })
+                        FilterChip(selected = selectedKind == k, onClick = { selectedKind = k }, colors = kindChipColors, label = { Text(k.label) })
                     }
                 }
                 if (selectedKind == PropertyValueKind.BOOLEAN) {
