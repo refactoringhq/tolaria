@@ -78,9 +78,11 @@ struct Library {
         return ranked(QuickOpenQuery(text)).compactMap { self[$0.path] }
     }
 
-    func ranked(_ query: QuickOpenQuery, files: [SearchMatch] = []) -> ArraySlice<SearchMatch> {
-        var matches = searchIndex.compactMap { entry in
-            entry.note.archived ? nil : entry.search.match(query)
+    func ranked(_ query: QuickOpenQuery, files: [SearchMatch] = [],
+                within paths: Set<String>? = nil) -> ArraySlice<SearchMatch> {
+        var matches = searchIndex.compactMap { entry -> SearchMatch? in
+            guard !entry.note.archived, paths?.contains(entry.note.path) != false else { return nil }
+            return entry.search.match(query)
         }
         matches.append(contentsOf: files)
         return matches.sorted(by: SearchMatch.precedes).prefix(16)

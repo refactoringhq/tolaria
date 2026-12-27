@@ -8,6 +8,7 @@ struct NoteRow: View {
     let note: Note
     let tablet: Bool
     var display: [String] = []
+    var highlight: ((String) -> AttributedString)?
 
     var body: some View {
         let request = NoteThumbnail.Request(note: note, vault: model.active, revision: model.assetRevision)
@@ -18,7 +19,7 @@ struct NoteRow: View {
                 heading
                 HStack(alignment: .top, spacing: 10) {
                     if !note.snippet.isEmpty {
-                        Text(note.snippet)
+                        content(note.snippet)
                             .modifier(LibraryText(.preview, tablet: tablet))
                             .foregroundStyle(.secondary)
                             .lineSpacing(1)
@@ -57,12 +58,17 @@ struct NoteRow: View {
         }
     }
 
+    private func content(_ value: String) -> Text {
+        if let highlight { return Text(highlight(value)) }
+        return Text(value)
+    }
+
     private var heading: some View {
         let layout = textSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
         return layout {
-            Text(note.title)
+            content(note.title)
                 .modifier(LibraryText(.title, tablet: tablet))
                 .lineLimit(textSize.isAccessibilitySize ? nil : 1)
                 .fixedSize(horizontal: false, vertical: true)

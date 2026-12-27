@@ -139,7 +139,7 @@ struct SelectionBar: View {
     }
 }
 
-private extension View {
+extension View {
     @ViewBuilder func librarySurface(accent: Bool = false) -> some View {
         if #available(iOS 26, *) {
             glassEffect(accent ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .capsule)

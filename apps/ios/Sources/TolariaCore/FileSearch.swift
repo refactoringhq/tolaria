@@ -29,8 +29,16 @@ extension Library {
         self.init(notes: notes, files: FileSearch(assets))
     }
 
-    func destinations(_ text: String, recent: SearchRecents) -> [NoteLink.Destination] {
+    func destinations(_ text: String, recent: SearchRecents,
+                      within paths: Set<String>? = nil) -> [NoteLink.Destination] {
         let query = text.folded
+        if let paths {
+            if query.isEmpty {
+                return notes.lazy.filter { paths.contains($0.path) && !$0.archived }
+                    .prefix(16).map(NoteLink.Destination.note)
+            }
+            return ranked(QuickOpenQuery(query), within: paths).compactMap { destination(at: $0.path) }
+        }
         if !query.isEmpty {
             let term = QuickOpenQuery(query)
             return ranked(term, files: fileSearch.matches(term)).compactMap { destination(at: $0.path) }
