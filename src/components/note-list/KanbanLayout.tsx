@@ -27,6 +27,7 @@ import { KanbanHiddenColumns } from "./KanbanHiddenColumns";
 import {
 	allStageColumns,
 	columnId,
+	columnsWithCards,
 	columnTitle,
 	groupEntries,
 	hiddenColumnSummaries,
@@ -176,6 +177,7 @@ function EmptyStageToggle({
 
 interface DisplayedKanbanColumnsInput {
 	columns: string[];
+	grouped: ReturnType<typeof groupEntries>;
 	discoveredColumns: Iterable<string>;
 	columnOrder: string[];
 	hiddenColumns: string[];
@@ -184,15 +186,20 @@ interface DisplayedKanbanColumnsInput {
 
 function useDisplayedKanbanColumns({
 	columns,
+	grouped,
 	discoveredColumns,
 	columnOrder,
 	hiddenColumns,
 	showEmptyColumns,
 }: DisplayedKanbanColumnsInput) {
-	const displayColumns = showEmptyColumns
+	const stageOrder = showEmptyColumns
 		? allStageColumns([...columns, ...discoveredColumns], columnOrder)
 		: columns;
+	const displayColumns = showEmptyColumns
+		? stageOrder
+		: columnsWithCards(stageOrder, grouped);
 	return {
+		stageOrder,
 		displayColumns,
 		displayShownColumns: visibleColumns(displayColumns, hiddenColumns),
 	};
@@ -255,6 +262,7 @@ function useKanbanBoardColumns(
 		grouped: state.grouped,
 		...useDisplayedKanbanColumns({
 			columns: state.columns,
+			grouped: state.grouped,
 			discoveredColumns,
 			columnOrder,
 			hiddenColumns,
@@ -342,12 +350,12 @@ function useKanbanBoardState(props: KanbanLayoutProps) {
 	const { onColumnOrderChange, onMove, collapsedColumns, hiddenColumns } =
 		props;
 	const [pending, setPending] = usePendingMoves(entries, groupBy);
-	const { grouped, displayColumns, displayShownColumns } =
+	const { grouped, stageOrder, displayColumns, displayShownColumns } =
 		useKanbanBoardColumns(props, pending);
 	const columnActions = useColumnActions(props);
 	const { sensors, drag, activeColumnCount, cardTarget } = useKanbanBoardDrag({
 		groupBy,
-		columns: displayColumns,
+		columns: stageOrder,
 		pending,
 		setPending,
 		onMove,
@@ -359,6 +367,7 @@ function useKanbanBoardState(props: KanbanLayoutProps) {
 		drag,
 		sensors,
 		activeColumnCount,
+		stageOrder,
 		board: {
 			columns: displayColumns,
 			shownColumns: displayShownColumns,
@@ -379,7 +388,7 @@ function useKanbanBoardState(props: KanbanLayoutProps) {
 }
 
 export function KanbanLayout(props: KanbanLayoutProps) {
-	const { drag, sensors, activeColumnCount, board } =
+	const { drag, sensors, activeColumnCount, stageOrder, board } =
 		useKanbanBoardState(props);
 
 	return (
@@ -393,7 +402,7 @@ export function KanbanLayout(props: KanbanLayoutProps) {
 		>
 			<KanbanBoard {...board} />
 			<EmptyStageToggle
-				columns={board.columns}
+				columns={stageOrder}
 				locale={board.locale}
 				showEmptyColumns={board.showEmptyColumns}
 				onChange={board.onShowEmptyColumnsChange}
