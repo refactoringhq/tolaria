@@ -69,6 +69,7 @@ const CALENDAR_SETTING_KEYS = [
 	"view",
 	"showWeekends",
 	"showIcons",
+	"showWeekNumbers",
 ] as const;
 
 /** True when a stored presentation carries any calendar setting, even while it shows another layout. */
@@ -89,6 +90,7 @@ export function calendarSettingsFrom(source: UnknownRecord): CalendarSettings {
 				: "month",
 		showWeekends: source.showWeekends !== false,
 		showIcons: source.showIcons !== false,
+		...(source.showWeekNumbers === true && { showWeekNumbers: true }),
 	};
 }
 
