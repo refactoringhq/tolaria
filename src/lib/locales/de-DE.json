@@ -1446,5 +1446,9 @@
   "mobile.properties.expand": "Eigenschaften erweitern",
   "mobile.properties.collapse": "Eigenschaften einklappen",
   "mobile.properties.noBacklinks": "Hier verlinken noch keine weiteren Notizen.",
-  "mobile.properties.linksInNote": "Links in dieser Notiz"
+  "mobile.properties.linksInNote": "Links in dieser Notiz",
+  "mobile.swipe.favorite": "Favorit",
+  "mobile.swipe.unfavorite": "Aus Favoriten entfernen",
+  "mobile.swipe.delete": "Löschen",
+  "mobile.swipe.organize": "Organisieren"
 }

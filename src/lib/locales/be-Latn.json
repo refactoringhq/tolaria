@@ -1446,5 +1446,9 @@
   "mobile.properties.expand": "Razharnuć ulascivasci",
   "mobile.properties.collapse": "Zharnuć ulascivasci",
   "mobile.properties.noBacklinks": "Inšyja natatki pakuĺ nie spasyłajucca siudy.",
-  "mobile.properties.linksInNote": "Spasyłki ŭ hetaj natatcy"
+  "mobile.properties.linksInNote": "Spasyłki ŭ hetaj natatcy",
+  "mobile.swipe.favorite": "U vybranaje",
+  "mobile.swipe.unfavorite": "Z vybranaha",
+  "mobile.swipe.delete": "Vydalić",
+  "mobile.swipe.organize": "Uparadkavać"
 }

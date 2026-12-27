@@ -1446,5 +1446,9 @@
   "mobile.properties.expand": "Rozbaliť vlastnosti",
   "mobile.properties.collapse": "Zbaliť vlastnosti",
   "mobile.properties.noBacklinks": "Zatiaľ sem nevedú žiadne ďalšie odkazy na poznámky.",
-  "mobile.properties.linksInNote": "Odkazy v tejto poznámke"
+  "mobile.properties.linksInNote": "Odkazy v tejto poznámke",
+  "mobile.swipe.favorite": "Obľúbené",
+  "mobile.swipe.unfavorite": "Odhodiť z obľúbených",
+  "mobile.swipe.delete": "Odstrániť",
+  "mobile.swipe.organize": "Usporiadať"
 }

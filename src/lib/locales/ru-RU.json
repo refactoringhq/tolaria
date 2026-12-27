@@ -1446,5 +1446,9 @@
   "mobile.properties.expand": "Развернуть свойства",
   "mobile.properties.collapse": "Свернуть свойства",
   "mobile.properties.noBacklinks": "Пока здесь нет ссылок на другие заметки.",
-  "mobile.properties.linksInNote": "Ссылки в этой заметке"
+  "mobile.properties.linksInNote": "Ссылки в этой заметке",
+  "mobile.swipe.favorite": "Добавить в избранное",
+  "mobile.swipe.unfavorite": "Удалить из избранного",
+  "mobile.swipe.delete": "Удалить",
+  "mobile.swipe.organize": "Упорядочить"
 }

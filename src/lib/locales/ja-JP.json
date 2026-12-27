@@ -1446,5 +1446,9 @@
   "mobile.properties.expand": "プロパティを展開",
   "mobile.properties.collapse": "プロパティを折りたたむ",
   "mobile.properties.noBacklinks": "ここにリンクしている他のノートはまだありません。",
-  "mobile.properties.linksInNote": "このノート内のリンク"
+  "mobile.properties.linksInNote": "このノート内のリンク",
+  "mobile.swipe.favorite": "お気に入り",
+  "mobile.swipe.unfavorite": "お気に入りを解除",
+  "mobile.swipe.delete": "削除",
+  "mobile.swipe.organize": "整理する"
 }

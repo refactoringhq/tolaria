@@ -20,11 +20,20 @@ final class LibraryFlowTests: XCTestCase {
         // Keep the search in the list and correct for a swipe past the guide.
         let deadline = ContinuousClock.now.advanced(by: .seconds(75))
         repeat {
-            if row.exists && row.isHittable { return row }
+            if visible(row, above: compose) { return row }
             let target = list.exists ? list : app
             reveal(row, in: target)
         } while ContinuousClock.now < deadline
-        return try XCTUnwrap(row.exists && row.isHittable ? row : nil, "Sample row unavailable: " + name)
+        return try XCTUnwrap(visible(row, above: compose) ? row : nil, "Sample row unavailable: " + name)
+    }
+
+    private func visible(_ row: XCUIElement, above compose: XCUIElement) -> Bool {
+        // XCTest can hit a sliver of an offscreen cell but presses its obscured center.
+        guard row.exists, row.isHittable else { return false }
+        let frame = row.frame
+        let header = app.navigationBars.firstMatch
+        let top = header.exists ? header.frame.maxY : app.frame.minY
+        return !frame.isEmpty && frame.midY > top && frame.midY < compose.frame.minY
     }
 
     private func reveal(_ row: XCUIElement, in list: XCUIElement) {
@@ -46,6 +55,7 @@ final class LibraryFlowTests: XCTestCase {
 
     func testScrollAndHoldSelectsWithoutOpeningTheNote() throws {
         let row = try sample("tolaria-editor")
+        capture("Visible guide before selection")
         row.press(forDuration: 1.15)
         let done = app.buttons["Done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 4))

@@ -1446,5 +1446,9 @@
   "mobile.properties.expand": "Разгарнуць уласцівасці",
   "mobile.properties.collapse": "Згарнуць уласцівасці",
   "mobile.properties.noBacklinks": "Пакуль няма іншых нататак, якія спасылаюцца сюды.",
-  "mobile.properties.linksInNote": "Спасылкі ў гэтай нататцы"
+  "mobile.properties.linksInNote": "Спасылкі ў гэтай нататцы",
+  "mobile.swipe.favorite": "У выбранае",
+  "mobile.swipe.unfavorite": "Выдаліць з абранага",
+  "mobile.swipe.delete": "Выдаліць",
+  "mobile.swipe.organize": "Упарадкаваць"
 }

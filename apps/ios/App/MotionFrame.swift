@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 enum MotionRole: String, Sendable {
-    case list, sidebar, menu, editor, header, inspector, compose, row, selectedRow, bulk, toolbar, loading
+    case list, sidebar, menu, editor, header, inspector, compose, row, swipe, selectedRow, bulk, toolbar, loading
 }
 
 #if DEBUG

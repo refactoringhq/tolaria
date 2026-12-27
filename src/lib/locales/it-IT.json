@@ -1446,5 +1446,9 @@
   "mobile.properties.expand": "Espandi proprietà",
   "mobile.properties.collapse": "Comprimi le proprietà",
   "mobile.properties.noBacklinks": "Non ci sono ancora altre note collegate qui.",
-  "mobile.properties.linksInNote": "Link in questa nota"
+  "mobile.properties.linksInNote": "Link in questa nota",
+  "mobile.swipe.favorite": "Preferito",
+  "mobile.swipe.unfavorite": "Rimuovi dai preferiti",
+  "mobile.swipe.delete": "Elimina",
+  "mobile.swipe.organize": "Organizza"
 }

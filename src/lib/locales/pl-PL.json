@@ -1446,5 +1446,9 @@
   "mobile.properties.expand": "Rozwiń właściwości",
   "mobile.properties.collapse": "Zwiń właściwości",
   "mobile.properties.noBacklinks": "Na razie nie ma tu linków do innych notatek.",
-  "mobile.properties.linksInNote": "Linki w tej nocie"
+  "mobile.properties.linksInNote": "Linki w tej nocie",
+  "mobile.swipe.favorite": "Dodaj do ulubionych",
+  "mobile.swipe.unfavorite": "Usuń z ulubionych",
+  "mobile.swipe.delete": "Usuń",
+  "mobile.swipe.organize": "Uporządkuj"
 }

@@ -1446,5 +1446,9 @@
   "mobile.properties.expand": "展开属性",
   "mobile.properties.collapse": "折叠属性",
   "mobile.properties.noBacklinks": "此处尚无其他笔记链接。",
-  "mobile.properties.linksInNote": "此笔记中的链接"
+  "mobile.properties.linksInNote": "此笔记中的链接",
+  "mobile.swipe.favorite": "收藏",
+  "mobile.swipe.unfavorite": "取消收藏",
+  "mobile.swipe.delete": "删除",
+  "mobile.swipe.organize": "整理"
 }

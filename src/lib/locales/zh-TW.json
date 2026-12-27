@@ -1446,5 +1446,9 @@
   "mobile.properties.expand": "展開屬性",
   "mobile.properties.collapse": "摺疊屬性",
   "mobile.properties.noBacklinks": "目前還沒有其他筆記連結到這裡。",
-  "mobile.properties.linksInNote": "此筆記中的連結"
+  "mobile.properties.linksInNote": "此筆記中的連結",
+  "mobile.swipe.favorite": "加入最愛",
+  "mobile.swipe.unfavorite": "取消收藏",
+  "mobile.swipe.delete": "刪除",
+  "mobile.swipe.organize": "整理"
 }

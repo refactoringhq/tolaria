@@ -6,12 +6,12 @@ The [capability map](README.md) compares the app with Tolaria Mobile at `b258dfd
 
 | Check | Result |
 | --- | --- |
-| Swift document, storage and workspace package | 925 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
+| Swift document, storage and workspace package | 930 tests passed. Included draft recovery during concurrent edits, interrupted writes, folder operations, properties, preferences, links, history, Markdown, exports and coordinated Files logic. |
 | Swift Git package | 85 tests passed using disposable repositories. Included branch history, merges, conflicts, exclusions, private files and stale upload approvals. |
 | Existing React Native app on this branch | Lint and typecheck passed. All 2,784 tests passed with `VITEST_MAX_WORKERS=1`. |
 | iOS app | Xcode 26.3 on macOS 15.6, iOS 26.2 SDK, arm64 simulator Debug and Release, unsigned arm64 device Release. The direct-target [build instructions](../README.md) exclude icons on this host. |
 | UI tests | Before the link gesture change, ran 28 XCUITest cases using the [local test manifest](../README.md) against the same Debug app executable. On iOS 18.6, iPhone 16 Pro passed 24 cases and skipped four tablet cases. On iPadOS 18.6, iPad Air passed 26 and skipped two phone cases. Each iPhone 15 Pro run on 17.5 passed 23, skipped four tablet cases and failed one. All 74 applicable test and device combinations passed at least once across the runs. See the 17.5 failures below. |
-| Localization | Verified 21 locale catalogs against 1,448 English keys and matched the app’s declared languages against all 21 catalogs. Eight language and region combinations ran on each device size. |
+| Localization | Verified 21 locale catalogs against 1,452 English keys and matched the app’s declared languages against all 21 catalogs. Eight language and region combinations ran on each device size. |
 
 ## Simulator runs
 
@@ -424,6 +424,14 @@ The original overlay covered the note in portrait and failed the editor hit test
 ## Backlinks and links in the note
 
 On the earlier iPad build, Launch meeting showed a link to Launch plan but missed the backlink from that same project. An unlinked note had no indication that the lookup was complete. [InspectorBacklinkTests](../UITests/InspectorBacklinkTests.swift) checks the count, the position of each section, a 44-point target and navigation to the referring note. It also checks the empty state and the original note after closing Properties. Both cases passed on iPhone 16 Pro and 11-inch iPad Air M3 simulators running 18.6. After the inspection and folder cancellation checks, all 17 files in the disposable Personal sample still matched their hashes on each simulator.
+
+## Note gestures and selection
+
+The previous iPhone swipe exposed Delete ahead of Favorite. A long press in a scrolled Inbox could also leave the selected note above the viewport. The new row actions use the measured width from touch down. A long press keeps the initiating row in view when the list adds checkboxes.
+
+[NoteSwipeTests](../Tests/TolariaCoreTests/NoteSwipeTests.swift) covers the exact 68% boundary in both layout directions, retreat and cancellation, and adjacent confirmations in different day sections. [NoteSwipeFlowTests](../UITests/NoteSwipeFlowTests.swift) checks a fast 66% release, a fast 70% Archive, explicit restore, a slow 70% Organize, Undo, relaunch and cancellation of the deletion dialog. The list also retains the leading swipe for Rename to Title.
+
+On the iPhone 16 Pro and 11-inch iPad Air M3 simulators running 18.6, the long-press test kept the selected note visible through Done. Each recording of the slow Organize gesture showed 17 frames with green at both sides and a white check in the center. The Debug probes reached the full 402-point phone row and 340-point tablet row. The same note returned once after Undo and relaunch. The simulator still recorded frame intervals over budget. Physical haptics, interrupted gestures on a device and assistive input remain unverified.
 
 ## Release checks outstanding
 

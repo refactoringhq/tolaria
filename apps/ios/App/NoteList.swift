@@ -14,6 +14,8 @@ struct NoteList: View {
 
     @State private var editMode: EditMode = .inactive
     @State private var marked = MarkedNotes()
+    @State private var heldPath: String?
+    @State private var swipes = NoteSwipeState()
 
     private var selection: Binding<Set<String>> {
         Binding(get: { marked.paths }, set: { marked.update($0, in: model.library) })
@@ -30,9 +32,7 @@ struct NoteList: View {
         return model.board == nil
     }
 
-    private var acceptsArrows: Bool {
-        deletion == nil && editingView == nil && !customizing
-    }
+    private var acceptsArrows: Bool { deletion == nil && editingView == nil && !customizing }
 
     private var shouldRestore: Bool {
         let paths = selected
@@ -67,12 +67,15 @@ struct NoteList: View {
                 DeferredListRow {
                     if editMode.isEditing {
                         NoteRow(note: note, tablet: tablet, display: model.displayedFields(for: note))
+                            .padding(.horizontal, tablet ? 16 : 20)
+                            .padding(.vertical, 14)
+                            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
                             .motionProbe(.selectedRow)
                     } else {
                         row(note)
                     }
                 }
-                .listRowInsets(EdgeInsets(top: 14, leading: tablet ? 16 : 20, bottom: 14, trailing: tablet ? 16 : 20))
+                .listRowInsets(EdgeInsets())
                 .tag(note.path)
                 .selectionDisabled(!editMode.isEditing)
                 .onAppear { if note.path == edge { window.reveal(after: count) } }
@@ -85,7 +88,7 @@ struct NoteList: View {
 
     private var list: some View {
         let allGroups = grouped
-        let groups = window.visible(allGroups)
+        let groups = swipes.display(window.visible(allGroups))
         let count = groups.reduce(0) { $0 + $1.notes.count }
         let edge = count == window.limit ? groups.last?.notes.last?.path : nil
         let files = visibleFiles
@@ -116,7 +119,7 @@ struct NoteList: View {
         .animation(reducedMotion ? nil : .snappy, value: groups.flatMap(\.notes).map(\.path))
     }
 
-    var body: some View {
+    @ViewBuilder private var collection: some View {
         Group {
             if case .neighborhood(let path) = model.scope, let source = model.library[path] {
                 neighborhood(source)
@@ -131,6 +134,18 @@ struct NoteList: View {
                                paths: { grouped.flatMap(\.notes).map(\.path) }, content: list)
             } else {
                 list
+            }
+        }
+    }
+
+    var body: some View {
+        ScrollViewReader { reader in
+            collection.onChange(of: heldPath) {
+                // Keep the initiating row visible as List remeasures for the checkboxes.
+                if let path = heldPath {
+                    reader.scrollTo(path, anchor: .center)
+                    heldPath = nil
+                }
             }
         }
         .pullToSync(model)
@@ -153,7 +168,11 @@ struct NoteList: View {
         .defersVaultChange(while: customizing || editingView != nil || deletion != nil)
         .onChange(of: model.showArchived) { resetList() }
         .onChange(of: searching) { if !searching { query = "" } }
-        .onChange(of: query) { window = LibraryWindow() }
+        .onChange(of: query) {
+            window = LibraryWindow()
+            swipes.reset()
+        }
+        .onChange(of: editMode.isEditing) { swipes.reset() }
         .sheet(item: $editingView) { SavedViewEditor(view: $0) }
         .modifier(NoteDeletionDialog(deletion: $deletion, finish: finish))
     }
@@ -191,57 +210,39 @@ struct NoteList: View {
     }
 
     private func row(_ note: Note) -> some View {
-        Button { if !editMode.isEditing { model.open(note) } } label: {
-            NoteRow(note: note, tablet: tablet, display: model.displayedFields(for: note))
+        NoteSwipeRow(note: note, tablet: tablet, swipes: swipes,
+                     openNote: { if !editMode.isEditing { model.open(note) } },
+                     select: { select(note) }, perform: { perform($0, on: note) })
+        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+            NoteLocationActions(note: note).tint(.blue)
+            Button(tr("filePreview.copyDeepLink"), systemImage: "link") { model.copyLink(note) }
+                .tint(.secondary)
         }
-            .buttonStyle(NotePressStyle { select(note) })
-            .accessibilityIdentifier("note." + note.path)
-            .motionProbe(.row)
-            .listRowBackground(
-                RoundedRectangle(cornerRadius: 13)
-                    .fill(Color.accentColor.opacity(tablet && model.selected?.id == note.id ? 0.11 : 0))
-                    .padding(.horizontal, 7)
-            )
-            .swipeActions(edge: .trailing) {
-                organize(note).tint(model.scope == .inbox ? .green : .indigo)
-                favorite(note).tint(.orange)
-                Button(tr("command.note.deleteNote"), systemImage: "trash", role: .destructive) {
-                    model.state.telemetry.capture(.swipe(.delete))
-                    deletion = NoteListDeletion(note, in: model)
-                }
-            }
-            .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                NoteLocationActions(note: note).tint(.blue)
-                Button(tr("filePreview.copyDeepLink"), systemImage: "link") { model.copyLink(note) }
-                    .tint(.secondary)
-            }
+    }
+
+    private func perform(_ action: SwipeChoice, on note: Note) {
+        guard !editMode.isEditing else { return }
+        switch action {
+        case .favorite, .unfavorite:
+            model.state.telemetry.capture(.swipe(.favorite))
+            model.flag(note, "_favorite", enabled: action == .favorite)
+        case .delete:
+            model.state.telemetry.capture(.swipe(.delete))
+            deletion = NoteListDeletion(note, in: model)
+        case .archive, .restore, .organize:
+            if canSelect { swipes.confirm(note, in: window.visible(grouped)) }
+            let inbox = action == .organize
+            model.state.telemetry.capture(.swipe(inbox ? .organize : .archive))
+            model.flag(note, inbox ? "_organized" : "_archived", enabled: action != .restore)
+        }
     }
 
     private func select(_ note: Note) {
         guard canSelect, !model.busy, !editMode.isEditing else { return }
         withAnimation(reducedMotion ? nil : .snappy) {
             marked = MarkedNotes(selecting: note)
+            heldPath = note.path
             editMode = .active
-        }
-    }
-
-    private func favorite(_ note: Note) -> some View {
-        let marked = model.pendingRows.state(of: note).favorite
-        return Button(tr(marked ? "command.note.removeFavorite" : "command.note.addFavorite"),
-               systemImage: marked ? "star.slash" : "star") {
-            model.state.telemetry.capture(.swipe(.favorite))
-            model.flag(note, "_favorite", enabled: !marked)
-        }
-    }
-
-    private func organize(_ note: Note) -> some View {
-        let inbox = model.scope == .inbox
-        let archived = model.pendingRows.state(of: note).archived
-        let archive = archived ? "command.note.unarchiveNote" : "command.note.archiveNote"
-        let symbol = archived ? "arrow.uturn.left" : "archivebox"
-        return Button(tr(inbox ? "command.note.markOrganized" : archive), systemImage: inbox ? "checkmark" : symbol) {
-            model.state.telemetry.capture(.swipe(inbox ? .organize : .archive))
-            model.flag(note, inbox ? "_organized" : "_archived", enabled: inbox || !archived)
         }
     }
 
@@ -260,6 +261,7 @@ struct NoteList: View {
 
 private extension NoteList {
     func resetList() {
+        swipes.reset()
         searching = false
         query = ""
         window = LibraryWindow()
@@ -364,10 +366,8 @@ private extension NoteList {
 
     var more: some View {
         Menu {
-            Button(tr("mobile.native.filter"), systemImage: "line.3.horizontal.decrease") {
-                searching = true
-            }
-            .accessibilityIdentifier("library.filter")
+            Button(tr("mobile.native.filter"), systemImage: "line.3.horizontal.decrease") { searching = true }
+                .accessibilityIdentifier("library.filter")
             if canSelect && !model.listRows.isEmpty {
                 Button(tr("menu.edit"), systemImage: "checklist") {
                     withAnimation(reducedMotion ? nil : .snappy) { editMode = .active }

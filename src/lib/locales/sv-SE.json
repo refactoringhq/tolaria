@@ -1446,5 +1446,9 @@
   "mobile.properties.expand": "Expandera egenskaper",
   "mobile.properties.collapse": "Dölj egenskaper",
   "mobile.properties.noBacklinks": "Det finns inga andra anteckningar som länkar hit än.",
-  "mobile.properties.linksInNote": "Länkar i den här anteckningen"
+  "mobile.properties.linksInNote": "Länkar i den här anteckningen",
+  "mobile.swipe.favorite": "Favorit",
+  "mobile.swipe.unfavorite": "Ta bort från favoriter",
+  "mobile.swipe.delete": "Radera",
+  "mobile.swipe.organize": "Organisera"
 }

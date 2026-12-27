@@ -1449,3 +1449,7 @@ files:
     mobile.properties.collapse: d543534a0aedb6adbddfebfee4b2fe8f
     mobile.properties.noBacklinks: 9eaee19144066c3b197ba37d111fe633
     mobile.properties.linksInNote: 4817f0f5de43cdc5c72d1e8a79445ea2
+    mobile.swipe.favorite: 01165dcf77c191e6c69b31d98b0ec6ff
+    mobile.swipe.unfavorite: fbe0203fc5c6959bb90bde3336b4e693
+    mobile.swipe.delete: f2a6c498fb90ee345d997f888fce3b18
+    mobile.swipe.organize: cc47cd58c237fa1d22abc2714272c5a6
