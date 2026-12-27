@@ -9,7 +9,8 @@ import {
 } from "node:http";
 import { connect, type Socket } from "node:net";
 import { AccountDesk, OWNER_NAME } from "./shareFrontAccounts";
-import type { FrontAnswer } from "./shareFrontAnswers";
+import { type FrontAnswer, page, redirect } from "./shareFrontAnswers";
+import { type Contact, type Holder, InvitationDesk, type Offer, SeatPlan } from "./shareFrontInvitations";
 import {
 	asksTheServer,
 	isWithinReach,
@@ -27,7 +28,6 @@ import {
 	type LinkRecord,
 	linkGrants,
 	linkSubject,
-	SeatPlan,
 } from "./shareFrontPlans";
 
 /**
@@ -38,7 +38,10 @@ import {
  *
  * - `/api/shares*` and `/api/links*`: the share API's routes and answers, for fixed users told
  *   apart by a cookie (`tolaria-e2e-user`), like the Worker's session. Since TOL-431 also the
- *   paid seats, the five-guests-per-seat cap and the public links of notes (shareFrontPlans.ts).
+ *   public links of notes (shareFrontPlans.ts), the paid seats and the guests they allow, and since
+ *   TOL-638 the invitations (shareFrontInvitations.ts).
+ * - `/invites/<id>`: the link of an invitation. Whoever it is for joins at once and comes to what
+ *   they were invited to; the hosted front has a page with a button in between.
  * - `/links/<token>/`: a public link. The address alone makes whoever holds it `link:<id>` on
  *   that note only, with or without an account (TOL-637, shareFrontPages.ts).
  * - `/vaults/<vaultId>/v1/*`: the owner's vault for whoever it is shared with, through an
@@ -135,6 +138,7 @@ const NO_VAULT: Refusal = { status: 503, code: "no_vault_configured" };
 const UNAUTHORIZED: Refusal = { status: 401, code: "unauthorized" };
 const NOT_FOUND: Refusal = { status: 404, code: "not_found" };
 const FORBIDDEN: Refusal = { status: 403, code: "forbidden" };
+const INVALID_REQUEST: Refusal = { status: 400, code: "invalid_request" };
 
 function base64url(text: string | Buffer): string {
 	return Buffer.from(text).toString("base64url");
@@ -225,24 +229,27 @@ function titleOf(body: Record<string, unknown>, path: string): string {
 	return typeof title === "string" && title !== "" ? title : path.replace(/^.*\/|\.md$/gu, "");
 }
 
-/** A share request as the API takes it: `*` or one note, `editor` or `viewer`. */
-interface ShareInput {
-	scope: string;
-	title: string;
-	role: Role;
-	addSeat: boolean;
-}
-
 function isRole(value: unknown): value is Role {
 	return value === "editor" || value === "viewer";
 }
 
-/** The share request of a body, or null when its role or path is not one the API takes. */
-function shareInputOf(body: Record<string, unknown>): ShareInput | null {
+/** What a body offers, or null when its role or path is not one the API takes. */
+function offerOf(body: Record<string, unknown>): Offer | null {
 	const { path, role } = body;
 	if (!isRole(role)) return null;
 	if (path !== undefined && !isNotePath(path)) return null;
-	return { scope: path ?? "*", title: titleOf(body, path ?? ""), role, addSeat: body.addSeat === true };
+	return { scope: path ?? "*", title: titleOf(body, path ?? ""), role };
+}
+
+/** Whom a body invites: exactly one of an email address and a GitHub username. */
+function contactOf({ email = null, github = null }: Record<string, unknown>): Contact | null {
+	if (typeof email === "string" && github === null) return { email, github };
+	return email === null && typeof github === "string" ? { email, github } : null;
+}
+
+/** One key per person, however they were named: their account's id, else the address. */
+function personOf({ email, github }: Contact): string {
+	return findInvitee({ email, github })?.userId ?? email ?? `@${github}`;
 }
 
 /** What a note's link should allow, or null when the body names no note or role. */
@@ -268,6 +275,13 @@ export class ShareFront {
 	private server: Server | null = null;
 	private readonly shares = new Map<string, ShareRecord>();
 	private readonly seats = new SeatPlan();
+	private readonly invitations = new InvitationDesk({
+		vaultId: VAULT_ID,
+		origin: () => this.origin,
+		seats: this.seats,
+		sharedWith: () => this.shareHolders(),
+		personOf,
+	});
 	private readonly links = new LinkBook();
 	private readonly accounts = new AccountDesk({ owner: OWNER, vaultId: VAULT_ID, sessionCookie: USER_COOKIE });
 	private readonly liveSockets = new Set<Socket>();
@@ -328,6 +342,7 @@ export class ShareFront {
 		this.reconnect();
 		for (const share of [...this.shares.values()]) await this.revoke(share);
 		for (const link of this.links.all()) await this.revokeLink(link);
+		this.invitations.clear();
 		this.seats.paidSeats = 1;
 		this.accounts.reset();
 		this.ticketRequests.clear();
@@ -341,7 +356,7 @@ export class ShareFront {
 	/** Shares a note, or with `*` the whole vault, as if the owner had done it. */
 	share(user: FrontUser, scope: string, role: Role): void {
 		const title = scope === "*" ? "" : titleOf({}, scope);
-		this.upsert(user, { scope, title, role, addSeat: false });
+		this.upsert(user, { scope, title, role });
 	}
 
 	/** Takes back what was shared with someone under this scope, as if the owner had done it. */
@@ -362,6 +377,11 @@ export class ShareFront {
 	}
 
 	/** Paid seats the owner has now. */
+	/** The links of the invitations nobody has accepted yet, as the owner copies them. */
+	inviteLinks(): string[] {
+		return this.invitations.list().map(({ url }) => url);
+	}
+
 	paidSeats(): number {
 		return this.seats.paidSeats;
 	}
@@ -387,7 +407,23 @@ export class ShareFront {
 		const link = linkAddressOf(path);
 		if (link) return linkAnswer(link, this.links.byToken(link.token), OWNER_NAME);
 		const user = cookieUser(req.headers);
+		const invitation = /^\/invites\/([\w-]+)$/u.exec(path);
+		if (invitation) return this.accept(invitation[1] ?? "", user);
 		return user && user !== OWNER ? pageWithoutVault(path, this.grantsOf(user.userId)) : null;
+	}
+
+	/** Gives whoever the invitation is for what it offers, and leads there. */
+	private accept(id: string, user: FrontUser | null): FrontAnswer {
+		const offer = user && this.invitations.accept(id, user.userId);
+		if (!user || !offer) return page("This invitation isn’t for you", 403);
+		this.upsert(user, offer);
+		this.seats.payFor(this.shareHolders());
+		const note = offer.scope === "*" ? [] : [["note", offer.scope]];
+		return redirect(`/vaults/${VAULT_ID}/?${new URLSearchParams([...note, ["welcome", "1"]])}`);
+	}
+
+	private shareHolders(): Holder[] {
+		return [...this.shares.values()].map(({ granteeUserId, scope }) => ({ person: granteeUserId, scope }));
 	}
 
 	private accountAnswer(req: IncomingMessage, path: string): Promise<FrontAnswer | null> {
@@ -513,6 +549,8 @@ export class ShareFront {
 		const route = `${req.method ?? "GET"} ${path.split("?")[0] ?? path}`;
 		const exact = this.exactRoutes(req, res, user).get(route);
 		if (exact) return exact();
+		const invitation = user === OWNER ? this.invitations.answer(route, await readJson(req)) : null;
+		if (invitation) return sendAnswer(res, invitation);
 		return this.deleteRoute(res, user, route);
 	}
 
@@ -557,7 +595,8 @@ export class ShareFront {
 			? {
 					vaultId: VAULT_ID,
 					shares: records.map((share) => this.view(share)),
-					seats: this.seats.summary(records),
+					invitations: this.invitations.list(),
+					seats: this.seats.summary(this.invitations.holders()),
 					links: this.links.all().map((link) => this.linkView(link)),
 				}
 			: { shares: [] };
@@ -575,35 +614,34 @@ export class ShareFront {
 
 	private async create(req: IncomingMessage, res: ServerResponse, user: FrontUser): Promise<void> {
 		if (user !== OWNER) return sendError(res, NOT_FOUND);
-		const admitted = this.admission(await readJson(req));
-		if ("status" in admitted) return sendError(res, admitted);
-		const { grantee, input } = admitted;
-		const { share, previous } = this.upsert(grantee, input);
-		if (previous?.role === "editor" && share.role === "viewer") await this.pushRevocation(grantee.userId);
-		sendJson(res, previous ? 200 : 201, { share: this.view(share) });
-	}
-
-	/** Who and what to share, or why not: no account, themselves, a malformed request, a seat or the guest cap. */
-	private admission(body: Record<string, unknown>): { grantee: FrontUser; input: ShareInput } | Refusal {
+		const body = await readJson(req);
+		const offer = offerOf(body);
 		const grantee = findInvitee(body);
-		const input = shareInputOf(body);
-		if (!grantee) return { status: 404, code: "user_not_found" };
-		if (grantee === OWNER || !input) return { status: 400, code: "invalid_request" };
-		return this.seatRefusal(grantee, input) ?? { grantee, input };
+		const contact = contactOf(body);
+		if (!offer) return sendError(res, INVALID_REQUEST);
+		if (grantee === OWNER) return sendError(res, { status: 400, code: "own_account" });
+		if (grantee && this.isGivenAtOnce(grantee, offer)) return this.give(res, grantee, offer);
+		if (!contact) return sendError(res, INVALID_REQUEST);
+		sendAnswer(res, this.invitations.invite(contact, offer, body.confirmSeat === true));
 	}
 
-	private seatRefusal(grantee: FrontUser, input: ShareInput): Refusal | null {
-		const code = this.seats.admit({
-			shares: [...this.shares.values()],
-			granteeUserId: grantee.userId,
-			scope: input.scope,
-			addSeat: input.addSeat,
-		});
-		return code ? { status: code === "seat_required" ? 402 : 409, code } : null;
+	/** A single note needs no acceptance, nor does another role for a member. */
+	private isGivenAtOnce({ userId }: FrontUser, { scope }: Offer): boolean {
+		return scope !== "*" || this.grantsOf(userId).some((grant) => grant.scope === "*");
+	}
+
+	private async give(res: ServerResponse, grantee: FrontUser, offer: Offer): Promise<void> {
+		if (this.seats.isFullFor({ person: grantee.userId, scope: offer.scope }, this.invitations.holders()))
+			return sendError(res, { status: 402, code: "guest_limit" });
+		const { share, previous } = this.upsert(grantee, offer);
+		if (previous?.role === "editor" && share.role === "viewer") await this.pushRevocation(grantee.userId);
+		const answer = { share: this.view(share) };
+		if (previous) return sendJson(res, 200, answer);
+		sendJson(res, 201, { ...answer, sent: true });
 	}
 
 	/** Shares a scope with the invitee; the same scope again changes the role. */
-	private upsert(grantee: FrontUser, { scope, title, role }: ShareInput): { share: ShareRecord; previous?: ShareRecord } {
+	private upsert(grantee: FrontUser, { scope, title, role }: Offer): { share: ShareRecord; previous?: ShareRecord } {
 		const previous = [...this.shares.values()].find(
 			(share) => share.granteeUserId === grantee.userId && share.scope === scope,
 		);

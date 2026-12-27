@@ -4,14 +4,16 @@ import { cn } from '@/lib/utils'
 interface ToastProps {
   message: string | null
   onDismiss: () => void
+  /** How long the message stays, in milliseconds. */
+  duration?: number
 }
 
-export function Toast({ message, onDismiss }: ToastProps) {
+export function Toast({ message, onDismiss, duration = 2000 }: ToastProps) {
   useEffect(() => {
     if (!message) return
-    const timer = setTimeout(onDismiss, 2000)
+    const timer = setTimeout(onDismiss, duration)
     return () => { clearTimeout(timer); }
-  }, [message, onDismiss])
+  }, [message, onDismiss, duration])
 
   if (!message) return null
 

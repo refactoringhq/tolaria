@@ -89,6 +89,20 @@ export async function openShareDialog(page: Page): Promise<void> {
 	await expect(page.getByTestId("share-dialog")).toBeVisible();
 }
 
+/** Waits until it has faded out: a click on Share before that opens and closes it again. */
+export async function closeShareDialog(page: Page): Promise<void> {
+	await page.keyboard.press("Escape");
+	await expect(page.getByTestId("share-dialog")).toBeHidden();
+}
+
+/** Everything in the Share dialog fits its width: a line that doesn't would push the rest aside. */
+export async function expectShareDialogFits(page: Page): Promise<void> {
+	const hidden = await page
+		.getByTestId("share-dialog")
+		.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth);
+	expect(hidden).toBe(0);
+}
+
 export async function chooseOption(
 	page: Page,
 	trigger: string,
