@@ -11,6 +11,7 @@ import { useDateDisplayFormat } from "../../../hooks/useAppPreferences";
 import { type AppLocale, translate } from "../../../lib/i18n";
 import { trackEvent } from "../../../lib/telemetry";
 import type { VaultEntry } from "../../../types";
+import { isWebBuild } from "../../../utils/webBuild";
 import { useKanbanSensors } from "../useKanbanDrag";
 import { CalendarEmptyState } from "./CalendarEmptyState";
 import { CalendarGrid, type CalendarGridState } from "./CalendarGrid";
@@ -196,6 +197,8 @@ function useCalendarBoardModel(props: CalendarBoardProps) {
 		today: localDayKey(new Date()),
 		anchor: visibleDay,
 		monthView: view === "month",
+		showWeekNumbers:
+			view === "month" && !isWebBuild() && settings.showWeekNumbers,
 		view,
 		selectedNotePath,
 		droppedPath: drag.droppedPath,
@@ -218,19 +221,17 @@ function CalendarSurface({ board, model }: CalendarPanelsProps) {
 		calendar: { settings },
 	} = board;
 	const { context, gridState, partition, viewport, weeks } = model;
-	const {
-		anchor,
-		navigation,
-		onVisibleWeek,
-		revision,
-		view,
-		visibleDay,
-		visibleWeek,
-	} = viewport;
+	const { anchor, navigation, onVisibleWeek, revision, view } = viewport;
 	return (
 		<div className="calendar-surface flex min-h-0 min-w-0 flex-1 flex-col">
 			<CalendarToolbar
-				title={calendarTitle({ anchor: visibleDay, shownWeek: visibleWeek ?? weeks[0], view, locale, dateDisplayFormat })}
+				title={calendarTitle({
+					anchor: viewport.visibleDay,
+					shownWeek: viewport.visibleWeek ?? weeks[0],
+					view,
+					locale,
+					dateDisplayFormat,
+				})}
 				view={view}
 				locale={locale}
 				navigation={navigation}

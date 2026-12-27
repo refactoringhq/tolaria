@@ -14,6 +14,7 @@ files:
     calendar.created: 0eceeb45861f9585dd7a97a3e36f85c6
     calendar.modified: 35e0c8c0b180c95d4e122e55ed62cc64
     calendar.showWeekends: c8dfe8de612817f8631d6c927c656977
+    calendar.showWeekNumbers: 5cca5243cbeb6a338dedac28d1218eed
     calendar.viewLabel: f3bbe0849020dcfb35fe37c121f4f967
     calendar.month: 7cbb885aa1164b390a0bc050a64e1812
     calendar.week: d2ce009594dcc60befa6a4e6cbeb71fc
