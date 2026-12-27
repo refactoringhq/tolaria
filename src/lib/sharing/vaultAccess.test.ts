@@ -6,6 +6,7 @@ import {
   checkVaultAccess,
   getVaultAccess,
   isLinkVisitor,
+  isTakenBack,
   isViewOnly,
   wasLinkVisitor,
   reportAccessDenied,
@@ -68,6 +69,19 @@ describe('what a share lets the user do', () => {
     expect(canWritePath(vaultViewerNoteEditor, NOTE)).toBe(true)
     expect(canChangeVault(vaultEditor)).toBe(true)
   })
+
+  it('tells a note that was taken back from one that is still shared (TOL-637)', () => {
+    expect(isTakenBack(viewerOfNote, 'other.md')).toBe(true)
+    expect(isTakenBack(viewerOfNote, NOTE)).toBe(false)
+    expect(isTakenBack(vaultEditor, 'other.md')).toBe(false)
+  })
+
+  it.each<VaultAccessState['kind']>(['owner', 'checking', 'revoked'])(
+    'takes no single note for taken back while the access is %s',
+    (kind) => {
+      expect(isTakenBack({ kind } as VaultAccessState, NOTE)).toBe(false)
+    },
+  )
 
   it('makes a viewer, a share being checked and a revoked one read only', () => {
     expect(canWritePath(viewerOfNote, NOTE)).toBe(false)

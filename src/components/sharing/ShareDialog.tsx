@@ -16,10 +16,11 @@ interface ShareDialogProps {
   vaultId: string
   /** The note the dialog was opened on; null shares the vault. */
   notePath: string | null
+  noteTitle?: string
   locale: AppLocale
 }
 
-function ShareDialogBody({ vaultId, notePath, locale }: Omit<ShareDialogProps, 'open' | 'onOpenChange'>) {
+function ShareDialogBody({ vaultId, notePath, noteTitle = '', locale }: Omit<ShareDialogProps, 'open' | 'onOpenChange'>) {
   const sharing = useSharing()
   const form = useShareInvite({ vaultId, notePath, locale })
   const listedFor = form.scope === 'note' ? notePath : null
@@ -28,7 +29,7 @@ function ShareDialogBody({ vaultId, notePath, locale }: Omit<ShareDialogProps, '
     <>
       <ShareInviteForm form={form} canShareNote={notePath !== null} locale={locale} />
       <SharePeopleList vaultId={vaultId} shares={sharesFor(sharing.outgoing, listedFor)} kindOf={kindOf} locale={locale} />
-      {notePath && <ShareLinkSection vaultId={vaultId} notePath={notePath} locale={locale} />}
+      {notePath && <ShareLinkSection notePath={notePath} noteTitle={noteTitle} locale={locale} />}
     </>
   )
 }
@@ -37,7 +38,8 @@ function ShareDialogBody({ vaultId, notePath, locale }: Omit<ShareDialogProps, '
  * Invite people to a note as guests or to the entire vault as members, change their role or take
  * it away (TOL-237), and share the note with anyone who has its link (TOL-431).
  */
-export function ShareDialog({ open, onOpenChange, vaultId, notePath, locale }: ShareDialogProps) {
+export function ShareDialog({ open, onOpenChange, ...shared }: ShareDialogProps) {
+  const { notePath, locale } = shared
   useEffect(() => {
     if (open) void refreshSharing()
   }, [open])
@@ -49,7 +51,7 @@ export function ShareDialog({ open, onOpenChange, vaultId, notePath, locale }: S
           <DialogTitle>{translate(locale, 'sharing.dialog.title')}</DialogTitle>
           <DialogDescription>{translate(locale, description)}</DialogDescription>
         </DialogHeader>
-        {open && <ShareDialogBody vaultId={vaultId} notePath={notePath} locale={locale} />}
+        {open && <ShareDialogBody {...shared} />}
       </DialogContent>
     </Dialog>
   )

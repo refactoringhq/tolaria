@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_STORAGE_KEYS } from '../constants/appStorage'
+import { resetVaultAccessForTests } from '../lib/sharing/vaultAccess'
 import type { SidebarSelection, VaultEntry, ViewFile } from '../types'
 import { useActiveNoteLocation } from './useActiveNoteLocation'
 
@@ -20,7 +21,7 @@ function useHarness({ enabled = true, views = VIEWS }: HarnessOptions) {
   const [activeNotePath, setActiveNotePath] = useState<string | null>(null)
   const [selection, setSelection] = useState<SidebarSelection>(INBOX)
   const [openNote] = useState(() => vi.fn(async (entry: VaultEntry) => { setActiveNotePath(entry.path) }))
-  useActiveNoteLocation({
+  const { ready } = useActiveNoteLocation({
     activeNotePath,
     enabled,
     entries: ENTRIES,
@@ -32,7 +33,7 @@ function useHarness({ enabled = true, views = VIEWS }: HarnessOptions) {
     vaults: VAULTS,
     views,
   })
-  return { activeNotePath, openNote, selection, setSelection }
+  return { activeNotePath, openNote, ready, selection, setSelection }
 }
 
 function renderAt(url: string, options: HarnessOptions = {}) {
@@ -150,5 +151,32 @@ describe('useActiveNoteLocation', () => {
     popTo('/?note=projects/heron.md')
     expect(result.current.openNote).not.toHaveBeenCalled()
     expect(currentUrl()).toBe('/?note=projects/heron.md')
+  })
+
+  it.each([
+    ['opens the first of the notes someone was given', 'people/ada.md', 'welcome.md'],
+    ['waits for a choice in a whole vault', '*', null],
+  ])('%s when the URL names none (TOL-637)', async (_what, scope, opened) => {
+    const grants = [{ scope, role: 'viewer' as const }]
+    resetVaultAccessForTests({ kind: 'shared', access: { subject: 'u_iris', grants } })
+    const { result } = renderAt('/vaults/v_1/')
+
+    await waitFor(() => { expect(currentUrl()).toContain('vault=') })
+    expect(result.current.activeNotePath).toBe(opened)
+    resetVaultAccessForTests()
+  })
+
+  it('keeps naming a shared note that is gone, until another one is opened (TOL-637)', async () => {
+    const grants = ['people/ada.md', 'gone.md'].map((scope) => ({ scope, role: 'viewer' as const }))
+    resetVaultAccessForTests({ kind: 'shared', access: { subject: 'u_iris', grants } })
+    const { result } = renderAt('/vaults/v_1/?note=gone.md')
+
+    await waitFor(() => { expect(result.current.ready).toBe(true) })
+    expect(result.current.openNote).not.toHaveBeenCalled()
+    expect(currentUrl()).toBe('/vaults/v_1/?note=gone.md')
+
+    await act(async () => { await result.current.openNote(ENTRIES[1]) })
+    expect(currentUrl()).toBe('/vaults/v_1/?vault=demo-vault-v2&note=people/ada.md')
+    resetVaultAccessForTests()
   })
 })

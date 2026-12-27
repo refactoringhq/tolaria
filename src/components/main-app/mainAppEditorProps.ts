@@ -9,7 +9,7 @@ function editorDocumentProps(ctx: MainAppContext) {
   return {
     tabs: notes.tabs,
     activeTabPath: notes.activeTabPath,
-    isVaultLoading: ctx.isVaultContentLoading,
+    isVaultLoading: ctx.isVaultContentLoading || ctx.openingSharedNote,
     entries: ctx.visibleEntries,
     onNavigateWikilink: notes.handleNavigateWikilink,
     onLoadDiff: ctx.loadDiffForPath,

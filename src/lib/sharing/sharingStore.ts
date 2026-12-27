@@ -1,5 +1,6 @@
 import { isTauri } from '../../mock-tauri'
 import { remoteVaultConfig } from '../vaultBackend/remoteConfig'
+import { isPublicLinkPage } from './sharedVaultLocation'
 import {
   type IncomingShare,
   listIncomingShares,
@@ -50,9 +51,12 @@ function publish(next: SharingState): void {
   for (const listener of listeners) listener()
 }
 
-/** Only the web build talking to a server can have the hosted share API next to it. */
+/**
+ * Only the web build talking to a server can have the hosted share API next to it. Whoever opened
+ * a public link is nobody to that API, also when the browser has someone's session.
+ */
 function mayOfferSharing(): boolean {
-  return !isTauri() && remoteVaultConfig() !== null
+  return !isTauri() && remoteVaultConfig() !== null && !isPublicLinkPage()
 }
 
 async function load(): Promise<void> {

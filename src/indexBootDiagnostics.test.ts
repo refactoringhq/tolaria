@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 const STARTUP_SHELL_FALLBACK_NODE_KEY = '__tolariaStartupShellFallbackNode'
 
@@ -26,6 +26,24 @@ function firstInlineScriptFromIndex(): string {
 }
 
 describe('index startup script', () => {
+  afterEach(() => {
+    window.history.replaceState(null, '', '/')
+    document.documentElement.removeAttribute('data-startup-shell')
+    localStorage.clear()
+    sessionStorage.clear()
+  })
+
+  /** What the shell shows of the window before the app is there; null for all of it. */
+  function startupShellAt(address: string): string | null {
+    window.history.replaceState(null, '', address)
+    new Function(firstInlineScriptFromIndex())()
+    return document.documentElement.getAttribute('data-startup-shell')
+  }
+
+  function rememberGuests(guests: Record<string, boolean>): void {
+    localStorage.setItem('tolaria:hosted-account', JSON.stringify({ account: null, vaults: {}, guests }))
+  }
+
   it('does not ship a visible boot diagnostics element by default', () => {
     const html = indexHtml()
 
@@ -85,5 +103,40 @@ describe('index startup script', () => {
     }))
 
     expect(document.body.children).toHaveLength(0)
+  })
+
+  it.each(['/', '/?note=plan.md', '/index.html', '/vaults/v_1/', '/vaults/v_1', '/shared/plan'])(
+    'waits with the whole window at %s',
+    (address) => {
+      expect(startupShellAt(address)).toBeNull()
+    },
+  )
+
+  it.each([
+    ['a public link', '/links/abc.d-e_f/', 'note'],
+    ['a public link without its last slash', '/links/abc.d-e_f', 'note'],
+    ['a single note of someone’s vault', '/vaults/v_1/?note=plan.md', 'note'],
+    ['the way to what was shared', '/shared', 'list'],
+  ])('waits without a sidebar at %s', (_, address, shell) => {
+    expect(startupShellAt(address)).toBe(shell)
+  })
+
+  it('keeps the list of someone who has it open beside the note', () => {
+    sessionStorage.setItem('tolaria:shared-list-open', 'true')
+
+    expect(startupShellAt('/vaults/v_1/?note=plan.md')).toBe('list')
+  })
+
+  it('goes by what the browser knows about the vault before it goes by the address', () => {
+    rememberGuests({ '/vaults/v_1': false, '/vaults/v_2': true })
+
+    expect(startupShellAt('/vaults/v_1/?note=plan.md')).toBeNull()
+    expect(startupShellAt('/vaults/v_2/')).toBe('note')
+  })
+
+  it('waits with the whole window when what the browser knows can’t be read', () => {
+    localStorage.setItem('tolaria:hosted-account', '{')
+
+    expect(startupShellAt('/vaults/v_1/?note=plan.md')).toBeNull()
   })
 })

@@ -3,13 +3,11 @@ import type { TranslationKey } from "../../lib/i18n";
 import { resolveBrowserBackendKind } from "../../lib/platformCapabilities";
 import { isTauri } from "../../mock-tauri";
 
-/** What the web's sync pill shows, where the desktop has its Git sync. */
-export type SyncPillState =
-	| "connecting"
-	| "syncing"
-	| "synced"
-	| "offline"
-	| "conflict";
+/** What goes wrong with the user's changes: all that the web says about syncing. */
+export type SyncProblem = "offline" | "conflict";
+
+/** How syncing goes in a browser, where the desktop has its Git sync. */
+export type SyncPillState = "connecting" | "syncing" | "synced" | SyncProblem;
 
 export interface SyncPillInputs {
 	/** The active note's live document: its provider state, `opening` while it opens, or null. */
@@ -41,27 +39,21 @@ export function resolveSyncPillState({
 	return "synced";
 }
 
-/** The pill's icon spins in these states: the only reload and sync indicator on the web. */
+/** The icon of the live page's pill spins in these states. */
 export function isSyncPillBusy(state: SyncPillState): boolean {
 	return state === "connecting" || state === "syncing";
 }
 
-const SYNC_PILL_LABELS = new Map<SyncPillState, TranslationKey>([
-	["connecting", "collab.status.connecting"],
-	["syncing", "collab.status.syncing"],
-	["synced", "status.sync.synced"],
-	["offline", "status.offline.label"],
-	["conflict", "status.sync.conflict"],
-]);
-
-/** The state in a word or two; the sentence behind it is `syncPillDescription`. */
-export function syncPillLabel(state: SyncPillState): TranslationKey {
-	return SYNC_PILL_LABELS.get(state) ?? "status.sync.synced";
+/** The cloud syncs by itself, so only these states show. */
+export function isSyncProblem(state: SyncPillState): state is SyncProblem {
+	return state === "offline" || state === "conflict";
 }
 
-/** States that need the user's attention: the pill then shows even where it has no fixed place. */
-export function isSyncProblem(state: SyncPillState): boolean {
-	return state === "offline" || state === "conflict";
+/** The problem in a word or two; the sentence behind it is `syncProblemDescription`. */
+export function syncProblemLabel(problem: SyncProblem): TranslationKey {
+	return problem === "offline"
+		? "status.offline.label"
+		: "status.sync.conflict";
 }
 
 export interface ConflictCopy {
@@ -92,29 +84,20 @@ export function resolveConflictCopy(
 	};
 }
 
-const SYNC_PILL_DESCRIPTIONS = new Map<SyncPillState, TranslationKey>([
-	["connecting", "webSync.connecting"],
-	["syncing", "webSync.syncing"],
-	["synced", "webSync.synced"],
-]);
-
 /**
- * The state in a sentence. Offline depends on what is offline: without a network the web
+ * The problem in a sentence. Offline depends on what is offline: without a network the web
  * vault keeps edits on this device until it reconnects (TOL-422).
  */
-export function syncPillDescription(
-	state: SyncPillState,
+export function syncProblemDescription(
+	problem: SyncProblem,
 	browserOffline: boolean,
-	conflictMessage: TranslationKey = "collab.conflictCopy",
+	conflictMessage: TranslationKey,
 ): TranslationKey {
-	if (state === "offline")
-		return browserOffline
-			? "status.offline.keptTitle"
-			: "collab.status.offline";
-	return SYNC_PILL_DESCRIPTIONS.get(state) ?? conflictMessage;
+	if (problem === "conflict") return conflictMessage;
+	return browserOffline ? "status.offline.keptTitle" : "collab.status.offline";
 }
 
-/** The browser build talking to a Tolaria server: the sync pill stands for its connection. */
+/** The browser build talking to a Tolaria server, which keeps the vault in sync by itself. */
 export function isRemoteBrowserShell(): boolean {
 	return !isTauri() && resolveBrowserBackendKind() === "remote";
 }

@@ -182,14 +182,15 @@ interface SidebarUtilityActions {
   onDiscord: () => void
 }
 
-/** The floating controls at the bottom of the sidebar: how syncing goes, then what is about the app. */
-export function SidebarUtilityRow({ sync, locale, onOpenSettings, onContribute, onDiscord }: SidebarUtilityActions & {
-  sync: ReactNode
+/** The floating controls at the bottom of the sidebar: the platform's own first, then what is about the app. */
+export function SidebarUtilityRow({ leading, locale, onOpenSettings, onContribute, onDiscord }: SidebarUtilityActions & {
+  /** The desktop's sync menu, or the account button in a browser. */
+  leading: ReactNode
   locale: AppLocale
 }) {
   return (
     <div className="sidebar-utilities pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center gap-2 px-3 [&_button]:pointer-events-auto" data-testid="sidebar-utilities">
-      {sync}
+      {leading}
       <SidebarIconButton floating icon={GearSix} label={translate(locale, 'status.settings.open')}
         onClick={onOpenSettings} testId="status-settings" />
       <SidebarIconButton floating icon={Megaphone} label={translate(locale, 'status.feedback.contribute')}
@@ -204,5 +205,5 @@ export function SidebarUtilityRow({ sync, locale, onOpenSettings, onContribute, 
 }
 
 export function SidebarUtilities({ sync, ...actions }: SidebarUtilityActions & { sync: SidebarSyncMenuProps }) {
-  return <SidebarUtilityRow {...actions} locale={sync.locale} sync={<SidebarSyncMenu {...sync} />} />
+  return <SidebarUtilityRow {...actions} locale={sync.locale} leading={<SidebarSyncMenu {...sync} />} />
 }

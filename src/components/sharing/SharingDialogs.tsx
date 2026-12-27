@@ -1,6 +1,7 @@
 import type { AppLocale } from "../../lib/i18n";
 import { wasLinkVisitor } from "../../lib/sharing/vaultAccess";
 import { AccessRevokedDialog } from "./AccessRevokedDialog";
+import { LinkTurnedOff } from "./LinkTurnedOff";
 import { ShareDialog } from "./ShareDialog";
 import { SharedWithMeDialog } from "./SharedWithMeDialog";
 import { useSharingEntry } from "./useSharingEntry";
@@ -46,12 +47,15 @@ export function SharingDialogs({
 					locale={locale}
 				/>
 			)}
-			<AccessRevokedDialog
-				open={revoked && dialog !== "sharedWithMe"}
-				onShowSharedWithMe={() => onDialogChange("sharedWithMe")}
-				linkVisitor={wasLinkVisitor()}
-				locale={locale}
-			/>
+			{revoked && wasLinkVisitor() ? (
+				<LinkTurnedOff locale={locale} />
+			) : (
+				<AccessRevokedDialog
+					open={revoked && dialog !== "sharedWithMe"}
+					onShowSharedWithMe={() => onDialogChange("sharedWithMe")}
+					locale={locale}
+				/>
+			)}
 		</>
 	);
 }

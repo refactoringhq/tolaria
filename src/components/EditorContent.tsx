@@ -1,10 +1,10 @@
-import { currentSharedVaultId } from '../lib/sharing/sharedVaultLocation'
+import { showsOthersVault } from '../lib/sharing/sharedVaultLocation'
 import { EditorContentLayout } from './editor-content/EditorContentLayout'
 import { useEditorContentModel, type EditorContentProps } from './editor-content/useEditorContentModel'
 import { SharedReadOnlyBanner } from './sharing/SharedReadOnlyBanner'
 
 /** Constant for the page: only a vault shared with the user (TOL-237) can be read only for its role. */
-const IN_SHARED_VAULT = currentSharedVaultId() !== null
+const IN_SHARED_VAULT = showsOthersVault()
 
 export function EditorContent(props: EditorContentProps) {
   const model = useEditorContentModel(props)

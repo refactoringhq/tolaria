@@ -42,9 +42,39 @@
         }
       };
 
+      // Someone with single notes of a vault gets no sidebar (TOL-637), so the shell they wait in
+      // has none: nothing moves once the app is there. src/lib/sharing/sharedNotesReader.ts and
+      // sharedList.ts decide the same for the app.
+      const sharedNotesShell = () => (
+        window.sessionStorage.getItem('tolaria:shared-list-open') === 'true' ? 'list' : 'note'
+      );
+
+      const knowsOnlySingleNotes = (vaultPath, search) => {
+        const { guests = {} } = JSON.parse(window.localStorage.getItem('tolaria:hosted-account') || '{}');
+        const known = new Map(Object.entries(guests)).get(vaultPath);
+        return typeof known === 'boolean' ? known : new URLSearchParams(search).has('note');
+      };
+
+      const startupShellFor = ({ pathname, search }) => {
+        if (/^\/links\/[\w.-]+/.test(pathname)) return 'note';
+        if (/^\/shared\/?$/.test(pathname)) return 'list';
+        const vault = /^\/vaults\/[\w-]+/.exec(pathname);
+        return vault && knowsOnlySingleNotes(vault[0], search) ? sharedNotesShell() : null;
+      };
+
+      const markStartupShell = () => {
+        try {
+          const shell = startupShellFor(window.location);
+          if (shell) document.documentElement.dataset.startupShell = shell;
+        } catch {
+          // Without storage the shell shows the whole window, as for a vault of one's own.
+        }
+      };
+
       window.addEventListener('error', preventResizeObserverLoopError);
       window.addEventListener('unhandledrejection', preventResizeObserverLoopRejection);
       markAiWorkspaceWindow();
+      markStartupShell();
     </script>
     <style>
       /* Critical pre-bundle shell: index.html owns this structure/style so the
@@ -197,6 +227,13 @@
         .startup-shell-fallback__editor {
           display: none;
         }
+      }
+      :root[data-startup-shell] .startup-shell-fallback__sidebar,
+      :root[data-startup-shell="note"] .startup-shell-fallback__list {
+        display: none;
+      }
+      :root[data-startup-shell="note"] .startup-shell-fallback__editor {
+        display: block;
       }
       :root.ai-workspace-native-window .startup-shell-fallback {
         display: none;

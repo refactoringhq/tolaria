@@ -4,19 +4,23 @@ const WEB_THEMES = ["light", "dark"] as const;
 const DESKTOP_AND_PHONE = ["desktop", "phone"] as const;
 const ALL_WEB_VIEWPORTS = ["desktop", "tablet", "phone"] as const;
 
-export const WEB_WORKSPACE_RECOVERY_SCENARIOS: readonly ScenarioDefinition[] = [
+export const WEB_WORKSPACE_SCENARIOS: readonly ScenarioDefinition[] = [
 	{
 		key: "onboarding.no-vault",
 		step: "7.1",
 		title: "Home without a vault",
 		platform: "web",
 		flowId: "web-onboarding",
-		source: "planned",
+		source: "web-app",
 		role: "Signed-in user without own vault",
 		summary:
-			"Landing state for a user who only has shared notes or has not yet provisioned a personal vault.",
+			"Someone whose only notes are shared ones starts on the first of them, with the list of everything shared beside it (first on phones) and the way to a vault of their own below.",
 		viewports: DESKTOP_AND_PHONE,
 		themes: WEB_THEMES,
+		componentHints: [
+			"src/components/shared-notes/SharedNotesList.tsx",
+			"src/components/shared-notes/OwnVaultHint.tsx",
+		],
 	},
 	{
 		key: "onboarding.choose",
@@ -171,158 +175,6 @@ export const WEB_WORKSPACE_RECOVERY_SCENARIOS: readonly ScenarioDefinition[] = [
 		themes: WEB_THEMES,
 	},
 	{
-		key: "site.landing",
-		step: "9.1",
-		title: "Public landing page",
-		platform: "web",
-		flowId: "web-site",
-		source: "web-site",
-		role: "Public visitor",
-		summary:
-			"tolaria.md public landing page with hero, release pill, feature showcase, and downloads.",
-		viewports: DESKTOP_AND_PHONE,
-		themes: ["light"],
-		componentHints: ["site/landing/src/App.tsx"],
-	},
-	{
-		key: "site.pricing",
-		step: "9.2",
-		title: "Public pricing page",
-		platform: "web",
-		flowId: "web-site",
-		source: "planned",
-		role: "Public visitor",
-		summary:
-			"Public Cloud/Pro pricing page separate from signed-in billing once published on tolaria.md.",
-		viewports: DESKTOP_AND_PHONE,
-		themes: ["light"],
-	},
-	{
-		key: "site.terms",
-		step: "9.3",
-		title: "Terms of service",
-		platform: "web",
-		flowId: "web-site",
-		source: "planned",
-		role: "Public visitor",
-		summary:
-			"Public Terms destination linked from sign-up and invitation acceptance cards.",
-		viewports: DESKTOP_AND_PHONE,
-		themes: ["light"],
-	},
-	{
-		key: "site.privacy",
-		step: "9.4",
-		title: "Privacy policy",
-		platform: "web",
-		flowId: "web-site",
-		source: "web-site",
-		role: "Public visitor",
-		summary:
-			"Public privacy policy page rendered from site/privacy.md via VitePress.",
-		viewports: DESKTOP_AND_PHONE,
-		themes: ["light"],
-		componentHints: ["site/privacy.md"],
-	},
-	{
-		key: "recovery.request",
-		step: "10.1",
-		title: "Reset passphrase request",
-		platform: "web",
-		flowId: "web-recovery",
-		source: "web-cloud",
-		role: "Signed-out user",
-		summary:
-			"Passphrase reset request form emailing a one-hour recovery link without revealing account existence.",
-		viewports: DESKTOP_AND_PHONE,
-		themes: WEB_THEMES,
-		componentHints: ["tolaria-cloud/worker/src/resetPages.ts"],
-	},
-	{
-		key: "recovery.email",
-		step: "10.2",
-		title: "Passphrase reset email",
-		platform: "web",
-		flowId: "web-recovery",
-		source: "web-email",
-		role: "Signed-out user",
-		summary:
-			"Real HTML reset email explaining the 1-hour expiry and reassuring recipients who did not ask for it.",
-		viewports: DESKTOP_AND_PHONE,
-		themes: WEB_THEMES,
-		componentHints: ["tolaria-cloud/worker/src/emails.ts"],
-	},
-	{
-		key: "recovery.new-passphrase",
-		step: "10.3",
-		title: "Choose a new passphrase",
-		platform: "web",
-		flowId: "web-recovery",
-		source: "web-cloud",
-		role: "Recovering user",
-		summary:
-			"New passphrase form enforcing minimum length and noting sign-out across all other devices.",
-		viewports: DESKTOP_AND_PHONE,
-		themes: WEB_THEMES,
-		componentHints: ["tolaria-cloud/worker/src/resetPages.ts"],
-	},
-	{
-		key: "recovery.expired",
-		step: "10.4",
-		title: "Expired reset link",
-		platform: "web",
-		flowId: "web-recovery",
-		source: "web-cloud",
-		role: "Recovering user",
-		summary:
-			"400 error card when a reset link was already used or is older than one hour, offering a new link.",
-		viewports: DESKTOP_AND_PHONE,
-		themes: WEB_THEMES,
-		componentHints: ["tolaria-cloud/worker/src/resetPages.ts"],
-	},
-	{
-		key: "recovery.github-failed",
-		step: "10.5",
-		title: "GitHub didn't answer",
-		platform: "web",
-		flowId: "web-recovery",
-		source: "web-cloud",
-		role: "Vault owner",
-		summary:
-			"Fallback recovery screen when GitHub fails to respond during repository setup.",
-		viewports: DESKTOP_AND_PHONE,
-		themes: WEB_THEMES,
-		componentHints: ["tolaria-cloud/worker/src/githubErrorPages.ts"],
-	},
-	{
-		key: "recovery.github-repos",
-		step: "10.6",
-		title: "Choose a single GitHub repository",
-		platform: "web",
-		flowId: "web-recovery",
-		source: "web-cloud",
-		role: "Vault owner",
-		summary:
-			"Guidance card when the user granted access to zero or multiple repositories instead of exactly one.",
-		viewports: DESKTOP_AND_PHONE,
-		themes: WEB_THEMES,
-		componentHints: ["tolaria-cloud/worker/src/githubErrorPages.ts"],
-	},
-	{
-		key: "recovery.github-other-account",
-		step: "10.7",
-		title: "Returned from GitHub with another account",
-		platform: "web",
-		flowId: "web-recovery",
-		source: "web-cloud",
-		role: "Vault owner",
-		summary:
-			"Session mismatch guard when the GitHub App callback returns under a different Tolaria login.",
-		viewports: DESKTOP_AND_PHONE,
-		themes: WEB_THEMES,
-		componentHints: ["tolaria-cloud/worker/src/githubErrorPages.ts"],
-	},
-	{
 		key: "web.workspace.frame",
 		step: "11.1",
 		title: "Web workspace frame (ADR 0344)",
@@ -331,14 +183,15 @@ export const WEB_WORKSPACE_RECOVERY_SCENARIOS: readonly ScenarioDefinition[] = [
 		source: "web-app",
 		role: "Vault owner",
 		summary:
-			"Tolaria Web rendering the unified desktop frame with WebVaultMenu, floating Sync pill, and no bottom bar.",
+			"Tolaria Web in the unified desktop frame, with the account button first in the sidebar's bottom row, no row of window buttons, no bottom bar, and a sync pill only when something is wrong.",
 		notes:
 			"On phones, panes fill the screen cleanly as a URL-driven pane stack (ADR 0286).",
 		viewports: ALL_WEB_VIEWPORTS,
 		themes: WEB_THEMES,
 		componentHints: [
-			"src/components/web-chrome/WebSyncControl.tsx",
+			"src/components/web-chrome/WebVaultMenu.tsx",
 			"docs/adr/0344-web-uses-the-desktop-frame.md",
+			"docs/adr/0346-web-sidebar-without-window-row.md",
 		],
 	},
 	{
@@ -350,7 +203,7 @@ export const WEB_WORKSPACE_RECOVERY_SCENARIOS: readonly ScenarioDefinition[] = [
 		source: "web-app",
 		role: "Vault owner",
 		summary:
-			"Sync pill popover explaining in plain language whether edits reached the Tolaria server.",
+			"Sync pill and its popover for a problem, here a lost connection: what happened and where the changes are kept. While all is saved there is no pill.",
 		viewports: DESKTOP_AND_PHONE,
 		themes: WEB_THEMES,
 		componentHints: ["src/components/web-chrome/WebSyncControl.tsx"],
@@ -441,7 +294,7 @@ export const WEB_WORKSPACE_RECOVERY_SCENARIOS: readonly ScenarioDefinition[] = [
 	},
 ];
 
-export const WEB_WORKSPACE_RECOVERY_FLOWS: readonly FlowDefinition[] = [
+export const WEB_WORKSPACE_FLOWS: readonly FlowDefinition[] = [
 	{
 		id: "web-onboarding",
 		order: 7,
@@ -477,39 +330,12 @@ export const WEB_WORKSPACE_RECOVERY_FLOWS: readonly FlowDefinition[] = [
 		],
 	},
 	{
-		id: "web-site",
-		order: 9,
-		platform: "web",
-		title: "9. Public Website",
-		description: "tolaria.md landing page, pricing, terms, and privacy policy.",
-		category: "Marketing & Legal",
-		screenKeys: ["site.landing", "site.pricing", "site.terms", "site.privacy"],
-	},
-	{
-		id: "web-recovery",
-		order: 10,
-		platform: "web",
-		title: "10. Passphrase & GitHub Recovery",
-		description:
-			"Passphrase reset flow, recovery email, expired link handling, and GitHub App troubleshooting.",
-		category: "Recovery",
-		screenKeys: [
-			"recovery.request",
-			"recovery.email",
-			"recovery.new-passphrase",
-			"recovery.expired",
-			"recovery.github-failed",
-			"recovery.github-repos",
-			"recovery.github-other-account",
-		],
-	},
-	{
 		id: "web-workspace",
 		order: 11,
 		platform: "web",
 		title: "11. Web Workspace & Responsive Views",
 		description:
-			"ADR 0344 unified frame in the browser, Sync pill, responsive List/Kanban/Calendar/Graph, capability-filtered Settings, and History.",
+			"ADR 0344 unified frame in the browser, the pill for sync problems, responsive List/Kanban/Calendar/Graph, capability-filtered Settings, and History.",
 		category: "Core Workspace",
 		screenKeys: [
 			"web.workspace.frame",
