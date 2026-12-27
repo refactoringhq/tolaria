@@ -61,12 +61,6 @@ struct NoteScreen: View {
         .sheet(isPresented: $editor.choosingIcon) { NoteIconSheet(editor: editor) }
         .sheet(item: $editor.export) { NoteExportPreview(export: $0) }
         .nativeFileActions(files)
-        .confirmationDialog(tr("command.note.deleteNote"), isPresented: $editor.deleting) {
-            Button(tr("command.note.deleteNote"), role: .destructive) {
-                guard let id = model.active?.id, model.editor === editor else { return }
-                model.remove(ListAdmission(vault: id, notes: [editor.currentNote()]))
-            }
-        } message: { Text(editor.note.title) }
     }
 
     private var inspectorSwipe: some Gesture {
@@ -334,6 +328,12 @@ extension NoteScreen {
         }
         .accessibilityLabel(tr("editor.toolbar.moreActions"))
         .accessibilityIdentifier("note.more")
+        .confirmationDialog(tr("command.note.deleteNote"), isPresented: $editor.deleting) {
+            Button(tr("command.note.deleteNote"), role: .destructive) {
+                guard let id = model.active?.id, model.editor === editor else { return }
+                model.remove(ListAdmission(vault: id, notes: [editor.currentNote()]))
+            }
+        } message: { Text(editor.note.title) }
     }
 
     @ViewBuilder private var organization: some View {

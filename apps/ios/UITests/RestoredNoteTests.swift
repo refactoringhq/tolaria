@@ -18,12 +18,16 @@ final class RestoredNoteTests: XCTestCase {
         input.typeText(entry)
         app.buttons["note.done"].firstMatch.tap()
         capture("Original note")
-        app.buttons["note.more"].firstMatch.tap()
+        let more = app.buttons["note.more"].firstMatch
+        let origin = more.frame
+        more.tap()
         let remove = app.buttons["Delete Note"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 4))
         capture("Menu actions")
         remove.tap()
         XCTAssertTrue(remove.waitForExistence(timeout: 4))
+        capture("Confirm from the editor menu")
+        checkDeleteAnchor(in: app, title: "Delete Note", source: origin)
         remove.tap()
         let undo = app.buttons["workspace.undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
@@ -40,6 +44,42 @@ final class RestoredNoteTests: XCTestCase {
         rows.firstMatch.tap()
         XCTAssertTrue(input.waitForExistence(timeout: 8))
         XCTAssertTrue((input.value as? String)?.contains("# " + entry) == true)
+    }
+
+    func testCancelDeleteFromPaletteLeavesOriginalEditorAndNoUndo() throws {
+        continueAfterFailure = false
+        guard ProcessInfo.processInfo.environment["TOLARIA_BULK_FIXTURE"] != nil else {
+            throw XCTSkip("Requires the disposable Field note")
+        }
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let row = app.buttons["note.Field.md"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        app.typeKey(.rightArrow, modifierFlags: [])
+        row.tap()
+        let input = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 6))
+        let original = try XCTUnwrap(input.value as? String)
+        app.typeKey("k", modifierFlags: .command)
+        let field = app.searchFields["Search"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        field.typeText("Delete Note")
+        let match = NSPredicate(format: "label CONTAINS %@ AND selected == true", "Delete Note")
+        XCTAssertTrue(app.buttons.matching(match).firstMatch.waitForExistence(timeout: 5))
+        field.typeText("\n")
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        let remove = app.buttons["Delete Note"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        capture("Confirm from the palette")
+        if app.frame.width >= 700 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.7)).tap()
+        } else {
+            app.buttons["Cancel"].firstMatch.tap()
+        }
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(input.value as? String, original)
+        XCTAssertFalse(app.buttons["workspace.undo"].firstMatch.exists)
+        capture("Original editor after cancellation")
     }
 
     private func capture(_ name: String) {

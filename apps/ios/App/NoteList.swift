@@ -169,7 +169,6 @@ struct NoteList: View {
         }
         .onChange(of: editMode.isEditing) { swipes.reset() }
         .sheet(item: $editingView) { SavedViewEditor(view: $0) }
-        .modifier(NoteDeletionDialog(deletion: $deletion, finish: finish))
     }
 
     private var title: String {
@@ -208,6 +207,7 @@ struct NoteList: View {
         NoteSwipeRow(note: note, tablet: tablet, swipes: swipes,
                      openNote: { if !editMode.isEditing { model.open(note) } },
                      select: { select(note) }, perform: { perform($0, on: note) })
+        .modifier(NoteDeletionDialog(deletion: $deletion, source: .row(note.path), finish: finish))
         .swipeActions(edge: .leading, allowsFullSwipe: false) {
             NoteLocationActions(note: note).tint(.blue)
             Button(tr("filePreview.copyDeepLink"), systemImage: "link") { model.copyLink(note) }
@@ -333,7 +333,8 @@ private extension NoteList {
         guard editMode.isEditing else { return nil }
         let paths = selected
         let restoring = !paths.isEmpty && paths.allSatisfy { model.library[$0]?.archived == true }
-        return SelectionBar(hasSelection: !paths.isEmpty, restoring: restoring, apply: apply) {
+        let dialog = NoteDeletionDialog(deletion: $deletion, source: .selection, finish: finish)
+        return SelectionBar(hasSelection: !paths.isEmpty, restoring: restoring, apply: apply, confirmation: dialog) {
             deletion = NoteListDeletion(marked, order: selected, in: model, stale: finish)
         }
     }

@@ -35,10 +35,13 @@ final class NoteSwipeFlowTests: XCTestCase {
         let row = app.buttons[notes.firstMatch.identifier].firstMatch
         drag(row, fraction: 0.42, speed: 310)
         checkTray()
-        app.buttons["Delete Note"].firstMatch.tap()
+        let trash = app.buttons["Delete Note"].firstMatch
+        let origin = trash.frame
+        trash.tap()
         let confirmation = app.buttons["Delete Note"].firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
         capture("Delete still requires confirmation")
+        checkDeleteAnchor(in: app, title: "Delete Note", source: origin)
         if UIDevice.current.userInterfaceIdiom == .pad {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.2)).tap()
         } else {

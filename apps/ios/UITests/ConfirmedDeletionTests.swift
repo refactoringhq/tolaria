@@ -19,8 +19,10 @@ final class ConfirmedDeletionTests: XCTestCase {
         let count = app.staticTexts["2 selected"].firstMatch
         capture("Selected notes")
         XCTAssertTrue(count.waitForExistence(timeout: 6))
+        let trash = app.buttons[remove].firstMatch.frame
         tap(remove)
         capture("Confirm the original pair")
+        checkDeleteAnchor(in: app, title: remove, source: trash)
         if UIDevice.current.userInterfaceIdiom == .pad {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.2)).tap()
         } else {
@@ -38,6 +40,44 @@ final class ConfirmedDeletionTests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 7))
         XCTAssertTrue(second.waitForExistence(timeout: 7))
         capture("Both notes restored")
+    }
+
+    func testRotatingASingleSelectionKeepsTheTrashButtonAsPresenter() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_BULK_FIXTURE"] != nil)
+        continueAfterFailure = false
+        let device = XCUIDevice.shared
+        let previous = device.orientation
+        defer { device.orientation = previous }
+        device.orientation = .portrait
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let field = app.buttons["note.Field.md"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        field.press(forDuration: 1.15)
+        let trash = app.buttons[remove].firstMatch
+        XCTAssertTrue(trash.waitForExistence(timeout: 5))
+        let count = app.staticTexts["1 selected"].firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: 4))
+        capture("One selected before rotation")
+        device.orientation = .landscapeLeft
+        let landscape = NSPredicate { object, _ in
+            guard let window = object as? XCUIApplication else { return false }
+            return window.frame.width > window.frame.height
+        }
+        let ready = XCTNSPredicateExpectation(predicate: landscape, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
+        XCTAssertTrue(count.exists && trash.isHittable)
+        let origin = trash.frame
+        trash.tap()
+        capture("Landscape single selection confirmation")
+        checkDeleteAnchor(in: app, title: remove, source: origin)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.2)).tap()
+        XCTAssertTrue(count.waitForExistence(timeout: 4))
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["workspace.undo"].firstMatch.exists)
+        capture("Field after cancelling in landscape")
     }
 
     private func create(_ prefix: String) -> XCUIElement {
@@ -77,5 +117,23 @@ final class ConfirmedDeletionTests: XCTestCase {
         image.name = title
         image.lifetime = .keepAlways
         add(image)
+    }
+}
+
+/// A regular-width system confirmation should point back to its source.
+/// The phone and narrow windows use a system action sheet instead.
+@MainActor
+func checkDeleteAnchor(in app: XCUIApplication, title: String, source: CGRect) {
+    guard app.frame.width >= 700 else { return }
+    let buttons = app.buttons.matching(NSPredicate(format: "label == %@", title))
+    guard let action = buttons.allElementsBoundByIndex.last(where: { $0.isHittable }) else {
+        return XCTFail("Missing confirmation action")
+    }
+    let frame = action.frame
+    let origin = CGPoint(x: source.midX, y: source.midY)
+    let detail = "Source \(source) confirmation \(frame)"
+    XCTContext.runActivity(named: detail) { _ in
+        XCTAssertTrue(frame.insetBy(dx: -26, dy: -124).contains(origin), detail)
+        XCTAssertFalse(frame.intersects(source), detail)
     }
 }

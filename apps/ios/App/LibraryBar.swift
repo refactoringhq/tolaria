@@ -97,6 +97,7 @@ struct SelectionBar: View {
     let hasSelection: Bool
     let restoring: Bool
     let apply: (VaultBulkAction) -> Void
+    let confirmation: NoteDeletionDialog
     let delete: () -> Void
 
     var body: some View {
@@ -124,6 +125,7 @@ struct SelectionBar: View {
         .librarySurface()
         .accessibilityLabel(tr("noteList.bulk.delete"))
         .disabled(!hasSelection || !model.canOrganizeSelection)
+        .modifier(confirmation)
     }
 
     private func control(_ choice: SwipeChoice, title: String, action: @escaping () -> Void) -> some View {

@@ -544,6 +544,16 @@ Use a disposable vault with four Inbox files. Name them `Field.md` and `QA Bulk 
 
 [FlagBatchTests](../Tests/TolariaCoreTests/FlagBatchTests.swift) checks an overlapping selection, a case-only parent rename, duplicate aliases, a changed line ending, a recreated target, a different root, an unreadable sibling and recovery after an interrupted transfer. Ordinary readback updates only affected paths. A spelling or file-type mismatch requires a new inventory. Git exclusions and final journal publication still use shared coordination.
 
+## Deletion confirmation placement · L34, L35, W06, W07
+
+Use the four-file disposable fixture above. Run on a compact phone and an iPad in split view. The phone should present a system action sheet. On iPad the confirmation should stay beside the control that opened it, with no overlap between the destructive action and the initial touch.
+
+- [ConfirmedDeletionTests](../UITests/ConfirmedDeletionTests.swift) selects two new notes. Check that the confirmation points to the selection bar's trash button. Cancel and verify both notes are still selected. Confirm and use one Undo to restore both. On iPad, also select Field by itself in portrait, rotate into landscape and open the same confirmation. Dismiss it, tap Done and verify that Field remains and Undo is absent.
+- [NoteSwipeFlowTests](../UITests/NoteSwipeFlowTests.swift) reveals the trailing actions. Check that Delete presents beside that row even as the swipe tray closes. Cancel and check that the row is tappable and there is no Undo.
+- [RestoredNoteTests](../UITests/RestoredNoteTests.swift) deletes from More in the open editor. Check that the confirmation stays by More. Undo and reopen the saved note after relaunch. A separate command palette check dismisses the confirmation and compares the original editor content.
+
+The UI tests log the source and destructive action frames on wide windows. Check both rectangles as well as the screenshots. Run the delayed swipe case above to verify confirmation and Undo while another file read is pending.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.
