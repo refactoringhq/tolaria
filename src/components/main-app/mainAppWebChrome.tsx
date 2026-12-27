@@ -1,11 +1,15 @@
 import type { MainAppContext } from "../../hooks/main-app/useMainAppPublishedContext";
 import type { WebSyncInputs } from "../../hooks/useWebSyncState";
+import { trackVaultExportStarted } from "../../lib/account/accountAnalytics";
+import { downloadVaultZip } from "../../lib/account/vaultExport";
+import { translate } from "../../lib/i18n";
 import {
 	SidebarUtilityRow,
 	SidebarWorkspaceHeader,
 } from "../sidebar/SidebarChrome";
 import { vaultLabelAt } from "../status-bar/vaultLabel";
-import { SidebarSyncPill, WindowSyncPill } from "../web-chrome/WebSyncPills";
+import { AccountButton } from "../web-chrome/AccountButton";
+import { SidebarSyncProblem, WindowSyncPill } from "../web-chrome/WebSyncPills";
 import { SharedVaultNote, WebVaultMenu } from "../web-chrome/WebVaultMenu";
 
 function webSyncInputs(ctx: MainAppContext): WebSyncInputs {
@@ -14,6 +18,17 @@ function webSyncInputs(ctx: MainAppContext): WebSyncInputs {
 		isReloading: ctx.vault.isReloading || ctx.isVaultContentLoading,
 		locale: ctx.appLocale,
 	};
+}
+
+async function exportVault(ctx: MainAppContext): Promise<void> {
+	const started = await downloadVaultZip();
+	if (started) trackVaultExportStarted();
+	ctx.setToastMessage(
+		translate(
+			ctx.appLocale,
+			started ? "webVaultMenu.exportStarted" : "webVaultMenu.exportLoggedOut",
+		),
+	);
 }
 
 function webVaultMenu(ctx: MainAppContext) {
@@ -27,13 +42,14 @@ function webVaultMenu(ctx: MainAppContext) {
 			)}
 			open={ctx.workspacePickerOpen}
 			onOpenChange={ctx.setWorkspacePickerOpen}
-			onOpenSharing={ctx.setSharingDialog}
+			onOpenDialog={ctx.setWebDialog}
+			onExport={() => void exportVault(ctx)}
 			locale={appLocale}
 		/>
 	);
 }
 
-/** The desktop's sidebar chrome in a browser: its own vault menu, and a sync pill without Git. */
+/** The desktop's sidebar chrome in a browser: its own vault menu, and the account instead of Git's sync. */
 export function webSidebarChrome(ctx: MainAppContext) {
 	const { appLocale } = ctx;
 	return {
@@ -49,7 +65,12 @@ export function webSidebarChrome(ctx: MainAppContext) {
 		utilities: (
 			<SidebarUtilityRow
 				locale={appLocale}
-				sync={<SidebarSyncPill {...webSyncInputs(ctx)} />}
+				leading={
+					<>
+						<SidebarSyncProblem {...webSyncInputs(ctx)} />
+						<AccountButton locale={appLocale} />
+					</>
+				}
 				onOpenSettings={ctx.handleOpenSettings}
 				onContribute={ctx.openFeedback}
 				onDiscord={() => ctx.openDiscord("sidebar")}
@@ -68,7 +89,7 @@ export function webWorkspaceNotices(ctx: MainAppContext) {
 	if (!ctx.webShell) return undefined;
 	return {
 		sync: webSyncInputs(ctx),
-		sharingDialog: ctx.sharingDialog,
-		onSharingDialogChange: ctx.setSharingDialog,
+		webDialog: ctx.webDialog,
+		onWebDialogChange: ctx.setWebDialog,
 	};
 }

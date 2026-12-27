@@ -1,3 +1,5 @@
+import { shownName } from '../account/accountNames'
+import type { NamedPerson } from '../account/accountTypes'
 import { isIncomingShare, isInvitee, isOutgoingShare, isSharedRole, isVaultId } from './shareListGuards'
 import { isNotePath, isShareLink, seatSummaryOf, type SeatSummary, type ShareLink } from './shareRecords'
 import type { SharedRole } from './vaultAccess'
@@ -14,11 +16,7 @@ const INCOMING = '/api/shares/incoming'
 /** `*` for the whole vault, or the path of one note. */
 export type ShareScope = string
 
-export interface SharePerson {
-  userId: string
-  email: string | null
-  github: string | null
-}
+export type SharePerson = NamedPerson
 
 /** A share of the user's own vault. */
 export interface OutgoingShare {
@@ -84,8 +82,7 @@ export function parseInvitee(text: string): { email: string } | { github: string
 
 /** How a person is named in the sharing UI: their GitHub login, else their email. */
 export function personLabel(person: SharePerson | null): string {
-  if (!person) return ''
-  return person.github ? `@${person.github}` : person.email ?? person.userId
+  return person ? shownName(person) : ''
 }
 
 const KNOWN_ERRORS = new Set<ShareErrorCode>([

@@ -335,3 +335,4 @@ proposed → active → superseded
 | [0343](0343-pdf-preview-legacy-build-and-webview-polyfills.md) | PDF preview uses the PDF.js legacy build plus webview polyfills | active |
 | [0344](0344-web-uses-the-desktop-frame.md) | Tolaria Web uses the desktop's frame, with web content in the sidebar's slots | active |
 | [0345](0345-living-ui-catalog-with-desktop-and-web-separation.md) | Living UI catalog with separated Desktop and Web capture pipelines | active |
+| [0346](0346-web-sidebar-without-window-row.md) | Tolaria Web's sidebar has no window row, and mentions syncing only when something is wrong | active |

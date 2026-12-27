@@ -10,6 +10,7 @@ import { useFolderContextMenu } from './folder-tree/useFolderContextMenu'
 import { useFolderTreeDisclosure } from './folder-tree/useFolderTreeDisclosure'
 import { SidebarGroupHeader } from './sidebar/SidebarGroupHeader'
 import { translate, type AppLocale } from '../lib/i18n'
+import { useShownVaultLabel } from '../hooks/useCurrentVault'
 import type { FolderFileActions } from '../hooks/useFileActions'
 
 interface FolderTreeProps {
@@ -62,10 +63,10 @@ function vaultRootLabel(vaultRootPath: string, locale: AppLocale): string {
   return trimmed.split(/[\\/]/).filter(Boolean).pop() || translate(locale, 'status.vault.default')
 }
 
-function buildRootNode(folders: FolderNode[], vaultRootPath: string | undefined, locale: AppLocale): FolderNode | null {
+function buildRootNode(folders: FolderNode[], vaultRootPath: string | undefined, name: string): FolderNode | null {
   if (!vaultRootPath?.trim()) return null
   return {
-    name: vaultRootLabel(vaultRootPath, locale),
+    name,
     path: '',
     rootPath: vaultRootPath,
     children: folders,
@@ -78,6 +79,7 @@ function useDisplayedFolders(
   vaultRootPath: string | undefined,
   locale: AppLocale,
 ) {
+  const rootName = useShownVaultLabel(vaultRootLabel(vaultRootPath ?? '', locale), locale)
   return useMemo(() => {
     if (folders.some((folder) => folder.rootPath)) {
       const expandedRoots = Object.fromEntries(
@@ -90,12 +92,12 @@ function useDisplayedFolders(
         displayedFolders: folders,
       }
     }
-    const rootNode = buildRootNode(folders, vaultRootPath, locale)
+    const rootNode = buildRootNode(folders, vaultRootPath, rootName)
     return {
       displayedExpanded: rootNode ? { [folderNodeKey(rootNode)]: true, ...expanded } : expanded,
       displayedFolders: rootNode ? [rootNode] : folders,
     }
-  }, [expanded, folders, locale, vaultRootPath])
+  }, [expanded, folders, rootName, vaultRootPath])
 }
 
 function folderCreationParent(path: string, rootPath?: string): FolderCreationParent {

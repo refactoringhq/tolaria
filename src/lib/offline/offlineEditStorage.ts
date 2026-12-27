@@ -19,6 +19,8 @@ export interface OfflineEditStorage {
   load(): Promise<OfflineEdit[]>
   /** Applies `change` to the record under `key`; resolves with the record it leaves. */
   update(key: string, change: OfflineEditChange): Promise<OfflineEdit | undefined>
+  /** How many edits are stored, of every vault this account has open in this browser. */
+  count(): Promise<number>
   clear(): Promise<void>
 }
 
@@ -87,6 +89,7 @@ export function indexedDbOfflineEditStorage(): OfflineEditStorage {
     durable,
     load: async () => (durable ? withDatabase(loadRecords) : []),
     update: async (key, change) => (durable ? withDatabase((db) => updateRecord(db, key, change)) : undefined),
+    count: async () => (durable ? withDatabase((db) => requestResult(db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).count())) : 0),
     // Every vault's records: called only when the account leaves the browser.
     clear: async () => {
       if (durable) await withDatabase((db) => requestResult(db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).clear()))

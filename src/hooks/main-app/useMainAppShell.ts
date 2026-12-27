@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { NoteListMultiSelectionCommands } from '../../components/note-list/multiSelectionCommands'
-import type { SharingDialog } from '../../components/sharing/SharingDialogs'
+import type { WebDialog } from '../../components/web-chrome/WebDialogs'
 import { CONTRIBUTION_ANALYTICS_EVENT, TOLARIA_DISCORD_INVITE_URL, TOLARIA_DOCS_URL } from '../../constants/feedback'
 import { areAiFeaturesEnabled } from '../../lib/aiFeatures'
 import type { AiTarget } from '../../lib/aiTargets'
@@ -33,7 +33,7 @@ export function useMainAppShell(noteWindowParams: NoteWindowParams | null) {
   const secondaryWindow = Boolean(noteWindowParams)
   const { platformCapabilities, vaultBackend, webShell } = useAppShellPlatform()
   const [workspacePickerOpen, setWorkspacePickerOpen] = useState(false)
-  const [sharingDialog, setSharingDialog] = useState<SharingDialog>('none')
+  const [webDialog, setWebDialog] = useState<WebDialog>('none')
   const { selections, noteList, collectionLayout } = useAppCollectionNavigation()
   const { selection, selectionRef, setSelection, neighborhoodHistoryRef, handleSetSelection, handleEnterNeighborhood } = selections
   const { noteListFilter, setNoteListFilter, inboxPeriod } = noteList
@@ -45,7 +45,7 @@ export function useMainAppShell(noteWindowParams: NoteWindowParams | null) {
   const dialogs = useDialogs()
   return {
     noteWindowParams, secondaryWindow, platformCapabilities, vaultBackend, webShell,
-    workspacePickerOpen, setWorkspacePickerOpen, sharingDialog, setSharingDialog, collectionLayout,
+    workspacePickerOpen, setWorkspacePickerOpen, webDialog, setWebDialog, collectionLayout,
     selection, selectionRef, setSelection, neighborhoodHistoryRef, handleSetSelection, handleEnterNeighborhood,
     noteListFilter, setNoteListFilter, inboxPeriod, layout, setInspectorCollapsed: layout.setInspectorCollapsed,
     visibleNotesRef, multiSelectionCommandRef, toastMessage, setToastMessage,

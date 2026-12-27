@@ -84,7 +84,7 @@ function useMainWindowConstraintUpdater(
 
 function useWindowViewMode(windowMode: boolean, updateMainWindowConstraints: WindowConstraintUpdater) {
   const viewMode = useViewMode(windowMode ? 'editor-only' : undefined)
-  const { setViewMode, noteListVisible } = viewMode
+  const { setViewMode, noteListVisible, sidebarVisible: fullLayout } = viewMode
   // Tablets show the note list and the note, with the sidebar collapsed (TOL-194).
   const { collapse: collapseTabletSidebar, followViewMode, sidebarVisible } = useTabletSidebar({
     enabled: !windowMode && isWebBuild(),
@@ -92,16 +92,18 @@ function useWindowViewMode(windowMode: boolean, updateMainWindowConstraints: Win
   })
 
   const handleSetViewMode = useCallback((mode: ViewMode) => {
+    // A tablet only puts its sidebar away: the desktop shares the vault's view mode.
+    if (mode === 'editor-list' && fullLayout && collapseTabletSidebar()) return
     transitionWorkspacePanes('left', () => {
       setViewMode(mode)
       followViewMode(mode)
       updateMainWindowConstraints(mode === 'all', mode !== 'editor-only')
     })
-  }, [followViewMode, setViewMode, updateMainWindowConstraints])
+  }, [collapseTabletSidebar, followViewMode, fullLayout, setViewMode, updateMainWindowConstraints])
 
   const handleCollapseSidebar = useCallback(() => {
-    if (!collapseTabletSidebar()) handleSetViewMode('editor-list')
-  }, [collapseTabletSidebar, handleSetViewMode])
+    handleSetViewMode('editor-list')
+  }, [handleSetViewMode])
 
   return { handleCollapseSidebar, handleSetViewMode, noteListVisible, sidebarVisible }
 }

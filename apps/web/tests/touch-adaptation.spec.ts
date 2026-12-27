@@ -205,7 +205,7 @@ async function expectSidebarTargets(page: Page): Promise<void> {
 	);
 	const sidebar = await expandSidebar(page);
 	await expectTouchTarget(
-		sidebar.getByRole("button", { name: "Collapse sidebar" }),
+		noteListPane(page).getByRole("button", { name: "Collapse sidebar" }),
 		"Collapse sidebar",
 	);
 	const typeRow = sidebar

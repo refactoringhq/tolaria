@@ -64,6 +64,7 @@ export interface CommandRegistryConfig {
   onPastePlainText: () => void
   onOpenSettings: () => void
   onOpenFeedback?: () => void
+  onOpenDocs?: () => void
   onOpenVault?: () => void
   onCreateEmptyVault?: () => void
   onAddRemote?: () => void

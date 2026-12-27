@@ -22,7 +22,7 @@ function isNullableText(value: unknown): value is string | null {
 
 function isPerson(value: unknown): value is SharePerson {
   if (!isRecord(value) || typeof value.userId !== 'string' || value.userId === '') return false
-  return isNullableText(value.email) && isNullableText(value.github)
+  return [value.name ?? null, value.email, value.github].every(isNullableText)
 }
 
 function isShareBase(value: Record<string, unknown>): boolean {

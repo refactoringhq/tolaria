@@ -2,11 +2,13 @@ import { useSyncExternalStore } from "react";
 import type { CollabStatus } from "../../packages/collab-client/src/collabProvider";
 import {
 	type ConflictCopy,
+	isSyncProblem,
 	resolveConflictCopy,
 	resolveSyncPillState,
 	type SyncPillState,
-	syncPillDescription,
-	syncPillLabel,
+	type SyncProblem,
+	syncProblemDescription,
+	syncProblemLabel,
 } from "../components/web-chrome/syncPillState";
 import {
 	type ActiveCollabDocument,
@@ -26,11 +28,17 @@ export interface WebSyncInputs {
 	locale: AppLocale;
 }
 
+export interface WebSyncProblem {
+	kind: SyncProblem;
+	label: string;
+	/** What it means for the user's changes. */
+	description: string;
+}
+
 export interface WebSyncState {
 	state: SyncPillState;
-	label: string;
-	/** The state in a sentence. */
-	description: string;
+	/** What the user has to know about it: nothing while the cloud syncs. */
+	problem: WebSyncProblem | null;
 }
 
 function useActiveCollabDocument(): ActiveCollabDocument {
@@ -64,25 +72,30 @@ export function useWebConflictCopy(): ConflictCopy {
 	);
 }
 
+function problemOf(
+	state: SyncPillState,
+	copy: ConflictCopy,
+	{ isOffline, locale }: WebSyncInputs,
+): WebSyncProblem | null {
+	if (!isSyncProblem(state)) return null;
+	const description = syncProblemDescription(state, isOffline, copy.message);
+	return {
+		kind: state,
+		label: translate(locale, syncProblemLabel(state)),
+		description: translate(locale, description, { file: String(copy.path) }),
+	};
+}
+
 /** The web's sync state: the active note's live document and the vault's loads. */
-export function useWebSyncState({
-	isOffline,
-	isReloading,
-	locale,
-}: WebSyncInputs): WebSyncState {
+export function useWebSyncState(inputs: WebSyncInputs): WebSyncState {
 	const active = useActiveCollabDocument();
 	const status = useCollabStatus(bindingsOf(active).provider);
 	const copy = useWebConflictCopy();
 	const state = resolveSyncPillState({
 		collab: collabOf(active, status),
 		conflict: copy.path !== undefined,
-		offline: isOffline,
-		reloading: isReloading,
+		offline: inputs.isOffline,
+		reloading: inputs.isReloading,
 	});
-	const description = syncPillDescription(state, isOffline, copy.message);
-	return {
-		state,
-		label: translate(locale, syncPillLabel(state)),
-		description: translate(locale, description, { file: String(copy.path) }),
-	};
+	return { state, problem: problemOf(state, copy, inputs) };
 }

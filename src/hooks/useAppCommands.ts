@@ -42,6 +42,7 @@ interface AppCommandsConfig {
   onSave: () => void
   onOpenSettings: () => void
   onOpenFeedback?: () => void
+  onOpenDocs?: () => void
   onOpenDiscord?: () => void
   onOpenWorkspacePicker?: () => void
   onSyncNow?: () => void
@@ -184,6 +185,7 @@ type CommandRegistryCoreActions = Pick<
   | 'onTurnCurrentBlockInto'
   | 'onOpenSettings'
   | 'onOpenFeedback'
+  | 'onOpenDocs'
   | 'onDeleteNote'
   | 'onArchiveNote'
   | 'onUnarchiveNote'
@@ -499,6 +501,7 @@ function createCommandRegistryCoreConfig(
     redoLabel: config.redoLabel,
     onOpenSettings: config.onOpenSettings,
     onOpenFeedback: config.onOpenFeedback,
+    onOpenDocs: config.onOpenDocs,
     onDeleteNote: config.onDeleteNote,
     onArchiveNote: config.onArchiveNote,
     onUnarchiveNote: config.onUnarchiveNote,

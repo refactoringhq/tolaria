@@ -8,6 +8,7 @@ import {
 	type ServerResponse,
 } from "node:http";
 import { connect, type Socket } from "node:net";
+import { AccountDesk, type FrontAnswer } from "./shareFrontAccounts";
 import {
 	isLinkRole,
 	LINK_AUTHOR,
@@ -33,6 +34,8 @@ import {
  * - `/vaults/<vaultId>/v1/*`: the owner's vault for whoever it is shared with, through an
  *   access ticket minted per request; collab ticket paths keep the prefix.
  * - `/v1/*`: the owner's own vault with the server token; a user without a vault gets 503.
+ * - `/api/account`, `/api/vaults/*`, `/auth/signout` and the front's own pages: since TOL-634,
+ *   see shareFrontAccounts.ts.
  * - Everything else: the preview server's static shell.
  *
  * It only ever connects to the two loopback servers of the run.
@@ -163,6 +166,11 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
 	res.end(JSON.stringify(body));
 }
 
+function sendAnswer(res: ServerResponse, { status, headers, body }: FrontAnswer): void {
+	res.writeHead(status, headers);
+	res.end(body);
+}
+
 function sendError(res: ServerResponse, { status, code }: Refusal): void {
 	sendJson(res, status, { error: { code, message: code } });
 }
@@ -239,6 +247,9 @@ export class ShareFront {
 	private readonly shares = new Map<string, ShareRecord>();
 	private readonly seats = new SeatPlan();
 	private readonly links = new LinkBook();
+	private readonly accounts = new AccountDesk({ owner: OWNER, vaultId: VAULT_ID, sessionCookie: USER_COOKIE });
+	private readonly liveSockets = new Set<Socket>();
+	private reachable = true;
 	/** Collab ticket requests per user, so a test can tell a reconnect loop from a stop. */
 	readonly ticketRequests = new Map<string, number>();
 	origin = "";
@@ -247,11 +258,14 @@ export class ShareFront {
 
 	async start(): Promise<void> {
 		const server = createServer((req, res) => {
+			if (!this.reachable) return void req.socket.destroy();
 			this.handle(req, res).catch(() => sendError(res, { status: 502, code: "front_failed" }));
 		});
-		server.on("upgrade", (req, socket, head) =>
-			this.upgrade(req, socket as Socket, head),
-		);
+		server.on("upgrade", (req, socket, head) => {
+			if (!this.reachable) return void socket.destroy();
+			this.keepTrackOf(socket as Socket);
+			this.upgrade(req, socket as Socket, head);
+		});
 		await new Promise<void>((resolve) => server.listen(0, LOOPBACK, resolve));
 		const address = server.address();
 		if (address === null || typeof address === "string")
@@ -268,11 +282,32 @@ export class ShareFront {
 		await new Promise<void>((resolve) => server.close(() => resolve()));
 	}
 
+	/**
+	 * Cuts every connection and refuses new ones until `reconnect`, in every browser: Playwright's
+	 * `setOffline` leaves an open websocket alone.
+	 */
+	disconnect(): void {
+		this.reachable = false;
+		this.server?.closeAllConnections();
+		for (const socket of this.liveSockets) socket.destroy();
+	}
+
+	reconnect(): void {
+		this.reachable = true;
+	}
+
+	private keepTrackOf(socket: Socket): void {
+		this.liveSockets.add(socket);
+		socket.once("close", () => this.liveSockets.delete(socket));
+	}
+
 	/** Revokes every share, as the owner would one by one. */
 	async reset(): Promise<void> {
+		this.reconnect();
 		for (const share of [...this.shares.values()]) await this.revoke(share);
 		for (const link of this.links.all()) await this.revokeLink(link);
 		this.seats.paidSeats = 1;
+		this.accounts.reset();
 		this.ticketRequests.clear();
 	}
 
@@ -296,9 +331,18 @@ export class ShareFront {
 		const path = req.url ?? "/";
 		if (isUnder(path, "/api/shares")) return this.sharesApi(req, res, path);
 		if (path.startsWith("/s/")) return this.openLink(res, path.slice(3));
+		const answer = await this.accountAnswer(req, path);
+		if (answer) return sendAnswer(res, answer);
 		const forward = this.forwardFor(req, path);
 		if ("status" in forward) return sendError(res, forward);
 		return this.proxy(req, res, forward);
+	}
+
+	private accountAnswer(req: IncomingMessage, path: string): Promise<FrontAnswer | null> {
+		const user = cookieUser(req.headers);
+		const route = `${req.method ?? "GET"} ${path.split("?")[0] ?? path}`;
+		const shared = user ? this.grantsOf(user.userId).length : 0;
+		return this.accounts.answer(route, { user, shared, body: () => readJson(req) });
 	}
 
 	private forwardFor(req: IncomingMessage, path: string): Forward | Refusal {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { isWebBuild } from "../utils/webBuild";
 import { useKeyboardAwareViewport } from "./useKeyboardAwareViewport";
 import { useMediaQueryMatch } from "./useMediaQueryMatch";
 import type { ViewMode } from "./useViewMode";
@@ -44,8 +45,10 @@ function isOverlayTap(target: EventTarget | null): boolean {
 	if (!(target instanceof Element)) return false;
 	if (!window.matchMedia(OVERLAY_SIDEBAR_QUERY).matches) return false;
 	// Menus and dialogs opened from the sidebar render outside the shell: they keep it open.
+	// The note list's own button closes it with its click, which would open it again after this.
 	return (
-		target.closest(".app") !== null && target.closest(".app__sidebar") === null
+		target.closest(".app") !== null &&
+		target.closest(".app__sidebar, [data-sidebar-toggle]") === null
 	);
 }
 
@@ -61,6 +64,11 @@ function useCloseOnTapBeside(open: boolean, close: () => void): void {
 			document.removeEventListener("pointerdown", handlePointerDown, true);
 		};
 	}, [open, close]);
+}
+
+/** Whether the page has the tablet layout, which only the web build has. */
+export function useTabletLayout(): boolean {
+	return useMediaQueryMatch(TABLET_LAYOUT_QUERY, isWebBuild());
 }
 
 /**

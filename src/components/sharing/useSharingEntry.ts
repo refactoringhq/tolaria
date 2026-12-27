@@ -4,6 +4,7 @@ import type { TranslationKey } from "../../lib/i18n";
 import { currentSharedVaultId } from "../../lib/sharing/sharedVaultLocation";
 import {
 	isLinkVisitor,
+	type SharedRole,
 	sharedRoleOf,
 	type VaultAccessState,
 } from "../../lib/sharing/vaultAccess";
@@ -12,6 +13,8 @@ export interface SharingEntry {
 	/** The server has sharing, or this page shows someone else's vault. */
 	available: boolean;
 	/** What the user may do in someone else's vault; null in the own one, and until it is known. */
+	role: SharedRole | null;
+	/** The same in a sentence. */
 	roleLabel: TranslationKey | null;
 	/** The user's own vault, when this page shows it: it can be shared from here. */
 	ownVaultId: string | null;
@@ -36,6 +39,7 @@ export function useSharingEntry(): SharingEntry {
 	const shared = currentSharedVaultId() !== null;
 	return {
 		available: shared || sharing.status === "available",
+		role: shared ? sharedRoleOf(access) : null,
 		roleLabel: shared ? roleLabelOf(access) : null,
 		ownVaultId: shared ? null : sharing.vaultId,
 		revoked: access.kind === "revoked",

@@ -185,12 +185,12 @@ function openVaultMenu() {
 }
 
 describe('sharing in the vault menu', () => {
-  it('is absent where there is no sharing', () => {
+  it('is absent where there is no sharing, and so is the name until the server says it', () => {
     shareApi()
     resetSharingForTests({ status: 'unavailable', vaultId: null, outgoing: [], incoming: [], seats: null, links: [] })
     renderVaultMenu()
     openVaultMenu()
-    expect(screen.getByTestId('vault-menu-current')).toHaveTextContent('My vault')
+    expect(screen.getByTestId('vault-menu-current')).toHaveTextContent('Vault')
     expect(screen.queryByTestId('vault-menu-shared-with-me')).toBeNull()
     expect(screen.queryByTestId('vault-menu-share-vault')).toBeNull()
   })

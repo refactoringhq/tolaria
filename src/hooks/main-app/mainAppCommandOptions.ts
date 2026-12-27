@@ -33,6 +33,7 @@ function noteCommandOptions(ctx: MainAppEditorState) {
     redoLabel: notes.redoLabel,
     onOpenSettings: ctx.handleOpenSettings,
     onOpenFeedback: ctx.openFeedback,
+    onOpenDocs: ctx.openDocs,
     onOpenDiscord: () => ctx.openDiscord('native_menu'),
     onOpenWorkspacePicker: ctx.handleOpenWorkspacePicker,
     onSyncNow: ctx.sidebarSync.handleSyncNow,

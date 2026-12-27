@@ -22,6 +22,7 @@ import {
 	APP_COMMAND_IDS,
 } from "../../hooks/appCommandDispatcher";
 import { useDragRegion } from "../../hooks/useDragRegion";
+import { useTabletLayout } from "../../hooks/useTabletSidebar";
 import { type AppLocale, translate } from "../../lib/i18n";
 import { trackEvent } from "../../lib/telemetry";
 import { TOUCH_TARGET_CLASSNAME } from "../../lib/touchInput";
@@ -283,6 +284,7 @@ function SidebarToggleButton({
 				className={NOTE_LIST_ACTION_BUTTON_CLASSNAME}
 				onClick={() => dispatchSidebarLayout(collapsed)}
 				aria-label={label}
+				data-sidebar-toggle=""
 				data-no-drag
 			>
 				<SidebarSimple size={16} weight="regular" />
@@ -298,6 +300,7 @@ function HeaderActions(options: NoteListHeaderProps) {
 		onCreateNote,
 		locale = "en",
 	} = options;
+	const tablet = useTabletLayout();
 	return (
 		<div
 			className="ml-3 flex shrink-0 items-center justify-end gap-1 [html[data-touch-input]_&]:!ml-0 [html[data-touch-input]_&]:!w-full [html[data-touch-input]_&]:!justify-end"
@@ -305,8 +308,8 @@ function HeaderActions(options: NoteListHeaderProps) {
 		>
 			{options.leadingActions}
 			<div className="note-list-general-actions flex shrink-0 items-center justify-end gap-1">
-				{sidebarCollapsed && !shouldUseCustomWindowChrome() && (
-					<SidebarToggleButton locale={locale} collapsed />
+				{(sidebarCollapsed || tablet) && !shouldUseCustomWindowChrome() && (
+					<SidebarToggleButton locale={locale} collapsed={sidebarCollapsed} />
 				)}
 				<LayoutSortActions options={options} />
 				<SearchAction options={options} />

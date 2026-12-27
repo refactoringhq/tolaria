@@ -4,6 +4,8 @@ Standing rule (Luca, 10 Oct 2026): Tolaria Web reuses the desktop shell, BlockNo
 
 ## Departures made
 
+TOL-634 adds accounts and takes the window row out of the web's sidebar. It reuses `SidebarUtilityRow`, `Popover`, `Dialog`, `Input`, `Button`, Phosphor icons and tokens; the departures are the first rows of the table. ADR 0346.
+
 TOL-633 gives the web app the desktop's current frame (ADR 0313): the note list and the editor as one inset card, the vault's row at the top of the sidebar, floating buttons over its bottom, and no bottom bar. It reuses `SidebarWorkspaceHeader`, `SidebarUtilityRow`, `Popover`, `Button`, Phosphor icons and tokens; the departures are the first rows of the table. ADR 0344.
 
 B3-3 (TOL-24) adapts the shell to touch. It reuses the existing context menus, `Button`, Phosphor icons, tokens and copy; only the input layer, the target sizes and the empty editor change, and only while a finger is the primary pointer. The departures are the first rows of the table. ADR 0288.
@@ -22,9 +24,11 @@ Spike S1 (TOL-3, TOL-4) builds the existing shell as a static web bundle without
 
 | Date | What changed | Why | Where |
 |---|---|---|---|
-| 27 Dec 2026 | The floating button at the bottom of the sidebar says whether edits reached the server ("Synced", "Syncing…", "Connecting…", "Offline", "Conflict"), and its popover says it in a sentence; the desktop shows Git sync there | On the web nobody commits or pulls; what matters is whether the edits are safe | `src/components/web-chrome/WebSyncControl.tsx`, `src/hooks/useWebSyncState.ts` |
-| 27 Dec 2026 | While the sidebar is hidden the same state appears only for a problem: as a floating button at the window's bottom left, and on a phone as a flat button in the top bar | A state that is nearly always "Synced" is not worth covering the note, but being offline is | `src/components/web-chrome/WebSyncPills.tsx`, `src/components/phone/` |
-| 27 Dec 2026 | The vault menu lists the open vault, "Shared with me" and "Share vault…" instead of the desktop's vaults and folder actions; in someone else's vault a line under its name says "Shared · Can edit" or "Shared · View only" | The web has no folders to open; sharing is what a vault offers here | `src/components/web-chrome/WebVaultMenu.tsx` |
+| 27 Dec 2026 | The sidebar has no window row: no sidebar button, Back or Forward at its top, and the vault's name stands on the line of the note list's title. The note list's header puts the sidebar away and brings it back, on a tablet also while it is open | The browser has its own Back and Forward and there are no window buttons to line up with, so the row was one more empty line (Luca, 27 Dec 2026) | `src/components/Sidebar.tsx` (`titleBar`), `src/components/note-list/NoteListHeader.tsx`, `src/index.css` |
+| 27 Dec 2026 | The first floating button under the sidebar is the account: the person's initials, with a menu that says who is logged in and leads to Account settings, Billing (with the trial's end or a failed payment), the docs and Log out. The desktop has Git sync there | The desktop has no accounts; the button is where the desktop has its own buttons for the app itself | `src/components/web-chrome/AccountButton.tsx`, `AccountMenu.tsx` |
+| 27 Dec 2026 | Syncing is mentioned only when something is wrong ("Offline", "Conflict"): in a floating button on a line of its own above the others, with a sentence in its popover; at the window's bottom left while the sidebar is hidden; in the top bar on a phone | In the cloud edits are saved by themselves, so "Synced" said what everybody expects (Luca, 27 Dec 2026) | `src/components/web-chrome/WebSyncControl.tsx`, `WebSyncPills.tsx`, `src/hooks/useWebSyncState.ts` |
+| 27 Dec 2026 | The vault menu shows the open vault with its owner, renames the person's own vault in a dialog, downloads it as a ZIP, and has "Shared with me" and "Share vault…", instead of the desktop's vaults and folder actions; in someone else's vault a line under its name says "Shared · Can edit" or "Shared · View only" | The web has no folders to open; the name belongs to the vault on the server, and the ZIP is how a copy gets onto this computer | `src/components/web-chrome/WebVaultMenu.tsx`, `RenameVaultDialog.tsx` |
+| 27 Dec 2026 | Logging out deletes the notes this browser kept for working offline. When edits are waiting that have not reached the server, a dialog says how many would be lost and asks first | The next person at this browser must not find them; the desktop's notes are files that stay | `src/components/web-chrome/LogOutDialog.tsx`, `src/lib/account/logOut.ts` |
 | 27 Dec 2026 | On a phone the panes fill the screen, without the inset card and its corners | The inset would take width from a 393 px screen | `src/App.css` (`html[data-phone-pane]`) |
 | 27 Dec 2026 | With a finger, the floating AI button and the note list's bottom controls are 44 px high; on a tablet the sidebar's floating buttons keep the desktop's 28 px, spaced so that each has a 44 px touch area | Same reason as the other 44 px targets | `src/App.css` (`html[data-touch-input]`) |
 | 27 Dec 2026 | The command palette and Settings leave out Git, opening and creating vaults in folders, external AI tools and app updates | They did nothing in a browser, or showed sample data | `src/lib/platformCapabilities.ts`, `src/hooks/main-app/mainAppCommandOptions.ts`, `src/components/SettingsBodyNav.tsx` |
@@ -52,12 +56,3 @@ Spike S1 (TOL-3, TOL-4) builds the existing shell as a static web bundle without
 | 12 Oct 2026 | A notice naming the conflict copy when edits could not be merged with a change from another device | The desktop resolves conflicts in a git dialog; here the server has already kept both versions | `apps/web/src/collab/CollabStatusBadge.tsx` |
 | 12 Oct 2026 | A connect form asking for server token, name and note path | Stand-in for login and navigation, which belong to later work; the token stays in session storage | `apps/web/src/collab/ConnectForm.tsx` |
 | 12 Oct 2026 | Note header and editor laid out with `100dvh` and safe-area insets; avatars are not focus targets (name exposed as an image label) | Phone browsers: virtual keyboard, notch, no hover | `apps/web/src/collab/collab.css` |
-
-## Known gaps that will become departures
-
-Found while running the unchanged shell in a browser and in iPhone and iPad emulation. They are listed so the first web UI work starts from evidence; none of them has been changed. Details and measurements are in [s1-tauri-inventory.md](s1-tauri-inventory.md).
-
-| Area | What the unchanged shell does on the web | Likely adaptation |
-|---|---|---|
-| Web-only surfaces | Absent | Login, account, sharing and permissions dialogs, add to home screen |
-| Multiplayer | Present on the collaborative note page (S4); absent in the shell | Bring the page's presence, cursors and status into the shell; sharing state |

@@ -39,7 +39,8 @@ describe('who to invite', () => {
     expect(parseInvitee('')).toBeNull()
   })
 
-  it('names a person by GitHub login, else by email', () => {
+  it('calls a person by their name, else by GitHub login, else by email', () => {
+    expect(personLabel({ ...SHARE.grantee, name: 'Ana Ruiz' })).toBe('Ana Ruiz')
     expect(personLabel(SHARE.grantee)).toBe('@ana')
     expect(personLabel({ userId: 'u_2', email: 'bo@example.com', github: null })).toBe('bo@example.com')
     expect(personLabel({ userId: 'u_3', email: null, github: null })).toBe('u_3')

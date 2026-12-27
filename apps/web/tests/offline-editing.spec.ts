@@ -17,8 +17,10 @@ import {
 	isCached,
 	noteList,
 	openNote,
+	queuedEdits,
 	serverContent,
 	setDeviceOnline,
+	showNoteList,
 	uncachedAssets,
 } from "./offlineSession";
 import { syncStatus } from "./syncStatus";
@@ -52,12 +54,6 @@ interface OfflineNote {
 	path: string;
 	title: string;
 	typed: string;
-}
-
-interface QueuedEdit {
-	path: string;
-	content: string;
-	live: boolean;
 }
 
 function noteFor(projectName: string): OfflineNote {
@@ -94,37 +90,6 @@ async function serverPaths(request: APIRequestContext): Promise<string[]> {
 	const response = await request.get("/v1/files", { headers: AUTHORIZATION });
 	const body = (await response.json()) as { files: { path: string }[] };
 	return body.files.map((file) => file.path);
-}
-
-/** The phone shows the note or the list (TOL-193): back to the list there. */
-async function showNoteList(page: Page): Promise<void> {
-	const back = page.getByTestId("phone-back-to-notes");
-	if (await back.isVisible()) await back.click();
-}
-
-/** The offline outbox as this device stored it: one record per note, in any version of the database. */
-function queuedEdits(page: Page): Promise<QueuedEdit[]> {
-	return page.evaluate(
-		() =>
-			new Promise<QueuedEdit[]>((resolve) => {
-				const open = indexedDB.open("tolaria-offline-edits");
-				open.onerror = () => resolve([]);
-				open.onsuccess = () => {
-					const db = open.result;
-					if (!db.objectStoreNames.contains("outbox")) {
-						db.close();
-						resolve([]);
-						return;
-					}
-					const read = db.transaction("outbox", "readonly").objectStore("outbox").getAll();
-					read.onsuccess = () => {
-						db.close();
-						resolve(read.result as QueuedEdit[]);
-					};
-					read.onerror = () => resolve([]);
-				};
-			}),
-	);
 }
 
 async function queuedContent(page: Page, path: string): Promise<string> {
