@@ -88,6 +88,53 @@ final class NeighborhoodTests: XCTestCase {
                        [source, reference])
     }
 
+    func testRelativeBacklinksTrackTheReferrersFolderAndLiveEdits() {
+        let local = note("Filed/Guide book", "Guide")
+        let root = note("Guide book", "Guide")
+        let referrer = note("Filed/Minutes", "Minutes", body: "[[./Guide%20book.md#Intro|Go]]")
+        let library = Library(notes: [referrer, root, local])
+        XCTAssertEqual(library.backlinks(to: local), [referrer])
+        XCTAssertEqual(library.neighborhood(for: local).notes, [local, referrer])
+        XCTAssertTrue(library.backlinks(to: root).isEmpty)
+        let revised = note("Filed/Minutes", "Minutes", body: "[[../Guide book.md#Intro]]")
+        let updated = library.replacing(revised)
+        XCTAssertTrue(updated.backlinks(to: local).isEmpty)
+        XCTAssertEqual(updated.backlinks(to: root), [revised])
+        XCTAssertEqual(updated.neighborhood(for: root).notes, [root, revised])
+        XCTAssertTrue(updated.removing(revised).backlinks(to: root).isEmpty)
+    }
+
+    func testRelativeWikilinksNeverBorrowAnUnrelatedTitleOrEscapeTheVault() {
+        let root = note("Guide", "Guide")
+        let other = note("Elsewhere", "Filed/Guide")
+        let source = note("Filed/Minutes", "Minutes", body: "[[./Guide]] [[../../Guide.md]]")
+        let local = note("Filed/Guide", "Local")
+        let library = Library(notes: [source, other, root])
+        XCTAssertTrue(library.backlinks(to: root).isEmpty)
+        XCTAssertTrue(library.backlinks(to: other).isEmpty)
+        let original = NeighborhoodLinks(library: library, workspaceAlias: nil)
+        XCTAssertNil(original.resolveDocument("./Guide", from: source.path))
+        XCTAssertTrue(original.bodyCandidates("./Guide", from: source.path).isEmpty)
+        let updated = library.replacing(local)
+        let links = NeighborhoodLinks(library: updated, workspaceAlias: nil)
+        XCTAssertEqual(links.resolveDocument("./Guide", from: source.path), local)
+        XCTAssertEqual(links.bodyCandidates("./Guide", from: source.path), [local])
+        XCTAssertEqual(updated.backlinks(to: local), [source])
+        XCTAssertEqual(updated.neighborhood(for: local).notes, [local, source])
+    }
+
+    func testEncodedPathReevaluatesTheLiteralSpellingAfterRemoval() {
+        let local = note("Filed/Guide book", "Guide")
+        let literal = note("Filed/Guide%20book", "Other")
+        let source = note("Filed/Minutes", "Minutes", body: "[[./Guide%20book.md]]")
+        let library = Library(notes: [source, literal, local])
+        XCTAssertEqual(library.backlinks(to: local), [source])
+        XCTAssertTrue(library.backlinks(to: literal).isEmpty)
+        let updated = library.removing(local)
+        XCTAssertEqual(updated.backlinks(to: literal), [source])
+        XCTAssertEqual(updated.neighborhood(for: literal).notes, [literal, source])
+    }
+
     private func note(_ name: String, _ title: String, _ yaml: String = "",
                       body: String = "") -> Note {
         let header = yaml.isEmpty ? "" : "---\n" + yaml + "\n---\n"

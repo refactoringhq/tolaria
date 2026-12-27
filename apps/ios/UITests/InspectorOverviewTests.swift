@@ -34,10 +34,14 @@ final class InspectorOverviewTests: XCTestCase {
         if !parent.isEmpty { XCTAssertEqual(folder.value as? String, parent) }
         checkToolbar(close)
         folder.tap()
-        let cancel = app.buttons["Cancel"].firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        let root = app.buttons["move.destination."].firstMatch
+        XCTAssertTrue(root.waitForExistence(timeout: 5))
+        XCTAssertTrue(folder.isHittable)
+        XCTAssertLessThan(folder.frame.midY, root.frame.midY)
+        XCTAssertTrue(close.isHittable)
         capture("Folder picker")
-        cancel.tap()
+        folder.tap()
+        XCTAssertTrue(root.waitForNonExistence(timeout: 5))
         XCTAssertTrue(folder.wait(for: \.isHittable, toEqual: true, timeout: 5))
         close.tap()
         XCTAssertTrue(text.wait(for: \.isHittable, toEqual: true, timeout: 6))

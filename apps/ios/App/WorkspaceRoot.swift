@@ -51,7 +51,8 @@ struct WorkspaceRoot: View {
 
     private var showError: Binding<Bool> {
         Binding(get: {
-            model.fileAction == nil && model.presented == nil && model.linkedAsset == nil && model.failed != nil
+            let inspecting = compact && model.visibleEditor(compact: compact)?.inspector == true
+            return !inspecting && model.workspaceFailureVisible
         }, set: { if !$0 { model.failed = nil } })
     }
 
@@ -172,6 +173,10 @@ private extension Workspace {
 }
 
 extension Workspace {
+    var workspaceFailureVisible: Bool {
+        fileAction == nil && presented == nil && linkedAsset == nil && failed != nil
+    }
+
     @ViewBuilder var errorButtons: some View {
         let write = failedWrite
         Button(tr("common.done"), role: .cancel) { self.dismissFailure(write) }

@@ -108,6 +108,7 @@ struct Library {
     }
 
     private func destination(_ target: LibraryTarget) -> LibraryEntry? {
+        if let paths = target.relativePaths { return paths.lazy.compactMap { byPath[$0] }.first }
         if let exact = byPath[target.raw] ?? byPath[target.raw + ".md"] ?? byPath[target.raw + ".markdown"] {
             return exact
         }
@@ -221,12 +222,19 @@ private struct LibraryTarget: Hashable {
     let raw: String
     let key: String
 
-    init?(_ link: String) {
+    let relativePaths: [String]?
+
+    var indexKeys: [String] {
+        relativePaths?.map { $0.folded.stem } ?? [key]
+    }
+
+    init?(_ link: String, from source: String? = nil) {
         let target = link.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
             .prefix { $0 != "|" && $0 != "#" }.trimmingCharacters(in: .whitespaces)
         guard !target.isEmpty else { return nil }
         raw = target
         key = target.folded.stem
+        relativePaths = source.flatMap { target.relativeNotePaths(from: $0) }
     }
 }
 
@@ -238,7 +246,7 @@ private struct LibraryReferences {
     init(_ notes: [Note]) {
         for note in notes {
             for link in note.links {
-                if let target = LibraryTarget(link) { add(note, to: target) }
+                if let target = LibraryTarget(link, from: note.path) { add(note, to: target) }
             }
         }
     }
@@ -247,8 +255,8 @@ private struct LibraryReferences {
         let previous = change.before?.note.links ?? []
         let current = change.after?.note.links ?? []
         guard previous != current else { return }
-        let old = Set(previous.compactMap(LibraryTarget.init))
-        let new = Set(current.compactMap(LibraryTarget.init))
+        let old = Set(previous.compactMap { LibraryTarget($0, from: change.source.path) })
+        let new = Set(current.compactMap { LibraryTarget($0, from: change.source.path) })
         for target in old.subtracting(new) { remove(change.source, from: target) }
         for target in new.subtracting(old) { add(change.source, to: target) }
     }
@@ -268,13 +276,18 @@ private struct LibraryReferences {
     }
 
     private mutating func add(_ source: Note, to target: LibraryTarget) {
-        sources[target.key, default: [:]][target, default: []].insert(source.path)
+        for key in target.indexKeys {
+            sources[key, default: [:]][target, default: []].insert(source.path)
+        }
     }
 
     private mutating func remove(_ source: Note, from target: LibraryTarget) {
-        let key = target.key
-        sources[key, default: [:]][target, default: []].remove(source.path)
-        if sources[key]?[target]?.isEmpty == true { sources[key]?[target] = nil }
-        if sources[key]?.isEmpty == true { sources[key] = nil }
+        for key in target.indexKeys {
+            sources[key]?[target]?.remove(source.path)
+            if sources[key, default: [:]][target, default: []].isEmpty {
+                sources[key, default: [:]].removeValue(forKey: target)
+            }
+            if sources[key, default: [:]].isEmpty { sources.removeValue(forKey: key) }
+        }
     }
 }

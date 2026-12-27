@@ -11,8 +11,7 @@ struct FileActionPanel: View {
         Form {
             switch action {
             case .move:
-                folder("", name: model.active?.label ?? tr("menu.vault"))
-                ForEach(model.folders, id: \.self) { path in folder(path, name: path) }
+                MoveDestinations(action: action, select: execute)
             case .deleteFolder(let path):
                 Section {
                     Button(action.title, role: .destructive) { execute(path) }
@@ -67,22 +66,6 @@ struct FileActionPanel: View {
         Binding(get: { model.failed != nil }, set: { if !$0 { model.failed = nil } })
     }
 
-    private func folder(_ path: String, name: String) -> some View {
-        Button { execute(path) } label: {
-            HStack {
-                Label(name, systemImage: path.isEmpty ? "tray" : "folder")
-                Spacer()
-                if path == action.folder { Image(systemName: "checkmark") }
-            }
-        }
-        .disabled(path == action.folder || protectedDestination(path))
-    }
-
-    private func protectedDestination(_ folder: String) -> Bool {
-        guard case .move(_, .some) = action, !folder.isEmpty else { return false }
-        return AssetReference(folder + "/" + action.filename)?.metadata != false
-    }
-
     private var confirmation: String? {
         switch action {
         case .createFolder: "common.create"
@@ -117,6 +100,121 @@ struct FileActionPanel: View {
         } else {
             model.execute({ action.operation(input) }, completion: { dismiss() })
         }
+    }
+}
+
+/// Both presentations offer the same paths. Disk validation still runs when the move is submitted.
+struct MoveDestinations: View {
+    @Environment(Workspace.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
+    let action: FileAction
+    var inline = false
+    let select: (String) -> Void
+
+    var body: some View {
+        let occupied = conflicts
+        if inline && model.folders.count <= 24 && !textSize.isAccessibilitySize {
+            PropertyFlow(stacked: false) {
+                choices(occupied, compact: true)
+            }
+            .padding(.bottom, 12)
+        } else {
+            choices(occupied, compact: false)
+        }
+    }
+
+    private var conflicts: Set<String> {
+        let name = action.filename.lowercased()
+        let paths = model.library.notes.map(\.path) + model.assets + model.folders
+        return Set(paths.compactMap { path -> String? in
+            let candidate = (path as NSString).lastPathComponent.lowercased()
+            let sameNote = name.isMarkdownPath && candidate.isMarkdownPath && name.stem == candidate.stem
+            guard sameNote || name == candidate else { return nil }
+            return (path as NSString).deletingLastPathComponent.lowercased()
+        })
+    }
+
+    @ViewBuilder private func choices(_ occupied: Set<String>, compact: Bool) -> some View {
+        destination("", name: model.active?.label ?? tr("menu.vault"), occupied: occupied, compact: compact)
+        let folders = model.folders.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        ForEach(folders, id: \.self) { path in
+            destination(path, name: path, occupied: occupied, compact: compact)
+        }
+    }
+
+    private func destination(_ path: String, name: String, occupied: Set<String>, compact: Bool) -> some View {
+        let current = path == action.folder
+        let conflict = !current && occupied.contains(path.lowercased())
+        let protected = protectedDestination(path)
+        let label = FolderChoice(name: name, root: path.isEmpty, current: current,
+                                 occupied: conflict, protected: protected, compact: compact)
+        return Button { select(path) } label: { label }
+            .buttonStyle(FolderPressStyle())
+            .accessibilityLabel(Text(verbatim: label.spokenName))
+            .accessibilityIdentifier("move.destination." + path)
+            .accessibilityAddTraits(current ? .isSelected : [])
+            .disabled(current || conflict || protected)
+    }
+
+    private func protectedDestination(_ folder: String) -> Bool {
+        guard case .move(_, .some) = action, !folder.isEmpty else { return false }
+        return AssetReference(folder + "/" + action.filename)?.metadata != false
+    }
+}
+
+private struct FolderChoice: View {
+    let name: String
+    let root: Bool
+    let current: Bool
+    let occupied: Bool
+    let protected: Bool
+    let compact: Bool
+
+    private var message: String { tr("workspace.action.nameAlreadyExists") }
+    var spokenName: String { occupied ? name + ". " + message : name }
+
+    var body: some View {
+        HStack(spacing: compact ? 6 : 10) {
+            PhosphorMark(root ? "tray" : "folder", size: 20)
+            location
+            if !compact { Spacer(minLength: 0) }
+            if current { PhosphorMark("check", size: 18) }
+        }
+        .font(compact ? .subheadline : .body)
+        .foregroundStyle(ink)
+        .padding(.horizontal, compact ? 12 : 0)
+        .padding(.vertical, occupied ? 6 : 0)
+        .frame(minHeight: 44)
+        .background(fill, in: RoundedRectangle(cornerRadius: 22))
+        .contentShape(Rectangle())
+    }
+
+    private var location: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: name)
+                .fontWeight(current ? .semibold : .regular)
+                .lineLimit(compact ? 2 : nil)
+                .truncationMode(.middle)
+            if occupied { Text(message).font(.caption) }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private var ink: Color {
+        if current { return .blue }
+        return occupied || protected ? .primary.opacity(0.67) : .primary
+    }
+
+    private var fill: Color {
+        guard compact else { return .clear }
+        return current ? Color.blue.opacity(0.11) : Color(uiColor: .tertiarySystemFill)
+    }
+}
+
+/// Keep the selected check and the reason a folder is unavailable readable even when disabled.
+private struct FolderPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.62 : 1)
     }
 }
 

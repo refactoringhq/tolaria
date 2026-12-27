@@ -29,7 +29,7 @@ struct ListPropertyChips: View {
     }
 }
 
-private struct PropertyFlow: Layout {
+struct PropertyFlow: Layout {
     let stacked: Bool
     private let gap: CGFloat = 5
 

@@ -99,7 +99,9 @@ private extension NeighborhoodLinks {
         let typeName = source.type == "Type" ? source.title : nil
         for note in library.notes where seen.insert(note.path).inserted {
             if let typeName, note.type == typeName { groups.typed.append(note) }
-            if note.links.contains(where: { resolve($0)?.path == source.path }) { groups.linked.append(note) }
+            if note.links.contains(where: { bodyTarget($0, from: note.path)?.path == source.path }) {
+                groups.linked.append(note)
+            }
             for label in inverseLabels(from: note, to: source) { groups.byLabel[label, default: []].append(note) }
         }
         return groups

@@ -473,6 +473,16 @@ In the save test, completing Invite the design team leaves the keyboard closed. 
 
 In the iPhone regression group, the keyboard shortcut for showing the sidebar missed once in reading view. The same test passed separately in Debug and Release. On iPad, rotation, divider dragging and reading-view resizing passed. When reopening the list beside the editor, the width assertion sampled the moving pane at 486 points. The frame probe showed it settling to 480 points 117 ms later. The previous Release build also failed at 487 points. The test now waits for the exact original width before verifying the paragraph.
 
+## Moving a linked note from Properties
+
+[InspectorFolderTests](../UITests/InspectorFolderTests.swift) and [InspectorOverviewTests](../UITests/InspectorOverviewTests.swift) use a six-file disposable vault named Personal on iPhone 16 Pro and 11-inch iPad Air M3 simulators running 18.6. A second sheet used to cover Properties. Tapping Folder now reveals the choices in place. Tap it again to close them. Compact choices use Phosphor marks and 44-point targets. At accessibility text sizes or above 24 folders, the form uses individual rows so it can load them as needed. The File menu keeps its own destination sheet. In a separate vault with 43 folders, the original list put Writing 10 directly after Writing 1. The updated picker uses natural numeric order. After the move and restart the 46 files matched the expected contents.
+
+The linked fixture has six files. Filing check.md refers to Guide book.md with a relative wikilink and a Markdown link. It also embeds lake.png. The guide links back, uses CRLF line endings and contains a code sample. Taken/FILING CHECK.markdown makes Taken unavailable. Filed notes is a sibling of Filed. Both entry points show why Taken cannot be chosen. Cancelling leaves all six files unchanged.
+
+After moving to Filed and restarting, the original path was absent and the note reopened with its links and picture rebased. Opening the backlink led to Guide book with both incoming references updated. All six paths and contents matched independently specified expectations, including code, aliases, titles and line endings. The same test with an injected interruption before writing initially lost the Retry alert on iPhone. The compact sheet now owns this alert. A single Retry on both devices produced the same six files as a successful move.
+
+Before the change, explicit relative wikilinks produced zero backlinks and the outgoing link offered to create a note. [NeighborhoodTests](../Tests/TolariaCoreTests/NeighborhoodTests.swift) checks resolution against the referring folder, duplicate titles, live edits, removal, percent-encoded paths, a literal percent spelling and paths outside the vault. The body link index continues to cover wikilinks. Markdown links are checked separately in the persisted files.
+
 ## Release checks outstanding
 
 - Verify iOS 26 navigation, materials, transitions, the full icon catalog and the scheme-driven UI tests with a matching runtime. Check physical phone and tablet, external keyboard, VoiceOver, compact multitasking and the oldest deployment target.

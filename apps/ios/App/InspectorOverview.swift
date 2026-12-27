@@ -26,12 +26,17 @@ struct InspectorTypePicker: View {
 struct InspectorFolderRow: View {
     @Environment(Workspace.self) private var model
     let path: String
-    let choose: (FileAction) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Binding var expanded: Bool
 
     var body: some View {
         let move = FileAction.move(path)
         let folder = move.folder.isEmpty ? model.active?.label ?? tr("menu.vault") : move.folder
-        Button { choose(move) } label: {
+        Button {
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.26)) {
+                expanded.toggle()
+            }
+        } label: {
             InspectorChoice(name: tr("mobile.properties.folder"), value: folder) {
                 PhosphorMark("folder").foregroundStyle(.tint)
             }
@@ -41,6 +46,13 @@ struct InspectorFolderRow: View {
         .accessibilityValue(folder)
         .accessibilityHint(tr("command.note.moveToFolder"))
         .accessibilityIdentifier("inspector.folder")
+        .listRowSeparator(expanded ? .hidden : .automatic, edges: .bottom)
+        if expanded {
+            MoveDestinations(action: move, inline: true) { target in
+                guard case .move(_, let destination, _) = move.operation(target) else { return }
+                model.relocateNote(path, to: destination) { expanded = false }
+            }
+        }
     }
 }
 

@@ -190,7 +190,9 @@ struct InspectorTarget: View {
     var relationship: (group: InspectorRelationship, index: Int)?
 
     var body: some View {
-        let matches = links.candidates(link.target)
+        let matches = relationship == nil
+            ? links.bodyCandidates(link.target, from: editor.note.path)
+            : links.candidates(link.target)
         if matches.count == 1, let note = matches.first {
             navigate(note, alias: link.display == link.target ? nil : link.display)
         } else if !matches.isEmpty {

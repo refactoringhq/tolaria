@@ -6,7 +6,7 @@ struct NoteInspector: View {
     let editor: EditorSession
     var inSplitView = false
     var detent: Binding<PresentationDetent>?
-    @State private var moving: FileAction?
+    @State private var choosingFolder = false
     @State private var inspectorWidth: CGFloat = 0
     @State private var destination: InspectorPage?
     @State private var error = false
@@ -62,10 +62,10 @@ struct NoteInspector: View {
                     InspectorRelationshipForm(editor: editor, initialKey: key)
                 }
             }
-            .defersVaultChange(while: creatingType != nil || destination != nil || moving != nil)
-            .sheet(item: $moving) { action in
-                NavigationStack { FileActionPanel(action: action) }
-            }
+            .defersVaultChange(while: creatingType != nil || destination != nil || choosingFolder)
+            .alert(tr("status.sync.error"), isPresented: workspaceFailure) {
+                model.errorButtons
+            } message: { Text(tr(model.failed ?? "")) }
             .sheet(item: $creatingType) { TypeEditor(draft: $0) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -89,9 +89,16 @@ struct NoteInspector: View {
         .releaseNoteKeyboard(editor, when: editor.inspector)
     }
 
+    // The compact sheet owns the alert. Presenting it underneath would dismiss Properties.
+    private var workspaceFailure: Binding<Bool> {
+        Binding(get: {
+            !inSplitView && editor.inspector && model.workspaceFailureVisible
+        }, set: { if !$0 { model.failed = nil } })
+    }
+
     private var dismissInspector: some Gesture {
         DragGesture(minimumDistance: 20).onEnded { value in
-            guard destination == nil, creatingType == nil, moving == nil else { return }
+            guard destination == nil, creatingType == nil else { return }
             let gesture = PanelGesture(start: value.startLocation.x, width: inspectorWidth,
                                        rtl: direction == .rightToLeft)
             if gesture.closesInspector(horizontal: value.translation.width, vertical: value.translation.height) {
@@ -179,7 +186,7 @@ struct NoteInspector: View {
             Section {
                 InspectorTypePicker(selection: Binding(get: { note.type }, set: selectType))
                 status(schema, snapshot)
-                InspectorFolderRow(path: note.path) { moving = $0 }
+                InspectorFolderRow(path: note.path, expanded: $choosingFolder)
             }
             .listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14))
             .disabled(!model.canEditAppearance(editor))
