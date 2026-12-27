@@ -56,6 +56,14 @@ export function allStageColumns(
 	return orderGroupValues([...values, ...savedOrder], savedOrder);
 }
 
+/** Drops stages without cards, such as the always-present No value stage. */
+export function columnsWithCards(
+	columns: readonly ColumnValue[],
+	grouped: ReadonlyMap<ColumnValue, readonly unknown[]>,
+): ColumnValue[] {
+	return columns.filter((group) => (grouped.get(group)?.length ?? 0) > 0);
+}
+
 export function toggleColumnValue(
 	values: readonly ColumnValue[],
 	group: ColumnValue,
