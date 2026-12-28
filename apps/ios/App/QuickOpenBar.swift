@@ -18,14 +18,7 @@ struct QuickOpenBar: View {
             .padding(.trailing, 10)
             .frame(minHeight: 52)
             .librarySurface()
-            Button(action: cancel) {
-                PhosphorMark("x", size: 20)
-                    .frame(width: 52, height: 52)
-                    .contentShape(Circle())
-            }
-            .accessibilityLabel(tr("common.cancel"))
-            .buttonStyle(.plain)
-            .librarySurface()
+            SearchCancelButton(action: cancel)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 8)

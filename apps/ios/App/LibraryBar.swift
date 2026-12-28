@@ -70,7 +70,7 @@ struct LibraryBar: View {
 
     @ViewBuilder private var filter: some View {
         HStack(spacing: 8) {
-            PhosphorMark("funnel").foregroundStyle(.secondary)
+            PhosphorMark("funnel").foregroundStyle(.secondary).allowsHitTesting(false)
             TextField(tr("mobile.native.filter"), text: $query)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -81,13 +81,35 @@ struct LibraryBar: View {
         }
         .padding(.horizontal, 14)
         .frame(minHeight: 52)
+        .background {
+            // Let TextField handle insertion and selection. Its surrounding
+            // padding should also bring back the keyboard after Return.
+            Color.clear.contentShape(Capsule())
+                .onTapGesture { focused = true }
+                .accessibilityHidden(true)
+        }
         .librarySurface()
-        Button(tr("common.cancel")) {
+        SearchCancelButton {
             query = ""
             filtering = false
         }
-        .frame(minHeight: 44)
         .accessibilityIdentifier("library.clearFilter")
+    }
+}
+
+/// Keep the field usable in narrow columns, even at accessibility text sizes.
+struct SearchCancelButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            PhosphorMark("x", size: 20)
+                .frame(width: 52, height: 52)
+                .contentShape(Circle())
+        }
+        .accessibilityLabel(tr("common.cancel"))
+        .buttonStyle(.plain)
+        .librarySurface()
     }
 }
 

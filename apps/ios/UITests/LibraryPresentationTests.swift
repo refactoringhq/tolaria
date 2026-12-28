@@ -6,13 +6,15 @@ final class LibraryPresentationTests: XCTestCase {
     private var search: XCUIElement { app.buttons["library.search"].firstMatch }
     private var compose: XCUIElement { app.buttons["library.compose"].firstMatch }
 
-    override func setUpWithError() throws {
+    private func launch(size: String? = nil) {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        if let size { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
         app.launch()
         XCTAssertTrue(search.waitForExistence(timeout: 20))
     }
 
     func testBottomSearchSharesTheListWidthWithCompose() {
+        launch()
         let bounds = app.collectionViews.containing(.button, identifier: firstRow.identifier).firstMatch
         capture("Inbox at rest")
         XCTAssertTrue(search.isHittable && compose.isHittable)
@@ -24,26 +26,95 @@ final class LibraryPresentationTests: XCTestCase {
         search.tap()
         XCTAssertTrue(app.searchFields["Search notes"].firstMatch.waitForExistence(timeout: 6))
         capture("Quick Open")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let cancel = app.buttons["Cancel"].firstMatch
+            XCTAssertTrue(cancel.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            cancel.tap()
+            XCTAssertTrue(search.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        }
     }
 
     func testCollectionFilterCanBeClearedWithoutLeavingTheList() {
-        let row = firstRow.identifier
+        launch()
+        checkFilter(query: "NoMatch" + UUID().uuidString.prefix(8), caption: "Standard")
+    }
+
+    func testFilterRemainsUsableAtLargestTextSize() {
+        continueAfterFailure = false
+        let previous = XCUIDevice.shared.orientation
+        defer { XCUIDevice.shared.orientation = previous }
+        XCUIDevice.shared.orientation = .portrait
+        launch(size: "UICTContentSizeCategoryAccessibilityXXXL")
+        capture("Largest Inbox")
+        checkFilter(query: "zzz", caption: "Largest")
+    }
+
+    func testTapNearTopOfFilterRestoresKeyboard() {
+        continueAfterFailure = false
+        launch()
+        let field = openFilter()
+        field.tap()
+        field.typeText("work")
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        field.typeText("\n")
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+        capture("Filter after Return")
+        let center = field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        center.withOffset(CGVector(dx: 0, dy: -19)).tap()
+        XCTAssertEqual(field.value as? String, "work")
+        // Type through the app so XCTest cannot refocus the field for us.
+        app.typeText("shop")
+        XCTAssertEqual(field.value as? String, "workshop")
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        capture("Filter after tapping the top padding")
+        app.buttons["library.clearFilter"].firstMatch.tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+    }
+
+    private func openFilter() -> XCUIElement {
         app.buttons["library.more"].firstMatch.tap()
         let filter = app.buttons["library.filter"].firstMatch
-        guard filter.waitForExistence(timeout: 4) else { return XCTFail("List filter missing") }
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
         filter.tap()
         let field = app.textFields["library.filterField"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 6))
+        return field
+    }
+
+    private func checkFilter(query: String, caption: String) {
+        continueAfterFailure = false
+        let row = firstRow.identifier
+        let field = openFilter()
+        let cancel = app.buttons["library.clearFilter"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        capture(caption + " list filter")
+        checkFilterControls(field, cancel: cancel)
         field.tap()
-        field.typeText("NoMatch" + UUID().uuidString.prefix(8))
+        field.typeText(query)
         XCTAssertTrue(app.buttons[row].firstMatch.waitForNonExistence(timeout: 5))
-        capture("Filter within collection")
-        app.buttons["library.clearFilter"].firstMatch.tap()
+        capture(caption + " filtered results")
+        cancel.tap()
         XCTAssertTrue(app.buttons[row].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(search.isHittable && compose.isHittable)
     }
 
+    private func checkFilterControls(_ field: XCUIElement, cancel: XCUIElement) {
+        let controls = XCTAttachment(string: field.debugDescription + "\n" + cancel.debugDescription)
+        controls.lifetime = .keepAlways
+        add(controls)
+        XCTAssertLessThanOrEqual(cancel.frame.height, max(54, field.frame.height) + 1)
+        XCTAssertEqual(cancel.frame.midY, field.frame.midY, accuracy: 2)
+        XCTAssertGreaterThanOrEqual(field.frame.width, 100)
+        XCTAssertGreaterThanOrEqual(cancel.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(cancel.frame.height, 44)
+        XCTAssertFalse(field.frame.intersects(cancel.frame))
+        XCTAssertEqual(cancel.label, "Cancel")
+        XCTAssertTrue(cancel.isHittable && field.isHittable)
+    }
+
     func testTypingHistoryMirrorsTheCurrentNote() {
+        launch()
         let row = firstRow
         guard row.wait(for: \.isHittable, toEqual: true, timeout: 8) else { return XCTFail("No active row") }
         row.tap()
@@ -73,6 +144,7 @@ final class LibraryPresentationTests: XCTestCase {
     }
 
     func testRenameAndPropertiesRemainAvailableWithoutANavigationBarFilename() {
+        launch()
         let row = firstRow
         guard row.waitForExistence(timeout: 8) else { return XCTFail("No notes visible") }
         row.tap()
