@@ -1,9 +1,120 @@
 import XCTest
 @testable import TolariaCore
 
+extension VaultStore {
+    /// Set up a fresh link for tests that require a newly installed working copy.
+    func linkFolder(url: URL) throws -> VaultLibrary {
+        guard case .created(let library) = try openFolder(url: url) else {
+            throw WorkspaceFileError.externalChange
+        }
+        return library
+    }
+}
+
 final class FolderImportTests: XCTestCase {
     private let copies = "Documents/Local Vaults"
     private let grants = "Library/Application Support/TolariaLinkedFolders"
+
+    func testReopeningRegisteredFolderPreservesUnsyncedWorkAndTheConflictBaseline() async throws {
+        let fixture = try await prepared()
+        let source = fixture.home.appending(path: "Provider")
+        let linked = try await fixture.store.linkFolder(url: source)
+        let vault = try XCTUnwrap(linked.active)
+        let session = try LinkedWorkspaceStore(home: fixture.home).session(vault.root.absoluteString)
+        let originalGrant = try Data(contentsOf: session.stateFile)
+        let draft = vault.root.appending(path: "Trip.md")
+        try Data("Offline edit".utf8).write(to: draft)
+        try fixture.write("Different edit", to: "Provider/Trip.md")
+        _ = try await fixture.store.select("getting-started")
+
+        guard case .existing(let target) = try await fixture.store.openFolder(url: source) else {
+            return XCTFail("Created a second working copy")
+        }
+        XCTAssertEqual(target, vault)
+        let prior = try await fixture.store.start()
+        XCTAssertEqual(prior.active?.id, "getting-started")
+        let staged = try await fixture.store.prepareSwitch(to: target, replacing: prior.active)
+        _ = try await fixture.store.select(staged) {}
+        let restarted = try await fixture.store.start()
+        XCTAssertEqual(restarted.active, vault)
+        XCTAssertEqual(try Data(contentsOf: session.stateFile), originalGrant)
+        XCTAssertEqual(try children(fixture, grants), ["older.json", session.stateFile.lastPathComponent])
+        XCTAssertThrowsError(try session.sync()) { error in
+            guard case LinkedWorkspaceError.conflict = error else { return XCTFail("Expected conflict") }
+        }
+        XCTAssertEqual(try String(contentsOf: draft, encoding: .utf8), "Offline edit")
+        XCTAssertEqual(try text(fixture, "Provider/Trip.md"), "Different edit")
+    }
+
+    func testSameNameAndContentsInAnotherFolderAreNotAnExistingLink() async throws {
+        let fixture = try await prepared()
+        let first = fixture.home.appending(path: "Provider")
+        try fixture.write("Original", to: "Other/Provider/Trip.md")
+        let second = fixture.home.appending(path: "Other/Provider")
+        let original = try await fixture.store.linkFolder(url: first)
+        let other = try await fixture.store.linkFolder(url: second)
+        XCTAssertNotEqual(other.active?.id, original.active?.id)
+        XCTAssertEqual(other.vaults.count, 3)
+        guard case .existing(let target) = try await fixture.store.openFolder(url: second) else {
+            return XCTFail("Created a second working copy")
+        }
+        XCTAssertEqual(target, other.active)
+    }
+
+    func testMissingRegisteredCopyDoesNotTriggerSilentReimport() async throws {
+        let fixture = try await prepared()
+        let source = fixture.home.appending(path: "Provider")
+        let linked = try await fixture.store.linkFolder(url: source)
+        let vault = try XCTUnwrap(linked.active)
+        _ = try await fixture.store.select("getting-started")
+        let held = fixture.home.appending(path: "Moved")
+        try FileManager.default.moveItem(at: vault.root, to: held)
+        await expectVaultError { _ = try await fixture.store.openFolder(url: source) }
+        let current = try await fixture.store.start()
+        XCTAssertEqual(current.vaults.map(\.id), linked.vaults.map(\.id))
+        XCTAssertEqual(current.active?.id, "getting-started")
+        XCTAssertEqual(try text(fixture, "Moved/Trip.md"), "Original")
+    }
+
+    func testDamagedRegisteredBookmarkDoesNotCreateAnotherDraft() async throws {
+        let fixture = try await prepared()
+        let source = fixture.home.appending(path: "Provider")
+        let linked = try await fixture.store.linkFolder(url: source)
+        let vault = try XCTUnwrap(linked.active)
+        let grant = try LinkedWorkspaceStore(home: fixture.home).session(vault.root.absoluteString).stateFile
+        try Data("Damaged".utf8).write(to: grant)
+        _ = try await fixture.store.select("getting-started")
+        await expectVaultError { _ = try await fixture.store.openFolder(url: source) }
+        let current = try await fixture.store.start()
+        XCTAssertEqual(current.vaults, linked.vaults)
+        XCTAssertEqual(current.active?.id, "getting-started")
+        XCTAssertEqual(try Data(contentsOf: grant), Data("Damaged".utf8))
+    }
+
+    func testDuplicateHistoricalLinksRequireExplicitSelectionUnlessAlreadyActive() async throws {
+        let fixture = try await prepared()
+        let source = fixture.home.appending(path: "Provider")
+        let linked = try await fixture.store.linkFolder(url: source)
+        let first = try XCTUnwrap(linked.active)
+        let duplicate = try await fixture.store.create(name: "Other draft")
+        let second = try XCTUnwrap(duplicate.active)
+        let bookmarks = LinkedWorkspaceStore(home: fixture.home)
+        try FileManager.default.copyItem(at: bookmarks.session(first.root.absoluteString).stateFile,
+                                         to: bookmarks.session(second.root.absoluteString).stateFile)
+        let draft = second.root.appending(path: "Trip.md")
+        try Data("Other edit".utf8).write(to: draft)
+        guard case .existing(let target) = try await fixture.store.openFolder(url: source) else {
+            return XCTFail("Created a second working copy")
+        }
+        XCTAssertEqual(target, second)
+        _ = try await fixture.store.select("getting-started")
+        await expectVaultError { _ = try await fixture.store.openFolder(url: source) }
+        let current = try await fixture.store.start()
+        XCTAssertEqual(current.active?.id, "getting-started")
+        XCTAssertEqual(current.vaults, duplicate.vaults)
+        XCTAssertEqual(try String(contentsOf: draft, encoding: .utf8), "Other edit")
+        XCTAssertEqual(try text(fixture, "Provider/Trip.md"), "Original")
+    }
 
     func testInvalidTextLeavesNoCopyOrBookmarkAndARepairedRetrySyncs() async throws {
         let fixture = try await prepared()

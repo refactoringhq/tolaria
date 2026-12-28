@@ -105,8 +105,13 @@ extension Workspace {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
-                try await load(store.linkFolder(url: url))
-                state.telemetry.capture(.vaultCreated(.folder))
+                switch try await store.openFolder(url: url) {
+                case .existing(let vault):
+                    try await activate(vault)
+                case .created(let opened):
+                    try await load(opened)
+                    state.telemetry.capture(.vaultCreated(.folder))
+                }
             } catch let failure as FolderOpenFailure {
                 folderFailed(failure)
             } catch {

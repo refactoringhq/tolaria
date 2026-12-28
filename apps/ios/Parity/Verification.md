@@ -693,3 +693,9 @@ In portrait, run `TabletPaneFlowTests.testAccessibilityFollowsTheVisiblePaneInPo
 Use a disposable local vault with a single Markdown note. Open it for editing, replace its file atomically from a second process, type in the editor and wait for the conflict banner. Continue typing and choose Keep both. Add more text in the same editor and relaunch. Compare both files byte for byte. The original path should contain the external replacement, and the copy should include the edits from before and after the action.
 
 Open the original again. Replace its file externally, type until the banner appears and add more text. Allow autosave to run, then terminate without choosing an action. Relaunch twice and verify that exactly one new recovery file contains the latest draft. Check that the first copy and the second external replacement are intact. Repeat with a real provider to check the timing of file coordination.
+
+### Reopening a linked folder · V09, V10
+
+In a disposable simulator, set `TOLARIA_FOLDER_FIXTURE` to the name of a local Files folder such as `QAImport442A` containing `Aster.md`. Run `LocalFilesTests.testSelectingTheSameFolderTwiceKeepsOneVault`. After two selections and a relaunch, Vaults should contain one selected entry for the folder. Check the original file, the local copy and the single bookmark.
+
+`FolderImportTests` also covers switching back from a different vault. A selection is committed after the working copy is read. Independent edits on both sides must still trigger a conflict. The suite checks duplicate registrations, damaged grants, a missing working copy and two unrelated folders with identical names and content. A registered grant that cannot be read can prevent linking another folder until the link is repaired or removed from the list. Real third-party providers and iCloud require separate testing.

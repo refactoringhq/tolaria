@@ -88,29 +88,59 @@ actor VaultStore {
         guard !label.isEmpty, ![".", ".."].contains(label), label.rangeOfCharacter(from: forbidden) == nil else {
             throw WorkspaceFileError.invalidPath
         }
-        return try addLocal(label: label)
+        return try workspaceMutationLock.withLock {
+            try Task.checkCancellation()
+            return try installLocal(label: label, source: nil, in: load())
+        }
     }
 
-    func linkFolder(url: URL) throws -> VaultLibrary {
+    enum FolderSelection: Sendable {
+        case existing(Vault)
+        case created(VaultLibrary)
+    }
+
+    func openFolder(url: URL) throws -> FolderSelection {
         guard url.isFileURL, !url.lastPathComponent.isEmpty else { throw FolderOpenFailure(stage: .picker) }
         return try FolderOpenFailure.during(.catalog) {
-            try addLocal(label: url.lastPathComponent, source: url)
+            try workspaceMutationLock.withLock {
+                try Task.checkCancellation()
+                let catalog = try load()
+                if let vault = try registeredFolder(url, in: catalog) { return .existing(vault) }
+                return .created(try installLocal(label: url.lastPathComponent, source: url, in: catalog))
+            }
         }
     }
 
-    private func addLocal(label: String, source: URL? = nil) throws -> VaultLibrary {
-        try workspaceMutationLock.withLock {
-            try Task.checkCancellation()
-            var catalog = try load()
-            let identifier = "local-" + UUID().uuidString.lowercased()
-            let entry = VaultRecord(id: identifier, label: label, directory: "Local Vaults/" + identifier)
-            let vault = try entry.resolve(home: config.home, git: false)
-            catalog.appendLocal(entry)
-            try LocalVaultInstallation(config: config, vault: vault).install(from: source) {
-                try config.publish(catalog)
-            }
-            return try catalog.library(home: config.home)
+    private func installLocal(label: String, source: URL?, in original: VaultCatalog) throws -> VaultLibrary {
+        var catalog = original
+        let identifier = "local-" + UUID().uuidString.lowercased()
+        let entry = VaultRecord(id: identifier, label: label, directory: "Local Vaults/" + identifier)
+        let vault = try entry.resolve(home: config.home, git: false)
+        catalog.appendLocal(entry)
+        try LocalVaultInstallation(config: config, vault: vault).install(from: source) {
+            try config.publish(catalog)
         }
+        return try catalog.library(home: config.home)
+    }
+
+    private func registeredFolder(_ source: URL, in catalog: VaultCatalog) throws -> Vault? {
+        let library = try catalog.library(home: config.home)
+        let matches = try FolderOpenFailure.during(.importFolder) {
+            try library.vaults.filter { vault in
+                guard vault.repositoryURL == nil else { return false }
+                let grant = try LocalBookmark(home: config.home, vault: vault)
+                return try grant.refers(to: source)
+            }
+        }
+        try Task.checkCancellation()
+        guard let match = matches.first else { return nil }
+        // Older versions allowed independent drafts of the same provider.
+        // Leave the active draft in place or require explicit selection.
+        let current = library.active.flatMap { matches.contains($0) ? $0 : nil }
+        guard matches.count == 1 || current != nil else { throw FolderOpenFailure(stage: .prepare) }
+        let selected = current ?? match
+        try FolderOpenFailure.during(.prepare) { try requireWorkspaceMutationRoot(selected.root) }
+        return selected
     }
 
     private func load() throws -> VaultCatalog {

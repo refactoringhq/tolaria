@@ -39,6 +39,26 @@ final class LocalFilesTests: XCTestCase {
         capture("Original vault retained")
     }
 
+    func testSelectingTheSameFolderTwiceKeepsOneVault() throws {
+        try openFolder()
+        XCTAssertTrue(row.waitForExistence(timeout: 45))
+        try openFolder()
+        XCTAssertTrue(app.buttons["Open local folder"].firstMatch.waitForNonExistence(timeout: 45))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(row.waitForExistence(timeout: 25))
+        let active = try switcher()
+        XCTAssertTrue(active.label.contains(folderName))
+        active.tap()
+        tap("Manage vaults")
+        let name = NSPredicate(format: "label BEGINSWITH %@", folderName)
+        let matches = app.collectionViews.buttons.matching(name)
+        XCTAssertTrue(matches.firstMatch.waitForExistence(timeout: 8))
+        capture("Vaults after reopening the folder")
+        XCTAssertEqual(matches.count, 1)
+        XCTAssertTrue(matches.firstMatch.isSelected)
+    }
+
     func testLinkedFolderReopensAndSyncsAnEdit() throws {
         try openFolder()
         XCTAssertTrue(row.waitForExistence(timeout: 60))
@@ -100,28 +120,36 @@ final class LocalFilesTests: XCTestCase {
     private func navigateToFixture() throws {
         let files = app.collectionViews["File View"]
         let folder = files.cells[folderName + ", Folder"].firstMatch
-        // Files often reopens inside the last folder. Return to its parent
-        // before looking for a sibling fixture on the same local provider.
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            let backButton = NSPredicate(format: "label IN %@", ["Browse", "Tolaria", "Back"])
-            if let parent = bar.buttons.matching(backButton).allElementsBoundByIndex.first(where: { $0.isHittable }) {
-                parent.tap()
-                capture("Parent in Files")
-            }
-        }
-        if !folder.waitForExistence(timeout: 2) {
-            let location = UIDevice.current.userInterfaceIdiom == .pad ? "On My iPad" : "On My iPhone"
-            let match = NSPredicate(format: "label == %@", location)
-            let options = app.descendants(matching: .any).matching(match)
-            XCTAssertTrue(options.firstMatch.waitForExistence(timeout: 6))
-            let local = try XCTUnwrap(options.allElementsBoundByIndex.first { $0.isHittable })
-            local.tap()
-            let tolaria = files.cells["Tolaria, Container"].firstMatch
-            XCTAssertTrue(tolaria.waitForExistence(timeout: 8))
-            tolaria.tap()
-        }
+        if UIDevice.current.userInterfaceIdiom == .phone { browseParent() }
+        if !folder.waitForExistence(timeout: 2) { try openLocalContainer(in: files) }
         XCTAssertTrue(folder.waitForExistence(timeout: 8))
         folder.tap()
+    }
+
+    private func browseParent() {
+        // Files often reopens inside the last folder. Return to its parent
+        // before looking for a sibling fixture on the same local provider.
+        let browse = app.tabBars["DOC.browsingModeTabBar"].buttons["Browse"].firstMatch
+        if browse.exists && !browse.isSelected { browse.tap() }
+        let backButton = NSPredicate(format: "label IN %@", ["Browse", "Tolaria", "Back"])
+        if let parent = bar.buttons.matching(backButton).allElementsBoundByIndex.first(where: { $0.isHittable }) {
+            parent.tap()
+            capture("Parent in Files")
+        }
+    }
+
+    private func openLocalContainer(in files: XCUIElement) throws {
+        let location = UIDevice.current.userInterfaceIdiom == .pad ? "On My iPad" : "On My iPhone"
+        let match = NSPredicate(format: "label == %@", location)
+        let options = app.descendants(matching: .any).matching(match)
+        XCTAssertTrue(options.firstMatch.waitForExistence(timeout: 6))
+        let local = try XCTUnwrap(options.allElementsBoundByIndex.first { $0.isHittable })
+        local.tap()
+        let tolaria = files.cells["Tolaria, Container"].firstMatch
+        if !tolaria.waitForExistence(timeout: 6), local.exists, local.isHittable { local.tap() }
+        capture("Local provider")
+        XCTAssertTrue(tolaria.waitForExistence(timeout: 15))
+        tolaria.tap()
     }
 
     private func tap(_ id: String) {
