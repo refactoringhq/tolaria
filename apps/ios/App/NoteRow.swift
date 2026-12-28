@@ -9,17 +9,30 @@ struct NoteRow: View {
     let tablet: Bool
     var display: [String] = []
     var highlight: ((String) -> AttributedString)?
+    var draft: EditorSession?
+    @Environment(\.tabletListVisible) private var listVisible
+
+    private var rowText: NoteRowPreview {
+        guard listVisible, let draft, !draft.raw, draft.note.path == note.path else {
+            return NoteRowPreview(note: note)
+        }
+        let placeholder = draft.createdUntitled ? tr("command.note.newNote") : nil
+        return NoteRowPreview(note: note, draft: draft.text, placeholder: placeholder)
+    }
 
     var body: some View {
         let request = NoteThumbnail.Request(note: note, vault: model.active, revision: model.assetRevision)
+        let label = rowText
         return HStack(alignment: .top, spacing: 10) {
             NoteIcon(value: note.noteIcon, fallbackType: note.type)
                 .frame(width: iconWidth, height: iconWidth)
             VStack(alignment: .leading, spacing: 4) {
-                heading
+                heading(label.title)
                 HStack(alignment: .top, spacing: 10) {
-                    if !note.snippet.isEmpty {
-                        content(note.snippet)
+                    if !label.snippet.isEmpty || draft?.createdUntitled == true {
+                        // Reserve the first preview line at the user's current text size.
+                        content(label.snippet.isEmpty ? " " : label.snippet)
+                            .accessibilityHidden(label.snippet.isEmpty)
                             .modifier(LibraryText(.preview, tablet: tablet))
                             .foregroundStyle(.secondary)
                             .lineSpacing(1)
@@ -63,12 +76,12 @@ struct NoteRow: View {
         return Text(value)
     }
 
-    private var heading: some View {
+    private func heading(_ title: String) -> some View {
         let layout = textSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
         return layout {
-            content(note.title)
+            content(title)
                 .modifier(LibraryText(.title, tablet: tablet))
                 .lineLimit(textSize.isAccessibilitySize ? nil : 1)
                 .fixedSize(horizontal: false, vertical: true)

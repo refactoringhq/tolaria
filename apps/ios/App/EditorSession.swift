@@ -15,6 +15,7 @@ final class EditorSession: Identifiable {
     @ObservationIgnored var readingLandmark: ReaderLandmark?
     private(set) var note: Note
     private(set) var raw = false
+    let createdUntitled: Bool
     private(set) var pristine: Bool
     var focused: Bool
     var suspended = false
@@ -39,6 +40,7 @@ final class EditorSession: Identifiable {
         self.note = note
         committed = note
         self.disk = disk
+        createdUntitled = created
         focused = created
         pristine = created && note.body == "\n# \n\n"
         draft = DraftBuffer(path: note.path, original: note.source)

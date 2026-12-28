@@ -68,7 +68,8 @@ struct NoteSwipeRow: View {
 
     private var content: some View {
         Button(action: tap) {
-            NoteRow(note: note, tablet: tablet, display: model.displayedFields(for: note))
+            NoteRow(note: note, tablet: tablet, display: model.displayedFields(for: note),
+                    draft: highlighted ? model.editor : nil)
                 .padding(.horizontal, tablet ? 16 : 20)
                 .padding(.vertical, 14)
                 .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
@@ -85,6 +86,7 @@ struct NoteSwipeRow: View {
             if interactive && drag == nil && swipes.revealed == nil { select() }
         })
         .accessibilityRemoveTraits(selecting ? .isButton : [])
+        .accessibilityAddTraits(highlighted ? .isSelected : [])
         .accessibilityIdentifier("note." + note.path)
         .accessibilityActions {
             if !selecting {

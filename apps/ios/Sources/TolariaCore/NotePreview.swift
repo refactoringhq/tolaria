@@ -6,21 +6,28 @@ struct NotePreview {
     let links: [String]
 
     init(_ body: String) {
-        let lines = body.split(whereSeparator: \.isNewline).map {
-            $0.trimmingCharacters(in: .whitespaces)
-        }.filter { !$0.isEmpty }
+        let lines = Self.lines(in: body)
         heading = lines.first.flatMap(Self.title)
         let fallback = lines.first { !Self.opensCodeBlock($0) }
         let line = lines.first(where: Self.preferred) ?? fallback ?? ""
-        let content = Self.stripMarkers(line)
-        let text = Self.stripMarkdown(content)
-        snippet = text.count > 160 ? String(text.prefix(160)).trimmingCharacters(in: .whitespaces) + "..." : text
+        snippet = Self.summary(line)
         var scan = LinkScan()
         for line in lines { scan.read(line) }
         links = scan.targets.sorted()
     }
 
-    private static func title(_ line: String) -> String? {
+    fileprivate static func lines(in body: String) -> [String] {
+        body.split(whereSeparator: \.isNewline).map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }.filter { !$0.isEmpty }
+    }
+
+    fileprivate static func summary(_ line: String) -> String {
+        let text = stripMarkdown(stripMarkers(line))
+        return text.count > 160 ? String(text.prefix(160)).trimmingCharacters(in: .whitespaces) + "..." : text
+    }
+
+    fileprivate static func title(_ line: String) -> String? {
         guard line.first == "#", line.dropFirst().first?.isWhitespace == true else { return nil }
         return stripMarkdown(String(line.dropFirst()))
     }
@@ -29,7 +36,7 @@ struct NotePreview {
         line.hasPrefix("```") && !line.drop(while: { $0 == "`" }).contains("`")
     }
 
-    private static func preferred(_ line: String) -> Bool {
+    fileprivate static func preferred(_ line: String) -> Bool {
         guard !line.hasPrefix("#"), !opensCodeBlock(line) else { return false }
         return line.count < 3 || !line.allSatisfy { "-*_".contains($0) }
     }
@@ -80,5 +87,29 @@ private struct LinkScan {
         if marker.first == "`", line.dropFirst(marker.count).contains("`") { return false }
         fence = marker
         return true
+    }
+}
+
+struct NoteRowPreview {
+    let title: String
+    let snippet: String
+
+    init(note: Note, draft: String? = nil, placeholder: String? = nil) {
+        guard let draft else {
+            title = note.title
+            snippet = note.snippet
+            return
+        }
+        // Only the visible editor row follows input. Never scan a whole document for
+        // links or parse its frontmatter on every keystroke.
+        let excerpt = draft.prefix(1_024)
+        let lines = NotePreview.lines(in: String(excerpt))
+        let heading = lines.first.flatMap(NotePreview.title)
+        title = heading ?? note.field("title") ?? placeholder ?? note.title
+        if let line = lines.first(where: NotePreview.preferred) {
+            snippet = NotePreview.summary(line)
+        } else {
+            snippet = excerpt.endIndex == draft.endIndex ? "" : note.snippet
+        }
     }
 }
