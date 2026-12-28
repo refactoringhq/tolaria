@@ -10,6 +10,7 @@ type PulseProps = ComponentProps<typeof PulseView>
 type WorkspaceList =
   | { kind: 'notes'; props: NoteListProps }
   | { kind: 'pulse'; props: PulseProps }
+  | { kind: 'deleted' }
 
 type ScopedNoteListProps = Pick<NoteListProps, 'modifiedFiles' | 'modifiedFilesError' | 'onBulkOrganize' | 'onToggleOrganized'>
 type NoteListFields = Pick<VaultConfig, 'allNotes' | 'inbox'>
@@ -34,23 +35,31 @@ function scopedNoteListProps(options: WorkspaceListOptions): ScopedNoteListProps
   }
 }
 
-export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceList | false {
-  if (!options.visible) return false
-  const { notes, pulse, sidebarVisible, vaultConfig } = options
-  const { selection } = notes
-  const sidebarCollapsed = !sidebarVisible
-  if (selection.kind === 'filter' && selection.filter === 'pulse') {
-    return { kind: 'pulse', props: { ...pulse, sidebarCollapsed } }
-  }
+function listOfNotes(options: WorkspaceListOptions): WorkspaceList {
+  const { notes, sidebarVisible, vaultConfig } = options
   return {
     kind: 'notes',
     props: {
       ...notes,
       ...scopedNoteListProps(options),
-      sidebarCollapsed,
+      sidebarCollapsed: !sidebarVisible,
       allNotesNoteListProperties: vaultConfig.allNotes?.noteListProperties ?? null,
       inboxNoteListProperties: vaultConfig.inbox?.noteListProperties ?? null,
     },
+  }
+}
+
+export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceList | false {
+  if (!options.visible) return false
+  const { notes: { selection }, pulse, sidebarVisible } = options
+  if (selection.kind !== 'filter') return listOfNotes(options)
+  switch (selection.filter) {
+    case 'pulse':
+      return { kind: 'pulse', props: { ...pulse, sidebarCollapsed: !sidebarVisible } }
+    case 'deleted':
+      return { kind: 'deleted' }
+    default:
+      return listOfNotes(options)
   }
 }
 

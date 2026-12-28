@@ -54,7 +54,8 @@ export interface KanbanLayoutBindings {
 	hiddenColumns: string[];
 	onToggleColumnCollapsed: (group: string) => void;
 	onToggleColumnHidden: (group: string) => void;
-	onMove: (entry: VaultEntry, value: string | null) => void;
+	/** Missing where the notes can only be read: their cards stay in their columns. */
+	onMove?: (entry: VaultEntry, value: string | null) => void;
 }
 
 export interface CalendarLayoutBindings {

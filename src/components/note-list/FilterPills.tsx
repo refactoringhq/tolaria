@@ -8,7 +8,7 @@ interface FilterPillsProps {
   active: NoteListFilter
   counts: Record<NoteListFilter, number>
   onChange: (filter: NoteListFilter) => void
-  onCreate: () => void
+  onCreate?: () => void
   locale?: AppLocale
 }
 
@@ -36,7 +36,7 @@ function FilterPillsInner({ active, counts, onChange, onCreate, locale = 'en' }:
           ))}
         </TabsList>
       </Tabs>
-      <CreateNoteAction onCreateNote={onCreate} locale={locale} floating />
+      {onCreate && <CreateNoteAction onCreateNote={onCreate} locale={locale} floating />}
     </div>
   )
 }

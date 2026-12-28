@@ -100,6 +100,20 @@ describe('ConfirmDeleteDialog', () => {
     expect(screen.queryByText('Delete permanently?')).not.toBeInTheDocument()
   })
 
+  it('answers in the words it is given', () => {
+    renderDialog({ confirmLabel: 'Notiz löschen', cancelLabel: 'Abbrechen' })
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Notiz löschen', 'Abbrechen'])
+  })
+
+  it.each([
+    ['is narrower for what can be restored', true, true],
+    ['keeps its width for what is gone for good', false, false],
+  ])('%s', (_, restorable, narrow) => {
+    renderDialog({ restorable })
+    const dialog = screen.getByRole('dialog', { name: 'Delete permanently?', description: 'This cannot be undone.' })
+    expect(dialog.classList.contains('sm:max-w-[400px]')).toBe(narrow)
+  })
+
   it('uses custom confirm label when provided', () => {
     renderDialog({
       title: 'Empty Trash?',

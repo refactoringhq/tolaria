@@ -2,6 +2,8 @@ import { useCallback, type MouseEvent as ReactMouseEvent } from 'react'
 import type { FolderNode } from '../../types'
 import type { FolderFileActions } from '../../hooks/useFileActions'
 import { requestCreateNoteInFolder } from '../../hooks/noteCreationRequests'
+import { useCanChangeVault } from '../../hooks/useVaultAccess'
+import { optionalHandler } from '../../utils/optionalHandler'
 import { useContextMenu } from '../useContextMenu'
 
 interface UseFolderContextMenuInput {
@@ -19,6 +21,7 @@ export function useFolderContextMenu({
   onStartRenameFolder,
   canRenameDeleteFolder,
 }: UseFolderContextMenuInput) {
+  const canCreateNotes = useCanChangeVault()
   const {
     closeContextMenu,
     contextMenu,
@@ -71,12 +74,12 @@ export function useFolderContextMenu({
     closeContextMenu,
     contextMenu: menu,
     handleCopyPathFromMenu,
-    handleCreateFolderFromMenu,
-    handleCreateNoteFromMenu,
-    handleDeleteFromMenu,
+    handleCreateFolderFromMenu: optionalHandler(onCreateFolder, handleCreateFolderFromMenu),
+    handleCreateNoteFromMenu: optionalHandler(canCreateNotes, handleCreateNoteFromMenu),
+    handleDeleteFromMenu: optionalHandler(onDeleteFolder, handleDeleteFromMenu),
     handleOpenMenu,
     handleRevealFromMenu,
-    handleRenameFromMenu,
+    handleRenameFromMenu: optionalHandler(onStartRenameFolder, handleRenameFromMenu),
     menuRef: contextMenuRef,
   }
 }

@@ -71,6 +71,29 @@ describe("Sidebar.favorites", () => {
 			};
 		}
 
+		it("can be put into another order only where the vault can be changed", () => {
+			const rowOf = (title: string) =>
+				requireElement(
+					screen.getByText(title).closest("[aria-roledescription]") ?? null,
+				);
+			const { unmount } = renderSidebar({
+				entries: [...mockEntries, favEntry],
+				onReorderFavorites: vi.fn(),
+				onReorderSections: vi.fn(),
+			});
+			expect(rowOf("My Favorite Note")).toBeInTheDocument();
+			expect(rowOf("Projects")).toBeInTheDocument();
+			unmount();
+
+			const { container } = renderSidebar({
+				entries: [...mockEntries, favEntry],
+			});
+			expect(screen.getByText("My Favorite Note")).toBeInTheDocument();
+			expect(
+				container.querySelector("[aria-roledescription='sortable']"),
+			).toBeNull();
+		});
+
 		it("shows FAVORITES section when there are favorites", () => {
 			renderSidebar({ entries: [...mockEntries, favEntry] });
 			expect(screen.getByText("FAVORITES")).toBeInTheDocument();

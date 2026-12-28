@@ -21,6 +21,8 @@ docs_dist="site/.vitepress/dist"
 landing_dist="site/landing/dist"
 
 if [[ "${PAGES_SKIP_BUILD:-}" != "1" ]]; then
+  # Only site/hosted/switch.ts puts its pages on the public site.
+  unset PREVIEW_HOSTED_PAGES
   pnpm --filter @tolaria/landing build:tolaria-md
   VITEPRESS_BASE="${VITEPRESS_BASE:-/}" pnpm docs:build
 fi

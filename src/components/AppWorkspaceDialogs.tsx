@@ -36,7 +36,7 @@ function WorkspaceMcpDialog({ enabled, controller, locale }: WorkspaceMcpDialogP
 
 type DeleteDialogProps = ComponentProps<typeof ConfirmDeleteDialog>
 interface WorkspaceDeleteDialogProps {
-  confirmation: Pick<DeleteDialogProps, 'title' | 'message' | 'confirmLabel'> | null
+  confirmation: Omit<DeleteDialogProps, 'open' | 'onConfirm' | 'onCancel'> | null
   onConfirm: DeleteDialogProps['onConfirm']
   onCancel: DeleteDialogProps['onCancel']
 }

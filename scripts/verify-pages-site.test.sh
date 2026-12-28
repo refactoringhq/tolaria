@@ -94,6 +94,21 @@ else
   fail "$stable_pages must deploy after Release (Stable) and verify the live stable/latest.json"
 fi
 
+# TOL-644: the pages in site/hosted are published with their switch, never by a leftover preview variable.
+mkdir "$work/bin"
+cat > "$work/bin/pnpm" <<EOF
+#!/bin/sh
+echo "\${PREVIEW_HOSTED_PAGES:-off}" > "$work/preview"
+exit 1
+EOF
+chmod +x "$work/bin/pnpm"
+PREVIEW_HOSTED_PAGES=1 PATH="$work/bin:$PATH" bash scripts/build-pages-site.sh "$work/pages" > /dev/null 2>&1 || true
+if [[ "$(cat "$work/preview")" == "off" ]]; then
+  pass "the public site is never built as a preview"
+else
+  fail "scripts/build-pages-site.sh must unset PREVIEW_HOSTED_PAGES"
+fi
+
 if bash scripts/verify-live-update-manifest.test.sh; then
   pass "live updater manifest check"
 else

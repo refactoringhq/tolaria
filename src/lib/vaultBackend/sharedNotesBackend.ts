@@ -6,6 +6,7 @@ import { reportSharedNotesLoad } from "../sharing/sharedNotesLoad";
 import {
 	checkVaultAccess,
 	getVaultAccess,
+	isOwnVault,
 	roleOn,
 	subscribeVaultAccess,
 	type VaultAccessState,
@@ -46,7 +47,7 @@ function settledAccess(): Promise<VaultAccessState> {
 }
 
 function notesOf(access: VaultAccessState): GrantedNotes {
-	if (access.kind === "owner") return null;
+	if (isOwnVault(access)) return null;
 	if (access.kind !== "shared") return [];
 	const { grants } = access.access;
 	if (roleOn(grants, ACCESS_VAULT_SCOPE)) return null;

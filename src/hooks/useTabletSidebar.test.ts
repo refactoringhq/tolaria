@@ -84,6 +84,15 @@ describe('useTabletSidebar', () => {
     expect(result.current.sidebarVisible).toBe(false)
   })
 
+  it.each([[true, false], [false, true]])('uncovers the note list in portrait %s: the sidebar stays %s', (portrait, stays) => {
+    stubMediaQueries({ [TABLET_LAYOUT_QUERY]: true, [PORTRAIT]: portrait })
+    const { result } = renderSidebar()
+    act(() => { result.current.followViewMode('all') })
+
+    act(() => { result.current.uncoverNoteList() })
+    expect(result.current.sidebarVisible).toBe(stays)
+  })
+
   it('keeps the landscape sidebar open on a tap beside it', () => {
     stubMediaQueries({ [TABLET_LAYOUT_QUERY]: true, [PORTRAIT]: false })
     const byId = renderShell()

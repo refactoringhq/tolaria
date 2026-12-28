@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { SERVER_COMMITTER_NAME } from '../../../packages/protocol/src/index.ts'
 import { type CoAuthor, coAuthorTrailers } from './coAuthors.ts'
 import { VaultError } from './errors.ts'
 import { type GitOptions, type GitResult, git } from './git.ts'
@@ -19,7 +20,7 @@ export interface RepoOptions {
   committer?: Committer
 }
 
-const DEFAULT_COMMITTER: Committer = { name: 'Tolaria Remote', email: 'remote@tolaria.invalid' }
+const DEFAULT_COMMITTER: Committer = { name: SERVER_COMMITTER_NAME, email: 'remote@tolaria.invalid' }
 /** Name of the vault's git remote inside the server's clone. */
 export const REMOTE = 'upstream'
 const UNREADABLE_AS_FILE = new Set(['ENOENT', 'EISDIR', 'ENOTDIR'])

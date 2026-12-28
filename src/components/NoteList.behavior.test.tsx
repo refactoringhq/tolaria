@@ -9,6 +9,11 @@ import {
 import type { NoteStatus } from "../types";
 import { NoteList } from "./NoteList";
 
+const { deletedNotes } = vi.hoisted(() => ({ deletedNotes: { kept: false } }));
+vi.mock("../hooks/useDeletedNotes", () => ({
+	useDeletedNotesOffered: () => deletedNotes.kept,
+}));
+
 describe("NoteList status indicators", () => {
 	it("shows a modified indicator for modified notes", () => {
 		const getNoteStatus = (path: string) =>
@@ -306,6 +311,15 @@ describe("NoteList multi-select", () => {
 			mockEntries[1].path,
 		]);
 		expect(screen.queryByTestId("bulk-action-bar")).not.toBeInTheDocument();
+	});
+
+	it.each([
+		{ kept: false, name: "Permanently delete selected notes" },
+		{ kept: true, name: "Delete selected notes" },
+	])("says “$name” when deleted notes are kept: $kept", ({ kept, name }) => {
+		deletedNotes.kept = kept;
+		selectTwoNotes({ onBulkDeletePermanently: vi.fn() });
+		expect(screen.getByTestId("bulk-delete-btn")).toHaveAccessibleName(name);
 	});
 
 	it("clears the selection from the bulk action bar", () => {

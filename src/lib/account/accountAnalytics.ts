@@ -13,6 +13,13 @@ export function trackLoggedOut(): void {
 	trackEvent("account_logged_out");
 }
 
+/** The app said something about the plan: a trial's last days, a failed payment, an ended one (TOL-640). */
+export function trackSubscriptionNotice(shown: {
+	kind: "trial" | "failed" | "ended" | "member";
+}): void {
+	trackEvent("subscription_notice_shown", shown);
+}
+
 /** The session ended while somebody worked in the page (TOL-639). */
 export function trackSessionEnded(): void {
 	trackEvent("session_ended");

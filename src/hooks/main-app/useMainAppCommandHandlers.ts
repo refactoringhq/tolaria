@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { canCustomizeColumnsForSelection, runNativeTextHistoryCommand } from '../../utils/appOrchestration'
 import { hasNoteIconValue } from '../../utils/noteIcon'
 import { useAppCommandAiActions } from '../useAppCommandAiActions'
+import { useDeletedNotesOpener } from '../useDeletedNotesOpener'
 import { useInboxOrganizeAdvance } from '../useInboxOrganizeAdvance'
 import type { MainAppRetargeting } from './useMainAppWindow'
 
@@ -39,13 +40,17 @@ function useOrganizeCommands(ctx: MainAppRetargeting) {
   return { toggleOrganizedCommand, canCustomizeNoteListColumns }
 }
 
-function useRestoreDeletedNoteCommand({ activeDeletedFile, handleDiscardFile }: MainAppRetargeting) {
-  return useMemo(() => {
+/** Brings back the deleted file shown as a change, or opens the list of deleted notes where there is one (TOL-642). */
+function useDeletedNoteCommands(ctx: MainAppRetargeting) {
+  const { activeDeletedFile, handleDiscardFile } = ctx
+  const openDeletedNotes = useDeletedNotesOpener(ctx)
+  const restoreShownFile = useMemo(() => {
     if (!activeDeletedFile) return undefined
     return () => {
       void handleDiscardFile(activeDeletedFile.relativePath)
     }
   }, [activeDeletedFile, handleDiscardFile])
+  return { openDeletedNotes, restoreDeletedNoteCommand: openDeletedNotes ?? restoreShownFile }
 }
 
 function useManualVaultReload({ vault, setToastMessage }: MainAppRetargeting) {
@@ -83,11 +88,11 @@ export function useMainAppCommandHandlers(ctx: MainAppRetargeting) {
     return hasNoteIconValue(entry?.icon)
   }, [notes.activeTabPath, vault.entries])
   const organizeCommands = useOrganizeCommands(ctx)
-  const restoreDeletedNoteCommand = useRestoreDeletedNoteCommand(ctx)
+  const deletedNoteCommands = useDeletedNoteCommands(ctx)
   const handleManualVaultReload = useManualVaultReload(ctx)
   return {
-    ...ctx, ...retargetingCommands, ...organizeCommands, removeActiveVaultCommand, restoreVaultAiGuidanceCommand,
-    activeNoteHasIcon, restoreDeletedNoteCommand, handleManualVaultReload,
+    ...ctx, ...retargetingCommands, ...organizeCommands, ...deletedNoteCommands,
+    removeActiveVaultCommand, restoreVaultAiGuidanceCommand, activeNoteHasIcon, handleManualVaultReload,
   }
 }
 

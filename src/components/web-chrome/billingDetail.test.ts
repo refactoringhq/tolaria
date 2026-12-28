@@ -5,8 +5,12 @@ import { billingDetail } from "./billingDetail";
 const TRIAL: AccountBilling = {
 	status: "trialing",
 	plan: "cloud",
+	interval: "year",
 	seats: 1,
 	trialEnd: Date.UTC(2027, 0, 9, 12),
+	cancelAtPeriodEnd: false,
+	nextCharge: { amount: 9_600, currency: "usd" },
+	nextPaymentAttempt: null,
 	readOnly: false,
 	endedAt: null,
 	deleteAfter: null,
