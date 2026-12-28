@@ -8,7 +8,7 @@ description: An outline of the privacy policy for the hosted version of Tolaria.
 
 # Privacy Policy
 
-::: warning Draft. The legal text is being written by a lawyer.
+::: warning Draft. The legal text isn't written yet.
 This is only an outline: each line says what a section will cover. The policy will be about the hosted version of Tolaria, the plans Cloud and Pro. The mobile app has [its own policy](/privacy).
 :::
 
@@ -26,11 +26,11 @@ Who can open a note, and whether we may ever look at one ourselves, for example 
 
 ## Companies we use
 
-Which companies handle data for us, for example for hosting, email, payments and error reports, and what each of them gets.
+Which companies handle data for us, for example for hosting and payments, and what each of them gets.
 
 ## How long we keep it
 
-How long notes, their history, backups and logs stay, also after a subscription ends.
+How long your notes, their history and your other data stay, also after a subscription ends.
 
 ## Your rights
 

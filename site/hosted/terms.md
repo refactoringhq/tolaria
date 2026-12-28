@@ -8,13 +8,13 @@ description: An outline of the terms for the hosted version of Tolaria.
 
 # Terms
 
-::: warning Draft. The legal text is being written by a lawyer.
+::: warning Draft. The legal text isn't written yet.
 This is only an outline: each line says what a section will cover. The terms will be about the hosted version of Tolaria, the plans Cloud and Pro.
 :::
 
 ## Who we are
 
-Which company runs the hosted version, and how to reach it.
+Who runs the hosted version, and how to reach them.
 
 ## Your account
 
@@ -30,7 +30,7 @@ What members, guests and people with a public link can do, and who answers for w
 
 ## Plans, trial and payment
 
-How the trial, seats, renewals, price changes, taxes and refunds work.
+How the trial, seats, renewals, price changes and taxes work, and whether there are refunds.
 
 ## When a subscription ends
 
@@ -42,7 +42,7 @@ Which content and which use of the service we don't accept.
 
 ## If something goes wrong
 
-How backups and downtime are handled, and what we are liable for.
+What happens when notes are lost or the service is down, and what we are liable for.
 
 ## Changes and contact
 

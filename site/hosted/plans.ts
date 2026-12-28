@@ -3,7 +3,8 @@
  *
  * What people are charged is defined in the private repository `tolaria-cloud`, by its billing page
  * (`worker/src/billingPage.ts` and the prices it reads). The two repositories can't import from each
- * other: whoever changes a plan there changes it here too.
+ * other: whoever changes a plan there changes it here too. Storage per seat is left out on purpose,
+ * because the hosted version doesn't set it yet.
  */
 
 /** Where people sign up for the hosted version and log in. */
@@ -30,9 +31,8 @@ export const HOSTED_PLANS: HostedPlan[] = [
 		yearly: 8,
 		monthly: 10,
 		points: [
-			"Your vault in any browser",
+			"Your vault in the browser",
 			"Live editing with others",
-			"10 GB per seat",
 			"12 months of history",
 			`${GUESTS_PER_SEAT} free guests per seat`,
 		],
@@ -41,7 +41,7 @@ export const HOSTED_PLANS: HostedPlan[] = [
 		name: "Pro",
 		yearly: 16,
 		monthly: 20,
-		points: ["Everything in Cloud", "100 GB per seat", "Full history"],
+		points: ["Everything in Cloud", "Full history"],
 	},
 ];
 
@@ -99,7 +99,7 @@ export const QUESTIONS = [
 	{
 		question: "Can I leave with my notes?",
 		answer:
-			"Yes. They are Markdown files in Git. Download a .zip or clone them at any time.",
+			"Yes. They are Markdown files in Git. Download a .zip or clone them at any time. A large vault can only be cloned.",
 	},
 	{
 		question: "Can I host it myself?",
