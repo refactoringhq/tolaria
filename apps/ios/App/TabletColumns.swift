@@ -5,6 +5,7 @@ extension EnvironmentValues {
     @Entry var tabletEditorWidth: CGFloat?
     @Entry var tabletListVisible = true
     @Entry var tabletListMoving = false
+    @Entry var editorKeyboardInset: CGFloat = 0
 }
 
 struct TabletColumns<Detail: View>: View {
@@ -32,6 +33,7 @@ struct TabletColumns<Detail: View>: View {
                 // extend to the window edge while the lists resize.
                 VStack(spacing: 0) {
                     leading(slide, current: current)
+                        .environment(\.editorKeyboardInset, reduced ? 0 : rotation.openingInset(in: space))
                     Divider()
                 }
                 .frame(width: visible, alignment: .leading)

@@ -2,9 +2,25 @@ import SwiftUI
 
 private let libraryActionSize: CGFloat = 54
 
+private struct KeyboardClearance: GeometryEffect {
+    var inset: CGFloat
+    let destination: CGFloat
+
+    var animatableData: CGFloat {
+        get { inset }
+        set { inset = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let lift = TabletKeyboardSpace.libraryLift(at: inset, toward: destination, barHeight: size.height)
+        return ProjectionTransform(CGAffineTransform(translationX: 0, y: -lift))
+    }
+}
+
 struct LibraryBar: View {
     @Environment(Workspace.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.editorKeyboardInset) private var keyboardInset
     @FocusState private var focused: Bool
     @Binding var filtering: Bool
     @Binding var query: String
@@ -31,6 +47,7 @@ struct LibraryBar: View {
                 .allowsHitTesting(false)
         }
         .animation(reduced ? nil : .snappy(duration: 0.24), value: filtering)
+        .modifier(KeyboardClearance(inset: keyboardInset, destination: keyboardInset))
     }
 
     private var search: some View {

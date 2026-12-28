@@ -6,6 +6,14 @@ struct TabletKeyboardSpace: Equatable {
 
     private var fullHeight: Double { top + height + bottom }
 
+    /// Follow the system animation, giving the list controls a head start as
+    /// the editor accessory rises. The lift decays to zero at the resting inset.
+    static func libraryLift(at inset: Double, toward destination: Double, barHeight: Double) -> Double {
+        guard destination > barHeight, inset > 0, inset < destination else { return 0 }
+        // Once the keyboard reaches the center of the bar, cover half the remaining distance.
+        return (destination - inset) * inset / (inset + barHeight / 2)
+    }
+
     func turns(from prior: Self) -> Bool {
         abs(width - prior.fullHeight) < 1 && abs(fullHeight - prior.width) < 1
     }
@@ -37,6 +45,12 @@ struct TabletKeyboardRotation {
         let measured = reserved == nil ? old : nil
         reserved = previous?.width == next.width ? previous?.bottom : old.bottom
         previous = measured
+    }
+
+    func openingInset(in space: TabletKeyboardSpace?) -> Double {
+        // A new inset while turning belongs to the already visible keyboard.
+        guard previous == nil, reserved == nil else { return 0 }
+        return space?.bottom ?? 0
     }
 
     func height(in space: TabletKeyboardSpace) -> Double {

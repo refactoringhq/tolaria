@@ -2,6 +2,48 @@ import XCTest
 @testable import TolariaCore
 
 final class TabletLayoutTests: XCTestCase {
+    func testLibraryControlsClearTheRisingKeyboardAndItsFormattingBar() {
+        // Model the lag seen on the 820-by-1180 iPad Air when the keyboard
+        // and its accessory reach the list before the safe area catches up.
+        let samples = [(25.0, 157.0), (46.0, 192.0), (68.0, 207.0), (136.0, 255.0), (211.0, 309.0)]
+        for (inset, covered) in samples {
+            let lift = TabletKeyboardSpace.libraryLift(at: inset, toward: 387, barHeight: 70)
+            XCTAssertGreaterThanOrEqual(inset + lift, covered)
+        }
+    }
+
+    func testLibraryControlsSettleWithoutOvershootingOrChangingDismissal() {
+        for proposed in [387.0, 472.0] {
+            var previous = 0.0
+            for step in 0...100 {
+                let inset = proposed * Double(step) / 100
+                let lift = TabletKeyboardSpace.libraryLift(at: inset, toward: proposed, barHeight: 70)
+                XCTAssertGreaterThanOrEqual(inset + lift, previous)
+                XCTAssertLessThanOrEqual(inset + lift, proposed)
+                previous = inset + lift
+            }
+            XCTAssertEqual(previous, proposed)
+        }
+        for (current, end) in [(0.0, 387.0), (25, 70), (25, 25), (387, 25), (472, 387)] {
+            XCTAssertEqual(TabletKeyboardSpace.libraryLift(at: current, toward: end, barHeight: 70), 0)
+        }
+    }
+
+    func testRotatingAnOpenKeyboardDoesNotReplayTheLift() {
+        let portrait = TabletKeyboardSpace(width: 820, height: 769, top: 24, bottom: 387)
+        let turning = TabletKeyboardSpace(width: 1180, height: 769, top: 24, bottom: 27)
+        let landscape = TabletKeyboardSpace(width: 1180, height: 324, top: 24, bottom: 472)
+        var rotation = TabletKeyboardRotation()
+        XCTAssertEqual(rotation.openingInset(in: portrait), 387)
+        rotation.update(from: portrait, to: turning)
+        XCTAssertEqual(rotation.openingInset(in: landscape), 0)
+        rotation.update(from: turning, to: landscape)
+        XCTAssertEqual(rotation.openingInset(in: landscape), 0)
+        rotation.update(from: landscape, to: nil)
+        XCTAssertEqual(rotation.openingInset(in: nil), 0)
+        XCTAssertEqual(rotation.openingInset(in: landscape), 472)
+    }
+
     func testRotationPreservesKeyboardSpaceUntilTheNewInsetArrives() {
         let portrait = TabletKeyboardSpace(width: 820, height: 769, top: 24, bottom: 387)
         let landscape = TabletKeyboardSpace(width: 1180, height: 324, top: 24, bottom: 472)
