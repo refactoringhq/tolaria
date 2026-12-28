@@ -75,29 +75,55 @@ describe('note history on the remote', () => {
 })
 
 describe('the deleted notes on the remote', () => {
+  const NOTHING = { notes: [], next: null }
   const files = () => createRemoteVaultBackend({ baseUrl, token: TOKEN }).files
 
   it('lists a deleted note, reads what it said and brings it back', async () => {
     const history = createRemoteHistory({ baseUrl, token: TOKEN })
-    expect(await history.deleted(null)).toEqual([])
+    expect(await history.deleted({ since: null })).toEqual(NOTHING)
     await files().delete([NOTE])
 
-    const [deleted, ...others] = await history.deleted(null)
-    expect(others).toEqual([])
-    expect(deleted).toMatchObject({ path: NOTE, title: 'Alpha' })
-    expect(await history.read(NOTE, deleted.checkpoint)).toBe(SEED_NOTES[NOTE])
+    const { notes, next } = await history.deleted({ since: null })
+    expect(next).toBeNull()
+    expect(notes).toMatchObject([{ path: NOTE, title: 'Alpha' }])
+    const [{ checkpoint }] = notes
+    expect(await history.read(NOTE, checkpoint)).toBe(SEED_NOTES[NOTE])
 
-    expect(await history.restore(NOTE, deleted.checkpoint)).toBe('restored')
+    expect(await history.restore(NOTE, checkpoint, { ifAbsent: true })).toBe('restored')
     expect((await files().read(NOTE)).content).toBe(SEED_NOTES[NOTE])
-    expect(await history.deleted(null)).toEqual([])
+    expect(await history.deleted({ since: null })).toEqual(NOTHING)
+  })
+
+  it('does not bring a deleted note back over a newer one in its place', async () => {
+    const history = createRemoteHistory({ baseUrl, token: TOKEN })
+    await files().delete([NOTE])
+    const [{ checkpoint }] = (await history.deleted({ since: null })).notes
+    await files().write(NOTE, EDIT, { baseRevision: null })
+
+    await expect(history.restore(NOTE, checkpoint, { ifAbsent: true })).rejects.toMatchObject({ status: 409 })
+
+    expect((await files().read(NOTE)).content).toBe(EDIT)
   })
 
   it('asks for the notes deleted since a time', async () => {
     const history = createRemoteHistory({ baseUrl, token: TOKEN })
     await files().delete([NOTE])
 
-    expect(await history.deleted(new Date('2020-01-01'))).toHaveLength(1)
-    expect(await history.deleted(new Date(Date.now() + 86_400_000))).toEqual([])
+    expect((await history.deleted({ since: new Date('2020-01-01') })).notes).toHaveLength(1)
+    expect(await history.deleted({ since: new Date(Date.now() + 86_400_000) })).toEqual(NOTHING)
+  })
+
+  it('goes on where the part before ended', async () => {
+    const asked: string[] = []
+    const history = remoteHistory(async (path) => {
+      asked.push(path)
+      return Response.json(NOTHING)
+    })
+
+    await history.deleted({ since: null, cursor: 'a&b' })
+    await history.deleted({ since: new Date('2026-01-02T03:04:05Z'), cursor: 'abc.2' })
+
+    expect(asked).toEqual(['/v1/deleted?cursor=a%26b', '/v1/deleted?since=2026-01-02T03%3A04%3A05.000Z&cursor=abc.2'])
   })
 })
 
@@ -113,11 +139,12 @@ describe('malformed answers', () => {
   })
 
   it.each([
-    ['no notes', {}],
-    ['a note without a checkpoint', { notes: [{ path: NOTE, title: 'Alpha', type: null, deletedAt: 't', deletedBy: 'Ana' }] }],
-    ['a note that is not an object', { notes: ['x'] }],
+    ['no notes', { next: null }],
+    ['a note without a checkpoint', { notes: [{ path: NOTE, title: 'Alpha', type: null, deletedAt: 't', deletedBy: 'Ana' }], next: null }],
+    ['a note that is not an object', { notes: ['x'], next: null }],
+    ['no word on what follows', { notes: [] }],
   ])('refuses a list of deleted notes with %s', async (_name, body) => {
-    await expect(answering(body).deleted(null)).rejects.toMatchObject({ status: 502 })
+    await expect(answering(body).deleted({ since: null })).rejects.toMatchObject({ status: 502 })
   })
 
   it('refuses a restore answer without an outcome', async () => {

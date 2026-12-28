@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RemoteError } from "../../../packages/collab-client/src/remoteHttp";
 import type { DeletedNote } from "../../../packages/protocol/src/index";
 import { onPhone } from "../../hooks/phoneNoteStackStore.testUtils";
 import { deletedNote } from "../../lib/deletedNotes/deletedNotes.testUtils";
@@ -59,11 +60,8 @@ function renderPane(note: DeletedNote | null, app = appActions()) {
 	return { app, ...render(<DeletedNotePane app={app} locale="en" />) };
 }
 
-function answerText(text = TEXT) {
-	return answerHistory({
-		read: vi.fn().mockResolvedValue(text),
-		deleted: vi.fn().mockResolvedValue([VENUES]),
-	});
+function answerText() {
+	return answerHistory({ read: vi.fn().mockResolvedValue(TEXT) });
 }
 
 function restoreButton(): HTMLElement {
@@ -172,7 +170,11 @@ describe("Restore", () => {
 		const client = answerText();
 		const { app } = renderPane(VENUES);
 		await restore(app);
-		expect(client.restore).toHaveBeenCalledWith(VENUES.path, VENUES.checkpoint);
+		expect(client.restore).toHaveBeenCalledWith(
+			VENUES.path,
+			VENUES.checkpoint,
+			{ ifAbsent: true },
+		);
 		expect(app.onSelect).toHaveBeenCalledWith({
 			kind: "folder",
 			path: "workshops",
@@ -210,7 +212,7 @@ describe("Restore", () => {
 
 	it("opens a note at the top of the vault there", async () => {
 		const budget = deletedNote({ path: "budget.md", title: "Budget draft" });
-		answerHistory({ deleted: vi.fn().mockResolvedValue([budget]) });
+		answerHistory({});
 		const { app } = renderPane(budget);
 		await restore(app);
 		expect(app.onSelect).toHaveBeenCalledWith({
@@ -234,15 +236,15 @@ describe("Restore", () => {
 	});
 
 	it("changes nothing when another note is in its place", async () => {
-		const { restore: write } = answerHistory({
-			read: vi.fn().mockResolvedValue(TEXT),
-		});
+		const client = answerText();
+		client.restore.mockRejectedValueOnce(
+			new RemoteError(409, `${VENUES.path} already exists`),
+		);
 		const { app } = renderPane(VENUES);
 		await restore(app);
 		expect(app.onToast).toHaveBeenCalledWith({
 			text: "There is a note in its place now, so “Venue shortlist” wasn’t restored.",
 		});
-		expect(write).not.toHaveBeenCalled();
 		expect(app.onSelect).not.toHaveBeenCalled();
 		expect(shownDeletedNote()).toEqual(VENUES);
 	});

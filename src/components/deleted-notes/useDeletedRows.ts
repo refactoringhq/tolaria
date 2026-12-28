@@ -1,20 +1,20 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { DeletedNote } from "../../../packages/protocol/src/index";
 import { useCurrentVault } from "../../hooks/useCurrentVault";
 import { useDeletionPeople } from "../../hooks/useDeletedNotes";
-import type { Loaded } from "../../hooks/useLoaded";
 import { trackDeletedNotesOpened } from "../../lib/deletedNotes/deletedNotesAnalytics";
-import { useDeletedNotesChanges } from "../../lib/deletedNotes/deletedNotesStore";
+import type { DeletedNotesSoFar } from "../../lib/deletedNotes/deletedNotesParts";
 import {
 	type DeletionPeople,
 	deletionText,
 	noDeletedNotesText,
 } from "../../lib/deletedNotes/deletedNotesText";
-import { deletedSince } from "../../lib/deletedNotes/restoreDeletedNote";
 import { type AppLocale, translate } from "../../lib/i18n";
-import type { RemoteNoteHistory } from "../../lib/noteHistory/noteHistoryClient";
 import { matchingRows } from "../note-list/matchingRows";
-import { useServerAnswer } from "./useServerAnswer";
+import {
+	type DeletedNotesParts,
+	useDeletedNotesParts,
+} from "./useDeletedNotesParts";
 
 export interface DeletedRow {
 	note: DeletedNote;
@@ -23,12 +23,10 @@ export interface DeletedRow {
 	detail: string;
 }
 
-export interface DeletedRows {
+export interface DeletedRows extends Omit<DeletedNotesParts, "list"> {
 	rows: DeletedRow[];
-	/** What the list says in place of rows; null while the server still answers. */
+	/** What the list says in place of rows; null until all of it is known. */
 	text: string | null;
-	/** Null unless the notes couldn't be loaded. */
-	retry: (() => void) | null;
 }
 
 function rowsOf(
@@ -44,14 +42,16 @@ function rowsOf(
 	}));
 }
 
-/** Counts once that the list was opened, with what it held then. */
-function useOpenedEvent(loaded: Loaded<DeletedNote[]>): void {
+/** Counts once that the list was opened, and with how many notes it began: one part at most. */
+function useOpenedEvent(list: DeletedNotesSoFar | null): void {
 	const counted = useRef(false);
 	useEffect(() => {
-		if (counted.current || loaded.status !== "ready") return;
+		if (counted.current || !list) return;
+		// A part without notes says nothing while others follow.
+		if (list.notes.length === 0 && list.next) return;
 		counted.current = true;
-		trackDeletedNotesOpened({ count: loaded.value.length });
-	}, [loaded]);
+		trackDeletedNotesOpened({ count: list.notes.length });
+	}, [list]);
 }
 
 /** The vault's deleted notes, as far back as its plan goes, and the ones a search leaves. */
@@ -64,26 +64,15 @@ export function useDeletedRows({
 }): DeletedRows {
 	const months = useCurrentVault()?.historyMonths ?? null;
 	const people = useDeletionPeople();
-	const ask = useCallback(
-		(client: RemoteNoteHistory) =>
-			client.deleted(deletedSince(months, new Date())),
-		[months],
-	);
-	const { loaded, retry } = useServerAnswer(ask, useDeletedNotesChanges());
-	useOpenedEvent(loaded);
+	const { list, ...parts } = useDeletedNotesParts(months);
+	useOpenedEvent(list);
 
-	if (loaded.status === "loading") return { rows: [], text: null, retry: null };
-	if (loaded.status === "failed")
-		return {
-			rows: [],
-			text: translate(locale, "deletedNotes.loadFailed"),
-			retry,
-		};
-	const all = rowsOf(loaded.value, people, locale);
+	const all = rowsOf(list?.notes ?? [], people, locale);
 	const rows = matchingRows(all, query);
 	const none =
 		all.length > 0
 			? translate(locale, "noteList.empty.noMatching")
 			: noDeletedNotesText(months, locale);
-	return { rows, text: rows.length > 0 ? null : none, retry: null };
+	const known = list !== null && list.next === null;
+	return { ...parts, rows, text: known && rows.length === 0 ? none : null };
 }

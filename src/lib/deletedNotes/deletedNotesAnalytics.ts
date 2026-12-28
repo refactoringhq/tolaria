@@ -9,7 +9,7 @@ export function trackDeletionUndone(undone: { count: number }): void {
 	trackEvent("note_delete_undone", undone);
 }
 
-/** "Recently deleted" is on screen, with so many notes. */
+/** "Recently deleted" is on screen. Only the list's first part is counted, 100 notes at most. */
 export function trackDeletedNotesOpened(shown: { count: number }): void {
 	trackEvent("deleted_notes_opened", shown);
 }

@@ -137,6 +137,27 @@ export class VaultNotes {
 		this.created.splice(this.created.indexOf(note), 1);
 	}
 
+	/** Deletes so many at once, with the folder they were in. The first one is listed first. */
+	async deleteMany(
+		request: APIRequestContext,
+		testInfo: TestInfo,
+		count: number,
+	): Promise<VaultNote[]> {
+		const folder = `${testInfo.project.name}-many`;
+		const many: VaultNote[] = [];
+		while (many.length < count) {
+			const name = `many-${String(many.length + 1).padStart(3, "0")}`;
+			many.push(await this.create(request, testInfo, name, folder));
+		}
+		const response = await request.post(`${REMOTE_URL}/v1/folders/delete`, {
+			headers: AUTH,
+			data: { path: folder },
+		});
+		expect(response.status(), `deleting ${folder}`).toBe(200);
+		this.created.splice(-count);
+		return many;
+	}
+
 	async deleteAll(request: APIRequestContext): Promise<void> {
 		for (const note of this.created.splice(0)) await deleteNote(request, note);
 	}

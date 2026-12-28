@@ -1,10 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	dayText,
 	joinSentences,
 	moneyText,
 	pastDayText,
 } from "./localeFormats";
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 describe("amounts", () => {
 	it.each<[string, number, string]>([
@@ -33,6 +37,25 @@ describe("days", () => {
 		expect(pastDayText(lastYear, { now, locale: "en" })).toBe(
 			"December 26, 2025",
 		);
+	});
+
+	it("of a long list are written with one format, which is slow to make", () => {
+		const { DateTimeFormat } = Intl;
+		const made = vi
+			.spyOn(Intl, "DateTimeFormat")
+			.mockImplementation(function make(...asked) {
+				return new DateTimeFormat(...asked);
+			});
+		const now = new Date(2026, 11, 28, 12);
+		const texts = [24, 25, 26].map((day) =>
+			pastDayText(new Date(2026, 11, day, 12), { now, locale: "es-ES" }),
+		);
+		expect(texts).toEqual([
+			"24 de diciembre",
+			"25 de diciembre",
+			"26 de diciembre",
+		]);
+		expect(made).toHaveBeenCalledOnce();
 	});
 });
 

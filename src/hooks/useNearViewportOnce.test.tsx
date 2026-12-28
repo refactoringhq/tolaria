@@ -1,27 +1,12 @@
-import { act, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useNearViewportOnce } from "./useNearViewportOnce";
-
-class MockIntersectionObserver {
-	static instances: MockIntersectionObserver[] = [];
-	disconnect = vi.fn();
-	observe = vi.fn();
-
-	constructor(
-		readonly callback: IntersectionObserverCallback,
-		readonly options?: IntersectionObserverInit,
-	) {
-		MockIntersectionObserver.instances.push(this);
-	}
-
-	report(isIntersecting: boolean) {
-		this.callback(
-			[{ isIntersecting } as IntersectionObserverEntry],
-			this as unknown as IntersectionObserver,
-		);
-	}
-}
+import {
+	MockIntersectionObserver,
+	observeByHand,
+	reportLatest,
+} from "./useNearViewportOnce.testUtils";
 
 function Probe({ eager }: { eager?: boolean }) {
 	const ref = useRef<HTMLDivElement>(null);
@@ -34,10 +19,7 @@ function latestObserver(): MockIntersectionObserver | undefined {
 }
 
 describe("useNearViewportOnce", () => {
-	beforeEach(() => {
-		MockIntersectionObserver.instances = [];
-		vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
-	});
+	beforeEach(observeByHand);
 
 	afterEach(() => {
 		vi.unstubAllGlobals();
@@ -51,10 +33,10 @@ describe("useNearViewportOnce", () => {
 			screen.getByText("far"),
 		);
 
-		act(() => latestObserver()?.report(false));
+		reportLatest(false);
 		expect(screen.getByText("far")).toBeInTheDocument();
 
-		act(() => latestObserver()?.report(true));
+		reportLatest(true);
 		expect(screen.getByText("near")).toBeInTheDocument();
 		expect(latestObserver()?.disconnect).toHaveBeenCalled();
 	});

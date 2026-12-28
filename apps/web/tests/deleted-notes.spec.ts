@@ -14,8 +14,10 @@ import {
 import {
 	askToDelete,
 	deletedRow,
+	deletedRows,
 	leaveNote,
 	openDeletedNotes,
+	searchDeletedNotes,
 	toast,
 } from "./deletedNotes";
 import { closeHostedPages, hostedPage } from "./hostedPage";
@@ -55,6 +57,8 @@ import {
 /** Deleted 15 months before the run (seed-test-remote.ts). */
 const LONG_GONE = "Old lease";
 const RESTORE_COMMAND = "Restore Deleted Note";
+/** So many notes that the end of the first part isn't near on any screen. */
+const PART = 30;
 
 test.describe.configure({ mode: "serial" });
 
@@ -249,18 +253,56 @@ test("the list goes back 12 months, and without a limit on Pro", async ({
 	await page.goto("/", { waitUntil: "load" });
 	await openDeletedNotes(page);
 	await expect(deletedRow(page, note.title)).toBeVisible({ timeout: OPEN_MS });
-	await expect(deletedRow(page, LONG_GONE)).toHaveCount(0);
+	await searchDeletedNotes(page, LONG_GONE);
+	await expect(page.getByText("No matching notes")).toBeVisible({
+		timeout: OPEN_MS,
+	});
 
 	front.setHistoryMonths(null);
 	await page.goto("/", { waitUntil: "load" });
 	await openDeletedNotes(page);
 	await expect(deletedRow(page, note.title)).toBeVisible({ timeout: OPEN_MS });
-	await expect(deletedRow(page, LONG_GONE)).toContainText(/, \d{4}$/u);
+	await searchDeletedNotes(page, LONG_GONE);
+	await expect(deletedRow(page, LONG_GONE)).toContainText(/, \d{4}$/u, {
+		timeout: OPEN_MS,
+	});
 	await shot(page, testInfo, "without-a-limit");
 
 	await deletedRow(page, LONG_GONE).click();
 	await expectWholeText(page.getByTestId("deleted-note"), "Key 40");
 	await shot(page, testInfo, "long");
+});
+
+test("a long list grows while scrolling, and a search looks through all of it", async ({
+	browser,
+	request,
+}, testInfo) => {
+	const many = await notes.deleteMany(request, testInfo, 2 * PART + 5);
+	const last = many.at(-1)?.title ?? "";
+	front.setDeletedNotesPart(PART);
+	const page = await hostedPage({ browser, testInfo, front, user: OWNER });
+	const rows = deletedRows(page);
+	await page.goto("/", { waitUntil: "load" });
+	await openDeletedNotes(page);
+	await expect(rows).toHaveCount(PART, { timeout: OPEN_MS });
+	await expect(rows.first()).toContainText(many.at(0)?.title ?? "");
+	await shot(page, testInfo, "first-part");
+	// Nothing more was loaded meanwhile: the list's end is still far.
+	expect(await rows.count()).toBe(PART);
+
+	await rows.last().scrollIntoViewIfNeeded();
+	await expect(rows).toHaveCount(2 * PART);
+	await expect(deletedRow(page, last)).toHaveCount(0);
+	await rows.last().scrollIntoViewIfNeeded();
+	await deletedRow(page, last).scrollIntoViewIfNeeded();
+	await shot(page, testInfo, "last-of-many");
+
+	await page.goto("/", { waitUntil: "load" });
+	await openDeletedNotes(page);
+	await expect(rows).toHaveCount(PART, { timeout: OPEN_MS });
+	await searchDeletedNotes(page, last);
+	await expect(rows).toHaveCount(1);
+	await expect(rows).toContainText(last);
 });
 
 test("a member who can edit finds what the owner deleted, with the command, too", async ({

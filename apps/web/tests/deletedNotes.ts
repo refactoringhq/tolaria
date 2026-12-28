@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { commandKey } from "./commandPalette";
 import { openVaultMenu } from "./sidebar";
 
 /** Deleting the open note and the list "Recently deleted", for the specs and the UI catalog. */
@@ -7,11 +8,13 @@ export function toast(page: Page): Locator {
 	return page.locator('[data-slot="toast"]');
 }
 
+/** The rows of "Recently deleted" that are there so far. */
+export function deletedRows(page: Page): Locator {
+	return page.getByTestId("deleted-notes-list").getByRole("option");
+}
+
 export function deletedRow(page: Page, title: string): Locator {
-	return page
-		.getByTestId("deleted-notes-list")
-		.getByRole("option")
-		.filter({ hasText: title });
+	return deletedRows(page).filter({ hasText: title });
 }
 
 /** The open note's own menu, and the question that comes before. */
@@ -51,4 +54,16 @@ export async function openDeletedNotes(page: Page): Promise<void> {
 	await whenStill(row);
 	await row.click();
 	await expect(page.getByTestId("deleted-notes-list")).toBeVisible();
+}
+
+/** With the button for a finger, and with the keys where there is no such button. */
+export async function searchDeletedNotes(
+	page: Page,
+	query: string,
+): Promise<void> {
+	const list = page.getByTestId("deleted-notes-list");
+	const button = list.getByRole("button", { name: "Search notes" });
+	if (await button.isVisible()) await button.click();
+	else await list.getByRole("listbox").press(`${commandKey()}+f`);
+	await list.getByPlaceholder("Search notes...").fill(query);
 }

@@ -26,7 +26,9 @@ import { resetVaultAccessForTests } from "../../lib/sharing/vaultAccess";
  */
 export function answerHistory(answers: Partial<RemoteNoteHistory>) {
 	const client = {
-		deleted: vi.fn<RemoteNoteHistory["deleted"]>().mockResolvedValue([]),
+		deleted: vi
+			.fn<RemoteNoteHistory["deleted"]>()
+			.mockResolvedValue({ notes: [], next: null }),
 		list: vi.fn<RemoteNoteHistory["list"]>().mockResolvedValue([]),
 		read: vi.fn<RemoteNoteHistory["read"]>().mockResolvedValue(""),
 		restore: vi

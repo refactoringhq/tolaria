@@ -1,4 +1,5 @@
 import {
+	DELETED_NOTES_CURSOR_PARAM,
 	DELETED_NOTES_SINCE_PARAM,
 	type DeletedNote,
 	type DeletedNotesResponse,
@@ -28,12 +29,26 @@ export interface RemoteNoteHistory {
 	/** The note's content at the checkpoint. */
 	read(path: string, checkpoint: string): Promise<string>;
 	/** `unchanged` when the note already had that content: no new checkpoint was made. */
-	restore(path: string, checkpoint: string): Promise<RestoreOutcome>;
-	/** The notes deleted since a time and still gone, newest first; null for all of them. */
-	deleted(since: Date | null): Promise<DeletedNote[]>;
+	restore(
+		path: string,
+		checkpoint: string,
+		options?: RestoreOptions,
+	): Promise<RestoreOutcome>;
+	/** One part of the notes that were deleted and are still gone, newest first. */
+	deleted(part: DeletedNotesPart): Promise<DeletedNotesResponse>;
 }
 
+/** With `ifAbsent` the server refuses (409) to put the content over a note that is there. */
+export type RestoreOptions = Pick<RestoreRequest, "ifAbsent">;
+
 export type RestoreOutcome = "restored" | "unchanged";
+
+export interface DeletedNotesPart {
+	/** Leaves out what was deleted before this time; null for everything. */
+	since: Date | null;
+	/** The `next` of the part before; none for the first part. */
+	cursor?: string;
+}
 
 const CHECKPOINT_FIELDS = ["id", "time", "author", "message"] as const;
 
@@ -44,10 +59,16 @@ function isCheckpoint(value: unknown): value is NoteCheckpoint {
 	);
 }
 
+function isListOf<Item>(
+	value: unknown,
+	isItem: (item: unknown) => item is Item,
+): value is Item[] {
+	return Array.isArray(value) && value.every(isItem);
+}
+
 function checkpointsOf(body: unknown): NoteCheckpoint[] {
 	const { checkpoints } = (body ?? {}) as Partial<NoteHistoryResponse>;
-	if (Array.isArray(checkpoints) && checkpoints.every(isCheckpoint))
-		return checkpoints;
+	if (isListOf(checkpoints, isCheckpoint)) return checkpoints;
 	throw malformed("note history");
 }
 
@@ -66,15 +87,21 @@ function isDeletedNote(value: unknown): value is DeletedNote {
 	);
 }
 
-function deletedNotesOf(body: unknown): DeletedNote[] {
-	const { notes } = (body ?? {}) as Partial<DeletedNotesResponse>;
-	if (Array.isArray(notes) && notes.every(isDeletedNote)) return notes;
+function isPlace(next: unknown): next is string | null {
+	return next === null || typeof next === "string";
+}
+
+function deletedNotesOf(body: unknown): DeletedNotesResponse {
+	const { notes, next } = (body ?? {}) as Partial<DeletedNotesResponse>;
+	if (isListOf(notes, isDeletedNote) && isPlace(next)) return { notes, next };
 	throw malformed("list of deleted notes");
 }
 
-function deletedPath(since: Date | null): string {
-	if (!since) return ROUTES.deleted;
-	return `${ROUTES.deleted}?${DELETED_NOTES_SINCE_PARAM}=${encodeURIComponent(since.toISOString())}`;
+function deletedPath({ since, cursor }: DeletedNotesPart): string {
+	const query = new URLSearchParams();
+	if (since) query.set(DELETED_NOTES_SINCE_PARAM, since.toISOString());
+	if (cursor) query.set(DELETED_NOTES_CURSOR_PARAM, cursor);
+	return [ROUTES.deleted, query.toString()].filter(Boolean).join("?");
 }
 
 function outcomeOf(body: unknown): RestoreOutcome {
@@ -99,9 +126,9 @@ export function remoteHistory(request: Request): RemoteNoteHistory {
 			const response = await ok(await request(`${historyPath(path)}?${query}`));
 			return response.text();
 		},
-		async restore(path, checkpoint) {
+		async restore(path, checkpoint, options) {
 			assertVaultPath(path);
-			const body: RestoreRequest = { path, checkpoint };
+			const body: RestoreRequest = { path, checkpoint, ...options };
 			const init = {
 				method: "POST",
 				body: JSON.stringify(body),
@@ -110,8 +137,8 @@ export function remoteHistory(request: Request): RemoteNoteHistory {
 			const response = await ok(await request(ROUTES.restore, init));
 			return outcomeOf(await response.json().catch(() => null));
 		},
-		async deleted(since) {
-			const response = await ok(await request(deletedPath(since)));
+		async deleted(part) {
+			const response = await ok(await request(deletedPath(part)));
 			return deletedNotesOf(await response.json().catch(() => null));
 		},
 	};

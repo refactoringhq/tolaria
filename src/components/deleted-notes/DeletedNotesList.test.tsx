@@ -1,13 +1,23 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { DeletedNote } from "../../../packages/protocol/src/index";
+import { RemoteError } from "../../../packages/collab-client/src/remoteHttp";
+import type {
+	DeletedNote,
+	DeletedNotesResponse,
+} from "../../../packages/protocol/src/index";
 import { onPhone } from "../../hooks/phoneNoteStackStore.testUtils";
+import {
+	MockIntersectionObserver,
+	observeByHand,
+	reportLatest,
+} from "../../hooks/useNearViewportOnce.testUtils";
 import { deletedNote } from "../../lib/deletedNotes/deletedNotes.testUtils";
 import {
 	deletedNotesChanged,
 	shownDeletedNote,
 } from "../../lib/deletedNotes/deletedNotesStore";
+import type { RemoteNoteHistory } from "../../lib/noteHistory/noteHistoryClient";
 import { resetVaultAccessForTests } from "../../lib/sharing/vaultAccess";
 import { trackEvent } from "../../lib/telemetry";
 import { makeEntry } from "../../test-utils/noteListTestUtils";
@@ -31,6 +41,12 @@ const BUDGET = deletedNote({
 	deletedBy: "Tim Blom",
 	checkpoint: "b".repeat(40),
 });
+const RETRO = deletedNote({
+	path: "autumn-retro.md",
+	title: "Autumn retro",
+	checkpoint: "c".repeat(40),
+});
+const A_YEAR_AGO = new Date("2025-12-28T12:00:00.000Z");
 const PROJECT = makeEntry({
 	path: "project.md",
 	title: "Project",
@@ -55,8 +71,31 @@ function row(name: RegExp): Promise<HTMLElement> {
 	return screen.findByRole("option", { name });
 }
 
+/** One part of the list; `next` is where the one after it begins. */
+function part(
+	notes: DeletedNote[],
+	next: string | null = null,
+): DeletedNotesResponse {
+	return { notes, next };
+}
+
+/** What the server answers, one after the other. */
+function answerParts(...answers: (DeletedNotesResponse | Error)[]) {
+	const deleted = vi.fn<RemoteNoteHistory["deleted"]>();
+	for (const answer of answers) {
+		if (answer instanceof Error) deleted.mockRejectedValueOnce(answer);
+		else deleted.mockResolvedValueOnce(answer);
+	}
+	return answerHistory({ deleted });
+}
+
 function answerNotes(...notes: DeletedNote[]) {
-	return answerHistory({ deleted: vi.fn().mockResolvedValue(notes) });
+	return answerHistory({ deleted: vi.fn().mockResolvedValue(part(notes)) });
+}
+
+async function searchBox(): Promise<HTMLElement> {
+	fireEvent.click(screen.getByRole("button", { name: /search/i }));
+	return screen.findByRole("textbox");
 }
 
 beforeEach(async () => {
@@ -81,7 +120,7 @@ describe("the notes that were deleted", () => {
 			"Deleted by Tim Blom on December 20",
 		);
 		expect(screen.getByText("Recently deleted")).toBeVisible();
-		expect(deleted).toHaveBeenCalledWith(new Date("2025-12-28T12:00:00.000Z"));
+		expect(deleted).toHaveBeenCalledExactlyOnceWith({ since: A_YEAR_AGO });
 	});
 
 	it("asks for all of them where the plan has no end", async () => {
@@ -89,7 +128,7 @@ describe("the notes that were deleted", () => {
 		const { deleted } = answerNotes();
 		renderList();
 		expect(await screen.findByText("No deleted notes")).toBeVisible();
-		expect(deleted).toHaveBeenCalledWith(null);
+		expect(deleted).toHaveBeenCalledExactlyOnceWith({ since: null });
 	});
 
 	it("says how far back it looked when there is none", async () => {
@@ -119,8 +158,7 @@ describe("the notes that were deleted", () => {
 		answerNotes(VENUES, BUDGET);
 		renderList();
 		await row(/Budget draft/);
-		fireEvent.click(screen.getByRole("button", { name: /search/i }));
-		const search = await screen.findByRole("textbox");
+		const search = await searchBox();
 		fireEvent.change(search, { target: { value: "tim" } });
 		await vi.waitFor(() => {
 			expect(screen.getAllByRole("option")).toHaveLength(1);
@@ -149,11 +187,7 @@ describe("the notes that were deleted", () => {
 	);
 
 	it("can be asked for again after a failure", async () => {
-		const deleted = vi
-			.fn()
-			.mockRejectedValueOnce(new Error("offline"))
-			.mockResolvedValue([VENUES]);
-		answerHistory({ deleted });
+		answerParts(new Error("offline"), part([VENUES]));
 		renderList();
 		expect(
 			await screen.findByText("The deleted notes couldn’t be loaded."),
@@ -164,17 +198,125 @@ describe("the notes that were deleted", () => {
 	});
 
 	it("are read again after a note was deleted or came back", async () => {
-		const deleted = vi
-			.fn()
-			.mockResolvedValueOnce([VENUES])
-			.mockResolvedValue([VENUES, BUDGET]);
-		answerHistory({ deleted });
+		answerParts(part([VENUES]), part([VENUES, BUDGET]));
 		renderList();
 		await row(/venue-shortlist/);
 		act(() => deletedNotesChanged());
 		expect(await row(/Budget draft/)).toBeVisible();
 		expect(trackEvent).toHaveBeenCalledExactlyOnceWith("deleted_notes_opened", {
 			count: 1,
+		});
+	});
+});
+
+/** Scrolls to where so many parts end, once they are there. */
+async function reachEndOf(parts: number): Promise<void> {
+	await vi.waitFor(() =>
+		expect(MockIntersectionObserver.instances).toHaveLength(parts),
+	);
+	reportLatest(true);
+}
+
+describe("a list that is longer than one part", () => {
+	beforeEach(observeByHand);
+
+	it("goes on when its end comes near, with the same limit", async () => {
+		const { deleted } = answerParts(part([VENUES], "a.1"), part([BUDGET]));
+		renderList();
+		await row(/venue-shortlist/);
+		reportLatest(false);
+		expect(deleted).toHaveBeenCalledOnce();
+
+		await reachEndOf(1);
+		expect(await row(/Budget draft/)).toBeVisible();
+		expect(screen.getAllByRole("option")).toHaveLength(2);
+		expect(screen.queryByText("Loading…")).toBeNull();
+		expect(deleted).toHaveBeenLastCalledWith({
+			since: A_YEAR_AGO,
+			cursor: "a.1",
+		});
+	});
+
+	it("is searched to its end before nothing matches", async () => {
+		answerParts(part([VENUES], "a.1"), part([], "b.1"), part([BUDGET]));
+		renderList();
+		await row(/venue-shortlist/);
+		const search = await searchBox();
+		fireEvent.change(search, { target: { value: "nothing like it" } });
+		await vi.waitFor(() => expect(screen.queryByRole("option")).toBeNull());
+		expect(screen.getByText("Loading…")).toBeVisible();
+		await reachEndOf(1);
+		await reachEndOf(2);
+		expect(await screen.findByText("No matching notes")).toBeVisible();
+		expect(screen.queryByText("Loading…")).toBeNull();
+		fireEvent.change(search, { target: { value: "budget" } });
+		expect(await row(/Budget draft/)).toBeVisible();
+	});
+
+	it("keeps what is there when the rest can't be loaded, and asks for it again", async () => {
+		const { deleted } = answerParts(
+			part([VENUES], "a.1"),
+			new Error("offline"),
+			part([BUDGET]),
+		);
+		renderList();
+		await reachEndOf(1);
+		expect(
+			await screen.findByText("The deleted notes couldn’t be loaded."),
+		).toBeVisible();
+		expect(await row(/venue-shortlist/)).toBeVisible();
+		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+		expect(await row(/Budget draft/)).toBeVisible();
+		expect(await row(/venue-shortlist/)).toBeVisible();
+		expect(deleted.mock.calls.map(([{ cursor }]) => cursor)).toEqual([
+			undefined,
+			"a.1",
+			"a.1",
+		]);
+	});
+
+	it("starts over when the server doesn't know any more where it went on", async () => {
+		const { deleted } = answerParts(
+			part([VENUES], "a.1"),
+			new RemoteError(400, "cursor is not a place in this list"),
+			part([BUDGET]),
+		);
+		renderList();
+		await reachEndOf(1);
+		expect(await row(/Budget draft/)).toBeVisible();
+		expect(screen.getAllByRole("option")).toHaveLength(1);
+		expect(deleted).toHaveBeenLastCalledWith({ since: expect.any(Date) });
+	});
+
+	it("leaves out a part that comes after the list was read again", async () => {
+		let comeLate: (part: DeletedNotesResponse) => void = () => {};
+		const deleted = vi
+			.fn<RemoteNoteHistory["deleted"]>()
+			.mockResolvedValueOnce(part([VENUES], "a.1"))
+			.mockReturnValueOnce(
+				new Promise((resolve) => {
+					comeLate = resolve;
+				}),
+			)
+			.mockResolvedValueOnce(part([RETRO]));
+		answerHistory({ deleted });
+		renderList();
+		await reachEndOf(1);
+		act(() => deletedNotesChanged());
+		await row(/Autumn retro/);
+		await act(async () => comeLate(part([BUDGET])));
+		expect(screen.getAllByRole("option")).toHaveLength(1);
+	});
+
+	it("isn't empty because its first part is", async () => {
+		answerParts(part([], "a.1"), part([VENUES, BUDGET], "b.1"), part([RETRO]));
+		renderList();
+		await reachEndOf(1);
+		expect(screen.queryByText(/Nothing deleted/)).toBeNull();
+		await reachEndOf(2);
+		await row(/Autumn retro/);
+		expect(trackEvent).toHaveBeenCalledExactlyOnceWith("deleted_notes_opened", {
+			count: 2,
 		});
 	});
 });

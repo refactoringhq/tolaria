@@ -2,10 +2,14 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 /** The command palette as the specs use it. */
 
-/** Opens it and answers its search field. WebKit's devices report a Mac, an iPhone or an iPad. */
+/** The key of the app's shortcuts. WebKit's devices report a Mac, an iPhone or an iPad. */
+export function commandKey(): "Control" | "Meta" {
+	return test.info().project.name === "chromium" ? "Control" : "Meta";
+}
+
+/** Opens it and answers its search field. */
 export async function openPalette(page: Page): Promise<Locator> {
-	const onChrome = test.info().project.name === "chromium";
-	await page.keyboard.press(onChrome ? "Control+k" : "Meta+k");
+	await page.keyboard.press(`${commandKey()}+k`);
 	const search = page.getByPlaceholder("Type a command...");
 	await expect(search).toBeVisible();
 	return search;

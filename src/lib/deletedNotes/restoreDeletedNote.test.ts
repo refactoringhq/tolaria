@@ -1,70 +1,46 @@
 import { describe, expect, it, vi } from "vitest";
-import type { DeletedNote } from "../../../packages/protocol/src/index";
+import type { RemoteNoteHistory } from "../../../packages/collab-client/src/remoteHistory";
+import { RemoteError } from "../../../packages/collab-client/src/remoteHttp";
 import { deletedNote } from "./deletedNotes.testUtils";
-import { deletedSince, restoreDeletedNote } from "./restoreDeletedNote";
+import { restoreDeletedNote } from "./restoreDeletedNote";
 
 const VENUES = deletedNote();
 
-function server(listed: DeletedNote[]) {
+function server() {
 	return {
-		deleted: vi.fn(async () => listed),
-		restore: vi.fn(async () => "restored" as const),
+		restore: vi
+			.fn<RemoteNoteHistory["restore"]>()
+			.mockResolvedValue("restored"),
 	};
 }
 
-describe("deletedSince", () => {
-	const now = new Date("2026-12-28T09:30:00.000Z");
-
-	it("goes back as many months as the vault keeps", () => {
-		expect(deletedSince(12, now)?.toISOString()).toBe(
-			"2025-12-28T09:30:00.000Z",
-		);
-		expect(deletedSince(1, now)?.toISOString()).toBe(
-			"2026-11-28T09:30:00.000Z",
-		);
-	});
-
-	it("has no limit where the vault keeps everything", () => {
-		expect(deletedSince(null, now)).toBeNull();
-	});
-
-	it("leaves the given time as it is", () => {
-		deletedSince(12, now);
-		expect(now.toISOString()).toBe("2026-12-28T09:30:00.000Z");
-	});
-});
-
 describe("restoreDeletedNote", () => {
-	it("brings the note back as it was before its deletion", async () => {
-		const client = server([VENUES]);
+	it("brings the note back as it was before its deletion, only while its place is free", async () => {
+		const client = server();
 
 		expect(await restoreDeletedNote(client, VENUES)).toBe("restored");
 
-		expect(client.restore).toHaveBeenCalledWith(VENUES.path, VENUES.checkpoint);
-	});
-
-	it("asks from a moment before the deletion on, so that the note itself is in the answer", async () => {
-		const client = server([VENUES]);
-
-		await restoreDeletedNote(client, VENUES);
-
-		expect(client.deleted).toHaveBeenCalledWith(
-			new Date("2026-12-26T09:59:59.000Z"),
+		expect(client.restore).toHaveBeenCalledExactlyOnceWith(
+			VENUES.path,
+			VENUES.checkpoint,
+			{ ifAbsent: true },
 		);
 	});
 
-	it("changes nothing when a newer note is in its place", async () => {
-		const client = server([deletedNote({ path: "workshops/another.md" })]);
+	it("tells when the server refused because something is in its place", async () => {
+		const client = server();
+		client.restore.mockRejectedValue(new RemoteError(409, "taken"));
 
 		expect(await restoreDeletedNote(client, VENUES)).toBe("taken");
-
-		expect(client.restore).not.toHaveBeenCalled();
 	});
 
-	it("passes on that the server can't be reached", async () => {
-		const client = server([VENUES]);
-		client.restore.mockRejectedValue(new Error("offline"));
+	it.each([
+		["another refusal", new RemoteError(403, "forbidden")],
+		["a server out of reach", new TypeError("Failed to fetch")],
+	])("passes on %s", async (_, problem) => {
+		const client = server();
+		client.restore.mockRejectedValue(problem);
 
-		await expect(restoreDeletedNote(client, VENUES)).rejects.toThrow("offline");
+		await expect(restoreDeletedNote(client, VENUES)).rejects.toBe(problem);
 	});
 });

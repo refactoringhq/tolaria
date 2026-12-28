@@ -165,11 +165,12 @@ export const WEB_WORKSPACE_SCENARIOS: readonly ScenarioDefinition[] = [
 		summary:
 			"The deleted notes take the note list’s place, newest first, with who deleted them and when. The chosen one stands where the editor is, to read and to restore.",
 		notes:
-			"Everyone who can edit the whole vault has this list, from the vault’s menu or with “Restore Deleted Note”.",
+			"Everyone who can edit the whole vault has this list, from the vault’s menu or with “Restore Deleted Note”. A long one loads more notes while scrolling.",
 		viewports: DESKTOP_AND_PHONE,
 		themes: WEB_THEMES,
 		componentHints: [
 			"src/components/deleted-notes/DeletedNotesList.tsx",
+			"src/components/deleted-notes/DeletedNotesListEnd.tsx",
 			"src/components/deleted-notes/DeletedNotePane.tsx",
 			"docs/adr/0353-deleted-notes-come-back-on-the-web.md",
 		],

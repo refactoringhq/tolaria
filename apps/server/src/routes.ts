@@ -11,6 +11,7 @@ import {
   type EntriesDeltaResponse,
   type EntriesResponse,
   FILE_CAPABILITIES,
+  DELETED_NOTES_CURSOR_PARAM,
   DELETED_NOTES_SINCE_PARAM,
   type DeletedNotesResponse,
   HISTORY_CHECKPOINT_PARAM,
@@ -69,8 +70,9 @@ export interface ApiRequest {
 type Handler = (request: ApiRequest, services: Services, path: VaultPath) => Promise<Reply>
 type Methods = Map<string, Handler>
 
-const DEFAULT_SEARCH_LIMIT = 50
-const MAX_SEARCH_LIMIT = 200
+/** How many results a request gets without a `limit`, and at most. */
+const SEARCH_LIMITS = { standard: 50, max: 200 }
+const DELETED_NOTES_LIMITS = { standard: 100, max: 500 }
 const MAX_QUERY_CHARS = 200
 const WRITE_STATUS = new Map<string, number>([
   ['created', 201],
@@ -179,11 +181,14 @@ async function checkpointContent(vault: Vault, path: VaultPath, checkpoint: stri
   return { status: 200, headers: { 'content-type': 'text/markdown; charset=utf-8' }, body: bytes }
 }
 
-/** The notes that were deleted; for people who see the whole vault, because the list names them all. */
+/** A part of the notes that were deleted; for people who see the whole vault, because the list names them all. */
 async function listDeletedNotes({ url, access }: ApiRequest, { vault }: Services): Promise<Reply> {
   access.requireVaultRead()
-  const since = deletedSince(url.searchParams.get(DELETED_NOTES_SINCE_PARAM))
-  const body: DeletedNotesResponse = { notes: await vault.deleted(since) }
+  const body: DeletedNotesResponse = await vault.deleted({
+    since: deletedSince(url.searchParams.get(DELETED_NOTES_SINCE_PARAM)),
+    cursor: url.searchParams.get(DELETED_NOTES_CURSOR_PARAM),
+    limit: limitOf(url, DELETED_NOTES_LIMITS),
+  })
   return { status: 200, body }
 }
 
@@ -192,7 +197,9 @@ async function restoreCheckpoint(request: ApiRequest, { vault, docs }: Services)
   const body = jsonObject(await request.body())
   const path = requireNote(vaultPath(body.path))
   request.access.requireWrite(path)
-  return writeReply(await vault.restore(path, checkpointId(body.checkpoint), request.access.coAuthors()), docs)
+  const precondition: WritePrecondition = { kind: optionalFlag(body.ifAbsent, 'ifAbsent') ? 'free' : 'any' }
+  const checkpoint = checkpointId(body.checkpoint)
+  return writeReply(await vault.restore(path, checkpoint, precondition, request.access.coAuthors()), docs)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -259,11 +266,12 @@ async function deleteFolder(request: ApiRequest, { vault }: Services): Promise<R
   return { status: 200, body: await vault.deleteFolder(await folderPath(request), request.access.coAuthors()) }
 }
 
-function searchLimit(raw: string | null): number {
-  if (raw === null) return DEFAULT_SEARCH_LIMIT
+function limitOf({ searchParams }: URL, { standard, max }: typeof SEARCH_LIMITS): number {
+  const raw = searchParams.get('limit')
+  if (raw === null) return standard
   const limit = Number(raw)
   if (!Number.isInteger(limit) || limit < 1) throw invalidRequest('limit must be a positive integer')
-  return Math.min(limit, MAX_SEARCH_LIMIT)
+  return Math.min(limit, max)
 }
 
 function searchQuery(query: string): string {
@@ -274,7 +282,7 @@ function searchQuery(query: string): string {
 
 async function search({ url, access }: ApiRequest, { search }: Services): Promise<Reply> {
   const query = searchQuery(url.searchParams.get('q') ?? '')
-  const found = await search.search(query, searchLimit(url.searchParams.get('limit')))
+  const found = await search.search(query, limitOf(url, SEARCH_LIMITS))
   return { status: 200, body: { ...found, results: access.visible(found.results, (result) => result.path) } }
 }
 

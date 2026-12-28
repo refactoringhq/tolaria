@@ -36,8 +36,8 @@ app keeps ADR 0045, with its question and its words.**
   The question and the empty list say the number. Without a limit, and with a server that
   doesn't say, no number is named.
 - **A newer note is never touched.** If something else has the old place when "Undo" writes, the
-  note comes back as a copy beside it. "Restore" looks first whether the note is still on the
-  list, which leaves out everything that exists again, and otherwise only says so.
+  note comes back as a copy beside it. "Restore" asks the server for a place that is free
+  (`ifAbsent`). The server looks and writes in one step and otherwise refuses, and the app says so.
 - **The list is a selection like a type or a folder** (`filter: "deleted"`) and takes the note
   list's place. A chosen note lies over the editor, which stays mounted and can't be reached
   meanwhile. It is shown as rendered markdown, because the editor writes into live documents.
@@ -65,7 +65,10 @@ app keeps ADR 0045, with its question and its words.**
 - Deleting waits until the server has written what was typed last, at most a few seconds. The
   note leaves the list at once, and a message says that it is being deleted.
 - `historyMonths` limits what the app offers. The repository keeps everything, and the server
-  answers for any time it is asked about, with at most 500 notes.
+  answers for any time it is asked about.
+- The list has every note of that time, however many there are. Git needs seconds to go through
+  a long history, so the server hands the list out in parts, and the app loads the next one when
+  the end of the list comes near. A search has seen all of them only once the last part is there.
 - A message can now carry one action. It stays eight seconds, waits while the pointer or the
   focus is on it, and its button is a stop for the keyboard.
 - Math, callouts and other blocks of the editor appear as their markdown before a note is

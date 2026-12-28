@@ -213,10 +213,18 @@ export const HISTORY_MAX_CHECKPOINTS = 100
 export interface RestoreRequest {
   path: string
   checkpoint: string
+  /**
+   * Restores only while nothing is at `path`, and is refused with `destination_exists` otherwise
+   * (since 1.13): a deleted note comes back without replacing a newer one in its place.
+   */
+  ifAbsent?: boolean
 }
 
 /** Query parameter of `GET /v1/deleted`: leaves out the notes deleted before this ISO 8601 time (since 1.13). */
 export const DELETED_NOTES_SINCE_PARAM = 'since'
+
+/** Query parameter of `GET /v1/deleted`: the `next` of the part to go on from (since 1.13). */
+export const DELETED_NOTES_CURSOR_PARAM = 'cursor'
 
 /** A note that was deleted and is not there again (since 1.13). */
 export interface DeletedNote {
@@ -232,12 +240,15 @@ export interface DeletedNote {
   checkpoint: string
 }
 
-/** `GET /v1/deleted`: newest first, at most `DELETED_NOTES_MAX`. */
+/**
+ * `GET /v1/deleted`: one part of the list, newest first. A part can be short or even empty
+ * although others follow, because a long history is looked through step by step.
+ */
 export interface DeletedNotesResponse {
   notes: DeletedNote[]
+  /** Opaque: the `cursor` that asks for the next part; null after the last one. */
+  next: string | null
 }
-
-export const DELETED_NOTES_MAX = 500
 
 /** The committer of every change the server makes. A change without a co-author is its owner's. */
 export const SERVER_COMMITTER_NAME = 'Tolaria Remote'

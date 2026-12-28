@@ -1,29 +1,24 @@
 import type { RemoteNoteHistory } from "../../../packages/collab-client/src/remoteHistory";
+import { RemoteError } from "../../../packages/collab-client/src/remoteHttp";
 import type { DeletedNote } from "../../../packages/protocol/src/index";
-
-/** From when on deleted notes are shown: so many months back, or null for all of them. */
-export function deletedSince(months: number | null, now: Date): Date | null {
-	if (months === null) return null;
-	const since = new Date(now);
-	since.setUTCMonth(since.getUTCMonth() - months);
-	return since;
-}
 
 /** `taken`: something else is at the note's path by now, and nothing was changed. */
 export type RestoreResult = "restored" | "taken";
 
-/**
- * Brings a deleted note back with its folder. The server would write over whatever is at its
- * path by now, so it is asked first whether the note is still among the deleted ones: it lists
- * only those whose path is free.
- */
+function isPlaceTaken(problem: unknown): boolean {
+	return problem instanceof RemoteError && problem.status === 409;
+}
+
+/** Brings a deleted note back with its folder. The server refuses to replace a newer note. */
 export async function restoreDeletedNote(
-	client: Pick<RemoteNoteHistory, "deleted" | "restore">,
-	{ path, checkpoint, deletedAt }: DeletedNote,
+	client: Pick<RemoteNoteHistory, "restore">,
+	{ path, checkpoint }: DeletedNote,
 ): Promise<RestoreResult> {
-	const aMomentBefore = new Date(Date.parse(deletedAt) - 1000);
-	const deleted = await client.deleted(aMomentBefore);
-	if (!deleted.some((note) => note.path === path)) return "taken";
-	await client.restore(path, checkpoint);
-	return "restored";
+	try {
+		await client.restore(path, checkpoint, { ifAbsent: true });
+		return "restored";
+	} catch (error) {
+		if (isPlaceTaken(error)) return "taken";
+		throw error;
+	}
 }

@@ -28,18 +28,33 @@ export function dayText(time: number, locale: AppLocale): string {
 	return format.format(time);
 }
 
+/** Kept, because a long list needs them for every row and making one takes much longer than using it. */
+const daysOfThisYear = new Map<AppLocale, Intl.DateTimeFormat>();
+const daysOfOtherYears = new Map<AppLocale, Intl.DateTimeFormat>();
+
+function pastDayFormat(
+	locale: AppLocale,
+	sameYear: boolean,
+): Intl.DateTimeFormat {
+	const formats = sameYear ? daysOfThisYear : daysOfOtherYears;
+	const known = formats.get(locale);
+	if (known) return known;
+	const format = new Intl.DateTimeFormat(getLocaleDateLocale(locale), {
+		day: "numeric",
+		month: "long",
+		year: sameYear ? undefined : "numeric",
+	});
+	formats.set(locale, format);
+	return format;
+}
+
 /** A day that has passed, "December 26", with its year once that is another one than `now`'s. */
 export function pastDayText(
 	time: Date,
 	{ now, locale }: { now: Date; locale: AppLocale },
 ): string {
 	const sameYear = time.getFullYear() === now.getFullYear();
-	const format = new Intl.DateTimeFormat(getLocaleDateLocale(locale), {
-		day: "numeric",
-		month: "long",
-		year: sameYear ? undefined : "numeric",
-	});
-	return format.format(time);
+	return pastDayFormat(locale, sameYear).format(time);
 }
 
 /** Languages that put no space between two sentences. */

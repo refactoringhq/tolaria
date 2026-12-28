@@ -392,6 +392,11 @@ export class ShareFront {
 		this.accounts.historyMonths = months;
 	}
 
+	/** From now on the vault server lists deleted notes in parts of so many. */
+	setDeletedNotesPart(notes: number): void {
+		this.accounts.deletedNotesPart = notes;
+	}
+
 	/** Shares notes with guests directly, as if the owner had invited them one by one. */
 	seedGuests(users: readonly FrontUser[], scope: string): void {
 		for (const user of users) this.share(user, scope, "viewer");
@@ -539,7 +544,8 @@ export class ShareFront {
 	}
 
 	private serverForward(route: { path: string; prefix: string }, authorization: string): Forward {
-		return { upstream: upstreamOf(this.options.remoteUrl), ...route, authorization };
+		const path = this.accounts.inParts(route.path);
+		return { upstream: upstreamOf(this.options.remoteUrl), ...route, path, authorization };
 	}
 
 	private proxy(req: IncomingMessage, res: ServerResponse, forward: Forward): void {

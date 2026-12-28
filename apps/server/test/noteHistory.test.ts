@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { NoteHistoryResponse, VaultResponse, WriteResult } from '../../../packages/protocol/src/index.ts'
 import { accessTicketKey, signAccessTicket } from '../src/accessTickets.ts'
 import { ChangeEmitter } from '../src/changeEmitter.ts'
-import { blobEtag } from '../src/paths.ts'
+import { blobEtag, vaultPath } from '../src/paths.ts'
 import { closeVaultServer, createVaultServer } from '../src/server.ts'
 import { LocalDiskStore } from '../src/store.ts'
 import type { Vault } from '../src/vault.ts'
 import { bearer, NOTE, NOTE_VIEWER, OTHER_NOTE, TOKEN, VAULT_VIEWER } from './accessHelpers.ts'
-import { createFixture, type Fixture, SEED_NOTES } from './helpers.ts'
+import { createFixture, type Fixture, SEED_NOTES, text } from './helpers.ts'
 
 // TOL-421: a note's checkpoints can be listed and read, and one can be restored as a new checkpoint.
 
@@ -179,6 +179,17 @@ async function restoreTarget(): Promise<string> {
   return checkpoints[checkpoints.length - 1].id
 }
 
+/** Deletes the note and answers the checkpoint that brings it back. */
+async function deletedNote(): Promise<string> {
+  const seed = await restoreTarget()
+  const current = await as(TOKEN, `/v1/files/${NOTE}`)
+  await current.arrayBuffer()
+  const response = await as(TOKEN, `/v1/files/${NOTE}`, { method: 'DELETE', headers: { 'if-match': current.headers.get('etag') ?? '' } })
+  expect(response.status).toBe(200)
+  await response.arrayBuffer()
+  return seed
+}
+
 describe('restoring a checkpoint', () => {
   it('puts the earlier content back as a new checkpoint and keeps the later one in history', async () => {
     await save({ path: NOTE, content: FIRST_EDIT })
@@ -210,10 +221,7 @@ describe('restoring a checkpoint', () => {
   })
 
   it('brings back a note deleted since the checkpoint', async () => {
-    const seed = await restoreTarget()
-    const current = await as(TOKEN, `/v1/files/${NOTE}`)
-    await current.arrayBuffer()
-    await as(TOKEN, `/v1/files/${NOTE}`, { method: 'DELETE', headers: { 'if-match': current.headers.get('etag') ?? '' } })
+    const seed = await deletedNote()
 
     const response = await restore(TOKEN, { path: NOTE, checkpoint: seed })
 
@@ -225,11 +233,64 @@ describe('restoring a checkpoint', () => {
     ['no path', { checkpoint: 'a'.repeat(40) }],
     ['no checkpoint', { path: NOTE }],
     ['a checkpoint that is not a commit id', { path: NOTE, checkpoint: 'main' }],
+    ['an ifAbsent that is not a boolean', { path: NOTE, checkpoint: 'a'.repeat(40), ifAbsent: 'yes' }],
   ])('refuses a request with %s', async (_name, body) => {
     const response = await restore(TOKEN, body)
 
     expect(response.status).toBe(400)
     await response.arrayBuffer()
+  })
+})
+
+describe('restoring where nothing may be replaced', () => {
+  const NEWER = '# Alpha\n\nWritten after the deletion.\n'
+  const files = async (): Promise<string[]> => (await vault.list()).files.map((file) => file.path)
+
+  it('brings the deleted note back while its place is free', async () => {
+    const checkpoint = await deletedNote()
+
+    const response = await restore(TOKEN, { path: NOTE, checkpoint, ifAbsent: true })
+
+    expect(response.status).toBe(201)
+    expect(await currentContent()).toBe(SEED_NOTES[NOTE])
+  })
+
+  it.each([
+    ['a newer note', NEWER],
+    ['a note with the same content', SEED_NOTES[NOTE]],
+  ])('is refused when %s is there, and nothing changes', async (_name, content) => {
+    const checkpoint = await deletedNote()
+    await vault.write(vaultPath(NOTE), text(content), { kind: 'absent' })
+    const before = { files: await files(), history: await history(TOKEN) }
+
+    const response = await restore(TOKEN, { path: NOTE, checkpoint, ifAbsent: true })
+
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({ error: { code: 'destination_exists' } })
+    expect(await currentContent()).toBe(content)
+    expect({ files: await files(), history: await history(TOKEN) }).toEqual(before)
+  })
+
+  it('is refused when a note is saved there in the same instant', async () => {
+    const checkpoint = await deletedNote()
+
+    // The restore has looked the old version up and waits for its turn; the save has the turn.
+    const restored = vault.restore(vaultPath(NOTE), checkpoint, { kind: 'free' })
+    const saved = vault.write(vaultPath(NOTE), text(NEWER), { kind: 'absent' })
+
+    await expect(restored).rejects.toMatchObject({ status: 409, code: 'destination_exists' })
+    expect(await saved).toMatchObject({ outcome: 'created', path: NOTE })
+    expect(await currentContent()).toBe(NEWER)
+  })
+
+  it('still puts an older version back over the note without that condition', async () => {
+    const checkpoint = await deletedNote()
+    await vault.write(vaultPath(NOTE), text(NEWER), { kind: 'absent' })
+
+    const response = await restore(TOKEN, { path: NOTE, checkpoint })
+
+    expect(((await response.json()) as WriteResult).outcome).toBe('updated')
+    expect(await currentContent()).toBe(SEED_NOTES[NOTE])
   })
 })
 

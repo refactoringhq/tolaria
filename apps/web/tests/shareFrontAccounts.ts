@@ -89,6 +89,8 @@ export class AccountDesk {
 	private vaultName = VAULT_NAME;
 	/** Null when the plan sets no limit. */
 	historyMonths: number | null = HISTORY_MONTHS;
+	/** How many deleted notes the vault server lists at once; null for as many as it does itself. */
+	deletedNotesPart: number | null = null;
 
 	constructor(options: DeskOptions) {
 		this.options = options;
@@ -97,6 +99,14 @@ export class AccountDesk {
 	reset(): void {
 		this.vaultName = VAULT_NAME;
 		this.historyMonths = HISTORY_MONTHS;
+		this.deletedNotesPart = null;
+	}
+
+	/** An address of the vault server, with the size of a part where it lists deleted notes. */
+	inParts(path: string): string {
+		if (this.deletedNotesPart === null) return path;
+		if (!/^\/v1\/deleted(?:\?|$)/u.test(path)) return path;
+		return `${path}${path.includes("?") ? "&" : "?"}limit=${this.deletedNotesPart}`;
 	}
 
 	private get vaultAddress(): string {

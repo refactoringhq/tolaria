@@ -2,7 +2,7 @@
 
 The HTTP protocol between a Tolaria client and a server that hosts one vault as a git repository. It is written so that anyone can implement a compatible server (self-hosting) or client. The reference implementation is `apps/server`; the wire types are in `packages/protocol/src/index.ts` and are the source of truth when this document and the code disagree.
 
-Status: spikes S3 (TOL-5) and S4 (TOL-8). The file API and the collaboration channel below are implemented and tested. Version 1.1 added the collaboration channel; it changed nothing in the file API of 1.0. Version 1.2 added the change feed (`GET /v1/changes`); it changed nothing in 1.1's file or collaboration API. Version 1.3 added remote image import (`POST /v1/attachments/imports`) and the `remote_unavailable` error code; it changed nothing else. Version 1.4 added the wikilink rewrite of `POST /v1/rename` (`rewriteLinks`, `title`, `oldTitle`); a rename without them works as in 1.0. Version 1.5 changed which side of a collaboration fork becomes the conflict copy: the live document keeps its edits and `meta.conflictCopy` names the copy of the incoming file (see "What the server does with a document"); nothing else changed. Version 1.6 added rate limits and websocket limits: the `rate_limited` error code with `Retry-After`, the `429` refusal of a websocket upgrade, and the `4408` close code of an idle connection (see "Limits"); a client within the limits sees no change. Version 1.7 added folder renames (`POST /v1/folders/rename`, capability `folders.rename`); nothing else changed. Version 1.8 added creating and deleting folders (`POST /v1/folders`, capability `folders.create`; `POST /v1/folders/delete`, capability `folders.delete`); nothing else changed. Version 1.9 added access tickets (capability `access.tickets`, see "Access tickets"): a front end that holds the token gives other users a role on the vault or on single notes, the `forbidden` error code, `POST /v1/access/revocations`, the `4403` close code, and `access` in `GET /v1/vault`; a client with the token sees no change. Version 1.10 added the optional `author` of an access ticket (capability `access.authors`): the commits a subject's changes cause name it in a `Co-authored-by` trailer; a ticket without it, and the token, see no change. Version 1.11 added note history (capabilities `history.read` and `history.restore`, `GET /v1/history/<path>` and `POST /v1/restore`); nothing else changed. Version 1.12 reserved the `link:` subject prefix for public-link visitors, whose tickets carry exactly one note grant (see "Public-link visitors"); every other ticket sees no change. Version 1.13 added the list of deleted notes (capability `history.deleted`, `GET /v1/deleted`); nothing else changed.
+Status: spikes S3 (TOL-5) and S4 (TOL-8). The file API and the collaboration channel below are implemented and tested. Version 1.1 added the collaboration channel; it changed nothing in the file API of 1.0. Version 1.2 added the change feed (`GET /v1/changes`); it changed nothing in 1.1's file or collaboration API. Version 1.3 added remote image import (`POST /v1/attachments/imports`) and the `remote_unavailable` error code; it changed nothing else. Version 1.4 added the wikilink rewrite of `POST /v1/rename` (`rewriteLinks`, `title`, `oldTitle`); a rename without them works as in 1.0. Version 1.5 changed which side of a collaboration fork becomes the conflict copy: the live document keeps its edits and `meta.conflictCopy` names the copy of the incoming file (see "What the server does with a document"); nothing else changed. Version 1.6 added rate limits and websocket limits: the `rate_limited` error code with `Retry-After`, the `429` refusal of a websocket upgrade, and the `4408` close code of an idle connection (see "Limits"); a client within the limits sees no change. Version 1.7 added folder renames (`POST /v1/folders/rename`, capability `folders.rename`); nothing else changed. Version 1.8 added creating and deleting folders (`POST /v1/folders`, capability `folders.create`; `POST /v1/folders/delete`, capability `folders.delete`); nothing else changed. Version 1.9 added access tickets (capability `access.tickets`, see "Access tickets"): a front end that holds the token gives other users a role on the vault or on single notes, the `forbidden` error code, `POST /v1/access/revocations`, the `4403` close code, and `access` in `GET /v1/vault`; a client with the token sees no change. Version 1.10 added the optional `author` of an access ticket (capability `access.authors`): the commits a subject's changes cause name it in a `Co-authored-by` trailer; a ticket without it, and the token, see no change. Version 1.11 added note history (capabilities `history.read` and `history.restore`, `GET /v1/history/<path>` and `POST /v1/restore`); nothing else changed. Version 1.12 reserved the `link:` subject prefix for public-link visitors, whose tickets carry exactly one note grant (see "Public-link visitors"); every other ticket sees no change. Version 1.13 added the list of deleted notes (capability `history.deleted`, `GET /v1/deleted`) and `ifAbsent` in `POST /v1/restore`, which brings a note back only while nothing is in its place; a restore without it works as in 1.11.
 
 ## Design rules
 
@@ -45,7 +45,7 @@ Capabilities:
 | `access.authors` | The `author` of an access ticket is named in the commits its subject's changes cause (since 1.10). |
 | `history.read` | `GET /v1/history/<path>` lists a note's checkpoints and serves one checkpoint's content (since 1.11). |
 | `history.restore` | `POST /v1/restore` puts a checkpoint's content back into its note as a new checkpoint (since 1.11). |
-| `history.deleted` | `GET /v1/deleted` lists the notes that were deleted (since 1.13). |
+| `history.deleted` | `GET /v1/deleted` lists the notes that were deleted, and `POST /v1/restore` knows `ifAbsent` (since 1.13). |
 
 ## Authentication and transport
 
@@ -154,7 +154,7 @@ Every error has the same JSON body. `code` is stable; `message` is for people.
 | 403 | `forbidden` | The access ticket does not allow this change (since 1.9). |
 | 404 | `not_found` | No such file, or no such route. |
 | 405 | `method_not_allowed` | The route exists but not for this method. `Allow` lists the supported ones. |
-| 409 | `destination_exists` | A rename target exists, or the path runs through a file or names a folder. |
+| 409 | `destination_exists` | A rename target exists, a restore with `ifAbsent` finds something in the note's place, or the path runs through a file or names a folder. |
 | 412 | `precondition_failed` | Rename or delete with an `etag` that is no longer current. `details.current` has the current one. |
 | 413 | `payload_too_large` | The body exceeds the server's limit (25 MB by default). |
 | 428 | `precondition_required` | A write or delete without the header that says what it was based on. |
@@ -428,14 +428,16 @@ The checkpoints of a note, newest first, at most 100. A checkpoint is a saved ve
 Puts a checkpoint's content back into its note. Nothing is reset: the restore is a new checkpoint on top of the history, so every later checkpoint stays listed and readable, and a note deleted since comes back. It overwrites whatever the note holds (like `If-Match: *`), which the history keeps. The caller needs write access to the note (`403 forbidden` for a viewer).
 
 ```json
-{ "path": "projects/alpha.md", "checkpoint": "4f1c…" }
+{ "path": "projects/alpha.md", "checkpoint": "4f1c…", "ifAbsent": true }
 ```
+
+`ifAbsent` is optional (since 1.13) and is for a note that was deleted. With it the note comes back only while nothing is at `path`; otherwise nothing is written, no conflict copy either, and the answer is `409 destination_exists`. The server looks and writes in one step, so a note that somebody creates there in the same moment is safe, too. Anything but a boolean is `400 invalid_request`.
 
 The answer is the `WriteResult` of the note: `200` with `outcome: "updated"`, `201` with `"created"` for a note that had been deleted, and `200` with `"unchanged"` (no new checkpoint) when the note already had that content. An open collaborative document of the note takes the restored content the way it takes any commit (see "What the server does with a document").
 
 ### `GET /v1/deleted` (since 1.13)
 
-The notes that were deleted and are not there again, newest first, at most 500. `?since=<ISO 8601 time>` leaves out what was deleted before that time (`400 invalid_request` for anything that is not a time). The caller needs read access to the whole vault (`403 forbidden` for somebody who only holds single notes), because the list names notes from all of it.
+The notes that were deleted and are not there again, newest first and in parts. `?since=<ISO 8601 time>` leaves out what was deleted before that time (`400 invalid_request` for anything that is not a time). The caller needs read access to the whole vault (`403 forbidden` for somebody who only holds single notes), because the list names notes from all of it.
 
 ```json
 {
@@ -448,11 +450,18 @@ The notes that were deleted and are not there again, newest first, at most 500. 
       "deletedBy": "Ana",
       "checkpoint": "4f1c…"
     }
-  ]
+  ],
+  "next": "9a07….3"
 }
 ```
 
-`checkpoint` is the note's last version: `POST /v1/restore` with it and the `path` brings the note back with its folder and content. `title` and `type` are what the vault's list showed for that version, and `deletedBy` follows the rule of a checkpoint's `author`. What the vault's owner deletes on the web names no co-author, so `deletedBy` is the server's own name in git there, `Tolaria Remote` (`SERVER_COMMITTER_NAME`), which the app shows as the owner. The server keeps no separate list: a git-backed one reads the deletions from its history, so a note deleted by the desktop app and synced is listed, too. A note that was moved, a file that is no note, and anything in a hidden folder are left out, and so is a note whose path exists again.
+`limit` is how many notes a part holds at most. It defaults to 100 and is capped at 500; anything that is not a positive whole number is `400 invalid_request`. `next` is where the part after this one begins: the client sends it back as `cursor`, with the same `since`, until it is `null`. It is opaque, like the `id` of a checkpoint.
+
+- A part can hold fewer notes than `limit`, or none, although others follow, because one request looks through a limited stretch of the history (2,000 commits in this server). Only `next` says whether that was all.
+- Every part is read when it is asked for. A note that was deleted more than once can be named again in a later part, by an older deletion; a client keeps the one it got first.
+- A `cursor` that the history doesn't have, for example because it was replaced meanwhile, is `400 invalid_request`. The client then starts again without one.
+
+`checkpoint` is the note's last version: `POST /v1/restore` with it, the `path` and `ifAbsent` brings the note back with its folder and content. `title` and `type` are what the vault's list showed for that version, and `deletedBy` follows the rule of a checkpoint's `author`. What the vault's owner deletes on the web names no co-author, so `deletedBy` is the server's own name in git there, `Tolaria Remote` (`SERVER_COMMITTER_NAME`), which the app shows as the owner. The server keeps no separate list: a git-backed one reads the deletions from its history, so a note deleted by the desktop app and synced is listed, too. A note that was moved, a file that is no note, and anything in a hidden folder are left out, and so is a note whose path exists again.
 
 ## How the server keeps git consistent
 

@@ -9,6 +9,7 @@ import type {
 } from "../../../packages/protocol/src/index.ts";
 import { accessTicketKey, signAccessTicket } from "../src/accessTickets.ts";
 import { ChangeEmitter } from "../src/changeEmitter.ts";
+import { git } from "../src/git.ts";
 import { closeVaultServer, createVaultServer } from "../src/server.ts";
 import { LocalDiskStore } from "../src/store.ts";
 import type { Vault } from "../src/vault.ts";
@@ -116,13 +117,52 @@ interface Question {
 	credential?: string;
 }
 
-async function deleted({
+async function answer({
 	query = "",
 	credential,
-}: Question = {}): Promise<DeletedNote[]> {
+}: Question = {}): Promise<DeletedNotesResponse> {
 	const response = await call({ path: `/v1/deleted${query}`, credential });
 	expect(response.status).toBe(200);
-	return ((await response.json()) as DeletedNotesResponse).notes;
+	return (await response.json()) as DeletedNotesResponse;
+}
+
+/** The whole list, in a vault where it fits into one part. */
+async function deleted(question: Question = {}): Promise<DeletedNote[]> {
+	const { notes, next } = await answer(question);
+	expect(next).toBeNull();
+	return notes;
+}
+
+const paths = (notes: DeletedNote[]): string[] => notes.map(({ path }) => path);
+
+/** The paths of every part, up to the one after which nothing follows. */
+async function parts(query: string): Promise<string[][]> {
+	const listed: string[][] = [];
+	let from = "";
+	while (listed.length < 10) {
+		const { notes, next } = await answer({ query: `?${query}${from}` });
+		listed.push(paths(notes));
+		if (next === null) return listed;
+		from = `&cursor=${next}`;
+	}
+	throw new Error("the list does not end");
+}
+
+async function createAndRemove(...notes: string[]): Promise<void> {
+	for (const path of notes) await create({ path, content: `# ${path}\n` });
+	for (const path of notes) await remove({ path });
+}
+
+/** Commits that change nothing, made elsewhere and pushed to the vault's remote. */
+async function pullEmptyCommits(count: number): Promise<void> {
+	const seconds = Math.floor(Date.now() / 1000);
+	const commit = `commit refs/heads/main\ncommitter Desktop <desktop@tolaria.invalid> ${seconds} +0000\ndata 0\n`;
+	const start = "from refs/heads/main^0\n";
+	const input = commit + start + commit.repeat(count - 1);
+	// They follow on everything done so far.
+	await vault.idle();
+	await git(fixture.remote, ["fast-import", "--quiet"], { input });
+	await vault.syncNow();
 }
 
 function editorTicket(name: string): string {
@@ -257,6 +297,83 @@ describe("the notes that were deleted", () => {
 
 		expect(response.status).toBe(400);
 		await response.arrayBuffer();
+	});
+});
+
+describe("a list that is longer than one part", () => {
+	it("is handed out newest first, with the place where each part goes on", async () => {
+		await createAndRemove("a.md", "b.md", "c.md", "d.md", "e.md");
+		const yesterday = new Date(Date.now() - 86_400_000).toISOString();
+
+		expect(await parts(`limit=2&since=${yesterday}`)).toEqual([
+			["e.md", "d.md"],
+			["c.md", "b.md"],
+			["a.md"],
+		]);
+	});
+
+	it("says that nothing follows when the last part is full", async () => {
+		await createAndRemove("a.md", "b.md");
+
+		expect(await parts("limit=2")).toEqual([["b.md", "a.md"]]);
+	});
+
+	it("goes on behind deletions the list leaves out", async () => {
+		await createAndRemove("a.md", "one.bin", "two.bin", "three.bin");
+
+		const listed = await parts("limit=1");
+
+		expect(listed.length).toBeGreaterThan(1);
+		expect(listed.flat()).toEqual(["a.md"]);
+	});
+
+	it("goes on inside a folder that was deleted at once", async () => {
+		await create({ path: "talks/one.md", content: "# One\n" });
+		await create({ path: "talks/slides.bin", content: "Slides" });
+		await create({ path: "talks/three.md", content: "# Three\n" });
+		await create({ path: "talks/two.md", content: "# Two\n" });
+		await post({ path: "/v1/folders/delete", body: { path: "talks" } });
+
+		expect(await parts("limit=1")).toEqual([
+			["talks/one.md"],
+			["talks/three.md"],
+			["talks/two.md"],
+		]);
+	});
+
+	it("goes on at the same place when the list changes in between", async () => {
+		await createAndRemove("a.md", "b.md", "c.md");
+		const { notes, next } = await answer({ query: "?limit=1" });
+		expect(paths(notes)).toEqual(["c.md"]);
+
+		const [{ path, checkpoint }] = notes;
+		await post({ path: "/v1/restore", body: { path, checkpoint } });
+		await remove({ path: NOTE });
+
+		const rest = await answer({ query: `?limit=2&cursor=${next}` });
+		expect(paths(rest.notes)).toEqual(["b.md", "a.md"]);
+		expect(rest.next).toBeNull();
+	});
+
+	it("looks through a long history over several parts", async () => {
+		await remove({ path: NOTE });
+		await pullEmptyCommits(2_500);
+
+		expect(await parts("limit=100")).toEqual([[], [NOTE]]);
+	});
+
+	it.each([
+		["a limit that is no number", "?limit=all"],
+		["a limit of nothing", "?limit=0"],
+		["a cursor that is none", "?cursor=HEAD"],
+		["a cursor of another history", `?cursor=${"a".repeat(40)}.0`],
+	])("refuses %s", async (_name, query) => {
+		const response = await call({ path: `/v1/deleted${query}` });
+
+		expect(response.status).toBe(400);
+		expect(await response.json()).toMatchObject({
+			error: { code: "invalid_request" },
+		});
 	});
 });
 

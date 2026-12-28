@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { LOAD_FAILED, type Loaded, useLoaded } from "../../hooks/useLoaded";
 import {
 	noteHistoryClient,
@@ -18,8 +18,6 @@ export function useServerAnswer<T>(
 ): ServerAnswer<T> {
 	const [client, setClient] = useState(noteHistoryClient);
 	const load = useMemo(() => client && (() => ask(client)), [ask, client]);
-	return {
-		loaded: useLoaded(load, revision) ?? LOAD_FAILED,
-		retry: () => setClient(noteHistoryClient()),
-	};
+	const retry = useCallback(() => setClient(noteHistoryClient()), []);
+	return { loaded: useLoaded(load, revision) ?? LOAD_FAILED, retry };
 }
