@@ -96,14 +96,25 @@ extension VaultCatalog {
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         vaults = try values.decode([VaultRecord].self, forKey: .vaults)
-        let git = try values.decodeIfPresent(String.self, forKey: .activeId)
-        activeId = vaults.first { $0.id == git }?.id
+        activeId = try Self.selection(.activeId, in: vaults, from: values)
         // Only a missing list predates multiple vaults. Null must use catalog recovery.
         if values.contains(.localVaults) {
             let entries = try values.decode([VaultRecord].self, forKey: .localVaults)
             localVaults = entries
-            let local = try values.decodeIfPresent(String.self, forKey: .activeLocalId)
-            activeLocalId = entries.first { $0.id == local }?.id
+            activeLocalId = try Self.selection(.activeLocalId, in: entries, from: values)
+        }
+    }
+
+    // React Native only selects matching string IDs. A stale preference must not
+    // cause recovery to replace the current vault list with an older backup.
+    private static func selection(
+        _ key: CodingKeys, in entries: [VaultRecord], from values: KeyedDecodingContainer<CodingKeys>
+    ) throws -> String? {
+        do {
+            let selected = try values.decodeIfPresent(String.self, forKey: key)
+            return entries.first { $0.id == selected }?.id
+        } catch DecodingError.typeMismatch {
+            return nil
         }
     }
 }

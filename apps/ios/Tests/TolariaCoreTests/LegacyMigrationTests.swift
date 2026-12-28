@@ -6,6 +6,63 @@ final class LegacyMigrationTests: XCTestCase {
     let invalid = #"{"vaults":[],"localVaults":null}"#
     let empty = #"{"vaults":[],"localVaults":[]}"#
 
+    private let desk = #"{"id":"desk","label":"Desk","directory":"Local Vaults/desk"}"#
+    private let work = #"{"id":"work","label":"Studio","repositoryUrl":"https://github.com/example/work.git"}"#
+
+    func testInvalidGitSelectionDoesNotRestoreForgottenVaultFromBackup() async throws {
+        let fixture = try VaultStorageFixture(self)
+        let current = #"{"vaults":[],"activeId":false,"localVaults":[\#(desk)],"activeLocalId":"desk"}"#
+        let old = #"{"id":"old","label":"Old","directory":"Tolaria Vault"}"#
+        let backup = #"{"vaults":[],"localVaults":[\#(old)],"activeLocalId":"old"}"#
+        try fixture.write("Original", to: source)
+        try fixture.write("New", to: "Documents/Local Vaults/desk/Current.md")
+        try fixture.write(current, to: fixture.catalog)
+        try fixture.write(backup, to: fixture.catalog + ".backup")
+        let loaded = try await fixture.store.start()
+        XCTAssertEqual(loaded.active?.id, "desk")
+        XCTAssertEqual(loaded.vaults.map(\.id), ["desk"])
+        try check(current, at: fixture.catalog, in: fixture)
+        try check(backup, at: fixture.catalog + ".backup", in: fixture)
+    }
+
+    func testInvalidLocalSelectionKeepsActiveCheckoutAndAllVaultsAcrossSwitch() async throws {
+        let fixture = try VaultStorageFixture(self)
+        let current = #"{"vaults":[\#(work)],"activeId":"work","localVaults":[\#(desk)],"activeLocalId":{}}"#
+        try fixture.write(current, to: fixture.catalog)
+        try fixture.write("ref: refs/heads/main\n", to: "Documents/Git Vaults/work/.git/HEAD")
+        try fixture.write("New", to: "Documents/Local Vaults/desk/Current.md")
+        let loaded = try await fixture.store.start()
+        XCTAssertEqual(loaded.active?.id, "work")
+        _ = try await fixture.store.select("desk")
+        try check(current, at: fixture.catalog + ".backup", in: fixture)
+        let restarted = try await fixture.store.start()
+        XCTAssertEqual(restarted.active?.id, "desk")
+        XCTAssertEqual(restarted.vaults.map(\.id), ["desk", "work"])
+    }
+
+    func testNonStringSelectionsLeaveVaultsUnselected() async throws {
+        let fixture = try VaultStorageFixture(self)
+        let current = #"{"vaults":[\#(work)],"activeId":1,"localVaults":[\#(desk)],"activeLocalId":["desk"]}"#
+        try fixture.write(current, to: fixture.catalog)
+        let loaded = try await fixture.store.start()
+        XCTAssertNil(loaded.active)
+        XCTAssertEqual(loaded.vaults.map(\.id), ["desk", "work"])
+        try check(current, at: fixture.catalog, in: fixture)
+    }
+
+    func testRejectsBrokenVaultEntriesAndAmbiguousSelections() throws {
+        let fixture = try VaultStorageFixture(self)
+        for current in [
+            #"{"vaults":[{}],"activeId":false,"localVaults":[\#(desk)]}"#,
+            #"{"vaults":[],"activeId":false,"localVaults":[\#(desk),\#(desk)]}"#,
+            #"{"vaults":[\#(work)],"activeId":"work","localVaults":[\#(desk)],"activeLocalId":"desk"}"#
+        ] {
+            try fixture.write(current, to: fixture.catalog)
+            XCTAssertThrowsError(try VaultCatalogFile(home: fixture.home).read())
+            try check(current, at: fixture.catalog, in: fixture)
+        }
+    }
+
     func testNullLocalVaultsCannotBringBackAForgottenVaultOrOverwriteEvidence() async throws {
         let fixture = try VaultStorageFixture(self)
         try fixture.write("Original", to: source)
