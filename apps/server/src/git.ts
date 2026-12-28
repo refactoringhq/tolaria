@@ -16,6 +16,8 @@ export interface GitOptions {
   /** Exit codes other than 0 that are an answer rather than a failure. */
   okCodes?: readonly number[]
   timeoutMs?: number
+  /** What the command reads from its standard input. */
+  input?: string
   env?: Record<string, string>
 }
 
@@ -66,10 +68,14 @@ export function git(cwd: string, args: readonly string[], options: GitOptions = 
     env: gitEnvironment(options.env),
   }
   return new Promise((resolve, reject) => {
-    execFile('git', [...FIXED_CONFIG, ...DURABLE_CONFIG, ...args], execOptions, (error, stdout, stderr) => {
+    const child = execFile('git', [...FIXED_CONFIG, ...DURABLE_CONFIG, ...args], execOptions, (error, stdout, stderr) => {
       const code = exitCode(error)
       if (code === 0 || options.okCodes?.includes(code)) resolve({ stdout, code })
       else reject(new GitError(args, code, stderr || String(error)))
     })
+    if (options.input === undefined) return
+    // A command that ends before it has read everything says why with its exit code.
+    child.stdin?.on('error', () => undefined)
+    child.stdin?.end(options.input)
   })
 }

@@ -4,6 +4,7 @@ import {
 	type Icon,
 	PencilSimple,
 	ShareNetwork,
+	Trash,
 	UsersThree,
 } from "@phosphor-icons/react";
 import {
@@ -13,13 +14,13 @@ import {
 } from "@/components/ui/popover";
 import {
 	useCurrentVault,
+	useEndedVault,
 	useOwnVault,
 	useShownVaultLabel,
 } from "../../hooks/useCurrentVault";
 import { shownName } from "../../lib/account/accountNames";
 import type { NamedPerson, OwnVault } from "../../lib/account/accountTypes";
 import { type AppLocale, type TranslationKey, translate } from "../../lib/i18n";
-import type { SharedRole } from "../../lib/sharing/vaultAccess";
 import { type SharingEntry, useSharingEntry } from "../sharing/useSharingEntry";
 import { VaultMenuTrigger } from "../status-bar/VaultMenuTrigger";
 import type { WebDialog } from "./WebDialogs";
@@ -31,33 +32,29 @@ interface WebVaultMenuProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	onOpenDialog: (dialog: WebDialog) => void;
+	/** Only for people who can bring deleted notes back (TOL-642). */
+	onOpenDeletedNotes?: () => void;
 	onExport: () => void;
 	locale: AppLocale;
 }
 
-interface OwnVaultRow {
+interface VaultRow {
 	icon: Icon;
 	label: TranslationKey;
 	act: () => void;
 	testId: string;
 }
 
-/** What the owner can do with the vault this page shows; nothing in someone else's. */
-function ownVaultRows(
-	{ ownVaultId }: SharingEntry,
-	ownVault: OwnVault | null,
-	{
-		onOpenDialog,
-		onExport,
-	}: Pick<WebVaultMenuProps, "onOpenDialog" | "onExport">,
-): OwnVaultRow[] {
-	const share: OwnVaultRow = {
-		icon: ShareNetwork,
-		label: "webVaultMenu.share",
-		act: () => onOpenDialog("shareVault"),
-		testId: "vault-menu-share-vault",
-	};
-	const manage: OwnVaultRow[] = [
+type VaultRowActions = Pick<
+	WebVaultMenuProps,
+	"onOpenDialog" | "onOpenDeletedNotes" | "onExport"
+>;
+
+function managementRows({
+	onOpenDialog,
+	onExport,
+}: VaultRowActions): VaultRow[] {
+	return [
 		{
 			icon: Export,
 			label: "webVaultMenu.export",
@@ -71,17 +68,52 @@ function ownVaultRows(
 			testId: "vault-menu-rename",
 		},
 	];
-	return [...(ownVaultId ? [share] : []), ...(ownVault ? manage : [])];
 }
 
-/** Where the own vault is kept, or what the person may do in someone else's. */
-function vaultDetail(
-	{ role }: SharingEntry,
+/** What the person can do with the vault this page shows. Most of it is for its owner only. */
+function vaultRows(
+	{ ownVaultId }: SharingEntry,
 	ownVault: OwnVault | null,
-	locale: AppLocale,
-): string | null {
-	if (role) return translate(locale, `sharing.role.${role}`);
-	if (!ownVault) return null;
+	actions: VaultRowActions,
+): VaultRow[] {
+	const { onOpenDialog, onOpenDeletedNotes } = actions;
+	const rows: VaultRow[] = [];
+	if (ownVaultId) {
+		rows.push({
+			icon: ShareNetwork,
+			label: "webVaultMenu.share",
+			act: () => onOpenDialog("shareVault"),
+			testId: "vault-menu-share-vault",
+		});
+	}
+	if (onOpenDeletedNotes) {
+		rows.push({
+			icon: Trash,
+			label: "deletedNotes.title",
+			act: onOpenDeletedNotes,
+			testId: "vault-menu-deleted-notes",
+		});
+	}
+	return ownVault ? [...rows, ...managementRows(actions)] : rows;
+}
+
+/** What the person may do in someone else's vault: only read once its subscription has ended. */
+function useSharedRight({ role }: SharingEntry, locale: AppLocale) {
+	const ended = useEndedVault();
+	if (!role) return null;
+	return translate(
+		locale,
+		ended ? "subscription.readOnly" : `sharing.role.${role}`,
+	);
+}
+
+/** Where the own vault is kept, unless it can only be read, or the person's right in someone else's. */
+function useVaultDetail(entry: SharingEntry, locale: AppLocale): string | null {
+	const right = useSharedRight(entry, locale);
+	const ownVault = useOwnVault();
+	const ended = useEndedVault();
+	if (right || !ownVault) return right;
+	if (ended) return translate(locale, "subscription.readOnly");
 	return ownVault.kind === "github" ? "GitHub" : "Tolaria Cloud";
 }
 
@@ -90,15 +122,16 @@ export function WebVaultMenu({
 	vaultLabel,
 	open,
 	onOpenChange,
-	onOpenDialog,
-	onExport,
 	locale,
+	...actions
 }: WebVaultMenuProps) {
+	const { onOpenDialog } = actions;
 	const entry = useSharingEntry();
 	const ownVault = useOwnVault();
+	const detail = useVaultDetail(entry, locale);
 	const name = useShownVaultLabel(vaultLabel, locale);
 	const menuLabel = translate(locale, "webVaultMenu.open", { name });
-	const ownRows = ownVaultRows(entry, ownVault, { onOpenDialog, onExport });
+	const rows = vaultRows(entry, ownVault, actions);
 	const pick = (action: () => void) => () => {
 		onOpenChange(false);
 		action();
@@ -117,7 +150,7 @@ export function WebVaultMenu({
 				<WebMenuRow
 					icon={Check}
 					label={name}
-					detail={vaultDetail(entry, ownVault, locale)}
+					detail={detail}
 					current
 					onSelect={() => onOpenChange(false)}
 					testId="vault-menu-current"
@@ -130,8 +163,8 @@ export function WebVaultMenu({
 						testId="vault-menu-shared-with-me"
 					/>
 				)}
-				{ownRows.length > 0 && <WebMenuSeparator />}
-				{ownRows.map(({ icon, label, act, testId }) => (
+				{rows.length > 0 && <WebMenuSeparator />}
+				{rows.map(({ icon, label, act, testId }) => (
 					<WebMenuRow
 						key={testId}
 						icon={icon}
@@ -148,11 +181,11 @@ export function WebVaultMenu({
 /** "Shared by Nora · Can edit": a long name gives way, never what the person may do. */
 function SharedBy({
 	owner,
-	role,
+	right,
 	locale,
 }: {
 	owner: NamedPerson;
-	role: SharedRole;
+	right: string;
 	locale: AppLocale;
 }) {
 	return (
@@ -160,18 +193,17 @@ function SharedBy({
 			<span className="min-w-0 truncate">
 				{translate(locale, "webVaultMenu.sharedBy", { name: shownName(owner) })}
 			</span>
-			<span className="shrink-0 whitespace-pre">
-				{` · ${translate(locale, `sharing.role.${role}`)}`}
-			</span>
+			<span className="shrink-0 whitespace-pre">{` · ${right}`}</span>
 		</>
 	);
 }
 
 /** Under the name of someone else's vault: whose it is, and what the person may do in it. */
 export function SharedVaultNote({ locale }: { locale: AppLocale }) {
-	const { role, roleLabel } = useSharingEntry();
+	const entry = useSharingEntry();
+	const right = useSharedRight(entry, locale);
 	const owner = useCurrentVault()?.owner;
-	if (!role || !roleLabel) return null;
+	if (!right || !entry.roleLabel) return null;
 	return (
 		<p
 			className="m-0 -mt-1.5 flex pb-2 pr-4 text-[11px] text-muted-foreground"
@@ -179,9 +211,11 @@ export function SharedVaultNote({ locale }: { locale: AppLocale }) {
 			data-testid="status-shared-role"
 		>
 			{owner ? (
-				<SharedBy owner={owner} role={role} locale={locale} />
+				<SharedBy owner={owner} right={right} locale={locale} />
 			) : (
-				<span className="min-w-0 truncate">{translate(locale, roleLabel)}</span>
+				<span className="min-w-0 truncate">
+					{translate(locale, entry.roleLabel)}
+				</span>
 			)}
 		</p>
 	);

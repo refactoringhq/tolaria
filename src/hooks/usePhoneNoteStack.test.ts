@@ -2,6 +2,8 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_STORAGE_KEYS } from '../constants/appStorage'
+import { deletedNote } from '../lib/deletedNotes/deletedNotes.testUtils'
+import { closeDeletedNote, showDeletedNote } from '../lib/deletedNotes/deletedNotesStore'
 import { isSharedListOpen, resetSharedListForTests, setSharedListOpen } from '../lib/sharing/sharedList'
 import { resetVaultAccessForTests } from '../lib/sharing/vaultAccess'
 import { stubPhoneMedia } from '../test-utils/phoneLayout'
@@ -168,6 +170,46 @@ describe('usePhoneNoteStack', () => {
     await act(async () => { await result.current.openNote({ path: 'people/ada-lovelace.md' } as VaultEntry) })
 
     expect(result.current.stack.pane).toBe('note')
+  })
+
+  describe("with a deleted note in the note's place (TOL-642)", () => {
+    afterEach(() => { act(() => closeDeletedNote()) })
+
+    function tapDeletedNote(current: Harness) {
+      act(() => {
+        showDeletedNote(deletedNote())
+        current.stack.showPreview()
+      })
+    }
+
+    it('names no note in the URL, and back shows the list', async () => {
+      localStorage.setItem(APP_STORAGE_KEYS.lastActiveNotePath, 'welcome.md')
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => {})
+      const { result } = renderAt('/')
+      await waitFor(() => { expect(window.location.search).toBe('?vault=demo-vault-v2') })
+      expect(result.current.activeNotePath).toBe('welcome.md')
+      tapDeletedNote(result.current)
+      expect(result.current.stack.pane).toBe('note')
+      expect(noteParam()).toBeNull()
+      act(() => result.current.stack.backToList())
+      expect(back).toHaveBeenCalledOnce()
+      popTo('/?vault=demo-vault-v2')
+      expect(result.current.stack.pane).toBe('list')
+    })
+
+    it('is shown without an open note, and gives way to the note it comes back as', async () => {
+      const { result } = renderAt('/')
+      await waitFor(() => { expect(window.location.search).toBe('?vault=demo-vault-v2') })
+      expect(result.current.activeNotePath).toBeNull()
+      tapDeletedNote(result.current)
+      expect(result.current.stack.pane).toBe('note')
+      await act(async () => {
+        closeDeletedNote()
+        await result.current.openNote(ADA)
+      })
+      expect(result.current.stack.pane).toBe('note')
+      expect(noteParam()).toBe('people/ada.md')
+    })
   })
 
   it('lets go of editor focus on the way back to the list', async () => {

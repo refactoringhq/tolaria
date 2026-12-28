@@ -1,0 +1,265 @@
+/* A deleted note's text (TOL-642) looks like it did in the editor. The editor's rules hang on its
+   own blocks, so these give plain elements the same sizes and spacing from the same theme. */
+
+.editor-content-wrapper.deleted-note__text {
+	/* As high as its text. Shrunk to the pane, browsers squeeze tables and code to nothing. */
+	flex: none;
+	padding-block: var(--editor-padding-vertical) 4rem;
+}
+
+.deleted-note__text .ai-markdown {
+	/* What the editor keeps free above and below the text of each block. */
+	--block-padding: 3px;
+
+	/* A column: margins of blocks add up, as between the editor's blocks. */
+	display: flex;
+	flex-direction: column;
+	padding-inline: calc(var(--editor-padding-horizontal) + 8px)
+		var(--editor-padding-horizontal);
+	color: var(--colors-text);
+	font-family: var(--editor-font-family);
+	font-size: var(--editor-font-size);
+	line-height: var(--editor-line-height);
+	/* The app's font has no italics of its own; the editor lets the browser slant it, too. */
+	font-synthesis: weight style;
+}
+
+.deleted-note__text .ai-markdown p {
+	margin: 0 0 var(--editor-paragraph-spacing);
+}
+
+.deleted-note__text .ai-markdown :is(p, h2, h3, h4, h5, h6) {
+	padding-block: var(--block-padding);
+}
+
+/* --- Headings --- */
+
+.deleted-note__text .ai-markdown h1 {
+	margin: var(--headings-h1-margin-top) 0 var(--headings-h1-margin-bottom);
+	margin-inline-start: -8px;
+	padding-block: var(--block-padding) calc(var(--block-padding) + 16px);
+	padding-inline-start: 8px;
+	border-bottom: 1px solid var(--border-primary);
+	color: var(--headings-h1-color);
+	font-size: var(--headings-h1-font-size);
+	font-weight: var(--headings-h1-font-weight);
+	letter-spacing: var(--headings-h1-letter-spacing);
+	line-height: var(--headings-h1-line-height);
+}
+
+.deleted-note__text .ai-markdown h2 {
+	margin: var(--headings-h2-margin-top) 0 var(--headings-h2-margin-bottom);
+	color: var(--headings-h2-color);
+	font-size: var(--headings-h2-font-size);
+	font-weight: var(--headings-h2-font-weight);
+	letter-spacing: var(--headings-h2-letter-spacing);
+	line-height: var(--headings-h2-line-height);
+}
+
+.deleted-note__text .ai-markdown h3 {
+	margin: var(--headings-h3-margin-top) 0 var(--headings-h3-margin-bottom);
+	color: var(--headings-h3-color);
+	font-size: var(--headings-h3-font-size);
+	font-weight: var(--headings-h3-font-weight);
+	letter-spacing: var(--headings-h3-letter-spacing);
+	line-height: var(--headings-h3-line-height);
+}
+
+.deleted-note__text .ai-markdown :is(h4, h5, h6) {
+	margin: var(--headings-h4-margin-top) 0 var(--headings-h4-margin-bottom);
+	color: var(--headings-h4-color);
+	font-size: var(--headings-h4-font-size);
+	font-weight: var(--headings-h4-font-weight);
+	letter-spacing: var(--headings-h4-letter-spacing);
+	line-height: var(--headings-h4-line-height);
+}
+
+.deleted-note__text .ai-markdown hr {
+	margin: calc(var(--horizontal-rule-margin-vertical) + var(--block-padding)) 0;
+	border-top: var(--horizontal-rule-thickness) solid
+		var(--horizontal-rule-color);
+}
+
+.deleted-note__text .ai-markdown hr + :is(h1, h2, h3, h4) {
+	margin-top: var(--editor-divider-followed-by-heading-margin-top);
+}
+
+/* --- Lists --- */
+
+/* An item's free space is below its own text, so above the items nested in it. */
+
+.deleted-note__text .ai-markdown :is(ul, ol) {
+	margin: 0;
+	padding-inline-start: calc(
+		var(--lists-padding-left) +
+		var(--lists-indent-size) +
+		var(--lists-bullet-gap)
+	);
+	list-style: decimal;
+}
+
+.deleted-note__text .ai-markdown ul {
+	list-style: disc;
+}
+
+.deleted-note__text .ai-markdown li {
+	margin: 0 0 calc(var(--lists-item-spacing) + var(--block-padding));
+	padding-top: var(--block-padding);
+}
+
+.deleted-note__text .ai-markdown li::marker {
+	color: var(--lists-bullet-color);
+}
+
+.deleted-note__text .ai-markdown li > p {
+	margin: 0;
+	padding: 0;
+}
+
+.deleted-note__text .ai-markdown li > p + p {
+	margin-top: calc(var(--lists-item-spacing) + 2 * var(--block-padding));
+}
+
+.deleted-note__text .ai-markdown li > :is(ul, ol) {
+	margin-top: calc(var(--lists-item-spacing) + var(--block-padding));
+	padding-inline-start: var(--lists-indent-size);
+}
+
+.deleted-note__text .ai-markdown li > ul {
+	list-style: circle;
+}
+
+.deleted-note__text .ai-markdown li li > ul {
+	list-style: square;
+}
+
+.deleted-note__text .ai-markdown .contains-task-list {
+	padding-inline-start: calc(
+		var(--lists-indent-size) +
+		var(--checkboxes-gap) +
+		4px
+	);
+}
+
+.deleted-note__text .ai-markdown li > .contains-task-list {
+	padding-inline-start: var(--lists-indent-size);
+}
+
+.deleted-note__text .ai-markdown .task-list-item {
+	list-style: none;
+}
+
+.deleted-note__text .ai-markdown .task-list-item input {
+	width: var(--checkboxes-size);
+	height: var(--checkboxes-size);
+	margin: 0;
+	margin-inline: calc(-1 * var(--checkboxes-size) - var(--checkboxes-gap) - 1px)
+		calc(var(--checkboxes-gap) + 1px);
+	vertical-align: -4px;
+}
+
+/* --- Inline --- */
+
+.deleted-note__text .ai-markdown strong {
+	color: var(--inline-styles-bold-color);
+	font-weight: var(--inline-styles-bold-font-weight);
+}
+
+.deleted-note__text .ai-markdown em {
+	color: var(--inline-styles-italic-color);
+	font-style: var(--inline-styles-italic-font-style);
+}
+
+.deleted-note__text .ai-markdown del {
+	color: var(--inline-styles-strikethrough-color);
+	text-decoration: var(--inline-styles-strikethrough-text-decoration);
+}
+
+.deleted-note__text .ai-markdown code {
+	padding: var(--inline-styles-code-padding-vertical)
+		var(--inline-styles-code-padding-horizontal);
+	border-radius: var(--inline-styles-code-border-radius);
+	background: var(--inline-styles-code-background-color);
+	color: var(--inline-styles-code-color);
+	font-family: var(--inline-styles-code-font-family);
+	font-size: var(--inline-styles-code-font-size);
+}
+
+.deleted-note__text .ai-markdown :is(a, .link) {
+	color: var(--inline-styles-link-color);
+	text-decoration: var(--inline-styles-link-text-decoration);
+}
+
+.deleted-note__text .ai-markdown .wikilink {
+	border-bottom: var(--inline-styles-wikilink-border-bottom);
+	color: var(--inline-styles-wikilink-color);
+	text-decoration: var(--inline-styles-wikilink-text-decoration);
+}
+
+.deleted-note__text .ai-markdown .wikilink:hover {
+	opacity: 1;
+}
+
+/* --- Blocks --- */
+
+.deleted-note__text .ai-markdown pre {
+	max-height: none;
+	margin: 0 0 var(--block-padding);
+	padding: 24px;
+	border: 1px solid var(--editor-code-block-border);
+	border-radius: 8px;
+	background: var(--editor-code-block-background);
+	color: var(--editor-code-block-text);
+}
+
+.deleted-note__text .ai-markdown pre code {
+	padding: 0;
+	background: none;
+	color: inherit;
+	font-size: inherit;
+	line-height: inherit;
+}
+
+.deleted-note__text .ai-markdown blockquote {
+	margin: calc(var(--blockquote-margin-vertical) + var(--block-padding)) 0;
+	padding: 0;
+	padding-inline-start: var(--blockquote-padding-left);
+	border-inline-start: var(--blockquote-border-left-width) solid
+		var(--blockquote-border-left-color);
+	color: var(--blockquote-color);
+	font-style: var(--blockquote-font-style);
+}
+
+.deleted-note__text .ai-markdown blockquote > p {
+	/* An empty line between two paragraphs. */
+	margin-bottom: calc(1em * var(--editor-line-height));
+	padding: 0;
+}
+
+.deleted-note__text .ai-markdown blockquote > :last-child {
+	margin-bottom: 0;
+}
+
+/* Inset as in the editor, where a table's handles need the room. */
+.deleted-note__text .ai-markdown table {
+	margin: var(--block-padding) 0;
+	padding-block: 9px 22px;
+	padding-inline: 9px 22px;
+	font-size: var(--table-font-size);
+}
+
+.deleted-note__text .ai-markdown :is(th, td) {
+	min-width: 120px;
+	padding: var(--table-cell-padding-vertical)
+		var(--table-cell-padding-horizontal);
+	border-color: var(--table-border-color);
+}
+
+.deleted-note__text .ai-markdown th {
+	background: var(--table-header-background);
+}
+
+.deleted-note__text .ai-markdown img {
+	max-width: 100%;
+	border-radius: 4px;
+}

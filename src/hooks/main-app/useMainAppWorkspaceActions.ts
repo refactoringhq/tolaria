@@ -8,6 +8,7 @@ import {
   useAppNotePropertyCommands,
   useAppNoteWindowCommands,
 } from '../useAppNoteCommands'
+import { useFolderDeletionHint } from '../useDeletedNotes'
 import { useFolderActions } from '../useFolderActions'
 import type { MainAppNoteCore } from './useMainAppNoteCore'
 
@@ -114,6 +115,7 @@ export function useMainAppWorkspaceActions(ctx: MainAppNoteCore) {
     reloadVault: vault.reloadVault,
     reloadFolders: vault.reloadFolders,
     setToastMessage,
+    deletionHint: useFolderDeletionHint(ctx.appLocale),
   })
   const noteWindowCommands = useAppNoteWindowCommands(notes, resolvedPath)
   return {

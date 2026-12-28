@@ -1,3 +1,4 @@
+import { useShownDeletedNote } from '../../lib/deletedNotes/deletedNotesStore'
 import { inboxCountForScope, noteListEntriesForScope } from '../../utils/pinnedViewScope'
 import { useAiWorkspacePublishedContext } from '../useAiWorkspacePublishedContext'
 import { useAppCommands } from '../useAppCommands'
@@ -8,7 +9,7 @@ export type MainAppContext = ReturnType<typeof useMainAppPublishedContext>
 
 export function useMainAppPublishedContext(ctx: MainAppEditorState) {
   const { pinnedSavedView, effectiveSelection, visibleEntries, inboxPeriod } = ctx
-  const commands = useAppCommands(mainAppCommandOptions(ctx))
+  const commands = useAppCommands(mainAppCommandOptions(ctx, useShownDeletedNote() !== null))
   const {
     inboxCount,
     noteList: aiNoteList,

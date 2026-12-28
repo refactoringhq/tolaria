@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { onPhone } from "../../hooks/phoneNoteStackStore.testUtils";
 import { openPage } from "../../lib/account/accountPages";
 import { isSharedListOpen } from "../../lib/sharing/sharedList";
 import { trackEvent } from "../../lib/telemetry";
@@ -10,7 +11,6 @@ import {
 	answerSharedNotes,
 	BREAD,
 	leaveSharedNotes,
-	onPhone,
 	openAsGuest,
 	openAsVisitor,
 } from "./sharedNotes.testUtils";

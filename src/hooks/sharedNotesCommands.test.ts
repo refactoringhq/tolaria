@@ -27,12 +27,15 @@ function readOneNote(path: string) {
 }
 
 function paletteIds(): string[] {
-	const { result } = renderHook(() => useCommandRegistry(makeConfig()));
+	const { result } = renderHook(() =>
+		useCommandRegistry(makeConfig({ activeTabPath: "spring.md" })),
+	);
 	return result.current.map(({ id }) => id);
 }
 
 function press(key: string) {
 	const actions = {
+		activeTabPathRef: { current: "spring.md" },
 		onCreateNote: vi.fn(),
 		onQuickOpen: vi.fn(),
 	} as unknown as KeyboardActions;

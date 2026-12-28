@@ -4,6 +4,7 @@ import { GitSetupDialog } from './GitRequiredModal'
 import { RenameDetectedBanner } from './RenameDetectedBanner'
 import { UpdateBanner } from './UpdateBanner'
 import { SessionNotices } from './web-chrome/SessionNotices'
+import { SubscriptionNotices } from './web-chrome/SubscriptionNotices'
 import { WebWorkspaceNotices } from './web-chrome/WebWorkspaceNotices'
 
 type UpdateBannerProps = ComponentProps<typeof UpdateBanner>
@@ -11,7 +12,7 @@ type UpdateBannerProps = ComponentProps<typeof UpdateBanner>
 interface AppWorkspaceStatusProps {
   primaryDesktopWindow: boolean
   /** Only in the web app. */
-  web?: ComponentProps<typeof WebWorkspaceNotices>
+  web?: ComponentProps<typeof WebWorkspaceNotices> & { onExport: () => void }
   updaterAvailable: boolean
   update: UpdateBannerProps
   rename: ComponentProps<typeof RenameDetectedBanner>
@@ -27,6 +28,7 @@ function WorkspaceBanners({ web, updaterAvailable, update, rename }: Pick<
     <div data-testid="app-bottom-banner-stack" style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
       {updaterAvailable && <UpdateBanner {...update} />}
       <RenameDetectedBanner {...rename} />
+      {web && <SubscriptionNotices locale={web.sync.locale} onExport={web.onExport} />}
       {web && <SessionNotices locale={web.sync.locale} />}
     </div>
   )

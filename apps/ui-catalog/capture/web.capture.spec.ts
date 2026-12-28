@@ -1,11 +1,14 @@
 import { test } from "@playwright/test";
 import type { CatalogTheme, CatalogViewport } from "../scenarios/schema.ts";
+import { captureDeletedNotes } from "./webDeletedNotesCaptures.ts";
+import { captureFirstVault } from "./webFirstVaultCaptures.ts";
 import { captureSessionEnd } from "./webSessionCaptures.ts";
 import {
 	captureInvitations,
 	captureSharedNotes,
 } from "./webSharingCaptures.ts";
 import { WebStage } from "./webStage.ts";
+import { captureSubscription } from "./webSubscriptionCaptures.ts";
 import { captureWorkspace } from "./webWorkspaceCaptures.ts";
 
 const THEMES: readonly CatalogTheme[] = ["light", "dark"];
@@ -39,6 +42,13 @@ for (const theme of THEMES) {
 			await captureWorkspace(stage, browser, request, ctx);
 		});
 
+		test(`captures a new vault (${viewport}, ${theme})`, async ({
+			browser,
+			request,
+		}) => {
+			await captureFirstVault(stage, browser, request, ctx);
+		});
+
 		test(`captures shared notes and public links (${viewport}, ${theme})`, async ({
 			browser,
 			request,
@@ -47,6 +57,13 @@ for (const theme of THEMES) {
 		});
 
 		if (viewport === "tablet") continue;
+
+		test(`captures deleted notes (${viewport}, ${theme})`, async ({
+			browser,
+			request,
+		}) => {
+			await captureDeletedNotes(stage, browser, request, ctx);
+		});
 
 		test(`captures invitations and seats (${viewport}, ${theme})`, async ({
 			browser,
@@ -60,6 +77,13 @@ for (const theme of THEMES) {
 			request,
 		}) => {
 			await captureSessionEnd(stage, browser, request, ctx);
+		});
+
+		test(`captures the states of a subscription (${viewport}, ${theme})`, async ({
+			browser,
+			request,
+		}) => {
+			await captureSubscription(stage, browser, request, ctx);
 		});
 	}
 }

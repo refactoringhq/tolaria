@@ -3,11 +3,19 @@ import type { useAppCommands } from '../useAppCommands'
 import type { MainAppEditorState } from './useMainAppEditorState'
 
 type AppCommandOptions = Parameters<typeof useAppCommands>[0]
+type OpenNote = Pick<AppCommandOptions, 'activeTabPath' | 'activeTabPathRef'>
+
+/** Commands leave the open note alone while a deleted one stands before it (TOL-642). */
+const NO_OPEN_NOTE: OpenNote = { activeTabPath: null, activeTabPathRef: { current: null } }
+
+function openNoteOptions({ notes }: MainAppEditorState, deletedNoteShown: boolean): OpenNote {
+  if (deletedNoteShown) return NO_OPEN_NOTE
+  return { activeTabPath: notes.activeTabPath, activeTabPathRef: notes.activeTabPathRef }
+}
 
 function navigationCommandOptions(ctx: MainAppEditorState) {
-  const { notes, dialogs } = ctx
+  const { dialogs } = ctx
   return {
-    activeTabPath: notes.activeTabPath, activeTabPathRef: notes.activeTabPathRef,
     entries: ctx.visibleEntries,
     visibleNotesRef: ctx.visibleNotesRef,
     multiSelectionCommandRef: ctx.multiSelectionCommandRef,
@@ -134,13 +142,14 @@ function activeNoteCommandOptions(ctx: MainAppEditorState) {
     canCustomizeNoteListColumns: ctx.canCustomizeNoteListColumns,
     noteListColumnsLabel: ctx.noteListColumnsLabel,
     onRestoreDeletedNote: ctx.restoreDeletedNoteCommand,
-    canRestoreDeletedNote: !!ctx.activeDeletedFile,
+    canRestoreDeletedNote: !!ctx.restoreDeletedNoteCommand,
   }
 }
 
 /** Assembles the command registry options in the same key order App.tsx used inline. */
-export function mainAppCommandOptions(ctx: MainAppEditorState): AppCommandOptions {
+export function mainAppCommandOptions(ctx: MainAppEditorState, deletedNoteShown: boolean): AppCommandOptions {
   return {
+    ...openNoteOptions(ctx, deletedNoteShown),
     ...navigationCommandOptions(ctx),
     ...ctx.editorCommands,
     ...noteCommandOptions(ctx),

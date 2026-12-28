@@ -237,12 +237,12 @@ test("somebody else who logs in in the same browser never sees the first person'
 	front.endSession(OWNER);
 	await page.goto("/login");
 	await logInLink(page, GRANTEE).click();
-	await expect(noteList(page)).toBeVisible({ timeout: OPEN_MS });
-	await expect(page.getByTestId("vault-loading-skeleton")).toHaveCount(0);
+	// Nothing is theirs yet and nothing was shared with them, so they are led to a first vault.
+	await page.waitForURL(/\/onboarding$/u, { timeout: OPEN_MS });
 	expect(await hasShownIt()).toBe(false);
 
 	front.disconnect();
-	await page.reload();
+	await page.goto("/");
 	await expect(noteList(page)).toBeVisible({ timeout: OPEN_MS });
 	await expect(page.getByTestId("vault-loading-skeleton")).toHaveCount(0);
 	expect(await hasShownIt()).toBe(false);

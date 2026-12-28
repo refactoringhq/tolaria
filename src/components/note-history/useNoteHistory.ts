@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { NoteCheckpoint } from '../../../packages/protocol/src/index'
+import { LOAD_FAILED, type Loaded, useLoaded } from '../../hooks/useLoaded'
 import { type DiffLine, isComparable, lineDiff } from '../../lib/noteHistory/lineDiff'
 import { currentNoteContent, noteHistoryClient, type RemoteNoteHistory } from '../../lib/noteHistory/noteHistoryClient'
 import { trackEvent } from '../../lib/telemetry'
-
-/** Something the drawer fetches: still coming, there, or failed. */
-export type Loaded<T> = { status: 'loading' } | { status: 'ready'; value: T } | { status: 'failed' }
 
 export interface CheckpointPreview {
   checkpointId: string
@@ -22,28 +20,6 @@ export interface NoteHistoryModel {
   restoreState: RestoreState
   select(checkpointId: string): void
   restore(): void
-}
-
-const LOADING = { status: 'loading' } as const
-const FAILED = { status: 'failed' } as const
-
-/**
- * Runs `load` whenever it or `revision` changes and keeps only the answer of the latest run.
- * While a newer run is on its way, the previous answer stays: a reload does not blank the drawer.
- */
-function useLoaded<T>(load: (() => Promise<T>) | null, revision: number): Loaded<T> | null {
-  const [state, setState] = useState<{ load: typeof load; loaded: Loaded<T> } | null>(null)
-  useEffect(() => {
-    if (!load) return
-    let current = true
-    load().then(
-      (value) => { if (current) setState({ load, loaded: { status: 'ready', value } }) },
-      () => { if (current) setState({ load, loaded: FAILED }) },
-    )
-    return () => { current = false }
-  }, [load, revision])
-  if (!load) return null
-  return state?.load === load ? state.loaded : LOADING
 }
 
 async function previewOf(client: RemoteNoteHistory, path: string, checkpointId: string): Promise<CheckpointPreview> {
@@ -101,7 +77,7 @@ export function useNoteHistory(path: string): NoteHistoryModel {
 
   return {
     // `revision` reloads both after a restore added a checkpoint.
-    checkpoints: useLoaded(loadCheckpoints, revision) ?? FAILED,
+    checkpoints: useLoaded(loadCheckpoints, revision) ?? LOAD_FAILED,
     selectedId,
     preview: useLoaded(loadPreview, revision),
     restoreState,

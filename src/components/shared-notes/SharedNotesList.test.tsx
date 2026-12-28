@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ACCESS_VAULT_SCOPE } from "../../../packages/protocol/src/index";
+import { onPhone } from "../../hooks/phoneNoteStackStore.testUtils";
 import { NO_ACCOUNT, NORA } from "../../lib/account/account.testUtils";
 import { openPage } from "../../lib/account/accountPages";
 import { resetAccountForTests } from "../../lib/account/accountStore";
@@ -23,7 +24,6 @@ import {
 	answerSharedNotes,
 	BREAD,
 	leaveSharedNotes,
-	onPhone,
 	openAsGuest,
 	shared,
 } from "./sharedNotes.testUtils";

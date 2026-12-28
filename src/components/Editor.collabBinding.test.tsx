@@ -55,7 +55,7 @@ function syncedProvider(): RemoteBindings["provider"] {
 function liveDocument(synced: Promise<void>): VaultCollabDoc<RemoteBindings> {
 	return {
 		path: mockTab.entry.path,
-		doc: { id: "doc", clientID: 1 } as unknown as RemoteBindings["doc"],
+		doc: new Y.Doc(),
 		fragment: { id: "fragment" } as unknown as RemoteBindings["fragment"],
 		provider: syncedProvider(),
 		awareness: new Awareness(new Y.Doc()),

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { renderHook, act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useDeletedNotesChanges } from '../lib/deletedNotes/deletedNotesStore'
 import type { SidebarSelection, VaultEntry } from '../types'
 import { useFolderActions } from './useFolderActions'
 
@@ -51,12 +52,14 @@ function renderFolderActions({
   reloadVault,
   reloadFolders,
   setToastMessage,
+  deletionHint,
 }: {
   initialSelection: SidebarSelection
   initialTabs?: Array<{ entry: VaultEntry; content: string }>
   reloadVault: ReturnType<typeof vi.fn>
   reloadFolders: ReturnType<typeof vi.fn>
   setToastMessage: ReturnType<typeof vi.fn>
+  deletionHint?: string
 }) {
   return renderHook(() => {
     const [selection, setSelection] = useState<SidebarSelection>(initialSelection)
@@ -82,6 +85,7 @@ function renderFolderActions({
       reloadVault,
       reloadFolders,
       setToastMessage,
+      deletionHint,
     })
 
     return { actions, selection, tabs, activeTabPath }
@@ -136,6 +140,7 @@ describe('useFolderActions', () => {
     act(() => {
       result.current.actions.requestDeleteFolder('projects')
     })
+    expect(result.current.actions.confirmDeleteFolder?.message).toContain('This cannot be undone.')
 
     await act(async () => {
       await result.current.actions.confirmDeleteSelectedFolder()
@@ -166,9 +171,10 @@ describe('useFolderActions', () => {
       Object.assign(window, { TOLARIA_REMOTE_URL: undefined, TOLARIA_REMOTE_TOKEN: undefined })
     })
 
-    function renderRemote(initialSelection: SidebarSelection) {
+    function renderRemote(initialSelection: SidebarSelection, deletionHint?: string) {
       return renderFolderActions({
         initialSelection,
+        deletionHint,
         initialTabs: [{ entry: remoteEntry, content: '# Note' }],
         reloadVault: reloadVault.mockResolvedValue([]),
         reloadFolders,
@@ -192,6 +198,23 @@ describe('useFolderActions', () => {
       expect(result.current.selection).toEqual({ kind: 'filter', filter: 'all' })
       await expect(told).resolves.toEqual({ kind: 'deleted', path: 'projects' })
       otherTab.close()
+    })
+
+    it('asks with what can be restored, and tells the list of deleted notes', async () => {
+      const deletedNotes = renderHook(() => useDeletedNotesChanges())
+      const before = deletedNotes.result.current
+      const { result } = renderRemote({ kind: 'folder', path: 'projects' }, 'You can restore its notes.')
+
+      act(() => result.current.actions.requestDeleteFolder('projects'))
+      expect(result.current.actions.confirmDeleteFolder).toMatchObject({
+        title: 'Delete "projects" and everything inside it?',
+        message: 'You can restore its notes.',
+      })
+
+      await act(async () => {
+        await result.current.actions.confirmDeleteSelectedFolder()
+      })
+      expect(deletedNotes.result.current).toBe(before + 1)
     })
 
     it('shows the server refusal with the desktop message', async () => {

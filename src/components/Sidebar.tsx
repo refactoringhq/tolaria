@@ -75,11 +75,11 @@ interface SidebarNavigationProps
 	allSectionGroups: ReturnType<typeof useSidebarSections>["allSectionGroups"];
 	sectionIds: string[];
 	sensors: ReturnType<typeof useSensors>;
-	handleDragEnd: (event: DragEndEvent) => void;
+	handleDragEnd?: (event: DragEndEvent) => void;
 	sectionProps: SidebarSectionProps;
 	typeInteractions: ReturnType<typeof useSidebarTypeInteractions>;
 	isSectionVisible: (type: string) => boolean;
-	toggleVisibility: (type: string, typeEntryPath?: string) => void;
+	toggleVisibility?: (type: string, typeEntryPath?: string) => void;
 }
 
 type SidebarViewsNavigationProps = Pick<

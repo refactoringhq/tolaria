@@ -30,15 +30,21 @@ function SortableFavoriteItem({
   isActive,
   onSelect,
   onContextMenu,
+  sortable,
   typeEntryMap,
 }: {
   entry: VaultEntry
   isActive: boolean
   onSelect: () => void
   onContextMenu?: (event: MouseEvent) => void
+  /** False where the vault can only be read: the favorites then keep their order. */
+  sortable: boolean
   typeEntryMap: Record<string, VaultEntry>
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: entry.path })
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: entry.path,
+    disabled: !sortable,
+  })
   const { icon, color: typeColor } = favoriteIconStyle(entry, typeEntryMap)
   const rowStyle: SidebarItemStyle = {
     padding: SIDEBAR_ITEM_PADDING.withCount,
@@ -55,8 +61,7 @@ function SortableFavoriteItem({
         transition,
         opacity: isDragging ? 0.5 : 1,
       }}
-      {...attributes}
-      {...listeners}
+      {...(sortable ? { ...attributes, ...listeners } : undefined)}
     >
       <button
         type="button"
@@ -167,6 +172,7 @@ export function FavoritesSection(options: FavoritesSectionProps) {
                     kind: 'entity',
                     entry,
                   })}
+                  sortable={onReorder !== undefined}
                   typeEntryMap={typeEntryMap}
                   onSelect={() => handleFavoriteSelect(entry)}
                   onContextMenu={(event) => pinMenu.openMenu(entry.path, event)}

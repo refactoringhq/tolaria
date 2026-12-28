@@ -17,7 +17,7 @@ import {
 } from "./offlineSession";
 import { type FrontUser, GRANTEE, OWNER, ShareFront } from "./shareFront";
 import { ACCOUNT_COOKIE, OWNER_NAME, VAULT_NAME } from "./shareFrontAccounts";
-import { expectSharedRole, showSidebar } from "./sidebar";
+import { expectSharedRole, openVaultMenu, showSidebar } from "./sidebar";
 
 /**
  * TOL-634: on the hosted version a round button with the person's initials leads to their
@@ -69,14 +69,6 @@ async function openAccountMenu(page: Page) {
 	await showSidebar(page);
 	await accountButton(page).click();
 	const menu = page.getByTestId("account-menu");
-	await expect(menu).toBeVisible();
-	return menu;
-}
-
-async function openVaultMenu(page: Page) {
-	await showSidebar(page);
-	await page.getByTestId("status-vault-trigger").click();
-	const menu = page.getByTestId("vault-menu-popover");
 	await expect(menu).toBeVisible();
 	return menu;
 }

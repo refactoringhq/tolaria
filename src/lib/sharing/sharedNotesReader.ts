@@ -8,6 +8,7 @@ import {
 } from "./sharedVaultLocation";
 import {
 	getVaultAccess,
+	isOwnVault,
 	roleOn,
 	subscribeVaultAccess,
 	type VaultAccessState,
@@ -26,7 +27,7 @@ let answer: boolean | null = null;
 let guess: boolean | null = null;
 
 function guestAsAnswered(access: VaultAccessState): boolean | null {
-	if (access.kind !== "shared") return access.kind === "owner" ? false : null;
+	if (access.kind !== "shared") return isOwnVault(access) ? false : null;
 	return roleOn(access.access.grants, ACCESS_VAULT_SCOPE) === null;
 }
 

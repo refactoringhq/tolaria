@@ -1,6 +1,7 @@
 import { MagnifyingGlass, Plus } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { APP_COMMAND_EVENT_NAME, APP_COMMAND_IDS, type AppCommandId } from '../hooks/appCommandDispatcher'
+import { useCanChangeVault } from '../hooks/useVaultAccess'
 import { type AppLocale, translate } from '../lib/i18n'
 import { trackEvent } from '../lib/telemetry'
 
@@ -14,9 +15,11 @@ function runEmptyStateAction(action: string, command: AppCommandId): void {
 
 /**
  * The editor's empty state when the web build is driven by a finger (TOL-24): it asks for a
- * tap and offers search and a new note as buttons instead of keyboard chords.
+ * tap and offers search and, where notes can be added, a new note as buttons instead of
+ * keyboard chords.
  */
 export function TouchEmptyState({ locale }: { locale: AppLocale }) {
+  const canCreateNotes = useCanChangeVault()
   return (
     <div className="flex flex-col items-center gap-4" data-testid="touch-empty-state">
       <p className="m-0 text-[15px]">{translate(locale, 'editor.empty.tapNote')}</p>
@@ -30,14 +33,16 @@ export function TouchEmptyState({ locale }: { locale: AppLocale }) {
           <MagnifyingGlass size={18} />
           {translate(locale, 'noteList.searchAction')}
         </Button>
-        <Button
-          type="button"
-          className={TOUCH_ACTION_CLASSNAME}
-          onClick={() => { runEmptyStateAction('new_note', APP_COMMAND_IDS.fileNewNote) }}
-        >
-          <Plus size={18} />
-          {translate(locale, 'noteList.createNote')}
-        </Button>
+        {canCreateNotes && (
+          <Button
+            type="button"
+            className={TOUCH_ACTION_CLASSNAME}
+            onClick={() => { runEmptyStateAction('new_note', APP_COMMAND_IDS.fileNewNote) }}
+          >
+            <Plus size={18} />
+            {translate(locale, 'noteList.createNote')}
+          </Button>
+        )}
       </div>
     </div>
   )

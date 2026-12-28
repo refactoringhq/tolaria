@@ -18,13 +18,35 @@ export const NORA: Account = {
 	billing: {
 		status: "trialing",
 		plan: "cloud",
+		interval: "year",
 		seats: 2,
 		trialEnd: Date.UTC(2027, 0, 9, 12),
+		cancelAtPeriodEnd: false,
+		nextCharge: { amount: 19_200, currency: "usd" },
+		nextPaymentAttempt: null,
 		readOnly: false,
 		endedAt: null,
 		deleteAfter: null,
 	},
 	shared: 0,
+};
+
+/** Nora after the subscription ended; the vault can be read for another three months. */
+export const ENDED: Account = {
+	...NORA,
+	billing: {
+		status: "ended",
+		plan: "cloud",
+		interval: "year",
+		seats: 2,
+		trialEnd: null,
+		cancelAtPeriodEnd: false,
+		nextCharge: null,
+		nextPaymentAttempt: null,
+		readOnly: true,
+		endedAt: Date.UTC(2027, 0, 23, 12),
+		deleteAfter: Date.UTC(2027, 3, 23, 12),
+	},
 };
 
 /** What a visitor gets whom only the network lets in. */
