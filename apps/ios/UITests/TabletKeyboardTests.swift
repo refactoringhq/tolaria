@@ -26,12 +26,7 @@ final class TabletKeyboardTests: XCTestCase {
 
     func testSearchAboveKeyboardReturnsToTheSameDraft() {
         checkSearch {
-            // Cancel leaves the search field. Done dismisses Quick Open.
             app.buttons["Cancel"].firstMatch.tap()
-            let done = app.buttons["Done"].firstMatch
-            XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 5))
-            capture("Quick Open after canceling the query")
-            done.tap()
         }
     }
 
@@ -55,6 +50,9 @@ final class TabletKeyboardTests: XCTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: 6))
         XCTAssertTrue(editor.waitForExistence(timeout: 6))
         XCTAssertTrue((editor.value as? String)?.contains(title + "\nSea") == true)
+        // Cancel already dismissed Quick Open. Done would close the editor keyboard.
+        app.typeText("side")
+        XCTAssertTrue((editor.value as? String)?.contains(title + "\nSeaside") == true)
         capture("Draft after search")
     }
 

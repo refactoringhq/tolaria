@@ -34,6 +34,30 @@ final class LibraryPresentationTests: XCTestCase {
         }
     }
 
+    func testQuickOpenAcceptsTypingAfterOpenAndReopen() {
+        continueAfterFailure = false
+        launch()
+        let field = app.searchFields["Search notes"].firstMatch
+        for word in ["first", "second"] {
+            search.tap()
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            // Deliver to the current responder without tapping the new field.
+            app.typeText(word)
+            XCTAssertEqual(field.value as? String, word)
+            capture("Quick Open typing " + word)
+            let cancel = app.buttons["Cancel"].firstMatch
+            XCTAssertTrue(cancel.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            cancel.tap()
+            XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(search.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        }
+        let list = app.navigationBars.containing(.button, identifier: "library.more").firstMatch
+        XCTAssertTrue(list.buttons["library.more"].firstMatch.isHittable)
+        XCTAssertFalse(list.buttons["sync.status"].exists)
+        XCTAssertFalse(list.buttons["sidebar.sync"].exists)
+        capture("List after Quick Open")
+    }
+
     func testCollectionFilterCanBeClearedWithoutLeavingTheList() {
         launch()
         checkFilter(query: "NoMatch" + UUID().uuidString.prefix(8), caption: "Standard")
