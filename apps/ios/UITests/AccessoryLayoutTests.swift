@@ -70,6 +70,34 @@ final class AccessoryLayoutTests: XCTestCase {
         XCTAssertTrue((editor.value as? String)?.contains("Agenda items") == true)
     }
 
+    func testChangingHeadingLevelAndReturningToBodyKeepsTheInsertionPoint() throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let compose = app.buttons["library.compose"].firstMatch
+        XCTAssertTrue(compose.wait(for: \.isHittable, toEqual: true, timeout: 20))
+        compose.tap()
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 8))
+        editor.typeText("Trip\nGarden")
+        let control = app.buttons["Headings"].firstMatch
+        XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let initial = control.frame
+        for (command, prefix) in [("Heading 2", "## "), ("Heading 3", "### "), ("Paragraph", "")] {
+            control.tap()
+            let item = app.buttons[command].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5))
+            capture("Before choosing " + command)
+            item.tap()
+            XCTAssertTrue(control.wait(for: \.isSelected, toEqual: !prefix.isEmpty, timeout: 4))
+            XCTAssertEqual(control.frame.midX, initial.midX, accuracy: 1)
+            XCTAssertTrue(try XCTUnwrap(editor.value as? String).contains("\n" + prefix + "Garden"))
+        }
+        editor.typeText(" walk")
+        XCTAssertTrue(try XCTUnwrap(editor.value as? String).contains("\nGarden walk"))
+        capture("Back to paragraph")
+    }
+
     private func capture(_ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = name

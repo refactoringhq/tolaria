@@ -171,7 +171,7 @@ final class MarkdownAccessory: UIInputView {
         let styles = source ? [] : MarkdownAction.active(in: selection, tokens: syntax)
         guard styles != active else { return }
         active = styles
-        if picker == nil { normalTools() }
+        if picker == nil { updateHighlights() }
     }
 
     var hasSuggestions: Bool { picker != nil }
@@ -254,6 +254,7 @@ final class MarkdownAccessory: UIInputView {
             ])
         ]
         tools.forEach { stack.addArrangedSubview($0) }
+        updateHighlights()
         stack.distribution = .fillEqually
         toolWidth.isActive = true
         scroll.contentOffset = offset
@@ -261,6 +262,12 @@ final class MarkdownAccessory: UIInputView {
 }
 
 private extension MarkdownAccessory {
+    func updateHighlights() {
+        for case let button as FormattingButton in stack.arrangedSubviews {
+            button.highlightStyles(active)
+        }
+    }
+
     func action(_ tool: MarkdownTool, _ label: String, image: UIImage? = nil) -> UIAction {
         let result = UIAction(title: label, image: image) { [weak self] _ in self?.onCommand?(tool) }
         if case .apply(let item) = tool {
@@ -274,27 +281,31 @@ private extension MarkdownAccessory {
         _ icon: String, _ key: String, _ items: [MarkdownAction], extra: [UIMenuElement] = []
     ) -> UIButton {
         let control = button(icon, tr("editor.formatting." + key))
-        if !active.isDisjoint(with: items) { markActive(control) }
-        control.menu = UIMenu(children: items.map { action(.apply($0), $0.label) } + extra)
+        control.formats = items
+        control.menu = UIMenu(children: [formatActions(items)] + extra)
         control.showsMenuAsPrimaryAction = true
         return control
     }
 
-    func markActive(_ button: UIButton) {
-        button.accessibilityTraits.insert(.selected)
-        button.backgroundColor = tintColor.withAlphaComponent(0.13)
-        button.setTitleColor(.tintColor, for: .normal)
-        button.layer.cornerRadius = 11
+    // The buttons outlive the selection. Resolve checkmarks at menu presentation.
+    func formatActions(_ items: [MarkdownAction]) -> UIDeferredMenuElement {
+        UIDeferredMenuElement.uncached { [weak self] complete in
+            guard let self else { complete([]); return }
+            complete(items.map { self.action(.apply($0), $0.label) })
+        }
     }
 
-    func button(_ icon: String, _ label: String, _ tool: MarkdownTool? = nil) -> UIButton {
-        let control = UIButton(type: .system)
+    func button(_ icon: String, _ label: String, _ tool: MarkdownTool? = nil) -> FormattingButton {
+        let control = FormattingButton(type: .system)
         control.accessibilityLabel = label
         control.titleLabel?.font = UIFont(name: "Phosphor", size: 23)
         control.setTitle(Phosphor.glyph(icon), for: .normal)
         control.setTitleColor(.label, for: .normal)
-        if let tool { control.addAction(action(tool, ""), for: .touchUpInside) }
-        if case .apply(let item) = tool, active.contains(item) { markActive(control) }
+        if let tool {
+            let tap = UIAction { [weak self] _ in self?.onCommand?(tool) }
+            control.addAction(tap, for: .touchUpInside)
+        }
+        if case .apply(let item) = tool { control.formats = [item] }
         control.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         control.heightAnchor.constraint(equalToConstant: 44).isActive = true
         return control
@@ -312,9 +323,7 @@ private extension MarkdownAccessory {
 
     func configureInsert(_ control: UIButton) {
         let blocks: [MarkdownAction] = [.table, .codeBlock, .mathBlock, .mermaid, .whiteboard, .divider]
-        let wiki = action(.apply(.wikilink), MarkdownAction.wikilink.label)
-        let items = blocks.map { action(.apply($0), $0.label) }
-        control.menu = UIMenu(children: [wiki, attachmentMenu()] + items)
+        control.menu = UIMenu(children: [formatActions([.wikilink]), attachmentMenu(), formatActions(blocks)])
     }
 
     func attachmentMenu() -> UIMenuElement {
@@ -337,5 +346,22 @@ private extension MarkdownAccessory {
             complete(items)
         }
         return UIMenu(title: title, image: icon, children: [pick, files])
+    }
+}
+
+private final class FormattingButton: UIButton {
+    var formats: [MarkdownAction] = []
+
+    func highlightStyles(_ active: Set<MarkdownAction>) {
+        let selected = !active.isDisjoint(with: formats)
+        guard accessibilityTraits.contains(.selected) != selected else { return }
+        if selected {
+            accessibilityTraits.insert(.selected)
+        } else {
+            accessibilityTraits.remove(.selected)
+        }
+        backgroundColor = selected ? tintColor.withAlphaComponent(0.13) : .clear
+        setTitleColor(selected ? .tintColor : .label, for: .normal)
+        layer.cornerRadius = 11
     }
 }
