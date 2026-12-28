@@ -25,14 +25,15 @@ actor GitHubPickerFixture: GitHubTransport {
     }
 
     static func account() -> GitHubAccount? {
+        let fixtures = ["empty", "catalog", "retry", "pair", "pairOffline", "pairInterrupted"]
         guard let value = ProcessInfo.processInfo.environment["TOLARIA_TEST_GITHUB"],
-              ["empty", "catalog", "retry", "pair"].contains(value) else { return nil }
-        return GitHubAccount(transport: GitHubPickerFixture(value), storage: Storage(pairing: value == "pair"))
+              fixtures.contains(value) else { return nil }
+        return GitHubAccount(transport: GitHubPickerFixture(value), storage: Storage(pairing: value.hasPrefix("pair")))
     }
 
     func send(_ request: URLRequest) async throws -> GitHubResponse {
         try await Task.sleep(for: .milliseconds(200))
-        if scenario == "pair" {
+        if scenario.hasPrefix("pair") {
             return try pairing(request.url?.lastPathComponent)
         }
         if scenario == "retry" {
@@ -53,14 +54,27 @@ actor GitHubPickerFixture: GitHubTransport {
              "expires_in":120,"interval":5}
             """
         case "access_token":
+            try exchange()
             json = #"{"access_token":"fixture"}"#
         case "user":
+            if scenario == "pairInterrupted" {
+                scenario = "pairIdentify"
+                throw URLError(.notConnectedToInternet)
+            }
             scenario = "catalog"
             json = #"{"id":1,"login":"river"}"#
         default:
             throw GitHubError.request
         }
         return GitHubResponse(status: 200, body: Data(json.utf8))
+    }
+
+    private func exchange() throws {
+        guard scenario != "pairIdentify" else { throw GitHubError.denied }
+        if scenario == "pairOffline" {
+            scenario = "pair"
+            throw URLError(.notConnectedToInternet)
+        }
     }
 
     private func repositories() -> String {

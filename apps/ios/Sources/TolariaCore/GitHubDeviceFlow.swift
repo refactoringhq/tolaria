@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 protocol GitHubClock: Sendable {
     func now() async -> Date
@@ -46,12 +47,27 @@ actor GitHubPollWait {
     }
 }
 
+/// Only presentation state crosses to the UI. The grant remains local to finish(_:).
+@MainActor @Observable
+final class GitHubPairingProgress {
+    private(set) var approved = false
+    private(set) var warning: String?
+
+    nonisolated init() {}
+
+    func update(approved: Bool, problem: GitHubError? = nil) {
+        self.approved = approved
+        warning = problem?.messageKey
+    }
+}
+
 struct GitHubDeviceCode: GitHubSensitive, Sendable {
     let userCode: String
     let verificationURL: URL
     let expiresAt: Date
     let id = UUID()
     let polling = GitHubPollWait()
+    let progress = GitHubPairingProgress()
     fileprivate let deviceCode: String
     fileprivate let interval: TimeInterval
 }
@@ -105,13 +121,22 @@ struct GitHubDeviceFlow: Sendable {
         var issued: IssuedToken?
         while try await code.polling.wait(clock, until: code.expiresAt, minimum: minimum, interval: interval) {
             do {
-                if issued == nil { issued = try await exchange(code) }
-                if let issued { return try await identify(issued, provider: .app) }
+                if issued == nil {
+                    issued = try await exchange(code)
+                    await code.progress.update(approved: issued != nil)
+                }
+                if let issued {
+                    let session = try await identify(issued, provider: .app)
+                    await code.progress.update(approved: true)
+                    return session
+                }
                 interval = minimum
             } catch PollError.slowDown {
+                await code.progress.update(approved: false)
                 minimum += 5
                 interval = minimum
-            } catch GitHubError.network, GitHubError.timeout {
+            } catch let problem as GitHubError where problem == .network || problem == .timeout {
+                await code.progress.update(approved: issued != nil, problem: problem)
                 interval = max(minimum, min(interval * 2, 30))
             }
         }

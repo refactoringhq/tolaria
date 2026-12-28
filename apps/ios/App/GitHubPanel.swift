@@ -107,32 +107,49 @@ struct GitHubPanel: View {
     }
 
     private func verification(_ code: GitHubDeviceCode) -> some View {
-        Section(tr("mobile.vaults.deviceCode")) {
-            HStack {
-                Text(code.userCode)
-                    .font(.title2.monospaced().weight(.medium)).textSelection(.enabled).privacySensitive()
-                Spacer()
-                Button(tr(copied ? "mobile.vaults.codeCopied" : "editor.codeBlock.copy"),
-                       phosphor: copied ? "checkmark" : "doc.on.doc") {
-                    UIPasteboard.general.setItems([["public.utf8-plain-text": code.userCode]],
-                                                  options: [.localOnly: true, .expirationDate: code.expiresAt])
-                    copied = true
-                }
-                .labelStyle(.iconOnly)
+        Section {
+            if !code.progress.approved {
+                copyCode(code)
+                Link(tr("mobile.vaults.openGitHub"), destination: code.verificationURL)
             }
-            Link(tr("mobile.vaults.openGitHub"), destination: code.verificationURL)
+            if let warning = code.progress.warning {
+                Label(tr(warning), phosphor: "warning")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 ProgressView()
-                Text(code.expiresAt, style: .timer)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                if code.progress.approved {
+                    Text(tr("collab.status.connecting")).foregroundStyle(.secondary)
+                } else {
+                    Text(code.expiresAt, style: .timer).monospacedDigit().foregroundStyle(.secondary)
+                }
                 Spacer()
-                Button(tr("pulse.retry")) { Task { await code.polling.resume() } }
-                    .accessibilityIdentifier("github.recheck")
+                if !code.progress.approved || code.progress.warning != nil {
+                    Button(tr("pulse.retry")) { Task { await code.polling.resume() } }
+                        .accessibilityIdentifier("github.recheck")
+                }
             }
             Button(tr("common.cancel"), role: .cancel) { connection.cancel() }
+        } header: {
+            if !code.progress.approved { Text(tr("mobile.vaults.deviceCode")) }
         }
         .onAppear { copied = false }
+    }
+
+    private func copyCode(_ code: GitHubDeviceCode) -> some View {
+        HStack {
+            Text(code.userCode)
+                .font(.title2.monospaced().weight(.medium)).textSelection(.enabled).privacySensitive()
+            Spacer()
+            Button(tr(copied ? "mobile.vaults.codeCopied" : "editor.codeBlock.copy"),
+                   phosphor: copied ? "checkmark" : "doc.on.doc") {
+                UIPasteboard.general.setItems([["public.utf8-plain-text": code.userCode]],
+                                              options: [.localOnly: true, .expirationDate: code.expiresAt])
+                copied = true
+            }
+            .labelStyle(.iconOnly)
+        }
     }
 }
 
