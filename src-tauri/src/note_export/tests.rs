@@ -342,3 +342,44 @@ fn strips_frontmatter_and_adds_missing_extensions() {
         PathBuf::from("/tmp/a.DOCX")
     );
 }
+
+/// Markup the rich test note must produce, one fragment per feature.
+const RICH_DOCUMENT_FRAGMENTS: [&str; 9] = [
+    r#"<w:pStyle w:val="ListParagraph"/><w:ind w:left="720" w:hanging="360"/>"#,
+    r#"<w:ind w:left="1080" w:hanging="360"/>"#,
+    ">•</w:t><w:tab/>",
+    r#"<w:pStyle w:val="Quote"/>"#,
+    r#"<w:pStyle w:val="Code"/>"#,
+    ">let a = 1;</w:t>",
+    "<w:pBdr>",
+    "[missing.svg]",
+    // 1200 px is wider than the page, so the picture is scaled to the text width.
+    r#"<wp:extent cx="5731510" cy="2865755"/>"#,
+];
+
+#[test]
+fn word_export_styles_lists_quotes_code_and_rules() {
+    let fixture = Fixture::new();
+    fs::write(
+        fixture.vault.path().join("attachments/wide.png"),
+        png_bytes(1200, 600),
+    )
+    .unwrap();
+    let markdown = "- first\n  1. nested\n> quoted *words*\n\n```\nlet a = 1;\n```\n\n---\n\n![](missing.svg) ![Wide](attachments/wide.png)\n";
+    let note_path = fixture.note_path();
+    let output = fixture.output.path().join("Rich");
+    let export = NoteExport {
+        markdown,
+        ..fixture.export(&note_path, &output)
+    };
+    let written = write_docx(export).unwrap();
+    let document = String::from_utf8(zip_entry(&written, "word/document.xml")).unwrap();
+
+    let missing: Vec<&str> = RICH_DOCUMENT_FRAGMENTS
+        .into_iter()
+        .filter(|fragment| !document.contains(fragment))
+        .collect();
+    assert_eq!(missing, Vec::<&str>::new());
+    let styles = String::from_utf8(zip_entry(&written, "word/styles.xml")).unwrap();
+    assert!(styles.contains(r#"w:styleId="Heading6""#));
+}
