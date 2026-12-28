@@ -10,6 +10,8 @@ enum NoteCreationError: Error {
 
 /// Plan an in-memory note. The caller must still perform a create-only disk write.
 enum NoteFactory {
+    static let emptyDraftBody = "\n# \n\n"
+
     static func make(title: String, type: String, folder: String?, notes: [Note], now: Date) throws -> Note {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let requested = TypeName(type)
@@ -50,7 +52,7 @@ enum NoteFactory {
         private var body: String {
             let template = definition?.template ?? ""
             if title.isEmpty && !template.drop(while: \.isWhitespace).hasPrefix("# ") {
-                return "\n# \n\n" + template
+                return NoteFactory.emptyDraftBody + template
             }
             return template.isEmpty ? "" : "\n" + template
         }

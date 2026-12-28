@@ -4,6 +4,42 @@ import XCTest
 final class AccessoryLayoutTests: XCTestCase {
     private let app = XCUIApplication()
 
+    func testResumingAnEmptyDraftStartsInTheHeading() throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let compose = app.buttons["library.compose"].firstMatch
+        XCTAssertTrue(compose.wait(for: \.isHittable, toEqual: true, timeout: 20))
+        compose.tap()
+        let editor = app.textViews["note-text"].firstMatch
+        let done = app.buttons["note.done"].firstMatch
+        XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Bold"].firstMatch.waitForNonExistence(timeout: 5))
+        capture("Empty draft")
+        let page = editor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        page.tap()
+        editor.typeText("Field notes\nOn the ridge")
+        capture("Resumed draft")
+        let source = try XCTUnwrap(editor.value as? String)
+        XCTAssertTrue(source.contains("# Field notes\nOn the ridge"), source)
+        let file = app.buttons["editor-filename-action"].firstMatch
+        let renamed = NSPredicate(format: "label BEGINSWITH 'field-notes' AND label ENDSWITH '.md'")
+        let named = XCTNSPredicateExpectation(predicate: renamed, object: file)
+        XCTAssertEqual(XCTWaiter.wait(for: [named], timeout: 10), .completed, file.label)
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        page.tap()
+        editor.typeText("Sunset")
+        let updated = try XCTUnwrap(editor.value as? String)
+        capture("Resumed body")
+        XCTAssertTrue(updated.contains("# Field notes\nOn the ridge"), updated)
+        XCTAssertTrue(updated.trimmingCharacters(in: .newlines).hasSuffix("Sunset"), updated)
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+    }
+
     func testMainToolsFitAndKeyboardDismissalPreservesTheChecklist() throws {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]

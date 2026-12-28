@@ -383,7 +383,12 @@ extension NoteTextView.Coordinator: UIGestureRecognizerDelegate {
 
     private func placeCaret(at point: CGPoint, in input: MarkdownTextInput) {
         guard input.isEditable, !owner.readOnly, let position = input.closestPosition(to: point) else { return }
-        let index = input.offset(from: input.beginningOfDocument, to: position)
+        // The blank lines around a new heading look like one empty page.
+        // Resume at the title until there is actual content to hit-test.
+        let empty = !sourceMode && input.textStorage.length == NoteFactory.emptyDraftBody.utf16.count
+            && input.textStorage.string == NoteFactory.emptyDraftBody
+        let index = empty ? initialCursor(in: NoteFactory.emptyDraftBody)
+            : input.offset(from: input.beginningOfDocument, to: position)
         guard input.becomeFirstResponder() else { return }
         input.selectedRange = NSRange(location: index, length: 0)
     }
