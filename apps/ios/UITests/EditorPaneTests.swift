@@ -42,8 +42,7 @@ final class EditorPaneTests: XCTestCase {
     }
 
     func testListRetainsCaretAndSidebarRetainsSelection() {
-        create()
-        editor.typeKey(.leftArrow, modifierFlags: [])
+        create(beforePunctuation: true)
         capture("Caret before punctuation")
         switchBack(from: "2", control: compose)
         app.typeKey("x", modifierFlags: [])
@@ -57,8 +56,7 @@ final class EditorPaneTests: XCTestCase {
     }
 
     func testUndoAndRedoSurviveSwitchingAwayFromTheEditor() {
-        create()
-        editor.typeKey(.leftArrow, modifierFlags: [])
+        create(beforePunctuation: true)
         editor.typeKey("x", modifierFlags: [])
         verify("Dockx!")
         switchBack(from: "2", control: compose)
@@ -91,8 +89,7 @@ final class EditorPaneTests: XCTestCase {
     }
 
     func testPaletteSwitchKeepsTheInsertionPoint() {
-        create()
-        editor.typeKey(.leftArrow, modifierFlags: [])
+        create(beforePunctuation: true)
         app.typeKey("k", modifierFlags: .command)
         let field = app.searchFields["Search"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 6))
@@ -194,19 +191,20 @@ final class EditorPaneTests: XCTestCase {
         visible.tap()
     }
 
-    private func create() {
+    private func create(beforePunctuation: Bool = false) {
         app.launch()
         XCTAssertTrue(compose.waitForExistence(timeout: 20))
+        app.typeKey(.rightArrow, modifierFlags: [])
         compose.tap()
         XCTAssertTrue(editor.waitForExistence(timeout: 7))
         editor.typeText("Dock!")
+        // Position the caret in the typing session, before the save completes.
+        if beforePunctuation { editor.typeKey(.leftArrow, modifierFlags: []) }
         verify("Dock!")
         // Assert a stable identity across switches after the one-time H1 rename.
         let named = NSPredicate(format: "label MATCHES 'dock(-[0-9]+)?[.]md' AND enabled == YES")
         let finished = XCTNSPredicateExpectation(predicate: named, object: filename)
         XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 10), .completed, filename.label)
-        // Switch to hardware input while the caret is already at the end.
-        editor.typeKey(.rightArrow, modifierFlags: [])
     }
 
     private func verify(_ title: String) {
