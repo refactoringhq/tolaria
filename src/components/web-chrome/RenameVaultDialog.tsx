@@ -11,7 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { trackVaultRenamed } from "../../lib/account/accountAnalytics";
 import { AccountError, renameVault } from "../../lib/account/accountApi";
-import { renameOwnVault } from "../../lib/account/accountStore";
+import { refreshAccount, renameOwnVault } from "../../lib/account/accountStore";
 import type { OwnVault } from "../../lib/account/accountTypes";
 import {
 	type AppLocale,
@@ -31,7 +31,10 @@ interface RenameVaultFormProps {
 function problemOf(error: unknown): TranslationKey {
 	const code = error instanceof AccountError ? error.code : null;
 	if (code === "invalid_request") return "renameVault.invalid";
-	return code === "logged_out" ? "renameVault.loggedOut" : "renameVault.failed";
+	if (code !== "logged_out") return "renameVault.failed";
+	// The rest of the page hears of it, too.
+	void refreshAccount();
+	return "renameVault.loggedOut";
 }
 
 /** The name being typed, and saving it. */

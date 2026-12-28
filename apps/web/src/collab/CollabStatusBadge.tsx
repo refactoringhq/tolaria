@@ -18,7 +18,7 @@ const STATUS_LABELS: Record<CollabStatus, TranslationKey> = {
   closed: 'collab.status.closed',
 }
 
-const NO_OTHER_STATE = { conflict: false, offline: false, reloading: false }
+const NO_OTHER_STATE = { conflict: false, offline: false, reloading: false, unsent: null }
 
 /** Connection and sync state of the note, announced to assistive technology when it changes. */
 export function CollabStatusBadge({ provider, locale }: StatusProps) {

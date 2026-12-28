@@ -6,6 +6,8 @@ interface CrossWindowPersistedStoreOptions<TSnapshot> {
 	broadcastMessage: unknown;
 	emptySnapshot: TSnapshot;
 	broadcastDebounceMs?: number;
+	/** Asked before anything is stored, told to other windows or taken from them; without it, everything is. */
+	mayShare?: () => boolean;
 	mergeIncomingSnapshot?: (
 		currentSnapshot: TSnapshot,
 		incomingSnapshot: TSnapshot,
@@ -25,6 +27,7 @@ export function createCrossWindowPersistedStore<TSnapshot>({
 	broadcastMessage,
 	emptySnapshot,
 	broadcastDebounceMs = 0,
+	mayShare = () => true,
 	mergeIncomingSnapshot,
 	persistDebounceMs = 0,
 	onLocalSnapshotSettled,
@@ -55,7 +58,7 @@ export function createCrossWindowPersistedStore<TSnapshot>({
 	}
 
 	function writeStoredSnapshot(nextSnapshot = snapshot): boolean {
-		if (typeof localStorage === "undefined") return false;
+		if (typeof localStorage === "undefined" || !mayShare()) return false;
 
 		try {
 			localStorage.setItem(storageKey, JSON.stringify(nextSnapshot));
@@ -92,7 +95,7 @@ export function createCrossWindowPersistedStore<TSnapshot>({
 	}
 
 	function broadcastSnapshot(nextSnapshot: TSnapshot): void {
-		if (typeof BroadcastChannel === "undefined") return;
+		if (typeof BroadcastChannel === "undefined" || !mayShare()) return;
 
 		broadcastChannel ??= new BroadcastChannel(broadcastChannelName);
 		const message =
@@ -130,6 +133,7 @@ export function createCrossWindowPersistedStore<TSnapshot>({
 	}
 
 	function receiveSnapshot(nextSnapshot: TSnapshot): void {
+		if (!mayShare()) return;
 		if (!mergeIncomingSnapshot) {
 			replaceSnapshot(nextSnapshot);
 			return;

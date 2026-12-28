@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Dispatch, SetStateAction } from "react";
 import { isTauri } from "../mock-tauri";
+import { isPersonHere } from "./account/pagePerson";
 import type { AgentStatus, AiAgentMessage } from "./aiAgentConversation";
 import {
 	type CrossWindowStoreReadReason,
@@ -127,6 +128,8 @@ const sessionStore = createCrossWindowPersistedStore<SessionMap>({
 	broadcastMessage: { type: "ai-workspace-sessions-updated" },
 	broadcastDebounceMs: LOCAL_STORAGE_WRITE_DEBOUNCE_MS,
 	emptySnapshot: {},
+	// A tab somebody left behind keeps its chats from whoever uses the browser now (TOL-646).
+	mayShare: isPersonHere,
 	mergeIncomingSnapshot: mergeIncomingSessions,
 	onLocalSnapshotSettled: () => locallyUpdatedSessionIds.clear(),
 	persistDebounceMs: LOCAL_STORAGE_WRITE_DEBOUNCE_MS,

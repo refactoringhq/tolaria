@@ -1,3 +1,4 @@
+import { accountFetch } from '../account/accountFetch'
 import { shownName } from '../account/accountNames'
 import type { NamedPerson } from '../account/accountTypes'
 import { isShareInvitation, type ShareInvitation } from './invitationRecords'
@@ -134,7 +135,7 @@ function routeOf(path: string): string {
 
 function send({ path, ...init }: ShareRequest): Promise<Response> {
   if (SHARE_ROUTES.has(routeOf(path))) {
-    return fetch(path, {
+    return accountFetch(path, {
       ...init,
       credentials: 'same-origin',
       cache: 'no-store',

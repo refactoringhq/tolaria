@@ -85,7 +85,7 @@ describe('creating a note on the remote', () => {
   it('creates it only if nothing is at the path yet', async () => {
     answer = () => json({ outcome: 'created', path: 'untitled-note-1.md' }, 201)
 
-    expect(await createRemoteNote('untitled-note-1.md', '# \n')).toBe('untitled-note-1.md')
+    expect(await createRemoteNote({ path: 'untitled-note-1.md', content: '# \n' })).toBe('untitled-note-1.md')
     expect(calls).toEqual([
       expect.objectContaining({
         method: 'PUT',
@@ -102,7 +102,7 @@ describe('creating a note on the remote', () => {
         ? json({ outcome: 'conflict', path: 'plan (conflict 2026-10-23 2130).md' }, 409)
         : new Response('# Desktop plan\n', { headers: { etag: '"e2"' } })
 
-    expect(await createRemoteNote('plan.md', '# Web plan\n')).toBe('plan (conflict 2026-10-23 2130).md')
+    expect(await createRemoteNote({ path: 'plan.md', content: '# Web plan\n' })).toBe('plan (conflict 2026-10-23 2130).md')
   })
 })
 

@@ -7,7 +7,18 @@ import type {
 } from "../../../packages/collab-client/src/collabProvider";
 import type { RemoteBindings } from "../../../packages/collab-client/src/remoteVaultBackend";
 import { DOC_META, DOC_META_MAP } from "../../../packages/protocol/src/index";
+import {
+	leaveHostedFront,
+	NORA,
+	openHostedFront,
+} from "../../lib/account/account.testUtils";
+import { resetAccountForTests } from "../../lib/account/accountStore";
 import { publishActiveCollabDocument } from "../../lib/activeCollabDocument";
+import { memoryOfflineEditStorage } from "../../lib/offline/offlineEditStorage.testUtils";
+import {
+	keepOfflineEdit,
+	resetOfflineEditsForTests,
+} from "../../lib/offline/offlineEdits";
 import type { VaultCollabDoc } from "../../lib/vaultBackend/types";
 import {
 	PhoneSyncStatus,
@@ -106,6 +117,37 @@ describe("what the sidebar says about syncing", () => {
 		expect(pill).toHaveAttribute("data-sync", "conflict");
 		expect(pill).toHaveTextContent("Conflict");
 		expect(explain(pill)).toHaveTextContent("idea 2.md");
+	});
+});
+
+describe("what the sidebar says once the session has ended (TOL-639)", () => {
+	beforeEach(() => {
+		resetOfflineEditsForTests(memoryOfflineEditStorage());
+		openHostedFront();
+		resetAccountForTests({ status: "logged_out", account: NORA });
+	});
+
+	afterEach(() => {
+		resetAccountForTests();
+		leaveHostedFront();
+	});
+
+	it("is how many changes wait on this device, not that the server is away", async () => {
+		publishDocument("offline");
+		renderSidebar();
+		expect(screen.queryByTestId("status-sync-pill")).toBeNull();
+		await act(() =>
+			keepOfflineEdit({ path: "a.md", content: "one", baseRevision: "1" }),
+		);
+		const pill = screen.getByTestId("status-sync-pill");
+		expect(pill).toHaveAccessibleName("Sync: 1 unsent");
+		await act(() =>
+			keepOfflineEdit({ path: "b.md", content: "two", baseRevision: "1" }),
+		);
+		expect(pill).toHaveTextContent("2 unsent");
+		expect(explain(pill)).toHaveTextContent(
+			"Saved on this device until you log in.",
+		);
 	});
 });
 

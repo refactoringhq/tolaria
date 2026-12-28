@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
 import type { RemoteBindings } from "../../packages/collab-client/src/remoteVaultBackend";
+import { liveNote } from "../lib/liveNoteDocuments.testUtils";
 import { resolvePlatformCapabilities } from "../lib/platformCapabilities";
 import {
 	checkVaultAccess,
@@ -34,8 +35,7 @@ function createBackend() {
 	const openDoc = vi.fn(async (path: string) => {
 		const doc = new Y.Doc();
 		return {
-			path,
-			doc,
+			...liveNote(path, "synced", doc),
 			awareness: new Awareness(doc),
 			synced: Promise.resolve(),
 			close: vi.fn(),

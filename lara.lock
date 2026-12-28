@@ -1177,6 +1177,9 @@ files:
     status.sync.resolveConflicts: b9f44cc5ee01c964f004f16e3a2833ca
     status.sync.now: c03fafa3a653240e6104348e1293bb88
     status.sync.synced: 5befab0dde764b6dd8b24a34dc30afa7
+    status.sync.unsentOne: eed0b86ba322b6cbf6f82f9353e32b57
+    status.sync.unsentMany: ec2435def8d9356b7f1ce65d3cffa183
+    status.sync.unsentDescription: af7ec1d18f0893815783fedaab26fd1b
     status.conflict.count: 46293d20ed2071fb30762b71fdaa5894
     status.offline.label: 8d9da4bc0e49a50e09ac9f7e56789d39
     status.offline.keptTitle: 496e5ec5f16927a339008254c2ba5d96
@@ -1217,6 +1220,14 @@ files:
     logOut.failedTitle: 831512e480460ebad97df35a1732a73f
     logOut.failedText: 898023828b579ec5a903edf9a63e00e7
     logOut.tryAgain: f915a95e609bbd517a8a1e7bdcceef37
+    session.over.title: 15e56edffaee8b99778d40f5f400f16e
+    session.over.text: 061e411ce9b4d6daa2eff460e6279bf9
+    session.over.later: 3049dacdbd8857b7f0d88d05364916bd
+    session.over.logIn: fd4d7c490b6b2a77faf5cdeced044fae
+    session.over.notice: 6d9f0be79aadcb26b850193b69606ced
+    session.back.none: 4ac126ee53cf7d71ea8660f7a63a0d4b
+    session.back.one: 30f54919c415fda790117278fc041470
+    session.back.many: a2763e8adb400195e22edb6c7303813c
     renameVault.title: 4aeec81ecf99a9458e03f20651728197
     renameVault.description: ea00a5e42817f1d9e3945d0f99cde08e
     renameVault.name: 49ee3087348e8d44e1feda1917443987

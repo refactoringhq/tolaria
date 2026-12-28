@@ -119,6 +119,14 @@ export class CollabProvider {
     })
   }
 
+  /** Tries again at once instead of waiting for the next attempt; one under way goes on. */
+  reconnect(): void {
+    this.attempts = 0
+    if (this.current !== 'offline' || !this.retry) return
+    clearTimeout(this.retry)
+    this.retryNow()
+  }
+
   /** Leaves the document: withdraws presence and closes the connection for good. */
   destroy(): void {
     if (this.current === 'closed') return
@@ -143,6 +151,11 @@ export class CollabProvider {
         if (isDenial(error)) this.denied(null)
         else this.dropped(null)
       })
+  }
+
+  private retryNow(): void {
+    this.retry = null
+    this.connect()
   }
 
   private attach(socket: SocketLike): void {
@@ -198,7 +211,7 @@ export class CollabProvider {
     removeAwarenessStates(this.awareness, others, this)
     const { retryMs = DEFAULT_RETRY_MS, maxRetryMs = DEFAULT_MAX_RETRY_MS } = this.options
     const delay = Math.min(retryMs * 2 ** this.attempts++, maxRetryMs)
-    this.retry = setTimeout(() => this.connect(), delay)
+    this.retry = setTimeout(() => this.retryNow(), delay)
   }
 
   /**

@@ -3,8 +3,10 @@ import type { RemoteAttachments } from "../../../packages/collab-client/src/remo
 import {
 	createRemoteAttachments,
 	createRemoteVaultBackend,
+	type RemoteOptions,
 } from "../../../packages/collab-client/src/remoteVaultBackend";
 import { isTauri, mockInvoke } from "../../mock-tauri";
+import { accountFetch } from "../account/accountFetch";
 import { withOfflineEdits } from "../offline/offlineEditBackend";
 import { showsOthersVault } from "../sharing/sharedVaultLocation";
 import { createCommandVaultBackend } from "./commandVaultBackend";
@@ -27,10 +29,16 @@ export function hasRemoteVault(): boolean {
 	return !isTauri() && remoteVaultConfig() !== null;
 }
 
+/** The configured remote for its clients, which ask it in the person's name; null without one. */
+export function remoteVaultOptions(): RemoteOptions | null {
+	const config = hasRemoteVault() ? remoteVaultConfig() : null;
+	return config && { ...config, fetch: accountFetch };
+}
+
 /** Image uploads, reads and imports of the configured remote; null without one. */
 export function createRemoteAttachmentClient(): RemoteAttachments | null {
-	const remoteConfig = hasRemoteVault() ? remoteVaultConfig() : null;
-	return remoteConfig ? createRemoteAttachments(remoteConfig) : null;
+	const remote = remoteVaultOptions();
+	return remote && createRemoteAttachments(remote);
 }
 
 /** The desktop path: Tauri commands backed by the Rust vault crate. */
@@ -48,8 +56,8 @@ export function createMockVaultBackend(vaultPath?: string): VaultBackend {
 }
 
 /** The Tolaria remote; in someone else's vault, only as far as it was shared (TOL-637). */
-function createWebVaultBackend(config: RemoteVaultConfig): VaultBackend {
-	const remote = createRemoteVaultBackend(config);
+function createWebVaultBackend(options: RemoteOptions): VaultBackend {
+	const remote = createRemoteVaultBackend(options);
 	return showsOthersVault() ? withSharedNotes(remote) : remote;
 }
 
@@ -62,8 +70,8 @@ function createWebVaultBackend(config: RemoteVaultConfig): VaultBackend {
 export function createVaultBackend(vaultPath?: string): VaultBackend {
 	if (isTauri()) return createTauriVaultBackend(vaultPath);
 
-	const remoteConfig = remoteVaultConfig();
-	if (remoteConfig) return withOfflineEdits(createWebVaultBackend(remoteConfig));
+	const remote = remoteVaultOptions();
+	if (remote) return withOfflineEdits(createWebVaultBackend(remote));
 
 	return createMockVaultBackend(vaultPath);
 }

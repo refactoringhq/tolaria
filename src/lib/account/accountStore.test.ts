@@ -10,6 +10,7 @@ import {
 import { rememberAccount } from "./accountMemory";
 import {
 	getAccount,
+	isLoggedOut,
 	leaveAccount,
 	refreshAccount,
 	renameOwnVault,
@@ -90,13 +91,6 @@ describe("who uses the page", () => {
 		expect(getAccount()).toEqual({ status: "ready", account: NO_ACCOUNT });
 	});
 
-	it("is still known when the session ended", async () => {
-		rememberAccount(NORA);
-		stubFront({ "/api/account": () => new Response("", { status: 401 }) });
-		await refreshAccount();
-		expect(getAccount()).toEqual({ status: "logged_out", account: NORA });
-	});
-
 	it("stays as it was when the front can't answer", async () => {
 		rememberAccount(NORA);
 		stubFront({ "/api/account": () => new Response("", { status: 500 }) });
@@ -123,6 +117,86 @@ describe("who uses the page", () => {
 	});
 });
 
+describe("a session that has ended", () => {
+	const assign = vi.fn();
+	const OVER = { "/api/account": () => new Response("", { status: 401 }) };
+	const OFFLINE = {
+		"/api/account": () => {
+			throw new TypeError("Failed to fetch");
+		},
+	};
+	const BY_NETWORK = { "/api/account": () => Response.json(NO_ACCOUNT) };
+
+	beforeEach(() => {
+		assign.mockClear();
+		setAccountCookie("u_nora");
+		window.history.replaceState(null, "", "/?note=bread.md");
+		const { pathname, search } = window.location;
+		vi.stubGlobal("location", { ...window.location, pathname, search, assign });
+		resetAccountForTests();
+		rememberAccount(NORA);
+	});
+
+	it("leads to logging in and back when the page just opened", async () => {
+		stubFront(OVER);
+		await refreshAccount();
+
+		expect(assign.mock.calls).toEqual([["/login?next=%2F%3Fnote%3Dbread.md"]]);
+		expect(isLoggedOut()).toBe(false);
+	});
+
+	it.each([
+		["the front answered before", NORA_ANSWERS],
+		["the page was opened offline", OFFLINE],
+	])("is told to whoever works in the page: %s", async (_when, before) => {
+		stubFront(before);
+		await refreshAccount();
+		expect(isLoggedOut()).toBe(false);
+
+		stubFront(OVER);
+		await refreshAccount();
+		expect(isLoggedOut()).toBe(true);
+		expect(getAccount()).toEqual({ status: "logged_out", account: NORA });
+		expect(assign).not.toHaveBeenCalled();
+	});
+
+	it("is over, too, when only the network still lets the person in", async () => {
+		stubFront(NORA_ANSWERS);
+		await refreshAccount();
+		stubFront(BY_NETWORK);
+		await refreshAccount();
+		expect(getAccount()).toEqual({ status: "logged_out", account: NORA });
+	});
+
+	it("goes on once the same person has logged in again", async () => {
+		stubFront(NORA_ANSWERS);
+		await refreshAccount();
+		stubFront(OVER);
+		await refreshAccount();
+		stubFront(NORA_ANSWERS);
+		await refreshAccount();
+		expect(getAccount()).toEqual({ status: "ready", account: NORA });
+	});
+
+	it("never goes on as somebody else", async () => {
+		stubFront(NORA_ANSWERS);
+		await refreshAccount();
+		stubFront(OVER);
+		await refreshAccount();
+
+		const tomas = { ...NORA, user: { ...NORA.user, id: "u_tomas" } };
+		stubFront({
+			"/api/account": () => {
+				setAccountCookie("u_tomas");
+				return Response.json(tomas);
+			},
+		});
+		await refreshAccount();
+		expect(getAccount()).toEqual({ status: "logged_out", account: NORA });
+		expect(assign.mock.calls).toEqual([["/"]]);
+	});
+});
+
 describe("changes made in the app", () => {
 	it("keeps a new vault name even when an older answer comes later", async () => {
 		stubFront(NORA_ANSWERS);
@@ -141,8 +215,6 @@ describe("changes made in the app", () => {
 		await refreshAccount();
 		leaveAccount();
 
-		expect(getAccount()).toEqual({ status: "logged_out", account: null });
-		resetAccountForTests();
-		expect(getAccount().status).toBe("unknown");
+		expect(getAccount()).toEqual({ status: "unknown", account: null });
 	});
 });
