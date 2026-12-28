@@ -41,6 +41,7 @@ export async function openSharedStart(): Promise<SharedStartState> {
 		return "empty";
 	}
 	setSharedListOpen(true);
-	window.location.replace(addressOf(first));
+	// The origin in front keeps the reader on this site whatever the answer contained.
+	window.location.replace(`${window.location.origin}${addressOf(first)}`);
 	return "leaving";
 }

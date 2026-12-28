@@ -1,4 +1,4 @@
-import { type OutgoingShare, personLabel } from './sharesApi'
+import type { OutgoingShare } from './sharesApi'
 import type { SeatSummary } from './shareRecords'
 
 export type { SeatSummary } from './shareRecords'
@@ -44,31 +44,12 @@ function normalized(text: string): string {
   return text.trim().replace(/^@/u, '').toLowerCase()
 }
 
-/** True when the invitee typed is someone the vault is already shared with: no new guest place. */
-export function isKnownPerson(shares: readonly OutgoingShare[], invitee: string): boolean {
-  const wanted = normalized(invitee)
-  return shares.some((share) => [personLabel(share.grantee), share.grantee.email ?? ''].some((name) => normalized(name) === wanted))
-}
-
-export type InviteStep = 'send' | 'confirm_seat' | 'guest_limit'
-
-export interface InviteSituation {
-  scope: 'note' | 'vault'
-  /** What the owner typed. */
-  invitee: string
-  shares: readonly OutgoingShare[]
-  seats: SeatSummary | null
-}
-
 /**
- * What Invite does: a new member first confirms the paid seat, a new guest above the cap is
- * blocked until a seat is added or a guest removed, and everything else is sent.
+ * What the person the owner typed already has: the note at `path`, or the whole vault, which has
+ * every note. Without a path only the whole vault counts. Inviting them again would change nothing.
  */
-export function inviteStep({ scope, invitee, shares, seats }: InviteSituation): InviteStep {
-  if (scope === 'vault') {
-    const members = shares.filter((share) => share.scope === '*')
-    return isKnownPerson(members, invitee) ? 'send' : 'confirm_seat'
-  }
-  if (isKnownPerson(shares, invitee)) return 'send'
-  return guestPlaces(seats, shares).full ? 'guest_limit' : 'send'
+export function shareHeldBy(shares: readonly OutgoingShare[], invitee: string, path: string | null): OutgoingShare | null {
+  const wanted = normalized(invitee)
+  const isWanted = ({ grantee }: OutgoingShare) => [grantee.email, grantee.github].some((name) => name !== null && normalized(name) === wanted)
+  return shares.find((share) => (share.scope === '*' || share.scope === path) && isWanted(share)) ?? null
 }
