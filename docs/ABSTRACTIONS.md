@@ -1652,6 +1652,7 @@ Members, guests and public links (ADR 0327, TOL-431) add:
 - **Components:** `ShareAccessNote` and `SeatConfirmation` (`ShareSeatNotice.tsx`), `ShareLinkSection` with `useShareLink`; `SharePeopleList` labels Member or Guest.
 - **Presence:** `VaultCollabUser.visitor` and `PresentUser.linkVisitor`; `NotePresence` and `renderCollabCursor` name a link visitor "Link visitor".
 - **Protocol 1.12:** `ACCESS_LINK_SUBJECT_PREFIX` (`link:`); `readAccessTicket` refuses a link ticket that is not exactly one `.md` note grant.
+- **Protocol 1.13:** `GET /v1/deleted` (`ROUTES.deleted`, `DeletedNote`, capability `history.deleted`): the notes that are gone, read from the history by `deletedNotes` in `apps/server/src/deletedNotes.ts`. It needs access to the whole vault (`requireVaultRead`).
 - **`packages/collab-client`:**
   - `CollabProvider`'s `onDenied`, for a `4403` close or a 401/403/404 ticket, after which it stays closed.
   - `RemoteOptions.onAccessDenied`.

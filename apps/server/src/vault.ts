@@ -1,5 +1,6 @@
 import { basename } from 'node:path'
 import type {
+  DeletedNote,
   DeleteResult,
   FileEntry,
   FolderCreateResult,
@@ -14,6 +15,7 @@ import type {
   WriteResult,
 } from '../../../packages/protocol/src/index.ts'
 import type { CoAuthor } from './coAuthors.ts'
+import { deletedNotes } from './deletedNotes.ts'
 import { notFound, stale, VaultError } from './errors.ts'
 import { GitRepo, REMOTE, type RepoOptions } from './gitRepo.ts'
 import { GitSync, type VaultChange } from './gitSync.ts'
@@ -239,6 +241,11 @@ export class Vault {
   /** The checkpoints of a note, newest first (see `noteHistory.ts`). */
   history(path: VaultPath, limit: number): Promise<NoteCheckpoint[]> {
     return checkpointsOf(this.repo, path, limit)
+  }
+
+  /** The notes deleted since a time and not there again, newest first (see `deletedNotes.ts`). */
+  deleted(since: string | null): Promise<DeletedNote[]> {
+    return deletedNotes(this.repo, since)
   }
 
   /** A note's content at one of its checkpoints; null where the note did not exist then. */

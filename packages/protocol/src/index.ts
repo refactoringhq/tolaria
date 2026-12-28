@@ -2,7 +2,7 @@
 // No runtime dependencies and no Node or DOM APIs: the server and the web client import it as-is.
 
 /** `major.minor`. Minor versions only add; a different major is a different protocol. */
-export const PROTOCOL_VERSION = '1.12'
+export const PROTOCOL_VERSION = '1.13'
 export const PROTOCOL_MAJOR = 1
 /** Sent by the server on every response; clients may send it to assert the major they speak. */
 export const PROTOCOL_HEADER = 'tolaria-protocol-version'
@@ -39,6 +39,8 @@ export const ROUTES = {
   history: `${API_PREFIX}/history`,
   /** Puts a checkpoint's content back into its note as a new checkpoint (since 1.11). */
   restore: `${API_PREFIX}/restore`,
+  /** The notes that were deleted, for people who can read the whole vault (since 1.13). */
+  deleted: `${API_PREFIX}/deleted`,
 } as const
 
 /**
@@ -213,6 +215,30 @@ export interface RestoreRequest {
   checkpoint: string
 }
 
+/** Query parameter of `GET /v1/deleted`: leaves out the notes deleted before this ISO 8601 time (since 1.13). */
+export const DELETED_NOTES_SINCE_PARAM = 'since'
+
+/** A note that was deleted and is not there again (since 1.13). */
+export interface DeletedNote {
+  path: string
+  title: string
+  /** Its type, as in the vault's list of notes. */
+  type: string | null
+  /** ISO 8601 time of the deletion. */
+  deletedAt: string
+  /** Who deleted it: the co-author named in the change, else the committer's name. */
+  deletedBy: string
+  /** Its last version: what `POST /v1/restore` brings back. */
+  checkpoint: string
+}
+
+/** `GET /v1/deleted`: newest first, at most `DELETED_NOTES_MAX`. */
+export interface DeletedNotesResponse {
+  notes: DeletedNote[]
+}
+
+export const DELETED_NOTES_MAX = 500
+
 export const FILE_CAPABILITIES = [
   'files.read',
   'files.write',
@@ -234,6 +260,7 @@ export const FILE_CAPABILITIES = [
   'access.authors',
   'history.read',
   'history.restore',
+  'history.deleted',
 ] as const
 /** Advertised only by servers that serve the collaboration channel. */
 export const COLLAB_CAPABILITIES = ['collab.yjs', 'collab.awareness', 'collab.tickets'] as const

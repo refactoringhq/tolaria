@@ -11,6 +11,8 @@ import {
   type EntriesDeltaResponse,
   type EntriesResponse,
   FILE_CAPABILITIES,
+  DELETED_NOTES_SINCE_PARAM,
+  type DeletedNotesResponse,
   HISTORY_CHECKPOINT_PARAM,
   HISTORY_MAX_CHECKPOINTS,
   type NoteHistoryResponse,
@@ -24,6 +26,7 @@ import type { Revocations } from './accessRevocations.ts'
 import { grantsFrom } from './accessTickets.ts'
 import type { ChangeEmitter } from './changeEmitter.ts'
 import type { TicketBook } from './collab/tickets.ts'
+import { deletedSince } from './deletedNotes.ts'
 import type { DocIndex } from './docIndex.ts'
 import { notFound, VaultError } from './errors.ts'
 import { entityTag, errorReply, quoted, type Reply, singleHeader } from './httpIo.ts'
@@ -174,6 +177,14 @@ async function checkpointContent(vault: Vault, path: VaultPath, checkpoint: stri
   const bytes = await vault.readAt(path, checkpointId(checkpoint))
   if (!bytes) throw notFound(path)
   return { status: 200, headers: { 'content-type': 'text/markdown; charset=utf-8' }, body: bytes }
+}
+
+/** The notes that were deleted; for people who see the whole vault, because the list names them all. */
+async function listDeletedNotes({ url, access }: ApiRequest, { vault }: Services): Promise<Reply> {
+  access.requireVaultRead()
+  const since = deletedSince(url.searchParams.get(DELETED_NOTES_SINCE_PARAM))
+  const body: DeletedNotesResponse = { notes: await vault.deleted(since) }
+  return { status: 200, body }
 }
 
 /** Puts a checkpoint's content back into its note as a new commit; editors only. */
@@ -392,6 +403,7 @@ const EXACT_ROUTES = new Map<string, Methods>([
   [ROUTES.attachmentImports, new Map([['POST', importAttachment]])],
   [ROUTES.accessRevocations, new Map([['POST', revokeAccess]])],
   [ROUTES.restore, new Map([['POST', restoreCheckpoint]])],
+  [ROUTES.deleted, new Map([['GET', listDeletedNotes]])],
 ])
 /** Routes followed by a vault path. */
 const PATH_ROUTES: [string, Methods][] = [
