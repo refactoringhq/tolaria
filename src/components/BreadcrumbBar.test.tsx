@@ -275,7 +275,7 @@ describe("BreadcrumbBar — file actions", () => {
 	});
 });
 
-const standaloneHtmlEntry = {
+const standalonePageEntry = {
 	path: "/vault/reports/status.html",
 	filename: "status.html",
 	title: "status.html",
@@ -317,7 +317,7 @@ function expectNamed(
 
 describe("BreadcrumbBar — standalone HTML actions", () => {
 	it("keeps applicable file actions and hides Markdown-only actions", async () => {
-		renderBreadcrumb(standaloneHtmlEntry, allBreadcrumbActions);
+		renderBreadcrumb(standalonePageEntry, allBreadcrumbActions);
 
 		const toolbar = { container: document.body, role: "button" as const };
 		expectNamed(

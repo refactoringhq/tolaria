@@ -655,28 +655,28 @@ function ActiveRawModeEditor(
 	);
 }
 
-/** HTML previews and sheets always use the full width; notes follow their width mode. */
-function editorContentWidthClass({
-	isHtmlPreview,
-	isSheet,
-	noteWidth,
+/** What the breadcrumb shows: the open note, or the one still loading. */
+function breadcrumbChrome({
+	activeTab,
+	loadingTab,
+	path,
+	wordCount,
 }: Pick<
 	EditorContentModel,
-	"isHtmlPreview" | "isSheet" | "noteWidth"
->): string {
-	const fullWidth = isHtmlPreview || isSheet || noteWidth === "wide";
-	return fullWidth
-		? "editor-content-width--wide"
-		: "editor-content-width--normal";
+	"activeTab" | "loadingTab" | "path" | "wordCount"
+>) {
+	const tab = activeTab ?? loadingTab;
+	return {
+		path: tab?.entry.path ?? path,
+		tab,
+		wordCount: activeTab ? wordCount : 0,
+	};
 }
 
 export function EditorContentLayout(model: EditorContentModel) {
 	const {
 		activeTab,
-		loadingTab,
-		path,
 		breadcrumbBarRef,
-		wordCount,
 		locale,
 		isVaultLoading,
 		isHtmlPreview,
@@ -685,18 +685,20 @@ export function EditorContentLayout(model: EditorContentModel) {
 	} = model;
 	const rootClassName = cn(
 		"flex flex-1 flex-col min-w-0 min-h-0",
-		editorContentWidthClass({ isHtmlPreview, isSheet, noteWidth }),
+		isHtmlPreview || isSheet || noteWidth === "wide"
+			? "editor-content-width--wide"
+			: "editor-content-width--normal",
 	);
-	const chromeTab = activeTab ?? loadingTab;
+	const chrome = breadcrumbChrome(model);
 
 	return (
 		<div className={rootClassName}>
 			<EditorBreadcrumbArea
 				actions={buildBreadcrumbActions(model)}
 				barRef={breadcrumbBarRef}
-				chromePath={chromeTab?.entry.path ?? path}
-				chromeTab={chromeTab}
-				chromeWordCount={activeTab ? wordCount : 0}
+				chromePath={chrome.path}
+				chromeTab={chrome.tab}
+				chromeWordCount={chrome.wordCount}
 				isVaultLoading={isVaultLoading}
 				locale={locale}
 			/>
