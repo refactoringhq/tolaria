@@ -5,15 +5,17 @@ import SwiftUI
 struct PhosphorMark: View {
     private let name: String
     private let size: CGFloat
+    private let filled: Bool
 
-    init(_ name: String, size: CGFloat = 21) {
+    init(_ name: String, size: CGFloat = 21, filled: Bool = false) {
         self.name = name
         self.size = size
+        self.filled = filled
     }
 
     var body: some View {
         Text(verbatim: Phosphor.glyph(name))
-            .font(.custom("Phosphor", size: size, relativeTo: .body))
+            .font(.custom(filled ? "Phosphor-Fill" : "Phosphor", size: size, relativeTo: .body))
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .fixedSize()
             .accessibilityHidden(true)

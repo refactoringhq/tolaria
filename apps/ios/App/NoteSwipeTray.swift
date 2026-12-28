@@ -24,12 +24,21 @@ enum SwipeChoice: Equatable {
         }
     }
 
-    // The mobile theme's primary blue in light and dark appearances.
+    // Match the mobile theme's primary and textInverse roles for the star.
     private static let favoriteColor = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
-            ? UIColor(red: 120 / 255, green: 164 / 255, blue: 1, alpha: 1)
+            ? UIColor(red: 126 / 255, green: 169 / 255, blue: 1, alpha: 1)
             : UIColor(red: 21 / 255, green: 93 / 255, blue: 1, alpha: 1)
     })
+
+    var iconColor: Color {
+        guard self == .favorite || self == .unfavorite else { return .white }
+        return Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 25 / 255, green: 23 / 255, blue: 19 / 255, alpha: 1)
+                : .white
+        })
+    }
 
     var tint: Color {
         switch self {
@@ -55,7 +64,6 @@ struct NoteSwipeTray: View {
             }
             control(primary)
         }
-        .foregroundStyle(.white)
         .buttonStyle(.plain)
         .motionProbe(.swipe)
     }
@@ -64,7 +72,8 @@ struct NoteSwipeTray: View {
         Button {
             perform(choice)
         } label: {
-            PhosphorMark(choice.symbol, size: single ? 31 : 24)
+            PhosphorMark(choice.symbol, size: single ? 31 : 24, filled: choice == .unfavorite)
+                .foregroundStyle(choice.iconColor)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(choice.tint)
                 .contentShape(Rectangle())

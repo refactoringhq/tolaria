@@ -818,6 +818,10 @@ Use disposable iPhone and iPad vaults. Keep personal notes and accounts out of t
 3. From inside a table, insert a row using More and undo it. Add a last column to an unbordered table. Run [MarkdownTableTests](../Tests/TolariaCoreTests/MarkdownTableTests.swift) to verify empty and whitespace-only edge cells with CRLF.
 4. Run [LibraryChromeTests](../UITests/LibraryChromeTests.swift) and [VaultToolbarTests](../UITests/VaultToolbarTests.swift). The sidebar folder menu should show sync status, Sync and vault choices. The opposite swipe from the icon tray should leave the note closed. Check spoken action labels with VoiceOver on hardware.
 
+### Favorite appearance · L34
+
+On iPhone and iPad, swipe a sample note to reveal the icon tray. In both light and dark mode, the outlined star must have the spoken label Add to Favorites. Tap it, reveal the tray again and verify the filled star and Remove from Favorites. Sample the star and the surrounding tile against the React Native palette's `textInverse` and `primary` roles. Check that the center of the star switches from the tile color to the icon color. Remove the favorite and compare the file with the original.
+
 ### Cell selection in the styled editor · B03, L10, F28–F31
 
 Run [VisualBlockTests](../UITests/VisualBlockTests.swift) on iPhone and iPad. Tap the cost below the multiline header. Typing 7 should change 42 to 427 and preserve the escaped pipe, emoji, other rows and text outside the table. Hide the keyboard and check the new preview. In a separate note, scroll a ten-column grid to the last column. Tap 10 and type 0. Check the original header and all preceding cells, then dismiss the keyboard. The last column should still be visible with the value 100. Tapping the first header should still support the row and column actions and Undo.
