@@ -20,6 +20,8 @@ pnpm ui-catalog:validate
 pnpm ui-catalog:capture:desktop
 pnpm build:web && pnpm ui-catalog:capture:web
 pnpm docs:build && pnpm ui-catalog:capture:site
+# The same with the website's pages about the hosted version, before they are published
+(export PREVIEW_HOSTED_PAGES=1; pnpm docs:build && pnpm ui-catalog:capture:site)
 
 # Optional: capture private tolaria-cloud pages & emails from sibling checkout
 node ../tolaria-cloud/tools/ui-catalog-capture/capture.mjs \

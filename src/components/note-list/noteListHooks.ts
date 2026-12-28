@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import type { VaultEntry, SidebarSelection, ModifiedFile, NoteStatus, ViewDefinition, ViewFile } from '../../types'
 import { createNoteForSelection, type CreateNoteForList, type InitialNoteProperties } from './noteListCreate'
+import { useUnsavedListSort } from './unsavedListSort'
 import {
   type SortOption,
   type SortDirection,
@@ -330,6 +331,7 @@ function persistOrSaveGroupSort(params: {
   typeDocument: VaultEntry | null
   selectedView: ViewFile | null
   persistence: SortPersistence | null
+  keepUnsaved: (config: SortConfig) => boolean
 }) {
   const persistenceTarget = resolveSortPersistenceTarget(
     params.groupLabel,
@@ -337,12 +339,14 @@ function persistOrSaveGroupSort(params: {
     params.selectedView,
     params.persistence,
   )
-  if (!persistenceTarget || !params.persistence) {
-    saveGroupSort(params.groupLabel, params.option, params.direction, params.setSortPrefs)
+  const config = { option: params.option, direction: params.direction }
+  if (persistenceTarget && params.persistence) {
+    persistListSort(persistenceTarget, config, params.persistence)
     return
   }
 
-  persistListSort(persistenceTarget, { option: params.option, direction: params.direction }, params.persistence)
+  if (params.groupLabel === '__list__' && params.keepUnsaved(config)) return
+  saveGroupSort(params.groupLabel, params.option, params.direction, params.setSortPrefs)
 }
 
 function deriveEffectiveSort(configOption: SortOption, customProperties: string[]): SortOption {
@@ -377,7 +381,9 @@ export function useNoteListSort(options: UseNoteListSortParams) {
   const typeDocument = useMemo(() => findSelectedTypeDocument(typeEntries, selection), [typeEntries, selection])
   const selectedView = useMemo(() => findSelectedViewFile(selection, views), [selection, views])
 
-  const listConfig = resolveListSortConfig(typeDocument, selectedView, sortPrefs)
+  const unsaved = useUnsavedListSort(typeDocument?.path ?? selectedView?.filename ?? null)
+  const { choose: keepUnsaved } = unsaved
+  const listConfig = unsaved.sort ?? resolveListSortConfig(typeDocument, selectedView, sortPrefs)
   const persistence = useMemo<SortPersistence | null>(
     () => createSortPersistence(onUpdateTypeSort, updateEntry, onUpdateViewDefinition),
     [onUpdateTypeSort, onUpdateViewDefinition, updateEntry],
@@ -399,9 +405,10 @@ export function useNoteListSort(options: UseNoteListSortParams) {
       typeDocument,
       selectedView,
       persistence,
+      keepUnsaved,
     })
     },
-    [typeDocument, selectedView, persistence],
+    [typeDocument, selectedView, persistence, keepUnsaved],
   )
 
   const filteredEntries = useFilteredEntries({
@@ -931,7 +938,7 @@ interface UseNoteListInteractionsParams {
   onAutoTriggerDiff?: () => void
   onDiscardFile?: (relativePath: string) => Promise<void>
   openContextMenuForEntry: (entry: VaultEntry, point: { x: number; y: number }) => void
-  onCreateNote: CreateNoteForList
+  onCreateNote?: CreateNoteForList
 }
 
 interface ListKeyDownHandlerOptions {
@@ -1139,7 +1146,7 @@ export function useNoteListInteractions(options: UseNoteListInteractionsParams) 
   })
 
   const handleCreateNote = useCallback((properties?: InitialNoteProperties) => {
-    createNoteForSelection(onCreateNote, selection, properties)
+    if (onCreateNote) createNoteForSelection(onCreateNote, selection, properties)
   }, [onCreateNote, selection])
 
   const toggleGroup = useCallback((label: string) => {
@@ -1149,7 +1156,7 @@ export function useNoteListInteractions(options: UseNoteListInteractionsParams) 
   return {
     collapsedGroups,
     handleClickNote,
-    handleCreateNote,
+    handleCreateNote: onCreateNote && handleCreateNote,
     handleListKeyDown,
     multiSelect,
     noteListKeyboard,

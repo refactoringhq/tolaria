@@ -29,6 +29,7 @@ import {
 	linkSubject,
 } from "./shareFrontPlans";
 import { SessionDesk } from "./shareFrontSessions";
+import { SubscriptionDesk, type SubscriptionState } from "./shareFrontSubscription";
 
 /**
  * A stand-in for the hosted front end of Tolaria Web in the browser specs (TOL-237). The real
@@ -50,6 +51,8 @@ import { SessionDesk } from "./shareFrontSessions";
  * - `/v1/*`: the owner's own vault with the server token; a user without a vault gets 503.
  * - `/api/account`, `/api/vaults/*`, `/auth/signout` and the front's own pages: since TOL-634,
  *   see shareFrontAccounts.ts.
+ * - The subscription behind the vault, and what is left once it has ended: since TOL-640, see
+ *   shareFrontSubscription.ts.
  * - `/login`, `/auth/…` and whose session still counts: since TOL-639, see shareFrontSessions.ts.
  *   `/` stays the app for someone without a session, because the hosted front is not asked for it
  *   again once the app is on the device: the app has to lead to the log-in page by itself.
@@ -128,6 +131,12 @@ function upstreamOf(url: string): Upstream {
 }
 
 /** `path` is `route`, or something under it (a sub-path or a query). */
+/** "GET /api/shares" */
+function routeOf(req: IncomingMessage): string {
+	const path = req.url ?? "/";
+	return `${req.method ?? "GET"} ${path.split("?")[0] ?? path}`;
+}
+
 function isUnder(path: string, route: string): boolean {
 	return path === route || path.startsWith(`${route}/`) || path.startsWith(`${route}?`);
 }
@@ -152,6 +161,11 @@ interface TicketClaims {
 	sub: string;
 	grants: { scope: string; role: string }[];
 	author?: { name: string; email: string };
+}
+
+/** The name a member's changes carry: their GitHub login, as the real front end sends it. */
+function authorOf({ github }: FrontUser): TicketClaims["author"] {
+	return { name: github, email: `${github}@users.noreply.github.com` };
 }
 
 function mintTicket(token: string, { sub, grants, author }: TicketClaims): string {
@@ -276,7 +290,13 @@ export class ShareFront {
 		personOf,
 	});
 	private readonly links = new LinkBook();
-	private readonly accounts = new AccountDesk({ owner: OWNER, vaultId: VAULT_ID, sessionCookie: USER_COOKIE });
+	private readonly subscription = new SubscriptionDesk(() => this.origin);
+	private readonly accounts = new AccountDesk({
+		owner: OWNER,
+		vaultId: VAULT_ID,
+		sessionCookie: USER_COOKIE,
+		subscription: this.subscription,
+	});
 	private readonly sessions = new SessionDesk({ people: USERS, sessionCookie: USER_COOKIE });
 	private readonly liveSockets = new Set<Socket>();
 	private reachable = true;
@@ -353,9 +373,28 @@ export class ShareFront {
 		for (const link of this.links.all()) await this.revokeLink(link);
 		this.invitations.clear();
 		this.seats.paidSeats = 1;
+		this.subscription.set("trial");
 		this.accounts.reset();
 		this.sessions.reset();
 		this.ticketRequests.clear();
+	}
+
+	/**
+	 * How the owner's subscription is doing from now on. Open pages aren't told, as by the hosted
+	 * front: they notice when they ask or connect again.
+	 */
+	setSubscription(state: SubscriptionState): void {
+		this.subscription.set(state);
+	}
+
+	/** For how many months the owner's plan keeps deleted notes; null for a plan without a limit. */
+	setHistoryMonths(months: number | null): void {
+		this.accounts.historyMonths = months;
+	}
+
+	/** From now on the vault server lists deleted notes in parts of so many. */
+	setDeletedNotesPart(notes: number): void {
+		this.accounts.deletedNotesPart = notes;
 	}
 
 	/** Shares notes with guests directly, as if the owner had invited them one by one. */
@@ -396,18 +435,25 @@ export class ShareFront {
 		return this.seats.paidSeats;
 	}
 
+	/** What was shared with somebody. */
 	grantsOf(userId: string): Grant[] {
 		return [...this.shares.values()]
 			.filter((share) => share.granteeUserId === userId)
 			.map(({ scope, role }) => ({ scope, role }));
 	}
 
+	/** What somebody can do in the vault at the moment. */
+	private rightsOf(userId: string): Grant[] {
+		const grants: Grant[] = userId === OWNER.userId ? [{ scope: "*", role: "editor" }] : this.grantsOf(userId);
+		return this.subscription.limit(grants);
+	}
+
 	private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
 		const path = req.url ?? "/";
-		const gate = this.sessions.gateAnswer(path, req.headers);
+		const gate = this.sessions.gateAnswer(path, req.headers) ?? this.subscription.answer({ route: routeOf(req), origin: req.headers.origin });
 		if (gate) return sendAnswer(res, gate);
-		if (isUnder(path, "/api/shares") || isUnder(path, "/api/links")) return this.sharesApi(req, res, path);
-		const answer = this.pageAnswer(req, path) ?? (await this.accountAnswer(req, path));
+		if (isUnder(path, "/api/shares") || isUnder(path, "/api/links")) return this.sharesApi(req, res);
+		const answer = this.pageAnswer(req, path) ?? (await this.accountAnswer(req));
 		if (answer) return sendAnswer(res, answer);
 		const forward = this.forwardFor(req, path);
 		if ("status" in forward) return sendError(res, forward);
@@ -417,7 +463,7 @@ export class ShareFront {
 	/** The front's own page, or where it sends a visitor on; null for the app and all it asks for. */
 	private pageAnswer(req: IncomingMessage, path: string): FrontAnswer | null {
 		const link = linkAddressOf(path);
-		if (link) return linkAnswer(link, this.links.byToken(link.token), OWNER_NAME);
+		if (link) return linkAnswer(link, this.links.byToken(link.token), { ownerName: OWNER_NAME, readOnly: this.subscription.readOnly !== null });
 		const session = this.sessions.answer(path, req.headers);
 		if (session) return session;
 		const user = this.sessions.userOf(req.headers);
@@ -440,11 +486,10 @@ export class ShareFront {
 		return [...this.shares.values()].map(({ granteeUserId, scope }) => ({ person: granteeUserId, scope }));
 	}
 
-	private accountAnswer(req: IncomingMessage, path: string): Promise<FrontAnswer | null> {
+	private accountAnswer(req: IncomingMessage): Promise<FrontAnswer | null> {
 		const user = this.sessions.userOf(req.headers);
-		const route = `${req.method ?? "GET"} ${path.split("?")[0] ?? path}`;
-		const shared = user ? this.grantsOf(user.userId).length : 0;
-		return this.accounts.answer(route, { user, shared, body: () => readJson(req) });
+		const grants = user ? this.rightsOf(user.userId) : [];
+		return this.accounts.answer(routeOf(req), { user, grants, body: () => readJson(req) });
 	}
 
 	private forwardFor(req: IncomingMessage, path: string): Forward | Refusal {
@@ -462,7 +507,14 @@ export class ShareFront {
 	private ownVaultForward(user: FrontUser | null, path: string): Forward | Refusal {
 		if (!user) return UNAUTHORIZED;
 		if (user === GRANTEE) return NO_VAULT;
-		return this.serverForward({ path, prefix: "" }, `Bearer ${this.options.token}`);
+		return this.ownerForward({ path, prefix: "" });
+	}
+
+	/** The owner's rights: everything, until the subscription ends. */
+	private ownerForward(route: { path: string; prefix: string }): Forward {
+		const rights = this.rightsOf(OWNER.userId);
+		const token = this.subscription.readOnly ? mintTicket(this.options.token, { sub: OWNER.userId, grants: rights }) : this.options.token;
+		return this.serverForward(route, `Bearer ${token}`);
 	}
 
 	/** `/vaults/<id>/v1`: what is shared with whoever is logged in. */
@@ -470,10 +522,10 @@ export class ShareFront {
 		if (!user) return UNAUTHORIZED;
 		if (vaultId !== VAULT_ID) return NOT_FOUND;
 		const route = { path: request.path, prefix: `/vaults/${vaultId}` };
-		if (user === OWNER) return this.serverForward(route, `Bearer ${this.options.token}`);
-		const grants = this.grantsOf(user.userId);
+		if (user === OWNER) return this.ownerForward(route);
+		const grants = this.rightsOf(user.userId);
 		if (grants.length === 0) return NOT_FOUND;
-		return this.ticketForward(route, request, { sub: user.userId, grants });
+		return this.ticketForward(route, request, { sub: user.userId, grants, author: authorOf(user) });
 	}
 
 	/** `/links/<token>/v1`: `link:<id>` on that one note, named "Link visitor", whoever it is. */
@@ -482,7 +534,7 @@ export class ShareFront {
 		if (!link) return { status: 404, code: "link_off" };
 		const request = { method, path: `${path}${search}` };
 		const route = { path: request.path, prefix: `/links/${token}` };
-		return this.ticketForward(route, request, { sub: linkSubject(link), grants: linkGrants(link), author: LINK_AUTHOR });
+		return this.ticketForward(route, request, { sub: linkSubject(link), grants: this.subscription.limit(linkGrants(link)), author: LINK_AUTHOR });
 	}
 
 	/** On to the server with a ticket for these grants, unless they don't reach that far. */
@@ -492,7 +544,8 @@ export class ShareFront {
 	}
 
 	private serverForward(route: { path: string; prefix: string }, authorization: string): Forward {
-		return { upstream: upstreamOf(this.options.remoteUrl), ...route, authorization };
+		const path = this.accounts.inParts(route.path);
+		return { upstream: upstreamOf(this.options.remoteUrl), ...route, path, authorization };
 	}
 
 	private proxy(req: IncomingMessage, res: ServerResponse, forward: Forward): void {
@@ -558,10 +611,10 @@ export class ShareFront {
 
 	// ── The share API ───────────────────────────────────────────────────────
 
-	private async sharesApi(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
+	private async sharesApi(req: IncomingMessage, res: ServerResponse): Promise<void> {
 		const user = this.sessions.userOf(req.headers);
 		if (!user) return sendError(res, UNAUTHORIZED);
-		const route = `${req.method ?? "GET"} ${path.split("?")[0] ?? path}`;
+		const route = routeOf(req);
 		const exact = this.exactRoutes(req, res, user).get(route);
 		if (exact) return exact();
 		const invitation = user === OWNER ? this.invitations.answer(route, await readJson(req)) : null;
@@ -694,8 +747,9 @@ export class ShareFront {
 
 	/** As the Worker does: the server closes what the user's remaining grants no longer cover. */
 	private pushRevocation(subject: string): Promise<void> {
-		return this.pushRevocationOf(subject, this.grantsOf(subject));
+		return this.pushRevocationOf(subject, this.rightsOf(subject));
 	}
+
 
 	private async pushRevocationOf(subject: string, grants: object[]): Promise<void> {
 		const { host, port } = upstreamOf(this.options.remoteUrl);

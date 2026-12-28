@@ -85,9 +85,9 @@ function useBulkActions(
   const bulkArchiveOrUnarchive = isArchivedView ? handleBulkUnarchive : handleBulkArchive
 
   return {
-    handleBulkArchive,
-    handleBulkDeletePermanently,
-    handleBulkUnarchive,
+    handleBulkArchive: onBulkArchive && handleBulkArchive,
+    handleBulkDeletePermanently: onBulkDeletePermanently && handleBulkDeletePermanently,
+    handleBulkUnarchive: onBulkArchive && handleBulkUnarchive,
     bulkArchiveOrUnarchive,
   }
 }
@@ -236,7 +236,7 @@ function useNoteListContent(options: UseNoteListContentParams) {
       onCopyGitUrl?: (entry: VaultEntry) => void
       onAutoTriggerDiff?: () => void
       onDiscardFile?: (relativePath: string) => Promise<void>
-      onCreateNote: (type?: string, options?: ImmediateCreateOptions) => void
+      onCreateNote?: (type?: string, options?: ImmediateCreateOptions) => void
       onBulkArchive?: (paths: string[]) => void
       onBulkDeletePermanently?: (paths: string[]) => void
       locale: AppLocale
@@ -324,7 +324,7 @@ export interface NoteListProps {
   onSelectNote: (entry: VaultEntry) => void
   onReplaceActiveTab: (entry: VaultEntry) => void
   onEnterNeighborhood?: (entry: VaultEntry) => void
-  onCreateNote: (type?: string) => void
+  onCreateNote?: (type?: string) => void
   onBulkArchive?: (paths: string[]) => void
   onBulkDeletePermanently?: (paths: string[]) => void
   onUpdateTypeSort?: (path: string, key: string, value: string | number | boolean | string[] | null) => void

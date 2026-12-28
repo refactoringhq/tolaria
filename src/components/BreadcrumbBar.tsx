@@ -92,7 +92,7 @@ function BreadcrumbTitle({
   return (
     <div className="breadcrumb-bar__title-content flex items-center gap-1.5 min-w-0 text-sm text-muted-foreground">
       <WorkspaceCrumb entry={entry} />
-      <span className="shrink-0">{typeLabel}</span>
+      <span className="max-w-full shrink-0 truncate">{typeLabel}</span>
       <BreadcrumbSeparator />
       <FolderCrumb entry={entry} locale={locale} vaultPath={vaultPath} />
       <div className="flex min-w-0 items-center gap-1 truncate">

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type * as Y from 'yjs'
 import type { CollabProvider } from '../../packages/collab-client/src/collabProvider'
+import { watchLiveEdits } from './liveNoteEdits'
 
 /**
  * The live documents open on this page (the web build with a Tolaria remote), so writes that
@@ -27,11 +28,13 @@ function notify(): void {
 /** Returns the unregister. */
 export function registerLiveNoteDocument(document: LiveNoteDocument): () => void {
   documents.add(document)
+  const stopWatching = watchLiveEdits(document)
   const stop = document.provider.onStatus((status) => {
     if (status === 'synced') notify()
   })
   return () => {
     stop()
+    stopWatching()
     documents.delete(document)
     notify()
   }

@@ -31,7 +31,7 @@ export function requireNote(path: VaultPath): VaultPath {
 }
 
 /** `Ana <ana@example.com>` -> `Ana`: the first co-author of a change. */
-function coAuthorName(trailers: string): string {
+export function coAuthorName(trailers: string): string {
   const first = trailers.split(TRAILER)[0] ?? ''
   const bracket = first.indexOf('<')
   return (bracket < 0 ? first : first.slice(0, bracket)).trim()

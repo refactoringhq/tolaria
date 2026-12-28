@@ -53,7 +53,7 @@ function InviteRow({ form, locale }: Pick<ShareInviteFormProps, 'form' | 'locale
       <div className="flex flex-wrap gap-2">
         <Input
           id={inputId}
-          className="h-9 min-w-[12rem] flex-1"
+          className="h-9 min-w-[12rem] flex-1 text-ellipsis"
           value={form.invitee}
           onChange={(event) => form.editInvitee(event.target.value)}
           placeholder={translate(locale, 'sharing.invitee.placeholder')}

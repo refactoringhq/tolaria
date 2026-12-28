@@ -75,6 +75,14 @@ body.mac-chrome.mac-chrome-fullscreen {
 	flex: 1;
 }
 
+/* A deleted note stands in the editor's place (TOL-642). The editor behind it keeps its scroll. */
+.app__editor > :has(+ .app__deleted-note) {
+	position: absolute;
+	inset: 0;
+	visibility: hidden;
+	opacity: 0;
+}
+
 /* Phone web layout (TOL-193): one pane at a time, inside the safe area and above the keyboard. */
 html[data-phone-pane] .app-shell {
 	position: fixed;
@@ -207,9 +215,11 @@ html[data-phone-pane]
 	content: none;
 }
 
-/* A message appears above the pill and the "+" under the list, not on them. */
-html[data-phone-pane="list"] [data-slot="toast"] {
-	bottom: 4.75rem;
+/* A message appears above the buttons in the corners, not on them, and has the screen's width. */
+html[data-phone-pane] [data-slot="toast"] {
+	bottom: 5.5rem;
+	width: max-content;
+	max-width: calc(100% - 2rem);
 }
 
 /* The list's own "+" has this corner; on the navigation there is nothing to ask about. */

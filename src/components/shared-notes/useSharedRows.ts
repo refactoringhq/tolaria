@@ -7,7 +7,8 @@ import {
 	type SharingState,
 } from "../../lib/sharing/sharingStore";
 import type { VaultEntry } from "../../types";
-import { matchingRows, type SharedRow, sharedRowsOf } from "./sharedRows";
+import { matchingRows } from "../note-list/matchingRows";
+import { type SharedRow, sharedRowsOf } from "./sharedRows";
 
 interface SharedRowsInputs {
 	entries: readonly VaultEntry[];

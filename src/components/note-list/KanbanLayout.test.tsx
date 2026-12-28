@@ -260,6 +260,15 @@ describe("KanbanLayout", () => {
 		);
 	});
 
+	it("only opens cards where the notes can't be changed", () => {
+		const props = renderBoard({ onMove: undefined });
+		const card = screen.getByRole("button", { name: /Alpha/ });
+
+		expect(card).not.toHaveAttribute("aria-roledescription");
+		fireEvent.click(card);
+		expect(props.onOpen).toHaveBeenCalledWith(entries[0], expect.anything());
+	});
+
 	it("signals only the directions with more board content", async () => {
 		renderBoard();
 		const board = screen.getByTestId("kanban-board");

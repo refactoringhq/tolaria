@@ -33,6 +33,15 @@ export async function noteContent(
 	return response.text();
 }
 
+/** Whether the vault server has the note; a deleted one is gone there, too. */
+export async function noteExists(
+	request: APIRequestContext,
+	note: VaultNote,
+): Promise<boolean> {
+	const response = await request.get(fileUrl(note), { headers: AUTH });
+	return response.status() === 200;
+}
+
 /** Who the newest checkpoint of the note names: the co-author of the change, else the committer. */
 export async function latestAuthor(
 	request: APIRequestContext,
@@ -45,6 +54,19 @@ export async function latestAuthor(
 		checkpoints?: { author: string }[];
 	};
 	return body.checkpoints?.at(0)?.author ?? "";
+}
+
+/** Writes a note where there is none. */
+async function putNew(
+	request: APIRequestContext,
+	note: VaultNote,
+	data: string,
+): Promise<void> {
+	const response = await request.put(fileUrl(note), {
+		headers: { ...AUTH, "if-none-match": "*" },
+		data,
+	});
+	expect(response.status(), `writing ${note.path}`).toBe(201);
 }
 
 async function deleteNote(
@@ -62,23 +84,78 @@ async function deleteNote(
 export class VaultNotes {
 	private readonly created: VaultNote[] = [];
 
+	/** In a folder of the vault, or at its top with an empty one. */
 	async create(
 		request: APIRequestContext,
 		testInfo: TestInfo,
 		name: string,
+		folder = "sharing",
 	): Promise<VaultNote> {
 		const slug = `${testInfo.project.name}-${name}-${Date.now()}`.replace(
 			/[^a-z0-9-]/giu,
 			"-",
 		);
-		const note = { path: `sharing/${slug}.md`, title: `Shared ${slug}` };
-		const response = await request.put(fileUrl(note), {
-			headers: { ...AUTH, "if-none-match": "*" },
-			data: `---\ntype: Note\n---\n# ${note.title}\n\n${LINE}\n`,
-		});
-		expect(response.status()).toBe(201);
+		const path = folder ? `${folder}/${slug}.md` : `${slug}.md`;
+		const note = { path, title: `Shared ${slug}` };
+		const text = `---\ntype: Note\n---\n# ${note.title}\n\n${LINE}\n`;
+		await putNew(request, note, text);
 		this.created.push(note);
 		return note;
+	}
+
+	/** Another note where a deleted one was. Resolves with its text. */
+	async takePlaceOf(
+		request: APIRequestContext,
+		note: VaultNote,
+	): Promise<string> {
+		const text = "# A newer note\n\nIt has this place now.\n";
+		await putNew(request, note, text);
+		if (!this.created.includes(note)) this.created.push(note);
+		return text;
+	}
+
+	/** The copy the server keeps of a note whose place is taken. */
+	async copyOf(
+		request: APIRequestContext,
+		{ path, title }: VaultNote,
+	): Promise<VaultNote> {
+		const response = await request.get(`${REMOTE_URL}/v1/files`, {
+			headers: AUTH,
+		});
+		const { files } = (await response.json()) as { files: { path: string }[] };
+		const start = path.replace(/\.md$/u, " (conflict ");
+		const copy = files.find((file) => file.path.startsWith(start));
+		expect(copy, `a copy of ${path}`).toBeDefined();
+		const note = { path: copy?.path ?? "", title };
+		this.created.push(note);
+		return note;
+	}
+
+	/** Deletes one with the vault's own token, as its owner does. */
+	async delete(request: APIRequestContext, note: VaultNote): Promise<void> {
+		await deleteNote(request, note);
+		this.created.splice(this.created.indexOf(note), 1);
+	}
+
+	/** Deletes so many at once, with the folder they were in. The first one is listed first. */
+	async deleteMany(
+		request: APIRequestContext,
+		testInfo: TestInfo,
+		count: number,
+	): Promise<VaultNote[]> {
+		const folder = `${testInfo.project.name}-many`;
+		const many: VaultNote[] = [];
+		while (many.length < count) {
+			const name = `many-${String(many.length + 1).padStart(3, "0")}`;
+			many.push(await this.create(request, testInfo, name, folder));
+		}
+		const response = await request.post(`${REMOTE_URL}/v1/folders/delete`, {
+			headers: AUTH,
+			data: { path: folder },
+		});
+		expect(response.status(), `deleting ${folder}`).toBe(200);
+		this.created.splice(-count);
+		return many;
 	}
 
 	async deleteAll(request: APIRequestContext): Promise<void> {
@@ -92,7 +169,7 @@ export async function shot(
 	name: string,
 ): Promise<void> {
 	await testInfo.attach(name, {
-		body: await page.screenshot(),
+		body: await page.screenshot({ animations: "disabled" }),
 		contentType: "image/png",
 	});
 }

@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useCanChangeVault } from '../../hooks/useVaultAccess'
 import { rememberFeedbackDialogOpener } from '../../lib/feedbackDialogOpener'
 import { translate, type AppLocale, type TranslationKey } from '../../lib/i18n'
 import type { SyncStatus } from '../../types'
@@ -46,14 +47,17 @@ export function SidebarWorkspaceHeader({ vaultMenu, note, onSearch, onCreateNote
   onCreateNote: () => void
   locale: AppLocale
 }) {
+  const canCreateNotes = useCanChangeVault()
   return (
     <>
       <div className="flex min-w-0 items-center gap-1 pb-2 pl-[6px] pr-[15px]" data-testid="sidebar-workspace-header">
         {vaultMenu}
         <SidebarIconButton icon={MagnifyingGlass} label={translate(locale, 'command.navigation.searchNotes')}
           onClick={onSearch} testId="sidebar-global-search" />
-        <SidebarIconButton icon={NotePencil} label={translate(locale, 'command.note.newNote')}
-          onClick={onCreateNote} testId="sidebar-new-note" />
+        {canCreateNotes && (
+          <SidebarIconButton icon={NotePencil} label={translate(locale, 'command.note.newNote')}
+            onClick={onCreateNote} testId="sidebar-new-note" />
+        )}
       </div>
       {note}
     </>

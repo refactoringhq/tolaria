@@ -1,58 +1,56 @@
+import type { ReactNode } from "react";
+import { useEndedVault } from "../../hooks/useCurrentVault";
 import { useNetworkStatus } from "../../hooks/useNetworkStatus";
 import {
 	useWebSyncState,
 	type WebSyncInputs,
 } from "../../hooks/useWebSyncState";
 import type { AppLocale } from "../../lib/i18n";
+import type { PlacedPill } from "./pillPlacement";
+import { ReadOnlyPill } from "./ReadOnlyPill";
 import { isRemoteBrowserShell } from "./syncPillState";
 import { WebSyncControl } from "./WebSyncControl";
 
 /**
- * A sync problem, on a line of its own above the floating controls at the bottom of the
- * sidebar. The cloud syncs by itself, so nothing shows while all is well.
+ * The pill, if there is something to say: a problem with the changes comes before the vault being
+ * read-only (TOL-640). The cloud syncs by itself, so nothing shows while all is well.
  */
-export function SidebarSyncProblem(inputs: WebSyncInputs) {
+function usePill(inputs: WebSyncInputs, inBar: PlacedPill = {}): ReactNode {
 	const { problem } = useWebSyncState(inputs);
-	if (!problem) return null;
+	const ended = useEndedVault();
+	const { locale } = inputs;
+	if (problem)
+		return <WebSyncControl problem={problem} locale={locale} {...inBar} />;
+	return ended && <ReadOnlyPill locale={locale} inBar={inBar.inBar} />;
+}
+
+/** The pill on a line of its own, above the floating controls at the bottom of the sidebar. */
+export function SidebarPill(inputs: WebSyncInputs) {
+	const pill = usePill(inputs);
+	if (!pill) return null;
 	return (
 		<div
 			className="absolute start-3 bottom-full mb-2 flex max-w-[calc(100%-1.5rem)]"
-			data-sync-problem=""
+			data-sidebar-pill=""
 		>
-			<WebSyncControl problem={problem} locale={inputs.locale} />
+			{pill}
 		</div>
 	);
 }
 
 /** The pill in the window's corner, for when no sidebar holds it. A phone says it in its top bar. */
 export function WindowSyncPill(inputs: WebSyncInputs) {
-	const { problem } = useWebSyncState(inputs);
-	if (!problem) return null;
-	return (
-		<div className="flex [html[data-phone-pane]_&]:hidden">
-			<WebSyncControl problem={problem} locale={inputs.locale} />
-		</div>
-	);
+	const pill = usePill(inputs);
+	if (!pill) return null;
+	return <div className="flex [html[data-phone-pane]_&]:hidden">{pill}</div>;
 }
 
-function PhoneSyncProblem({ locale }: { locale: AppLocale }) {
+const IN_PHONE_BAR: PlacedPill = { inBar: true, testId: "phone-sync-status" };
+
+function PhonePill({ locale }: { locale: AppLocale }) {
 	const { isOffline } = useNetworkStatus();
-	const { problem } = useWebSyncState({
-		isOffline,
-		isReloading: false,
-		locale,
-	});
-	if (!problem) return null;
-	return (
-		<div className="ms-auto flex shrink-0">
-			<WebSyncControl
-				problem={problem}
-				locale={locale}
-				inBar
-				testId="phone-sync-status"
-			/>
-		</div>
-	);
+	const pill = usePill({ isOffline, isReloading: false, locale }, IN_PHONE_BAR);
+	return pill && <div className="ms-auto flex shrink-0">{pill}</div>;
 }
 
 /**
@@ -73,7 +71,7 @@ export function SyncAnnouncement(inputs: WebSyncInputs) {
 	);
 }
 
-/** What a phone's top bar says about syncing: only a problem, as the panes have no room for more. */
+/** The pill in a phone's top bar. */
 export function PhoneSyncStatus({ locale }: { locale: AppLocale }) {
-	return isRemoteBrowserShell() ? <PhoneSyncProblem locale={locale} /> : null;
+	return isRemoteBrowserShell() ? <PhonePill locale={locale} /> : null;
 }

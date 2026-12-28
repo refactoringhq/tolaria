@@ -65,10 +65,10 @@ export function rememberedVault(path: string): VaultDescription | null {
 
 export function rememberVault(path: string, vault: VaultDescription): void {
 	const memory = read();
-	const { name, owner } = vault;
+	const { name, ...rest } = vault;
 	write({
 		...memory,
-		vaults: { ...memory.vaults, [path]: { vault: { name }, owner } },
+		vaults: { ...memory.vaults, [path]: { vault: { name }, ...rest } },
 	});
 }
 
