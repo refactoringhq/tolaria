@@ -96,6 +96,39 @@ final class AutomaticFilenameTests: XCTestCase {
         XCTAssertFalse(buffer.relocate(to: "Work/other.md", expecting: saved))
     }
 
+    func testRenameUndoSavesTheNextReplacementOnlyAtTheRestoredPath() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        let saved = note("---\nkind: walk\n---\n# Harbor\nHarbor walk\n")
+        try fixture.save(source, saved.source)
+        let renamed = note(saved.source, at: "Work/harbor.md")
+        _ = try await fixture.run(.move(from: saved.path, to: renamed.path))
+        var buffer = DraftBuffer(path: renamed.path, original: renamed.source)
+        let undo = try await fixture.operations.undo()
+        XCTAssertEqual(undo.moved, [renamed.path: saved.path])
+        XCTAssertTrue(buffer.followRename(from: renamed, to: saved))
+        buffer.text = buffer.sourceForBody("# Harbor\nCoast walk\n")
+        _ = try await fixture.disk.save(XCTUnwrap(buffer.prepare()))
+        XCTAssertEqual(try fixture.bytes(saved.path), Data("---\nkind: walk\n---\n# Harbor\nCoast walk\n".utf8))
+        XCTAssertFalse(fixture.exists(renamed.path))
+    }
+
+    func testRenameRejectsChangedBytesDifferentFoldersAndUnpublishedDrafts() {
+        let original = note("# Café\n[[Plan]]")
+        let renamed = note(original.source, at: "Work/trip.md")
+        var buffer = DraftBuffer(path: original.path, original: original.source)
+        let rewritten = note("# Café\n[[Roadmap]]", at: renamed.path)
+        let decomposed = note("# Cafe\u{301}\n[[Plan]]", at: renamed.path)
+        XCTAssertFalse(buffer.followRename(from: original, to: rewritten))
+        XCTAssertFalse(buffer.followRename(from: original, to: decomposed))
+        XCTAssertFalse(buffer.followRename(from: original, to: note(original.source, at: "Other/trip.md")))
+        XCTAssertFalse(buffer.followRename(from: note(original.source, at: "Other.md"), to: renamed))
+        buffer.text += "\nTyping"
+        XCTAssertFalse(buffer.followRename(from: original, to: renamed))
+        XCTAssertEqual(buffer.path, original.path)
+        XCTAssertEqual(buffer.text, original.source + "\nTyping")
+    }
+
     func testAutomaticMoveRewritesLinksAndRestoresOriginalBytesOnUndo() async throws {
         let fixture = try OperationFixture()
         defer { try? fixture.close() }

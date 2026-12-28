@@ -51,14 +51,7 @@ final class FindInteractionTests: XCTestCase {
     }
 
     func testRenameUndoStaysAboveFindAndPreservesTheMatchedHeading() throws {
-        continueAfterFailure = false
-        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
-                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
-        app.launch()
-        let compose = app.buttons["library.compose"].firstMatch
-        XCTAssertTrue(compose.wait(for: \.isHittable, toEqual: true, timeout: 20))
-        compose.tap()
-        XCTAssertTrue(editor.waitForExistence(timeout: 8))
+        startNote(size: "UICTContentSizeCategoryAccessibilityL")
         let file = app.buttons["editor-filename-action"].firstMatch
         let initial = file.label
         let title = "Workshop " + UUID().uuidString.prefix(5).lowercased()
@@ -82,7 +75,70 @@ final class FindInteractionTests: XCTestCase {
         capture("Original name and intact heading")
     }
 
-    private func openReplace(size: String = "UICTContentSizeCategoryL") throws {
+    func testUndoRenameKeepsTheSecondMatchAndReplacementFocus() throws {
+        // Let the keyboard settle before the short-lived Undo notice counts down.
+        app.launchEnvironment["TOLARIA_DELAY_AUTO_NAME"] = "1"
+        startNote(size: "UICTContentSizeCategoryAccessibilityL")
+        let file = app.buttons["editor-filename-action"].firstMatch
+        let initial = file.label
+        let heading = "Harbor " + UUID().uuidString.prefix(5).lowercased()
+        editor.typeText(heading + "\nHarbor walk")
+        try chooseReplace()
+        query.typeText("Harbor")
+        app.buttons["Next match"].firstMatch.tap()
+        replacement.tap()
+        replacement.typeText("Coas")
+        replacement.typeKey(.rightArrow, modifierFlags: [])
+        let second = app.staticTexts["2 / 2"].firstMatch
+        XCTAssertTrue(second.exists)
+        let undo = app.buttons["workspace.undo"].firstMatch
+        XCTAssertTrue(undo.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        capture("Second match before Undo Rename")
+        undo.tap()
+        XCTAssertTrue(file.wait(for: \.label, toEqual: initial, timeout: 8))
+        capture("Second match after Undo Rename")
+        XCTAssertTrue(second.exists)
+        app.typeKey("t", modifierFlags: [])
+        XCTAssertEqual(query.value as? String, "Harbor")
+        XCTAssertEqual(replacement.value as? String, "Coast")
+        app.buttons["Replace"].firstMatch.tap()
+        XCTAssertTrue((editor.value as? String)?.contains(heading + "\nCoast walk") == true)
+        capture("Replaced only the second match")
+    }
+
+    func testNamingABlankNoteDuringFindKeepsItAfterLeaving() throws {
+        let compose = startNote()
+        try chooseReplace()
+        let file = app.buttons["editor-filename-action"].firstMatch
+        file.tap()
+        let field = app.textFields["editor-filename-input"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        field.tap()
+        field.typeText("Reserved")
+        let proposed = try XCTUnwrap(field.value as? String)
+        let name = proposed.hasSuffix(".md") ? proposed : proposed + ".md"
+        XCTAssertTrue(name.contains("Reserved"))
+        app.buttons["editor-filename-save"].firstMatch.tap()
+        XCTAssertTrue(file.wait(for: \.label, toEqual: name, timeout: 8))
+        capture("Named blank note")
+        if query.exists { app.buttons["Close find"].firstMatch.tap() }
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(compose.waitForExistence(timeout: 6))
+        } else {
+            compose.tap()
+            XCTAssertTrue(app.buttons["note.done"].firstMatch.waitForExistence(timeout: 8))
+            XCTAssertNotEqual(file.label, name)
+        }
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(compose.waitForExistence(timeout: 15))
+        capture("Named blank note after relaunch")
+        XCTAssertTrue(app.buttons["note." + name].firstMatch.exists)
+    }
+
+    @discardableResult
+    private func startNote(size: String = "UICTContentSizeCategoryL") -> XCUIElement {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-UIPreferredContentSizeCategoryName", size]
@@ -91,6 +147,11 @@ final class FindInteractionTests: XCTestCase {
         XCTAssertTrue(compose.wait(for: \.isHittable, toEqual: true, timeout: 20))
         compose.tap()
         XCTAssertTrue(editor.waitForExistence(timeout: 8))
+        return compose
+    }
+
+    private func openReplace(size: String = "UICTContentSizeCategoryL") throws {
+        startNote(size: size)
         editor.typeText("Workshop planning\nConfirm the room and prepare the agenda.")
         capture(size == "UICTContentSizeCategoryL" ? "Standard toolbar" : "Larger toolbar")
         try chooseReplace()

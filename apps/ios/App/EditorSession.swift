@@ -276,6 +276,19 @@ final class EditorSession: Identifiable {
 }
 
 extension EditorSession {
+    // A replacement session would dismiss the focused Find field and lose its match.
+    func keepFindAfterRename(_ updated: Note, on disk: VaultDisk) -> Bool {
+        guard tools.searching, suspended, self.disk === disk, !transferring, !deferredSave,
+              writing == nil, !failed, !hasConflict else { return false }
+        guard draft.followRename(from: note, to: updated) else { return false }
+        committed = updated
+        note = updated
+        createdUntitled = false
+        // Explicitly naming a blank note keeps it when leaving the editor.
+        pristine = false
+        return true
+    }
+
     // The journal now owns the move. Keep the live draft and TextKit's undo stack.
     func adoptAutomaticName(_ move: NoteMove) {
         guard writing == nil, !deferredSave, draft.path == move.note.path,

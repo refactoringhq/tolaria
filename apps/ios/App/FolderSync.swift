@@ -160,9 +160,13 @@ extension Workspace {
         guard !session.hasLiveInput else { return }
         let destination = moved[previous.path] ?? previous.path
         guard let updated = library[destination] else { return closeMissingEditor() }
-        if destination != previous.path || !updated.source.utf8.elementsEqual(previous.source.utf8) {
-            restoreEditor(updated, disk: disk)
-        }
+        if keepEditor(session, previous: previous, updated: updated, on: disk) { return }
+        restoreEditor(updated, disk: disk)
+    }
+
+    private func keepEditor(_ session: EditorSession, previous: Note, updated: Note, on disk: VaultDisk) -> Bool {
+        if updated.path != previous.path { return session.keepFindAfterRename(updated, on: disk) }
+        return updated.source.utf8.elementsEqual(previous.source.utf8)
     }
 
     private func closeMissingEditor() {

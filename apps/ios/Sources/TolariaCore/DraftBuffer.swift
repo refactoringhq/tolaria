@@ -31,6 +31,18 @@ struct DraftBuffer {
         return true
     }
 
+    // A published move may also have rewritten links. Reuse an editing session
+    // only when the new snapshot still describes the exact same document.
+    mutating func followRename(from original: Note, to renamed: Note) -> Bool {
+        guard !dirty, path.utf8.elementsEqual(original.path.utf8),
+              path.isMarkdownPath, renamed.path.isMarkdownPath,
+              original.source.utf8.elementsEqual(renamed.source.utf8) else { return false }
+        let folder = (path as NSString).deletingLastPathComponent
+        let destination = (renamed.path as NSString).deletingLastPathComponent
+        guard folder.utf8.elementsEqual(destination.utf8) else { return false }
+        return relocate(to: renamed.path, expecting: original.source)
+    }
+
     // Only a mode or property edit can move the boundary while a body editor is on screen.
     mutating func rebindBody() {
         bodyBoundary = MarkdownDocument(text)
