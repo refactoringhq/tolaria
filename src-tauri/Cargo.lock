@@ -5348,6 +5348,7 @@ dependencies = [
  "uuid",
  "walkdir",
  "webkit2gtk",
+ "zip",
 ]
 
 [[package]]
