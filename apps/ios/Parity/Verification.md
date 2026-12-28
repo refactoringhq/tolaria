@@ -678,7 +678,7 @@ Run [NoteWidthTests](../UITests/NoteWidthTests.swift) on iPhone and iPad with `T
 
 Use a disposable local Inbox with Current.md and set `TOLARIA_TOOLBAR_FIXTURE=1` for the UI test runner. Run [ToolbarTargetTests](../UITests/ToolbarTargetTests.swift) on iPhone and iPad. Check that the Settings, Sync and vault controls remain individually reachable, the iPad column controls meet the same 44 × 44 point minimum and closing Properties returns to the editor. On iPhone the trailing Properties control resizes the sheet. On iPad it adds a property.
 
-Run [VaultToolbarTests](../UITests/VaultToolbarTests.swift) to verify that More is the only trailing note list action, the cloud opens vault options from the sidebar and the vault menu opens at the largest text size. On iPad scope the absence check to the note list navigation bar because the sidebar can appear alongside it.
+Run [VaultToolbarTests](../UITests/VaultToolbarTests.swift) to verify that More is the only trailing note list action, the sidebar folder menu contains Sync and the vault menu opens at the largest text size. On iPad scope the absence check to the note list navigation bar because the sidebar can appear alongside it.
 
 ### iPad sidebar controls
 
@@ -686,7 +686,15 @@ In portrait, start with the note list and editor. Show the sidebar and use the S
 
 Press Down immediately after showing the sidebar in portrait. The detail pane must remain empty. Select Inbox to show the note list and press Down again. Verify that a note opens. The list keeps its keyboard handler mounted and unregisters the arrow commands as soon as the list becomes unavailable. In landscape, drag to the editor-only stage and back. The Compose button must be interactive once the divider has snapped into place, with the original editor width and typed text preserved.
 
-In portrait, run `TabletPaneFlowTests.testAccessibilityFollowsTheVisiblePaneInPortrait`. With the note list visible, check that More is reachable and that Sync and the sidebar Inbox row are absent from the accessibility tree. Show the sidebar and verify that Sync is reachable while More and Compose are absent. Return to the list, expand the editor, then restore the list. In a wide window where both columns fit, verify that both toolbars remain available. On a device, repeat the sequence by swiping through controls with VoiceOver.
+In portrait, run `TabletPaneFlowTests.testAccessibilityFollowsTheVisiblePaneInPortrait`. With the note list visible, check that More is reachable and that the folder menu and the sidebar Inbox row are absent from the accessibility tree. Show the sidebar and verify that the folder menu is reachable while More and Compose are absent. Return to the list, expand the editor, then restore the list. In a wide window where both columns fit, verify that both toolbars remain available. On a device, repeat the sequence by swiping through controls with VoiceOver.
+
+#### Check the sidebar button during a slide · L11, L12
+
+Use an 11-inch iPad Air in portrait with default text size, light appearance and motion enabled. Make a screen recording in an optimized build. From Inbox show the sidebar, tap Inbox, show the sidebar again, then tap its bottom button. Repeat the first sequence. Play back frame by frame.
+
+- The bottom button should stay in place until the note list slides over it. In an 820 × 1180 point window the icon is centered near (170, 1129). Check it while the exposed sidebar is at least 190 points wide. The button should also appear as soon as the list uncovers it on the return trip.
+- Run `TabletPaneFlowTests.testAccessibilityFollowsTheVisiblePaneInPortrait` on the same layout. The button should leave the accessibility tree when covered and return with the sidebar. Verify the hidden pane does not consume arrow keys with `testHiddenListYieldsArrowKeysToTheVisibleSidebar`.
+- Repeat with a Type definition in a disposable vault and run `TypeDefinitionTests.testTypeKeyboardLeavesTheCoveredWorkspaceInPlace`. Check the button, the first visible Type and the divider while the keyboard opens over the sheet. Test on hardware with VoiceOver separately.
 
 ### External changes during editing
 

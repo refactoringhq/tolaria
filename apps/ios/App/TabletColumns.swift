@@ -69,11 +69,8 @@ struct TabletColumns<Detail: View>: View {
                 Sidebar(inSplitView: true)
                     .modifier(PaneExposure(position: current, after: slide.list))
                     .ignoresSafeArea(.keyboard, edges: keyboardEdges)
-                    .toolbar {
-                        ToolbarItem(placement: .bottomBar) {
-                            if sidebarVisible { toggle(.notes, id: "tablet.hideSidebar") }
-                        }
-                    }
+                    .modifier(SidebarToolbar(exposure: current - slide.list,
+                                             control: toggle(.notes, id: "tablet.hideSidebar")))
             }
             .frame(width: slide.sidebar)
             .overlay(alignment: .trailing) { Divider().ignoresSafeArea() }
@@ -177,6 +174,26 @@ private extension TabletLayout.Stage {
         case .editor: "command.view.editorOnly"
         case .notes: "command.view.editorNoteList"
         case .library: "command.view.fullLayout"
+        }
+    }
+}
+
+/// Keep the native button until the list covers the sidebar. Removing it at
+/// the start of the slide also changes the bottom inset while it is visible.
+private struct SidebarToolbar<Control: View>: ViewModifier, Animatable {
+    var exposure: CGFloat
+    let control: Control
+
+    var animatableData: CGFloat {
+        get { exposure }
+        set { exposure = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            ToolbarItem(placement: .bottomBar) {
+                if exposure > 0 { control }
+            }
         }
     }
 }
