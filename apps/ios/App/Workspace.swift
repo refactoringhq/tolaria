@@ -320,8 +320,8 @@ extension Workspace {
             if let editor { history.remember(editor.visitPosition, for: editor.note.path) }
             revealCollection(destination, archived: archived)
             presented = nil
-            defer { history.visit(Location(scope: scope, path: selected?.path, archived: archived)) }
             try await selectCollectionStart()
+            history.visit(Location(scope: scope, path: selected?.path, archived: archived))
         }
     }
 

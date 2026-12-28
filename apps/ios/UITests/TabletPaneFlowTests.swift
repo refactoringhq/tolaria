@@ -36,7 +36,7 @@ final class TabletPaneFlowTests: XCTestCase {
         XCTAssertTrue(editor.isHittable)
     }
 
-    // Use the disposable Type fixture with Atlas, at least one Guide and an empty Archive.
+    // Use the disposable Type fixture with Atlas, Check in Inbox and an empty Archive.
     func testTypeSelectionCanBeSupersededWhileReading() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_TYPE_FIXTURE"] == "1")
         let previous = device.orientation
@@ -44,6 +44,9 @@ final class TabletPaneFlowTests: XCTestCase {
         device.orientation = .landscapeLeft
         app.launchEnvironment["TOLARIA_HOLD_READ_PATH"] = "Atlas.md"
         app.launch()
+        tap("note.Check.md")
+        let file = app.buttons["editor-filename-action"].firstMatch
+        XCTAssertTrue(file.wait(for: \.label, toEqual: "Check.md", timeout: 6))
         tap("sidebar.Project")
         let cancel = app.buttons["note.read.cancel"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 6))
@@ -55,6 +58,22 @@ final class TabletPaneFlowTests: XCTestCase {
         XCTAssertFalse((editor.value as? String)?.contains("Atlas") == true)
         XCTAssertTrue(app.buttons["sidebar.Procedure"].firstMatch.isSelected)
         capture("Guides superseded Projects")
+        let guide = file.label
+        navigate("Go Back")
+        let restored = app.buttons["sidebar.Inbox"].firstMatch.wait(for: \.isSelected, toEqual: true, timeout: 6)
+        capture("Back after interrupted selection")
+        XCTAssertTrue(restored)
+        XCTAssertTrue(file.wait(for: \.label, toEqual: "Check.md", timeout: 6))
+        navigate("Go Forward")
+        XCTAssertTrue(app.buttons["sidebar.Procedure"].firstMatch.wait(for: \.isSelected, toEqual: true, timeout: 6))
+        XCTAssertTrue(file.wait(for: \.label, toEqual: guide, timeout: 6))
+        capture("Forward to Guides")
+    }
+
+    private func navigate(_ action: String) {
+        tap("note.more")
+        tap("Navigation")
+        tap(action)
     }
 
     func testChangingCollectionSavesTheDraftAndHandlesEmptyArchive() throws {
