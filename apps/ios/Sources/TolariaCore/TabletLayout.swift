@@ -1,3 +1,50 @@
+struct TabletKeyboardSpace: Equatable {
+    let width: Double
+    let height: Double
+    let top: Double
+    let bottom: Double
+
+    private var fullHeight: Double { top + height + bottom }
+
+    func turns(from prior: Self) -> Bool {
+        abs(width - prior.fullHeight) < 1 && abs(fullHeight - prior.width) < 1
+    }
+}
+
+/// When the screen turns, the proposal briefly retains the old content
+/// height, then drops the keyboard inset before reporting its new frame.
+struct TabletKeyboardRotation {
+    private(set) var reserved: Double?
+    private var previous: TabletKeyboardSpace?
+
+    mutating func update(from old: TabletKeyboardSpace?, to next: TabletKeyboardSpace?) {
+        guard let old, let next else {
+            self = Self()
+            return
+        }
+        if next.width != old.width {
+            turn(from: old, to: next)
+        } else if next.bottom > old.bottom {
+            reserved = nil
+        }
+    }
+
+    private mutating func turn(from old: TabletKeyboardSpace, to next: TabletKeyboardSpace) {
+        guard next.turns(from: old), next.height == old.height else {
+            self = Self()
+            return
+        }
+        let measured = reserved == nil ? old : nil
+        reserved = previous?.width == next.width ? previous?.bottom : old.bottom
+        previous = measured
+    }
+
+    func height(in space: TabletKeyboardSpace) -> Double {
+        let missing = max(0, (reserved ?? 0) - space.bottom)
+        return max(0, space.height - missing)
+    }
+}
+
 struct TabletLayout: Equatable {
     enum Stage { case editor, notes, library }
 

@@ -12,6 +12,7 @@ struct TabletColumns<Detail: View>: View {
     @Environment(\.layoutDirection) private var direction
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var travel = TabletTravel()
+    @State private var rotation = TabletKeyboardRotation()
     @GestureState private var dragging = false
     let stage: TabletLayout.Stage
     let layout: TabletLayout
@@ -20,6 +21,7 @@ struct TabletColumns<Detail: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
+            let space = keyboardSpace(proxy)
             let slide = TabletSlide(width: proxy.size.width, layout: layout)
             let rest = slide.position(stage)
             let current = travel.position ?? rest
@@ -47,6 +49,18 @@ struct TabletColumns<Detail: View>: View {
                         }
                 }
                 .frame(width: max(0, proxy.size.width - visible))
+                // Keep the editor stack just inside the column so its hosting
+                // view cannot expand to the window edge between keyboard frames.
+                .padding(.bottom, space == nil ? 0 : 1)
+            }
+            .frame(maxHeight: space.map { CGFloat(rotation.height(in: $0)) })
+            .onChange(of: space) { old, next in rotation.update(from: old, to: next) }
+            .task(id: rotation.reserved) {
+                // Undocking or disconnecting during rotation can cancel the
+                // incoming frame. Never leave a permanent gap in that case.
+                guard rotation.reserved != nil else { return }
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                rotation = TabletKeyboardRotation()
             }
             .overlay(alignment: .leading) {
                 if model.editor?.inspector != true {
@@ -62,6 +76,13 @@ struct TabletColumns<Detail: View>: View {
                 if !dragging, travel.tracking { settle(stage, on: slide) }
             }
         }
+    }
+
+    private func keyboardSpace(_ proxy: GeometryProxy) -> TabletKeyboardSpace? {
+        guard keyboardEdges.isEmpty, model.editor?.focused == true else { return nil }
+        let insets = proxy.safeAreaInsets
+        return TabletKeyboardSpace(width: proxy.size.width, height: proxy.size.height,
+                                   top: insets.top, bottom: insets.bottom)
     }
 
     private func leading(_ slide: TabletSlide, current: CGFloat) -> some View {

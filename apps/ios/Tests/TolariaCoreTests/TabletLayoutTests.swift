@@ -2,6 +2,65 @@ import XCTest
 @testable import TolariaCore
 
 final class TabletLayoutTests: XCTestCase {
+    func testRotationPreservesKeyboardSpaceUntilTheNewInsetArrives() {
+        let portrait = TabletKeyboardSpace(width: 820, height: 769, top: 24, bottom: 387)
+        let landscape = TabletKeyboardSpace(width: 1180, height: 324, top: 24, bottom: 472)
+        let turning = TabletKeyboardSpace(width: 820, height: 324, top: 24, bottom: 832)
+        let gap = TabletKeyboardSpace(width: 820, height: 1131, top: 24, bottom: 25)
+        var rotation = TabletKeyboardRotation()
+        rotation.update(from: landscape, to: turning)
+        XCTAssertEqual(rotation.height(in: turning), 324)
+        rotation.update(from: turning, to: gap)
+        XCTAssertEqual(rotation.height(in: gap), 684)
+        rotation.update(from: gap, to: portrait)
+        XCTAssertEqual(rotation.height(in: portrait), 769)
+        XCTAssertNil(rotation.reserved)
+        rotation.update(from: portrait, to: gap)
+        XCTAssertEqual(rotation.height(in: gap), 1131)
+    }
+
+    func testKeyboardDoesNotReserveSpaceForResizeOrAfterLeavingTheEditor() {
+        let portrait = TabletKeyboardSpace(width: 820, height: 769, top: 24, bottom: 387)
+        let turning = TabletKeyboardSpace(width: 1180, height: 769, top: 24, bottom: 27)
+        let resized = TabletKeyboardSpace(width: 720, height: 769, top: 24, bottom: 25)
+        var rotation = TabletKeyboardRotation()
+        rotation.update(from: portrait, to: resized)
+        XCTAssertNil(rotation.reserved)
+        rotation.update(from: portrait, to: turning)
+        XCTAssertEqual(rotation.height(in: turning), 409)
+        rotation.update(from: turning, to: nil)
+        XCTAssertNil(rotation.reserved)
+        XCTAssertEqual(rotation.height(in: turning), 769)
+    }
+
+    func testInterruptedTurnNeverCachesTheTemporaryOversizedInset() {
+        let landscape = TabletKeyboardSpace(width: 1180, height: 324, top: 24, bottom: 472)
+        let transient = TabletKeyboardSpace(width: 820, height: 324, top: 24, bottom: 832)
+        let gap = TabletKeyboardSpace(width: 820, height: 1131, top: 24, bottom: 25)
+        var rotation = TabletKeyboardRotation()
+        rotation.update(from: landscape, to: transient)
+        rotation.update(from: transient, to: landscape)
+        rotation.update(from: landscape, to: transient)
+        rotation.update(from: transient, to: gap)
+        XCTAssertEqual(rotation.height(in: gap), 684)
+    }
+
+    func testReturningToPortraitUsesItsOwnKeyboardHeightInOneStep() {
+        let portrait = TabletKeyboardSpace(width: 820, height: 769, top: 24, bottom: 387)
+        let turning = TabletKeyboardSpace(width: 1180, height: 769, top: 24, bottom: 27)
+        let landscape = TabletKeyboardSpace(width: 1180, height: 324, top: 24, bottom: 472)
+        let returning = TabletKeyboardSpace(width: 820, height: 324, top: 24, bottom: 832)
+        let gap = TabletKeyboardSpace(width: 820, height: 1131, top: 24, bottom: 25)
+        var rotation = TabletKeyboardRotation()
+        rotation.update(from: portrait, to: turning)
+        rotation.update(from: turning, to: landscape)
+        rotation.update(from: landscape, to: returning)
+        rotation.update(from: returning, to: gap)
+        XCTAssertEqual(rotation.height(in: gap), 769)
+        rotation.update(from: gap, to: portrait)
+        XCTAssertNil(rotation.reserved)
+    }
+
     func testPortraitPropertiesUseTheListSpaceAndKeepTheEditorVisible() {
         let portrait = TabletLayout(width: 820)
         XCTAssertEqual(portrait.initial, .notes)
