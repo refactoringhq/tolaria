@@ -7,13 +7,12 @@ import {
 } from "@playwright/test";
 import { COLLAB_TOKEN, REMOTE_URL } from "../playwright.config";
 import { closeHostedPages, hostedPage } from "./hostedPage";
-import { GRANTEE, GUEST_USERS, OWNER, ShareFront } from "./shareFront";
-import { OWNER_NAME } from "./shareFrontAccounts";
-import { LINK_OFF_TITLE } from "./shareFrontPages";
 import {
 	chooseOption,
+	closeShareDialog,
 	expectNoteRole,
 	expectReadOnly,
+	expectShareDialogFits,
 	invite,
 	OPEN_MS,
 	openNote,
@@ -22,6 +21,10 @@ import {
 	sharedAddress,
 	typeAtLine,
 } from "./sharedNote";
+import { GRANTEE, GUEST_USERS, OWNER, ShareFront } from "./shareFront";
+import { OWNER_NAME } from "./shareFrontAccounts";
+import { LINK_OFF_TITLE } from "./shareFrontPages";
+import { expectSharedRole } from "./sidebar";
 import {
 	latestAuthor,
 	noteContent,
@@ -72,7 +75,10 @@ async function answersElsewhere(page: Page, base: string, other: VaultNote) {
 		async ([root, path]) => {
 			const statusOf = async (route: string) =>
 				(await fetch(`${root}/v1/${route}`, { cache: "no-store" })).status;
-			return { list: await statusOf("files"), other: await statusOf(`files/${path}`) };
+			return {
+				list: await statusOf("files"),
+				other: await statusOf(`files/${path}`),
+			};
 		},
 		[base, other.path],
 	);
@@ -275,8 +281,9 @@ test("the entire vault takes a confirmed paid seat, and a sixth guest waits for 
 	await chooseOption(ownerPage, "share-scope", "Entire vault");
 	await invite(ownerPage, `@${GRANTEE.github}`);
 	await expect(ownerPage.getByTestId("share-seat-confirmation")).toContainText(
-		"That adds 1 paid seat: 1 → 2 seats.",
+		"that adds 1 paid seat: 1 → 2 seats, $192 a year instead of $96.",
 	);
+	await expectShareDialogFits(ownerPage);
 	await shot(ownerPage, testInfo, "seat-confirmation");
 	await ownerPage.getByTestId("share-seat-cancel").click();
 	await expect(ownerPage.getByTestId("share-success")).toHaveText(
@@ -287,10 +294,22 @@ test("the entire vault takes a confirmed paid seat, and a sixth guest waits for 
 
 	await ownerPage.getByTestId("share-invite").click();
 	await ownerPage.getByTestId("share-seat-confirm").click();
-	await expect(ownerPage.getByTestId("share-success")).toBeVisible();
+	await expect(ownerPage.getByTestId("share-invitation")).toBeVisible();
+	// TOL-638: the seat is paid once they accept, not for someone who may never come.
+	expect(front.paidSeats()).toBe(1);
+	const [inviteLink = ""] = front.inviteLinks();
+	const memberPage = await hostedPage({
+		browser,
+		testInfo,
+		front,
+		user: GRANTEE,
+	});
+	await memberPage.goto(inviteLink, { waitUntil: "load" });
+	await expectSharedRole(memberPage, `Shared by ${OWNER_NAME} · Can edit`);
 	expect(front.paidSeats()).toBe(2);
 
-	await chooseOption(ownerPage, "share-scope", "This note");
+	await closeShareDialog(ownerPage);
+	await openShareDialog(ownerPage);
 	await expect(ownerPage.getByTestId("share-access-note")).toHaveText(
 		"Guest · free. 5 of 10 guest places used.",
 		{ timeout: OPEN_MS },

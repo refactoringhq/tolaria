@@ -8,7 +8,6 @@ import {
 	invite,
 	OPEN_MS,
 	openFromFrontPage,
-	openFrontPage,
 	openNote,
 	openShareDialog,
 	ownAddress,
@@ -137,22 +136,18 @@ test("a viewer invited to the vault by GitHub handle reads it but cannot change 
 	await openNote(ownerPage, ownAddress(note), note);
 	await openShareDialog(ownerPage);
 	await chooseOption(ownerPage, "share-scope", "Entire vault");
-	await invite(ownerPage, "@nobody-e2e");
-	await ownerPage.getByTestId("share-seat-confirm").click();
-	await expect(ownerPage.getByTestId("share-error")).toHaveText(
-		"No beta account with that email or GitHub username yet.",
-	);
 	await chooseOption(ownerPage, "share-role", "Can view");
 	await invite(ownerPage, `@${GRANTEE.github}`);
-	// TOL-431: the entire vault takes a paid seat, confirmed before anything is sent.
+	// TOL-431: the entire vault takes a paid seat, confirmed before anyone is invited.
 	await ownerPage.getByTestId("share-seat-confirm").click();
-	await expect(ownerPage.getByTestId("share-person")).toContainText(
-		"Entire vault",
+	await expect(ownerPage.getByTestId("share-invitation")).toContainText(
+		"Invited today · Member",
 	);
-	await ownerPage.keyboard.press("Escape");
+	const [inviteLink = ""] = front.inviteLinks();
 
+	// TOL-638: they have it once they accept.
 	const inviteePage = await hostedPage({ ...visit, user: GRANTEE });
-	await openFrontPage(inviteePage);
+	await inviteePage.goto(inviteLink, { waitUntil: "load" });
 	await expectSharedRole(inviteePage, `Shared by ${OWNER_NAME} · Can view`);
 	await openNote(inviteePage, sharedAddress(note), note);
 	await expect(inviteePage.getByTestId("shared-read-only-banner")).toBeVisible({

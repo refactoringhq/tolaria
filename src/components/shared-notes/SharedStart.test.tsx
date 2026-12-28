@@ -52,7 +52,7 @@ describe("where people without a vault of their own arrive", () => {
 		openShared(sharing(WHOLE, shared()));
 		await waitFor(() =>
 			expect(replace).toHaveBeenCalledWith(
-				"/vaults/v_1/?note=recipes%2Fbread.md",
+				`${window.location.origin}/vaults/v_1/?note=recipes%2Fbread.md`,
 			),
 		);
 		expect(isSharedListOpen()).toBe(true);
@@ -61,7 +61,11 @@ describe("where people without a vault of their own arrive", () => {
 
 	it("opens a whole vault when no single note was shared", async () => {
 		openShared(sharing(WHOLE));
-		await waitFor(() => expect(replace).toHaveBeenCalledWith("/vaults/v_2/"));
+		await waitFor(() =>
+			expect(replace).toHaveBeenCalledWith(
+				`${window.location.origin}/vaults/v_2/`,
+			),
+		);
 	});
 
 	it("offers a vault of their own to someone with nothing shared", async () => {
