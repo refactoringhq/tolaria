@@ -42,7 +42,7 @@ enum VaultOperation: Sendable {
     case favorites(FavoriteMutation)
     case createFolder(path: String)
     case move(from: String, destination: String, preview: PreparedFile? = nil)
-    case delete(path: String, preview: PreparedFile? = nil)
+    case delete(path: String, preview: PreparedFile? = nil, expected: Data? = nil)
     case revision(VaultRevisionRequest)
     case bulk(paths: [String], action: VaultBulkAction)
 

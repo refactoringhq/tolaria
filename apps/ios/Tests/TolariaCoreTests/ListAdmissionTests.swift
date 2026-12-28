@@ -36,7 +36,7 @@ final class ListAdmissionTests: XCTestCase {
         let saved = Library(notes: [first, second])
         let updated = saved.replacing(second.revised(source: "# Revised", modified: second.modified))
         let single = ListAdmission(vault: "desk", notes: [first])
-        guard case .delete(let path, _) = single.deletion(in: "desk", library: updated) else {
+        guard case .delete(let path, _, _) = single.deletion(in: "desk", library: updated) else {
             return XCTFail("Unrelated edits must not cancel the user's choice")
         }
         XCTAssertEqual(path, first.path)

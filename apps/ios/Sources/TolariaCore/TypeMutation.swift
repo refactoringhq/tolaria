@@ -37,6 +37,7 @@ struct TypeMutation: Sendable {
     }
 
     fileprivate let changes: [Change]
+    fileprivate var orderInputs: [Note]?
 
     static func save(_ draft: TypeDraft, in notes: [Note], now: Date) throws -> TypeMutation {
         let before = draft.original?.note
@@ -61,7 +62,72 @@ struct TypeMutation: Sendable {
             let after = try base.setting(.order, to: String(order), now: now)
             return Change(before: section.definition?.note, after: after.note, previousName: section.name)
         }
-        return TypeMutation(changes: changes)
+        return TypeMutation(changes: changes, orderInputs: notes)
+    }
+}
+
+/// Keep confirmation tied to the exact definition, even when a refresh reuses its path.
+struct TypeDeletion {
+    let definition: TypeDefinition
+    let vault: String
+
+    func operation(in active: String?, library: Library) throws -> VaultOperation {
+        let prior = definition.note
+        guard active == vault, let current = library[prior.path],
+              current.path.utf8.elementsEqual(prior.path.utf8),
+              current.source.utf8.elementsEqual(prior.source.utf8) else {
+            throw WorkspaceFileError.externalChange
+        }
+        return .delete(path: prior.path, expected: Data(prior.source.utf8))
+    }
+}
+
+extension TypeMutation {
+    // The menu and the current sidebar use the same definition and alias rules.
+    static func verifyOrder(_ original: [TypeSection], current: [TypeSection]) throws {
+        guard original.elementsEqual(current, by: sameSection) else { throw WorkspaceFileError.externalChange }
+    }
+
+    // Between planning and publication a new definition or inferred Type can
+    // change the order. Reuse indexed notes and only parse files that changed.
+    fileprivate func checkOrder(in catalog: VaultOperationCatalog) throws {
+        guard let orderInputs else { return }
+        guard catalog.files.keys.filter(\.isMarkdownPath).count == orderInputs.count else {
+            throw WorkspaceFileError.externalChange
+        }
+        try checkDuplicateDefinitions(orderInputs, in: catalog)
+        for note in orderInputs {
+            guard let file = catalog.files[note.path], file.path.utf8.elementsEqual(note.path.utf8),
+                  let source = file.source else { throw WorkspaceFileError.externalChange }
+            if source.utf8.elementsEqual(note.source.utf8) { continue }
+            guard note.type != "Type", let current = catalog.note(note.path), current.type == note.type else {
+                throw WorkspaceFileError.externalChange
+            }
+        }
+    }
+
+    // The sidebar uses the newest definition when titles collide. A timestamp
+    // change alone can select a different document without changing either file.
+    private func checkDuplicateDefinitions(_ notes: [Note], in catalog: VaultOperationCatalog) throws {
+        let types = notes.filter { $0.type == "Type" }
+        let groups = Dictionary(grouping: types, by: { $0.title.folded })
+        for group in groups.values where group.count > 1 {
+            let definitions = group.filter { TypeDefinition($0) != nil }
+            let current = definitions.compactMap { catalog.note($0.path) }
+            guard Library(notes: definitions).notes.first?.path == Library(notes: current).notes.first?.path else {
+                throw WorkspaceFileError.externalChange
+            }
+        }
+    }
+
+    private static func sameSection(_ prior: TypeSection, _ current: TypeSection) -> Bool {
+        guard prior.name.utf8.elementsEqual(current.name.utf8) else { return false }
+        switch (prior.definition?.note, current.definition?.note) {
+        case (nil, nil): return true
+        case let (left?, right?):
+            return left.path.utf8.elementsEqual(right.path.utf8) && left.source.utf8.elementsEqual(right.source.utf8)
+        default: return false
+        }
     }
 }
 
@@ -84,6 +150,7 @@ extension VaultOperation {
 
 extension VaultOperationPlan {
     mutating func applyType(_ change: TypeMutation, catalog: VaultOperationCatalog, record: URL) throws {
+        try change.checkOrder(in: catalog)
         for entry in change.changes {
             let revision = try entry.revisedDefinition(entry.after)
             if let original = entry.before {

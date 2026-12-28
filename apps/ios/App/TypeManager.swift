@@ -43,10 +43,13 @@ extension Workspace {
         })
     }
 
-    func moveType(_ section: TypeSection, offset: Int) {
+    func moveType(_ section: TypeSection, offset: Int, in visible: [TypeSection], vault: String?) {
+        guard let vault, !busy, !syncing else { return }
         execute { [self] in
-            .editType(try TypeMutation.move(section.name, offset: offset,
-                                            sections: typeCatalog.visible, notes: library.notes))
+            guard active?.id == vault else { throw WorkspaceFileError.externalChange }
+            try TypeMutation.verifyOrder(visible, current: typeCatalog.visible)
+            return .editType(try TypeMutation.move(section.name, offset: offset,
+                                                   sections: visible, notes: library.notes))
         }
     }
 
@@ -62,7 +65,7 @@ struct TypeSectionList: View {
     @State private var expanded = true
     @Binding var editing: TypeDraft?
     let customize: () -> Void
-    @State private var deletion: TypeSection?
+    @State private var deletion: TypeDeletion?
 
     var body: some View {
         let collection = model.typeCatalog
@@ -82,13 +85,11 @@ struct TypeSectionList: View {
                                   customize: customize, create: { model.presented = .newType })
         }
         .defersVaultChange(while: deletion != nil)
-        .confirmationDialog(tr("sidebar.action.deleteType"), isPresented: confirming, presenting: deletion) { section in
+        .confirmationDialog(tr("sidebar.action.deleteType"), isPresented: confirming, presenting: deletion) { target in
             Button(tr("sidebar.action.deleteType"), role: .destructive) {
-                if let definition = section.definition {
-                    model.execute { .delete(path: definition.note.path) }
-                }
+                model.execute { try target.operation(in: model.active?.id, library: model.library) }
             }
-        } message: { section in Text(section.name) }
+        } message: { target in Text(target.definition.name) }
     }
 
     private var confirming: Binding<Bool> {
@@ -120,6 +121,7 @@ struct TypeSectionList: View {
     }
 
     @ViewBuilder private func actions(_ section: TypeSection, in visible: [TypeSection]) -> some View {
+        let vault = model.active?.id
         Group {
             edit(section)
             Button(tr("command.note.newTypedNote").replacingOccurrences(of: "{type}", with: section.name),
@@ -127,11 +129,11 @@ struct TypeSectionList: View {
                 model.create(type: section.name)
             }
             Button(tr("sidebar.action.moveSectionUp"), phosphor: "arrow-up") {
-                model.moveType(section, offset: -1)
+                model.moveType(section, offset: -1, in: visible, vault: vault)
             }
             .disabled(visible.first?.id == section.id)
             Button(tr("sidebar.action.moveSectionDown"), phosphor: "arrow-down") {
-                model.moveType(section, offset: 1)
+                model.moveType(section, offset: 1, in: visible, vault: vault)
             }
             .disabled(visible.last?.id == section.id)
             hide(section)
@@ -139,7 +141,7 @@ struct TypeSectionList: View {
                 Divider()
                 Button(definition.note.path, phosphor: "file-text") { model.open(definition.note) }
                 Button(tr("sidebar.action.deleteType"), phosphor: "trash", role: .destructive) {
-                    deletion = section
+                    if let vault { deletion = TypeDeletion(definition: definition, vault: vault) }
                 }
             }
         }

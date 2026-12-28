@@ -142,9 +142,9 @@ The comparison uses mobile revision `860b4a1f1`. These are source paths and diff
 | W26 | `createTypeDefinition` | `TypeDefinition` and `TypeMutation` validate name and path. |
 | W27 | `updateTypeDefinition` | `TypeEditor` and `TypeFieldEditor` edit metadata, defaults, relationships, template and presentation. |
 | W28 | `renameTypeDefinition` | `TypeMutation` rewrites primary Type values, scalar relationship hints and wikilinks. |
-| W29 | `moveTypeSection` | `TypeMutation.move` validates neighbor bounds and persists order. Moving an implicit section down can create definitions for both neighbors so their order survives reopening. Undo removes both new files. |
-| W30 | `deleteTypeDefinition` | `TypeManager` deletes the definition. Instances can still generate an implicit sidebar section and a missing-Type warning. |
-| W31 | `restoreTypeDefinition` | History restores original bytes and the index rebuilds the schema. |
+| W29 | `TypeMutation.move`, `TypeManager` | Compare the visible Type sections from the menu with the current sidebar after the editor settles. Recheck the underlying definitions and implicit types before writing. A stale move leaves the prior order and history intact. A move can create definitions for both implicit neighbors. Undo removes both new files. |
+| W30 | `TypeDeletion`, `VaultOperationPlan` | Confirm the original vault, exact definition path and bytes. Check the file fingerprint again before archiving. A replacement at that path is preserved. Instances can still generate an implicit sidebar section and a missing-Type warning. |
+| W31 | `VaultPlanExecutor`, `SidebarTypeSafetyTests` | Undo restores the original definition bytes and rebuilds the schema. An occupied path keeps the replacement intact. Move it aside and retry Undo after reopening. |
 | W32 | `createView` | `ViewEdit.save` allocates a unique path and order. |
 | W33 | `updateView` | The sidebar presents `SavedViewEditor` from the list. [ViewDefinitionTests](../UITests/ViewDefinitionTests.swift) checks Cancel, field changes, sort, visible notes, restart and Undo. |
 | W34 | `moveView` | Duplicate names show their paths. `ViewEdit.move` checks the original definitions, including unchanged neighbors, before applying dense order. [SavedViewOrderTests](../Tests/TolariaCoreTests/SavedViewOrderTests.swift) covers conflicting changes. |

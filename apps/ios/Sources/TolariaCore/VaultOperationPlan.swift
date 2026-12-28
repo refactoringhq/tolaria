@@ -100,8 +100,8 @@ struct VaultOperationPlan: Codable {
             created.insert(path)
         case .move(let source, let destination, let preview):
             try move(source, to: destination, catalog: catalog, preview: preview)
-        case .delete(let path, let preview):
-            try remove(path, catalog: catalog, preview: preview)
+        case .delete(let path, let preview, let expected):
+            try remove(path, catalog: catalog, preview: preview, expected: expected)
         case .revision(let request):
             try revise(request, catalog: catalog, record: record)
         case .bulk(let paths, let action):
@@ -191,11 +191,18 @@ struct VaultOperationPlan: Codable {
     }
 
     private mutating func remove(
-        _ path: String, catalog: VaultOperationCatalog, preview: PreparedFile? = nil
+        _ path: String, catalog: VaultOperationCatalog, preview: PreparedFile? = nil, expected: Data? = nil
     ) throws {
         let file = try catalog.existing(path)
         let transfer = try VaultTransfer(from: .file(path), to: .archive(UUID()), observing: file)
         try transfer.requireUnchanged(preview)
+        if let expected {
+            guard let entry = catalog.files[path], entry.path.utf8.elementsEqual(path.utf8),
+                  entry.source?.utf8.elementsEqual(expected) == true, !transfer.before.directory,
+                  transfer.before.digest == textRecoveryDigest(expected) else {
+                throw WorkspaceFileError.externalChange
+            }
+        }
         transfers.append(transfer)
         deleted.formUnion(catalog.subtree(path))
     }
