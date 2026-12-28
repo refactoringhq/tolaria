@@ -150,8 +150,6 @@ struct AssetDetail: View {
                         }
                         .disabled(model.busy || model.syncing)
                         .accessibilityIdentifier("file.move")
-                    }
-                    if !asset.metadata {
                         Button(tr("mobile.native.deleteFile"), phosphor: "trash", role: .destructive) {
                             deleting = true
                         }
@@ -238,8 +236,7 @@ struct AssetDetail: View {
 private struct AssetTextEditor: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let draft: DraftBuffer
-    let format: LiteralFileFormat
+    @State private var writer: LiteralFileWriter
     let vaultID: String
     @State private var text: String
     @State private var discarding = false
@@ -247,14 +244,14 @@ private struct AssetTextEditor: View {
     @State private var commands = false
     @State private var failure = false
 
-    private var name: String { (draft.path as NSString).lastPathComponent }
-    private var dirty: Bool { !text.utf8.elementsEqual(format.text.utf8) }
+    private var name: String { (writer.path as NSString).lastPathComponent }
+    private var dirty: Bool { !text.utf8.elementsEqual(writer.savedText.utf8) }
 
     init(draft: DraftBuffer, vaultID: String) {
-        self.draft = draft
+        let writer = LiteralFileWriter(draft)
         self.vaultID = vaultID
-        format = LiteralFileFormat(draft.text)
-        _text = State(initialValue: format.text)
+        _writer = State(initialValue: writer)
+        _text = State(initialValue: writer.savedText)
     }
 
     var body: some View {
@@ -263,7 +260,6 @@ private struct AssetTextEditor: View {
                 if failure { Text(tr("mobile.vaults.saveFailed")).foregroundStyle(.red).padding() }
                 LiteralInput(text: $text, search: search)
                     .padding(.horizontal, 12)
-                    .disabled(model.busy)
                     .accessibilityIdentifier("file.editor")
             }
             .navigationTitle(name)
@@ -277,7 +273,7 @@ private struct AssetTextEditor: View {
         }
         .modifier(FilePalette(presented: $commands, commands: textCommands))
         .interactiveDismissDisabled(dirty || model.busy)
-        .onAppear { model.saveAsset = save }
+        .onAppear { model.saveAsset = { save(dismissing: false) } }
         .onDisappear { model.saveAsset = nil }
     }
 
@@ -323,24 +319,30 @@ private struct AssetTextEditor: View {
         }
     }
 
-    private func save() {
-        guard model.active?.id == vaultID, !model.busy, !model.syncing else { return }
+    private func save() { save(dismissing: true) }
+
+    private func save(dismissing: Bool) {
+        guard model.active?.id == vaultID, !model.syncing else { return }
         let input = search.input
         if input?.markedTextRange != nil { input?.unmarkText() }
         guard input?.markedTextRange == nil else { failure = true; return }
-        var snapshot = draft
-        snapshot.text = format.source(input?.text ?? text)
-        guard let write = snapshot.prepare() else { return }
+        let submitted = input?.text ?? text
+        writer.request(submitted)
+        guard !model.busy, !submitted.utf8.elementsEqual(writer.savedText.utf8) else { return }
         model.perform {
-            guard model.active?.id == vaultID, model.assets.contains(write.path) else {
-                failure = true
-                return
-            }
             do {
-                try await model.applyOperation {
-                    .literal(path: write.path, before: write.expected, after: write.content)
+                try await writer.flush { write in
+                    guard model.active?.id == vaultID, model.assets.contains(write.path) else {
+                        throw WorkspaceFileError.externalChange
+                    }
+                    try await model.applyOperation {
+                        .literal(path: write.path, before: write.expected, after: write.content)
+                    }
                 }
-                dismiss()
+                failure = false
+                // A background write must preserve focus. Keep any edits made during a write.
+                if dismissing, !dirty, input?.markedTextRange == nil,
+                   (input?.text ?? text).utf8.elementsEqual(submitted.utf8) { dismiss() }
             } catch {
                 failure = true
             }
@@ -376,9 +378,7 @@ private struct LiteralInput: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ uiView: UITextView, context: Context) {
-        uiView.isEditable = context.environment.isEnabled
-    }
+    func updateUIView(_ uiView: UITextView, context: Context) {}
 
     final class Coordinator: NSObject, UITextViewDelegate {
         let text: Binding<String>

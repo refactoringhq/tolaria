@@ -41,6 +41,64 @@ final class AssetReferenceTests: XCTestCase {
         XCTAssertEqual(mixed.source(mixed.text), "A\r\nB\nC")
     }
 
+    @MainActor
+    func testBackgroundSaveDuringLiteralWriteUsesMostRecentRequestAndFreshBytes() async throws {
+        let original = "\u{FEFF}Line\r\n"
+        let writer = LiteralFileWriter(DraftBuffer(path: "Survey.txt", original: original))
+        var writes: [DraftWrite] = []
+        writer.request("Line\n1")
+        try await writer.flush { write in
+            writes.append(write)
+            if writes.count == 1 {
+                writer.request("Line\n12")
+                writer.request("Line\n12.5")
+            }
+        }
+        XCTAssertEqual(writes.map(\.expected), [original, original + "1"])
+        XCTAssertEqual(writes.map(\.content), [original + "1", original + "12.5"])
+        XCTAssertEqual(writer.savedText, "Line\n12.5")
+    }
+
+    @MainActor
+    func testBackgroundUndoDuringLiteralWriteRestoresOriginalBytes() async throws {
+        let writer = LiteralFileWriter(DraftBuffer(path: "Survey.txt", original: "noon"))
+        var versions: [String] = []
+        writer.request("evening")
+        try await writer.flush { write in
+            versions.append(write.content)
+            if versions.count == 1 { writer.request("noon") }
+        }
+        XCTAssertEqual(versions, ["evening", "noon"])
+        XCTAssertEqual(writer.savedText, "noon")
+    }
+
+    @MainActor
+    func testLiteralConflictRequiresNewRequestAndPreservesLastSuccessfulBytes() async throws {
+        let writer = LiteralFileWriter(DraftBuffer(path: "Survey.txt", original: "noon"))
+        writer.request("afternoon")
+        do {
+            try await writer.flush { write in
+                if write.content == "afternoon" {
+                    writer.request("evening")
+                } else {
+                    writer.request("night")
+                    throw CocoaError(.fileWriteNoPermission)
+                }
+            }
+            XCTFail("Expected the second write to fail")
+        } catch let error as CocoaError {
+            XCTAssertEqual(error.code, .fileWriteNoPermission)
+        }
+        XCTAssertEqual(writer.savedText, "afternoon")
+        try await writer.flush { _ in XCTFail("A conflict must not retry automatically") }
+        writer.request("midnight")
+        try await writer.flush { write in
+            XCTAssertEqual(write.expected, "afternoon")
+            XCTAssertEqual(write.content, "midnight")
+        }
+        XCTAssertEqual(writer.savedText, "midnight")
+    }
+
     func testPlainTextPreservesBOMCRLFAndMarkdownLikeContent() throws {
         let original = "\u{FEFF}---\r\nkey: yes\r\n---\r\n# literal"
         let file = try XCTUnwrap(AssetReference("Files/File.TXT"))

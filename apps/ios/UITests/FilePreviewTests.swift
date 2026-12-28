@@ -174,6 +174,50 @@ final class FilePreviewTests: XCTestCase {
         XCTAssertEqual(reopened.value as? String, expected)
         capture("Original MDX after relaunch")
     }
+}
+
+extension FilePreviewTests {
+    func testBackgroundSavePreservesLiteralEditorAndCaret() throws {
+        let editor = try openLiteral("Survey.txt")
+        let original = "---\n# Tide log\n**North**\n"
+        let current = try XCTUnwrap(editor.value as? String)
+        XCTAssertTrue([original, original + "Depth 12.5m", original + "Depth 12.8m"].contains(current))
+        let fraction = current.hasSuffix("12.5m") ? ".8" : ".5"
+        editor.typeKey(.rightArrow, modifierFlags: [])
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText(original + "Depth m")
+        editor.typeKey(.leftArrow, modifierFlags: [])
+        capture("Caret before switching apps")
+        resumeLiteral(editor, capture: "After first background save")
+        XCTAssertEqual(editor.value as? String, original + "Depth m")
+        editor.typeText("12")
+        XCTAssertEqual(editor.value as? String, original + "Depth 12m")
+        resumeLiteral(editor, capture: "After second background save")
+        editor.typeText(fraction)
+        let final = original + "Depth 12" + fraction + "m"
+        XCTAssertEqual(editor.value as? String, final)
+        capture("Continued editing at the same caret")
+        tap("file.save")
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 6))
+        app.terminate()
+        let reopened = try openLiteral("Survey.txt")
+        XCTAssertEqual(reopened.value as? String, final)
+        capture("Final text after relaunch")
+    }
+
+    private func resumeLiteral(_ editor: XCUIElement, capture name: String, dirty: Bool = false) {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 6) || app.state == .runningBackgroundSuspended)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 6))
+        let editing = editor.wait(for: \.isHittable, toEqual: true, timeout: 5)
+        capture(name)
+        XCTAssertTrue(editing)
+        XCTAssertTrue(app.buttons["Cancel"].firstMatch.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        let save = app.buttons["file.save"].firstMatch
+        XCTAssertTrue(save.exists)
+        XCTAssertEqual(save.isEnabled, dirty)
+    }
 
     func testDiscardAfterConcurrentChangeReloadsPreviewAndNextEdit() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_FILE_CONFLICT"] == "1",
@@ -189,6 +233,9 @@ final class FilePreviewTests: XCTestCase {
         XCTAssertTrue(failure.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(editor.value as? String, draft)
         capture("Local draft retained after conflict")
+        resumeLiteral(editor, capture: "Conflicting draft after app switch", dirty: true)
+        XCTAssertTrue(failure.firstMatch.exists)
+        XCTAssertEqual(editor.value as? String, draft)
         tap("Cancel")
         tap("Discard")
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5))

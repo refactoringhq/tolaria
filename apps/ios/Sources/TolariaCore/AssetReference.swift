@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 struct AssetReference: Identifiable, Hashable, Sendable {
     enum Kind: Sendable { case text, image, pdf, binary }
@@ -124,6 +125,44 @@ extension Note {
     var displaysAsSheet: Bool {
         let value = field("_display") ?? field("_format")
         return value?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "sheet"
+    }
+}
+
+@MainActor @Observable
+final class LiteralFileWriter {
+    private var draft: DraftBuffer
+    private let format: LiteralFileFormat
+    private var requested: String?
+    private(set) var savedText: String
+
+    var path: String { draft.path }
+
+    init(_ draft: DraftBuffer) {
+        self.draft = draft
+        let format = LiteralFileFormat(draft.text)
+        self.format = format
+        savedText = format.text
+    }
+
+    func request(_ text: String) {
+        requested = text
+    }
+
+    func flush(_ persist: (DraftWrite) async throws -> Void) async throws {
+        // The workspace holds one operation slot. A second background event can
+        // replace the pending text while the current write is suspended.
+        defer { requested = nil }
+        while let submitted = requested {
+            requested = nil
+            var snapshot = draft
+            snapshot.text = format.source(submitted)
+            guard let write = snapshot.prepare() else { return }
+            try Task.checkCancellation()
+            try await persist(write)
+            snapshot.finish(write, success: true)
+            draft = snapshot
+            savedText = submitted
+        }
     }
 }
 
