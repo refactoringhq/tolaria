@@ -707,3 +707,31 @@ With a disposable Inbox containing a visible note, run the search checks in `Lib
 Run `testQuickOpenAcceptsTypingAfterOpenAndReopen` from a fresh launch. Type without tapping the search field, cancel and repeat with a different word. The second query should contain only the new word. After dismissing search again, verify that More is the only trailing control in the list. Run `VaultToolbarTests.testListShowsMoreWithoutSync` and `testSidebarSyncOpensVaultOptions` to check the list menu and the sidebar cloud independently. On iPad, Cancel dismisses Quick Open. Open Search above a draft ending in Sea. After Cancel or ⌘. type side without touching the editor. Verify that Seaside appears in the original draft.
 
 For the first iPhone opening, compare a recording of the optimized build with the frame trace from `testBottomSearchSharesTheListWidthWithCompose`. Check for list movement in both halves of the system presentation. Record the first visible motion and the first visible caret separately, including two repeat openings. Use the same device, keyboard and vault for each comparison. A visible caret alone does not measure input latency.
+
+### Wrapped paragraphs · E01, E09, F14, F15, F19
+
+In a disposable vault, place these two Markdown files in the Inbox. Launch in portrait, set `TOLARIA_WRAP_FIXTURE=1` for the test runner and run `WrappedParagraphTests` on both devices.
+
+**Wrap checklist.md**
+
+```markdown
+# Release checklist
+
+- Confirm the room and send the revised agenda to everyone joining the workshop on Friday morning.
+  * Check the projector and the audio before the first speaker arrives.
+    + Leave a spare adapter on the desk beside the projector.
+12. Share the launch plan with the design team and invite feedback before the next review.
+> Keep the first session short so everyone has time to try the new editor and ask questions.
+
+- [ ] Send the final schedule to all participants and confirm the time with each speaker.
+```
+
+**Wrap highlight.md**
+
+```markdown
+# Review
+
+  12. ==Review the release plan with the design team before the workshop, confirm the meeting room and send everyone an updated calendar invitation with the new time and location.==
+```
+
+The highlighted paragraph isolates the text from the number. Compare its first and last left edges at default and XXXL sizes. The tolerance is three points. In the checklist, inspect the three marker shapes and the full-height quote bar, including in the reader. Switch to raw Markdown, return, type in the wrapped item and undo. Compare both saved files with the fixtures byte for byte. `ReadingDocumentTests` also covers tabs, a deeper level, a padded number and source offsets.

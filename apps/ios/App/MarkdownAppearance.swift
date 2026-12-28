@@ -166,7 +166,7 @@ final class MarkdownAppearance {
         let mark = EditorDecoration(token, in: storage.string as NSString)
         let color = source || mark == nil ? UIColor.secondaryLabel : UIColor.clear
         storage.addAttribute(.foregroundColor, value: color, range: token.range)
-        if token.kind == .marker && !source { styleListItem(token.range, in: storage) }
+        if !source && token.kind != .rule { styleParagraph(token, in: storage) }
     }
 
     private var topMargin: CGFloat {
@@ -235,11 +235,24 @@ final class MarkdownAppearance {
         storage.addAttributes([.paragraphStyle: paragraph, .font: UIFont.systemFont(ofSize: height)], range: range)
     }
 
-    private func styleListItem(_ range: NSRange, in storage: NSTextStorage) {
-        let line = (storage.string as NSString).lineRange(for: range)
+    private func styleParagraph(_ token: MarkdownToken, in storage: NSTextStorage) {
+        let text = storage.string as NSString
+        let line = text.lineRange(for: token.range)
+        let start = NSMaxRange(token.range)
+        var end = start
+        while end < NSMaxRange(line), [9, 32].contains(text.character(at: end)) { end += 1 }
+
         let paragraph = NSMutableParagraphStyle()
         paragraph.minimumLineHeight = bodyHeight(bodyFont)
-        paragraph.paragraphSpacing = 2
+        paragraph.paragraphSpacing = token.kind == .quote ? 4 : 2
+        if token.kind == .marker, end == start + 1, text.character(at: start) == 32 {
+            // Reserve the same breathing room as the gap beside the reader's marker.
+            storage.addAttribute(.kern, value: 5, range: NSRange(location: start, length: 1))
+        }
+        let prefix = NSRange(location: line.location, length: end - line.location)
+        // Measure the actual styled prefix, including whitespace and multi-digit numbers.
+        // Leave room to write even in a deeply indented paragraph at accessibility sizes.
+        paragraph.headIndent = min(120, storage.attributedSubstring(from: prefix).size().width)
         storage.addAttribute(.paragraphStyle, value: paragraph, range: line)
     }
 

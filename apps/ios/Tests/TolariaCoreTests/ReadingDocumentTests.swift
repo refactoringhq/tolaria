@@ -2,6 +2,20 @@ import XCTest
 @testable import TolariaCore
 
 final class ReadingDocumentTests: XCTestCase {
+    func testNestedBulletsFollowMobileDepthAndKeepNumberedPrefixes() {
+        let source = "- Parent\n  * Child\n    + Detail\n\t- Next\n      - Deep\n  012) Numbered"
+        let rows = ReadingDocument(source: source).rows
+        let markers = rows.compactMap { row -> String? in
+            guard case .list(let marker) = row.kind else { return nil }
+            return marker
+        }
+        XCTAssertEqual(markers, ["•", "◦", "▪", "◦", "•", "012)"])
+        for row in rows {
+            let span = NSRange(location: row.start, length: row.text.utf16.count)
+            XCTAssertEqual((source as NSString).substring(with: span), row.text)
+        }
+    }
+
     func testTaskOnlyChangesOneMarkerAcrossBOMHeaderEmojiAndMixedNewlines() throws {
         let header = "\u{FEFF}---\r\ntitle: Test\r\nlabels:\r\n  - '[ ] untouched'\r\n---\r\n"
         let body = "# 👩🏽‍💻\r\n\n  * [X] Done [[link]]\r\n- [ ] Next\rLast"

@@ -284,7 +284,7 @@ private struct ReadingRowContent: View {
                 .overlay(alignment: .leading) { Capsule().fill(.tertiary).frame(width: 3) }
         case .list(let marker):
             HStack(alignment: .top, spacing: 10) {
-                Text(verbatim: marker).foregroundStyle(.secondary).monospacedDigit()
+                ReadingListMarker(marker: marker).foregroundStyle(.secondary)
                 ReadingFlow(row: row, actions: actions)
             }
             .padding(.leading, inset)
@@ -312,6 +312,24 @@ private struct ReadingRowContent: View {
             ReadingFlow(row: row, actions: actions, completed: checked).padding(.top, 7)
         }
         .padding(.leading, inset - 12)
+    }
+}
+
+private struct ReadingListMarker: View {
+    let marker: String
+    @ScaledMetric private var bodySize: CGFloat = MarkdownTypography.bodySize
+
+    var body: some View {
+        if let bullet = MarkdownListIndent.Bullet(rawValue: marker) {
+            let box = CGRect(x: 0, y: 0, width: bodySize * 0.45, height: bodySize * 1.52)
+            Path(bullet.path(in: box).cgPath)
+                .fill()
+                .frame(width: box.width, height: box.height)
+                .padding(.top, bodySize * 0.17)
+                .accessibilityLabel(Text(verbatim: marker))
+        } else {
+            Text(verbatim: marker).padding(.top, bodySize * 0.32)
+        }
     }
 }
 

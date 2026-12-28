@@ -57,6 +57,28 @@ struct ReadingChange {
     }
 }
 
+/// Mobile uses two spaces per level and treats each tab as one level.
+/// Keep the measured indentation separate from the three repeating bullet shapes.
+struct MarkdownListIndent {
+    enum Bullet: String, CaseIterable {
+        case disc = "•"
+        case ring = "◦"
+        case square = "▪"
+    }
+
+    let columns: Int
+
+    init(_ line: String) {
+        let whitespace = line.prefix { $0 == " " || $0 == "\t" }
+        columns = whitespace.reduce(0) { $0 + ($1 == "\t" ? 2 : 1) }
+    }
+
+    var bullet: Bullet {
+        let depth = min(columns / 2, 3)
+        return Bullet.allCases[depth % Bullet.allCases.count]
+    }
+}
+
 struct ReadingRow: Identifiable {
     enum Kind {
         case paragraph, heading(Int), list(String), quote, task(Bool, Int), rule, literal
@@ -75,7 +97,7 @@ struct ReadingRow: Identifiable {
         self.line = line
         self.kind = kind
         self.text = text
-        indent = source.indent.count
+        indent = MarkdownListIndent(source.raw).columns
         switch kind {
         case .literal, .table, .block, .rule:
             start = source.offset
@@ -160,7 +182,7 @@ private enum ReadingRows {
         case .quote: return .quote
         case .marker:
             let label = (line.raw as NSString).substring(with: token.content)
-            return .list(label.first?.isNumber == true ? label : "•")
+            return .list(label.first?.isNumber == true ? label : MarkdownListIndent(line.raw).bullet.rawValue)
         default: return nil
         }
     }
