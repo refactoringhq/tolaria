@@ -77,7 +77,7 @@ describe("Settings: export folder", () => {
 			expect.objectContaining({ export_folder: "/Users/luca/Export Test" }),
 		);
 		expect(trackEventMock).toHaveBeenCalledWith("export_folder_changed", {
-			custom_folder: true,
+			custom_folder: 1,
 		});
 	});
 
@@ -115,7 +115,7 @@ describe("Settings: export folder", () => {
 			expect.objectContaining({ export_folder: null }),
 		);
 		expect(trackEventMock).toHaveBeenCalledWith("export_folder_changed", {
-			custom_folder: false,
+			custom_folder: 0,
 		});
 	});
 

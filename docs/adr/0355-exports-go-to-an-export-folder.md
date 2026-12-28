@@ -42,7 +42,7 @@ content are unchanged.
   dialog of ADR 0354 open.
 - The toast names the file and its folder ("Exported Title.docx to Downloads").
 - The section is desktop only; the web app has no exporter.
-- PostHog `export_folder_changed` carries only `custom_folder: true | false`, never the path.
+- PostHog `export_folder_changed` carries only `custom_folder` (1 for a folder the user set, 0 for Downloads), never the path.
 
 We did not copy Typora's pre-filled dialog (the reporter asked to skip choosing each time) or
 Chrome's "Ask where to save each file" switch; that switch can be added later if people miss the

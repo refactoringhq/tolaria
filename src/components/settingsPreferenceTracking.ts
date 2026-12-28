@@ -181,7 +181,9 @@ function trackExportFolderChange(
 		settings.export_folder ?? null,
 		draft.exportFolder,
 		(folder) =>
-			trackEvent("export_folder_changed", { custom_folder: folder !== null }),
+			trackEvent("export_folder_changed", {
+				custom_folder: numericFlag(folder !== null),
+			}),
 	);
 }
 
