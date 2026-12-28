@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ok, released } from "../src/remoteHttp.ts";
+import { etagOf, ok, released } from "../src/remoteHttp.ts";
 
 /**
  * TOL-230: a body the backend does not need is read to its end, never cancelled. In WebKit,
@@ -70,5 +70,19 @@ describe("letting go of a response body", () => {
 		const empty = new Response(null, { status: 204 });
 
 		await expect(released(empty)).resolves.toBe(empty);
+	});
+});
+
+/** TOL-642: Cloudflare compresses the hosted server's answers and marks their etag as weak. */
+describe("the revision an answer names", () => {
+	const answer = (headers: HeadersInit) =>
+		new Response("# Note\n", { headers });
+
+	it.each(['"3f2a"', 'W/"3f2a"'])("is 3f2a in %s", (etag) => {
+		expect(etagOf(answer({ etag }))).toBe("3f2a");
+	});
+
+	it("is empty when the answer names none", () => {
+		expect(etagOf(answer({}))).toBe("");
 	});
 });
