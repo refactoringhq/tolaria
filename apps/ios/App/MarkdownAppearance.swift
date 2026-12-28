@@ -150,7 +150,7 @@ final class MarkdownAppearance {
 
     private func styleMarker(_ token: MarkdownToken, storage: NSTextStorage) {
         let mark = EditorDecoration(token, in: storage.string as NSString)
-        let color = source || mark == nil ? UIColor.secondaryLabel : UIColor.clear
+        let color: UIColor = source ? .secondaryLabel : (mark == nil ? .systemBlue : .clear)
         storage.addAttribute(.foregroundColor, value: color, range: token.range)
         if !source && token.kind != .rule { styleParagraph(token, in: storage) }
     }
@@ -231,15 +231,30 @@ final class MarkdownAppearance {
         let paragraph = NSMutableParagraphStyle()
         paragraph.minimumLineHeight = bodyHeight(bodyFont)
         paragraph.paragraphSpacing = token.kind == .quote ? 4 : 2
-        if token.kind == .marker, end == start + 1, text.character(at: start) == 32 {
-            // Reserve the same breathing room as the gap beside the reader's marker.
-            storage.addAttribute(.kern, value: 5, range: NSRange(location: start, length: 1))
+        if token.kind == .marker {
+            let indent = NSRange(location: line.location, length: token.range.location - line.location)
+            paragraph.firstLineHeadIndent = positionMarker(token.range, indent: indent, in: storage)
         }
         let prefix = NSRange(location: line.location, length: end - line.location)
         // Measure the actual styled prefix, including whitespace and multi-digit numbers.
         // Leave room to write even in a deeply indented paragraph at accessibility sizes.
-        paragraph.headIndent = min(120, storage.attributedSubstring(from: prefix).size().width)
+        let advance = storage.attributedSubstring(from: prefix).size().width
+        paragraph.headIndent = min(120, paragraph.firstLineHeadIndent + advance)
         storage.addAttribute(.paragraphStyle, value: paragraph, range: line)
+    }
+
+    private func positionMarker(_ range: NSRange, indent: NSRange, in storage: NSTextStorage) -> CGFloat {
+        let prefix = storage.attributedSubstring(from: indent)
+        let layout = ListMarkerLayout(fontSize: bodyFont.pointSize, columns: MarkdownListIndent(prefix.string).columns)
+        let marker = storage.attributedSubstring(from: range).size().width
+        let side = max(0, (layout.column - marker) / 2)
+        // Keep the real Markdown characters for selection, typing and undo.
+        let space = NSMaxRange(range)
+        if space < storage.length, (storage.string as NSString).character(at: space) == 32 {
+            let width = (" " as NSString).size(withAttributes: [.font: bodyFont]).width
+            storage.addAttribute(.kern, value: side + layout.gap - width, range: NSRange(location: space, length: 1))
+        }
+        return max(0, layout.leading + side - prefix.size().width)
     }
 
     private func styleTask(_ token: MarkdownToken, checked: Bool, in storage: NSTextStorage) {

@@ -58,8 +58,11 @@ final class TaskAppearanceTests: XCTestCase {
     private func checkAccent() throws {
         XCTAssertTrue(first.isSelected)
         XCTAssertFalse(second.isSelected)
-        XCTAssertGreaterThan(try blueArea(in: first), 120)
-        XCTAssertLessThan(try blueArea(in: second), 10)
+        let filled = try blueArea(in: first)
+        let outline = try blueArea(in: second)
+        XCTAssertGreaterThan(filled, 120)
+        XCTAssertGreaterThan(outline, 25, "An open task needs a blue ring in both modes")
+        XCTAssertLessThan(outline, filled / 2, "Only a completed task should be filled")
     }
 
     // Count accent coverage at one pixel per point, independent of screen scale.

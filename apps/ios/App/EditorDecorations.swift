@@ -1,17 +1,32 @@
 import UIKit
 
+/// Desktop uses a 24-point marker column with 8 points before and 6 after at 15-point text.
+struct ListMarkerLayout {
+    let column: CGFloat
+    let gap: CGFloat
+    let leading: CGFloat
+
+    init(fontSize: CGFloat, columns: Int) {
+        let unit = min(fontSize / 15, 2)
+        column = 24 * unit
+        gap = 6 * unit
+        let indent = (8 + CGFloat(columns) * 12) * unit
+        leading = min(indent, 120 - column - gap)
+    }
+}
+
 extension MarkdownListIndent.Bullet {
     /// Using the same geometry in both modes prevents the square from rendering as emoji.
-    func path(in box: CGRect) -> UIBezierPath {
+    func path(in box: CGRect, fontSize: CGFloat) -> UIBezierPath {
         let path = UIBezierPath()
-        let size = max(4, box.height * 0.22)
+        let size = fontSize * 0.4
         let dot = CGRect(x: box.midX - size / 2, y: box.midY - size / 2, width: size, height: size)
         switch self {
         case .disc: path.append(UIBezierPath(ovalIn: dot))
         case .ring:
             path.append(UIBezierPath(ovalIn: dot))
-            path.append(UIBezierPath(ovalIn: dot.insetBy(dx: 1, dy: 1)).reversing())
-        case .square: path.append(UIBezierPath(rect: dot.insetBy(dx: 0.5, dy: 0.5)))
+            path.append(UIBezierPath(ovalIn: dot.insetBy(dx: size / 6, dy: size / 6)).reversing())
+        case .square: path.append(UIBezierPath(rect: dot))
         }
         return path
     }
@@ -63,15 +78,23 @@ struct EditorDecoration {
         return box
     }
 
-    func draw(on path: UIBezierPath, in box: CGRect, width: CGFloat) {
+    struct Paths {
+        let marks = UIBezierPath()
+        let dividers = UIBezierPath()
+        let width: CGFloat
+        let fontSize: CGFloat
+    }
+
+    func draw(in box: CGRect, on paths: Paths) {
         switch shape {
         case .bullet(let bullet):
-            path.append(bullet.path(in: box))
+            paths.marks.append(bullet.path(in: box, fontSize: paths.fontSize))
         case .quote:
             let bar = CGRect(x: box.midX - 1.5, y: box.minY, width: 3, height: box.height)
-            path.append(UIBezierPath(roundedRect: bar, cornerRadius: 1.5))
+            paths.marks.append(UIBezierPath(roundedRect: bar, cornerRadius: 1.5))
         case .rule:
-            path.append(UIBezierPath(rect: CGRect(x: box.minX, y: box.midY, width: width, height: 1)))
+            let rule = CGRect(x: box.minX, y: box.midY, width: paths.width, height: 1)
+            paths.dividers.append(UIBezierPath(rect: rule))
         }
     }
 }
@@ -80,28 +103,37 @@ struct EditorDecoration {
 @MainActor
 final class EditorDecorations {
     private let marks = CAShapeLayer()
+    private let dividers = CAShapeLayer()
     private var items = [EditorDecoration]()
-    var needsLayout: Bool { !items.isEmpty || marks.superlayer != nil }
+    var needsLayout: Bool { !items.isEmpty || marks.superlayer != nil || dividers.superlayer != nil }
 
     func update(_ tokens: [MarkdownToken], in text: NSString) {
         items = tokens.compactMap { EditorDecoration($0, in: text) }
     }
 
     func layout(in input: MarkdownTextInput, visible: ClosedRange<Int>) {
-        guard !items.isEmpty else { marks.removeFromSuperlayer(); return }
-        let path = UIBezierPath()
+        let size = UIFontMetrics(forTextStyle: .body).scaledValue(for: MarkdownTypography.bodySize)
         let inset = input.textContainerInset
         let width = max(0, input.bounds.width - inset.left - inset.right)
+        let paths = EditorDecoration.Paths(width: width, fontSize: size)
         for item in items where visible.overlaps(item.extent) {
             guard !input.sections.contains(item.range.location),
                   let box = item.bounds(in: input) else { continue }
-            if box.intersects(input.bounds) { item.draw(on: path, in: box, width: width) }
+            if box.intersects(input.bounds) {
+                item.draw(in: box, on: paths)
+            }
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if marks.superlayer == nil { input.layer.addSublayer(marks) }
-        marks.fillColor = UIColor.secondaryLabel.resolvedColor(with: input.traitCollection).cgColor
-        marks.path = path.cgPath
+        display(paths.marks, on: marks, color: .systemBlue, in: input)
+        display(paths.dividers, on: dividers, color: .secondaryLabel, in: input)
         CATransaction.commit()
+    }
+
+    private func display(_ path: UIBezierPath, on layer: CAShapeLayer, color: UIColor, in input: UITextView) {
+        guard !path.isEmpty else { layer.removeFromSuperlayer(); return }
+        if layer.superlayer == nil { input.layer.addSublayer(layer) }
+        layer.fillColor = color.resolvedColor(with: input.traitCollection).cgColor
+        layer.path = path.cgPath
     }
 }

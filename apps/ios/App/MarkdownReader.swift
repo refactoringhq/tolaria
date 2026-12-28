@@ -251,6 +251,7 @@ private struct ReadingHeading: View {
 }
 
 private struct ReadingRowContent: View {
+    @ScaledMetric(relativeTo: .body) private var bodySize = MarkdownTypography.bodySize
     let row: ReadingRow
     let actions: ReadingActions
     let opening: Bool
@@ -281,13 +282,17 @@ private struct ReadingRowContent: View {
         case .quote:
             ReadingFlow(row: row, actions: actions)
                 .padding(.leading, 14)
-                .overlay(alignment: .leading) { Capsule().fill(.tertiary).frame(width: 3) }
+                .overlay(alignment: .leading) { Capsule().fill(Color(uiColor: .systemBlue)).frame(width: 3) }
         case .list(let marker):
-            HStack(alignment: .top, spacing: 10) {
-                ReadingListMarker(marker: marker).foregroundStyle(.secondary)
+            let layout = ListMarkerLayout(fontSize: bodySize, columns: row.indent)
+            HStack(alignment: .top, spacing: layout.gap) {
+                ReadingListMarker(marker: marker, bodySize: bodySize)
+                    .fixedSize()
+                    .frame(minWidth: layout.column)
+                    .foregroundStyle(Color(uiColor: .systemBlue))
                 ReadingFlow(row: row, actions: actions)
             }
-            .padding(.leading, inset)
+            .padding(.leading, layout.leading)
         default:
             ReadingFlow(row: row, actions: actions)
         }
@@ -300,7 +305,7 @@ private struct ReadingRowContent: View {
             Button { actions.toggle(row.line) } label: {
                 Image(uiImage: checked ? TaskMark.complete : TaskMark.open)
                     .renderingMode(.template)
-                    .foregroundStyle(checked ? Color.accentColor : .secondary)
+                    .foregroundStyle(Color(uiColor: .systemBlue))
                     .frame(width: MarkdownTaskMarker.targetSize, height: MarkdownTaskMarker.rowHeight)
                     .contentShape(Rectangle())
             }
@@ -317,12 +322,12 @@ private struct ReadingRowContent: View {
 
 private struct ReadingListMarker: View {
     let marker: String
-    @ScaledMetric private var bodySize: CGFloat = MarkdownTypography.bodySize
+    let bodySize: CGFloat
 
     var body: some View {
         if let bullet = MarkdownListIndent.Bullet(rawValue: marker) {
             let box = CGRect(x: 0, y: 0, width: bodySize * 0.45, height: bodySize * 1.52)
-            Path(bullet.path(in: box).cgPath)
+            Path(bullet.path(in: box, fontSize: bodySize).cgPath)
                 .fill()
                 .frame(width: box.width, height: box.height)
                 .padding(.top, bodySize * 0.17)

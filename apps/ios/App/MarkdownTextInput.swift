@@ -193,7 +193,7 @@ private final class TaskButton: UIButton {
 
     private func display() {
         setImage(marker.checked ? TaskMark.complete : TaskMark.open, for: .normal)
-        tintColor = marker.checked ? .tintColor : .secondaryLabel
+        tintColor = .systemBlue
         isSelected = marker.checked
         accessibilityLabel = marker.label.isEmpty ? MarkdownAction.taskList.label : marker.label
     }
