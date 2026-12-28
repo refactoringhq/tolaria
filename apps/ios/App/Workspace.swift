@@ -1,10 +1,7 @@
 import SwiftUI
 import TolariaGit
 
-enum PhonePage: Hashable {
-    case list
-    case editor
-}
+enum PhonePage: Hashable { case list, editor }
 
 enum Presentation: String, Identifiable {
     case settings, vaults, search, commands, sync, create, newType
@@ -60,6 +57,7 @@ final class Workspace {
     @ObservationIgnored var starting = false
     @ObservationIgnored var pendingCache: Task<Void, Never>?
     @ObservationIgnored let listRequests = ListRequests()
+    @ObservationIgnored let automaticNames = AutomaticNaming()
     var busy = false
     private(set) var preparingUpdate = false
     @ObservationIgnored private var departing = false
@@ -127,7 +125,7 @@ extension Workspace {
     func perform(
         _ failure: String = "mobile.vaults.saveFailed", recovering recovery: DraftRecovery? = nil,
         transferring: Bool = false, reading request: NoteReadRequest? = nil, updating: Bool = false,
-        destination: NoteLink? = nil,
+        destination: NoteLink? = nil, naming: Bool = false,
         _ action: @escaping @MainActor () async throws -> Void
     ) {
         guard !busy, editor?.finishComposition() != false else { return }
@@ -136,7 +134,7 @@ extension Workspace {
         let retry = draftLink.begin(retryFor: recovery?.editor.id)
         readRequest = request
         let editing = editor
-        editing?.suspended = !transferring
+        editing?.suspended = !transferring && !naming
         operation = Task {
             defer {
                 draftLink.finish(saveFailed: editing?.failed == true,
@@ -282,6 +280,7 @@ extension Workspace {
         fileAction = nil
         linkedAsset = nil
         listRequests.clear()
+        automaticNames.reset()
         pendingCommand = nil
         failedRead = nil
         failedWrite = nil
@@ -339,6 +338,7 @@ extension Workspace {
             if let change { self.lastOperation = change }
             self.replace(note)
             self.markChanged([note.path])
+            self.automaticNames.saved(note, in: self)
         }
         editor = session
         guard reveal else { return }

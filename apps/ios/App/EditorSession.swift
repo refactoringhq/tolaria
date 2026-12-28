@@ -15,7 +15,7 @@ final class EditorSession: Identifiable {
     @ObservationIgnored var readingLandmark: ReaderLandmark?
     private(set) var note: Note
     private(set) var raw = false
-    let createdUntitled: Bool
+    private(set) var createdUntitled: Bool
     private(set) var pristine: Bool
     var focused: Bool
     var suspended = false
@@ -34,6 +34,7 @@ final class EditorSession: Identifiable {
     @ObservationIgnored private var deferredSave = false
     @ObservationIgnored private var delay: Task<Void, Never>?
     @ObservationIgnored private var writing: Task<Void, Error>?
+    @ObservationIgnored var namingOperation: Task<Void, Never>?
     @ObservationIgnored var didSave: ((Note, VaultChange?) -> Void)?
 
     init(note: Note, disk: VaultDisk, created: Bool = false) {
@@ -179,6 +180,7 @@ final class EditorSession: Identifiable {
 
     func flush() async throws {
         delay?.cancel()
+        await namingOperation?.value
         if transferring { try await preserveLatest(); return }
         try await settleOutstandingWrite()
         guard let write = draft.prepare() else { return }
@@ -270,5 +272,17 @@ final class EditorSession: Identifiable {
 
     func currentNote() -> Note {
         committed.revised(source: draft.text, modified: note.modified)
+    }
+}
+
+extension EditorSession {
+    // The journal now owns the move. Keep the live draft and TextKit's undo stack.
+    func adoptAutomaticName(_ move: NoteMove) {
+        guard writing == nil, !deferredSave, draft.path == move.note.path,
+              draft.relocate(to: move.destination, expecting: move.note.source) else { return }
+        committed = Note(path: move.destination, source: committed.source,
+                         modified: committed.modified, created: committed.created)
+        note = currentNote()
+        createdUntitled = false
     }
 }

@@ -8,6 +8,7 @@ struct TelemetryEvent: Sendable {
         self.values = values
     }
 
+    static let noteAutoNamed = Self("mobile_note_auto_named")
     static let noteCreated = Self("note_created")
     static let noteDeleted = Self("note_deleted")
     static let fileDeleted = Self("mobile_file_deleted")
@@ -30,7 +31,7 @@ struct TelemetryEvent: Sendable {
     enum Catalog: String { case add, switchVault = "switch", forget }
     enum Storage: String { case local, git }
     enum Provider: String { case oauth, gitHubApp = "github-app" }
-    enum Setting: String { case theme, uiScale, autoGit, vaultSlug }
+    enum Setting: String { case theme, uiScale, autoGit, autoRename, vaultSlug }
     enum Recovery: String { case contentProcessTerminated, renderProcessGone, initialContentSyncFailed }
     enum Update: String { case idle, checking, downloading, ready, current, unavailable, failed, restarting }
     enum Outcome: String {
@@ -132,6 +133,7 @@ struct TelemetryEvent: Sendable {
             result.append(.setting(.theme))
         }
         if current.uiScale != next.uiScale { result.append(.setting(.uiScale)) }
+        if current.autoRename != next.autoRename { result.append(.setting(.autoRename)) }
         if current.autoGit != next.autoGit { result.append(.setting(.autoGit)) }
         if current.updateChannel != next.updateChannel {
             let outcome: Update = ReleaseCatalog.installed == nil ? .unavailable : .idle

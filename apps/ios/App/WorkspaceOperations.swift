@@ -275,6 +275,7 @@ extension Workspace {
 
     func reflect(_ change: VaultChange) async throws {
         lastOperation = change
+        automaticNames.published(change, in: self)
         if change.preferencesUpdated { loadListPreferences() }
         guard !change.changedPaths.isEmpty else { return }
         history.reconcile(moved: change.moved, deleted: change.deleted)

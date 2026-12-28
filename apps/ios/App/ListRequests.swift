@@ -28,8 +28,11 @@ final class ListRequests {
 
     func open(_ note: Note, query: String, in model: Workspace, linked: Bool = false) {
         let vault = model.active?.id
+        let move = model.automaticNames.moving
         visit(selectingNote: true) { workspace in
-            guard workspace.active?.id == vault, let current = workspace.library[note.path] else { return }
+            guard workspace.active?.id == vault else { return }
+            let destination = move?.publishedPath(for: note, in: workspace)
+            guard let current = workspace.library[destination ?? note.path] else { return }
             workspace.open(current, query: query, linked: linked)
         }
         guard writes.isEmpty, !linked else { return }
@@ -59,6 +62,15 @@ final class ListRequests {
         preview.finish()
         navigation = nil
         writes.clear()
+    }
+}
+
+private extension NoteMove {
+    @MainActor func publishedPath(for original: Note, in workspace: Workspace) -> String? {
+        guard note.path == original.path, note.source.utf8.elementsEqual(original.source.utf8),
+              let receipt = workspace.lastOperation, (try? recovered(receipt, library: workspace.library)) != nil
+        else { return nil }
+        return destination
     }
 }
 

@@ -21,6 +21,13 @@ struct SettingsPanel: View {
                 if model.active != nil { Text(tr("settings.noteWidth.defaultDescription")) }
             }
             Section {
+                Toggle(isOn: model.state.binding(\.autoRename)) {
+                    SettingsLabel(tr("settings.titles.autoRename"), "text-aa", .purple)
+                }
+                .disabled(!model.state.loaded || model.state.saving)
+                .accessibilityIdentifier("settings.autoRename")
+            }
+            Section {
                 NavigationLink { VaultManager() } label: {
                     SettingsLabel(tr("settings.workspaces.title"), "folder", .blue)
                 }

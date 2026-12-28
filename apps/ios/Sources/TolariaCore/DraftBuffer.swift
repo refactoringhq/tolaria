@@ -8,7 +8,7 @@ struct DraftWrite {
 }
 
 struct DraftBuffer {
-    let path: String
+    private(set) var path: String
     var text: String
     private var persisted: String
     private var bodyBoundary: MarkdownDocument
@@ -22,6 +22,13 @@ struct DraftBuffer {
         persisted = original
         bodyBoundary = MarkdownDocument(original)
         originalSource = original
+    }
+
+    // A filename-only move preserves live edits and the last bound frontmatter.
+    mutating func relocate(to destination: String, expecting source: String) -> Bool {
+        guard pending == nil, retry == nil, persisted.utf8.elementsEqual(source.utf8) else { return false }
+        path = destination
+        return true
     }
 
     // Only a mode or property edit can move the boundary while a body editor is on screen.

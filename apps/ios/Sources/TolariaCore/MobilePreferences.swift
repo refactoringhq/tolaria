@@ -5,6 +5,7 @@ struct MobileSettings: Codable, Equatable, Sendable {
     enum Channel: String, Codable { case stable, alpha }
 
     var autoGit = false
+    var autoRename = true
     var analytics = false
     var crashReporting = false
     var theme = Theme.system
@@ -15,6 +16,7 @@ struct MobileSettings: Codable, Equatable, Sendable {
 
     init(from decoder: Decoder) throws {
         let data = try decoder.container(keyedBy: CodingKeys.self)
+        autoRename = try data.decodeIfPresent(Bool.self, forKey: .autoRename) ?? true
         autoGit = try data.contains(.autoGit) ? data.decode(Bool.self, forKey: .autoGit) : false
         analytics = try data.contains(.analytics) ? data.decode(Bool.self, forKey: .analytics) : false
         crashReporting = try data.contains(.crashReporting) ? data.decode(Bool.self, forKey: .crashReporting) : false
