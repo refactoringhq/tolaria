@@ -15,7 +15,8 @@ final class EditorToolbarTests: XCTestCase {
         let field = app.textViews["note-text"].firstMatch
         XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 8))
         checkActions(editing: false)
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.14)).tap()
+        // Tap the first line. A proportional offset can land inside an inline image.
+        field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 76, dy: 21)).tap()
         let done = button("done")
         XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 5))
         checkActions(editing: true)

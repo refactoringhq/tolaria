@@ -38,6 +38,12 @@ final class TabletPaneFlowTests: XCTestCase {
         let opened = editor.waitForExistence(timeout: 1.5)
         capture("Arrow in sidebar")
         XCTAssertFalse(opened)
+        // A long sidebar scrolls by one step, which can move Inbox above the viewport.
+        app.typeKey(.upArrow, modifierFlags: [])
+        let inbox = app.buttons["sidebar.Inbox"].firstMatch
+        XCTAssertTrue(inbox.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(editor.exists)
+        capture("Back at Inbox")
         tap("sidebar.Inbox")
         app.typeKey(.downArrow, modifierFlags: [])
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
