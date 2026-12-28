@@ -16,6 +16,7 @@ const IDLE: SyncPillInputs = {
 	conflict: false,
 	offline: false,
 	reloading: false,
+	unsent: null,
 };
 
 describe("resolveSyncPillState", () => {
@@ -30,6 +31,18 @@ describe("resolveSyncPillState", () => {
 		["a disconnected provider", { collab: "offline" }, "offline"],
 		["no network", { offline: true, reloading: true }, "offline"],
 		["a conflict copy", { conflict: true, offline: true }, "conflict"],
+		["changes without a session", { collab: "offline", unsent: 2 }, "unsent"],
+		[
+			"no session, nothing to send",
+			{ collab: "offline", unsent: 0 },
+			"connecting",
+		],
+		["neither network nor session", { offline: true, unsent: 2 }, "offline"],
+		[
+			"a conflict copy without a session",
+			{ conflict: true, unsent: 2 },
+			"conflict",
+		],
 	])("shows %s", (_case, inputs, expected) => {
 		expect(resolveSyncPillState({ ...IDLE, ...inputs })).toBe(expected);
 	});
@@ -42,6 +55,7 @@ describe("isSyncPillBusy", () => {
 		expect(isSyncPillBusy("synced")).toBe(false);
 		expect(isSyncPillBusy("offline")).toBe(false);
 		expect(isSyncPillBusy("conflict")).toBe(false);
+		expect(isSyncPillBusy("unsent")).toBe(false);
 	});
 });
 
@@ -49,6 +63,7 @@ describe("isSyncProblem", () => {
 	it("is a state the user should know about", () => {
 		expect(isSyncProblem("offline")).toBe(true);
 		expect(isSyncProblem("conflict")).toBe(true);
+		expect(isSyncProblem("unsent")).toBe(true);
 		expect(isSyncProblem("connecting")).toBe(false);
 		expect(isSyncProblem("syncing")).toBe(false);
 		expect(isSyncProblem("synced")).toBe(false);
@@ -56,9 +71,13 @@ describe("isSyncProblem", () => {
 });
 
 describe("syncProblemLabel", () => {
-	it("names the problem", () => {
-		expect(syncProblemLabel("offline")).toBe("status.offline.label");
-		expect(syncProblemLabel("conflict")).toBe("status.sync.conflict");
+	it.each<[SyncProblem, number | null, string]>([
+		["offline", null, "status.offline.label"],
+		["conflict", null, "status.sync.conflict"],
+		["unsent", 1, "status.sync.unsentOne"],
+		["unsent", 2, "status.sync.unsentMany"],
+	])("names %s (%s)", (problem, unsent, label) => {
+		expect(syncProblemLabel(problem, unsent)).toBe(label);
 	});
 });
 
@@ -76,6 +95,12 @@ describe("syncProblemDescription", () => {
 	it("explains what is offline", () => {
 		expect(describeProblem("offline", true)).toBe("status.offline.keptTitle");
 		expect(describeProblem("offline", false)).toBe("collab.status.offline");
+	});
+
+	it("says until when changes wait without a session (TOL-639)", () => {
+		expect(describeProblem("unsent", false)).toBe(
+			"status.sync.unsentDescription",
+		);
 	});
 
 	it("says what a conflict copy holds, with or without a network", () => {

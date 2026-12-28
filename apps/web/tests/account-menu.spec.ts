@@ -153,14 +153,15 @@ test("the account menu says who is logged in and leads to their account and plan
 	await page.waitForURL(/\/account$/u);
 });
 
-test("without a session the account menu leads to the log-in page and back", async ({
+test("without a session the app leads to the log-in page and back", async ({
 	browser,
 }, testInfo) => {
-	const page = await openApp({ browser, testInfo, user: null });
-	const menu = await openAccountMenu(page);
-	await expect(menu.getByTestId("account-menu-log-out")).toHaveCount(0);
-	await menu.getByTestId("account-menu-log-in").click();
-	await page.waitForURL(/\/login\?next=%2F/u);
+	const page = await hostedPage({ browser, testInfo, front, user: null });
+	await page.goto("/", { waitUntil: "load" });
+	await page.waitForURL(/\/login\?next=%2F/u, { timeout: READY_MS });
+	await page.getByRole("link", { name: OWNER.email }).click();
+	await showSidebar(page);
+	await expect(accountButton(page)).toHaveText("OO", { timeout: READY_MS });
 });
 
 test("logging out warns about changes only this device has, and takes them off it", async ({

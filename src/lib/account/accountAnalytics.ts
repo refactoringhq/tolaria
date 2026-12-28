@@ -12,3 +12,13 @@ export function trackVaultExportStarted(): void {
 export function trackLoggedOut(): void {
 	trackEvent("account_logged_out");
 }
+
+/** The session ended while somebody worked in the page (TOL-639). */
+export function trackSessionEnded(): void {
+	trackEvent("session_ended");
+}
+
+/** They logged in again, and the page went on with so many notes' changes. */
+export function trackSessionResumed(sent: { changes: number }): void {
+	trackEvent("session_resumed", sent);
+}

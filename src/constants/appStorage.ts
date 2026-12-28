@@ -14,6 +14,7 @@ export const APP_STORAGE_KEYS = {
   layoutPanels: 'tolaria:layout-panels',
   welcomeDismissed: 'tolaria_welcome_dismissed',
   hostedAccount: 'tolaria:hosted-account',
+  deviceOwner: 'tolaria:device-owner',
 } as const
 
 export const LEGACY_APP_STORAGE_KEYS = {

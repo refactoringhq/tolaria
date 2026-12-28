@@ -6,6 +6,7 @@ import {
 } from "../sharing/sharedVaultLocation";
 import { remoteVaultConfig } from "../vaultBackend/remoteConfig";
 import { readLinkDescription, readVaultDescription } from "./accountApi";
+import { accountFetch } from "./accountFetch";
 import { vaultDescriptionOf } from "./accountGuards";
 import { rememberedVault, rememberVault } from "./accountMemory";
 import type { VaultDescription } from "./accountTypes";
@@ -41,7 +42,7 @@ function vaultPath(): string {
 async function readServedVault(): Promise<VaultDescription | null> {
 	const remote = remoteVaultConfig();
 	if (!remote) return null;
-	const response = await fetch(`${remote.baseUrl}${ROUTES.vault}`, {
+	const response = await accountFetch(`${remote.baseUrl}${ROUTES.vault}`, {
 		headers: { authorization: `Bearer ${remote.token}` },
 		cache: "no-store",
 	});

@@ -93,6 +93,38 @@ describe('CollabProvider', () => {
     expect(attempts[2] - attempts[1]).toBeGreaterThanOrEqual(15)
   })
 
+  it('tries again at once when asked to, and not twice at the same time', async () => {
+    const failures: (() => void)[] = []
+    provider = new CollabProvider({
+      doc: new Y.Doc(),
+      retryMs: 60_000,
+      openSocket: () => new Promise((_resolve, reject) => failures.push(() => reject(new Error('unreachable')))),
+    })
+    provider.reconnect()
+    expect(failures).toHaveLength(1)
+
+    failures.at(-1)?.()
+    await vi.waitFor(() => expect(provider?.status).toBe('offline'))
+    expect(failures).toHaveLength(1)
+    provider.reconnect()
+    provider.reconnect()
+    expect(failures).toHaveLength(2)
+  })
+
+  it('stays closed when it is asked to connect again after it was left', async () => {
+    const openSocket = vi.fn(async (): Promise<SocketLike> => {
+      throw new Error('unreachable')
+    })
+    provider = new CollabProvider({ doc: new Y.Doc(), retryMs: 60_000, openSocket })
+    await vi.waitFor(() => expect(provider?.status).toBe('offline'))
+
+    provider.destroy()
+    provider.reconnect()
+
+    expect(openSocket).toHaveBeenCalledTimes(1)
+    expect(provider.status).toBe('closed')
+  })
+
   it('opens with the socket handlers when the socket connects later', async () => {
     const socket = deadSocket()
     const sent: Uint8Array[] = []

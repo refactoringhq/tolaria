@@ -13,6 +13,7 @@ import type { SyncProblem } from "./syncPillState";
 const PROBLEM_ICONS: ReadonlyMap<SyncProblem, ReactNode> = new Map([
 	["offline", <CloudSlash size={16} className="text-[var(--destructive)]" />],
 	["conflict", <Warning size={16} className="text-[var(--accent-orange)]" />],
+	["unsent", <CloudSlash size={16} className="text-[var(--destructive)]" />],
 ]);
 
 interface Placement {

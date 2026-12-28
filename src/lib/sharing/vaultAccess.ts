@@ -7,6 +7,7 @@ import {
   type AccessRole,
   type VaultAccess,
 } from '../../../packages/protocol/src/index'
+import { accountFetch } from '../account/accountFetch'
 import { remoteVaultConfig } from '../vaultBackend/remoteConfig'
 import { isPublicLinkPage, showsOthersVault } from './sharedVaultLocation'
 import { isNotePath } from './shareRecords'
@@ -168,7 +169,7 @@ function publish(next: VaultAccessState): void {
 async function fetchAccess(): Promise<VaultAccessState | null> {
   const remote = remoteVaultConfig()
   if (!remote) return null
-  const response = await fetch(`${remote.baseUrl}${ROUTES.vault}`, {
+  const response = await accountFetch(`${remote.baseUrl}${ROUTES.vault}`, {
     headers: { authorization: `Bearer ${remote.token}` },
     cache: 'no-store',
   })

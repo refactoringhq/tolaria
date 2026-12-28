@@ -8,6 +8,9 @@ export type AccountPage =
 	| "/shared"
 	| "/signup";
 
+/** Logging in again in a tab of its own, which then tells this one. */
+export const LOG_IN_AGAIN = "/login?next=/auth/done";
+
 /** Leaves the app for a page of the front, in this tab. */
 export function openPage(address: AccountPage | `/login?${string}`): void {
 	window.location.assign(address);

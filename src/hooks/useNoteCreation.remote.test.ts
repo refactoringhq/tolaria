@@ -48,12 +48,14 @@ describe('creating a note in a remote vault', () => {
   })
 
   it('creates it on the server at a vault-relative path before opening it', async () => {
-    vi.mocked(createRemoteNote).mockImplementation(async (path) => path)
+    vi.mocked(createRemoteNote).mockImplementation(async ({ path }) => path)
 
     create()
     await waitFor(() => expect(openTabWithContent).toHaveBeenCalledOnce())
 
-    expect(createRemoteNote).toHaveBeenCalledWith(expect.stringMatching(UNTITLED), expect.stringContaining('type: Note'))
+    expect(createRemoteNote).toHaveBeenCalledWith(
+      expect.objectContaining({ path: expect.stringMatching(UNTITLED), content: expect.stringContaining('type: Note') }),
+    )
     expect(mockInvoke).not.toHaveBeenCalledWith('save_note_content', expect.anything())
     expect(openTabWithContent.mock.calls[0][0].path).toMatch(UNTITLED)
     expect(onNewNotePersisted).toHaveBeenCalledWith(expect.stringMatching(UNTITLED))

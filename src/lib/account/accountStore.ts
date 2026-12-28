@@ -1,10 +1,10 @@
-import { isPublicLinkPage } from "../sharing/sharedVaultLocation";
 import { AccountError, readAccount } from "./accountApi";
 import {
 	forgetAccount,
 	rememberAccount,
 	rememberedAccount,
 } from "./accountMemory";
+import { openLogIn } from "./accountPages";
 import type { Account } from "./accountTypes";
 import {
 	AFTER_STARTUP_MS,
@@ -12,19 +12,27 @@ import {
 	keepFresh,
 	listenersOf,
 } from "./freshness";
-import { isHostedFront } from "./hostedFront";
+import { hasAccounts } from "./hostedFront";
+import {
+	abandonPage,
+	confirmPagePerson,
+	isStillTheirs,
+	pageAccount,
+	resetPagePersonForTests,
+} from "./pagePerson";
 
 /**
  * Who uses this page, with their vault and plan (TOL-634). What this browser remembers is shown
  * at once and corrected by the front's answer; a failed read keeps what was known.
  *
- * A public link's page has no account, whoever is logged in to this browser: the note shows its
- * reader to others as a link visitor, so the page never says otherwise (TOL-637).
+ * The front also says when the session has ended (TOL-639). A page that opens without one leads
+ * to logging in; a page somebody works in stays, and says so.
  */
 export interface AccountState {
 	/**
 	 * `off` where there are no accounts, `unknown` until something is known. `logged_out` once
-	 * the session ended: `account` then still says who it was.
+	 * the session ended under somebody who works here: `account` then still says who it was, if
+	 * that was ever known.
 	 */
 	status: "off" | "unknown" | "ready" | "logged_out";
 	account: Account | null;
@@ -35,6 +43,8 @@ const UNKNOWN: AccountState = { status: "unknown", account: null };
 
 let state: AccountState | null = null;
 let reading: Promise<void> | null = null;
+/** The front answered this page, or couldn't be reached: from then on somebody may work in it. */
+let inUse = false;
 /** Bumped by every change made here, so a read that started before one never undoes it. */
 let generation = 0;
 const listeners = listenersOf(() =>
@@ -42,10 +52,6 @@ const listeners = listenersOf(() =>
 		? keepFresh(refreshAccount, getAccount().account ? AFTER_STARTUP_MS : 0)
 		: askNothing(),
 );
-
-function hasAccounts(): boolean {
-	return isHostedFront() && !isPublicLinkPage();
-}
 
 function initialState(): AccountState {
 	if (!hasAccounts()) return OFF;
@@ -64,22 +70,46 @@ function publish(next: AccountState): void {
 }
 
 function adopt(account: Account): void {
+	confirmPagePerson(account.user?.id ?? null);
 	// Nothing to remember about a visitor without an account.
 	if (account.user) rememberAccount(account);
 	publish({ status: "ready", account });
 }
 
-async function read(): Promise<void> {
-	const started = generation;
+/** Whoever works in the page stays there and is told; a page that just opened has nothing to keep. */
+function sayLoggedOut(): void {
+	if (inUse) {
+		publish({ status: "logged_out", account: getAccount().account });
+		return;
+	}
+	abandonPage();
+	openLogIn();
+}
+
+/** The account; null without a session, also where only the network let the page's person in. */
+async function readSession(): Promise<Account | null> {
 	try {
 		const account = await readAccount();
-		if (started === generation) adopt(account);
+		const lost = account.user === null && pageAccount() !== null;
+		return lost ? null : account;
 	} catch (error) {
-		const loggedOut =
-			error instanceof AccountError && error.code === "logged_out";
-		if (loggedOut && started === generation)
-			publish({ status: "logged_out", account: getAccount().account });
+		if (error instanceof AccountError && error.code === "logged_out")
+			return null;
+		throw error;
 	}
+}
+
+function read(): Promise<void> {
+	const started = generation;
+	return readSession()
+		.catch(() => undefined)
+		.then((account) => {
+			if (started === generation && isStillTheirs()) {
+				if (account) adopt(account);
+				if (account === null) sayLoggedOut();
+			}
+			inUse = true;
+		});
 }
 
 /** Asks the front again, one read at a time. */
@@ -93,6 +123,11 @@ export function refreshAccount(): Promise<void> {
 
 export const subscribeAccount = listeners.subscribe;
 
+/** The session has ended: nothing is sent until the person has logged in again. */
+export function isLoggedOut(): boolean {
+	return getAccount().status === "logged_out";
+}
+
 /** The own vault's name as just saved. */
 export function renameOwnVault(name: string): void {
 	const { status, account } = getAccount();
@@ -103,11 +138,11 @@ export function renameOwnVault(name: string): void {
 	publish({ status, account: renamed });
 }
 
-/** The person logged out on this page. */
+/** The person logged out on this page, which leads away now. */
 export function leaveAccount(): void {
 	generation += 1;
 	forgetAccount();
-	publish({ status: "logged_out", account: null });
+	publish(UNKNOWN);
 }
 
 /** Tests only. */
@@ -115,5 +150,7 @@ export function resetAccountForTests(next: AccountState | null = null): void {
 	generation += 1;
 	state = next;
 	reading = null;
+	inUse = false;
+	resetPagePersonForTests();
 	listeners.notify();
 }

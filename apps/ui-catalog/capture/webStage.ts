@@ -69,6 +69,27 @@ export async function createSeededNote(
 	return { path, title };
 }
 
+/**
+ * Takes back a note that a capture opened, so that the others find the vault as it was. Its
+ * `lastWords` have to be in the file by then: a change still on its way would bring the note back.
+ */
+export async function deleteSeededNote(
+	request: APIRequestContext,
+	{ path }: SeededNote,
+	lastWords: string,
+): Promise<void> {
+	const url = `${CATALOG_REMOTE_URL}/v1/files/${path}`;
+	const read = () => request.get(url, { headers: AUTH });
+	await expect
+		.poll(async () => (await read()).text(), { timeout: OPEN_MS })
+		.toContain(lastWords);
+	const { etag = "" } = (await read()).headers();
+	const res = await request.delete(url, {
+		headers: { ...AUTH, "if-match": etag },
+	});
+	expect(res.ok()).toBe(true);
+}
+
 /** The note in its owner's vault. */
 export function ownAddress({ path }: SeededNote): string {
 	return `/?note=${encodeURIComponent(path)}`;

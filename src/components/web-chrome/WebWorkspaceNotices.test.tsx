@@ -107,6 +107,7 @@ describe("the web's notices", () => {
 					}),
 				},
 				isLive: () => false,
+				isInStep: () => false,
 			});
 		});
 
