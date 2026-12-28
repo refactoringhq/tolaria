@@ -85,16 +85,27 @@ struct SyncRecord: Codable, Equatable, Sendable {
     mutating func recordCommit(_ sha: String, through checkpoint: Int) {
         pendingPaths.removeAll { $0.revision <= checkpoint }
         lastCommitId = String(sha.prefix(8))
-        status = pendingPaths.isEmpty ? .committed : .pending
         phase = nil
+        // A local checkpoint says nothing about the remote versions under review.
+        guard status != .diverged else { return }
+        status = pendingPaths.isEmpty ? .committed : .pending
         error = nil
     }
 
     mutating func interruptGit(hasLedger: Bool = true) {
         phase = nil
+        guard status != .diverged, status != .saveFailed else { return }
         // Legacy histories without revision data cannot confirm a clean local commit.
         let unpublished = hasLedger && status == .committed && pendingPaths.isEmpty
         status = unpublished ? .committed : .pending
+    }
+
+    mutating func recordFailure(_ kind: Failure, at date: Date) {
+        // A failed retry can change the latest error without resolving an earlier conflict.
+        status = status == .diverged || kind == .conflict ? .diverged : .failed
+        error = kind
+        phase = nil
+        lastFailureAt = date.timeIntervalSince1970 * 1000
     }
 
     mutating func acknowledge(_ checkpoint: Int, at date: Date, excluding ignored: Set<String>? = nil) {
@@ -150,6 +161,8 @@ extension SyncRecord {
     private mutating func restore(hasLedger: Bool) {
         if status == .synced, !localOnlyPaths.isEmpty { status = .local }
         if phase != nil { interruptGit(hasLedger: hasLedger) }
+        // Older clients can retain only the error after a failure or interruption.
+        if error == .conflict, status == .pending || status == .failed { status = .diverged }
     }
 
     /// Compare what a relaunch would restore without interrupting the live transfer.

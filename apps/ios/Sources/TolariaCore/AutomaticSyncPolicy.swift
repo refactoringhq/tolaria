@@ -25,6 +25,13 @@ struct DeferredEditorRefresh {
     }
 }
 
+extension SyncHistory {
+    func allowsAutomaticSync(in vaultID: String) -> Bool {
+        guard available else { return false }
+        return records[vaultID]?.allowsAutomaticSync ?? true
+    }
+}
+
 extension SyncRecord {
     var allowsAutomaticSync: Bool {
         guard status != .diverged, status != .saveFailed else { return false }

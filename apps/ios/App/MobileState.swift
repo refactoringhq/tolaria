@@ -60,7 +60,7 @@ extension Workspace {
 
     func automaticSync() {
         guard foreground, schedule.poll != nil, review == nil, gitReview == nil,
-              uploadReview == nil, syncRecord.allowsAutomaticSync else { return }
+              uploadReview == nil, let id = active?.id, state.history.allowsAutomaticSync(in: id) else { return }
         guard !busy, presented == nil, linkedAsset == nil, saveAsset == nil, editor?.focused != true else {
             scheduleIdle()
             return
@@ -76,12 +76,7 @@ extension Workspace {
     }
 
     func failedSync(_ vault: Vault, kind: SyncRecord.Failure) {
-        state.patch(vault) {
-            $0.status = kind == .conflict ? .diverged : .failed
-            $0.error = kind
-            $0.phase = nil
-            $0.lastFailureAt = Date().timeIntervalSince1970 * 1000
-        }
+        state.patch(vault) { $0.recordFailure(kind, at: Date()) }
         if kind == .conflict && active?.id == vault.id {
             conflicts.received(in: vault.id, reviewing: presented == .sync)
         }

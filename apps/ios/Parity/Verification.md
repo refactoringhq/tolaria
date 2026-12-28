@@ -735,3 +735,29 @@ In a disposable vault, place these two Markdown files in the Inbox. Launch in po
 ```
 
 The highlighted paragraph isolates the text from the number. Compare its first and last left edges at default and XXXL sizes. The tolerance is three points. In the checklist, inspect the three marker shapes and the full-height quote bar, including in the reader. Switch to raw Markdown, return, type in the wrapped item and undo. Compare both saved files with the fixtures byte for byte. `ReadingDocumentTests` also covers tabs, a deeper level, a padded number and source offsets.
+
+### Interrupted conflict review · L06, V23, V25
+
+Use a disposable manual Git vault with AutoGit off, a local commit and a note named `Plans.md`. In a stopped simulator, seed the vault's entry in `Documents/.tolaria-mobile-config/sync-history.json` with the following React Native record. Use the actual disposable vault ID as the key.
+
+```json
+{
+  "status": "diverged",
+  "lastSuccessAt": 1798400000000,
+  "lastFailureAt": 1798400100000,
+  "phase": "fetch",
+  "error": null,
+  "lastCommitId": "01234567",
+  "pendingRevision": 5,
+  "pendingPaths": [
+    {
+      "path": "Plans.md",
+      "revision": 5
+    }
+  ]
+}
+```
+
+Run `InterruptedConflictTests` with `TOLARIA_CONFLICT_UPGRADE=1` in the UI test runner environment. On both launches, check that the note list has only More on the trailing side. The sidebar cloud should announce the conflict and open Sync with the review message. Do not start a network transfer. Compare the note bytes and the repository HEAD with their initial values.
+
+Run `AutomaticSyncPolicyTests` to cover backup recovery, legacy failed and pending records, a local checkpoint, retry failure, an unreadable history and the successful sync that releases the review requirement.
