@@ -8,7 +8,9 @@ struct AssetReference: Identifiable, Hashable, Sendable {
     var id: String { path }
     var name: String { (path as NSString).lastPathComponent }
     var folder: String { (path as NSString).deletingLastPathComponent }
-    var metadata: Bool { path.hasPrefix("views/") || path.hasPrefix("layouts/") }
+    var metadata: Bool {
+        path.hasPrefix("views/") || path.hasPrefix("layouts/") || SavedView.isBase(path)
+    }
 
     init?(_ path: String) {
         guard Self.valid(path), !path.isMarkdownPath else { return nil }
@@ -109,8 +111,8 @@ struct AssetReference: Identifiable, Hashable, Sendable {
         "brewfile", "dockerfile", "gemfile", "makefile", "procfile", "rakefile"
     ]
     private static let textTypes: Set<String> = [
-        "bash", "bat", "c", "cfg", "clj", "cmd", "conf", "cpp", "css", "csv", "dockerfile", "editorconfig", "el",
-        "env", "erl",
+        "base", "bash", "bat", "c", "cfg", "clj", "cmd", "conf", "cpp", "css", "csv", "dockerfile", "editorconfig",
+        "el", "env", "erl",
         "ex", "exs", "fish", "gitignore", "go", "graphql", "h", "hcl", "hpp", "hs", "htm", "html", "ini",
         "java", "jl", "js", "json", "jsx", "kt", "less", "lisp", "lua", "makefile", "mdx",
         "ml", "nix", "properties", "ps1", "py", "r", "rb", "rs", "scss", "sh", "sql", "svelte",

@@ -23,43 +23,63 @@ struct SavedViewSection: View {
         .defersVaultChange(while: deletion != nil)
     }
 
-    private func row(_ view: SavedView, among views: [SavedView]) -> some View {
+    @ViewBuilder private func row(_ view: SavedView, among views: [SavedView]) -> some View {
+        let item = link(view, among: views)
+        if view.editable {
+            let editable = views.filter(\.editable)
+            item.contextMenu { actions(view, in: editable) }
+                .accessibilityActions { actions(view, in: editable) }
+                .modifier(ViewDeletionDialog(deletion: $deletion, path: view.path))
+                .swipeActions(allowsFullSwipe: false) {
+                    remove(view)
+                    edit(view).tint(.indigo)
+                }
+        } else if view.warnings.isEmpty {
+            item
+        } else {
+            let detail = tr("editor.slash.callout.warning") + " " + view.warnings.map(\.detail).joined(separator: ", ")
+            item.accessibilityHint(Text(verbatim: detail)).help(Text(verbatim: detail))
+        }
+    }
+
+    private func link(_ view: SavedView, among views: [SavedView]) -> some View {
         let scope = model.destination(for: view)
         return Button {
             model.show(scope)
         } label: {
-            HStack {
-                SavedViewIcon(draft: view.draft)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(view.name).lineLimit(2)
-                    if views.contains(where: { $0.path != view.path && $0.name == view.name }) {
-                        Text(view.path)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
+            Label {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(view.name).font(.body).lineLimit(2)
+                        if views.contains(where: { $0.path != view.path && $0.name == view.name }) {
+                            Text(view.path)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                    }
+                    Spacer(minLength: 4)
+                    Text(model.count(for: scope), format: .number)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    if model.scope == scope {
+                        PhosphorMark("check", size: 17).foregroundStyle(.tint)
+                    } else {
+                        PhosphorMark("caret-right", size: 15).foregroundStyle(.tertiary)
                     }
                 }
-                Spacer(minLength: 4)
-                Text(model.count(for: scope), format: .number)
-                    .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                if model.scope == scope {
-                    PhosphorMark("check", size: 17).foregroundStyle(.tint)
+            } icon: {
+                if view.warnings.isEmpty {
+                    PhosphorMark(view.draft.icon.isEmpty ? "stack" : view.draft.icon, size: 25)
+                        .foregroundStyle(Phosphor.color(view.draft.color))
                 } else {
-                    PhosphorMark("caret-right", size: 15).foregroundStyle(.tertiary)
+                    PhosphorMark("warning", size: 25).foregroundStyle(.orange)
                 }
             }
             .contentShape(Rectangle())
         }
         .accessibilityAddTraits(model.scope == scope ? .isSelected : [])
         .accessibilityIdentifier("view." + view.path)
-        .contextMenu { actions(view, in: views) }
-        .accessibilityActions { actions(view, in: views) }
-        .modifier(ViewDeletionDialog(deletion: $deletion, path: view.path))
-        .swipeActions(allowsFullSwipe: false) {
-            remove(view)
-            edit(view).tint(.indigo)
-        }
     }
 
     @ViewBuilder private func actions(_ view: SavedView, in views: [SavedView]) -> some View {

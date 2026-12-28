@@ -6,6 +6,7 @@ struct VaultFile: Sendable {
     let modified: Date
     var created: Date?
     var textDigest: String?
+    var baseView: SavedView?
 }
 
 struct VaultSnapshot: Sendable {
@@ -28,13 +29,21 @@ actor VaultDisk {
     }
 
     func snapshot() throws -> VaultSnapshot {
+        try snapshot(basesEnabled: UserDefaults.standard.bool(forKey: "ff_obsidian_bases"))
+    }
+
+    func snapshot(basesEnabled: Bool) throws -> VaultSnapshot {
         let directory = try withRecoveredVault { $0.root }
         let index = try WorkspaceFileIndex(root: directory).read()
         guard let entries = index["files"] as? [[String: Any]],
               let folders = index["directories"] as? [String] else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        let files = try entries.map(indexedFile) + SavedView.legacyFiles(in: directory)
+        let files = try entries.map { record in
+            var file = try indexedFile(record)
+            if basesEnabled { file.readBase(in: directory, size: record["size"] as? Int ?? .max) }
+            return file
+        } + SavedView.legacyFiles(in: directory)
         return VaultSnapshot(files: files.sorted { $0.path < $1.path }, folders: Self.folderOrder(folders))
     }
 

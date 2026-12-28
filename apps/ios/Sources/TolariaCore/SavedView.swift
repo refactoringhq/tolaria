@@ -1,12 +1,15 @@
 import Foundation
 import Yams
 
-struct SavedView: Identifiable {
+struct SavedView: Identifiable, Sendable {
     let path: String
     let order: Int
     let source: String
     let draft: ViewDraft
     let board: KanbanLayout?
+
+    let warnings: [BaseWarning]
+    var editable: Bool { Self.supports(path) }
 
     var id: String { path }
     var name: String { draft.name }
@@ -15,6 +18,7 @@ struct SavedView: Identifiable {
     init(path: String, source: String) throws {
         let data = try ViewMap(source)
         let stem = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+        warnings = []
         self.path = path
         self.source = source
         order = data.text("order").flatMap(Int.init) ?? .max
@@ -24,6 +28,7 @@ struct SavedView: Identifiable {
 
     static func read(from files: [VaultFile]) -> [SavedView] {
         files.compactMap { file in
+            if let base = file.baseView { return base }
             guard supports(file.path), let source = file.source else { return nil }
             return try? SavedView(path: file.path, source: source)
         }.sorted(by: precedes)
@@ -44,6 +49,7 @@ struct SavedView: Identifiable {
     }
 
     static func precedes(_ left: SavedView, _ right: SavedView) -> Bool {
+        if left.editable != right.editable { return left.editable }
         if left.order != right.order { return left.order < right.order }
         let lhs = (left.path as NSString).lastPathComponent
         let rhs = (right.path as NSString).lastPathComponent
@@ -58,7 +64,7 @@ struct SavedView: Identifiable {
     }
 }
 
-struct ViewDraft: Equatable {
+struct ViewDraft: Equatable, Sendable {
     var name = ""
     var icon = ""
     var color = ""

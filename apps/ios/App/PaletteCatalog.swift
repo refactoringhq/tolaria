@@ -165,7 +165,7 @@ struct PaletteCatalog {
     private var ordering: [PaletteCommand] {
         guard let view = model.currentView else { return [] }
         return [-1, 1].compactMap { offset in
-            let views = model.savedViews
+            let views = model.savedViews.filter(\.editable)
             guard let index = views.firstIndex(where: { $0.id == view.id }),
                   views.indices.contains(index + offset) else { return nil }
             let key = offset < 0 ? "command.view.moveNamedViewUp" : "command.view.moveNamedViewDown"

@@ -20,7 +20,7 @@ enum RuleOp: String, CaseIterable {
     var includes: Bool { self == .contains || self == .notContains }
 }
 
-enum RuleNode: Equatable {
+enum RuleNode: Equatable, Sendable {
     case rule(ViewRule)
     case group(RuleGroup)
 
@@ -39,7 +39,7 @@ enum RuleNode: Equatable {
     }
 }
 
-struct RuleGroup: Equatable {
+struct RuleGroup: Equatable, Sendable {
     var any = false
     var children = [RuleNode]()
 

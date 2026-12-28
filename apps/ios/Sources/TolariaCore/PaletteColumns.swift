@@ -16,7 +16,7 @@ indirect enum PaletteColumns: Identifiable {
             guard let type else { return nil }
             self = .type(type)
         case .view(let key):
-            guard let view, key == view.path || key == view.name else { return nil }
+            guard let view, view.editable, key == view.path || key == view.name else { return nil }
             self = .view(view)
         case .archive, .folder, .neighborhood: return nil
         }

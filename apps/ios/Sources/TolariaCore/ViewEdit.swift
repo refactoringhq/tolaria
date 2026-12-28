@@ -19,6 +19,8 @@ struct ViewEdit: Sendable {
     }
 
     static func save(_ draft: ViewDraft, replacing view: SavedView?, in views: [SavedView]) throws -> ViewEdit {
+        guard view?.editable != false else { throw WorkspaceFileError.invalidPath }
+        let views = views.filter(\.editable)
         let path = view?.path ?? filename(draft.name, in: views)
         let highest = views.map(\.order).filter { $0 != .max }.max()
         let order = view?.order ?? highest.map { $0 + 1 } ?? views.count
@@ -29,10 +31,12 @@ struct ViewEdit: Sendable {
     }
 
     static func delete(_ view: SavedView) -> ViewEdit {
-        ViewEdit(changes: [Change(path: view.path, before: view.source, after: nil)])
+        if SavedView.isBase(view.path) { return ViewEdit(changes: []) }
+        return ViewEdit(changes: [Change(path: view.path, before: view.source, after: nil)])
     }
 
     static func move(_ view: SavedView, offset: Int, in views: [SavedView]) throws -> ViewEdit {
+        let views = views.filter(\.editable)
         guard [-1, 1].contains(offset), let index = views.firstIndex(where: { $0.path == view.path }),
               views.indices.contains(index + offset) else { throw CocoaError(.fileNoSuchFile) }
         guard views[index].source.utf8.elementsEqual(view.source.utf8) else {
@@ -54,6 +58,7 @@ struct ViewEdit: Sendable {
 
     private func checkOrder(_ current: [String: SavedView]) throws {
         guard let neighbors else { return }
+        let current = current.filter { $0.value.editable }
         guard current.count == changes.count + neighbors.count else { throw WorkspaceFileError.externalChange }
         for (path, expected) in neighbors {
             guard current[path]?.source.utf8.elementsEqual(expected) == true else {

@@ -33,6 +33,6 @@ struct CollectionNames {
 extension SavedView {
     // File keys take precedence over names in navigation history.
     func destination(uniqueName: Bool) -> CollectionScope {
-        .view(uniqueName && !Self.supports(name) ? name : path)
+        .view(editable && uniqueName && !Self.supports(name) && !Self.isBase(name) ? name : path)
     }
 }

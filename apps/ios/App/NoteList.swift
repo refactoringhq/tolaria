@@ -328,7 +328,9 @@ private extension NoteList {
 
     @ViewBuilder var sorting: some View {
         if let current = model.currentView {
-            Button(tr("sidebar.action.editView"), phosphor: "sliders-horizontal") { editingView = current }
+            if current.editable {
+                Button(tr("sidebar.action.editView"), phosphor: "sliders-horizontal") { editingView = current }
+            }
         } else if model.board == nil && (model.selectedType?.definition?.sort ?? "").isEmpty {
             Picker(tr("noteList.title.notes"), selection: $sortByTitle) {
                 Text(tr("noteList.sort.modified")).tag(false)

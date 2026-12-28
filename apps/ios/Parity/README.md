@@ -30,7 +30,7 @@ Before marking a flow verified, inspect side-by-side captures of the prototype a
 
 ## What is implemented
 
-The three implementation tables cover all 217 requirements. Each entry points to its Swift implementation and names outstanding differences. The [verification record](Verification.md) separates automated checks from simulator evidence and untested conditions.
+The three implementation tables cover 218 requirements. These include the [experimental Obsidian Bases reader](https://github.com/refactoringhq/tolaria/commit/906f1c8086895e7e4449988da56fc7090bec9b0e) added to mobile after the initial 217 requirements. Run the iOS app with `-ff_obsidian_bases YES` to test L59. The default keeps the feature off. Each entry points to its Swift implementation and names outstanding differences. The [verification record](Verification.md) separates automated checks from simulator evidence and untested conditions.
 
 - [Library and navigation implementation](LibraryStatus.md)
 - [Editing and properties implementation](EditingStatus.md)
