@@ -127,18 +127,12 @@ struct BlockPreviewStyle: Equatable {
         let content = view.environment(\.colorScheme, dark ? .dark : .light)
         let renderer = ImageRenderer(content: content)
         renderer.scale = 2
-        var result: UIImage?
-        renderer.render { size, draw in
-            guard size.width > 0, size.height > 0, size.height <= 4000,
-                  size.width * size.height <= 2_000_000 else { return }
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 2
-            result = UIGraphicsImageRenderer(size: size, format: format).image { context in
-                context.cgContext.translateBy(x: 0, y: size.height)
-                context.cgContext.scaleBy(x: 1, y: -1)
-                draw(context.cgContext)
-            }
-        }
-        return result
+        // Check the allocation limit before asking SwiftUI for a bitmap. Drawing
+        // its glyph layers into a nested UIKit context can crash on iOS 17.
+        var size = CGSize.zero
+        renderer.render { measured, _ in size = measured }
+        guard size.width > 0, size.height > 0, size.height <= 4000,
+              size.width * size.height <= 2_000_000 else { return nil }
+        return renderer.uiImage
     }
 }
