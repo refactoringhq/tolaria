@@ -674,6 +674,12 @@ Run [NoteWidthTests](../UITests/NoteWidthTests.swift) on iPhone and iPad with `T
 - In the second fixture choose Wide as the default in Settings. Capture the per-vault preferences JSON after restart and record its inode and modification time. Set Wide again and compare both the bytes and file identity. Atlas should inherit Wide and Beach should retain Normal. One Undo and a restart should restore Normal, remove the newly created preferences file and leave all notes byte-identical.
 - [NoteAppearanceTests](../Tests/TolariaCoreTests/NoteAppearanceTests.swift) covers equal effective widths with distinct overrides, unknown and structured data, raw composition and exact source matching. [PreferenceUndoTests](../Tests/TolariaCoreTests/PreferenceUndoTests.swift) covers an externally changed preference file.
 
+### Note list, sidebar and Properties controls
+
+Use a disposable local Inbox with Current.md and set `TOLARIA_TOOLBAR_FIXTURE=1` for the UI test runner. Run [ToolbarTargetTests](../UITests/ToolbarTargetTests.swift) on iPhone and iPad. Check that the Settings, Sync and vault controls remain individually reachable, the iPad column controls meet the same 44 × 44 point minimum and closing Properties returns to the editor. On iPhone the trailing Properties control resizes the sheet. On iPad it adds a property.
+
+Run [VaultToolbarTests](../UITests/VaultToolbarTests.swift) to verify that More is the only trailing note list action, the cloud opens vault options from the sidebar and the vault menu opens at the largest text size. On iPad scope the absence check to the note list navigation bar because the sidebar can appear alongside it.
+
 ### iPad sidebar controls
 
 In portrait, start with the note list and editor. Show the sidebar and use the Settings button by its accessibility identifier. Verify that Settings appears on first open, after relaunch and after Undo. The sidebar stays at its final origin while the list moves over it. Run [TabletPaneFlowTests](../UITests/TabletPaneFlowTests.swift) to verify collection reselection, arrow-key routing while the list is hidden and divider dragging in landscape. Confirm that the editor text is still present when the library returns.

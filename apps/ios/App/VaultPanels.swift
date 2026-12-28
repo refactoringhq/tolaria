@@ -141,7 +141,7 @@ struct SyncButton: View {
                         .contentTransition(.opacity)
                 }
             }
-            .contentShape(Rectangle())
+            .toolbarHitArea()
         }
         .accessibilityLabel(tr("mobile.sync.action"))
         .accessibilityValue(model.syncStatus)

@@ -268,7 +268,7 @@ struct InspectorResizeButton: View {
                 detent = expanded ? .medium : .large
             }
         } label: {
-            PhosphorMark(expanded ? "arrows-in-simple" : "arrows-out-simple")
+            PhosphorMark(expanded ? "arrows-in-simple" : "arrows-out-simple").toolbarHitArea()
         }
         .accessibilityLabel(tr(expanded ? "mobile.properties.collapse" : "mobile.properties.expand"))
         .accessibilityIdentifier("inspector.resize")

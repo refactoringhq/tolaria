@@ -108,9 +108,11 @@ struct Sidebar: View {
         .navigationTitle(inSplitView ? tr("noteList.title.notes") : model.active?.label ?? tr("menu.vault"))
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button { model.presented = .settings } label: { Image(phosphor: "gear-six") }
-                    .accessibilityLabel(tr("settings.title"))
-                    .accessibilityIdentifier("sidebar.settings")
+                Button { model.presented = .settings } label: {
+                    Image(phosphor: "gear-six").toolbarHitArea()
+                }
+                .accessibilityLabel(tr("settings.title"))
+                .accessibilityIdentifier("sidebar.settings")
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 SyncButton()
@@ -320,7 +322,7 @@ struct VaultMenu: View {
             Button(tr("status.vault.createEmpty"), phosphor: "plus") { model.presented = .create }
             Button(tr("status.vault.manageWorkspaces"), phosphor: "folder") { model.presented = .vaults }
         } label: {
-            Label(name, phosphor: "folder-open").labelStyle(.iconOnly)
+            Image(phosphor: "folder-open").toolbarHitArea()
         }
         .accessibilityLabel(name)
         .accessibilityHint(tr("status.vault.switch"))

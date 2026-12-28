@@ -110,6 +110,7 @@ struct TabletColumns<Detail: View>: View {
         } label: {
             PhosphorMark(id == "tablet.toggleList" ? "columns" : "sidebar-simple")
                 .foregroundStyle(Color.primary)
+                .toolbarHitArea()
         }
         .accessibilityLabel(tr(target.label))
         .accessibilityIdentifier(id)

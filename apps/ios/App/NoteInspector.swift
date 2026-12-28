@@ -78,10 +78,12 @@ struct NoteInspector: View {
             .sheet(item: $creatingType) { TypeEditor(draft: $0).workspaceSheet() }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { editor.inspector = false } label: { PhosphorMark("x") }
-                        .accessibilityLabel(tr("window.close"))
-                        .accessibilityIdentifier("inspector.close")
-                        .keyboardShortcut(.cancelAction)
+                    Button { editor.inspector = false } label: {
+                        PhosphorMark("x").toolbarHitArea()
+                    }
+                    .accessibilityLabel(tr("window.close"))
+                    .accessibilityIdentifier("inspector.close")
+                    .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if let detent {
@@ -119,7 +121,7 @@ struct NoteInspector: View {
     private var addProperty: some View {
         Button { destination = .property(nil) } label: {
             if detent == nil {
-                PhosphorMark("plus")
+                PhosphorMark("plus").toolbarHitArea()
             } else {
                 Label {
                     Text(tr("inspector.properties.addProperty"))
