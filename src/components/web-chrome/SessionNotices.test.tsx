@@ -45,12 +45,12 @@ async function logInAgain(times = 1): Promise<void> {
 const goOn = () =>
 	fireEvent.click(screen.getByRole("button", { name: "Not now" }));
 
-async function typeInto(...notes: string[]): Promise<void> {
+const typeInto = async (...notes: string[]) => {
 	for (const path of notes)
 		await act(() =>
 			keepOfflineEdit({ path, content: "typed on", baseRevision: "1" }),
 		);
-}
+};
 
 beforeEach(() => {
 	resetOfflineEditsForTests(memoryOfflineEditStorage());

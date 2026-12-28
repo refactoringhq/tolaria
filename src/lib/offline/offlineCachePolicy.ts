@@ -20,11 +20,13 @@ const API_PATH_PREFIXES = ['/v1/', '/api/']
 const ACCOUNT_KEY_HEX_LENGTH = 32
 const BUILT_ASSETS_PATH_PREFIX = '/assets/'
 const ROOT_FILE_PATTERN = /^\/[\w.-]+\.\w+$/
+/** The front's own forms after which nobody may be logged in anymore: logging out, deleting the account. */
+const SESSION_END_PATHS = new Set(['/auth/signout', '/account/delete'])
 
 /** Most recently opened notes kept per account, plus the entries list. */
 export const MAX_CACHED_ACCOUNT_RESPONSES = 200
 
-export type OfflineRequestRoute = 'navigation' | 'shell-asset' | 'account-data' | 'bypass'
+export type OfflineRequestRoute = 'navigation' | 'shell-asset' | 'account-data' | 'session-end' | 'bypass'
 
 export function shellCacheName(version: string): string {
   return `${SHELL_CACHE_PREFIX}${version}`
@@ -61,10 +63,16 @@ function routeApiRequest(request: Request, url: URL): OfflineRequestRoute {
   return isOfflineReadablePath(url) ? 'account-data' : 'bypass'
 }
 
+/** A form on one of the front's own pages that may end the session (TOL-646). The app's own log-out clears up by itself. */
+function mayEndSession({ method, mode }: Request, url: URL): boolean {
+  return method === 'POST' && mode === 'navigate' && SESSION_END_PATHS.has(url.pathname)
+}
+
 /** Decides how the service worker answers a request; `bypass` means it does not touch it. */
 export function routeOfflineRequest(request: Request, scopeOrigin: string): OfflineRequestRoute {
-  if (request.method !== 'GET') return 'bypass'
   const url = new URL(request.url)
+  if (url.origin === scopeOrigin && mayEndSession(request, url)) return 'session-end'
+  if (request.method !== 'GET') return 'bypass'
   if (isApiUrl(url)) return routeApiRequest(request, url)
   if (url.origin !== scopeOrigin) return 'bypass'
   if (request.mode === 'navigate') return 'navigation'
@@ -89,6 +97,14 @@ export async function trimCache(cache: Cache, limit: number): Promise<void> {
   const keys = await cache.keys()
   const excess = keys.slice(0, Math.max(0, keys.length - limit))
   await Promise.all(excess.map((key) => cache.delete(key)))
+}
+
+/** Deletes the cached notes of every account but the one whose credential `own` carries (TOL-646). */
+export async function deleteOtherAccountCaches({ caches, crypto }: Pick<Window, 'caches' | 'crypto'>, own: Request): Promise<void> {
+  const kept = accountCacheName((await accountKeyFor(crypto.subtle, own)) ?? '')
+  const names = await caches.keys()
+  const others = names.filter((name) => name.startsWith(ACCOUNT_CACHE_PREFIX) && name !== kept)
+  await Promise.all(others.map((name) => caches.delete(name)))
 }
 
 /** Deletes every cache this app created: the shell and all account caches. */

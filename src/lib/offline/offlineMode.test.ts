@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearCache as clearEntriesSnapshot } from '../../../packages/collab-client/src/entriesCache'
-import { leaveHostedFront, NORA, openHostedFront } from '../account/account.testUtils'
+import { clearCache as clearEntriesSnapshot, clearOtherCaches } from '../../../packages/collab-client/src/entriesCache'
+import { leaveHostedFront, NORA, openHostedFront, setAccountCookie } from '../account/account.testUtils'
 import { resetAccountForTests } from '../account/accountStore'
-import { accountCacheName, CACHE_LOADED_URLS_MESSAGE, CLEAR_OFFLINE_DATA_MESSAGE, shellCacheName } from './offlineCachePolicy'
+import { accountCacheName, accountKeyFor, CACHE_LOADED_URLS_MESSAGE, CLEAR_OFFLINE_DATA_MESSAGE, shellCacheName } from './offlineCachePolicy'
 import {
   ACCOUNT_DELETED_EVENT,
   ACCOUNT_SIGNED_OUT_EVENT,
@@ -16,12 +16,17 @@ import {
   OFFLINE_SERVICE_WORKER_URL,
   OfflineReadOnlyError,
   scheduleOfflineServiceWorkerRegistration,
+  scheduleOthersCleanup,
   shouldRegisterOfflineServiceWorker,
 } from './offlineMode'
 import { FakeCacheStorage } from './fakeCacheStorage.testUtils'
 import { resetVaultAccessForTests, ViewOnlyAccessError } from '../sharing/vaultAccess'
 
-vi.mock('../../../packages/collab-client/src/entriesCache', () => ({ clearCache: vi.fn(async () => {}) }))
+vi.mock('../../../packages/collab-client/src/entriesCache', async (original) => ({
+  ...(await original<object>()),
+  clearCache: vi.fn(async () => {}),
+  clearOtherCaches: vi.fn(async () => {}),
+}))
 
 type RemoteWindow = Window & { TOLARIA_REMOTE_URL?: string; TOLARIA_REMOTE_TOKEN?: string }
 
@@ -95,6 +100,7 @@ function createFakeWindow(options: FakeWindowOptions = {}) {
       getEntriesByType: () => [{ name: 'https://tolaria.test/assets/main.js' }, { name: 'https://cdn.test/font.woff2' }],
     },
     caches: caches.asCacheStorage(),
+    crypto: globalThis.crypto,
     ...fakeScheduling(idle, timers),
     addEventListener: listeners.addEventListener.bind(listeners),
     removeEventListener: listeners.removeEventListener.bind(listeners),
@@ -309,5 +315,54 @@ describe('clearing offline data', () => {
     win.dispatchEvent(new Event(ACCOUNT_DELETED_EVENT))
     await settle()
     expect(warn).toHaveBeenCalledWith('[offline] Clearing offline data failed:', expect.any(Error))
+  })
+})
+
+describe('what other people of this browser had cached (TOL-646)', () => {
+  beforeEach(() => {
+    vi.mocked(clearOtherCaches).mockReset().mockResolvedValue(undefined)
+    openHostedFront()
+    resetAccountForTests()
+  })
+
+  afterEach(() => {
+    leaveHostedFront()
+    resetAccountForTests()
+  })
+
+  /** The browser with Nora's and Omar's cached notes, as `cookie` names who uses it now. */
+  async function startAs(cookie: string | null) {
+    setAccountCookie(cookie)
+    const fake = createFakeWindow()
+    const cacheOf = async (person: string) => {
+      const request = new Request('https://front.test/v1/entries', { headers: { authorization: `Bearer via-front:${person}` } })
+      return accountCacheName((await accountKeyFor(globalThis.crypto.subtle, request)) ?? '')
+    }
+    const [nora, omar] = [await cacheOf('u_nora'), await cacheOf('u_omar')]
+    for (const name of [shellCacheName('v1'), nora, omar]) await fake.caches.open(name)
+    scheduleOthersCleanup(fake.win)
+    await vi.waitFor(async () => expect(await fake.caches.keys()).toHaveLength(cookie ? 2 : 3))
+    return { left: await fake.caches.keys(), nora, omar }
+  }
+
+  it("goes once the app has started, and one's own stays", async () => {
+    const { left, omar } = await startAs('u_omar')
+    expect(left).toEqual([shellCacheName('v1'), omar])
+    expect(clearOtherCaches).toHaveBeenCalledWith('u_omar')
+  })
+
+  it('stays while nothing says who is here', async () => {
+    const { left, nora, omar } = await startAs(null)
+    expect(left).toEqual([shellCacheName('v1'), nora, omar])
+    expect(clearOtherCaches).not.toHaveBeenCalled()
+  })
+
+  it('reports what could not be deleted', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.mocked(clearOtherCaches).mockRejectedValue(new Error('blocked'))
+    setAccountCookie('u_omar')
+    scheduleOthersCleanup(createFakeWindow().win)
+    await settle()
+    expect(warn).toHaveBeenCalledWith('[offline] Clearing what others cached failed:', expect.any(Error))
   })
 })

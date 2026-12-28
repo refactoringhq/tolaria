@@ -30,8 +30,8 @@ function answerFor(response: Response): Response | Promise<never> {
  * history. Once the session has ended nothing goes out until the same person has logged in
  * again, and nothing ever goes out as somebody else. Without accounts it is plain `fetch`.
  */
-export const accountFetch: typeof fetch = (input, init) => {
-	if (!hasAccounts()) return fetch(input, init);
+export const accountFetch: typeof fetch = (...request) => {
+	if (!hasAccounts()) return fetch(...request);
 	if (isLoggedOut() || !isStillTheirs()) return unanswered();
-	return fetch(input, init).then(answerFor);
+	return fetch(...request).then(answerFor);
 };

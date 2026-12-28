@@ -96,7 +96,7 @@ describe('the remote of a shared vault page', () => {
   it('is the same server under the vault prefix, applied once', () => {
     openPage('/vaults/v_1/')
     applySharedVaultBase()
-    expect(remoteVaultConfig()).toEqual({ baseUrl: 'https://front.test/vaults/v_1', token: 'via-front' })
+    expect(remoteVaultConfig()).toEqual({ baseUrl: 'https://front.test/vaults/v_1', token: 'via-front', account: null })
   })
 
   it('stays the server itself on the own vault and without a remote', () => {
@@ -104,7 +104,7 @@ describe('the remote of a shared vault page', () => {
     applySharedVaultBase()
     expect(remoteVaultConfig()).toBeNull()
     openPage('/')
-    expect(remoteVaultConfig()).toEqual({ baseUrl: 'https://front.test', token: 'via-front' })
+    expect(remoteVaultConfig()).toEqual({ baseUrl: 'https://front.test', token: 'via-front', account: null })
   })
 })
 

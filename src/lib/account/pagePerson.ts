@@ -10,7 +10,7 @@ import { hasAccounts } from "./hostedFront";
  */
 
 /** Nobody is logged in: the cookie's word for it after logging out. */
-const NOBODY = "none";
+export const NOBODY = "none";
 
 /** An account's id, `none`, or null while neither the cookie nor the front said. */
 let person: string | null | undefined;
@@ -25,6 +25,14 @@ function owner(): string | null {
 export function pageAccount(): string | null {
 	const id = owner();
 	return id === NOBODY ? null : id;
+}
+
+/**
+ * Under whose name this page keeps things on the device (TOL-646): the account's id, or `none`
+ * while nobody is known. Null where there are no accounts to tell apart.
+ */
+export function deviceOwner(): string | null {
+	return hasAccounts() ? (owner() ?? NOBODY) : null;
 }
 
 /** The front's word on who this is, where the browser had no cookie to say it. */
@@ -56,6 +64,11 @@ export function isStillTheirs(): boolean {
 		openPage(exit);
 	}
 	return !abandoned;
+}
+
+/** The same question without consequences: is whoever uses the browser still this page's person? */
+export function isPersonHere(): boolean {
+	return !abandoned && wayOut() === null;
 }
 
 /** The person is leaving this page: it sends nothing more. Answers how to take that back. */

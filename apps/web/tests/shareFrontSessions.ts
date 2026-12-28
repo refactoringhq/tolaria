@@ -94,14 +94,14 @@ export class SessionDesk<User extends Person> {
 	/** The pages for logging in, or null for any other address. */
 	answer(address: string, headers: IncomingHttpHeaders): FrontAnswer | null {
 		const { pathname, searchParams } = new URL(address, "http://front.test");
-		if (pathname === "/login") return this.logInPage(nextOf(searchParams));
+		if (pathname === "/login") return this.logInPage(searchParams);
 		if (pathname === "/auth/done") return this.donePage(headers);
 		const id = /^\/auth\/as\/(\w+)$/u.exec(pathname)?.at(1);
 		return id ? this.start(id, nextOf(searchParams)) : null;
 	}
 
-	private logInPage(next: string): FrontAnswer {
-		const query = new URLSearchParams({ next });
+	private logInPage(asked: URLSearchParams): FrontAnswer {
+		const query = new URLSearchParams({ next: nextOf(asked) });
 		const links = this.options.people.map(
 			({ userId, email }) =>
 				`<p><a href="/auth/as/${userId}?${query}">${email}</a></p>`,

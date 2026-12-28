@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { APP_STORAGE_KEYS } from "../../constants/appStorage";
 import {
 	leaveHostedFront,
 	NORA,
@@ -39,6 +40,15 @@ describe("logging out", () => {
 		expect(rememberedAccount()).toBeNull();
 		expect(getAccount()).toEqual({ status: "unknown", account: null });
 		expect(openPage).toHaveBeenCalledWith("/login");
+	});
+
+	it("forgets the person's settings and keeps how the app looks here (TOL-646)", async () => {
+		localStorage.setItem(APP_STORAGE_KEYS.lastActiveNotePath, "diary.md");
+		localStorage.setItem("tolaria:ai-workspace-sessions:v1", "{}");
+		localStorage.setItem(APP_STORAGE_KEYS.theme, "dark");
+		stubFront({ "/auth/signout": () => new Response("") });
+		await logOut();
+		expect(Object.keys(localStorage)).toEqual([APP_STORAGE_KEYS.theme]);
 	});
 
 	it("stops the page's requests before the session ends", async () => {

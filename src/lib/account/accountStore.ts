@@ -99,14 +99,17 @@ async function readSession(): Promise<Account | null> {
 	}
 }
 
-async function read(): Promise<void> {
+function read(): Promise<void> {
 	const started = generation;
-	const account = await readSession().catch(() => undefined);
-	if (started === generation && isStillTheirs()) {
-		if (account) adopt(account);
-		if (account === null) sayLoggedOut();
-	}
-	inUse = true;
+	return readSession()
+		.catch(() => undefined)
+		.then((account) => {
+			if (started === generation && isStillTheirs()) {
+				if (account) adopt(account);
+				if (account === null) sayLoggedOut();
+			}
+			inUse = true;
+		});
 }
 
 /** Asks the front again, one read at a time. */

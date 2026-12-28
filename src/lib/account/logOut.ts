@@ -3,6 +3,7 @@ import { trackLoggedOut } from "./accountAnalytics";
 import { endSession } from "./accountApi";
 import { openPage } from "./accountPages";
 import { leaveAccount } from "./accountStore";
+import { forgetPersonalSettings } from "./deviceStorage";
 import { abandonPage, isStillTheirs } from "./pagePerson";
 
 /**
@@ -20,6 +21,7 @@ export async function logOut(): Promise<void> {
 	});
 	trackLoggedOut();
 	leaveAccount();
+	forgetPersonalSettings();
 	await clearOfflineData().catch((error: unknown) => {
 		console.warn("[account] Some offline notes could not be deleted:", error);
 	});

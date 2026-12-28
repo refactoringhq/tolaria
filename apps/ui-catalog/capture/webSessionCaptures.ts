@@ -82,7 +82,7 @@ async function captureOwner(scene: Scene): Promise<void> {
 	await stage.snap(page, "session.writing-on", ctx);
 	await logInAgain(writer);
 	await stage.snap(page, "session.resumed", ctx);
-	await deleteSeededNote(request, note);
+	await deleteSeededNote(request, note, "demo on Thursday.");
 }
 
 async function captureMember(scene: Scene): Promise<void> {
@@ -100,6 +100,7 @@ async function captureMember(scene: Scene): Promise<void> {
 	);
 	await endSession(scene, { page, user: GRANTEE });
 	await stage.snap(page, "session.member", ctx);
+	await deleteSeededNote(request, note, "Q1 release.");
 }
 
 export async function captureSessionEnd(

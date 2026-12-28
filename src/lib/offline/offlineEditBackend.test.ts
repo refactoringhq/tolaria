@@ -69,7 +69,7 @@ describe('an open note whose connection is lost, and what it still has to send (
     return { files, seen: seen.files }
   }
 
-  async function typeInto(...paths: string[]): Promise<void> {
+  const typeInto = async (...paths: string[]) => {
     for (const path of paths) {
       unregisters.push(registerLiveNoteDocument(liveNote(path, 'offline')))
       await keepOfflineEdit({ path, ...EDIT })

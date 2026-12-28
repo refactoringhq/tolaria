@@ -1,9 +1,11 @@
-import { clearCache as clearEntriesSnapshot } from '../../../packages/collab-client/src/entriesCache'
+import { clearCache as clearEntriesSnapshot, clearOtherCaches } from '../../../packages/collab-client/src/entriesCache'
 import { isLoggedOut } from '../account/accountStore'
+import { currentOwner } from '../account/deviceStorage'
 import { resolveBrowserBackendKind, resolvePlatformCapabilities } from '../platformCapabilities'
 import { assertSharedVaultWritable } from '../sharing/vaultAccess'
+import { remoteVaultConfig } from '../vaultBackend/remoteConfig'
 import { clearOfflineEdits } from './offlineEdits'
-import { CACHE_LOADED_URLS_MESSAGE, CLEAR_OFFLINE_DATA_MESSAGE, deleteTolariaCaches } from './offlineCachePolicy'
+import { CACHE_LOADED_URLS_MESSAGE, CLEAR_OFFLINE_DATA_MESSAGE, deleteOtherAccountCaches, deleteTolariaCaches } from './offlineCachePolicy'
 
 /**
  * Page side of offline use on the web (TOL-198, TOL-422): when the service worker registers,
@@ -155,14 +157,38 @@ export function scheduleOfflineServiceWorkerRegistration(env: OfflineRegistratio
 }
 
 /**
- * Deletes the cached shell, every account's cached notes and entries, the entries snapshot
- * and the offline outbox.
+ * Deletes the cached shell, every account's cached notes and entries, the entries snapshots
+ * and this person's offline outbox.
  */
 export async function clearOfflineData(win: Window = window): Promise<void> {
   win.navigator.serviceWorker?.controller?.postMessage({ type: CLEAR_OFFLINE_DATA_MESSAGE })
   const pending: Promise<void>[] = [clearEntriesSnapshot(), clearOfflineEdits()]
   if (win.caches) pending.push(deleteTolariaCaches(win.caches))
   await Promise.all(pending)
+}
+
+async function clearOthersCaches(win: Window, owner: string): Promise<void> {
+  const pending = [clearOtherCaches(owner)]
+  const remote = remoteVaultConfig()
+  if (remote && win.caches) {
+    const own = new Request(remote.baseUrl, { headers: { authorization: `Bearer ${remote.token}` } })
+    pending.push(deleteOtherAccountCaches(win, own))
+  }
+  await Promise.all(pending)
+}
+
+/**
+ * Once the app has started, what other people of this browser had cached goes (TOL-646). Their
+ * unsent changes stay for them.
+ */
+export function scheduleOthersCleanup(win: Window = window): void {
+  const owner = currentOwner()
+  if (!owner) return
+  afterStartup(win, () => {
+    clearOthersCaches(win, owner).catch((error: unknown) => {
+      console.warn('[offline] Clearing what others cached failed:', error)
+    })
+  })
 }
 
 /** Clears offline data whenever the account signs out or is deleted. Returns the unsubscribe. */

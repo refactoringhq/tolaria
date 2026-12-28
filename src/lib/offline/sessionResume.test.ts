@@ -26,14 +26,14 @@ const endSession = () =>
 const logInAgain = () =>
 	resetAccountForTests({ status: "ready", account: NORA });
 
-async function typeWhileLoggedOut(...paths: string[]): Promise<void> {
+const typeWhileLoggedOut = async (...paths: string[]) => {
 	for (const path of paths)
 		await keepOfflineEdit({
 			path,
 			content: `typed into ${path}`,
 			baseRevision: "rev-1",
 		});
-}
+};
 
 beforeEach(() => {
 	resetOfflineEditsForTests(memoryOfflineEditStorage());
