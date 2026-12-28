@@ -4,7 +4,7 @@ import { trackNoteDocumentExportFailed } from "../lib/productAnalytics";
 import { isTauri } from "../mock-tauri";
 import type { VaultEntry } from "../types";
 import {
-	exportedFileName,
+	exportedLocation,
 	exportNoteDocument,
 	type InvokeNoteDocumentExport,
 	type NoteDocumentExportRequest,
@@ -98,8 +98,8 @@ async function runNoteDocumentExport(
 		const writtenPath = await exportNoteDocument(request, invokeExport);
 		if (writtenPath)
 			onToast?.(
-				translate(locale, "editor.exportDocument.done", {
-					file: exportedFileName(writtenPath),
+				translate(locale, "editor.exportDocument.savedIn", {
+					...exportedLocation(writtenPath),
 				}),
 			);
 	} catch (error) {

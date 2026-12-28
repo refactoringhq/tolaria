@@ -344,3 +344,4 @@ proposed → active → superseded
 | [0352](0352-hosted-addresses-name-the-vault-in-their-path.md) | On the hosted front the path alone says whose vault a page shows; the query names the note | active |
 | [0353](0353-deleted-notes-come-back-on-the-web.md) | On the web a deleted note comes back out of the vault's history: at once with Undo, later from a list, and still without a trash | active |
 | [0354](0354-word-and-textbundle-note-export.md) | A note exports as a Word file or a Textbundle from the note's menu, written by the Rust backend | active |
+| [0355](0355-exports-go-to-an-export-folder.md) | Word and Textbundle exports go straight into an export folder set in Settings, Downloads by default | active |

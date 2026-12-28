@@ -119,6 +119,7 @@ const EMPTY_SETTINGS: Settings = {
 	all_notes_show_unsupported: null,
 	multi_workspace_enabled: null,
 	mcp_allowed_roots: null,
+	export_folder: null,
 };
 
 function nullableBoolean(value: boolean | null | undefined): boolean | null {
@@ -220,6 +221,7 @@ function normalizeSettings(settings: Settings): Settings {
 		mcp_allowed_roots: nonEmptyArrayOrNull(
 			normalizeAllowedRoots(settings.mcp_allowed_roots),
 		),
+		export_folder: nullableTrimmedString(settings.export_folder),
 	};
 }
 
