@@ -117,7 +117,7 @@ The comparison uses mobile revision `860b4a1f1`. These are source paths and diff
 | W01 | `hydrateNoteContent` | `Workspace.read` reads exact bytes and retains the indexed date. |
 | W02 | `hydrateTextFileContent` | `AssetSnapshot` decodes eligible text into a literal draft. |
 | W03 | `updateNoteContent` | `EditorSession.flush` saves accepted bytes. `Note.revised` can retain the prior header while raw YAML is invalid in-session. |
-| W04 | `updateTextFileContent` | `AssetTextEditor` and `VaultDisk` explicitly save text with original-byte checks. Binary files have no text draft. |
+| W04 | `updateTextFileContent` | `AssetTextEditor` and `VaultDisk` check the original bytes on save. A conflict keeps the draft open. Discard reloads the file for preview and the next edit. Binary files have no text draft. |
 | W05 | `createNote` | `NoteFactory` and `VaultOperations.create` prepare the note and missing Note definition together. |
 | W06 | `deleteNote` | `PreparedDeletion` checks the confirmed versions, actual path spelling and transfer fingerprints before archiving the selection. It shares the ordered journal with other edits. Filter positions are derived by sorting. |
 | W07 | `restoreNote` | `VaultPlanExecutor` reverses the transfer. Undo reopens a single restored note from the list when there is no intervening navigation, open editor or sheet. The active sort determines its row. |

@@ -382,7 +382,7 @@ The TOL-339 Debug probe recorded 166,138 samples across the final two iPad group
 
 ## File previews and literal editing
 
-[FilePreviewTests](../UITests/FilePreviewTests.swift) opens files through Quick Open. Use a disposable vault on each simulator. The tests skip absent fixtures. A complete run must execute all nine cases with no skips. The text test changes its fixture, then reopens it after terminating the app.
+[FilePreviewTests](../UITests/FilePreviewTests.swift) opens files through Quick Open. Use a disposable vault on each simulator. The tests skip absent fixtures. A complete run must execute the nine standalone cases and the external edit case with no skips. The text test changes its fixture, then reopens it after terminating the app.
 
 | Fixture | Contents |
 | --- | --- |
@@ -394,6 +394,7 @@ The TOL-339 Debug probe recorded 166,138 samples across the final two iPad group
 | `Soundings.md` | The first sample below, with LF line endings and a final newline. |
 | `Lowwater.md` | The same sample with `_format` in place of `_display` and `Lowwater` as its title. |
 | `Logbook.txt` | The second sample with LF line endings and a final newline. The test alternates between this content and the same bytes with `# Chart \| *depth*` appended without a trailing newline. |
+| `Gauge.txt` | Exactly `Tide at noon`, with no newline. Use the external writer below for this case. |
 
 ```markdown
 ---
@@ -412,6 +413,8 @@ type: Sample
 ---
 **Tide** ==1== [[pier]]
 ```
+
+For `testDiscardAfterConcurrentChangeReloadsPreviewAndNextEdit`, set `TOLARIA_FILE_CONFLICT=1` in the UI test runner. Watch the live Xcode test log for the first wait for the `file.editor` text view in this case. From the host, resolve the disposable app's data container again with `xcrun simctl get_app_container`. Check the original contents and atomically replace `Gauge.txt` once with `Tide at sunset` without a newline. Do this before Save. The editor must retain the local draft after the failed save. After Discard, both the preview and a second edit in the same sheet must show the replacement. Compare the file on disk with the replacement after the test.
 
 In the earlier Release simulator package on iOS and iPadOS 18.6 the original eight cases passed on each device. Rotation used to reduce a zoomed image from 2.5× to 1× on iPhone. The test double taps at 35% of the width, checks both magnification and center after rotation, then returns to fit and checks both orientations. The iPad sheet retained its size in this test.
 

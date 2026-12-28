@@ -175,8 +175,38 @@ final class FilePreviewTests: XCTestCase {
         capture("Original MDX after relaunch")
     }
 
+    func testDiscardAfterConcurrentChangeReloadsPreviewAndNextEdit() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_FILE_CONFLICT"] == "1",
+                          "Requires the external writer described in Verification.md")
+        let editor = try openLiteral("Gauge.txt")
+        XCTAssertEqual(editor.value as? String, "Tide at noon")
+        editor.typeText(" locally")
+        let draft = try XCTUnwrap(editor.value as? String)
+        XCTAssertTrue(draft.contains("locally"))
+        capture("Local text before save")
+        tap("file.save")
+        let failure = app.staticTexts["Could not save local changes. Retry saving before switching or syncing vaults."]
+        XCTAssertTrue(failure.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(editor.value as? String, draft)
+        capture("Local draft retained after conflict")
+        tap("Cancel")
+        tap("Discard")
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        let latest = "Tide at sunset"
+        let updated = app.staticTexts[latest].firstMatch.waitForExistence(timeout: 5)
+        capture("Preview after discard")
+        XCTAssertTrue(updated)
+        let reopened = editPreview()
+        XCTAssertEqual(reopened.value as? String, latest)
+        capture("Editing the external revision")
+    }
+
     private func openLiteral(_ filename: String = "Logbook.txt") throws -> XCUIElement {
         try open(filename)
+        return editPreview()
+    }
+
+    private func editPreview() -> XCUIElement {
         tap("file.actions")
         tap("file.edit")
         let editor = app.textViews["file.editor"].firstMatch

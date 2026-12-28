@@ -62,7 +62,7 @@ struct AssetDetail: View {
             if let content {
                 preview(content).id(content.file.url)
             } else if failure {
-                FileRetry { revision += 1 }
+                FileRetry(retry: refreshPreview)
             } else {
                 ProgressView()
             }
@@ -82,11 +82,9 @@ struct AssetDetail: View {
         .sheet(item: $moving, onDismiss: finishMove) { action in
             NavigationStack { FileActionPanel(action: action) }
         }
-        .sheet(isPresented: $editing) {
-            if let draft = content?.draft, let vault = model.active {
-                AssetTextEditor(draft: draft, vaultID: vault.id) {
-                    revision += 1
-                }
+        .sheet(isPresented: $editing, onDismiss: refreshPreview) {
+            if let content, let draft = content.draft {
+                AssetTextEditor(draft: draft, vaultID: content.vaultID)
             }
         }
         .task(id: ReadRequest(vault: model.active?.id, path: asset.path, revision: revision)) {
@@ -214,6 +212,10 @@ struct AssetDetail: View {
         if let close { close() } else { dismiss() }
     }
 
+    private func refreshPreview() {
+        revision += 1
+    }
+
     private func load() async {
         content = nil
         failure = false
@@ -239,7 +241,6 @@ private struct AssetTextEditor: View {
     let draft: DraftBuffer
     let format: LiteralFileFormat
     let vaultID: String
-    let saved: () -> Void
     @State private var text: String
     @State private var discarding = false
     @State private var search = LiteralSearch()
@@ -249,10 +250,9 @@ private struct AssetTextEditor: View {
     private var name: String { (draft.path as NSString).lastPathComponent }
     private var dirty: Bool { !text.utf8.elementsEqual(format.text.utf8) }
 
-    init(draft: DraftBuffer, vaultID: String, saved: @escaping () -> Void) {
+    init(draft: DraftBuffer, vaultID: String) {
         self.draft = draft
         self.vaultID = vaultID
-        self.saved = saved
         format = LiteralFileFormat(draft.text)
         _text = State(initialValue: format.text)
     }
@@ -340,7 +340,6 @@ private struct AssetTextEditor: View {
                 try await model.applyOperation {
                     .literal(path: write.path, before: write.expected, after: write.content)
                 }
-                saved()
                 dismiss()
             } catch {
                 failure = true
