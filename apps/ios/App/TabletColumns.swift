@@ -67,10 +67,11 @@ struct TabletColumns<Detail: View>: View {
         return HStack(spacing: 0) {
             NavigationStack {
                 Sidebar(inSplitView: true)
+                    .modifier(PaneExposure(position: current, after: slide.list))
                     .ignoresSafeArea(.keyboard, edges: keyboardEdges)
                     .toolbar {
                         ToolbarItem(placement: .bottomBar) {
-                            toggle(.notes, id: "tablet.hideSidebar")
+                            if sidebarVisible { toggle(.notes, id: "tablet.hideSidebar") }
                         }
                     }
             }
@@ -80,6 +81,7 @@ struct TabletColumns<Detail: View>: View {
             .allowsHitTesting(sidebarVisible)
             NavigationStack {
                 NoteList(tablet: true)
+                    .modifier(PaneExposure(position: current, before: slide.canFitBoth ? .infinity : slide.extent))
                     .ignoresSafeArea(.keyboard, edges: keyboardEdges)
                     .environment(\.tabletListVisible, listVisible)
                     .environment(\.tabletListMoving, travel.position != nil)
@@ -175,6 +177,59 @@ private extension TabletLayout.Stage {
         case .editor: "command.view.editorOnly"
         case .notes: "command.view.editorNoteList"
         case .library: "command.view.fullLayout"
+        }
+    }
+}
+
+/// A clipped NavigationStack still exposes UIKit controls to accessibility.
+/// Follow the divider through the animation so bars stay visible until the
+/// last edge is covered. Keeping both stacks mounted preserves scroll positions.
+private struct PaneExposure: ViewModifier, Animatable {
+    var position: CGFloat
+    var after: CGFloat = 0
+    var before: CGFloat = .infinity
+
+    var animatableData: CGFloat {
+        get { position }
+        set { position = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.background { PaneAccessibility(visible: position > after && position < before) }
+    }
+}
+
+private struct PaneAccessibility: UIViewControllerRepresentable {
+    let visible: Bool
+
+    func makeUIViewController(context: Context) -> Anchor {
+        Anchor()
+    }
+
+    func updateUIViewController(_ controller: Anchor, context: Context) {
+        controller.setVisible(visible)
+    }
+
+    final class Anchor: UIViewController {
+        private var visible = true
+
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            setVisible(visible)
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            setVisible(visible)
+        }
+
+        func setVisible(_ value: Bool) {
+            visible = value
+            guard let navigation = navigationController else { return }
+            // UIKit and SwiftUI expose the bars and the rows independently.
+            // Hiding the entire controller also prevents row visibility updates.
+            navigation.topViewController?.viewIfLoaded?.accessibilityElementsHidden = !value
+            navigation.navigationBar.alpha = value ? 1 : 0
         }
     }
 }
