@@ -48,6 +48,7 @@ struct NoteTextView: UIViewRepresentable {
 
     func updateUIView(_ container: NoteInputContainer, context: Context) {
         let view = container.input
+        guard context.coordinator.input === view else { return }
         container.displayInput(!reading)
         if view.textContainerInset.left != horizontalInset {
             view.textContainerInset.left = horizontalInset
@@ -57,6 +58,7 @@ struct NoteTextView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ container: NoteInputContainer, coordinator: Coordinator) {
+        guard coordinator.input === container.input else { return }
         coordinator.detach(container.input)
         container.input.removeFromSuperview()
     }
@@ -301,7 +303,8 @@ extension NoteTextView.Coordinator {
 
     func makeInput() -> MarkdownTextInput {
         position = owner.tools?.resumePane(owner)
-        return position?.takeInput() ?? MarkdownTextInput(frame: .zero, textContainer: nil)
+        return position?.takeInput(replacing: owner.tools?.editor)
+            ?? MarkdownTextInput(frame: .zero, textContainer: nil)
     }
 
     func detach(_ view: MarkdownTextInput) {

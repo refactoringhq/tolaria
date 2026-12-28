@@ -4,6 +4,7 @@ struct WorkspaceRoot: View {
     @Environment(Workspace.self) private var model
     @Environment(\.horizontalSizeClass) private var width
 
+    @State private var layoutWidth: UserInterfaceSizeClass?
     @State private var tabletSheets = Set<UUID>()
 
     var body: some View {
@@ -17,12 +18,14 @@ struct WorkspaceRoot: View {
                 StartupRecovery(failure: failure)
             } else if model.active == nil {
                 NavigationStack { VaultManager() }
-            } else if width == .regular && UIDevice.current.userInterfaceIdiom == .pad {
+            } else if (layoutWidth ?? width) == .regular && UIDevice.current.userInterfaceIdiom == .pad {
                 TabletWorkspace(covered: !tabletSheets.isEmpty) { WorkspaceDetail() }
             } else {
                 phone
             }
         }
+        .environment(\.horizontalSizeClass, layoutWidth ?? width)
+        .onChange(of: width, initial: true) { _, next in resize(to: next) }
         // Installing the fresh catalog must not unmount a pressed preview row.
         .id(model.startup?.vaultID ?? model.active?.id)
         .background { if !model.loading && model.startupFailure == nil { shortcuts } }
@@ -46,6 +49,17 @@ struct WorkspaceRoot: View {
         .alert(tr("status.sync.error"), isPresented: showError) {
             model.errorButtons
         } message: { Text(tr(model.failed ?? "")) }
+    }
+
+    // A compact window replaces the split view with a navigation stack. Capture
+    // the current TextKit session before either hierarchy can remove its input.
+    private func resize(to next: UserInterfaceSizeClass?) {
+        guard UIDevice.current.userInterfaceIdiom == .pad, let next else { return }
+        defer { layoutWidth = next }
+        guard let layoutWidth, next != layoutWidth,
+              let editor = model.editor, !editor.reading, editor.finishComposition(),
+              let position = EditorPanePosition(editor.tools) else { return }
+        editor.tools.panePosition = position
     }
 
     private func resumeWorkspace() {

@@ -22,6 +22,7 @@ final class EditorPanePosition {
         selection = view.selectedRange
         offset = view.contentOffset.y
         focused = view.isFirstResponder || tools.editingBeforePalette
+        if !focused { anchor = NotePosition.Anchor(view) }
     }
 
     init(visit: NotePosition, text: String) {
@@ -43,7 +44,15 @@ final class EditorPanePosition {
         raw == owner.sourceMode && text.utf8.elementsEqual(owner.text.utf8)
     }
 
-    func takeInput() -> MarkdownTextInput? {
+    func takeInput(replacing coordinator: NoteTextView.Coordinator?) -> MarkdownTextInput? {
+        // On expansion the new navigation stack can mount before SwiftUI
+        // dismantles the compact one. Retire only the captured coordinator.
+        if let coordinator, let view = coordinator.input, original == ObjectIdentifier(view),
+           view.markedTextRange == nil, text.utf8.elementsEqual(view.text.utf8) {
+            coordinator.detach(view)
+            view.removeFromSuperview()
+            detached = view
+        }
         defer { detached = nil }
         guard let view = detached, view.window == nil, view.superview == nil,
               view.delegate == nil, text.utf8.elementsEqual(view.text.utf8) else { return nil }

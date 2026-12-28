@@ -63,6 +63,16 @@ final class TabletReadingTests: XCTestCase {
         verify(next, "New passage restored")
     }
 
+    func testReadingPositionSurvivesSplitViewAndFullScreen() throws {
+        if #available(iOS 26, *) { throw XCTSkip("Requires the iPadOS Split View menu") }
+        let marker = try openSurvey(swipes: 4)
+        app.pairWithCalendar()
+        defer { app.restoreFullWindow() }
+        verify(marker, "Passage beside Calendar")
+        app.restoreFullWindow()
+        verify(marker, "Passage after going full screen")
+    }
+
     func testDividerDragPreservesLaterPassages() throws {
         try checkDrag(reading: true)
     }
