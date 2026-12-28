@@ -7,26 +7,28 @@ import {
   frontmatterRelationships,
   frontmatterScalar,
   type LocalVaultFrontmatter,
-  parseLocalVaultDocument
+  parseLocalVaultDocument,
 } from './localVaultFrontmatter'
 import {
   deriveLocalVaultTitle,
   localVaultEditorBlocks,
   localVaultEditorBullets,
   localVaultOutgoingLinks,
-  localVaultSnippet
+  localVaultSnippet,
 } from './localVaultMarkdown'
 import { absoluteDate, noteListSubtitle, relativeDate } from './localVaultPresentation'
 import { rememberMobileCollectionLayouts } from './mobileKanbanLayouts'
 import { isMobileInboxNote } from './mobileNoteFilters'
 import { normalizeMobileNoteWidth } from './mobileNoteWidth'
-import { orderMobileViewsWithBases, parseMobileViewFile } from './mobileObsidianBases'
+import {
+  orderedMobileSavedViews,
+  parseMobileSavedViewFile,
+} from './mobileSavedViews'
 import { buildMobileSidebarSections } from './mobileSidebarSections'
-import { humanizeRelationshipKey, mobileProperties, mobilePropertyValue } from './mobileSnapshotProperties'
 import {
   mobileAllNotesFileVisibilityFromVaultConfig,
   mobileNoteListPropertyOverridesFromVaultConfig,
-  normalizeMobileVaultConfig
+  normalizeMobileVaultConfig,
 } from './mobileVaultConfig'
 import { normalizeMobileWikilinkTarget } from './mobileWikilinks'
 import { mobileWorkspaceAlias } from './mobileWorkspaceAlias'
@@ -34,6 +36,8 @@ import type {
   MobileFileKind,
   MobileNote,
   MobileNoteWidth,
+  MobileProperty,
+  MobilePropertyValue,
   MobileRelationship,
   MobileRelationshipValue,
   MobileSavedView,
@@ -41,7 +45,7 @@ import type {
   MobileTypeDefinition,
   MobileTypeDefinitions,
   MobileVaultConfig,
-  MobileWorkspaceSnapshot
+  MobileWorkspaceSnapshot,
 } from './mobileWorkspaceModel'
 
 export { mobileFileKindForPath } from './localVaultFileKinds'
@@ -51,6 +55,7 @@ type LocalVaultLabel = string
 type NoteId = string
 type NoteTitle = string
 type NoteTypeName = string
+type RelationshipLabel = string
 type RelativeVaultPath = string
 type TimestampMs = number
 type VaultRootPath = string
@@ -121,9 +126,7 @@ export function buildLocalVaultWorkspaceSnapshot(options: LocalVaultSnapshotOpti
   return step.value
 }
 
-export function* localVaultWorkspaceSnapshotSteps(
-  options: LocalVaultSnapshotOptions
-): Generator<void, MobileWorkspaceSnapshot> {
+export function* localVaultWorkspaceSnapshotSteps(options: LocalVaultSnapshotOptions): Generator<void, MobileWorkspaceSnapshot> {
   const { files, maxNotes = DEFAULT_MAX_NOTES, vaultAlias, vaultConfig, vaultLabel, vaultPath } = options
   rememberMobileCollectionLayouts(vaultPath, files)
   const workspaceAlias = mobileWorkspaceAlias({ alias: vaultAlias, label: vaultLabel, path: vaultPath })
@@ -138,39 +141,21 @@ export function* localVaultWorkspaceSnapshotSteps(
   const selectedEntries = visibleEntries.slice(0, maxNotes)
   const resolveRelationship = yield* relationshipResolver(entries, workspaceAlias)
   yield
-  const allNotes = yield* mapSnapshotItems(allNoteEntries, (entry) =>
-    localEntryToMobileNote(entry, resolveRelationship, workspaceIdentity, 'summary')
-  )
-  const notes = yield* mapSnapshotItems(selectedEntries, (entry) =>
-    localEntryToMobileNote(entry, resolveRelationship, workspaceIdentity, 'editable')
-  )
-  const parsedViews = yield* mapSnapshotItems(files, parseMobileViewFile)
-  const savedViews = parsedViews.filter(isMobileSavedView)
-  const views = orderMobileViewsWithBases(savedViews)
+  const allNotes = yield* mapSnapshotItems(allNoteEntries, (entry) => localEntryToMobileNote(entry, resolveRelationship, workspaceIdentity, 'summary'))
+  const notes = yield* mapSnapshotItems(selectedEntries, (entry) => localEntryToMobileNote(entry, resolveRelationship, workspaceIdentity, 'editable'))
+  const parsedViews = yield* mapSnapshotItems(files, parseViewFile)
+  const views = orderedMobileSavedViews(parsedViews.filter(isMobileSavedView))
   yield
   return assembleLocalVaultSnapshot({
-    allNotes,
-    entries,
-    notes,
-    options,
-    typeDefinitions,
-    views,
-    workspaceAlias,
-    visibleCount: visibleEntries.length,
-    normalizedVaultConfig: normalizeMobileVaultConfig(vaultConfig)
+    allNotes, entries, notes, options, typeDefinitions, views, workspaceAlias,
+    visibleCount: visibleEntries.length, normalizedVaultConfig: normalizeMobileVaultConfig(vaultConfig),
   })
 }
 
-function* mapSnapshotItems<Value, Result>(
-  values: readonly Value[],
-  convert: (value: Value, index: number) => Result
-): Generator<void, Result[]> {
+function* mapSnapshotItems<Value, Result>(values: readonly Value[], convert: (value: Value, index: number) => Result): Generator<void, Result[]> {
   const result: Result[] = []
   let index = 0
-  for (const value of values) {
-    result.push(convert(value, index++))
-    yield
-  }
+  for (const value of values) { result.push(convert(value, index++)); yield }
   return result
 }
 
@@ -187,17 +172,7 @@ type LocalVaultSnapshotState = {
 }
 
 function assembleLocalVaultSnapshot(state: LocalVaultSnapshotState): MobileWorkspaceSnapshot {
-  const {
-    allNotes,
-    entries,
-    notes,
-    normalizedVaultConfig,
-    options,
-    typeDefinitions,
-    views,
-    visibleCount,
-    workspaceAlias
-  } = state
+  const { allNotes, entries, notes, normalizedVaultConfig, options, typeDefinitions, views, visibleCount, workspaceAlias } = state
   const { folderPaths = [], vaultLabel, vaultPath } = options
   return {
     allNotes,
@@ -213,7 +188,7 @@ function assembleLocalVaultSnapshot(state: LocalVaultSnapshotState): MobileWorks
       folderPaths,
       notes: allNotes,
       typeDefinitions,
-      views
+      views,
     }),
     source: {
       alias: workspaceAlias,
@@ -221,27 +196,36 @@ function assembleLocalVaultSnapshot(state: LocalVaultSnapshotState): MobileWorks
       label: vaultLabel,
       totalNotes: entries.length,
       vaultPath,
-      visibleNotes: notes.length
+      visibleNotes: notes.length,
     },
     sync: { kind: 'synced', minutesAgo: 0 },
     typeDefinitions,
     vaultConfig: normalizedVaultConfig,
-    views
+    views,
   }
 }
 
 function applyTypeDefinitionTones(entries: LocalVaultEntry[]): LocalVaultEntry[] {
-  const tones = new Map(entries.filter(isActiveTypeEntry).map((entry) => [entry.title, entry.typeDefinitionTone]))
+  const tones = new Map(
+    entries
+      .filter(isActiveTypeEntry)
+      .map((entry) => [entry.title, entry.typeDefinitionTone]),
+  )
 
   return entries.map((entry) => {
     if (entry.type === 'Type') return entry
-    return { ...entry, typeTone: tones.get(entry.type) ?? entry.typeTone }
+    return {
+      ...entry,
+      typeTone: tones.get(entry.type) ?? entry.typeTone,
+    }
   })
 }
 
 function parseLocalVaultEntry(file: LocalVaultFile): LocalVaultEntry {
   const fileKind = localVaultFileKind(file)
-  return fileKind === 'markdown' ? parseMarkdownVaultEntry(file, fileKind) : parseNonMarkdownVaultEntry(file, fileKind)
+  return fileKind === 'markdown'
+    ? parseMarkdownVaultEntry(file, fileKind)
+    : parseNonMarkdownVaultEntry(file, fileKind)
 }
 
 function parseMarkdownVaultEntry(file: LocalVaultFile, fileKind: MobileFileKind): LocalVaultEntry {
@@ -253,7 +237,7 @@ function parseMarkdownVaultEntry(file: LocalVaultFile, fileKind: MobileFileKind)
   const title = deriveLocalVaultTitle({
     body: document.body,
     fallbackTitle: frontmatterScalar(document.frontmatter, ['title']),
-    filename
+    filename,
   })
 
   return {
@@ -282,9 +266,10 @@ function parseMarkdownVaultEntry(file: LocalVaultFile, fileKind: MobileFileKind)
     type,
     typeDefinition: typeDefinitionFromFrontmatter(document.frontmatter),
     typeDefinitionTone: toneFromDesktopColor(color, title),
-    typeTone: toneFromDesktopColor(null, type)
+    typeTone: toneFromDesktopColor(null, type),
   }
 }
+
 
 function typeDefinitionFromFrontmatter(frontmatter: LocalVaultFrontmatter): MobileTypeDefinition {
   return {
@@ -294,7 +279,7 @@ function typeDefinitionFromFrontmatter(frontmatter: LocalVaultFrontmatter): Mobi
     listPropertiesDisplay: frontmatterList(frontmatter, [
       '_list_properties_display',
       'list_properties_display',
-      'listPropertiesDisplay'
+      'listPropertiesDisplay',
     ]),
     order: frontmatterNumber(frontmatter, ['_order', 'order']),
     properties: mobileTypeDefinitionProperties(frontmatter),
@@ -302,13 +287,13 @@ function typeDefinitionFromFrontmatter(frontmatter: LocalVaultFrontmatter): Mobi
     sort: frontmatterText(frontmatter, ['_sort', 'sort']),
     template: frontmatterText(frontmatter, ['template']),
     view: frontmatterText(frontmatter, ['view']),
-    visible: frontmatterBoolean(frontmatter, ['visible'])
+    visible: frontmatterBoolean(frontmatter, ['visible']),
   }
 }
 
 function mobileTypeDefinitionProperties(frontmatter: LocalVaultFrontmatter): Record<string, MobilePropertyValue> {
   return Object.fromEntries(
-    Object.entries(frontmatterProperties(frontmatter)).map(([key, value]) => [key, mobilePropertyValue(value)])
+    Object.entries(frontmatterProperties(frontmatter)).map(([key, value]) => [key, mobilePropertyValue(value)]),
   )
 }
 
@@ -364,16 +349,24 @@ function localTypeDefinitions(entries: LocalVaultEntry[]): MobileTypeDefinitions
   return Object.fromEntries(
     entries
       .filter(isActiveTypeEntry)
-      .map((entry) => [
-        entry.title,
-        { ...entry.typeDefinition, path: entry.path, rawContent: entry.rawContent, tone: entry.typeDefinitionTone }
-      ])
+      .map((entry) => [entry.title, {
+        ...entry.typeDefinition,
+        path: entry.path,
+        rawContent: entry.rawContent,
+        tone: entry.typeDefinitionTone,
+      }]),
   )
 }
 
 function isActiveTypeEntry(entry: LocalVaultEntry): boolean {
   return entry.type === 'Type' && !entry.archived
 }
+
+function parseViewFile(file: LocalVaultFile, index: number): MobileSavedView | null {
+  return parseMobileSavedViewFile(file, index)
+}
+
+
 
 function isMobileSavedView(view: MobileSavedView | null): view is MobileSavedView {
   return view !== null
@@ -387,7 +380,7 @@ function localEntryToMobileNote(
   entry: LocalVaultEntry,
   resolveRelationship: RelationshipResolver,
   workspace: { alias: string | null; label: string },
-  detailLevel: MobileNoteDetailLevel
+  detailLevel: MobileNoteDetailLevel,
 ): MobileNote {
   const blocks = detailLevel === 'editable' ? localVaultEditorBlocks(entry.body) : undefined
 
@@ -421,7 +414,7 @@ function localEntryToMobileNote(
     type: entry.type,
     typeTone: entry.typeTone,
     workspace: workspace.label,
-    workspaceAlias: workspace.alias
+    workspaceAlias: workspace.alias,
   }
 }
 
@@ -433,15 +426,16 @@ function compareByModifiedDate(left: LocalVaultEntry, right: LocalVaultEntry): n
   return (right.modifiedAt ?? 0) - (left.modifiedAt ?? 0)
 }
 
+
 function mobileRelationships(
   relationships: Record<RelationshipLabel, WikilinkTarget[]>,
-  resolveRelationship: RelationshipResolver
+  resolveRelationship: RelationshipResolver,
 ): MobileRelationship[] {
   return Object.entries(relationships).map(([label, values]) => ({
     key: label,
     kind: relationshipKindForKey(label),
     label: relationshipLabel(label),
-    values: values.map((value) => relationshipValue(value, resolveRelationship))
+    values: values.map((value) => relationshipValue(value, resolveRelationship)),
   }))
 }
 
@@ -449,10 +443,7 @@ function relationshipLabel(label: RelationshipLabel): string | undefined {
   return relationshipKindForKey(label) === 'custom' ? humanizeRelationshipKey(label) : undefined
 }
 
-function relationshipValue(
-  rawValue: WikilinkTarget,
-  resolveRelationship: RelationshipResolver
-): MobileRelationshipValue {
+function relationshipValue(rawValue: WikilinkTarget, resolveRelationship: RelationshipResolver): MobileRelationshipValue {
   const link = parsedWikilink(rawValue)
   const target = link.target
   const entry = resolveRelationship(target)
@@ -462,23 +453,36 @@ function relationshipValue(
     ref: rawValue,
     title: entry?.title ?? link.display,
     type: entry?.type ?? 'Note',
-    typeTone: entry?.typeTone ?? 'gray'
+    typeTone: entry?.typeTone ?? 'gray',
   }
 }
 
-function* relationshipResolver(
-  entries: LocalVaultEntry[],
-  workspaceAlias: string | null
-): Generator<void, RelationshipResolver> {
+function mobileProperties(properties: Record<string, unknown>): MobileProperty[] {
+  return Object.entries(properties).map(([key, value]) => ({
+    key,
+    label: humanizeRelationshipKey(key),
+    value: mobilePropertyValue(value),
+  }))
+}
+
+function mobilePropertyValue(value: unknown): MobilePropertyValue {
+  if (Array.isArray(value)) return value.flatMap(scalarPropertyArrayItem)
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return value
+  return ''
+}
+
+function scalarPropertyArrayItem(value: unknown): string[] {
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return [String(value)]
+  return []
+}
+
+function* relationshipResolver(entries: LocalVaultEntry[], workspaceAlias: string | null): Generator<void, RelationshipResolver> {
   const index = new Map<string, LocalVaultEntry>()
   let batchSize = 0
   for (const entry of entries) {
     for (const target of relationshipResolverTargets(entry, workspaceAlias)) {
       addRelationshipResolverTarget(index, target, entry)
-      if (++batchSize === 32) {
-        batchSize = 0
-        yield
-      }
+      if (++batchSize === 32) { batchSize = 0; yield }
     }
   }
 
@@ -491,14 +495,21 @@ function relationshipResolverTargets(entry: LocalVaultEntry, workspaceAlias: str
     entry.path.replace(/\.[^.]+$/, ''),
     entry.filename.replace(/\.[^.]+$/, ''),
     ...entry.aliases,
-    entry.title
+    entry.title,
   ]
   if (!workspaceAlias) return targets
 
-  return [...targets, ...targets.map((target) => `${workspaceAlias}/${target}`)]
+  return [
+    ...targets,
+    ...targets.map((target) => `${workspaceAlias}/${target}`),
+  ]
 }
 
-function addRelationshipResolverTarget(index: Map<string, LocalVaultEntry>, target: string, entry: LocalVaultEntry) {
+function addRelationshipResolverTarget(
+  index: Map<string, LocalVaultEntry>,
+  target: string,
+  entry: LocalVaultEntry,
+) {
   const normalized = normalizeMobileWikilinkTarget(target)
   if (normalized && !index.has(normalized)) index.set(normalized, entry)
 }
@@ -522,24 +533,23 @@ function toneFromDesktopColor(color: string | null, type: NoteTypeName): MobileT
 }
 
 function isMobileTone(value: string | null | undefined): value is MobileTone {
-  return (
-    value === 'blue' ||
-    value === 'gray' ||
-    value === 'green' ||
-    value === 'orange' ||
-    value === 'purple' ||
-    value === 'red' ||
-    value === 'yellow'
-  )
+  return value === 'blue'
+    || value === 'gray'
+    || value === 'green'
+    || value === 'orange'
+    || value === 'purple'
+    || value === 'red'
+    || value === 'yellow'
 }
 
 const typeToneFallbacks = new Map<string, MobileTone>([
-  ['Event', 'yellow'],
-  ['Experiment', 'red'],
-  ['Person', 'yellow'],
-  ['Procedure', 'purple'],
-  ['Project', 'red'],
-  ['Responsibility', 'purple'],
-  ['Topic', 'green'],
-  ['Type', 'blue']
+  ['Event', 'yellow'], ['Experiment', 'red'], ['Person', 'yellow'], ['Procedure', 'purple'],
+  ['Project', 'red'], ['Responsibility', 'purple'], ['Topic', 'green'], ['Type', 'blue'],
 ])
+
+
+function humanizeRelationshipKey(label: RelationshipLabel): string {
+  return label
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase())
+}
