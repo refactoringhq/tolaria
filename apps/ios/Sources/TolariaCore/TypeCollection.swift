@@ -13,6 +13,7 @@ struct TypeSection: Identifiable {
 struct TypeCollection {
     let all: [TypeSection]
     private let names: [String: String]
+    private let resolved: [String: String]
 
     var visible: [TypeSection] { all.filter(\.visible) }
 
@@ -31,11 +32,17 @@ struct TypeCollection {
         }
         for raw in names {
             let name = TypeName(raw).instanceName
-            if labels[TypeName(name).slug] != nil { continue }
-            labels[TypeName(name).slug] = name
+            let key = TypeName(name).slug
+            if labels[key] != nil { continue }
+            labels[key] = name
             sections[name.folded] = TypeSection(name: name, definition: nil)
         }
         self.names = labels
+        // Resolve once per spelling in this catalog, after all aliases are known.
+        // List filters and sidebar counts can then share the same lookup.
+        resolved = names.reduce(into: [:]) { index, raw in
+            index[raw] = Self.resolve(raw, using: labels)
+        }
         all = sections.values.sorted {
             if $0.order != $1.order { return $0.order < $1.order }
             return $0.name.localizedStandardCompare($1.name) == .orderedAscending
@@ -48,7 +55,12 @@ struct TypeCollection {
     }
 
     func canonical(_ name: String) -> String {
-        names[TypeName(name).slug] ?? TypeName(name).instanceName
+        resolved[name] ?? Self.resolve(name, using: names)
+    }
+
+    private static func resolve(_ raw: String, using labels: [String: String]) -> String {
+        let type = TypeName(raw)
+        return labels[type.slug] ?? type.instanceName
     }
 
     func rows(_ type: String, in notes: [Note], archived: Bool) -> [Note] {
@@ -58,9 +70,12 @@ struct TypeCollection {
         return ViewSort(sort).ordered(filtered)
     }
 
-    func counts(in notes: [Note]) -> [String: Int] {
+    func counts(in notes: [Note], pending: ListProjection? = nil) -> [String: Int] {
+        let changes = pending?.isEmpty == false ? pending : nil
         var counts = [String: Int]()
-        for note in notes where !note.archived {
+        for note in notes {
+            let state = changes?.state(of: note)
+            if state?.removed == true || (state?.archived ?? note.archived) { continue }
             counts[canonical(note.type), default: 0] += 1
         }
         return counts

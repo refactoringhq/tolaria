@@ -28,6 +28,41 @@ final class TypeCollectionTests: XCTestCase {
         XCTAssertEqual(collection.rows("Task", in: notes, archived: true).map(\.title), ["Archived"])
     }
 
+    func testCountsFollowPendingArchiveRestoreAndDeletionAcrossAliases() {
+        let task = note("task.md", "type: Type\n_sidebar_label: To do", "Task")
+        let current = note("now.md", "type: Tasks", "Now")
+        let old = note("later.md", "type: Task\n_archived: true", "Later")
+        let remove = note("remove.md", "type: To do", "Remove")
+        let notes = [task, current, old, remove]
+        let collection = TypeCollection(notes: notes)
+        let library = Library(notes: notes)
+        let changes: [ListEdit] = [
+            .flag(FlagEdit(vault: "desk", note: current, key: "_archived", enabled: true)),
+            .bulk(ListAdmission(vault: "desk", notes: [old]), .restore),
+            .delete(ListAdmission(vault: "desk", notes: [remove]))
+        ]
+        let pending = ListProjection(changes, vault: "desk", library: library)
+        let totals = collection.counts(in: notes, pending: pending)
+        XCTAssertEqual(totals["Task"], 1)
+        XCTAssertEqual(totals["Task"], library.scopeCounts(.type("Tasks"), catalog: collection, pending: pending).open)
+        XCTAssertEqual(collection.counts(in: notes)["Task"], 2)
+        let replaced = current.revised(source: "# Replaced", modified: .distantFuture)
+        let fresh = library.replacing(replaced)
+        XCTAssertEqual(collection.counts(in: fresh.notes, pending: pending)["Note"], 1)
+    }
+
+    func testCanonicalNamesRespectDefinitionChangesAndUnseenInput() {
+        let renamed = note("type.md", "type: Type\n_sidebar_label: Work", "Project")
+        let names = ["Work", "Projects", "Work", "Notes"]
+        let original = TypeCollection(names: names, definitions: [])
+        let current = TypeCollection(names: names, definitions: [renamed].compactMap(TypeDefinition.init))
+        XCTAssertEqual(current.canonical("Work"), "Project")
+        XCTAssertEqual(current.canonical("Projects"), "Project")
+        XCTAssertEqual(current.canonical("PROJECTS"), "Project")
+        XCTAssertEqual(current.canonical("Notes"), "Note")
+        XCTAssertEqual(original.canonical("Work"), "Work")
+    }
+
     func testSameTitleTargetsRemainDistinctAndEditedTypeIsExcluded() {
         let notes = [
             note("task.md", "type: Type", "Task"),

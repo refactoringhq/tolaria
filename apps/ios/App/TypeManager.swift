@@ -67,7 +67,7 @@ struct TypeSectionList: View {
     var body: some View {
         let collection = model.typeCatalog
         let entries = collection.visible
-        let counts = collection.counts(in: model.library.notes)
+        let counts = expanded ? collection.counts(in: model.library.notes, pending: model.pendingRows) : [:]
         Section {
             if expanded {
                 ForEach(entries) { section in

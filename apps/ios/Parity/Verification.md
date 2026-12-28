@@ -24,6 +24,8 @@ All exercises used isolated development containers and disposable vaults. Runs u
 
 ## Files, local pictures, Properties and the sidebar
 
+- Run `SidebarCountTests` with `TOLARIA_SIDEBAR_COUNTS=1` in the UI test runner and a disposable vault containing only `Current.md`, an unorganized Note. The test archives it from All Notes while a simulator-only delayed read fails. Compare Inbox, All Notes, Archive and Notes before the gesture, while pending and after dismissing the failure. The original file must remain intact. `TypeCollectionTests` also checks aliases, restore, deletion and a replaced note.
+
 - On iPhone and iPad, cancelling the attachment picker left the note intact. Cancelling folder selection twice left the vault and editor available. Automated tests also exercised stale file requests and a conflict after copying an attachment. The local attachment remained recoverable.
 - In the editor a local picture appeared over its reference. Focusing the line revealed its source. Switching modes, saving, reopening the document and opening the original image retained the exact Markdown and starter image. The reader and editor resolve the same file when root and relative names overlap.
 - Both devices showed standard property suggestions on a note with no matching Type definition. Cancelling Status, saving URL and reopening produced just the expected URL on disk. Long-pressing a relationship opened the target’s Neighborhood. Back returned to the original source. On iPad the target opened beside the list. Tests cover hyphenated, legacy and nested property spellings.
