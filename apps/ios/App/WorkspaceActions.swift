@@ -3,6 +3,10 @@ import SwiftUI
 
 extension Workspace {
     func create(type requested: String? = nil, title: String = "", in folder: String? = nil) {
+        if readRequest != nil {
+            replacePendingSelection { $0.create(type: requested, title: title, in: folder) }
+            return
+        }
         guard let disk, let operations else { return }
         if let folder, !folders.contains(folder) { return }
         let type = requested ?? defaultType
@@ -22,6 +26,17 @@ extension Workspace {
             revealNewNote(note)
             display(EditorSession(note: note, disk: disk, created: title.isEmpty))
             history.visit(Location(scope: scope, path: note.path))
+        }
+    }
+
+    // Retire only the selection. Let the current draft finish saving before
+    // starting a new note in the collection the user was looking at.
+    private func replacePendingSelection(with create: @escaping @MainActor (Workspace) -> Void) {
+        let vault = active?.id
+        readRequest?.cancel()
+        listRequests.visit(selectingNote: true) { [scope] workspace in
+            guard workspace.active?.id == vault, workspace.scope == scope else { return }
+            create(workspace)
         }
     }
 

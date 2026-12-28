@@ -822,3 +822,9 @@ Run [VisualBlockTests](../UITests/VisualBlockTests.swift) on iPhone and iPad. In
 For the table history case, type part of the title with the external keyboard before editing with touch. Check the original title, insert a row, tap Undo, wait for Redo to be enabled, then use ⇧⌘Z and ⌘Z. Compare the entire source at each step. This exercises an already connected keyboard.
 
 Check the first shortcut separately. Open Find with ⌘F, relaunch, open an existing table with touch, insert a row and tap Undo. Use ⇧⌘Z as the first external input to the relaunched app. On the iOS 18.6 simulator, XCTest sometimes reported sending this shortcut while UIKit logged no press for it. A separate simulator run sending keyboard events directly restored the row and then undid it on both devices. Repeat with a physical keyboard before claiming hardware coverage.
+
+### New Note during a pending read · L04, L27, E03
+
+Run [ReadCancellationTests](../UITests/ReadCancellationTests.swift) with an isolated Inbox containing two or more ordinary notes and the Note type definition. The compose case delays the read by 15 seconds. While Cancel is visible, tap New Note once. Within four seconds, the loading notice should be gone and the new editor should have a blank heading. Enter Fresh idea and the body Keep this new note, then tap Done. After relaunch, open the only matching row. Check the original files byte for byte and verify that the vault contains exactly one additional note with the typed text. In a vault missing the Note type definition, the first creation also supplies that definition.
+
+The request replaces the pending note selection and waits for the current editor to finish saving. It checks the original vault and collection before it starts a new note. A later selection supersedes an earlier queued request. Check that Cancel, choosing another note, Search and timeout recovery remain usable. On iPhone, check the return to the sidebar too.

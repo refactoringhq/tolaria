@@ -29,6 +29,48 @@ final class ReadCancellationTests: XCTestCase {
         capture("Reopened after cancellation")
     }
 
+    func testNewNoteSupersedesAPendingRead() throws {
+        app.launchEnvironment["TOLARIA_READ_DELAY_MS"] = "15000"
+        app.launch()
+        try firstNote().tap()
+        let cancel = app.buttons["note.read.cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        let compose = app.buttons["library.compose"].firstMatch
+        XCTAssertTrue(compose.isHittable)
+        capture("New note while opening")
+        compose.tap()
+        let editor = app.textViews["note-text"].firstMatch
+        let opened = editor.waitForExistence(timeout: 4)
+        capture("After one compose tap")
+        XCTAssertTrue(opened)
+        XCTAssertFalse(cancel.exists)
+        let initial = try XCTUnwrap(editor.value as? String)
+        XCTAssertTrue(initial.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                      initial.trimmingCharacters(in: .whitespacesAndNewlines) == "#")
+        editor.typeText("Fresh idea\n\nKeep this new note")
+        app.buttons["note.done"].firstMatch.tap()
+        XCTAssertTrue((editor.value as? String)?.contains("Keep this new note") == true)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        capture("New note ready")
+        verifySavedNote()
+    }
+
+    private func verifySavedNote() {
+        app.terminate()
+        app.launchEnvironment["TOLARIA_READ_DELAY_MS"] = nil
+        app.launch()
+        let rows = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'note.' AND label CONTAINS 'Fresh idea'"
+        ))
+        XCTAssertTrue(rows.firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 20))
+        XCTAssertEqual(rows.count, 1)
+        rows.firstMatch.tap()
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 8))
+        XCTAssertTrue((editor.value as? String)?.contains("Fresh idea\n\nKeep this new note") == true)
+        capture("Reopened new note")
+    }
+
     func testBackDuringReadStaysOnSidebar() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         app.launch()
