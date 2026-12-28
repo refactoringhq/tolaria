@@ -771,3 +771,14 @@ Use a disposable simulator in English with `TOLARIA_SYNC_ACCESS=1` on the test r
 3. With the app stopped, set the linked vault’s history to `failed` with error `local` and leave the Git record intact. Run `SyncAccessTests/testFolderWarningSurvivesTypingUntilWriteback`. Check that the warning remains after editing. After Sync now, compare both notes byte for byte, verify the Git entry is unchanged and read the history using the mobile parser.
 
 These tests simulate prior failures. Test actual access revocation, provider recovery and repository permissions separately with disposable accounts and hardware.
+
+## In-note Find, Replace and keyboard focus · E07, E10, L30, L55
+
+Run [FindInteractionTests](../UITests/FindInteractionTests.swift) on iPhone and iPad in a disposable vault. Each test creates a note. Leave the list visible in the regular iPad layout.
+
+1. Open Replace in Note, search for `plan` and type `draft` in Replace. Press ⌘F and type `n` without tapping the query. Verify that Find shows `plann`. The previous build dropped the keystroke on both simulators.
+2. Press ⌥⌘F and type `i`. Check for `planni` and the retained replacement `draft`. The Markdown must stay unchanged.
+3. At Accessibility Large, check that Done is reachable directly when typing. In an editor narrower than 600 points, look for Undo and Redo inside More. Inspect the replacement field and actions with the keyboard open. On the iPhone the old label broke after “Re”. Check the field widths, single-line action labels, button targets and dismissal.
+4. Run the [pane tests](../UITests/EditorPaneTests.swift) for the active match and Replace focus. A pane round trip should keep the second match selected or let typing continue in Replace, depending on the starting state.
+
+Use a physical keyboard to check repeated commands, including the first key after reactivating the app. Simulator events alone cannot confirm hardware behavior.

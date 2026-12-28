@@ -5,6 +5,7 @@ import UIKit
 final class NoteEditorTools: ObservableObject {
     enum FindField { case query, replacement }
     var findField = FindField.query
+    @Published private(set) var findRequest = 0
     @Published var searching = false
     @Published var replacing = false
     @Published var showingOutline = false
@@ -71,10 +72,10 @@ final class NoteEditorTools: ObservableObject {
     func find(replace: Bool = false) {
         guard let input else { return }
         session?.reading = false
-        if !searching {
-            resumeFocus = input.isFirstResponder
-            findField = .query
-        }
+        if !searching { resumeFocus = input.isFirstResponder }
+        // A new Find command targets the query even when the bar is already open.
+        findField = .query
+        findRequest += 1
         replacing = replace
         searching = true
         search()
@@ -227,6 +228,8 @@ private struct NoteHeadings: View {
 private struct NoteFindBar: View {
     @ObservedObject var tools: NoteEditorTools
     @FocusState private var active: NoteEditorTools.FindField?
+    @ScaledMetric(relativeTo: .body) private var inlineWidth: CGFloat = 300
+    @State private var stacked = false
 
     var body: some View {
         VStack(spacing: 3) {
@@ -257,7 +260,10 @@ private struct NoteFindBar: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(.regularMaterial)
+        .onGeometryChange(for: Bool.self) { $0.size.width < inlineWidth } action: { stacked = $0 }
         .onAppear { active = tools.replacing ? tools.findField : .query }
+        .onChange(of: tools.findRequest) { active = .query }
+        .onChange(of: tools.replacing) { if !tools.replacing { active = .query } }
         .onChange(of: active) { if let active { tools.findField = active } }
     }
 
@@ -273,12 +279,15 @@ private struct NoteFindBar: View {
     }
 
     private var replacement: some View {
-        HStack {
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             TextField(tr("editor.find.replacePlaceholder"), text: $tools.replacement)
                 .focused($active, equals: .replacement)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("note.find.replacement")
-            Group {
+            HStack(spacing: 8) {
                 Button(tr("editor.find.replace")) { tools.replace(all: false) }
                 Button(tr("editor.find.replaceAll")) { tools.replace(all: true) }
             }
