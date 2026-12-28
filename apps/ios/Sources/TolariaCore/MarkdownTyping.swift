@@ -53,7 +53,7 @@ struct MarkdownTyping {
         guard !prefix.hasPrefix("    "), !prefix.hasPrefix("\t"), !InlineCode.unfinished(prefix)
         else { return false }
         let excluded: [MarkdownToken.Kind] = [.code, .fence, .link, .math]
-        return !MarkdownSyntax.tokens(in: selection.content.base).contains { token in
+        return !MarkdownSyntax.tokens(in: selection.content.base, editor: true).contains { token in
             excluded.contains(token.kind) && NSIntersectionRange(token.range, range).length > 0
         }
     }

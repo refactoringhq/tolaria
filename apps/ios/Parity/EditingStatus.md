@@ -26,7 +26,7 @@ The comparison uses mobile revision `860b4a1f1`. These are source paths and diff
 | E16 | `AttachmentStore`, `AttachmentInsertion` | Uses the original label, MIME or extension detection and a unique timestamped name. A delayed insertion checks the vault, editor, source, mode and original selection before copying. The app records the copied file for sync before saving the note. If the note conflicts, the attachment remains available for recovery. |
 | E17 | `EditorPictures`, `EditorPictureRow`, `MarkdownPictures`, `ReadingImage`, `PreparedFile` | The editor, reader and rich Find share image ranges, including linked pictures and text in the same link. A destination can include balanced parentheses, escaped delimiters or an angle-wrapped path. An HTTPS image, including a wiki embed, requires an explicit download. Opening a note does not request the image. The editor shows bounded local previews with accessible captions. Tapping the image opens the matching local file. Focusing its line reveals the reference, and source mode preserves all of the original Markdown. |
 | E18 | `NoteScreen`, `NoteFileMenus`, `AssetReader`, `NoteExportPreview`, `PaletteEditor` | File groups Save, rename, move, path copying and folder browsing. Share groups the note link, Open In, Markdown and PDF export. The file sheet has its own palette, including move and delete with snapshot checks and undo. The text editor offers Find, Replace and Save. The note menu offers workspace Undo and Redo under Edit when history is available. |
-| E19 | `MarkdownTyping`, `MarkdownAppearance` | Applies arrow substitutions and escapes after accepted input. Highlight and math delimiters stay hidden in rich editing. Math typesetting uses the reader. |
+| E19 | `MarkdownTyping`, `MarkdownAppearance`, `EditorFormulas` | Applies arrow substitutions and escapes after accepted input outside literal regions. Rich editing hides highlight markers and typesets valid equations offline. Selecting an equation reveals its LaTeX. |
 
 ## Formatting
 
@@ -98,7 +98,7 @@ The comparison uses mobile revision `860b4a1f1`. These are source paths and diff
 | ID | Native path | Scope and remaining work |
 | --- | --- | --- |
 | B01 | `MarkdownBlocks`, `MarkdownSourceBlock`, `MarkdownBlockSession` | Choose a source range, preserve adjacent blocks and reject a stale replacement. |
-| B02 | `ReadingRichText`, `ReadingSource` | Offline equation rendering, editable LaTeX and source fallback. |
+| B02 | `ReadingRichText`, `ReadingSource`, `EditorFormulaParagraph` | The reader and editor share offline rendering for inline and display math. Tap an equation to select its source. Unrenderable equations stay editable as literal Markdown. |
 | B03 | `MarkdownTableGrid`, `MarkdownTableRow` | Table picker, horizontal navigation, cell editing, alignment, rows and columns. Rich replacement works cell by cell, escaping new pipes and preserving alignment. It rejects edits that would consume or move a separator. |
 | B04 | `PreviewRenderer`, `PreviewScript` | Isolated Mermaid rendering with a bounded lifetime, inert image output and literal fallback. |
 | B05 | `WhiteboardPanel`, `WhiteboardSnapshot`, `WhiteboardAttributes` | Edit dimensions, JSON and text shapes, including associated binding cleanup. Full drawing tools are outside this baseline. |

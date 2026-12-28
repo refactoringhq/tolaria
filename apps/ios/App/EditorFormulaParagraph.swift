@@ -1,0 +1,100 @@
+import UIKit
+
+private let formulaKey = NSAttributedString.Key("TolariaFormulaPreview")
+
+// TextKit 2 asks for a display paragraph with the same UTF-16 length as the
+// source. Only that temporary paragraph receives an attachment. The text view,
+// clipboard, selection offsets, undo stack and vault keep the original LaTeX.
+extension EditorSections {
+    func continuesFormula(_ manager: NSTextContentManager, at offset: Int) -> Bool {
+        guard let storage = (manager as? NSTextContentStorage)?.textStorage,
+              offset > 0, offset < storage.length else { return false }
+        guard let here = storage.attribute(formulaKey, at: offset, effectiveRange: nil) as? NSTextAttachment
+        else { return false }
+        let previous = storage.attribute(formulaKey, at: offset - 1, effectiveRange: nil)
+        return here === (previous as? NSTextAttachment)
+    }
+
+    func textContentStorage(
+        _ textContentStorage: NSTextContentStorage, textParagraphWith range: NSRange
+    ) -> NSTextParagraph? {
+        guard let storage = textContentStorage.textStorage, NSMaxRange(range) <= storage.length else { return nil }
+        var result: NSMutableAttributedString?
+        storage.enumerateAttribute(formulaKey, in: range) { value, span, _ in
+            guard let image = value as? NSTextAttachment, span.length >= 2 else { return }
+            if result == nil {
+                result = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: range))
+            }
+            var end = NSMaxRange(span)
+            if let last = (storage.string as NSString).substring(with: span).last, last.isNewline {
+                end -= last.utf16.count
+            }
+            guard end > span.location else { return }
+            let local = NSRange(location: span.location - range.location, length: end - span.location)
+            let replacement = "\u{fffc}" + String(repeating: "\u{2060}", count: local.length - 1)
+            result?.replaceCharacters(in: local, with: replacement)
+            let start = NSRange(location: local.location, length: 1)
+            result?.addAttribute(.attachment, value: image, range: start)
+        }
+        guard let result else { return nil }
+        return NSTextParagraph(attributedString: result)
+    }
+}
+
+extension EditorFormulas {
+    func decorate(_ storage: NSTextStorage, range: NSRange, font: UIFont) {
+        for item in items where NSIntersectionRange(item.span, range).length > 0 {
+            guard !editing.contains(item.index), let image = images[item.key] else { continue }
+            let attachment = NSTextAttachment()
+            attachment.image = image
+            attachment.accessibilityLabel = item.key.source
+            let ratio = image.size.width / max(image.size.height, 1)
+            let height = min(210 / ratio, font.lineHeight * (item.key.display ? 2.1 : 1.25))
+            attachment.bounds = CGRect(x: 0, y: (font.capHeight - height) / 2, width: height * ratio, height: height)
+            if item.key.display {
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.alignment = .center
+                paragraph.paragraphSpacing = 6
+                storage.addAttribute(.paragraphStyle, value: paragraph, range: item.span)
+            }
+            storage.removeAttribute(.backgroundColor, range: item.span)
+            storage.addAttribute(formulaKey, value: attachment, range: item.span)
+        }
+    }
+
+    // The existing offline renderer has twelve points of padding. Retain two
+    // around the glyphs to avoid clipping accents and descenders.
+    static func trim(_ image: UIImage, dark: Bool) -> UIImage? {
+        guard let pixels = image.cgImage else { return nil }
+        let inset = 10 * image.scale
+        let bounds = CGRect(x: 0, y: 0, width: pixels.width, height: pixels.height)
+        guard let trimmed = pixels.cropping(to: bounds.insetBy(dx: inset, dy: inset)) else { return nil }
+        let scale = min(1, 720 / CGFloat(trimmed.width), 300 / CGFloat(trimmed.height))
+        let width = max(1, Int(CGFloat(trimmed.width) * scale))
+        let height = max(1, Int(CGFloat(trimmed.height) * scale))
+        guard let mask = mask(trimmed, width: width, height: height) else { return nil }
+        let size = CGSize(width: width, height: height)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let box = CGRect(origin: .zero, size: size)
+            context.cgContext.translateBy(x: 0, y: size.height)
+            context.cgContext.scaleBy(x: 1, y: -1)
+            context.cgContext.clip(to: box, mask: mask)
+            (dark ? UIColor.white : UIColor.black).setFill()
+            context.fill(box)
+        }
+    }
+
+    // Render once against white, then use the glyphs as a mask over the editor background.
+    private static func mask(_ image: CGImage, width: Int, height: Int) -> CGImage? {
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)
+        else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let data = context.makeImage()?.dataProvider else { return nil }
+        return CGImage(maskWidth: width, height: height, bitsPerComponent: 8, bitsPerPixel: 8,
+                       bytesPerRow: width, provider: data, decode: nil, shouldInterpolate: true)
+    }
+}

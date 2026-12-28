@@ -48,9 +48,10 @@ extension NoteTextView.Coordinator {
             return nil
         }
         if replacement.isEmpty, input.selectedRange.length == 0,
-           NSMaxRange(range) == input.selectedRange.location,
-           let change = EditorDisplay.backspace(range, in: input.text, tokens: style.tokens) {
-            return change
+           NSMaxRange(range) == input.selectedRange.location {
+            let view = input as? MarkdownTextInput
+            if let reveal = view?.formulas.revealBeforeDeleting(range) { return reveal }
+            if let edit = EditorDisplay.backspace(range, in: input.text, tokens: style.tokens) { return edit }
         }
         return EditorLinkEdit.adjusted(range, inserting: replacement, in: input.text, tokens: style.tokens)
     }

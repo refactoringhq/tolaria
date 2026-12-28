@@ -90,7 +90,7 @@ extension MarkdownToken {
     }
 
     var hidesSyntax: Bool {
-        guard content != range else { return false }
+        guard kind != .math, content != range else { return false }
         if case .task = kind { return false }
         return true
     }

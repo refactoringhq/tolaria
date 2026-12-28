@@ -39,6 +39,11 @@ final class MarkdownAppearance {
         // TextKit includes extra leading above the task label in the line rect.
         let font = bodyFont
         view.taskBaselineAdjustment = (bodyHeight(font) - font.lineHeight) / 2
+        view.formulas.rebuild(view, tokens: source ? [] : tokens) { [weak self, weak view] span in
+            guard let self, let view, !self.painting, !self.source, view.markedTextRange == nil,
+                  self.length == view.textStorage.length, NSMaxRange(span) <= self.length else { return }
+            self.paint(view, range: (view.textStorage.string as NSString).lineRange(for: span))
+        }
         view.sections.refresh(view, tokens: tokens, raw: source)
         view.pictures.rebuild(in: view, syntax: tokens, raw: source)
         let top = topMargin + view.pictures.leadingSpace
@@ -57,6 +62,7 @@ final class MarkdownAppearance {
     func revealSelection(_ view: UITextView) {
         guard !painting, initialized, length == view.textStorage.length else { return }
         normalizeCaret(view)
+        if let input = view as? MarkdownTextInput { input.formulas.updateSelection(input) }
         let previous = activeLine
         activeLine = focusedLine(view)
         guard previous != activeLine else { return }
@@ -97,6 +103,7 @@ final class MarkdownAppearance {
             apply(token, to: storage)
         }
         (view as? MarkdownTextInput)?.pictures.decorate(storage, range: range, active: nil)
+        (view as? MarkdownTextInput)?.formulas.decorate(storage, range: range, font: bodyFont)
         storage.endEditing()
         view.typingAttributes = base
     }
@@ -152,7 +159,7 @@ final class MarkdownAppearance {
         default:
             applyInline(token, to: storage)
         }
-        stylePunctuation(token, storage: storage)
+        if token.kind != .math { stylePunctuation(token, storage: storage) }
     }
 
     private func styleMarker(_ token: MarkdownToken, storage: NSTextStorage) {

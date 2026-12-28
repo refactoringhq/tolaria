@@ -14,9 +14,9 @@ final class EditorSections: NSObject, NSTextContentStorageDelegate {
         shouldEnumerate textElement: NSTextElement,
         options: NSTextContentManager.EnumerationOptions = []
     ) -> Bool {
-        guard !hidden.isEmpty, let start = textElement.elementRange?.location else { return true }
+        guard let start = textElement.elementRange?.location else { return true }
         let offset = textContentManager.offset(from: textContentManager.documentRange.location, to: start)
-        return !contains(offset)
+        return !contains(offset) && !continuesFormula(textContentManager, at: offset)
     }
 
     func contains(_ offset: Int) -> Bool { hidden.contains(offset) }
@@ -59,11 +59,13 @@ final class EditorSections: NSObject, NSTextContentStorageDelegate {
     private func updateLayout(_ view: MarkdownTextInput) {
         defer { view.setNeedsLayout() }
         let ranges = hiddenOffsets
-        guard hidden != ranges else { return }
+        let needsDelegate = !ranges.isEmpty || !view.formulas.items.isEmpty
+        let attached = view.textLayoutManager?.textContentManager?.delegate === self
+        guard hidden != ranges || needsDelegate != attached else { return }
         hidden = ranges
         if let manager = view.textLayoutManager, let content = manager.textContentManager {
             if content.delegate === self || content.delegate == nil {
-                content.delegate = hidden.isEmpty ? nil : self
+                content.delegate = needsDelegate ? self : nil
             }
             manager.invalidateLayout(for: content.documentRange)
             manager.ensureLayout(for: view.bounds)

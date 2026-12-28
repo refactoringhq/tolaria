@@ -91,16 +91,17 @@ enum MarkdownSyntax {
     ) -> [MarkdownToken] {
         let source = text as NSString
         var output: [MarkdownToken] = []
+        let equations = editor ? EquationParser(source: source).displayBlocks() : [:]
+        let blocks = completeBlocks(in: source, fenced: fenced, equations: equations)
         var state = BlockState(inlineOnly: inlineOnly)
         var index = 0
         while index < source.length {
             // A complete block from the document parser takes precedence over
             // any unmatched example delimiter in an earlier literal region.
-            if let range = fenced[index] {
-                let whole = source.lineRange(for: range)
-                output.append(MarkdownToken(kind: .fence, range: whole, content: whole))
+            if let block = blocks[index] {
+                output.append(block)
                 state.fence = nil
-                index = NSMaxRange(whole)
+                index = NSMaxRange(source.lineRange(for: block.range))
                 continue
             }
             let line = source.lineRange(for: NSRange(location: index, length: 0))
@@ -113,6 +114,56 @@ enum MarkdownSyntax {
             index = NSMaxRange(line)
         }
         return output
+    }
+
+    private typealias BlockTokens = [Int: MarkdownToken]
+    private typealias FenceRanges = [Int: NSRange]
+
+    private static func completeBlocks(
+        in source: NSString, fenced: FenceRanges, equations: BlockTokens
+    ) -> BlockTokens {
+        var blocks = equations
+        for (index, range) in fenced {
+            let whole = source.lineRange(for: range)
+            blocks[index] = MarkdownToken(kind: .fence, range: whole, content: whole)
+        }
+        return blocks
+    }
+
+    private struct EquationParser {
+        let source: NSString
+
+        func displayBlocks() -> BlockTokens {
+            guard source.contains("$$") else { return [:] }
+            var entries = BlockTokens()
+            for block in MarkdownBlocks(source as String).sources where block.kind == .math && !block.content.isEmpty {
+                var end = NSMaxRange(block.bodyRange)
+                if let last = source.substring(with: block.bodyRange).last, last.isNewline {
+                    end -= last.utf16.count
+                }
+                let content = NSRange(block.bodyRange.location..<end)
+                entries[block.range.location] = MarkdownToken(kind: .math, range: block.range, content: content)
+            }
+            return entries
+        }
+
+        // Persisted equations can be followed by punctuation or the end of the line.
+        // Leave the whitespace trigger for typing rules outside the editor unchanged.
+        func append(line: NSRange, to tokens: inout [MarkdownToken]) {
+            for match in ReadingEquation.pattern?.matches(in: source as String, range: line) ?? [] {
+                let item = MarkdownToken(kind: .math, range: match.range, content: match.range(at: 2))
+                guard hasEquationBoundaries(item),
+                      MarkdownSyntax.accepts(item, in: source, tokens: tokens) else { continue }
+                tokens.append(item)
+            }
+        }
+
+        private func hasEquationBoundaries(_ item: MarkdownToken) -> Bool {
+            let end = NSMaxRange(item.range)
+            if end < source.length, (48...57).contains(source.character(at: end)) { return false }
+            return source.rangeOfComposedCharacterSequences(for: item.range) == item.range
+                && source.rangeOfComposedCharacterSequences(for: item.content) == item.content
+        }
     }
 
     private static let spacer = try? NSRegularExpression(pattern: #"^[ \t]*(?:\r\n|\n|\r)$"#)
@@ -195,6 +246,7 @@ enum MarkdownSyntax {
     private static func inlineTokens(in text: String, _ line: NSRange, editor: Bool) -> [MarkdownToken] {
         var tokens = InlineCode.tokens(in: text, line: line)
         append(linkRules, in: text, line: line, to: &tokens)
+        if editor { EquationParser(source: text as NSString).append(line: line, to: &tokens) }
         NestedEmphasis.append(in: text, line: line, to: &tokens, allowLinks: editor)
         append(inlineRules, in: text, line: line, to: &tokens)
         // Outer wrappers precede their children for rendering and rich Find.
