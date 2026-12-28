@@ -1,4 +1,5 @@
 import { type FrontAnswer, json, page, refusal } from "./shareFrontAnswers";
+import type { SubscriptionDesk } from "./shareFrontSubscription";
 
 /**
  * The accounts of the stand-in front end (TOL-634), kept apart from its routing in
@@ -6,8 +7,9 @@ import { type FrontAnswer, json, page, refusal } from "./shareFrontAnswers";
  *
  * - `GET /api/account`: who is logged in, their own vault and its plan. It also sets the cookie
  *   `tolaria_account`, which tells the app whose data this browser holds.
- * - `GET /api/vaults/<id>`: a vault's name and owner, for everyone who can open it. `PATCH`
- *   gives it another name, for its owner only. Anyone else is told there is no such vault.
+ * - `GET /api/vaults/<id>`: a vault's name and owner, what the person asking may do in it and
+ *   whether it can only be read, for everyone who can open it. `PATCH` gives it another name, for
+ *   its owner only. Anyone else is told there is no such vault.
  * - `GET /api/vaults/export/zip`: the owner's vault as a download.
  * - `POST /auth/signout`: ends the session and leads to the log-in page.
  * - `/signup`, `/account`, `/billing` and `/onboarding`: pages of the front, empty but for their
@@ -19,7 +21,8 @@ export const ACCOUNT_COOKIE = "tolaria_account";
 export const VAULT_NAME = "Olive’s vault";
 export const OWNER_NAME = "Olive Owner";
 
-const DAY_MS = 86_400_000;
+/** For how long deleted notes can be restored until a test says otherwise (TOL-642). */
+const HISTORY_MONTHS = 12;
 const MAX_NAME_LENGTH = 80;
 /** The shortest file every zip program opens: an archive without entries. */
 const EMPTY_ZIP = Buffer.concat([
@@ -41,11 +44,16 @@ interface Person {
 	github: string;
 }
 
+interface Grant {
+	scope: string;
+	role: string;
+}
+
 /** Whoever sent the request, with what they may open. */
 export interface Visitor {
 	user: Person | null;
-	/** How many notes and vaults are shared with them. */
-	shared: number;
+	/** What is shared with them. */
+	grants: readonly Grant[];
 	body: () => Promise<Record<string, unknown>>;
 }
 
@@ -54,6 +62,7 @@ interface DeskOptions {
 	vaultId: string;
 	/** The cookie that stands for the session. */
 	sessionCookie: string;
+	subscription: SubscriptionDesk;
 }
 
 export function cookie(name: string, value: string, attributes = ""): string {
@@ -67,9 +76,21 @@ function vaultNameOf(value: unknown): string | null {
 	return fits && !/[\r\n]|https?:/u.test(name) ? name : null;
 }
 
+/** What someone may do in a vault shared with them, by the strongest thing they were given. */
+function accessOf(grants: readonly Grant[]) {
+	return {
+		kind: grants.some(({ scope }) => scope === "*") ? "member" : "guest",
+		role: grants.some(({ role }) => role === "editor") ? "editor" : "viewer",
+	};
+}
+
 export class AccountDesk {
 	private readonly options: DeskOptions;
 	private vaultName = VAULT_NAME;
+	/** Null when the plan sets no limit. */
+	historyMonths: number | null = HISTORY_MONTHS;
+	/** How many deleted notes the vault server lists at once; null for as many as it does itself. */
+	deletedNotesPart: number | null = null;
 
 	constructor(options: DeskOptions) {
 		this.options = options;
@@ -77,6 +98,15 @@ export class AccountDesk {
 
 	reset(): void {
 		this.vaultName = VAULT_NAME;
+		this.historyMonths = HISTORY_MONTHS;
+		this.deletedNotesPart = null;
+	}
+
+	/** An address of the vault server, with the size of a part where it lists deleted notes. */
+	inParts(path: string): string {
+		if (this.deletedNotesPart === null) return path;
+		if (!/^\/v1\/deleted(?:\?|$)/u.test(path)) return path;
+		return `${path}${path.includes("?") ? "&" : "?"}limit=${this.deletedNotesPart}`;
 	}
 
 	private get vaultAddress(): string {
@@ -100,17 +130,21 @@ export class AccountDesk {
 	): Promise<FrontAnswer> {
 		const owns = user.userId === this.options.owner.userId;
 		if (route === "GET /api/account")
-			return this.account(user, owns, visitor.shared);
+			return this.account(user, owns, visitor.grants.length);
 		if (owns) return this.ownerAnswer(route, visitor);
-		const known = route === `GET ${this.vaultAddress}` && visitor.shared > 0;
-		return known ? this.describe() : refusal(404, "not_found");
+		const known =
+			route === `GET ${this.vaultAddress}` && visitor.grants.length > 0;
+		return known
+			? this.describe(accessOf(visitor.grants))
+			: refusal(404, "not_found");
 	}
 
 	private async ownerAnswer(
 		route: string,
 		visitor: Visitor,
 	): Promise<FrontAnswer> {
-		if (route === `GET ${this.vaultAddress}`) return this.describe();
+		if (route === `GET ${this.vaultAddress}`)
+			return this.describe({ kind: "owner", role: "editor" });
 		if (route === `PATCH ${this.vaultAddress}`)
 			return this.rename(await visitor.body());
 		if (route === "GET /api/vaults/export/zip") return this.zip();
@@ -126,9 +160,9 @@ export class AccountDesk {
 		const body = {
 			user: { id: userId, name, email, github },
 			vault: owns
-				? { ...this.vault(), kind: "cloud", historyMonths: 12 }
+				? { ...this.vault(), kind: "cloud", historyMonths: this.historyMonths }
 				: null,
-			billing: owns ? this.trial() : null,
+			billing: owns ? this.options.subscription.billing : null,
 			shared,
 		};
 		return json(200, body, { "set-cookie": cookie(ACCOUNT_COOKIE, userId) });
@@ -139,22 +173,14 @@ export class AccountDesk {
 		return { id: this.options.vaultId, name: this.vaultName };
 	}
 
-	private trial() {
-		return {
-			status: "trialing",
-			plan: "cloud",
-			interval: "year",
-			seats: 1,
-			trialEnd: Date.now() + 10 * DAY_MS,
-			readOnly: false,
-			endedAt: null,
-			deleteAfter: null,
-		};
-	}
-
-	private describe(): FrontAnswer {
-		const owner = { ...this.options.owner, name: OWNER_NAME };
-		return json(200, { vault: this.vault(), owner });
+	private describe(access: ReturnType<typeof accessOf>): FrontAnswer {
+		return json(200, {
+			vault: this.vault(),
+			owner: { ...this.options.owner, name: OWNER_NAME },
+			access,
+			readOnly: this.options.subscription.readOnly,
+			historyMonths: this.historyMonths,
+		});
 	}
 
 	private rename(body: Record<string, unknown>): FrontAnswer {

@@ -29,6 +29,7 @@
     "docs:dev": "vitepress dev site --host 127.0.0.1",
     "docs:build": "pnpm agent-docs && vitepress build site",
     "docs:preview": "vitepress preview site --host 127.0.0.1",
+    "site:preview": "export PREVIEW_HOSTED_PAGES=1 && pnpm --filter @tolaria/landing build:tolaria-md && pnpm docs:build && node apps/ui-catalog/capture/serveStaticDir.mjs 4173 site/landing/dist site/.vitepress/dist",
     "lint": "eslint . --max-warnings=0 && pnpm lint:colors",
     "lint:colors": "node --experimental-strip-types scripts/check-color-system.ts",
     "l10n:translate": "lara-cli translate",

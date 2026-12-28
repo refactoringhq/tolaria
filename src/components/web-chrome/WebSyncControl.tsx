@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/popover";
 import type { WebSyncProblem } from "../../hooks/useWebSyncState";
 import { type AppLocale, translate } from "../../lib/i18n";
+import { type PlacedPill, pillPlacement } from "./pillPlacement";
 import type { SyncProblem } from "./syncPillState";
 
 const PROBLEM_ICONS: ReadonlyMap<SyncProblem, ReactNode> = new Map([
@@ -16,34 +17,9 @@ const PROBLEM_ICONS: ReadonlyMap<SyncProblem, ReactNode> = new Map([
 	["unsent", <CloudSlash size={16} className="text-[var(--destructive)]" />],
 ]);
 
-interface Placement {
-	className: string;
-	side: "top" | "bottom";
-	align: "start" | "end";
-	sideOffset: number;
-}
-
-const FLOATING: Placement = {
-	className:
-		"floating-pane-control relative w-auto min-w-0 shrink gap-1.5 rounded-full px-2.5 text-sidebar-foreground",
-	side: "top",
-	align: "start",
-	sideOffset: 8,
-};
-
-const IN_BAR: Placement = {
-	className: "h-9 gap-1.5 rounded-lg px-2 text-foreground",
-	side: "bottom",
-	align: "end",
-	sideOffset: 4,
-};
-
-interface WebSyncControlProps {
+interface WebSyncControlProps extends PlacedPill {
 	problem: WebSyncProblem;
 	locale: AppLocale;
-	/** Flat, in a phone's top bar, instead of floating like the desktop's sync pill. */
-	inBar?: boolean;
-	testId?: string;
 }
 
 /** A problem with the user's changes, in the look of the desktop's sync pill. */
@@ -53,7 +29,7 @@ export function WebSyncControl({
 	inBar = false,
 	testId = "status-sync-pill",
 }: WebSyncControlProps) {
-	const placement = inBar ? IN_BAR : FLOATING;
+	const placement = pillPlacement(inBar);
 	return (
 		<Popover>
 			<PopoverTrigger asChild>

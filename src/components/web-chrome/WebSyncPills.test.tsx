@@ -8,6 +8,7 @@ import type {
 import type { RemoteBindings } from "../../../packages/collab-client/src/remoteVaultBackend";
 import { DOC_META, DOC_META_MAP } from "../../../packages/protocol/src/index";
 import {
+	ENDED,
 	leaveHostedFront,
 	NORA,
 	openHostedFront,
@@ -22,7 +23,7 @@ import {
 import type { VaultCollabDoc } from "../../lib/vaultBackend/types";
 import {
 	PhoneSyncStatus,
-	SidebarSyncProblem,
+	SidebarPill,
 	SyncAnnouncement,
 	WindowSyncPill,
 } from "./WebSyncPills";
@@ -52,11 +53,7 @@ function publishDocument(status: CollabStatus) {
 
 function renderSidebar({ isOffline = false, isReloading = false } = {}) {
 	render(
-		<SidebarSyncProblem
-			isOffline={isOffline}
-			isReloading={isReloading}
-			locale="en"
-		/>,
+		<SidebarPill isOffline={isOffline} isReloading={isReloading} locale="en" />,
 	);
 }
 
@@ -186,6 +183,36 @@ describe("the sync pill of a window without a sidebar", () => {
 			"data-sync",
 			"offline",
 		);
+	});
+});
+
+describe("what the pill says once the subscription has ended (TOL-640)", () => {
+	beforeEach(() => {
+		openHostedFront();
+		resetAccountForTests({ status: "ready", account: ENDED });
+	});
+
+	afterEach(() => {
+		resetAccountForTests();
+		leaveHostedFront();
+	});
+
+	it("is that the vault can only be read", () => {
+		renderSidebar();
+		const pill = screen.getByTestId("read-only-pill");
+		expect(pill).toHaveTextContent("Read-only");
+		expect(screen.queryByRole("button")).toBeNull();
+	});
+
+	it("is a problem with the changes first", () => {
+		renderSidebar({ isOffline: true });
+		expect(screen.getByTestId("status-sync-pill")).toHaveTextContent("Offline");
+		expect(screen.queryByTestId("read-only-pill")).toBeNull();
+	});
+
+	it("is in a phone's top bar, too", () => {
+		render(<PhoneSyncStatus locale="en" />);
+		expect(screen.getByTestId("read-only-pill")).toBeVisible();
 	});
 });
 

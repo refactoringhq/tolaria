@@ -1,5 +1,5 @@
 import { memo, useMemo, type MouseEvent, type ReactNode } from 'react'
-import Markdown, { defaultUrlTransform } from 'react-markdown'
+import Markdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
 import { preprocessWikilinks, WIKILINK_SCHEME } from '../utils/chatWikilinks'
@@ -30,9 +30,15 @@ function openExplicitWebUrl(event: MouseEvent<HTMLAnchorElement>, href: string) 
 interface MarkdownContentProps {
   content: string
   onWikilinkClick?: (target: string) => void
+  /** Elements shown another way than in the AI chat. The object must stay the same between renders. */
+  components?: Components
 }
 
-export const MarkdownContent = memo(function MarkdownContent({ content, onWikilinkClick }: MarkdownContentProps) {
+export const MarkdownContent = memo(function MarkdownContent({
+  content,
+  onWikilinkClick,
+  components: ownComponents,
+}: MarkdownContentProps) {
   const processedContent = useMemo(
     () => onWikilinkClick ? preprocessWikilinks(content) : content,
     [content, onWikilinkClick],
@@ -66,8 +72,9 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onWikili
         }
         return <a href={href}>{children}</a>
       },
+      ...ownComponents,
     }
-  }, [onWikilinkClick])
+  }, [onWikilinkClick, ownComponents])
 
   return (
     <div className="ai-markdown min-w-0 max-w-full overflow-hidden">

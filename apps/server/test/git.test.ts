@@ -47,6 +47,17 @@ describe('git', () => {
     expect((await git(dir, ['rev-parse', '--is-inside-work-tree'])).stdout).toBe('true\n')
   })
 
+  it('gives a command its standard input', async () => {
+    const result = await git(dir, ['hash-object', '--stdin'], { input: 'hello\n' })
+    expect(result.stdout.trim()).toBe('ce013625030ba8dba906f756967f9e9ca394464a')
+  })
+
+  it('reports a command that ends before it has read its standard input', async () => {
+    const input = 'x'.repeat(4 * 1024 * 1024)
+    const failure = await git(dir, ['no-such-command'], { input }).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(GitError)
+  })
+
   it('treats paths as data, not as pathspec patterns', async () => {
     const result = await git(dir, ['ls-files', '--', ':(glob)*.md'])
     expect(result.stdout).toBe('')

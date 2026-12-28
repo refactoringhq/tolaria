@@ -17,6 +17,7 @@ import {
 	resetAccountForTests,
 	subscribeAccount,
 } from "./accountStore";
+import type { Account } from "./accountTypes";
 
 const NORA_ANSWERS = { "/api/account": () => Response.json(NORA) };
 
@@ -114,6 +115,60 @@ describe("who uses the page", () => {
 		await vi.advanceTimersByTimeAsync(61_000);
 		window.dispatchEvent(new Event("focus"));
 		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe("a person without a vault", () => {
+	const PRIYA: Account = { ...NORA, vault: null, billing: null };
+
+	function openStart(account: Account, path = "/") {
+		openHostedFront(path);
+		const { search } = window.location;
+		const assign = vi.fn();
+		vi.stubGlobal("location", {
+			...window.location,
+			pathname: path,
+			search,
+			assign,
+		});
+		stubFront({ "/api/account": () => Response.json(account) });
+		return assign;
+	}
+
+	it("starts with the notes shared with them", async () => {
+		const assign = openStart({ ...PRIYA, shared: 2 });
+		await refreshAccount();
+		expect(assign).toHaveBeenCalledExactlyOnceWith("/shared");
+	});
+
+	it("starts a first vault when nothing was shared either", async () => {
+		const assign = openStart(PRIYA);
+		await refreshAccount();
+		expect(assign).toHaveBeenCalledExactlyOnceWith("/onboarding");
+	});
+
+	it("is asked about at once, and led on only by the front's answer", async () => {
+		rememberAccount({ ...PRIYA, shared: 2 });
+		const assign = openStart(NORA);
+
+		const leave = subscribeAccount(() => {});
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(getAccount().account).toEqual(NORA);
+		expect(assign).not.toHaveBeenCalled();
+		leave();
+	});
+
+	it.each(["/shared", "/vaults/v_9/"])("stays at %s", async (path) => {
+		const assign = openStart({ ...PRIYA, shared: 2 }, path);
+		await refreshAccount();
+		expect(assign).not.toHaveBeenCalled();
+	});
+
+	it("may be a visitor whom only the network lets in", async () => {
+		const assign = openStart(NO_ACCOUNT);
+		await refreshAccount();
+		expect(assign).not.toHaveBeenCalled();
 	});
 });
 

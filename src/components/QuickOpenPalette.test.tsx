@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { useLayoutEffect } from 'react'
+import { ENDED, leaveHostedFront, openHostedFront } from '../lib/account/account.testUtils'
+import { resetAccountForTests } from '../lib/account/accountStore'
 import { QuickOpenPalette } from './QuickOpenPalette'
 import type { VaultEntry } from '../types'
 
@@ -277,5 +279,23 @@ describe('QuickOpenPalette', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close quick open' }))
 
     expect(onClose).toHaveBeenCalled()
+  })
+})
+
+describe('QuickOpenPalette in a vault that can only be read', () => {
+  afterEach(() => {
+    resetAccountForTests()
+    leaveHostedFront()
+  })
+
+  it('finds notes and offers no new one', () => {
+    openHostedFront()
+    resetAccountForTests({ status: 'ready', account: ENDED })
+    render(<QuickOpenPalette open entries={[makeEntry()]} onSelect={vi.fn()} onCreateNote={vi.fn()} onClose={vi.fn()} />)
+
+    fireEvent.change(screen.getByPlaceholderText('Search notes...'), { target: { value: 'New Research Brief' } })
+
+    expect(screen.getByText('No matching notes')).toBeInTheDocument()
+    expect(screen.queryByText('Create note "New Research Brief"')).not.toBeInTheDocument()
   })
 })

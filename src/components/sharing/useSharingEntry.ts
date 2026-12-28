@@ -3,6 +3,7 @@ import { useVaultAccess } from "../../hooks/useVaultAccess";
 import type { TranslationKey } from "../../lib/i18n";
 import { showsOthersVault } from "../../lib/sharing/sharedVaultLocation";
 import {
+	canChangeVault,
 	isLinkVisitor,
 	type SharedRole,
 	sharedRoleOf,
@@ -16,7 +17,7 @@ export interface SharingEntry {
 	role: SharedRole | null;
 	/** The same in a sentence. */
 	roleLabel: TranslationKey | null;
-	/** The user's own vault, when this page shows it: it can be shared from here. */
+	/** The user's own vault, when this page shows it and its subscription runs: it can be shared from here. */
 	ownVaultId: string | null;
 	/** The share this page shows was taken back. */
 	revoked: boolean;
@@ -41,7 +42,7 @@ export function useSharingEntry(): SharingEntry {
 		available: shared || sharing.status === "available",
 		role: shared ? sharedRoleOf(access) : null,
 		roleLabel: shared ? roleLabelOf(access) : null,
-		ownVaultId: shared ? null : sharing.vaultId,
+		ownVaultId: !shared && canChangeVault(access) ? sharing.vaultId : null,
 		revoked: access.kind === "revoked",
 	};
 }

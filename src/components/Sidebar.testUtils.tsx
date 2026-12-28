@@ -255,6 +255,7 @@ export function renderSidebar(
 			entries={mockEntries}
 			selection={defaultSelection}
 			onSelect={() => {}}
+			onToggleTypeVisibility={() => {}}
 			{...props}
 		/>,
 	);

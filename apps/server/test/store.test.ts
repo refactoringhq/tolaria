@@ -226,16 +226,15 @@ describe('R2BlobStore', () => {
 describe('R2BlobStore request signing', () => {
   // Expected signatures from botocore's S3SigV4Auth (an independent implementation), same
   // credentials, date and signed headers (host, x-amz-content-sha256, x-amz-date).
-  const signer = new R2BlobStore(
-    {
-      bucket: 'tolaria-proto',
-      endpoint: 'https://acct.r2.cloudflarestorage.com',
-      region: 'auto',
-      accessKeyId: 'AKIDEXAMPLE',
-      secretAccessKey: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY',
-    },
-    { now: () => new Date('2026-10-23T12:34:56.789Z') },
-  )
+  const credentials = {
+    bucket: 'tolaria-proto',
+    endpoint: 'https://acct.r2.cloudflarestorage.com',
+    region: 'auto',
+    accessKeyId: 'AKIDEXAMPLE',
+    secretAccessKey: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY',
+  }
+  const now = () => new Date('2026-10-23T12:34:56.789Z')
+  const signer = new R2BlobStore(credentials, { now })
   const base = 'https://acct.r2.cloudflarestorage.com/tolaria-proto'
 
   it.each([
@@ -246,8 +245,23 @@ describe('R2BlobStore request signing', () => {
   ])('signs %s %s as SigV4 does', (method, url, body, signature) => {
     const headers = signer.signRequest(method as StoreMethod, new URL(url), body === undefined ? undefined : text(body))
     expect(headers['X-Amz-Date']).toBe('20261023T123456Z')
+    expect(headers).not.toHaveProperty('X-Amz-Security-Token')
     expect(headers.Authorization).toBe(
       `AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261023/auto/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=${signature}`,
+    )
+  })
+
+  // Temporary credentials (TOL-654): the same request with its session token, which is signed as well.
+  it.each([
+    ['GET', undefined, '5429d0d5db58afb8b0fa0bdad3b08af72e4676be355d94f53fb932b99bad902e'],
+    ['PUT', '{"version":1}', '0e8803998e601ed116d43a49c83311d18ad2939c7ec348cddafab83b7a0d69fd'],
+  ])('signs %s with a session token as SigV4 does', (method, body, signature) => {
+    const temporary = new R2BlobStore({ ...credentials, sessionToken: 'c2Vzc2lvbg==' }, { now })
+    const url = new URL(`${base}/vaults/prototype/vault-index.json`)
+    const headers = temporary.signRequest(method as StoreMethod, url, body === undefined ? undefined : text(body))
+    expect(headers['X-Amz-Security-Token']).toBe('c2Vzc2lvbg==')
+    expect(headers.Authorization).toBe(
+      `AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261023/auto/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date;x-amz-security-token, Signature=${signature}`,
     )
   })
 

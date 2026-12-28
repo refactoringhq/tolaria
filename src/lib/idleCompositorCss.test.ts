@@ -9,12 +9,17 @@ const desktopCss: Record<string, string> = {
   '/src/components/EditorTheme.css': readFileSync('src/components/EditorTheme.css', 'utf8'),
   '/src/components/SheetEditor.css': readFileSync('src/components/SheetEditor.css', 'utf8'),
   '/src/components/WikilinkSuggestionMenu.css': readFileSync('src/components/WikilinkSuggestionMenu.css', 'utf8'),
+  '/src/components/deleted-notes/DeletedNoteText.css': readFileSync(
+    'src/components/deleted-notes/DeletedNoteText.css',
+    'utf8',
+  ),
   '/src/components/note-list/KanbanLayout.css': readFileSync('src/components/note-list/KanbanLayout.css', 'utf8'),
   '/src/components/note-list/calendar/CalendarLayout.css': readFileSync(
     'src/components/note-list/calendar/CalendarLayout.css',
     'utf8',
   ),
   '/src/components/note-list/graph/GraphLayout.css': readFileSync('src/components/note-list/graph/GraphLayout.css', 'utf8'),
+  '/src/fonts.css': readFileSync('src/fonts.css', 'utf8'),
   '/src/index.css': readFileSync('src/index.css', 'utf8'),
   '/src/styles/palette.css': readFileSync('src/styles/palette.css', 'utf8'),
   '/src/styles/syntax-colors.css': readFileSync('src/styles/syntax-colors.css', 'utf8'),

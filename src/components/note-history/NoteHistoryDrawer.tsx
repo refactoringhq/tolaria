@@ -3,13 +3,14 @@ import type { NoteCheckpoint } from '../../../packages/protocol/src/index'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
+import type { Loaded } from '../../hooks/useLoaded'
 import { useVaultAccess } from '../../hooks/useVaultAccess'
 import { type AppLocale, getLocaleDateLocale, translate, type TranslationKey } from '../../lib/i18n'
 import { type DiffRow, diffRows, hasChanges } from '../../lib/noteHistory/lineDiff'
 import { hasNoteHistory } from '../../lib/noteHistory/noteHistoryClient'
 import { closeNoteHistory, useNoteHistoryPath } from '../../lib/noteHistory/noteHistoryDrawerStore'
 import { canWritePath } from '../../lib/sharing/vaultAccess'
-import { type CheckpointPreview, type Loaded, type NoteHistoryModel, type RestoreState, useNoteHistory } from './useNoteHistory'
+import { type CheckpointPreview, type NoteHistoryModel, type RestoreState, useNoteHistory } from './useNoteHistory'
 
 /**
  * The per-note history drawer of the web app (TOL-421): the note's saved versions, newest

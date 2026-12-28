@@ -151,7 +151,8 @@ function r2Settings(env: Env, purpose: string): R2Config {
   const region = required(env, 'TOLARIA_R2_REGION', purpose)
   const accessKeyId = required(env, 'TOLARIA_R2_ACCESS_KEY_ID', purpose)
   const secretAccessKey = required(env, 'TOLARIA_R2_SECRET_ACCESS_KEY', purpose)
-  return { bucket, endpoint, region, accessKeyId, secretAccessKey }
+  const sessionToken = setting(env, 'TOLARIA_R2_SESSION_TOKEN')
+  return { bucket, endpoint, region, accessKeyId, secretAccessKey, ...(sessionToken ? { sessionToken } : {}) }
 }
 
 /** A local MinIO or podman S3 lives on a private address, which only a development server may reach (TOL-207). */

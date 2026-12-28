@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 const SIDEBAR_MS = 15_000;
 
@@ -16,6 +16,15 @@ export async function showSidebar(page: Page): Promise<void> {
 	});
 	if (!(await vaultMenu.isVisible())) await opener.click();
 	await expect(vaultMenu).toBeVisible();
+}
+
+/** The menu under the vault's name. */
+export async function openVaultMenu(page: Page): Promise<Locator> {
+	await showSidebar(page);
+	await page.getByTestId("status-vault-trigger").click();
+	const menu = page.getByTestId("vault-menu-popover");
+	await expect(menu).toBeVisible();
+	return menu;
 }
 
 /** Puts a tablet's sidebar away, in portrait where it floats over the note list too. */

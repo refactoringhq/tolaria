@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
-import { guestPlaces } from '../../lib/sharing/guestSeats'
-import { translate, type AppLocale } from '../../lib/i18n'
+import { type GuestPlaces, guestPlaces } from '../../lib/sharing/guestSeats'
+import { translate, type AppLocale, type TranslationKey } from '../../lib/i18n'
 import type { SeatQuote } from '../../lib/sharing/invitationRecords'
 import { seatText } from './seatText'
 import type { ShareInvite } from './useShareInvite'
@@ -8,6 +8,11 @@ import type { ShareInvite } from './useShareInvite'
 interface NoticeProps {
   form: ShareInvite
   locale: AppLocale
+}
+
+function guestNote({ full, cap }: GuestPlaces): TranslationKey {
+  if (!full) return 'sharing.access.guest'
+  return cap === 0 ? 'sharing.access.guestNone' : 'sharing.access.guestFull'
 }
 
 /**
@@ -20,14 +25,13 @@ export function ShareAccessNote({ form, locale }: NoticeProps) {
   }
   const places = guestPlaces(form.seats, form.outgoing)
   const values = { count: String(places.used), cap: String(places.cap) }
-  const key = places.full ? 'sharing.access.guestFull' : 'sharing.access.guest'
   return (
     <p
       className={places.full ? 'm-0 text-xs text-[var(--accent-orange-text)]' : 'm-0 text-xs text-muted-foreground'}
       data-testid="share-access-note"
       data-full={places.full || undefined}
     >
-      {translate(locale, key, values)}
+      {translate(locale, guestNote(places), values)}
     </p>
   )
 }

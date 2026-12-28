@@ -8,6 +8,8 @@ import {
   type VaultAccess,
 } from '../../../packages/protocol/src/index'
 import { accountFetch } from '../account/accountFetch'
+import { isOwnVaultReadOnly, refreshAccount, subscribeAccount } from '../account/accountStore'
+import { askNothing } from '../account/freshness'
 import { remoteVaultConfig } from '../vaultBackend/remoteConfig'
 import { isPublicLinkPage, showsOthersVault } from './sharedVaultLocation'
 import { isNotePath } from './shareRecords'
@@ -18,12 +20,14 @@ import { isNotePath } from './shareRecords'
  * grants, so nothing is written on a viewer's behalf meanwhile.
  *
  * - `owner`: everything (the own vault, the desktop app, demo data).
+ * - `locked`: the own vault once its subscription has ended: it can be read, and nothing else (TOL-640).
  * - `checking`: a shared vault whose access is not known yet.
  * - `shared`: the grants the server reported.
  * - `revoked`: the share is gone; the server no longer shows this vault to the user.
  */
 export type VaultAccessState =
   | { kind: 'owner' }
+  | { kind: 'locked' }
   | { kind: 'checking' }
   | { kind: 'shared'; access: VaultAccess }
   | { kind: 'revoked' }
@@ -31,6 +35,7 @@ export type VaultAccessState =
 export type SharedRole = Exclude<AccessRole, 'owner'>
 
 const OWNER: VaultAccessState = { kind: 'owner' }
+const LOCKED: VaultAccessState = { kind: 'locked' }
 const CHECKING: VaultAccessState = { kind: 'checking' }
 const REVOKED: VaultAccessState = { kind: 'revoked' }
 /** Answers that mean the vault is not (or no longer) shared with the user. */
@@ -64,6 +69,11 @@ function writesWith(role: AccessRole | null): boolean {
   return role === 'editor' || role === 'owner'
 }
 
+/** True for the user's own vault, whether or not it can be changed now. */
+export function isOwnVault({ kind }: VaultAccessState): boolean {
+  return kind === 'owner' || kind === 'locked'
+}
+
 /** True when the user may change the note at `path`. */
 export function canWritePath(state: VaultAccessState, path: string): boolean {
   if (state.kind === 'owner') return true
@@ -81,6 +91,16 @@ export function canChangeVault(state: VaultAccessState): boolean {
   return writesWith(roleOn(sharedGrants(state), ACCESS_VAULT_SCOPE))
 }
 
+/** What the user may change now: files of the vault, and the note at the given path. */
+export interface ChangeRights {
+  vault: boolean
+  note: boolean
+}
+
+export function changeRights(state: VaultAccessState, path: string | null): ChangeRights {
+  return { vault: canChangeVault(state), note: canWritePath(state, path ?? '') }
+}
+
 /** The role to show for a shared vault: editor when any grant lets the user write. */
 export function sharedRoleOf(state: VaultAccessState): SharedRole | null {
   if (state.kind !== 'shared') return null
@@ -92,7 +112,7 @@ export function isLinkVisitor(state: VaultAccessState): boolean {
   return state.kind === 'shared' && (state.access.subject?.startsWith(ACCESS_LINK_SUBJECT_PREFIX) ?? false)
 }
 
-/** True when nothing in the vault may be changed: a viewer, a share being checked, or a revoked one. */
+/** True when nothing in the vault may be changed: a viewer, an ended subscription, a share being checked, or a revoked one. */
 export function isViewOnly(state: VaultAccessState): boolean {
   if (state.kind === 'owner') return false
   return sharedRoleOf(state) !== 'editor'
@@ -150,14 +170,19 @@ function initialState(): VaultAccessState {
   return remoteVaultConfig() && showsOthersVault() ? CHECKING : OWNER
 }
 
+/** The own vault follows the user's own subscription; a shared one says in its grants what is left. */
 export function getVaultAccess(): VaultAccessState {
   state ??= initialState()
-  return state
+  return state.kind === 'owner' && !showsOthersVault() && isOwnVaultReadOnly() ? LOCKED : state
 }
 
 export function subscribeVaultAccess(listener: () => void): () => void {
   listeners.add(listener)
-  return () => listeners.delete(listener)
+  const leaveAccount = showsOthersVault() ? askNothing() : subscribeAccount(listener)
+  return () => {
+    listeners.delete(listener)
+    leaveAccount()
+  }
 }
 
 function publish(next: VaultAccessState): void {
@@ -207,15 +232,26 @@ export function checkVaultAccess(): Promise<void> {
 /**
  * A live document was refused (a revoke or downgrade): nothing is written on the old grants
  * while the server is asked what is left, so a shared access falls back to `checking` first.
+ * In the own vault only the subscription can have ended.
  */
 export function reportAccessDenied(): void {
+  if (!showsOthersVault()) {
+    void refreshAccount()
+    return
+  }
   if (getVaultAccess().kind === 'shared') publish(CHECKING)
   void checkVaultAccess()
 }
 
+function whyViewOnly(): string {
+  return getVaultAccess().kind === 'locked'
+    ? 'The subscription of this vault has ended'
+    : 'This vault was shared with you to view'
+}
+
 export class ViewOnlyAccessError extends Error {
   constructor(action: string) {
-    super(`This vault was shared with you to view, so ${action} is not possible`)
+    super(`${whyViewOnly()}, so ${action} is not possible`)
     this.name = 'ViewOnlyAccessError'
   }
 }

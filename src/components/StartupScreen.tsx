@@ -9,6 +9,7 @@ import type { useVaultSwitcher } from '../hooks/useVaultSwitcher'
 import type { Settings } from '../types'
 import type { NoteWindowParams } from '../utils/windowMode'
 import type { AppLocale } from '../lib/i18n'
+import type { ToastContent } from '../lib/toastContent'
 
 type OnboardingState = ReturnType<typeof useOnboarding>
 type VaultSwitcherState = ReturnType<typeof useVaultSwitcher>
@@ -32,7 +33,7 @@ export interface StartupScreenParams {
   shouldResumeFreshStartOnboarding: boolean
   showMcpSetupDialog: boolean
   setToastMessage: (message: string | null) => void
-  toastMessage: string | null
+  toastMessage: ToastContent | null
   vaultSwitcher: VaultSwitcherState
 }
 

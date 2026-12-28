@@ -1183,7 +1183,7 @@ body.custom-window-chrome {
   scroll-padding-bottom: calc(2.5rem + 2 * var(--workspace-inset, 0.75rem));
 }
 
-.app__sidebar aside:has(> .sidebar-utilities > [data-sync-problem]) > nav {
+.app__sidebar aside:has(> .sidebar-utilities > [data-sidebar-pill]) > nav {
   padding-bottom: calc(5rem + 2 * var(--workspace-inset, 0.75rem));
   scroll-padding-bottom: calc(5rem + 2 * var(--workspace-inset, 0.75rem));
 }

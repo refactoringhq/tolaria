@@ -70,11 +70,3 @@ export function sharedRowsOf({
 		};
 	});
 }
-
-/** The rows a search leaves: by what they are called, or by who shared them. */
-export function matchingRows(rows: SharedRow[], query: string): SharedRow[] {
-	if (!query) return rows;
-	return rows.filter(({ title, detail }) =>
-		`${title}\n${detail}`.toLowerCase().includes(query),
-	);
-}

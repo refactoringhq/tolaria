@@ -58,6 +58,9 @@ function renderSidebar(props: Partial<ComponentProps<typeof Sidebar>> = {}) {
 			entries={entries}
 			selection={defaultSelection}
 			onSelect={() => {}}
+			onCustomizeType={() => {}}
+			onRenameSection={() => {}}
+			onDeleteType={() => {}}
 			{...props}
 		/>,
 	);
@@ -142,6 +145,22 @@ describe("Sidebar Type row actions", () => {
 		openProjectsContextMenu();
 		fireEvent.keyDown(document, { key: "Escape" });
 		expect(screen.queryByText("Change display name…")).not.toBeInTheDocument();
+	});
+
+	it("has no menu and no renaming where the types can't be changed", () => {
+		renderSidebar({
+			onCustomizeType: undefined,
+			onRenameSection: undefined,
+			onDeleteType: undefined,
+		});
+
+		dispatchProjectsContextMenu();
+		act(dispatchProjectsDoubleClick);
+
+		expect(
+			screen.queryByTestId("sidebar-type-context-menu"),
+		).not.toBeInTheDocument();
+		expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 	});
 
 	it("calls onDeleteType from the context menu", () => {

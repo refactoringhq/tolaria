@@ -259,6 +259,12 @@ describe('index snapshot settings', () => {
     })
   })
 
+  it('takes the session token that belongs to temporary credentials (TOL-654)', () => {
+    const snapshots = { ...R2, TOLARIA_INDEX_SNAPSHOTS: 'r2', TOLARIA_INDEX_SNAPSHOT_PREFIX: 'vaults/prototype' }
+    expect(loadConfig({ ...snapshots, TOLARIA_R2_SESSION_TOKEN: 'session' }).indexSnapshots?.r2.sessionToken).toBe('session')
+    expect(loadConfig(snapshots).indexSnapshots?.r2.sessionToken).toBeUndefined()
+  })
+
   it('refuses an unknown kind, a missing or unsafe prefix, and missing R2 settings', () => {
     expect(() => loadConfig({ ...R2, TOLARIA_INDEX_SNAPSHOTS: 's3' })).toThrowError(/invalid TOLARIA_INDEX_SNAPSHOTS value: s3/)
     expect(() => loadConfig({ ...R2, TOLARIA_INDEX_SNAPSHOTS: 'r2' })).toThrowError(/TOLARIA_INDEX_SNAPSHOT_PREFIX is required/)

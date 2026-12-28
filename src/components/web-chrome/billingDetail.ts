@@ -12,6 +12,10 @@ const PLAN_NAMES = new Map([
 	["pro", "Pro"],
 ]);
 
+export function planName({ plan }: AccountBilling): string {
+	return PLAN_NAMES.get(plan) ?? plan;
+}
+
 function onDay(
 	key: TranslationKey,
 	day: number | null,
@@ -38,6 +42,6 @@ export function billingDetail(
 		case "ended":
 			return onDay("accountMenu.ended", billing.endedAt, locale);
 		case "active":
-			return PLAN_NAMES.get(billing.plan) ?? null;
+			return planName(billing);
 	}
 }
