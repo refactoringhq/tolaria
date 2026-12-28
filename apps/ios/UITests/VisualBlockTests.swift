@@ -35,6 +35,58 @@ final class VisualBlockTests: XCTestCase {
         capture("Restored visual blocks")
     }
 
+    func testTapUnderWrappedHeaderEditsOnlyThatCell() throws {
+        let editor = start()
+        let grid = "| Name<br>and role<br>today | Cost |\n| --- | ---: |\n| 🎟️ Day \\| night | 42 |\n| Week | 80 |"
+        editor.typeText("Conference\n\n" + grid + "\n\nBudget")
+        dismissKeyboard()
+        let original = try XCTUnwrap(editor.value as? String)
+        let table = app.buttons["note.block.table.0"].firstMatch
+        XCTAssertTrue(table.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        capture("Wrapped header")
+        table.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.70)).tap()
+        XCTAssertTrue(table.waitForNonExistence(timeout: 4))
+        editor.typeText("7")
+        capture("Edited cost")
+        let expected = original.replacingOccurrences(of: "42", with: "427")
+        expectText(expected, in: editor)
+        dismissKeyboard()
+        XCTAssertTrue(table.waitForExistence(timeout: 5))
+        capture("Updated cost")
+    }
+
+    func testTapAfterHorizontalScrollReachesLastColumn() throws {
+        let editor = start()
+        let columns = "A|B|C|D|E|F|G|H|I|J"
+        let divider = Array(repeating: "---", count: 10).joined(separator: "|")
+        editor.typeText("Progress\n\n" + columns + "\n" + divider + "\n1|2|3|4|5|6|7|8|9|10\n\nEnd")
+        dismissKeyboard()
+        let original = try XCTUnwrap(editor.value as? String)
+        let table = app.buttons["note.block.table.0"].firstMatch
+        XCTAssertTrue(table.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let left = origin.withOffset(CGVector(dx: table.frame.minX + 20, dy: table.frame.minY + 22))
+        let right = left.withOffset(CGVector(dx: editor.frame.maxX - left.screenPoint.x - 46, dy: 0))
+        capture("First columns")
+        for _ in 0..<4 where table.frame.maxX > editor.frame.maxX {
+            right.press(forDuration: 0.05, thenDragTo: left, withVelocity: .fast, thenHoldForDuration: 0.15)
+        }
+        let end = NSPredicate { _, _ in table.frame.maxX <= editor.frame.maxX }
+        let visible = XCTNSPredicateExpectation(predicate: end, object: table)
+        XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 5), .completed)
+        capture("Last columns")
+        let bottom = table.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
+        bottom.withOffset(CGVector(dx: -38, dy: -17)).tap()
+        XCTAssertTrue(table.waitForNonExistence(timeout: 4))
+        editor.typeText("0")
+        capture("Edited last cell")
+        expectText(original.replacingOccurrences(of: "|10", with: "|100"), in: editor)
+        dismissKeyboard()
+        XCTAssertTrue(table.waitForExistence(timeout: 5))
+        capture("After horizontal edit")
+        XCTAssertLessThanOrEqual(table.frame.maxX, editor.frame.maxX)
+    }
+
     func testWideTableCommandsAndUndoPreserveTheRestOfTheNote() throws {
         let editor = start()
         let grid = "A | B | C | D | E\n---|---|---|---|---\n1 | 2 | 3 | 4 | 5"
@@ -44,7 +96,7 @@ final class VisualBlockTests: XCTestCase {
         let table = app.buttons["note.block.table.0"].firstMatch
         XCTAssertTrue(table.wait(for: \.isHittable, toEqual: true, timeout: 6))
         capture("Wide grid")
-        table.tap()
+        table.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.25)).tap()
         let more = app.buttons["More formatting"].firstMatch
         XCTAssertTrue(more.wait(for: \.isHittable, toEqual: true, timeout: 5))
         more.tap()
@@ -121,7 +173,7 @@ final class VisualBlockTests: XCTestCase {
         dismissKeyboard()
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
         capture("Added last column")
-        preview.tap()
+        preview.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.25)).tap()
         XCTAssertTrue(preview.waitForNonExistence(timeout: 5))
         editor.typeText("X")
         XCTAssertTrue((editor.value as? String)?.contains("😀X") == true)

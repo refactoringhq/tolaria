@@ -1,6 +1,6 @@
 # Native iOS capability map
 
-The original reference is [Tolaria Mobile at b258dfdb1](https://github.com/refactoringhq/tolaria/tree/b258dfdb1a16ca9bdeac2a4740d4e79dd5a93608/apps/mobile). [Mobile changes through 860b4a1f1](https://github.com/refactoringhq/tolaria/compare/b258dfdb1...860b4a1f1) add three slash commands. The other mobile change in this interval handles Android folder imports. iOS continues to link folders with Files. Each matrix lists what to preserve, the intended native interaction and the checks required to claim parity. Each row needs separate verification.
+The original reference is [Tolaria Mobile at b258dfdb1](https://github.com/refactoringhq/tolaria/tree/b258dfdb1a16ca9bdeac2a4740d4e79dd5a93608/apps/mobile). [Mobile changes through 860b4a1f1](https://github.com/refactoringhq/tolaria/compare/b258dfdb1...860b4a1f1) add three slash commands. The other mobile change in this interval handles Android folder imports. iOS continues to link folders with Files. [Changes through 498746c8f](https://github.com/refactoringhq/tolaria/compare/860b4a1f1...498746c8f94226f01bb986f673a9fa2062043c46) switch both GitHub access links to the Tolaria app installation page. The Swift picker uses the same destination in [V15](StorageStatus.md). The remaining changes under `apps/mobile` in this interval are tests. Each matrix lists what to preserve, the intended native interaction and the checks required to claim parity. Each row needs separate verification.
 
 | Capability | Where to find its reference behavior and native acceptance criteria |
 | --- | --- |
@@ -41,7 +41,7 @@ The three implementation tables cover all 217 requirements. Each entry points to
 
 - [Notes on iPhone](https://support.apple.com/guide/iphone/iph1ac0b3a2/ios) keeps writing in the document and exposes formatting at the keyboard. In Tolaria, a new document starts in its first heading. Existing documents open without summoning the keyboard.
 - [SwiftUI inspectors](https://developer.apple.com/videos/play/wwdc2023/10161/) keep context visible while people work on details. Use a detented sheet on a phone and attach the trailing inspector to the entire split view on iPad. Restore the prior column choice on dismissal.
-- [Apple’s toolbar and search overview](https://developer.apple.com/videos/play/meet-with-apple/201/) places frequent actions within reach. Use the system toolbar, a labeled vault picker, a separate sync status control and the standard search presentation. Preserve keyboard equivalents on iPad.
+- [Apple’s toolbar and search overview](https://developer.apple.com/videos/play/meet-with-apple/201/) places frequent actions within reach. Use the system toolbar and standard search presentation. The sidebar folder menu groups sync status, Sync and vault actions. Keep just More at the trailing edge of the note list. Preserve keyboard equivalents on iPad.
 
 ## Verification levels
 

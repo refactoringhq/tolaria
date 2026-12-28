@@ -32,7 +32,7 @@ struct BlockPreviewStyle: Equatable {
         return UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).pointSize / 17
     }
 
-    @MainActor func render(_ kind: BlockPreviewKind, source: String) async -> UIImage? {
+    @MainActor func render(_ kind: BlockPreviewKind, source: String) async -> EditorPreview? {
         guard width >= 80, source.utf8.count <= 64_000 else { return nil }
         let document = MarkdownBlocks(source)
         if let table = document.tables.first { return grid(table) }
@@ -40,12 +40,12 @@ struct BlockPreviewStyle: Equatable {
         switch kind {
         case .mermaid:
             let request = PreviewRequest(kind: .mermaid, source: block.content, dark: dark)
-            if let image = await PreviewRenderer.image(for: request) { return image }
+            if let image = await PreviewRenderer.image(for: request) { return EditorPreview(image) }
         case .whiteboard:
-            if let preview = board(block.content) { return preview }
+            if let preview = board(block.content) { return EditorPreview(preview) }
         default: break
         }
-        return literal(block)
+        return EditorPreview(literal(block))
     }
 
     @MainActor private func board(_ source: String) -> UIImage? {
@@ -81,26 +81,30 @@ struct BlockPreviewStyle: Equatable {
         return snapshot(card)
     }
 
-    @MainActor private func grid(_ table: MarkdownTable) -> UIImage? {
+    @MainActor private func grid(_ table: MarkdownTable) -> EditorPreview? {
         guard table.columnCount <= 24, table.rowCount * table.columnCount <= 600 else { return nil }
         let columns = CGFloat(table.columnCount)
         let column = max(floor(width / columns), ceil(96 * scale))
-        let rows = VStack(spacing: 0) {
+        let layout = PreviewRows(width: column * columns)
+        let rows = layout {
             ForEach(0..<table.rowCount, id: \.self) { row in
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach(0..<table.columnCount, id: \.self) { index in
-                        cell(table[row, index], header: row == 0, alignment: table.alignments[index])
-                            .frame(width: column)
+                VStack(spacing: 0) {
+                    HStack(alignment: .top, spacing: 0) {
+                        ForEach(0..<table.columnCount, id: \.self) { index in
+                            cell(table[row, index], header: row == 0, alignment: table.alignments[index])
+                                .frame(width: column)
+                        }
                     }
+                    .background(row == 0 ? Color.secondary.opacity(0.13) : Color.clear)
+                    if row + 1 < table.rowCount { Divider() }
                 }
-                .background(row == 0 ? Color.secondary.opacity(0.13) : Color.clear)
-                if row + 1 < table.rowCount { Divider() }
             }
         }
         .frame(width: column * columns)
         .clipShape(RoundedRectangle(cornerRadius: 9))
         .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.quaternary) }
-        return snapshot(rows)
+        let image = snapshot(rows)
+        return EditorPreview(image, rows: layout.measurements.bottoms)
     }
 
     @MainActor private func cell(

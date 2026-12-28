@@ -44,7 +44,7 @@ extension EditorSections {
 extension EditorFormulas {
     func decorate(_ storage: NSTextStorage, range: NSRange, font: UIFont) {
         for item in items where NSIntersectionRange(item.span, range).length > 0 {
-            guard !editing.contains(item.index), let image = images[item.key] else { continue }
+            guard !editing.contains(item.index), let image = images[item.key]?.image else { continue }
             if let kind = item.key.block, let style {
                 let size = Self.projection(image, width: style.width, kind: kind)
                 reserveBlock(item.span, in: storage, height: size.height)
@@ -73,14 +73,19 @@ extension EditorFormulas {
         let collapsed = NSMutableParagraphStyle()
         collapsed.maximumLineHeight = 0.1
         let tiny = UIFont.systemFont(ofSize: 0.1)
-        let end = NSMaxRange(span)
-        let first = (storage.string as NSString).lineRange(for: NSRange(location: span.location, length: 0))
+        let text = storage.string as NSString
+        let first = text.lineRange(for: NSRange(location: span.location, length: 0))
+        let last = text.lineRange(for: NSRange(location: NSMaxRange(span) - 1, length: 1))
         storage.setAttributes([.font: tiny, .foregroundColor: UIColor.clear, .paragraphStyle: collapsed], range: span)
-        let lead = NSMutableParagraphStyle()
-        lead.maximumLineHeight = 0.1
-        lead.paragraphSpacing = height + 5
-        let length = min(end, NSMaxRange(first)) - span.location
-        storage.addAttribute(.paragraphStyle, value: lead, range: NSRange(location: span.location, length: length))
+        // Keep the remaining lines and their spelling marks inside the preview.
+        // Leave the same total space for the next visible paragraph.
+        let gap = first == last ? height + 5 : (height + 5) / 2
+        let edge = NSMutableParagraphStyle()
+        edge.maximumLineHeight = 0.1
+        edge.paragraphSpacing = gap
+        for line in [first, last] {
+            storage.addAttribute(.paragraphStyle, value: edge, range: NSIntersectionRange(span, line))
+        }
     }
 
     // The existing offline renderer has twelve points of padding. Retain two

@@ -35,8 +35,11 @@ extension EditorFormulas {
                         identifier: "note.block.\(kind.rawValue).\(number)")
         }
         let tables = blocks.tables.map { table in
-            let caret = table.contentRanges.first.map(NSMaxRange) ?? table.range.location
-            return item(.table, table.range, caret: caret)
+            let cells = table.contentRanges
+            let caret = cells.first.map(NSMaxRange) ?? table.range.location
+            var preview = item(.table, table.range, caret: caret)
+            preview.cells = cells
+            return preview
         }
         return tables + blocks.sources.compactMap { source in
             guard let kind = BlockPreviewKind(source) else { return nil }
@@ -53,17 +56,29 @@ extension EditorFormulas {
 /// A wide table scrolls within the page. A tap still opens the original Markdown.
 final class BlockPreviewControl: UIScrollView {
     let button = UIButton(type: .custom)
+    var onOpen: ((CGPoint?) -> Void)?
 
     init() {
         super.init(frame: .zero)
         contentInsetAdjustmentBehavior = .never
         showsVerticalScrollIndicator = false
+        button.addTarget(self, action: #selector(openPreview(_:event:)), for: .touchUpInside)
         addSubview(button)
     }
 
     required init?(coder: NSCoder) { nil }
 
-    func display(_ image: UIImage, in box: CGRect, block: BlockPreviewKind?) {
+    @objc private func openPreview(_ sender: UIButton, event: UIEvent?) {
+        onOpen?(event?.touches(for: sender)?.first?.location(in: sender))
+    }
+
+    override func touchesShouldCancel(in view: UIView) -> Bool {
+        view === button || super.touchesShouldCancel(in: view)
+    }
+
+    func display(_ preview: EditorPreview, in box: CGRect, item: EditorFormulas.Item, selection: NSRange) {
+        let image = preview.image
+        let block = item.key.block
         // Cover spelling marks at the edges of the collapsed source lines.
         let margin: CGFloat = block == nil ? 0 : 3
         let viewport = box.insetBy(dx: -margin, dy: -margin)
@@ -73,12 +88,18 @@ final class BlockPreviewControl: UIScrollView {
         let content = CGSize(width: size.width + 2 * margin, height: size.height + 2 * margin)
         if content != contentSize {
             contentSize = content
-            contentOffset = .zero
+            // Restore the edited column once. Subsequent layouts must leave a user's pan alone.
+            let offset = preview.initialOffset(for: selection, in: item, width: box.width)
+            contentOffset = CGPoint(x: offset, y: 0)
         }
         isScrollEnabled = wide
         button.frame = CGRect(origin: CGPoint(x: margin, y: margin), size: size)
-        backgroundColor = block == nil ? .clear : .systemBackground
-        let picture = block == nil ? nil : image
+        setPicture(block == nil ? nil : image)
+    }
+
+    private func setPicture(_ picture: UIImage?) {
+        backgroundColor = picture == nil ? .clear : .systemBackground
+        guard button.backgroundImage(for: .normal) !== picture else { return }
         button.setBackgroundImage(picture, for: .normal)
         button.setBackgroundImage(picture, for: .disabled)
     }

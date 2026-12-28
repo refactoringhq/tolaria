@@ -14,6 +14,7 @@ final class EditorFormulas {
         let span: NSRange
         let content: NSRange
         let identifier: String
+        var cells: [NSRange] = []
 
         func contains(_ selection: NSRange) -> Bool {
             if selection.length > 0 { return NSIntersectionRange(selection, span).length > 0 }
@@ -23,7 +24,7 @@ final class EditorFormulas {
     }
 
     private(set) var items = [Item]()
-    private(set) var images = [Key: UIImage]()
+    private(set) var images = [Key: EditorPreview]()
     private(set) var editing = IndexSet()
     private var failed = Set<Key>()
     private var buttons = [Int: BlockPreviewControl]()
@@ -87,27 +88,28 @@ final class EditorFormulas {
         var placed = [Int: BlockPreviewControl]()
         for item in items where visible.overlaps(item.span.location...NSMaxRange(item.span)) {
             guard !editing.contains(item.index), !view.sections.contains(item.span.location) else { continue }
-            guard let image = images[item.key] else {
+            guard let preview = images[item.key] else {
                 request(item.key, in: view)
                 continue
             }
-            guard let box = frame(for: item, in: view), box.intersects(view.bounds) else { continue }
+            guard let box = frame(for: item, image: preview.image, in: view),
+                  box.intersects(view.bounds) else { continue }
             let control = buttons.removeValue(forKey: item.index) ?? makeButton(item.index, view)
             control.button.accessibilityIdentifier = item.identifier
             control.button.accessibilityLabel = item.key.source
             control.button.isEnabled = view.isEditable
-            control.display(image, in: box, block: item.key.block)
+            control.display(preview, in: box, item: item, selection: view.selectedRange)
             placed[item.index] = control
         }
         buttons.values.forEach { $0.removeFromSuperview() }
         buttons = placed
     }
 
-    private func frame(for item: Item, in view: MarkdownTextInput) -> CGRect? {
+    private func frame(for item: Item, image: UIImage, in view: MarkdownTextInput) -> CGRect? {
         let prefix = NSRange(location: item.span.location, length: 1)
         guard let range = view.textRange(for: prefix) else { return nil }
         let rect = view.firstRect(for: range)
-        if let kind = item.key.block, let style, let image = images[item.key] {
+        if let kind = item.key.block, let style {
             let size = Self.projection(image, width: style.width, kind: kind)
             let top = rect.isEmpty ? view.caretRect(for: range.start).minY : rect.minY
             return CGRect(x: view.textContainerInset.left, y: top, width: size.width, height: size.height)
@@ -115,19 +117,20 @@ final class EditorFormulas {
         if !rect.isEmpty { return rect }
         // TextKit can return an empty first rect for an attachment alone on its line.
         let start = view.caretRect(for: range.start)
-        guard let image = images[item.key] else { return nil }
         let width = min(210, image.size.width * start.height / image.size.height)
         return CGRect(x: start.minX, y: start.minY, width: max(12, width), height: max(22, start.height))
     }
 
     private func makeButton(_ index: Int, _ view: MarkdownTextInput) -> BlockPreviewControl {
         let control = BlockPreviewControl()
-        control.button.addAction(UIAction { [weak self, weak view] _ in
+        control.onOpen = { [weak self, weak view] point in
             guard let self, let view, view.isEditable, view.markedTextRange == nil,
                   self.items.indices.contains(index), view.becomeFirstResponder() else { return }
-            view.selectedRange = self.items[index].content
+            let item = self.items[index]
+            guard let preview = self.images[item.key] else { return }
+            view.selectedRange = preview.selection(at: point, in: item)
             view.scrollRangeToVisible(view.selectedRange)
-        }, for: .touchUpInside)
+        }
         view.addSubview(control)
         return control
     }
@@ -143,11 +146,11 @@ final class EditorFormulas {
         refresh?(NSRange(location: 0, length: view.textStorage.length))
     }
 
-    private static func render(_ key: Key, style: BlockPreviewStyle) async -> UIImage? {
+    private static func render(_ key: Key, style: BlockPreviewStyle) async -> EditorPreview? {
         if let block = key.block { return await style.render(block, source: key.source) }
         let preview = PreviewRequest(kind: key.display ? .displayMath : .inlineMath, source: key.source, dark: false)
         guard let image = await PreviewRenderer.image(for: preview) else { return nil }
-        return trim(image, dark: style.dark)
+        return EditorPreview(trim(image, dark: style.dark))
     }
 
     private func request(_ key: Key, in view: MarkdownTextInput) {
