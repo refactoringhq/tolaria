@@ -1,13 +1,13 @@
 import type { RemoteNoteHistory } from '../../../packages/collab-client/src/remoteHistory'
 import { createRemoteHistory } from '../../../packages/collab-client/src/remoteVaultBackend'
-import { createVaultBackend, hasRemoteVault, remoteVaultConfig } from '../vaultBackend'
+import { createVaultBackend, hasRemoteVault, remoteVaultOptions } from '../vaultBackend'
 
 export type { RemoteNoteHistory }
 
 /** Note history lives on the Tolaria remote: null on the desktop and the mock browser build. */
 export function noteHistoryClient(): RemoteNoteHistory | null {
-  const remote = hasRemoteVault() ? remoteVaultConfig() : null
-  return remote ? createRemoteHistory(remote) : null
+  const remote = remoteVaultOptions()
+  return remote && createRemoteHistory(remote)
 }
 
 /** The note as the server has it now, what a checkpoint is compared with. */

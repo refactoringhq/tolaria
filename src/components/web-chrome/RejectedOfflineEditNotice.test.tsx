@@ -31,6 +31,7 @@ describe("an offline edit the server refused (TOL-422)", () => {
 					},
 				},
 				isLive: () => false,
+				isInStep: () => false,
 			});
 		});
 

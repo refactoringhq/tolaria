@@ -15,7 +15,9 @@ What the web app needs from the hosted front (the Worker of `tolaria-cloud`) bes
 
 `tolaria_account` is a cookie the page can read. It is not a credential. It holds the user's id from the moment a session starts, and `none` after logging out and after deleting the account. It stays when a session merely expires. `GET /api/account` sets it when it is missing or names someone else.
 
-Before the app reads anything it stored on the device (note list, cached notes, unsent changes), it compares the cookie with the account it stored them for. `none` or another id: everything is deleted first, unsent changes included. No cookie: nothing happens.
+Everything the app stores on the device (note list, cached notes, unsent changes, what it remembers in the browser) is kept under the account the page was loaded with, and read only for that account. With another id in the cookie, the first person's list, cached notes and remembered settings are deleted; their unsent changes stay under their own account until they log in again. With `none`, everything of the person who logged out is deleted, unsent changes included. No cookie: nothing happens.
+
+Requests to `/v1` and `/vaults/<id>/v1` name that account: `Authorization: Bearer <TOLARIA_REMOTE_TOKEN>:<user id>`. When the session belongs to somebody else, the answer is 401, as if there were none. Without a name in it the session alone decides.
 
 ## `GET /api/account`
 
@@ -228,9 +230,9 @@ Built files (`/assets/…`, icons, the manifest, the service worker) and `/index
 
 - A page that needs an account sends a logged-out browser to `/login?next=<address>`. After logging in, by whatever way, the browser goes to `next`. The front only accepts an address on its own origin.
 - **In a second tab.** When a session ends while the app is open, the app keeps the page and opens `/login?next=/auth/done` in a new tab. `/auth/done` posts `{ "type": "logged-in", "userId": "<id>" }` on `BroadcastChannel("tolaria-session")` and offers to close itself. The app also checks `GET /api/account` when it gets the focus back.
-- **Someone else logged in:** the app loads again from the start instead of continuing, and the first person's unsent changes are deleted, never sent.
+- **Someone else logged in:** the app loads again from the start instead of continuing. The first person's unsent changes wait under their own account and are never sent as anybody else.
 - After an invitation is accepted, the browser goes to `/vaults/<id>/?note=<path>&welcome=1`, or without `note` for the whole vault. The app removes `welcome` from the address and says hello.
 
 ### Logging out
 
-`POST /auth/signout` ends the session. It answers with a redirect to `/login`. The app then deletes what it stored on the device.
+`POST /auth/signout` ends the session. It answers with a redirect to `/login`. The app then deletes what it stored on the device. When the form is sent from one of the front's own pages, the service worker does that: it passes `POST /auth/signout` and `POST /account/delete` on unchanged, asks `GET /api/account` before and after whose session it is, and deletes that person's data once nobody is logged in.

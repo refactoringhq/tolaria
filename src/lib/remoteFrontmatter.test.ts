@@ -3,6 +3,7 @@ import * as Y from "yjs";
 import { DOC_FRONTMATTER_FIELD } from "../../packages/protocol/src/index";
 import { UnsafeFrontmatterEditError } from "./frontmatterText";
 import { registerLiveNoteDocument } from "./liveNoteDocuments";
+import { liveNote } from "./liveNoteDocuments.testUtils";
 import {
 	editRemoteFrontmatter,
 	FRONTMATTER_EDIT_ORIGIN,
@@ -59,7 +60,7 @@ function changedLines(
 function liveDocument(frontmatter = FRONTMATTER) {
 	const doc = new Y.Doc();
 	doc.getText(DOC_FRONTMATTER_FIELD).insert(0, frontmatter);
-	const document = { path: PATH, doc };
+	const document = liveNote(PATH, "synced", doc);
 	const unregister = registerLiveNoteDocument(document);
 	unregisters.push(unregister);
 	return { doc, document, unregister };

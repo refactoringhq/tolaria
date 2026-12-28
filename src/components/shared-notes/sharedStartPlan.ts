@@ -1,5 +1,6 @@
 import { openLogIn } from "../../lib/account/accountPages";
-import { getAccount, refreshAccount } from "../../lib/account/accountStore";
+import { isLoggedOut, refreshAccount } from "../../lib/account/accountStore";
+import { isStillTheirs } from "../../lib/account/pagePerson";
 import { setSharedListOpen } from "../../lib/sharing/sharedList";
 import { sharedVaultHref } from "../../lib/sharing/sharedVaultLocation";
 import {
@@ -26,7 +27,8 @@ function addressOf(share: IncomingShare): string {
 /** Only someone who isn't logged in goes to log in; a server in trouble would send them back. */
 async function afterFailure(): Promise<SharedStartState> {
 	await refreshAccount();
-	if (getAccount().status !== "logged_out") return "failed";
+	if (!isStillTheirs()) return "leaving";
+	if (!isLoggedOut()) return "failed";
 	openLogIn();
 	return "leaving";
 }

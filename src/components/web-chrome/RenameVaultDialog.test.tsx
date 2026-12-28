@@ -8,6 +8,7 @@ import {
 } from "../../lib/account/account.testUtils";
 import {
 	getAccount,
+	refreshAccount,
 	resetAccountForTests,
 } from "../../lib/account/accountStore";
 import { RenameVaultDialog } from "./RenameVaultDialog";
@@ -103,5 +104,18 @@ describe("renaming the vault", () => {
 		expect(button).toBeEnabled();
 		expect(onClose).not.toHaveBeenCalled();
 		expect(getAccount().account?.vault?.name).toBe("Nora’s vault");
+	});
+
+	it("tells the rest of the page that the session ended", async () => {
+		stubFront({ "/api/account": () => Response.json(NORA) });
+		await refreshAccount();
+		const refused = () => new Response("", { status: 401 });
+		stubFront({ "/api/account": refused, "/api/vaults/v_nora": refused });
+		render(
+			<RenameVaultDialog open vault={VAULT} onClose={() => {}} locale="en" />,
+		);
+		typeName("Garden");
+		submit();
+		await waitFor(() => expect(getAccount().status).toBe("logged_out"));
 	});
 });

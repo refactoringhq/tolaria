@@ -24,14 +24,23 @@ function belongsHere(memory: Memory): boolean {
 	return now === null || then === undefined || now === then;
 }
 
+function stored(): Memory | null {
+	try {
+		return JSON.parse(localStorage.getItem(KEY) ?? "null") as Memory | null;
+	} catch {
+		return null;
+	}
+}
+
 function read(): Memory {
 	const empty: Memory = { account: null, vaults: {}, guests: {} };
-	try {
-		const stored = JSON.parse(localStorage.getItem(KEY) ?? "null") as Memory;
-		return stored && belongsHere(stored) ? { ...empty, ...stored } : empty;
-	} catch {
-		return empty;
-	}
+	const memory = stored();
+	return memory && belongsHere(memory) ? { ...empty, ...memory } : empty;
+}
+
+/** Whose names lie here, whoever uses the browser now; null when nobody's do. */
+export function rememberedOwner(): string | null {
+	return accountOf(stored()?.account)?.user?.id ?? null;
 }
 
 function write(memory: Memory): void {
