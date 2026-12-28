@@ -1546,8 +1546,7 @@ files:
     noteList.conflictCopyBadge: 6c3971119ba0316e6a21bd347295f463
     sharing.share.button: 5a95a425f74314a96f13a2f136992178
     sharing.dialog.title: 5a95a425f74314a96f13a2f136992178
-    sharing.dialog.descriptionNote: 31bffd87abb3df85b4b2190469ea1a84
-    sharing.dialog.descriptionVault: 25f355a57c98c67d727caf636c6c137e
+    sharing.dialog.description: 47ed386bfc22397339c40e97176c33ff
     sharing.scope.label: a4d4c94f776760a37ec9d1d358b6e78a
     sharing.scope.note: 0c0270c6c947785502ef5ca584259222
     sharing.scope.vault: f06fb0afb4808d18123bdfe5a5aa7cff
@@ -1558,9 +1557,30 @@ files:
     sharing.role.viewer: 0b19e616a6f965a1fee427de877c3fd7
     sharing.invite.submit: c6a00f137b92ad22c007677fb2113a9f
     sharing.invite.sent: 6b7ad30230cf2c9870400c1cd453acee
+    sharing.invite.emailed: f1d3dd7031f7117b0834fcc19cef29ec
+    sharing.invitation.sent: 4a917f1e1481b19ef11a9a79defd39f6
+    sharing.invitation.sentAgain: e2c100570b07a6ad5160334dbba23ab8
+    sharing.invitation.notEmailed: bedcda0fd1f6a4035c1377c4af41137d
+    sharing.invitation.github: 3b68dca655afdbb9dda9ec8d34d2da2c
+    sharing.invitation.renewed: 46f63f0c951f28aa969eb362e55c01bb
+    sharing.invitation.copied: 8e8c89add9246488c14c230ba8b95fe4
+    sharing.invitation.cancelled: d973d13ea7c09db39642c9be26cba8d3
+    sharing.invitation.invited: 351c3416f9f8f778bb17467fa53b8397
+    sharing.invitation.expired: d4e494e41a1432ed1a3fee9845c437da
+    sharing.invitation.menu: 7f07293f4e18b9e68d6076193e48e951
+    sharing.invitation.resend: 93cb002d7abfe319ba91cd4cca8cb2c0
+    sharing.invitation.renew: 3c33b62de3bb5033c02391fa7ba57dfe
+    sharing.invitation.copy: e2198d6228e92c77263466f0c7e673de
+    sharing.invitation.cancel: 09a079e0dd829abf5ac4ef399fd10a0b
+    sharing.welcome.note: d5ab8ae80dea8b9ae9f40027e1a50530
+    sharing.welcome.vault: 9e86571f933edf3db3bad94a4e6c47c1
     sharing.error.invalidInvitee: 05ce36361e61f00be49c5e709e6d3532
-    sharing.error.userNotFound: 7cac98287de1d93e7d90dc1a1714fe6d
     sharing.error.invalidRequest: f2aebcda0730fbb3134ee6807fbe5c2e
+    sharing.error.notFound: 920e9a0972a7d209567d2b56c3a319c4
+    sharing.error.ownAccount: 5433a62a6526ebc2ac6c447b6f7fe8c2
+    sharing.error.subscriptionEnded: fa8ee01e7c0d0f7ba9fde349497eaf3f
+    sharing.error.billingError: 5c09754a516d47145a0466fde72ac433
+    sharing.error.billingUnavailable: d943706898edb1e379e8c4ccc735d128
     sharing.error.shareLimit: b1849ebddb28c9ee9ef171f2465c8335
     sharing.error.rateLimited: fda4e72287123c9decaf8ed1fad76d4b
     sharing.error.unavailable: 18cd277e95409c395903270ecf7cb462
@@ -1569,6 +1589,9 @@ files:
     sharing.people.empty: a8883ffe61db48609a50ac1bee6e0691
     sharing.people.remove: 98dad3659ede0251418d7a22a1df0fdb
     sharing.people.removeLabel: cc77a2227f753cab2203f0b49add838f
+    sharing.people.guestOn: 7f034fd4bb2b716783c0d71a35396e6d
+    sharing.people.hasAccess: 28a0a059378c54939d38e15da65eb58b
+    sharing.people.removed: 072968806b099a8a14663bd0e093cdc9
     sharing.people.roleLabel: 849ee5bf231f2fec7432219a226b2a52
     sharing.people.scopeVault: f06fb0afb4808d18123bdfe5a5aa7cff
     sharing.sharedWithMe.button: f07e75296c2154ca9a5a5083d0158b85
@@ -1590,8 +1613,13 @@ files:
     sharing.access.guestFull: f5c25466253b5331acb85500dd770508
     sharing.access.member: e6de29253238335ba0564d7c6f0d5601
     sharing.seat.title: b8a1f8c1ffdbd12bc62b55d3db3ead46
-    sharing.seat.body: c3bc7bb596d08f6441531c7f2c546c67
-    sharing.seat.bodyCount: 43bab8ad984f0099c44e80e6e88362f4
+    sharing.seat.one: 319cf4e3fa95a71492547ffd510b4f8f
+    sharing.seat.several: bf610ea984e33c7aa967f463169f9074
+    sharing.seat.perYear: e677d8024f623bf16718798871e5642a
+    sharing.seat.perMonth: b228e5de1934d925cd924480ce3c7f97
+    sharing.seat.trial: 46dd2c4e85d59d5ee51aebe90541abb7
+    sharing.seat.due: 57cbf55e62f9deb1f5affff605396c02
+    sharing.seat.dueTogether: 4bc99c9f46a4eddf88a092435876745b
     sharing.seat.confirm: 70d9be9b139893aa6c69b5e77e614311
     sharing.seat.cancel: ea4788705e6873b424c65e91c2846b19
     sharing.seat.cancelled: f08497fcf3651785a701dd4ea46518f5

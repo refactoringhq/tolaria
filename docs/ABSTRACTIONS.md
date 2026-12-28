@@ -1634,7 +1634,7 @@ Sharing on the web (ADR 0298, TOL-237) adds:
 - **`src/lib/sharing`:**
   - `sharedVaultLocation`: which page this is and where its vault answers: `currentSharedVaultId`, `currentLinkToken`, `showsOthersVault`, `isPublicLinkPage`, `isSharedWithMePage`, `vaultBasePath`, and `sharedVaultHref` for the address of a shared vault or note.
   - `vaultAccess`: `VaultAccessState` (`owner`, `checking`, `shared`, `revoked`), `roleOn`, `canWritePath`, `canChangeVault`, `isViewOnly`, `sharedRoleOf`; `checkVaultAccess`, `reportAccessDenied` and `assertSharedVaultWritable`, called by `assertVaultWritable`.
-  - `sharesApi`: `OutgoingShare`, `IncomingShare` (with its owner, title and vault name), `parseInvitee`, `createShare`, `changeShareRole`, `revokeShare`, `ShareApiError` codes.
+  - `sharesApi`: `OutgoingShare`, `IncomingShare` (with its owner, title and vault name), `parseInvitee`, `changeShareRole`, `revokeShare`, `callShareApi` with its `ShareApiError` codes.
   - `sharingStore`: whether sharing is offered, the own vault's shares and "Shared with me".
   - `sharingAnalytics`.
 - **Remote config:** `src/lib/vaultBackend/remoteConfig.ts` (`remoteVaultConfig`) and `createConfiguredRemoteBackend`.
@@ -1644,11 +1644,11 @@ Sharing on the web (ADR 0298, TOL-237) adds:
 Members, guests and public links (ADR 0327, TOL-431) add:
 
 - **`src/lib/sharing`:**
-  - `guestSeats`: `accessKindOf` (member or guest), `guestPlaces` (used of the 5-per-seat cap), `isKnownPerson` and `inviteStep` (`send`, `confirm_seat` or `guest_limit`).
+  - `guestSeats`: `accessKindOf` (member or guest), `guestPlaces` (used of the 5-per-seat cap) and `shareHeldBy` (what somebody already has).
   - `shareRecords`: `ShareLink`, `LINK_ROLES` (`viewer`, `editor`), `SeatSummary`, `isNotePath`, `shareLinkOf` and `seatSummaryOf`.
   - `shareLinksApi`: `setShareLink` and `revokeShareLink` on `/api/links`.
   - `shareListGuards`: runtime checks of the share API's records and requests.
-  - `vaultAccess.isLinkVisitor`; `sharesApi.createShare` takes `addSeat`; `sharingStore` keeps `seats` and `links`.
+  - `vaultAccess.isLinkVisitor`; `sharingStore` keeps `seats` and `links`.
 - **Components:** `ShareAccessNote` and `SeatConfirmation` (`ShareSeatNotice.tsx`), `ShareLinkSection` with `useShareLink`; `SharePeopleList` labels Member or Guest.
 - **Presence:** `VaultCollabUser.visitor` and `PresentUser.linkVisitor`; `NotePresence` and `renderCollabCursor` name a link visitor "Link visitor".
 - **Protocol 1.12:** `ACCESS_LINK_SUBJECT_PREFIX` (`link:`); `readAccessTicket` refuses a link ticket that is not exactly one `.md` note grant.
@@ -1656,6 +1656,15 @@ Members, guests and public links (ADR 0327, TOL-431) add:
   - `CollabProvider`'s `onDenied`, for a `4403` close or a 401/403/404 ticket, after which it stays closed.
   - `RemoteOptions.onAccessDenied`.
   - `entriesCacheKey`, so each vault keeps its own snapshot.
+
+Invitations (ADR 0348, TOL-638) add:
+
+- **`src/lib/sharing`:**
+  - `invitationRecords`: `ShareInvitation` (an email address or a GitHub username, what it offers, its link and when it runs out) and `SeatQuote` (seats and price with and without one more), each with the check that makes one from an answer.
+  - `invitations`: `sendInvitation`, whose `InviteOutcome` is `shared`, `invited` or `seat` (a price to agree to), and `changeInvitationRole`, `renewInvitation` and `cancelInvitation`.
+  - `invitationWelcome`: `acceptedInvitation`, which says once per page whether it was opened from an accepted invitation, and to what.
+  - `sharingStore` keeps `invitations`.
+- **Components:** `ShareRow` is a line of the list, `SharePersonRow` somebody with access and `ShareInvitationRow` somebody invited; `shareRowText` and `seatText` write what they say. `useShareListActions` changes, sends, copies and removes, and reads the lists again when a record is gone. `InvitationWelcome` is in `src/components/web-chrome`.
 
 Shared notes without the vault around them (ADR 0347, TOL-637) add:
 

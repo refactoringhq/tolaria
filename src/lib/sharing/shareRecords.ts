@@ -19,7 +19,7 @@ export interface ShareLink {
   url: string
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
@@ -31,7 +31,7 @@ export function isNotePath(path: unknown): path is string {
   return path.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..')
 }
 
-function isWebUrl(url: unknown): url is string {
+export function isWebUrl(url: unknown): url is string {
   return typeof url === 'string' && /^https?:\/\//iu.test(url)
 }
 
@@ -57,7 +57,7 @@ export interface SeatSummary {
   guests: number
 }
 
-function isCount(value: unknown): value is number {
+export function isCount(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 0
 }
 

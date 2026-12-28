@@ -87,7 +87,7 @@ export function ShareInviteForm({ form, canShareNote, locale }: ShareInviteFormP
     <form className="flex flex-col gap-2" onSubmit={submit} data-testid="share-invite-form">
       {canShareNote && <ScopeSelect form={form} locale={locale} />}
       <ShareAccessNote form={form} locale={locale} />
-      {form.confirmingSeat ? <SeatConfirmation form={form} locale={locale} /> : <InviteRow form={form} locale={locale} />}
+      {form.quote ? <SeatConfirmation form={form} quote={form.quote} locale={locale} /> : <InviteRow form={form} locale={locale} />}
       <FeedbackLine feedback={form.feedback} />
     </form>
   )

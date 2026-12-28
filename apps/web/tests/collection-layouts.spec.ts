@@ -76,18 +76,24 @@ async function moveHeronOnTouchViewport(
 	await page.waitForTimeout(40);
 	await moveTouchPointer(page, start, { x: start.x + 12, y: start.y }, 3);
 	await expect(card).toHaveClass(/kanban-card-slot--placeholder/);
-	await page.getByTestId("kanban-board").evaluate((board) => {
-		board.scrollLeft = board.scrollWidth;
-	});
-	const target = await column.boundingBox();
-	if (!target) throw new Error("Kanban target did not scroll into view");
-	const end = {
-		x: target.x + Math.min(target.width / 2, 100),
-		y: target.y + 100,
-	};
-	await moveTouchPointer(page, start, end, 12);
-	await expect(column).toHaveClass(/kanban-column--target/);
-	await dispatchTouchPointer(page, "pointerup", end);
+	// While a card is dragged the board also scrolls by itself, so one measurement of the column
+	// can be out of date by the time the finger gets there: it follows until the column takes it.
+	let finger = start;
+	await expect(async () => {
+		await page.getByTestId("kanban-board").evaluate((board) => {
+			board.scrollLeft = board.scrollWidth;
+		});
+		const target = await column.boundingBox();
+		if (!target) throw new Error("Kanban target did not scroll into view");
+		const end = {
+			x: target.x + Math.min(target.width / 2, 100),
+			y: target.y + 100,
+		};
+		await moveTouchPointer(page, finger, end, 12);
+		finger = end;
+		await expect(column).toHaveClass(/kanban-column--target/, { timeout: 500 });
+	}).toPass({ timeout: 10_000 });
+	await dispatchTouchPointer(page, "pointerup", finger);
 }
 
 async function moveHeronToNoStatus(

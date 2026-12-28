@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   changeShareRole,
-  createShare,
   listIncomingShares,
   listOutgoingShares,
   parseInvitee,
@@ -51,27 +50,25 @@ describe('who to invite', () => {
 describe('the share API', () => {
   it('lists the own vault and what is shared with the user', async () => {
     vi.stubGlobal('fetch', answer(200, { vaultId: 'v_1', shares: [SHARE] }))
-    await expect(listOutgoingShares()).resolves.toEqual({ vaultId: 'v_1', shares: [SHARE], seats: null, links: [] })
+    await expect(listOutgoingShares()).resolves.toEqual({ vaultId: 'v_1', shares: [SHARE], invitations: [], seats: null, links: [] })
 
     vi.stubGlobal('fetch', answer(200, { shares: [] }))
-    await expect(listOutgoingShares()).resolves.toEqual({ vaultId: null, shares: [], seats: null, links: [] })
+    await expect(listOutgoingShares()).resolves.toEqual({ vaultId: null, shares: [], invitations: [], seats: null, links: [] })
     await expect(listIncomingShares()).resolves.toEqual([])
   })
 
-  it('shares a note, changes a role by user id, and revokes', async () => {
-    const fetch = answer(201, { share: SHARE })
+  it('changes a role by user id, and revokes', async () => {
+    const fetch = answer(200, { share: SHARE })
     vi.stubGlobal('fetch', fetch)
 
-    await createShare({ vaultId: 'v_1', invitee: { email: 'ana@example.com' }, role: 'editor', path: 'notes/a.md' })
     await changeShareRole('v_1', SHARE, 'viewer')
     await changeShareRole('v_1', { ...SHARE, scope: '*' }, 'viewer')
     await revokeShare('s_1')
 
     const bodies = fetch.mock.calls.map(([, init]) => (init as RequestInit).body)
-    expect(JSON.parse(String(bodies[0]))).toEqual({ email: 'ana@example.com', role: 'editor', vaultId: 'v_1', path: 'notes/a.md' })
-    expect(JSON.parse(String(bodies[1]))).toEqual({ userId: 'u_ana', role: 'viewer', vaultId: 'v_1', path: 'notes/a.md' })
-    expect(JSON.parse(String(bodies[2]))).toEqual({ userId: 'u_ana', role: 'viewer', vaultId: 'v_1' })
-    expect(fetch.mock.calls[3]).toEqual(['/api/shares/s_1', expect.objectContaining({ method: 'DELETE', credentials: 'same-origin' })])
+    expect(JSON.parse(String(bodies[0]))).toEqual({ userId: 'u_ana', role: 'viewer', vaultId: 'v_1', path: 'notes/a.md' })
+    expect(JSON.parse(String(bodies[1]))).toEqual({ userId: 'u_ana', role: 'viewer', vaultId: 'v_1' })
+    expect(fetch.mock.calls[2]).toEqual(['/api/shares/s_1', expect.objectContaining({ method: 'DELETE', credentials: 'same-origin' })])
   })
 
   it('lists the paid seats and the public links next to the shares (TOL-431)', async () => {
@@ -79,7 +76,7 @@ describe('the share API', () => {
     const link = { id: 'l_1', scope: 'notes/a.md', role: 'editor', url: 'https://front.test/links/abc.def/' }
     vi.stubGlobal('fetch', answer(200, { vaultId: 'v_1', shares: [SHARE], seats, links: [link, { id: 'bad' }] }))
 
-    await expect(listOutgoingShares()).resolves.toEqual({ vaultId: 'v_1', shares: [SHARE], seats, links: [link] })
+    await expect(listOutgoingShares()).resolves.toEqual({ vaultId: 'v_1', shares: [SHARE], invitations: [], seats, links: [link] })
   })
 
   it('leaves out records that are not well-formed shares', async () => {
@@ -106,44 +103,27 @@ describe('the share API', () => {
     await expect(listOutgoingShares()).resolves.toMatchObject({ seats: null })
   })
 
-  it('asks for a paid seat only when sharing the whole vault (TOL-431)', async () => {
-    const fetch = answer(201, { share: SHARE })
-    vi.stubGlobal('fetch', fetch)
-
-    await createShare({ vaultId: 'v_1', invitee: { github: 'ana' }, role: 'editor', path: null, addSeat: true })
-    await createShare({ vaultId: 'v_1', invitee: { github: 'ana' }, role: 'editor', path: 'notes/a.md', addSeat: true })
-
-    const bodies = fetch.mock.calls.map(([, init]) => JSON.parse(String((init as RequestInit).body)))
-    expect(bodies[0]).toEqual({ github: 'ana', role: 'editor', vaultId: 'v_1', addSeat: true })
-    expect(bodies[1]).toEqual({ github: 'ana', role: 'editor', vaultId: 'v_1', path: 'notes/a.md' })
+  it.each([
+    [400, 'invalid_request', 'invalid_request'],
+    [400, 'own_account', 'own_account'],
+    [402, 'seat_required', 'seat_required'],
+    [402, 'guest_limit', 'guest_limit'],
+    [402, 'subscription_ended', 'subscription_ended'],
+    [409, 'share_limit', 'share_limit'],
+    [429, 'rate_limited', 'rate_limited'],
+    [502, 'billing_error', 'billing_error'],
+    [503, 'billing_unavailable', 'billing_unavailable'],
+    [401, 'unauthorized', 'unavailable'],
+    [404, 'not_found', 'not_found'],
+    [500, 'internal_error', 'failed'],
+  ])('tells why a %i failed (%s)', async (status, named, code) => {
+    vi.stubGlobal('fetch', answer(status, { error: { code: named } }))
+    expect(await codeOf(revokeShare('s_1'))).toBe(code)
   })
 
-  it.each([
-    ['a vault id that is not one', { vaultId: 'a/b', invitee: { github: 'ana' }, role: 'editor', path: null }],
-    ['two invitees', { vaultId: 'v_1', invitee: { github: 'ana', email: 'a@b.c' }, role: 'editor', path: null }],
-    ['an owner role', { vaultId: 'v_1', invitee: { github: 'ana' }, role: 'owner', path: null }],
-    ['a path outside the vault', { vaultId: 'v_1', invitee: { github: 'ana' }, role: 'viewer', path: '../a.md' }],
-  ])('never sends a share with %s', async (_case, request) => {
-    const fetch = vi.fn()
-    vi.stubGlobal('fetch', fetch)
-
-    expect(await codeOf(createShare(request as Parameters<typeof createShare>[0]))).toBe('invalid_request')
-    expect(fetch).not.toHaveBeenCalled()
-  })
-
-  it.each([
-    [402, { error: { code: 'seat_required' } }, 'seat_required'],
-    [409, { error: { code: 'guest_limit' } }, 'guest_limit'],
-    [404, { error: { code: 'user_not_found' } }, 'user_not_found'],
-    [409, { error: { code: 'share_limit' } }, 'share_limit'],
-    [429, { error: { code: 'rate_limited' } }, 'rate_limited'],
-    [400, { error: { code: 'invalid_request' } }, 'invalid_request'],
-    [401, { error: { code: 'unauthorized' } }, 'unavailable'],
-    [404, { error: 'No API in the static web build' }, 'unavailable'],
-    [500, { error: { code: 'internal_error' } }, 'failed'],
-  ])('tells why a %i failed', async (status, body, code) => {
-    vi.stubGlobal('fetch', answer(status, body))
-    expect(await codeOf(createShare({ vaultId: 'v_1', invitee: { github: 'x' }, role: 'viewer', path: null }))).toBe(code)
+  it('takes a list that is not found for a page without a share API', async () => {
+    vi.stubGlobal('fetch', answer(404, { error: 'No API in the static web build' }))
+    expect(await codeOf(listOutgoingShares())).toBe('unavailable')
   })
 
   it('treats no network as a failure and a page that is not the API as unavailable', async () => {
