@@ -62,7 +62,16 @@ The existing mobile app uses a hash of the full vault URL for each settings file
 3. Check that the selected vault uses the original fields. Open the other vault after a second container change. Compare the original and restored settings byte for byte, including unknown fields. Edit one setting and relaunch. Check that the new choice persists, the previous installation's files are intact and no vault content changed.
 4. Repeat with a damaged record, conflicting files and an interrupted write. A damaged record that could refer to a surviving file must prevent writing defaults for that vault until repaired. A current or already registered file keeps its association. Rehearse restoring the original client with the backup and check its actual preferences.
 
-Someone who skips the preparatory update may have neither a record nor a Swift association after a move. Preserve unrecognized files. A lone leftover filename cannot identify its owner. Measure how often this happens on disposable upgrades and validate a recovery path before rollout.
+### Recover settings after skipping preparation
+
+Someone who skips the preparatory update may have neither a record nor a Swift association after a move. A lone leftover filename cannot identify its owner. Keep the original file and leave the vault on its defaults until the user chooses a copy.
+
+1. Install the original client with Desk and Travel. Use different Inbox fields and note widths. Keep the Git vault offline. Record both original settings and the two notes. Skip the preparatory build and move the container by installing Swift.
+2. Open Settings in Desk before changing its defaults. Open **Recover vault settings**. Compare the Inbox fields, All Notes fields, width, file visibility and property display modes. Back out once and check that neither file was assigned.
+3. Choose **Copy settings to Desk** on the correct set. Verify the destination width, then relaunch and compare the Inbox fields. Check that the selected copy matches the original bytes and that both source files, notes and Git checkout stayed unchanged. Repeat after another container move.
+4. Run `LegacyPreferenceRecoveryTests` for Undo and Redo, a stale choice, a vault change, invalid files, a damaged history and reserved filenames. A vault with existing settings must never offer replacement through this path.
+
+Only unassigned regular files with canonical Expo names, at most 1 MiB and containing recognizable display settings are eligible. Identical sets appear once. The picker cannot verify the original owner. The copy goes through the normal preference journal and emits `mobile_vault_preferences_recovered` on success with no vault, file or field data.
 
 ### Return through a compatible React Native client
 

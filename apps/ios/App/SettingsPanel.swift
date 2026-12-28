@@ -4,6 +4,13 @@ struct SettingsPanel: View {
     @Environment(ReleaseChecks.self) private var releases: ReleaseChecks?
     @Environment(Workspace.self) private var model
 
+    @State private var choices: [LegacyPreferenceChoice] = []
+
+    private var recoveryTarget: Vault? {
+        guard !model.vaultPreferencesUnavailable, model.listPreferences.source == nil else { return nil }
+        return model.active
+    }
+
     var body: some View {
         Form {
             recoverySection
@@ -33,6 +40,14 @@ struct SettingsPanel: View {
             Section {
                 NavigationLink { VaultManager() } label: {
                     SettingsLabel(tr("settings.workspaces.title"), "folder", .blue)
+                }
+                if let vault = recoveryTarget, !choices.isEmpty {
+                    NavigationLink {
+                        LegacyPreferencePicker(vault: vault, choices: choices)
+                    } label: {
+                        SettingsLabel(tr("mobile.native.recoverSettings"), "clock-counter-clockwise", .orange)
+                    }
+                    .accessibilityIdentifier("settings.recover")
                 }
                 NavigationLink { SyncPanel() } label: {
                     SettingsLabel(tr("mobile.sync.action"), "cloud-check", .cyan)
@@ -83,6 +98,14 @@ struct SettingsPanel: View {
         }
         .disabled(model.preparingUpdate)
         .navigationTitle(tr("settings.title"))
+        .task(id: recoveryTarget) {
+            choices = []
+            guard let vault = recoveryTarget else { return }
+            let store = VaultListStore(home: model.home, root: vault.root)
+            let saved = try? await ReaderWork.run { try store.legacyChoices() }
+            guard !Task.isCancelled, vault == recoveryTarget else { return }
+            choices = saved ?? []
+        }
     }
 
     @ViewBuilder private var recoverySection: some View {

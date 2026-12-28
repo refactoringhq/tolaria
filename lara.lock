@@ -1404,6 +1404,9 @@ files:
     mobile.native.preview: 31fde7b05ac8952dacf4af8a704074ec
     mobile.native.unavailableTelemetry: 5da1c43ba4834bd37976367aaf1384ec
     mobile.native.error: bceb72f50104618fe26d028552764096
+    mobile.native.recoverSettings: 8159908a2267b79306e3a9450d63fc68
+    mobile.native.reviewSettings: 22ec9304373b4ff0ca272a865d127773
+    mobile.native.copySettings: 1dd20f6e44a90f76b30e70703ba00eac
     mobile.native.listSettings: 7c8eb96f0232e4f45b6e4a883c570c05
     mobile.native.linkedNotes: a348f07ba9d6222eeb3c612a0fbdf4ed
     mobile.native.deleteFolder: 8eab73e6343dda6eac5e7ab7ff38962e

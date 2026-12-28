@@ -148,15 +148,29 @@ extension Workspace {
         })
     }
 
+    func recoverPreferences(
+        _ selection: LegacyPreferenceChoice, in vault: Vault, completion: @escaping @MainActor () -> Void
+    ) {
+        let original = listPreferences
+        let store = VaultListStore(home: home, root: vault.root)
+        persistPreferences(in: vault, replacing: original, update: {
+            try await ReaderWork.run { try store.copying(selection, into: original) }
+        }, completion: { [self] in
+            state.telemetry.capture(.preferencesRecovered)
+            completion()
+        })
+    }
+
     private func persistPreferences(
         in vault: Vault, replacing original: VaultListPreferences,
-        update: @escaping @Sendable () throws -> VaultListPreferences,
+        update: @escaping @Sendable () async throws -> VaultListPreferences,
         completion: @escaping @MainActor () -> Void = {}
     ) {
         guard active == vault, !vaultPreferencesUnavailable, !syncing, let operations else { return }
         perform("mobile.settings.saveFailed") { [self] in
             guard active?.id == vault.id else { return }
-            let updated = try update()
+            let updated = try await update()
+            guard active == vault else { return }
             try await recoverOperations()
             lastOperation = try await operations.customize(from: original, to: updated)
             loadListPreferences()

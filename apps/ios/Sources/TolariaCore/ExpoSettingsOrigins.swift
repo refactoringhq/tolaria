@@ -10,6 +10,7 @@ struct ExpoSettingsOrigins {
 
     let current: [Location]
     let unreadable: Set<UInt32>?
+    let reservedFiles: Set<String>
     private let shared: Set<String>
     private let historical: [String: [Location]]
 
@@ -23,6 +24,7 @@ struct ExpoSettingsOrigins {
         let all = previous.union(entries)
         let candidates = all.flatMap { $0.names.candidates(from: $0.names.seed) }
         let counts = Dictionary(grouping: candidates, by: { $0 })
+        reservedFiles = Set(counts.keys)
         shared = Set(counts.filter { $0.value.count > 1 }.keys)
         current = entries
         historical = Dictionary(grouping: previous.subtracting(entries), by: \.id)

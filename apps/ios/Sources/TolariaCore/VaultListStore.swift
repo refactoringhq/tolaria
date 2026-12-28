@@ -95,6 +95,25 @@ struct VaultListStore: Sendable {
         }
     }
 
+    // A receipt also reserves names for vaults that are no longer in the catalog.
+    // An unreadable history cannot establish that a file is unassigned.
+    func unassignedSettings(in catalog: VaultCatalogFile) throws -> [String] {
+        guard let library = try catalog.read()?.library(home: home),
+              library.active?.root.standardizedFileURL.path == root.standardizedFileURL.path else { return [] }
+        let origins = try ExpoSettingsOrigins(library.vaults, in: catalog)
+        guard origins.unreadable?.isEmpty == true else { return [] }
+        let bindings = try SettingsBindings.load(catalog)
+        var reserved = origins.reservedFiles
+        for (relative, entry) in bindings.records {
+            let names = ExpoNames(relative: relative, seed: entry.prefix)
+            _ = try bindings.lookup(names)
+            reserved.formUnion(names.candidates(from: entry.prefix))
+        }
+        let directory = bindings.file.deletingLastPathComponent()
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        return files.filter { !reserved.contains($0) }
+    }
+
     private func document() throws -> SettingsDocument {
         let names = try ExpoNames(home: home, root: root)
         let catalog = VaultCatalogFile(home: home)
