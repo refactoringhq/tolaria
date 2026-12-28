@@ -35,6 +35,28 @@ final class VisualBlockTests: XCTestCase {
         capture("Restored visual blocks")
     }
 
+    func testTableSummaryInTheNoteListAfterRelaunch() {
+        let editor = start()
+        let table = "| Name<br>and role | Cost |\n| --- | ---: |\n| Kim | 42 |"
+        editor.typeText("Trip expenses\n\n" + table + "\n\nBudget")
+        dismissKeyboard()
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Trip expenses")).firstMatch
+        XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        capture("Table in list")
+        let visible = row.label
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 15))
+        capture("Table after relaunch")
+        for label in [visible, row.label] {
+            XCTAssertTrue(label.contains("Name and role · Cost"), label)
+            XCTAssertFalse(label.contains("<br"), label)
+        }
+    }
+
     func testTapUnderWrappedHeaderEditsOnlyThatCell() throws {
         let editor = start()
         let grid = "| Name<br>and role<br>today | Cost |\n| --- | ---: |\n| 🎟️ Day \\| night | 42 |\n| Week | 80 |"

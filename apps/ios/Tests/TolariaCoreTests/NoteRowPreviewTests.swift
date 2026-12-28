@@ -29,6 +29,25 @@ final class NoteRowPreviewTests: XCTestCase {
         XCTAssertEqual(draft.snippet, saved.snippet)
     }
 
+    func testTablePreviewUsesDecodedColumnNamesInDraftsAndSavedNotes() {
+        let header = "| **Name**<br/>and role | Price \\| day |"
+        let source = "# Plans\r\n\r\n" + header + "\r\n| --- | ---: |\r\n| Lin | 42 |"
+        let saved = note.revised(source: source, modified: note.modified)
+        XCTAssertEqual(saved.snippet, "Name and role · Price | day")
+        XCTAssertEqual(NoteRowPreview(note: note, draft: source).snippet, saved.snippet)
+        XCTAssertEqual(saved.source, source)
+        XCTAssertEqual(NotePreview("A|B|C\n---|---|---\n1|2|3").snippet, "A · B · C")
+    }
+
+    func testPipeInProseOrCodeIsNotATableHeading() {
+        let intro = "North | South"
+        XCTAssertEqual(NotePreview(intro + "\n\n---|---").snippet, intro)
+        XCTAssertEqual(NotePreview(intro + "\n\nA|B\n---|---").snippet, intro)
+        XCTAssertEqual(NotePreview("See [[Map|routes]]\n\nA|B\n---|---").snippet, "See routes")
+        XCTAssertEqual(NotePreview("~~~swift\nlet seats = 12\n~~~").snippet, "let seats = 12")
+        XCTAssertEqual(NotePreview("~~~md\nNorth | South\n---|---\n~~~").snippet, intro)
+    }
+
     func testAHeadingLaterInTheBodyDoesNotReplaceTheTitle() {
         let saved = note.revised(source: "---\ntitle: Trail\n---\nIntro", modified: note.modified)
         let draft = NoteRowPreview(note: saved, draft: "New intro\n# Late")

@@ -810,3 +810,7 @@ Use disposable iPhone and iPad vaults. Keep personal notes and accounts out of t
 ### Cell selection in the styled editor · B03, L10, F28–F31
 
 Run [VisualBlockTests](../UITests/VisualBlockTests.swift) on iPhone and iPad. Tap the cost below the multiline header. Typing 7 should change 42 to 427 and preserve the escaped pipe, emoji, other rows and text outside the table. Hide the keyboard and check the new preview. In a separate note, scroll a ten-column grid to the last column. Tap 10 and type 0. Check the original header and all preceding cells, then dismiss the keyboard. The last column should still be visible with the value 100. Tapping the first header should still support the row and column actions and Undo.
+
+### List previews for table notes · L23
+
+Use [NoteRowPreviewTests](../Tests/TolariaCoreTests/NoteRowPreviewTests.swift) to compare the saved and live previews. Preserve a literal pipe in prose, a link alias and escaped pipes in headings. Run [VisualBlockTests](../UITests/VisualBlockTests.swift) on iPhone and iPad and check the table summary before and after relaunch. The Trip expenses row should show Name and role · Cost without the Markdown separator or the HTML line break tag.

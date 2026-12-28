@@ -6,24 +6,49 @@ struct NotePreview {
     let links: [String]
 
     init(_ body: String) {
-        let lines = Self.lines(in: body)
+        let excerpt = Excerpt(body[...])
+        let lines = excerpt.lines
         heading = lines.first.flatMap(Self.title)
         let fallback = lines.first { !Self.opensCodeBlock($0) }
-        let line = lines.first(where: Self.preferred) ?? fallback ?? ""
-        snippet = Self.summary(line)
+        snippet = excerpt.summary ?? Self.summary(Self.stripMarkers(fallback ?? ""))
         var scan = LinkScan()
         for line in lines { scan.read(line) }
         links = scan.targets.sorted()
     }
 
-    fileprivate static func lines(in body: String) -> [String] {
-        body.split(whereSeparator: \.isNewline).map {
-            $0.trimmingCharacters(in: .whitespaces)
-        }.filter { !$0.isEmpty }
+    fileprivate struct Excerpt {
+        let lines: [String]
+        let summary: String?
+
+        init(_ body: Substring) {
+            lines = Self.lines(in: body)
+            guard let line = lines.first(where: NotePreview.preferred) else {
+                summary = nil
+                return
+            }
+            let title = line.contains("|") ? Self.tableHeader(in: body) : nil
+            summary = NotePreview.summary(title ?? NotePreview.stripMarkers(line))
+        }
+
+        private static func lines(in body: Substring) -> [String] {
+            body.split(whereSeparator: \.isNewline).map {
+                $0.trimmingCharacters(in: .whitespaces)
+            }.filter { !$0.isEmpty }
+        }
+
+        // A pipe in prose or a wikilink should stay literal unless the
+        // block parser finds a table at the start of the preview.
+        private static func tableHeader(in body: Substring) -> String? {
+            let opening = String(body.prefix(4_096))
+            guard opening.contains("---"), let table = MarkdownBlocks(opening).tables.first else { return nil }
+            let prefix = (opening as NSString).substring(to: table.range.location)
+            guard !lines(in: prefix[...]).contains(where: NotePreview.preferred) else { return nil }
+            return table.title
+        }
     }
 
-    fileprivate static func summary(_ line: String) -> String {
-        let text = stripMarkdown(stripMarkers(line))
+    private static func summary(_ line: String) -> String {
+        let text = stripMarkdown(line)
         return text.count > 160 ? String(text.prefix(160)).trimmingCharacters(in: .whitespaces) + "..." : text
     }
 
@@ -33,7 +58,7 @@ struct NotePreview {
     }
 
     private static func opensCodeBlock(_ line: String) -> Bool {
-        line.hasPrefix("```") && !line.drop(while: { $0 == "`" }).contains("`")
+        line.hasPrefix("~~~") || line.hasPrefix("```") && !line.drop(while: { $0 == "`" }).contains("`")
     }
 
     fileprivate static func preferred(_ line: String) -> Bool {
@@ -103,13 +128,9 @@ struct NoteRowPreview {
         // Only the visible editor row follows input. Never scan a whole document for
         // links or parse its frontmatter on every keystroke.
         let excerpt = draft.prefix(1_024)
-        let lines = NotePreview.lines(in: String(excerpt))
-        let heading = lines.first.flatMap(NotePreview.title)
+        let preview = NotePreview.Excerpt(excerpt)
+        let heading = preview.lines.first.flatMap(NotePreview.title)
         title = heading ?? note.field("title") ?? placeholder ?? note.title
-        if let line = lines.first(where: NotePreview.preferred) {
-            snippet = NotePreview.summary(line)
-        } else {
-            snippet = excerpt.endIndex == draft.endIndex ? "" : note.snippet
-        }
+        snippet = preview.summary ?? (excerpt.endIndex == draft.endIndex ? "" : note.snippet)
     }
 }
