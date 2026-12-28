@@ -54,6 +54,28 @@ final class TabletNeighborhoodTests: XCTestCase {
         XCTAssertTrue((editor.value as? String)?.contains(title) == true)
     }
 
+    func testComposeFollowsTheRenamedNeighborhood() {
+        app.launchEnvironment["TOLARIA_DELAY_AUTO_NAME"] = "1"
+        app.launchEnvironment["TOLARIA_NAME_IN_NEIGHBORHOOD"] = "1"
+        app.launch()
+        let title = "River " + UUID().uuidString.prefix(6)
+        let original = write(title)
+        tap("note.more")
+        action("Navigation")
+        action("Open note's neighborhood")
+        XCTAssertTrue(app.navigationBars[title].firstMatch.waitForExistence(timeout: 5))
+        let filename = app.buttons["editor-filename-action"].firstMatch
+        XCTAssertEqual(filename.label, original)
+        XCTAssertTrue(filename.wait(for: \.isEnabled, toEqual: false, timeout: 14))
+        capture("Naming the neighborhood")
+        compose.tap()
+        let empty = NSPredicate(format: "NOT (value CONTAINS %@)", title)
+        let opened = XCTNSPredicateExpectation(predicate: empty, object: editor)
+        XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 7), .completed)
+        XCTAssertTrue(app.buttons["Bold"].firstMatch.waitForExistence(timeout: 6))
+        capture("New draft after naming")
+    }
+
     func testFavoriteOpensBesideItsNeighborhoodInOneVisit() throws {
         let previous = device.orientation
         defer { device.orientation = previous }

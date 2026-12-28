@@ -81,9 +81,7 @@ final class Workspace {
     var disk: VaultDisk?
     var operations: VaultOperations?
     var feedback: VaultFeedback?
-    var lastOperation: VaultChange? {
-        didSet { feedback = nil }
-    }
+    var lastOperation: VaultChange? { didSet { feedback = nil } }
     let background = BackgroundSave()
     var openPanels = Set<UUID>()
     @ObservationIgnored var deferredRefresh = DeferredEditorRefresh()
@@ -125,7 +123,7 @@ extension Workspace {
     func perform(
         _ failure: String = "mobile.vaults.saveFailed", recovering recovery: DraftRecovery? = nil,
         transferring: Bool = false, reading request: NoteReadRequest? = nil, updating: Bool = false,
-        destination: NoteLink? = nil, naming: Bool = false,
+        destination: NoteLink? = nil, naming: AutomaticNaming.Operation? = nil,
         _ action: @escaping @MainActor () async throws -> Void
     ) {
         guard !busy, editor?.finishComposition() != false else { return }
@@ -133,8 +131,9 @@ extension Workspace {
         preparingUpdate = updating
         let retry = draftLink.begin(retryFor: recovery?.editor.id)
         readRequest = request
+        automaticNames.moving = naming?.move
         let editing = editor
-        editing?.suspended = !transferring && !naming
+        editing?.suspended = !transferring && naming?.live != true
         operation = Task {
             defer {
                 draftLink.finish(saveFailed: editing?.failed == true,
@@ -142,6 +141,7 @@ extension Workspace {
                 editing?.suspended = false
                 operation = nil
                 readRequest = nil
+                automaticNames.moving = nil
                 preparingUpdate = false
                 busy = false
                 resumeNavigation()

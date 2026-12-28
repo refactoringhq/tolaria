@@ -77,9 +77,9 @@ struct LibraryBar: View {
                 .frame(width: libraryActionSize, height: libraryActionSize)
                 .contentShape(Circle())
                 .motionProbe(.compose)
+                .librarySurface(accent: true)
         }
         .buttonStyle(.plain)
-        .librarySurface(accent: true)
         .accessibilityLabel(tr("command.note.newNote"))
         .accessibilityIdentifier("library.compose")
         .keyboardShortcut(startup == nil ? nil : KeyboardShortcut("n"))

@@ -3,8 +3,8 @@ import SwiftUI
 
 extension Workspace {
     func create(type requested: String? = nil, title: String = "", in folder: String? = nil) {
-        if readRequest != nil {
-            replacePendingSelection { $0.create(type: requested, title: title, in: folder) }
+        if readRequest != nil || automaticNames.moving != nil {
+            queueCreation { $0.create(type: requested, title: title, in: folder) }
             return
         }
         guard let disk, let operations else { return }
@@ -29,13 +29,18 @@ extension Workspace {
         }
     }
 
-    // Retire only the selection. Let the current draft finish saving before
-    // starting a new note in the collection the user was looking at.
-    private func replacePendingSelection(with create: @escaping @MainActor (Workspace) -> Void) {
+    // Queue one creation in the same collection. Cancel a pending selection,
+    // but let an automatic rename finish before leaving the current draft.
+    private func queueCreation(_ create: @escaping @MainActor (Workspace) -> Void) {
         let vault = active?.id
+        // A neighborhood follows its renamed note without changing the user's selection.
+        var destinations = [scope]
+        if let move = automaticNames.moving, scope == .neighborhood(move.note.path) {
+            destinations.append(.neighborhood(move.destination))
+        }
         readRequest?.cancel()
-        listRequests.visit(selectingNote: true) { [scope] workspace in
-            guard workspace.active?.id == vault, workspace.scope == scope else { return }
+        listRequests.visit(selectingNote: true) { [destinations] workspace in
+            guard workspace.active?.id == vault, destinations.contains(workspace.scope) else { return }
             create(workspace)
         }
     }

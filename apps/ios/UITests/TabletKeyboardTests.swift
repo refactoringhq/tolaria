@@ -60,19 +60,40 @@ final class TabletKeyboardTests: XCTestCase {
         app.launch()
         let title = startDraft()
         checkTools("Before second note")
+        createAndReopen(firstTitle: title)
+    }
+
+    func testComposeDuringAutomaticRenameOpensOneNewDraft() {
+        app.launchEnvironment["TOLARIA_DELAY_AUTO_NAME"] = "1"
+        app.launch()
+        let title = startDraft()
+        let filename = app.buttons["editor-filename-action"].firstMatch
+        XCTAssertTrue(filename.wait(for: \.isEnabled, toEqual: false, timeout: 8))
+        XCTAssertTrue(compose.isHittable)
+        editor.typeText("shore")
+        capture("While naming the first note")
+        XCTAssertFalse(filename.isEnabled)
+        createAndReopen(firstTitle: title, body: "Seashore")
+    }
+
+    private func createAndReopen(firstTitle title: String, body: String = "Sea") {
         compose.tap()
         let empty = NSPredicate(format: "NOT (value CONTAINS %@)", title)
         let opened = XCTNSPredicateExpectation(predicate: empty, object: editor)
         XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 7), .completed)
-        editor.typeText("Other " + UUID().uuidString.prefix(6))
+        let second = "Other " + UUID().uuidString.prefix(6)
+        editor.typeText(second)
         closeKeyboard()
         app.terminate()
         app.launch()
+        let next = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", second))
+        XCTAssertTrue(next.firstMatch.waitForExistence(timeout: 12))
+        XCTAssertEqual(next.count, 1)
         let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 12))
         row.tap()
         XCTAssertTrue(editor.waitForExistence(timeout: 6))
-        XCTAssertTrue((editor.value as? String)?.contains(title + "\nSea") == true)
+        XCTAssertTrue((editor.value as? String)?.contains(title + "\n" + body) == true)
         capture("Reopened first note")
     }
 

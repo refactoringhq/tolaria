@@ -3,13 +3,19 @@ import Foundation
 /// Body edits update the revision without postponing a stable heading.
 @MainActor
 final class AutomaticNaming {
+    struct Operation {
+        let move: NoteMove
+        let live: Bool
+    }
+
     private struct Pending {
         var request: AutomaticFilename
         let task: Task<Void, Never>
     }
 
     private var waiting: [String: Pending] = [:]
-    private(set) var moving: NoteMove?
+    // Workspace sets this before flushing the draft and clears it on every exit.
+    var moving: NoteMove?
 
     func reset() {
         for pending in waiting.values { pending.task.cancel() }
@@ -48,7 +54,7 @@ final class AutomaticNaming {
               let move = request.move(in: model.library, vault: vault, unavailable: model.folders + model.assets)
         else { return }
         let live = model.selected?.path == move.note.path && !request.mayRewriteLinks
-        model.perform(naming: live) {
+        model.perform(naming: Operation(move: move, live: live)) {
             try await self.run(move, request: request, in: model, session: live ? model.editor : nil)
         }
     }
@@ -56,11 +62,7 @@ final class AutomaticNaming {
     private func run(
         _ move: NoteMove, request: AutomaticFilename, in model: Workspace, session: EditorSession?
     ) async throws {
-        self.moving = move
-        defer {
-            session?.namingOperation = nil
-            self.moving = nil
-        }
+        defer { session?.namingOperation = nil }
         guard model.state.settings.autoRename, move.target.current(in: model.active?.id, library: model.library)
         else { return }
         // Let TextKit accept input, but hold disk writes until the move has a receipt.
@@ -132,6 +134,10 @@ private extension Workspace {
 
     func defersAutomaticName(_ request: AutomaticFilename) -> Bool {
         guard canNameAutomatically, request.matches(library) else { return false }
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["TOLARIA_NAME_IN_NEIGHBORHOOD"] == "1",
+           scope != .neighborhood(request.note.path) { return true }
+        #endif
         return namingBlocked || interactionPending || editorBlocksNaming(request)
     }
 
