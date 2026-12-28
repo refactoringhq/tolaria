@@ -51,9 +51,33 @@ function lastLine(page: Page) {
 		.first();
 }
 
+/**
+ * Puts the caret at the end of the last line through the DOM selection, as collab.spec.ts
+ * does, and checks it is there before typing: in WebKit a click plus End once left the caret
+ * in another block, so the marker landed on the title and every later project lost the note.
+ */
 async function typeAtEndOfLastLine(page: Page, text: string): Promise<void> {
-	await lastLine(page).click();
-	await page.keyboard.press("End");
+	await expect
+		.poll(() =>
+			lastLine(page).evaluate((element) => {
+				(element.closest('[contenteditable="true"]') as HTMLElement).focus();
+				const range = document.createRange();
+				range.selectNodeContents(element);
+				range.collapse(false);
+				const selection = window.getSelection() as Selection;
+				selection.removeAllRanges();
+				selection.addRange(range);
+				document.dispatchEvent(new Event("selectionchange"));
+				return new Promise<boolean>((resolve) =>
+					requestAnimationFrame(() =>
+						resolve(
+							element.contains(window.getSelection()?.anchorNode ?? null),
+						),
+					),
+				);
+			}),
+		)
+		.toBe(true);
 	await page.keyboard.type(text);
 }
 
