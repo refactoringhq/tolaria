@@ -20,6 +20,41 @@
 	},
 	"overrides": [
 		{
+			"includes": ["apps/mobile/src/**/*.ts", "apps/mobile/src/**/*.tsx"],
+			"formatter": {
+				"indentStyle": "space",
+				"indentWidth": 2,
+				"lineWidth": 120
+			},
+			"javascript": {
+				"formatter": {
+					"arrowParentheses": "always",
+					"expand": "never",
+					"jsxQuoteStyle": "single",
+					"quoteStyle": "single",
+					"semicolons": "asNeeded",
+					"trailingCommas": "none"
+				}
+			}
+		},
+		{
+			"includes": ["apps/mobile/src/components/workspace/MobileWorkspaceSidebar.tsx"],
+			"formatter": {
+				"indentStyle": "tab",
+				"lineWidth": 80
+			},
+			"javascript": {
+				"formatter": {
+					"arrowParentheses": "always",
+					"expand": "auto",
+					"jsxQuoteStyle": "double",
+					"quoteStyle": "double",
+					"semicolons": "always",
+					"trailingCommas": "all"
+				}
+			}
+		},
+		{
 			"includes": ["apps/mobile/global.css"],
 			"linter": {
 				"rules": {
