@@ -1009,6 +1009,8 @@ files:
     deletedNotes.question.confirmMany: d5c1dd05deb0fa39a60cacf6db4b9b5f
     deletedNotes.bulkDelete: f749c044c3763202974010666ec47e79
     editor.toolbar.exportPdf: 7a39acf8742a59d1a4f7ae064b6219a0
+    editor.toolbar.exportWord: c3b45caf7ae14dfdf1e089d240a69b5d
+    editor.toolbar.exportTextbundle: 9a0bca7f3aaebe7c657bea5b6121b805
     editor.toolbar.moreActions: 89e19353176b94068dec4c768c25e70b
     editor.toolbar.openProperties: 948b90b60b8ce827f179e8c5b85b112e
     editor.sideMenu.expandSection: 2d8eda764f87bd48192245a238fe8b65
@@ -1040,6 +1042,9 @@ files:
     editor.exportPdf.export: af80706065c0fcf653b18f05b0a7e99f
     editor.exportPdf.a4: 0c2f3adf2a48bab3adb470f4da57f3d0
     editor.exportPdf.letter: e3e789c22ae1ddcafaeb56405f3d88f1
+    editor.exportDocument.unavailable: b859b7093f5c25c3c1c1e339ba47b76e
+    editor.exportDocument.failed: 2295497212f0d4b9c5bd610e208d18b2
+    editor.exportDocument.done: 8b7f40f0fa4c79fbe7258baf4f8dc68d
     editor.imageImport.unsupportedHeic: 75481136eb7ca33ef4f82806765e406f
     editor.imageImport.unsupported: 9008202219a82edb8e70700bf351ce60
     editor.imageImport.remoteDownloadFailed: 3a2f1825109b0ddd4a9eec1ab2bdffa5
