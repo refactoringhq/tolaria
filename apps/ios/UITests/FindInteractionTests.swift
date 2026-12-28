@@ -113,11 +113,11 @@ final class FindInteractionTests: XCTestCase {
         file.tap()
         let field = app.textFields["editor-filename-input"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 6))
-        field.tap()
+        capture("Generated filename ready to replace")
         field.typeText("Reserved")
-        let proposed = try XCTUnwrap(field.value as? String)
-        let name = proposed.hasSuffix(".md") ? proposed : proposed + ".md"
-        XCTAssertTrue(name.contains("Reserved"))
+        capture("Typed name during Find")
+        XCTAssertEqual(field.value as? String, "Reserved")
+        let name = "Reserved.md"
         app.buttons["editor-filename-save"].firstMatch.tap()
         XCTAssertTrue(file.wait(for: \.label, toEqual: name, timeout: 8))
         capture("Named blank note")

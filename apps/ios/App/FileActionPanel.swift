@@ -19,14 +19,15 @@ struct FileActionPanel: View {
             case .rename(_, true):
                 folderEntry("sidebar.folder.newName")
                     .onAppear { name = action.filename }
-            case .rename(let path, false):
+            case .rename(_, false):
                 entry("noteList.rename.nameLabel")
-                    .onAppear {
-                        name = action.filename
-                        filename = model.filename(for: path)
-                    }
                 matchTitle
             }
+        }
+        .onAppear {
+            guard case .rename(let path, false) = action, filename == nil else { return }
+            name = action.filename
+            filename = model.filename(for: path)
         }
         .releaseNoteKeyboard(model.editor)
         .scrollDismissesKeyboard(.interactively)
@@ -118,9 +119,17 @@ struct FileActionPanel: View {
 
     private func entry(_ key: String) -> some View {
         Section {
-            TextField(tr(key), text: $name)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .accessibilityIdentifier("file.name")
+            if case .rename(_, false) = action {
+                if filename != nil {
+                    FilenameInput(name: $name) {
+                        if valid && !model.busy { execute(trimmed) }
+                    }
+                }
+            } else {
+                TextField(tr(key), text: $name)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .accessibilityIdentifier("file.name")
+            }
         } footer: {
             if let error { Text(tr(error)).font(.footnote).foregroundStyle(.red) }
         }

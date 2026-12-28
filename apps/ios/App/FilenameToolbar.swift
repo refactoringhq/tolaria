@@ -4,7 +4,6 @@ struct FilenameToolbar: ToolbarContent {
     @Environment(Workspace.self) private var model
     @Binding var draft: NoteFilename
     let close: @MainActor () -> Void
-    @FocusState private var focused: Bool
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
@@ -14,16 +13,8 @@ struct FilenameToolbar: ToolbarContent {
                 .accessibilityIdentifier("editor-filename-cancel")
         }
         ToolbarItem(placement: .principal) {
-            TextField(tr("noteList.rename.nameLabel"), text: $draft.value)
-                .focused($focused)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .textFieldStyle(.roundedBorder)
+            FilenameInput(name: $draft.value, toolbar: true, submit: save)
                 .frame(minWidth: 120, idealWidth: 260, minHeight: 44)
-                .accessibilityIdentifier("editor-filename-input")
-                .submitLabel(.done)
-                .onSubmit(save)
-                .task { focused = true }
         }
         ToolbarItem(placement: .confirmationAction) {
             Button(tr("common.save"), phosphor: "check", action: save)
@@ -36,6 +27,63 @@ struct FilenameToolbar: ToolbarContent {
     private func save() {
         guard !model.busy, draft.status.errorKey == nil else { return }
         model.rename(draft, completion: close)
+    }
+}
+
+/// Use the same first-edit selection in the note toolbar and the Properties form.
+/// Selecting the full value also accepts a pasted name with its own extension.
+struct FilenameInput: UIViewRepresentable {
+    @Binding var name: String
+    var toolbar = false
+    let submit: () -> Void
+
+    func makeUIView(context: Context) -> Field {
+        let field = Field()
+        field.placeholder = tr("noteList.rename.nameLabel")
+        field.accessibilityLabel = field.placeholder
+        field.accessibilityIdentifier = toolbar ? "editor-filename-input" : "file.name"
+        field.borderStyle = toolbar ? .roundedRect : .none
+        field.font = .preferredFont(forTextStyle: .body)
+        field.adjustsFontForContentSizeCategory = true
+        field.autocapitalizationType = .none
+        field.autocorrectionType = .no
+        field.returnKeyType = .done
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.addTarget(field, action: #selector(Field.changed), for: .editingChanged)
+        field.delegate = field
+        return field
+    }
+
+    func updateUIView(_ field: Field, context: Context) {
+        field.name = $name
+        field.submit = submit
+        field.isEnabled = context.environment.isEnabled
+        if field.markedTextRange == nil && field.text != name { field.text = name }
+    }
+
+    final class Field: UITextField, UITextFieldDelegate {
+        var name: Binding<String>?
+        var submit: (() -> Void)?
+        private var started = false
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil, !started else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, window != nil, !started, !isFirstResponder, becomeFirstResponder() else { return }
+                started = true
+                selectedTextRange = textRange(from: beginningOfDocument, to: endOfDocument)
+            }
+        }
+
+        @objc func changed() {
+            name?.wrappedValue = text ?? ""
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            if markedTextRange == nil { submit?() }
+            return false
+        }
     }
 }
 

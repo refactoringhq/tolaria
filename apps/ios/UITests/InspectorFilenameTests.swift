@@ -38,6 +38,23 @@ final class InspectorFilenameTests: XCTestCase {
         XCTAssertFalse(automatic.exists)
     }
 
+    func testRenameRetainsLongExtensionAndCaret() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_ICON_FIXTURE"] == "1")
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        open("Atlas.v2.markdown")
+        filename.tap()
+        changeName("Field.v2")
+        field.typeKey(.leftArrow, modifierFlags: [])
+        field.typeKey("0", modifierFlags: [])
+        XCTAssertEqual(field.value as? String, "Field.v02")
+        app.buttons["file.confirmName"].firstMatch.tap()
+        check("Field.v02.markdown")
+        app.terminate()
+        open("Field.v02.markdown")
+        capture("Long extension after relaunch")
+    }
+
     private func open(_ name: String) {
         app.launch()
         let row = app.buttons["note.Work/" + name].firstMatch
@@ -58,9 +75,9 @@ final class InspectorFilenameTests: XCTestCase {
 
     private func changeName(_ name: String) {
         XCTAssertTrue(field.waitForExistence(timeout: 6))
-        field.tap()
-        field.typeKey("a", modifierFlags: .command)
+        capture("Filename ready for typing")
         field.typeText(name)
+        capture("Typed filename")
         XCTAssertEqual(field.value as? String, name)
     }
 
