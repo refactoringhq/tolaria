@@ -50,6 +50,38 @@ final class FindInteractionTests: XCTestCase {
         XCTAssertTrue(query.waitForNonExistence(timeout: 5))
     }
 
+    func testRenameUndoStaysAboveFindAndPreservesTheMatchedHeading() throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launch()
+        let compose = app.buttons["library.compose"].firstMatch
+        XCTAssertTrue(compose.wait(for: \.isHittable, toEqual: true, timeout: 20))
+        compose.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 8))
+        let file = app.buttons["editor-filename-action"].firstMatch
+        let initial = file.label
+        let title = "Workshop " + UUID().uuidString.prefix(5).lowercased()
+        editor.typeText(title + "\nConfirm the room.")
+        try chooseReplace()
+        query.typeText("Workshop")
+        let undo = app.buttons["workspace.undo"].firstMatch
+        XCTAssertTrue(undo.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        capture("Rename during Find")
+        XCTAssertLessThanOrEqual(undo.frame.maxY, query.frame.minY)
+        XCTAssertEqual(undo.label, "Undo Rename")
+        // XCTest subtracts fractional coordinates. Compare the rendered hit area in pixels.
+        let scale = app.screenshot().image.scale
+        XCTAssertGreaterThanOrEqual((undo.frame.height * scale).rounded(), 44 * scale)
+        XCTAssertGreaterThanOrEqual((undo.frame.width * scale).rounded(), 44 * scale)
+        XCTAssertTrue(app.buttons["note.metadata"].firstMatch.isHittable)
+        XCTAssertNotEqual(file.label, initial)
+        undo.tap()
+        XCTAssertTrue(file.wait(for: \.label, toEqual: initial, timeout: 10))
+        XCTAssertTrue((editor.value as? String)?.contains(title) == true)
+        capture("Original name and intact heading")
+    }
+
     private func openReplace(size: String = "UICTContentSizeCategoryL") throws {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
@@ -61,6 +93,10 @@ final class FindInteractionTests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 8))
         editor.typeText("Workshop planning\nConfirm the room and prepare the agenda.")
         capture(size == "UICTContentSizeCategoryL" ? "Standard toolbar" : "Larger toolbar")
+        try chooseReplace()
+    }
+
+    private func chooseReplace() throws {
         let done = app.buttons["note.done"].firstMatch
         XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 4))
         done.tap()

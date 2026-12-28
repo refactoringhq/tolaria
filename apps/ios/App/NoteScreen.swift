@@ -107,13 +107,10 @@ struct NoteScreen: View {
         return scrollTitle.readingScrolled ? scrollTitle.current : ""
     }
 
-    private var title: String {
-        (editor.note.path as NSString).lastPathComponent
-    }
+    private var compact: Bool { width == .compact || UIDevice.current.userInterfaceIdiom == .phone }
 
     private func measure(_ available: CGFloat) -> NoteMeasure {
-        NoteMeasure(width: editor.note.resolvedWidth(in: model.listPreferences), available: available,
-                    compact: width == .compact || UIDevice.current.userInterfaceIdiom == .phone)
+        NoteMeasure(width: editor.note.resolvedWidth(in: model.listPreferences), available: available, compact: compact)
     }
 
     private func editorContent(inset: CGFloat) -> some View {
@@ -211,8 +208,13 @@ struct NoteScreen: View {
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
             }
+            .frame(minWidth: 100, alignment: .leading)
             .accessibilityHint(tr("inspector.title.properties"))
             .accessibilityIdentifier("note.metadata")
+            if model.editor === editor, model.showsRenameInHeader(compact: compact) {
+                UndoNotice(inline: true)
+                    .layoutPriority(1)
+            }
         }
         .buttonStyle(.plain)
         .padding(.leading, layout.inset - 12)
@@ -223,7 +225,9 @@ struct NoteScreen: View {
 
 extension NoteScreen {
     private var showsBottomTrail: Bool {
-        width == .compact && !editor.focused && showsTrail
+        guard width == .compact, !editor.focused else { return false }
+        let trail = model.navigationTrail
+        return !trail.hasLinkedRoute && (trail.previousNote != nil || trail.nextNote != nil)
     }
 
     @ToolbarContentBuilder private var actions: some ToolbarContent {
@@ -280,7 +284,7 @@ extension NoteScreen {
                 .contentShape(Rectangle())
         }
         .disabled(editor.suspended || model.busy)
-        .accessibilityLabel(title)
+        .accessibilityLabel((editor.note.path as NSString).lastPathComponent)
         .accessibilityHint(tr("editor.filename.rename"))
         .accessibilityIdentifier("editor-filename-action")
     }
@@ -298,11 +302,6 @@ extension NoteScreen {
                phosphor: status.favorite ? "star.fill" : "star") {
             model.flag(editor.note, "_favorite", enabled: !status.favorite)
         }
-    }
-
-    private var showsTrail: Bool {
-        let trail = model.navigationTrail
-        return !trail.hasLinkedRoute && (trail.previousNote != nil || trail.nextNote != nil)
     }
 
     @ViewBuilder private var history: some View {

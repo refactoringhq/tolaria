@@ -786,3 +786,12 @@ Use a physical keyboard to check repeated commands, including the first key afte
 ## Editing history in the compact menu · E01, E07, L55
 
 Run [HistoryMenuTests](../UITests/HistoryMenuTests.swift) with an iPhone or an iPad editor narrower than 600 points. The test selects Accessibility Large, creates a disposable note and types a heading. Open More and tap Undo. Confirm the editor returns to the exact original text. Reopen More, verify Redo is enabled, restore the heading and use Done. The original implementation could leave both commands disabled after typing. At standard size, run the toolbar checks and `LibraryPresentationTests/testTypingHistoryMirrorsTheCurrentNote` to exercise the same state through the direct buttons.
+
+## Undo Rename during Find · L39, L42, L55, E05, E10
+
+Use a disposable vault on iPhone and iPad. Run [FindInteractionTests](../UITests/FindInteractionTests.swift) and [AutoNameTests](../UITests/AutoNameTests.swift).
+
+1. Create a note at Accessibility Large, type a heading and a body line, then open Replace in Note from More. Search for a word in the heading while automatic naming is pending.
+2. Check that Undo Rename appears above Find, beside the pinned metadata. The metadata and Undo Rename should both respond to taps. The accessible name stays complete when the visible label shortens.
+3. Tap Undo Rename and check the original generated filename and the heading. Reopen the note after restarting the app. Check that the generated name persisted and the heading still matches what you typed.
+4. Check a folder move in Properties with [InspectorFolderTests](../UITests/InspectorFolderTests.swift). Folder changes keep their existing Undo control. [VaultFeedbackTests](../Tests/TolariaCoreTests/VaultFeedbackTests.swift) check that the receipt matches the requested rename of a Markdown file within the same folder.

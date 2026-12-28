@@ -3,10 +3,20 @@ import Foundation
 struct VaultFeedback: Identifiable {
     let id = UUID()
     let key: String
+    let renamedNote: String?
 
     init?(_ operation: VaultOperation, result: VaultChange) {
         guard result.canUndo, !result.changedPaths.isEmpty, let reason = Self.reason(operation) else { return nil }
         key = "mobile.workspace.action." + reason
+        renamedNote = Self.rename(operation, result: result)
+    }
+
+    private static func rename(_ operation: VaultOperation, result: VaultChange) -> String? {
+        guard case let .move(source, destination, _) = operation, result.moved[source] == destination,
+              source.isMarkdownPath, destination.isMarkdownPath,
+              (source as NSString).deletingLastPathComponent == (destination as NSString).deletingLastPathComponent
+        else { return nil }
+        return destination
     }
 
     private static func reason(_ operation: VaultOperation) -> String? {

@@ -32,7 +32,9 @@ struct WorkspaceRoot: View {
         .overlay(alignment: .bottom) {
             VStack(spacing: 0) {
                 NoteReadProgress().padding(.bottom, 50)
-                if !compact || model.editor?.inspector != true { UndoNotice() }
+                if !compact || model.editor?.inspector != true {
+                    if !model.showsRenameInHeader(compact: compact) { UndoNotice() }
+                }
             }
         }
         .overlay(alignment: .bottom) { ConflictNotice() }
