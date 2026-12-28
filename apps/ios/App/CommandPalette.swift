@@ -180,10 +180,14 @@ extension Workspace {
     private func queuePane(_ stage: TabletLayout.Stage) {
         let vault = active?.id
         let path = selected?.path
-        let returnFocus = editor?.tools.editingBeforePalette == true ? editor?.id : nil
+        let session = editor?.id
+        let returnFocus = editor?.tools.editingBeforePalette == true ? session : nil
         listRequests.visitPane(stage) { workspace in
             guard workspace.active?.id == vault else { return }
-            if stage == .editor && path != workspace.selected?.path { return }
+            // The same live draft can receive its automatic filename while
+            // this shortcut waits for the workspace write to finish.
+            let sameEditor = session != nil && session == workspace.editor?.id
+            if stage == .editor, !sameEditor, path != workspace.selected?.path { return }
             let tools = workspace.editor?.tools
             tools?.editingBeforePalette = returnFocus != nil && workspace.editor?.id == returnFocus
             defer { tools?.editingBeforePalette = false }

@@ -10,7 +10,35 @@ final class EditorPaneTests: XCTestCase {
     override func setUpWithError() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         continueAfterFailure = false
-        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.prepareForPaneTests()
+    }
+
+    func testReturnWhileNamingRestoresTheSameDraftAndSelection() {
+        app.launchEnvironment["TOLARIA_DELAY_AUTO_NAME"] = "1"
+        app.launch()
+        XCTAssertTrue(compose.waitForExistence(timeout: 20))
+        app.typeKey(.rightArrow, modifierFlags: [])
+        compose.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 7))
+        let suffix = UUID().uuidString.prefix(6).lowercased()
+        let title = "Pier " + suffix
+        editor.typeText(title + "\nDock!")
+        editor.typeKey(.leftArrow, modifierFlags: .shift)
+        app.typeKey("3", modifierFlags: .command)
+        let create = app.buttons["view.create"].firstMatch
+        XCTAssertTrue(create.waitForExistence(timeout: 6))
+        XCTAssertTrue(create.wait(for: \.isEnabled, toEqual: false, timeout: 5))
+        capture("Sidebar while naming the note")
+        app.typeKey("1", modifierFlags: .command)
+        XCTAssertTrue(filename.waitForExistence(timeout: 9))
+        XCTAssertEqual(filename.label, "pier-" + suffix + ".md")
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        app.typeKey("x", modifierFlags: [])
+        verify(title + "\nDockx")
+        capture("Typing after returning to the renamed note")
+        app.typeKey("z", modifierFlags: .command)
+        verify(title + "\nDock!")
+        capture("Undo in the same editor")
     }
 
     func testListRetainsCaretAndSidebarRetainsSelection() {
@@ -53,7 +81,6 @@ final class EditorPaneTests: XCTestCase {
         let identifier = marker.identifier
         let position = marker.frame.minY
         XCTAssertFalse(marker.label.hasSuffix("001"))
-        app.typeKey(.rightArrow, modifierFlags: [])
         capture("Scrolled task note")
         switchBack(from: "2", control: compose)
         let restored = app.buttons[identifier].firstMatch
@@ -101,8 +128,6 @@ final class EditorPaneTests: XCTestCase {
 
     func testReadModeReturnsToTheSamePassage() throws {
         try openTaskFixture()
-        // Switch XCTest from software search input to hardware keys before opening Read mode.
-        app.typeKey(.rightArrow, modifierFlags: [])
         tap("note.more")
         let toggle = app.buttons["note.reader.toggle"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 6))
@@ -151,7 +176,9 @@ final class EditorPaneTests: XCTestCase {
         tap("library.search")
         let search = app.searchFields["Search notes"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.typeText("Pane viewport")
+        search.typeText("Pane viewpor")
+        search.typeKey("t", modifierFlags: [])
+        XCTAssertEqual(search.value as? String, "Pane viewport")
         let match = NSPredicate(format: "label CONTAINS 'Pane viewport.md' AND NOT (identifier BEGINSWITH 'note.')")
         let row = app.buttons.matching(match).firstMatch
         try XCTSkipUnless(row.waitForExistence(timeout: 4), "Requires the disposable long task note")
@@ -170,11 +197,16 @@ final class EditorPaneTests: XCTestCase {
     private func create() {
         app.launch()
         XCTAssertTrue(compose.waitForExistence(timeout: 20))
-        app.typeKey(.rightArrow, modifierFlags: [])
         compose.tap()
         XCTAssertTrue(editor.waitForExistence(timeout: 7))
         editor.typeText("Dock!")
         verify("Dock!")
+        // Assert a stable identity across switches after the one-time H1 rename.
+        let named = NSPredicate(format: "label MATCHES 'dock(-[0-9]+)?[.]md' AND enabled == YES")
+        let finished = XCTNSPredicateExpectation(predicate: named, object: filename)
+        XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 10), .completed, filename.label)
+        // Switch to hardware input while the caret is already at the end.
+        editor.typeKey(.rightArrow, modifierFlags: [])
     }
 
     private func verify(_ title: String) {
@@ -200,5 +232,16 @@ final class EditorPaneTests: XCTestCase {
         image.name = label
         image.lifetime = .keepAlways
         add(image)
+    }
+}
+
+extension XCUIApplication {
+    @MainActor func prepareForPaneTests() {
+        launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        // End the previous keyboard session before setting up the next one.
+        if state != .notRunning {
+            terminate()
+            XCTAssertTrue(wait(for: .notRunning, timeout: 8))
+        }
     }
 }

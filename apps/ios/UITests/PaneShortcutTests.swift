@@ -10,7 +10,7 @@ final class PaneShortcutTests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
-        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.prepareForPaneTests()
     }
 
     #if DEBUG
@@ -38,9 +38,8 @@ final class PaneShortcutTests: XCTestCase {
     func testDiscardingEmptyNotePreservesTheListInForwardHistory() throws {
         try phone()
         let title = "Island " + UUID().uuidString.prefix(6)
-        editor.typeText(title)
+        let previous = typeNamedDraft(title)
         editor.typeKey(.rightArrow, modifierFlags: [])
-        let previous = filenameButton.label
         command("n")
         let different = NSPredicate(format: "label != %@", previous)
         let changed = XCTNSPredicateExpectation(predicate: different, object: filenameButton)
@@ -70,10 +69,12 @@ final class PaneShortcutTests: XCTestCase {
         verifyEditor(path, title: title)
         command("2")
         waitForList()
+        let saved = app.buttons["note." + expectedFilename(title)].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["note." + path].firstMatch.exists)
         app.terminate()
         app.launchEnvironment.removeValue(forKey: "TOLARIA_REHEARSE_UPDATE")
         app.launch()
-        let saved = app.buttons["note." + path].firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 15))
         XCTAssertTrue(saved.label.contains(title))
         capture("Saved on the next pane switch")
@@ -83,8 +84,7 @@ final class PaneShortcutTests: XCTestCase {
     func testListAndSidebarRetainAnEditedNoteAndBackStillClosesIt() throws {
         try phone()
         let title = "Cove " + UUID().uuidString.prefix(6)
-        editor.typeText(title)
-        let path = filenameButton.label
+        let path = typeNamedDraft(title)
         editor.typeKey(.rightArrow, modifierFlags: [])
         capture("Original note")
         command("2")
@@ -115,8 +115,7 @@ final class PaneShortcutTests: XCTestCase {
     func testPaletteReturnsToTheEditorAndFindTargetsTheVisibleList() throws {
         try phone()
         let title = "Jetty " + UUID().uuidString.prefix(6)
-        editor.typeText(title)
-        let path = filenameButton.label
+        let path = typeNamedDraft(title)
         editor.typeKey(.rightArrow, modifierFlags: [])
         palette("Editor + Note List")
         waitForList()
@@ -161,8 +160,7 @@ final class PaneShortcutTests: XCTestCase {
         device.orientation = .landscapeLeft
         launch()
         let title = "Cliffs " + UUID().uuidString.prefix(6)
-        editor.typeText(title)
-        let path = filenameButton.label
+        let path = typeNamedDraft(title)
         tap("note.done")
         app.typeKey(.rightArrow, modifierFlags: [])
         command("1")
@@ -177,6 +175,18 @@ final class PaneShortcutTests: XCTestCase {
         XCTAssertTrue(sidebar.wait(for: \.isHittable, toEqual: true, timeout: 5))
         verifyEditor(path, title: title)
         capture("Editor beside both columns")
+    }
+
+    private func expectedFilename(_ title: String) -> String {
+        title.lowercased().replacingOccurrences(of: " ", with: "-") + ".md"
+    }
+
+    private func typeNamedDraft(_ title: String) -> String {
+        editor.typeText(title)
+        let path = expectedFilename(title)
+        XCTAssertTrue(filenameButton.wait(for: \.label, toEqual: path, timeout: 10), filenameButton.label)
+        XCTAssertTrue(filenameButton.wait(for: \.isEnabled, toEqual: true, timeout: 6))
+        return path
     }
 
     private func phone() throws {
