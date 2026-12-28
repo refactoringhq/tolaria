@@ -26,6 +26,8 @@ import {
 
 const [VAULT_VIEWER, NEWCOMER] = GUEST_USERS;
 const GONE = { path: "catalog/old-launch-plan.md", title: "Old launch plan" };
+/** Nobody has an account with this address, so whoever is invited here has to accept first. */
+const NO_ACCOUNT_YET = "iris@example.com";
 
 interface Scene {
 	stage: WebStage;
@@ -58,6 +60,10 @@ async function captureGuest(scene: Scene): Promise<void> {
 	await expect(page.getByTestId(ownBar)).toBeVisible();
 	await stage.snap(page, "sharing.received", ctx);
 	if (ctx.viewport === "tablet") return;
+
+	await page.goto(`${sharedAddress(note)}&welcome=1`, { waitUntil: "load" });
+	await waitForNoteHeading(page, note);
+	await expect(page.getByText("You’re in.", { exact: false })).toBeVisible();
 	await stage.snap(page, "invite.first-visit", ctx);
 
 	await page.goto("/", { waitUntil: "load" });
@@ -158,12 +164,19 @@ export async function captureSharedNotes(
 async function captureShareDialog(page: Page, scene: Scene): Promise<void> {
 	const { stage, ctx } = scene;
 	await openShareDialog(page);
-	await page.getByTestId("share-invitee").fill(GRANTEE.email);
+	await page.getByTestId("share-invitee").fill(NO_ACCOUNT_YET);
 	await stage.snap(page, "invite.compose", ctx);
 
 	await page.getByTestId("share-invite").click();
-	await expect(page.getByTestId("share-success")).toBeVisible();
+	const invitation = page.getByTestId("share-invitation");
+	await expect(invitation).toBeVisible();
 	await stage.snap(page, "invite.sent", ctx);
+
+	await invitation.getByTestId("share-invitation-menu").click();
+	await expect(page.getByTestId("share-invitation-cancel")).toBeVisible();
+	await stage.snap(page, "invite.waiting", ctx);
+	await page.keyboard.press("Escape");
+	await expect(page.getByTestId("share-invitation-cancel")).toBeHidden();
 
 	await chooseSelectOption(page, "share-link-role", "Can edit");
 	await expect(page.getByTestId("share-link-url")).toBeVisible();
@@ -206,6 +219,7 @@ export async function captureInvitations(
 		"Launch Checklist",
 	);
 	const scene = { stage, browser, note, ctx };
+	stage.front.share(GRANTEE, note.path, "editor");
 	const page = await openAs(scene, OWNER, ownAddress(note));
 	await captureShareDialog(page, scene);
 	await captureSeatAndCapStates(page, scene);

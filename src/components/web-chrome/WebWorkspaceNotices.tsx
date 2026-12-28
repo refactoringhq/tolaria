@@ -3,6 +3,7 @@ import {
 	type WebSyncInputs,
 } from "../../hooks/useWebSyncState";
 import { ConflictCopyNotice } from "./ConflictCopyNotice";
+import { InvitationWelcome } from "./InvitationWelcome";
 import { RejectedOfflineEditNotice } from "./RejectedOfflineEditNotice";
 import { type WebDialog, WebDialogs } from "./WebDialogs";
 import { SyncAnnouncement } from "./WebSyncPills";
@@ -30,6 +31,7 @@ export function WebWorkspaceNotices({
 				locale={locale}
 			/>
 			<RejectedOfflineEditNotice locale={locale} />
+			<InvitationWelcome locale={locale} />
 			<WebDialogs
 				dialog={webDialog}
 				onDialogChange={onWebDialogChange}
