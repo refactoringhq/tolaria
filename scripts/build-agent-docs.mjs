@@ -7,7 +7,8 @@ const siteRoot = path.join(repoRoot, 'site')
 const outputRoot = path.join(repoRoot, 'src-tauri', 'resources', 'agent-docs')
 
 const sectionOrder = ['start', 'concepts', 'guides', 'templates', 'reference', 'troubleshooting', 'download', 'releases']
-const ignoredDirs = new Set(['.vitepress', 'public', 'node_modules', '.DS_Store'])
+// `hosted` has the pages that sell the hosted version; they don't explain the app.
+const ignoredDirs = new Set(['.vitepress', 'public', 'node_modules', 'hosted', '.DS_Store'])
 
 function titleFromSlug(slug) {
   return slug
@@ -53,7 +54,7 @@ export function sectionForFile(relativePath) {
   return firstPart.replace(/\.md$/, '')
 }
 
-async function listMarkdownFiles(dir, base = dir) {
+export async function listMarkdownFiles(dir, base = dir) {
   const entries = await readdir(dir, { withFileTypes: true })
   const files = []
 

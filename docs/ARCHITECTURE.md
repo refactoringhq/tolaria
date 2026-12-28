@@ -1408,6 +1408,20 @@ GitHub Pages is served from GitHub Actions deployments (`deploy-docs.yml` on doc
 
 Linux AppImage release jobs pin Tauri CLI 2.12.1 or newer so packaging uses the updated stock linuxdeploy and GTK plugins. `scripts/appimage-launcher-tools.mjs` owns the explicit host-library boundary: the CircleCI release job and the reusable GitHub Actions artifact workflow (`.github/workflows/release-build-artifacts.yml`) both export its linuxdeploy exclusion list for systemd/udev, D-Bus, Wayland, epoxy, and nghttp2 as `LINUXDEPLOY_EXCLUDED_LIBRARIES`, then run `validate-appimage-libraries`, which extracts every sealed AppImage and fails if any excluded family is present. The stricter `validate-appimages` command additionally requires the symlink-safe AppRun and fcitx payload that only the experimental output-plugin shim produces, so it is not a release gate for stock packaging. GTK and GLib remain bundled as one coherent application stack for older distributions. The experimental output-plugin shim remains available for local investigation, but release packaging does not pre-seed it because that path previously exited before sealing the AppImage. See [ADR-0184](./adr/0184-host-compatible-appimage-library-boundary.md).
 
+### Pages about the hosted version
+
+`site/hosted/` has three pages of the website about the hosted version (Cloud and Pro): pricing, terms, and its own privacy policy next to the mobile app's in `site/privacy.md`. `PUBLISH_HOSTED_PAGES` in `site/hosted/switch.ts` decides whether the public site has them. While it is `false`, the site is built as if the folder weren't there: no pages, no links, no search entries. `scripts/build-agent-docs.mjs` always leaves the folder out, so the desktop app never brings these pages along.
+
+**Preview.** Run `pnpm site:preview`, then open `http://127.0.0.1:4173/pricing`, `/terms` and `/hosted-privacy`. It builds the landing and the docs with the pages and serves both on your computer. Only Download and Releases are missing, because publishing adds them. A preview can't be published: `scripts/build-pages-site.sh` ignores the variable that switches the pages on for it.
+
+**Publish.**
+
+1. Replace the outlines in `terms.md` and `hosted-privacy.md` with the final texts, and remove the note at their top that says they are drafts.
+2. Compare `plans.ts` with the billing page in the private repository `tolaria-cloud`: prices, what each plan includes, and the address of the hosted version.
+3. Set `PUBLISH_HOSTED_PAGES` to `true`. Once that is on `main`, `deploy-docs.yml` publishes the pages, with links in the header and footer of the docs and the landing.
+
+The landing gets its links through `site/landing/vite.config.ts`. Whoever copies in a new version of the landing keeps `__HOSTED_HEADER__` and `__HOSTED_FOOTER__` in its `App.tsx`; `src/utils/hostedSitePages.test.ts` fails without them.
+
 ### Versioning
 
 - Stable promotions use git tags in the form `stable-vYYYY.M.D` and stamp the technical version `YYYY.M.D`.

@@ -1,8 +1,12 @@
 import process from "node:process";
 import { defineConfig } from "vitepress";
+import { FOOTER_LINKS, HEADER_LINKS, HEADER_STYLE } from "../hosted/links";
+import { hostedPagesOn } from "../hosted/switch";
 import { tolariaThemeConfig } from "./theme/tolaria/config";
 
 const base = process.env.VITEPRESS_BASE ?? "/";
+
+const footerLinks = FOOTER_LINKS.map(({ text, link }) => `<a href="${link}">${text}</a>`).join(" · ");
 
 export default defineConfig({
   title: "Tolaria",
@@ -15,11 +19,12 @@ export default defineConfig({
     },
   },
   ignoreDeadLinks: [/^\/download\/?(?:index)?$/, /^\/releases\/?(?:index)?$/, /^\/(?:#.*)?$/],
-  srcExclude: ["landing/**"],
+  srcExclude: ["landing/**", ...(hostedPagesOn ? [] : ["hosted/**"])],
   // Emit the docs home as docs/index.html so /docs/ resolves; GitHub Pages 301s /docs to /docs/.
-  rewrites: { "docs.md": "docs/index.md" },
+  rewrites: { "docs.md": "docs/index.md", "hosted/:page.md": ":page.md" },
   cleanUrls: true,
   head: [
+    ...HEADER_STYLE,
     ["link", { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" }],
     ["meta", { property: "og:title", content: "Tolaria" }],
     [
@@ -42,6 +47,7 @@ gtag('config', 'G-0NJ6E1GH9D');`,
   ],
   themeConfig: {
     ...tolariaThemeConfig,
+    nav: [...tolariaThemeConfig.nav, ...HEADER_LINKS],
     search: {
       provider: "local",
     },
@@ -126,7 +132,7 @@ gtag('config', 'G-0NJ6E1GH9D');`,
       },
     ],
     footer: {
-      message: "Free and open source. Local-first, Git-first, and Markdown-based.",
+      message: `Free and open source. Local-first, Git-first, and Markdown-based.${footerLinks && `<br>${footerLinks}`}`,
       copyright:
         "Tolaria is AGPL-3.0-or-later. The Tolaria name and logo remain covered by the project trademark policy.",
     },
