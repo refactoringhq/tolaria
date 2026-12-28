@@ -1,13 +1,14 @@
-import { evaluateMobileSavedView } from './mobileSavedViews'
 import { pluralizeType } from '../../../../src/shared/typeLabels'
 import {
   DEFAULT_MOBILE_ALL_NOTES_FILE_VISIBILITY,
   isMobileAllNotesEntry,
   isMobileInboxNote,
-  isMobileMarkdownNote,
+  isMobileMarkdownNote
 } from './mobileNoteFilters'
-import { mobileSidebarIconFromValue, mobileToneFromValue } from './mobileWorkspaceMetadata'
+import { isMobileBaseView, mobileBaseViewHasWarnings } from './mobileObsidianBases'
+import { evaluateMobileSavedView } from './mobileSavedViews'
 import { buildMobileFolderTree } from './mobileWorkspaceFolders'
+import { mobileSidebarIconFromValue, mobileToneFromValue } from './mobileWorkspaceMetadata'
 import type {
   MobileAllNotesFileVisibility,
   MobileNote,
@@ -17,7 +18,7 @@ import type {
   MobileSidebarSection,
   MobileTone,
   MobileTypeDefinition,
-  MobileTypeDefinitions,
+  MobileTypeDefinitions
 } from './mobileWorkspaceModel'
 
 type BuildMobileSidebarSectionsInput = {
@@ -29,10 +30,7 @@ type BuildMobileSidebarSectionsInput = {
   views?: MobileSavedView[]
 }
 
-type TypeCount = {
-  count: number
-  tone: MobileTone
-}
+type TypeCount = { count: number; tone: MobileTone }
 
 type TypeSectionEntry = [type: string, value: TypeCount]
 
@@ -51,7 +49,7 @@ const typeIcons = new Map<string, MobileSidebarIcon>([
   ['resource', 'books'],
   ['responsibility', 'gear'],
   ['sheet', 'calculator'],
-  ['year', 'lighthouse'],
+  ['year', 'lighthouse']
 ])
 
 export function buildMobileSidebarSections({
@@ -60,7 +58,7 @@ export function buildMobileSidebarSections({
   notes,
   previousSections = [],
   typeDefinitions = {},
-  views = [],
+  views = []
 }: BuildMobileSidebarSectionsInput): MobileSidebarSection[] {
   const activeNotes = notes.filter((note) => !note.archived)
   const activeMarkdownNotes = activeNotes.filter(isMobileMarkdownNote)
@@ -69,19 +67,18 @@ export function buildMobileSidebarSections({
     favoritesSection(activeMarkdownNotes),
     viewsSection(views, notes.filter(isMobileMarkdownNote)),
     typesSection(activeMarkdownNotes, previousSections, typeDefinitions),
-    foldersSection(notes, folderPaths),
+    foldersSection(notes, folderPaths)
   ]
 
-  return sections.filter((section) => (
-    section.id === 'primary'
-    || section.id === 'views'
-    || Boolean(section.items?.length || section.folders?.length)
-  ))
+  return sections.filter(
+    (section) =>
+      section.id === 'primary' || section.id === 'views' || Boolean(section.items?.length || section.folders?.length)
+  )
 }
 
 function primarySection(
   notes: MobileNote[],
-  allNotesFileVisibility: MobileAllNotesFileVisibility,
+  allNotesFileVisibility: MobileAllNotesFileVisibility
 ): MobileSidebarSection {
   const inboxNotes = notes.filter(isMobileInboxNote)
   const allNotes = notes.filter((note) => !note.archived && isMobileAllNotesEntry(note, allNotesFileVisibility))
@@ -92,23 +89,17 @@ function primarySection(
     items: [
       { active: true, count: countText(inboxNotes.length), icon: 'inbox', id: 'inbox', label: 'Inbox' },
       { count: countText(allNotes.length), icon: 'file', id: 'all-notes', label: 'All Notes' },
-      { count: countText(archivedNotes.length), icon: 'archive', id: 'archive', label: 'Archive' },
-    ],
+      { count: countText(archivedNotes.length), icon: 'archive', id: 'archive', label: 'Archive' }
+    ]
   }
 }
 
 function favoritesSection(notes: MobileNote[]): MobileSidebarSection {
-  return {
-    id: 'favorites',
-    items: sortedFavorites(notes).slice(0, 8).map(favoriteItem),
-    label: 'Favorites',
-  }
+  return { id: 'favorites', items: sortedFavorites(notes).slice(0, 8).map(favoriteItem), label: 'Favorites' }
 }
 
 function sortedFavorites(notes: MobileNote[]): MobileNote[] {
-  return notes
-    .filter((note) => note.favorite)
-    .sort(compareFavoriteIndex)
+  return notes.filter((note) => note.favorite).sort(compareFavoriteIndex)
 }
 
 function compareFavoriteIndex(left: MobileNote, right: MobileNote): number {
@@ -118,13 +109,7 @@ function compareFavoriteIndex(left: MobileNote, right: MobileNote): number {
 }
 
 function favoriteItem(note: MobileNote): MobileSidebarItem {
-  return {
-    icon: 'star',
-    id: `favorite-${note.id}`,
-    label: note.title,
-    noteId: note.id,
-    tone: note.typeTone,
-  }
+  return { icon: 'star', id: `favorite-${note.id}`, label: note.title, noteId: note.id, tone: note.typeTone }
 }
 
 function viewsSection(views: MobileSavedView[], notes: MobileNote[]): MobileSidebarSection {
@@ -132,20 +117,23 @@ function viewsSection(views: MobileSavedView[], notes: MobileNote[]): MobileSide
     id: 'views',
     items: views.map((view) => ({
       count: countText(evaluateMobileSavedView(view, notes).length),
-      icon: mobileSidebarIconFromValue(view.definition.icon, 'view'),
+      icon:
+        isMobileBaseView(view) && mobileBaseViewHasWarnings(view)
+          ? 'warning'
+          : mobileSidebarIconFromValue(view.definition.icon, 'view'),
       id: view.id,
       label: view.definition.name,
       tone: viewTone(view),
-      viewId: view.id,
+      viewId: view.id
     })),
-    label: 'Views',
+    label: 'Views'
   }
 }
 
 function typesSection(
   notes: MobileNote[],
   previousSections: MobileSidebarSection[],
-  typeDefinitions: MobileTypeDefinitions,
+  typeDefinitions: MobileTypeDefinitions
 ): MobileSidebarSection {
   const previousItems = previousSections.find((section) => section.id === 'types')?.items ?? []
 
@@ -162,19 +150,15 @@ function typesSection(
         id: previousTypeItemId(previousItems, type) ?? `type-${slugifySidebarId(type)}`,
         label: typeSectionLabel(type, definition),
         tone: value.tone,
-        typeName: type,
+        typeName: type
       }
     }),
-    label: 'Types',
+    label: 'Types'
   }
 }
 
 function foldersSection(notes: MobileNote[], folderPaths: string[] = []): MobileSidebarSection {
-  return {
-    folders: buildMobileFolderTree({ folderPaths, notes }),
-    id: 'folders',
-    label: 'Folders',
-  }
+  return { folders: buildMobileFolderTree({ folderPaths, notes }), id: 'folders', label: 'Folders' }
 }
 
 function orderedTypeCounts(notes: MobileNote[], typeDefinitions: MobileTypeDefinitions) {
@@ -207,7 +191,7 @@ function previousTypeItemId(items: MobileSidebarItem[], type: string): string | 
 function compareTypeSectionEntries(
   left: TypeSectionEntry,
   right: TypeSectionEntry,
-  typeDefinitions: MobileTypeDefinitions,
+  typeDefinitions: MobileTypeDefinitions
 ) {
   const leftDefinition = typeDefinitions[left[0]]
   const rightDefinition = typeDefinitions[right[0]]
@@ -241,7 +225,13 @@ function normalizedSidebarLabel(label: string): string {
 }
 
 function slugifySidebarId(value: string): string {
-  return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'note'
+  return (
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'note'
+  )
 }
 
 function countText(count: number): string {
