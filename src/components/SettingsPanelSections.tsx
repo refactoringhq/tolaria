@@ -8,6 +8,7 @@ import {
 } from "../hooks/useFeatureFlag";
 import { trackEvent } from "../lib/telemetry";
 import { AiAgentSettingsSection } from "./AiAgentSettingsSection";
+import { ExportFolderSettings } from "./ExportFolderSettings";
 import { GitSettingsSection } from "./GitSettingsSection";
 import { PrivacySettingsSection } from "./PrivacySettingsSection";
 import {
@@ -180,19 +181,38 @@ export function SettingsContentSections(options: SettingsBodyProps) {
 		setAllNotesFileVisibility,
 	} = options;
 	return (
-		<SettingsSection id={SETTINGS_SECTION_IDS.content}>
-			<VaultContentSettingsSection
-				t={t}
-				defaultNoteWidth={defaultNoteWidth}
-				setDefaultNoteWidth={setDefaultNoteWidth}
-				sidebarTypePluralizationEnabled={sidebarTypePluralizationEnabled}
-				setSidebarTypePluralizationEnabled={setSidebarTypePluralizationEnabled}
-				initialH1AutoRename={initialH1AutoRename}
-				setInitialH1AutoRename={setInitialH1AutoRename}
-				hideGitignoredFiles={hideGitignoredFiles}
-				setHideGitignoredFiles={setHideGitignoredFiles}
-				allNotesFileVisibility={allNotesFileVisibility}
-				setAllNotesFileVisibility={setAllNotesFileVisibility}
+		<>
+			<SettingsSection id={SETTINGS_SECTION_IDS.content}>
+				<VaultContentSettingsSection
+					t={t}
+					defaultNoteWidth={defaultNoteWidth}
+					setDefaultNoteWidth={setDefaultNoteWidth}
+					sidebarTypePluralizationEnabled={sidebarTypePluralizationEnabled}
+					setSidebarTypePluralizationEnabled={
+						setSidebarTypePluralizationEnabled
+					}
+					initialH1AutoRename={initialH1AutoRename}
+					setInitialH1AutoRename={setInitialH1AutoRename}
+					hideGitignoredFiles={hideGitignoredFiles}
+					setHideGitignoredFiles={setHideGitignoredFiles}
+					allNotesFileVisibility={allNotesFileVisibility}
+					setAllNotesFileVisibility={setAllNotesFileVisibility}
+				/>
+			</SettingsSection>
+			<ExportSettingsGroup options={options} />
+		</>
+	);
+}
+
+/** Desktop only: the web app has no exporter that writes files. */
+function ExportSettingsGroup({ options }: { options: SettingsBodyProps }) {
+	if (options.platformCapabilities?.localVaults === false) return null;
+	return (
+		<SettingsSection id={SETTINGS_SECTION_IDS.export}>
+			<ExportFolderSettings
+				t={options.t}
+				exportFolder={options.exportFolder}
+				setExportFolder={options.setExportFolder}
 			/>
 		</SettingsSection>
 	);

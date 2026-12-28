@@ -105,6 +105,7 @@ export interface SettingsDraft {
 	allNotesFileVisibility: AllNotesFileVisibility;
 	multiWorkspaceEnabled: boolean;
 	mcpAllowedRoots: string[];
+	exportFolder: string | null;
 	crashReporting: boolean;
 	analytics: boolean;
 	explicitOrganization: boolean;
@@ -200,6 +201,7 @@ function createAgentAndUpdateDraft(settings: Settings) {
 		releaseChannel: normalizeReleaseChannel(settings.release_channel),
 		automaticUpdateChecksEnabled: areAutomaticUpdateChecksEnabled(settings),
 		mcpAllowedRoots: settings.mcp_allowed_roots ?? [],
+		exportFolder: settings.export_folder ?? null,
 	};
 }
 
@@ -365,6 +367,7 @@ export function buildSettingsFromDraft(
 		multi_workspace_enabled: draft.multiWorkspaceEnabled,
 		mcp_allowed_roots:
 			draft.mcpAllowedRoots.length > 0 ? draft.mcpAllowedRoots : null,
+		export_folder: draft.exportFolder,
 	};
 	return settingsWithAllNotesFileVisibility(
 		nextSettings,

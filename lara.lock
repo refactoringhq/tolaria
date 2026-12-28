@@ -418,6 +418,13 @@ files:
     settings.titles.autoRename: 5383db8e790ebf5f956d9c59cb4c4f67
     settings.titles.autoRenameDescription: cc28c28d8817736e658082a2261d9a6e
     settings.vaultContent.title: f15c1cae7882448b3fb0404682e17e61
+    settings.export.title: 0095a9fa74d1713e43e370a7d7846224
+    settings.export.folder.title: 914f0f5c309f9de01aa33c6a2bb92da2
+    settings.export.folder.description: 6ef40a84c23182c28caa19af23533dd6
+    settings.export.folder.downloads: c20c35ef53bf1b70789ce94e66800147
+    settings.export.folder.change: 4e5d1d4b244e0d47cf7d973ed0838626
+    settings.export.folder.useDownloads: b66c00e9d9b47db55c9bbfb51068c48a
+    settings.export.folder.pick: ccc218b34097b9b39b4935e111305b87
     settings.vaultContent.description: a53487bf1c7898a1459dc1510e216f7d
     settings.dateDisplay.default: 915e8ca934abe6625e17695ee7ae266a
     settings.dateDisplay.defaultDescription: e286107c4a43a06a0a4fbb1ecd7c7a91
@@ -1044,7 +1051,7 @@ files:
     editor.exportPdf.letter: e3e789c22ae1ddcafaeb56405f3d88f1
     editor.exportDocument.unavailable: b859b7093f5c25c3c1c1e339ba47b76e
     editor.exportDocument.failed: 2295497212f0d4b9c5bd610e208d18b2
-    editor.exportDocument.done: 8b7f40f0fa4c79fbe7258baf4f8dc68d
+    editor.exportDocument.savedIn: 40aad66fa447c0b083e5be7ea2dd7fa4
     editor.imageImport.unsupportedHeic: 75481136eb7ca33ef4f82806765e406f
     editor.imageImport.unsupported: 9008202219a82edb8e70700bf351ce60
     editor.imageImport.remoteDownloadFailed: 3a2f1825109b0ddd4a9eec1ab2bdffa5

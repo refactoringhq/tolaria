@@ -179,6 +179,8 @@ export interface Settings {
 	multi_workspace_enabled?: boolean | null;
 	/** Folders AI clients may attach or clone vaults into; empty means Documents only. */
 	mcp_allowed_roots?: string[] | null;
+	/** Where Word and Textbundle exports are saved; unset means Downloads. */
+	export_folder?: string | null;
 }
 
 export interface AiWorkspaceConversationSetting {
