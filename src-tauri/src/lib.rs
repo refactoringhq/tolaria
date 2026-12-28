@@ -31,6 +31,7 @@ mod macos_fullscreen_escape;
 pub mod mcp;
 #[cfg(desktop)]
 pub mod menu;
+mod note_export;
 pub mod opencode_cli;
 mod opencode_config;
 mod opencode_discovery;
@@ -388,6 +389,7 @@ macro_rules! app_invoke_handler {
             commands::print_current_webview,
             commands::can_export_current_webview_pdf,
             commands::export_current_webview_pdf,
+            commands::export_note_document,
             commands::resolve_sheet_external_formula_inputs,
             commands::list_views,
             commands::list_base_views,
