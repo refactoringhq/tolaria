@@ -60,6 +60,7 @@ fn test_settings_json_roundtrip() {
         all_notes_show_images: Some(true),
         all_notes_show_unsupported: Some(false),
         mcp_allowed_roots: Some(vec!["/Users/luca/Vaults".to_string()]),
+        export_folder: Some("/Users/luca/Export Test".to_string()),
     };
     let json = serde_json::to_string(&settings).unwrap();
     let parsed: Settings = serde_json::from_str(&json).unwrap();
@@ -297,6 +298,29 @@ fn test_mcp_allowed_roots_survive_restart_and_drop_blank_relative_and_duplicate_
         ..Default::default()
     });
     assert!(blank.mcp_allowed_roots.is_none());
+}
+
+#[test]
+fn test_export_folder_survives_restart_trimmed_and_drops_blank_or_relative_paths() {
+    let loaded = save_and_reload(Settings {
+        export_folder: Some(" /Users/luca/Export Test ".to_string()),
+        ..Default::default()
+    });
+    assert_eq!(
+        loaded.export_folder.as_deref(),
+        Some("/Users/luca/Export Test")
+    );
+
+    for rejected in ["  ", "relative/folder"] {
+        let loaded = save_and_reload(Settings {
+            export_folder: Some(rejected.to_string()),
+            ..Default::default()
+        });
+        assert!(
+            loaded.export_folder.is_none(),
+            "{rejected:?} should be dropped"
+        );
+    }
 }
 
 #[test]
