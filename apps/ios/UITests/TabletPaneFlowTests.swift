@@ -13,6 +13,76 @@ final class TabletPaneFlowTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     }
 
+    func testReselectingInboxOpensItsFirstVisibleNote() throws {
+        let previous = device.orientation
+        defer { device.orientation = previous }
+        device.orientation = .portrait
+        app.launch()
+        let rows = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'note.' AND identifier ENDSWITH[c] '.md'"
+        ))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 12))
+        try XCTSkipUnless(rows.count >= 2, "Two Inbox notes are needed")
+        let first = app.buttons[rows.firstMatch.identifier].firstMatch
+        rows.element(boundBy: 1).tap()
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 6))
+        capture("Second Inbox note")
+        if app.frame.width < 904 { tap("tablet.toggleSidebar") }
+        tap("sidebar.Inbox")
+        let selected = first.wait(for: \.isSelected, toEqual: true, timeout: 6)
+        capture("Inbox selected again")
+        XCTAssertTrue(selected)
+        XCTAssertTrue(editor.isHittable)
+    }
+
+    // Use the disposable Type fixture with Atlas, at least one Guide and an empty Archive.
+    func testTypeSelectionCanBeSupersededWhileReading() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_TYPE_FIXTURE"] == "1")
+        let previous = device.orientation
+        defer { device.orientation = previous }
+        device.orientation = .landscapeLeft
+        app.launchEnvironment["TOLARIA_HOLD_READ_PATH"] = "Atlas.md"
+        app.launch()
+        tap("sidebar.Project")
+        let cancel = app.buttons["note.read.cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 6))
+        capture("Waiting for the first project")
+        tap("sidebar.Procedure")
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 6))
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 6))
+        XCTAssertFalse((editor.value as? String)?.contains("Atlas") == true)
+        XCTAssertTrue(app.buttons["sidebar.Procedure"].firstMatch.isSelected)
+        capture("Guides superseded Projects")
+    }
+
+    func testChangingCollectionSavesTheDraftAndHandlesEmptyArchive() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_TYPE_FIXTURE"] == "1")
+        let previous = device.orientation
+        defer { device.orientation = previous }
+        device.orientation = .landscapeLeft
+        app.launch()
+        tap("library.compose")
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 7))
+        let title = "Collection " + UUID().uuidString.prefix(6)
+        editor.typeText(title + "\nKeep the draft")
+        tap("sidebar.Archive")
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        capture("Empty Archive")
+        tap("sidebar.Project")
+        XCTAssertTrue(app.buttons["note.Atlas.md"].firstMatch.wait(for: \.isSelected, toEqual: true, timeout: 7))
+        verifyTitle("Atlas", in: editor, stage: "Project after typing")
+        app.terminate()
+        app.launch()
+        let saved = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 10))
+        saved.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 7))
+        verifyTitle(title + "\nKeep the draft", in: editor, stage: "Draft after relaunch")
+    }
+
     func testChooseTheCurrentCollectionAgainToReturnToTheList() {
         let previous = device.orientation
         defer { device.orientation = previous }

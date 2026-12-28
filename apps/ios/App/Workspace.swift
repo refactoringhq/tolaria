@@ -313,13 +313,15 @@ extension Workspace {
             listRequests.visit { $0.show(destination, archived: archived) }
             return
         }
-        perform { [self] in
+        let request = tabletList.map { _ in NoteReadRequest() }
+        perform(request == nil ? "mobile.vaults.saveFailed" : "mobile.editor.readFailed", reading: request) { [self] in
             try await discardPristine()
-            editor = nil
+            try request?.check()
+            if let editor { history.remember(editor.visitPosition, for: editor.note.path) }
             revealCollection(destination, archived: archived)
-            history.visit(Location(scope: scope, path: nil, archived: archived))
             presented = nil
-            withAnimation { pages = [.list] }
+            defer { history.visit(Location(scope: scope, path: selected?.path, archived: archived)) }
+            try await selectCollectionStart()
         }
     }
 

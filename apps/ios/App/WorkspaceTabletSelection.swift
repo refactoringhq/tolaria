@@ -19,6 +19,29 @@ struct TabletListTracking: ViewModifier {
 }
 
 extension Workspace {
+    func selectCollectionStart() async throws {
+        guard let first = firstCollectionNote else {
+            editor = nil
+            withAnimation { pages = [.list] }
+            return
+        }
+        if selected?.path != first.path {
+            editor = nil
+            pages = [.list]
+        }
+        editor?.inspector = false
+        try await read(first, linked: false)
+    }
+
+    /// The new collection clears inline search. Match its order immediately,
+    /// before SwiftUI updates the filter and selection.
+    private var firstCollectionNote: Note? {
+        guard let tabletList, readRequest != nil else { return nil }
+        let customSort = !(selectedType?.definition?.sort ?? "").isEmpty
+        let alphabetical = tabletList.sortByTitle && currentView == nil && !customSort
+        return firstRow(TabletListSelection(query: "", sortByTitle: alphabetical))
+    }
+
     func revealNewNote(_ note: Note) {
         guard let tabletList else { return }
         if let collection = tabletList.collection(for: note, in: scope, rows: rows) {
