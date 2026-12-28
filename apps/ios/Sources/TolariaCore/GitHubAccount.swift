@@ -3,7 +3,7 @@ import Foundation
 /// Serializes secure writes and makes cancellation, sign-out and reconnect
 /// invalidate work that might still be waiting on the network.
 actor GitHubAccount {
-    static let installationSettings = URL(string: "https://github.com/settings/installations")
+    static let installationSettings = URL(string: "https://github.com/apps/tolaria-md/installations/new")
 
     private let storage: any GitHubStorage
     private let flow: GitHubDeviceFlow

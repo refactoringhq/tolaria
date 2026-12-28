@@ -4,6 +4,13 @@ import XCTest
 @testable import TolariaCore
 
 final class GitHubRepositoryTests: XCTestCase {
+    func testConfigureRepositoriesOpensTheTolariaAppInstallation() {
+        XCTAssertEqual(
+            GitHubAccount.installationSettings?.absoluteString,
+            "https://github.com/apps/tolaria-md/installations/new"
+        )
+    }
+
     func testPickerSearchIncludesLaterPagesWithoutReloadingInstallations() async throws {
         let first = (1...100).map(Fixtures.repository).joined(separator: ",")
         let wire = FixtureHTTP([
