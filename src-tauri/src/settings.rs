@@ -141,6 +141,8 @@ pub struct Settings {
     pub all_notes_show_unsupported: Option<bool>,
     pub multi_workspace_enabled: Option<bool>,
     pub mcp_allowed_roots: Option<Vec<String>>,
+    /// Where Word and Textbundle exports are written; unset means Downloads.
+    pub export_folder: Option<String>,
 }
 
 fn normalize_optional_string(value: Option<String>) -> Option<String> {
@@ -163,6 +165,10 @@ fn normalize_mcp_allowed_roots(value: Option<Vec<String>>) -> Option<Vec<String>
         }
     }
     (!roots.is_empty()).then_some(roots)
+}
+
+fn normalize_export_folder(value: Option<String>) -> Option<String> {
+    normalize_optional_string(value).filter(|folder| std::path::Path::new(folder).is_absolute())
 }
 
 fn normalize_editor_font_family(value: Option<String>) -> Option<String> {
@@ -305,6 +311,7 @@ fn normalize_settings(settings: Settings) -> Settings {
             settings.ai_workspace_conversations,
         ),
         mcp_allowed_roots: normalize_mcp_allowed_roots(settings.mcp_allowed_roots),
+        export_folder: normalize_export_folder(settings.export_folder),
         // Booleans and counters are stored as they are.
         ..settings
     }

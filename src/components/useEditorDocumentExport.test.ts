@@ -29,7 +29,9 @@ function params(
 	return {
 		activeTab: { entry, content: savedMarkdown },
 		available: true,
-		invokeExport: vi.fn().mockResolvedValue("/exports/reference.docx"),
+		invokeExport: vi
+			.fn()
+			.mockResolvedValue("/home/me/Downloads/reference.docx"),
 		onToast: vi.fn(),
 		rawMode: false,
 		vaultPath: "/vault",
@@ -67,7 +69,9 @@ describe("useEditorDocumentExport", () => {
 			notePath: "/vault/reference.md",
 			vaultPath: "/vault",
 		});
-		expect(options.onToast).toHaveBeenCalledWith("Exported reference.docx");
+		expect(options.onToast).toHaveBeenCalledWith(
+			"Exported reference.docx to Downloads",
+		);
 		expect(options.activeTab?.content).toBe(savedMarkdown);
 	});
 

@@ -15,7 +15,8 @@ export interface NoteDocumentExportRequest {
 }
 
 /**
- * Asks the backend to show a save dialog and write the export; `null` means cancelled.
+ * Asks the backend to write the export into the export folder (Settings, else Downloads);
+ * `null` means the user cancelled the save dialog shown when neither folder exists.
  * The backend treats the request as untrusted: `export_note_document` checks that the note
  * is inside the requested vault and reads only images whose canonical path stays in it.
  */
@@ -32,7 +33,7 @@ async function invokeNativeNoteDocumentExport(
 
 /**
  * Exports the note's Markdown as it is; the note itself is never written.
- * Resolves with the written path, or `null` when the user cancels the dialog.
+ * Resolves with the written path, or `null` when the user cancels the fallback dialog.
  */
 export async function exportNoteDocument(
 	request: NoteDocumentExportRequest,
@@ -48,7 +49,14 @@ export async function exportNoteDocument(
 	}
 }
 
-/** The last path segment, for a short "Exported …" message. */
-export function exportedFileName(path: string): string {
-	return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
+export interface ExportedLocation {
+	file: string;
+	folder: string;
+}
+
+/** The file and the folder it went to, for a short "Exported … to …" message. */
+export function exportedLocation(path: string): ExportedLocation {
+	const segments = path.split(/[\\/]/).filter(Boolean);
+	const file = segments.at(-1) ?? path;
+	return { file, folder: segments.at(-2) ?? file };
 }
