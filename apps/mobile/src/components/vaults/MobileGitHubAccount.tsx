@@ -7,6 +7,7 @@ import {
 	useMobileColors,
 	useMobileStyles,
 } from "../../ui/theme/useMobileTheme";
+import { GITHUB_APP_INSTALL_URL } from "../../workspace/git/githubClientId";
 import type { useGitHubAccount } from "../../workspace/git/useGitHubAccount";
 import { Text } from "../ui/text";
 import { MobileDeviceCode } from "./MobileDeviceCode";
@@ -156,9 +157,7 @@ function ConfigureRepositoriesButton({
 			variant="ghost"
 			onPress={() => {
 				analytics.capture({ name: "mobile_github_installations_opened" });
-				void Linking.openURL("https://github.com/settings/installations").catch(
-					() => {},
-				);
+				void Linking.openURL(GITHUB_APP_INSTALL_URL).catch(() => {});
 			}}
 		/>
 	);
