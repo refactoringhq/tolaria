@@ -65,6 +65,28 @@ struct EditorSyntax {
     }
 }
 
+/// The syntax snapshot already verified the bytes outside the edited line.
+/// A preview must also occupy the same range in that prefix or suffix, even
+/// when a changed delimiter elsewhere alters how a table is parsed.
+struct EditorPreviewLayout {
+    let length: Int
+    var blocks: [NSRange] = []
+    var pictures: [NSRange] = []
+    var editing = IndexSet()
+
+    func canReuse(_ old: Self, outside area: NSRange) -> Bool {
+        func match(_ current: [NSRange], _ previous: [NSRange]) -> Bool {
+            guard current.count == previous.count else { return false }
+            return zip(current, previous).allSatisfy { next, before in
+                if NSMaxRange(next) <= area.location { return next == before }
+                return next.location >= NSMaxRange(area) && next.length == before.length &&
+                    length - next.location == old.length - before.location
+            }
+        }
+        return editing == old.editing && match(blocks, old.blocks) && match(pictures, old.pictures)
+    }
+}
+
 private extension MarkdownToken {
     func shifted(by delta: Int) -> MarkdownToken {
         func shifted(_ span: NSRange) -> NSRange {

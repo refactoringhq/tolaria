@@ -32,8 +32,9 @@ final class MarkdownAppearance {
         let traits = view.traitCollection
         tablet = traits.userInterfaceIdiom == .pad && traits.horizontalSizeClass == .regular
         accessibility = traits.preferredContentSizeCategory.isAccessibilityCategory
-        length = view.textStorage.length
         let changed = updateSyntax(view, edit: edit)
+        let previous = changed.map { _ in previews(in: view) }
+        length = view.textStorage.length
         let text = view.textStorage.string as NSString
         view.decorations.update(source ? [] : tokens, in: text)
         view.taskMarkers = source ? [] : tokens.compactMap { MarkdownTaskMarker($0, in: text) }
@@ -52,7 +53,7 @@ final class MarkdownAppearance {
         initialized = true
         activeLine = focusedLine(view)
         lastCaret = view.selectedRange.location
-        paint(view, range: repaintRange(view, line: changed))
+        paint(view, range: repaintRange(view, line: changed, previous: previous))
     }
 
     func refreshSections(_ view: MarkdownTextInput) {
@@ -287,25 +288,24 @@ private extension MarkdownAppearance {
     func updateSyntax(_ view: MarkdownTextInput, edit: NSRange?) -> NSRange? {
         let caret = edit?.length == 0 && view.isFirstResponder ? edit?.location : nil
         let changed = syntax.update(view.text, mode: source ? .source : .styled, caret: caret)
-        guard let changed, changed.location == activeLine?.location, canPaintLine(in: view) else { return nil }
+        guard let changed, changed.location == activeLine?.location else { return nil }
         return changed
     }
 
-    // Previews reserve space outside the edited paragraph. Check both the old
-    // and new inventories so that adding or removing a preview resets its space.
-    func canPaintLine(in view: MarkdownTextInput) -> Bool {
-        !view.formulas.needsLayout && !view.pictures.needsLayout
+    func previews(in view: MarkdownTextInput) -> EditorPreviewLayout {
+        EditorPreviewLayout(length: length, blocks: view.formulas.items.map(\.span),
+                            pictures: view.pictures.spans, editing: view.formulas.editing)
     }
 
-    func repaintRange(_ view: MarkdownTextInput, line: NSRange?) -> NSRange {
-        guard let line, line == activeLine, canPaintLine(in: view) else {
-            return NSRange(location: 0, length: length)
-        }
+    func repaintRange(_ view: MarkdownTextInput, line: NSRange?, previous: EditorPreviewLayout?) -> NSRange {
+        let full = NSRange(location: 0, length: length)
+        guard let line, line == activeLine, let previous else { return full }
         // Include neighboring paragraphs for TextKit's inherited attributes
         // and the spacing shared by a leading separator and the first heading.
         let start = max(0, line.location - 1)
         let end = min(length, NSMaxRange(line) + 1)
-        return (view.textStorage.string as NSString).lineRange(for: NSRange(start..<end))
+        let area = (view.textStorage.string as NSString).lineRange(for: NSRange(start..<end))
+        return previews(in: view).canReuse(previous, outside: area) ? area : full
     }
 
     func paint(_ view: UITextView, range: NSRange) {

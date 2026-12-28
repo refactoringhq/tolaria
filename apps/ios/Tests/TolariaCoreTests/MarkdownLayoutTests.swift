@@ -6,6 +6,34 @@ import XCTest
 @testable import TolariaCore
 
 final class MarkdownLayoutTests: XCTestCase {
+    func testPreviewsStayOutsideTypingAndMoveByTheUTF16Delta() {
+        let line = NSRange(10..<25)
+        let old = EditorPreviewLayout(length: 40, blocks: [NSRange(1..<10)], pictures: [NSRange(25..<35)])
+        let next = EditorPreviewLayout(length: 42, blocks: [NSRange(1..<10)], pictures: [NSRange(27..<37)])
+        XCTAssertTrue(next.canReuse(old, outside: NSRange(10..<27)))
+        XCTAssertTrue(old.canReuse(next, outside: line))
+        XCTAssertTrue(old.canReuse(old, outside: line))
+        XCTAssertFalse(old.canReuse(old, outside: NSRange(9..<25)))
+        XCTAssertFalse(old.canReuse(old, outside: NSRange(10..<26)))
+    }
+
+    func testRevealingReplacingOrResizingAPreviewResetsItsSpace() {
+        let line = NSRange(10..<25)
+        let block = NSRange(25..<35)
+        let old = EditorPreviewLayout(length: 40, blocks: [block])
+        for next in [
+            EditorPreviewLayout(length: 40),
+            EditorPreviewLayout(length: 40, pictures: [block]),
+            EditorPreviewLayout(length: 40, blocks: [block], editing: IndexSet(integer: 0)),
+            EditorPreviewLayout(length: 40, blocks: [NSRange(25..<34)]),
+            EditorPreviewLayout(length: 41, blocks: [block]),
+            EditorPreviewLayout(length: 40, blocks: [NSRange(0..<40)])
+        ] {
+            XCTAssertFalse(next.canReuse(old, outside: line))
+            XCTAssertFalse(old.canReuse(next, outside: line))
+        }
+    }
+
     func testTypingInOneParagraphPreservesSurroundingFormattingAndUTF16Offsets() {
         let prefix = "# Café 🏝️\r\n- [x] **Walk** the dog\n"
         let suffix = "\r\n> Try [Maps](trip.md) or [[Musée|🏛️]]\n~~~swift\nlet a = 1\n~~~\n"

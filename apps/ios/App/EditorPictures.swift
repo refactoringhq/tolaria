@@ -9,6 +9,7 @@ final class EditorPictures {
     private let space = EditorPictureRow.height + 2 * EditorPictureRow.gap
     var leadingSpace: CGFloat { rows.first?.range.location == 0 ? space : 0 }
     var needsLayout: Bool { !rows.isEmpty || !buttons.isEmpty }
+    var spans: [NSRange] { rows.map(\.range) }
 
     func update(_ next: EditorPictureSource?) -> Bool {
         guard source?.revision != next?.revision || source?.session != next?.session ||
