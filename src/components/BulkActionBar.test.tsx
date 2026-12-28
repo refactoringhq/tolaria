@@ -26,6 +26,12 @@ describe('BulkActionBar', () => {
     expect(screen.getByText('5 selected')).toBeInTheDocument()
   })
 
+  it('leaves only the way out of the selection where nothing may be changed', () => {
+    render(<BulkActionBar count={2} onClear={vi.fn()} />)
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Clear selection' })])
+  })
+
   it('shows organize, unarchive, and delete buttons in archived view', () => {
     render(<BulkActionBar {...defaultProps} isArchivedView={true} />)
     expect(screen.getByTestId('bulk-organize-btn')).toBeInTheDocument()

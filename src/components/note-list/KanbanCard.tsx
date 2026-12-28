@@ -19,6 +19,8 @@ export interface KanbanCardContext {
 	displayPropsOverride?: string[] | null;
 	/** Localized screen-reader role description for a card. */
 	cardRole: string;
+	/** False where the notes can only be read: a card then only opens its note. */
+	movable: boolean;
 	onOpen: (entry: VaultEntry, event: MouseEvent) => void;
 }
 
@@ -90,15 +92,21 @@ export const KanbanCard = memo(function KanbanCard({
 	const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
 		id: cardId(entry.path),
 		data: { entry },
+		disabled: !context.movable,
 	});
+	const dragProps = context.movable
+		? {
+				...attributes,
+				...listeners,
+				"aria-roledescription": context.cardRole,
+			}
+		: undefined;
 	return (
 		<Button
 			ref={setNodeRef}
 			type="button"
 			variant="ghost"
-			{...attributes}
-			{...listeners}
-			aria-roledescription={context.cardRole}
+			{...dragProps}
 			aria-label={entry.title}
 			className={cn(
 				KANBAN_CARD_SLOT_CLASSNAME,

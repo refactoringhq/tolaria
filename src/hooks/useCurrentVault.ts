@@ -1,6 +1,11 @@
 import { useSyncExternalStore } from "react";
 import { isRemoteBrowserShell } from "../components/web-chrome/syncPillState";
-import type { OwnVault, VaultDescription } from "../lib/account/accountTypes";
+import type {
+	Account,
+	OwnVault,
+	ReadOnlyVault,
+	VaultDescription,
+} from "../lib/account/accountTypes";
 import { askNothing } from "../lib/account/freshness";
 import {
 	getVaultDescription,
@@ -9,6 +14,14 @@ import {
 import { type AppLocale, translate } from "../lib/i18n";
 import { showsOthersVault } from "../lib/sharing/sharedVaultLocation";
 import { useAccount } from "./useAccount";
+import { useSharedNotesReader } from "./useSharedNotesView";
+
+/** The own vault, as its owner's account names it. */
+function ownVaultOf({ vault, billing }: Account): VaultDescription | null {
+	if (!vault) return null;
+	const readOnly = billing?.readOnly ? { until: billing.deleteAfter } : null;
+	return { name: vault.name, owner: null, readOnly };
+}
 
 /**
  * The vault this page is open on, as its owner named it; null until that is known. The account
@@ -16,13 +29,29 @@ import { useAccount } from "./useAccount";
  */
 export function useCurrentVault(): VaultDescription | null {
 	const { status, account } = useAccount();
-	const own = showsOthersVault() ? null : (account?.vault ?? null);
+	const own = account && !showsOthersVault() ? ownVaultOf(account) : null;
 	const asks = !own && status !== "unknown";
 	const description = useSyncExternalStore(
 		asks ? subscribeVaultDescription : askNothing,
 		getVaultDescription,
 	);
-	return own ? { name: own.name, owner: null } : description;
+	return own ?? description;
+}
+
+/** A vault that can only be read, since its owner's subscription has ended. */
+export interface EndedVault extends VaultDescription {
+	readOnly: ReadOnlyVault;
+}
+
+/**
+ * Set while the vault on this page has ended (TOL-640), the own one or a shared one. Whoever was
+ * given single notes learns nothing about the vault around them: their note just can't be edited.
+ */
+export function useEndedVault(): EndedVault | null {
+	const vault = useCurrentVault();
+	const reader = useSharedNotesReader();
+	if (reader || !vault?.readOnly) return null;
+	return { ...vault, readOnly: vault.readOnly };
 }
 
 /** The person's own vault, while it is what this page shows and they are logged in. */

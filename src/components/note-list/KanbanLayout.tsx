@@ -449,10 +449,12 @@ function useKanbanCardContext(props: KanbanLayoutProps): KanbanCardContext {
 		allEntries,
 		displayPropsOverride,
 		locale,
+		onMove,
 		onOpen,
 		properties,
 		typeEntryMap,
 	} = props;
+	const movable = onMove !== undefined;
 	return useMemo(
 		() => ({
 			cardProperties: properties,
@@ -460,12 +462,14 @@ function useKanbanCardContext(props: KanbanLayoutProps): KanbanCardContext {
 			typeEntryMap,
 			displayPropsOverride,
 			cardRole: translate(locale, "layout.cardRole"),
+			movable,
 			onOpen,
 		}),
 		[
 			allEntries,
 			displayPropsOverride,
 			locale,
+			movable,
 			onOpen,
 			properties,
 			typeEntryMap,

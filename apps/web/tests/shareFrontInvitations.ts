@@ -16,7 +16,7 @@ import { type FrontAnswer, json, refusal } from "./shareFrontAnswers";
 const GUESTS_PER_SEAT = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** What a seat costs a year, in cents. */
-const SEAT_PRICE = 9600;
+export const SEAT_PRICE = 9600;
 
 /** Someone who has the whole vault (`*`) or a note, or is invited to it. */
 export interface Holder {

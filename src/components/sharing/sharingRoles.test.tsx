@@ -54,14 +54,14 @@ describe('the entire vault takes a paid seat', () => {
     expect(screen.getByTestId('share-access-note')).toHaveTextContent('Member · full vault access always takes a paid seat.')
   })
 
-  it('says when the front end still asks for a seat', async () => {
+  it('says that a plan comes first when the owner has none', async () => {
     shareApi({ 'POST /api/shares': () => Response.json({ error: { code: 'seat_required' } }, { status: 402 }) })
     await openShareDialog(available())
 
     chooseOption(screen.getByTestId('share-scope'), 'Entire vault')
     inviteFromDialog('@bo')
 
-    expect(await screen.findByTestId('share-error')).toHaveTextContent('Full vault access needs a paid seat.')
+    expect(await screen.findByTestId('share-error')).toHaveTextContent('Full vault access needs a paid plan. Choose one under Billing, then invite them.')
   })
 })
 
@@ -93,7 +93,14 @@ describe('named guests are free, five per paid seat', () => {
     expect(screen.getByTestId('share-access-note')).toHaveTextContent('All 5 guest places are used.')
     inviteFromDialog('@newcomer')
 
-    expect(await screen.findByTestId('share-error')).toHaveTextContent('All guest places are used. Add a paid seat or remove a guest first.')
+    expect(await screen.findByTestId('share-error')).toHaveTextContent('There’s no free guest place. Add a paid seat or remove a guest first.')
+  })
+
+  it('says that guests need a plan where there is no place at all', async () => {
+    shareApi()
+    await openShareDialog(available({ seats: { paidSeats: 0, guestsPerSeat: 5, guests: 0 } }))
+
+    expect(screen.getByTestId('share-access-note')).toHaveTextContent('Inviting guests needs a paid plan. You can choose one under Billing.')
   })
 })
 

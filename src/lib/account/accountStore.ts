@@ -128,6 +128,11 @@ export function isLoggedOut(): boolean {
 	return getAccount().status === "logged_out";
 }
 
+/** Whether the own vault can only be read, because the person's subscription has ended (TOL-640). */
+export function isOwnVaultReadOnly(): boolean {
+	return getAccount().account?.billing?.readOnly ?? false;
+}
+
 /** The own vault's name as just saved. */
 export function renameOwnVault(name: string): void {
 	const { status, account } = getAccount();

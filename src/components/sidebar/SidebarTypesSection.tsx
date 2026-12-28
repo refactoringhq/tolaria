@@ -26,8 +26,18 @@ export interface SidebarSectionProps {
   locale?: AppLocale
 }
 
-const SortableSection = ({ group, sectionProps }: { group: SectionGroup; sectionProps: SidebarSectionProps }) => {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: group.type })
+interface SortableSectionProps {
+  group: SectionGroup
+  sectionProps: SidebarSectionProps
+  /** False where the vault can only be read: the types then keep their order. */
+  sortable: boolean
+}
+
+const SortableSection = ({ group, sectionProps, sortable }: SortableSectionProps) => {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: group.type,
+    disabled: !sortable,
+  })
   const isRenaming = sectionProps.renamingType === group.type
 
   return (
@@ -41,7 +51,7 @@ const SortableSection = ({ group, sectionProps }: { group: SectionGroup; section
         padding: '0 6px',
       }}
       data-note-drop-type={group.type}
-      {...attributes}
+      {...(sortable ? attributes : undefined)}
     >
       <SectionContent
         group={group}
@@ -65,25 +75,27 @@ const SortableSection = ({ group, sectionProps }: { group: SectionGroup; section
 const TypesHeaderActions = (options: {
   locale: AppLocale
   onCreateNewType?: () => void
-  setShowCustomize: Dispatch<SetStateAction<boolean>>
+  onCustomize?: () => void
 }) => {
-  const { locale, onCreateNewType, setShowCustomize } = options
+  const { locale, onCreateNewType, onCustomize } = options
   return (
     <div className="flex items-center gap-1.5">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        title={translate(locale, 'sidebar.action.customizeSections')}
-        aria-label={translate(locale, 'sidebar.action.customizeSections')}
-        className="h-auto w-auto min-w-0 rounded-none p-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
-        onClick={(event) => {
-          event.stopPropagation()
-          setShowCustomize((value) => !value)
-        }}
-      >
-        <SlidersHorizontal size={12} className="text-muted-foreground hover:text-foreground" />
-      </Button>
+      {onCustomize && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          title={translate(locale, 'sidebar.action.customizeSections')}
+          aria-label={translate(locale, 'sidebar.action.customizeSections')}
+          className="h-auto w-auto min-w-0 rounded-none p-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
+          onClick={(event) => {
+            event.stopPropagation()
+            onCustomize()
+          }}
+        >
+          <SlidersHorizontal size={12} className="text-muted-foreground hover:text-foreground" />
+        </Button>
+      )}
       {onCreateNewType && (
         <Button
           type="button"
@@ -111,14 +123,14 @@ interface TypesSectionProps {
   allSectionGroups: SectionGroup[]
   sectionIds: string[]
   sensors: ReturnType<typeof useSensors>
-  handleDragEnd: (event: DragEndEvent) => void
+  handleDragEnd?: (event: DragEndEvent) => void
   sectionProps: SidebarSectionProps
   collapsed: boolean
   onToggle: () => void
   showCustomize: boolean
   setShowCustomize: Dispatch<SetStateAction<boolean>>
   isSectionVisible: (type: string) => boolean
-  toggleVisibility: (type: string, typeEntryPath?: string) => void
+  toggleVisibility?: (type: string, typeEntryPath?: string) => void
   onCreateNewType?: () => void
   customizeRef: RefObject<HTMLDivElement | null>
   workspaceOrder?: readonly string[]
@@ -132,7 +144,12 @@ const TypesList = (options: Pick<TypesSectionProps, 'handleDragEnd' | 'sectionId
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={sectionIds} strategy={verticalListSortingStrategy}>
           {visibleSections.map((group) => (
-            <SortableSection key={group.type} group={group} sectionProps={sectionProps} />
+            <SortableSection
+              key={group.type}
+              group={group}
+              sectionProps={sectionProps}
+              sortable={handleDragEnd !== undefined}
+            />
           ))}
         </SortableContext>
       </DndContext>
@@ -154,10 +171,10 @@ export const TypesSection = (options: TypesSectionProps) => {
           <TypesHeaderActions
             locale={locale}
             onCreateNewType={onCreateNewType}
-            setShowCustomize={setShowCustomize}
+            onCustomize={toggleVisibility && (() => setShowCustomize((value) => !value))}
           />
         </SidebarGroupHeader>
-        {showCustomize && (
+        {showCustomize && toggleVisibility && (
           <VisibilityPopover
             entries={entries}
             sections={allSectionGroups}

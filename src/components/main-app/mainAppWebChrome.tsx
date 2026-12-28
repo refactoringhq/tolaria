@@ -11,7 +11,7 @@ import {
 } from "../sidebar/SidebarChrome";
 import { vaultLabelAt } from "../status-bar/vaultLabel";
 import { AccountButton } from "../web-chrome/AccountButton";
-import { SidebarSyncProblem } from "../web-chrome/WebSyncPills";
+import { SidebarPill } from "../web-chrome/WebSyncPills";
 import { SharedVaultNote, WebVaultMenu } from "../web-chrome/WebVaultMenu";
 
 function webSyncInputs(ctx: MainAppContext): WebSyncInputs {
@@ -69,7 +69,7 @@ export function webSidebarChrome(ctx: MainAppContext) {
 				locale={appLocale}
 				leading={
 					<>
-						<SidebarSyncProblem {...webSyncInputs(ctx)} />
+						<SidebarPill {...webSyncInputs(ctx)} />
 						<AccountButton locale={appLocale} />
 					</>
 				}
@@ -109,5 +109,6 @@ export function webWorkspaceNotices(ctx: MainAppContext) {
 		sync: webSyncInputs(ctx),
 		webDialog: ctx.webDialog,
 		onWebDialogChange: ctx.setWebDialog,
+		onExport: () => void exportVault(ctx),
 	};
 }

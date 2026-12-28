@@ -6,6 +6,7 @@ import {
 	captureSharedNotes,
 } from "./webSharingCaptures.ts";
 import { WebStage } from "./webStage.ts";
+import { captureSubscription } from "./webSubscriptionCaptures.ts";
 import { captureWorkspace } from "./webWorkspaceCaptures.ts";
 
 const THEMES: readonly CatalogTheme[] = ["light", "dark"];
@@ -60,6 +61,13 @@ for (const theme of THEMES) {
 			request,
 		}) => {
 			await captureSessionEnd(stage, browser, request, ctx);
+		});
+
+		test(`captures the states of a subscription (${viewport}, ${theme})`, async ({
+			browser,
+			request,
+		}) => {
+			await captureSubscription(stage, browser, request, ctx);
 		});
 	}
 }

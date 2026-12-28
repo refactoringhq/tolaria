@@ -403,6 +403,7 @@ function CollectionContent({
 	contentProps,
 	locale,
 }: NoteListLayoutContentsProps) {
+	const { onUpdateTypeSort } = contentProps;
 	return (
 		<CollectionLayoutBody
 			layout={layout}
@@ -414,8 +415,10 @@ function CollectionContent({
 			displayPropsOverride={contentProps.displayPropsOverride}
 			selectedNotePath={contentProps.selectedNotePath}
 			onOpen={contentProps.handleClickNote}
-			onMove={(entry, property, value) =>
-				contentProps.onUpdateTypeSort?.(entry.path, property, value)
+			onMove={
+				onUpdateTypeSort &&
+				((entry, property, value) =>
+					onUpdateTypeSort(entry.path, property, value))
 			}
 			onCreate={contentProps.handleCreateNote}
 		/>

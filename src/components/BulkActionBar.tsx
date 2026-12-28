@@ -6,8 +6,8 @@ interface BulkActionBarProps {
   count: number
   isArchivedView?: boolean
   onOrganize?: () => void
-  onArchive: () => void
-  onDelete: () => void
+  onArchive?: () => void
+  onDelete?: () => void
   onUnarchive?: () => void
   onClear: () => void
 }
@@ -45,10 +45,12 @@ function BulkActionButton({ ariaLabel, children, destructive = false, onClick, t
 function renderPrimaryActions(
   isArchivedView: boolean,
   onOrganize: (() => void) | undefined,
-  onArchive: () => void,
-  onDelete: () => void,
+  onArchive: (() => void) | undefined,
+  onDelete: (() => void) | undefined,
   onUnarchive: (() => void) | undefined,
 ) {
+  const canChangeNotes = Boolean(onOrganize ?? onArchive ?? onDelete)
+  if (!canChangeNotes) return null
   const archiveLabel = isArchivedView ? 'Unarchive selected notes' : 'Archive selected notes'
   const archiveIcon = isArchivedView ? <ArrowCounterClockwise size={16} /> : <Archive size={16} />
   const archiveHandler = isArchivedView ? onUnarchive : onArchive

@@ -7,6 +7,7 @@ import { NoteList } from './NoteList'
 import { PulseView } from './PulseView'
 import { ResizeHandle } from './ResizeHandle'
 import { Sidebar } from './Sidebar'
+import { useAllowedChanges } from './allowedChanges'
 import { createWorkspaceList, editableNoteActions, type OpenNoteActionOptions, type WorkspaceListOptions } from './appWorkspacePaneProps'
 
 interface PaneLayout {
@@ -127,7 +128,8 @@ function WorkspaceAiLauncher({ visible, options }: { visible: boolean; options: 
   )
 }
 
-export function AppWorkspacePanes(props: AppWorkspacePanesProps) {
+export function AppWorkspacePanes(options: AppWorkspacePanesProps) {
+  const props = useAllowedChanges(options)
   const { ai, browserWindow, collectionLayout, editor, highlightedPane, layout, list, noteOpen, primaryWindow } = props
   return (
     <div

@@ -340,3 +340,4 @@ proposed → active → superseded
 | [0348](0348-invitations-are-offers-until-accepted.md) | An invitation is an offer until it is accepted, and its seat is charged then; the server alone decides about seats | active |
 | [0349](0349-ended-sessions-keep-changes-on-the-device.md) | When a session ends, the web app keeps what is written and sends it once the same person has logged in again | active |
 | [0350](0350-a-browser-keeps-things-for-one-account.md) | What a browser keeps belongs to one account, and goes when that person logs out | active |
+| [0351](0351-an-ended-subscription-leaves-a-vault-to-read.md) | An ended subscription leaves a vault to read: what would change it isn't offered, and it comes back by itself | active |

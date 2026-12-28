@@ -55,6 +55,25 @@ describe("the account", () => {
 		});
 	});
 
+	it.each<[string, unknown, unknown]>([
+		[
+			"in full",
+			{ amount: 1_000, currency: "usd" },
+			{ amount: 1_000, currency: "usd" },
+		],
+		["without a currency", { amount: 1_000 }, null],
+		["not at all", undefined, null],
+	])(
+		"takes a next charge only as a whole: %s",
+		async (_how, nextCharge, expected) => {
+			const billing = { ...NORA.billing, nextCharge };
+			stubFront({ "/api/account": answer(200, { ...NORA, billing }) });
+
+			const account = await readAccount();
+			expect(account.billing?.nextCharge).toEqual(expected);
+		},
+	);
+
 	it.each([
 		["past_due", "past_due"],
 		["unpaid", "past_due"],
@@ -108,7 +127,27 @@ describe("a vault's name", () => {
 		await expect(readVaultDescription("v_nora")).resolves.toEqual({
 			name: "Workshops",
 			owner,
+			readOnly: null,
 		});
+	});
+
+	it("comes with the day until which an ended one can be read", async () => {
+		const until = Date.UTC(2027, 3, 23);
+		stubFront({
+			"/api/vaults/v_nora": answer(200, {
+				vault: { id: "v_nora", name: "Workshops" },
+				readOnly: { since: 1, until },
+			}),
+			"/api/vaults/v_old": answer(200, {
+				vault: { id: "v_old", name: "Old" },
+				readOnly: {},
+			}),
+		});
+
+		const ended = await readVaultDescription("v_nora");
+		expect(ended?.readOnly).toEqual({ until });
+		const undated = await readVaultDescription("v_old");
+		expect(undated?.readOnly).toEqual({ until: null });
 	});
 
 	it("can be changed, and is then what the front saved", async () => {

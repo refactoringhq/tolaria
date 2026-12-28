@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	ENDED,
 	leaveHostedFront,
 	NO_ACCOUNT,
 	NORA,
@@ -13,8 +14,10 @@ import {
 } from "../lib/account/accountStore";
 import { AFTER_STARTUP_MS } from "../lib/account/freshness";
 import { resetVaultDescriptionForTests } from "../lib/account/vaultDescription";
+import { resetVaultAccessForTests } from "../lib/sharing/vaultAccess";
 import {
 	useCurrentVault,
+	useEndedVault,
 	useOwnVault,
 	useShownVaultLabel,
 } from "./useCurrentVault";
@@ -42,6 +45,7 @@ afterEach(() => {
 	vi.useRealTimers();
 	leaveHostedFront();
 	resetVaultDescriptionForTests();
+	resetVaultAccessForTests();
 	resetAccountForTests();
 	vi.restoreAllMocks();
 });
@@ -53,7 +57,11 @@ describe("the vault on screen", () => {
 		const { result } = renderHook(() => useCurrentVault());
 
 		await act(() => vi.advanceTimersByTimeAsync(AFTER_STARTUP_MS));
-		expect(result.current).toEqual({ name: "Nora’s vault", owner: null });
+		expect(result.current).toEqual({
+			name: "Nora’s vault",
+			owner: null,
+			readOnly: null,
+		});
 		expect(fetch.mock.calls.map(([address]) => address)).toEqual([
 			"/api/account",
 		]);
@@ -68,7 +76,11 @@ describe("the vault on screen", () => {
 		const { result } = renderHook(() => useCurrentVault());
 
 		await waitFor(() =>
-			expect(result.current).toEqual({ name: "Garden", owner: TOMAS }),
+			expect(result.current).toEqual({
+				name: "Garden",
+				owner: TOMAS,
+				readOnly: null,
+			}),
 		);
 	});
 
@@ -85,6 +97,46 @@ describe("the vault on screen", () => {
 		leaveHostedFront();
 		resetAccountForTests();
 		expect(shownLabel().current).toBe("demo-vault-v2");
+	});
+});
+
+describe("a vault whose subscription has ended", () => {
+	const UNTIL = Date.UTC(2027, 3, 23);
+
+	it("is the own one as the account says", () => {
+		const { result } = renderHook(() => useEndedVault());
+		expect(result.current).toBeNull();
+
+		act(() => resetAccountForTests({ status: "ready", account: ENDED }));
+		const { result: ended } = renderHook(() => useEndedVault());
+		expect(ended.current).toEqual({
+			name: "Nora’s vault",
+			owner: null,
+			readOnly: { until: ENDED.billing?.deleteAfter },
+		});
+	});
+
+	it.each<[string, string, boolean]>([
+		["for the members of a whole vault", "*", true],
+		["for a guest, who knows nothing about the vault", "a.md", false],
+	])("is someone else's: %s", async (_who, scope, told) => {
+		openHostedFront("/vaults/v_9/");
+		resetVaultAccessForTests({
+			kind: "shared",
+			access: { subject: "u_nora", grants: [{ scope, role: "viewer" }] },
+		});
+		const vault = { id: "v_9", name: "Garden" };
+		const readOnly = { since: 1, until: UNTIL };
+		stubFront({
+			"/api/vaults/v_9": () => Response.json({ vault, owner: TOMAS, readOnly }),
+		});
+		const { result } = renderHook(() => ({
+			ended: useEndedVault(),
+			vault: useCurrentVault(),
+		}));
+
+		await waitFor(() => expect(result.current.vault).not.toBeNull());
+		expect(result.current.ended).toEqual(told ? result.current.vault : null);
 	});
 });
 

@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import {
+  canChangeVault,
   canWritePath,
   checkVaultAccess,
   getVaultAccess,
@@ -17,7 +18,12 @@ export function useVaultAccess(): VaultAccessState {
   return access
 }
 
-/** True when the note at `path` (or, with none, the vault) was shared with the user to view only. */
+/** True when files can be added, moved and deleted here. */
+export function useCanChangeVault(): boolean {
+  return canChangeVault(useVaultAccess())
+}
+
+/** True when the note at `path` (or, with none, the vault) can only be read here. */
 export function useSharedReadOnly(path: string | null): boolean {
   const access = useVaultAccess()
   return path ? !canWritePath(access, path) : isViewOnly(access)

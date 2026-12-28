@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	ENDED,
 	leaveHostedFront,
 	NORA,
 	openHostedFront,
@@ -59,11 +60,14 @@ function ownVault(kind: OwnVault["kind"]): void {
 	});
 }
 
-function sharedVault(role: SharedRole): void {
-	const access = { subject: "u_nora", grants: [{ scope: "a.md", role }] };
+function sharedVault(
+	role: SharedRole,
+	{ scope = "a.md", readOnly = null as object | null } = {},
+): void {
+	const access = { subject: "u_nora", grants: [{ scope, role }] };
+	const vault = { id: "v_9", name: "Garden" };
 	stubFront({
-		"/api/vaults/v_9": () =>
-			Response.json({ vault: { id: "v_9", name: "Garden" }, owner: TOMAS }),
+		"/api/vaults/v_9": () => Response.json({ vault, owner: TOMAS, readOnly }),
 		"https://front.test/v1/vault": () => Response.json({ access }),
 	});
 	openHostedFront("/vaults/v_9/");
@@ -90,6 +94,17 @@ describe("the vault menu in the browser", () => {
 			`Nora’s vault${detail}`,
 			"Shared with me",
 			"Share vault…",
+			"Export as .zip",
+			"Rename vault…",
+		]);
+	});
+
+	it("offers no sharing once the subscription has ended, but the export (TOL-640)", () => {
+		ownVault("cloud");
+		resetAccountForTests({ status: "ready", account: ENDED });
+		expect(rowsOf(renderMenu())).toEqual([
+			"Nora’s vaultRead-only",
+			"Shared with me",
 			"Export as .zip",
 			"Rename vault…",
 		]);
@@ -132,5 +147,16 @@ describe("the vault menu in the browser", () => {
 			`Shared by Tomas Weber · ${words}`,
 		);
 		expect(rowsOf(trigger)).toEqual([`Garden${words}`, "Shared with me"]);
+	});
+
+	it("says that somebody else's vault can only be read once its subscription has ended (TOL-640)", async () => {
+		sharedVault("viewer", { scope: "*", readOnly: { since: 1, until: 2 } });
+		const trigger = renderMenu();
+		await waitFor(() =>
+			expect(screen.getByTestId("status-shared-role")).toHaveTextContent(
+				"Shared by Tomas Weber · Read-only",
+			),
+		);
+		expect(rowsOf(trigger)).toEqual(["GardenRead-only", "Shared with me"]);
 	});
 });
