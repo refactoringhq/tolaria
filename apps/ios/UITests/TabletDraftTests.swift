@@ -22,17 +22,60 @@ final class TabletDraftTests: XCTestCase {
         let original = app.buttons[selected.identifier].firstMatch
         app.buttons["note.done"].firstMatch.tap()
         XCTAssertTrue(bold.waitForNonExistence(timeout: 6))
+        let other = NSPredicate(format: "identifier MATCHES[c] %@ AND selected == false", #"note\..+\.(md|markdown)"#)
+        let neighbor = app.buttons.matching(other).firstMatch
+        XCTAssertTrue(neighbor.exists)
+        let row = app.buttons[neighbor.identifier].firstMatch
+        let restingY = row.frame.minY
         compose.tap()
         XCTAssertTrue(original.waitForNonExistence(timeout: 6))
         capture("Replacing draft")
+        XCTAssertEqual(row.frame.minY, restingY, accuracy: 1)
         XCTAssertTrue(editor.exists)
         XCTAssertFalse(app.staticTexts["No note selected"].firstMatch.exists)
         XCTAssertFalse(bold.exists)
         XCTAssertTrue(bold.wait(for: \.isHittable, toEqual: true, timeout: 8))
         XCTAssertTrue(selected.waitForExistence(timeout: 6))
+        XCTAssertEqual(row.frame.minY, restingY, accuracy: 1)
         editor.typeText("New trail")
         XCTAssertTrue((editor.value as? String)?.contains("New trail") == true)
         capture("Replacement title")
+    }
+
+    func testReplacingAnUntouchedDraftKeepsSidebarCounts() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        continueAfterFailure = false
+        let device = XCUIDevice.shared
+        let previous = device.orientation
+        defer { device.orientation = previous }
+        device.orientation = .landscapeLeft
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["TOLARIA_DELAY_DRAFT_REPLACEMENT"] = "1"
+        app.launch()
+        let compose = app.buttons["library.compose"].firstMatch
+        let bold = app.buttons["Bold"].firstMatch
+        XCTAssertTrue(compose.waitForExistence(timeout: 18))
+        compose.tap()
+        XCTAssertTrue(bold.waitForExistence(timeout: 8))
+        app.buttons["note.done"].firstMatch.tap()
+        XCTAssertTrue(bold.waitForNonExistence(timeout: 6))
+        let buttons = ["Inbox", "All Notes", "Note"].map { app.buttons["sidebar." + $0].firstMatch }
+        if !buttons[0].isHittable { app.buttons["tablet.toggleSidebar"].firstMatch.tap() }
+        XCTAssertTrue(buttons[0].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let counts = buttons.map(\.label)
+        let draft = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'note.untitled-note-'"))
+        let original = app.buttons[draft.firstMatch.identifier].firstMatch
+        compose.tap()
+        XCTAssertTrue(original.waitForNonExistence(timeout: 6))
+        capture("Sidebar during replacement")
+        XCTAssertEqual(buttons.map(\.label), counts)
+        XCTAssertFalse(bold.exists)
+        XCTAssertTrue(bold.waitForExistence(timeout: 8))
+        // The landscape keyboard can cover the Types section. Compare at the original height.
+        app.buttons["note.done"].firstMatch.tap()
+        XCTAssertTrue(bold.waitForNonExistence(timeout: 6))
+        XCTAssertEqual(buttons.map(\.label), counts)
+        capture("Sidebar after replacement")
     }
 
     func testSelectedRowFollowsTypingBeforeTheFirstSave() throws {

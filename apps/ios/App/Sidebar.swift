@@ -206,7 +206,7 @@ struct Sidebar: View {
     }
 
     private func destination(_ scope: CollectionScope, icon: String) -> some View {
-        let count = model.pendingRows.count(in: scope, library: model.library)
+        let count = model.pendingRows.count(in: scope, library: model.displayedLibrary)
         let title = Text(model.sidebarTitle(scope)).font(.body)
         let total = Text(count, format: .number).font(.subheadline).foregroundStyle(.secondary)
         return Button {
@@ -290,6 +290,7 @@ private struct FolderDeletionDialog: ViewModifier {
 
 extension Workspace {
     func count(for scope: CollectionScope) -> Int {
+        let library = displayedLibrary
         if case .view(let name) = scope {
             let notes = savedView(for: name)?.rows(in: library) ?? []
             return pendingRows.visible(notes, in: scope).count

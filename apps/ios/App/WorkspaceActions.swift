@@ -1,10 +1,27 @@
 import Foundation
 import SwiftUI
 
+// Presentation only. Commands, navigation and persistence still use the live editor and library.
+struct DraftReplacement {
+    let editor: EditorSession
+    let scope: CollectionScope
+    let archived: Bool
+    let library: Library
+}
+
 extension Workspace {
-    // Keep the outgoing page visible during replacement. All commands and
-    // persistence still use only the live editor, which clears on discard.
-    var displayedEditor: EditorSession? { editor ?? replacingDraft }
+    var displayedEditor: EditorSession? { editor ?? replacingDraft?.editor }
+
+    var displayedLibrary: Library { replacingDraft?.library ?? library }
+    var rows: [Note] { rows(in: library) }
+
+    func rows(in library: Library) -> [Note] {
+        if case .view = scope { return currentView?.rows(in: library) ?? [] }
+        if case .type(let name) = scope {
+            return typeCatalog(in: library).rows(name, in: library.notes, archived: showArchived)
+        }
+        return library.members(of: scope, archived: showArchived)
+    }
 
     func create(type requested: String? = nil, title: String = "", in folder: String? = nil) {
         if readRequest != nil || automaticNames.moving != nil {
@@ -35,7 +52,9 @@ extension Workspace {
     }
 
     private func prepareDraftReplacement() async throws {
-        if tabletList != nil, editor?.pristine == true { replacingDraft = editor }
+        if tabletList != nil, let editor, editor.pristine {
+            replacingDraft = DraftReplacement(editor: editor, scope: scope, archived: showArchived, library: library)
+        }
         try await discardPristine()
         #if DEBUG && targetEnvironment(simulator)
         if replacingDraft != nil, ProcessInfo.processInfo.environment["TOLARIA_DELAY_DRAFT_REPLACEMENT"] == "1" {

@@ -1,7 +1,9 @@
 import SwiftUI
 
 extension Workspace {
-    var typeCatalog: TypeCollection {
+    var typeCatalog: TypeCollection { typeCatalog(in: library) }
+
+    func typeCatalog(in library: Library) -> TypeCollection {
         TypeCollection(names: library.types, definitions: Array(definitions.values))
     }
 
@@ -68,9 +70,10 @@ struct TypeSectionList: View {
     @State private var deletion: TypeDeletion?
 
     var body: some View {
-        let collection = model.typeCatalog
+        let library = model.displayedLibrary
+        let collection = model.typeCatalog(in: library)
         let entries = collection.visible
-        let counts = expanded ? collection.counts(in: model.library.notes, pending: model.pendingRows) : [:]
+        let counts = expanded ? collection.counts(in: library.notes, pending: model.pendingRows) : [:]
         Section {
             if expanded {
                 ForEach(entries) { section in

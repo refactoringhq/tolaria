@@ -37,15 +37,24 @@ struct NoteList: View {
     private var presentingSheet: Bool { editingView != nil || editingType != nil || customizing }
     private var acceptsArrows: Bool { deletion == nil && !presentingSheet }
 
-    private var visibleNotes: [Note] {
+    private func filtered(_ rows: [Note]) -> [Note] {
         CollectionFilter(query, preferences: model.listPreferences)
-            .filter(model.listRows, in: model.library, display: model.displayedFields)
+            .filter(rows, in: model.library, display: model.displayedFields)
     }
 
     private typealias Day = NoteDay
 
-    private var grouped: [Day] {
-        let notes = visibleNotes
+    private var grouped: [Day] { groups(for: filtered(model.listRows)) }
+
+    private var displayedGroups: [Day] {
+        guard tablet, let draft = model.replacingDraft, draft.scope == model.scope,
+              draft.archived == model.showArchived else { return grouped }
+        let rows = model.rows(in: draft.library)
+        let visible = model.pendingRows.visible(rows, in: model.scope, archived: model.showArchived)
+        return groups(for: filtered(visible))
+    }
+
+    private func groups(for notes: [Note]) -> [Day] {
         if let sort = model.selectedType?.definition?.sort, !sort.isEmpty {
             return [Day(date: nil, notes: notes)]
         }
@@ -73,7 +82,7 @@ struct NoteList: View {
     }
 
     private var list: some View {
-        let allGroups = grouped
+        let allGroups = displayedGroups
         let groups = swipes.display(window.visible(allGroups))
         let count = groups.reduce(0) { $0 + $1.notes.count }
         let edge = count == window.limit ? groups.last?.notes.last?.path : nil
@@ -103,7 +112,14 @@ struct NoteList: View {
             }
         }
         .id(model.scope)
-        .animation(reducedMotion ? nil : .snappy, value: groups.flatMap(\.notes).map(\.path))
+        .animation(reducedMotion ? nil : .snappy, value: animationOrder(groups))
+    }
+
+    // Replacing a blank draft keeps the same visual slot. ForEach and selection still use real file paths.
+    private func animationOrder(_ groups: [Day]) -> [String?] {
+        let editor = tablet ? model.displayedEditor : nil
+        let draftPath = editor?.pristine == true ? editor?.note.path : nil
+        return groups.flatMap(\.notes).map { $0.path == draftPath ? nil : $0.path }
     }
 
     @ViewBuilder private var collection: some View {
@@ -113,7 +129,7 @@ struct NoteList: View {
             } else if let board = model.board {
                 VStack(spacing: 0) {
                     if showsFilter { filter.padding(.horizontal) }
-                    KanbanBoard(layout: board, notes: visibleNotes)
+                    KanbanBoard(layout: board, notes: filtered(model.listRows))
                         .id(model.scope)
                 }
             } else if tablet {
@@ -177,7 +193,9 @@ struct NoteList: View {
     }
 
     private var filter: some View {
-        let counts = model.library.scopeCounts(model.scope, catalog: model.typeCatalog, pending: model.pendingRows)
+        let library = model.displayedLibrary
+        let catalog = model.typeCatalog(in: library)
+        let counts = library.scopeCounts(model.scope, catalog: catalog, pending: model.pendingRows)
         let archived = Binding(get: { model.showArchived }, set: { model.show(model.scope, archived: $0) })
         return Picker("", selection: archived) {
             Text(tr("noteList.filter.open") + " (" + counts.open.formatted() + ")").tag(false)

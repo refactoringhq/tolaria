@@ -36,6 +36,14 @@ struct NoteSwipeRow: View {
     private var favorite: SwipeChoice { model.pendingRows.state(of: note).favorite ? .unfavorite : .favorite }
 
     var body: some View {
+        if model.replacingDraft?.editor.note.path == note.path {
+            label.allowsHitTesting(false).accessibilityHidden(true)
+        } else {
+            swipeRow
+        }
+    }
+
+    private var swipeRow: some View {
         content
             .overlay(alignment: .trailing) {
                 if distance > 0 { actions }
@@ -66,19 +74,23 @@ struct NoteSwipeRow: View {
             .sensoryFeedback(.impact(weight: .light), trigger: performed)
     }
 
+    private var label: some View {
+        NoteRow(note: note, tablet: tablet, display: model.displayedFields(for: note),
+                draft: highlighted ? model.displayedEditor : nil)
+            .padding(.horizontal, tablet ? 16 : 20)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 13)
+                    .fill(Color.accentColor.opacity(highlighted ? 0.11 : 0))
+                    .padding(.horizontal, 7)
+            }
+            .motionProbe(selecting ? .selectedRow : .row)
+    }
+
     private var content: some View {
         Button(action: tap) {
-            NoteRow(note: note, tablet: tablet, display: model.displayedFields(for: note),
-                    draft: highlighted ? model.displayedEditor : nil)
-                .padding(.horizontal, tablet ? 16 : 20)
-                .padding(.vertical, 14)
-                .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-                .background {
-                    RoundedRectangle(cornerRadius: 13)
-                        .fill(Color.accentColor.opacity(highlighted ? 0.11 : 0))
-                        .padding(.horizontal, 7)
-                }
-                .motionProbe(selecting ? .selectedRow : .row)
+            label
                 .offset(x: direction == .rightToLeft ? distance : -distance)
                 .contentShape(Rectangle())
         }

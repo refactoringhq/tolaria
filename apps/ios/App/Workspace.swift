@@ -43,7 +43,7 @@ final class Workspace {
     }
     private(set) var readRequest: NoteReadRequest?
     var editor: EditorSession?
-    var replacingDraft: EditorSession?
+    var replacingDraft: DraftReplacement?
     var failedRead: ReadRetry?
     var failedWrite: ListWrite?
     var failed: String? {
@@ -113,14 +113,6 @@ final class Workspace {
 }
 
 extension Workspace {
-    var rows: [Note] {
-        if case .view = scope { return currentView?.rows(in: library) ?? [] }
-        if case .type(let name) = scope {
-            return typeCatalog.rows(name, in: library.notes, archived: showArchived)
-        }
-        return library.members(of: scope, archived: showArchived)
-    }
-
     func perform(
         _ failure: String = "mobile.vaults.saveFailed", recovering recovery: DraftRecovery? = nil,
         transferring: Bool = false, reading request: NoteReadRequest? = nil, updating: Bool = false,
