@@ -1,5 +1,6 @@
 import { basename } from 'node:path'
 import type {
+  DeletedNotesResponse,
   DeleteResult,
   FileEntry,
   FolderCreateResult,
@@ -14,6 +15,7 @@ import type {
   WriteResult,
 } from '../../../packages/protocol/src/index.ts'
 import type { CoAuthor } from './coAuthors.ts'
+import { type DeletedNotesQuery, deletedNotes } from './deletedNotes.ts'
 import { notFound, stale, VaultError } from './errors.ts'
 import { GitRepo, REMOTE, type RepoOptions } from './gitRepo.ts'
 import { GitSync, type VaultChange } from './gitSync.ts'
@@ -59,6 +61,8 @@ export type WritePrecondition =
   | { kind: 'absent' }
   /** `If-Match: *`: explicit last-write-wins overwrite. */
   | { kind: 'any' }
+  /** The write needs an empty place: refused when a file is there, never kept as a conflict copy. */
+  | { kind: 'free' }
 
 export interface Timings {
   pullMs: number
@@ -241,6 +245,11 @@ export class Vault {
     return checkpointsOf(this.repo, path, limit)
   }
 
+  /** One part of the notes that were deleted and are not there again (see `deletedNotes.ts`). */
+  deleted(query: DeletedNotesQuery): Promise<DeletedNotesResponse> {
+    return deletedNotes(this.repo, query)
+  }
+
   /** A note's content at one of its checkpoints; null where the note did not exist then. */
   readAt(path: VaultPath, checkpoint: string): Promise<Buffer | null> {
     return contentAt(this.repo, path, checkpoint)
@@ -250,11 +259,11 @@ export class Vault {
    * Puts a checkpoint's content back into the note as a new commit. Nothing is reset: the
    * checkpoints after it stay in the history, and a deleted note comes back.
    */
-  async restore(path: VaultPath, checkpoint: string, coAuthors: CommitCoAuthors = []): Promise<TimedWriteResult> {
+  async restore(path: VaultPath, checkpoint: string, precondition: WritePrecondition, coAuthors: CommitCoAuthors = []): Promise<TimedWriteResult> {
     const bytes = await this.readAt(path, checkpoint)
     if (!bytes) throw notFound(path)
     const message = restoreMessage(path, checkpoint)
-    return this.writePending({ path, bytes, precondition: { kind: 'any' }, coAuthors, message })
+    return this.writePending({ path, bytes, precondition, coAuthors, message })
   }
 
   /**
@@ -433,11 +442,18 @@ export class Vault {
     this.log(`WARNING: failed to push ${ahead.stdout.trim()} commit(s) on shutdown; they remain local only`)
   }
 
+  /** What is at the path now, or null. Refuses a folder, and a file where the place has to be free. */
+  private async currentFor({ path, precondition }: PendingWrite): Promise<Buffer | null> {
+    const current = await this.repo.readIfExists(path)
+    if (!current && this.repo.exists(path)) throw new VaultError(409, 'destination_exists', `${path} is a folder`)
+    if (current && precondition.kind === 'free') throw new VaultError(409, 'destination_exists', `${path} already exists`)
+    return current
+  }
+
   /** Writes and commits the bytes where the precondition allows: the path or a conflict copy. */
   private async store(pending: PendingWrite): Promise<Placement> {
     const { path, bytes, precondition, coAuthors } = pending
-    const current = await this.repo.readIfExists(path)
-    if (!current && this.repo.exists(path)) throw new VaultError(409, 'destination_exists', `${path} is a folder`)
+    const current = await this.currentFor(pending)
     const outcome = writeOutcome(current ? blobEtag(current) : null, blobEtag(bytes), precondition)
     if (outcome === 'unchanged') return { outcome, path }
     const target = outcome === 'conflict' ? this.conflictPath(path) : path

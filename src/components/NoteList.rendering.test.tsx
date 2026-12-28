@@ -1,5 +1,11 @@
 import { act, fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	leaveHostedFront,
+	NORA,
+	openHostedFront,
+} from "../lib/account/account.testUtils";
+import { resetAccountForTests } from "../lib/account/accountStore";
 import { renderBookNoteList } from "../test-utils/noteListRenderingFixtures";
 import {
 	makeEntry,
@@ -211,5 +217,37 @@ describe("NoteList rendering", () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe("NoteList of the vault's own folder", () => {
+	const showVaultFolder = () =>
+		renderNoteList({
+			selection: {
+				kind: "folder",
+				path: "",
+				rootPath: "/Users/mock/demo-vault-v2",
+			},
+		});
+
+	afterEach(() => {
+		leaveHostedFront();
+		resetAccountForTests();
+	});
+
+	it("is called like the folder on the desktop", () => {
+		showVaultFolder();
+		expect(
+			screen.getByRole("heading", { name: "demo-vault-v2" }),
+		).toBeInTheDocument();
+	});
+
+	it("is called like the vault in a browser", () => {
+		openHostedFront();
+		resetAccountForTests({ status: "ready", account: NORA });
+		showVaultFolder();
+		expect(
+			screen.getByRole("heading", { name: "Nora’s vault" }),
+		).toBeInTheDocument();
 	});
 });

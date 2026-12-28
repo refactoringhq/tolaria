@@ -30,7 +30,8 @@ interface CollectionLayoutBodyProps {
 	displayPropsOverride?: string[] | null;
 	selectedNotePath?: string | null;
 	onOpen: (entry: VaultEntry, event: MouseEvent) => void;
-	onMove: WriteNoteProperty;
+	/** Missing where the notes can only be read. */
+	onMove?: WriteNoteProperty;
 	onCreate?: (properties: InitialNoteProperties) => void;
 }
 
@@ -97,10 +98,12 @@ function rendererProps(
 			hiddenColumns: layout.hiddenColumns,
 			onToggleColumnCollapsed: layout.toggleColumnCollapsed,
 			onToggleColumnHidden: layout.toggleColumnHidden,
-			onMove: (entry, value) => {
-				if (isWritableGroupKey(layout.groupBy, layout.groups))
-					onMove(entry, layout.groupBy, value ?? "");
-			},
+			onMove:
+				onMove &&
+				((entry, value) => {
+					if (isWritableGroupKey(layout.groupBy, layout.groups))
+						onMove(entry, layout.groupBy, value ?? "");
+				}),
 		},
 		calendar: calendarBindings({
 			layout,

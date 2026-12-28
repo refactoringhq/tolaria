@@ -17,6 +17,12 @@ const OWNER = {
 	email: null,
 	github: null,
 };
+const NOTES = {
+	name: "Notes",
+	owner: null,
+	readOnly: null,
+	historyMonths: null,
+};
 const NOTES_ANSWER = {
 	"https://front.test/v1/vault": () =>
 		Response.json({ vault: { name: "Notes" } }),
@@ -41,7 +47,12 @@ describe("the vault on screen", () => {
 
 		await refreshVaultDescription();
 
-		expect(getVaultDescription()).toEqual({ name: "Workshops", owner: OWNER });
+		expect(getVaultDescription()).toEqual({
+			name: "Workshops",
+			owner: OWNER,
+			readOnly: null,
+			historyMonths: null,
+		});
 		expect(changed).toHaveBeenCalled();
 		leave();
 	});
@@ -52,7 +63,7 @@ describe("the vault on screen", () => {
 
 		await refreshVaultDescription();
 
-		expect(getVaultDescription()).toEqual({ name: "Notes", owner: null });
+		expect(getVaultDescription()).toEqual(NOTES);
 		expect(fetch.mock.calls[0]?.[1]?.headers).toEqual({
 			authorization: "Bearer via-front",
 		});
@@ -67,6 +78,20 @@ describe("the vault on screen", () => {
 		expect(getVaultDescription()?.name).toBe("Notes");
 	});
 
+	it("is known at once as one that can only be read", async () => {
+		openHostedFront("/vaults/v_nora/");
+		const vault = { id: "v_nora", name: "Workshops" };
+		const readOnly = { since: 1, until: 2 };
+		stubFront({
+			"/api/vaults/v_nora": () =>
+				Response.json({ vault, owner: OWNER, readOnly }),
+		});
+		await refreshVaultDescription();
+		resetVaultDescriptionForTests();
+
+		expect(getVaultDescription()?.readOnly).toEqual({ until: 2 });
+	});
+
 	it("keeps its name when the server can't be asked", async () => {
 		openHostedFront();
 		stubFront(NOTES_ANSWER);
@@ -74,7 +99,7 @@ describe("the vault on screen", () => {
 		stubFront({});
 		await refreshVaultDescription();
 
-		expect(getVaultDescription()).toEqual({ name: "Notes", owner: null });
+		expect(getVaultDescription()).toEqual(NOTES);
 	});
 
 	it("is the note a public link opens, with who shares it", async () => {
@@ -88,7 +113,12 @@ describe("the vault on screen", () => {
 		await refreshVaultDescription();
 
 		const owner = { ...OWNER, userId: "" };
-		expect(getVaultDescription()).toEqual({ name: "Budget", owner });
+		expect(getVaultDescription()).toEqual({
+			name: "Budget",
+			owner,
+			readOnly: null,
+			historyMonths: null,
+		});
 	});
 
 	it("names nobody for a link whose owner has no name", async () => {
@@ -98,7 +128,12 @@ describe("the vault on screen", () => {
 
 		await refreshVaultDescription();
 
-		expect(getVaultDescription()).toEqual({ name: "Budget", owner: null });
+		expect(getVaultDescription()).toEqual({
+			name: "Budget",
+			owner: null,
+			readOnly: null,
+			historyMonths: null,
+		});
 	});
 
 	it("keeps nothing about a public link in this browser", async () => {

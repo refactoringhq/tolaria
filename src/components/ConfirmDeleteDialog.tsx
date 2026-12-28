@@ -11,11 +11,17 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 
-interface ConfirmDeleteDialogProps {
-  open: boolean
+interface DeleteQuestionProps {
   title: string
   message: string
+  /** What is deleted can be brought back later (web, TOL-642). */
+  restorable?: boolean
+}
+
+interface ConfirmDeleteDialogProps extends DeleteQuestionProps {
+  open: boolean
   confirmLabel?: string
+  cancelLabel?: string
   onConfirm: () => void
   onCancel: () => void
 }
@@ -72,7 +78,38 @@ function confirmKeyAction(event: ConfirmShortcutEvent): 'confirm' | 'cancel' | n
   return isCancelButtonEvent(event) ? 'cancel' : 'confirm'
 }
 
-export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({ open, title, message, confirmLabel = 'Delete permanently', onConfirm, onCancel }: ConfirmDeleteDialogProps) {
+function FinalQuestion({ title, message }: DeleteQuestionProps) {
+  return (
+    <DialogHeader>
+      <DialogTitle className="flex items-center gap-2">
+        <Trash size={18} className="text-[var(--accent-red)]" />
+        {title}
+      </DialogTitle>
+      <DialogDescription>{message}</DialogDescription>
+    </DialogHeader>
+  )
+}
+
+/** Names the note, so the title may be long. */
+function RestorableQuestion({ title, message }: DeleteQuestionProps) {
+  return (
+    <DialogHeader>
+      <DialogTitle className="flex items-center justify-center gap-2 sm:justify-start">
+        <Trash size={18} className="shrink-0 text-[var(--accent-red)]" />
+        <span className="min-w-0 break-words leading-tight">{title}</span>
+      </DialogTitle>
+      <DialogDescription className="text-balance">{message}</DialogDescription>
+    </DialogHeader>
+  )
+}
+
+function DeleteQuestion(question: DeleteQuestionProps) {
+  return question.restorable ? <RestorableQuestion {...question} /> : <FinalQuestion {...question} />
+}
+
+const dialogWidth = (restorable?: boolean) => restorable ? 'sm:max-w-[400px]' : undefined
+
+export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({ open, title, message, confirmLabel = 'Delete permanently', cancelLabel = 'Cancel', restorable, onConfirm, onCancel }: ConfirmDeleteDialogProps) {
   const confirmingRef = useRef(false)
   const cancelFocusIsIntentionalRef = useRef(false)
 
@@ -145,6 +182,7 @@ export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({ open, tit
     <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen) onCancel() }}>
       <DialogContent
         showCloseButton={false}
+        className={dialogWidth(restorable)}
         data-testid="confirm-delete-dialog"
         onKeyDown={handleKeyDown}
         onKeyDownCapture={(event) => {
@@ -159,13 +197,7 @@ export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({ open, tit
           scheduleConfirmButtonFocus(dialogRoot)
         }}
       >
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Trash size={18} className="text-[var(--accent-red)]" />
-            {title}
-          </DialogTitle>
-          <DialogDescription>{message}</DialogDescription>
-        </DialogHeader>
+        <DeleteQuestion title={title} message={message} restorable={restorable} />
         <form onSubmit={handleSubmit}>
           <DialogFooter>
             <Button type="submit" variant="destructive" data-testid="confirm-delete-btn" data-confirm-delete-primary="true" autoFocus>
@@ -187,7 +219,7 @@ export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({ open, tit
               }}
               data-confirm-delete-cancel="true"
             >
-              Cancel
+              {cancelLabel}
             </Button>
           </DialogFooter>
         </form>

@@ -1,6 +1,12 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CREATE_NOTE_IN_FOLDER_EVENT } from "../hooks/noteCreationRequests";
+import {
+	ENDED,
+	leaveHostedFront,
+	openHostedFront,
+} from "../lib/account/account.testUtils";
+import { resetAccountForTests } from "../lib/account/accountStore";
 import type { FolderNode } from "../types";
 import { FolderTree } from "./FolderTree";
 import {
@@ -222,5 +228,33 @@ describe("FolderTree context menu", () => {
 		expect(
 			screen.queryByTestId("delete-folder-menu-item"),
 		).not.toBeInTheDocument();
+	});
+});
+
+describe("FolderTree context menu in a vault that can only be read", () => {
+	afterEach(() => {
+		resetAccountForTests();
+		leaveHostedFront();
+	});
+
+	it("only shows where a folder is", () => {
+		openHostedFront();
+		resetAccountForTests({ status: "ready", account: ENDED });
+		render(
+			<FolderTree
+				folders={mockFolders}
+				selection={defaultSelection}
+				onSelect={vi.fn()}
+				folderFileActions={{ copyFolderPath: vi.fn(), revealFolder: vi.fn() }}
+			/>,
+		);
+
+		fireEvent.contextMenu(screen.getByText("projects"));
+
+		const menu = within(screen.getByTestId("folder-context-menu"));
+		expect(menu.getAllByRole("button")).toEqual([
+			menu.getByTestId("reveal-folder-menu-item"),
+			menu.getByTestId("copy-folder-path-menu-item"),
+		]);
 	});
 });

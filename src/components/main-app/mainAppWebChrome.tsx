@@ -3,6 +3,9 @@ import type { WebSyncInputs } from "../../hooks/useWebSyncState";
 import { trackVaultExportStarted } from "../../lib/account/accountAnalytics";
 import { downloadVaultZip } from "../../lib/account/vaultExport";
 import { translate } from "../../lib/i18n";
+import { INBOX_SELECTION } from "../../utils/organizationWorkflow";
+import { DeletedNotePane } from "../deleted-notes/DeletedNotePane";
+import { DeletedNotesList } from "../deleted-notes/DeletedNotesList";
 import { SharedNotesCorner } from "../shared-notes/SharedNotesCorner";
 import { SharedNotesList } from "../shared-notes/SharedNotesList";
 import {
@@ -11,7 +14,7 @@ import {
 } from "../sidebar/SidebarChrome";
 import { vaultLabelAt } from "../status-bar/vaultLabel";
 import { AccountButton } from "../web-chrome/AccountButton";
-import { SidebarSyncProblem } from "../web-chrome/WebSyncPills";
+import { SidebarPill } from "../web-chrome/WebSyncPills";
 import { SharedVaultNote, WebVaultMenu } from "../web-chrome/WebVaultMenu";
 
 function webSyncInputs(ctx: MainAppContext): WebSyncInputs {
@@ -45,6 +48,7 @@ function webVaultMenu(ctx: MainAppContext) {
 			open={ctx.workspacePickerOpen}
 			onOpenChange={ctx.setWorkspacePickerOpen}
 			onOpenDialog={ctx.setWebDialog}
+			onOpenDeletedNotes={ctx.openDeletedNotes}
 			onExport={() => void exportVault(ctx)}
 			locale={appLocale}
 		/>
@@ -69,7 +73,7 @@ export function webSidebarChrome(ctx: MainAppContext) {
 				locale={appLocale}
 				leading={
 					<>
-						<SidebarSyncProblem {...webSyncInputs(ctx)} />
+						<SidebarPill {...webSyncInputs(ctx)} />
 						<AccountButton locale={appLocale} />
 					</>
 				}
@@ -81,10 +85,39 @@ export function webSidebarChrome(ctx: MainAppContext) {
 	};
 }
 
+/** "Recently deleted" and the note chosen there, in the places of the note list and the editor (TOL-642). */
+function deletedNotes(ctx: MainAppContext) {
+	const { appLocale, handleSetSelection, resolvedPath, vault } = ctx;
+	return {
+		deletedList: (
+			<DeletedNotesList
+				entries={ctx.visibleEntries}
+				sidebarCollapsed={!ctx.sidebarVisible}
+				onLeave={() => handleSetSelection(INBOX_SELECTION)}
+				locale={appLocale}
+			/>
+		),
+		deletedNote: (
+			<DeletedNotePane
+				app={{
+					vaultPath: resolvedPath,
+					reloadVault: vault.reloadVault,
+					reloadFolders: vault.reloadFolders,
+					onSelect: handleSetSelection,
+					onOpenNote: ctx.notes.handleReplaceActiveTab,
+					onToast: ctx.setToastMessage,
+				}}
+				locale={appLocale}
+			/>
+		),
+	};
+}
+
 /** What a browser window shows besides the panes; the desktop app's window shows none of it. */
 export function browserWindow(ctx: MainAppContext) {
 	if (!ctx.webShell) return undefined;
 	return {
+		...deletedNotes(ctx),
 		corner: (
 			<SharedNotesCorner
 				sync={webSyncInputs(ctx)}
@@ -109,5 +142,6 @@ export function webWorkspaceNotices(ctx: MainAppContext) {
 		sync: webSyncInputs(ctx),
 		webDialog: ctx.webDialog,
 		onWebDialogChange: ctx.setWebDialog,
+		onExport: () => void exportVault(ctx),
 	};
 }

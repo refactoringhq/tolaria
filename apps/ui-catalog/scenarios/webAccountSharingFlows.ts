@@ -31,7 +31,7 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: readonly ScenarioDefinition[] = [
 		source: "web-app",
 		role: "Vault owner",
 		summary:
-			"Menu behind the vault's name: renaming it, downloading it as a .zip, sharing the whole vault, and what others share.",
+			"Menu behind the vault's name: renaming it, sharing it, its recently deleted notes, downloading it as a .zip, and what others share.",
 		viewports: ALL_WEB_VIEWPORTS,
 		themes: WEB_THEMES,
 		componentHints: ["src/components/web-chrome/WebVaultMenu.tsx"],

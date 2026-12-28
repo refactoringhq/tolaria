@@ -8,6 +8,7 @@ import {
 } from "react";
 import type { NoteSearchResult } from "../hooks/useNoteSearch";
 import { useNoteSearch } from "../hooks/useNoteSearch";
+import { useCanChangeVault } from "../hooks/useVaultAccess";
 import type { AppLocale } from "../lib/i18n";
 import type { VaultEntry } from "../types";
 import {
@@ -159,11 +160,12 @@ function QuickOpenPaletteContent({
 	const rootRef = useRef<HTMLDivElement>(null);
 	const { results, selectedIndex, setSelectedIndex, handleKeyDown } =
 		useNoteSearch(entries, query);
+	const canCreateNotes = useCanChangeVault();
 	const createAction = useQuickOpenCreateAction({
 		query,
 		isLoading,
 		resultCount: results.length,
-		onCreateNote,
+		onCreateNote: canCreateNotes ? onCreateNote : undefined,
 		onClose,
 	});
 

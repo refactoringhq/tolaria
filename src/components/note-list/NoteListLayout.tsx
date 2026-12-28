@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useDeletedNotesOffered } from "../../hooks/useDeletedNotes";
+import { translate } from "../../lib/i18n";
 import { BulkActionBar } from "../BulkActionBar";
 import { CollectionLayoutBody } from "./CollectionLayoutBody";
 import { LayoutHeaderControls } from "./CollectionLayoutHeader";
@@ -13,6 +15,7 @@ import {
 	useCollectionLayout,
 } from "./useCollectionLayout";
 import { useLayoutPanelOutsideClose } from "./useLayoutPanelOutsideClose";
+import { useListTitle } from "./useListTitle";
 import type { useNoteListModel } from "./useNoteListModel";
 
 type NoteListLayoutProps = ReturnType<typeof useNoteListModel> & {
@@ -96,8 +99,10 @@ function MultiSelectBar({
 	handleBulkArchive,
 	handleBulkDeletePermanently,
 	handleBulkUnarchive,
+	locale,
 }: Pick<
 	NoteListLayoutProps,
+	| "locale"
 	| "multiSelect"
 	| "isArchivedView"
 	| "handleBulkOrganize"
@@ -105,6 +110,7 @@ function MultiSelectBar({
 	| "handleBulkDeletePermanently"
 	| "handleBulkUnarchive"
 >) {
+	const restorable = useDeletedNotesOffered();
 	if (!multiSelect.isMultiSelecting) return null;
 
 	return (
@@ -114,6 +120,9 @@ function MultiSelectBar({
 			onOrganize={handleBulkOrganize}
 			onArchive={handleBulkArchive}
 			onDelete={handleBulkDeletePermanently}
+			deleteLabel={
+				restorable ? translate(locale, "deletedNotes.bulkDelete") : undefined
+			}
 			onUnarchive={handleBulkUnarchive}
 			onClear={multiSelect.clear}
 		/>
@@ -268,6 +277,7 @@ export function NoteListBody(options: NoteListBodyProps) {
 type NoteListLayoutHeaderProps = Pick<
 	NoteListLayoutProps,
 	| "title"
+	| "selection"
 	| "typeDocument"
 	| "isEntityView"
 	| "isChangesView"
@@ -298,6 +308,7 @@ type NoteListLayoutHeaderProps = Pick<
 
 function NoteListLayoutHeader(options: NoteListLayoutHeaderProps) {
 	const {
+		selection,
 		hasBottomCreate,
 		handleSortChange,
 		handleCreateNote,
@@ -306,9 +317,11 @@ function NoteListLayoutHeader(options: NoteListLayoutHeaderProps) {
 		handleSearchKeyDown,
 		...headerProps
 	} = options;
+	const title = useListTitle(options.title, selection, options.locale);
 	return (
 		<NoteListHeader
 			{...headerProps}
+			title={title}
 			onSortChange={handleSortChange}
 			onCreateNote={hasBottomCreate ? undefined : handleCreateNote}
 			onToggleSearch={toggleSearch}
@@ -327,6 +340,7 @@ function NoteListFooter(
 		| "handleBulkArchive"
 		| "handleBulkDeletePermanently"
 		| "handleBulkUnarchive"
+		| "locale"
 		| "contextMenuNode"
 		| "dialogNode"
 	>,
@@ -338,6 +352,7 @@ function NoteListFooter(
 		handleBulkArchive,
 		handleBulkDeletePermanently,
 		handleBulkUnarchive,
+		locale,
 		contextMenuNode,
 		dialogNode,
 	} = options;
@@ -350,6 +365,7 @@ function NoteListFooter(
 				handleBulkArchive={handleBulkArchive}
 				handleBulkDeletePermanently={handleBulkDeletePermanently}
 				handleBulkUnarchive={handleBulkUnarchive}
+				locale={locale}
 			/>
 			{contextMenuNode}
 			{dialogNode}
@@ -403,6 +419,7 @@ function CollectionContent({
 	contentProps,
 	locale,
 }: NoteListLayoutContentsProps) {
+	const { onUpdateTypeSort } = contentProps;
 	return (
 		<CollectionLayoutBody
 			layout={layout}
@@ -414,8 +431,10 @@ function CollectionContent({
 			displayPropsOverride={contentProps.displayPropsOverride}
 			selectedNotePath={contentProps.selectedNotePath}
 			onOpen={contentProps.handleClickNote}
-			onMove={(entry, property, value) =>
-				contentProps.onUpdateTypeSort?.(entry.path, property, value)
+			onMove={
+				onUpdateTypeSort &&
+				((entry, property, value) =>
+					onUpdateTypeSort(entry.path, property, value))
 			}
 			onCreate={contentProps.handleCreateNote}
 		/>

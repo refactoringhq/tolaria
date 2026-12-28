@@ -8,7 +8,7 @@ import { isTimestampProperty } from './calendarModel'
 
 interface CalendarBindingSource {
   layout: CollectionLayoutState
-  write: WriteNoteProperty
+  write?: WriteNoteProperty
   create?: (properties: InitialNoteProperties) => void
 }
 
@@ -24,7 +24,7 @@ export function canWriteCalendarDates(dateProperty: string | null, endDateProper
 
 export function calendarBindings({ layout, write, create }: CalendarBindingSource): CalendarLayoutBindings {
   const { dateProperty, calendar } = layout
-  const canReschedule = canWriteCalendarDates(dateProperty, calendar.endDateProperty, layout.groups)
+  const canReschedule = write !== undefined && canWriteCalendarDates(dateProperty, calendar.endDateProperty, layout.groups)
   return {
     settings: calendar,
     dateProperty,
@@ -32,7 +32,7 @@ export function calendarBindings({ layout, write, create }: CalendarBindingSourc
     canReschedule,
     onSettingsChange: layout.changeCalendar,
     onWriteDate: async (entry, { property, value }) => {
-      if (canReschedule) await write(entry, property, value)
+      if (canReschedule) await write?.(entry, property, value)
     },
     onCreate: (day) => {
       if (!canReschedule || !dateProperty || !create) return

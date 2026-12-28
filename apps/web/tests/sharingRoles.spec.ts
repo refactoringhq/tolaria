@@ -274,7 +274,7 @@ test("the entire vault takes a confirmed paid seat, and a sixth guest waits for 
 	);
 	await invite(ownerPage, GUEST_USERS[5].email);
 	await expect(ownerPage.getByTestId("share-error")).toHaveText(
-		"All guest places are used. Add a paid seat or remove a guest first.",
+		"There’s no free guest place. Add a paid seat or remove a guest first.",
 	);
 	await shot(ownerPage, testInfo, "guest-cap-blocked");
 

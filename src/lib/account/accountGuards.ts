@@ -3,8 +3,10 @@ import type {
 	AccountBilling,
 	AccountUser,
 	BillingStatus,
+	Charge,
 	NamedPerson,
 	OwnVault,
+	ReadOnlyVault,
 	VaultDescription,
 } from "./accountTypes";
 
@@ -76,6 +78,13 @@ const BILLING_STATUSES = new Map<unknown, BillingStatus>([
 	["incomplete_expired", "ended"],
 ]);
 
+function chargeOf(value: unknown): Charge | null {
+	const fields = fieldsOf(value);
+	const amount = numberOf(fields.amount);
+	const currency = textOf(fields.currency);
+	return amount !== null && currency ? { amount, currency } : null;
+}
+
 function billingOf(value: unknown): AccountBilling | null {
 	const fields = fieldsOf(value);
 	const status = BILLING_STATUSES.get(fields.status);
@@ -83,8 +92,12 @@ function billingOf(value: unknown): AccountBilling | null {
 	return {
 		status,
 		plan: fields.plan === "pro" ? "pro" : "cloud",
+		interval: fields.interval === "month" ? "month" : "year",
 		seats: numberOf(fields.seats) ?? 1,
 		trialEnd: numberOf(fields.trialEnd),
+		cancelAtPeriodEnd: fields.cancelAtPeriodEnd === true,
+		nextCharge: chargeOf(fields.nextCharge),
+		nextPaymentAttempt: numberOf(fields.nextPaymentAttempt),
 		readOnly: fields.readOnly === true,
 		endedAt: numberOf(fields.endedAt),
 		deleteAfter: numberOf(fields.deleteAfter),
@@ -103,11 +116,25 @@ export function accountOf(value: unknown): Account | null {
 	};
 }
 
-/** `{ vault: { name }, owner }`, as the front answers and as a vault server without owners does. */
+function readOnlyOf(value: unknown): ReadOnlyVault | null {
+	const fields = fieldsOf(value);
+	return fields === NOTHING ? null : { until: numberOf(fields.until) };
+}
+
+/**
+ * `{ vault: { name }, owner, readOnly, historyMonths }`, as the front answers; a vault server
+ * without owners says the name only.
+ */
 export function vaultDescriptionOf(value: unknown): VaultDescription | null {
 	const fields = fieldsOf(value);
 	const name = textOf(fieldsOf(fields.vault).name);
-	return name ? { name, owner: namedPersonOf(fields.owner) } : null;
+	if (!name) return null;
+	return {
+		name,
+		owner: namedPersonOf(fields.owner),
+		readOnly: readOnlyOf(fields.readOnly),
+		historyMonths: numberOf(fields.historyMonths),
+	};
 }
 
 /**
@@ -120,5 +147,5 @@ export function linkDescriptionOf(value: unknown): VaultDescription | null {
 	if (!title) return null;
 	const name = textOf(fieldsOf(fields.owner).name);
 	const owner = name ? { userId: "", name, email: null, github: null } : null;
-	return { name: title, owner };
+	return { name: title, owner, readOnly: null, historyMonths: null };
 }

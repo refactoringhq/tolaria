@@ -1,12 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { onPhone } from "../../hooks/phoneNoteStackStore.testUtils";
 import { NORA } from "../../lib/account/account.testUtils";
 import { resetAccountForTests } from "../../lib/account/accountStore";
 import { SharedNotesCorner } from "./SharedNotesCorner";
 import {
 	answerSharedNotes,
 	leaveSharedNotes,
-	onPhone,
 	openAsGuest,
 	openAsVisitor,
 } from "./sharedNotes.testUtils";

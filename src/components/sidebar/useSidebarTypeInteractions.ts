@@ -78,11 +78,12 @@ function useSidebarRenameCallbacks(params: {
   } = params
 
   const handleStartRename = useCallback((type: string) => {
+    if (!onRenameSection) return
     closeContextMenu()
     const group = allSectionGroups.find((sectionGroup) => sectionGroup.type === type)
     setRenameInitialValue(group?.label ?? type)
     setRenamingType(type)
-  }, [allSectionGroups, closeContextMenu, setRenameInitialValue, setRenamingType])
+  }, [allSectionGroups, closeContextMenu, onRenameSection, setRenameInitialValue, setRenamingType])
 
   const handleRenameSubmit = useCallback((value: string) => {
     if (renamingType) onRenameSection?.(renamingType, value)
@@ -110,9 +111,10 @@ export function useSidebarTypeInteractions({
     setRenamingType: state.setRenamingType,
   })
 
+  const canChangeTypes = Boolean(onCustomizeType ?? onRenameSection ?? onDeleteType)
   const handleContextMenu = useCallback((event: React.MouseEvent, type: string) => {
-    state.openContextMenuFromPointer(type, event)
-  }, [state])
+    if (canChangeTypes) state.openContextMenuFromPointer(type, event)
+  }, [canChangeTypes, state])
 
   const handleCustomize = useCallback((prop: 'icon' | 'color', value: string) => {
     applyCustomization(state.customizeTarget, typeEntryMap, onCustomizeType, prop, value)

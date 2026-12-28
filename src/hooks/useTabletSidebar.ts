@@ -27,6 +27,8 @@ export interface TabletSidebar {
 	/** A chosen view mode opens the sidebar ('all') or closes it. */
 	followViewMode: (mode: ViewMode) => void;
 	sidebarVisible: boolean;
+	/** Puts the sidebar away where it floats over the note list, for what opens in the list's place. */
+	uncoverNoteList: () => void;
 }
 
 /** Marks the page before it paints, so a tablet never shows the three desktop panes first. */
@@ -94,11 +96,14 @@ export function useTabletSidebar({
 	const followViewMode = useCallback((mode: ViewMode) => {
 		setOpen(mode === "all");
 	}, []);
+	const uncoverNoteList = useCallback(() => {
+		if (window.matchMedia(OVERLAY_SIDEBAR_QUERY).matches) close();
+	}, [close]);
 	const shown = active ? sidebarVisible && open : sidebarVisible;
 
 	useTabletLayoutAttribute(active);
 	// The floating buttons and the toolbars stay above the on-screen keyboard, as on the phone (TOL-419).
 	useKeyboardAwareViewport(active);
 	useCloseOnTapBeside(active && shown, close);
-	return { collapse, followViewMode, sidebarVisible: shown };
+	return { collapse, followViewMode, sidebarVisible: shown, uncoverNoteList };
 }

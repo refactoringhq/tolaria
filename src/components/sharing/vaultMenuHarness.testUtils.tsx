@@ -5,8 +5,10 @@ import { SharedVaultNote, WebVaultMenu } from "../web-chrome/WebVaultMenu";
 /** The web's vault menu with the dialogs it opens, wired as the app's window wires them. */
 export function VaultMenuHarness({
 	onExport = () => {},
+	onOpenDeletedNotes,
 }: {
 	onExport?: () => void;
+	onOpenDeletedNotes?: () => void;
 }) {
 	const [open, setOpen] = useState(false);
 	const [dialog, setDialog] = useState<WebDialog>("none");
@@ -17,6 +19,7 @@ export function VaultMenuHarness({
 				open={open}
 				onOpenChange={setOpen}
 				onOpenDialog={setDialog}
+				onOpenDeletedNotes={onOpenDeletedNotes}
 				onExport={onExport}
 				locale="en"
 			/>

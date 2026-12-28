@@ -35,7 +35,7 @@ interface KanbanDragOptions {
   columns: ColumnValue[]
   pending: PendingMoves
   setPending: SetPendingMoves
-  onMove: (entry: VaultEntry, value: ColumnValue | null) => void
+  onMove?: (entry: VaultEntry, value: ColumnValue | null) => void
   onColumnOrderChange: (order: ColumnValue[]) => void
 }
 
@@ -69,7 +69,7 @@ function activeItemFor(event: DragStartEvent, groupBy: PropertyName, pending: Pe
 function useCardDrop({ setPending, onMove }: Pick<KanbanDragOptions, 'setPending' | 'onMove'>) {
   const [droppedPath, setDroppedPath] = useDroppedHighlight()
   const dropCard = useCallback((entry: VaultEntry, origin: ColumnValue, target: ColumnValue) => {
-    if (target === origin) return
+    if (!onMove || target === origin) return
     setDroppedPath(entry.path)
     commitOptimisticDrop({ path: entry.path, value: target, setPending, equals: Object.is, write: () => onMove(entry, target || null) })
   }, [onMove, setDroppedPath, setPending])

@@ -54,7 +54,7 @@ function whileOff(address: LinkAddress): FrontAnswer {
 export function linkAnswer(
 	address: LinkAddress,
 	link: LinkRecord | null,
-	ownerName: string,
+	vault: { ownerName: string; readOnly: boolean },
 ): FrontAnswer | null {
 	if (!link) return whileOff(address);
 	if (address.path === "")
@@ -64,8 +64,8 @@ export function linkAnswer(
 		path: link.scope,
 		title: link.title,
 		role: link.role,
-		owner: { name: ownerName },
-		readOnly: false,
+		owner: { name: vault.ownerName },
+		readOnly: vault.readOnly,
 	});
 }
 

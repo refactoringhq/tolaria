@@ -8,6 +8,7 @@ import { useBulkActions } from '../useBulkActions'
 import { useDeleteActions } from '../useDeleteActions'
 import { useEntryActions } from '../useEntryActions'
 import { useGitHistory } from '../useGitHistory'
+import { useNoteTrash } from '../useNoteTrash'
 import type { MainAppTrackedEditing } from './useMainAppTrackedEditing'
 
 export type MainAppEntryActions = ReturnType<typeof useMainAppEntryActions>
@@ -18,6 +19,17 @@ function useMainAppDeleteActions(ctx: MainAppTrackedEditing) {
     const entry = vault.entries.find((candidate) => candidate.path === path)
     return entry ? vaultPathForEntry(entry, resolvedPath) : resolvedPath
   }, [resolvedPath, vault.entries])
+  const trash = useNoteTrash({
+    entries: vault.entries,
+    openPath: notes.activeTabPath,
+    locale: ctx.appLocale,
+    flushNote: ctx.flushEditorStateBeforeMutation,
+    putBackEntries: vault.putBackEntries,
+    openNote: notes.openTabWithContent,
+    reloadVault: vault.reloadVault,
+    reloadFolders: vault.reloadFolders,
+    onToast: ctx.setToastMessage,
+  })
 
   return useDeleteActions({
     onDeselectNote: (path: string) => { if (notes.activeTabPath === path) notes.closeAllTabs() },
@@ -27,6 +39,7 @@ function useMainAppDeleteActions(ctx: MainAppTrackedEditing) {
     refreshModifiedFiles: ctx.refreshGitModifiedFiles,
     reloadVault: vault.reloadVault,
     setToastMessage: ctx.setToastMessage,
+    trash,
   })
 }
 

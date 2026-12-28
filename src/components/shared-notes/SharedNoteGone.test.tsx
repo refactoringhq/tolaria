@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { onPhone } from "../../hooks/phoneNoteStackStore.testUtils";
 import { stubFront } from "../../lib/account/account.testUtils";
 import { reportSharedNotesLoad } from "../../lib/sharing/sharedNotesLoad";
 import type { SharedNotesReader } from "../../lib/sharing/sharedNotesReader";
@@ -8,7 +9,6 @@ import { SharedNoteGone } from "./SharedNoteGone";
 import {
 	answerSharedNotes,
 	leaveSharedNotes,
-	onPhone,
 	openAsGuest,
 	openAsVisitor,
 } from "./sharedNotes.testUtils";

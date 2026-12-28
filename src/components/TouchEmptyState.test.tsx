@@ -1,6 +1,8 @@
 import { fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_COMMAND_EVENT_NAME, APP_COMMAND_IDS } from '../hooks/appCommandDispatcher'
+import { ENDED, leaveHostedFront, openHostedFront } from '../lib/account/account.testUtils'
+import { resetAccountForTests } from '../lib/account/accountStore'
 import { TOUCH_INPUT_QUERY } from '../lib/touchInput'
 import { stubMediaQueries } from '../test-utils/mediaQueries'
 import { render, renderEditor, resetEditorTestState } from './Editor.helpers.test'
@@ -29,6 +31,22 @@ describe('TouchEmptyState', () => {
     expect(commands).toEqual([APP_COMMAND_IDS.fileQuickOpen, APP_COMMAND_IDS.fileNewNote])
     expect(trackEvent).toHaveBeenCalledWith('web_touch_empty_state_action', { action: 'search' })
     expect(trackEvent).toHaveBeenCalledWith('web_touch_empty_state_action', { action: 'new_note' })
+  })
+})
+
+describe('TouchEmptyState in a vault that can only be read', () => {
+  afterEach(() => {
+    resetAccountForTests()
+    leaveHostedFront()
+  })
+
+  it('offers search alone', () => {
+    openHostedFront()
+    resetAccountForTests({ status: 'ready', account: ENDED })
+
+    render(<TouchEmptyState locale="en" />)
+
+    expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Search notes' })])
   })
 })
 

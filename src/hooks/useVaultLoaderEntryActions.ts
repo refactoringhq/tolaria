@@ -16,6 +16,11 @@ export function useEntryMutations(
     trackNew(normalizedEntry.path)
   }, [setEntries, trackNew])
 
+  /** Entries that were gone for a moment; unlike added ones they aren't new. */
+  const putBackEntries = useCallback((entries: VaultEntry[]) => {
+    setEntries((prev) => entriesPutBack(prev, entries))
+  }, [setEntries])
+
   const updateEntry = useCallback((path: string, patch: Partial<VaultEntry>) => {
     setEntries((prev) => {
       let changed = false
@@ -43,7 +48,13 @@ export function useEntryMutations(
     setEntries((prev) => replaceEntryByPath(prev, oldPath, patch))
   }, [setEntries])
 
-  return { addEntry, updateEntry, removeEntry, removeEntries, replaceEntry }
+  return { addEntry, putBackEntries, updateEntry, removeEntry, removeEntries, replaceEntry }
+}
+
+function entriesPutBack(entries: VaultEntry[], returned: VaultEntry[]): VaultEntry[] {
+  const known = new Set(entries.map(({ path }) => path))
+  const missing = returned.filter(({ path }) => !known.has(path))
+  return missing.length === 0 ? entries : [...missing.map((entry) => normalizeVaultEntry(entry)), ...entries]
 }
 
 function removeEntryByPath(entries: VaultEntry[], path: string): VaultEntry[] {

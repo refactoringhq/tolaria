@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useShownDeletedNote } from '../lib/deletedNotes/deletedNotesStore'
 import { isSharedListOpen, setSharedListOpen } from '../lib/sharing/sharedList'
 import { getSharedNotesReader } from '../lib/sharing/sharedNotesReader'
 import { isPublicLinkPage } from '../lib/sharing/sharedVaultLocation'
@@ -23,6 +24,7 @@ export interface PhoneNoteStack {
   showNavigation: () => void
   showList: () => void
   showNote: () => void
+  showPreview: () => void
 }
 
 /** What useWebRouting needs: the URL names no note while the phone shows the list. */
@@ -42,6 +44,11 @@ interface PhoneNoteStackOptions {
 function enteredFromNoteList(): boolean {
   const state: unknown = window.history.state
   return typeof state === 'object' && state !== null && Reflect.get(state, BACK_TO_NOTE_LIST_STATE_KEY) === true
+}
+
+/** The step back from what is shown in the note's place while the URL names no note. */
+function pushStepBackToNoteList(): void {
+  window.history.pushState({ ...window.history.state, [BACK_TO_NOTE_LIST_STATE_KEY]: true }, '')
 }
 
 /** A note opened after startup (list, wikilink, search, back/forward) takes the screen. */
@@ -82,12 +89,12 @@ function usePhonePaneAttribute(pane: PhonePane | null): void {
 }
 
 function usePublishedControls(stack: PhoneNoteStack): void {
-  const { active, pane, backToList, showNavigation, showList, showNote } = stack
+  const { active, pane, backToList, showNavigation, showList, showNote, showPreview } = stack
   useLayoutEffect(() => {
     if (!active) return
-    publishPhoneNoteStack({ active, pane, backToList, showNavigation, showList, showNote })
+    publishPhoneNoteStack({ active, pane, backToList, showNavigation, showList, showNote, showPreview })
     return () => { publishPhoneNoteStack(null) }
-  }, [active, pane, backToList, showNavigation, showList, showNote])
+  }, [active, pane, backToList, showNavigation, showList, showNote, showPreview])
 }
 
 function noteListPaneFor(active: boolean, shown: boolean, show: (shown: boolean) => void): NoteListPane | undefined {
@@ -95,12 +102,12 @@ function noteListPaneFor(active: boolean, shown: boolean, show: (shown: boolean)
 }
 
 /**
- * The list while no note is open. A public link opens one note, with no list behind it, and a
- * guest's note that is gone says so in its own place (TOL-637).
+ * The list while there is no note to show. A public link opens one note, with no list behind it,
+ * and a guest's note that is gone says so in its own place (TOL-637).
  */
-function visiblePhonePane(pane: PhonePane, activeNotePath: string | null): PhonePane {
+function visiblePhonePane(pane: PhonePane, hasNote: boolean): PhonePane {
   if (isPublicLinkPage()) return 'note'
-  const withoutNote = pane === 'note' && !activeNotePath
+  const withoutNote = pane === 'note' && !hasNote
   return withoutNote && !getSharedNotesReader() ? 'list' : pane
 }
 
@@ -115,11 +122,16 @@ function usePhonePaneControls(initialRoute: WebRoute | null) {
   const showNote = useCallback(() => { setPane('note') }, [])
   const showNavigation = useCallback(() => { setPane('navigation') }, [])
   const showList = useCallback(() => { setPane('list') }, [])
+  const setListShown = useCallback((shown: boolean) => { setPane(shown ? 'list' : 'note') }, [])
+  const showPreview = useCallback(() => {
+    pushStepBackToNoteList()
+    setPane('note')
+  }, [])
   const backToList = useCallback(() => {
     if (enteredFromNoteList()) window.history.back()
     else setPane('list')
   }, [])
-  return { pane, setPane, showNote, showNavigation, showList, backToList }
+  return { pane, setListShown, showNote, showPreview, showNavigation, showList, backToList }
 }
 
 /**
@@ -132,15 +144,18 @@ export function usePhoneNoteStack({ activeNotePath, enabled, initialRoute, ready
   stack: PhoneNoteStack
 } {
   const active = usePhoneLayout(enabled)
-  const { pane, setPane, showNote, showNavigation, showList, backToList } = usePhonePaneControls(initialRoute)
-  useShowOpenedNote(activeNotePath, enabled && ready, showNote)
+  const { pane, setListShown, ...controls } = usePhonePaneControls(initialRoute)
+  // The note behind a deleted one's preview is on nobody's screen, so the URL doesn't name it.
+  const previewed = useShownDeletedNote() !== null
+  useShowOpenedNote(activeNotePath, enabled && ready, controls.showNote)
   useKeyboardAwareViewport(active)
 
-  const stack: PhoneNoteStack = { active, pane: visiblePhonePane(pane, activeNotePath), backToList, showNavigation, showList, showNote }
+  const stack: PhoneNoteStack = { active, pane: visiblePhonePane(pane, previewed || activeNotePath !== null), ...controls }
   useBlurHiddenEditor(active && stack.pane !== 'note')
   useNoteReplacesAskedList(active && stack.pane === 'note')
   usePhonePaneAttribute(active ? stack.pane : null)
   usePublishedControls(stack)
   const hasList = active && !isPublicLinkPage()
-  return { noteListPane: noteListPaneFor(hasList, pane === 'list', (isShown) => setPane(isShown ? 'list' : 'note')), stack }
+  const withoutNote = previewed || pane === 'list'
+  return { noteListPane: noteListPaneFor(hasList, withoutNote, setListShown), stack }
 }

@@ -102,6 +102,11 @@ export class Access {
     if (!this.canWrite(path)) throw REFUSALS.readOnly()
   }
 
+  /** For answers that name notes from the whole vault; whoever only holds single notes gets none. */
+  requireVaultRead(): void {
+    if (!this.canRead(ACCESS_VAULT_SCOPE)) throw REFUSALS.wholeVault()
+  }
+
   /** Creating, moving or deleting files. */
   requireVaultWrite(): void {
     if (!this.canWrite(ACCESS_VAULT_SCOPE)) throw REFUSALS.structure()
@@ -139,5 +144,6 @@ function rankIn(grant: AccessGrant, path: Scope): number {
 const REFUSALS = {
   readOnly: () => new VaultError(403, 'forbidden', 'this access is read-only here'),
   structure: () => new VaultError(403, 'forbidden', 'this access cannot add, move or delete files'),
+  wholeVault: () => new VaultError(403, 'forbidden', 'this access does not cover the whole vault'),
   ownerOnly: () => new VaultError(403, 'forbidden', 'only the vault owner can do this'),
 }

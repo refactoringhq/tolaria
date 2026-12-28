@@ -48,6 +48,7 @@ interface AppWindowControls {
   rawToggleRef: MutableRefObject<() => void>
   sidebarVisible: boolean
   tableOfContentsToggleRef: MutableRefObject<() => void>
+  uncoverNoteList: () => void
   zoom: ReturnType<typeof useZoom>
 }
 
@@ -88,7 +89,7 @@ function useWindowViewMode(windowMode: boolean, updateMainWindowConstraints: Win
   const viewMode = useSharedNotesView() ?? vaultViewMode
   const { setViewMode, noteListVisible, sidebarVisible: fullLayout } = viewMode
   // Tablets show the note list and the note, with the sidebar collapsed (TOL-194).
-  const { collapse: collapseTabletSidebar, followViewMode, sidebarVisible } = useTabletSidebar({
+  const { collapse: collapseTabletSidebar, followViewMode, sidebarVisible, uncoverNoteList } = useTabletSidebar({
     enabled: !windowMode && isWebBuild(),
     sidebarVisible: viewMode.sidebarVisible,
   })
@@ -107,7 +108,7 @@ function useWindowViewMode(windowMode: boolean, updateMainWindowConstraints: Win
     handleSetViewMode('editor-list')
   }, [handleSetViewMode])
 
-  return { handleCollapseSidebar, handleSetViewMode, noteListVisible, sidebarVisible }
+  return { handleCollapseSidebar, handleSetViewMode, noteListVisible, sidebarVisible, uncoverNoteList }
 }
 
 function useInspectorToggler(setInspectorCollapsed: ReturnType<typeof useLayoutPanels>['setInspectorCollapsed']) {
@@ -151,6 +152,7 @@ export function useAppWindowControls({
     handleSetViewMode,
     noteListVisible,
     sidebarVisible,
+    uncoverNoteList,
   } = useWindowViewMode(windowMode, updateMainWindowConstraints)
   // Single shared notes come without a vault to navigate (TOL-637).
   const wholeVault = useSharedNotesReader() === null
@@ -171,6 +173,7 @@ export function useAppWindowControls({
     rawToggleRef,
     sidebarVisible: sidebarVisible || phoneNavigationEnabled,
     tableOfContentsToggleRef,
+    uncoverNoteList,
     zoom,
   }
 }

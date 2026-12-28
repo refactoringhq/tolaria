@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { leaveHostedFront, openHostedFront } from '../lib/account/account.testUtils'
 import type { VaultEntry } from '../types'
 import {
   findRouteEntry,
@@ -100,6 +101,25 @@ describe('routeVaultSlug and routeMatchesVault', () => {
     expect(routeMatchesVault({ vault: null, note: 'a.md', view: null }, 'work')).toBe(true)
     expect(routeMatchesVault({ vault: 'work', note: 'a.md', view: null }, 'work')).toBe(true)
     expect(routeMatchesVault({ vault: 'home', note: 'a.md', view: null }, 'work')).toBe(false)
+  })
+})
+
+describe("the hosted front's addresses", () => {
+  afterEach(leaveHostedFront)
+
+  it('leave the vault out, because the path already says whose it is', () => {
+    openHostedFront('/vaults/v_1/')
+    expect(webRouteForState({
+      activeNotePath: `${VAULT_PATH}/people/ada.md`,
+      selection: { kind: 'filter', filter: 'inbox' },
+      vaultPath: VAULT_PATH,
+      vaults: VAULTS,
+    })).toEqual({ vault: null, note: 'people/ada.md', view: null })
+  })
+
+  it('still open when an older one names a vault', () => {
+    openHostedFront()
+    expect(routeMatchesVault({ vault: 'demo-vault-v2', note: 'a.md', view: null }, null)).toBe(true)
   })
 })
 

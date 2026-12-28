@@ -6,6 +6,7 @@ import {
   checkVaultAccess,
   getVaultAccess,
   isLinkVisitor,
+  isOwnVault,
   isTakenBack,
   isViewOnly,
   wasLinkVisitor,
@@ -17,6 +18,8 @@ import {
   ViewOnlyAccessError,
   type VaultAccessState,
 } from './vaultAccess'
+import { ENDED, leaveHostedFront, NORA, openHostedFront, stubFront } from '../account/account.testUtils'
+import { resetAccountForTests } from '../account/accountStore'
 import { applySharedVaultBase, remoteVaultConfig } from '../vaultBackend/remoteConfig'
 
 type RemoteWindow = { TOLARIA_REMOTE_URL?: string; TOLARIA_REMOTE_TOKEN?: string }
@@ -40,10 +43,8 @@ beforeEach(() => resetVaultAccessForTests())
 
 afterEach(() => {
   vi.useRealTimers()
-  vi.unstubAllGlobals()
-  window.history.replaceState(null, '', '/')
-  delete (window as RemoteWindow).TOLARIA_REMOTE_URL
-  delete (window as RemoteWindow).TOLARIA_REMOTE_TOKEN
+  leaveHostedFront()
+  resetAccountForTests()
   resetVaultAccessForTests()
 })
 
@@ -119,6 +120,35 @@ describe("the page's access", () => {
     expect(getVaultAccess()).toEqual({ kind: 'owner' })
     expect(fetch).not.toHaveBeenCalled()
     expect(remoteVaultConfig()?.baseUrl).toBe('https://front.test')
+  })
+
+  it('is locked on the own vault while its subscription has ended (TOL-640)', async () => {
+    openHostedFront()
+    applySharedVaultBase()
+    resetAccountForTests({ status: 'ready', account: ENDED })
+    const fetch = stubFront({ '/api/account': () => Response.json(NORA) })
+    const changed = vi.fn()
+    const leave = subscribeVaultAccess(changed)
+
+    const locked = getVaultAccess()
+    expect(locked).toEqual({ kind: 'locked' })
+    expect([canChangeVault(locked), canWritePath(locked, NOTE), isTakenBack(locked, NOTE)]).toEqual([false, false, false])
+    expect([isViewOnly(locked), isOwnVault(locked)]).toEqual([true, true])
+    expect(() => assertSharedVaultWritable('saving')).toThrow('The subscription of this vault has ended, so saving is not possible')
+
+    reportAccessDenied()
+    await vi.waitFor(() => expect(changed).toHaveBeenCalled())
+    expect(getVaultAccess()).toEqual({ kind: 'owner' })
+    expect(fetch.mock.calls.map(([address]) => address)).toEqual(['/api/account'])
+    leave()
+  })
+
+  it("does not follow the user's own subscription on someone else's vault", () => {
+    openHostedFront('/vaults/v_1/')
+    applySharedVaultBase()
+    resetAccountForTests({ status: 'ready', account: ENDED })
+    resetVaultAccessForTests(vaultEditor)
+    expect(getVaultAccess()).toEqual(vaultEditor)
   })
 
   it('is read only on a shared vault until the server says what is granted', async () => {
