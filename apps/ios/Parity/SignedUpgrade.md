@@ -109,9 +109,17 @@ Use one phone and one iPad with backed-up test data. Save a manifest for each ru
 3. If the window stays blank, preserve the failed state. On the disposable device, open the app switcher **after the blank window appears**, swipe away the Tolaria card and reopen the same installed client. Recheck after a cold launch. Dismissing Swift before installing the previous client failed to prevent the blank window in a separate run. Keep the installation and its data intact throughout.
 4. Follow a link to Travel and one back to Desk. Verify the selected vault and content each time. Compare all saved files and check sync history separately. In the simulator the old client added pending entries on switching, with automatic sync off, the Git branch and HEAD unchanged and a clean working tree.
 
-The simulator retained a Swift window configuration through the failed return. After dismissal a new React Native window appeared alongside the saved Swift record. The editor reopened twice and both links worked. The original preference bytes survived but neither vault displayed its custom fields. Count this as manual recovery only. Never edit system window records or delete a vault to recover the interface.
+### Window restoration on iPadOS 18.6
 
-In diagnostic simulator copies, disabling multiple windows in Swift led to a blank **upgrade**. Giving Swift the old configuration name still left a blank return. Enabling multiple windows in React Native opened the editor in two trials, including a direct return from Swift. Before considering a different window policy, test simultaneous windows, independent selection, unsaved drafts and safe recovery. The shipping configuration is unchanged.
+Build 458 reproduced the blank return with the original React Native client. A retained Swift window survived the install. Dismissing a failed window had restored the editor in an earlier run. Disabling multiple windows or copying the old name alone also left one side of the transition blank.
+
+Build 459 declares the original single window, named `Default Configuration`, in the built app's scene manifest. Check the installed Info.plist because Xcode can replace the source manifest during generation. UIKit uses `VaultWindowDelegate` for both new and restored windows. It hosts the SwiftUI workspace and delivers launch URLs and later links. If an earlier Swift preview left an application scene with no window, the app reconnects it when UIKit announces the scene. Neither client edits the system's saved session files.
+
+On a disposable iPad Air simulator the upgrade opened Desk and the direct return displayed Workshop planning. A second cold launch and a simulator restart also restored the editor. Starting with Swift on a fresh installation and then installing React Native restored the editor twice. A separate run followed links to Travel and Desk and saved a text edit on backgrounding. The equivalent iPhone 16 Pro upgrade and return reopened the note list. Both simulators used development identifiers and test vaults.
+
+Test the first confirmed URL separately. With an earlier Swift-only session, the first link after the system Open prompt left Desk visible. A link while the app was open and a second cold launch both displayed Travel. The isolated USB preview does not register the public URL scheme.
+
+Treat window restoration and preference recovery as separate checks. The unprepared fixture retained both preference files on disk while the original client omitted the custom fields. Use the [compatible client](#return-through-a-compatible-react-native-client) to test prepared vaults. The signed switch still needs device verification.
 
 ## If a check fails
 

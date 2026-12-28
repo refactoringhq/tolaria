@@ -9,6 +9,23 @@
     <key>TolariaDistribution</key><string>$(TOLARIA_DISTRIBUTION)</string>
     <key>TolariaUpdatePublicKey</key><string>$(TOLARIA_UPDATE_PUBLIC_KEY)</string>
     <key>TolariaStoreID</key><string>$(TOLARIA_STORE_ID)</string>
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key>
+        <false/>
+        <key>UISceneConfigurations</key>
+        <dict>
+            <key>UIWindowSceneSessionRoleApplication</key>
+            <array>
+                <dict>
+                    <key>UISceneConfigurationName</key>
+                    <string>Default Configuration</string>
+                    <key>UISceneDelegateClassName</key>
+                    <string>$(PRODUCT_MODULE_NAME).VaultWindowDelegate</string>
+                </dict>
+            </array>
+        </dict>
+    </dict>
     <key>UIFileSharingEnabled</key>
     <true/>
     <key>UIAppFonts</key>
