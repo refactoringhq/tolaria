@@ -782,3 +782,7 @@ Run [FindInteractionTests](../UITests/FindInteractionTests.swift) on iPhone and 
 4. Run the [pane tests](../UITests/EditorPaneTests.swift) for the active match and Replace focus. A pane round trip should keep the second match selected or let typing continue in Replace, depending on the starting state.
 
 Use a physical keyboard to check repeated commands, including the first key after reactivating the app. Simulator events alone cannot confirm hardware behavior.
+
+## Editing history in the compact menu · E01, E07, L55
+
+Run [HistoryMenuTests](../UITests/HistoryMenuTests.swift) with an iPhone or an iPad editor narrower than 600 points. The test selects Accessibility Large, creates a disposable note and types a heading. Open More and tap Undo. Confirm the editor returns to the exact original text. Reopen More, verify Redo is enabled, restore the heading and use Done. The original implementation could leave both commands disabled after typing. At standard size, run the toolbar checks and `LibraryPresentationTests/testTypingHistoryMirrorsTheCurrentNote` to exercise the same state through the direct buttons.

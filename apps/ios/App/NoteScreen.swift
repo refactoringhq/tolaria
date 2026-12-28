@@ -11,6 +11,7 @@ struct NoteScreen: View {
     @Bindable var editor: EditorSession
     private var tools: NoteEditorTools { editor.tools }
     @Environment(\.tabletEditorWidth) private var tabletEditorWidth
+    @State private var editHistory = EditorHistory()
     @State private var scrollTitle = EditorScrollTitle()
     @State private var columnWidth: CGFloat = 0
     @State private var displayedSuggestions: SuggestionSnapshot?
@@ -41,6 +42,8 @@ struct NoteScreen: View {
         .onGeometryChange(for: CGFloat.self) { tabletEditorWidth ?? $0.size.width } action: {
             if $0 > 0 { columnWidth = $0 }
         }
+        .onChange(of: editor.focused, initial: true) { refreshHistory() }
+        .onReceive(EditorHistory.changes) { _ in refreshHistory() }
         .simultaneousGesture(inspectorSwipe)
         .navigationTitle("")
         .toolbarRole(.editor)
@@ -235,12 +238,18 @@ extension NoteScreen {
         }
         EditorToolbarActions(editing: editor.focused, finishEditing: finishEditing) {
             if editor.focused && !compactHistory {
-                EditorHistoryButton(tools: tools, redo: false)
-                EditorHistoryButton(tools: tools, redo: true)
+                EditorHistoryButton(tools: tools, redo: false, enabled: editHistory.canUndo)
+                EditorHistoryButton(tools: tools, redo: true, enabled: editHistory.canRedo)
             }
             propertiesButton
             more
         }
+    }
+
+    private func refreshHistory() {
+        guard editor.focused else { return }
+        let updated = EditorHistory(tools.editor?.input?.undoManager)
+        if updated != editHistory { editHistory = updated }
     }
 
     private func finishEditing() {
@@ -308,8 +317,8 @@ extension NoteScreen {
     private var more: some View {
         Menu {
             if editor.focused && compactHistory {
-                EditorHistoryButton(tools: tools, redo: false, inMenu: true)
-                EditorHistoryButton(tools: tools, redo: true, inMenu: true)
+                EditorHistoryButton(tools: tools, redo: false, enabled: editHistory.canUndo, inMenu: true)
+                EditorHistoryButton(tools: tools, redo: true, enabled: editHistory.canRedo, inMenu: true)
             }
             if editor.canToggleReading { readerToggle }
             favorite

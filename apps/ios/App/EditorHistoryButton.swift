@@ -1,11 +1,30 @@
 import Combine
 import SwiftUI
 
+/// Observe the active text view from the screen. A menu can cache its
+/// content before typing starts and offers no reliable button lifecycle.
+@MainActor
+struct EditorHistory: Equatable {
+    let canUndo: Bool
+    let canRedo: Bool
+
+    init(_ manager: UndoManager? = nil) {
+        canUndo = manager?.canUndo == true
+        canRedo = manager?.canRedo == true
+    }
+
+    static let changes = NotificationCenter.default.publisher(for: .NSUndoManagerDidCloseUndoGroup)
+        .merge(with: NotificationCenter.default.publisher(for: .NSUndoManagerDidUndoChange),
+               NotificationCenter.default.publisher(for: .NSUndoManagerDidRedoChange),
+               NotificationCenter.default.publisher(for: UITextView.textDidChangeNotification))
+        .receive(on: RunLoop.main)
+}
+
 struct EditorHistoryButton: View {
     let tools: NoteEditorTools
     let redo: Bool
+    let enabled: Bool
     var inMenu = false
-    @State private var enabled = false
 
     var body: some View {
         Button { tools.editor?.command(redo ? .redo : .undo) } label: {
@@ -16,21 +35,8 @@ struct EditorHistoryButton: View {
                 PhosphorMark(icon).frame(minWidth: 44, minHeight: 44)
             }
         }
-        .disabled(inMenu ? !available : !enabled)
+        .disabled(!enabled)
         .accessibilityLabel(tr(redo ? "command.note.redo" : "command.note.undo"))
         .accessibilityIdentifier(redo ? "note.redo" : "note.undo")
-        .onAppear(perform: refresh)
-        .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidCloseUndoGroup)
-            .merge(with: NotificationCenter.default.publisher(for: .NSUndoManagerDidUndoChange),
-                   NotificationCenter.default.publisher(for: .NSUndoManagerDidRedoChange),
-                   NotificationCenter.default.publisher(for: UITextView.textDidChangeNotification))
-            .receive(on: RunLoop.main)) { _ in refresh() }
-    }
-
-    private func refresh() { enabled = available }
-
-    private var available: Bool {
-        let manager = tools.editor?.input?.undoManager
-        return (redo ? manager?.canRedo : manager?.canUndo) == true
     }
 }
