@@ -94,13 +94,19 @@ async function appendToLine(
 	request: APIRequestContext,
 	{ note, text }: { note: HistoryNote; text: string },
 ): Promise<void> {
-	await page
-		.locator(".bn-editor .bn-inline-content", { hasText: LINE })
-		.first()
-		.click();
-	await page.keyboard.press("End");
+	const line = page.locator(".bn-editor .bn-inline-content", { hasText: LINE });
+	// On touch WebKit a click during initial layout can leave the caret in the title.
+	await line.evaluate(async (element) => {
+		element.closest<HTMLElement>('[contenteditable="true"]')?.focus();
+		const selection = window.getSelection();
+		if (!selection) throw new Error("Missing editor selection");
+		selection.selectAllChildren(element);
+		selection.collapseToEnd();
+		await new Promise(requestAnimationFrame);
+	});
 	// One insertion, so the edit is saved as one version.
 	await page.keyboard.insertText(text);
+	await expect(line).toContainText(text);
 	await expect
 		.poll(async () => serverContent(request, note), { timeout: SAVE_MS })
 		.toContain(text);
