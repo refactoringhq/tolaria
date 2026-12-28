@@ -17,8 +17,13 @@ export function encoded(path: string): string {
 	return path.split("/").map(encodeURIComponent).join("/");
 }
 
+/**
+ * The revision an answer names. A proxy that compresses the answer, as Cloudflare does in
+ * front of the hosted server, marks it as weak (`W/"…"`); it still names the same bytes.
+ */
 export function etagOf(response: Response): string {
-	return (response.headers.get("etag") ?? "").replaceAll('"', "");
+	const etag = response.headers.get("etag") ?? "";
+	return etag.replace(/^W\//u, "").replaceAll('"', "");
 }
 
 /**
