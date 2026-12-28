@@ -114,10 +114,13 @@ export const WEB_WORKSPACE_SCENARIOS: readonly ScenarioDefinition[] = [
 		source: "web-app",
 		role: "New vault owner",
 		summary:
-			"Newly provisioned Tolaria Web workspace opened on its initial welcome note.",
+			"A new vault opens on a short checklist, next to the three notes it leads to: the command palette, bringing notes along, and settings. All four are ordinary notes, to change, archive or delete.",
 		viewports: ALL_WEB_VIEWPORTS,
 		themes: WEB_THEMES,
-		componentHints: ["apps/web/vite.config.ts"],
+		componentHints: [
+			"tolaria-cloud/worker/src/starterNotes.ts",
+			"src/lib/account/startPage.ts",
+		],
 	},
 	{
 		key: "delete.confirm",

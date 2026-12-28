@@ -20,6 +20,7 @@ import {
 	pageAccount,
 	resetPagePersonForTests,
 } from "./pagePerson";
+import { belongsHere, goToStart } from "./startPage";
 
 /**
  * Who uses this page, with their vault and plan (TOL-634). What this browser remembers is shown
@@ -49,9 +50,15 @@ let inUse = false;
 let generation = 0;
 const listeners = listenersOf(() =>
 	hasAccounts()
-		? keepFresh(refreshAccount, getAccount().account ? AFTER_STARTUP_MS : 0)
+		? keepFresh(refreshAccount, firstQuestionAfter())
 		: askNothing(),
 );
+
+/** What is remembered can stay on screen for a moment, unless it leads the person elsewhere. */
+function firstQuestionAfter(): number {
+	const { account } = getAccount();
+	return account && belongsHere(account) ? AFTER_STARTUP_MS : 0;
+}
 
 function initialState(): AccountState {
 	if (!hasAccounts()) return OFF;
@@ -74,6 +81,7 @@ function adopt(account: Account): void {
 	// Nothing to remember about a visitor without an account.
 	if (account.user) rememberAccount(account);
 	publish({ status: "ready", account });
+	if (!belongsHere(account)) goToStart(account);
 }
 
 /** Whoever works in the page stays there and is told; a page that just opened has nothing to keep. */

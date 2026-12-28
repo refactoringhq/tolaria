@@ -229,7 +229,6 @@ export async function captureWorkspace(
 	const note = await createSeededNote(request, "roadmap", "Product Roadmap");
 	const page = await openOwnNote(stage, browser, note, ctx);
 	await stage.snap(page, "web.workspace.frame", ctx);
-	await stage.snap(page, "onboarding.ready", ctx);
 	const tablet = ctx.viewport === "tablet";
 	if (!tablet) {
 		await stage.snap(page, "login.return-to-note", ctx);

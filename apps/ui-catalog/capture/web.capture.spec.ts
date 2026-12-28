@@ -1,5 +1,6 @@
 import { test } from "@playwright/test";
 import type { CatalogTheme, CatalogViewport } from "../scenarios/schema.ts";
+import { captureFirstVault } from "./webFirstVaultCaptures.ts";
 import { captureSessionEnd } from "./webSessionCaptures.ts";
 import {
 	captureInvitations,
@@ -38,6 +39,13 @@ for (const theme of THEMES) {
 			request,
 		}) => {
 			await captureWorkspace(stage, browser, request, ctx);
+		});
+
+		test(`captures a new vault (${viewport}, ${theme})`, async ({
+			browser,
+			request,
+		}) => {
+			await captureFirstVault(stage, browser, request, ctx);
 		});
 
 		test(`captures shared notes and public links (${viewport}, ${theme})`, async ({
