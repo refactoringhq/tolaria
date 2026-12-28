@@ -2,6 +2,10 @@ import Foundation
 import SwiftUI
 
 extension Workspace {
+    // Keep the outgoing page visible during replacement. All commands and
+    // persistence still use only the live editor, which clears on discard.
+    var displayedEditor: EditorSession? { editor ?? replacingDraft }
+
     func create(type requested: String? = nil, title: String = "", in folder: String? = nil) {
         if readRequest != nil || automaticNames.moving != nil {
             queueCreation { $0.create(type: requested, title: title, in: folder) }
@@ -15,7 +19,8 @@ extension Workspace {
             return
         }
         perform { [self] in
-            try await discardPristine()
+            defer { replacingDraft = nil }
+            try await prepareDraftReplacement()
             try await recoverOperations()
             let note = try NoteFactory.make(title: title, type: type, folder: folder ?? currentFolder,
                                             notes: library.notes, now: Date())
@@ -27,6 +32,16 @@ extension Workspace {
             display(EditorSession(note: note, disk: disk, created: title.isEmpty))
             history.visit(Location(scope: scope, path: note.path))
         }
+    }
+
+    private func prepareDraftReplacement() async throws {
+        if tabletList != nil, editor?.pristine == true { replacingDraft = editor }
+        try await discardPristine()
+        #if DEBUG && targetEnvironment(simulator)
+        if replacingDraft != nil, ProcessInfo.processInfo.environment["TOLARIA_DELAY_DRAFT_REPLACEMENT"] == "1" {
+            try await Task.sleep(for: .seconds(4))
+        }
+        #endif
     }
 
     // Queue one creation in the same collection. Cancel a pending selection,

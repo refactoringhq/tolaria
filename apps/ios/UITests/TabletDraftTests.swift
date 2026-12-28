@@ -4,6 +4,37 @@ import XCTest
 final class TabletDraftTests: XCTestCase {
     private let app = XCUIApplication()
 
+    func testReplacingAnUntouchedDraftKeepsTheEditorVisible() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["TOLARIA_DELAY_DRAFT_REPLACEMENT"] = "1"
+        app.launch()
+        let compose = app.buttons["library.compose"].firstMatch
+        let editor = app.textViews["note-text"].firstMatch
+        let bold = app.buttons["Bold"].firstMatch
+        XCTAssertTrue(compose.waitForExistence(timeout: 18))
+        compose.tap()
+        XCTAssertTrue(bold.waitForExistence(timeout: 8))
+        let draft = NSPredicate(format: "identifier BEGINSWITH %@ AND selected == true", "note.untitled-note-")
+        let selected = app.buttons.matching(draft).firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 6))
+        let original = app.buttons[selected.identifier].firstMatch
+        app.buttons["note.done"].firstMatch.tap()
+        XCTAssertTrue(bold.waitForNonExistence(timeout: 6))
+        compose.tap()
+        XCTAssertTrue(original.waitForNonExistence(timeout: 6))
+        capture("Replacing draft")
+        XCTAssertTrue(editor.exists)
+        XCTAssertFalse(app.staticTexts["No note selected"].firstMatch.exists)
+        XCTAssertFalse(bold.exists)
+        XCTAssertTrue(bold.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        XCTAssertTrue(selected.waitForExistence(timeout: 6))
+        editor.typeText("New trail")
+        XCTAssertTrue((editor.value as? String)?.contains("New trail") == true)
+        capture("Replacement title")
+    }
+
     func testSelectedRowFollowsTypingBeforeTheFirstSave() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]

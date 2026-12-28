@@ -215,11 +215,12 @@ private struct WorkspaceDetail: View {
     }
 
     @ViewBuilder private var detail: some View {
-        if let editor = model.editor {
+        if let editor = model.displayedEditor {
             // A move replaces the document session. Keep the sheet and its chosen height alive.
             NoteScreen(editor: editor)
                 .id(editor.id)
                 .modifier(PropertyPresentation(editor: editor))
+                .disabled(model.editor == nil)
         } else {
             ContentUnavailableView {
                 Label(tr("inspector.empty.noNoteSelected"), phosphor: "file-text")

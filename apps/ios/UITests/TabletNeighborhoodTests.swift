@@ -29,9 +29,9 @@ final class TabletNeighborhoodTests: XCTestCase {
         action("Open note's neighborhood")
         assertSelected(title, filename: filename, body: body)
         capture("Neighborhood from editor")
-        tap("Go Back")
+        history("Go Back")
         XCTAssertEqual(editor.value as? String, body)
-        tap("Go Forward")
+        history("Go Forward")
         assertSelected(title, filename: filename, body: body)
         capture("Forward to neighborhood")
     }
@@ -49,7 +49,8 @@ final class TabletNeighborhoodTests: XCTestCase {
         let title = "River " + UUID().uuidString.prefix(6)
         let filename = write(title)
         capture("Replaced untouched source")
-        XCTAssertTrue(app.navigationBars["All Notes"].firstMatch.waitForExistence(timeout: 5))
+        let heading = NSPredicate(format: "label BEGINSWITH %@", "All Notes, ")
+        XCTAssertTrue(app.staticTexts.matching(heading).firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["note." + filename].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue((editor.value as? String)?.contains(title) == true)
     }
@@ -59,7 +60,7 @@ final class TabletNeighborhoodTests: XCTestCase {
         app.launchEnvironment["TOLARIA_NAME_IN_NEIGHBORHOOD"] = "1"
         app.launch()
         let title = "River " + UUID().uuidString.prefix(6)
-        let original = write(title)
+        let original = write(title, filename: .placeholder)
         tap("note.more")
         action("Navigation")
         action("Open note's neighborhood")
@@ -85,13 +86,14 @@ final class TabletNeighborhoodTests: XCTestCase {
         let filename = write(title)
         let body = try XCTUnwrap(editor.value as? String)
         tap("tablet.toggleList")
+        tap("note.more")
         tap("Add to Favorites")
         tap("tablet.toggleList")
         let secondFile = write(title, suffix: " (second copy)")
         let second = try XCTUnwrap(editor.value as? String)
         XCTAssertNotEqual(filename, secondFile)
         tap("tablet.toggleSidebar")
-        tap(title)
+        tap("sidebar.favorite." + filename)
         assertSelected(title, filename: filename, body: body)
         capture("Favorite from sidebar")
         history("Go Back")
@@ -101,6 +103,7 @@ final class TabletNeighborhoodTests: XCTestCase {
         history("Go Forward")
         assertSelected(title, filename: filename, body: body)
         tap("tablet.toggleList")
+        tap("note.more")
         tap("Remove from Favorites")
     }
 
@@ -115,13 +118,21 @@ final class TabletNeighborhoodTests: XCTestCase {
         }
     }
 
-    private func write(_ title: String, suffix: String = "") -> String {
+    private enum Filename { case placeholder, automatic }
+
+    private func write(_ title: String, suffix: String = "", filename: Filename = .automatic) -> String {
         tap("library.compose")
         XCTAssertTrue(editor.waitForExistence(timeout: 7))
         editor.typeText(title + "\nDetails of " + title + suffix)
         tap("note.done")
         let name = app.buttons["editor-filename-action"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 5))
+        if filename == .automatic {
+            let stem = title.lowercased().replacingOccurrences(of: " ", with: "-")
+            let renamed = NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH '.md'", stem)
+            let ready = XCTNSPredicateExpectation(predicate: renamed, object: name)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed, name.label)
+        }
         return name.label
     }
 

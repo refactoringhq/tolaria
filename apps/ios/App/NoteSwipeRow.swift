@@ -28,7 +28,7 @@ struct NoteSwipeRow: View {
         guard !selecting else { return 0 }
         return confirming ? releaseWidth ?? width : swipe.reveal(drag ?? 0)
     }
-    private var highlighted: Bool { tablet && !selecting && model.selected?.id == note.id }
+    private var highlighted: Bool { tablet && !selecting && model.displayedEditor?.note.id == note.id }
     private var primary: SwipeChoice {
         if model.scope == .inbox { return .organize }
         return model.pendingRows.state(of: note).archived ? .restore : .archive
@@ -69,7 +69,7 @@ struct NoteSwipeRow: View {
     private var content: some View {
         Button(action: tap) {
             NoteRow(note: note, tablet: tablet, display: model.displayedFields(for: note),
-                    draft: highlighted ? model.editor : nil)
+                    draft: highlighted ? model.displayedEditor : nil)
                 .padding(.horizontal, tablet ? 16 : 20)
                 .padding(.vertical, 14)
                 .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)

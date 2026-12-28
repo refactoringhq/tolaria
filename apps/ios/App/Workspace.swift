@@ -43,6 +43,7 @@ final class Workspace {
     }
     private(set) var readRequest: NoteReadRequest?
     var editor: EditorSession?
+    var replacingDraft: EditorSession?
     var failedRead: ReadRetry?
     var failedWrite: ListWrite?
     var failed: String? {
@@ -396,5 +397,4 @@ extension Workspace {
         updateStartupList()
         self.editor = nil
     }
-
 }
