@@ -17,7 +17,8 @@ extension MarkdownTypography {
 final class MarkdownAppearance {
     private(set) var initialized = false
     private(set) var painting = false
-    private(set) var tokens: [MarkdownToken] = []
+    private var syntax = EditorSyntax()
+    var tokens: [MarkdownToken] { syntax.tokens }
     private var activeLine: NSRange?
     private var lastCaret = 0
     private var source = false
@@ -25,14 +26,14 @@ final class MarkdownAppearance {
     private var accessibility = false
     private var length = 0
 
-    func rebuild(_ view: MarkdownTextInput, source: Bool) {
+    func rebuild(_ view: MarkdownTextInput, source: Bool, edit: NSRange? = nil) {
         guard !painting, view.markedTextRange == nil else { return }
         self.source = source
         let traits = view.traitCollection
         tablet = traits.userInterfaceIdiom == .pad && traits.horizontalSizeClass == .regular
         accessibility = traits.preferredContentSizeCategory.isAccessibilityCategory
         length = view.textStorage.length
-        tokens = MarkdownSyntax.tokens(in: view.text, editor: !source)
+        let changed = updateSyntax(view, edit: edit)
         let text = view.textStorage.string as NSString
         view.decorations.update(source ? [] : tokens, in: text)
         view.taskMarkers = source ? [] : tokens.compactMap { MarkdownTaskMarker($0, in: text) }
@@ -51,7 +52,7 @@ final class MarkdownAppearance {
         initialized = true
         activeLine = focusedLine(view)
         lastCaret = view.selectedRange.location
-        paint(view, range: NSRange(location: 0, length: length))
+        paint(view, range: repaintRange(view, line: changed))
     }
 
     func refreshSections(_ view: MarkdownTextInput) {
@@ -90,22 +91,6 @@ final class MarkdownAppearance {
             guard $0.range.location <= index, index <= NSMaxRange($0.range) else { return false }
             return $0.target != nil
         }
-    }
-
-    private func paint(_ view: UITextView, range: NSRange) {
-        painting = true
-        defer { painting = false }
-        let storage = view.textStorage
-        let base = bodyAttributes()
-        storage.beginEditing()
-        storage.setAttributes(base, range: range)
-        for token in tokens where NSIntersectionRange(token.range, range).length > 0 {
-            apply(token, to: storage)
-        }
-        (view as? MarkdownTextInput)?.pictures.decorate(storage, range: range, active: nil)
-        (view as? MarkdownTextInput)?.formulas.decorate(storage, range: range, font: bodyFont)
-        storage.endEditing()
-        view.typingAttributes = base
     }
 
     private func bodyAttributes() -> [NSAttributedString.Key: Any] {
@@ -299,6 +284,46 @@ final class MarkdownAppearance {
 }
 
 private extension MarkdownAppearance {
+    func updateSyntax(_ view: MarkdownTextInput, edit: NSRange?) -> NSRange? {
+        let caret = edit?.length == 0 && view.isFirstResponder ? edit?.location : nil
+        let changed = syntax.update(view.text, mode: source ? .source : .styled, caret: caret)
+        guard let changed, changed.location == activeLine?.location, canPaintLine(in: view) else { return nil }
+        return changed
+    }
+
+    // Previews reserve space outside the edited paragraph. Check both the old
+    // and new inventories so that adding or removing a preview resets its space.
+    func canPaintLine(in view: MarkdownTextInput) -> Bool {
+        !view.formulas.needsLayout && !view.pictures.needsLayout
+    }
+
+    func repaintRange(_ view: MarkdownTextInput, line: NSRange?) -> NSRange {
+        guard let line, line == activeLine, canPaintLine(in: view) else {
+            return NSRange(location: 0, length: length)
+        }
+        // Include neighboring paragraphs for TextKit's inherited attributes
+        // and the spacing shared by a leading separator and the first heading.
+        let start = max(0, line.location - 1)
+        let end = min(length, NSMaxRange(line) + 1)
+        return (view.textStorage.string as NSString).lineRange(for: NSRange(start..<end))
+    }
+
+    func paint(_ view: UITextView, range: NSRange) {
+        painting = true
+        defer { painting = false }
+        let storage = view.textStorage
+        let base = bodyAttributes()
+        storage.beginEditing()
+        storage.setAttributes(base, range: range)
+        for token in tokens where NSIntersectionRange(token.range, range).length > 0 {
+            apply(token, to: storage)
+        }
+        (view as? MarkdownTextInput)?.pictures.decorate(storage, range: range, active: nil)
+        (view as? MarkdownTextInput)?.formulas.decorate(storage, range: range, font: bodyFont)
+        storage.endEditing()
+        view.typingAttributes = base
+    }
+
     func stylePunctuation(_ token: MarkdownToken, storage: NSTextStorage) {
         guard token.range != token.content else { return }
         let visible = source

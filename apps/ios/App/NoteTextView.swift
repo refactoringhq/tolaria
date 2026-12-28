@@ -166,7 +166,7 @@ extension NoteTextView {
             publishingEdit = true
             defer { publishingEdit = false }
             owner.text = textView.text
-            refresh(input)
+            refresh(input, edit: input.selectedRange)
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
@@ -201,9 +201,9 @@ extension NoteTextView {
             return false
         }
 
-        private func refresh(_ view: MarkdownTextInput) {
+        private func refresh(_ view: MarkdownTextInput, edit: NSRange? = nil) {
             guard view.markedTextRange == nil else { return }
-            style.rebuild(view, source: owner.sourceMode)
+            style.rebuild(view, source: owner.sourceMode, edit: edit)
             owner.scrollTitle?.refresh(view.text, tokens: style.tokens, raw: owner.sourceMode)
             owner.scrollTitle?.scroll(view)
             refreshSelection()

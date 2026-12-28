@@ -6,6 +6,60 @@ import XCTest
 @testable import TolariaCore
 
 final class MarkdownLayoutTests: XCTestCase {
+    func testTypingInOneParagraphPreservesSurroundingFormattingAndUTF16Offsets() {
+        let prefix = "# Café 🏝️\r\n- [x] **Walk** the dog\n"
+        let suffix = "\r\n> Try [Maps](trip.md) or [[Musée|🏛️]]\n~~~swift\nlet a = 1\n~~~\n"
+        var syntax = EditorSyntax()
+        XCTAssertNil(syntax.update(prefix + "Buy" + suffix, mode: .styled))
+        for line in ["Buy 🎟️", "- [ ] **Book** *two*", "🥐 ==food==", "Use $x$.", "", "é", "e\u{301}"] {
+            let text = prefix + line + suffix
+            let caret = (prefix + line).utf16.count
+            let changed = syntax.update(text, mode: .styled, caret: caret)
+            XCTAssertEqual(changed, NSRange(location: prefix.utf16.count, length: line.utf16.count + 2))
+            XCTAssertEqual(syntax.tokens, MarkdownSyntax.tokens(in: text, editor: true))
+        }
+    }
+
+    func testMultilineSyntaxOrAnotherEditInvalidatesTheParagraph() {
+        let pairs = [
+            ("A\nB\nC", "A\nB\nD"),
+            ("A\nB\nC", "A\n~~~\nC"),
+            ("A\n~~~\nC", "A\nB\nC"),
+            ("~~~\ncode\n~~~", "~~~\n**literal**\n~~~"),
+            ("A\nB\nC", "A\n\nB\nC"),
+            ("A\nB\nC", "A\n$$\nC"),
+            ("$$\nx\n$$", "$$\ny\n$$"),
+            ("A\nB\nC", "A\r\nB\nC"),
+            ("é\nx\nC", "e\u{301}\ny\nC")
+        ]
+        for (old, next) in pairs {
+            var syntax = EditorSyntax()
+            XCTAssertNil(syntax.update(old, mode: .styled))
+            XCTAssertNil(syntax.update(next, mode: .styled, caret: old.hasPrefix("~~~") ? 5 : 2), old)
+            XCTAssertEqual(syntax.tokens, MarkdownSyntax.tokens(in: next, editor: true))
+        }
+    }
+
+    func testInlineEquationElsewhereStillAllowsOneLineToChange() {
+        let text = "$x+y$.\nCheck\n\n**Later**"
+        var syntax = EditorSyntax()
+        XCTAssertNil(syntax.update(text, mode: .styled))
+        let changed = text.replacingOccurrences(of: "Check", with: "Check ✅")
+        let line = syntax.update(changed, mode: .styled, caret: 9)
+        XCTAssertEqual(line, (changed as NSString).lineRange(for: NSRange(location: 9, length: 0)))
+        XCTAssertEqual(syntax.tokens, MarkdownSyntax.tokens(in: changed, editor: true))
+    }
+
+    func testChangingSourceModeRefreshesEquationsOutsideTheCaretLine() {
+        let text = "abc\n$x$."
+        var syntax = EditorSyntax()
+        XCTAssertNil(syntax.update(text, mode: .styled))
+        XCTAssertNil(syntax.update(text, mode: .source, caret: 1))
+        XCTAssertEqual(syntax.tokens, MarkdownSyntax.tokens(in: text))
+        XCTAssertNil(syntax.update(text, mode: .styled, caret: NSNotFound))
+        XCTAssertEqual(syntax.tokens, MarkdownSyntax.tokens(in: text, editor: true))
+    }
+
     func testDocumentTrackingMatchesTheDesignAndRelaxesForAccessibilityText() {
         for tablet in [false, true] {
             let tracking = (0...3).map {
