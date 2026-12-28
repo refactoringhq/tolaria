@@ -12,7 +12,7 @@ function isPlaceTaken(problem: unknown): boolean {
 /** Brings a deleted note back with its folder. The server refuses to replace a newer note. */
 export async function restoreDeletedNote(
 	client: Pick<RemoteNoteHistory, "restore">,
-	{ path, checkpoint }: DeletedNote,
+	{ path, checkpoint }: Pick<DeletedNote, "path" | "checkpoint">,
 ): Promise<RestoreResult> {
 	try {
 		await client.restore(path, checkpoint, { ifAbsent: true });

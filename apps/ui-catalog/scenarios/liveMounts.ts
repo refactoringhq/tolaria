@@ -191,6 +191,10 @@ export const WEB_APP_LIVE_MOUNTS: Readonly<Record<string, LiveMountSpec>> = {
 		mountKind: "component",
 		componentStoryIds: ["sharing.dialog", "ui.badge"],
 	},
+	"invite.vault-away": {
+		mountKind: "component",
+		componentStoryIds: ["sharing.dialog"],
+	},
 	"login.return-to-note": {
 		mountKind: "app-shell",
 		componentStoryIds: ["web.account-menu"],

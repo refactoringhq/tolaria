@@ -107,7 +107,7 @@ export interface HarnessOptions {
 
 async function openSocket(hub: CollabHub, docId: string, access: CollabAccess): Promise<MemorySocket> {
   const socket = new MemorySocket()
-  const connection = await hub.connect(docId, { send: (data) => socket.deliver(data), close: (code) => socket.close(code) }, access)
+  const connection = await hub.connect(docId, { send: (data) => socket.deliver(data), close: (code) => socket.close(code) }, { access })
   if (!connection) throw new Error(`no document ${docId}`)
   socket.toServer = (data) => connection.receive(data)
   socket.serverClosed = () => connection.closed()

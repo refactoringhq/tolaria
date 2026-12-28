@@ -279,7 +279,7 @@ export const COMPONENT_CATALOG: readonly ComponentStoryMeta[] = [
 		title: "SharedNoteGone",
 		category: "Sharing",
 		sourcePath: "src/components/shared-notes/SharedNoteGone.tsx",
-		summary: "Empty state when a shared note was moved, deleted, or unshared.",
+		summary: "Empty state when a shared note was deleted or unshared.",
 		scope: "web",
 	},
 	{

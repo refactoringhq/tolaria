@@ -157,10 +157,21 @@ function handleShareListOrDelete(
 	return handleLinksRoute(state, req);
 }
 
+/** What sharing a note needs the vault's server for. */
+function asksVault({ method, url }: VirtualRequest): boolean {
+	return (
+		method === "POST" &&
+		["/api/shares", "/api/shares/links"].includes(url.pathname)
+	);
+}
+
 export function handleShareApi(
 	state: VirtualState,
 	req: VirtualRequest,
 ): Response | null {
+	if (state.vaultAway && asksVault(req)) {
+		return jsonResponse({ error: { code: "vault_unreachable" } }, 503);
+	}
 	if (req.url.pathname === "/api/shares") {
 		if (req.method === "POST") return handleSharePost(state, req.bodyText);
 		if (req.method === "GET") {

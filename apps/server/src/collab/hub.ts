@@ -37,6 +37,20 @@ export interface Connection {
   closed(): void
 }
 
+/** How a websocket takes part in a document. */
+export interface Joining {
+  access: CollabAccess
+  /** Whom the commits of its edits name besides the owner. */
+  coAuthors?: readonly CoAuthor[]
+  /** Asked between two changes of the vault, right before the document is handed out. */
+  allowed?: () => Promise<boolean>
+}
+
+interface Member {
+  socket: Socket
+  peer: Peer
+}
+
 interface Open {
   session: NoteSession
   sockets: Set<Socket>
@@ -62,21 +76,40 @@ export class CollabHub {
   }
 
   /**
-   * Puts a websocket into the room of a document; the commits of its edits name `coAuthors`.
-   * Null when there is no such document, or the hub has closed.
+   * Puts a websocket into the room of a document. Null when there is no such document, the hub
+   * has closed, or the websocket was not allowed in; it is closed then.
    */
-  async connect(docId: DocId, socket: Socket, access: CollabAccess, coAuthors: readonly CoAuthor[] = []): Promise<Connection | null> {
+  async connect(docId: DocId, socket: Socket, joining: Joining): Promise<Connection | null> {
     const entry = await this.entry(docId)
     if (!entry) return null
+    const { access, coAuthors = [] } = joining
     const peer: Peer = { readOnly: access === 'read', coAuthors, send: (data) => socket.send(data) }
     if (entry.closing) clearTimeout(entry.closing)
     entry.closing = null
     entry.sockets.add(socket)
-    entry.session.room.join(peer)
-    return {
-      receive: (data) => this.receive(entry, { socket, peer }, data),
-      closed: () => this.disconnect(docId, entry, { socket, peer }),
+    const member = { socket, peer }
+    if (!(await this.join(entry, member, joining))) {
+      socket.close(COLLAB_CLOSE.revoked, 'this access does not cover the document')
+      this.disconnect(docId, entry, member)
+      return null
     }
+    return {
+      receive: (data) => this.receive(entry, member, data),
+      closed: () => this.disconnect(docId, entry, member),
+    }
+  }
+
+  /** Lets a peer in. One that has to be asked for is let in in the same moment it is found to be allowed. */
+  private async join({ session }: Open, { peer }: Member, { allowed }: Joining): Promise<boolean> {
+    if (allowed) {
+      return this.options.vault.unchanged(async () => {
+        const may = await allowed()
+        if (may) session.room.join(peer)
+        return may
+      })
+    }
+    session.room.join(peer)
+    return true
   }
 
   /** The open session of a document, for tests and tools. */
@@ -113,7 +146,7 @@ export class CollabHub {
     return { session: await NoteSession.open({ docId, path }, services), sockets: new Set(), closing: null }
   }
 
-  private receive(entry: Open, { socket, peer }: { socket: Socket; peer: Peer }, data: Uint8Array): void {
+  private receive(entry: Open, { socket, peer }: Member, data: Uint8Array): void {
     try {
       entry.session.room.receive(peer, data)
     } catch (error) {
@@ -122,7 +155,7 @@ export class CollabHub {
     }
   }
 
-  private disconnect(docId: DocId, entry: Open, { socket, peer }: { socket: Socket; peer: Peer }): void {
+  private disconnect(docId: DocId, entry: Open, { socket, peer }: Member): void {
     entry.session.room.leave(peer)
     entry.sockets.delete(socket)
     if (entry.sockets.size > 0 || entry.closing) return

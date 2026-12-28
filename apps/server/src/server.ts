@@ -125,13 +125,14 @@ export async function createVaultServer(options: ServerOptions): Promise<Server>
   const { files } = await vault.list()
   await docs.reconcile(files.map((file) => file.path as VaultPath).filter(isNote))
   vault.onChange((vaultChanges) => docs.apply(vaultChanges))
+  const revocations = new Revocations()
+  vault.onChange(() => revocations.follow())
   const index = await VaultIndex.open(vault, options.store, log)
   vault.onChange((vaultChanges) => index.apply(vaultChanges))
   const { SearchIndex } = await import('./searchIndex.ts')
   const search = await SearchIndex.open(vault, options.store, log)
   vault.onChange((vaultChanges) => search.apply(vaultChanges))
   const tickets = options.collab === false ? undefined : new TicketBook()
-  const revocations = new Revocations()
   const services: Services = { vault, docs, index, search, collab: tickets !== undefined, tickets, changes, revocations }
   const limiter = new RateLimiter(options.rateLimit ?? DEFAULT_RATE_LIMIT)
   const credentials = new Credentials(options.token, revocations)
@@ -189,6 +190,7 @@ function serveCollab(server: Server, parts: CollabParts): void {
   })
   const limits = { ...DEFAULT_CONNECTION_LIMITS, ...settings.limits }
   const sockets = attachCollab(server, {
+    vault,
     hub,
     tickets,
     docs,

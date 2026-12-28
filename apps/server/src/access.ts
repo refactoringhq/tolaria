@@ -4,6 +4,8 @@ import {
   ACCESS_VAULT_SCOPE,
   type AccessGrant,
   type AccessRole,
+  type DatedGrant,
+  type HeldGrant,
   type VaultAccess,
 } from '../../../packages/protocol/src/index.ts'
 import type { CoAuthor } from './coAuthors.ts'
@@ -28,7 +30,7 @@ export class Access {
   static readonly OWNER = new Access(null, [{ scope: ACCESS_VAULT_SCOPE, role: 'owner' }], 0)
 
   readonly subject: string | null
-  readonly grants: readonly AccessGrant[]
+  readonly grants: readonly DatedGrant[]
   /** When the ticket was minted; 0 for the token. */
   readonly issuedAt: number
   /** The token, or `owner` on the whole vault. */
@@ -36,12 +38,17 @@ export class Access {
   /** Who the subject is in git, when the ticket says (since 1.10). */
   readonly author: CoAuthor | null
 
-  constructor(subject: string | null, grants: readonly AccessGrant[], issuedAt: number, author: CoAuthor | null = null) {
+  constructor(subject: string | null, grants: readonly DatedGrant[], issuedAt: number, author: CoAuthor | null = null) {
     this.subject = subject
     this.grants = grants
     this.issuedAt = issuedAt
     this.author = author
     this.isOwner = subject === null || this.rankOn(ACCESS_VAULT_SCOPE) >= OWNER
+  }
+
+  /** The same subject's access with other grants. */
+  holding(grants: readonly DatedGrant[]): Access {
+    return new Access(this.subject, grants, this.issuedAt, this.author)
   }
 
   /**
@@ -71,7 +78,6 @@ export class Access {
     return this.rankOn(path) >= EDITOR
   }
 
-
   /** Whether every read and write this access allows is also allowed by `other`. */
   coveredBy(other: Access): boolean {
     return this.grants.every((grant) => other.rankOn(grant.scope) >= rank(grant.role))
@@ -89,8 +95,9 @@ export class Access {
     return `.${digest.slice(0, 16)}`
   }
 
+  /** What the client is told: everything but the commits. */
   describe(): VaultAccess {
-    return { subject: this.subject, grants: [...this.grants] }
+    return { subject: this.subject, grants: this.grants.map(described) }
   }
 
   requireRead(path: Scope): void {
@@ -139,6 +146,10 @@ function rank(role: AccessRole): number {
 function rankIn(grant: AccessGrant, path: Scope): number {
   if (grant.scope !== ACCESS_VAULT_SCOPE && grant.scope !== path) return NONE
   return rank(grant.role)
+}
+
+function described({ scope, role, id, was }: HeldGrant): HeldGrant {
+  return { scope, role, id, was }
 }
 
 const REFUSALS = {

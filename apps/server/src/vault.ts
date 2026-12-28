@@ -15,6 +15,7 @@ import type {
   WriteResult,
 } from '../../../packages/protocol/src/index.ts'
 import type { CoAuthor } from './coAuthors.ts'
+import { isCommitId } from './commitId.ts'
 import { type DeletedNotesQuery, deletedNotes } from './deletedNotes.ts'
 import { notFound, stale, VaultError } from './errors.ts'
 import { GitRepo, REMOTE, type RepoOptions } from './gitRepo.ts'
@@ -25,6 +26,7 @@ import { FolderRenameTransaction } from './folderRenameTransaction.ts'
 import { checkpointsOf, contentAt, restoreMessage } from './noteHistory.ts'
 import { type RenameOptions, RenameTransaction } from './renameTransaction.ts'
 import { searchVault } from './search.ts'
+import { NoteTrail } from './trail/noteTrail.ts'
 import { type MirrorTiming, RemoteMirror, type VaultEvent } from './remoteMirror.ts'
 
 export interface VaultOptions extends RepoOptions {
@@ -54,7 +56,7 @@ interface Placement {
 }
 
 /** The revision a write is based on: the HTTP precondition of the request. */
-export type WritePrecondition =
+export type WritePrecondition = (
   /** `If-Match: "<etag>"`: the client edited this revision. */
   | { kind: 'match'; etag: Etag }
   /** `If-None-Match: *`: the client believes the file does not exist yet. */
@@ -63,6 +65,13 @@ export type WritePrecondition =
   | { kind: 'any' }
   /** The write needs an empty place: refused when a file is there, never kept as a conflict copy. */
   | { kind: 'free' }
+) & {
+  /**
+   * Asked right before the write is stored, with the vault lock held: throws when the writer may
+   * not write here any more. Another note may have come to the path since the request was let in.
+   */
+  allowed?: () => Promise<void>
+}
 
 export interface Timings {
   pullMs: number
@@ -105,8 +114,6 @@ export type CommitCoAuthors = readonly CoAuthor[]
 export type ChangeListener = (changes: VaultChange[]) => Promise<void>
 
 const SYMLINK_MODE = '120000'
-/** A full commit id (SHA-1 or SHA-256): never an option or a revision expression. */
-const COMMIT_ID = /^([0-9a-f]{40}|[0-9a-f]{64})$/
 
 function createOutcome(precondition: WritePrecondition): WriteOutcome {
   // The client edited a file that has since been deleted: its edit wins and the file returns.
@@ -170,6 +177,8 @@ function mirrorTiming(options: VaultOptions): MirrorTiming {
  * reaches the git remote in the background (`RemoteMirror`), so a save never waits for GitHub.
  */
 export class Vault {
+  /** Finds a note again that was somewhere else in an earlier commit. */
+  readonly trail: NoteTrail
   private readonly repo: GitRepo
   private readonly sync: GitSync
   private readonly mirror: RemoteMirror
@@ -180,6 +189,7 @@ export class Vault {
 
   private constructor(repo: GitRepo, options: VaultOptions) {
     this.repo = repo
+    this.trail = new NoteTrail(repo)
     this.now = options.now ?? (() => new Date())
     this.log = options.log ?? (() => {})
     const timing = mirrorTiming(options)
@@ -211,6 +221,11 @@ export class Vault {
     return this.repo.head()
   }
 
+  /** The same, or null while the git remote does not have that commit yet. */
+  async pushedHead(): Promise<string | null> {
+    return (await this.sync.unpushed()) === null ? this.repo.head() : null
+  }
+
   async list(prefix = ''): Promise<ListResponse> {
     const head = await this.repo.head()
     const tree = await this.repo.run(['ls-tree', '-r', '-l', '-z', head])
@@ -236,7 +251,9 @@ export class Vault {
     return this.locked(async () => {
       const started = performance.now()
       await this.catchUp()
-      return this.storeAndPush(pending, { started, pulled: performance.now() })
+      const pulled = performance.now()
+      await pending.precondition.allowed?.()
+      return this.storeAndPush(pending, { started, pulled })
     })
   }
 
@@ -379,11 +396,12 @@ export class Vault {
     return this.locked(async () => {
       await this.catchUp()
       await this.currentEtag(path, ifMatch)
+      const checkpoint = await this.repo.head()
       await this.repo.run(['rm', '-q', '--', path])
       await this.repo.commitStaged(`Delete ${path}`, coAuthors)
       await this.emit([{ kind: 'delete', path }])
       const pushed = await this.pushNow([path])
-      return { path, commit: await this.repo.head(), pushed }
+      return { path, commit: await this.repo.head(), pushed, checkpoint }
     })
   }
 
@@ -416,7 +434,7 @@ export class Vault {
    * example after a force push), or more than `limit` files changed.
    */
   async changesSince(commit: string, limit: number): Promise<VaultChange[] | null> {
-    if (!COMMIT_ID.test(commit)) return null
+    if (!isCommitId(commit)) return null
     let output: string
     try {
       output = (await this.repo.run(['diff', '--name-status', '--no-renames', '-z', commit, await this.repo.head()])).stdout
@@ -489,8 +507,18 @@ export class Vault {
     return etag
   }
 
+  /**
+   * Runs `read` between two changes: the files, the head and everything that listens to the
+   * vault agree then. It must change nothing, and never wait for a client.
+   */
+  unchanged<T>(read: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(read)
+    this.queue = run.catch(() => {})
+    return run
+  }
+
   private locked<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.queue.then(async () => {
+    return this.unchanged(async () => {
       try {
         return await fn()
       } catch (error) {
@@ -499,8 +527,6 @@ export class Vault {
         throw error
       }
     })
-    this.queue = run.catch(() => {})
-    return run
   }
 
   private async emit(changes: VaultChange[]): Promise<void> {

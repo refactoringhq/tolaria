@@ -3,6 +3,7 @@ import { lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { SERVER_COMMITTER_NAME } from '../../../packages/protocol/src/index.ts'
 import { type CoAuthor, coAuthorTrailers } from './coAuthors.ts'
+import { isCommitId } from './commitId.ts'
 import { VaultError } from './errors.ts'
 import { type GitOptions, type GitResult, git } from './git.ts'
 import type { VaultPath } from './paths.ts'
@@ -26,13 +27,14 @@ export const REMOTE = 'upstream'
 const UNREADABLE_AS_FILE = new Set(['ENOENT', 'EISDIR', 'ENOTDIR'])
 const PARENT_IS_A_FILE = new Set(['EEXIST', 'ENOTDIR'])
 const NOTHING_THERE = new Set(['ENOENT', 'ENOTDIR'])
-/** A full commit id (SHA-1 or SHA-256). */
-const COMMIT_ID = /^([0-9a-f]{40}|[0-9a-f]{64})$/
 /**
  * Commands that never move HEAD; any other one forgets the head `head()` remembered. A fetch
  * or a push only moves remote refs, and runs for seconds while saves go on.
  */
-const KEEP_HEAD = new Set(['rev-parse', 'rev-list', 'ls-tree', 'diff', 'log', 'merge-base', 'cat-file', 'show', 'fetch', 'push'])
+const KEEP_HEAD = new Set([
+  'rev-parse', 'rev-list', 'ls-tree', 'diff', 'diff-tree', 'log', 'merge-base', 'cat-file', 'grep', 'show',
+  'write-tree', 'commit-tree', 'fetch', 'push',
+])
 
 function messageArgs(message: string, coAuthors: readonly CoAuthor[]): string[] {
   const trailers = coAuthorTrailers(coAuthors)
@@ -106,6 +108,11 @@ export class GitRepo {
     return `refs/remotes/${REMOTE}/${this.branch}`
   }
 
+  /** The address this server commits with, by which its own commits are recognised. */
+  get committerEmail(): string {
+    return this.env.GIT_COMMITTER_EMAIL
+  }
+
   run(args: readonly string[], options: GitOptions = {}): Promise<GitResult> {
     if (KEEP_HEAD.has(subcommand(args) ?? '')) return git(this.dir, args, { ...options, env: this.env })
     return this.change(args, options)
@@ -131,7 +138,7 @@ export class GitRepo {
       const ref = /^ref: (refs\/heads\/[^\s]+)\n?$/.exec(head)?.[1]
       if (!ref) return null
       const tip = (await readFile(join(this.dir, '.git', ref), 'utf8')).trim()
-      return COMMIT_ID.test(tip) ? tip : null
+      return isCommitId(tip) ? tip : null
     } catch {
       return null
     }
@@ -224,6 +231,15 @@ export class GitRepo {
     const staged = await this.run(['diff', '--cached', '--quiet'], { okCodes: [1] })
     if (staged.code !== 1) return
     await this.run(['commit', '-q', ...messageArgs(message, coAuthors)])
+  }
+
+  /** Commits the index as the point where HEAD and `other` meet, so that both histories go on. */
+  async commitJoined(message: string, other: string, coAuthors: readonly CoAuthor[] = []): Promise<void> {
+    const head = await this.head()
+    const tree = (await this.run(['write-tree'])).stdout.trim()
+    const parents = ['-p', head, '-p', other]
+    const commit = await this.run(['commit-tree', tree, ...parents, ...messageArgs(message, coAuthors)])
+    await this.run(['update-ref', 'HEAD', commit.stdout.trim(), head])
   }
 
   async restoreCleanTree(): Promise<void> {

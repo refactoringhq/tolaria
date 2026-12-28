@@ -131,6 +131,46 @@ export class VaultNotes {
 		return note;
 	}
 
+	/** Renames or moves one with the vault's own token, as its owner does. */
+	rename(
+		request: APIRequestContext,
+		note: VaultNote,
+		to: string,
+	): Promise<VaultNote> {
+		return this.move(request, note, { route: "rename", from: note.path, to });
+	}
+
+	/** Renames the folder it is in. */
+	renameFolder(
+		request: APIRequestContext,
+		note: VaultNote,
+		to: string,
+	): Promise<VaultNote> {
+		const from = note.path.slice(0, note.path.lastIndexOf("/"));
+		return this.move(request, note, { route: "folders/rename", from, to });
+	}
+
+	private async move(
+		request: APIRequestContext,
+		note: VaultNote,
+		{ route, from, to }: { route: string; from: string; to: string },
+	): Promise<VaultNote> {
+		const response = await request.post(`${REMOTE_URL}/v1/${route}`, {
+			headers: AUTH,
+			data: { from, to },
+		});
+		expect(response.status(), `renaming ${from}`).toBe(200);
+		return this.changed(note, { path: note.path.replace(from, to) });
+	}
+
+	/** The test renamed or restored one in the app: `deleteAll` finds it as it is now. */
+	changed(note: VaultNote, change: Partial<VaultNote> = {}): VaultNote {
+		const now = { ...note, ...change };
+		const others = this.created.splice(0).filter((other) => other !== note);
+		this.created.push(...others, now);
+		return now;
+	}
+
 	/** Deletes one with the vault's own token, as its owner does. */
 	async delete(request: APIRequestContext, note: VaultNote): Promise<void> {
 		await deleteNote(request, note);

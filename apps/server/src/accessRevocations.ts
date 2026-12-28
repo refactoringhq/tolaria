@@ -5,6 +5,8 @@ import type { Access } from './access.ts'
 export interface LiveAccess {
   /** Whether what this connection does is still allowed by the subject's remaining access. */
   allowedBy(remaining: Access): boolean
+  /** Goes on with what its access covers in the changed vault, or closes; left out: a change means nothing to it. */
+  follow?(): Promise<void>
   close(): void
 }
 
@@ -59,6 +61,16 @@ export class Revocations {
       closed += 1
     }
     return closed
+  }
+
+  /**
+   * Tells every connection that the vault has changed: a shared note may be somewhere else now,
+   * or another one in its place (ADR 0356). Called with the vault lock held, before anything
+   * hands out what the files contain now.
+   */
+  async follow(): Promise<void> {
+    const connections = [...this.live.values()].flatMap((live) => [...live])
+    for (const connection of connections) await connection.follow?.()
   }
 
   private forget(subject: string, connection: LiveAccess): void {

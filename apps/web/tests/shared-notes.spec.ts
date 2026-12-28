@@ -8,12 +8,14 @@ import {
 import { COLLAB_TOKEN, REMOTE_URL } from "../playwright.config";
 import { closeHostedPages, hostedPage } from "./hostedPage";
 import {
+	expectNoteGone,
 	expectNoteOpen,
 	expectNoteRole,
 	expectReadOnly,
 	OPEN_MS,
 	openFromFrontPage,
 	openNote,
+	openTheList,
 	sharedAddress,
 	sharedRows,
 	typeAtLine,
@@ -138,24 +140,6 @@ test("a guest finds everything shared with them in one list, and nothing else", 
 	await read(page, testInfo, second);
 	await expectNoWayFurther(page);
 });
-
-/** The way from a note that is gone back to what is still shared. */
-async function openTheList(page: Page, testInfo: TestInfo): Promise<void> {
-	const phone = testInfo.project.name.startsWith("iphone");
-	await page
-		.getByTestId(phone ? "phone-back-to-notes" : "open-shared-list")
-		.click();
-	await expect(sharedRows(page).first()).toBeVisible({ timeout: OPEN_MS });
-}
-
-async function expectNoteGone(page: Page, note: VaultNote): Promise<void> {
-	const gone = page.getByTestId("shared-note-gone");
-	await expect(gone).toContainText("This note isn’t here anymore", {
-		timeout: OPEN_MS,
-	});
-	await expect(page.locator(".bn-editor")).toHaveCount(0);
-	expect(decodeURIComponent(page.url())).toContain(note.path);
-}
 
 test("a note that is taken back while it is open closes, and the others stay", async ({
 	browser,

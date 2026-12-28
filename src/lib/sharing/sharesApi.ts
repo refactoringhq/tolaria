@@ -67,6 +67,8 @@ const NAMED_REFUSALS = [
   'subscription_ended',
   'billing_error',
   'billing_unavailable',
+  'note_not_found',
+  'vault_unreachable',
 ] as const
 
 /** Why a share request failed, for a message the user can act on. */

@@ -13,7 +13,8 @@ import type { LinkRecord } from "./shareFrontPlans";
  * hosted front end lets people with single notes ask of a vault:
  *
  * - `/`: the app for people with a vault. Anyone else logged in goes to what is shared with them.
- * - `/vaults/<id>/`: the app for whoever may open the vault, or the note in the address.
+ * - `/vaults/<id>/`: the app for whoever may open the vault, or the note in the address. The address
+ *   a shared note had before leads on to where it is now (TOL-658).
  * - `/links/<token>/`: the app while the link is on, for everyone, with or without an account.
  * - `/links/<token>/about`: whose note it is.
  */
@@ -24,6 +25,11 @@ export const NO_ACCESS_TITLE = "You can’t open this note";
 interface Grant {
 	scope: string;
 	role: string;
+}
+
+/** What somebody was given, with the paths its note had before. */
+interface Given extends Grant {
+	former?: readonly string[];
 }
 
 /** An address below `/links/<token>`. */
@@ -76,15 +82,18 @@ function covers(grants: readonly Grant[], note: string | null): boolean {
 /** What someone logged in, but without a vault of their own, gets instead of the app. */
 export function pageWithoutVault(
 	url: string,
-	grants: readonly Grant[],
+	given: readonly Given[],
 ): FrontAnswer | null {
 	const { pathname, searchParams } = new URL(url, "http://front.invalid");
 	if (pathname === "/")
-		return redirect(grants.length > 0 ? "/shared" : "/onboarding");
+		return redirect(given.length > 0 ? "/shared" : "/onboarding");
 	if (!/^\/vaults\/[^/]+\/$/u.test(pathname)) return null;
-	return covers(grants, searchParams.get("note"))
-		? null
-		: page(NO_ACCESS_TITLE, 404);
+	const note = searchParams.get("note");
+	if (covers(given, note)) return null;
+	const moved = given.find(({ former }) => note && former?.includes(note));
+	if (!moved) return page(NO_ACCESS_TITLE, 404);
+	searchParams.set("note", moved.scope);
+	return redirect(`${pathname}?${searchParams}`);
 }
 
 /** A request for the vault's server, as the front sees it. */

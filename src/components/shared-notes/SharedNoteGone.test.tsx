@@ -37,7 +37,7 @@ describe("a shared note that is gone (TOL-637)", () => {
 		expect(page).toHaveTextContent("This note isn’t here anymore");
 		expect(
 			await screen.findByText(
-				"Nora Lindqvist moved it, deleted it or stopped sharing it.",
+				"Nora Lindqvist deleted it or stopped sharing it.",
 			),
 		).toBeInTheDocument();
 		expect(screen.getByTestId("shared-by")).toHaveTextContent(
@@ -54,7 +54,7 @@ describe("a shared note that is gone (TOL-637)", () => {
 
 		expect(
 			await screen.findByText(
-				"Nora Lindqvist moved it, deleted it or stopped sharing it.",
+				"Nora Lindqvist deleted it or stopped sharing it.",
 			),
 		).toBeInTheDocument();
 		expect(
@@ -68,9 +68,7 @@ describe("a shared note that is gone (TOL-637)", () => {
 		renderGone("visitor");
 
 		expect(
-			await screen.findByText(
-				"Its owner moved it, deleted it or stopped sharing it.",
-			),
+			await screen.findByText("Its owner deleted it or stopped sharing it."),
 		).toBeInTheDocument();
 	});
 
