@@ -3,25 +3,25 @@ import XCTest
 
 final class TabletSlideTests: XCTestCase {
     let wide = TabletSlide(width: 1180)
-    let narrow = TabletSlide(width: 820)
+    let narrow = TabletSlide(width: 768)
 
     func testListAndSidebarMoveTogetherAndCanBeReversedAnywhere() {
         let start = wide.position(.library)
-        XCTAssertEqual(start, 600)
-        XCTAssertEqual(wide.leading(at: start), 600)
+        XCTAssertEqual(start, 557)
+        XCTAssertEqual(wide.leading(at: start), 557)
         let half = wide.position(start: start, translation: -130, rtl: false)
-        XCTAssertEqual(half, 470)
-        XCTAssertEqual(wide.leading(at: half), 470)
-        XCTAssertEqual(wide.position(start: half, translation: 47, rtl: false), 517)
+        XCTAssertEqual(half, 427)
+        XCTAssertEqual(wide.leading(at: half), 427)
+        XCTAssertEqual(wide.position(start: half, translation: 47, rtl: false), 474)
         XCTAssertEqual(wide.position(start: half, translation: -900, rtl: false), 0)
-        XCTAssertEqual(wide.position(start: 0, translation: -900, rtl: true), 600)
+        XCTAssertEqual(wide.position(start: 0, translation: -900, rtl: true), 557)
     }
 
     func testCompactTabletSwitchesTheLeadingPaneWithoutSqueezingTheDocument() {
         XCTAssertEqual(narrow.leading(at: narrow.position(.editor)), 0)
-        XCTAssertEqual(narrow.leading(at: narrow.position(.notes)), 340)
-        XCTAssertEqual(narrow.leading(at: narrow.position(.library)), 340)
-        XCTAssertEqual(narrow.leading(at: 490), 340)
+        XCTAssertEqual(narrow.leading(at: narrow.position(.notes)), 262)
+        XCTAssertEqual(narrow.leading(at: narrow.position(.library)), 262)
+        XCTAssertEqual(narrow.leading(at: 490), 262)
         XCTAssertEqual(narrow.leading(at: 125), 125)
     }
 

@@ -1,13 +1,31 @@
-struct TabletLayout {
+struct TabletLayout: Equatable {
     enum Stage { case editor, notes, library }
 
     let width: Double
     var accessibilityText = false
-    private let sidebar: Double = 260
-    private let list: Double = 340
-    private let reading: Double = 520
+    // The prototype measures its containing width including two 13-point bezels.
+    // Convert its proportions to the actual content area.
+    private var referenceWidth: Double { width + 26 }
+    var sidebarWidth: Double { accessibilityText ? 260 : 212 }
+    var minimumPair: Double { accessibilityText ? 730 : 589 }
 
-    var initial: Stage { width >= sidebar + list + reading ? .library : .notes }
+    var initial: Stage {
+        let expanded = accessibilityText ? width >= 1120 : referenceWidth >= 930
+        return expanded ? .library : .notes
+    }
+
+    var returnsToList: Bool { accessibilityText ? width < 1120 : referenceWidth < 870 }
+
+    var fitsSidebar: Bool {
+        if accessibilityText { return initial == .library }
+        return width >= sidebarWidth + minimumPair
+    }
+
+    func listWidth(in available: Double) -> Double {
+        if accessibilityText { return min(340, max(280, available - 390)) }
+        let preferred = min(345, (referenceWidth * 0.33).rounded())
+        return max(255, min(preferred, available - 328))
+    }
 
     var inspectorWidth: Double {
         guard accessibilityText else { return min(300, (width * 0.41).rounded()) }
@@ -25,10 +43,7 @@ struct TabletLayout {
 
     func inspecting(from stage: Stage) -> Stage {
         // Leave the sidebar preference intact so closing Properties restores it.
-        // At 615 points the narrowest list still leaves 335 points for the note.
-        // For accessibility sizes reserve 390 points for text beside a full-width list.
-        let needed = accessibilityText ? list + 390 : 615
-        guard stage != .editor, width - inspectorWidth >= needed else { return .editor }
+        guard stage != .editor, width - inspectorWidth >= minimumPair else { return .editor }
         return .notes
     }
 }

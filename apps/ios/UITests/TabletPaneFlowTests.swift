@@ -18,9 +18,9 @@ final class TabletPaneFlowTests: XCTestCase {
         defer { device.orientation = previous }
         device.orientation = .portrait
         app.launch()
-        tap("tablet.toggleSidebar")
+        if app.frame.width < 904 { tap("tablet.toggleSidebar") }
         tap("sidebar.Inbox")
-        tap("tablet.toggleSidebar")
+        if app.frame.width < 844 { tap("tablet.toggleSidebar") }
         XCTAssertTrue(app.buttons["sidebar.Inbox"].firstMatch.isSelected)
         tap("sidebar.Inbox")
         tap("library.compose")
@@ -35,6 +35,10 @@ final class TabletPaneFlowTests: XCTestCase {
         let more = app.buttons["library.more"].firstMatch
         let folder = app.navigationBars.descendants(matching: .any)["vault.switcher"].firstMatch
         XCTAssertTrue(more.wait(for: \.isHittable, toEqual: true, timeout: 12))
+        if app.frame.width >= 904 {
+            XCTAssertTrue(folder.isHittable)
+            tap("tablet.hideSidebar")
+        }
         capture("Note list without sidebar controls")
         XCTAssertTrue(folder.waitForNonExistence(timeout: 2))
         XCTAssertFalse(app.buttons["sidebar.Inbox"].firstMatch.exists)
@@ -43,9 +47,9 @@ final class TabletPaneFlowTests: XCTestCase {
         XCTAssertTrue(folder.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertTrue(app.buttons["tablet.hideSidebar"].firstMatch.isHittable)
         capture("Sidebar with vault menu")
-        XCTAssertTrue(more.waitForNonExistence(timeout: 2))
-        XCTAssertFalse(app.buttons["library.compose"].firstMatch.exists)
+        verifyListControlsBesideSidebar(more: more, folder: folder)
         tap("sidebar.Inbox")
+        if app.frame.width >= 844 { tap("tablet.hideSidebar") }
         XCTAssertTrue(more.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertTrue(folder.waitForNonExistence(timeout: 2))
         tap("tablet.toggleList")
@@ -57,14 +61,41 @@ final class TabletPaneFlowTests: XCTestCase {
         XCTAssertFalse(folder.exists)
     }
 
+    private func verifyListControlsBesideSidebar(more: XCUIElement, folder: XCUIElement) {
+        let compose = app.buttons["library.compose"].firstMatch
+        if app.frame.width >= 801 {
+            XCTAssertTrue(more.isHittable)
+            XCTAssertTrue(compose.isHittable)
+            XCTAssertGreaterThan(more.frame.minX, folder.frame.maxX)
+            let heading = app.buttons["types.collapse"].firstMatch
+            XCTAssertGreaterThanOrEqual(heading.frame.width, 78)
+            for id in ["types.manage", "types.create"] {
+                let button = app.buttons[id].firstMatch
+                XCTAssertTrue(button.isHittable)
+                XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+                XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+            }
+        } else {
+            XCTAssertTrue(more.waitForNonExistence(timeout: 2))
+            XCTAssertFalse(compose.exists)
+        }
+    }
+
     func testHiddenListYieldsArrowKeysToTheVisibleSidebar() {
         let previous = device.orientation
         defer { device.orientation = previous }
         device.orientation = .portrait
         app.launch()
-        tap("tablet.toggleSidebar")
+        if app.frame.width < 904 { tap("tablet.toggleSidebar") }
         let editor = app.textViews["note-text"].firstMatch
         app.typeKey(.downArrow, modifierFlags: [])
+        if app.frame.width >= 801 {
+            XCTAssertTrue(editor.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["sidebar.Inbox"].firstMatch.isHittable)
+            XCTAssertTrue(app.buttons["library.more"].firstMatch.isHittable)
+            capture("Arrow in visible list beside sidebar")
+            return
+        }
         let opened = editor.waitForExistence(timeout: 1.5)
         capture("Arrow in sidebar")
         XCTAssertFalse(opened)
@@ -96,7 +127,7 @@ final class TabletPaneFlowTests: XCTestCase {
         verifyTitle(title, in: editor, stage: "Before dragging the divider")
         let full = editor.frame.width
         drag(to: 340)
-        if app.frame.width >= 1120 {
+        if app.frame.width >= 904 {
             XCTAssertGreaterThan(editor.frame.width, full + 140)
         } else {
             XCTAssertEqual(editor.frame.width, full, accuracy: 3)
@@ -106,7 +137,7 @@ final class TabletPaneFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["library.compose"].firstMatch.waitForNonExistence(timeout: 2))
         verifyTitle(title, in: editor, stage: "Editor only")
         drag(to: 576)
-        let destination = app.frame.width >= 1120 ? "library.compose" : "sidebar.Inbox"
+        let destination = app.frame.width >= 904 ? "library.compose" : "sidebar.Inbox"
         // The drag ends before the snap animation publishes the interactive stage.
         let restored = app.buttons[destination].firstMatch
         XCTAssertTrue(restored.wait(for: \.isHittable, toEqual: true, timeout: 2))

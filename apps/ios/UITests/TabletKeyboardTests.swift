@@ -142,7 +142,7 @@ final class TabletKeyboardTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 7))
         let anchor = row.frame
         checkTools("Typing")
-        if app.frame.width >= 1120 {
+        if app.frame.width >= 904 {
             let sidebar = app.buttons["tablet.hideSidebar"].firstMatch
             XCTAssertTrue(sidebar.isHittable)
             XCTAssertLessThanOrEqual(sidebar.frame.maxY, bold.frame.minY + 2)

@@ -7,10 +7,14 @@ struct TabletSlide: Equatable {
     let sidebar: CGFloat
     let canFitBoth: Bool
 
-    init(width: CGFloat) {
-        canFitBoth = TabletLayout(width: width).initial == .library
-        list = min(340, max(280, width - 390))
-        sidebar = canFitBoth ? 260 : list
+    init(width: CGFloat, layout: TabletLayout? = nil) {
+        let window = layout ?? TabletLayout(width: width)
+        // Properties takes the sidebar's place. Keep the preferred list width
+        // tied to the whole window and constrain it to the remaining space.
+        canFitBoth = width >= window.width && window.fitsSidebar
+        let reserved = canFitBoth ? window.sidebarWidth : 0
+        list = window.listWidth(in: width - reserved)
+        sidebar = canFitBoth ? window.sidebarWidth : list
     }
 
     var extent: CGFloat { list + sidebar }

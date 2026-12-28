@@ -1,6 +1,7 @@
 import SwiftUI
 
 extension EnvironmentValues {
+    @Entry var tabletSidebarWidth: CGFloat?
     @Entry var tabletEditorWidth: CGFloat?
     @Entry var tabletListVisible = true
     @Entry var tabletListMoving = false
@@ -13,12 +14,13 @@ struct TabletColumns<Detail: View>: View {
     @State private var travel = TabletTravel()
     @GestureState private var dragging = false
     let stage: TabletLayout.Stage
+    let layout: TabletLayout
     let keyboardEdges: Edge.Set
     @ViewBuilder let detail: () -> Detail
 
     var body: some View {
         GeometryReader { proxy in
-            let slide = TabletSlide(width: proxy.size.width)
+            let slide = TabletSlide(width: proxy.size.width, layout: layout)
             let rest = slide.position(stage)
             let current = travel.position ?? rest
             let visible = slide.leading(at: current)
@@ -53,6 +55,7 @@ struct TabletColumns<Detail: View>: View {
                 }
             }
             .onChange(of: proxy.size.width) { travel.cancel() }
+            .onChange(of: layout.accessibilityText) { travel.cancel() }
             .onChange(of: model.layoutRequest) { travel.cancel() }
             .onChange(of: model.editor?.inspector == true) { travel.cancel() }
             .onChange(of: dragging) {
@@ -67,6 +70,7 @@ struct TabletColumns<Detail: View>: View {
         return HStack(spacing: 0) {
             NavigationStack {
                 Sidebar(inSplitView: true)
+                    .environment(\.tabletSidebarWidth, slide.sidebar)
                     .modifier(PaneExposure(position: current, after: slide.list))
                     .ignoresSafeArea(.keyboard, edges: keyboardEdges)
                     .modifier(SidebarToolbar(exposure: current - slide.list,

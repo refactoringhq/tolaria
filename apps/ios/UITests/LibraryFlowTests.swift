@@ -146,7 +146,7 @@ final class LibraryFlowTests: XCTestCase {
         capture(title)
         XCTAssertEqual(result, .completed)
         XCTAssertLessThanOrEqual(bar.frame.width, 301)
-        XCTAssertEqual(search.exists && search.isHittable, app.frame.width >= 915)
+        XCTAssertEqual(search.exists && search.isHittable, app.frame.width >= 889)
     }
 
     func testComposeProjectWithEmptyTaskList() throws {

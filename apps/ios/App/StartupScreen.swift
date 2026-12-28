@@ -25,6 +25,8 @@ struct StartupScreen: View {
     @Bindable var session: StartupSession
     @Environment(Workspace.self) private var model
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var layoutSize = TabletLayout(width: 0)
     @State private var columns: NavigationSplitViewVisibility = .automatic
     @State private var collapsed = false
     @State private var window = LibraryWindow()
@@ -37,10 +39,11 @@ struct StartupScreen: View {
 
     @ViewBuilder private var layout: some View {
         if split {
+            let slide = TabletSlide(width: layoutSize.width, layout: layoutSize)
             NavigationSplitView(columnVisibility: $columns) {
-                navigation.navigationSplitViewColumnWidth(min: 238, ideal: 260, max: 320)
+                navigation.navigationSplitViewColumnWidth(slide.sidebar)
             } content: {
-                list.navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 450)
+                list.navigationSplitViewColumnWidth(slide.list)
             } detail: {
                 if let failure = model.startupFailure {
                     StartupRecovery(failure: failure, preview: true)
@@ -49,8 +52,11 @@ struct StartupScreen: View {
                 }
             }
             .navigationSplitViewStyle(.balanced)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-                columns = TabletLayout(width: width).initial.visibility
+            .onGeometryChange(for: TabletLayout.self) { [textSize] proxy in
+                TabletLayout(width: proxy.size.width, accessibilityText: textSize.isAccessibilitySize)
+            } action: { next in
+                layoutSize = next
+                columns = next.initial.visibility
             }
         } else {
             NavigationStack {

@@ -31,28 +31,51 @@ struct SidebarCreationHeader: View {
 
     @Environment(Workspace.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.tabletSidebarWidth) private var sidebarWidth
     let content: Content
     @Binding var expanded: Bool
     var customize: (() -> Void)?
     let create: () -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
-            HeaderButton(id: content.rawValue + ".collapse", title: sidebarHeading(content.title),
-                         symbol: expanded ? "chevron.down" : "chevron.forward",
-                         hint: tr(expanded ? "editor.sideMenu.collapseSection" : "editor.sideMenu.expandSection")) {
-                withAnimation(reduceMotion ? nil : .snappy(duration: 0.24)) { expanded.toggle() }
+        let narrow = (sidebarWidth ?? .infinity) < 240
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                heading.fixedSize()
+                Spacer(minLength: 0)
+                actions
             }
-            .frame(maxWidth: .infinity, minHeight: 44)
-            if let customize {
-                HeaderButton(id: content.rawValue + ".manage", title: tr("sidebar.action.customizeSections"),
-                             symbol: "slider.horizontal.3", action: customize)
-                    .frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 0) {
+                heading
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    actions
+                }
             }
-            HeaderButton(id: content.rawValue + ".create", title: tr(content.action), symbol: "plus", action: create)
-                .frame(width: 44, height: 44)
-                .disabled(model.busy || model.syncing || model.active == nil)
         }
+        // Reclaim the extra section insets on a three-column iPad.
+        .padding(.leading, narrow ? -12 : 0)
+        .padding(.trailing, narrow ? -20 : 0)
+    }
+
+    private var heading: some View {
+        HeaderButton(id: content.rawValue + ".collapse", title: sidebarHeading(content.title),
+                     symbol: expanded ? "chevron.down" : "chevron.forward",
+                     hint: tr(expanded ? "editor.sideMenu.collapseSection" : "editor.sideMenu.expandSection")) {
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.24)) { expanded.toggle() }
+        }
+        .frame(minWidth: 44, minHeight: 44)
+    }
+
+    @ViewBuilder private var actions: some View {
+        if let customize {
+            HeaderButton(id: content.rawValue + ".manage", title: tr("sidebar.action.customizeSections"),
+                         symbol: "slider.horizontal.3", action: customize)
+                .frame(width: 44, height: 44)
+        }
+        HeaderButton(id: content.rawValue + ".create", title: tr(content.action), symbol: "plus", action: create)
+            .frame(width: 44, height: 44)
+            .disabled(model.busy || model.syncing || model.active == nil)
     }
 }
 
