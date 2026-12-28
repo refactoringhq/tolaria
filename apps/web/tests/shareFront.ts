@@ -1,7 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import {
 	createServer,
-	type IncomingHttpHeaders,
 	type IncomingMessage,
 	request as httpRequest,
 	type Server,
@@ -29,6 +28,7 @@ import {
 	linkGrants,
 	linkSubject,
 } from "./shareFrontPlans";
+import { SessionDesk } from "./shareFrontSessions";
 
 /**
  * A stand-in for the hosted front end of Tolaria Web in the browser specs (TOL-237). The real
@@ -50,6 +50,9 @@ import {
  * - `/v1/*`: the owner's own vault with the server token; a user without a vault gets 503.
  * - `/api/account`, `/api/vaults/*`, `/auth/signout` and the front's own pages: since TOL-634,
  *   see shareFrontAccounts.ts.
+ * - `/login`, `/auth/…` and whose session still counts: since TOL-639, see shareFrontSessions.ts.
+ *   `/` stays the app for someone without a session, because the hosted front is not asked for it
+ *   again once the app is on the device: the app has to lead to the log-in page by itself.
  * - Everything else: the preview server's static shell.
  *
  * It only ever connects to the two loopback servers of the run.
@@ -159,16 +162,6 @@ function mintTicket(token: string, { sub, grants, author }: TicketClaims): strin
 	const payload = { v: 1, sub, grants, iat, exp: iat + TICKET_LIFETIME_MS, ...(author ? { author } : {}) };
 	const signed = `ta1.${base64url(JSON.stringify(payload))}`;
 	return `${signed}.${base64url(createHmac("sha256", key).update(signed).digest())}`;
-}
-
-function cookieValue(headers: IncomingHttpHeaders, name: string): string | undefined {
-	const cookies = (headers.cookie ?? "").split(";").map((part) => part.trim());
-	return cookies.find((cookie) => cookie.startsWith(`${name}=`))?.slice(name.length + 1);
-}
-
-function cookieUser(headers: IncomingHttpHeaders): FrontUser | null {
-	const value = cookieValue(headers, USER_COOKIE);
-	return USERS.find((user) => user.userId === value) ?? null;
 }
 
 function person(userId: string) {
@@ -284,6 +277,7 @@ export class ShareFront {
 	});
 	private readonly links = new LinkBook();
 	private readonly accounts = new AccountDesk({ owner: OWNER, vaultId: VAULT_ID, sessionCookie: USER_COOKIE });
+	private readonly sessions = new SessionDesk({ people: USERS, sessionCookie: USER_COOKIE });
 	private readonly liveSockets = new Set<Socket>();
 	private reachable = true;
 	/** Collab ticket requests per user, so a test can tell a reconnect loop from a stop. */
@@ -325,11 +319,26 @@ export class ShareFront {
 	disconnect(): void {
 		this.reachable = false;
 		this.server?.closeAllConnections();
-		for (const socket of this.liveSockets) socket.destroy();
+		this.dropLiveConnections();
 	}
 
 	reconnect(): void {
 		this.reachable = true;
+	}
+
+	/** Cuts the live connections of all open notes. The front stays within reach. */
+	dropLiveConnections(): void {
+		for (const socket of this.liveSockets) socket.destroy();
+	}
+
+	/** Someone's session runs out, as after its last day. Their open pages aren't told. */
+	endSession(user: FrontUser): void {
+		this.sessions.end(user);
+	}
+
+	/** From now on nothing is answered without the gate's cookie, as behind Cloudflare Access. */
+	putGateInFront(): void {
+		this.sessions.guarded = true;
 	}
 
 	private keepTrackOf(socket: Socket): void {
@@ -345,6 +354,7 @@ export class ShareFront {
 		this.invitations.clear();
 		this.seats.paidSeats = 1;
 		this.accounts.reset();
+		this.sessions.reset();
 		this.ticketRequests.clear();
 	}
 
@@ -376,12 +386,12 @@ export class ShareFront {
 		for (const link of this.links.all()) if (link.scope === scope) await this.revokeLink(link);
 	}
 
-	/** Paid seats the owner has now. */
 	/** The links of the invitations nobody has accepted yet, as the owner copies them. */
 	inviteLinks(): string[] {
 		return this.invitations.list().map(({ url }) => url);
 	}
 
+	/** Paid seats the owner has now. */
 	paidSeats(): number {
 		return this.seats.paidSeats;
 	}
@@ -394,6 +404,8 @@ export class ShareFront {
 
 	private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
 		const path = req.url ?? "/";
+		const gate = this.sessions.gateAnswer(path, req.headers);
+		if (gate) return sendAnswer(res, gate);
 		if (isUnder(path, "/api/shares") || isUnder(path, "/api/links")) return this.sharesApi(req, res, path);
 		const answer = this.pageAnswer(req, path) ?? (await this.accountAnswer(req, path));
 		if (answer) return sendAnswer(res, answer);
@@ -406,7 +418,9 @@ export class ShareFront {
 	private pageAnswer(req: IncomingMessage, path: string): FrontAnswer | null {
 		const link = linkAddressOf(path);
 		if (link) return linkAnswer(link, this.links.byToken(link.token), OWNER_NAME);
-		const user = cookieUser(req.headers);
+		const session = this.sessions.answer(path, req.headers);
+		if (session) return session;
+		const user = this.sessions.userOf(req.headers);
 		const invitation = /^\/invites\/([\w-]+)$/u.exec(path);
 		if (invitation) return this.accept(invitation[1] ?? "", user);
 		return user && user !== OWNER ? pageWithoutVault(path, this.grantsOf(user.userId)) : null;
@@ -427,14 +441,14 @@ export class ShareFront {
 	}
 
 	private accountAnswer(req: IncomingMessage, path: string): Promise<FrontAnswer | null> {
-		const user = cookieUser(req.headers);
+		const user = this.sessions.userOf(req.headers);
 		const route = `${req.method ?? "GET"} ${path.split("?")[0] ?? path}`;
 		const shared = user ? this.grantsOf(user.userId).length : 0;
 		return this.accounts.answer(route, { user, shared, body: () => readJson(req) });
 	}
 
 	private forwardFor(req: IncomingMessage, path: string): Forward | Refusal {
-		const user = cookieUser(req.headers);
+		const user = this.sessions.readerOf(req.headers);
 		const method = req.method ?? "GET";
 		const link = linkAddressOf(path);
 		if (link && asksTheServer(link)) return this.linkForward(link, method);
@@ -446,6 +460,7 @@ export class ShareFront {
 
 	/** `/v1`: the owner's vault with the token; the invitee has no vault of their own. */
 	private ownVaultForward(user: FrontUser | null, path: string): Forward | Refusal {
+		if (!user) return UNAUTHORIZED;
 		if (user === GRANTEE) return NO_VAULT;
 		return this.serverForward({ path, prefix: "" }, `Bearer ${this.options.token}`);
 	}
@@ -485,7 +500,7 @@ export class ShareFront {
 		delete headers.cookie;
 		if (forward.authorization !== null) headers.authorization = forward.authorization;
 		if (forward.path.startsWith("/v1/collab/tickets")) {
-			const user = cookieUser(req.headers)?.userId ?? "anonymous";
+			const user = this.sessions.userOf(req.headers)?.userId ?? "anonymous";
 			this.ticketRequests.set(user, (this.ticketRequests.get(user) ?? 0) + 1);
 		}
 		const upstream = httpRequest(
@@ -544,7 +559,7 @@ export class ShareFront {
 	// ── The share API ───────────────────────────────────────────────────────
 
 	private async sharesApi(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
-		const user = cookieUser(req.headers);
+		const user = this.sessions.userOf(req.headers);
 		if (!user) return sendError(res, UNAUTHORIZED);
 		const route = `${req.method ?? "GET"} ${path.split("?")[0] ?? path}`;
 		const exact = this.exactRoutes(req, res, user).get(route);

@@ -4,7 +4,7 @@ import { resolveBrowserBackendKind } from "../../lib/platformCapabilities";
 import { isTauri } from "../../mock-tauri";
 
 /** What goes wrong with the user's changes: all that the web says about syncing. */
-export type SyncProblem = "offline" | "conflict";
+export type SyncProblem = "offline" | "conflict" | "unsent";
 
 /** How syncing goes in a browser, where the desktop has its Git sync. */
 export type SyncPillState = "connecting" | "syncing" | "synced" | SyncProblem;
@@ -18,7 +18,15 @@ export interface SyncPillInputs {
 	offline: boolean;
 	/** The vault's notes are being loaded or reloaded in the background. */
 	reloading: boolean;
+	/** The notes with changes that wait until the person logs in again; null while their session holds. */
+	unsent: number | null;
 }
+
+const PROBLEMS: ReadonlySet<SyncPillState> = new Set<SyncProblem>([
+	"offline",
+	"conflict",
+	"unsent",
+]);
 
 const CONNECTING: ReadonlySet<SyncPillInputs["collab"]> = new Set([
 	"opening",
@@ -26,14 +34,24 @@ const CONNECTING: ReadonlySet<SyncPillInputs["collab"]> = new Set([
 	"closed",
 ]);
 
-export function resolveSyncPillState({
-	collab,
+/** What counts whatever the active note's own connection is like. */
+function interruptionOf({
 	conflict,
 	offline,
-	reloading,
-}: SyncPillInputs): SyncPillState {
+	unsent,
+}: SyncPillInputs): SyncPillState | null {
 	if (conflict) return "conflict";
-	if (offline || collab === "offline") return "offline";
+	if (offline) return "offline";
+	if (unsent === null) return null;
+	// Without a session no note is connected, which is news only once changes wait for it.
+	return unsent > 0 ? "unsent" : "connecting";
+}
+
+export function resolveSyncPillState(inputs: SyncPillInputs): SyncPillState {
+	const interruption = interruptionOf(inputs);
+	if (interruption) return interruption;
+	const { collab, reloading } = inputs;
+	if (collab === "offline") return "offline";
 	if (CONNECTING.has(collab)) return "connecting";
 	if (collab === "syncing" || reloading) return "syncing";
 	return "synced";
@@ -46,11 +64,16 @@ export function isSyncPillBusy(state: SyncPillState): boolean {
 
 /** The cloud syncs by itself, so only these states show. */
 export function isSyncProblem(state: SyncPillState): state is SyncProblem {
-	return state === "offline" || state === "conflict";
+	return PROBLEMS.has(state);
 }
 
 /** The problem in a word or two; the sentence behind it is `syncProblemDescription`. */
-export function syncProblemLabel(problem: SyncProblem): TranslationKey {
+export function syncProblemLabel(
+	problem: SyncProblem,
+	unsent: number | null,
+): TranslationKey {
+	if (problem === "unsent")
+		return unsent === 1 ? "status.sync.unsentOne" : "status.sync.unsentMany";
 	return problem === "offline"
 		? "status.offline.label"
 		: "status.sync.conflict";
@@ -94,6 +117,7 @@ export function syncProblemDescription(
 	conflictMessage: TranslationKey,
 ): TranslationKey {
 	if (problem === "conflict") return conflictMessage;
+	if (problem === "unsent") return "status.sync.unsentDescription";
 	return browserOffline ? "status.offline.keptTitle" : "collab.status.offline";
 }
 

@@ -15,6 +15,11 @@ import { restartApp } from "../hooks/useUpdater";
 import { type AppLocale, translate } from "../lib/i18n";
 import { trackEvent } from "../lib/telemetry";
 import { openExternalUrl } from "../utils/url";
+import {
+	bannerStyle,
+	iconStyle,
+	primaryActionStyle,
+} from "./announcementBarStyle";
 import { Button } from "./ui/button";
 
 const COMMUNITY_BANNER_DISMISSED_KEY = "tolaria.community-banner.dismissed";
@@ -43,32 +48,6 @@ function readCommunityBannerDismissed(): boolean {
 		return false;
 	}
 }
-
-const bannerStyle = {
-	display: "flex",
-	alignItems: "center",
-	gap: 10,
-	padding: "6px 12px",
-	background: "var(--fill-primary)",
-	borderBottom: "none",
-	fontSize: 13,
-	color: "var(--text-on-fill)",
-	flexShrink: 0,
-} satisfies CSSProperties;
-
-const iconStyle = {
-	color: "var(--text-on-fill)",
-	flexShrink: 0,
-} satisfies CSSProperties;
-
-const primaryActionStyle = {
-	marginLeft: "auto",
-	padding: "3px 10px",
-	background: "var(--text-on-fill)",
-	color: "var(--fill-primary)",
-	fontSize: 12,
-	fontWeight: 500,
-} satisfies CSSProperties;
 
 const dismissButtonStyle = {
 	color: "var(--text-on-fill)",

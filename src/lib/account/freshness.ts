@@ -2,6 +2,19 @@
 export const AFTER_STARTUP_MS = 1_500;
 const AGAIN_AFTER_MS = 60_000;
 
+/** Calls back whenever the person comes back to this tab. Answers how to stop. */
+export function onReturn(back: () => void): () => void {
+	const look = () => {
+		if (document.visibilityState === "visible") back();
+	};
+	window.addEventListener("focus", look);
+	document.addEventListener("visibilitychange", look);
+	return () => {
+		window.removeEventListener("focus", look);
+		document.removeEventListener("visibilitychange", look);
+	};
+}
+
 /**
  * Asks once after `delay`, and again when the person comes back to this tab, at most once a
  * minute. Answers how to stop.
@@ -13,16 +26,12 @@ export function keepFresh(ask: () => void, delay: number): () => void {
 		ask();
 	};
 	const first = window.setTimeout(now, delay);
-	const back = () => {
-		const waited = Date.now() - askedAt >= AGAIN_AFTER_MS;
-		if (waited && document.visibilityState === "visible") now();
-	};
-	window.addEventListener("focus", back);
-	document.addEventListener("visibilitychange", back);
+	const stop = onReturn(() => {
+		if (Date.now() - askedAt >= AGAIN_AFTER_MS) now();
+	});
 	return () => {
 		window.clearTimeout(first);
-		window.removeEventListener("focus", back);
-		document.removeEventListener("visibilitychange", back);
+		stop();
 	};
 }
 

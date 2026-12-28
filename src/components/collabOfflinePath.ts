@@ -1,5 +1,5 @@
 export interface OfflineBindingState {
-	/** The browser has no network. */
+	/** Nothing reaches the server: no network, or no session. */
 	offline: boolean;
 	/** The note has an offline edit the server has not received yet. */
 	pending: boolean;

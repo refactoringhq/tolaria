@@ -1,5 +1,6 @@
 import { test } from "@playwright/test";
 import type { CatalogTheme, CatalogViewport } from "../scenarios/schema.ts";
+import { captureSessionEnd } from "./webSessionCaptures.ts";
 import {
 	captureInvitations,
 	captureSharedNotes,
@@ -52,6 +53,13 @@ for (const theme of THEMES) {
 			request,
 		}) => {
 			await captureInvitations(stage, browser, request, ctx);
+		});
+
+		test(`captures a session that ends (${viewport}, ${theme})`, async ({
+			browser,
+			request,
+		}) => {
+			await captureSessionEnd(stage, browser, request, ctx);
 		});
 	}
 }
