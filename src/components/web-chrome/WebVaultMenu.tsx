@@ -4,6 +4,7 @@ import {
 	type Icon,
 	PencilSimple,
 	ShareNetwork,
+	Trash,
 	UsersThree,
 } from "@phosphor-icons/react";
 import {
@@ -31,33 +32,29 @@ interface WebVaultMenuProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	onOpenDialog: (dialog: WebDialog) => void;
+	/** Only for people who can bring deleted notes back (TOL-642). */
+	onOpenDeletedNotes?: () => void;
 	onExport: () => void;
 	locale: AppLocale;
 }
 
-interface OwnVaultRow {
+interface VaultRow {
 	icon: Icon;
 	label: TranslationKey;
 	act: () => void;
 	testId: string;
 }
 
-/** What the owner can do with the vault this page shows; nothing in someone else's. */
-function ownVaultRows(
-	{ ownVaultId }: SharingEntry,
-	ownVault: OwnVault | null,
-	{
-		onOpenDialog,
-		onExport,
-	}: Pick<WebVaultMenuProps, "onOpenDialog" | "onExport">,
-): OwnVaultRow[] {
-	const share: OwnVaultRow = {
-		icon: ShareNetwork,
-		label: "webVaultMenu.share",
-		act: () => onOpenDialog("shareVault"),
-		testId: "vault-menu-share-vault",
-	};
-	const manage: OwnVaultRow[] = [
+type VaultRowActions = Pick<
+	WebVaultMenuProps,
+	"onOpenDialog" | "onOpenDeletedNotes" | "onExport"
+>;
+
+function managementRows({
+	onOpenDialog,
+	onExport,
+}: VaultRowActions): VaultRow[] {
+	return [
 		{
 			icon: Export,
 			label: "webVaultMenu.export",
@@ -71,7 +68,33 @@ function ownVaultRows(
 			testId: "vault-menu-rename",
 		},
 	];
-	return [...(ownVaultId ? [share] : []), ...(ownVault ? manage : [])];
+}
+
+/** What the person can do with the vault this page shows. Most of it is for its owner only. */
+function vaultRows(
+	{ ownVaultId }: SharingEntry,
+	ownVault: OwnVault | null,
+	actions: VaultRowActions,
+): VaultRow[] {
+	const { onOpenDialog, onOpenDeletedNotes } = actions;
+	const rows: VaultRow[] = [];
+	if (ownVaultId) {
+		rows.push({
+			icon: ShareNetwork,
+			label: "webVaultMenu.share",
+			act: () => onOpenDialog("shareVault"),
+			testId: "vault-menu-share-vault",
+		});
+	}
+	if (onOpenDeletedNotes) {
+		rows.push({
+			icon: Trash,
+			label: "deletedNotes.title",
+			act: onOpenDeletedNotes,
+			testId: "vault-menu-deleted-notes",
+		});
+	}
+	return ownVault ? [...rows, ...managementRows(actions)] : rows;
 }
 
 /** What the person may do in someone else's vault: only read once its subscription has ended. */
@@ -99,16 +122,16 @@ export function WebVaultMenu({
 	vaultLabel,
 	open,
 	onOpenChange,
-	onOpenDialog,
-	onExport,
 	locale,
+	...actions
 }: WebVaultMenuProps) {
+	const { onOpenDialog } = actions;
 	const entry = useSharingEntry();
 	const ownVault = useOwnVault();
 	const detail = useVaultDetail(entry, locale);
 	const name = useShownVaultLabel(vaultLabel, locale);
 	const menuLabel = translate(locale, "webVaultMenu.open", { name });
-	const ownRows = ownVaultRows(entry, ownVault, { onOpenDialog, onExport });
+	const rows = vaultRows(entry, ownVault, actions);
 	const pick = (action: () => void) => () => {
 		onOpenChange(false);
 		action();
@@ -140,8 +163,8 @@ export function WebVaultMenu({
 						testId="vault-menu-shared-with-me"
 					/>
 				)}
-				{ownRows.length > 0 && <WebMenuSeparator />}
-				{ownRows.map(({ icon, label, act, testId }) => (
+				{rows.length > 0 && <WebMenuSeparator />}
+				{rows.map(({ icon, label, act, testId }) => (
 					<WebMenuRow
 						key={testId}
 						icon={icon}

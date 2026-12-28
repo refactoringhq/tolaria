@@ -1,13 +1,9 @@
 import { act } from "@testing-library/react";
-import { vi } from "vitest";
 import {
 	ACCESS_LINK_SUBJECT_PREFIX,
 	type AccessRole,
 } from "../../../packages/protocol/src/index";
-import {
-	type PhoneNoteStackControls,
-	publishPhoneNoteStack,
-} from "../../hooks/phoneNoteStackStore";
+import { publishPhoneNoteStack } from "../../hooks/phoneNoteStackStore";
 import {
 	leaveHostedFront,
 	NO_ACCOUNT,
@@ -111,22 +107,6 @@ export function answerSharedNotes(incoming: IncomingShare[] = []) {
 		"/api/shares/incoming": () => Response.json({ shares: incoming }),
 		"/api/shares": () => Response.json({ vaultId: null, shares: [] }),
 	});
-}
-
-/** The phone layout, showing `pane`. */
-export function onPhone(
-	pane: PhoneNoteStackControls["pane"],
-): PhoneNoteStackControls {
-	const controls = {
-		active: true,
-		pane,
-		backToList: vi.fn(),
-		showNavigation: vi.fn(),
-		showList: vi.fn(),
-		showNote: vi.fn(),
-	};
-	act(() => publishPhoneNoteStack(controls));
-	return controls;
 }
 
 export async function leaveSharedNotes(): Promise<void> {

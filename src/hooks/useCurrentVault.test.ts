@@ -61,6 +61,7 @@ describe("the vault on screen", () => {
 			name: "Nora’s vault",
 			owner: null,
 			readOnly: null,
+			historyMonths: 12,
 		});
 		expect(fetch.mock.calls.map(([address]) => address)).toEqual([
 			"/api/account",
@@ -80,6 +81,7 @@ describe("the vault on screen", () => {
 				name: "Garden",
 				owner: TOMAS,
 				readOnly: null,
+				historyMonths: null,
 			}),
 		);
 	});
@@ -113,6 +115,7 @@ describe("a vault whose subscription has ended", () => {
 			name: "Nora’s vault",
 			owner: null,
 			readOnly: { until: ENDED.billing?.deleteAfter },
+			historyMonths: 12,
 		});
 	});
 

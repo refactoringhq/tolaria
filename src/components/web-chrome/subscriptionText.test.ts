@@ -101,7 +101,12 @@ describe("what an ended subscription says", () => {
 			email: null,
 			github: null,
 		};
-		const garden = { name: "Garden", owner, readOnly: { until: UNTIL } };
+		const garden = {
+			name: "Garden",
+			owner,
+			readOnly: { until: UNTIL },
+			historyMonths: 12,
+		};
 		expect(memberText(garden, "en")).toBe(
 			"Garden is read-only, because its subscription ended. Tomas Weber can renew it. Until April 23 you can still read the notes.",
 		);

@@ -1,5 +1,6 @@
 import { test } from "@playwright/test";
 import type { CatalogTheme, CatalogViewport } from "../scenarios/schema.ts";
+import { captureDeletedNotes } from "./webDeletedNotesCaptures.ts";
 import { captureFirstVault } from "./webFirstVaultCaptures.ts";
 import { captureSessionEnd } from "./webSessionCaptures.ts";
 import {
@@ -56,6 +57,13 @@ for (const theme of THEMES) {
 		});
 
 		if (viewport === "tablet") continue;
+
+		test(`captures deleted notes (${viewport}, ${theme})`, async ({
+			browser,
+			request,
+		}) => {
+			await captureDeletedNotes(stage, browser, request, ctx);
+		});
 
 		test(`captures invitations and seats (${viewport}, ${theme})`, async ({
 			browser,

@@ -978,6 +978,36 @@ files:
     noteHistory.unchanged: dcb5a86dd235af1801bc540540a0e1e2
     noteHistory.restoreFailed: b6a4c794c910ff8516ed9c71e65447c3
     noteHistory.viewOnly: 44018663db990b69d1b1a18454cc29bb
+    deletedNotes.title: 6bc879d175ef81697429e7022c4d14a0
+    deletedNotes.byYou: a26ce466e506a286822312269277fef4
+    deletedNotes.by: 75877ef1cdef2c953843756ca1b02e22
+    deletedNotes.on: 103e0b9fcba60a7dd78ffa2cafe49b8d
+    deletedNotes.empty: 03db74ee32cdef9fffded359d9b25312
+    deletedNotes.emptySince: e1b60eb950309c48a2af96591581133c
+    deletedNotes.loadFailed: 19b8af2b712e95bed416ef2e59df0cf0
+    deletedNotes.restore: 2bd339d85ee3b33e513359ce781b60cc
+    deletedNotes.taken: dc983b2b3a9219315cd7ad39d927136e
+    deletedNotes.restoreFailed: 0e292c115defd52b25d14b588d77af65
+    deletedNotes.back: 0ecf942a784a6ad5c5571d438b49ee31
+    deletedNotes.backIn: 5e0e507901561314cb8b766393edcd59
+    deletedNotes.backMany: 2bbcb62586f6ab2d9f6b70848555dd78
+    deletedNotes.backAsCopy: b8e280707d663085fe8a19a2ab008952
+    deletedNotes.deleted: 7a5cc2fc74ee8359132a8054e57197c9
+    deletedNotes.deletedMany: d7b8244e64c6e430be4965f0fba087f3
+    deletedNotes.undo: 1cdc076b28f70afac5fcedadf99fa119
+    deletedNotes.undoFailed: 135290758414145205dafac0b5dafff5
+    deletedNotes.undoFailedMany: c314b1ced5159e45f206d5a78ae9ef5c
+    deletedNotes.question.one: bb27cb6b13a4a55471e4108ed39b9999
+    deletedNotes.question.many: b4c613349cf25453a709bb038a279f19
+    deletedNotes.question.oneHint: c12941e6ae13317b189892ab9ce13f08
+    deletedNotes.question.oneHintMonths: 6e1941459b6f49de541ec5884ef9ca10
+    deletedNotes.question.manyHint: 4b0a6d4b38add2b390c1ba8292b18d90
+    deletedNotes.question.manyHintMonths: acd56a7402319eb14d0b14a070d7b983
+    deletedNotes.question.folderHint: e6bdd696e2c18347ada95d088034e982
+    deletedNotes.question.folderHintMonths: b7c3127120184e56a991fd11192961f5
+    deletedNotes.question.confirmOne: 776d6d348a916bb4e7e89f9349d68b7c
+    deletedNotes.question.confirmMany: d5c1dd05deb0fa39a60cacf6db4b9b5f
+    deletedNotes.bulkDelete: f749c044c3763202974010666ec47e79
     editor.toolbar.exportPdf: 7a39acf8742a59d1a4f7ae064b6219a0
     editor.toolbar.moreActions: 89e19353176b94068dec4c768c25e70b
     editor.toolbar.openProperties: 948b90b60b8ce827f179e8c5b85b112e

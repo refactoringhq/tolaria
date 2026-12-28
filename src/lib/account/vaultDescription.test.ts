@@ -17,7 +17,12 @@ const OWNER = {
 	email: null,
 	github: null,
 };
-const NOTES = { name: "Notes", owner: null, readOnly: null };
+const NOTES = {
+	name: "Notes",
+	owner: null,
+	readOnly: null,
+	historyMonths: null,
+};
 const NOTES_ANSWER = {
 	"https://front.test/v1/vault": () =>
 		Response.json({ vault: { name: "Notes" } }),
@@ -46,6 +51,7 @@ describe("the vault on screen", () => {
 			name: "Workshops",
 			owner: OWNER,
 			readOnly: null,
+			historyMonths: null,
 		});
 		expect(changed).toHaveBeenCalled();
 		leave();
@@ -111,6 +117,7 @@ describe("the vault on screen", () => {
 			name: "Budget",
 			owner,
 			readOnly: null,
+			historyMonths: null,
 		});
 	});
 
@@ -125,6 +132,7 @@ describe("the vault on screen", () => {
 			name: "Budget",
 			owner: null,
 			readOnly: null,
+			historyMonths: null,
 		});
 	});
 

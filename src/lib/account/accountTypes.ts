@@ -70,4 +70,6 @@ export interface VaultDescription {
 	name: string;
 	owner: NamedPerson | null;
 	readOnly: ReadOnlyVault | null;
+	/** As for the own vault; null also where the server doesn't say, as one without accounts. */
+	historyMonths: number | null;
 }

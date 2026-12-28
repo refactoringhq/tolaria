@@ -48,6 +48,11 @@ describe('BulkActionBar', () => {
     expect(screen.getByRole('button', { name: 'Clear selection' })).toBeInTheDocument()
   })
 
+  it('calls deleting what the app says it is', () => {
+    render(<BulkActionBar {...defaultProps} deleteLabel="Delete selected notes" />)
+    expect(screen.getByTestId('bulk-delete-btn')).toHaveAccessibleName('Delete selected notes')
+  })
+
   it('keeps the icon-only controls focusable and activatable', () => {
     const onOrganize = vi.fn()
     const onArchive = vi.fn()

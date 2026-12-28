@@ -5,6 +5,7 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	ENDED,
@@ -31,10 +32,8 @@ const TOMAS = {
 	github: null,
 };
 
-function renderMenu(onExport = () => {}) {
-	render(<VaultMenuHarness onExport={onExport} />, {
-		wrapper: TooltipProvider,
-	});
+function renderMenu(actions: ComponentProps<typeof VaultMenuHarness> = {}) {
+	render(<VaultMenuHarness {...actions} />, { wrapper: TooltipProvider });
 	return screen.getByTestId("status-vault-trigger");
 }
 
@@ -113,10 +112,35 @@ describe("the vault menu in the browser", () => {
 	it("starts the export and closes", () => {
 		ownVault("cloud");
 		const onExport = vi.fn();
-		rowsOf(renderMenu(onExport));
+		rowsOf(renderMenu({ onExport }));
 		fireEvent.click(screen.getByText("Export as .zip"));
 		expect(onExport).toHaveBeenCalledOnce();
 		expect(screen.queryByTestId("vault-menu-popover")).toBeNull();
+	});
+
+	it("opens the deleted notes between sharing and exporting (TOL-642)", () => {
+		ownVault("cloud");
+		const onOpenDeletedNotes = vi.fn();
+		expect(rowsOf(renderMenu({ onOpenDeletedNotes })).slice(2)).toEqual([
+			"Share vault…",
+			"Recently deleted",
+			"Export as .zip",
+			"Rename vault…",
+		]);
+		fireEvent.click(screen.getByText("Recently deleted"));
+		expect(onOpenDeletedNotes).toHaveBeenCalledOnce();
+		expect(screen.queryByTestId("vault-menu-popover")).toBeNull();
+	});
+
+	it("opens them in somebody else's vault, too, for people who may change it", async () => {
+		sharedVault("editor", { scope: "*" });
+		const trigger = renderMenu({ onOpenDeletedNotes: () => {} });
+		await waitFor(() => expect(trigger).toHaveTextContent("Garden"));
+		expect(rowsOf(trigger)).toEqual([
+			"GardenCan edit",
+			"Shared with me",
+			"Recently deleted",
+		]);
 	});
 
 	it("shows the new name once the vault is renamed", async () => {

@@ -452,7 +452,7 @@ The notes that were deleted and are not there again, newest first, at most 500. 
 }
 ```
 
-`checkpoint` is the note's last version: `POST /v1/restore` with it and the `path` brings the note back with its folder and content. `title` and `type` are what the vault's list showed for that version, and `deletedBy` follows the rule of a checkpoint's `author`. The server keeps no separate list: a git-backed one reads the deletions from its history, so a note deleted by the desktop app and synced is listed, too. A note that was moved, a file that is no note, and anything in a hidden folder are left out, and so is a note whose path exists again.
+`checkpoint` is the note's last version: `POST /v1/restore` with it and the `path` brings the note back with its folder and content. `title` and `type` are what the vault's list showed for that version, and `deletedBy` follows the rule of a checkpoint's `author`. What the vault's owner deletes on the web names no co-author, so `deletedBy` is the server's own name in git there, `Tolaria Remote` (`SERVER_COMMITTER_NAME`), which the app shows as the owner. The server keeps no separate list: a git-backed one reads the deletions from its history, so a note deleted by the desktop app and synced is listed, too. A note that was moved, a file that is no note, and anything in a hidden folder are left out, and so is a note whose path exists again.
 
 ## How the server keeps git consistent
 

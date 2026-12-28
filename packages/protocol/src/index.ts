@@ -239,6 +239,9 @@ export interface DeletedNotesResponse {
 
 export const DELETED_NOTES_MAX = 500
 
+/** The committer of every change the server makes. A change without a co-author is its owner's. */
+export const SERVER_COMMITTER_NAME = 'Tolaria Remote'
+
 export const FILE_CAPABILITIES = [
   'files.read',
   'files.write',

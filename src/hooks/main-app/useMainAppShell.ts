@@ -4,6 +4,7 @@ import type { WebDialog } from '../../components/web-chrome/WebDialogs'
 import { CONTRIBUTION_ANALYTICS_EVENT, TOLARIA_DISCORD_INVITE_URL, TOLARIA_DOCS_URL } from '../../constants/feedback'
 import type { AiTarget } from '../../lib/aiTargets'
 import { trackEvent } from '../../lib/telemetry'
+import type { ToastContent } from '../../lib/toastContent'
 import type { VaultEntry } from '../../types'
 import { aiWorkspaceWindowContextForPath } from '../../utils/appOrchestration'
 import { INBOX_SELECTION } from '../../utils/organizationWorkflow'
@@ -40,7 +41,7 @@ export function useMainAppShell(noteWindowParams: NoteWindowParams | null) {
   const layout = useLayoutPanels(secondaryWindow ? { initialInspectorCollapsed: true } : undefined)
   const visibleNotesRef = useRef<VaultEntry[]>([])
   const multiSelectionCommandRef = useRef<NoteListMultiSelectionCommands | null>(null)
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [toastMessage, setToastMessage] = useState<ToastContent | null>(null)
   const [gitHistoryRefreshKey, setGitHistoryRefreshKey] = useState(0)
   const dialogs = useDialogs()
   return {

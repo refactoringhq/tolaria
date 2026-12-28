@@ -1,5 +1,10 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { COLLAB_TOKEN, REMOTE_URL } from "../playwright.config";
+import {
+	expectNoCommand,
+	openPalette,
+	paletteCommands,
+} from "./commandPalette";
 import { closeHostedPages, hostedPage } from "./hostedPage";
 import {
 	expectNoteOpen,
@@ -75,14 +80,6 @@ async function comeBack(page: Page): Promise<void> {
 	await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 }
 
-async function openPalette(page: Page): Promise<Locator> {
-	const onChrome = test.info().project.name === "chromium";
-	await page.keyboard.press(onChrome ? "Control+k" : "Meta+k");
-	const search = page.getByPlaceholder("Type a command...");
-	await expect(search).toBeVisible();
-	return search;
-}
-
 /** Reading, and what only changes the look of this page, is all that is offered. */
 async function expectNothingToChange(page: Page): Promise<void> {
 	await expectReadOnly(page);
@@ -92,14 +89,12 @@ async function expectNothingToChange(page: Page): Promise<void> {
 		await expect(page.getByRole("button", { name })).toHaveCount(0);
 
 	const search = await openPalette(page);
-	const commands = page.locator("[data-command-palette] [data-selected]");
 	await search.fill("settings");
-	await expect(commands.filter({ hasText: "Open Settings" })).toBeVisible();
-	for (const query of ["New Note", "Delete Note", "Archive Note", "Share"]) {
-		await search.fill(query);
-		await expect(search).toHaveValue(query);
-		await expect(commands.filter({ hasText: query })).toHaveCount(0);
-	}
+	await expect(
+		paletteCommands(page).filter({ hasText: "Open Settings" }),
+	).toBeVisible();
+	for (const name of ["New Note", "Delete Note", "Archive Note", "Share"])
+		await expectNoCommand(page, search, name);
 	await page.keyboard.press("Escape");
 	await expect(search).toBeHidden();
 }

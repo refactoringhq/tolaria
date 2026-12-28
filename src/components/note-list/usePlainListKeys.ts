@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from "react";
 import { isToggleSearchShortcut } from "../../hooks/noteListKeyboardUtils";
-import type { useNoteListSearchState } from "../note-list/useNoteListSearchState";
+import type { useNoteListSearchState } from "./useNoteListSearchState";
 
 type SearchState = ReturnType<typeof useNoteListSearchState>;
 
@@ -23,8 +23,8 @@ function focusNextRow(event: KeyboardEvent<HTMLElement>): void {
 	rows.item(next)?.focus();
 }
 
-/** The keys of "Shared with me": the same as the note list's, for its rows and for its search. */
-export function useSharedListKeys({ toggleSearch, closeSearch }: SearchState) {
+/** The note list's keys for a list in its place: for the rows and for the search. */
+export function usePlainListKeys({ toggleSearch, closeSearch }: SearchState) {
 	const toggles = (event: KeyboardEvent): boolean => {
 		if (!isToggleSearchShortcut(event)) return false;
 		event.preventDefault();

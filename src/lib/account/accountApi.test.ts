@@ -116,11 +116,12 @@ describe("a vault's name", () => {
 		github: null,
 	};
 
-	it("comes with its owner", async () => {
+	it("comes with its owner, and with how far back its plan keeps notes", async () => {
 		stubFront({
 			"/api/vaults/v_nora": answer(200, {
 				vault: { id: "v_nora", name: "Workshops" },
 				owner,
+				historyMonths: 12,
 			}),
 		});
 
@@ -128,6 +129,7 @@ describe("a vault's name", () => {
 			name: "Workshops",
 			owner,
 			readOnly: null,
+			historyMonths: 12,
 		});
 	});
 

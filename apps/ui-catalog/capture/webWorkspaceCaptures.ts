@@ -88,52 +88,21 @@ async function captureWebCollectionLayouts(
 	}
 }
 
-async function captureOverflowModal(params: {
-	stage: WebStage;
-	page: Page;
-	menuItem: Locator;
-	targetTestId: string;
-	screenKey: string;
-	ctx: CaptureContext;
-}): Promise<void> {
-	const { stage, page, menuItem, targetTestId, screenKey, ctx } = params;
-	await page.getByTestId("breadcrumb-overflow-menu-trigger").click();
-	if (!(await clickIfPresent(menuItem))) return;
-	await page
-		.getByTestId(targetTestId)
-		.waitFor({ state: "visible", timeout: 5000 })
-		.catch(() => undefined);
-	await stage.snap(page, screenKey, ctx);
-	await page.keyboard.press("Escape");
-}
-
-async function captureNoteOverflowActions(
+async function captureNoteHistory(
 	stage: WebStage,
 	page: Page,
 	ctx: CaptureContext,
 ): Promise<void> {
-	const hasOverflow = await page
-		.getByTestId("breadcrumb-overflow-menu-trigger")
-		.isVisible()
-		.catch(() => false);
-	if (!hasOverflow) return;
-
-	await captureOverflowModal({
-		stage,
-		page,
-		menuItem: page.getByTestId("note-history-menu-item"),
-		targetTestId: "note-history-drawer",
-		screenKey: "web.history.drawer",
-		ctx,
-	});
-	await captureOverflowModal({
-		stage,
-		page,
-		menuItem: page.getByRole("menuitem", { name: /Delete/i }),
-		targetTestId: "confirm-delete-dialog",
-		screenKey: "delete.confirm",
-		ctx,
-	});
+	const trigger = page.getByTestId("breadcrumb-overflow-menu-trigger");
+	if (!(await clickIfPresent(trigger))) return;
+	if (!(await clickIfPresent(page.getByTestId("note-history-menu-item"))))
+		return;
+	await page
+		.getByTestId("note-history-drawer")
+		.waitFor({ state: "visible", timeout: 5000 })
+		.catch(() => undefined);
+	await stage.snap(page, "web.history.drawer", ctx);
+	await page.keyboard.press("Escape");
 }
 
 /** The vault's menu under its name, and the dialog that gives it another one. */
@@ -232,7 +201,7 @@ export async function captureWorkspace(
 	const tablet = ctx.viewport === "tablet";
 	if (!tablet) {
 		await stage.snap(page, "login.return-to-note", ctx);
-		await captureNoteOverflowActions(stage, page, ctx);
+		await captureNoteHistory(stage, page, ctx);
 	}
 	await captureWebCollectionLayouts(stage, page, ctx);
 	await captureVaultMenu(stage, page, ctx);

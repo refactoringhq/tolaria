@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { ACCESS_VAULT_SCOPE } from "../../../packages/protocol/src/index";
 import type { IncomingShare } from "../../lib/sharing/sharesApi";
 import { makeEntry } from "../../test-utils/noteListTestUtils";
+import { matchingRows } from "../note-list/matchingRows";
 import { BREAD, shared } from "./sharedNotes.testUtils";
-import { matchingRows, sharedRowsOf } from "./sharedRows";
+import { sharedRowsOf } from "./sharedRows";
 
 const ENTRY = makeEntry({ path: BREAD, title: "Sourdough bread" });
 

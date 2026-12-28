@@ -21,6 +21,7 @@ export const ACCOUNT_COOKIE = "tolaria_account";
 export const VAULT_NAME = "Olive’s vault";
 export const OWNER_NAME = "Olive Owner";
 
+/** For how long deleted notes can be restored until a test says otherwise (TOL-642). */
 const HISTORY_MONTHS = 12;
 const MAX_NAME_LENGTH = 80;
 /** The shortest file every zip program opens: an archive without entries. */
@@ -86,6 +87,8 @@ function accessOf(grants: readonly Grant[]) {
 export class AccountDesk {
 	private readonly options: DeskOptions;
 	private vaultName = VAULT_NAME;
+	/** Null when the plan sets no limit. */
+	historyMonths: number | null = HISTORY_MONTHS;
 
 	constructor(options: DeskOptions) {
 		this.options = options;
@@ -93,6 +96,7 @@ export class AccountDesk {
 
 	reset(): void {
 		this.vaultName = VAULT_NAME;
+		this.historyMonths = HISTORY_MONTHS;
 	}
 
 	private get vaultAddress(): string {
@@ -146,7 +150,7 @@ export class AccountDesk {
 		const body = {
 			user: { id: userId, name, email, github },
 			vault: owns
-				? { ...this.vault(), kind: "cloud", historyMonths: HISTORY_MONTHS }
+				? { ...this.vault(), kind: "cloud", historyMonths: this.historyMonths }
 				: null,
 			billing: owns ? this.options.subscription.billing : null,
 			shared,
@@ -165,7 +169,7 @@ export class AccountDesk {
 			owner: { ...this.options.owner, name: OWNER_NAME },
 			access,
 			readOnly: this.options.subscription.readOnly,
-			historyMonths: HISTORY_MONTHS,
+			historyMonths: this.historyMonths,
 		});
 	}
 

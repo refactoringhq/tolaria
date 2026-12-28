@@ -32,6 +32,10 @@ interface BrowserWindow {
   corner: ReactNode
   /** In place of the note list for people who have single notes of a vault (TOL-637). */
   sharedList: ReactNode
+  /** In place of the note list while "Recently deleted" is open (TOL-642). */
+  deletedList: ReactNode
+  /** The note chosen there, in the editor's place. */
+  deletedNote: ReactNode
 }
 
 interface AppWorkspacePanesProps {
@@ -75,9 +79,10 @@ function WorkspaceSidebar({
   )
 }
 
-function VaultNoteList({ list }: Pick<AppWorkspacePanesProps, 'list'>) {
+function VaultNoteList({ browserWindow, list }: Pick<AppWorkspacePanesProps, 'browserWindow' | 'list'>) {
   const content = createWorkspaceList(list)
   if (!content) return null
+  if (content.kind === 'deleted') return browserWindow?.deletedList
   return content.kind === 'pulse' ? <PulseView {...content.props} /> : <NoteList {...content.props} />
 }
 
@@ -92,15 +97,15 @@ function WorkspaceNoteList({ browserWindow, highlightedPane, layout, list }: Pic
         className={highlightedPane === 'notelist' ? 'app__note-list ai-highlight' : 'app__note-list'}
         style={{ width: layout.noteListWidth }}
       >
-        {guest ? browserWindow?.sharedList : <VaultNoteList list={list} />}
+        {guest ? browserWindow?.sharedList : <VaultNoteList browserWindow={browserWindow} list={list} />}
       </div>
       <ResizeHandle onResize={layout.handleNoteListResize} />
     </>
   )
 }
 
-function WorkspaceEditor({ ai, editor, highlightedPane, list, noteActions }: Pick<
-  AppWorkspacePanesProps, 'ai' | 'editor' | 'highlightedPane' | 'list' | 'noteActions'
+function WorkspaceEditor({ ai, browserWindow, editor, highlightedPane, list, noteActions }: Pick<
+  AppWorkspacePanesProps, 'ai' | 'browserWindow' | 'editor' | 'highlightedPane' | 'list' | 'noteActions'
 >) {
   const highlightEditor = highlightedPane === 'editor' || highlightedPane === 'tab'
   return (
@@ -111,6 +116,7 @@ function WorkspaceEditor({ ai, editor, highlightedPane, list, noteActions }: Pic
         onToggleAIChat={ai.enabled ? ai.onOpen : undefined}
         leftPanelsCollapsed={!list.sidebarVisible && !list.visible}
       />
+      {browserWindow?.deletedNote}
     </div>
   )
 }

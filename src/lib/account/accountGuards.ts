@@ -122,8 +122,8 @@ function readOnlyOf(value: unknown): ReadOnlyVault | null {
 }
 
 /**
- * `{ vault: { name }, owner, readOnly }`, as the front answers; a vault server without owners
- * says the name only.
+ * `{ vault: { name }, owner, readOnly, historyMonths }`, as the front answers; a vault server
+ * without owners says the name only.
  */
 export function vaultDescriptionOf(value: unknown): VaultDescription | null {
 	const fields = fieldsOf(value);
@@ -133,6 +133,7 @@ export function vaultDescriptionOf(value: unknown): VaultDescription | null {
 		name,
 		owner: namedPersonOf(fields.owner),
 		readOnly: readOnlyOf(fields.readOnly),
+		historyMonths: numberOf(fields.historyMonths),
 	};
 }
 
@@ -146,5 +147,5 @@ export function linkDescriptionOf(value: unknown): VaultDescription | null {
 	if (!title) return null;
 	const name = textOf(fieldsOf(fields.owner).name);
 	const owner = name ? { userId: "", name, email: null, github: null } : null;
-	return { name: title, owner, readOnly: null };
+	return { name: title, owner, readOnly: null, historyMonths: null };
 }

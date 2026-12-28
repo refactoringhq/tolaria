@@ -163,6 +163,11 @@ interface TicketClaims {
 	author?: { name: string; email: string };
 }
 
+/** The name a member's changes carry: their GitHub login, as the real front end sends it. */
+function authorOf({ github }: FrontUser): TicketClaims["author"] {
+	return { name: github, email: `${github}@users.noreply.github.com` };
+}
+
 function mintTicket(token: string, { sub, grants, author }: TicketClaims): string {
 	const key = createHmac("sha256", token)
 		.update("tolaria access ticket v1")
@@ -382,6 +387,11 @@ export class ShareFront {
 		this.subscription.set(state);
 	}
 
+	/** For how many months the owner's plan keeps deleted notes; null for a plan without a limit. */
+	setHistoryMonths(months: number | null): void {
+		this.accounts.historyMonths = months;
+	}
+
 	/** Shares notes with guests directly, as if the owner had invited them one by one. */
 	seedGuests(users: readonly FrontUser[], scope: string): void {
 		for (const user of users) this.share(user, scope, "viewer");
@@ -510,7 +520,7 @@ export class ShareFront {
 		if (user === OWNER) return this.ownerForward(route);
 		const grants = this.rightsOf(user.userId);
 		if (grants.length === 0) return NOT_FOUND;
-		return this.ticketForward(route, request, { sub: user.userId, grants });
+		return this.ticketForward(route, request, { sub: user.userId, grants, author: authorOf(user) });
 	}
 
 	/** `/links/<token>/v1`: `link:<id>` on that one note, named "Link visitor", whoever it is. */

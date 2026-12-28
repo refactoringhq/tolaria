@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { deletedNotesChanged } from '../../lib/deletedNotes/deletedNotesStore'
 import type { SidebarSelection, VaultEntry } from '../../types'
 import {
   clearDeletedFolderTabs,
@@ -15,6 +16,7 @@ interface UseFolderDeleteInput {
   activeTabPathRef: React.MutableRefObject<string | null>
   clearFolderRename: () => void
   closeAllTabs: () => void
+  deletionHint?: string
   reloadFolders: () => Promise<unknown>
   reloadVault: () => Promise<VaultEntry[]>
   selection: SidebarSelection
@@ -24,7 +26,7 @@ interface UseFolderDeleteInput {
   vaultPath: string
 }
 
-type FollowFolderDeleteInput = Omit<UseFolderDeleteInput, 'clearFolderRename' | 'setToastMessage'>
+type FollowFolderDeleteInput = Omit<UseFolderDeleteInput, 'clearFolderRename' | 'deletionHint' | 'setToastMessage'>
 
 /** Closes the folder's notes and reloads, after this tab or another one deleted the folder. */
 function useFollowFolderDelete(options: FollowFolderDeleteInput) {
@@ -39,6 +41,7 @@ function useFollowFolderDelete(options: FollowFolderDeleteInput) {
       setTabs,
       vaultPath: entriesPath,
     })
+    deletedNotesChanged()
     await reloadFolders()
     const refreshedEntries = await reloadVault()
     resetSelectionIfFolderDeleted({
@@ -61,7 +64,7 @@ function useFollowFolderDelete(options: FollowFolderDeleteInput) {
 }
 
 export function useFolderDelete(options: UseFolderDeleteInput) {
-  const { clearFolderRename, selection, setToastMessage, vaultPath } = options
+  const { clearFolderRename, deletionHint, selection, setToastMessage, vaultPath } = options
   const followFolderDelete = useFollowFolderDelete(options)
   const [confirmDeleteFolder, setConfirmDeleteFolder] = useState<ConfirmFolderDeleteState | null>(null)
 
@@ -71,12 +74,12 @@ export function useFolderDelete(options: UseFolderDeleteInput) {
     setConfirmDeleteFolder({
       path: folderPath,
       title: `Delete "${folderLabel({ folderPath })}" and everything inside it?`,
-        message:
+        message: deletionHint ??
           'This permanently removes the folder, all nested folders, and every note or file inside it. This cannot be undone.',
       confirmLabel: 'Delete folder',
     })
     },
-    [clearFolderRename],
+    [clearFolderRename, deletionHint],
   )
 
   const cancelDeleteFolder = useCallback(() => setConfirmDeleteFolder(null), [])

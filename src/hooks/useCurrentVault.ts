@@ -19,8 +19,9 @@ import { useSharedNotesReader } from "./useSharedNotesView";
 /** The own vault, as its owner's account names it. */
 function ownVaultOf({ vault, billing }: Account): VaultDescription | null {
 	if (!vault) return null;
+	const { name, historyMonths } = vault;
 	const readOnly = billing?.readOnly ? { until: billing.deleteAfter } : null;
-	return { name: vault.name, owner: null, readOnly };
+	return { name, owner: null, readOnly, historyMonths };
 }
 
 /**

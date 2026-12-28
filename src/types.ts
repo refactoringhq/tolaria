@@ -337,7 +337,8 @@ export type SidebarFilter =
 	| "changes"
 	| "pulse"
 	| "inbox"
-	| "favorites";
+	| "favorites"
+	| "deleted";
 
 export type InboxPeriod = "week" | "month" | "quarter" | "all";
 

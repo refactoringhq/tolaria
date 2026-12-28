@@ -8,6 +8,7 @@ interface BulkActionBarProps {
   onOrganize?: () => void
   onArchive?: () => void
   onDelete?: () => void
+  deleteLabel?: string
   onUnarchive?: () => void
   onClear: () => void
 }
@@ -42,35 +43,45 @@ function BulkActionButton({ ariaLabel, children, destructive = false, onClick, t
   )
 }
 
-function renderPrimaryActions(
-  isArchivedView: boolean,
-  onOrganize: (() => void) | undefined,
-  onArchive: (() => void) | undefined,
-  onDelete: (() => void) | undefined,
-  onUnarchive: (() => void) | undefined,
-) {
-  const canChangeNotes = Boolean(onOrganize ?? onArchive ?? onDelete)
+function ArchiveAction({
+  isArchivedView,
+  onArchive,
+  onUnarchive,
+}: Pick<BulkActionBarProps, 'isArchivedView' | 'onArchive' | 'onUnarchive'>) {
+  return isArchivedView ? (
+    <BulkActionButton ariaLabel="Unarchive selected notes" onClick={onUnarchive} testId="bulk-unarchive-btn">
+      <ArrowCounterClockwise size={16} />
+    </BulkActionButton>
+  ) : (
+    <BulkActionButton ariaLabel="Archive selected notes" onClick={onArchive} testId="bulk-archive-btn">
+      <Archive size={16} />
+    </BulkActionButton>
+  )
+}
+
+function PrimaryActions({
+  onOrganize,
+  onDelete,
+  deleteLabel = 'Permanently delete selected notes',
+  ...archive
+}: Omit<BulkActionBarProps, 'count' | 'onClear'>) {
+  const canChangeNotes = Boolean(onOrganize ?? archive.onArchive ?? onDelete)
   if (!canChangeNotes) return null
-  const archiveLabel = isArchivedView ? 'Unarchive selected notes' : 'Archive selected notes'
-  const archiveIcon = isArchivedView ? <ArrowCounterClockwise size={16} /> : <Archive size={16} />
-  const archiveHandler = isArchivedView ? onUnarchive : onArchive
 
   return (
     <>
       <BulkActionButton ariaLabel="Organize selected notes" onClick={onOrganize} testId="bulk-organize-btn">
         <CheckCircle size={16} weight="fill" />
       </BulkActionButton>
-      <BulkActionButton ariaLabel={archiveLabel} onClick={archiveHandler} testId={isArchivedView ? 'bulk-unarchive-btn' : 'bulk-archive-btn'}>
-        {archiveIcon}
-      </BulkActionButton>
-      <BulkActionButton ariaLabel="Permanently delete selected notes" destructive onClick={onDelete} testId="bulk-delete-btn">
+      <ArchiveAction {...archive} />
+      <BulkActionButton ariaLabel={deleteLabel} destructive onClick={onDelete} testId="bulk-delete-btn">
         <Trash size={16} />
       </BulkActionButton>
     </>
   )
 }
 
-function BulkActionBarInner({ count, isArchivedView, onOrganize, onArchive, onDelete, onUnarchive, onClear }: BulkActionBarProps) {
+function BulkActionBarInner({ count, onClear, ...actions }: BulkActionBarProps) {
   return (
     <div
       className="flex shrink-0 items-center justify-between"
@@ -86,7 +97,7 @@ function BulkActionBarInner({ count, isArchivedView, onOrganize, onArchive, onDe
         {count} selected
       </span>
       <div className="flex items-center gap-1.5">
-        {renderPrimaryActions(Boolean(isArchivedView), onOrganize, onArchive, onDelete, onUnarchive)}
+        <PrimaryActions {...actions} />
         <Button
           type="button"
           size="icon-sm"

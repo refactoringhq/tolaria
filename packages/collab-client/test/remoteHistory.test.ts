@@ -74,6 +74,33 @@ describe('note history on the remote', () => {
   })
 })
 
+describe('the deleted notes on the remote', () => {
+  const files = () => createRemoteVaultBackend({ baseUrl, token: TOKEN }).files
+
+  it('lists a deleted note, reads what it said and brings it back', async () => {
+    const history = createRemoteHistory({ baseUrl, token: TOKEN })
+    expect(await history.deleted(null)).toEqual([])
+    await files().delete([NOTE])
+
+    const [deleted, ...others] = await history.deleted(null)
+    expect(others).toEqual([])
+    expect(deleted).toMatchObject({ path: NOTE, title: 'Alpha' })
+    expect(await history.read(NOTE, deleted.checkpoint)).toBe(SEED_NOTES[NOTE])
+
+    expect(await history.restore(NOTE, deleted.checkpoint)).toBe('restored')
+    expect((await files().read(NOTE)).content).toBe(SEED_NOTES[NOTE])
+    expect(await history.deleted(null)).toEqual([])
+  })
+
+  it('asks for the notes deleted since a time', async () => {
+    const history = createRemoteHistory({ baseUrl, token: TOKEN })
+    await files().delete([NOTE])
+
+    expect(await history.deleted(new Date('2020-01-01'))).toHaveLength(1)
+    expect(await history.deleted(new Date(Date.now() + 86_400_000))).toEqual([])
+  })
+})
+
 describe('malformed answers', () => {
   const answering = (body: unknown) => remoteHistory(async () => Response.json(body))
 
@@ -83,6 +110,14 @@ describe('malformed answers', () => {
     ['a checkpoint that is not an object', { path: NOTE, checkpoints: ['x'] }],
   ])('refuses a history with %s', async (_name, body) => {
     await expect(answering(body).list(NOTE)).rejects.toMatchObject({ status: 502 })
+  })
+
+  it.each([
+    ['no notes', {}],
+    ['a note without a checkpoint', { notes: [{ path: NOTE, title: 'Alpha', type: null, deletedAt: 't', deletedBy: 'Ana' }] }],
+    ['a note that is not an object', { notes: ['x'] }],
+  ])('refuses a list of deleted notes with %s', async (_name, body) => {
+    await expect(answering(body).deleted(null)).rejects.toMatchObject({ status: 502 })
   })
 
   it('refuses a restore answer without an outcome', async () => {

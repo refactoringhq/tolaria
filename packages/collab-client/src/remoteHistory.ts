@@ -1,9 +1,12 @@
 import {
+	DELETED_NOTES_SINCE_PARAM,
+	type DeletedNote,
+	type DeletedNotesResponse,
 	HISTORY_CHECKPOINT_PARAM,
 	type NoteCheckpoint,
 	type NoteHistoryResponse,
-	ROUTES,
 	type RestoreRequest,
+	ROUTES,
 	type WriteResult,
 } from "../../protocol/src/index.ts";
 import {
@@ -17,6 +20,7 @@ import {
 /**
  * A note's checkpoints on the Tolaria remote (protocol 1.11, TOL-421): list them, read one,
  * and restore one, which the server stores as a new checkpoint. Checkpoint ids are opaque.
+ * A deleted note is read and restored the same way, from its last checkpoint (protocol 1.13).
  */
 export interface RemoteNoteHistory {
 	/** Newest first. */
@@ -25,6 +29,8 @@ export interface RemoteNoteHistory {
 	read(path: string, checkpoint: string): Promise<string>;
 	/** `unchanged` when the note already had that content: no new checkpoint was made. */
 	restore(path: string, checkpoint: string): Promise<RestoreOutcome>;
+	/** The notes deleted since a time and still gone, newest first; null for all of them. */
+	deleted(since: Date | null): Promise<DeletedNote[]>;
 }
 
 export type RestoreOutcome = "restored" | "unchanged";
@@ -43,6 +49,32 @@ function checkpointsOf(body: unknown): NoteCheckpoint[] {
 	if (Array.isArray(checkpoints) && checkpoints.every(isCheckpoint))
 		return checkpoints;
 	throw malformed("note history");
+}
+
+const DELETED_NOTE_FIELDS = [
+	"path",
+	"title",
+	"deletedAt",
+	"deletedBy",
+	"checkpoint",
+] as const;
+
+function isDeletedNote(value: unknown): value is DeletedNote {
+	const record = value as Record<string, unknown> | null;
+	return DELETED_NOTE_FIELDS.every(
+		(field) => typeof record?.[field] === "string",
+	);
+}
+
+function deletedNotesOf(body: unknown): DeletedNote[] {
+	const { notes } = (body ?? {}) as Partial<DeletedNotesResponse>;
+	if (Array.isArray(notes) && notes.every(isDeletedNote)) return notes;
+	throw malformed("list of deleted notes");
+}
+
+function deletedPath(since: Date | null): string {
+	if (!since) return ROUTES.deleted;
+	return `${ROUTES.deleted}?${DELETED_NOTES_SINCE_PARAM}=${encodeURIComponent(since.toISOString())}`;
 }
 
 function outcomeOf(body: unknown): RestoreOutcome {
@@ -64,9 +96,7 @@ export function remoteHistory(request: Request): RemoteNoteHistory {
 		},
 		async read(path, checkpoint) {
 			const query = `${HISTORY_CHECKPOINT_PARAM}=${encodeURIComponent(checkpoint)}`;
-			const response = await ok(
-				await request(`${historyPath(path)}?${query}`),
-			);
+			const response = await ok(await request(`${historyPath(path)}?${query}`));
 			return response.text();
 		},
 		async restore(path, checkpoint) {
@@ -79,6 +109,10 @@ export function remoteHistory(request: Request): RemoteNoteHistory {
 			};
 			const response = await ok(await request(ROUTES.restore, init));
 			return outcomeOf(await response.json().catch(() => null));
+		},
+		async deleted(since) {
+			const response = await ok(await request(deletedPath(since)));
+			return deletedNotesOf(await response.json().catch(() => null));
 		},
 	};
 }

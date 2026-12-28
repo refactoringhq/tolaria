@@ -28,6 +28,20 @@ export function dayText(time: number, locale: AppLocale): string {
 	return format.format(time);
 }
 
+/** A day that has passed, "December 26", with its year once that is another one than `now`'s. */
+export function pastDayText(
+	time: Date,
+	{ now, locale }: { now: Date; locale: AppLocale },
+): string {
+	const sameYear = time.getFullYear() === now.getFullYear();
+	const format = new Intl.DateTimeFormat(getLocaleDateLocale(locale), {
+		day: "numeric",
+		month: "long",
+		year: sameYear ? undefined : "numeric",
+	});
+	return format.format(time);
+}
+
 /** Languages that put no space between two sentences. */
 const UNSPACED = new Set<AppLocale>(["ja-JP", "zh-CN", "zh-TW"]);
 

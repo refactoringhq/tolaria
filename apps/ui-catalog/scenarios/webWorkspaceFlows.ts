@@ -3,6 +3,7 @@ import type { FlowDefinition, ScenarioDefinition } from "./schema.ts";
 const WEB_THEMES = ["light", "dark"] as const;
 const DESKTOP_AND_PHONE = ["desktop", "phone"] as const;
 const ALL_WEB_VIEWPORTS = ["desktop", "tablet", "phone"] as const;
+const PHONE_ONLY = ["phone"] as const;
 
 export const WEB_WORKSPACE_SCENARIOS: readonly ScenarioDefinition[] = [
 	{
@@ -131,51 +132,89 @@ export const WEB_WORKSPACE_SCENARIOS: readonly ScenarioDefinition[] = [
 		source: "web-app",
 		role: "Vault owner",
 		summary:
-			"Delete confirmation modal before permanently removing a note in the browser workspace.",
+			"The question before a note is deleted names it and says for how long it can be restored. Plans without a limit name none.",
 		viewports: DESKTOP_AND_PHONE,
 		themes: WEB_THEMES,
-		componentHints: ["src/components/ConfirmDeleteDialog.tsx"],
+		componentHints: [
+			"src/components/ConfirmDeleteDialog.tsx",
+			"src/lib/deletedNotes/deletedNotesText.ts",
+		],
 	},
 	{
 		key: "delete.undo",
 		step: "8.2",
-		title: "Undo delete toast (reference)",
+		title: "Undo right after deleting",
 		platform: "web",
 		flowId: "web-delete",
-		source: "planned",
+		source: "web-app",
 		role: "Vault owner",
 		summary:
-			"Reference placeholder: verify whether web introduces undo toast vs. ADR 0045 permanent deletion.",
-		notes:
-			"ADR 0045 currently specifies permanent deletion after confirmation with no trash.",
+			"For eight seconds the message about the deleted note offers to put it back where it was. The next note in the list has opened meanwhile.",
 		viewports: DESKTOP_AND_PHONE,
 		themes: WEB_THEMES,
+		componentHints: ["src/components/Toast.tsx", "src/hooks/useNoteTrash.ts"],
 	},
 	{
 		key: "delete.recent",
 		step: "8.3",
-		title: "Recently deleted list (reference)",
+		title: "Recently deleted",
 		platform: "web",
 		flowId: "web-delete",
-		source: "planned",
+		source: "web-app",
 		role: "Vault owner",
 		summary:
-			"Reference placeholder pending product decision on recently deleted retention on Tolaria Web.",
+			"The deleted notes take the note list’s place, newest first, with who deleted them and when. The chosen one stands where the editor is, to read and to restore.",
+		notes:
+			"Everyone who can edit the whole vault has this list, from the vault’s menu or with “Restore Deleted Note”.",
 		viewports: DESKTOP_AND_PHONE,
 		themes: WEB_THEMES,
+		componentHints: [
+			"src/components/deleted-notes/DeletedNotesList.tsx",
+			"src/components/deleted-notes/DeletedNotePane.tsx",
+			"docs/adr/0353-deleted-notes-come-back-on-the-web.md",
+		],
 	},
 	{
 		key: "delete.restored",
 		step: "8.4",
-		title: "Note restored (reference)",
+		title: "Note restored",
 		platform: "web",
 		flowId: "web-delete",
-		source: "planned",
+		source: "web-app",
 		role: "Vault owner",
 		summary:
-			"Reference placeholder for restoring a deleted note back into the active vault.",
+			"A restored note opens in its folder, and a message says where it is.",
 		viewports: DESKTOP_AND_PHONE,
 		themes: WEB_THEMES,
+		componentHints: ["src/components/deleted-notes/useDeletedNoteRestore.ts"],
+	},
+	{
+		key: "delete.preview",
+		step: "8.5",
+		title: "Reading a deleted note on a phone",
+		platform: "web",
+		flowId: "web-delete",
+		source: "web-app",
+		role: "Vault owner",
+		summary:
+			"On phones a deleted note fills the screen, with the way back to the list above it.",
+		viewports: PHONE_ONLY,
+		themes: WEB_THEMES,
+		componentHints: ["src/components/deleted-notes/DeletedNotePane.tsx"],
+	},
+	{
+		key: "delete.empty",
+		step: "8.6",
+		title: "Nothing deleted",
+		platform: "web",
+		flowId: "web-delete",
+		source: "web-app",
+		role: "Vault owner",
+		summary:
+			"The list of deleted notes when there are none, with the time it covers.",
+		viewports: DESKTOP_AND_PHONE,
+		themes: WEB_THEMES,
+		componentHints: ["src/components/deleted-notes/DeletedNotesList.tsx"],
 	},
 	{
 		key: "web.workspace.frame",
@@ -323,13 +362,15 @@ export const WEB_WORKSPACE_FLOWS: readonly FlowDefinition[] = [
 		platform: "web",
 		title: "8. Deletion & Recovery",
 		description:
-			"Permanent note deletion modal and tracked reference states for potential undo/trash.",
+			"Deleting a note, taking it back at once, and finding and restoring it later in Recently deleted.",
 		category: "Safety",
 		screenKeys: [
 			"delete.confirm",
 			"delete.undo",
 			"delete.recent",
 			"delete.restored",
+			"delete.preview",
+			"delete.empty",
 		],
 	},
 	{
