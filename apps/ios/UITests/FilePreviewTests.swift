@@ -18,6 +18,23 @@ final class FilePreviewTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
+    // Record this stationary viewport with Reduce Motion both on and off.
+    // Avoid mixing the system rotation animation with the two zoom changes.
+    func testDoubleTapZoomsAtTheTappedPointAndReturnsToFit() throws {
+        try open("Buoys.png")
+        XCTAssertTrue(image.waitForExistence(timeout: 6))
+        XCTAssertTrue(viewport.waitForExistence(timeout: 4))
+        checkFit()
+        capture("Original fit")
+        image.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.5)).doubleTap()
+        XCTAssertEqual(magnification, 2.5, accuracy: 0.02)
+        XCTAssertEqual(centerFraction, 0.65, accuracy: 0.02)
+        capture("Zoomed at right marker")
+        viewport.doubleTap()
+        checkFit()
+        capture("Returned to fit")
+    }
+
     func testMagnificationSurvivesRotation() throws {
         try open("Buoys.png")
         XCTAssertTrue(image.waitForExistence(timeout: 6))

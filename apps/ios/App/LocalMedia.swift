@@ -132,15 +132,16 @@ struct LocalPicture: UIViewRepresentable {
         }
 
         @objc func enlarge(_ recognizer: UITapGestureRecognizer) {
+            let animated = !UIAccessibility.isReduceMotionEnabled
             if zoomScale > minimumZoomScale {
-                setZoomScale(minimumZoomScale, animated: true)
+                setZoomScale(minimumZoomScale, animated: animated)
                 return
             }
             let point = recognizer.location(in: picture)
             let scale = min(maximumZoomScale, minimumZoomScale * 2.5)
             let size = CGSize(width: bounds.width / scale, height: bounds.height / scale)
             let origin = CGPoint(x: point.x - size.width / 2, y: point.y - size.height / 2)
-            zoom(to: CGRect(origin: origin, size: size), animated: true)
+            zoom(to: CGRect(origin: origin, size: size), animated: animated)
         }
     }
 }

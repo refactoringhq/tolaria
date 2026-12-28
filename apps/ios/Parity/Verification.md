@@ -379,11 +379,11 @@ The TOL-339 Debug probe recorded 166,138 samples across the final two iPad group
 
 ## File previews and literal editing
 
-[FilePreviewTests](../UITests/FilePreviewTests.swift) opens files through Quick Open. Use a disposable vault on each simulator. The tests skip absent fixtures. A complete run must execute all eight cases with no skips. The text test changes its fixture, then reopens it after terminating the app.
+[FilePreviewTests](../UITests/FilePreviewTests.swift) opens files through Quick Open. Use a disposable vault on each simulator. The tests skip absent fixtures. A complete run must execute all nine cases with no skips. The text test changes its fixture, then reopens it after terminating the app.
 
 | Fixture | Contents |
 | --- | --- |
-| `Buoys.png` | A 480 × 240 image with distinct features either side of center. |
+| `Buoys.png` | A 480 × 240 teal image with a white circle on the left and a solid orange (#F09A37) rectangle from x = 292 to 432, y = 48 to 192. Avoid any other orange features. |
 | `Channel.pdf` | Two 720 × 1100 portrait pages. Use a solid blue background on page one and orange on page two. Put any titles near the top. |
 | `Incomplete.pdf` | The UTF-8 string `page unavailable` with a final newline. |
 | `Sonar.txt` | Six bytes from 0x00 to 0x05 in ascending order. |
@@ -410,13 +410,27 @@ type: Sample
 **Tide** ==1== [[pier]]
 ```
 
-In the Release simulator package on iOS and iPadOS 18.6 all eight cases passed on each device. Rotation used to reduce a zoomed image from 2.5× to 1× on iPhone. The test double taps at 35% of the width, checks both magnification and center after rotation, then returns to fit and checks both orientations. The iPad sheet retained its size in this test.
+In the earlier Release simulator package on iOS and iPadOS 18.6 the original eight cases passed on each device. Rotation used to reduce a zoomed image from 2.5× to 1× on iPhone. The test double taps at 35% of the width, checks both magnification and center after rotation, then returns to fit and checks both orientations. The iPad sheet retained its size in this test.
 
 The PDF check reads the pixel at the exact center of the preview and verifies a transition from blue to orange on a swipe. Resampling the whole preview to one pixel could select the gray border. A malformed PDF and a binary file named as text both offered Open In without an Edit action. The sheet notes preserved source text after two round trips each. The MDX file stayed unchanged after discard.
 
 On iPad the first simulated Command–A missed the selection. The test detected the appended text before Save and the file remained unchanged. After switching XCTest to hardware input before Select All, both devices saved and reopened the replacement. Independently comparing the on-disk files confirmed both versions of the text fixture and unchanged bytes for the other seven files. External apps, physical keyboards and provider revocation remain unverified.
 
 The TOL-339 Debug probe recorded 166,972 samples from 23 launches in ten groups, including the initial failures. It flagged timing gaps in 1,511 of 1,620 moving windows and 79 direction reversals. These cover the list, rows and sidebar behind the preview. The probe does not track the image pixels themselves. The rotation test checks position and zoom at rest. Smoothness under continuous pinch and pan still needs physical device checks.
+
+### Double-tap zoom and Reduce Motion
+
+Run `FilePreviewTests/testDoubleTapZoomsAtTheTappedPointAndReturnsToFit` in portrait twice on each device. In Settings → Accessibility → Motion, enable Reduce Motion for the first run and disable it for the second. Record each run separately with `xcrun simctl io "$TOLARIA_QA_DEVICE" recordVideo --codec=h264 reduced.mp4` or `standard.mp4`. Check the motion log's `reducedMotion` flag. XCTest checks the final 2.5× magnification, the focal point and the return to fit. Its screenshots alone cannot detect an unwanted animation.
+
+Run the [video check](../Tests/Media/CheckPictureZoom.swift) from the repository root on macOS.
+
+```sh
+xcrun swiftc -O apps/ios/Tests/Media/CheckPictureZoom.swift -o /tmp/CheckPictureZoom
+/tmp/CheckPictureZoom reduced reduced.mp4
+/tmp/CheckPictureZoom standard standard.mp4
+```
+
+The check counts frames between the fitted and zoomed widths of the orange marker. Use the specified fixture and keep the viewport fixed. Both transitions should have zero intermediate frames with Reduce Motion enabled and at least three with it disabled. The recording can omit static frames. These counts do not measure input latency or frame pacing.
 
 ## Inbox, editor and Properties
 
