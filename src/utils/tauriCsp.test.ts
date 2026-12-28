@@ -29,8 +29,7 @@ describe('Tauri Content Security Policy', () => {
       '@fontsource-variable/jetbrains-mono': expect.any(String),
       '@fontsource/ibm-plex-mono': expect.any(String),
     })
-    expect(mainEntry).toContain("import '@fontsource-variable/inter/wght.css'")
-    expect(mainEntry).toContain("import '@fontsource-variable/jetbrains-mono/wght.css'")
+    expect(mainEntry).toContain("import './fonts.css'")
     expect(mainEntry).toContain("import '@fontsource/ibm-plex-mono/600.css'")
     expect(csp['style-src']).not.toContain('fonts.googleapis.com')
     expect(csp['style-src-elem']).not.toContain('fonts.googleapis.com')
