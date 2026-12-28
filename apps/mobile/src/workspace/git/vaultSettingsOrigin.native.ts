@@ -5,6 +5,7 @@ import {
 	writeNativeWorkspaceText,
 } from "../workspaceTextRecovery";
 import type { ManagedGitVaultCatalog } from "./managedGitVaults";
+import { restoreVaultSettings, settingsHash } from "./vaultSettingsRollback";
 
 // Match stableVaultConfigName at the boundary before Documents. The Swift
 // client can then append a known relative root even if iOS moved the app.
@@ -12,11 +13,7 @@ function homePrefix(documents: string) {
 	if (!documents.startsWith("file:///") || !documents.endsWith("/Documents/"))
 		return null;
 	const home = documents.slice(0, -"Documents/".length);
-	let prefix = 2_166_136_261;
-	for (let index = 0; index < home.length; index += 1) {
-		prefix = Math.imul(prefix ^ home.charCodeAt(index), 16_777_619);
-	}
-	return prefix >>> 0;
+	return settingsHash(home);
 }
 
 function settingsRoots(catalog: ManagedGitVaultCatalog) {
@@ -60,10 +57,17 @@ async function recordRoots(catalog: ManagedGitVaultCatalog) {
 	// Native metadata checks every path component without following links.
 	const entry = bridge.gitEntryInfo(file.uri);
 	if (roots.length === 0 && !entry.exists) return;
-	const content = JSON.stringify({ prefix, roots });
-	if (!needsRecordWrite(file, entry, content)) return;
-	file.parentDirectory.create({ idempotent: true, intermediates: false });
-	await writeNativeWorkspaceText(folder, file.name, content, bridge);
+	const home = { prefix, roots };
+	const content = JSON.stringify(home);
+	if (needsRecordWrite(file, entry, content)) {
+		file.parentDirectory.create({ idempotent: true, intermediates: false });
+		await writeNativeWorkspaceText(folder, file.name, content, bridge);
+	}
+	await restoreVaultSettings(
+		bridge,
+		home,
+		(name) => new File(Paths.document, ".tolaria-mobile-config", name),
+	);
 }
 
 /** The Apple workspace bridge writes a separate record per installation.

@@ -64,6 +64,17 @@ The existing mobile app uses a hash of the full vault URL for each settings file
 
 Someone who skips the preparatory update may have neither a record nor a Swift association after a move. Preserve unrecognized files. A lone leftover filename cannot identify its owner. Measure how often this happens on disposable upgrades and validate a recovery path before rollout.
 
+### Return through a compatible React Native client
+
+The original client looks up preferences by the current vault URL alone. A **recovery build** must include the [catalog preparation](../../mobile/src/workspace/git/vaultSettingsOrigin.native.ts), [verified index lookup](../../mobile/src/workspace/git/vaultSettingsRollback.ts) and [file access checks](../../mobile/src/workspace/expoWorkspaceFileSystem.ts). These changes are on the development branch. Reinstalling an older unmodified binary cannot provide them.
+
+1. Prepare Desk and Travel, then open both in Swift. Remove one list field in Travel. Leave Desk unopened after the next container move. Preserve both settings files and the Swift index. Use an unknown field, an emoji and a large integer to detect reserialization.
+2. Install the recovery client over Swift. Before selecting Desk, compare both current preference files against the saved bytes and check the new index with the filenames Expo actually uses. Reopen both vaults and verify their visible fields. Reinstall Swift and check the same choices again.
+3. Interrupt the copy or simulate a full disk. Reading a confirmed source remains possible. Refuse changes to unresolved settings until a successful retry. A damaged file in an inactive vault should leave its binding available for repair while other vaults recover. Never resolve a conflict by replacing a different current file.
+4. Test an unchanged container with a registered historical directory URL lacking the final slash. Read and save using that registered filename. Creating a second variant would prevent Swift from choosing a file. The [regression cases](../../mobile/src/workspace/git/vaultSettingsRollback.test.ts) exercise these paths.
+
+A valid Swift index is necessary for this recovery path. It cannot infer ownership after an unprepared move or fix a window that never starts React Native. Keep the signed checks and the separate window test below.
+
 ### Retry a failed settings import on a simulator
 
 Use two disposable vaults with different list fields and default widths. Keep the Git vault offline and turn off automatic sync. For the opt-in [recovery tests](../UITests/VaultPreferencesRecoveryTests.swift), start in a local Inbox containing Plans.md. Preserve a matching Expo preference file, truncate its test origin record and set `TOLARIA_UNREADABLE_PREFERENCES=1` on the test runner.

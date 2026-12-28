@@ -4,6 +4,7 @@ import {
 	type WorkspaceFileSystem,
 } from "./fileSystemWorkspaceRepository";
 import { assertGitCheckoutComplete } from "./git/gitCheckoutGuard";
+import { registeredSettingsFile } from "./git/vaultSettingsRollback";
 import {
 	type LocalVaultFile,
 	mobileFileKindForPath,
@@ -12,6 +13,7 @@ import {
 	parseMobileVaultConfig,
 	serializeMobileVaultConfig,
 } from "./mobileVaultConfig";
+import { optionalNativeWorkspaceAccessModule } from "./nativeWorkspaceAccess";
 import { changeNativeWorkspaceEntry } from "./workspaceEntryRecovery";
 import {
 	nativeWorkspaceTextBatchWriter,
@@ -62,8 +64,8 @@ export const expoWorkspaceFileSystem: WorkspaceFileSystem = {
 		return moveWorkspaceEntry(rootUri, fromRelativePath, toRelativePath, false);
 	},
 	readVaultConfig: (rootUri) => {
-		const file = vaultConfigFile(expoFileSystem(), rootUri);
-		return file.exists ? parseMobileVaultConfig(file.textSync()) : null;
+		const file = vaultConfigFile(expoFileSystem(), rootUri, "read");
+		return file?.exists ? parseMobileVaultConfig(file.textSync()) : null;
 	},
 	readTextFile: (rootUri, relativePath) => {
 		const normalizedPath = normalizedWorkspaceRelativePath(relativePath);
@@ -107,7 +109,8 @@ export const expoWorkspaceFileSystem: WorkspaceFileSystem = {
 		file.write(content, { encoding: "utf8" });
 	},
 	writeVaultConfig: (rootUri, config) => {
-		const file = vaultConfigFile(expoFileSystem(), rootUri);
+		const file = vaultConfigFile(expoFileSystem(), rootUri, "write");
+		if (!file) throw new Error("vaultSettingsInvalid");
 		file.parentDirectory.create({ idempotent: true, intermediates: true });
 		const content = serializeMobileVaultConfig(config);
 		const nativeWrite = writeNativeWorkspaceText(
@@ -290,16 +293,26 @@ function workspaceEntry<Entry extends File | Directory>(
 	return new Entry(rootUri, ...relativePath.split("/"));
 }
 
-function vaultConfigFile(module: ExpoFileSystemModule, rootUri: RootUri): File {
+export function vaultConfigFile(
+	module: ExpoFileSystemModule,
+	rootUri: RootUri,
+	access: "read" | "write",
+): File | null {
 	assertGitCheckoutComplete(module, rootUri);
 	const directory = new module.Directory(
 		module.Paths.document,
 		".tolaria-mobile-config",
 	);
 	recoverNativeWorkspaceText(directory.uri);
-	return new module.File(
-		directory.uri,
-		`${stableVaultConfigName(rootUri)}.json`,
+	return registeredSettingsFile(
+		optionalNativeWorkspaceAccessModule(),
+		(name) => new module.File(directory.uri, name),
+		{
+			access,
+			documents: module.Paths.document.uri,
+			rootUri,
+			filename: `${stableVaultConfigName(rootUri)}.json`,
+		},
 	);
 }
 
