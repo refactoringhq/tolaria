@@ -208,6 +208,8 @@ Returns the bytes of the file.
 
 `If-None-Match: "<etag>"` gets `304` with no body when the client's copy is current.
 
+A proxy that compresses the answer may mark the revision as weak, `W/"<etag>"` (Cloudflare does, in front of the hosted server). It is the same revision: take the `W/` and the quotes off before keeping it.
+
 ### `PUT /v1/files/<path>`
 
 The body is the complete new content of the file, as raw bytes. Exactly one precondition is required:
