@@ -95,6 +95,10 @@ export type MobileAnalyticsEvent =
 			tool: "find" | "replace" | "slash" | "filename";
 	  }
 	| { name: "mobile_note_link_activated"; kind: "external" | "wikilink" }
+	| {
+			name: "mobile_editor_timestamp_inserted";
+			kind: "date" | "time" | "datetime";
+	  }
 	| { name: "mobile_note_task_toggled"; state: "checked" | "unchecked" }
 	| {
 			name: "mobile_deep_link_opened";
@@ -172,6 +176,8 @@ export function createMobileAnalytics({
 function eventProperties(event: MobileAnalyticsEvent): Record<string, string> {
 	const basicProperties = basicEventProperties(event);
 	if (basicProperties) return basicProperties;
+	const editorProperties = editorEventProperties(event);
+	if (editorProperties) return editorProperties;
 	if (isOnboardingEvent(event)) return onboardingEventProperties(event);
 	return workspaceEventProperties(event);
 }
@@ -190,6 +196,15 @@ function basicEventProperties(
 		return { provider: event.provider };
 	if (event.name === "mobile_update_channel_selected")
 		return { channel: event.channel, outcome: event.outcome };
+	return undefined;
+}
+
+function editorEventProperties(
+	event: MobileAnalyticsEvent,
+): Record<string, string> | undefined {
+	if (event.name === "mobile_editor_tool_opened") return { tool: event.tool };
+	if (event.name === "mobile_editor_timestamp_inserted")
+		return { kind: event.kind };
 	return undefined;
 }
 
@@ -251,7 +266,6 @@ function workspaceEventProperties(
 	if (event.name === "mobile_note_swipe_used") return { action: event.action };
 	if (event.name === "mobile_setting_changed")
 		return { setting: event.setting };
-	if (event.name === "mobile_editor_tool_opened") return { tool: event.tool };
 	if ("preview_kind" in event) return { preview_kind: event.preview_kind };
 	if (event.name === "mobile_vault_catalog_used")
 		return { action: event.action, kind: event.kind };

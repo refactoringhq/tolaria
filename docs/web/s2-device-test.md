@@ -115,7 +115,7 @@ Open the note **Build Laputa App** (a long note with headings, nested lists, cod
 | K3 | Dismiss and reopen the keyboard | Layout returns; nothing stays shifted |
 | K4 | Rotate with the keyboard open | No broken layout, caret still visible |
 | K5 | Floating toolbars and the slash menu with the keyboard open | Visible and tappable, not under the keyboard |
-| K6 | Status bar and floating AI button | Not covering the text being typed |
+| K6 | Floating buttons (note list, AI) | Not covering the text being typed |
 
 ### IME and international input
 

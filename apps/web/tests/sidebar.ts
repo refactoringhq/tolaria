@@ -1,0 +1,53 @@
+import { expect, type Page } from "@playwright/test";
+
+const SIDEBAR_MS = 15_000;
+
+/** Brings the sidebar on screen: a phone shows it as a pane of its own, a tablet starts with it closed. */
+export async function showSidebar(page: Page): Promise<void> {
+	const vaultMenu = page
+		.getByTestId("status-vault-trigger")
+		.filter({ visible: true });
+	const opener = page
+		.getByTestId("phone-open-navigation")
+		.or(page.getByRole("button", { name: "Expand sidebar" }))
+		.filter({ visible: true });
+	await expect(vaultMenu.or(opener).first()).toBeVisible({
+		timeout: SIDEBAR_MS,
+	});
+	if (!(await vaultMenu.isVisible())) await opener.click();
+	await expect(vaultMenu).toBeVisible();
+}
+
+/** Puts a tablet's sidebar away, in portrait where it floats over the note list too. */
+export async function hideSidebar(page: Page): Promise<void> {
+	const editor = await page.locator(".app__editor").boundingBox();
+	if (!editor) throw new Error("no editor beside the sidebar");
+	const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+	if (height > width) {
+		// A tap beside it, clear of the empty editor's buttons.
+		await page.mouse.click(
+			editor.x + editor.width / 2,
+			editor.y + editor.height * 0.8,
+		);
+	} else {
+		await page
+			.locator(".app__note-list")
+			.getByRole("button", { name: "Collapse sidebar" })
+			.click();
+	}
+	await expect(page.locator(".app__sidebar")).toHaveCount(0);
+}
+
+/** Someone else's vault says under its name whose it is and what you can do there. */
+export async function expectSharedRole(
+	page: Page,
+	role: string,
+): Promise<void> {
+	await expect(page.locator(".app")).toBeVisible({ timeout: SIDEBAR_MS });
+	const wasClosed = (await page.locator(".app__sidebar").count()) === 0;
+	if (wasClosed) await showSidebar(page);
+	await expect(page.getByTestId("status-shared-role")).toHaveText(role, {
+		timeout: SIDEBAR_MS,
+	});
+	if (wasClosed) await hideSidebar(page);
+}

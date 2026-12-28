@@ -204,12 +204,13 @@ function filterViewEntries(
 }
 
 function isDirectRootEntry(entryPath: string, rootPath?: string): boolean {
-	const normalizedEntryPath = normalizeFolderPath(entryPath);
-	const normalizedRootPath = rootPath ? normalizeFolderPath(rootPath) : "";
-	if (!normalizedRootPath) return !normalizedEntryPath.includes("/");
-	if (!normalizedEntryPath.startsWith(`${normalizedRootPath}/`)) return false;
-	const relativePath = normalizedEntryPath.slice(normalizedRootPath.length + 1);
-	return relativePath.length > 0 && !relativePath.includes("/");
+	const relativePath = pathRelativeToRoot(entryPath, rootPath);
+	return Boolean(relativePath) && !relativePath?.includes("/");
+}
+
+/** Notes on disk have absolute paths; those of a vault server already have paths inside the vault. */
+function isPathOnDisk(path: string): boolean {
+	return /^(?:[\\/]|[a-z]:)/i.test(path);
 }
 
 function pathRelativeToRoot(
@@ -217,9 +218,9 @@ function pathRelativeToRoot(
 	rootPath?: string,
 ): string | null {
 	const normalizedRootPath = rootPath ? normalizeFolderPath(rootPath) : "";
-	if (!normalizedRootPath) return normalizeFolderPath(entryPath);
-
 	const normalizedEntryPath = normalizeFolderPath(entryPath);
+	if (!normalizedRootPath || !isPathOnDisk(entryPath))
+		return normalizedEntryPath;
 	if (!normalizedEntryPath.startsWith(`${normalizedRootPath}/`)) return null;
 	return normalizedEntryPath.slice(normalizedRootPath.length + 1);
 }

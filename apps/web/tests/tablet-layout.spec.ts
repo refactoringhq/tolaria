@@ -42,6 +42,10 @@ async function expectFullyOnScreen(page: Page, locator: Locator): Promise<void> 
 	expect(Math.round((box?.x ?? 0) + (box?.width ?? 0))).toBeLessThanOrEqual(width);
 }
 
+async function leftEdge(locator: Locator): Promise<number | undefined> {
+	return (await locator.boundingBox())?.x;
+}
+
 async function expectTwoPanes(page: Page): Promise<void> {
 	await expect(page.locator(".app__sidebar")).toHaveCount(0);
 	await expect(page.getByTestId("note-list-container")).toBeVisible();
@@ -58,6 +62,7 @@ test("tablet: two panes, and the sidebar expands and collapses", async ({ page }
 	await openNote(page);
 	await expectTwoPanes(page);
 	await shot(page, testInfo, "tablet-sidebar-collapsed");
+	const listLeft = await leftEdge(page.getByTestId("note-list-container"));
 
 	await page.getByRole("button", { name: "Expand sidebar" }).click();
 	const sidebar = page.locator(".app__sidebar");
@@ -66,13 +71,12 @@ test("tablet: two panes, and the sidebar expands and collapses", async ({ page }
 	await shot(page, testInfo, "tablet-sidebar-expanded");
 
 	if (isPortrait(page)) {
-		// The sidebar floats over the list; a tap beside it closes it.
-		expect((await sidebar.boundingBox())?.x).toBe(0);
-		const listLeft = (await page.getByTestId("note-list-container").boundingBox())?.x ?? -1;
-		expect(listLeft).toBeLessThanOrEqual(1);
+		// The sidebar floats over the list, which stays where it is; a tap beside it closes it.
+		expect(await leftEdge(sidebar)).toBe(0);
+		expect(await leftEdge(page.getByTestId("note-list-container"))).toBe(listLeft);
 		await page.locator(".bn-editor").first().click();
 	} else {
-		await sidebar.getByRole("button", { name: "Collapse sidebar" }).click();
+		await page.locator(".app__note-list").getByRole("button", { name: "Collapse sidebar" }).click();
 	}
 	await expectTwoPanes(page);
 });

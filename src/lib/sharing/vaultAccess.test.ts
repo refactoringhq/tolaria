@@ -6,6 +6,7 @@ import {
   checkVaultAccess,
   getVaultAccess,
   isLinkVisitor,
+  isTakenBack,
   isViewOnly,
   wasLinkVisitor,
   reportAccessDenied,
@@ -69,6 +70,19 @@ describe('what a share lets the user do', () => {
     expect(canChangeVault(vaultEditor)).toBe(true)
   })
 
+  it('tells a note that was taken back from one that is still shared (TOL-637)', () => {
+    expect(isTakenBack(viewerOfNote, 'other.md')).toBe(true)
+    expect(isTakenBack(viewerOfNote, NOTE)).toBe(false)
+    expect(isTakenBack(vaultEditor, 'other.md')).toBe(false)
+  })
+
+  it.each<VaultAccessState['kind']>(['owner', 'checking', 'revoked'])(
+    'takes no single note for taken back while the access is %s',
+    (kind) => {
+      expect(isTakenBack({ kind } as VaultAccessState, NOTE)).toBe(false)
+    },
+  )
+
   it('makes a viewer, a share being checked and a revoked one read only', () => {
     expect(canWritePath(viewerOfNote, NOTE)).toBe(false)
     expect(isViewOnly(viewerOfNote)).toBe(true)
@@ -82,7 +96,7 @@ describe('the remote of a shared vault page', () => {
   it('is the same server under the vault prefix, applied once', () => {
     openPage('/vaults/v_1/')
     applySharedVaultBase()
-    expect(remoteVaultConfig()).toEqual({ baseUrl: 'https://front.test/vaults/v_1', token: 'via-front' })
+    expect(remoteVaultConfig()).toEqual({ baseUrl: 'https://front.test/vaults/v_1', token: 'via-front', account: null })
   })
 
   it('stays the server itself on the own vault and without a remote', () => {
@@ -90,7 +104,7 @@ describe('the remote of a shared vault page', () => {
     applySharedVaultBase()
     expect(remoteVaultConfig()).toBeNull()
     openPage('/')
-    expect(remoteVaultConfig()).toEqual({ baseUrl: 'https://front.test', token: 'via-front' })
+    expect(remoteVaultConfig()).toEqual({ baseUrl: 'https://front.test', token: 'via-front', account: null })
   })
 })
 

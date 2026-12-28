@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { ScrollView, StyleSheet } from 'react-native'
 import { type EditorBridge, useBridgeState } from '@10play/tentap-editor'
-import { Paragraph } from 'phosphor-react-native'
+import { CalendarBlank, CalendarDots, Clock, Paragraph } from 'phosphor-react-native'
 import { MobileButton } from '../../ui/MobileButton'
 import type { MobileMetrics } from '../../ui/mobileMetrics'
 import type { MobileColors } from '../../ui/theme/mobilePalette'
@@ -10,6 +10,7 @@ import type { MobileSlashEditorBridge } from './MobileWysiwygSlashBridge'
 import type { MobileSlashAction, MobileSlashState } from './MobileWysiwygSlashCommands'
 import { formattingCommands } from './mobileFormattingCommands'
 import { useMobileAnalytics } from '../../analytics/useMobileAnalytics'
+import { isMobileTimestampKind } from './MobileWysiwygSlashTimestamps'
 
 export function MobileWysiwygSlashMenu({ editor }: { editor: EditorBridge }) {
   const state = useBridgeState(editor) as { mobileSlash?: MobileSlashState | null; isFocused?: boolean }
@@ -26,6 +27,10 @@ export function MobileWysiwygSlashMenu({ editor }: { editor: EditorBridge }) {
   }, [menu?.index, rowHeight])
   if (!menu) return null
   const bridge = editor as EditorBridge & MobileSlashEditorBridge
+  const choose = (action: MobileSlashAction) => {
+    bridge.runMobileSlash(action)
+    if (isMobileTimestampKind(action)) analytics.capture({ name: 'mobile_editor_timestamp_inserted', kind: action })
+  }
   return (
     <ScrollView ref={scroll} style={styles.menu} contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="always" testID="editor-slash-menu">
@@ -33,7 +38,7 @@ export function MobileWysiwygSlashMenu({ editor }: { editor: EditorBridge }) {
         <MobileButton key={action} label={label} variant="ghost"
           accessibilityState={{ selected: index === menu.index }}
           icon={slashIcon(action, mobileColors.textMuted)}
-          onPress={() => bridge.runMobileSlash(action)} testID={`editor-slash-${action}`}
+          onPress={() => choose(action)} testID={`editor-slash-${action}`}
           style={[styles.row, index === menu.index && styles.selected]} />
       ))}
     </ScrollView>
@@ -44,7 +49,13 @@ function activeSlashMenu(state: { mobileSlash?: MobileSlashState | null; isFocus
   return state.isFocused && state.mobileSlash?.commands.length ? state.mobileSlash : null
 }
 
+const timestampIcons = { date: CalendarBlank, time: Clock, datetime: CalendarDots }
+
 function slashIcon(action: MobileSlashAction, color: string) {
+  if (isMobileTimestampKind(action)) {
+    const Icon = timestampIcons[action]
+    return <Icon size={18} color={color} />
+  }
   return formattingCommands.find((command) => command.action === action)?.icon(color)
     ?? <Paragraph size={18} color={color} />
 }

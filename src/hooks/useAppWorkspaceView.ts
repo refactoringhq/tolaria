@@ -1,15 +1,9 @@
 import { vaultPathForEntry } from '../utils/workspaces'
-import { useLayoutPanels } from './useLayoutPanels'
 import { useMacosTrafficLights } from './useMacosTrafficLights'
 import { useNoteListPdfExport } from './useNoteListPdfExport'
 import { useNoteWidthMode } from './useNoteWidthMode'
 import { useStartupScreenState } from './useStartupScreenState'
 import { useStartupStateMilestones } from './useStartupStateMilestones'
-
-export function useAppWorkspaceLayout(secondaryWindow: boolean, desktopSidebar: boolean) {
-  const layout = useLayoutPanels(secondaryWindow ? { initialInspectorCollapsed: true } : undefined)
-  return { layout, showPrimaryDesktopChrome: desktopSidebar && !secondaryWindow }
-}
 
 export function useAppActiveEditor(
   widthOptions: Parameters<typeof useNoteWidthMode>[0],

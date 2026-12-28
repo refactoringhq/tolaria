@@ -9,6 +9,7 @@ import {
 	horizontalListSortingStrategy,
 	SortableContext,
 } from "@dnd-kit/sortable";
+import { CaretDoubleLeft, CaretDoubleRight } from "@phosphor-icons/react";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import type {
@@ -16,6 +17,7 @@ import type {
 	KanbanLayoutBindings,
 } from "../../collections/layoutRegistry";
 import { type AppLocale, translate } from "../../lib/i18n";
+import { isWebBuild } from "../../utils/webBuild";
 import { Switch } from "../ui/switch";
 import { type KanbanCardContext, KanbanCardFace } from "./KanbanCard";
 import {
@@ -27,6 +29,7 @@ import { KanbanHiddenColumns } from "./KanbanHiddenColumns";
 import {
 	allStageColumns,
 	columnId,
+	columnsWithCards,
 	columnTitle,
 	groupEntries,
 	hiddenColumnSummaries,
@@ -161,7 +164,23 @@ function EmptyStageToggle({
 }: EmptyStageToggleProps) {
 	const label = translate(locale, "layout.showEmptyStages");
 	return (
-		<div className="inline-flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
+		<div className="relative inline-flex shrink-0 self-start items-center gap-2 px-3 py-2 text-xs text-muted-foreground peer-data-[more-left]/board:pl-10 peer-data-[more-right]/board:pl-10 peer-data-[more-right]/board:self-stretch peer-data-[more-left]/board:[&>.earlier]:block peer-data-[more-right]/board:[&>.later]:block">
+			{!isWebBuild() && (
+				<>
+					<CaretDoubleLeft
+						aria-hidden
+						weight="bold"
+						size={20}
+						className="earlier pointer-events-none absolute left-3 hidden text-primary"
+					/>
+					<CaretDoubleRight
+						aria-hidden
+						weight="bold"
+						size={20}
+						className="later pointer-events-none absolute right-14 hidden text-primary"
+					/>
+				</>
+			)}
 			<span>{label}</span>
 			<Switch
 				aria-label={label}
@@ -174,18 +193,9 @@ function EmptyStageToggle({
 	);
 }
 
-function StickyEmptyStageToggle(props: EmptyStageToggleProps) {
-	return (
-		<div className="pointer-events-auto sticky left-0 top-0 z-20 w-0 shrink-0">
-			<div className="absolute left-2 top-0 rounded-lg bg-background shadow-sm">
-				<EmptyStageToggle {...props} />
-			</div>
-		</div>
-	);
-}
-
 interface DisplayedKanbanColumnsInput {
 	columns: string[];
+	grouped: ReturnType<typeof groupEntries>;
 	discoveredColumns: Iterable<string>;
 	columnOrder: string[];
 	hiddenColumns: string[];
@@ -194,15 +204,20 @@ interface DisplayedKanbanColumnsInput {
 
 function useDisplayedKanbanColumns({
 	columns,
+	grouped,
 	discoveredColumns,
 	columnOrder,
 	hiddenColumns,
 	showEmptyColumns,
 }: DisplayedKanbanColumnsInput) {
-	const displayColumns = showEmptyColumns
+	const stageOrder = showEmptyColumns
 		? allStageColumns([...columns, ...discoveredColumns], columnOrder)
 		: columns;
+	const displayColumns = showEmptyColumns
+		? stageOrder
+		: columnsWithCards(stageOrder, grouped);
 	return {
+		stageOrder,
 		displayColumns,
 		displayShownColumns: visibleColumns(displayColumns, hiddenColumns),
 	};
@@ -265,6 +280,7 @@ function useKanbanBoardColumns(
 		grouped: state.grouped,
 		...useDisplayedKanbanColumns({
 			columns: state.columns,
+			grouped: state.grouped,
 			discoveredColumns,
 			columnOrder,
 			hiddenColumns,
@@ -304,8 +320,6 @@ function KanbanBoard(props: KanbanBoardProps) {
 		cardTarget,
 		collapsedColumns,
 		actions,
-		showEmptyColumns,
-		onShowEmptyColumnsChange,
 	} = props;
 	const boardRef = useRef<HTMLElement>(null);
 	const trackRef = useRef<HTMLDivElement>(null);
@@ -313,22 +327,13 @@ function KanbanBoard(props: KanbanBoardProps) {
 	return (
 		<section
 			ref={boardRef}
-			className="kanban-board kanban-scroll relative flex min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
+			className="kanban-board kanban-scroll peer/board relative flex min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
 			data-testid="kanban-board"
 			aria-label={translate(locale, "layout.boardLabel", {
 				property: groupBy,
 			})}
 		>
-			<div
-				ref={trackRef}
-				className="kanban-track flex w-max shrink-0 gap-3 pt-8"
-			>
-				<StickyEmptyStageToggle
-					columns={columns}
-					locale={locale}
-					showEmptyColumns={showEmptyColumns}
-					onChange={onShowEmptyColumnsChange}
-				/>
+			<div ref={trackRef} className="kanban-track flex w-max shrink-0 gap-3">
 				<SortableContext
 					items={shownColumns.map(columnId)}
 					strategy={horizontalListSortingStrategy}
@@ -363,12 +368,12 @@ function useKanbanBoardState(props: KanbanLayoutProps) {
 	const { onColumnOrderChange, onMove, collapsedColumns, hiddenColumns } =
 		props;
 	const [pending, setPending] = usePendingMoves(entries, groupBy);
-	const { grouped, displayColumns, displayShownColumns } =
+	const { grouped, stageOrder, displayColumns, displayShownColumns } =
 		useKanbanBoardColumns(props, pending);
 	const columnActions = useColumnActions(props);
 	const { sensors, drag, activeColumnCount, cardTarget } = useKanbanBoardDrag({
 		groupBy,
-		columns: displayColumns,
+		columns: stageOrder,
 		pending,
 		setPending,
 		onMove,
@@ -380,6 +385,7 @@ function useKanbanBoardState(props: KanbanLayoutProps) {
 		drag,
 		sensors,
 		activeColumnCount,
+		stageOrder,
 		board: {
 			columns: displayColumns,
 			shownColumns: displayShownColumns,
@@ -400,7 +406,7 @@ function useKanbanBoardState(props: KanbanLayoutProps) {
 }
 
 export function KanbanLayout(props: KanbanLayoutProps) {
-	const { drag, sensors, activeColumnCount, board } =
+	const { drag, sensors, activeColumnCount, stageOrder, board } =
 		useKanbanBoardState(props);
 
 	return (
@@ -413,6 +419,12 @@ export function KanbanLayout(props: KanbanLayoutProps) {
 			onDragCancel={drag.onDragCancel}
 		>
 			<KanbanBoard {...board} />
+			<EmptyStageToggle
+				columns={stageOrder}
+				locale={board.locale}
+				showEmptyColumns={board.showEmptyColumns}
+				onChange={board.onShowEmptyColumnsChange}
+			/>
 			{createPortal(
 				<DragOverlay
 					dropAnimation={drag.crossColumnDrop ? null : SETTLE_DROP_ANIMATION}

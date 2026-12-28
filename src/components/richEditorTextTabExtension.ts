@@ -12,6 +12,7 @@ const STRUCTURED_BLOCK_TYPES = new Set([
 	"checkListItem",
 	"codeBlock",
 	"numberedListItem",
+	"table",
 	"toggleListItem",
 ]);
 

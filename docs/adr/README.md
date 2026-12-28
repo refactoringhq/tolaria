@@ -52,6 +52,10 @@ proposed → active → superseded
 - When superseded: update `status: superseded` and add `superseded_by: "NNNN"`
 - ARCHITECTURE.md reflects the current state (active decisions only)
 
+## Proposals under review
+
+- [PR-1409](proposals/pr-1409-desktop-autogit-push-retry.md) — Retry desktop AutoGit pushes after network failures
+
 ## Index
 
 | ID | Title | Status |
@@ -331,4 +335,12 @@ proposed → active → superseded
 | [0339](0339-linux-render-gate-compares-main-and-candidate-within-one-attempt.md) | Linux render gate compares main and candidate within one attempt | active |
 | [0340](0340-patch-tao-dead-key-panic-in-windows-releases.md) | Patch tao's dead-key panic in Windows releases and upload Windows debug symbols | active |
 | [0341](0341-android-note-swipe-keeps-action-selection-window.md) | Android note-row full swipes leave a selection window for revealed actions | active |
-| [0342](0342-desktop-autogit-push-retry.md) | Retry desktop AutoGit pushes after network failures | proposed |
+| [0342](0342-sheet-columns-fit-content-unless-width-is-saved.md) | Sheet columns fit their content unless the note saves a width | active |
+| [0343](0343-pdf-preview-legacy-build-and-webview-polyfills.md) | PDF preview uses the PDF.js legacy build plus webview polyfills | active |
+| [0344](0344-web-uses-the-desktop-frame.md) | Tolaria Web uses the desktop's frame, with web content in the sidebar's slots | active |
+| [0345](0345-living-ui-catalog-with-desktop-and-web-separation.md) | Living UI catalog with separated Desktop and Web capture pipelines | active |
+| [0346](0346-web-sidebar-without-window-row.md) | Tolaria Web's sidebar has no window row, and mentions syncing only when something is wrong | active |
+| [0347](0347-shared-notes-have-a-page-of-their-own.md) | Someone else's single notes open without the vault around them, listed by the browser from what was shared | active |
+| [0348](0348-invitations-are-offers-until-accepted.md) | An invitation is an offer until it is accepted, and its seat is charged then; the server alone decides about seats | active |
+| [0349](0349-ended-sessions-keep-changes-on-the-device.md) | When a session ends, the web app keeps what is written and sends it once the same person has logged in again | active |
+| [0350](0350-a-browser-keeps-things-for-one-account.md) | What a browser keeps belongs to one account, and goes when that person logs out | active |

@@ -11,6 +11,13 @@ import type { RemoteBindings } from "../../packages/collab-client/src/remoteVaul
 import { publishActiveCollabDocument } from "../lib/activeCollabDocument";
 import type { VaultCollabDoc } from "../lib/vaultBackend/types";
 import { NotePresence } from "./NotePresence";
+import {
+	answerSharedNotes,
+	BREAD,
+	leaveSharedNotes,
+	openAsGuest,
+	openAsVisitor,
+} from "./shared-notes/sharedNotes.testUtils";
 
 let withdraw: (() => void) | null = null;
 
@@ -19,12 +26,12 @@ afterEach(() => {
 	withdraw = null;
 });
 
-function liveDocument(): VaultCollabDoc<RemoteBindings> {
+function liveDocument(path = "a.md"): VaultCollabDoc<RemoteBindings> {
 	const doc = new Y.Doc();
 	const awareness = new Awareness(doc);
 	awareness.setLocalState({ user: { name: "Chrome · Mac", color: "#1971c2" } });
 	return {
-		path: "a.md",
+		path,
 		doc,
 		awareness,
 	} as unknown as VaultCollabDoc<RemoteBindings>;
@@ -129,5 +136,33 @@ describe("NotePresence", () => {
 		const avatar = screen.getByTestId("note-presence-avatar");
 		expect(avatar).toHaveAccessibleName("Link visitor · Firefox · Linux");
 		expect(avatar).toHaveTextContent("LV");
+	});
+});
+
+describe("the others in a note someone else shared", () => {
+	/** Nora has her note open when this person opens it. */
+	function renderNorasNote(): void {
+		answerSharedNotes();
+		const document = liveDocument(BREAD);
+		open(document);
+		join(document.awareness, "Nora Lindqvist");
+		render(<NotePresence />);
+	}
+
+	afterEach(leaveSharedNotes);
+
+	it("stay unknown to someone who only reads it through a public link", () => {
+		openAsVisitor("viewer");
+		renderNorasNote();
+		expect(screen.queryByTestId("note-presence")).toBeNull();
+	});
+
+	it.each([
+		["a visitor who may type", () => openAsVisitor("editor")],
+		["a guest who only reads", () => openAsGuest("viewer")],
+	])("are shown to %s", (_who, arrive) => {
+		arrive();
+		renderNorasNote();
+		expect(screen.getByRole("img", { name: "Nora Lindqvist" })).toBeVisible();
 	});
 });

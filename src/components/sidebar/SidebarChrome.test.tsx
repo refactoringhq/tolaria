@@ -1,9 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AppLocale } from "../../lib/i18n";
 import type { SyncStatus } from "../../types";
-import { SidebarUtilities } from "./SidebarChrome";
+import { SidebarUtilities, SidebarUtilityRow } from "./SidebarChrome";
 
 function renderSyncMenu(status: SyncStatus) {
 	return render(
@@ -90,5 +90,26 @@ describe("SidebarUtilities sync count", () => {
 			/>,
 		);
 		expect(screen.queryByTestId("sidebar-sync-count")).not.toBeInTheDocument();
+	});
+});
+
+describe("SidebarUtilityRow", () => {
+	it("names its floating buttons and calls what was pressed", async () => {
+		const actions = { onOpenSettings: vi.fn(), onContribute: vi.fn(), onDiscord: vi.fn() };
+		render(<SidebarUtilityRow {...actions} locale="en" leading={<span>First</span>} />, { wrapper: TooltipProvider });
+		expect(screen.getByTestId("sidebar-utilities")).toHaveTextContent("First");
+
+		for (const [name, run] of [
+			["Open settings", actions.onOpenSettings],
+			["Contribute to Tolaria", actions.onContribute],
+			["Join the Tolaria Discord", actions.onDiscord],
+		] as const) {
+			const button = screen.getByRole("button", { name });
+			fireEvent.focus(button);
+			expect(await screen.findByRole("tooltip")).toHaveTextContent(name);
+			fireEvent.blur(button);
+			fireEvent.click(button);
+			expect(run).toHaveBeenCalledTimes(1);
+		}
 	});
 });

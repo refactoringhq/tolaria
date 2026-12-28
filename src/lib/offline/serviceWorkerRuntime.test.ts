@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   accountCacheName,
   accountKeyFor,
@@ -6,76 +6,19 @@ import {
   CLEAR_OFFLINE_DATA_MESSAGE,
   shellCacheName,
 } from './offlineCachePolicy'
-import { installOfflineServiceWorker, reportedShellUrls, type OfflineServiceWorkerScope } from './serviceWorkerRuntime'
-import { FakeCache, FakeCacheStorage } from './fakeCacheStorage.testUtils'
-
-const ORIGIN = 'https://tolaria.test'
-const VERSION = 'build-1'
-const NOTE_URL = `${ORIGIN}/v1/files/notes/a.md`
-
-type Listener = (event: unknown) => void
-type FetchHandler = (request: Request) => Promise<Response>
-
-const networkDown: FetchHandler = async () => {
-  throw new TypeError('Failed to fetch')
-}
-
-function requestOf(input: Request | string): Request {
-  return typeof input === 'string' ? new Request(input) : input
-}
-
-function createWorker(precacheUrls: string[] = []) {
-  const caches = new FakeCacheStorage()
-  const listeners = new Map<string, Listener>()
-  let network: FetchHandler = async (request) => new Response(`network:${new URL(request.url).pathname}`)
-  const fetch = vi.fn((input: Request | string) => network(requestOf(input)))
-  const scope = {
-    caches: caches.asCacheStorage(),
-    crypto: globalThis.crypto,
-    location: { origin: ORIGIN },
-    clients: { claim: vi.fn(async () => {}) },
-    fetch,
-    skipWaiting: vi.fn(async () => {}),
-    addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
-  } as unknown as OfflineServiceWorkerScope
-  installOfflineServiceWorker(scope, { version: VERSION, precacheUrls })
-
-  async function lifecycle(type: 'install' | 'activate' | 'message', data?: unknown): Promise<void> {
-    const waits: Promise<unknown>[] = []
-    listeners.get(type)?.({ data, waitUntil: (promise: Promise<unknown>) => waits.push(promise) })
-    await Promise.all(waits)
-  }
-
-  async function request(input: Request): Promise<Response | null> {
-    const waits: Promise<unknown>[] = []
-    let responded: Promise<Response> | null = null
-    listeners.get('fetch')?.({
-      request: input,
-      respondWith: (response: Promise<Response>) => { responded = response },
-      waitUntil: (promise: Promise<unknown>) => waits.push(promise),
-    })
-    const response = responded ? await responded : null
-    await Promise.all(waits)
-    return response
-  }
-
-  return {
-    caches,
-    fetch,
-    scope,
-    lifecycle,
-    request,
-    setNetwork: (handler: FetchHandler) => { network = handler },
-  }
-}
-
-function asAccount(url: string, token: string): Request {
-  return new Request(url, { headers: { authorization: `Bearer ${token}` } })
-}
-
-function navigation(url: string): Request {
-  return { method: 'GET', url, mode: 'navigate', headers: new Headers() } as Request
-}
+import { reportedShellUrls } from './serviceWorkerRuntime'
+import { FakeCache } from './fakeCacheStorage.testUtils'
+import {
+  asAccount,
+  createWorker,
+  navigation,
+  networkDown,
+  NOTE_URL,
+  ORIGIN,
+  redirectedTo,
+  requestOf,
+  VERSION,
+} from './serviceWorker.testUtils'
 
 async function accountCacheFor(worker: ReturnType<typeof createWorker>, request: Request) {
   const key = await accountKeyFor(globalThis.crypto.subtle, request)
@@ -83,21 +26,37 @@ async function accountCacheFor(worker: ReturnType<typeof createWorker>, request:
 }
 
 describe('install and activate', () => {
-  it('precaches the shell without cookies and takes over', async () => {
+  it("precaches the shell with this browser's cookies and takes over", async () => {
     const worker = createWorker(['/assets/main.js'])
     await worker.lifecycle('install')
 
-    const shell = worker.caches.stores.get(shellCacheName(VERSION))
-    expect([...(shell?.entries.keys() ?? [])]).toEqual([`${ORIGIN}/`, `${ORIGIN}/assets/main.js`])
-    expect(worker.fetch.mock.calls.every(([input]) => requestOf(input).credentials === 'omit')).toBe(true)
+    expect(worker.shellUrls()).toEqual([`${ORIGIN}/`, `${ORIGIN}/assets/main.js`])
+    expect(worker.fetch.mock.calls.every(([input]) => requestOf(input).credentials === 'same-origin')).toBe(true)
     expect(worker.scope.skipWaiting).toHaveBeenCalled()
+  })
+
+  it("never takes another page for the app's (TOL-646)", async () => {
+    const worker = createWorker()
+    worker.setNetwork(async () => redirectedTo(`${ORIGIN}/login`, 'log in'))
+    await worker.lifecycle('install')
+    expect(worker.shellUrls()).toEqual([])
+  })
+
+  it("keeps the app's page as a plain answer when the server names it otherwise (TOL-646)", async () => {
+    const worker = createWorker()
+    worker.setNetwork(async () => redirectedTo(`${ORIGIN}/`, 'the app'))
+    await worker.lifecycle('install')
+    worker.setNetwork(networkDown)
+    const page = await worker.request(navigation(`${ORIGIN}/`))
+    expect(page?.redirected).toBe(false)
+    expect(await page?.text()).toBe('the app')
   })
 
   it('keeps installing when a precached file is missing', async () => {
     const worker = createWorker(['/assets/gone.js'])
     worker.setNetwork(async (request) => request.url.endsWith('gone.js') ? new Response('', { status: 404 }) : new Response('shell'))
     await worker.lifecycle('install')
-    expect([...(worker.caches.stores.get(shellCacheName(VERSION))?.entries.keys() ?? [])]).toEqual([`${ORIGIN}/`])
+    expect(worker.shellUrls()).toEqual([`${ORIGIN}/`])
   })
 
   it('drops the shell of older builds, but no account data', async () => {
@@ -117,8 +76,9 @@ describe('shell', () => {
 
     await worker.lifecycle('install')
     worker.setNetwork(networkDown)
-    expect(await (await worker.request(navigation(`${ORIGIN}/index.html`)))?.text()).toBe('network:/')
-    expect(await (await worker.request(navigation(`${ORIGIN}/other`)))?.text()).toBe('network:/')
+    expect(await (await worker.request(navigation(`${ORIGIN}/`)))?.text()).toBe('network:/index.html')
+    expect(await (await worker.request(navigation(`${ORIGIN}/index.html`)))?.text()).toBe('network:/index.html')
+    expect(await (await worker.request(navigation(`${ORIGIN}/other`)))?.text()).toBe('network:/index.html')
   })
 
   it('fails a page offline when no shell was ever cached', async () => {
@@ -156,12 +116,12 @@ describe('shell', () => {
 
   it('caches the files the page loaded before the worker started, and nothing else', async () => {
     const worker = createWorker()
+    await worker.lifecycle('install')
     await worker.lifecycle('message', {
       type: CACHE_LOADED_URLS_MESSAGE,
       urls: [`${ORIGIN}/assets/early.js`, `${ORIGIN}/v1/entries`, 'https://cdn.test/assets/x.js', 42],
     })
-    const shell = worker.caches.stores.get(shellCacheName(VERSION))
-    expect([...(shell?.entries.keys() ?? [])]).toEqual([`${ORIGIN}/assets/early.js`])
+    expect(worker.shellUrls()).toEqual([`${ORIGIN}/`, `${ORIGIN}/assets/early.js`])
   })
 
   it('does not touch writes or other API calls', async () => {
@@ -228,6 +188,16 @@ describe('clearing', () => {
     expect(await worker.caches.keys()).toEqual(['another-app'])
     worker.setNetwork(networkDown)
     await expect(worker.request(asAccount(NOTE_URL, 'alice'))).rejects.toThrow('Failed to fetch')
+  })
+
+  it('has the whole shell again after the next page load (TOL-646)', async () => {
+    const worker = createWorker(['/assets/main.js'])
+    await worker.lifecycle('install')
+    await worker.lifecycle('message', { type: CLEAR_OFFLINE_DATA_MESSAGE })
+    expect(worker.shellUrls()).toEqual([])
+
+    await worker.lifecycle('message', { type: CACHE_LOADED_URLS_MESSAGE, urls: [] })
+    expect(worker.shellUrls()).toEqual([`${ORIGIN}/`, `${ORIGIN}/assets/main.js`])
   })
 
   it('ignores unknown messages', async () => {

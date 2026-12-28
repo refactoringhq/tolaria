@@ -6,8 +6,8 @@
  * visitor of the link the access ticket subject `link:<id>` and one grant on `scope`.
  */
 
-/** Weakest first. `commenter` reads like a viewer until comments ship; the front end grants it `viewer`. */
-export const LINK_ROLES = ['viewer', 'commenter', 'editor'] as const
+/** Weakest first. */
+export const LINK_ROLES = ['viewer', 'editor'] as const
 export type LinkRole = (typeof LINK_ROLES)[number]
 
 export interface ShareLink {
@@ -19,7 +19,7 @@ export interface ShareLink {
   url: string
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
@@ -31,14 +31,22 @@ export function isNotePath(path: unknown): path is string {
   return path.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..')
 }
 
-function isWebUrl(url: unknown): url is string {
+export function isWebUrl(url: unknown): url is string {
   return typeof url === 'string' && /^https?:\/\//iu.test(url)
 }
 
-/** A well-formed link of the share API; anything else is left out of the dialog. */
-export function isShareLink(value: unknown): value is ShareLink {
-  if (!isRecord(value) || typeof value.id !== 'string') return false
-  return isNotePath(value.scope) && LINK_ROLES.includes(value.role as LinkRole) && isWebUrl(value.url)
+/** The front end also knows `commenter`: until notes have comments, such a link only shows the note. */
+function linkRoleOf(role: unknown): LinkRole | null {
+  if (role === 'commenter') return 'viewer'
+  return LINK_ROLES.find((known) => known === role) ?? null
+}
+
+/** A link as the share API reports it, or null for anything that is not a well-formed one. */
+export function shareLinkOf(value: unknown): ShareLink | null {
+  if (!isRecord(value) || typeof value.id !== 'string') return null
+  const { id, scope, url } = value
+  const role = linkRoleOf(value.role)
+  return role && isNotePath(scope) && isWebUrl(url) ? { id, scope, role, url } : null
 }
 
 /** What the front end reports about the owner's plan. */
@@ -49,7 +57,7 @@ export interface SeatSummary {
   guests: number
 }
 
-function isCount(value: unknown): value is number {
+export function isCount(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 0
 }
 

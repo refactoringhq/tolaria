@@ -54,6 +54,7 @@ export interface ViewDefinition {
 		view?: "month" | "week" | "quarter" | "year";
 		showWeekends?: boolean;
 		showIcons?: boolean;
+		showWeekNumbers?: boolean;
 		showWikiLinks?: boolean;
 		hiddenRelationships?: string[];
 		hiddenTypes?: string[];

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { makeEntry } from "../../test-utils/noteListTestUtils";
 import { KanbanLayout } from "./KanbanLayout";
@@ -79,6 +85,42 @@ describe("KanbanLayout", () => {
 		).toHaveAttribute("aria-checked", "true");
 	});
 
+	it("hides the empty No value stage when empty stages are off", () => {
+		renderBoard({
+			entries: [entries[0]],
+			allEntries: [entries[0]],
+			columnOrder: ["", "Doing", "Review"],
+		});
+		expect(
+			screen
+				.getAllByTestId("kanban-column")
+				.map((column) => column.dataset.kanbanColumn),
+		).toEqual(["Doing"]);
+		expect(screen.queryByText("No value")).not.toBeInTheDocument();
+	});
+
+	it("leaves a hidden empty No value stage out of the hidden stages when empty stages are off", () => {
+		renderBoard({
+			entries: [entries[0]],
+			allEntries: [entries[0]],
+			hiddenColumns: [""],
+		});
+		expect(screen.queryByText("No value")).not.toBeInTheDocument();
+	});
+
+	it("passes the full stage order, with the empty No value stage, when enabling empty stages", () => {
+		const props = renderBoard({
+			entries: [entries[0]],
+			allEntries: [entries[0]],
+			columnOrder: ["", "Doing"],
+		});
+		fireEvent.click(screen.getByRole("switch", { name: "Show empty stages" }));
+		expect(props.onShowEmptyColumnsChange).toHaveBeenCalledWith(true, [
+			"",
+			"Doing",
+		]);
+	});
+
 	it("discovers empty stages from cards outside the current collection", () => {
 		const outsideCollection = makeEntry({
 			path: "/vault/review.md",
@@ -100,6 +142,19 @@ describe("KanbanLayout", () => {
 			screen.queryByRole("button", { name: "Review card" }),
 		).not.toBeInTheDocument();
 	});
+
+	it.each([false, true])(
+		"keeps the empty stages switch outside the scrolling board when showEmptyColumns is %s",
+		(showEmptyColumns) => {
+			renderBoard({ columnOrder: ["Doing", "Review"], showEmptyColumns });
+			const board = screen.getByTestId("kanban-board");
+			const toggle = screen.getByRole("switch", { name: "Show empty stages" });
+			expect(board).not.toContainElement(toggle);
+			expect(within(board).getAllByTestId("kanban-column")).toHaveLength(
+				showEmptyColumns ? 3 : 2,
+			);
+		},
+	);
 
 	it("saves the visible stages when enabling empty columns", () => {
 		const props = renderBoard();
@@ -203,6 +258,29 @@ describe("KanbanLayout", () => {
 		expect(screen.getByRole("button", { name: "No value" }).tagName).toBe(
 			"BUTTON",
 		);
+	});
+
+	it("signals only the directions with more board content", async () => {
+		renderBoard();
+		const board = screen.getByTestId("kanban-board");
+		let width = 900;
+		Object.defineProperties(board, {
+			clientWidth: { get: () => width },
+			scrollWidth: { value: 1500 },
+		});
+		async function scrollTo(left: number, earlier: boolean, later: boolean) {
+			board.scrollLeft = left;
+			fireEvent.scroll(board);
+			await waitFor(() => {
+				expect(board.hasAttribute("data-more-left")).toBe(earlier);
+				expect(board.hasAttribute("data-more-right")).toBe(later);
+			});
+		}
+		await scrollTo(0, false, true);
+		await scrollTo(300, true, true);
+		await scrollTo(599.75, true, false);
+		width = 1500;
+		await scrollTo(0, false, false);
 	});
 
 	it("hides board and column scrollbars without disabling scrolling", () => {

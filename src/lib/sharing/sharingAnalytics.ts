@@ -8,8 +8,19 @@ import type { SharedRole } from './vaultAccess'
 export type ShareScopeKind = 'note' | 'vault'
 export type InviteeKind = 'email' | 'github'
 
-export function trackShareInvited(scope: ShareScopeKind, role: SharedRole, invitee: InviteeKind): void {
-  trackEvent('share_invite_sent', { scope, role, invitee })
+/** `shared`: they had an account and got it at once; `invited`: they have to accept first. */
+export function trackShareInvited(scope: ShareScopeKind, role: SharedRole, invitee: InviteeKind, outcome: 'shared' | 'invited'): void {
+  trackEvent('share_invite_sent', { scope, role, invitee, outcome })
+}
+
+/** What the owner did with an open invitation (TOL-638). */
+export function trackInvitation(action: 'role_changed' | 'renewed' | 'link_copied' | 'cancelled'): void {
+  trackEvent('share_invitation_changed', { action })
+}
+
+/** Someone arrived at what they were invited to, right after accepting. */
+export function trackInvitationOpened(scope: ShareScopeKind): void {
+  trackEvent('share_invitation_opened', { scope })
 }
 
 export function trackShareInviteFailed(scope: ShareScopeKind, reason: ShareErrorCode): void {
@@ -43,4 +54,9 @@ export function trackShareLinkRevoked(): void {
 
 export function trackShareLinkCopied(role: LinkRole): void {
   trackEvent('share_link_copied', { role })
+}
+
+/** A visitor of a public link went on to an account of their own. */
+export function trackVisitorLeft(choice: 'log_in' | 'try'): void {
+  trackEvent('share_link_visitor_left', { choice })
 }

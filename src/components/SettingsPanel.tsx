@@ -513,7 +513,11 @@ function SettingsBody(
 	const showFeatureFlags = typeof isAlphaBuild === "function" && isAlphaBuild();
 	return (
 		<div className="flex min-h-0 flex-1 overflow-hidden">
-			<SettingsBodyNav t={props.t} showFeatureFlags={showFeatureFlags} />
+			<SettingsBodyNav
+				t={props.t}
+				showGit={props.platformCapabilities?.git !== false}
+				showFeatureFlags={showFeatureFlags}
+			/>
 			<div
 				className="min-w-0 flex-1 overflow-auto px-6 py-4"
 				data-testid="settings-scroll-area"

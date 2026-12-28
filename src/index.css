@@ -1183,6 +1183,11 @@ body.custom-window-chrome {
   scroll-padding-bottom: calc(2.5rem + 2 * var(--workspace-inset, 0.75rem));
 }
 
+.app__sidebar aside:has(> .sidebar-utilities > [data-sync-problem]) > nav {
+  padding-bottom: calc(5rem + 2 * var(--workspace-inset, 0.75rem));
+  scroll-padding-bottom: calc(5rem + 2 * var(--workspace-inset, 0.75rem));
+}
+
 @media (hover: hover) {
   [data-testid="vault-menu-popover"] [data-testid^="vault-menu-item-"]:hover button:is(
     [data-testid^="vault-menu-open-window-"], [data-testid^="vault-menu-remove-"]
@@ -1257,13 +1262,15 @@ button:is(.floating-pane-control, .app[data-desktop-sidebar-chrome] > [data-test
   display: none;
 }
 
-.custom-window-chrome .app[data-desktop-sidebar-chrome] .sidebar-heading > [data-testid="sidebar-workspace-header"] {
+.custom-window-chrome .app[data-desktop-sidebar-chrome] .sidebar-heading > [data-testid="sidebar-workspace-header"],
+html:not([data-phone-pane]) .app[data-browser-window] .sidebar-heading > [data-testid="sidebar-workspace-header"] {
   height: 52px;
   margin-block-start: var(--workspace-inset);
   padding-block-end: 0;
 }
 
-.custom-window-chrome .app[data-desktop-sidebar-chrome]:has(> .app__note-list > :is([data-collection-layout="kanban"], [data-collection-layout="calendar"])) .sidebar-heading > [data-testid="sidebar-workspace-header"] {
+.custom-window-chrome .app[data-desktop-sidebar-chrome]:has(> .app__note-list > :is([data-collection-layout="kanban"], [data-collection-layout="calendar"])) .sidebar-heading > [data-testid="sidebar-workspace-header"],
+html:not([data-phone-pane]) .app[data-browser-window]:has(> .app__note-list > :is([data-collection-layout="kanban"], [data-collection-layout="calendar"])) .sidebar-heading > [data-testid="sidebar-workspace-header"] {
   margin-block-start: 0;
 }
 
@@ -1613,8 +1620,8 @@ html:not([data-touch-input]) .app[data-desktop-sidebar-chrome] .note-list-search
 }
 
 /* AppKit supplies the material behind the transparent main WebView. */
-:root:has(body.mac-sidebar-vibrancy :is(.app__sidebar, [data-desktop-sidebar-chrome], [data-testid="status-bar"], [data-ai-workspace-mode="side"])),
-body.mac-sidebar-vibrancy:has(:is(.app__sidebar, [data-desktop-sidebar-chrome], [data-testid="status-bar"], [data-ai-workspace-mode="side"])),
+:root:has(body.mac-sidebar-vibrancy :is(.app__sidebar, [data-desktop-sidebar-chrome], [data-ai-workspace-mode="side"])),
+body.mac-sidebar-vibrancy:has(:is(.app__sidebar, [data-desktop-sidebar-chrome], [data-ai-workspace-mode="side"])),
 .mac-sidebar-vibrancy .app:not([data-desktop-sidebar-chrome]):has(:is(.app__sidebar, [data-ai-workspace-mode="side"])),
 .mac-sidebar-vibrancy .app__note-list,
 .mac-sidebar-vibrancy :is(.app__editor, .editor, .editor > div):has([data-ai-workspace-mode="side"]) {
@@ -1671,11 +1678,6 @@ body.mac-sidebar-vibrancy:has(:is(.app__sidebar, [data-desktop-sidebar-chrome], 
 /* Windows without shared glass carry the AI tint underneath the rounded seam. */
 .mac-sidebar-vibrancy .app:not([data-desktop-sidebar-chrome]) [data-ai-workspace-mode="side"][data-ai-workspace-expanded="false"] {
   box-shadow: calc(-1 * var(--radius-xl)) 0 var(--mac-frosted-surface);
-}
-
-.mac-sidebar-vibrancy [data-testid="status-bar"] {
-  --sidebar: var(--mac-frosted-surface);
-  border-image: linear-gradient(transparent, transparent) 1;
 }
 
 .app[data-desktop-sidebar-chrome] {
@@ -1794,8 +1796,7 @@ body.mac-sidebar-vibrancy:has(:is(.app__sidebar, [data-desktop-sidebar-chrome], 
 
   .mac-sidebar-vibrancy .app__sidebar > aside.bg-sidebar,
   .mac-sidebar-vibrancy [data-ai-workspace-mode="side"],
-  .mac-sidebar-vibrancy .app:where([data-collection-layout="list"]) .app__note-list:has(~ .app__editor [data-ai-workspace-expanded="true"]),
-  .mac-sidebar-vibrancy [data-testid="status-bar"] {
+  .mac-sidebar-vibrancy .app:where([data-collection-layout="list"]) .app__note-list:has(~ .app__editor [data-ai-workspace-expanded="true"]) {
     --mac-frosted-surface: var(--surface-sidebar);
   }
 }

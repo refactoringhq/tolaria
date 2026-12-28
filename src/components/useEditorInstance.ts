@@ -30,6 +30,8 @@ import { createRichEditorEmptyListNavigationExtension } from "./richEditorEmptyL
 import { createRichEditorMarkdownInputTransformExtension } from "./richEditorInputTransformExtension";
 import { createRichEditorListTabExtension } from "./richEditorListTabExtension";
 import { handleRemoteRichEditorPaste } from "./richEditorPaste";
+import { createRichEditorTableEscapeExtension } from "./richEditorTableEscape";
+import { createRichEditorTableTabExtension } from "./richEditorTableTabExtension";
 import { createRichEditorTextDirectionExtension } from "./richEditorTextDirection";
 import { createRichEditorTextTabExtension } from "./richEditorTextTabExtension";
 import { createRichEditorTransformErrorRecoveryExtension } from "./richEditorTransformErrorRecoveryExtension";
@@ -120,12 +122,14 @@ export function useEditorInstance({
 			createRichEditorEmptyListNavigationExtension(),
 			createRichEditorCodeBlockTabExtension(),
 			createRichEditorListTabExtension(),
+			createRichEditorTableTabExtension(),
 			createRichEditorTextTabExtension(),
 			createRichEditorCodeBlockShortcutExtension(),
 			createMarkdownHighlightShortcutExtension(),
 			createTodoBlockShortcutExtension(),
 			createRichEditorMarkdownInputTransformExtension(),
 			createRichEditorTextDirectionExtension(),
+			createRichEditorTableEscapeExtension(),
 			createRichEditorBlockSelectionExtension(),
 		],
 	});

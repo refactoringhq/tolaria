@@ -118,7 +118,7 @@ beforeEach(() => {
 	root = createRoot(host);
 });
 
-it("explains an empty GitHub access list and opens installation settings", async () => {
+it("explains an empty GitHub access list and opens the App installation route", async () => {
 	await render(accountFixture());
 	await openPicker();
 	expect(host.textContent).toContain(
@@ -132,7 +132,7 @@ it("explains an empty GitHub access list and opens installation settings", async
 	expect(configure?.textContent).toContain("Configure repositories on GitHub");
 	await act(async () => configure?.click());
 	expect(openURL).toHaveBeenCalledExactlyOnceWith(
-		"https://github.com/settings/installations",
+		"https://github.com/apps/tolaria-md/installations/new",
 	);
 	expect(capture).toHaveBeenCalledExactlyOnceWith({
 		name: "mobile_github_installations_opened",

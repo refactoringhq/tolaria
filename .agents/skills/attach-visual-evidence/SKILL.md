@@ -14,7 +14,7 @@ Goal: the reviewer can judge every success check from what's attached, without r
 2. Capture evidence from the app users actually run (desktop app, iOS simulator or device; never a web preview or test harness standing in for it), at the named viewport or zoom level, at the current commit. If the real app can't run, mark those checks unverified; don't substitute:
    - stage the state the check is about: seed realistic data and do the action the change touched (drag if it changed a drag, reload if it changed persistence). An empty view or a page that only loads proves nothing
    - static state: a screenshot per check, cropped or annotated so the relevant point is obvious
-   - a new control: one frame shows it from the default screen, before any hover or selection
+   - a new control: one frame shows it from the default screen, before any hover or selection, with realistic data around it so any overlap is visible
    - motion, gestures, flows: a recording (60 fps when timing matters) plus the key frames: start, midpoint, end state
    - logic/perf: the command and its real output (timings, test results)
    - "match X" or a reference/mockup: a side-by-side, reference | result, same state and viewpoint

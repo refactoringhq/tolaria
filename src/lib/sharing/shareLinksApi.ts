@@ -1,28 +1,29 @@
-import { isVaultId } from './shareListGuards'
 import { callShareApi, ShareApiError } from './sharesApi'
-import { isNotePath, isShareLink, LINK_ROLES, type LinkRole, type ShareLink } from './shareRecords'
+import { isNotePath, LINK_ROLES, type LinkRole, type ShareLink, shareLinkOf } from './shareRecords'
 
-export { isShareLink, LINK_ROLES, type LinkRole, type ShareLink } from './shareRecords'
+export { LINK_ROLES, type LinkRole, type ShareLink } from './shareRecords'
 
-/** The public links of the share API (TOL-431): `/api/shares/links` on the page's own origin. */
-const LINKS = '/api/shares/links'
+/** The public links of the own vault's notes (TOL-431, TOL-637), on the page's own origin. */
+const LINKS = '/api/links'
 
 export interface ShareLinkRequest {
-  vaultId: string
   /** The note the link opens. */
   path: string
+  /** What the note is called now: visitors read it before the note has loaded. */
+  title: string
   role: LinkRole
 }
 
-function isShareLinkRequest({ vaultId, path, role }: ShareLinkRequest): boolean {
-  return isVaultId(vaultId) && isNotePath(path) && LINK_ROLES.includes(role)
+function isShareLinkRequest({ path, role }: ShareLinkRequest): boolean {
+  return isNotePath(path) && LINK_ROLES.includes(role)
 }
 
 /** Turns the note's link on, or changes what it allows; visitors with it open get the new role at once. */
 export async function setShareLink(request: ShareLinkRequest): Promise<ShareLink> {
   if (!isShareLinkRequest(request)) throw new ShareApiError('invalid_request')
-  const { link } = await callShareApi<{ link?: unknown }>(LINKS, { method: 'PUT', body: JSON.stringify(request) })
-  if (!isShareLink(link)) throw new ShareApiError('failed')
+  const answer = await callShareApi<{ link?: unknown }>(LINKS, { method: 'POST', body: JSON.stringify(request) })
+  const link = shareLinkOf(answer.link)
+  if (!link) throw new ShareApiError('failed')
   return link
 }
 

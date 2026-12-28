@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
-import type { VaultOption } from '../components/StatusBar'
+import type { VaultOption } from '../components/status-bar/types'
 import { saveVaultList } from '../utils/vaultListStore'
 import { buildAllVaults } from '../utils/vaultCollections'
 import { serializePersistedVaultSnapshot } from './useVaultRegistryRefresh'

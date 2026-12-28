@@ -54,8 +54,8 @@ describe('two tabs of one vault, offline (TOL-422)', () => {
     const writeB = written('rev-2')
     const writeA = written('rev-3')
 
-    await tabB.replayOfflineEdits({ files: { write: writeB }, isLive: () => false })
-    await tabA.replayOfflineEdits({ files: { write: writeA }, isLive: () => false })
+    await tabB.replayOfflineEdits({ files: { write: writeB }, isLive: () => false, isInStep: () => false })
+    await tabA.replayOfflineEdits({ files: { write: writeA }, isLive: () => false, isInStep: () => false })
 
     expect(writeB).toHaveBeenCalledWith('a.md', 'typed in A', { baseRevision: 'rev-1' })
     expect(writeA).not.toHaveBeenCalled()
@@ -72,7 +72,7 @@ describe('two tabs of one vault, offline (TOL-422)', () => {
       return { status: 'written', revision: 'rev-2' }
     })
 
-    await tabB.replayOfflineEdits({ files: { write: writeB }, isLive: () => false })
+    await tabB.replayOfflineEdits({ files: { write: writeB }, isLive: () => false, isInStep: () => false })
 
     expect(shared.stored).toEqual([{ path: 'a.md', content: 'first, then more', baseRevision: 'rev-2', live: false }])
   })
@@ -97,7 +97,7 @@ describe('two tabs of one vault, offline (TOL-422)', () => {
     const tab = await openTab()
     await tab.keepOfflineEdit({ path: 'a.md', content: 'typed', baseRevision: 'rev-1' })
 
-    await tab.replayOfflineEdits({ files: { write: written('rev-2') }, isLive: () => false })
+    await tab.replayOfflineEdits({ files: { write: written('rev-2') }, isLive: () => false, isInStep: () => false })
 
     expect(request).toHaveBeenCalledWith('tolaria-offline-outbox', expect.any(Function))
     Reflect.deleteProperty(navigator, 'locks')

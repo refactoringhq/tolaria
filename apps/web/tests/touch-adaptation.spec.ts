@@ -205,7 +205,7 @@ async function expectSidebarTargets(page: Page): Promise<void> {
 	);
 	const sidebar = await expandSidebar(page);
 	await expectTouchTarget(
-		sidebar.getByRole("button", { name: "Collapse sidebar" }),
+		noteListPane(page).getByRole("button", { name: "Collapse sidebar" }),
 		"Collapse sidebar",
 	);
 	const typeRow = sidebar
@@ -301,10 +301,8 @@ test("mouse: right click opens the menu and the desktop sizes stay", async ({
 		"data-touch-input",
 		"",
 	);
-	const search = noteListPane(page).getByRole("button", {
-		name: "Search notes",
-	});
-	expect((await search.boundingBox())?.height ?? 0).toBeLessThan(MIN_TARGET_PX);
+	const sort = noteListPane(page).getByRole("button", { name: "Sort notes" });
+	expect((await sort.boundingBox())?.height ?? 0).toBeLessThan(MIN_TARGET_PX);
 	await expect(page.getByTestId("touch-empty-state")).toHaveCount(0);
 
 	await noteItem(page).click({ button: "right" });

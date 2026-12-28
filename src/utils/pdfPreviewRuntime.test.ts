@@ -1,23 +1,51 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPdfDocument } from "./pdfPreviewRuntime";
 
-const { getDocumentMock } = vi.hoisted(() => ({ getDocumentMock: vi.fn() }));
-
-vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({
-	default: "/pdf.worker.js",
+const { getDocumentMock, pdfWorkers } = vi.hoisted(() => ({
+	getDocumentMock: vi.fn(),
+	pdfWorkers: [] as { destroy: () => void; port: unknown }[],
 }));
-vi.mock("pdfjs-dist", () => ({
-	GlobalWorkerOptions: {},
+
+vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({
+	PDFWorker: {
+		create: ({ port }: { port: unknown }) => {
+			const worker = { destroy: vi.fn(), port };
+			pdfWorkers.push(worker);
+			return worker;
+		},
+	},
 	getDocument: getDocumentMock,
 }));
+
+class FakeWorker {
+	static started: FakeWorker[] = [];
+	terminate = vi.fn();
+	constructor(
+		readonly url: URL,
+		readonly options: WorkerOptions,
+	) {
+		FakeWorker.started.push(this);
+	}
+}
+
+const loadingTaskDestroy = vi.fn();
+
+function mockLoadingTask(promise: Promise<unknown>) {
+	getDocumentMock.mockReturnValue({ destroy: loadingTaskDestroy, promise });
+}
 
 describe("loadPdfDocument", () => {
 	beforeEach(() => {
 		getDocumentMock.mockReset();
-		getDocumentMock.mockReturnValue({
-			destroy: vi.fn(),
-			promise: Promise.resolve({ getPage: vi.fn(), numPages: 3 }),
-		});
+		loadingTaskDestroy.mockReset();
+		pdfWorkers.length = 0;
+		FakeWorker.started = [];
+		vi.stubGlobal("Worker", FakeWorker);
+		mockLoadingTask(Promise.resolve({ getPage: vi.fn(), numPages: 3 }));
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
 	});
 
 	it.each([
@@ -27,8 +55,44 @@ describe("loadPdfDocument", () => {
 		`blob:${window.location.origin}/123`,
 	])("loads %s", async (source) => {
 		const document = await loadPdfDocument(source);
-		expect(getDocumentMock).toHaveBeenCalledWith({ url: source });
+		expect(getDocumentMock).toHaveBeenCalledWith({
+			url: source,
+			worker: pdfWorkers[0],
+		});
 		expect(document.numPages).toBe(3);
+	});
+
+	it("renders through the legacy build in an app worker with polyfills (macOS 13 WebKit)", async () => {
+		const nativeWithResolvers = Promise.withResolvers;
+		delete (Promise as { withResolvers?: unknown }).withResolvers;
+		try {
+			await loadPdfDocument("asset://localhost/vault/report.pdf");
+			expect(typeof Promise.withResolvers).toBe("function");
+			expect(Promise.withResolvers).not.toBe(nativeWithResolvers);
+		} finally {
+			Promise.withResolvers = nativeWithResolvers;
+		}
+		const [port] = FakeWorker.started;
+		expect(port.url.pathname).toMatch(/pdfPreview\.worker\.ts$/);
+		expect(port.options).toEqual({ type: "module" });
+		expect(pdfWorkers[0].port).toBe(port);
+	});
+
+	it("stops the worker when the document is destroyed", async () => {
+		const document = await loadPdfDocument("asset://localhost/report.pdf");
+		await document.destroy();
+		expect(loadingTaskDestroy).toHaveBeenCalled();
+		expect(pdfWorkers[0].destroy).toHaveBeenCalled();
+		expect(FakeWorker.started[0].terminate).toHaveBeenCalled();
+	});
+
+	it("stops the worker when a PDF fails to load", async () => {
+		mockLoadingTask(Promise.reject(new Error("Invalid PDF structure")));
+		await expect(
+			loadPdfDocument("asset://localhost/broken.pdf"),
+		).rejects.toThrow("Invalid PDF structure");
+		expect(loadingTaskDestroy).toHaveBeenCalled();
+		expect(FakeWorker.started[0].terminate).toHaveBeenCalled();
 	});
 
 	it.each([
@@ -50,5 +114,6 @@ describe("loadPdfDocument", () => {
 			"Unsupported PDF source",
 		);
 		expect(getDocumentMock).not.toHaveBeenCalled();
+		expect(FakeWorker.started).toHaveLength(0);
 	});
 });

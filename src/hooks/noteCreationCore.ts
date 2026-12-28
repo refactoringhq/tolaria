@@ -460,7 +460,7 @@ export function persistNewNote(
 	request: PersistNewNoteRequest,
 ): Promise<string> {
 	const args = createNoteContentArgs(request);
-	if (hasRemoteVault()) return createRemoteNote(request.path, request.content);
+	if (hasRemoteVault()) return createRemoteNote(request);
 	if (!isTauri())
 		return mockInvoke<void>("save_note_content", args).then(() => request.path);
 	return invoke<void>("create_note_content", args).then(() => request.path);

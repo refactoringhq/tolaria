@@ -1,0 +1,132 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	leaveHostedFront,
+	openHostedFront,
+	setAccountCookie,
+} from "./account.testUtils";
+import {
+	abandonPage,
+	confirmPagePerson,
+	hasLoggedOut,
+	isStillTheirs,
+	pageAccount,
+	resetPagePersonForTests,
+} from "./pagePerson";
+
+const assign = vi.fn();
+
+/** The page loads in a browser with this account cookie. */
+function openPageFor(cookie: string | null, path = "/"): void {
+	openHostedFront(path);
+	setAccountCookie(cookie);
+	vi.stubGlobal("location", { ...window.location, pathname: path, assign });
+	resetPagePersonForTests();
+	pageAccount();
+}
+
+beforeEach(() => {
+	assign.mockClear();
+});
+
+afterEach(() => {
+	leaveHostedFront();
+	resetPagePersonForTests();
+});
+
+describe("whose page this is", () => {
+	it("is the account the browser had when the page loaded", () => {
+		openPageFor("u_nora");
+		expect(pageAccount()).toBe("u_nora");
+		expect(isStillTheirs()).toBe(true);
+		expect(assign).not.toHaveBeenCalled();
+	});
+
+	it("starts again once somebody else is logged in, and only once", () => {
+		openPageFor("u_nora");
+		setAccountCookie("u_tomas");
+
+		expect(isStillTheirs()).toBe(false);
+		expect(isStillTheirs()).toBe(false);
+		expect(assign.mock.calls).toEqual([["/"]]);
+	});
+
+	it("leads to logging in after logging out in another tab", () => {
+		openPageFor("u_nora");
+		setAccountCookie("none");
+
+		expect(isStillTheirs()).toBe(false);
+		expect(assign.mock.calls).toEqual([["/login"]]);
+	});
+
+	it("stays the same person's when the cookie is gone", () => {
+		openPageFor("u_nora");
+		setAccountCookie(null);
+		expect(isStillTheirs()).toBe(true);
+	});
+
+	it("is nobody's after logging out, so whoever logs in starts again", () => {
+		openPageFor("none");
+		expect(pageAccount()).toBeNull();
+		expect(isStillTheirs()).toBe(true);
+
+		setAccountCookie("u_tomas");
+		expect(isStillTheirs()).toBe(false);
+		expect(assign.mock.calls).toEqual([["/"]]);
+	});
+
+	it("is said by the front where the browser has no cookie yet", () => {
+		openPageFor(null);
+		setAccountCookie("u_nora");
+		expect(isStillTheirs()).toBe(true);
+		confirmPagePerson("u_nora");
+		expect(pageAccount()).toBe("u_nora");
+
+		confirmPagePerson("u_tomas");
+		expect(pageAccount()).toBe("u_nora");
+	});
+
+	it("is nobody's when only the network let the visitor in", () => {
+		openPageFor(null);
+		confirmPagePerson(null);
+		expect(pageAccount()).toBeNull();
+		expect(isStillTheirs()).toBe(true);
+
+		setAccountCookie("u_nora");
+		expect(isStillTheirs()).toBe(false);
+		expect(assign.mock.calls).toEqual([["/"]]);
+	});
+
+	it.each([
+		["the person has logged out", "u_nora", "none", true],
+		["somebody else has logged in", "u_nora", "u_tomas", false],
+		["the cookie is gone", "u_nora", null, false],
+		["nobody was logged in", "none", "none", false],
+	])("knows whether its person has logged out: %s", (_what, then, now, out) => {
+		openPageFor(then);
+		expect(hasLoggedOut()).toBe(false);
+		setAccountCookie(now);
+		expect(hasLoggedOut()).toBe(out);
+	});
+
+	it("doesn't matter on a public link or another vault server", () => {
+		openPageFor("u_nora", "/links/tok_1.sig/");
+		expect(pageAccount()).toBeNull();
+		setAccountCookie("u_tomas");
+		expect(isStillTheirs()).toBe(true);
+		expect(assign).not.toHaveBeenCalled();
+	});
+});
+
+describe("a page that is being left", () => {
+	it("is nobody's until the person stays after all", () => {
+		openPageFor("u_nora");
+		const stay = abandonPage();
+		setAccountCookie("none");
+		expect(isStillTheirs()).toBe(false);
+		expect(assign).not.toHaveBeenCalled();
+
+		setAccountCookie("u_nora");
+		stay();
+		expect(isStillTheirs()).toBe(true);
+	});
+});

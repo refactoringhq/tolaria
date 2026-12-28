@@ -2,7 +2,10 @@ import { useCallback, useState } from "react";
 import { useLiveNoteDocument } from "../lib/liveNoteDocuments";
 import { reportLiveNoteTitle } from "../lib/liveNoteTitle";
 import type { RemoteBindings } from "../../packages/collab-client/src/remoteVaultBackend";
-import { useOfflineEditPending, useWebOffline } from "../hooks/useWebOffline";
+import {
+	useOfflineEditPending,
+	useWebDisconnected,
+} from "../hooks/useWebOffline";
 import { keepLiveEditOffline } from "../lib/offline/liveOfflineEdits";
 import { useVaultAccess } from "../hooks/useVaultAccess";
 import {
@@ -99,7 +102,7 @@ export function accessCollabPath(
 export function useCollabEditorBinding(
 	options: CollabEditorBindingOptions,
 ): CollabEditorBinding {
-	const offline = useWebOffline();
+	const offline = useWebDisconnected();
 	const access = useVaultAccess();
 	const [boundPath, setBoundPath] = useState<string | null>(null);
 	const notePath = collabNotePath(options);
@@ -158,7 +161,7 @@ function boundYDoc(binding: CollabEditorBinding) {
 
 /**
  * The editor-change handler of a bound editor: it reports the first H1 and saves nothing,
- * except a copy in the offline outbox while the network is gone (TOL-422).
+ * except a copy in the offline outbox while the document isn't in step (TOL-422, TOL-639).
  */
 export function useLiveTitleReporter(
 	binding: CollabEditorBinding,

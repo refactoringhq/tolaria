@@ -2,12 +2,11 @@ import { useCallback, useState } from 'react'
 import { useSharing } from '../../hooks/useSharing'
 import { translate, type AppLocale, type TranslationKey } from '../../lib/i18n'
 import { LINK_ROLES, type LinkRole, revokeShareLink, setShareLink, type ShareLink } from '../../lib/sharing/shareLinksApi'
-import { ShareApiError } from '../../lib/sharing/sharesApi'
 import { trackShareLinkCopied, trackShareLinkRevoked, trackShareLinkSet } from '../../lib/sharing/sharingAnalytics'
 import { forgetShareLink, rememberShareLink } from '../../lib/sharing/sharingStore'
 import { writeClipboardText } from '../../utils/clipboardText'
 import type { ShareFeedback } from './useShareInvite'
-import { shareErrorKey } from './shareView'
+import { afterFailure } from './shareView'
 
 /** What the link select offers: off, or one of the link roles. */
 export type LinkChoice = LinkRole | 'off'
@@ -19,19 +18,15 @@ export function isLinkChoice(value: unknown): value is LinkChoice {
   return LINK_CHOICES.includes(value as LinkChoice)
 }
 
-interface ShareLinkOptions {
-  vaultId: string
+export interface ShareLinkOptions {
   notePath: string
+  noteTitle: string
   locale: AppLocale
-}
-
-function errorKey(error: unknown): TranslationKey {
-  return shareErrorKey(error instanceof ShareApiError ? error.code : 'failed')
 }
 
 async function applyChoice(options: ShareLinkOptions, link: ShareLink | null, choice: LinkChoice): Promise<TranslationKey | null> {
   if (choice !== 'off') {
-    rememberShareLink(await setShareLink({ vaultId: options.vaultId, path: options.notePath, role: choice }))
+    rememberShareLink(await setShareLink({ path: options.notePath, title: options.noteTitle, role: choice }))
     trackShareLinkSet(choice)
     return null
   }
@@ -62,7 +57,7 @@ export function useShareLink(options: ShareLinkOptions) {
       const done = await applyChoice(options, link, choice)
       if (done) say('success', done)
     } catch (error) {
-      say('error', errorKey(error))
+      say('error', await afterFailure(error))
     } finally {
       setBusy(false)
     }

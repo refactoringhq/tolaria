@@ -1,71 +1,47 @@
 import { expect, type Page, test } from '@playwright/test'
-
-type CommandQuery = string
-type TestId = string
+import { COLLAB_TOKEN } from '../playwright.config'
+import { showSidebar } from './sidebar'
 
 /**
  * TOL-174: Capability flags hide desktop-only UI in the web build.
- * This test opens every major surface (settings, command palette, status bar, etc.)
+ * This test opens every major surface (settings, command palette, sidebar, etc.)
  * and verifies that desktop-only features are hidden:
  * - Git controls (commit, push, autogit settings, git settings section)
  * - MCP (setup dialog, MCP config button)
  * - Updater (update banner, release channel, auto-update checks)
  * - Multi-window (new window commands)
- * - OpenCode (open in code commands)
- * - CLI agents (if they have specific UI in the web build)
+ * - Vaults on this computer (open, create and repair)
  */
 
-const SETTINGS_BUTTON_SELECTOR = 'button:has-text("Settings"), [aria-label*="Settings"], [title*="Settings"]'
+// The service worker would keep a copy of the page, without the vault server set below.
+test.use({ serviceWorkers: 'block' })
 
-/** Clicks the settings button if the web build shows one; returns whether the settings panel was opened. */
-async function openSettingsIfPresent(page: Page): Promise<boolean> {
-  // Settings might be in a menu or status bar - try to find and click it
-  // Look for common settings button patterns
-  const settingsButton = page.locator(SETTINGS_BUTTON_SELECTOR).first()
-  const settingsButtonCount = await settingsButton.count()
-  if (settingsButtonCount === 0) return false
+/** The app as people get it: with a vault server. Without one it runs on mock data, which has every desktop feature. */
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript((token) => {
+    window.TOLARIA_REMOTE_URL = window.location.origin
+    window.TOLARIA_REMOTE_TOKEN = token
+  }, COLLAB_TOKEN)
+})
 
-  await settingsButton.click()
-  await page.waitForTimeout(500)
-
-  const settingsPanel = page.getByTestId('settings-panel')
-  await expect(settingsPanel).toBeVisible({ timeout: 5000 })
-  return true
+/** Opens the settings with the gear at the bottom of the sidebar. */
+async function openSettings(page: Page) {
+  await page.goto('/')
+  await showSidebar(page)
+  await page.getByTestId('status-settings').click()
+  await expect(page.getByTestId('settings-panel')).toBeVisible()
 }
 
 async function expectGitSectionHidden(page: Page) {
-  const gitSection = page.locator('#settings-section-autogit')
-  await expect(gitSection).not.toBeVisible()
+  await expect(page.locator('#settings-section-autogit')).toHaveCount(0)
+  await expect(page.getByTestId('settings-panel').getByRole('button', { name: 'Git', exact: true })).toHaveCount(0)
 }
 
 async function expectSettingsHideDesktopFeatures(page: Page) {
-  await page.goto('/')
-  await page.waitForTimeout(1000) // Wait for app to load
-
-  if (await openSettingsIfPresent(page)) {
-    // Git settings section should NOT be visible
-    await expectGitSectionHidden(page)
-
-    // Updater settings should NOT be visible
-    const releaseChannelSetting = page.getByTestId('settings-release-channel')
-    await expect(releaseChannelSetting).not.toBeVisible()
-
-    const autoUpdateChecksSetting = page.getByTestId('settings-automatic-update-checks')
-    await expect(autoUpdateChecksSetting).not.toBeVisible()
-
-    // Close settings
-    await page.keyboard.press('Escape')
-  } else {
-    // If we can't find a settings button, skip this test
-    // The important thing is that the desktop-only sections don't exist in the DOM
-    console.log('Settings button not found, verifying sections do not exist in DOM')
-
-    // These should not exist anywhere in the DOM in web build
-    await expectGitSectionHidden(page)
-
-    const releaseChannelSetting = page.getByTestId('settings-release-channel')
-    await expect(releaseChannelSetting).not.toBeVisible()
-  }
+  await openSettings(page)
+  await expectGitSectionHidden(page)
+  await expect(page.getByTestId('settings-release-channel')).toHaveCount(0)
+  await expect(page.getByTestId('settings-automatic-update-checks')).toHaveCount(0)
 }
 
 async function expectUpdateBannerHidden(page: Page) {
@@ -89,93 +65,69 @@ async function expectMcpDialogHidden(page: Page) {
   }
 }
 
-async function searchPaletteAndExpectHidden(page: Page, query: CommandQuery, hidden: RegExp) {
-  await page.keyboard.type(query)
-  await page.waitForTimeout(300)
-  await expect(page.getByText(hidden)).not.toBeVisible()
+function paletteCommands(page: Page) {
+  return page.locator('[data-command-palette] [data-selected]')
+}
+
+/** WebKit's devices report a Mac, an iPhone or an iPad, where the palette opens with Cmd+K. */
+async function openPalette(page: Page) {
+  await page.goto('/')
+  await expect(page.getByTestId('note-list-container').getByText('Welcome', { exact: true })).toBeVisible()
+  await page.keyboard.press(test.info().project.name === 'chromium' ? 'Control+k' : 'Meta+k')
+  await expect(paletteCommands(page).first()).toBeVisible()
 }
 
 async function expectPaletteHidesDesktopCommands(page: Page) {
-  await page.goto('/')
-  await page.waitForTimeout(1000) // Wait for the app to fully load
+  await openPalette(page)
+  const search = page.getByPlaceholder('Type a command...')
 
-  // Open command palette
-  await page.keyboard.press('Meta+k') // Cmd+K or Ctrl+K
-  await page.waitForTimeout(500)
+  await search.fill('settings')
+  await expect(paletteCommands(page).filter({ hasText: 'Open Settings' })).toBeVisible()
 
-  const commandPalette = page.getByTestId('command-palette')
-  if (!(await commandPalette.isVisible())) return
-
-  // Search for desktop-only commands and verify they don't appear
-
-  // Git commands should not exist
-  const gitCommands = page.getByText(/commit|push|pull|git/i)
-  const gitCount = await gitCommands.count()
-  // Web build should have no git commands visible
-  expect(gitCount).toBe(0)
-
-  // New window commands should not exist
-  await searchPaletteAndExpectHidden(page, 'new window', /new window/i)
-
-  // OpenCode commands should not exist
-  await page.keyboard.selectAll()
-  await searchPaletteAndExpectHidden(page, 'open in code', /open.*code/i)
-
-  await page.keyboard.press('Escape')
-}
-
-/** Asserts a desktop-only status bar control is hidden when present; returns how many matched. */
-async function hiddenControlCount(page: Page, testId: TestId): Promise<number> {
-  const control = page.getByTestId(testId)
-  const count = await control.count()
-  if (count > 0) {
-    await expect(control).not.toBeVisible()
+  for (const [query, command] of [
+    ['commit', /commit/i],
+    ['pull', /pull/i],
+    ['initialize', /\bgit\b/i],
+    ['new window', /new window/i],
+    ['updates', /updates/i],
+    ['external ai', /external ai/i],
+    ['history', /go to history/i],
+    ['changes', /go to changes/i],
+    ['open vault', /open vault/i],
+    ['empty vault', /empty vault/i],
+    ['repair', /repair/i],
+  ] as const) {
+    await search.fill(query)
+    await expect(search).toHaveValue(query)
+    await expect(paletteCommands(page).filter({ hasText: command })).toHaveCount(0)
   }
-  return count
 }
 
-async function expectStatusBarHidesDesktopControls(page: Page) {
+async function expectSidebarHidesDesktopControls(page: Page) {
   await page.goto('/')
-  await page.waitForTimeout(1000)
+  await showSidebar(page)
 
-  // Check that desktop-only badges/buttons don't exist
-  // MCP status badge should not be visible
-  const mcpCount = await hiddenControlCount(page, 'mcp-badge')
+  // The cloud syncs by itself: no Git sync, and no pill while all is well
+  await expect(page.getByTestId('sidebar-sync')).toHaveCount(0)
+  await expect(page.getByTestId('status-sync-pill').filter({ visible: true })).toHaveCount(0)
 
-  // Update check button should not be visible
-  const updateCount = await hiddenControlCount(page, 'check-updates-button')
+  // The browser has its own back and forward, and no window buttons to share a row with
+  for (const name of ['Collapse sidebar', 'Go Back', 'Go Forward']) {
+    await expect(page.locator('.app__sidebar').getByRole('button', { name, exact: true })).toHaveCount(0)
+  }
 
-  // Just verify these don't exist at all in web
-  expect(mcpCount).toBe(0)
-  expect(updateCount).toBe(0)
+  // Vaults on this computer can't be added or opened from a browser
+  await page.getByTestId('status-vault-trigger').click()
+  await expect(page.getByTestId('vault-menu-current')).toBeVisible()
+  await expect(page.getByTestId('vault-menu-manage-vaults')).toHaveCount(0)
 }
 
 async function expectSettingsSectionsWithoutGit(page: Page) {
-  await page.goto('/')
-  await page.waitForTimeout(1000)
-
-  // Try to open settings
-  if (!(await openSettingsIfPresent(page))) {
-    // Just verify git section doesn't exist in the DOM
-    await expectGitSectionHidden(page)
-    return
+  await openSettings(page)
+  for (const section of ['appearance', 'content', 'ai']) {
+    await expect(page.locator(`#settings-section-${section}`)).toBeVisible()
   }
-
-  // Verify other sections are present (Appearance, Content, etc.)
-  const appearanceSection = page.locator('#settings-section-appearance')
-  await expect(appearanceSection).toBeVisible()
-
-  const contentSection = page.locator('#settings-section-content')
-  await expect(contentSection).toBeVisible()
-
-  // AI section should be present
-  const aiSection = page.locator('#settings-section-ai')
-  await expect(aiSection).toBeVisible()
-
-  // But git/autogit section should NOT be present
   await expectGitSectionHidden(page)
-
-  await page.keyboard.press('Escape')
 }
 
 async function expectWebBuildLoads(page: Page) {
@@ -198,7 +150,7 @@ test.describe('Web capability flags', () => {
 
   test('command palette hides desktop-only commands', async ({ page }) => expectPaletteHidesDesktopCommands(page))
 
-  test('status bar hides desktop-only controls', async ({ page }) => expectStatusBarHidesDesktopControls(page))
+  test('sidebar hides desktop-only controls', async ({ page }) => expectSidebarHidesDesktopControls(page))
 
   test('settings sections render correctly without git section', async ({ page }) => expectSettingsSectionsWithoutGit(page))
 

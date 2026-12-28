@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { COLLAB_TOKEN } from "../playwright.config";
+import { syncPill, syncStatus } from "./syncStatus";
 
 /** What offline.spec.ts and offline-editing.spec.ts share: the device's network and the vault. */
 
@@ -33,6 +34,20 @@ export async function setDeviceOnline(page: Page, online: boolean): Promise<void
 	}, online);
 }
 
+/** The pill says the device is offline and, opened, that changes are kept on it. */
+export async function expectOfflinePill(page: Page): Promise<void> {
+	await expect(syncStatus(page)).toHaveAttribute("data-sync", "offline");
+	const pill = syncPill(page);
+	await expect(pill).toHaveText("Offline");
+	await pill.click();
+	const description = page.getByTestId("sync-description");
+	await expect(description).toHaveText(
+		"No internet connection. Your changes are saved on this device and sent when you reconnect.",
+	);
+	await page.keyboard.press("Escape");
+	await expect(description).toHaveCount(0);
+}
+
 export function noteList(page: Page) {
 	return page.getByTestId("note-list-container");
 }
@@ -43,6 +58,43 @@ export function editor(page: Page) {
 
 export async function openNote(page: Page, title: string): Promise<void> {
 	await noteList(page).getByText(title, { exact: true }).click();
+}
+
+/** The phone shows the note or the list (TOL-193): back to the list there. */
+export async function showNoteList(page: Page): Promise<void> {
+	const back = page.getByTestId("phone-back-to-notes");
+	if (await back.isVisible()) await back.click();
+}
+
+export interface QueuedEdit {
+	path: string;
+	content: string;
+	live: boolean;
+}
+
+/** The offline outbox as this device stored it: one record per note, in any version of the database. */
+export function queuedEdits(page: Page): Promise<QueuedEdit[]> {
+	return page.evaluate(
+		() =>
+			new Promise<QueuedEdit[]>((resolve) => {
+				const open = indexedDB.open("tolaria-offline-edits");
+				open.onerror = () => resolve([]);
+				open.onsuccess = () => {
+					const db = open.result;
+					if (!db.objectStoreNames.contains("outbox")) {
+						db.close();
+						resolve([]);
+						return;
+					}
+					const read = db.transaction("outbox", "readonly").objectStore("outbox").getAll();
+					read.onsuccess = () => {
+						db.close();
+						resolve(read.result as QueuedEdit[]);
+					};
+					read.onerror = () => resolve([]);
+				};
+			}),
+	);
 }
 
 export const AUTHORIZATION = { authorization: `Bearer ${COLLAB_TOKEN}` };

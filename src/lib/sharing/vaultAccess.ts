@@ -7,8 +7,9 @@ import {
   type AccessRole,
   type VaultAccess,
 } from '../../../packages/protocol/src/index'
+import { accountFetch } from '../account/accountFetch'
 import { remoteVaultConfig } from '../vaultBackend/remoteConfig'
-import { currentSharedVaultId } from './sharedVaultLocation'
+import { isPublicLinkPage, showsOthersVault } from './sharedVaultLocation'
 import { isNotePath } from './shareRecords'
 
 /**
@@ -67,6 +68,11 @@ function writesWith(role: AccessRole | null): boolean {
 export function canWritePath(state: VaultAccessState, path: string): boolean {
   if (state.kind === 'owner') return true
   return writesWith(roleOn(sharedGrants(state), path))
+}
+
+/** True for a note that is no longer shared with the user, while others of the vault still are. */
+export function isTakenBack(state: VaultAccessState, path: string): boolean {
+  return state.kind === 'shared' && roleOn(state.access.grants, path) === null
 }
 
 /** True when the user may add, move or delete files: the owner, or an editor of the whole vault. */
@@ -141,7 +147,7 @@ let retry: ReturnType<typeof setTimeout> | null = null
 const listeners = new Set<() => void>()
 
 function initialState(): VaultAccessState {
-  return remoteVaultConfig() && currentSharedVaultId() ? CHECKING : OWNER
+  return remoteVaultConfig() && showsOthersVault() ? CHECKING : OWNER
 }
 
 export function getVaultAccess(): VaultAccessState {
@@ -163,7 +169,7 @@ function publish(next: VaultAccessState): void {
 async function fetchAccess(): Promise<VaultAccessState | null> {
   const remote = remoteVaultConfig()
   if (!remote) return null
-  const response = await fetch(`${remote.baseUrl}${ROUTES.vault}`, {
+  const response = await accountFetch(`${remote.baseUrl}${ROUTES.vault}`, {
     headers: { authorization: `Bearer ${remote.token}` },
     cache: 'no-store',
   })
@@ -186,7 +192,7 @@ function scheduleRetry(): void {
  * vault needs no answer. A failure keeps what is known and tries again while still unknown.
  */
 export function checkVaultAccess(): Promise<void> {
-  if (!currentSharedVaultId() || getVaultAccess().kind === 'revoked') return Promise.resolve()
+  if (!showsOthersVault() || getVaultAccess().kind === 'revoked') return Promise.resolve()
   check ??= fetchAccess()
     .then((next) => {
       if (next) publish(next)
@@ -219,9 +225,9 @@ export function assertSharedVaultWritable(action: string): void {
   if (isViewOnly(getVaultAccess())) throw new ViewOnlyAccessError(action)
 }
 
-/** True once this page has been a public link's visitor (TOL-431), revoked or not: it has no account to go back to. */
+/** True on a public link's page (TOL-431), whether or not the link still works: it has no account to go back to. */
 export function wasLinkVisitor(): boolean {
-  return linkVisitorPage
+  return linkVisitorPage || isPublicLinkPage()
 }
 
 /** Tests only: forget the page's state. */
