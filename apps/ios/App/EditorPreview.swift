@@ -3,11 +3,13 @@ import SwiftUI
 struct EditorPreview {
     let image: UIImage
     let rowBottoms: [CGFloat]
+    private let code: CodePreview?
 
-    init?(_ image: UIImage?, rows: [CGFloat] = []) {
+    init?(_ image: UIImage?, rows: [CGFloat] = [], code: CodePreview? = nil) {
         guard let image else { return nil }
         self.image = image
         rowBottoms = rows
+        self.code = code
     }
 
     func initialOffset(for selection: NSRange, in item: EditorFormulas.Item, width: CGFloat) -> CGFloat {
@@ -22,8 +24,13 @@ struct EditorPreview {
 
     /// The button covers the entire image, even when its scroll view is
     /// showing the rightmost columns. Touches are already in image space.
-    func selection(at point: CGPoint?, in item: EditorFormulas.Item) -> NSRange {
-        guard let point, !rowBottoms.isEmpty, image.size.width > 0,
+    @MainActor func selection(at point: CGPoint?, in item: EditorFormulas.Item) -> NSRange {
+        guard let point else { return item.content }
+        if let code {
+            let offset = code.offset(at: point, cardHeight: image.size.height)
+            return NSRange(location: item.content.location + offset, length: 0)
+        }
+        guard !rowBottoms.isEmpty, image.size.width > 0,
               let row = rowBottoms.firstIndex(where: { point.y < $0 }) else { return item.content }
         let columns = item.cells.count / rowBottoms.count
         guard columns > 0 else { return item.content }

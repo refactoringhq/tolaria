@@ -1,6 +1,6 @@
 # Native iOS verification
 
-The [capability map](README.md) compares the app with Tolaria Mobile through `860b4a1f1`. The following checks apply to the development app on `mobile-native-ui`. They cover selected paths through the 217 requirements. Every path still needs its own acceptance evidence before the native app can replace the installed client.
+The [capability map](README.md) compares the app with Tolaria Mobile through `498746c8f`. The following checks apply to the development app on `mobile-native-ui`. They cover selected paths through the 217 requirements. Every path still needs its own acceptance evidence before the native app can replace the installed client.
 
 ## Local checks
 
@@ -814,3 +814,11 @@ Run [VisualBlockTests](../UITests/VisualBlockTests.swift) on iPhone and iPad. Ta
 ### List previews for table notes · L23
 
 Use [NoteRowPreviewTests](../Tests/TolariaCoreTests/NoteRowPreviewTests.swift) to compare the saved and live previews. Preserve a literal pipe in prose, a link alias and escaped pipes in headings. Run [VisualBlockTests](../UITests/VisualBlockTests.swift) on iPhone and iPad and check the table summary before and after relaunch. The Trip expenses row should show Name and role · Cost without the Markdown separator or the HTML line break tag.
+
+### Code preview taps and keyboard history · B01, R07
+
+Run [VisualBlockTests](../UITests/VisualBlockTests.swift) on iPhone and iPad. In Trip code, tap the space to the right of 42 on the last line of the Swift block and type 7. Check that the value is 427, the long comment and blank line are unchanged and the preview returns after Done. In Trip copies, tap between the space and cost in the second block, then insert net_. Dismiss the keyboard and tap the blank line above the edit. Insert // fee there. Reopen the saved Markdown and check that the first block stayed intact.
+
+For the table history case, type part of the title with the external keyboard before editing with touch. Check the original title, insert a row, tap Undo, wait for Redo to be enabled, then use ⇧⌘Z and ⌘Z. Compare the entire source at each step. This exercises an already connected keyboard.
+
+Check the first shortcut separately. Open Find with ⌘F, relaunch, open an existing table with touch, insert a row and tap Undo. Use ⇧⌘Z as the first external input to the relaunched app. On the iOS 18.6 simulator, XCTest sometimes reported sending this shortcut while UIKit logged no press for it. A separate simulator run sending keyboard events directly restored the row and then undid it on both devices. Repeat with a physical keyboard before claiming hardware coverage.

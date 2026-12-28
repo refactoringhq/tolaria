@@ -27,7 +27,7 @@ struct BlockPreviewStyle: Equatable {
         category = input.traitCollection.preferredContentSizeCategory
     }
 
-    private var scale: CGFloat {
+    var scale: CGFloat {
         let traits = UITraitCollection(preferredContentSizeCategory: category)
         return UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).pointSize / 17
     }
@@ -45,7 +45,7 @@ struct BlockPreviewStyle: Equatable {
             if let preview = board(block.content) { return EditorPreview(preview) }
         default: break
         }
-        return EditorPreview(literal(block))
+        return literal(block, source: source)
     }
 
     @MainActor private func board(_ source: String) -> UIImage? {
@@ -63,7 +63,8 @@ struct BlockPreviewStyle: Equatable {
         return snapshot(empty)
     }
 
-    @MainActor private func literal(_ block: MarkdownSourceBlock) -> UIImage? {
+    @MainActor private func literal(_ block: MarkdownSourceBlock, source: String) -> EditorPreview? {
+        guard let code = CodePreview.render(source, body: block.bodyRange, style: self) else { return nil }
         let language = block.language.isEmpty ? tr("editor.formatting.codeBlock") : block.language
         let card = VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 5) {
@@ -71,14 +72,12 @@ struct BlockPreviewStyle: Equatable {
                 Text(verbatim: language).font(.system(size: 12 * scale, weight: .medium))
             }
             .foregroundStyle(.secondary)
-            Text(verbatim: block.content)
-                .font(.system(size: 15 * scale, design: .monospaced))
-                .fixedSize(horizontal: false, vertical: true)
+            Image(uiImage: code.image)
         }
-        .padding(12)
+        .padding(CodePreview.inset)
         .frame(width: width, alignment: .leading)
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
-        return snapshot(card)
+        return EditorPreview(snapshot(card), code: code.selection)
     }
 
     @MainActor private func grid(_ table: MarkdownTable) -> EditorPreview? {

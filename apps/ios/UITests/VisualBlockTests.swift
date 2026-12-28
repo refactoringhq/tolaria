@@ -35,6 +35,28 @@ final class VisualBlockTests: XCTestCase {
         capture("Restored visual blocks")
     }
 
+    func testTapNearEndOfCodeEditsTheDisplayedLine() throws {
+        let editor = start()
+        let comment = "// " + String(repeating: "Wide 🐝 ", count: 15)
+        let snippet = "~~~swift\n\(comment)\n\nlet cost = 42\n~~~"
+        editor.typeText("Trip code\n\n" + snippet + "\n\nBudget")
+        dismissKeyboard()
+        let original = try XCTUnwrap(editor.value as? String)
+        XCTAssertTrue(original.contains(snippet))
+        let preview = app.buttons["note.block.code.0"].firstMatch
+        XCTAssertTrue(preview.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        capture("Wrapped code and empty line")
+        let end = preview.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 1))
+        end.withOffset(CGVector(dx: 0, dy: -20)).tap()
+        XCTAssertTrue(preview.waitForNonExistence(timeout: 4))
+        editor.typeText("7")
+        capture("Editing last line of code")
+        expectText(original.replacingOccurrences(of: "42", with: "427"), in: editor)
+        dismissKeyboard()
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        capture("Updated code")
+    }
+
     func testTableSummaryInTheNoteListAfterRelaunch() {
         let editor = start()
         let table = "| Name<br>and role | Cost |\n| --- | ---: |\n| Kim | 42 |"
@@ -112,11 +134,15 @@ final class VisualBlockTests: XCTestCase {
     func testWideTableCommandsAndUndoPreserveTheRestOfTheNote() throws {
         let editor = start()
         let grid = "A | B | C | D | E\n---|---|---|---|---\n1 | 2 | 3 | 4 | 5"
-        editor.typeText("Inventory\n\n" + grid + "\n\nSummary")
+        // Mix external typing, touch editing and keyboard shortcuts in one session.
+        editor.typeText("Inventor")
+        editor.typeKey("y", modifierFlags: [])
+        editor.typeText("\n\n" + grid + "\n\nSummary")
         dismissKeyboard()
         let original = try XCTUnwrap(editor.value as? String)
         let table = app.buttons["note.block.table.0"].firstMatch
         XCTAssertTrue(table.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        XCTAssertTrue(original.contains("Inventory"))
         capture("Wide grid")
         table.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.25)).tap()
         let more = app.buttons["More formatting"].firstMatch
@@ -134,6 +160,8 @@ final class VisualBlockTests: XCTestCase {
         capture("Inserted row")
         undo.tap()
         expectText(original, in: editor)
+        let redo = app.buttons["note.redo"].firstMatch
+        XCTAssertTrue(redo.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         editor.typeKey("z", modifierFlags: [.shift, .command])
         expectText(changed, in: editor)
         editor.typeKey("z", modifierFlags: .command)
@@ -217,14 +245,48 @@ final class VisualBlockTests: XCTestCase {
         editor.typeText("// ")
         XCTAssertTrue((editor.value as? String)?.contains("// let seats") == true)
     }
+}
 
-    private func expectText(_ text: String, in editor: XCUIElement) {
+extension VisualBlockTests {
+    func testCodeColumnAndBlankLineInSecondIdenticalBlock() throws {
+        let field = start()
+        let block = "~~~swift\n// 🌿\n\nlet cost = 42\n~~~"
+        field.typeText("Trip copies\n\n" + block + "\n\n" + block + "\n\nBudget")
+        dismissKeyboard()
+        let original = try XCTUnwrap(field.value as? String)
+        let first = app.buttons["note.block.code.0"].firstMatch
+        let second = app.buttons["note.block.code.1"].firstMatch
+        XCTAssertTrue(second.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        capture("Identical code blocks")
+        let lowerLeft = second.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1))
+        lowerLeft.withOffset(CGVector(dx: 48, dy: -20)).tap()
+        XCTAssertTrue(second.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(first.exists)
+        field.typeText("net_")
+        let edited = block.replacingOccurrences(of: "cost", with: "net_cost")
+        let expected = original.replacingOccurrences(of: block + "\n\nBudget", with: edited + "\n\nBudget")
+        expectText(expected, in: field)
+        dismissKeyboard()
+        XCTAssertTrue(second.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        second.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 1))
+            .withOffset(CGVector(dx: 0, dy: -39)).tap()
+        XCTAssertTrue(second.waitForNonExistence(timeout: 4))
+        field.typeText("// fee")
+        expectText(expected.replacingOccurrences(of: "\n\nlet net_", with: "\n// fee\nlet net_"), in: field)
+        dismissKeyboard()
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        capture("Only the second block changed")
+    }
+}
+
+private extension VisualBlockTests {
+    func expectText(_ text: String, in editor: XCUIElement) {
         let match = NSPredicate(format: "value == %@", text)
         let updated = XCTNSPredicateExpectation(predicate: match, object: editor)
         XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 5), .completed, editor.value as? String ?? "")
     }
 
-    private func start() -> XCUIElement {
+    func start() -> XCUIElement {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
@@ -236,14 +298,14 @@ final class VisualBlockTests: XCTestCase {
         return editor
     }
 
-    private func dismissKeyboard() {
+    func dismissKeyboard() {
         let done = app.buttons["note.done"].firstMatch
         XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 6))
         done.tap()
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
     }
 
-    private func capture(_ name: String) {
+    func capture(_ name: String) {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
