@@ -64,6 +64,17 @@ The existing mobile app uses a hash of the full vault URL for each settings file
 
 Someone who skips the preparatory update may have neither a record nor a Swift association after a move. Preserve unrecognized files. A lone leftover filename cannot identify its owner. Measure how often this happens on disposable upgrades and validate a recovery path before rollout.
 
+### Retry a failed settings import on a simulator
+
+Use two disposable vaults with different list fields and default widths. Keep the Git vault offline and turn off automatic sync. For the opt-in [recovery tests](../UITests/VaultPreferencesRecoveryTests.swift), start in a local Inbox containing Plans.md. Preserve a matching Expo preference file, truncate its test origin record and set `TOLARIA_UNREADABLE_PREFERENCES=1` on the test runner.
+
+1. Launch the Swift client. Retry while the record is still damaged. Check that the error returns and Done leads to the list.
+2. Open Customize list, Settings and Properties. Each should offer Retry. The affected controls must not suggest that the original fields were empty or the default width was Normal. Leave unrelated settings and notes accessible.
+3. For a live repair check, replace only the damaged record with the exact original from the fixture while the alert or sheet is visible. Tap Retry. Check the original list fields and width again on relaunch. Compare both notes, the original settings files, unknown fields, the selected vault and Git HEAD. Verify the current preference filename with the React Native filename function using the container URL from this installation.
+4. Switch to the previously unopened vault. Change its list fields and restart. Read both configurations with the React Native parser and confirm only the chosen fields changed.
+
+This exercises relocation and a read retry. Keep the signed installation and rollback checks below open until the two installed clients have been tested.
+
 ## Rehearse on disposable signed installations
 
 Use one phone and one iPad with backed-up test data. Save a manifest for each run with checksums, active vault, counts, preference values, expected link targets, pending changes, branch and conflict state. Keep secrets and personal notes out of the evidence.

@@ -2,13 +2,25 @@ import SwiftUI
 
 struct PrimaryListSettings: View {
     @Environment(Workspace.self) private var model
+    @Environment(\.dismiss) private var dismiss
     let scope: CollectionScope
 
     var body: some View {
         NavigationStack {
             if let vault = model.active {
-                PrimaryListForm(vault: vault, scope: scope, original: model.listPreferences)
-                    .id(vault.id)
+                if model.vaultPreferencesUnavailable {
+                    Form { VaultPreferenceRecovery(vault: vault) }
+                        .navigationTitle(tr("mobile.native.listSettings"))
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button(tr("common.cancel")) { dismiss() }
+                            }
+                        }
+                } else {
+                    PrimaryListForm(vault: vault, scope: scope, original: model.listPreferences)
+                        .id(vault.id)
+                }
             }
         }
     }
@@ -141,7 +153,7 @@ extension Workspace {
         update: @escaping @Sendable () throws -> VaultListPreferences,
         completion: @escaping @MainActor () -> Void = {}
     ) {
-        guard active?.id == vault.id, !syncing, let operations else { return }
+        guard active == vault, !vaultPreferencesUnavailable, !syncing, let operations else { return }
         perform("mobile.settings.saveFailed") { [self] in
             guard active?.id == vault.id else { return }
             let updated = try update()

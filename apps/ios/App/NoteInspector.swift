@@ -30,9 +30,7 @@ struct NoteInspector: View {
             NeighborhoodReader(path: note.path, scope: .inspector) { result in
                 Form {
                     overview(schema, snapshot)
-                    if model.failed == "mobile.settings.saveFailed" {
-                        Text(tr("mobile.settings.saveFailed")).foregroundStyle(.red)
-                    }
+                    preferenceNotice
                     if note.invalidFrontmatter {
                         invalidProperties
                     } else {
@@ -271,6 +269,14 @@ struct NoteInspector: View {
 }
 
 private extension NoteInspector {
+    @ViewBuilder var preferenceNotice: some View {
+        if model.vaultPreferencesUnavailable, let vault = model.active {
+            Section { VaultPreferenceRecovery(vault: vault) }
+        } else if model.failed == "mobile.settings.saveFailed" {
+            Text(tr("mobile.settings.saveFailed")).foregroundStyle(.red)
+        }
+    }
+
     func follow(_ note: Note, action: InspectorNavigation.Action) {
         let navigation = sheetNavigation ?? InspectorNavigation()
         guard editor.inspector, !model.busy,

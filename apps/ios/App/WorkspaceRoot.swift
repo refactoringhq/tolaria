@@ -274,6 +274,8 @@ extension Workspace {
             Button(tr("pulse.retry")) { self.retryRead(retry) }
         } else if let write, !write.stale {
             Button(tr("pulse.retry")) { self.retryWrite(write) }
+        } else if failed == "mobile.settings.loadFailed", let vault = active, vaultPreferencesUnavailable {
+            Button(tr("pulse.retry")) { self.retryVaultPreferencesFromAlert(in: vault) }
         }
     }
 }

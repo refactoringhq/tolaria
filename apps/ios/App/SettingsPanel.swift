@@ -18,7 +18,10 @@ struct SettingsPanel: View {
                 .disabled(!model.state.loaded || model.state.saving)
                 DefaultNoteWidthPicker()
             } footer: {
-                if model.active != nil { Text(tr("settings.noteWidth.defaultDescription")) }
+                if model.active != nil {
+                    Text(tr(model.vaultPreferencesUnavailable
+                            ? "mobile.settings.loadFailed" : "settings.noteWidth.defaultDescription"))
+                }
             }
             Section {
                 Toggle(isOn: model.state.binding(\.autoRename)) {

@@ -107,7 +107,8 @@ extension PaletteCatalog {
     }
 
     var defaultNoteWidthCommand: [PaletteCommand] {
-        guard let vault = model.active, !model.busy, !model.syncing else { return [] }
+        guard let vault = model.active, !model.vaultPreferencesUnavailable,
+              !model.busy, !model.syncing else { return [] }
         let width = (model.listPreferences.defaultNoteWidth ?? .normal).opposite
         let key = width == .wide ? "command.view.defaultNoteWidthWide" : "command.view.defaultNoteWidthNormal"
         return [PaletteCommand(key, NoteAppearanceAction.width(width).symbol, "menu.view") {
@@ -125,7 +126,9 @@ struct DefaultNoteWidthPicker: View {
                 get: { model.listPreferences.defaultNoteWidth ?? .normal },
                 set: { model.saveDefaultNoteWidth($0, in: vault) }
             )
-            Group {
+            if model.vaultPreferencesUnavailable {
+                VaultPreferenceRecovery(vault: vault, forWidth: true)
+            } else {
                 Picker(selection: mode) {
                     Text(tr("settings.noteWidth.normal")).tag(NoteWidth.normal)
                     Text(tr("settings.noteWidth.wide")).tag(NoteWidth.wide)

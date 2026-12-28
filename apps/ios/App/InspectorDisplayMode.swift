@@ -15,7 +15,7 @@ struct InspectorDisplayMenu: View {
             }
         }
         .pickerStyle(.menu)
-        .disabled(!model.canEditAppearance(editor))
+        .disabled(model.vaultPreferencesUnavailable || !model.canEditAppearance(editor))
         .accessibilityIdentifier("inspector.displayAs")
     }
 
