@@ -249,7 +249,8 @@ final class MarkdownAccessory: UIInputView {
             menu("list-bullets", "lists", MarkdownAction.lists + [.indent, .outdent]),
             insertMenu(),
             menu("dots-three", "more", [.strikethrough, .code, .highlight, .quote], extra: [
-                action(.clipboard, tr("command.note.pastePlainText"), image: .phosphor("clipboard-text"))
+                action(.clipboard, tr("command.note.pastePlainText"), image: .phosphor("clipboard-text")),
+                tableCommands()
             ])
         ]
         tools.forEach { stack.addArrangedSubview($0) }

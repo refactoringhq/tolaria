@@ -45,6 +45,11 @@ extension EditorFormulas {
     func decorate(_ storage: NSTextStorage, range: NSRange, font: UIFont) {
         for item in items where NSIntersectionRange(item.span, range).length > 0 {
             guard !editing.contains(item.index), let image = images[item.key] else { continue }
+            if let kind = item.key.block, let style {
+                let size = Self.projection(image, width: style.width, kind: kind)
+                reserveBlock(item.span, in: storage, height: size.height)
+                continue
+            }
             let attachment = NSTextAttachment()
             attachment.image = image
             attachment.accessibilityLabel = item.key.source
@@ -60,6 +65,22 @@ extension EditorFormulas {
             storage.removeAttribute(.backgroundColor, range: item.span)
             storage.addAttribute(formulaKey, value: attachment, range: item.span)
         }
+    }
+
+    // Keep every physical paragraph in TextKit. Filtering out a growing table's
+    // middle lines invalidates UIKit's temporary spelling and grammar ranges.
+    private func reserveBlock(_ span: NSRange, in storage: NSTextStorage, height: CGFloat) {
+        let collapsed = NSMutableParagraphStyle()
+        collapsed.maximumLineHeight = 0.1
+        let tiny = UIFont.systemFont(ofSize: 0.1)
+        let end = NSMaxRange(span)
+        let first = (storage.string as NSString).lineRange(for: NSRange(location: span.location, length: 0))
+        storage.setAttributes([.font: tiny, .foregroundColor: UIColor.clear, .paragraphStyle: collapsed], range: span)
+        let lead = NSMutableParagraphStyle()
+        lead.maximumLineHeight = 0.1
+        lead.paragraphSpacing = height + 5
+        let length = min(end, NSMaxRange(first)) - span.location
+        storage.addAttribute(.paragraphStyle, value: lead, range: NSRange(location: span.location, length: length))
     }
 
     // The existing offline renderer has twelve points of padding. Retain two

@@ -28,6 +28,9 @@ final class MoveInterruptionTests: XCTestCase {
         done.tap()
         capture("After dismissing the stale request")
         XCTAssertTrue(app.buttons[folder].firstMatch.waitForNonExistence(timeout: 5))
+        if UIDevice.current.userInterfaceIdiom == .phone && app.buttons["note.more"].firstMatch.exists {
+            app.navigationBars.buttons.firstMatch.tap()
+        }
         XCTAssertTrue(row.isHittable)
         XCTAssertTrue(row.label.contains("Replacement"))
         XCTAssertFalse(app.buttons["workspace.undo"].firstMatch.exists)

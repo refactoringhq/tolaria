@@ -64,7 +64,7 @@ The comparison uses mobile revision `860b4a1f1`. These are source paths and diff
 | F28 | Add column | `MarkdownTableGrid` and `MarkdownTable` insert after the focused column. |
 | F29 | Add row | Inserts a matching row below the selected cell. |
 | F30 | Delete column | Removes the matching column across rows. |
-| F31 | Delete row | Removes the selected row in the table editor. |
+| F31 | Delete row | Removes the selected body row from the keyboard’s More menu or the table editor. |
 
 ## Slash commands
 
@@ -97,9 +97,9 @@ The comparison uses mobile revision `860b4a1f1`. These are source paths and diff
 
 | ID | Native path | Scope and remaining work |
 | --- | --- | --- |
-| B01 | `MarkdownBlocks`, `MarkdownSourceBlock`, `MarkdownBlockSession` | Choose a source range, preserve adjacent blocks and reject a stale replacement. |
+| B01 | `MarkdownBlocks`, `MarkdownSourceBlock`, `MarkdownBlockSession` | Choose a source range, preserve adjacent blocks and reject a stale replacement. In the styled editor, tap a code, table, Mermaid or whiteboard preview to reveal the source. Leaving the block restores its preview. Find also reveals the current matching block. Raw mode shows literal text throughout. |
 | B02 | `ReadingRichText`, `ReadingSource`, `EditorFormulaParagraph` | The reader and editor share offline rendering for inline and display math. Tap an equation to select its source. Unrenderable equations stay editable as literal Markdown. |
-| B03 | `MarkdownTableGrid`, `MarkdownTableRow` | Table picker, horizontal navigation, cell editing, alignment, rows and columns. Rich replacement works cell by cell, escaping new pipes and preserving alignment. It rejects edits that would consume or move a separator. |
+| B03 | `MarkdownTableGrid`, `MarkdownTableRow` | The editor displays a grid with aligned cells and horizontally scrolling wide tables. More offers row and column actions at a table caret. The table sheet provides cell editing and alignment. Empty outside cells receive a pipe when needed to preserve column count. Rich replacement works cell by cell, escaping new pipes and preserving alignment. It rejects edits that would consume or move a separator. |
 | B04 | `PreviewRenderer`, `PreviewScript` | Isolated Mermaid rendering with a bounded lifetime, inert image output and literal fallback. |
 | B05 | `WhiteboardPanel`, `WhiteboardSnapshot`, `WhiteboardAttributes` | Edit dimensions, JSON and text shapes, including associated binding cleanup. Full drawing tools are outside this baseline. |
 | P01 | `NoteInspector`, `PropertyPresentation`, `TabletWorkspace` | The iPhone sheet supports dragging and a resize button. The iPad inspector attaches to the editor. Both use the current session. The iPad edge gesture applies only to the overview, keeping an open form out of its path. A mutation that reloads changed bytes can replace the session. Properties keeps the chosen sheet height across that replacement. Closing Properties resets the height for the next presentation. |

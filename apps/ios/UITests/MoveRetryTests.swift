@@ -30,6 +30,9 @@ final class MoveRetryTests: XCTestCase {
         retry.tap()
         let undo = app.buttons["workspace.undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 8))
+        if UIDevice.current.userInterfaceIdiom == .phone && app.buttons["note.more"].firstMatch.exists {
+            app.navigationBars.buttons.firstMatch.tap()
+        }
         XCTAssertTrue(moved.waitForExistence(timeout: 2))
         XCTAssertFalse(original.exists)
         capture("Moved once")

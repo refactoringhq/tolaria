@@ -9,7 +9,7 @@ final class AccessoryLayoutTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         let compose = app.buttons["library.compose"].firstMatch
-        XCTAssertTrue(compose.waitForExistence(timeout: 20))
+        XCTAssertTrue(compose.wait(for: \.isHittable, toEqual: true, timeout: 20))
         compose.tap()
         let editor = app.textViews["note-text"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 7))
@@ -43,6 +43,31 @@ final class AccessoryLayoutTests: XCTestCase {
         XCTAssertTrue(app.buttons["note.done"].firstMatch.waitForNonExistence(timeout: 5))
         XCTAssertEqual(editor.value as? String, source)
         capture("Checklist after keyboard dismissal")
+    }
+
+    func testHeadingInsertAndMoreMenusKeepTheOriginalSelection() throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let compose = app.buttons["library.compose"].firstMatch
+        XCTAssertTrue(compose.wait(for: \.isHittable, toEqual: true, timeout: 20))
+        compose.tap()
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 8))
+        editor.typeText("Conference\nAgenda")
+        let controls = [("Headings", "Heading 6"), ("Insert", "Wikilink"), ("More formatting", "Highlight")]
+        for (name, option) in controls {
+            let menu = app.buttons[name].firstMatch
+            XCTAssertTrue(menu.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            menu.tap()
+            let action = app.buttons[option].firstMatch
+            XCTAssertTrue(action.waitForExistence(timeout: 5))
+            capture(name + " options")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.12)).tap()
+            XCTAssertTrue(action.waitForNonExistence(timeout: 4))
+        }
+        editor.typeText(" items")
+        XCTAssertTrue((editor.value as? String)?.contains("Agenda items") == true)
     }
 
     private func capture(_ name: String) {

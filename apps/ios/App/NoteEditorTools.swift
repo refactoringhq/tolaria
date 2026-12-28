@@ -140,6 +140,7 @@ final class NoteEditorTools: ObservableObject {
 extension NoteTextView.Coordinator {
     func highlight(_ matches: [NSRange], current: Int) {
         guard let input, input.markedTextRange == nil else { return }
+        input.formulas.match = matches.indices.contains(current) ? matches[current] : nil
         style.rebuild(input, source: sourceMode)
         paintMatches(matches, current: current)
         if matches.indices.contains(current) {

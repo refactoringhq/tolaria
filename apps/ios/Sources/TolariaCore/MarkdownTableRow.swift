@@ -72,10 +72,24 @@ struct MarkdownTableRow {
         return result
     }
 
-    var source: String { prefix + cells.map(\.source).joined(separator: "|") + suffix }
+    // An empty outside cell needs a boundary. Otherwise the adjacent
+    // separator is parsed as the table edge and the new cell disappears.
+    private var leading: String {
+        let blank = cells.first?.source.trimmingCharacters(in: .whitespaces).isEmpty == true
+        if blank && !prefix.hasSuffix("|") { return prefix + "|" }
+        return prefix
+    }
+
+    private var trailing: String {
+        let blank = cells.last?.source.trimmingCharacters(in: .whitespaces).isEmpty == true
+        if blank && !suffix.hasPrefix("|") { return "|" + suffix }
+        return suffix
+    }
+
+    var source: String { leading + cells.map(\.source).joined(separator: "|") + trailing }
 
     func contentRanges(startingAt offset: Int) -> [NSRange] {
-        var cursor = offset + prefix.utf16.count
+        var cursor = offset + leading.utf16.count
         return cells.map { cell in
             let raw = cell.source
             let start = cursor + raw.prefix(while: \.isWhitespace).utf16.count
@@ -86,7 +100,7 @@ struct MarkdownTableRow {
     }
 
     func column(at index: Int) -> Int {
-        var position = prefix.utf16.count
+        var position = leading.utf16.count
         for (offset, cell) in cells.enumerated() {
             position += cell.source.utf16.count + 1
             if position > index { return offset }

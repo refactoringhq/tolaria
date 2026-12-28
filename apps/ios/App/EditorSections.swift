@@ -59,7 +59,7 @@ final class EditorSections: NSObject, NSTextContentStorageDelegate {
     private func updateLayout(_ view: MarkdownTextInput) {
         defer { view.setNeedsLayout() }
         let ranges = hiddenOffsets
-        let needsDelegate = !ranges.isEmpty || !view.formulas.items.isEmpty
+        let needsDelegate = !ranges.isEmpty || view.formulas.hasEquations
         let attached = view.textLayoutManager?.textContentManager?.delegate === self
         guard hidden != ranges || needsDelegate != attached else { return }
         hidden = ranges

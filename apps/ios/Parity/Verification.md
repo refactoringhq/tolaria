@@ -795,3 +795,14 @@ Use a disposable vault on iPhone and iPad. Run [FindInteractionTests](../UITests
 2. Check that Undo Rename appears above Find, beside the pinned metadata. The metadata and Undo Rename should both respond to taps. The accessible name stays complete when the visible label shortens.
 3. Tap Undo Rename and check the original generated filename and the heading. Reopen the note after restarting the app. Check that the generated name persisted and the heading still matches what you typed.
 4. Check a folder move in Properties with [InspectorFolderTests](../UITests/InspectorFolderTests.swift). Folder changes keep their existing Undo control. [VaultFeedbackTests](../Tests/TolariaCoreTests/VaultFeedbackTests.swift) check that the receipt matches the requested rename of a Markdown file within the same folder.
+
+5. Search for text that occurs twice, select the second match and type part of a replacement before Undo Rename. Finish the replacement without refocusing the field. Check that the first occurrence stays intact. Explicitly name an empty note during Find and confirm it survives leaving the editor and restarting.
+
+## Keyboard, block previews and library controls · E06, B01–B05, F28–F31, L06, L10, L34
+
+Use disposable iPhone and iPad vaults. Keep personal notes and accounts out of the test.
+
+1. Run [AccessoryLayoutTests](../UITests/AccessoryLayoutTests.swift). Check direct Bold, Italic and Link, and inspect Headings, Lists, Insert and More for Phosphor icons. Dismissing a menu should leave the caret intact.
+2. Run [VisualBlockTests](../UITests/VisualBlockTests.swift). Type a Swift fence next to a table. Tap each preview in turn and check that its neighbors stay rendered. Compare the saved Markdown before and after the round trip. Check wide grids, a leading emoji, an open Find bar, Mermaid and whiteboards. Retest equations with [EditorFormulaTestsUI](../UITests/EditorFormulaTestsUI.swift).
+3. From inside a table, insert a row using More and undo it. Add a last column to an unbordered table. Run [MarkdownTableTests](../Tests/TolariaCoreTests/MarkdownTableTests.swift) to verify empty and whitespace-only edge cells with CRLF.
+4. Run [LibraryChromeTests](../UITests/LibraryChromeTests.swift) and [VaultToolbarTests](../UITests/VaultToolbarTests.swift). The sidebar folder menu should show sync status, Sync and vault choices. The opposite swipe from the icon tray should leave the note closed. Check spoken action labels with VoiceOver on hardware.

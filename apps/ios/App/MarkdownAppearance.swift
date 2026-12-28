@@ -39,7 +39,7 @@ final class MarkdownAppearance {
         // TextKit includes extra leading above the task label in the line rect.
         let font = bodyFont
         view.taskBaselineAdjustment = (bodyHeight(font) - font.lineHeight) / 2
-        view.formulas.rebuild(view, tokens: source ? [] : tokens) { [weak self, weak view] span in
+        view.formulas.rebuild(view, tokens: tokens, raw: source) { [weak self, weak view] span in
             guard let self, let view, !self.painting, !self.source, view.markedTextRange == nil,
                   self.length == view.textStorage.length, NSMaxRange(span) <= self.length else { return }
             self.paint(view, range: (view.textStorage.string as NSString).lineRange(for: span))

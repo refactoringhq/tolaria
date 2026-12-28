@@ -3,6 +3,29 @@ import XCTest
 @testable import TolariaCore
 
 final class MarkdownTableTests: XCTestCase {
+    func testAddingAnEmptyOuterColumnKeepsUnborderedTablesReadable() throws {
+        let text = "😀 | B\r\n---|---\r\n1 | 2"
+        for column in [0, 2] {
+            let blocks = MarkdownBlocks(text)
+            var grid = try XCTUnwrap(blocks.tables.first)
+            grid.insertColumn(at: column)
+            let edit = try XCTUnwrap(blocks.edit(grid, in: text))
+            let result = try XCTUnwrap(MarkdownBlocks(edit.replacement).tables.first)
+            XCTAssertEqual(result.columnCount, 3)
+            XCTAssertEqual(result.rowCount, 2)
+            XCTAssertEqual(result[0, column], "")
+            XCTAssertEqual(result[1, column], "")
+            XCTAssertEqual(result[0, column == 0 ? 1 : 0], "😀")
+            XCTAssertEqual(result[1, column == 0 ? 2 : 1], "2")
+            XCTAssertEqual(result.contentRanges, grid.contentRanges)
+            grid[1, column] = " "
+            let blank = try XCTUnwrap(grid.rendered)
+            XCTAssertEqual(MarkdownBlocks(blank).tables.first?.columnCount, 3)
+            grid.removeColumn(at: column)
+            XCTAssertEqual(grid.rendered, text)
+        }
+    }
+
     func testTableCellEditPreservesUnchangedCellsSpacingAndSurroundingUTF8() throws {
         let prefix = "A | B\n:---|---:\nold|first\n\n👩‍💻\r\n"
         let body = "  | Rule | Example  |\r\n  | :----- | :---: |\r\n  | One | A \\| B<br />C  |"
