@@ -201,13 +201,6 @@ struct NoteList: View {
                      openNote: { if !editMode.isEditing { model.open(note) } },
                      select: { select(note) }, perform: { perform($0, on: note) })
         .modifier(NoteDeletionDialog(deletion: $deletion, source: .row(note.path), finish: finish))
-        .swipeActions(edge: .leading, allowsFullSwipe: false) {
-            if !editMode.isEditing {
-                NoteLocationActions(note: note).tint(.blue)
-                Button(tr("filePreview.copyDeepLink"), phosphor: "link") { model.copyLink(note) }
-                    .tint(.secondary)
-            }
-        }
     }
 
     private func perform(_ action: SwipeChoice, on note: Note) {

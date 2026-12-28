@@ -4,7 +4,7 @@ import XCTest
 final class TitleRenameTests: XCTestCase {
     let app = XCUIApplication()
 
-    func testRenameDuringReadFollowsTheNoteAndUndoSurvivesRelaunch() throws {
+    func testRenameFromFileMenuFollowsTheNoteAndUndoSurvivesRelaunch() throws {
         continueAfterFailure = false
         guard let fixture = ProcessInfo.processInfo.environment["TOLARIA_TITLE_FIXTURE"] else {
             throw XCTSkip("Requires a disposable Harrier note")
@@ -12,20 +12,19 @@ final class TitleRenameTests: XCTestCase {
         let name = "Harrier " + fixture + ".md"
         let destination = "salt-marsh-" + fixture + ".md"
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launchEnvironment["TOLARIA_READ_DELAY_MS"] = "7400"
         app.launch()
         let original = app.buttons["note." + name].firstMatch
         XCTAssertTrue(original.waitForExistence(timeout: 20))
         original.tap()
-        let cancel = app.buttons["note.read.cancel"].firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: 3))
-        original.swipeRight()
+        let more = app.buttons["note.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 8))
+        more.tap()
+        app.buttons["File"].firstMatch.tap()
         let rename = app.buttons["editor-filename-title"].firstMatch
-        capture("Rename while the note loads")
+        capture("Rename from File")
         XCTAssertTrue(rename.exists)
         XCTAssertTrue(rename.isEnabled)
         rename.tap()
-        XCTAssertTrue(cancel.exists)
         let filename = app.buttons["editor-filename-action"].firstMatch
         XCTAssertTrue(filename.wait(for: \.label, toEqual: destination, timeout: 12))
         capture("Renamed file in the editor")

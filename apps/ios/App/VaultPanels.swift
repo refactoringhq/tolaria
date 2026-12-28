@@ -131,33 +131,10 @@ struct SyncButton: View {
         Button {
             model.presented = model.remoteVault ? .sync : .vaults
         } label: {
-            ZStack {
-                if model.syncing {
-                    ProgressView()
-                } else {
-                    let state = model.remoteVault ? model.syncPresentation : .localOnly
-                    Image(phosphor: state.iconName, size: 25)
-                        .foregroundStyle(model.syncNeedsAttention ? Color.orange : Color.primary)
-                        .contentTransition(.opacity)
-                }
-            }
-            .toolbarHitArea()
+            Label(tr("mobile.sync.action"), phosphor: model.syncNeedsAttention ? "warning-circle" : "arrows-clockwise")
         }
-        .accessibilityLabel(tr("mobile.sync.action"))
         .accessibilityValue(model.syncStatus)
         .accessibilityIdentifier("sidebar.sync")
-    }
-}
-
-private extension SyncPresentation {
-    var iconName: String {
-        switch self {
-        case .unavailable, .conflict, .failed, .authentication, .saveFailed: "cloud-warning"
-        case .localOnly: "cloud-slash"
-        case .pending, .committed: "cloud-arrow-up"
-        case .never: "cloud"
-        case .synced: "cloud-check"
-        }
     }
 }
 

@@ -16,6 +16,7 @@ final class ExistingAttachmentTests: XCTestCase {
         // The freshly created title appears only after the new catalog arrives.
         tap("note.suggestion.[[." + title)
         editor.typeText("\n")
+        tap("Insert")
         tap("Insert attachment")
         let asset = "1776368405939-CleanShot_2026-04-16_at_21.39.35_2x.png"
         let option = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", asset)).firstMatch

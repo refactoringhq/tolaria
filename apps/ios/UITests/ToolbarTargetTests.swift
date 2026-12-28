@@ -15,7 +15,7 @@ final class ToolbarTargetTests: XCTestCase {
         if tablet { check([button("tablet.toggleSidebar"), button("tablet.toggleList")]) }
         let switcher = app.showVaultSidebar()
         capture("Sidebar controls")
-        check([button("sidebar.settings"), button("sidebar.sync"), switcher])
+        check([button("sidebar.settings"), switcher])
         if tablet { check([button("tablet.hideSidebar")]) }
         app.showInboxFromSidebar()
         XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 6))

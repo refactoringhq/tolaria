@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Observe horizontal touches on the row, leaving vertical pans and leading actions to List.
+/// Observe horizontal touches on the row, leaving vertical pans to List.
 struct NoteSwipePan: UIViewRepresentable {
     let allowed: (CGPoint) -> Bool
     let changed: (CGFloat) -> Void

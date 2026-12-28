@@ -17,7 +17,9 @@ final class MoveRetryTests: XCTestCase {
         let original = app.buttons["note." + name].firstMatch
         let moved = app.buttons["note." + folder + "/" + name].firstMatch
         XCTAssertTrue(original.waitForExistence(timeout: 20))
-        original.swipeRight()
+        original.tap()
+        tap("note.more")
+        tap("File")
         capture("Note location actions")
         tap("Move Note to Folder…")
         tap(folder)

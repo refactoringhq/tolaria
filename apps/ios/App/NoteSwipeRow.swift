@@ -117,9 +117,8 @@ struct NoteSwipeRow: View {
 
     private func accepts(_ velocity: CGPoint) -> Bool {
         guard !confirming && phase == .active else { return false }
-        // List treats a sideways drag as a tap unless the pan cancels the touch.
-        if selecting { return abs(velocity.x) > abs(velocity.y) * 1.25 }
-        return swipe.accepts(horizontal: velocity.x, vertical: velocity.y)
+        // Even a drag toward the empty edge must cancel List's pending row tap.
+        return abs(velocity.x) > abs(velocity.y) * 1.25
     }
 
     private func move(_ translation: CGFloat) {

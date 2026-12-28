@@ -40,7 +40,7 @@ final class LiteralCodeTests: XCTestCase {
             quick.tap()
             return
         }
-        let menu = app.buttons["Formatting"].firstMatch
+        let menu = app.buttons["More formatting"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
         menu.tap()
         XCTAssertTrue(options.firstMatch.waitForExistence(timeout: 5))

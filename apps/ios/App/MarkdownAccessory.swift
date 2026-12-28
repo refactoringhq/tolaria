@@ -47,12 +47,11 @@ final class MarkdownAccessory: UIInputView {
         return fit
     }()
     private var catalog = MarkdownCatalog()
-    private weak var attachmentControl: UIButton?
+    private weak var insertControl: UIButton?
     private var picker: MarkdownPicker?
     private var hiddenMatch: MarkdownCompletion?
     private var preserved: MarkdownPicker.Highlight?
     private var active = Set<MarkdownAction>()
-    private var expanded = false
 
     init() {
         super.init(frame: CGRect(x: 0, y: 0, width: 390, height: Self.rowHeight), inputViewStyle: .keyboard)
@@ -63,7 +62,7 @@ final class MarkdownAccessory: UIInputView {
         accessibilityLabel = tr("editor.formatting.toolbar")
         let done = button("keyboard", tr("editor.formatting.hideKeyboard"), .done)
         done.setTitleColor(.secondaryLabel, for: .normal)
-        done.widthAnchor.constraint(equalToConstant: 50).isActive = true
+        done.widthAnchor.constraint(equalToConstant: 44).isActive = true
         addSubview(done)
         addSubview(scroll)
         scroll.showsHorizontalScrollIndicator = false
@@ -104,11 +103,6 @@ final class MarkdownAccessory: UIInputView {
     override func layoutSubviews() {
         super.layoutSubviews()
         updateBottomSpace()
-        let wide = traitCollection.userInterfaceIdiom == .pad && safeAreaLayoutGuide.layoutFrame.width >= 660
-        if expanded != wide {
-            expanded = wide
-            if picker == nil { normalTools() }
-        }
     }
 
     private func updateBottomSpace() {
@@ -130,7 +124,7 @@ final class MarkdownAccessory: UIInputView {
         switch refresh {
         case .keep: break
         case .attachment:
-            if let attachmentControl { configureAttachment(attachmentControl) }
+            if let insertControl { configureInsert(insertControl) }
         case .picker:
             preserved = picker?.highlight
             normalTools()
@@ -247,15 +241,18 @@ final class MarkdownAccessory: UIInputView {
         let offset = picker == nil ? scroll.contentOffset : .zero
         picker = nil
         clearItems()
-        let formats: [MarkdownAction] = [.bold, .italic, .strikethrough, .highlight, .code, .quote]
         let tools = [
-            menu("text-aa", "toolbar", formats + [.paragraph] + MarkdownAction.headings),
-            button("list-checks", MarkdownAction.taskList.label, .apply(.taskList)),
-            button("link", MarkdownAction.wikilink.label, .apply(.wikilink)),
-            attachmentButton(),
-            insertMenu()
+            button("text-b", MarkdownAction.bold.label, .apply(.bold)),
+            button("text-italic", MarkdownAction.italic.label, .apply(.italic)),
+            button("link", MarkdownAction.link.label, .apply(.link)),
+            menu("text-h", "headings", MarkdownAction.headings + [.paragraph]),
+            menu("list-bullets", "lists", MarkdownAction.lists + [.indent, .outdent]),
+            insertMenu(),
+            menu("dots-three", "more", [.strikethrough, .code, .highlight, .quote], extra: [
+                action(.clipboard, tr("command.note.pastePlainText"), image: .phosphor("clipboard-text"))
+            ])
         ]
-        (quickTools + tools).forEach { stack.addArrangedSubview($0) }
+        tools.forEach { stack.addArrangedSubview($0) }
         stack.distribution = .fillEqually
         toolWidth.isActive = true
         scroll.contentOffset = offset
@@ -263,31 +260,12 @@ final class MarkdownAccessory: UIInputView {
 }
 
 private extension MarkdownAccessory {
-    func insertMenu() -> UIButton {
-        let lists = MarkdownAction.lists + [.indent, .outdent]
-        let choices = lists.map { action(.apply($0), $0.label) }
-        let extra: [UIMenuElement] = [
-            UIMenu(title: tr("editor.formatting.lists"), children: choices),
-            action(.clipboard, tr("command.note.pastePlainText"))
-        ]
-        let control = menu("dots-three", "insert", [.link] + MarkdownAction.blocks, extra: extra)
-        // Checklist has its own selected button beside Formatting.
-        if !active.isDisjoint(with: [.bulletList, .orderedList]) { markActive(control) }
-        return control
-    }
-
-    var quickTools: [UIButton] {
-        guard expanded else { return [] }
-        let items: [(MarkdownAction, String)] = [
-            (.bold, "text-b"), (.italic, "text-italic"), (.strikethrough, "text-strikethrough"),
-            (.highlight, "highlighter"), (.code, "code")
-        ]
-        return items.map { button($0.1, $0.0.label, .apply($0.0)) }
-    }
-
-    func action(_ tool: MarkdownTool, _ label: String) -> UIAction {
-        let result = UIAction(title: label) { [weak self] _ in self?.onCommand?(tool) }
-        if case .apply(let item) = tool, active.contains(item) { result.state = .on }
+    func action(_ tool: MarkdownTool, _ label: String, image: UIImage? = nil) -> UIAction {
+        let result = UIAction(title: label, image: image) { [weak self] _ in self?.onCommand?(tool) }
+        if case .apply(let item) = tool {
+            result.image = item.suggestionIcon
+            if active.contains(item) { result.state = .on }
+        }
         return result
     }
 
@@ -323,19 +301,26 @@ private extension MarkdownAccessory {
 }
 
 private extension MarkdownAccessory {
-    func attachmentButton() -> UIButton {
-        let button = button("paperclip", tr("editor.formatting.attachment"), .attachment)
-        attachmentControl = button
-        configureAttachment(button)
-        return button
+    func insertMenu() -> UIButton {
+        let control = button("plus", tr("editor.formatting.insert"))
+        insertControl = control
+        configureInsert(control)
+        control.showsMenuAsPrimaryAction = true
+        return control
     }
 
-    func configureAttachment(_ button: UIButton) {
-        guard !catalog.media.isEmpty else {
-            button.showsMenuAsPrimaryAction = false
-            button.menu = nil
-            return
-        }
+    func configureInsert(_ control: UIButton) {
+        let blocks: [MarkdownAction] = [.table, .codeBlock, .mathBlock, .mermaid, .whiteboard, .divider]
+        let wiki = action(.apply(.wikilink), MarkdownAction.wikilink.label)
+        let items = blocks.map { action(.apply($0), $0.label) }
+        control.menu = UIMenu(children: [wiki, attachmentMenu()] + items)
+    }
+
+    func attachmentMenu() -> UIMenuElement {
+        let title = tr("editor.formatting.attachment")
+        let icon = UIImage.phosphor("paperclip")
+        let pick = action(.attachment, title, image: icon)
+        guard !catalog.media.isEmpty else { return pick }
         let files = UIDeferredMenuElement.uncached { [weak self] complete in
             guard let self, let input = self.host else { complete([]); return }
             let selection = input.selectedRange
@@ -350,8 +335,6 @@ private extension MarkdownAccessory {
             }
             complete(items)
         }
-        let title = tr("editor.formatting.attachment")
-        button.menu = UIMenu(children: [action(.attachment, title), files])
-        button.showsMenuAsPrimaryAction = true
+        return UIMenu(title: title, image: icon, children: [pick, files])
     }
 }

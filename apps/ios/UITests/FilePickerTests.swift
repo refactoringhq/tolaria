@@ -34,6 +34,7 @@ final class FilePickerTests: XCTestCase {
         editor.typeText("Packing slip\nAlready here")
         let before = try XCTUnwrap(editor.value as? String)
         capture("Before choosing an attachment")
+        tap("Insert")
         tap("Insert attachment")
         let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Annulla"]))
         if !cancel.firstMatch.waitForExistence(timeout: 2) { tap("Insert attachment") }

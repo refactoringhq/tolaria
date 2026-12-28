@@ -18,8 +18,8 @@ extension XCUIApplication {
     }
 
     func showSidebarSync() -> XCUIElement {
-        showVaultSidebar()
-        let sync = navigationBars.buttons["sidebar.sync"].firstMatch
+        showVaultSidebar().tap()
+        let sync = buttons["sidebar.sync"].firstMatch
         XCTAssertTrue(sync.wait(for: \.isHittable, toEqual: true, timeout: 7))
         return sync
     }

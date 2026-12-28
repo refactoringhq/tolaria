@@ -11,7 +11,9 @@ final class MoveInterruptionTests: XCTestCase {
         app.launch()
         let row = app.buttons["note.Migration " + tag + ".md"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20))
-        row.swipeRight()
+        row.tap()
+        tap("note.more")
+        tap("File")
         tap("Move Note to Folder…")
         let folder = "Marsh " + tag
         tap(folder)

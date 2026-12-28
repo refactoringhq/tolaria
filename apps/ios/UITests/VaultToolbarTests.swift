@@ -97,16 +97,14 @@ final class VaultToolbarTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["library.compose"].firstMatch.waitForExistence(timeout: 20))
         let switcher = app.showVaultSidebar()
-        let sync = try visible("sidebar.sync")
+        XCTAssertFalse(app.navigationBars.buttons["sidebar.sync"].exists)
         capture(caption)
         XCTAssertFalse(switcher.label.isEmpty)
         let title = switcher.frame
-        let status = sync.frame
         let settings = try visible("sidebar.settings").frame
-        XCTAssertFalse(title.intersects(status))
-        XCTAssertFalse(status.intersects(settings))
-        XCTAssertEqual(title.midY, status.midY, accuracy: 1)
+        XCTAssertFalse(title.intersects(settings))
         switcher.tap()
+        XCTAssertTrue(app.buttons["sidebar.sync"].firstMatch.waitForExistence(timeout: 5))
         let manage = app.buttons["Manage vaults"].firstMatch
         XCTAssertTrue(manage.waitForExistence(timeout: 5))
         XCTAssertTrue(manage.isHittable)

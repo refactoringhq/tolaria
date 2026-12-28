@@ -33,28 +33,28 @@ final class TabletPaneFlowTests: XCTestCase {
         device.orientation = .portrait
         app.launch()
         let more = app.buttons["library.more"].firstMatch
-        let sync = app.buttons["sidebar.sync"].firstMatch
+        let folder = app.navigationBars.descendants(matching: .any)["vault.switcher"].firstMatch
         XCTAssertTrue(more.wait(for: \.isHittable, toEqual: true, timeout: 12))
         capture("Note list without sidebar controls")
-        XCTAssertTrue(sync.waitForNonExistence(timeout: 2))
+        XCTAssertTrue(folder.waitForNonExistence(timeout: 2))
         XCTAssertFalse(app.buttons["sidebar.Inbox"].firstMatch.exists)
         XCTAssertFalse(app.buttons["tablet.hideSidebar"].firstMatch.exists)
         tap("tablet.toggleSidebar")
-        XCTAssertTrue(sync.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(folder.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertTrue(app.buttons["tablet.hideSidebar"].firstMatch.isHittable)
-        capture("Sidebar with sync")
+        capture("Sidebar with vault menu")
         XCTAssertTrue(more.waitForNonExistence(timeout: 2))
         XCTAssertFalse(app.buttons["library.compose"].firstMatch.exists)
         tap("sidebar.Inbox")
         XCTAssertTrue(more.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        XCTAssertTrue(sync.waitForNonExistence(timeout: 2))
+        XCTAssertTrue(folder.waitForNonExistence(timeout: 2))
         tap("tablet.toggleList")
         capture("Editor without list controls")
         XCTAssertTrue(more.waitForNonExistence(timeout: 2))
-        XCTAssertFalse(sync.exists)
+        XCTAssertFalse(folder.exists)
         tap("tablet.toggleList")
         XCTAssertTrue(more.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        XCTAssertFalse(sync.exists)
+        XCTAssertFalse(folder.exists)
     }
 
     func testHiddenListYieldsArrowKeysToTheVisibleSidebar() {

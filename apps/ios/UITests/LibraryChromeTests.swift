@@ -22,13 +22,27 @@ final class LibraryChromeTests: XCTestCase {
         capture("Sidebar")
         let folder = app.navigationBars.descendants(matching: .any)["vault.switcher"].firstMatch
         XCTAssertTrue(folder.isHittable)
-        let sync = app.navigationBars.buttons.matching(identifier: "sidebar.sync")
-        let controls = sync.allElementsBoundByIndex.filter { $0.isHittable && $0.frame.midX < folder.frame.midX }
-        XCTAssertTrue(controls.contains { abs($0.frame.midY - folder.frame.midY) < 2 })
+        XCTAssertFalse(app.navigationBars.buttons["sidebar.sync"].exists)
         XCTAssertFalse(app.buttons["Command Palette"].firstMatch.isHittable)
         gear.tap()
         XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 6))
         capture("Settings")
+    }
+
+    func testOnlyTheIconTrayRemains() {
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'note.'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        row.swipeRight()
+        capture("Leading edge")
+        XCTAssertFalse(app.buttons["editor-filename-title"].exists)
+        let origin = row.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5))
+        origin.press(forDuration: 0.06, thenDragTo: origin.withOffset(CGVector(dx: -154, dy: 0)))
+        let star = app.buttons["Add to Favorites"].firstMatch
+        capture("Swipe actions")
+        XCTAssertTrue(star.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Favorite"].exists)
+        star.tap()
+        XCTAssertTrue(star.waitForNonExistence(timeout: 5))
     }
 
     func testCollectionTitleAppearsWhenScrolled() throws {

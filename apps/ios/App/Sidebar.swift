@@ -114,10 +114,7 @@ struct Sidebar: View {
                 .accessibilityLabel(tr("settings.title"))
                 .accessibilityIdentifier("sidebar.settings")
             }
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                SyncButton()
-                VaultMenu()
-            }
+            ToolbarItem(placement: .topBarTrailing) { VaultMenu() }
         }
     }
 
@@ -307,6 +304,8 @@ struct VaultMenu: View {
 
     var body: some View {
         Menu {
+            Section(model.syncStatus) { SyncButton() }
+            Divider()
             ForEach(model.catalog.vaults) { vault in
                 Button {
                     if vault != model.active { model.selectVault(vault) }
@@ -325,6 +324,7 @@ struct VaultMenu: View {
             Image(phosphor: "folder-open").toolbarHitArea()
         }
         .accessibilityLabel(name)
+        .accessibilityValue(model.syncStatus)
         .accessibilityHint(tr("status.vault.switch"))
         .accessibilityIdentifier("vault.switcher")
     }

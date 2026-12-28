@@ -32,24 +32,21 @@ extension MarkdownChoice {
 }
 
 @MainActor
-private extension MarkdownAction {
+extension MarkdownAction {
     private static let icons: [Self: String] = [
         .paragraph: "paragraph", .heading1: "text-h-one", .heading2: "text-h-two",
         .heading3: "text-h-three", .heading4: "text-h-four", .heading5: "text-h-five",
         .heading6: "text-h-six", .bulletList: "list-bullets", .orderedList: "list-numbers",
         .taskList: "list-checks", .quote: "quotes", .codeBlock: "code-block", .divider: "minus",
         .table: "table", .mathBlock: "function", .date: "calendar-blank", .time: "clock",
-        .datetime: "calendar-dots"
+        .datetime: "calendar-dots", .bold: "text-b", .italic: "text-italic",
+        .strikethrough: "text-strikethrough", .code: "code", .highlight: "highlighter",
+        .link: "link", .wikilink: "brackets-square", .indent: "text-indent", .outdent: "text-outdent",
+        .mermaid: "tree-structure", .whiteboard: "chalkboard"
     ]
 
     var suggestionIcon: UIImage? {
-        guard let icon = Self.icons[self], let font = UIFont(name: "Phosphor", size: 19) else { return nil }
-        let glyph = Phosphor.glyph(icon) as NSString
-        let attributes: [NSAttributedString.Key: Any] = [.font: font]
-        let size = glyph.size(withAttributes: attributes)
-        return UIGraphicsImageRenderer(size: size).image { _ in
-            glyph.draw(at: .zero, withAttributes: attributes)
-        }.withRenderingMode(.alwaysTemplate)
+        Self.icons[self].map { UIImage.phosphor($0, size: 20) }
     }
 }
 

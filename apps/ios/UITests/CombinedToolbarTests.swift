@@ -106,12 +106,7 @@ final class CombinedToolbarTests: XCTestCase {
     }
 
     private func format(_ label: String) throws {
-        let options = app.buttons.matching(identifier: label)
-        if let quick = options.allElementsBoundByIndex.first(where: { $0.isHittable }) {
-            quick.tap()
-            return
-        }
-        try tap("Formatting")
+        if !["Bold", "Italic", "Link"].contains(label) { try tap("More formatting") }
         try tap(label)
     }
 
@@ -119,7 +114,8 @@ final class CombinedToolbarTests: XCTestCase {
         let predicate = NSPredicate(format: "label == %@ OR identifier == %@", key, key)
         let buttons = app.buttons.matching(predicate)
         XCTAssertTrue(buttons.firstMatch.waitForExistence(timeout: 12), key)
-        let button = try XCTUnwrap(buttons.allElementsBoundByIndex.first(where: { $0.isHittable }), key)
+        let button = buttons.allElementsBoundByIndex.first(where: { $0.isHittable }) ?? buttons.firstMatch
+        XCTAssertTrue(button.wait(for: \.isHittable, toEqual: true, timeout: 5), key)
         button.tap()
     }
 
