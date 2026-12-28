@@ -89,6 +89,19 @@ Use one phone and one iPad with backed-up test data. Save a manifest for each ru
 | Unsaved composition, pending write and interrupted bulk change | Complete each accepted write once. Reconcile title, selection, links and attachment bytes after an offline restart. Compare files after Undo and Redo. |
 | A tester who selected Alpha while running a Stable build | Confirm preference, installed identity, last successful check and eligible destination separately. Verify consent and diagnostic symbolication against the test build. |
 
+## Check the iPad window after rollback
+
+**Hold the switch to Swift until an ordinary return opens the editor and restores the list fields.** In an iPad Air 11-inch M3 simulator on iPadOS 18.6, the original React Native 0.2.0 client sometimes opened a blank window after Swift build 456. Starting a new process alone did not reliably recover it. An iPhone 16 Pro simulator returned successfully with the starter vault. Repeat on signed devices with a disposable installation before drawing conclusions about distribution builds.
+
+1. Use the same development identifier for both clients. Start with a local Desk vault and a separate offline Git vault named Travel. Use different list fields in each. Leave automatic sync off. Open Plans.md in Desk and save the two preference files, catalog, sync history, notes, branch, Git HEAD and working tree status.
+2. Install Swift over React Native without uninstalling. Open Plans.md, leave the editor visible and install the original client over Swift. Check the first launch, another cold launch and a return after a device restart. Record the visible note and list fields, including when a process launches with no accessible controls.
+3. If the window stays blank, preserve the failed state. On the disposable device, open the app switcher **after the blank window appears**, swipe away the Tolaria card and reopen the same installed client. Recheck after a cold launch. Dismissing Swift before installing the previous client failed to prevent the blank window in a separate run. Keep the installation and its data intact throughout.
+4. Follow a link to Travel and one back to Desk. Verify the selected vault and content each time. Compare all saved files and check sync history separately. In the simulator the old client added pending entries on switching, with automatic sync off, the Git branch and HEAD unchanged and a clean working tree.
+
+The simulator retained a Swift window configuration through the failed return. After dismissal a new React Native window appeared alongside the saved Swift record. The editor reopened twice and both links worked. The original preference bytes survived but neither vault displayed its custom fields. Count this as manual recovery only. Never edit system window records or delete a vault to recover the interface.
+
+In diagnostic simulator copies, disabling multiple windows in Swift led to a blank **upgrade**. Giving Swift the old configuration name still left a blank return. Enabling multiple windows in React Native opened the editor in two trials, including a direct return from Swift. Before considering a different window policy, test simultaneous windows, independent selection, unsaved drafts and safe recovery. The shipping configuration is unchanged.
+
 ## If a check fails
 
 Hold promotion. Preserve the affected sandbox and its evidence. Repeat the failure against a backup with the previous compatible binary. Verify the old client can read data written by Swift before allowing a return. If the previous format cannot read the data, keep the backup intact and ship a reviewed forward repair. Never use an Expo rollback to replace a Swift executable.
