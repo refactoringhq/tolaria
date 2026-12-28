@@ -16,15 +16,35 @@ struct VaultPlanExecutor {
     func preflight() throws {
         try plan.validateComposition()
         if let edit = plan.preferences { try settings.applyLocked(edit, undo: undo, execute: false) }
+        let replacements = try undoReplacements()
         for transfer in plan.transfers {
             let pair = try endpoints(transfer)
-            let expected = undo ? transfer.after : transfer.before
-            guard let expected, try workspaceEntryFingerprint(pair.source) == expected,
-                  try workspaceEntryFingerprint(pair.destination) == nil else {
+            let projected = try workspaceEntryFingerprint(pair.source, replacingFiles: replacements)
+            guard !undo || transfer.after != nil, projected == transfer.before,
+                  try availableDestination(pair.destination) else {
                 throw WorkspaceFileError.externalChange
             }
         }
         try verifyText(beforeMoving: true)
+    }
+
+    private func availableDestination(_ file: URL) throws -> Bool {
+        let parent = file.deletingLastPathComponent()
+        let attributes = try? FileManager.default.attributesOfItem(atPath: parent.path)
+        guard attributes?[.type] as? FileAttributeType == .typeDirectory else { return false }
+        return try workspaceEntryFingerprint(file) == nil
+    }
+
+    // Recovery may have observed unrelated changes after the text receipt was written.
+    // Check the exact tree that relocation will see before undo publishes any links.
+    private func undoReplacements() throws -> [String: Data] {
+        guard undo, !plan.transfers.isEmpty else { return [:] }
+        var files: [String: Data] = [:]
+        for edit in plan.edits {
+            let file = try workspaceFileURL(root: store.root, path: edit.path)
+            files[file.path] = edit.before
+        }
+        return files
     }
 
     func execute(step: Int, identifier: UUID) throws {
