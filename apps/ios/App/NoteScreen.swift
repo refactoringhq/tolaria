@@ -230,26 +230,13 @@ extension NoteScreen {
         if showsBottomTrail {
             ToolbarItemGroup(placement: .bottomBar) { NoteTrail() }
         }
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        EditorToolbarActions(editing: editor.focused, finishEditing: finishEditing) {
             if editor.focused && !compactHistory {
                 EditorHistoryButton(tools: tools, redo: false)
                 EditorHistoryButton(tools: tools, redo: true)
             }
             propertiesButton
             more
-        }
-        if editor.focused {
-            ToolbarItem(placement: .confirmationAction) {
-                doneButton.accessibilityIdentifier("note.done")
-            }
-        }
-    }
-
-    @ViewBuilder private var doneButton: some View {
-        if #available(iOS 26, *) {
-            Button(role: .confirm, action: finishEditing)
-        } else {
-            Button(tr("common.done"), action: finishEditing)
         }
     }
 
