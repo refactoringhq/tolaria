@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	exportedFileName,
+	exportedLocation,
 	exportNoteDocument,
 	type NoteDocumentExportRequest,
 } from "./noteDocumentExport";
@@ -61,11 +61,21 @@ describe("exportNoteDocument", () => {
 	});
 });
 
-describe("exportedFileName", () => {
-	it("keeps the last segment of POSIX and Windows paths", () => {
-		expect(exportedFileName("/exports/reference.docx")).toBe("reference.docx");
-		expect(exportedFileName("C:\\Exports\\reference.textbundle\\")).toBe(
-			"reference.textbundle",
+describe("exportedLocation", () => {
+	it("names the file and its folder for POSIX and Windows paths", () => {
+		expect(exportedLocation("/home/me/Downloads/reference.docx")).toEqual({
+			file: "reference.docx",
+			folder: "Downloads",
+		});
+		expect(exportedLocation("C:\\Export Test\\reference.textbundle\\")).toEqual(
+			{ file: "reference.textbundle", folder: "Export Test" },
 		);
+	});
+
+	it("falls back to the path when there is no folder", () => {
+		expect(exportedLocation("reference.docx")).toEqual({
+			file: "reference.docx",
+			folder: "reference.docx",
+		});
 	});
 });

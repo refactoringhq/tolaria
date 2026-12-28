@@ -293,27 +293,49 @@ async function captureGitAndAi(page: Page, theme: CatalogTheme): Promise<void> {
 	}
 }
 
+async function captureSettingsGit(
+	page: Page,
+	theme: CatalogTheme,
+): Promise<void> {
+	const scrollArea = page.getByTestId("settings-scroll-area");
+	if (!(await scrollArea.isVisible().catch(() => false))) return;
+	await scrollArea.evaluate((el) => {
+		el.scrollTop = el.scrollHeight * 0.55;
+	});
+	await page.waitForTimeout(200);
+	await snap(page, "desktop.settings.git", theme);
+}
+
+async function captureSettingsExport(
+	page: Page,
+	theme: CatalogTheme,
+): Promise<void> {
+	const exportFolder = page.getByTestId("settings-export-folder");
+	if (!(await exportFolder.isVisible().catch(() => false))) return;
+	await exportFolder.scrollIntoViewIfNeeded();
+	await page.waitForTimeout(200);
+	await snap(page, "desktop.settings.export", theme);
+}
+
+async function captureSettings(page: Page, theme: CatalogTheme): Promise<void> {
+	await dismissOpenOverlay(page);
+	if (!(await clickIfVisible(page, page.getByTestId("status-settings"))))
+		return;
+	await page
+		.getByTestId("settings-panel")
+		.waitFor({ state: "visible", timeout: 4000 })
+		.catch(() => undefined);
+	await snap(page, "desktop.settings.appearance", theme);
+	await captureSettingsGit(page, theme);
+	await captureSettingsExport(page, theme);
+	await dismissOpenOverlay(page);
+}
+
 async function captureSettingsAndDelete(
 	page: Page,
 	theme: CatalogTheme,
 ): Promise<void> {
-	await dismissOpenOverlay(page);
-	if (await clickIfVisible(page, page.getByTestId("status-settings"))) {
-		await page
-			.getByTestId("settings-panel")
-			.waitFor({ state: "visible", timeout: 4000 })
-			.catch(() => undefined);
-		await snap(page, "desktop.settings.appearance", theme);
-		const scrollArea = page.getByTestId("settings-scroll-area");
-		if (await scrollArea.isVisible().catch(() => false)) {
-			await scrollArea.evaluate((el) => {
-				el.scrollTop = el.scrollHeight * 0.55;
-			});
-			await page.waitForTimeout(200);
-			await snap(page, "desktop.settings.git", theme);
-		}
-		await dismissOpenOverlay(page);
-	}
+	await captureSettings(page, theme);
 	await clickIfVisible(page, page.getByRole("button", { name: /^Inbox/u }));
 	await clickIfVisible(
 		page,
