@@ -77,7 +77,8 @@ extension NoteTextView {
         private var updating = false
         private var publishingEdit = false
         private var startsEditing = false
-        private var position: EditorPanePosition?
+        var position: EditorPanePosition?
+        var awaitingPush = false
         private var traits: (any UITraitChangeRegistration)?
         private weak var linkTap: UITapGestureRecognizer?
         private weak var menu: UIContextMenuInteraction?
@@ -134,20 +135,6 @@ extension NoteTextView {
             view.selectedRange = owner.tools?.importedCaret ?? selection
             owner.tools?.importedCaret = nil
             refresh(view)
-        }
-
-        private func setFocus() {
-            guard let input, input.window != nil else { return }
-            if let position {
-                self.position = nil
-                position.restore(in: input, owner: owner)
-                return
-            }
-            if owner.focused && !owner.readOnly {
-                input.becomeFirstResponder()
-            } else {
-                input.resignFirstResponder()
-            }
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {

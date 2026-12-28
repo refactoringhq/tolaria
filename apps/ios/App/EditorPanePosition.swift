@@ -76,13 +76,55 @@ final class EditorPanePosition {
             view.layoutIfNeeded()
             anchor.restore(in: view, relocate: false)
         }
-        var parent: UIResponder? = view
-        while let source = parent {
-            if let controller = source as? UIViewController, let transition = controller.transitionCoordinator,
-               transition.animate(alongsideTransition: nil, completion: { _ in restore() }) { return }
-            parent = source.next
+        if view.editorTransition?.animate(alongsideTransition: nil, completion: { _ in restore() }) == true {
+            return
         }
         DispatchQueue.main.async { restore() }
+    }
+}
+
+extension NoteTextView.Coordinator {
+    func setFocus() {
+        guard let input, input.window != nil else { return }
+        if let position {
+            self.position = nil
+            position.restore(in: input, owner: owner)
+            return
+        }
+        guard owner.focused && !owner.readOnly else {
+            input.resignFirstResponder()
+            return
+        }
+        guard !input.isFirstResponder, !awaitingPush else { return }
+        // Keyboard setup can occupy most of the first navigation push.
+        // Let UIKit finish presenting this editor before asking for focus.
+        if let transition = input.editorTransition, transition.isAnimated,
+           let destination = transition.view(forKey: .to), input.isDescendant(of: destination) {
+            awaitingPush = transition.animate(alongsideTransition: nil) { [weak self] context in
+                self?.finishPush(cancelled: context.isCancelled)
+            }
+        }
+        if !awaitingPush { input.becomeFirstResponder() }
+    }
+
+    private func finishPush(cancelled: Bool) {
+        awaitingPush = false
+        guard !cancelled, let input, input.window != nil, !input.isFirstResponder,
+              owner.focused, !owner.readOnly, !owner.reading else { return }
+        input.becomeFirstResponder()
+    }
+}
+
+private extension MarkdownTextInput {
+    var editorTransition: UIViewControllerTransitionCoordinator? {
+        var parent = next
+        while let source = parent {
+            if let controller = source as? UIViewController, let transition = controller.transitionCoordinator {
+                return transition
+            }
+            parent = source.next
+        }
+        return nil
     }
 }
 
