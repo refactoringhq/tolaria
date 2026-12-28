@@ -1,5 +1,48 @@
 import XCTest
 
+extension VisualBlockTests {
+    func testTableFormattingAndLabelsSurviveReadingAndCellEditing() throws {
+        let editor = start()
+        let grid = """
+        | **Place** | *Status* |
+        | :--- | ---: |
+        | [Museum](https://example.invalid/map) | ~~Closed~~ |
+        | [[Places/Garden\\|Garden]] | ==Open== |
+        | `A\\|B` | Today<br>only |
+        """
+        editor.typeText("Weekend plans\n\n" + grid + "\n\nEnd")
+        dismissKeyboard()
+        let original = try XCTUnwrap(editor.value as? String)
+        XCTAssertTrue(original.contains(grid))
+        let preview = app.buttons["note.block.table.0"].firstMatch
+        XCTAssertTrue(preview.wait(for: \.isHittable, toEqual: true, timeout: 7))
+        let spoken = preview.label
+        capture("Formatted table in the editor")
+        toggleReader()
+        let museum = readingCell(1, 0)
+        capture("Formatted table in reading mode")
+        XCTAssertEqual(museum.label, "Place, Museum")
+        XCTAssertEqual(readingCell(1, 1).label, "Status, Closed")
+        XCTAssertEqual(readingCell(2, 0).label, "Place, Garden")
+        XCTAssertEqual(readingCell(2, 1).label, "Status, Open")
+        XCTAssertEqual(readingCell(3, 0).label, "Place, A|B")
+        XCTAssertTrue(spoken.contains("Museum") && spoken.contains("Garden") && spoken.contains("A|B"))
+        for marker in ["**", "---", "example.invalid", "Places/", "~~", "==", "<br>"] {
+            XCTAssertFalse(spoken.contains(marker), marker)
+        }
+        museum.tap()
+        let field = app.descendants(matching: .any)["note.table.1.0"].firstMatch
+        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 7))
+        XCTAssertEqual(field.value as? String, "[Museum](https://example.invalid/map)")
+        capture("Original Markdown in the table sheet")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(museum.waitForExistence(timeout: 5))
+        toggleReader()
+        XCTAssertTrue(preview.waitForExistence(timeout: 6))
+        expectText(original, in: editor)
+    }
+}
+
 @MainActor
 final class VisualBlockTests: XCTestCase {
     let app = XCUIApplication()
@@ -280,6 +323,22 @@ extension VisualBlockTests {
 }
 
 private extension VisualBlockTests {
+    func toggleReader() {
+        for id in ["note.more", "note.reader.toggle"] {
+            let button = app.buttons[id].firstMatch
+            XCTAssertTrue(button.wait(for: \.isHittable, toEqual: true, timeout: 6), id)
+            button.tap()
+        }
+    }
+
+    func readingCell(_ row: Int, _ column: Int) -> XCUIElement {
+        let match = NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@",
+                                "note.reader.cell.", ".\(row).\(column)")
+        let cell = app.buttons.matching(match).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 6))
+        return cell
+    }
+
     func expectText(_ text: String, in editor: XCUIElement) {
         let match = NSPredicate(format: "value == %@", text)
         let updated = XCTNSPredicateExpectation(predicate: match, object: editor)

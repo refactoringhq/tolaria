@@ -96,7 +96,7 @@ final class EditorFormulas {
                   box.intersects(view.bounds) else { continue }
             let control = buttons.removeValue(forKey: item.index) ?? makeButton(item.index, view)
             control.button.accessibilityIdentifier = item.identifier
-            control.button.accessibilityLabel = item.key.source
+            control.button.accessibilityLabel = preview.accessibilityLabel ?? item.key.source
             control.button.isEnabled = view.isEditable
             control.display(preview, in: box, item: item, selection: view.selectedRange)
             placed[item.index] = control

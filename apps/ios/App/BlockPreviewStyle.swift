@@ -84,13 +84,16 @@ struct BlockPreviewStyle: Equatable {
         guard table.columnCount <= 24, table.rowCount * table.columnCount <= 600 else { return nil }
         let columns = CGFloat(table.columnCount)
         let column = max(floor(width / columns), ceil(96 * scale))
+        let cells = (0..<table.rowCount).map { row in
+            (0..<table.columnCount).map { TableCellText(table[row, $0]) }
+        }
         let layout = PreviewRows(width: column * columns)
         let rows = layout {
             ForEach(0..<table.rowCount, id: \.self) { row in
                 VStack(spacing: 0) {
                     HStack(alignment: .top, spacing: 0) {
                         ForEach(0..<table.columnCount, id: \.self) { index in
-                            cell(table[row, index], header: row == 0, alignment: table.alignments[index])
+                            cell(cells[row][index], header: row == 0, alignment: table.alignments[index])
                                 .frame(width: column)
                         }
                     }
@@ -103,20 +106,15 @@ struct BlockPreviewStyle: Equatable {
         .clipShape(RoundedRectangle(cornerRadius: 9))
         .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.quaternary) }
         let image = snapshot(rows)
-        return EditorPreview(image, rows: layout.measurements.bottoms)
+        let label = cells.map { $0.map(\.label).joined(separator: ", ") }.joined(separator: "\n")
+        return EditorPreview(image, rows: layout.measurements.bottoms, label: label)
     }
 
     @MainActor private func cell(
-        _ text: String, header: Bool, alignment: MarkdownTable.Alignment
+        _ text: TableCellText, header: Bool, alignment: MarkdownTable.Alignment
     ) -> some View {
-        let (target, edge): (TextAlignment, Alignment) = switch alignment {
-        case .natural, .left: (.leading, .leading)
-        case .right: (.trailing, .trailing)
-        case .center: (.center, .center)
-        }
-        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        let value = (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
-        return Text(value)
+        let (target, edge) = alignment.cellAlignment
+        return Text(text.styled)
             .font(.system(size: 15 * scale, weight: header ? .semibold : .regular))
             .multilineTextAlignment(target)
             .fixedSize(horizontal: false, vertical: true)

@@ -3,11 +3,13 @@ import SwiftUI
 struct EditorPreview {
     let image: UIImage
     let rowBottoms: [CGFloat]
+    let accessibilityLabel: String?
     private let code: CodePreview?
 
-    init?(_ image: UIImage?, rows: [CGFloat] = [], code: CodePreview? = nil) {
+    init?(_ image: UIImage?, rows: [CGFloat] = [], code: CodePreview? = nil, label: String? = nil) {
         guard let image else { return nil }
         self.image = image
+        accessibilityLabel = label
         rowBottoms = rows
         self.code = code
     }
