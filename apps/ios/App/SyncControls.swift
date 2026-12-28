@@ -27,6 +27,13 @@ struct OperationStatus: View {
 struct GitSyncControls: View {
     @Environment(Workspace.self) private var model
 
+    let needsSignIn: Bool
+
+    private var account: some View {
+        NavigationLink(tr("mobile.vaults.github")) { GitHubPanel() }
+            .disabled(model.busy)
+    }
+
     private var needsDecision: Bool {
         model.busy || !model.state.gitModeReady
     }
@@ -44,6 +51,7 @@ struct GitSyncControls: View {
 
     var body: some View {
         @Bindable var workspace = model
+        if needsSignIn { account }
         if model.state.failure == .load {
             Section {
                 Text(tr("mobile.settings.loadFailed")).foregroundStyle(.secondary)
@@ -101,8 +109,7 @@ struct GitSyncControls: View {
             }
             .accessibilityIdentifier("git.localOnly")
         }
-        NavigationLink(tr("mobile.vaults.github")) { GitHubPanel() }
-            .disabled(model.busy)
+        if !needsSignIn { account }
     }
 
     private func comparison(_ review: GitReview) -> some View {

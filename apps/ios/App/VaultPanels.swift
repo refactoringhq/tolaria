@@ -152,7 +152,7 @@ struct SyncButton: View {
 private extension SyncPresentation {
     var iconName: String {
         switch self {
-        case .unavailable, .conflict, .failed, .saveFailed: "cloud-warning"
+        case .unavailable, .conflict, .failed, .authentication, .saveFailed: "cloud-warning"
         case .localOnly: "cloud-slash"
         case .pending, .committed: "cloud-arrow-up"
         case .never: "cloud"
@@ -202,7 +202,7 @@ struct SyncPanel: View {
                 OperationStatus()
                 if model.gitVault { Button(tr("common.cancel")) { model.operation?.cancel() } }
             } else if model.gitVault {
-                GitSyncControls()
+                GitSyncControls(needsSignIn: model.syncPresentation == .authentication)
             } else if let review = model.review {
                 let revision = model.reviewID
                 ConflictComparison(files: review.files.map(ConflictComparison.File.init)) { choices in
@@ -215,7 +215,9 @@ struct SyncPanel: View {
                 Section {
                     Button(tr("status.sync.now"), phosphor: "arrows-clockwise") { model.synchronize() }
                         .disabled(model.busy)
-                } footer: { Text(tr("mobile.vaults.folderLinked")) }
+                } footer: {
+                    if !model.syncNeedsAttention { Text(tr("mobile.vaults.folderLinked")) }
+                }
             }
             NavigationLink(tr("status.vault.manageWorkspaces")) { VaultManager() }
         }
@@ -248,7 +250,18 @@ struct SyncPanel: View {
     }
 
     @ViewBuilder private var history: some View {
-        Text(tr(model.gitVault ? "mobile.vaults.github" : "mobile.sync.folderDestination"))
+        if let remote = model.active?.repositoryURL {
+            let path = remote.pathComponents.dropFirst().joined(separator: "/")
+            let name = path.hasSuffix(".git") ? String(path.dropLast(4)) : path
+            Label {
+                Text(verbatim: name).fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                PhosphorMark("github-logo").foregroundStyle(.secondary)
+            }
+            .labelStyle(InspectorLabelStyle())
+        } else {
+            Text(tr("mobile.sync.folderDestination"))
+        }
         if model.state.history.failed {
             Button(tr("pulse.retry")) { Task { await model.state.history.restore() } }
                 .disabled(model.busy)

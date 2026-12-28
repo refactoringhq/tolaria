@@ -89,7 +89,8 @@ struct SyncRecord: Codable, Equatable, Sendable {
         // A local checkpoint says nothing about the remote versions under review.
         guard status != .diverged else { return }
         status = pendingPaths.isEmpty ? .committed : .pending
-        error = nil
+        // Saving locally cannot verify access to the remote repository.
+        if error != .authentication { error = nil }
     }
 
     mutating func interruptGit(hasLedger: Bool = true) {
@@ -103,9 +104,20 @@ struct SyncRecord: Codable, Equatable, Sendable {
     mutating func recordFailure(_ kind: Failure, at date: Date) {
         // A failed retry can change the latest error without resolving an earlier conflict.
         status = status == .diverged || kind == .conflict ? .diverged : .failed
-        error = kind
+        // A dirty tree or a local upload review can stop Git before it checks credentials.
+        let preflight = phase == nil || phase == .checkpoint
+        let blockedBeforeLogin = preflight && kind == .local
+        if !blockedBeforeLogin || error != .authentication { error = kind }
         phase = nil
         lastFailureAt = date.timeIntervalSince1970 * 1000
+    }
+
+    /// Pairing permits a retry. Only a successful transfer can acknowledge edits.
+    mutating func didAuthorizeGitHub() {
+        guard error == .authentication, phase == nil,
+              status == .failed || status == .pending || status == .committed else { return }
+        error = nil
+        if status == .failed { status = .pending }
     }
 
     mutating func acknowledge(_ checkpoint: Int, at date: Date, excluding ignored: Set<String>? = nil) {

@@ -761,3 +761,13 @@ Use a disposable manual Git vault with AutoGit off, a local commit and a note na
 Run `InterruptedConflictTests` with `TOLARIA_CONFLICT_UPGRADE=1` in the UI test runner environment. On both launches, check that the note list has only More on the trailing side. The sidebar cloud should announce the conflict and open Sync with the review message. Do not start a network transfer. Compare the note bytes and the repository HEAD with their initial values.
 
 Run `AutomaticSyncPolicyTests` to cover backup recovery, legacy failed and pending records, a local checkpoint, retry failure, an unreadable history and the successful sync that releases the review requirement.
+
+### Recovering access after an edit · V09, V13, V21, V22, V26
+
+Use a disposable simulator in English with `TOLARIA_SYNC_ACCESS=1` on the test runner. Turn off AutoGit. Use only a synthetic manual Git vault and a disposable local Files folder. Never pair a real account in these checks.
+
+1. With the app stopped, use the test repository URL `https://github.com/example/tolaria-sample439.git` for the manual vault. Confirm that GitHub sign-in is simulated and that the repository cannot receive a push. Seed the active Git vault's history with status `pending`, error `authentication`, a previous success and a pending path. Run `SyncAccessTests/testGitHubSignInIsReachableFromThePausedVault`. Check the sidebar and Sync sheet, open GitHub, pair with the simulated account, return from the Home Screen, then navigate back to Sync. Verify that pending work, its revision, the local commit and the earlier success time survive pairing. The test should never attempt a push.
+2. In a separate fixture create a folder matching `QAImport[A-F0-9]{4,12}` in the simulator’s local Tolaria container. Write `# Aster`, a blank line and `Coastal meadow.` to Aster.md without a final newline. Set `TOLARIA_FOLDER_FIXTURE` to that folder name and run `LocalFilesTests/testPrepareLinkedFolderForAccessRecovery`. Keep the new bookmark and the working copy.
+3. With the app stopped, set the linked vault’s history to `failed` with error `local` and leave the Git record intact. Run `SyncAccessTests/testFolderWarningSurvivesTypingUntilWriteback`. Check that the warning remains after editing. After Sync now, compare both notes byte for byte, verify the Git entry is unchanged and read the history using the mobile parser.
+
+These tests simulate prior failures. Test actual access revocation, provider recovery and repository permissions separately with disposable accounts and hardware.

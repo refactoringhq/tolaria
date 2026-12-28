@@ -8,6 +8,7 @@ enum SyncPresentation: String {
     case committed = "mobile.git.localCommit"
     case conflict = "mobile.sync.conflict"
     case failed = "status.sync.failed"
+    case authentication = "mobile.sync.authentication"
     case saveFailed = "mobile.vaults.saveFailed"
     case localOnly = "mobile.vaults.localOnly"
     case synced = "status.sync.synced"
@@ -19,7 +20,7 @@ enum SyncPresentation: String {
 
     var symbol: String {
         switch self {
-        case .unavailable, .conflict, .failed, .saveFailed: "exclamationmark.icloud"
+        case .unavailable, .conflict, .failed, .authentication, .saveFailed: "exclamationmark.icloud"
         case .localOnly: "icloud.slash"
         case .pending, .committed: "icloud.and.arrow.up"
         case .never: "icloud"
@@ -28,19 +29,25 @@ enum SyncPresentation: String {
     }
 
     var needsAttention: Bool {
-        [.unavailable, .conflict, .failed, .saveFailed, .localOnly].contains(self)
+        [.unavailable, .conflict, .failed, .authentication, .saveFailed, .localOnly].contains(self)
     }
 }
 
 extension SyncRecord {
     var presentation: SyncPresentation {
         switch status {
-        case .failed: .failed
         case .saveFailed: .saveFailed
         case .diverged: .conflict
-        case .committed: .committed
+        case .failed, .pending, .committed: outstandingWork
         default: delivery
         }
+    }
+
+    // Pending edits and local commits can coexist with a paused transfer.
+    private var outstandingWork: SyncPresentation {
+        if error == .authentication { return .authentication }
+        if status == .failed || error == .local { return .failed }
+        return status == .committed ? .committed : .pending
     }
 
     private var delivery: SyncPresentation {

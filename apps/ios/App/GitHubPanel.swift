@@ -6,6 +6,7 @@ struct GitHubPanel: View {
     @State private var connection = GitHubConnection()
     @State private var copied = false
     @State private var restoring = true
+    @State private var retryVaultID: String?
     @State private var url = ""
 
     #if DEBUG && targetEnvironment(simulator)
@@ -63,6 +64,7 @@ struct GitHubPanel: View {
         .navigationBarBackButtonHidden(model.cloning)
         .interactiveDismissDisabled(model.cloning)
         .task {
+            if model.gitVault, model.syncRecord.error == .authentication { retryVaultID = model.active?.id }
             await connection.restore(account)
             restoring = false
         }
@@ -70,7 +72,18 @@ struct GitHubPanel: View {
             guard phase == .active, let code = connection.code else { return }
             Task { await code.polling.resume() }
         }
-        .onDisappear { connection.cancel() }
+        .onDisappear {
+            connection.cancel()
+            resumeAfterPairing()
+        }
+    }
+
+    private func resumeAfterPairing() {
+        guard connection.didPair, !connection.needsSignIn, let vault = model.active,
+              vault.id == retryVaultID, model.gitVault,
+              model.syncRecord.presentation == .authentication else { return }
+        model.state.patch(vault) { $0.didAuthorizeGitHub() }
+        model.scheduleIdle()
     }
 
     private var signIn: some View {
@@ -144,6 +157,7 @@ final class GitHubConnection {
     var repos = [GitHubRepository]()
     var failure: String?
     var needsSignIn = false
+    private(set) var didPair = false
     var loading = false
     @ObservationIgnored private var current: Task<Void, Never>?
     private var attempt = UUID()
@@ -171,6 +185,7 @@ final class GitHubConnection {
                 code = nil
                 needsSignIn = false
                 session = connected
+                didPair = true
                 telemetry.capture(.authorized(connected.provider == .app ? .gitHubApp : .oauth))
                 telemetry.capture(.signIn(.success))
             } catch {
@@ -206,6 +221,7 @@ final class GitHubConnection {
             repos = []
             needsSignIn = false
             session = nil
+            didPair = false
         }
     }
 

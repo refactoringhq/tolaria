@@ -168,7 +168,7 @@ struct Panel: View {
 
     private var detents: Set<PresentationDetent> {
         guard page == .sync, !model.gitVault, model.review == nil,
-              model.syncRecord.status != .diverged else { return [.large] }
+              !model.syncRecord.presentation.needsAttention else { return [.large] }
         return [.medium, .large]
     }
 

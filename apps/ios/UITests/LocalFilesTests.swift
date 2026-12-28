@@ -39,6 +39,14 @@ final class LocalFilesTests: XCTestCase {
         capture("Original vault retained")
     }
 
+    func testPrepareLinkedFolderForAccessRecovery() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_SYNC_ACCESS"] == "1")
+        try openFolder()
+        XCTAssertTrue(row.waitForExistence(timeout: 60))
+        XCTAssertTrue(try switcher().label.contains(folderName))
+        capture("Registered folder")
+    }
+
     func testSelectingTheSameFolderTwiceKeepsOneVault() throws {
         try openFolder()
         XCTAssertTrue(row.waitForExistence(timeout: 45))
