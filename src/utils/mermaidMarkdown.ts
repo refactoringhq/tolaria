@@ -66,7 +66,7 @@ export function mermaidFenceSource({ diagram }: DiagramSource): string {
 
 function looksLikeMermaidDiagram(diagram: string): boolean {
   const firstStatement = diagram
-    .split(/\r?\n/u)
+    .split(/\r?\n/)
     .map(line => line.trim())
     .find(line => line.length > 0 && !line.startsWith('%%'))
 

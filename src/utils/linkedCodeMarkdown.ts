@@ -80,7 +80,7 @@ function processMarkdownPart(part: string, fence: MarkdownFence | null): [string
 
 export function preProcessLinkedCodeMarkdown(markdown: string): string {
   let fence: MarkdownFence | null = null
-  return markdown.split(/(\r?\n)/u).map(part => {
+  return markdown.split(/(\r?\n)/).map(part => {
     const [processed, nextFence] = processMarkdownPart(part, fence)
     fence = nextFence
     return processed

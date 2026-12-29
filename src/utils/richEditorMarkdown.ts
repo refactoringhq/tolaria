@@ -255,7 +255,7 @@ function serializeRichEditorBodyToMarkdownWithTrace(
 
 function preProcessEmptyChecklistItems(markdown: MarkdownBody): MarkdownBody {
 	return markdown
-		.split(/(\r?\n)/u)
+		.split(/(\r?\n)/)
 		.map((part) => {
 			if (part === "\n" || part === "\r\n") return part;
 			return preProcessEmptyChecklistLine(part);

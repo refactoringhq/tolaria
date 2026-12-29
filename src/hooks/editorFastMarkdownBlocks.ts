@@ -404,7 +404,7 @@ function parseBlocks(source: FastMarkdownSource): FastMarkdownParseResult {
   const startedAt = now()
   const state: ParserState = {
     fallbackReason: null,
-    lines: source.markdown.split(/\r?\n/u),
+    lines: source.markdown.split(/\r?\n/),
   }
   const blocks: BlockLike[] = []
   let index = 0
