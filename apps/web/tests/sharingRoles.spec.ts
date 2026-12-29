@@ -10,9 +10,9 @@ import { closeHostedPages, hostedPage } from "./hostedPage";
 import {
 	chooseOption,
 	closeShareDialog,
+	expectDialogFits,
 	expectNoteRole,
 	expectReadOnly,
-	expectShareDialogFits,
 	invite,
 	OPEN_MS,
 	openNote,
@@ -24,7 +24,7 @@ import {
 import { GRANTEE, GUEST_USERS, OWNER, ShareFront } from "./shareFront";
 import { OWNER_NAME } from "./shareFrontAccounts";
 import { LINK_OFF_TITLE } from "./shareFrontPages";
-import { expectSharedRole } from "./sidebar";
+import { expectSharedRole, openVaultMenu } from "./sidebar";
 import {
 	latestAuthor,
 	noteContent,
@@ -259,6 +259,50 @@ test("anyone with the link edits as a link visitor, sees nothing else, and loses
 	await expectTurnedOff(scene, linkUrl);
 });
 
+/** The vault's own Share dialog, with the public links of all its notes (TOL-674). */
+async function openVaultsShareDialog(page: Page): Promise<void> {
+	await page.goto("/", { waitUntil: "load" });
+	const menu = await openVaultMenu(page);
+	await menu.getByTestId("vault-menu-share-vault").click();
+	await expect(page.getByTestId("public-links")).toBeVisible();
+}
+
+test("the vault's share dialog lists every public link, and changes or ends one", async ({
+	browser,
+	request,
+}, testInfo) => {
+	const note = await notes.create(request, testInfo, "listed");
+	const other = await notes.create(request, testInfo, "other");
+	front.openLinkTo(other.path, "viewer");
+	const visit = { browser, testInfo, front };
+	const ownerPage = await hostedPage({ ...visit, user: OWNER });
+	await openNote(ownerPage, ownAddress(note), note);
+	const linkUrl = await shareLinkToEdit(ownerPage, testInfo);
+	const visitorPage = await hostedPage({ ...visit, user: null });
+	await openNote(visitorPage, linkUrl, note);
+	await expectNoteRole(visitorPage, "Can edit");
+
+	await openVaultsShareDialog(ownerPage);
+	const links = ownerPage.getByTestId("public-link");
+	await expect(links).toHaveCount(2);
+	await expectDialogFits(ownerPage);
+	await shot(ownerPage, testInfo, "vault-public-links");
+	const link = links.filter({ hasText: note.title });
+	await link.getByTestId("public-link-role").click();
+	await ownerPage.getByRole("option", { name: "Can view" }).click();
+	await expectReadOnly(visitorPage, REVOKE_MS);
+	await expectNoteRole(visitorPage, "View only");
+
+	await link.getByTestId("public-link-menu").click();
+	await ownerPage.getByTestId("public-link-turn-off").click();
+	await expect(ownerPage.getByTestId("share-link-status")).toHaveText(
+		"Link turned off. Anyone using it lost access.",
+	);
+	await expect(links).toHaveCount(1);
+	await expect(links).not.toContainText(note.title);
+	await expect(visitorPage).toHaveTitle(LINK_OFF_TITLE, { timeout: OPEN_MS });
+});
+
 test("the entire vault takes a confirmed paid seat, and a sixth guest waits for one", async ({
 	browser,
 	request,
@@ -283,7 +327,7 @@ test("the entire vault takes a confirmed paid seat, and a sixth guest waits for 
 	await expect(ownerPage.getByTestId("share-seat-confirmation")).toContainText(
 		"that adds 1 paid seat: 1 → 2 seats, $192 a year instead of $96.",
 	);
-	await expectShareDialogFits(ownerPage);
+	await expectDialogFits(ownerPage);
 	await shot(ownerPage, testInfo, "seat-confirmation");
 	await ownerPage.getByTestId("share-seat-cancel").click();
 	await expect(ownerPage.getByTestId("share-success")).toHaveText(

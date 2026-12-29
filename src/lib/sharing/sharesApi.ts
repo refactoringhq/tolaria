@@ -1,3 +1,4 @@
+import { ACCESS_VAULT_SCOPE } from '../../../packages/protocol/src/index'
 import { accountFetch } from '../account/accountFetch'
 import { shownName } from '../account/accountNames'
 import type { NamedPerson } from '../account/accountTypes'
@@ -18,6 +19,10 @@ const LINKS = '/api/links'
 
 /** `*` for the whole vault, or the path of one note. */
 export type ShareScope = string
+
+export function isWholeVault({ scope }: { scope: ShareScope }): boolean {
+  return scope === ACCESS_VAULT_SCOPE
+}
 
 export type SharePerson = NamedPerson
 
@@ -202,7 +207,7 @@ export async function changeShareRole(vaultId: string, share: OutgoingShare, rol
   return answer.share
 }
 
-/** Withdraws a share; the person's open notes close at once. */
+/** Withdraws a share, for its owner or for the person it was given to; their open notes close at once. */
 export async function revokeShare(id: string): Promise<void> {
   await callShareApi<{ revoked: boolean }>(`${SHARES}/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

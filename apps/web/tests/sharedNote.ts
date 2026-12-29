@@ -126,9 +126,12 @@ export async function closeShareDialog(page: Page): Promise<void> {
 }
 
 /** Everything in the Share dialog fits its width: a line that doesn't would push the rest aside. */
-export async function expectShareDialogFits(page: Page): Promise<void> {
+export async function expectDialogFits(
+	page: Page,
+	testId = "share-dialog",
+): Promise<void> {
 	const hidden = await page
-		.getByTestId("share-dialog")
+		.getByTestId(testId)
 		.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth);
 	expect(hidden).toBe(0);
 }

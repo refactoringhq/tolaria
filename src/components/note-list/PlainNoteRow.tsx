@@ -2,6 +2,7 @@ import type {
 	ComponentType,
 	CSSProperties,
 	KeyboardEvent,
+	MouseEventHandler,
 	SVGAttributes,
 } from "react";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,8 @@ interface PlainNoteRowProps extends RowLook {
 	/** It is the note beside the list. */
 	selected: boolean;
 	onOpen: () => void;
+	/** Opens the row's own menu, where it has one. */
+	onContextMenu?: MouseEventHandler<HTMLDivElement>;
 }
 
 const DEFAULT_TYPE = "Note";
@@ -111,6 +114,7 @@ export function PlainNoteRow({
 	index,
 	selected,
 	onOpen,
+	onContextMenu,
 	...look
 }: PlainNoteRowProps) {
 	return (
@@ -126,6 +130,7 @@ export function PlainNoteRow({
 				style={rowStyle(look, selected)}
 				data-note-path={path}
 				onClick={onOpen}
+				onContextMenu={onContextMenu}
 				onKeyDown={openOnKey}
 			>
 				{selected && <NoteBookmarkRetraction />}
