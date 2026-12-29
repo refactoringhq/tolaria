@@ -179,6 +179,10 @@ export const WEB_APP_LIVE_MOUNTS: Readonly<Record<string, LiveMountSpec>> = {
 		mountKind: "component",
 		componentStoryIds: ["desktop.toast"],
 	},
+	"sharing.public-links": {
+		mountKind: "component",
+		componentStoryIds: ["sharing.dialog", "ui.select", "ui.dropdown-menu"],
+	},
 	"invite.compose": {
 		mountKind: "component",
 		componentStoryIds: ["sharing.dialog", "ui.dialog", "ui.input"],

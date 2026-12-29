@@ -1650,7 +1650,7 @@ Members, guests and public links (ADR 0327, TOL-431) add:
   - `shareLinksApi`: `setShareLink` and `revokeShareLink` on `/api/links`.
   - `shareListGuards`: runtime checks of the share API's records and requests.
   - `vaultAccess.isLinkVisitor`; `sharingStore` keeps `seats` and `links`.
-- **Components:** `ShareAccessNote` and `SeatConfirmation` (`ShareSeatNotice.tsx`), `ShareLinkSection` with `useShareLink`; `SharePeopleList` labels Member or Guest.
+- **Components:** `ShareAccessNote` and `SeatConfirmation` (`ShareSeatNotice.tsx`), `ShareLinkSection` with `useShareLink` for one note, and `PublicLinksList` for all links of the vault (TOL-674). Both set, turn off and copy links through `useShareLinkActions`, and `ShareLinkStatus` says how that went. `SharePeopleList` labels Member or Guest.
 - **Presence:** `VaultCollabUser.visitor` and `PresentUser.linkVisitor`; `NotePresence` and `renderCollabCursor` name a link visitor "Link visitor".
 - **Protocol 1.12:** `ACCESS_LINK_SUBJECT_PREFIX` (`link:`); `readAccessTicket` refuses a link ticket that is not exactly one `.md` note grant.
 - **Protocol 1.13:** `GET /v1/deleted` (`ROUTES.deleted`, `DeletedNote`, capability `history.deleted`): the notes that are gone, read from the history by `deletedNotes` in `apps/server/src/deletedNotes.ts`, in parts (`DeletedNotesResponse.next` is the `cursor` of the one after). It needs access to the whole vault (`requireVaultRead`). `RestoreRequest.ifAbsent` brings a note back only where there is none: the write precondition `free`, which `Vault` checks under the lock of the write.

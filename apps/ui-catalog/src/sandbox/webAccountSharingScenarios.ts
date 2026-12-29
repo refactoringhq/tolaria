@@ -161,6 +161,22 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: Readonly<
 		],
 		render: (controls) => createElement(SharedStartHarness, { controls }),
 	},
+	"sharing.public-links": {
+		id: "sharing.public-links",
+		controls: [
+			{
+				id: "linksOn",
+				label: "Notes with a public link",
+				type: "boolean",
+				defaultValue: true,
+			},
+		],
+		render: (controls) =>
+			createElement(ShareDialogHarness, {
+				notePath: null,
+				backendOptions: { withPublicLink: controls.linksOn !== false },
+			}),
+	},
 	"invite.compose": {
 		id: "invite.compose",
 		controls: [],

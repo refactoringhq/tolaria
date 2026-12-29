@@ -1720,6 +1720,12 @@ files:
     sharing.link.copy: b75833669968adbef634495636e3fe50
     sharing.link.copied: a58252e21aaf876bf7b64c05cce1c477
     sharing.link.revoked: 1fcccde3b80a17ae0297b453200de29e
+    sharing.links.title: b16d1d72ca3abc61a049139b6d0522d4
+    sharing.links.empty: 1f9e33be225634d65920b90e1e1418b4
+    sharing.links.roleLabel: ad9be3ba0eac58768c348f3268ded383
+    sharing.links.menu: 94b508cfbc66c05dceaac7d4941b5a93
+    sharing.links.open: d755f2315905c3dbc605d4b56c9ef974
+    sharing.links.turnOff: ab5458ddc0313d684387b0a4a42b95d4
     sharing.status.linkEditor: 36e8e68dc0f482e8c1c12fa32a306eef
     sharing.status.linkViewer: 9cdd8e11f5d07da259f59b6f62070d3f
     collab.presence.linkVisitor: 3ab91e9246b0713c05b7ae2a6139ad12
