@@ -6,6 +6,18 @@ extension EnvironmentValues {
     @Entry var tabletListVisible = true
     @Entry var tabletListMoving = false
     @Entry var editorKeyboardInset: CGFloat = 0
+    @Entry var tabletColumnSpace = TabletColumnSpace.full
+}
+
+/// Use the same height for both columns, including while the keyboard rotates.
+enum TabletColumnSpace {
+    case full, inlineTitle, toolbar
+
+    static func layout(height: CGFloat, accessibility: Bool) -> Self {
+        guard accessibility, height < 370 else { return .full }
+        // Below 290 points the navigation bar, day heading and bottom controls can cover the first title.
+        return height < 290 ? .toolbar : .inlineTitle
+    }
 }
 
 struct TabletColumns<Detail: View>: View {
@@ -23,6 +35,7 @@ struct TabletColumns<Detail: View>: View {
     var body: some View {
         GeometryReader { proxy in
             let space = keyboardSpace(proxy)
+            let height = space.map { CGFloat(rotation.height(in: $0)) }
             let slide = TabletSlide(width: proxy.size.width, layout: layout)
             let rest = slide.position(stage)
             let current = travel.position ?? rest
@@ -55,7 +68,9 @@ struct TabletColumns<Detail: View>: View {
                 // view cannot expand to the window edge between keyboard frames.
                 .padding(.bottom, space == nil ? 0 : 1)
             }
-            .frame(maxHeight: space.map { CGFloat(rotation.height(in: $0)) })
+            .environment(\.tabletColumnSpace, .layout(height: height ?? proxy.size.height,
+                                                     accessibility: layout.accessibilityText))
+            .frame(maxHeight: height)
             .onChange(of: space) { old, next in rotation.update(from: old, to: next) }
             .task(id: rotation.reserved) {
                 // Undocking or disconnecting during rotation can cancel the

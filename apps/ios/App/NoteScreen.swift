@@ -12,6 +12,7 @@ struct NoteScreen: View {
     @Bindable var editor: EditorSession
     private var tools: NoteEditorTools { editor.tools }
     @Environment(\.tabletEditorWidth) private var tabletEditorWidth
+    @Environment(\.tabletColumnSpace) private var columnSpace
     @State private var editHistory = EditorHistory()
     @State private var scrollTitle = EditorScrollTitle()
     @State private var columnWidth: CGFloat = 0
@@ -174,7 +175,7 @@ struct NoteScreen: View {
 
     // The landscape keyboard can leave less than one line of text below a separate header.
     private var toolbarContext: Bool {
-        height == .compact && editor.focused && !editor.raw && !renaming
+        (height == .compact || columnSpace == .toolbar) && editor.focused && !editor.raw && !renaming
     }
 
     private var context: some View {

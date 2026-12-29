@@ -98,9 +98,7 @@ final class EditorRotationTests: XCTestCase {
                                     "Leave room for the enlarged insertion line above the formatting tools")
         XCTAssertLessThanOrEqual(visible.maxY, bottom + 1)
         XCTAssertGreaterThanOrEqual(visible.minY, top - 1)
-        XCTAssertTrue(metadata.isHittable)
-        XCTAssertTrue(metadata.label.contains("Meeting"))
-        XCTAssertLessThanOrEqual(metadata.frame.maxY, visible.minY + 1)
+        verifyMetadata(above: visible.minY, toolbar: top, bottom: bottom, largeText: task == nil)
         if let task {
             XCTAssertTrue(task.wait(for: \.isHittable, toEqual: true, timeout: 3),
                           "Keep the task at the insertion point visible before the next keystroke")
@@ -116,6 +114,17 @@ final class EditorRotationTests: XCTestCase {
         undo.tap()
         waitForOriginal(original)
         verifyKeyboardUndo(original)
+    }
+
+    private func verifyMetadata(above text: CGFloat, toolbar top: CGFloat, bottom: CGFloat, largeText: Bool) {
+        if largeText && bottom - top < 220 {
+            // The accessibility summary and timestamp need three lines even when the button compresses.
+            XCTAssertLessThanOrEqual(metadata.frame.maxY, top + 1,
+                                     "Keep large metadata inside the toolbar when the row would overlap the text")
+        }
+        XCTAssertTrue(metadata.isHittable)
+        XCTAssertTrue(metadata.label.contains("Meeting"))
+        XCTAssertLessThanOrEqual(metadata.frame.maxY, text + 1)
     }
 
     private func verifyKeyboardUndo(_ original: String) {

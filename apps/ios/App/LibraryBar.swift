@@ -17,19 +17,19 @@ private struct KeyboardClearance: GeometryEffect {
     }
 }
 
-/// A docked keyboard or a small iPad window can leave room for just a date and one title.
-/// Only report crossings so keyboard animation frames don't regroup the notes.
-struct LibraryColumnHeight: ViewModifier {
-    @Environment(\.dynamicTypeSize) private var textSize
-    let tablet: Bool
-    @Binding var short: Bool
+struct CompactLibraryActions: ToolbarContent {
+    let model: Workspace
 
-    func body(content: Content) -> some View {
-        let largeLabels = tablet && textSize.isAccessibilitySize
-        content.onGeometryChange(for: Bool.self) { proxy in
-            let insets = proxy.safeAreaInsets
-            return largeLabels && proxy.size.height - insets.top - insets.bottom < 320
-        } action: { short = $0 }
+    var body: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button(tr("noteList.mobileSearchPlaceholder"), phosphor: "magnifying-glass") {
+                model.presented = .search
+            }
+            .accessibilityIdentifier("library.search")
+            Button(tr("command.note.newNote"), phosphor: "note-pencil") { model.create() }
+                .accessibilityIdentifier("library.compose")
+                .motionProbe(.compose)
+        }
     }
 }
 

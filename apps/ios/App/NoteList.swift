@@ -12,7 +12,7 @@ struct NoteList: View {
     @State private var searching = false
     @State private var window = LibraryWindow()
     @State private var collapsed = false
-    @State private var shortColumn = false
+    @Environment(\.tabletColumnSpace) private var columnSpace
     @State private var customizing = false
 
     @State private var editMode: EditMode = .inactive
@@ -90,7 +90,7 @@ struct NoteList: View {
         let files = visibleFiles
         // Changing the binding to nil rebuilds the list at the top on mode changes.
         return List(selection: selection) {
-            if !shortColumn {
+            if columnSpace == .full {
                 CollectionHeading(title: title, tablet: tablet, count: allGroups.reduce(files.count) { $0 + $1.count })
                     .reportsTitleVisibility($collapsed)
                     .selectionDisabled()
@@ -156,9 +156,8 @@ struct NoteList: View {
         }
         .pullToSync(model)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            LibraryBar(filtering: $searching, query: $query, selection: selectionBar)
+            if !toolbarControls { LibraryBar(filtering: $searching, query: $query, selection: selectionBar) }
         }
-        .modifier(LibraryColumnHeight(tablet: tablet, short: $shortColumn))
         .navigationTitle(showsInlineTitle ? title : "")
         .toolbarRole(.editor)
         .navigationBarTitleDisplayMode(canSelect ? .inline : .large)
@@ -184,7 +183,8 @@ struct NoteList: View {
         .sheet(item: $editingView) { SavedViewEditor(view: $0).workspaceSheet() }
     }
 
-    private var showsInlineTitle: Bool { !canSelect || collapsed || shortColumn }
+    private var toolbarControls: Bool { columnSpace == .toolbar && !searching && !editMode.isEditing }
+    private var showsInlineTitle: Bool { !canSelect || collapsed || columnSpace != .full }
 
     private var title: String {
         if case .neighborhood(let path) = model.scope { return model.library[path]?.title ?? model.scope.title }
@@ -255,6 +255,7 @@ struct NoteList: View {
                 TypeCollectionTitle(section: section) { editingType = section.draft }
             }
         }
+        if toolbarControls { CompactLibraryActions(model: model) }
         ToolbarItem(placement: .topBarTrailing) { more }
     }
 }

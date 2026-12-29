@@ -40,8 +40,7 @@ final class TabletListSpaceTests: XCTestCase {
         try startEditing(note)
         XCTAssertTrue(app.keyboards.firstMatch.exists)
         XCTAssertTrue(search.isHittable && compose.isHittable)
-        let bottom = min(search.frame.minY, compose.frame.minY)
-        let visible = bottom - note.frame.minY
+        let visible = unobstructedBottom - note.frame.minY
         print("First note", note.frame, "search", search.frame, "compose", compose.frame, "space", visible)
         XCTAssertGreaterThanOrEqual(visible, 80, "Leave the first large title and its padding clear of Search")
         XCTAssertTrue(note.isHittable)
@@ -50,6 +49,15 @@ final class TabletListSpaceTests: XCTestCase {
         XCTAssertTrue(bold.waitForNonExistence(timeout: 5))
         capture("Landscape restored")
         XCTAssertTrue(note.isHittable && search.isHittable && compose.isHittable)
+        XCTAssertGreaterThan(search.frame.minY, note.frame.minY)
+    }
+
+    private var unobstructedBottom: CGFloat {
+        var bottom = bold.frame.minY
+        for control in [search, compose] where control.frame.maxY > note.frame.minY {
+            bottom = min(bottom, control.frame.minY)
+        }
+        return bottom
     }
 
     func testOpenTopNoteAfterReturningFromSearch() throws {
@@ -70,12 +78,26 @@ final class TabletListSpaceTests: XCTestCase {
         XCTAssertTrue(note.isHittable)
         // Compare both frames in the app's landscape coordinates before tapping the visible title.
         let title = CGVector(dx: 120, dy: 42)
-        XCTAssertLessThan(note.frame.minY + title.dy, search.frame.minY)
+        XCTAssertLessThan(note.frame.minY + title.dy, unobstructedBottom)
         note.coordinate(withNormalizedOffset: .zero).withOffset(title).tap()
         let opened = NSPredicate(format: "value CONTAINS %@", "Read the meeting notes.")
         let ready = XCTNSPredicateExpectation(predicate: opened, object: field)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 6), .completed)
         capture("Opened the first note")
+    }
+
+    func testNewNoteAtLargestSizeOpensAnEmptyEditor() throws {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        try startEditing(note)
+        XCTAssertTrue(compose.isHittable)
+        compose.tap()
+        let empty = NSPredicate(format: "NOT (value CONTAINS %@)", "Harbor")
+        let opened = XCTNSPredicateExpectation(predicate: empty, object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 7), .completed)
+        let body = try XCTUnwrap(field.value as? String)
+        XCTAssertTrue(body.allSatisfy { $0 == "#" || $0.isWhitespace })
+        XCTAssertTrue(field.isHittable && bold.isHittable)
+        capture("New note above keyboard")
     }
 
     private func capture(_ name: String) {
