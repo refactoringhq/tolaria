@@ -232,8 +232,11 @@ enum MarkdownSyntax {
         }
     }
 
+    // A table escapes the alias separator. The backslash belongs to the separator.
+    static let wikiLinkPattern = #"\[\[([^\]\r\n|]+?)(?:\\?\|([^\]\r\n]+))?\]\]"#
+
     private static let linkRules = [
-        Rule(.link, #"\[\[([^\]\r\n|]+)(?:\|([^\]\r\n]+))?\]\]"#),
+        Rule(.link, wikiLinkPattern),
         Rule(.link, #"\[((?:\\[^\r\n]|[^\]\\\r\n])+)\]\(((?:[^()\r\n]|\([^()\r\n]*\))+)\)"#)
     ]
 

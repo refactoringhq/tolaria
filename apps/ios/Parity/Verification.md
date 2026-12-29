@@ -1,8 +1,17 @@
 # Native iOS verification
 
-The [capability map](README.md) compares the app with Tolaria Mobile through `498746c8f`. The following checks apply to the development app on `mobile-native-ui`. They cover selected paths through the 217 requirements. Every path still needs its own acceptance evidence before the native app can replace the installed client.
+The [capability map](README.md) compares the app with Tolaria Mobile through `498746c8f`. The following checks apply to the development app on `mobile-native-ui`. They cover selected paths through the 218 mapped requirements. Every path still needs its own acceptance evidence before the native app can replace the installed client.
 
-## Local checks
+## Branch audit after the 509 handoff
+
+The [portable archive](Tolaria-iOS-Handoff-509.zip) contains 218 unique capability IDs. All 218 match the implementation tables. L59 remains experimental and disabled by default. The [React Native revert](https://github.com/refactoringhq/tolaria/commit/d2a35a509) means that row needs a separate comparison when the feature returns.
+
+- **Design.** The archived prototypes match the tracked [iPhone](Prototypes/iPhone.html) and [iPad](Prototypes/iPad.html) files byte for byte. In Chromium, open Personal → Inbox → Launch meeting, open and close Properties, type in the first paragraph and tap Done. Both prototypes retained the edit. The phone sheet expands. In the wide tablet layout the inspector replaces the sidebar and keeps the selected row visible. The 509 simulator images show Tide with different content and appearance. Repeat with matching fixtures before evaluating typography and motion.
+- **L30.** The 509 archive records one failure in four shortcut tests on each device. In a separate check, delay a changed note’s save, tap Done and press Shift-Command-I during the save. The command currently ignores a suspended editor. Also exercise the shortcut while entering an unsaved property. Neither case establishes the cause of the earlier intermittent failure. The longest archived iPad callback gap was 4,634 ms across the run and 59 ms for the inspector itself. Record gesture and transition timing separately on hardware.
+- **V08.** A focused Swift 6.2.3 Linux check exercised the production catalog and checkout cleanup on disposable directories. Corrupt, missing, pending-only and duplicate-ID catalogs used to permit deletion. Five invalid cases now preserve the checkout and history with zero staging moves. A valid primary permits removal. The check substituted Linux file moves and isolated dependencies for Apple coordination, provider access, caches and journals. Run [CheckoutRemovalTests](../Tests/TolariaCoreTests/CheckoutRemovalTests.swift) on macOS as well.
+- **B03 and E14.** In a two-column table with a link in the first cell, change its label to `A|B`, reopen it and remove the link. Verify the cell still contains the literal pipe, the adjacent cell and line endings are unchanged, and the table renders. Add an alias to a wiki link and confirm that the original note still receives the backlink. The focused Linux package passed 161 repository tests across editing, links, search, preview and Markdown parsing. It excludes Apple UI and storage integration. The full package requires Apple frameworks.
+
+## Earlier local checks
 
 | Check | Result |
 | --- | --- |

@@ -82,7 +82,7 @@ struct NotePreview {
 }
 
 private struct LinkScan {
-    private static let pattern = try? NSRegularExpression(pattern: #"\[\[([^\]|]+)(?:\|[^\]]+)?\]\]"#)
+    private static let pattern = try? NSRegularExpression(pattern: MarkdownSyntax.wikiLinkPattern)
     private var fence: Substring?
     private(set) var targets = Set<String>()
 

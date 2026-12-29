@@ -4,6 +4,7 @@ import Foundation
 struct MarkdownLinkDraft {
     private let snapshot: String
     private let originalTarget: String?
+    private let tables: TableSearchSurface
     let range: NSRange
     let label: String
     let destination: String
@@ -19,13 +20,16 @@ struct MarkdownLinkDraft {
         let tokens = (syntax ?? MarkdownSyntax.tokens(in: source)).filter { Self.intersects($0, selection) }
         guard !tokens.contains(where: { $0.kind == .code || $0.kind == .fence }) else { return nil }
         snapshot = source
+        let surface = TableSearchSurface(source, rich: true)
+        tables = surface
         guard let link = tokens.first(where: { $0.kind == .link }), let target = link.target else {
-            guard source[..<span.lowerBound].last != "!" else { return nil }
+            guard let adjusted = surface.linkSelection(selection), let selected = Range(adjusted, in: source),
+                  source[..<selected.lowerBound].last != "!" else { return nil }
             originalTarget = nil
-            label = String(source[span])
+            label = surface.decodedLabel(String(source[selected]), at: adjusted.location)
             destination = ""
             wiki = false
-            range = selection
+            range = adjusted
             return
         }
         guard let outer = Range(link.range, in: source), let inner = Range(link.content, in: source),
@@ -36,10 +40,11 @@ struct MarkdownLinkDraft {
         originalTarget = target
         wiki = source[outer].hasPrefix("[[")
         destination = wiki ? target : ReadingImage.destination(target)
+        let raw = surface.decodedLabel(String(source[inner]), at: link.content.location)
         if wiki {
-            label = source[outer].contains("|") ? String(source[inner]) : ""
+            label = source[outer].contains("|") ? raw : ""
         } else {
-            label = MarkdownLinkLabel(raw: String(source[inner])).decoded
+            label = MarkdownLinkLabel(raw: raw).decoded
         }
     }
 
@@ -50,21 +55,33 @@ struct MarkdownLinkDraft {
 
     func matches(_ text: String) -> Bool { snapshot.utf8.elementsEqual(text.utf8) }
 
+    // Validate the fields while typing. Reparse table borders only when applying the change.
+    func canEdit(_ fields: LinkFields) -> Bool {
+        proposedEdit(fields) != nil
+    }
+
     func edit(in text: String, label: String, destination: String) -> MarkdownEdit? {
-        guard matches(text), !label.contains(where: \.isNewline), !label.contains("\0") else { return nil }
-        let trimmed = destination.trimmingCharacters(in: .whitespaces)
+        let fields = LinkFields(label: label, destination: destination)
+        guard matches(text), let draft = proposedEdit(fields) else { return nil }
+        return tables.checked(draft, in: text, changes: [draft])
+    }
+
+    private func proposedEdit(_ input: LinkFields) -> MarkdownEdit? {
+        guard !input.label.contains(where: \.isNewline), !input.label.contains("\0") else { return nil }
+        let trimmed = input.destination.trimmingCharacters(in: .whitespaces)
         guard let normalized = normalized(MarkdownLinkTarget(target: trimmed)) else { return nil }
-        let fields = LinkFields(label: label, destination: normalized)
+        let fields = LinkFields(label: input.label, destination: normalized)
         let draft = wiki ? wikiEdit(fields) : externalEdit(fields)
-        guard let draft, let span = Range(range, in: text),
-              !text[span].utf8.elementsEqual(draft.replacement.utf8) else { return nil }
+        guard let draft, let span = Range(range, in: snapshot),
+              !snapshot[span].utf8.elementsEqual(draft.replacement.utf8) else { return nil }
         return draft
     }
 
     func unlink(in text: String) -> MarkdownEdit? {
         guard existing, matches(text) else { return nil }
-        let plain = label.isEmpty ? destination : label
-        return MarkdownEdit(range, plain, selecting: NSRange(location: 0, length: plain.utf16.count))
+        let plain = tables.encoded(label.isEmpty ? destination : label, at: range.location)
+        let edit = MarkdownEdit(range, plain, selecting: NSRange(location: 0, length: plain.utf16.count))
+        return tables.checked(edit, in: text, changes: [edit])
     }
 
     private func normalized(_ target: MarkdownLinkTarget) -> String? {
@@ -74,21 +91,23 @@ struct MarkdownLinkDraft {
         return target.external
     }
 
-    private struct LinkFields {
+    struct LinkFields {
         let label: String
         let destination: String
     }
 
     private func wikiEdit(_ fields: LinkFields) -> MarkdownEdit? {
         let (label, target) = (fields.label, fields.destination)
-        guard !label.contains(where: { "[]|".contains($0) }) else { return nil }
-        let suffix = label.isEmpty ? "" : "|" + label
+        guard !label.contains(where: { "[]".contains($0) }),
+              !label.contains("|") || tables.positions.contains(range.location) else { return nil }
+        let suffix = label.isEmpty ? "" : tables.encoded("|" + label, at: range.location)
         let text = "[[" + target + suffix + "]]"
         return MarkdownEdit(range, text, selecting: NSRange(location: 2, length: target.utf16.count))
     }
 
     private func externalEdit(_ fields: LinkFields) -> MarkdownEdit? {
-        let visible = MarkdownLinkLabel(raw: fields.label.isEmpty ? fields.destination : fields.label).escaped
+        let escaped = MarkdownLinkLabel(raw: fields.label.isEmpty ? fields.destination : fields.label).escaped
+        let visible = tables.encoded(escaped, at: tables.insertionPosition(range))
         let replacement = "[" + visible + "](" + formatted(fields) + ")"
         let tokens = MarkdownSyntax.tokens(in: replacement)
         guard tokens.contains(where: { $0.kind == .link && $0.range.length == replacement.utf16.count }) else {
@@ -104,6 +123,28 @@ struct MarkdownLinkDraft {
         }
         let wrap = target.contains(" ") && !originalTarget.hasPrefix("<")
         return originalTarget.replacingCharacters(in: old, with: wrap ? "<" + target + ">" : target)
+    }
+}
+
+private extension TableSearchSurface {
+    func insertionPosition(_ range: NSRange) -> Int {
+        // A caret just past the last character can still belong to the final cell.
+        if range.length == 0, range.location > 0, !positions.contains(range.location) {
+            return range.location - 1
+        }
+        return range.location
+    }
+
+    func linkSelection(_ selection: NSRange) -> NSRange? {
+        let end = NSMaxRange(selection)
+        guard start(includingEscapeAt: end) == end else { return nil }
+        // The search surface masks table separators with line breaks.
+        if !positions.isEmpty, (text as NSString).substring(with: selection).contains("\n") { return nil }
+        return NSRange(start(includingEscapeAt: selection.location)..<end)
+    }
+
+    func decodedLabel(_ raw: String, at position: Int) -> String {
+        positions.contains(position) ? raw.replacingOccurrences(of: "\\|", with: "|") : raw
     }
 }
 

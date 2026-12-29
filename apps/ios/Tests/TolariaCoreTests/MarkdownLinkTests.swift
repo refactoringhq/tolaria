@@ -2,6 +2,84 @@ import XCTest
 @testable import TolariaCore
 
 final class MarkdownLinkTests: XCTestCase {
+    func testTableLabelEditAndUnlinkPreserveColumnsAndLineEndings() throws {
+        let link = "[Guide](https://example.org)"
+        let source = "🍇\r\n\r\n| A | B |\r\n| :--- | ---: |\r\n| \(link) | ok |\r\n\r\nTail"
+        let draft = try XCTUnwrap(MarkdownLinkDraft(source, selection: (source as NSString).range(of: "Guide")))
+        let edit = try XCTUnwrap(draft.edit(in: source, label: "A|B", destination: draft.destination))
+        let saved = edit.applying(to: source)
+        XCTAssertEqual(saved, source.replacingOccurrences(of: "Guide", with: #"A\|B"#))
+        XCTAssertEqual((saved as NSString).substring(with: edit.selection), #"A\|B"#)
+        let table = try XCTUnwrap(MarkdownBlocks(saved).tables.first)
+        XCTAssertEqual(table.alignments, [.left, .right])
+        XCTAssertEqual(table[1, 0], "[A|B](https://example.org)")
+        XCTAssertEqual(table[1, 1], "ok")
+
+        let reopened = try XCTUnwrap(MarkdownLinkDraft(saved, selection: edit.selection))
+        XCTAssertEqual(reopened.label, "A|B")
+        XCTAssertNil(reopened.edit(in: saved, label: reopened.label, destination: reopened.destination))
+        let plain = try XCTUnwrap(reopened.unlink(in: saved))
+        XCTAssertEqual(plain.applying(to: saved), source.replacingOccurrences(of: link, with: #"A\|B"#))
+    }
+
+    func testWikiAliasInTableKeepsItsDestinationWhenReopened() throws {
+        let source = "Name|Count\n---|---\n[[Guide]]|2"
+        let draft = try XCTUnwrap(MarkdownLinkDraft(source, selection: (source as NSString).range(of: "Guide")))
+        let edit = try XCTUnwrap(draft.edit(in: source, label: "Overview", destination: "Docs/Guide"))
+        let saved = edit.applying(to: source)
+        XCTAssertEqual(saved, "Name|Count\n---|---\n[[Docs/Guide\\|Overview]]|2")
+        let table = try XCTUnwrap(MarkdownBlocks(saved).tables.first)
+        XCTAssertEqual(table[1, 0], "[[Docs/Guide|Overview]]")
+        XCTAssertEqual(NotePreview(saved).links, ["Docs/Guide"])
+        let reopened = try XCTUnwrap(MarkdownLinkDraft(saved, selection: edit.selection))
+        XCTAssertEqual(reopened.actionTarget, "Docs/Guide")
+        XCTAssertEqual(reopened.label, "Overview")
+        XCTAssertEqual(reopened.unlink(in: saved)?.applying(to: saved), "Name|Count\n---|---\nOverview|2")
+    }
+
+    func testLinkSheetRejectsCrossingATableBorderButLeavesProsePipesLiteral() throws {
+        let source = "A|B\n---|---\nLeft|Right\n\nOutside"
+        let span = (source as NSString).range(of: "Left|Right")
+        let draft = MarkdownLinkDraft(source, selection: span)
+        XCTAssertNil(draft?.edit(in: source, label: "Combined", destination: "example.com"))
+        let prose = try XCTUnwrap(MarkdownLinkDraft(source, selection: (source as NSString).range(of: "Outside")))
+        let edit = try XCTUnwrap(prose.edit(in: source, label: "A|B", destination: "example.com"))
+        XCTAssertEqual(edit.replacement, "[A|B](https://example.com)")
+    }
+
+    func testAddingALinkFromAnEscapedPipeIncludesItsEscape() throws {
+        let source = "A|B\n---|---\nX|A\\|B"
+        let selection = (source as NSString).range(of: "|B", options: .backwards)
+        let draft = try XCTUnwrap(MarkdownLinkDraft(source, selection: selection))
+        let edit = try XCTUnwrap(draft.edit(in: source, label: draft.label, destination: "example.org"))
+        let saved = edit.applying(to: source)
+        XCTAssertEqual(saved, "A|B\n---|---\nX|A[\\|B](https://example.org)")
+        XCTAssertEqual(MarkdownLinkDraft(saved, selection: edit.selection)?.actionTarget, "https://example.org")
+    }
+
+    func testUnlinkWikiAliasContainingALiteralPipe() throws {
+        let source = "A|B\n---|---\nX|[[Docs\\|A\\|B]]"
+        let draft = try XCTUnwrap(MarkdownLinkDraft(source, selection: (source as NSString).range(of: "Docs")))
+        XCTAssertEqual(draft.label, "A|B")
+        XCTAssertEqual(draft.unlink(in: source)?.applying(to: source), "A|B\n---|---\nX|A\\|B")
+    }
+
+    func testNewLinkAtEndOfLastTableCellEscapesLiteralPipe() throws {
+        let source = "A|B\n---|---\nX|Y"
+        let caret = NSRange(location: source.utf16.count, length: 0)
+        let draft = try XCTUnwrap(MarkdownLinkDraft(source, selection: caret))
+        let edit = try XCTUnwrap(draft.edit(in: source, label: "A|B", destination: "example.org"))
+        XCTAssertEqual(edit.applying(to: source), source + "[A\\|B](https://example.org)")
+    }
+
+    func testAddingALinkAfterATableCannotTurnProseIntoARaggedRow() throws {
+        let source = "A|B\n---|---\nX|Y\nOutside"
+        let draft = try XCTUnwrap(MarkdownLinkDraft(source, selection: (source as NSString).range(of: "Outside")))
+        XCTAssertTrue(draft.canEdit(.init(label: "Overview", destination: "example.org")))
+        XCTAssertFalse(draft.canEdit(.init(label: "Overview", destination: "bad url")))
+        XCTAssertNil(draft.edit(in: source, label: "A|B|C", destination: "example.org"))
+    }
+
     func testEscapedSelectionRoundTripsThroughExistingTokenizer() throws {
         let label = "A [title] and C:\\One"
         let selection = NSRange(location: 0, length: label.utf16.count)

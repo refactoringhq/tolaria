@@ -16,7 +16,9 @@ struct MarkdownLinkForm: View {
         _destination = State(initialValue: session.draft.destination)
     }
 
-    private var change: MarkdownEdit? { session.changes(label, destination: destination) }
+    private var canSave: Bool {
+        session.draft.canEdit(.init(label: label, destination: destination))
+    }
 
     private var modified: Bool {
         !session.draft.label.utf8.elementsEqual(label.utf8) ||
@@ -33,7 +35,7 @@ struct MarkdownLinkForm: View {
                         .keyboardType(session.draft.wiki ? .default : .URL)
                         .accessibilityIdentifier("note.link.target")
                 } footer: {
-                    if failed || (modified && !destination.isEmpty && change == nil) {
+                    if failed || (modified && !destination.isEmpty && !canSave) {
                         Text(tr("mobile.native.linkUnavailable")).foregroundStyle(.red)
                     }
                 }
@@ -53,6 +55,8 @@ struct MarkdownLinkForm: View {
             .scrollDismissesKeyboard(.interactively)
             .toolbar { actions }
             .onAppear { focus = .destination }
+            .onChange(of: label) { failed = false }
+            .onChange(of: destination) { failed = false }
             .onDisappear { session.restore() }
         }
         .presentationDetents([.medium, .large])
@@ -98,14 +102,15 @@ struct MarkdownLinkForm: View {
         ToolbarItem(placement: .confirmationAction) {
             Button(tr("common.save"), action: save)
                 .keyboardShortcut(.defaultAction)
-                .disabled(change == nil)
+                .disabled(!canSave)
                 .accessibilityIdentifier("note.link.save")
         }
     }
 
     private func save() {
-        guard let change else { return }
-        guard session.commit(change) else { failed = true; return }
+        guard canSave else { return }
+        guard let change = session.changes(label, destination: destination),
+              session.commit(change) else { failed = true; return }
         dismiss()
     }
 }
