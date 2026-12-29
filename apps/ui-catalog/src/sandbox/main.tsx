@@ -1,8 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/jetbrains-mono";
-import "../../../../src/index.css";
+import "./sandbox.css";
 import { SandboxApp } from "./SandboxApp.tsx";
 
 const root = document.getElementById("sandbox-root");

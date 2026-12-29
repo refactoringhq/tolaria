@@ -122,6 +122,25 @@ test("every Components workbench story renders cleanly in light and dark", async
 		"/sandbox.html?component=tokens.colors&theme=dark",
 		"component:tokens.colors:dark",
 	);
+
+	// Regression guard: ensure Tailwind v4 @source compiles utility classes from repo src/
+	await page.goto("/sandbox.html?component=ui.button&theme=light", {
+		waitUntil: "domcontentloaded",
+	});
+	const primaryBtnBg = await page
+		.locator("button")
+		.first()
+		.evaluate((el) => getComputedStyle(el).backgroundColor);
+	expect(primaryBtnBg).not.toBe("rgba(0, 0, 0, 0)");
+
+	await page.goto("/sandbox.html?scenario=sharing.enable-link&theme=light", {
+		waitUntil: "domcontentloaded",
+	});
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toBeVisible({ timeout: 10_000 });
+	const dialogBox = await dialog.boundingBox();
+	expect(dialogBox?.width ?? 0).toBeGreaterThan(300);
+	expect(dialogBox?.height ?? 0).toBeGreaterThan(200);
 });
 
 test("real Desktop and Web app-shell scenarios boot cleanly inside the sandbox", async ({

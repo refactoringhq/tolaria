@@ -1,0 +1,5 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+@import "../../../../src/index.css";
+@source "../../../../src";
+@source "./";
