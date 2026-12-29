@@ -6,6 +6,7 @@ import {
   FilePdf,
   FolderOpen,
   ImageSquare,
+  type Icon,
   Link,
   SpeakerHigh,
   Video,
@@ -17,19 +18,15 @@ import type { FilePreviewKind } from '../utils/filePreview'
 import { PdfFilePreview } from './PdfFilePreview'
 import { Button } from './ui/button'
 
-interface FilePreviewFallbackProps {
+interface FilePreviewFallbackContent {
   icon: 'warning' | 'file'
   title: string
   description: string
-  canOpenExternal?: boolean
-  onOpenExternal: () => void
 }
 
 const EMPTY_CAPTIONS_TRACK = 'data:text/vtt,WEBVTT'
 
-function fallbackContentForPreviewKind(
-  previewKind: FilePreviewKind | null,
-): Omit<FilePreviewFallbackProps, 'onOpenExternal'> {
+function fallbackContentForPreviewKind(previewKind: FilePreviewKind | null): FilePreviewFallbackContent {
   if (previewKind === 'image') {
     return {
       icon: 'warning',
@@ -68,29 +65,55 @@ function FilePreviewHeaderIcon({ previewKind }: { previewKind: FilePreviewKind |
 }
 
 function FilePreviewFallback({
-  icon,
-  title,
-  description,
+  previewKind,
   canOpenExternal = true,
   onOpenExternal,
-}: FilePreviewFallbackProps) {
-  const Icon = icon === 'warning' ? WarningCircle : FileDashed
+}: {
+  previewKind: FilePreviewKind | null
+  canOpenExternal?: boolean
+  onOpenExternal?: () => void
+}) {
+  const { icon, title, description } = fallbackContentForPreviewKind(previewKind)
+  const FallbackIcon = icon === 'warning' ? WarningCircle : FileDashed
 
   return (
     <div
       className="flex h-full min-h-[260px] flex-col items-center justify-center gap-4 px-8 text-center"
       data-testid="file-preview-fallback"
     >
-      <Icon size={34} className="text-muted-foreground" aria-hidden="true" />
+      <FallbackIcon size={34} className="text-muted-foreground" aria-hidden="true" />
       <div className="space-y-1">
         <h2 className="m-0 text-[15px] font-semibold text-foreground">{title}</h2>
         <p className="m-0 max-w-md text-[13px] leading-6 text-muted-foreground">{description}</p>
       </div>
-      <Button type="button" variant="outline" size="sm" onClick={onOpenExternal} disabled={!canOpenExternal}>
-        <ArrowSquareOut size={15} />
-        Open in default app
-      </Button>
+      {onOpenExternal && (
+        <Button type="button" variant="outline" size="sm" onClick={onOpenExternal} disabled={!canOpenExternal}>
+          <ArrowSquareOut size={15} />
+          Open in default app
+        </Button>
+      )}
     </div>
+  )
+}
+
+/** One of the header's actions, left out where the app can't do it. */
+function FilePreviewHeaderAction({
+  icon: ActionIcon,
+  label,
+  disabled,
+  onClick,
+}: {
+  icon: Icon
+  label: string
+  disabled: boolean
+  onClick?: () => void
+}) {
+  if (!onClick) return null
+  return (
+    <Button type="button" variant="ghost" size="sm" onClick={onClick} disabled={disabled}>
+      <ActionIcon size={15} />
+      {label}
+    </Button>
   )
 }
 
@@ -100,7 +123,7 @@ export function FilePreviewHeader(options: {
   canUseFileActions: boolean
   fileTypeLabel: string
   locale?: AppLocale
-  onOpenExternal: () => void
+  onOpenExternal?: () => void
   onRevealFile?: () => void
   onCopyFilePath?: () => void
   onCopyDeepLink?: () => void
@@ -116,6 +139,7 @@ export function FilePreviewHeader(options: {
     onCopyFilePath,
     onCopyDeepLink,
   } = options
+  const disabled = !canUseFileActions
   return (
     <div
       className="flex h-[52px] shrink-0 items-center justify-between border-b border-border px-4"
@@ -129,28 +153,10 @@ export function FilePreviewHeader(options: {
         </div>
       </div>
       <div className="flex items-center gap-1">
-        {onRevealFile && (
-          <Button type="button" variant="ghost" size="sm" onClick={onRevealFile} disabled={!canUseFileActions}>
-            <FolderOpen size={15} />
-            Reveal
-          </Button>
-        )}
-        {onCopyFilePath && (
-          <Button type="button" variant="ghost" size="sm" onClick={onCopyFilePath} disabled={!canUseFileActions}>
-            <ClipboardText size={15} />
-            Copy path
-          </Button>
-        )}
-        {onCopyDeepLink && (
-          <Button type="button" variant="ghost" size="sm" onClick={onCopyDeepLink} disabled={!canUseFileActions}>
-            <Link size={15} />
-            {translate(locale, 'filePreview.copyDeepLink')}
-          </Button>
-        )}
-        <Button type="button" variant="ghost" size="sm" onClick={onOpenExternal} disabled={!canUseFileActions}>
-          <ArrowSquareOut size={15} />
-          Open
-        </Button>
+        <FilePreviewHeaderAction icon={FolderOpen} label="Reveal" disabled={disabled} onClick={onRevealFile} />
+        <FilePreviewHeaderAction icon={ClipboardText} label="Copy path" disabled={disabled} onClick={onCopyFilePath} />
+        <FilePreviewHeaderAction icon={Link} label={translate(locale, 'filePreview.copyDeepLink')} disabled={disabled} onClick={onCopyDeepLink} />
+        <FilePreviewHeaderAction icon={ArrowSquareOut} label="Open" disabled={disabled} onClick={onOpenExternal} />
       </div>
     </div>
   )
@@ -247,7 +253,7 @@ export function FilePreviewBody(options: {
   onAudioError: () => void
   onVideoError: () => void
   onPdfError: () => void
-  onOpenExternal: () => void
+  onOpenExternal?: () => void
 }) {
   const {
     entry,
@@ -266,21 +272,13 @@ export function FilePreviewBody(options: {
   }
 
   if (previewKind === 'pdf' && assetSrc !== null) {
-    const fallback = fallbackContentForPreviewKind('pdf')
     return (
       <PdfFilePreview
         key={assetSrc}
         source={assetSrc}
         title={entry.title}
         onError={onPdfError}
-        fallback={
-          <FilePreviewFallback
-            icon={fallback.icon}
-            title={fallback.title}
-            description={fallback.description}
-            onOpenExternal={onOpenExternal}
-          />
-        }
+        fallback={<FilePreviewFallback previewKind="pdf" onOpenExternal={onOpenExternal} />}
       />
     )
   }
@@ -293,15 +291,7 @@ export function FilePreviewBody(options: {
     return <FilePreviewMedia entry={entry} mediaKind="video" mediaSrc={assetSrc} onMediaError={onVideoError} />
   }
 
-  const fallback = fallbackContentForPreviewKind(previewKind)
-
   return (
-    <FilePreviewFallback
-      icon={fallback.icon}
-      title={fallback.title}
-      description={fallback.description}
-      canOpenExternal={canOpenExternal}
-      onOpenExternal={onOpenExternal}
-    />
+    <FilePreviewFallback previewKind={previewKind} canOpenExternal={canOpenExternal} onOpenExternal={onOpenExternal} />
   )
 }

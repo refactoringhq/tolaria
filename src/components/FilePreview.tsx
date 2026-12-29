@@ -6,7 +6,6 @@ import { trackFilePreviewAction, trackFilePreviewFailed, trackFilePreviewOpened 
 import { filePreviewKind, previewFileTypeLabel, type FilePreviewKind } from '../utils/filePreview'
 import { useExternalMediaPreview } from '../utils/mediaPreviewRuntime'
 import { focusNoteListContainer } from '../utils/neighborhoodHistory'
-import { openLocalFileOrReport } from '../utils/openLocalFileOrReport'
 import { FilePreviewBody, FilePreviewHeader } from './FilePreviewContent'
 
 interface FilePreviewProps {
@@ -130,12 +129,7 @@ function useFilePreviewActions({
 }) {
   const handleOpenExternal = useCallback(() => {
     trackFilePreviewAction('open_external', previewKind)
-    if (onOpenExternalFile) {
-      onOpenExternalFile(entryPath)
-      return
-    }
-
-    void openLocalFileOrReport(entryPath)
+    onOpenExternalFile?.(entryPath)
   }, [entryPath, onOpenExternalFile, previewKind])
 
   const handleRevealFile = useCallback(() => {
@@ -185,17 +179,19 @@ function FilePreviewLayout(options: {
   locale: AppLocale
   onCopyDeepLink?: (entry: VaultEntry) => void
   onCopyFilePath?: (path: string) => void
+  onOpenExternalFile?: (path: string) => void
   onRevealFile?: (path: string) => void
   previewKind: FilePreviewKind | null
   previewRef: RefObject<HTMLElement | null>
 }) {
   const { actions, assetSrc, canUseFileActions, entry, externalMediaPreview, failures, fileTypeLabel, locale,
-    onCopyDeepLink, onCopyFilePath, onRevealFile, previewKind, previewRef } = options
+    onCopyDeepLink, onCopyFilePath, onOpenExternalFile, onRevealFile, previewKind, previewRef } = options
+  const handleOpenExternal = onOpenExternalFile ? actions.handleOpenExternal : undefined
   return (
     <section ref={previewRef} className="flex min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground"
       data-testid="file-preview" aria-label={`Preview ${entry.title}`}>
       <FilePreviewHeader entry={entry} previewKind={previewKind} canUseFileActions={canUseFileActions}
-        fileTypeLabel={fileTypeLabel} locale={locale} onOpenExternal={actions.handleOpenExternal}
+        fileTypeLabel={fileTypeLabel} locale={locale} onOpenExternal={handleOpenExternal}
         onRevealFile={onRevealFile ? actions.handleRevealFile : undefined}
         onCopyFilePath={onCopyFilePath ? actions.handleCopyFilePath : undefined}
         onCopyDeepLink={onCopyDeepLink ? actions.handleCopyDeepLink : undefined} />
@@ -205,7 +201,7 @@ function FilePreviewLayout(options: {
           assetSrc={assetSrc} imageFailed={failures.imageFailed} canOpenExternal={canUseFileActions}
           onImageError={failures.handleImageError} onAudioError={failures.handleAudioError}
           onVideoError={failures.handleVideoError} onPdfError={failures.handlePdfError}
-          onOpenExternal={actions.handleOpenExternal} />
+          onOpenExternal={handleOpenExternal} />
       </div>
     </section>
   )
@@ -260,6 +256,7 @@ export function FilePreview({
 
   return <FilePreviewLayout actions={actions} assetSrc={assetSrc} canUseFileActions={canUseFileActions}
     entry={entry} externalMediaPreview={externalMediaPreview} failures={failures} fileTypeLabel={fileTypeLabel}
-    locale={locale} onCopyDeepLink={onCopyDeepLink} onCopyFilePath={onCopyFilePath} onRevealFile={onRevealFile}
+    locale={locale} onCopyDeepLink={onCopyDeepLink} onCopyFilePath={onCopyFilePath}
+    onOpenExternalFile={onOpenExternalFile} onRevealFile={onRevealFile}
     previewKind={previewKind} previewRef={previewRef} />
 }

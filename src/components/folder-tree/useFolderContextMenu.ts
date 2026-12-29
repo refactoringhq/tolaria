@@ -14,6 +14,15 @@ interface UseFolderContextMenuInput {
   canRenameDeleteFolder?: (folderPath: string, rootPath?: string) => boolean
 }
 
+/** Stays closed without any action: an empty menu would only take the browser's own away. */
+function useFolderMenu(hasActions: boolean) {
+  const { openContextMenuFromPointer, ...menu } = useContextMenu<{ path: string; rootPath?: string }>()
+  const handleOpenMenu = useCallback((node: FolderNode, event: ReactMouseEvent<HTMLElement>) => {
+    if (hasActions) openContextMenuFromPointer({ path: node.path, rootPath: node.rootPath }, event)
+  }, [hasActions, openContextMenuFromPointer])
+  return { ...menu, handleOpenMenu }
+}
+
 export function useFolderContextMenu({
   onDeleteFolder,
   folderFileActions,
@@ -22,16 +31,8 @@ export function useFolderContextMenu({
   canRenameDeleteFolder,
 }: UseFolderContextMenuInput) {
   const canCreateNotes = useCanChangeVault()
-  const {
-    closeContextMenu,
-    contextMenu,
-    contextMenuRef,
-    openContextMenuFromPointer,
-  } = useContextMenu<{ path: string; rootPath?: string }>()
-
-  const handleOpenMenu = useCallback((node: FolderNode, event: ReactMouseEvent<HTMLElement>) => {
-    openContextMenuFromPointer({ path: node.path, rootPath: node.rootPath }, event)
-  }, [openContextMenuFromPointer])
+  const hasActions = [canCreateNotes, onCreateFolder, folderFileActions, onStartRenameFolder, onDeleteFolder].some(Boolean)
+  const { closeContextMenu, contextMenu, contextMenuRef, handleOpenMenu } = useFolderMenu(hasActions)
 
   const handleCreateNoteFromMenu = useCallback((folderPath: string, rootPath?: string) => {
     closeContextMenu()
@@ -73,12 +74,12 @@ export function useFolderContextMenu({
   return {
     closeContextMenu,
     contextMenu: menu,
-    handleCopyPathFromMenu,
+    handleCopyPathFromMenu: optionalHandler(folderFileActions, handleCopyPathFromMenu),
     handleCreateFolderFromMenu: optionalHandler(onCreateFolder, handleCreateFolderFromMenu),
     handleCreateNoteFromMenu: optionalHandler(canCreateNotes, handleCreateNoteFromMenu),
     handleDeleteFromMenu: optionalHandler(onDeleteFolder, handleDeleteFromMenu),
     handleOpenMenu,
-    handleRevealFromMenu,
+    handleRevealFromMenu: optionalHandler(folderFileActions, handleRevealFromMenu),
     handleRenameFromMenu: optionalHandler(onStartRenameFolder, handleRenameFromMenu),
     menuRef: contextMenuRef,
   }

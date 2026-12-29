@@ -242,6 +242,37 @@ describe("BreadcrumbBar — action buttons always right-aligned", () => {
 		}
 	});
 
+	it("leaves out of the menu what the app cannot do with the file", async () => {
+		const restoreMeasurement = mockBreadcrumbOverflow();
+
+		try {
+			const { container } = render(
+				<BreadcrumbBar
+					entry={baseEntry}
+					{...defaultProps}
+					noteWidth="normal"
+					onToggleNoteWidth={vi.fn()}
+				/>,
+			);
+
+			await waitFor(() => {
+				expect(
+					container.querySelector(".breadcrumb-bar__actions"),
+				).toHaveAttribute("data-overflow-collapsed", "true");
+			});
+
+			const menu = within(await openOverflowMenu());
+			expect(
+				menu.getByRole("menuitem", { name: "Switch to wide note width" }),
+			).toBeInTheDocument();
+			for (const name of ["Reveal in Finder", "Copy file path"]) {
+				expect(menu.queryByRole("menuitem", { name })).not.toBeInTheDocument();
+			}
+		} finally {
+			restoreMeasurement();
+		}
+	});
+
 	it("settles overflow measurement when collapsed layout would otherwise oscillate", () => {
 		const restoreMeasurement = mockBreadcrumbOverflow({
 			roomWhenCollapsed: true,

@@ -94,7 +94,7 @@ export function useMainAppWorkspaceActions(ctx: MainAppNoteCore) {
       handleSetSelection({ kind: 'sectionGroup', type: filterType })
     },
     onVaultChanged: (path) => { void handlePulledVaultUpdate(path ? [path] : [], resolvedPath) },
-  })
+  }, ctx.platformCapabilities.mcp)
 
   const noteProperties = useAppNotePropertyCommands(notes, ctx.setInspectorCollapsed)
   const listProperties = useAppListPropertyCommands({
@@ -119,7 +119,8 @@ export function useMainAppWorkspaceActions(ctx: MainAppNoteCore) {
   })
   const noteWindowCommands = useAppNoteWindowCommands(notes, resolvedPath)
   return {
-    ...ctx, ...noteProperties, ...listProperties, ...noteWindowCommands,
+    ...ctx, ...noteProperties, ...listProperties,
+    ...(ctx.platformCapabilities.multiWindow && noteWindowCommands),
     handleChangeWorkspace, aiActivity, handleCreateFolder, folderActions,
   }
 }

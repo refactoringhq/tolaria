@@ -73,6 +73,11 @@ body.mac-chrome
 	display: none;
 }
 
+/* A group without buttons would still take its gap in the row. */
+.breadcrumb-bar__overflowable-action:empty {
+	display: none;
+}
+
 /* Scroll area wrapping title + editor — single scroll context for alignment */
 .editor-scroll-area {
 	flex: 1;
