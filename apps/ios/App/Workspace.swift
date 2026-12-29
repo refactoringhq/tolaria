@@ -306,6 +306,14 @@ extension Workspace {
             listRequests.visit { $0.show(destination, archived: archived) }
             return
         }
+        // A bare phone sidebar has no draft to flush or split-view note to load.
+        if pages.isEmpty, tabletList == nil, editor == nil, !departing, presented == nil,
+           incoming == nil, listRequests.writes.isEmpty, !listRequests.hasPendingNavigation {
+            revealCollection(destination, archived: archived)
+            withAnimation { pages = [.list] }
+            history.visit(Location(scope: destination, path: nil, archived: archived))
+            return
+        }
         let request = tabletList.map { _ in NoteReadRequest() }
         perform(request == nil ? "mobile.vaults.saveFailed" : "mobile.editor.readFailed", reading: request) { [self] in
             try await discardPristine()

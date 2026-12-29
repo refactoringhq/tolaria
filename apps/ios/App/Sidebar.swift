@@ -212,17 +212,21 @@ struct Sidebar: View {
     }
 
     private func destination(_ scope: CollectionScope, icon: String) -> some View {
-        let count = model.pendingRows.count(in: scope, library: model.displayedLibrary)
-        return Button {
-            model.show(scope)
-        } label: {
-            SidebarRowLabel(title: model.sidebarTitle(scope), count: count, selected: model.scope == scope,
-                            split: inSplitView) {
-                PhosphorMark(icon, size: 25).foregroundStyle(.tint)
+        // Keep selection changes local to visible buttons instead of rebuilding the entire List.
+        DeferredListRow {
+            let count = model.pendingRows.count(in: scope, library: model.displayedLibrary)
+            let selected = model.scope == scope
+            Button {
+                model.show(scope)
+            } label: {
+                SidebarRowLabel(title: model.sidebarTitle(scope), count: count, selected: selected,
+                                split: inSplitView) {
+                    PhosphorMark(icon, size: 25).foregroundStyle(.tint)
+                }
             }
+            .accessibilityIdentifier("sidebar." + scope.title)
+            .accessibilityAddTraits(selected ? .isSelected : [])
         }
-        .accessibilityIdentifier("sidebar." + scope.title)
-        .accessibilityAddTraits(model.scope == scope ? .isSelected : [])
     }
 }
 
