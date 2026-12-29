@@ -88,9 +88,9 @@ struct VaultLinkRewrite {
         guard let old = original.bodyTarget(name, from: note.path)?.path ?? resolvedFile(name, from: note),
               moved[old] != nil || moved[note.path] != nil else { return nil }
         let destination = moved[old] ?? old
-        let path = relativePath(destination, from: note).escapedWikiPath
-        let explicit = path.isExplicitRelative ? path : "./" + path
         let origin = moved[note.path] ?? note.path
+        let path = VaultLinkOrigin(origin).relativePath(to: destination).escapedWikiPath
+        let explicit = path.isExplicitRelative ? path : "./" + path
         guard !name.isMarkdownPath, destination.isMarkdownPath,
               projected.bodyTarget(explicit.stem, from: origin)?.path == destination else { return explicit }
         return explicit.stem
@@ -129,8 +129,7 @@ struct VaultLinkRewrite {
         let destination = moved[old] ?? old
         let newOrigin = moved[note.path] ?? note.path
         guard destination != old || newOrigin != note.path else { return nil }
-        if path.hasPrefix("attachments/"), destination == path { return nil }
-        let relative = path.hasPrefix("/") ? "/" + destination : relativePath(destination, from: note)
+        let relative = link.rebased(to: destination, from: VaultLinkOrigin(newOrigin))
         guard relative != path else { return nil }
         let allowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()#?%"))
         return relative.addingPercentEncoding(withAllowedCharacters: allowed)
@@ -146,19 +145,6 @@ struct VaultLinkRewrite {
             }
         }
         return parts.joined(separator: "/")
-    }
-
-    private func relativePath(_ target: String, from note: Note) -> String {
-        let origin = moved[note.path] ?? note.path
-        var source = origin.split(separator: "/").dropLast()
-        var path = target.split(separator: "/")[...]
-        while let first = source.first, path.first == first {
-            source.removeFirst()
-            path.removeFirst()
-        }
-        let relative = String(repeating: "../", count: source.count) + path.joined(separator: "/")
-        if origin.contains("/"), relative.hasPrefix("attachments/") { return "./" + relative }
-        return relative
     }
 }
 
@@ -183,6 +169,13 @@ private struct MarkdownPath {
     let range: NSRange
     let encoded: String
     let decoded: String
+
+    func rebased(to destination: String, from origin: VaultLinkOrigin) -> String {
+        if decoded.hasPrefix("/") { return "/" + destination }
+        if decoded.hasPrefix("attachments/"), destination.hasPrefix("attachments/") { return destination }
+        let explicit = decoded.isExplicitRelative && !destination.isMarkdownPath
+        return origin.relativePath(to: destination, explicit: explicit)
+    }
 
     init?(_ token: MarkdownToken, quoting: LinkQuoting) {
         guard let raw = token.target else { return nil }

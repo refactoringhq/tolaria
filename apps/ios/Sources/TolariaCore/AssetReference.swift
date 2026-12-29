@@ -77,7 +77,7 @@ struct AssetReference: Identifiable, Hashable, Sendable {
         return DraftBuffer(path: path, original: text)
     }
 
-    private static func valid(_ path: String) -> Bool {
+    fileprivate static func valid(_ path: String) -> Bool {
         guard componentsAreSafe(path) else { return false }
         var current = path
         for _ in 0..<4 {
@@ -119,6 +119,29 @@ struct AssetReference: Identifiable, Hashable, Sendable {
         "ml", "nix", "properties", "ps1", "py", "r", "rb", "rs", "scss", "sh", "sql", "svelte",
         "swift", "tf", "toml", "ts", "tsx", "txt", "vim", "vue", "xml", "yaml", "yml", "zig", "zsh"
     ]
+}
+
+/// Use the same folder rules when inserting a file and when rebasing a link after a move.
+struct VaultLinkOrigin {
+    private let folder: ArraySlice<Substring>
+
+    init(_ path: String) {
+        // A note without a valid relative base can only resolve files from the vault root.
+        folder = AssetReference.valid(path) ? path.split(separator: "/").dropLast() : []
+    }
+
+    func relativePath(to target: String, explicit: Bool = false) -> String {
+        guard !folder.isEmpty else { return target }
+        var source = folder
+        var path = target.split(separator: "/")[...]
+        while let first = source.first, path.first == first {
+            source.removeFirst()
+            path.removeFirst()
+        }
+        let suffix = path.joined(separator: "/")
+        if !source.isEmpty { return String(repeating: "../", count: source.count) + suffix }
+        return explicit || suffix.hasPrefix("attachments/") ? "./" + suffix : suffix
+    }
 }
 
 extension Note {

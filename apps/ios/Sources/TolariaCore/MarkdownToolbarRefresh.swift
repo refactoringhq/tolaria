@@ -15,9 +15,10 @@ enum MarkdownToolbarRefresh {
 }
 
 extension MarkdownCatalog {
-    // A picker can outlive a file rename. Match the bytes of its path,
-    // including the normalization used by the vault.
+    // Both the chosen file and the destination from the current note must still match.
     func allowsInsertion(of item: MarkdownMedia) -> Bool {
-        media.contains { $0.path.utf8.elementsEqual(item.path.utf8) }
+        media.contains {
+            $0.path.utf8.elementsEqual(item.path.utf8) && $0.markdown.utf8.elementsEqual(item.markdown.utf8)
+        }
     }
 }

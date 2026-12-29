@@ -32,8 +32,9 @@ struct MarkdownCatalog {
         tags = []
     }
 
-    init(notes: [Note] = [], assets: [String] = []) {
-        media = assets.compactMap(MarkdownMedia.init)
+    init(notes: [Note] = [], assets: [String] = [], from path: String = "") {
+        let origin = VaultLinkOrigin(path)
+        media = assets.compactMap { MarkdownMedia($0, from: origin) }
         var seenPaths = Set<String>()
         var seenTags = Set<String>()
         var available: [String] = []

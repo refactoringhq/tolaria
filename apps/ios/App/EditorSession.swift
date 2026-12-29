@@ -96,8 +96,8 @@ final class EditorSession: Identifiable {
     }
 
     func prepareSuggestions(notes: [Note], assets: [String]) async {
-        let catalog = await Task.detached(priority: .userInitiated) {
-            MarkdownCatalog(notes: notes, assets: assets)
+        let catalog = await Task.detached(priority: .userInitiated) { [path = note.path] in
+            MarkdownCatalog(notes: notes, assets: assets, from: path)
         }.value
         if !Task.isCancelled { suggestions = catalog }
     }

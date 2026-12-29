@@ -7,6 +7,29 @@ final class VaultLinkResolutionTests: XCTestCase {
     let nested = "Projects/attachments/Plan #1.png"
     let encoded = "attachments/Plan%20%231.png"
 
+    func testRenamingNoteOrPicturePreservesExplicitSiblingLink() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        let text = "![Logo](./Logo.png)"
+        try fixture.save(source, text)
+        try fixture.save("Projects/Logo.png", Data([1]))
+        try fixture.save("Logo.png", Data([2]))
+        let renamed = "Projects/New.md"
+        try await fixture.run(.move(from: source, to: renamed))
+        XCTAssertEqual(try fixture.bytes(renamed), Data(text.utf8))
+        try await fixture.run(.move(from: "Projects/Logo.png", to: "Projects/View.png"))
+        XCTAssertEqual(try fixture.bytes(renamed), Data("![Logo](./View.png)".utf8))
+    }
+
+    func testRenamingRootAttachmentKeepsPortablePath() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        try fixture.save(source, "![Logo](attachments/Logo.png)")
+        try fixture.save("attachments/Logo.png", Data([1]))
+        try await fixture.run(.move(from: "attachments/Logo.png", to: "attachments/My Logo.png"))
+        XCTAssertEqual(try fixture.bytes(source), Data("![Logo](attachments/My%20Logo.png)".utf8))
+    }
+
     func testPortableAttachmentsAndExplicitRelativeLinksReferToDifferentFiles() {
         let files = [nested, root]
         XCTAssertEqual(AssetReference.resolve(encoded, from: source, assets: files)?.path, root)

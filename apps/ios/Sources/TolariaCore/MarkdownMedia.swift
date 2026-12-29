@@ -16,19 +16,32 @@ struct MarkdownMedia: Equatable {
     private static let safe = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~/"))
 
     init?(_ path: String) {
+        self.init(path, from: VaultLinkOrigin(""))
+    }
+
+    init?(_ path: String, from origin: VaultLinkOrigin) {
         guard Self.valid(path), Self.valid(path.removingPercentEncoding ?? path) else { return nil }
         let suffix = (path as NSString).pathExtension.lowercased()
-        let parts = path.split(separator: "/")
-        let attachment = parts.dropLast().contains { $0.lowercased() == "attachments" }
         let image = Self.imageTypes.contains(suffix)
-        guard image || attachment || Self.otherTypes.contains(suffix) else { return nil }
-        guard let destination = path.addingPercentEncoding(withAllowedCharacters: Self.safe) else { return nil }
+        guard image || Self.supportsFile(path, suffix: suffix) else { return nil }
+        guard let destination = Self.destination(path, from: origin) else { return nil }
         self.path = path
         isImage = image
         let filename = (path as NSString).lastPathComponent
         name = (filename as NSString).deletingPathExtension.filter { $0 != "[" && $0 != "]" }
         let label = name.isEmpty ? filename : name
         markdown = (image ? "!" : "") + "[\(label)](\(destination))"
+    }
+
+    private static func destination(_ path: String, from origin: VaultLinkOrigin) -> String? {
+        let link = path.hasPrefix("attachments/") ? path : origin.relativePath(to: path, explicit: true)
+        return link.addingPercentEncoding(withAllowedCharacters: safe)
+    }
+
+    private static func supportsFile(_ path: String, suffix: String) -> Bool {
+        otherTypes.contains(suffix) || path.split(separator: "/").dropLast().contains {
+            $0.lowercased() == "attachments"
+        }
     }
 
     private static func valid(_ path: String) -> Bool {
