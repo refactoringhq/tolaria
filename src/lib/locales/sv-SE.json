@@ -106,6 +106,8 @@
   "menu.application": "Programmeny",
   "menu.file": "Arkiv",
   "menu.edit": "Redigera",
+  "backlink.edit": "Ctrl+E eller mellanklick för att redigera",
+  "backlink.changed": "Den här anteckningen har ändrats. Kopiera dina ändringar innan du öppnar förhandsgranskningen igen.",
   "menu.view": "Visa",
   "menu.go": "Gå",
   "menu.note": "Anteckning",

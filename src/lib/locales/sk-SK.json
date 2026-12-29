@@ -106,6 +106,8 @@
   "menu.application": "Ponuka aplikácie",
   "menu.file": "Súbor",
   "menu.edit": "Upraviť",
+  "backlink.edit": "Stlačte Ctrl+E alebo kliknite prostredným tlačidlom myši na úpravu",
+  "backlink.changed": "Táto poznámka sa zmenila. Pred opätovným otvorením náhľadu skopírujte svoje úpravy.",
   "menu.view": "Zobraziť",
   "menu.go": "Prejsť",
   "menu.note": "Poznámka",

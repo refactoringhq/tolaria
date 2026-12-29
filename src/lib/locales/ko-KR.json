@@ -106,6 +106,8 @@
   "menu.application": "애플리케이션 메뉴",
   "menu.file": "파일",
   "menu.edit": "편집",
+  "backlink.edit": "편집하려면 Ctrl+E를 누르거나 가운데 버튼을 클릭하세요.",
+  "backlink.changed": "이 노트가 변경되었습니다. 미리 보기를 다시 열기 전에 수정한 내용을 복사하세요.",
   "menu.view": "보기",
   "menu.go": "이동",
   "menu.note": "노트",

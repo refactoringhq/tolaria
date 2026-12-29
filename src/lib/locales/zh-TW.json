@@ -106,6 +106,8 @@
   "menu.application": "應用程式選單",
   "menu.file": "檔案",
   "menu.edit": "編輯",
+  "backlink.edit": "按 Ctrl+E 或中鍵點擊以編輯",
+  "backlink.changed": "此筆記已變更。在重新開啟預覽之前，請先複製您的編輯內容。",
   "menu.view": "檢視",
   "menu.go": "前往",
   "menu.note": "筆記",

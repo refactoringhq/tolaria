@@ -106,6 +106,8 @@
   "menu.application": "Application menu",
   "menu.file": "File",
   "menu.edit": "Edit",
+  "backlink.edit": "Ctrl+E or middle click to edit",
+  "backlink.changed": "This note has changed. Copy your edits before reopening the preview.",
   "menu.view": "View",
   "menu.go": "Go",
   "menu.note": "Note",

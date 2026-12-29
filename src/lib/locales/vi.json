@@ -106,6 +106,8 @@
   "menu.application": "Menu ứng dụng",
   "menu.file": "Tệp",
   "menu.edit": "Chỉnh sửa",
+  "backlink.edit": "Nhấn Ctrl+E hoặc nhấp chuột giữa để chỉnh sửa",
+  "backlink.changed": "Ghi chú này đã thay đổi. Hãy sao chép các nội dung bạn đã chỉnh sửa trước khi mở lại chế độ xem trước.",
   "menu.view": "Xem",
   "menu.go": "Đi",
   "menu.note": "Ghi chú",

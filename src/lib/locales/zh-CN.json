@@ -106,6 +106,8 @@
   "menu.application": "应用菜单",
   "menu.file": "文件",
   "menu.edit": "编辑",
+  "backlink.edit": "按 Ctrl+E 或中键单击以编辑",
+  "backlink.changed": "此笔记已发生变更。在重新打开预览之前，请先复制您的编辑内容。",
   "menu.view": "视图",
   "menu.go": "前往",
   "menu.note": "笔记",

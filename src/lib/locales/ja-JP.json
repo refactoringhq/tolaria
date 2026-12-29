@@ -106,6 +106,8 @@
   "menu.application": "アプリケーションメニュー",
   "menu.file": "ファイル",
   "menu.edit": "編集",
+  "backlink.edit": "Ctrl+E またはミドルクリックで編集",
+  "backlink.changed": "このノートは変更されています。プレビューを再度開く前に、編集内容をコピーしてください。",
   "menu.view": "表示",
   "menu.go": "移動",
   "menu.note": "ノート",

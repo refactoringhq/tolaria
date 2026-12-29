@@ -106,6 +106,8 @@
   "menu.application": "Menu aplikasi",
   "menu.file": "File",
   "menu.edit": "Edit",
+  "backlink.edit": "Ctrl+E atau klik tombol tengah untuk mengedit",
+  "backlink.changed": "Catatan ini telah berubah. Salin perubahan Anda sebelum membuka kembali pratinjau.",
   "menu.view": "Lihat",
   "menu.go": "Mulai",
   "menu.note": "Catatan",
