@@ -65,6 +65,38 @@ final class LinkTapTests: XCTestCase {
         XCTAssertEqual(updated.replacingOccurrences(of: "7", with: ""), original)
     }
 
+    func testAlternatingFirstTapsEditOnlyTheTouchedParagraph() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_FOCUS_FIXTURE"] == "1",
+                          "Requires a disposable Project brief note")
+        continueAfterFailure = false
+        app.launch()
+        tap("note.Plain.md")
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 6))
+        let original = try XCTUnwrap(editor.value as? String)
+        capture("Project brief")
+        try checkInsertion(editor, original, line: 2, offset: CGVector(dx: 162, dy: 100))
+        try checkInsertion(editor, original, line: 0, offset: CGVector(dx: 116, dy: 34))
+        try checkInsertion(editor, original, line: 2, offset: CGVector(dx: 162, dy: 100))
+        capture("Body restored")
+    }
+
+    private func checkInsertion(_ editor: XCUIElement, _ original: String, line: Int, offset: CGVector) throws {
+        editor.coordinate(withNormalizedOffset: .zero).withOffset(offset).tap()
+        let done = app.buttons["note.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 4))
+        editor.typeText("7")
+        let updated = try XCTUnwrap(editor.value as? String)
+        let lines = updated.components(separatedBy: "\n")
+        XCTAssertTrue(lines.indices.contains(line) && lines[line].contains("7"))
+        XCTAssertEqual(updated.replacingOccurrences(of: "7", with: ""), original)
+        capture(line == 0 ? "Editing title" : "Editing paragraph")
+        tap("note.undo")
+        XCTAssertEqual(editor.value as? String, original)
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 4))
+    }
+
     func testReaderReturnsToTheSamePassageAfterFollowingALink() throws {
         try checkReturn(reading: true)
     }

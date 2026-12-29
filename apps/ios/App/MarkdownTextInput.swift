@@ -104,6 +104,20 @@ final class MarkdownTextInput: UITextView {
         return button
     }
 
+    // Let UIKit start the keyboard session at the tapped text. Moving the
+    // caret after focus asks the keyboard to load the previous context first.
+    @discardableResult
+    func beginEditing(at selection: NSRange) -> Bool {
+        guard isEditable, markedTextRange == nil, window != nil else { return false }
+        let previous = selectedRange
+        if previous != selection { selectedRange = selection }
+        guard isFirstResponder || becomeFirstResponder() else {
+            selectedRange = previous
+            return false
+        }
+        return true
+    }
+
     func textRange(for range: NSRange) -> UITextRange? {
         guard let start = position(from: beginningOfDocument, offset: range.location),
               let end = position(from: start, offset: range.length) else { return nil }

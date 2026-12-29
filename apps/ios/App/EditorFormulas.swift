@@ -135,11 +135,10 @@ final class EditorFormulas {
     private func makeButton(_ index: Int, _ view: MarkdownTextInput) -> BlockPreviewControl {
         let control = BlockPreviewControl()
         control.onOpen = { [weak self, weak view] point in
-            guard let self, let view, view.isEditable, view.markedTextRange == nil,
-                  self.items.indices.contains(index), view.becomeFirstResponder() else { return }
+            guard let self, let view, self.items.indices.contains(index) else { return }
             let item = self.items[index]
-            guard let preview = self.images[item.key] else { return }
-            view.selectedRange = preview.selection(at: point, in: item)
+            guard let preview = self.images[item.key],
+                  view.beginEditing(at: preview.selection(at: point, in: item)) else { return }
             view.scrollRangeToVisible(view.selectedRange)
         }
         view.addSubview(control)

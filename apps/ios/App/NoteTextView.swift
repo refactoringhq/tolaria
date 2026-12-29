@@ -389,7 +389,6 @@ extension NoteTextView.Coordinator: UIGestureRecognizerDelegate {
             && input.textStorage.string == NoteFactory.emptyDraftBody
         let index = empty ? initialCursor(in: NoteFactory.emptyDraftBody)
             : input.offset(from: input.beginningOfDocument, to: position)
-        guard input.becomeFirstResponder() else { return }
-        input.selectedRange = NSRange(location: index, length: 0)
+        input.beginEditing(at: NSRange(location: index, length: 0))
     }
 }
