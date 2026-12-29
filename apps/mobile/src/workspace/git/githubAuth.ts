@@ -1,9 +1,12 @@
+const GITHUB_APP_CLIENT_ID = 'Iv23lik8DTFcmSSOl6Jn'
+
 export type GitHubSession = {
   accessToken: string
   refreshToken?: string
   expiresAt?: number
   login: string
   userId: number
+  provider?: 'github-app' | 'oauth'
 }
 export type GitHubDeviceCode = {
   device_code: string
@@ -81,14 +84,20 @@ function nextDevicePollInterval(error: unknown, interval: number): number {
 export async function refreshGitHubSession(session: GitHubSession, clientId: string, request: GitHubRequest = fetch, signal?: AbortSignal) {
   if (!session.expiresAt || session.expiresAt > Date.now() + 60_000) return session
   if (!session.refreshToken) throw new Error('githubAuthorizationExpired')
+  const refreshClientId = session.provider === 'github-app' ? GITHUB_APP_CLIENT_ID : clientId
   const tokens = await githubForm<TokenResponse>('oauth/access_token', {
-    client_id: clientId, grant_type: 'refresh_token', refresh_token: session.refreshToken,
+    client_id: refreshClientId, grant_type: 'refresh_token', refresh_token: session.refreshToken,
   }, request, signal)
   if (!tokens.access_token) throw new Error('githubAuthorizationExpired')
-  return identifyGitHubSession(tokens, request, signal)
+  return identifyGitHubSession(tokens, request, signal, session.provider)
 }
 
-async function identifyGitHubSession(tokens: TokenResponse, request: GitHubRequest, signal?: AbortSignal): Promise<GitHubSession> {
+async function identifyGitHubSession(
+  tokens: TokenResponse,
+  request: GitHubRequest,
+  signal?: AbortSignal,
+  provider?: GitHubSession['provider'],
+): Promise<GitHubSession> {
   const accessToken = requiredAccessToken(tokens)
   const user = await githubApi<{ id: number; login: string }>('user', accessToken, request, signal)
   validateGitHubIdentity(user)
@@ -98,6 +107,7 @@ async function identifyGitHubSession(tokens: TokenResponse, request: GitHubReque
     expiresAt: tokenExpiry(tokens),
     login: user.login,
     userId: user.id,
+    ...(provider ? { provider } : {}),
   }
 }
 
