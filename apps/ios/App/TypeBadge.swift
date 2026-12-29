@@ -38,14 +38,14 @@ struct TypeBadge: View {
     var icon: String?
     var color: String?
 
-    private var fallback: String {
+    static func fallback(for name: String) -> String {
         let icons = ["person": "user", "project": "rocket", "type": "shapes", "topic": "tag", "event": "calendar-blank"]
         return icons[name.lowercased()] ?? "note"
     }
 
     var body: some View {
         let type = model.definitions[name.folded]
-        let glyph = Text(Phosphor.glyph(icon ?? type?.icon ?? fallback))
+        let glyph = Text(Phosphor.glyph(icon ?? type?.icon ?? Self.fallback(for: name)))
         Group {
             if prominence == .increased {
                 glyph

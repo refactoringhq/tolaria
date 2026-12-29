@@ -7,6 +7,13 @@ final class StartupSession {
     fileprivate let contact = StartupContact()
     var preview: StartupPreview
     var navigated = false
+    var archived = false
+
+    var title: String {
+        if case .type(let name) = preview.scope,
+           let type = preview.navigation?.types.first(where: { $0.name == name }) { return type.label }
+        return preview.scope.title
+    }
 
     init(vault: Vault, preview: StartupPreview) {
         vaultID = vault.id
@@ -14,10 +21,16 @@ final class StartupSession {
         self.preview = preview
     }
 
-    func choose(_ scope: CollectionScope) {
+    func usesCustomOrder(first: StartupPreview.Item?) -> Bool {
+        guard case .type = preview.scope else { return false }
+        return first?.order != nil
+    }
+
+    func choose(_ scope: CollectionScope, archived: Bool = false) {
         guard preview.request == nil else { return }
         navigated = true
         preview.scope = scope
+        self.archived = archived
     }
 }
 
@@ -68,9 +81,7 @@ struct StartupScreen: View {
 
     private var navigation: some View {
         List {
-            Button(CollectionScope.inbox.title, phosphor: "tray") { session.choose(.inbox) }
-            Button(CollectionScope.all.title, phosphor: "copy") { session.choose(.all) }
-            Button(CollectionScope.archive.title, phosphor: "archive") { session.choose(.archive) }
+            StartupNavigation(session: session, sidebar: true)
         }
         .listStyle(.sidebar)
         .navigationTitle(tr("noteList.title.notes"))
@@ -78,33 +89,33 @@ struct StartupScreen: View {
     }
 
     private var list: some View {
-        let rows = session.preview.rows(in: session.preview.scope)
+        let rows = session.preview.rows(in: session.preview.scope, archived: session.archived)
         let choices = rows.prefix(window.limit)
-        let calendar = Calendar.current
-        let groups = Dictionary(grouping: choices) { calendar.startOfDay(for: $0.modified) }
-        let edge = choices.last?.path
-        let count = choices.count
+        let ordered = session.usesCustomOrder(first: choices.first)
+        let groups = ordered ? [:] : Dictionary(grouping: choices) { Calendar.current.startOfDay(for: $0.modified) }
         return List {
             if !split, let failure = model.startupFailure {
                 StartupRecovery(failure: failure, preview: true, compact: true)
                     .listRowInsets(EdgeInsets())
             }
-            CollectionHeading(title: session.preview.scope.title, tablet: split, count: rows.count)
+            CollectionHeading(title: session.title, tablet: split, count: rows.count)
                 .reportsTitleVisibility($collapsed)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 6, leading: split ? 16 : 20, bottom: 14, trailing: 16))
-            ForEach(groups.keys.sorted(by: >), id: \.self) { date in
-                LibraryDate(date: date, tablet: split)
-                ForEach(groups[date] ?? []) { note in
-                        row(note)
-                            .listRowInsets(EdgeInsets())
-                            .onAppear { if edge == note.path { window.reveal(after: count) } }
+            if case .folder = session.preview.scope { filter }
+            if case .type = session.preview.scope { filter }
+            if ordered {
+                visibleRows(Array(choices), in: choices)
+            } else {
+                ForEach(groups.keys.sorted(by: >), id: \.self) { date in
+                    LibraryDate(date: date, tablet: split)
+                    visibleRows(groups[date] ?? [], in: choices)
                 }
             }
         }
         .listStyle(.plain)
         .motionProbe(.list)
-        .navigationTitle(collapsed ? session.preview.scope.title : "")
+        .navigationTitle(collapsed ? session.title : "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarRole(.editor)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -114,6 +125,22 @@ struct StartupScreen: View {
         }
         .toolbar { actions }
         .disabled(session.preview.request != nil)
+    }
+
+    private func visibleRows(
+        _ rows: [StartupPreview.Item], in windowRows: ArraySlice<StartupPreview.Item>
+    ) -> some View {
+        let edge = windowRows.last?.path
+        let count = windowRows.count
+        return ForEach(rows) { note in
+            row(note)
+                .listRowInsets(EdgeInsets())
+                .onAppear { if edge == note.path { window.reveal(after: count) } }
+        }
+    }
+
+    private var filter: some View {
+        CollectionArchiveFilter(counts: session.preview.counts(in: session.preview.scope), archived: $session.archived)
     }
 
     private func row(_ note: StartupPreview.Item) -> some View {
@@ -148,11 +175,9 @@ struct StartupScreen: View {
     @ToolbarContentBuilder private var actions: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             Menu {
-                Button(CollectionScope.inbox.title, phosphor: "tray") { session.choose(.inbox) }
-                Button(CollectionScope.all.title, phosphor: "copy") { session.choose(.all) }
-                Button(CollectionScope.archive.title, phosphor: "archive") { session.choose(.archive) }
+                StartupNavigation(session: session, sidebar: false)
             } label: {
-                Label(session.preview.scope.title, phosphor: split ? "list.bullet" : "sidebar.left")
+                Label(session.title, phosphor: split ? "list.bullet" : "sidebar.left")
                     .motionProbe(.menu)
             }
             .accessibilityIdentifier("startup.browse")
@@ -270,7 +295,7 @@ extension Workspace {
             if let preview = await Task.detached(operation: { cache.read(vault) }).value {
                 let session = StartupSession(vault: vault, preview: preview)
                 if let previous, previous.navigated, previous.preview.matches(vault) {
-                    session.choose(previous.preview.scope)
+                    session.choose(previous.preview.scope, archived: previous.archived)
                 }
                 startup = session
                 state.telemetry.capture(.startupPreview)
@@ -290,11 +315,20 @@ extension Workspace {
 
     private func resumeStartup() {
         guard let startup, let active, incoming == nil, startup.preview.matches(active) else { return }
+        let request = startup.preview.consume(for: active, fresh: library)
         if startup.navigated {
-            scope = startup.preview.scope
-            history.visit(Location(scope: scope, path: nil))
+            let target = startup.preview.scope
+            if StartupPreview.canResume(target, folders: folders, types: typeCatalog) {
+                let archived = startup.archived && request != .create
+                revealCollection(target, archived: archived)
+                history.visit(Location(scope: target, path: nil, archived: archived))
+            } else if request == .create {
+                // A vanished destination must never create a file in the fallback collection.
+                failed = "mobile.native.historyConflict"
+                return
+            }
         }
-        applyStartupRequest(startup.preview.consume(for: active, fresh: library))
+        applyStartupRequest(request)
     }
 
     private func applyStartupRequest(_ request: StartupPreview.Request?) {
@@ -304,6 +338,7 @@ extension Workspace {
         case .create: create()
         case .search: presented = .search
         case .missing: failed = "mobile.editor.readFailed"
+        case .destinationChanged: failed = "mobile.native.historyConflict"
         case nil: break
         }
     }
@@ -313,11 +348,12 @@ extension Workspace {
         let cache = StartupCache(home: home)
         let previous = pendingCache
         let snapshot = library
+        let directories = folders
         previous?.cancel()
         pendingCache = Task.detached(priority: .utility) {
             await previous?.value
             guard !Task.isCancelled else { return }
-            let preview = StartupPreview(vault: active, library: snapshot)
+            let preview = StartupPreview(vault: active, library: snapshot, folders: directories)
             guard !Task.isCancelled else { return }
             try? cache.save(preview)
         }

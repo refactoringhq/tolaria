@@ -19,6 +19,93 @@ final class StartupPreviewTests: XCTestCase {
         Note(path: path, source: prefix + "# Morning\n\nPrivate text that must not be cached", modified: fixed)
     }
 
+    func testNestedFoldersAndCanonicalTypesMatchLiveRowsWithoutReadingBodies() throws {
+        let start = vault("trial")
+        let cache = StartupCache(home: home)
+        let definition = Note(path: "Types/Meeting.md",
+                              source: "---\ntype: Type\n_sidebar_label: Gatherings\n---\n# Meeting", modified: fixed)
+        let notes = [
+            definition,
+            item("Work/Plan.md"),
+            item("Work/Design/Review.md", prefix: "---\ntype: Meetings\n---\n"),
+            item("Workshops/Today.md", prefix: "---\ntype: Meeting\n---\n"),
+            item("Work/History.md", prefix: "---\ntype: Meeting\n_archived: true\n---\n")
+        ]
+        let fresh = Library(notes: notes)
+        try cache.save(StartupPreview(vault: start, library: fresh))
+        let preview = try XCTUnwrap(cache.read(start))
+        for folder in ["Work", "Work/Design", "Workshops"] {
+            let scope = CollectionScope.folder(folder)
+            XCTAssertEqual(preview.rows(in: scope).map(\.path), fresh.members(of: scope).map(\.path))
+        }
+        let live = TypeCollection(notes: notes).rows("Meeting", in: fresh.notes, archived: false)
+        XCTAssertEqual(preview.rows(in: .type("Meeting")).map(\.path), live.map(\.path))
+        let data = try Data(contentsOf: cache.url)
+        XCTAssertNil(data.range(of: Data("Private text".utf8)))
+    }
+
+    func testTypeSortUsesTheLiveOrderWithoutCachingPropertyValues() throws {
+        let start = vault("trial")
+        let cache = StartupCache(home: home)
+        let definition = Note(path: "Types/Meeting.md",
+                              source: "---\ntype: Type\n_sort: property:venue:asc\n---\n# Meeting", modified: fixed)
+        let later = item("a.md", prefix: "---\ntype: Meeting\nvenue: Secret room Z\n---\n")
+        let earlier = item("b.md", prefix: "---\ntype: Meeting\nvenue: Secret room A\n---\n")
+        let library = Library(notes: [definition, later, earlier])
+        try cache.save(StartupPreview(vault: start, library: library))
+        let preview = try XCTUnwrap(cache.read(start))
+        XCTAssertEqual(preview.rows(in: .type("Meeting")).map(\.path), ["b.md", "a.md"])
+        XCTAssertEqual(preview.rows(in: .inbox).map(\.path), ["a.md", "b.md"])
+        XCTAssertNil(try Data(contentsOf: cache.url).range(of: Data("Secret room".utf8)))
+    }
+
+    func testQueuedCreationRejectsRenamedDefinitionEvenWithOldInstances() {
+        let start = vault("trial")
+        let meeting = item("today.md", prefix: "---\ntype: Meeting\n---\n")
+        let path = "Types/Meeting.md"
+        let prefix = "---\ntype: Type\n---\n# "
+        let original = Note(path: path, source: prefix + "Meeting", modified: fixed)
+        let renamed = Note(path: path, source: prefix + "Gathering", modified: fixed)
+        let library = Library(notes: [meeting, original])
+        var preview = StartupPreview(vault: start, library: library)
+        preview.scope = .type("Meeting")
+        preview.enqueue(.create)
+        let changed = Library(notes: [meeting, renamed])
+        XCTAssertNotEqual(preview.consume(for: start, fresh: changed), .create)
+        preview.enqueue(.create)
+        XCTAssertNotEqual(preview.consume(for: start, fresh: Library(notes: [meeting])), .create)
+        preview.enqueue(.create)
+        XCTAssertEqual(preview.consume(for: start, fresh: library), .create)
+    }
+
+    func testVisibleTypesAndFolderFilterFollowTheVerifiedCatalog() throws {
+        let start = vault("trial")
+        let cache = StartupCache(home: home)
+        let meeting = Note(path: "Types/Meeting.md",
+                           source: "---\ntype: Type\n_sidebar_label: Gatherings\n---\n# Meeting", modified: fixed)
+        let draft = Note(path: "Types/Draft.md",
+                         source: "---\ntype: Type\nvisible: false\n---\n# Draft", modified: fixed)
+        let notes = [
+            meeting, draft,
+            item("Work/Review.md", prefix: "---\ntype: Meeting\n---\n"),
+            item("Work/Old/Review.md", prefix: "---\ntype: Meeting\n_archived: true\n---\n")
+        ]
+        let catalog = TypeCollection(notes: notes)
+        let folders = ["Types", "Work", "Work/Old"]
+        try cache.save(StartupPreview(vault: start, library: Library(notes: notes), folders: folders))
+        let preview = try XCTUnwrap(cache.read(start))
+        XCTAssertEqual(preview.navigation?.types.map(\.label), ["Gatherings"])
+        XCTAssertEqual(preview.navigation?.folders, folders)
+        for scope in [CollectionScope.type("Meeting"), .folder("Work")] {
+            XCTAssertEqual(preview.rows(in: scope, archived: true).map(\.path), ["Work/Old/Review.md"])
+            XCTAssertEqual(preview.counts(in: scope), ScopeCounts(open: 1, archived: 1))
+            XCTAssertTrue(StartupPreview.canResume(scope, folders: folders, types: catalog))
+            XCTAssertFalse(StartupPreview.canResume(scope, folders: [], types: TypeCollection(notes: [])))
+        }
+        XCTAssertFalse(StartupPreview.canResume(.type("Draft"), folders: folders, types: catalog))
+        XCTAssertFalse(StartupPreview.canResume(.folder("Work/../Other"), folders: folders, types: catalog))
+    }
+
     func testReadOnlyPreviewHasNoBodyAndIsBoundToRegisteredVaultOnly() throws {
         let start = vault("trial")
         let cache = StartupCache(home: home)
@@ -93,6 +180,7 @@ final class StartupPreviewTests: XCTestCase {
         let data = try Data(contentsOf: cache.url)
         var legacy = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         var items = try XCTUnwrap(legacy["notes"] as? [[String: Any]])
+        legacy.removeValue(forKey: "navigation")
         items[0].removeValue(forKey: "badge")
         legacy["notes"] = items
         try JSONSerialization.data(withJSONObject: legacy).write(to: cache.url)

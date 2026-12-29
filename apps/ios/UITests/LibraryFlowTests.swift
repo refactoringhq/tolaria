@@ -247,7 +247,7 @@ final class LibraryFlowTests: XCTestCase {
 @MainActor
 final class StartupInteractionTests: XCTestCase {
     let app = XCUIApplication()
-    private let meeting = "note.Work/Launch meeting.md"
+    let meeting = "note.Work/Launch meeting.md"
 
     override func setUpWithError() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_STARTUP_INTERACTION"] == "1",
@@ -342,7 +342,7 @@ final class StartupInteractionTests: XCTestCase {
         capture("Live meeting")
     }
 
-    private func capture(_ name: String) {
+    func capture(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways

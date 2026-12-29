@@ -197,12 +197,7 @@ struct NoteList: View {
         let catalog = model.typeCatalog(in: library)
         let counts = library.scopeCounts(model.scope, catalog: catalog, pending: model.pendingRows)
         let archived = Binding(get: { model.showArchived }, set: { model.show(model.scope, archived: $0) })
-        return Picker("", selection: archived) {
-            Text(tr("noteList.filter.open") + " (" + counts.open.formatted() + ")").tag(false)
-            Text(tr("noteList.filter.archived") + " (" + counts.archived.formatted() + ")").tag(true)
-        }
-        .pickerStyle(.segmented)
-        .listRowSeparator(.hidden)
+        return CollectionArchiveFilter(counts: counts, archived: archived)
     }
 
     private var emptyMessage: String {

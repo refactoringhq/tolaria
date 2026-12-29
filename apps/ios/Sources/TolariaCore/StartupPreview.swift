@@ -7,6 +7,7 @@ struct StartupPreview: Codable {
         case search
         case open(String)
         case missing
+        case destinationChanged
     }
 
     struct Badge: Codable {
@@ -16,8 +17,8 @@ struct StartupPreview: Codable {
         let color: String?
         let custom: String?
 
-        init(note: Note, definition: TypeDefinition?) {
-            type = String(note.type.prefix(80))
+        init(note: Note, canonical: String, definition: TypeDefinition?) {
+            type = canonical.count <= 80 ? canonical : ""
             favorite = note.favorite
             symbol = Self.local(definition?.icon)
             color = Self.local(definition?.color)
@@ -25,7 +26,7 @@ struct StartupPreview: Codable {
         }
 
         // Remote picture addresses and paths have no place in the startup list.
-        private static func local(_ value: String?) -> String? {
+        fileprivate static func local(_ value: String?) -> String? {
             guard let value, value.utf8.count <= 80 else { return nil }
             return value.rangeOfCharacter(from: CharacterSet(charactersIn: ":/\\\n")) == nil ? value : nil
         }
@@ -39,10 +40,19 @@ struct StartupPreview: Codable {
         let all: Bool
         let archived: Bool
         let badge: Badge?
+        var order: Int?
         var id: String { path }
 
-        init(_ note: Note, definition: TypeDefinition?) {
-            badge = Badge(note: note, definition: definition)
+        func belongs(to scope: CollectionScope) -> Bool {
+            switch scope {
+            case .folder(let name): path.hasPrefix(name + "/")
+            case .type(let name): badge?.type == name
+            default: false
+            }
+        }
+
+        init(_ note: Note, canonical: String, definition: TypeDefinition?) {
+            badge = Badge(note: note, canonical: canonical, definition: definition)
             path = note.path
             title = String(note.title.prefix(250))
             modified = note.modified
@@ -52,9 +62,34 @@ struct StartupPreview: Codable {
         }
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case id, folder, notes
+    /// Display names and order only. Type templates, note content and pending actions stay out of the cache.
+    struct Category: Codable {
+        let name: String
+        let label: String
+        let symbol: String?
+        let definitionPath: String?
     }
+
+    struct Navigation: Codable {
+        let folders: [String]
+        let types: [Category]
+
+        init(folders: [String], catalog: TypeCollection) {
+            self.folders = Array(folders.prefix(10_000))
+            types = catalog.visible.compactMap { section in
+                guard section.name.count <= 80 else { return nil }
+                let symbol = Badge.local(section.definition?.icon)
+                return Category(name: section.name, label: String(section.label.prefix(80)), symbol: symbol,
+                                definitionPath: section.definition?.note.path)
+            }
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, folder, notes, navigation
+    }
+
+    let navigation: Navigation?
 
     private let id: String
     private let folder: String
@@ -62,13 +97,35 @@ struct StartupPreview: Codable {
     var request: Request?
     var scope = CollectionScope.all
 
-    init(vault: Vault, library: Library) {
+    init(vault: Vault, library: Library, folders: [String] = []) {
         id = vault.id
         folder = Self.key(vault)
         let types = library.notes.filter { $0.type == "Type" }.compactMap(TypeDefinition.init)
         let definitions = Dictionary(types.map { ($0.name.folded, $0) }, uniquingKeysWith: { first, _ in first })
-        notes = library.notes.prefix(10_000).map { Item($0, definition: definitions[$0.type.folded]) }
+        let catalog = TypeCollection(names: library.types, definitions: Array(definitions.values))
+        navigation = Navigation(folders: folders, catalog: catalog)
+        let visible = library.notes.prefix(10_000)
+        let ranks = Self.ranks(for: visible, catalog: catalog)
+        notes = visible.map { note in
+            let name = catalog.canonical(note.type)
+            var item = Item(note, canonical: name, definition: definitions[name.folded])
+            item.order = ranks[note.path]
+            return item
+        }
         resetScope()
+    }
+
+    // Cache relative order only. The property used for sorting can be private.
+    private static func ranks(for notes: ArraySlice<Note>, catalog: TypeCollection) -> [String: Int] {
+        let custom = catalog.visible.filter { $0.definition?.sort?.isEmpty == false }
+        guard !custom.isEmpty else { return [:] }
+        let groups = Dictionary(grouping: notes) { catalog.canonical($0.type) }
+        var result = [String: Int]()
+        for section in custom {
+            guard let sort = section.definition?.sort, let group = groups[section.name] else { continue }
+            for (index, note) in ViewSort(sort).ordered(group).enumerated() { result[note.path] = index }
+        }
+        return result
     }
 
     private static func key(_ vault: Vault) -> String {
@@ -79,11 +136,38 @@ struct StartupPreview: Codable {
         scope = notes.contains(where: \.inbox) ? .inbox : .all
     }
 
-    func rows(in filter: CollectionScope) -> [Item] {
+    func rows(in filter: CollectionScope, archived: Bool = false) -> [Item] {
         switch filter {
         case .archive: notes.filter(\.archived)
         case .inbox: notes.filter(\.inbox)
-        default: notes.filter(\.all)
+        case .all: notes.filter(\.all)
+        case .type:
+            orderedRows(in: filter, archived: archived)
+        default: notes.filter { $0.archived == archived && $0.belongs(to: filter) }
+        }
+    }
+
+    private func orderedRows(in scope: CollectionScope, archived: Bool) -> [Item] {
+        let rows = notes.filter { $0.archived == archived && $0.belongs(to: scope) }
+        guard rows.first?.order != nil else { return rows }
+        return rows.sorted { ($0.order ?? .max) < ($1.order ?? .max) }
+    }
+
+    func counts(in scope: CollectionScope) -> ScopeCounts {
+        notes.reduce(into: ScopeCounts()) { result, item in
+            guard item.belongs(to: scope) else { return }
+            if item.archived { result.archived += 1 } else { result.open += 1 }
+        }
+    }
+
+    /// Check exact identities in the live catalog before restoring a collection or queuing creation there.
+    static func canResume(_ scope: CollectionScope, folders: [String],
+                          types: @autoclosure () -> TypeCollection) -> Bool {
+        switch scope {
+        case .folder(let name): folders.contains(name)
+        case .type(let name): types().visible.contains { $0.name == name }
+        case .all, .inbox, .archive: true
+        default: false
         }
     }
 
@@ -100,7 +184,24 @@ struct StartupPreview: Codable {
         defer { request = nil }
         guard matches(vault) else { return nil }
         if case .open(let path) = request, fresh[path] == nil { return .missing }
+        if request == .create, case .type(let name) = scope, !matchesCreationTarget(name, in: fresh) {
+            return .destinationChanged
+        }
         return request
+    }
+
+    // A rename can leave an inferred type of the old name even though the file
+    // with that name now supplies a different template to NoteFactory.
+    private func matchesCreationTarget(_ name: String, in fresh: Library) -> Bool {
+        guard let cached = navigation?.types.first(where: { $0.name == name }) else { return false }
+        let requested = TypeName(name)
+        do {
+            let definition = try TypeDefinition.lookup(requested, in: fresh.notes)
+            return (definition?.name ?? requested.instanceName) == name &&
+                definition?.note.path == cached.definitionPath
+        } catch {
+            return false
+        }
     }
 }
 
