@@ -6,19 +6,25 @@ struct EditorToolbarActions<Actions: View>: ToolbarContent {
     @ViewBuilder let actions: () -> Actions
 
     var body: some ToolbarContent {
-        if #available(iOS 18, *) {
+        if #available(iOS 26, *), editing {
+            groupedActions
+        } else if #available(iOS 18, *) {
             ToolbarItemGroup(placement: .topBarTrailing) { actions() }
         } else {
-            // iOS 17 overflows Done into a second More menu with five trailing items.
-            // Keep the 44-point controls together and leave confirmation to the system.
-            ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 0) { actions() }
-            }
+            groupedActions
         }
         if editing {
             ToolbarItem(placement: .confirmationAction) {
                 doneButton.accessibilityIdentifier("note.done")
             }
+        }
+    }
+
+    // Five individual trailing items can put Done in a second overflow
+    // menu on iOS 17 and with Liquid Glass. Keep confirmation separate.
+    private var groupedActions: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            HStack(spacing: 0) { actions() }
         }
     }
 
