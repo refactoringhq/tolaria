@@ -5,29 +5,36 @@ struct ReadingSource: View {
     let actions: ReadingActions
 
     var body: some View {
+        switch source.kind {
+        case .math:
+            DisplayEquation(source: source.content, editable: actions.editable, open: openSource)
+                .accessibilityIdentifier("note.reader.block.\(source.range.location)")
+        case .whiteboard:
+            card { ReadingBoard(source: source.content) }
+        case .mermaid:
+            card { ReadingOfflinePreview(kind: .mermaid, source: source.content) }
+        case .code:
+            card { ReadingLiteral(content: source.content) }
+        }
+    }
+
+    private func openSource() {
+        actions.block(.source, source.range.location)
+    }
+
+    private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(verbatim: title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 Spacer()
                 if actions.editable {
-                    Button(tr("editor.sourceBlock.edit"), phosphor: "pencil") {
-                        actions.block(.source, source.range.location)
-                    }
-                    .labelStyle(.iconOnly)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityIdentifier("note.reader.block.\(source.range.location)")
+                    Button(tr("editor.sourceBlock.edit"), phosphor: "pencil", action: openSource)
+                        .labelStyle(.iconOnly)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityIdentifier("note.reader.block.\(source.range.location)")
                 }
             }
-            switch source.kind {
-            case .whiteboard:
-                ReadingBoard(source: source.content)
-            case .mermaid:
-                ReadingOfflinePreview(kind: .mermaid, source: source.content)
-            case .math:
-                ReadingOfflinePreview(kind: .displayMath, source: source.content)
-            case .code:
-                ReadingLiteral(content: source.content)
-            }
+            content()
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -104,16 +111,26 @@ struct ReadingFormula: View {
     let actions: ReadingActions
 
     var body: some View {
-        Button {
+        DisplayEquation(source: equation.source, editable: actions.editable) {
             actions.math(equation)
-        } label: {
-            ReadingOfflinePreview(kind: .displayMath, source: equation.source)
+        }
+    }
+}
+
+private struct DisplayEquation: View {
+    let source: String
+    let editable: Bool
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            ReadingOfflinePreview(kind: .displayMath, source: source)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: equation.source))
-        .disabled(!actions.editable)
+        .accessibilityLabel(Text(verbatim: source))
+        .disabled(!editable)
     }
 }
 

@@ -108,12 +108,23 @@ final class EditorFormulas {
     private func frame(for item: Item, image: UIImage, in view: MarkdownTextInput) -> CGRect? {
         let prefix = NSRange(location: item.span.location, length: 1)
         guard let range = view.textRange(for: prefix) else { return nil }
-        let rect = view.firstRect(for: range)
         if let kind = item.key.block, let style {
+            let rect = view.firstRect(for: range)
             let size = Self.projection(image, width: style.width, kind: kind)
             let top = rect.isEmpty ? view.caretRect(for: range.start).minY : rect.minY
             return CGRect(x: view.textContainerInset.left, y: top, width: size.width, height: size.height)
         }
+        return equationFrame(for: item, image: image, in: view, range: range)
+    }
+
+    private func equationFrame(
+        for item: Item, image: UIImage, in view: MarkdownTextInput, range: UITextRange
+    ) -> CGRect {
+        if item.key.display,
+           let target = displayTarget(item, in: view.textStorage, caret: view.caretRect(for: range.start)) {
+            return target
+        }
+        let rect = view.firstRect(for: range)
         if !rect.isEmpty { return rect }
         // TextKit can return an empty first rect for an attachment alone on its line.
         let start = view.caretRect(for: range.start)

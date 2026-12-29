@@ -91,6 +91,86 @@ final class EditorFormulaTestsUI: XCTestCase {
         capture("Edited display equation")
     }
 
+    // Check.md holds x+2, a separate multiline y+3, a wide cubic, then a stacked fraction.
+    private func openEquations() throws -> XCUIApplication {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_EQUATIONS_FIXTURE"] == "1")
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let row = app.buttons["note.Check.md"].firstMatch
+        XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 15))
+        row.tap()
+        let fraction = app.buttons["note.formula.3"].firstMatch
+        XCTAssertTrue(fraction.wait(for: \.isHittable, toEqual: true, timeout: 30))
+        return app
+    }
+
+    func testDisplayEquationLayout() throws {
+        let app = try openEquations()
+        let entries = (0...3).map { app.buttons["note.formula.\($0)"].firstMatch }
+        let frames = entries.map(\.frame)
+        print("Display frames", frames)
+        capture("Display equations")
+        XCTAssertEqual(entries[1].label, "y+3")
+        XCTAssertGreaterThanOrEqual(frames[1].minY - frames[0].maxY, 6)
+        XCTAssertLessThan(frames[0].height, frames[3].height)
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertGreaterThan(frames[2].width, min(242, editor.frame.width - 64))
+        for frame in frames {
+            XCTAssertTrue(editor.frame.contains(frame))
+            // XCUI subtracts fractional screen coordinates to calculate the height.
+            XCTAssertGreaterThanOrEqual(frame.height, 44 - 0.001)
+            XCTAssertEqual(frame.midX, editor.frame.midX, accuracy: 3)
+        }
+        let original = try XCTUnwrap(editor.value as? String)
+        entries[1].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertTrue(entries[1].waitForNonExistence(timeout: 4))
+        capture("Tapped the second equation")
+        editor.typeText("z+4")
+        let updated = original.replacingOccurrences(of: "\n$$\ny+3\n$$", with: "\n$$\nz+4\n$$")
+        XCTAssertNotEqual(updated, original)
+        XCTAssertEqual(editor.value as? String, updated)
+        let done = app.buttons["note.done"].firstMatch
+        XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        let undo = app.buttons["note.undo"].firstMatch
+        if !undo.exists || !undo.isHittable {
+            app.buttons["note.more"].firstMatch.tap()
+            XCTAssertTrue(undo.waitForExistence(timeout: 4))
+            capture("History in More")
+        }
+        XCTAssertTrue(undo.isEnabled)
+        undo.tap()
+        XCTAssertEqual(editor.value as? String, original)
+        done.tap()
+        XCTAssertTrue(entries[1].waitForExistence(timeout: 12))
+        capture("After Undo")
+    }
+
+    func testTapMultilineEquationInReader() throws {
+        let app = try openEquations()
+        app.buttons["note.more"].firstMatch.tap()
+        app.buttons["note.reader.toggle"].firstMatch.tap()
+        let first = app.buttons["x+2"].firstMatch
+        XCTAssertTrue(first.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        let second = app.buttons.matching(NSPredicate(format: "label == %@", "y+3")).firstMatch
+        let ready = second.wait(for: \.isHittable, toEqual: true, timeout: 5)
+        capture("Reading both equations")
+        XCTAssertTrue(ready)
+        second.tap()
+        let content = app.textViews["note.source.content"].firstMatch
+        XCTAssertTrue(content.waitForExistence(timeout: 5))
+        XCTAssertEqual(content.value as? String, "y+3")
+        capture("Opened multiline source")
+        content.tap()
+        content.typeText("7")
+        XCTAssertTrue(app.buttons["note.block.save"].firstMatch.isEnabled)
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(second.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        XCTAssertTrue(first.exists)
+        capture("Reader after Cancel")
+    }
+
     private func open(_ name: String, in app: XCUIApplication) throws {
         app.buttons["note.more"].firstMatch.tap()
         let buttons = app.buttons.matching(NSPredicate(format: "label == %@", name))

@@ -53,18 +53,54 @@ extension EditorFormulas {
             let attachment = NSTextAttachment()
             attachment.image = image
             attachment.accessibilityLabel = item.key.source
-            let ratio = image.size.width / max(image.size.height, 1)
-            let height = min(210 / ratio, font.lineHeight * (item.key.display ? 2.1 : 1.25))
-            attachment.bounds = CGRect(x: 0, y: (font.capHeight - height) / 2, width: height * ratio, height: height)
-            if item.key.display {
+            let display = item.key.display && isStandalone(item.span, in: storage.string as NSString)
+            let bounds = equationBounds(image, font: font, display: display)
+            attachment.bounds = bounds
+            if display {
                 let paragraph = NSMutableParagraphStyle()
                 paragraph.alignment = .center
-                paragraph.paragraphSpacing = 6
+                // TextKit lays out the source line, even for an attachment taller than its font.
+                let padding = (max(44, bounds.height) - font.lineHeight) / 2 + 3
+                paragraph.paragraphSpacingBefore = max(6, padding)
+                paragraph.paragraphSpacing = paragraph.paragraphSpacingBefore
                 storage.addAttribute(.paragraphStyle, value: paragraph, range: item.span)
             }
             storage.removeAttribute(.backgroundColor, range: item.span)
             storage.addAttribute(formulaKey, value: attachment, range: item.span)
         }
+    }
+
+    private func isStandalone(_ span: NSRange, in text: NSString) -> Bool {
+        let line = text.lineRange(for: span)
+        let before = text.substring(with: NSRange(line.location..<span.location))
+        let after = text.substring(with: NSRange(NSMaxRange(span)..<NSMaxRange(line)))
+        return before.allSatisfy(\.isWhitespace) && after.allSatisfy(\.isWhitespace)
+    }
+
+    private func equationBounds(_ image: UIImage, font: UIFont, display: Bool) -> CGRect {
+        let ratio = image.size.width / max(image.size.height, 1)
+        // Use the reader's natural math size at default text size. Scale the
+        // entire layout with Dynamic Type, including the space for fractions.
+        let scale = font.pointSize / MarkdownTypography.bodySize
+        let preferred = display ? min(image.size.height * scale, font.lineHeight * 6) : font.lineHeight * 1.25
+        let width = display ? max(1, (style?.width ?? 210) - 2) : 210
+        let height = min(width / ratio, preferred)
+        return CGRect(x: 0, y: (font.capHeight - height) / 2, width: height * ratio, height: height)
+    }
+
+    // On a line of its own, firstRect can be empty, and the caret only covers
+    // the left part of the formula. Use the actual attachment for the hit area.
+    func displayTarget(_ item: Item, in storage: NSTextStorage, caret: CGRect) -> CGRect? {
+        let location = item.span.location
+        guard item.key.display, location < storage.length,
+              let attachment = storage.attribute(formulaKey, at: location, effectiveRange: nil) as? NSTextAttachment,
+              let style = storage.attribute(.paragraphStyle, at: location, effectiveRange: nil) as? NSParagraphStyle,
+              style.alignment == .center else { return nil }
+        let bounds = attachment.bounds
+        let width = max(44, bounds.width)
+        let height = max(44, bounds.height)
+        return CGRect(x: caret.minX + (bounds.width - width) / 2, y: caret.midY - height / 2,
+                      width: width, height: height)
     }
 
     // Keep every physical paragraph in TextKit. Filtering out a growing table's
@@ -99,9 +135,10 @@ extension EditorFormulas {
         let width = max(1, Int(CGFloat(trimmed.width) * scale))
         let height = max(1, Int(CGFloat(trimmed.height) * scale))
         guard let mask = mask(trimmed, width: width, height: height) else { return nil }
-        let size = CGSize(width: width, height: height)
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
+        // Preserve the renderer's point dimensions when downsampling the mask.
+        format.scale = image.scale * scale
+        let size = CGSize(width: CGFloat(width) / format.scale, height: CGFloat(height) / format.scale)
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             let box = CGRect(origin: .zero, size: size)
             context.cgContext.translateBy(x: 0, y: size.height)

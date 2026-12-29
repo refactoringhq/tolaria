@@ -98,7 +98,7 @@ struct NoteScreen: View {
 
     // Enlarging the system Done label can push it into a second overflow menu.
     private var compactHistory: Bool {
-        columnWidth < 600 && (textSize.isAccessibilitySize || !navigationHeading.isEmpty)
+        columnWidth < 600 && (textSize >= .xLarge || !navigationHeading.isEmpty)
     }
 
     private var navigationHeading: String {
