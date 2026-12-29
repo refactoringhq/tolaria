@@ -18,6 +18,30 @@ export async function showSidebar(page: Page): Promise<void> {
 	await expect(vaultMenu).toBeVisible();
 }
 
+/** As low as a phone's screen above its keyboard, so the sidebar's list has to scroll. */
+export async function lowerScreen(page: Page): Promise<void> {
+	const { width } = page.viewportSize() ?? { width: 0 };
+	await page.setViewportSize({ width, height: 420 });
+}
+
+/** Nothing that floats at the bottom of the sidebar covers `row`: not the buttons, nor a pill above them. */
+export async function expectClearOfFloatingControls(
+	page: Page,
+	row: Locator,
+): Promise<void> {
+	const controls = page
+		.getByTestId("sidebar-utilities")
+		.locator("button, [data-sidebar-pill]");
+	const covered = async () => {
+		const tops = await controls.evaluateAll((elements) =>
+			elements.map((element) => element.getBoundingClientRect().top),
+		);
+		const box = await row.boundingBox();
+		return (box?.y ?? Number.NaN) + (box?.height ?? 0) - Math.min(...tops);
+	};
+	await expect.poll(covered).toBeLessThanOrEqual(0);
+}
+
 /** The menu under the vault's name. */
 export async function openVaultMenu(page: Page): Promise<Locator> {
 	await showSidebar(page);

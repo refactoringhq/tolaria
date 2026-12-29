@@ -291,6 +291,13 @@ html[data-touch-input][data-phone-pane="navigation"]
 	min-height: 44px;
 }
 
+/* So its floating buttons take more of the list's end (src/index.css). */
+html[data-touch-input][data-phone-pane="navigation"]
+	.app-shell
+	.app__sidebar {
+	--sidebar-floating-height: 44px;
+}
+
 /*
  * The note list header's buttons force `!min-w-0` and add TOUCH_TARGET_CLASSNAME
  * (src/lib/touchInput.ts) for their width; the sidebar's icon buttons get it from their flex basis.

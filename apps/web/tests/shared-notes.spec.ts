@@ -1,4 +1,5 @@
 import {
+	type APIResponse,
 	expect,
 	type Locator,
 	type Page,
@@ -163,6 +164,15 @@ test("a note that is taken back while it is open closes, and the others stay", a
 	await expectNoteRole(page, "Can edit");
 });
 
+/** The page asks for this list more than once: from now on it always hears the first answer. */
+async function keepTheListAsItIs(page: Page): Promise<void> {
+	let first: Promise<APIResponse> | undefined;
+	await page.route("**/api/shares/incoming", async (route) => {
+		first ??= route.fetch();
+		await route.fulfill({ response: await first });
+	});
+}
+
 test("a note that was taken back meanwhile is said to be gone when it is opened", async ({
 	browser,
 	request,
@@ -172,6 +182,7 @@ test("a note that was taken back meanwhile is said to be gone when it is opened"
 	front.share(GRANTEE, kept.path, "editor");
 	front.share(GRANTEE, taken.path, "editor");
 	const page = await hostedPage({ browser, testInfo, front, user: GRANTEE });
+	await keepTheListAsItIs(page);
 	await openNote(page, sharedAddress(kept), kept);
 	await openTheList(page, testInfo);
 	await expect(sharedRows(page)).toHaveCount(2);
