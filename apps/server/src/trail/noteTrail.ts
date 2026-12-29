@@ -1,7 +1,7 @@
 import { BoundedMap } from "../boundedMap.ts";
 import type { GitRepo } from "../gitRepo.ts";
 import type { VaultPath } from "../paths.ts";
-import { changedBefore, commitsSince } from "./commits.ts";
+import { blobAt, commitsSince, firstChange, lastChange } from "./commits.ts";
 import {
 	isAt,
 	type KnownPlace,
@@ -20,6 +20,7 @@ import { Walks } from "./walks.ts";
 export type { NoteMark, NotePlace } from "./places.ts";
 
 const MAX_KNOWN = 5000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const keyOf = ({ path, commit, goneBy = "" }: NoteMark): string =>
 	`${commit} ${goneBy} ${path}`;
@@ -59,9 +60,17 @@ export class NoteTrail {
 		return place !== null && isAt(place, mark.path);
 	}
 
-	/** Whether the note that is at `path` now was there at a time (ms), and never left since. */
+	/**
+	 * Whether the note that is at `path` now is the only one that can have been meant there at a
+	 * time (ms). Clocks differ, so it has to be the only one there in the day before that time, too.
+	 */
 	async isHereSince(path: VaultPath, time: number): Promise<boolean> {
-		const commit = await changedBefore(this.repo, { path, time });
+		const dayBefore = { path, time: time - DAY_MS };
+		const last = await lastChange(this.repo, dayBefore);
+		const wasThere = last && (await blobAt(this.repo, { tree: last, path }));
+		const commit = wasThere
+			? last
+			: await firstChange(this.repo, last, { path, time });
 		return commit !== null && this.isHere({ path, commit });
 	}
 
