@@ -75,23 +75,20 @@ function writeNodes(
 	});
 }
 
+/** Like notes, links are updated one by one: Sigma's bulk repaint throws on a link added since its last render. */
 function writeEdges(
 	{ graph, from, target }: EmphasisTransition,
 	{ amount }: TransitionFrame,
 ) {
-	graph.updateEachEdgeAttributes(
-		(edge, attributes, source, end) => {
-			return {
-				...attributes,
-				fade: lerp(
-					from.edges.get(edge) ?? 1,
-					target.edgeFade(source, end),
-					amount,
-				),
-			};
-		},
-		{ attributes: ["fade"] },
-	);
+	graph.forEachEdge((edge, _attributes, source, end) => {
+		graph.mergeEdgeAttributes(edge, {
+			fade: lerp(
+				from.edges.get(edge) ?? 1,
+				target.edgeFade(source, end),
+				amount,
+			),
+		});
+	});
 }
 
 /**
