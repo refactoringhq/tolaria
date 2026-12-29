@@ -98,12 +98,29 @@ struct ListProjection {
     }
 
     func count(in scope: CollectionScope, library: Library) -> Int {
-        guard !isEmpty else { return library.members(of: scope).count }
-        if case .folder(let name) = scope {
-            return library.notes.lazy.filter { note in
-                note.path.hasPrefix(name + "/") && state(of: note).belongs(in: scope, showingArchived: false)
-            }.count
+        guard let total = library.sidebarCounts[scope] else {
+            if case .type = scope { return library.scopeCounts(scope, pending: self).open }
+            return visible(library.members(of: scope), in: scope).count
         }
-        return library.notes.lazy.filter { state(of: $0).belongs(in: scope, showingArchived: false) }.count
+        guard !isEmpty else { return total }
+        // A queue entry addresses a path. Malformed snapshots can include it
+        // twice, so preserve the per-row source check in that case.
+        if library.hasDuplicatePaths {
+            return library.notes.lazy.filter { belongs(self.state(of: $0), in: scope) }.count
+        }
+        return changes.keys.reduce(total) { $0 + adjustment(for: library[$1], in: scope) }
+    }
+
+    private func adjustment(for note: Note?, in scope: CollectionScope) -> Int {
+        guard let note else { return 0 }
+        let previous = belongs(State(note), in: scope)
+        let current = belongs(state(of: note), in: scope)
+        guard previous != current else { return 0 }
+        return current ? 1 : -1
+    }
+
+    private func belongs(_ state: State, in scope: CollectionScope) -> Bool {
+        if case .folder(let name) = scope, !state.original.path.hasPrefix(name + "/") { return false }
+        return state.belongs(in: scope, showingArchived: false)
     }
 }

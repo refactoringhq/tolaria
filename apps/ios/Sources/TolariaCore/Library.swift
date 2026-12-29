@@ -2,6 +2,8 @@ import Foundation
 
 struct Library {
     private(set) var notes: [Note]
+    private(set) var sidebarCounts: SidebarCounts
+    var hasDuplicatePaths: Bool { byPath.count != notes.count }
     private(set) var suggestionRevision = UUID()
     private var byPath: [String: LibraryEntry]
     private var names: [String: Set<String>]
@@ -12,6 +14,7 @@ struct Library {
     init(notes: [Note], files: FileSearch = FileSearch([])) {
         fileSearch = files
         self.notes = notes.sorted(by: Self.newest)
+        sidebarCounts = SidebarCounts(notes)
         let entries = notes.map(LibraryEntry.init)
         byPath = Dictionary(entries.map { ($0.note.path, $0) }, uniquingKeysWith: { first, _ in first })
         searchIndex = entries
@@ -129,7 +132,7 @@ struct Library {
     private func changing(_ source: Note, to replacement: Note?) -> Self {
         let path = source.path
         // Preserve first-match behavior for malformed snapshots containing duplicate paths.
-        guard byPath.count == notes.count else {
+        guard !hasDuplicatePaths else {
             return Self(notes: [replacement].compactMap { $0 } + notes.filter { $0.path != path })
         }
         let change = LibraryChange(source: source, before: byPath[path], after: replacement.map(LibraryEntry.init))
@@ -138,6 +141,7 @@ struct Library {
             next.suggestionRevision = UUID()
         }
         next.byPath[path] = change.after
+        next.sidebarCounts.update(from: change.before?.note, to: replacement)
         next.updateOrder(change)
         next.updateNames(change)
         next.inbound.update(change)
