@@ -1637,10 +1637,11 @@ Sharing on the web (ADR 0298, TOL-237) adds:
   - `vaultAccess`: `VaultAccessState` (`owner`, `checking`, `shared`, `revoked`), `roleOn`, `canWritePath`, `canChangeVault`, `isViewOnly`, `sharedRoleOf`; `checkVaultAccess`, `reportAccessDenied` and `assertSharedVaultWritable`, called by `assertVaultWritable`.
   - `sharesApi`: `OutgoingShare`, `IncomingShare` (with its owner, title and vault name), `parseInvitee`, `changeShareRole`, `revokeShare`, `callShareApi` with its `ShareApiError` codes.
   - `sharingStore`: whether sharing is offered, the own vault's shares and "Shared with me".
+  - `leavingShare`: giving up what others shared (TOL-675): `askToLeave` opens the question from any menu, `leaveShare` answers it with yes.
   - `sharingAnalytics`.
 - **Remote config:** `src/lib/vaultBackend/remoteConfig.ts` (`remoteVaultConfig`) and `createConfiguredRemoteBackend`.
 - **Hooks:** `useVaultAccess`, `useSharedReadOnly` and `useSharing`.
-- **Components** (`src/components/sharing`): `ShareNoteButton`, `ShareDialog`, `ShareInviteForm`, `SharePeopleList`, `RoleSelect`, `SharingDialogs` (the dialogs the vault menu opens, and `AccessRevokedDialog`), `useSharingEntry` (whether sharing is offered here, and the role in a shared vault), `SharedWithMeDialog`, `AccessRevokedDialog`, `SharedReadOnlyBanner`.
+- **Components** (`src/components/sharing`): `ShareNoteButton`, `ShareDialog`, `ShareInviteForm`, `SharePeopleList`, `RoleSelect`, `SharingDialogs` (the dialogs the vault menu opens, and `AccessRevokedDialog`), `useSharingEntry` (whether sharing is offered here, and the role in a shared vault), `SharedWithMeDialog` with `IncomingShareRow`, `LeaveShareDialog` and `useGivenShare` (the share this page came through), `AccessRevokedDialog`, `SharedReadOnlyBanner`. `ShareRow` is one line of any of their lists.
 
 Members, guests and public links (ADR 0327, TOL-431) add:
 
@@ -1681,7 +1682,7 @@ Shared notes without the vault around them (ADR 0347, TOL-637) add:
 - **Hooks:** `useSharedNotesView` (the panes instead of the view mode: no sidebar, the list on demand), `useTakenBackNote` (closes the open note when it is no longer shared and others still are, `vaultAccess.isTakenBack`) and `useAiFeatures` (off without a whole vault).
 - **Components** (`src/components/shared-notes`):
   - In the note's bar: `SharedNoteCrumbs` (back to the list, who shared the note, `SharedRoleBadge`) and `SharedNoteActions` (`VisitorButtons`, or a guest's `GuestNoteMenu`); on a phone `SharedNotePhoneBar`.
-  - `SharedNotesList` with `SharedNoteRow`, `useSharedRows` / `sharedRows` (one row per share, across owners) and `useSharedListKeys`; `OwnVaultHint` below it for people without a vault.
+  - `SharedNotesList` with `SharedNoteRow`, `useSharedRows` / `sharedRows` (one row per share, across owners), `useSharedRowMenu` (what can be done with a row) and `useSharedListKeys`; `OwnVaultHint` below it for people without a vault.
   - `SharedNotesCorner`: the account button, `LinkVisitorPill` and the sync problem at the window's bottom left.
   - `SharedNoteGone`: in the editor's place when the note can't be opened (`LazyEditor`), with why.
   - `SharedStart`: the page `/shared`, which goes on to the first note (`sharedStartPlan`).

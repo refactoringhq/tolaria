@@ -1684,8 +1684,17 @@ files:
     sharing.sharedWithMe.from: 6a61dc216de63af463bbf564ebc12bb0
     sharing.sharedWithMe.open: c3bf447eabe632720a3aa1a7ce401274
     sharing.sharedWithMe.openLabel: a64c86443dd775087f080bc37105a756
+    sharing.sharedWithMe.menu: 5e9a22de56b21022756b6a916a0dc65b
     sharing.sharedWithMe.myVault: 117180f2563a5c458ec0553c94aea3e5
     sharing.sharedWithMe.shareVault: 92e32720a91f3ac8579e7b15fb168a09
+    sharing.leave.action: 036962b81d30874aab23e47c3dec9325
+    sharing.leave.vault: b62a2612821e6411dc122ffcc3b884c2
+    sharing.leave.note: 99031381976aee8fc8015e0021ea9c57
+    sharing.leave.title: 3b2f6b2051134780adead0662c4d1c3d
+    sharing.leave.text: 3687058d793548afb46015fd7467a987
+    sharing.leave.textUnnamed: 7ce0fbe7fa66057b20a2a54d347dcb84
+    sharing.leave.stillInVault: cc6833c4adfbb0b78dd7b962374d2b3c
+    sharing.leave.confirm: a52945dbe283de2f7e9d63ca3417f36a
     sharing.status.editor: 570b51e7fa0bcf20c95a1c2d12b46f9a
     sharing.status.viewer: ca27716a9affad2ae56052e5e2470099
     sharing.readOnly.banner: 375ea827f2615ccd503376bfe4123367

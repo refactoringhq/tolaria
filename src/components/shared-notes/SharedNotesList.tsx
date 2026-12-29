@@ -17,6 +17,7 @@ import { AccountButton } from "../web-chrome/AccountButton";
 import { PhoneSyncStatus } from "../web-chrome/WebSyncPills";
 import { OwnVaultHint } from "./OwnVaultHint";
 import { SharedNoteRow } from "./SharedNoteRow";
+import { useSharedRowMenu } from "./SharedRowMenu";
 import type { SharedRow } from "./sharedRows";
 import { TolariaBrand } from "./TolariaBrand";
 import { useSharedRows } from "./useSharedRows";
@@ -80,6 +81,7 @@ export function SharedNotesList({
 		query: search.query,
 		locale,
 	});
+	const { openRowMenu, rowMenu } = useSharedRowMenu(locale);
 	const open = (row: SharedRow) => {
 		if (row.entry) void openHere(row.entry);
 		else leaveFor(row, phone);
@@ -103,11 +105,13 @@ export function SharedNotesList({
 						index={index}
 						selected={isShown(row, activePath)}
 						onOpen={open}
+						onOpenMenu={openRowMenu}
 					/>
 				))}
 				{empty && <PlainListText>{translate(locale, empty)}</PlainListText>}
 				{!withoutVault && <FloatingControlsSpacer />}
 			</PlainNoteList>
+			{rowMenu}
 		</>
 	);
 }

@@ -4,6 +4,7 @@ import {
 	AccessRevokedHarness,
 	AccountMenuHarness,
 	InvitationWelcomeHarness,
+	LeaveShareHarness,
 	LogOutHarness,
 	OnboardingNoVaultHarness,
 	RenameVaultHarness,
@@ -176,6 +177,18 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: Readonly<
 				notePath: null,
 				backendOptions: { withPublicLink: controls.linksOn !== false },
 			}),
+	},
+	"sharing.leave": {
+		id: "sharing.leave",
+		controls: [
+			{
+				id: "wholeVault",
+				label: "An entire vault",
+				type: "boolean",
+				defaultValue: false,
+			},
+		],
+		render: (controls) => createElement(LeaveShareHarness, { controls }),
 	},
 	"invite.compose": {
 		id: "invite.compose",

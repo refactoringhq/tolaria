@@ -13,6 +13,7 @@ import {
 import { resetAccountForTests } from "../../lib/account/accountStore";
 import type { Account } from "../../lib/account/accountTypes";
 import { resetVaultDescriptionForTests } from "../../lib/account/vaultDescription";
+import { resetLeavingShareForTests } from "../../lib/sharing/leavingShare";
 import { resetSharedListForTests } from "../../lib/sharing/sharedList";
 import { resetSharedNotesLoadForTests } from "../../lib/sharing/sharedNotesLoad";
 import { resetSharedNotesReaderForTests } from "../../lib/sharing/sharedNotesReader";
@@ -91,7 +92,12 @@ function answerAccess(): Response {
 
 /** What the front answers when asked who shared the note, and what else is shared. */
 export function answerSharedNotes(incoming: IncomingShare[] = []) {
+	const givenUp = incoming.map(({ id }) => [
+		`/api/shares/${id}`,
+		() => Response.json({ revoked: true, live: 0 }),
+	]);
 	return stubFront({
+		...Object.fromEntries(givenUp),
 		[`${FRONT}${VAULT}/v1/vault`]: answerAccess,
 		[`${FRONT}${LINK}/v1/vault`]: answerAccess,
 		"/api/vaults/v_1": () =>
@@ -116,6 +122,7 @@ export async function leaveSharedNotes(): Promise<void> {
 	leaveHostedFront();
 	sessionStorage.clear();
 	resetAccountForTests();
+	resetLeavingShareForTests();
 	resetSharedListForTests();
 	resetSharingForTests();
 	resetVaultAccessForTests();

@@ -10,9 +10,9 @@ import { closeHostedPages, hostedPage } from "./hostedPage";
 import {
 	chooseOption,
 	closeShareDialog,
+	expectDialogFits,
 	expectNoteRole,
 	expectReadOnly,
-	expectShareDialogFits,
 	invite,
 	OPEN_MS,
 	openNote,
@@ -285,7 +285,7 @@ test("the vault's share dialog lists every public link, and changes or ends one"
 	await openVaultsShareDialog(ownerPage);
 	const links = ownerPage.getByTestId("public-link");
 	await expect(links).toHaveCount(2);
-	await expectShareDialogFits(ownerPage);
+	await expectDialogFits(ownerPage);
 	await shot(ownerPage, testInfo, "vault-public-links");
 	const link = links.filter({ hasText: note.title });
 	await link.getByTestId("public-link-role").click();
@@ -327,7 +327,7 @@ test("the entire vault takes a confirmed paid seat, and a sixth guest waits for 
 	await expect(ownerPage.getByTestId("share-seat-confirmation")).toContainText(
 		"that adds 1 paid seat: 1 → 2 seats, $192 a year instead of $96.",
 	);
-	await expectShareDialogFits(ownerPage);
+	await expectDialogFits(ownerPage);
 	await shot(ownerPage, testInfo, "seat-confirmation");
 	await ownerPage.getByTestId("share-seat-cancel").click();
 	await expect(ownerPage.getByTestId("share-success")).toHaveText(

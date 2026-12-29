@@ -461,6 +461,7 @@ export const WEB_ACCOUNT_SHARING_FLOWS: readonly FlowDefinition[] = [
 			"sharing.missing-image",
 			"sharing.image-refused",
 			"sharing.public-links",
+			"sharing.leave",
 		],
 	},
 	{

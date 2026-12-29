@@ -19,4 +19,22 @@ export const WEB_SHARING_UPKEEP_SCENARIOS: readonly ScenarioDefinition[] = [
 		themes: WEB_THEMES,
 		componentHints: ["src/components/sharing/PublicLinksList.tsx"],
 	},
+	{
+		key: "sharing.leave",
+		step: "2.13",
+		title: "Leaving a share",
+		platform: "web",
+		flowId: "web-sharing",
+		source: "web-app",
+		role: "Guest or member",
+		summary:
+			"Whoever was given a note or a vault can give it up again: from “Shared with me”, from the note's menu, or from the vault's. This question comes first.",
+		viewports: DESKTOP_AND_PHONE,
+		themes: WEB_THEMES,
+		componentHints: [
+			"src/components/sharing/LeaveShareDialog.tsx",
+			"src/components/sharing/IncomingShareRow.tsx",
+			"src/components/shared-notes/SharedRowMenu.tsx",
+		],
+	},
 ];

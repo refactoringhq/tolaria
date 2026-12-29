@@ -1,18 +1,21 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onPhone } from "../../hooks/phoneNoteStackStore.testUtils";
 import { openPage } from "../../lib/account/accountPages";
 import { isSharedListOpen } from "../../lib/sharing/sharedList";
+import { refreshSharing } from "../../lib/sharing/sharingStore";
 import { trackEvent } from "../../lib/telemetry";
 import { makeEntry } from "../../test-utils/noteListTestUtils";
 import { BreadcrumbBar } from "../BreadcrumbBar";
 import { PhoneNoteBackBar } from "../phone/PhoneNoteBackBar";
+import { LeaveShareDialog } from "../sharing/LeaveShareDialog";
 import {
 	answerSharedNotes,
 	BREAD,
 	leaveSharedNotes,
 	openAsGuest,
 	openAsVisitor,
+	shared,
 } from "./sharedNotes.testUtils";
 
 vi.mock("../../lib/account/accountPages", () => ({
@@ -80,6 +83,21 @@ describe("the bar above a note someone else shared", () => {
 		expect(rows).toHaveLength(2);
 		expect(rows.at(0)).toContain("Export note as PDF");
 		expect(rows.at(1)).toBe("Copy link");
+	});
+
+	it("lets a guest leave the note once the page knows how it was shared", async () => {
+		answerSharedNotes([shared()]);
+		openAsGuest();
+		renderBar();
+		render(<LeaveShareDialog locale="en" />);
+		await act(refreshSharing);
+		fireEvent.click(screen.getByRole("button", { name: "More note actions" }));
+		fireEvent.click(
+			screen.getByRole("menuitem", { name: "Leave shared note…" }),
+		);
+		expect(await screen.findByTestId("leave-share-dialog")).toHaveTextContent(
+			"Leave “Bread”?You’ll no longer be able to open it, unless Nora Lindqvist shares it with you again.",
+		);
 	});
 
 	it("leads a guest to everything that was shared with them", () => {

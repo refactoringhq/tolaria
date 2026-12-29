@@ -166,6 +166,7 @@ function handleShareListOrDelete(
 	if (pathname.startsWith("/api/shares/") && req.method === "DELETE") {
 		const id = decodeURIComponent(pathname.slice("/api/shares/".length));
 		state.shares = state.shares.filter((share) => share.id !== id);
+		state.incoming = state.incoming.filter((share) => share.id !== id);
 		emitSandboxEvent("api:revoke-share", id);
 		return jsonResponse({ revoked: true });
 	}
