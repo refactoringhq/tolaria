@@ -3,6 +3,19 @@ import Foundation
 /// While a remote operation owns the checkout, persist keystrokes outside
 /// that tree. Only the owning session may update or retire the pending file.
 struct TransferDraft: Codable {
+    /// The editor can queue a new write while waiting for the disk actor to clear the old one.
+    struct Pending {
+        private(set) var version: UUID?
+        var exists: Bool { version != nil }
+
+        mutating func beginWrite() { version = UUID() }
+
+        mutating func didClear(_ cleared: UUID) {
+            guard version == cleared else { return }
+            version = nil
+        }
+    }
+
     let path: String
     let original: String
     let text: String

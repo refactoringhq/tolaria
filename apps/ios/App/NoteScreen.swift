@@ -43,7 +43,7 @@ struct NoteScreen: View {
             if $0 > 0 { columnWidth = $0 }
         }
         .onChange(of: editor.focused, initial: true) { refreshHistory() }
-        .onReceive(EditorHistory.changes) { _ in refreshHistory() }
+        .onReceive(EditorHistory.changes) { refreshHistory($0) }
         .simultaneousGesture(inspectorSwipe)
         .navigationTitle("")
         .toolbarRole(.editor)
@@ -250,7 +250,8 @@ extension NoteScreen {
         }
     }
 
-    private func refreshHistory() {
+    private func refreshHistory(_ event: Notification? = nil) {
+        if let event { editor.checkpointHistory(event) }
         guard editor.focused else { return }
         let updated = EditorHistory(tools.editor?.input?.undoManager)
         if updated != editHistory { editHistory = updated }

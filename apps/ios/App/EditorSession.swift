@@ -29,9 +29,12 @@ final class EditorSession: Identifiable {
     private var visibleBody: String
     #if DEBUG && targetEnvironment(simulator)
     @ObservationIgnored private var interruptNextSave = UpdateRehearsal.enabled
+    private static let holdTypingSave = UpdateRehearsal.enabled ||
+        ProcessInfo.processInfo.environment["TOLARIA_HOLD_TYPING_SAVE"] == "1"
     #endif
     @ObservationIgnored private var transferring = false
-    @ObservationIgnored private var deferredSave = false
+    @ObservationIgnored private var pendingTransfer = TransferDraft.Pending()
+    private var deferredSave: Bool { pendingTransfer.exists }
     @ObservationIgnored private var delay: Task<Void, Never>?
     @ObservationIgnored private var writing: Task<Void, Error>?
     @ObservationIgnored var namingOperation: Task<Void, Never>?
@@ -48,6 +51,9 @@ final class EditorSession: Identifiable {
         visibleBody = note.body
         raw = note.invalidFrontmatter
         tools.session = self
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["TOLARIA_TEST_TRANSFER"] == "1" { beginTransfer() }
+        #endif
     }
 
     var source: String { draft.text }
@@ -101,7 +107,7 @@ final class EditorSession: Identifiable {
         guard canToggleReading, finishComposition() else { return }
         if tools.searching { tools.close() }
         focused = false
-        checkpointModeChange()
+        checkpoint()
         reading.toggle()
     }
 
@@ -109,7 +115,7 @@ final class EditorSession: Identifiable {
         guard !suspended, finishComposition() else { return }
         let updated = currentNote()
         guard !raw || !updated.invalidFrontmatter else { return }
-        checkpointModeChange()
+        checkpoint()
         draft.rebindBody()
         visibleBody = updated.body
         note = updated
@@ -117,8 +123,17 @@ final class EditorSession: Identifiable {
         raw.toggle()
     }
 
-    private func checkpointModeChange() {
-        guard draft.dirty else { return }
+    func checkpointHistory(_ event: Notification) {
+        // The notification center also receives edits from search fields and other notes.
+        guard event.name == .NSUndoManagerDidUndoChange || event.name == .NSUndoManagerDidRedoChange,
+              let manager = event.object as? UndoManager, let input = tools.editor?.input,
+              manager === input.undoManager, input.markedTextRange == nil else { return }
+        checkpoint()
+    }
+
+    private func checkpoint() {
+        // An Undo back to the original bytes still needs to retire any transfer draft.
+        guard draft.dirty || deferredSave else { return }
         Task { [weak self] in
             do { try await self?.flush() } catch { self?.failed = true }
         }
@@ -150,7 +165,9 @@ final class EditorSession: Identifiable {
         guard !hasLiveInput, !pristine, !deferredSave, writing == nil else { return false }
         return !hasConflict && !failed && !focused
     }
+}
 
+extension EditorSession {
     func beginTransfer() {
         transferring = true
     }
@@ -162,14 +179,14 @@ final class EditorSession: Identifiable {
     }
 
     private func retireDeferred() async throws {
-        guard deferredSave else { return }
+        guard let version = pendingTransfer.version else { return }
         try await disk.clearDeferred(session: id)
-        deferredSave = false
+        pendingTransfer.didClear(version)
     }
 
     private func preserveLatest() async throws {
         guard draft.dirty else { try await retireDeferred(); return }
-        deferredSave = true
+        pendingTransfer.beginWrite()
         do {
             try await disk.deferWrite(path: draft.path, original: committed.source, text: draft.text, session: id)
         } catch {
@@ -250,8 +267,8 @@ final class EditorSession: Identifiable {
         draft.text = text
         delay?.cancel()
         #if DEBUG && targetEnvironment(simulator)
-        // Force the confirmed operation to settle the draft instead of the autosave timer.
-        if UpdateRehearsal.enabled { return }
+        // Let simulator tests isolate an explicit save from the typing timer.
+        if Self.holdTypingSave { return }
         #endif
         delay = Task { [weak self] in
             do {

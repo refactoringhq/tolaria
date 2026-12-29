@@ -3,6 +3,7 @@ import XCTest
 @MainActor
 final class InlineToolbarTests: XCTestCase {
     let app = XCUIApplication()
+    private var noteID = "note.Trip plan.md"
 
     func testEmptyPasteLeavesSelectionIntact() throws {
         let editor = try preparePaste("", raw: false)
@@ -21,6 +22,75 @@ final class InlineToolbarTests: XCTestCase {
 
     func testRawPasteReplacesOnlyTheSelection() throws {
         try checkReplacement(raw: true)
+    }
+
+    func testRawUndoSurvivesTerminationBeforeTypingTimer() throws {
+        let editor = try prepareHistory(raw: true)
+        tap("note.undo")
+        try reopen(editor, expected: "Plan draft for Friday.", action: "Raw Undo")
+    }
+
+    func testStyledRedoSurvivesTerminationBeforeTypingTimer() throws {
+        noteID = "note.Dinner plans.md"
+        let editor = try prepareHistory(raw: false)
+        tap("note.undo")
+        tap("note.done")
+        XCTAssertTrue(app.buttons["note.done"].firstMatch.waitForNonExistence(timeout: 5))
+        capture("Before styled Redo")
+        focusWord(editor, raw: false)
+        tap("note.redo")
+        app.launchEnvironment["TOLARIA_TEST_PASTE"] = "draft"
+        try reopen(editor, expected: "Plan dinner for Friday.", action: "Styled Redo")
+        focusWord(editor, raw: false).doubleTap()
+        paste("Restore fixture")
+        tap("note.done")
+        XCTAssertTrue(try XCTUnwrap(editor.value as? String).hasPrefix("Plan draft for Friday."))
+    }
+
+    func testUndoDuringTransferRetiresSupersededDraft() throws {
+        app.launchEnvironment["TOLARIA_TEST_TRANSFER"] = "1"
+        let editor = try prepareHistory(raw: false)
+        capture("Saved transfer paste")
+        tap("note.undo")
+        app.launchEnvironment["TOLARIA_TEST_TRANSFER"] = nil
+        try reopen(editor, expected: "Plan draft for Friday.", action: "Transfer Undo")
+    }
+
+    func testUndoAndBackgroundBeforeRelaunch() throws {
+        let editor = try prepareHistory(raw: false, hold: false)
+        tap("note.undo")
+        XCTAssertTrue(try XCTUnwrap(editor.value as? String).hasPrefix("Plan draft for Friday."))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        try reopen(editor, expected: "Plan draft for Friday.", action: "Background Undo")
+    }
+
+    private func prepareHistory(raw: Bool, hold: Bool = true) throws -> XCUIElement {
+        // The timer cannot accidentally make this test pass. Commit the paste separately
+        // so the original word on relaunch can only come from the subsequent Undo.
+        let standard = ProcessInfo.processInfo.environment["TOLARIA_NORMAL_TIMER"] == "1"
+        app.launchEnvironment["TOLARIA_HOLD_TYPING_SAVE"] = hold && !standard ? "1" : "0"
+        let editor = try preparePaste("dinner", raw: raw)
+        paste(raw ? "Raw history" : "Styled history")
+        XCTAssertTrue(try XCTUnwrap(editor.value as? String).hasPrefix("Plan dinner for Friday."))
+        tap("note.done")
+        XCTAssertTrue(app.buttons["note.done"].firstMatch.waitForNonExistence(timeout: 5))
+        capture(raw ? "Saved raw paste" : "Saved styled paste")
+        focusWord(editor, raw: raw)
+        return editor
+    }
+
+    private func reopen(_ editor: XCUIElement, expected: String, action: String) throws {
+        let body = expected + "\n\nMeet outside the station at nine.\n"
+        if app.state == .runningForeground {
+            XCTAssertEqual(try XCTUnwrap(editor.value as? String), body)
+        }
+        app.terminate()
+        app.launch()
+        tap(noteID)
+        XCTAssertTrue(editor.waitForExistence(timeout: 8))
+        capture(action + " after relaunch")
+        XCTAssertEqual(try XCTUnwrap(editor.value as? String), body)
     }
 
     private func checkReplacement(raw: Bool) throws {
@@ -52,7 +122,7 @@ final class InlineToolbarTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["TOLARIA_TEST_PASTE"] = text
         app.launch()
-        tap("note.Trip plan.md")
+        tap(noteID)
         let editor = app.textViews["note-text"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 7))
         if raw {
@@ -61,14 +131,21 @@ final class InlineToolbarTests: XCTestCase {
             XCTAssertTrue(app.buttons["note.metadata"].firstMatch.waitForNonExistence(timeout: 5))
         }
         XCTAssertTrue(try XCTUnwrap(editor.value as? String).hasPrefix("Plan draft for Friday."))
+        focusWord(editor, raw: raw).doubleTap()
+        return editor
+        #endif
+    }
+
+    @discardableResult
+    private func focusWord(_ editor: XCUIElement, raw: Bool) -> XCUICoordinate {
         // The raw editor uses a wider monospaced font. Aim inside “draft” on both devices.
         let word = editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: raw ? 108 : 85, dy: 15))
         word.tap()
         let more = app.buttons["More formatting"].firstMatch
+        let tip = NSPredicate(format: "label CONTAINS %@", "sliding your finger across the letters")
+        if app.staticTexts.matching(tip).firstMatch.exists { tap("Continue") }
         XCTAssertTrue(more.wait(for: \.isHittable, toEqual: true, timeout: 8))
-        word.doubleTap()
-        return editor
-        #endif
+        return word
     }
 
     private func tap(_ name: String) {

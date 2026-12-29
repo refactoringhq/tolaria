@@ -4,6 +4,33 @@ import XCTest
 final class TransferDraftTests: XCTestCase {
     let path = "Notes.md"
 
+    func testOlderClearCannotHideARedoBeforeTheNextUndo() async throws {
+        let fixture = try OperationFixture()
+        defer { try? fixture.close() }
+        try fixture.save(path, "Before")
+        let session = UUID()
+        var pending = TransferDraft.Pending()
+        pending.beginWrite()
+        try await fixture.disk.deferWrite(path: path, original: "Before", text: "After", session: session)
+        let first = try XCTUnwrap(pending.version)
+        try await fixture.disk.clearDeferred(session: session)
+
+        // Redo queues a write before the editor resumes from the first Undo.
+        pending.beginWrite()
+        try await fixture.disk.deferWrite(path: path, original: "Before", text: "After", session: session)
+        pending.didClear(first)
+
+        // Undo once more, then reopen. There must be no draft to replay.
+        if let latest = pending.version {
+            try await fixture.disk.clearDeferred(session: session)
+            pending.didClear(latest)
+        }
+        XCTAssertFalse(pending.exists)
+        let opening = try await reopen(fixture)
+        XCTAssertEqual(opening.snapshot.files.first?.source, "Before")
+        XCTAssertTrue(opening.change.changedPaths.isEmpty)
+    }
+
     func testDeferredTypingSurvivesProcessExitWithoutChangingTheWorkingTreeDuringSync() async throws {
         let fixture = try OperationFixture()
         defer { try? fixture.close() }
