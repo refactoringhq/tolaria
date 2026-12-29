@@ -7,7 +7,11 @@ import {
 	test,
 } from "@playwright/test";
 import { COLLAB_TOKEN } from "../playwright.config";
-import { showSidebar } from "./sidebar";
+import {
+	expectClearOfFloatingControls,
+	lowerScreen,
+	showSidebar,
+} from "./sidebar";
 import { isPhone, isTouch, longPress } from "./touch";
 import { noteExists, VaultNotes } from "./vaultNotes";
 
@@ -176,8 +180,11 @@ async function chooseInFolderMenu(
 	entry: string,
 ): Promise<void> {
 	const menu = page.getByTestId("folder-context-menu");
-	await bringIntoView(page, folderRow(page, rows));
-	await longPress(page, folderRow(page, rows), menu);
+	const row = folderRow(page, rows);
+	await bringIntoView(page, row);
+	// Right above the floating buttons, where a name field has the least room.
+	await row.evaluate((element) => element.scrollIntoView({ block: "end" }));
+	await longPress(page, row, menu);
 	await menu.getByRole("button", { name: entry }).tap();
 }
 
@@ -187,6 +194,7 @@ async function expectNameFieldOnScreen(
 ): Promise<void> {
 	const field = page.getByTestId(testId);
 	await expect(field).toBeInViewport({ ratio: 1 });
+	await expectClearOfFloatingControls(page, field);
 	await expect(page.locator("html")).toHaveAttribute(
 		"data-phone-pane",
 		"navigation",
@@ -200,6 +208,7 @@ test("phone: a name asked for by the menu of a folder can be seen while it is ty
 	request,
 }, testInfo) => {
 	test.skip(!isPhone(testInfo), "phone layout only");
+	await lowerScreen(page);
 	await withRows(page, request, testInfo, async (rows) => {
 		await chooseInFolderMenu(page, rows, "Rename folder...");
 		await expectNameFieldOnScreen(page, "rename-folder-input");
