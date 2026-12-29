@@ -223,12 +223,22 @@ final class FolderImportTests: XCTestCase {
         try FileManager.default.removeItem(at: folder)
         try fixture.write("Unrelated", to: "Provider/Fresh.md")
 
-        await expectVaultError { _ = try await fixture.store.openFolder(url: folder) }
+        guard case .created(let created) = try await fixture.store.openFolder(url: folder) else {
+            return XCTFail("Hijacked existing bookmark for a deleted-and-recreated folder")
+        }
+        let recreated = try XCTUnwrap(created.active)
+        XCTAssertNotEqual(recreated, vault)
         XCTAssertEqual(try Data(contentsOf: session.stateFile), originalGrant)
         XCTAssertEqual(try String(contentsOf: vault.root.appending(path: "Trip.md"), encoding: .utf8), "Original")
+        XCTAssertEqual(try String(contentsOf: recreated.root.appending(path: "Fresh.md"), encoding: .utf8), "Unrelated")
+        XCTAssertThrowsError(try session.sync())
+        XCTAssertEqual(try Data(contentsOf: session.stateFile), originalGrant)
+        XCTAssertEqual(try String(contentsOf: folder.appending(path: "Fresh.md"), encoding: .utf8), "Unrelated")
     }
+}
 
-    private func prepared() async throws -> VaultStorageFixture {
+private extension FolderImportTests {
+    func prepared() async throws -> VaultStorageFixture {
         let fixture = try VaultStorageFixture(self)
         try fixture.seed()
         _ = try await fixture.store.start()
@@ -238,7 +248,7 @@ final class FolderImportTests: XCTestCase {
         return fixture
     }
 
-    private func checkFailure(
+    func checkFailure(
         _ fixture: VaultStorageFixture, stage: TelemetryEvent.Stage, folder: String = "Provider"
     ) async throws {
         let primary = fixture.home.appending(path: fixture.catalog)
@@ -258,7 +268,7 @@ final class FolderImportTests: XCTestCase {
         XCTAssertEqual(try text(fixture, grants + "/older.json"), "Unrelated state")
     }
 
-    private func checkRetry(_ fixture: VaultStorageFixture) async throws {
+    func checkRetry(_ fixture: VaultStorageFixture) async throws {
         let source = fixture.home.appending(path: "Provider")
         let imported = try await fixture.store.linkFolder(url: source)
         let active = try XCTUnwrap(imported.active)
@@ -277,11 +287,11 @@ final class FolderImportTests: XCTestCase {
         XCTAssertEqual(try text(fixture, "Provider/Trip.md"), "Edited inside")
     }
 
-    private func children(_ fixture: VaultStorageFixture, _ path: String) throws -> Set<String> {
+    func children(_ fixture: VaultStorageFixture, _ path: String) throws -> Set<String> {
         try Set(FileManager.default.contentsOfDirectory(atPath: fixture.home.appending(path: path).path))
     }
 
-    private func text(_ fixture: VaultStorageFixture, _ path: String) throws -> String {
+    func text(_ fixture: VaultStorageFixture, _ path: String) throws -> String {
         try String(contentsOf: fixture.home.appending(path: path), encoding: .utf8)
     }
 }

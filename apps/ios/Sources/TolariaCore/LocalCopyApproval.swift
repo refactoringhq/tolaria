@@ -63,23 +63,28 @@ struct LocalBookmark {
     func match(_ folder: URL) throws -> FolderMatch {
         guard try Self.regularFile(at: file) else { return .none }
         let state = try Self.state(of: file)
-        guard let (source, stale) = try Self.resolvedSource(of: state, allowMissing: true) else { return .none }
-        let sourceScoped = source.startAccessingSecurityScopedResource()
-        defer { if sourceScoped { source.stopAccessingSecurityScopedResource() } }
         let folderScoped = folder.startAccessingSecurityScopedResource()
         defer { if folderScoped { folder.stopAccessingSecurityScopedResource() } }
         try requireWorkspaceMutationRoot(folder)
-        let keys: Set<URLResourceKey> = [.fileResourceIdentifierKey]
-        guard let saved = try source.resourceValues(forKeys: keys).fileResourceIdentifier,
-              let selected = try folder.resourceValues(forKeys: keys).fileResourceIdentifier,
-              saved.isEqual(selected) else { return .none }
+        if let expected = state.identity, try LinkedFolderIdentity(folder) != expected { return .none }
+        guard let (source, stale) = try Self.resolvedSource(of: state, allowMissing: true),
+              try Self.sameResource(source, folder) else { return .none }
         guard stale else { return .current }
         // A stale bookmark at the same path can come from path fallback onto a
         // deleted-and-recreated directory. Only allow stale renewal on a real rename.
-        guard Self.isRenamedBookmark(state.bookmark, resolved: source) else {
+        guard state.identity != nil || Self.isRenamedBookmark(state.bookmark, resolved: source) else {
             throw LinkedWorkspaceError.invalidState
         }
         return .stale(state)
+    }
+
+    private static func sameResource(_ source: URL, _ folder: URL) throws -> Bool {
+        let sourceScoped = source.startAccessingSecurityScopedResource()
+        defer { if sourceScoped { source.stopAccessingSecurityScopedResource() } }
+        let keys: Set<URLResourceKey> = [.fileResourceIdentifierKey]
+        guard let saved = try source.resourceValues(forKeys: keys).fileResourceIdentifier,
+              let selected = try folder.resourceValues(forKeys: keys).fileResourceIdentifier else { return false }
+        return saved.isEqual(selected)
     }
 
     /// Listing-only removal preserves the grant. Include those links as well

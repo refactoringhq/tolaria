@@ -9,7 +9,10 @@ struct NotePreview {
         let excerpt = Excerpt(body[...])
         let lines = excerpt.lines
         heading = lines.first.flatMap(Self.title)
-        let fallback = lines.first { !Self.opensCodeBlock($0) && !Self.stripMarkdown(Self.stripMarkers($0)).isEmpty }
+        let fallbackLines = heading == nil ? lines[...] : lines.dropFirst()
+        let fallback = fallbackLines.first {
+            !Self.opensCodeBlock($0) && !Self.stripMarkdown(Self.stripMarkers($0)).isEmpty
+        }
         snippet = excerpt.summary ?? Self.summary(Self.stripMarkers(fallback ?? ""))
         var scan = LinkScan()
         for line in lines { scan.read(line) }

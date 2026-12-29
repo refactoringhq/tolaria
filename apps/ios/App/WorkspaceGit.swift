@@ -346,11 +346,16 @@ private struct GitCloneRequest: Sendable {
     }
 }
 
+private extension GitHubSession {
+    var gitAuthor: GitAuthor {
+        let address = "\(userID)+\(login)@users.noreply.github.com"
+        return GitAuthor(name: login, email: address)
+    }
+}
+
 private extension Optional where Wrapped == GitHubSession {
     var gitAuthor: GitAuthor {
-        guard let session = self else { return GitAuthor(name: "Tolaria mobile", email: "mobile@tolaria.app") }
-        let address = "\(session.userID)+\(session.login)@users.noreply.github.com"
-        return GitAuthor(name: session.login, email: address)
+        self?.gitAuthor ?? GitAuthor(name: "Tolaria mobile", email: "mobile@tolaria.app")
     }
 }
 

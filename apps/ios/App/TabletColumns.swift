@@ -2,6 +2,7 @@ import SwiftUI
 
 extension EnvironmentValues {
     @Entry var tabletSidebarWidth: CGFloat?
+    @Entry var tabletSidebarExposed = false
     @Entry var tabletEditorWidth: CGFloat?
     @Entry var tabletListVisible = true
     @Entry var tabletListMoving = false
@@ -111,8 +112,7 @@ struct TabletColumns<Detail: View>: View {
                     .environment(\.tabletSidebarWidth, slide.sidebar)
                     .modifier(PaneExposure(position: current, after: slide.list))
                     .ignoresSafeArea(.keyboard, edges: keyboardEdges)
-                    .modifier(SidebarToolbar(exposure: current - slide.list,
-                                             control: toggle(.notes, id: "tablet.hideSidebar")))
+                    .modifier(SidebarExposure(exposure: current - slide.list))
             }
             .frame(width: slide.sidebar)
             .overlay(alignment: .trailing) { Divider().ignoresSafeArea() }
@@ -220,11 +220,10 @@ private extension TabletLayout.Stage {
     }
 }
 
-/// Keep the native button until the list covers the sidebar. Removing it at
-/// the start of the slide also changes the bottom inset while it is visible.
-private struct SidebarToolbar<Control: View>: ViewModifier, Animatable {
+/// Expose the hide-sidebar button only while the sidebar is uncovered,
+/// keeping it grouped inside the sidebar's single trailing toolbar item.
+private struct SidebarExposure: ViewModifier, Animatable {
     var exposure: CGFloat
-    let control: Control
 
     var animatableData: CGFloat {
         get { exposure }
@@ -232,11 +231,7 @@ private struct SidebarToolbar<Control: View>: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        content.toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if exposure > 0 { control }
-            }
-        }
+        content.environment(\.tabletSidebarExposed, exposure > 0)
     }
 }
 

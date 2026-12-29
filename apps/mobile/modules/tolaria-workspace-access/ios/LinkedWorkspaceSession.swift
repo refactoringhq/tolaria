@@ -4,6 +4,7 @@ struct LinkedWorkspaceState: Codable {
   var version = 1
   var bookmark: Data
   var baseline: [String: String]
+  var identity: LinkedFolderIdentity?
 }
 
 struct LinkedWorkspaceSession {
@@ -21,11 +22,12 @@ struct LinkedWorkspaceSession {
       throw LinkedWorkspaceError.invalidState
     }
     try withLinkedWorkspaceAccess(source, requestDownload: requestDownload) { coordinated, bookmark in
+      let identity = try LinkedFolderIdentity(coordinated)
       let tree = LinkedWorkspaceTree(root: coordinated, deferDownloads: true, requestDownload: requestDownload)
       let entries = try tree.snapshot()
       try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
       try LinkedWorkspaceTree(root: cache).apply(entries, previous: [:], source: tree)
-      try save(LinkedWorkspaceState(bookmark: bookmark, baseline: entries))
+      try save(LinkedWorkspaceState(bookmark: bookmark, baseline: entries, identity: identity))
     }
   }
 
@@ -62,6 +64,12 @@ struct LinkedWorkspaceSession {
     return try withLinkedWorkspaceAccess(
       source, bookmark: current, requestDownload: requestDownload
     ) { coordinated, bookmark in
+      let liveIdentity = try LinkedFolderIdentity(coordinated)
+      if let expected = state.identity {
+        guard expected == liveIdentity else { throw WorkspaceFileError.externalChange }
+      } else if !stale {
+        state.identity = liveIdentity
+      }
       // A conflict can interrupt the merge. Retain the renewed grant with the
       // previous baseline so opening the review does not need another renewal.
       if stale {
@@ -84,7 +92,7 @@ struct LinkedWorkspaceSession {
 
 /// The provider may replace a directory at the same path while a writer
 /// waits its turn. Read fresh attributes on each side of coordination.
-private struct LinkedFolderIdentity: Equatable {
+struct LinkedFolderIdentity: Codable, Equatable {
   let volume: UInt64
   let inode: UInt64
 

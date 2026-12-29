@@ -3,6 +3,7 @@ import SwiftUI
 struct Sidebar: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.tabletSidebarExposed) private var sidebarExposed
     var inSplitView = false
     @State private var favorites = true
     @State private var folders = true
@@ -121,7 +122,26 @@ struct Sidebar: View {
                 .accessibilityLabel(tr("settings.title"))
                 .accessibilityIdentifier("sidebar.settings")
             }
-            ToolbarItem(placement: .topBarTrailing) { VaultMenu() }
+            ToolbarItem(placement: .topBarTrailing) {
+                if inSplitView && sidebarExposed {
+                    // Group VaultMenu and Hide Sidebar into one trailing item so a
+                    // 212pt three-column iPad sidebar never overflows into a More menu.
+                    HStack(spacing: 0) {
+                        VaultMenu()
+                        Button {
+                            model.chooseLayout(.notes, compact: false)
+                        } label: {
+                            PhosphorMark("sidebar-simple")
+                                .foregroundStyle(Color.primary)
+                                .toolbarHitArea()
+                        }
+                        .accessibilityLabel(tr("command.view.editorNoteList"))
+                        .accessibilityIdentifier("tablet.hideSidebar")
+                    }
+                } else {
+                    VaultMenu()
+                }
+            }
         }
     }
 
