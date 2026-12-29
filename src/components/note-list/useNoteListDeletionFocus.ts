@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
+import { takeOwnDeletions } from "../../hooks/ownDeletions";
 import type { SidebarSelection, VaultEntry } from "../../types";
 
 interface DeletionFocusOptions {
@@ -11,28 +12,25 @@ interface DeletionFocusOptions {
 }
 
 interface ListSnapshot {
-	available: Set<string>;
 	visible: VaultEntry[];
 	selection: SidebarSelection;
 }
 
-interface DeletionFocusOptionsWithAvailability extends DeletionFocusOptions {
+interface Removal extends DeletionFocusOptions {
 	available: Set<string>;
+	/** By the person themselves; whatever else disappears opens nothing (TOL-671). */
+	deleted: Set<string>;
 }
 
 function replacementAfterRemoval(
 	previous: ListSnapshot,
-	options: DeletionFocusOptionsWithAvailability,
+	options: Removal,
 ): VaultEntry | undefined {
 	if (options.loading || previous.selection !== options.selection) return;
-	const removedIndex = previous.visible.findIndex(
-		(entry) =>
-			previous.available.has(entry.path) && !options.available.has(entry.path),
+	const removedIndex = previous.visible.findIndex((entry) =>
+		options.deleted.has(entry.path),
 	);
 	if (removedIndex < 0) return;
-	// A replacement path belongs to creation/rename selection, not deletion.
-	if (options.entries.some((entry) => !previous.available.has(entry.path)))
-		return;
 
 	const visible = new Map(options.visible.map((entry) => [entry.path, entry]));
 	const candidates = [
@@ -68,6 +66,7 @@ export function useNoteListDeletionFocus({
 	);
 
 	useEffect(() => {
+		const deleted = takeOwnDeletions(available);
 		const replacement = previous.current
 			? replacementAfterRemoval(previous.current, {
 					entries,
@@ -77,13 +76,10 @@ export function useNoteListDeletionFocus({
 					openNote,
 					focusList,
 					available,
+					deleted,
 				})
 			: undefined;
-		previous.current = {
-			available,
-			visible: visible,
-			selection: selection,
-		};
+		previous.current = { visible, selection };
 		if (!replacement) return;
 
 		openNote(replacement);

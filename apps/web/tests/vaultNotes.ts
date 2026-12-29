@@ -246,8 +246,10 @@ export class VaultNotes {
 		this.created.push(...others);
 	}
 
+	/** Without those a test has deleted in the app. */
 	async deleteAll(request: APIRequestContext): Promise<void> {
-		for (const note of this.created.splice(0)) await deleteNote(request, note);
+		for (const note of this.created.splice(0))
+			if (await noteExists(request, note)) await deleteNote(request, note);
 	}
 }
 

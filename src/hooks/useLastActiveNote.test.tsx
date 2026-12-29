@@ -121,6 +121,59 @@ describe('useLastActiveNote', () => {
     expect(result.current).toBe(true)
   })
 
+  describe('a note that has to be asked for (TOL-671)', () => {
+    const askedFor = { path: '/vault/newer.md' } as VaultEntry
+
+    function startAsking() {
+      storage.setItem(APP_STORAGE_KEYS.lastActiveNotePath, storedEntry.path)
+      let resolve!: (entry: VaultEntry | null) => void
+      const search = new Promise<VaultEntry | null>((found) => { resolve = found })
+      const openNote = vi.fn(async () => {})
+      const view = renderHook(
+        ({ activeTabPath }) => useLastActiveNote({
+          activeTabPath,
+          enabled: true,
+          entries: [storedEntry],
+          isVaultLoading: false,
+          openNote,
+          preferredEntry: () => search,
+        }),
+        { initialProps: { activeTabPath: null as string | null } },
+      )
+      const answer = (entry: VaultEntry | null) => act(async () => { resolve(entry) })
+      return { ...view, answer, openNote }
+    }
+
+    it('opens once it is found, and nothing before', async () => {
+      const { answer, openNote, result } = startAsking()
+      await act(async () => vi.runAllTimers())
+      expect(openNote).not.toHaveBeenCalled()
+      expect(result.current).toBe(false)
+
+      await answer(askedFor)
+      expect(openNote).toHaveBeenCalledExactlyOnceWith(askedFor)
+      expect(result.current).toBe(true)
+    })
+
+    it('leaves nothing open when it is not found', async () => {
+      const { answer, openNote, result } = startAsking()
+      await act(async () => vi.runAllTimers())
+      await answer(null)
+      expect(openNote).not.toHaveBeenCalled()
+      expect(result.current).toBe(true)
+    })
+
+    it('leaves the note open that was opened meanwhile', async () => {
+      const { answer, openNote, rerender, result } = startAsking()
+      await act(async () => vi.runAllTimers())
+      rerender({ activeTabPath: '/vault/chosen.md' })
+      await answer(askedFor)
+      expect(openNote).not.toHaveBeenCalled()
+      expect(result.current).toBe(true)
+      expect(storage.getItem(APP_STORAGE_KEYS.lastActiveNotePath)).toBe('/vault/chosen.md')
+    })
+  })
+
   describe('per vault (TOL-637)', () => {
     const openedNote = { path: 'shared.md' } as VaultEntry
 
