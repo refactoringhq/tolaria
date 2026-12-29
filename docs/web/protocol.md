@@ -174,7 +174,7 @@ Where shared notes are now. It is for whoever keeps the shares and holds the tok
 | `path` | Where the note was in the commit `at`. |
 | `at` | The full id of that commit. Without it, the note that is at `path` now is meant: the question for a new share. |
 | `goneBy` | With `at`: a later commit up to which the note is known to be gone, from an earlier answer. |
-| `since` | Instead of `at`, for a share that never kept a commit: when it was made, in milliseconds. The note is only known if the one at `path` now was there then. |
+| `since` | Instead of `at`, for a share that never kept a commit: when it was made, in milliseconds. The note is only known if the one at `path` now was there then, and no other one was in the day before: clocks differ, and in doubt it is not known. |
 
 The answer, `200`, has one place per question, in the same order:
 
