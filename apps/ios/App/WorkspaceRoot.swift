@@ -133,8 +133,7 @@ struct WorkspaceRoot: View {
                 .keyboardShortcut("3")
             if let editor = model.visibleEditor(compact: compact) {
                 Button(tr("editor.toolbar.rawOpen")) { editor.toggleSource() }.keyboardShortcut("\\")
-                Button(tr("inspector.title.properties")) { editor.inspector.toggle() }
-                    .keyboardShortcut("i", modifiers: [.command, .shift])
+                InspectorShortcut(editor: editor, compact: compact)
                 Button(tr("command.note.findInNote")) { editor.tools.find() }.keyboardShortcut("f")
                 Button(tr("command.note.replaceInNote")) { editor.tools.find(replace: true) }
                     .keyboardShortcut("f", modifiers: [.command, .option])

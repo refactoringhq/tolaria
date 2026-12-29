@@ -1,5 +1,7 @@
 # Tolaria for iOS
 
+[December 2026 handoff and remaining release checks](Parity/Handoff.md)
+
 The development app uses SwiftUI for navigation, UIKit and TextKit for Markdown input, system pickers for Files, and PDFKit for previews. It runs on iPhone and iPad from iOS 17. See the [feature inventory](Parity/README.md) for what the shipping mobile app does, and [verification notes](Parity/Verification.md) for what has actually been exercised.
 
 ## Build a local copy

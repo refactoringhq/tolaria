@@ -891,3 +891,13 @@ Compare the saved Markdown against the starting copy. Beach should contain “Be
 For [incoming links](../UITests/IncomingLinkRecoveryTests.swift), use a disposable vault labeled Getting Started. Add a root file named `tolaria-editor.md` containing the heading `# Editor`. Open the link during a failed draft save. Verify that Retry opens the requested note after saving and that choosing another destination cancels the link. Relaunch and check both original edits.
 
 On iPhone, [switch panes with Command-2](../UITests/PaneShortcutTests.swift) during an interrupted save. The draft stays visible with inline Retry. A second Command-2 should save and leave the editor. On both devices, [rehearse a restart](../UITests/UpdateRecoveryTests.swift) from Settings. The sheet must report the failed save, keep the draft editable and leave the destination unopened.
+
+## Editor keyboard shortcuts · L30
+
+Run [EditorHardwareShortcutTests](../UITests/EditorHardwareShortcutTests.swift) on iPhone and iPad with the test runner environment variable `TOLARIA_HARDWARE_FIXTURE=1`. Seed a disposable Inbox with four single-line files, without trailing newlines. Use `Guide.md` containing “Sea grass”, `Tide.md` containing “Tide pools”, `Beach.md` containing “Beach” and `Coast.md` containing “Coast”. Keep all four rows visible on launch.
+
+- With the caret in Guide, type “, ink”. Shift-Command-I twice should show and hide Properties. On iPad the column returns to the list. On iPhone the sheet closes.
+- In Tide, tap Done and repeat the shortcut twice. Also try one Escape while Properties is visible. XCTest can drop Escape on iOS 18.6. For an independent check, use AXe on the disposable simulator with `key-combo --modifiers 227,225 --key 12`, then `key 41`, each with the simulator UDID. Check the visibility of `inspector.close` after each key.
+- Select Coast and use Command-I, then Undo. Command-Comma while editing Beach should open Settings. After dismissing Settings, verify the typed comma still appears exactly once.
+
+Compare the four saved files with the originals. Guide should contain “Sea grass, ink” and Beach should contain “Beach, Italy”. Coast and Tide should be byte-identical to their originals.
