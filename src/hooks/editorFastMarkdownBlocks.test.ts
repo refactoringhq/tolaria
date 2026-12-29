@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   tryParseFastMarkdownBlocks,
   tryParseFastMarkdownBlocksOffThread,
@@ -29,6 +29,35 @@ function commonLongNoteMarkdown(): string {
     '---',
   ].join('\n')
 }
+
+/**
+ * Stands in for WebKit on Apple Silicon (macOS 15.6 and 26.0), because our tests run on x86. When it
+ * splits by a regex with the `u` flag, it moves two characters at a time once it has passed an emoji, so
+ * it misses the line breaks at an odd distance.
+ */
+function splitLinesLikeAppleSiliconWebKit(): void {
+  const split = RegExp.prototype[Symbol.split]
+  vi.spyOn(RegExp.prototype, Symbol.split).mockImplementation(function (this: RegExp, text: string, limit?: number) {
+    if (!this.unicode || this.source !== '\\r?\\n') return split.call(this, text, limit)
+    const lines: string[] = []
+    let start = 0
+    let step = 1
+    for (let at = 0; at < text.length; at += step) {
+      if (text.charAt(at) === '\n') {
+        lines.push(text.slice(start, at))
+        start = at + 1
+        step = 1
+      } else if ((text.codePointAt(at) ?? 0) > 0xffff) {
+        step = 2
+      }
+    }
+    return [...lines, text.slice(start)]
+  })
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('tryParseFastMarkdownBlocks', () => {
   it('parses common long-note Markdown blocks directly', () => {
@@ -148,6 +177,27 @@ describe('tryParseFastMarkdownBlocks', () => {
     expect(checklistBlocks).toEqual([
       expect.objectContaining({ content: [], props: expect.objectContaining({ checked: false }) }),
       expect.objectContaining({ content: [], props: expect.objectContaining({ checked: true }) }),
+    ])
+  })
+
+  it('keeps emoji-led list items apart where WebKit misses line breaks after an emoji', () => {
+    splitLinesLikeAppleSiliconWebKit()
+
+    const { blocks } = tryParseFastMarkdownBlocks([
+      '- 📱 Product',
+      '- 🔨 Tech',
+      '- 🚚 Process',
+      '- 🪴 Team',
+      '',
+      'The same four.',
+    ].join('\n'))
+
+    expect(blocks).toMatchObject([
+      { type: 'bulletListItem', content: [{ text: '📱 Product' }] },
+      { type: 'bulletListItem', content: [{ text: '🔨 Tech' }] },
+      { type: 'bulletListItem', content: [{ text: '🚚 Process' }] },
+      { type: 'bulletListItem', content: [{ text: '🪴 Team' }] },
+      { type: 'paragraph', content: [{ text: 'The same four.' }] },
     ])
   })
 

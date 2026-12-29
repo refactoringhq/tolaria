@@ -105,7 +105,7 @@ export function scanMarkdownTableLines(
 	visit: (context: MarkdownTableLine) => string,
 	options: TableStartOptions = {},
 ): string {
-	const lines = markdown.split(/(\r?\n)/u);
+	const lines = markdown.split(/(\r?\n)/);
 	let fence: MarkdownFence | null = null;
 	return lines
 		.map((line, index) => {

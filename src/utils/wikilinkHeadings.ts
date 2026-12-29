@@ -91,7 +91,7 @@ export function extractMarkdownHeadings(
 	let fence: MarkdownFence | null = null;
 	const [, body] = splitFrontmatter(markdown);
 
-	for (const line of body.split(/\r?\n/u)) {
+	for (const line of body.split(/\r?\n/)) {
 		const nextFence = advanceMarkdownFence(line, fence);
 		const insideCode = fence !== null || nextFence !== null;
 		fence = nextFence;

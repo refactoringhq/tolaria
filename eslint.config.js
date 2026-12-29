@@ -40,4 +40,20 @@ export default eslintConfig.defineConfig([
 			"react-hooks/set-state-in-effect": "error",
 		},
 	},
+	{
+		// Code that runs in the WebKit of a user's Mac. The bug behind this rule only shows on ARM processors.
+		// Our tests run on x86, so an ordinary test passes with and without the flag.
+		files: ["{src,packages,apps/web}/**/*.{ts,tsx}"],
+		rules: {
+			"no-restricted-syntax": [
+				"error",
+				{
+					selector:
+						':matches(CallExpression[callee.property.name="split"], VariableDeclarator) > Literal[regex.flags=/[uv]/][regex.pattern=/\\\\[rn]/][regex.pattern=/^(\\\\[rn]|[()?:|+*{},\\d\\[\\]])+$/]',
+					message:
+						"Split lines without the `u` flag, as in /\\r?\\n/. With it, WebKit on some Apple Silicon Macs skips characters after an emoji, misses line breaks and glues lines together (TOL-1).",
+				},
+			],
+		},
+	},
 ]);
