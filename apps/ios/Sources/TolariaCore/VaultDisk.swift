@@ -63,7 +63,7 @@ actor VaultDisk {
     func read(_ path: String) throws -> String {
         try withRecoveredVault { store in
             let snapshot = try CoordinatedWorkspaceFile(root: store.root).read(path)
-            guard let text = String(data: snapshot.data, encoding: .utf8) else {
+            guard let text = workspaceUTF8(snapshot.data) else {
                 throw CocoaError(.fileReadInapplicableStringEncoding)
             }
             return text
@@ -91,7 +91,7 @@ actor VaultDisk {
         try requireWorkspaceMutationRoot(directory)
         let file = try sample(CoordinatedWorkspaceFile(root: directory), path)
         try Task.checkCancellation()
-        guard let text = String(data: file.data, encoding: .utf8) else {
+        guard let text = workspaceUTF8(file.data) else {
             throw CocoaError(.fileReadInapplicableStringEncoding)
         }
         return text

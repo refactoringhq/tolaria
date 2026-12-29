@@ -1,8 +1,23 @@
 import Foundation
 
+// Foundation may strip a leading UTF-8 BOM. The index, draft and recovery
+// journal must all see the same bytes, including any leading marks.
+func workspaceUTF8(_ data: Data) -> String? {
+  #if compiler(>=6.0)
+  if #available(iOS 18, macOS 15, *) {
+    return String(validating: data, as: UTF8.self)
+  }
+  #endif
+  guard let text = String(bytes: data, encoding: .utf8) else { return nil }
+  if text.utf8.elementsEqual(data) { return text }
+  let marked = "\u{FEFF}" + text
+  return marked.utf8.elementsEqual(data) ? marked : nil
+}
+
 struct WorkspaceFileIndex {
   let root: URL
   let publishedRoot: URL
+  private var forJavaScript = false
 
   init(root: URL, publishedRoot: URL? = nil) {
     self.root = root
@@ -10,7 +25,11 @@ struct WorkspaceFileIndex {
   }
 
   func json() throws -> String {
-    let index = try read()
+    // Keep the existing React Native decoder and its matching cache digest.
+    // Its frontmatter parser expects the first delimiter at offset zero.
+    var bridge = self
+    bridge.forJavaScript = true
+    let index = try bridge.read()
     let data = try JSONSerialization.data(withJSONObject: index)
     guard let json = String(bytes: data, encoding: .utf8) else { throw CocoaError(.fileReadInapplicableStringEncoding) }
     return json
@@ -58,14 +77,18 @@ struct WorkspaceFileIndex {
       "createdAt": milliseconds(values.creationDate),
       "modifiedAt": milliseconds(values.contentModificationDate),
       "relativePath": path,
-      "size": values.fileSize ?? content.utf8.count,
+      "size": values.fileSize ?? content.utf8.count
     ]
   }
 
   private func textContent(_ url: URL) throws -> String {
     guard workspaceTextExtensions.contains(url.pathExtension.lowercased())
       || workspaceTextFileNames.contains(url.lastPathComponent.lowercased()) else { return "" }
-    return try String(contentsOf: url, encoding: .utf8)
+    if forJavaScript { return try String(contentsOf: url, encoding: .utf8) }
+    guard let text = workspaceUTF8(try Data(contentsOf: url)) else {
+      throw CocoaError(.fileReadInapplicableStringEncoding)
+    }
+    return text
   }
 
   private func relativePath(_ url: URL) throws -> String {
@@ -82,7 +105,7 @@ private func milliseconds(_ date: Date?) -> Any {
 
 private let workspaceIndexKeys: Set<URLResourceKey> = [
   .contentModificationDateKey, .creationDateKey, .fileSizeKey,
-  .isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey,
+  .isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey
 ]
 
 private let workspaceTextExtensions: Set<String> = [
@@ -90,9 +113,9 @@ private let workspaceTextExtensions: Set<String> = [
   "ex", "exs", "fish", "go", "graphql", "h", "hcl", "hpp", "hs", "htm", "html", "ini",
   "java", "jl", "js", "json", "jsx", "kt", "less", "lisp", "lua", "md", "markdown", "mdx",
   "ml", "nix", "properties", "ps1", "py", "r", "rb", "rs", "scss", "sh", "sql", "svelte",
-  "swift", "tf", "toml", "ts", "tsx", "txt", "vim", "vue", "xml", "yaml", "yml", "zig", "zsh",
+  "swift", "tf", "toml", "ts", "tsx", "txt", "vim", "vue", "xml", "yaml", "yml", "zig", "zsh"
 ]
 
 private let workspaceTextFileNames: Set<String> = [
-  ".editorconfig", ".env", ".gitignore", "brewfile", "dockerfile", "makefile",
+  ".editorconfig", ".env", ".gitignore", "brewfile", "dockerfile", "makefile"
 ]

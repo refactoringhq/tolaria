@@ -128,7 +128,7 @@ struct VaultPlanExecutor {
 
     private func replaceText(_ identifier: UUID) throws {
         let changes = try plan.edits.map { edit in
-            guard let value = String(data: undo ? edit.before : edit.after, encoding: .utf8) else {
+            guard let value = workspaceUTF8(undo ? edit.before : edit.after) else {
                 throw WorkspaceTextRecoveryError.invalidRecord
             }
             return WorkspaceTextChange(path: edit.path, content: value)

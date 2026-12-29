@@ -73,7 +73,7 @@ struct AssetReference: Identifiable, Hashable, Sendable {
 
     func draft(data: Data) -> DraftBuffer? {
         guard kind == .text, !metadata, !data.contains(0),
-              let text = String(data: data, encoding: .utf8) else { return nil }
+              let text = workspaceUTF8(data) else { return nil }
         return DraftBuffer(path: path, original: text)
     }
 

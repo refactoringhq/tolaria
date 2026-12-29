@@ -114,8 +114,8 @@ The comparison uses mobile revision `860b4a1f1`. These are source paths and diff
 
 | ID | Mobile edit | Native path and differences |
 | --- | --- | --- |
-| W01 | `hydrateNoteContent` | `Workspace.read` reads exact bytes and retains the indexed date. |
-| W02 | `hydrateTextFileContent` | `AssetSnapshot` decodes eligible text into a literal draft. |
+| W01 | `hydrateNoteContent` | The native index, selection, folder refresh and undo journal preserve the leading UTF-8 byte order mark. Invalid UTF-8 fails the read. The React Native JSON index retains its original decoder and content digest. See [byte fidelity tests](../Tests/TolariaCoreTests/VaultTextFidelityTests.swift). |
+| W02 | `hydrateTextFileContent` | `AssetReference.draft` retains the exact UTF-8 source for eligible literal files, including the byte order mark and CRLF. [Undo tests](../Tests/TolariaCoreTests/LiteralUndoTests.swift) check the file after reopening. |
 | W03 | `updateNoteContent` | `EditorSession.flush` saves accepted bytes. `Note.revised` can retain the prior header while raw YAML is invalid in-session. |
 | W04 | `updateTextFileContent` | `AssetTextEditor` and `VaultDisk` check the original bytes on save. A conflict keeps the draft open. Discard reloads the file for preview and the next edit. Binary files have no text draft. |
 | W05 | `createNote` | `NoteFactory` and `VaultOperations.create` prepare the note and missing Note definition together. |

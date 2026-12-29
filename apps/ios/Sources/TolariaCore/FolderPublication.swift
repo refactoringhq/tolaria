@@ -64,7 +64,7 @@ struct FolderReader: Sendable {
         try requireWorkspaceMutationRoot(root)
         let file = try CoordinatedWorkspaceFile(root: root).read(path)
         guard active else { throw CancellationError() }
-        guard let source = String(data: file.data, encoding: .utf8) else {
+        guard let source = workspaceUTF8(file.data) else {
             throw CocoaError(.fileReadInapplicableStringEncoding)
         }
         return source
