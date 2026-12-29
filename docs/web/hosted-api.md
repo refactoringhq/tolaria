@@ -81,6 +81,8 @@ Two kinds of people and one kind of link, as in [ADR 0327](../adr/0327-members-g
 
 **What is shared is the note, not its path** ([ADR 0356](../adr/0356-shares-name-a-note-by-path-and-commit.md)). When the note is renamed or moved, or its folder is, its shares, links and open invitations go with it: `scope` and `title` are what it has now, and the link keeps its address. While the note is deleted they are in no list and open nothing; when it is restored they are back. Another note that comes to the old path is shared with nobody. With a vault server older than protocol 1.14 all of this goes by the path.
 
+**The images of a shared note come with it** ([ADR 0357](../adr/0357-images-of-shared-notes-by-who-put-them-in.md)), for guests and for visitors of its link, as long as the note is shared or the link is on. Which images those are only the vault's server knows, so the front passes every `GET /v1/files/attachments/<image>` of theirs on to it and refuses all other files of the vault itself. With a vault server older than protocol 1.15 the server refuses them, and the page shows a panel in their place. The front's `Content-Security-Policy` for the app's page allows images from `blob:` and `data:`, which is how the app shows the files of a vault.
+
 Only the vault's owner can use these routes, except `GET /api/shares/incoming` and leaving a share.
 
 ### `GET /api/shares[?vaultId=<id>]`

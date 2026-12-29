@@ -196,6 +196,63 @@ async function treeDiffs(
 	return parseTreeDiffs(stdout);
 }
 
+/** What a commit changed, seen from one of its parents. */
+export interface ParentDiff {
+	readonly parent: string;
+	readonly changes: readonly BlobChange[];
+}
+
+/** A commit, with what it changed seen from each of its parents. */
+export interface CommitWithDiffs extends TrailCommit {
+	readonly diffs: readonly ParentDiff[];
+}
+
+/** Reads the commits that are named, and none of those before them. */
+async function commitsNamed(
+	repo: GitRepo,
+	ids: readonly string[],
+): Promise<TrailCommit[]> {
+	if (ids.length === 0) return [];
+	const { stdout } = await repo.run(
+		["log", "--no-walk=unsorted", "--stdin", `--format=${COMMIT_FORMAT}`],
+		{ input: `${ids.join("\n")}\n` },
+	);
+	return stdout.split("\n").filter(Boolean).map(commitOf);
+}
+
+/** Reads several commits by their ids, each with what it changed. */
+export async function readDiffs(
+	repo: GitRepo,
+	ids: readonly string[],
+): Promise<Map<string, CommitWithDiffs>> {
+	const commits = await commitsNamed(repo, ids);
+	const parents = new Set(commits.flatMap((commit) => commit.parents));
+	const trees = new Map(
+		(await commitsNamed(repo, [...parents])).map(({ id, tree }) => [id, tree]),
+	);
+	const withDiffs = commits.map((commit) => ({
+		commit,
+		pairs: commit.parents.map((parent) => ({
+			parent,
+			pair: `${trees.get(parent)} ${commit.tree}`,
+		})),
+	}));
+	const pairs = withDiffs.flatMap((entry) => entry.pairs);
+	const diffs = await treeDiffs(repo, new Set(pairs.map(({ pair }) => pair)));
+	return new Map(
+		withDiffs.map(({ commit, pairs: own }) => [
+			commit.id,
+			{
+				...commit,
+				diffs: own.map(({ parent, pair }) => ({
+					parent,
+					changes: diffs.get(pair) ?? [],
+				})),
+			},
+		]),
+	);
+}
+
 /** Reads the way from one commit, whose tree is known, to another. */
 export async function readRange(
 	repo: GitRepo,

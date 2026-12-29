@@ -1053,6 +1053,8 @@
   "editor.imageImport.unsupportedHeic": "{filename} é uma imagem HEIC. A Tolaria ainda não consegue importar ficheiros HEIC ou HEIF. Exporte a fotografia como JPG ou PNG e insira esse ficheiro.",
   "editor.imageImport.unsupported": "{filename} é uma imagem {format}. A Tolaria ainda não consegue importar este formato. Use JPG, PNG, GIF, WebP, SVG, BMP ou TIFF.",
   "editor.imageImport.remoteDownloadFailed": "A Tolaria manteve as ligações originais porque {failedCount} de {totalCount} imagens coladas não puderam ser guardadas localmente.",
+  "editor.imageImport.filesRefused": "Apenas as pessoas que podem editar todo o cofre podem adicionar imagens e outros ficheiros.",
+  "editor.image.unavailable": "Esta imagem não pode ser apresentada.",
   "fileActions.copied.filePath": "Caminho do ficheiro copiado",
   "fileActions.copied.folderPath": "Caminho da pasta copiado",
   "fileActions.error.copyFolderPath": "Falha ao copiar o caminho da pasta: {detail}",

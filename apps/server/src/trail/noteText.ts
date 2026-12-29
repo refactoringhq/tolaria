@@ -103,7 +103,7 @@ const sizeOf = (words: ReadonlyMap<string, number>): number =>
 	[...words.values()].reduce((sum, count) => sum + count, 0);
 
 /** How much of the words two texts share: 1 for all, 0 for none. */
-function likeness(a: NoteText, b: NoteText): number {
+export function likeness(a: NoteText, b: NoteText): number {
 	const left = wordsOf(a.text);
 	const right = wordsOf(b.text);
 	const shared = [...left].reduce(

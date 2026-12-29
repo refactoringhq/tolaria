@@ -1,5 +1,6 @@
 import { rm } from 'node:fs/promises'
-import { CO_AUTHOR_LOG_FORMAT, type CoAuthor, CoAuthors, parseCoAuthor } from './coAuthors.ts'
+import { CO_AUTHOR_LOG_FORMAT, parseCoAuthor } from './coAuthors.ts'
+import type { CommitWriters } from './commitWriters.ts'
 import { GitError, type GitResult } from './git.ts'
 import { type GitRepo, REMOTE } from './gitRepo.ts'
 import type { VaultPath } from './paths.ts'
@@ -182,7 +183,7 @@ export class GitSync {
     const theirs = await repo.run(['diff', '--name-only', '--no-renames', '-z', base, repo.upstream])
     const contested = new Set(fields(theirs))
     const pending = await this.localChanges(base, contested)
-    const coAuthors = await this.localCoAuthors(base)
+    const writers = await this.localWriters(base)
     const unpushed = await repo.head()
     const rewritten = await this.rewritten(base)
     try {
@@ -191,8 +192,8 @@ export class GitSync {
       for (const change of pending) await this.reapply(change, contested)
       await repo.run(['add', '-A', '-f'])
       const message = `Replay ${pending.length} local change(s) onto upstream`
-      if (rewritten) await repo.commitStaged(message, coAuthors)
-      else await repo.commitJoined(message, unpushed, coAuthors)
+      if (rewritten) await repo.commitStaged(message, writers)
+      else await repo.commitJoined(message, unpushed, writers)
     } catch (error) {
       // The unpushed commits exist nowhere else: put them back before reporting the failure.
       await repo.run(['reset', '-q', '--hard', unpushed])
@@ -201,10 +202,10 @@ export class GitSync {
   }
 
   /** Who the unpushed local commits name: the replay that replaces them keeps naming them. */
-  private async localCoAuthors(base: string): Promise<CoAuthor[]> {
+  private async localWriters(base: string): Promise<CommitWriters> {
     const log = await this.repo.run(['log', CO_AUTHOR_LOG_FORMAT, `${base}..HEAD`])
     const named = log.stdout.split('\n').map(parseCoAuthor)
-    return new CoAuthors(named.filter((author) => author !== null)).list()
+    return named.filter((author) => author !== null).map((author) => ({ author }))
   }
 
   /** What the unpushed local commits changed. A deletion of a contested file is dropped. */

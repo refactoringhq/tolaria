@@ -2,7 +2,10 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
-import type { DatedGrant } from "../../../packages/protocol/src/index.ts";
+import type {
+	AccessTicketAuthor,
+	DatedGrant,
+} from "../../../packages/protocol/src/index.ts";
 import { accessTicketKey, signAccessTicket } from "../src/accessTickets.ts";
 import { ChangeEmitter } from "../src/changeEmitter.ts";
 import {
@@ -43,6 +46,7 @@ interface TicketParts {
 	grants: DatedGrant[];
 	at?: string;
 	iat?: number;
+	author?: AccessTicketAuthor;
 }
 
 /** A ticket for somebody else than the owner, signed as the front end signs it. */
@@ -51,15 +55,16 @@ export function datedTicket({
 	grants,
 	at,
 	iat = Date.now(),
+	author,
 }: TicketParts): string {
-	const payload = { v: 1 as const, sub: subject, grants, at, iat };
+	const payload = { v: 1 as const, sub: subject, grants, at, iat, author };
 	return signAccessTicket(
 		{ ...payload, exp: iat + 60_000 },
 		accessTicketKey(TOKEN),
 	);
 }
 
-type Files = Record<string, string | null>;
+type Files = Record<string, string | Uint8Array | null>;
 
 /** A vault server on loopback, with the calls the tests of shared notes make. */
 export class ServedVault {

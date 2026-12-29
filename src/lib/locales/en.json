@@ -1053,6 +1053,8 @@
   "editor.imageImport.unsupportedHeic": "{filename} is a HEIC image. Tolaria cannot import HEIC or HEIF files yet. Export the photo as JPG or PNG and insert that file.",
   "editor.imageImport.unsupported": "{filename} is a {format} image. Tolaria cannot import this format yet. Use JPG, PNG, GIF, WebP, SVG, BMP, or TIFF.",
   "editor.imageImport.remoteDownloadFailed": "Tolaria kept the original links because {failedCount} of {totalCount} pasted images could not be saved locally.",
+  "editor.imageImport.filesRefused": "Only people who can edit the whole vault can add images and other files.",
+  "editor.image.unavailable": "This image can’t be shown.",
   "fileActions.copied.filePath": "File path copied",
   "fileActions.copied.folderPath": "Folder path copied",
   "fileActions.error.copyFolderPath": "Failed to copy folder path: {detail}",

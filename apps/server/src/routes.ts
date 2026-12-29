@@ -1,6 +1,5 @@
 import type { IncomingHttpHeaders, ServerResponse } from 'node:http'
 import {
-  ACCESS_MOVED_HEADER,
   ACCESS_VAULT_SCOPE,
   type AccessRevocationResult,
   COLLAB_CAPABILITIES,
@@ -31,12 +30,14 @@ import type { Revocations } from './accessRevocations.ts'
 import { grantsFrom } from './accessTickets.ts'
 import type { ChangeEmitter } from './changeEmitter.ts'
 import type { TicketBook } from './collab/tickets.ts'
-import { accessNow, DatedAccess, isDated } from './datedAccess.ts'
+import { accessNow, accessOf, type DatedAccess, isDated } from './datedAccess.ts'
 import { FeedAccess } from './feedAccess.ts'
 import { deletedSince } from './deletedNotes.ts'
 import type { DocIndex } from './docIndex.ts'
 import { notFound, VaultError } from './errors.ts'
-import { entityTag, errorReply, quoted, type Reply, singleHeader } from './httpIo.ts'
+import { entityTag, errorReply, quoted, type Reply, singleHeader, unlessHeld } from './httpIo.ts'
+import { isAboutImageOfNotes, readImageOfNotes } from './imageRoute.ts'
+import type { SharedImages } from './images/sharedImages.ts'
 import { checkpointId, requireNote } from './noteHistory.ts'
 import { NotePlaces, placeQuestions } from './notePlaces.ts'
 import { isNote, type VaultPath, vaultPath } from './paths.ts'
@@ -62,6 +63,8 @@ export interface Services {
   revocations: Revocations
   /** Downloads images for `POST /v1/attachments/imports`; public hosts only unless a test swaps it. */
   remoteImages?: RemoteImageFetcher
+  /** The images that come with single notes. */
+  images?: SharedImages
 }
 
 export interface ApiRequest {
@@ -127,8 +130,7 @@ async function readFile({ headers, access }: ApiRequest, { vault, docs }: Servic
   }
   const docId = docs.docId(path)
   if (docId) replyHeaders[DOC_ID_HEADER] = docId
-  if (entityTag(singleHeader(headers, 'if-none-match')) === etag) return { status: 304, headers: replyHeaders }
-  return { status: 200, headers: replyHeaders, body: bytes }
+  return unlessHeld({ headers, etag }, { status: 200, headers: replyHeaders, body: bytes })
 }
 
 function writePrecondition(headers: IncomingHttpHeaders): WritePrecondition {
@@ -165,7 +167,7 @@ async function requireWriteStill({ dated }: ApiRequest, path: VaultPath): Promis
 async function writeFile(request: ApiRequest, { vault, docs }: Services, path: VaultPath): Promise<Reply> {
   request.access.requireWrite(path)
   const precondition = { ...writePrecondition(request.headers), allowed: () => requireWriteStill(request, path) }
-  return writeReply(await vault.write(path, await request.body(), precondition, request.access.coAuthors()), docs)
+  return writeReply(await vault.write(path, await request.body(), precondition, request.access.writers()), docs)
 }
 
 async function deleteFile({ headers, access }: ApiRequest, { vault }: Services, path: VaultPath): Promise<Reply> {
@@ -174,7 +176,7 @@ async function deleteFile({ headers, access }: ApiRequest, { vault }: Services, 
   if (!ifMatch || ifMatch === '*') {
     throw new VaultError(428, 'precondition_required', 'send If-Match with the etag of the file to delete')
   }
-  return { status: 200, body: await vault.remove(path, ifMatch, access.coAuthors()) }
+  return { status: 200, body: await vault.remove(path, ifMatch, access.writers()) }
 }
 
 /**
@@ -235,7 +237,7 @@ async function restoreCheckpoint(request: ApiRequest, { vault, docs }: Services)
     await requireOwnVersion(request, vault, { path, commit: checkpoint })
   }
   const precondition: WritePrecondition = { kind: optionalFlag(body.ifAbsent, 'ifAbsent') ? 'free' : 'any', allowed }
-  return writeReply(await vault.restore(path, checkpoint, precondition, request.access.coAuthors()), docs)
+  return writeReply(await vault.restore(path, checkpoint, precondition, request.access.writers()), docs)
 }
 
 function renameOptions(body: Record<string, unknown>): RenameOptions {
@@ -250,7 +252,7 @@ function renameOptions(body: Record<string, unknown>): RenameOptions {
 async function renameFile(request: ApiRequest, { vault, docs }: Services): Promise<Reply> {
   request.access.requireVaultWrite()
   const body = jsonObject(await request.body())
-  const result = await vault.rename(vaultPath(body.from), vaultPath(body.to), renameOptions(body), request.access.coAuthors())
+  const result = await vault.rename(vaultPath(body.from), vaultPath(body.to), renameOptions(body), request.access.writers())
   return { status: 200, body: withDocId(result, docs) }
 }
 
@@ -258,7 +260,7 @@ async function renameFolder(request: ApiRequest, { vault }: Services): Promise<R
   request.access.requireVaultWrite()
   const body = jsonObject(await request.body())
   const rewriteLinks = optionalFlag(body.rewriteLinks, 'rewriteLinks')
-  const result = await vault.renameFolder(vaultPath(body.from), vaultPath(body.to), { rewriteLinks }, request.access.coAuthors())
+  const result = await vault.renameFolder(vaultPath(body.from), vaultPath(body.to), { rewriteLinks }, request.access.writers())
   return { status: 200, body: result }
 }
 
@@ -268,11 +270,11 @@ async function folderPath(request: ApiRequest): Promise<VaultPath> {
 }
 
 async function createFolder(request: ApiRequest, { vault }: Services): Promise<Reply> {
-  return { status: 201, body: await vault.createFolder(await folderPath(request), request.access.coAuthors()) }
+  return { status: 201, body: await vault.createFolder(await folderPath(request), request.access.writers()) }
 }
 
 async function deleteFolder(request: ApiRequest, { vault }: Services): Promise<Reply> {
-  return { status: 200, body: await vault.deleteFolder(await folderPath(request), request.access.coAuthors()) }
+  return { status: 200, body: await vault.deleteFolder(await folderPath(request), request.access.writers()) }
 }
 
 function limitOf({ searchParams }: URL, { standard, max }: typeof SEARCH_LIMITS): number {
@@ -399,7 +401,7 @@ async function importAttachment(request: ApiRequest, { vault, docs, remoteImages
   const url = optionalString(jsonObject(await request.body()).url, 'url')
   if (!url) throw invalidRequest('url is required')
   const image = await (remoteImages ?? publicRemoteImages)(url)
-  return writeReply(await vault.write(vaultPath(image.path), image.bytes, { kind: 'absent' }, request.access.coAuthors()), docs)
+  return writeReply(await vault.write(vaultPath(image.path), image.bytes, { kind: 'absent' }, request.access.writers()), docs)
 }
 
 async function changeFeed(request: ApiRequest, { changes, revocations, vault }: Services): Promise<Reply> {
@@ -469,11 +471,6 @@ function resolveRoute(pathname: string): Resolved | null {
   return null
 }
 
-/** Tells whoever minted the ticket that a note is not where the ticket says. */
-function tellMoved({ response }: ApiRequest): void {
-  if (response && !response.headersSent) response.setHeader(ACCESS_MOVED_HEADER, '1')
-}
-
 /** Requests that change nothing: a collab ticket only passes on what its holder has already. */
 function onlyReads({ method, url }: ApiRequest): boolean {
   return method === 'GET' || url.pathname === ROUTES.collabTickets
@@ -486,7 +483,7 @@ function onlyReads({ method, url }: ApiRequest): boolean {
  */
 async function followingNotes(request: ApiRequest, { vault }: Services, answer: (request: ApiRequest) => Promise<Reply>): Promise<Reply> {
   if (!isDated(request.access)) return answer(request)
-  const dated = new DatedAccess(request.access, { trail: vault.trail, moved: () => tellMoved(request) })
+  const dated = accessOf(request, vault.trail)
   const access = await dated.now()
   if (!onlyReads(request)) return answer({ ...request, access, dated })
   const sent = await request.body()
@@ -499,6 +496,7 @@ export async function route(request: ApiRequest, services: Services): Promise<Re
   const resolved = resolveRoute(request.url.pathname)
   if (!resolved) throw new VaultError(404, 'not_found', `no route for ${request.url.pathname}`)
   const handler = resolved.methods.get(request.method)
+  if (handler === readFile && isAboutImageOfNotes(request, resolved.path)) return readImageOfNotes(request, services, resolved.path)
   if (handler) return followingNotes(request, services, (followed) => handler(followed, services, resolved.path))
   const refused = new VaultError(405, 'method_not_allowed', `${request.method} is not supported here`)
   return { ...errorReply(refused), headers: { allow: [...resolved.methods.keys()].join(', ') } }

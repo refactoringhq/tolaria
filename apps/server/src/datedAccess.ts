@@ -1,6 +1,8 @@
-import type {
-	DatedGrant,
-	HeldGrant,
+import type { ServerResponse } from "node:http";
+import {
+	ACCESS_MOVED_HEADER,
+	type DatedGrant,
+	type HeldGrant,
 } from "../../../packages/protocol/src/index.ts";
 import type { Access } from "./access.ts";
 import type { VaultPath } from "./paths.ts";
@@ -72,4 +74,22 @@ export class DatedAccess {
 		if (hasMoved(this.sent, now)) this.moved();
 		return now;
 	}
+}
+
+/** What a request is allowed, and where its answer goes. */
+export interface AccessRequest {
+	readonly access: Access;
+	readonly response?: ServerResponse;
+}
+
+/** The access of a request. Whoever minted its ticket is told when a note is not where that says. */
+export function accessOf(
+	{ access, response }: AccessRequest,
+	trail: NoteTrail,
+): DatedAccess {
+	const moved = () => {
+		if (response && !response.headersSent)
+			response.setHeader(ACCESS_MOVED_HEADER, "1");
+	};
+	return new DatedAccess(access, { trail, moved });
 }

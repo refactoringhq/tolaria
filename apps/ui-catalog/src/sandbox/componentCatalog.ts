@@ -283,6 +283,14 @@ export const COMPONENT_CATALOG: readonly ComponentStoryMeta[] = [
 		scope: "web",
 	},
 	{
+		id: "sharing.missing-image",
+		title: "MissingImage",
+		category: "Sharing",
+		sourcePath: "src/components/MissingImage.tsx",
+		summary: "In a note's place for a picture that can't be shown.",
+		scope: "web",
+	},
+	{
 		id: "sharing.link-visitor-pill",
 		title: "LinkVisitorPill",
 		category: "Sharing",

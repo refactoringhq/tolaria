@@ -109,9 +109,13 @@ function isGrantedNote(pathname: string, grants: readonly Grant[]): boolean {
 	return grants.some(({ scope }) => scope === path);
 }
 
+const PICTURE =
+	/^GET \/v1\/files\/attachments\/.+\.(?:avif|bmp|gif|jpe?g|png|svg|tiff?|webp)$/iu;
+
 /**
  * Nobody without the whole vault lists it, searches it or changes its order: single notes come
- * with reading, writing, their history and working on them together.
+ * with reading, writing, their history and working on them together. Which pictures belong to
+ * them only the vault's server knows, so it is asked for each (TOL-659).
  */
 export function isWithinReach(
 	{ method, path }: VaultRequest,
@@ -122,6 +126,7 @@ export function isWithinReach(
 	const request = `${method} ${pathname}`;
 	if (/^GET \/v1\/(?:vault|changes)$/u.test(request)) return true;
 	if (request === "POST /v1/collab/tickets") return true;
+	if (PICTURE.test(request)) return true;
 	const ofOneNote = /^(?:(?:GET|HEAD|PUT) \/v1\/files|GET \/v1\/history)\//u;
 	return ofOneNote.test(request) && isGrantedNote(pathname, grants);
 }

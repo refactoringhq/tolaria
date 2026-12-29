@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { SERVER_COMMITTER_NAME } from '../../../packages/protocol/src/index.ts'
-import { type CoAuthor, coAuthorTrailers } from './coAuthors.ts'
+import { type CommitWriters, writerTrailers } from './commitWriters.ts'
 import { isCommitId } from './commitId.ts'
 import { VaultError } from './errors.ts'
 import { type GitOptions, type GitResult, git } from './git.ts'
@@ -36,8 +36,8 @@ const KEEP_HEAD = new Set([
   'write-tree', 'commit-tree', 'fetch', 'push',
 ])
 
-function messageArgs(message: string, coAuthors: readonly CoAuthor[]): string[] {
-  const trailers = coAuthorTrailers(coAuthors)
+function messageArgs(message: string, writers: CommitWriters): string[] {
+  const trailers = writerTrailers(writers)
   return ['-m', message, ...(trailers ? ['-m', trailers] : [])]
 }
 
@@ -216,29 +216,29 @@ export class GitRepo {
     }
   }
 
-  async commitFile(path: VaultPath, bytes: Uint8Array, message: string, coAuthors: readonly CoAuthor[] = []): Promise<void> {
+  async commitFile(path: VaultPath, bytes: Uint8Array, message: string, writers: CommitWriters = []): Promise<void> {
     const existed = this.exists(path)
     await this.writeAtomic(path, bytes)
     // The usual save edits a file git tracks: one command stages and commits it. Git refuses
     // (exit 1) a path it does not track, which is then added first.
-    if (existed && (await this.run(['commit', '-q', ...messageArgs(message, coAuthors), '--', path], { okCodes: [1] })).code === 0) return
+    if (existed && (await this.run(['commit', '-q', ...messageArgs(message, writers), '--', path], { okCodes: [1] })).code === 0) return
     await this.run(['add', '-f', '--', path])
-    await this.commitStaged(message, coAuthors)
+    await this.commitStaged(message, writers)
   }
 
   /** Commits what is staged, if anything. Co-authors become trailers in a paragraph of their own. */
-  async commitStaged(message: string, coAuthors: readonly CoAuthor[] = []): Promise<void> {
+  async commitStaged(message: string, writers: CommitWriters = []): Promise<void> {
     const staged = await this.run(['diff', '--cached', '--quiet'], { okCodes: [1] })
     if (staged.code !== 1) return
-    await this.run(['commit', '-q', ...messageArgs(message, coAuthors)])
+    await this.run(['commit', '-q', ...messageArgs(message, writers)])
   }
 
   /** Commits the index as the point where HEAD and `other` meet, so that both histories go on. */
-  async commitJoined(message: string, other: string, coAuthors: readonly CoAuthor[] = []): Promise<void> {
+  async commitJoined(message: string, other: string, writers: CommitWriters = []): Promise<void> {
     const head = await this.head()
     const tree = (await this.run(['write-tree'])).stdout.trim()
     const parents = ['-p', head, '-p', other]
-    const commit = await this.run(['commit-tree', tree, ...parents, ...messageArgs(message, coAuthors)])
+    const commit = await this.run(['commit-tree', tree, ...parents, ...messageArgs(message, writers)])
     await this.run(['update-ref', 'HEAD', commit.stdout.trim(), head])
   }
 

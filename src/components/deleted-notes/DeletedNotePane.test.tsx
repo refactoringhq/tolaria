@@ -125,6 +125,25 @@ describe("a deleted note in the editor's place", () => {
 		expect(screen.getAllByRole("img")).toHaveLength(1);
 	});
 
+	it("shows the vault's drawings", async () => {
+		const drawing = "data:image/svg+xml;base64,PHN2Zy8+";
+		vi.mocked(resolveRemoteAttachmentUrl).mockResolvedValue(drawing);
+		answerText();
+		renderPane(VENUES);
+
+		const plan = await screen.findByRole("img", { name: "Floor plan" });
+		expect(plan).toHaveAttribute("src", drawing);
+	});
+
+	it("names a picture that can't be loaded", async () => {
+		vi.mocked(resolveRemoteAttachmentUrl).mockResolvedValue("data:,");
+		answerText();
+		renderPane(VENUES);
+
+		expect(await screen.findByText("Floor plan Sketch")).toBeVisible();
+		expect(screen.queryByRole("img")).toBeNull();
+	});
+
 	it("can be asked for again after a failure", async () => {
 		const read = vi
 			.fn()

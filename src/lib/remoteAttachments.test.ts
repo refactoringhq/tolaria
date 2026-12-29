@@ -102,6 +102,13 @@ describe('showing an attachment', () => {
     expect(calls[0].headers).toMatchObject({ authorization: 'Bearer token-for-tests' })
   })
 
+  it('shows an SVG by an address that has none of the rights of the page', async () => {
+    answer = () => new Response('a drawing')
+
+    await expect(resolveRemoteAttachmentUrl('attachments/logo.svg')).resolves.toBe(`data:image/svg+xml;base64,${btoa('a drawing')}`)
+    expect(URL.createObjectURL).not.toHaveBeenCalled()
+  })
+
   it('tries again after a failed read', async () => {
     answer = () => new Response(null, { status: 401 })
     await expect(resolveRemoteAttachmentUrl('attachments/retry.png')).rejects.toMatchObject({ status: 401 })

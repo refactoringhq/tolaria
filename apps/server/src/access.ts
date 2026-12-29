@@ -9,6 +9,7 @@ import {
   type VaultAccess,
 } from '../../../packages/protocol/src/index.ts'
 import type { CoAuthor } from './coAuthors.ts'
+import type { CommitWriters } from './commitWriters.ts'
 import { notFound, VaultError } from './errors.ts'
 
 /**
@@ -52,12 +53,12 @@ export class Access {
   }
 
   /**
-   * Who the commits this access causes name besides the owner, who makes them: nobody for the
-   * owner, so the owner's commits stay exactly as they were (ADR 0297).
+   * Who the commits this access causes are by, and what they may open: somebody with the whole
+   * vault, or with single notes. The owner is never named, because they make every commit (ADR 0297).
    */
-  coAuthors(): CoAuthor[] {
-    if (this.isOwner || !this.author) return []
-    return [this.author]
+  writers(): CommitWriters {
+    const access = this.canWrite(ACCESS_VAULT_SCOPE) ? 'vault' : 'note'
+    return [this.isOwner || !this.author ? { access } : { access, author: this.author }]
   }
 
   /** The strongest role any grant gives on `path`, or null. */

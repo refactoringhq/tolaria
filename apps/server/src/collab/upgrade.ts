@@ -8,7 +8,7 @@ import {
   type CollabAccess,
   ROUTES,
 } from '../../../../packages/protocol/src/index.ts'
-import type { Access } from '../access.ts'
+import { Access } from '../access.ts'
 import type { LiveAccess, Revocations } from '../accessRevocations.ts'
 import { type Credential, type Credentials, subjectAccount } from '../credentials.ts'
 import { accessNow, isDated } from '../datedAccess.ts'
@@ -228,10 +228,16 @@ class SocketAccess implements LiveAccess {
     this.end = end
   }
 
+  /**
+   * What a socket writes counts as its holder's for as long as it is open. So somebody who had the
+   * whole vault and is left with single notes has to come in anew, also to a note they keep.
+   */
   allowedBy(remaining: Access): boolean {
-    const { docId, access } = this.admission
+    const { docId, access, holder = Access.OWNER } = this.admission
     const path = this.options.docs.pathOf(docId) ?? ''
-    return access === 'read' ? remaining.canRead(path) : remaining.canWrite(path)
+    if (access === 'read') return remaining.canRead(path)
+    const isReduced = holder.canWrite('*') && !remaining.canWrite('*')
+    return remaining.canWrite(path) && !isReduced
   }
 
   /** Whether the ticket of its holder still leads to this document, and was not revoked meanwhile. */
@@ -278,7 +284,7 @@ function serve(ws: WebSocket, admission: Admission, options: UpgradeOptions): vo
   ws.on('error', (error) => log(`collab: websocket error: ${error.message}`))
   const socket = { send: (data: Uint8Array) => ws.send(data), close: (code: number, reason: string) => ws.close(code, reason) }
   hub
-    .connect(docId, socket, { access, coAuthors: holder?.coAuthors(), allowed })
+    .connect(docId, socket, { access, writers: (holder ?? Access.OWNER).writers(), allowed })
     .then((joined) => arrival.joined(joined))
     .catch((error: unknown) => {
       log(`collab: opening document ${docId} failed: ${error instanceof Error ? error.message : String(error)}`)

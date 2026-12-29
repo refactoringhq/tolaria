@@ -34,8 +34,13 @@ function foldersOf(path: string): string[] {
 	return segments.map((_, index) => segments.slice(0, index + 1).join("/"));
 }
 
+/** Whether this commit of the server gave notes other names or titles, and changed no text otherwise. */
+export function isRename(subject: string): boolean {
+	return subject.startsWith("Rename ") || subject.startsWith("Retitle ");
+}
+
 /** Whether the first line says that `from` became `to`, by itself or with a folder it is in. */
-function saysMoved(subject: string, from: string, to: string): boolean {
+export function saysMoved(subject: string, from: string, to: string): boolean {
 	if (subject === `Rename ${from} to ${to}`) return true;
 	return foldersOf(from).some((folder) => {
 		const rest = from.slice(folder.length);

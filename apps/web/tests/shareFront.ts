@@ -8,7 +8,7 @@ import {
 } from "node:http";
 import { connect, type Socket } from "node:net";
 import { AccountDesk, OWNER_NAME } from "./shareFrontAccounts";
-import { type FrontAnswer, page, redirect } from "./shareFrontAnswers";
+import { type FrontAnswer, page, redirect, withPagePolicy } from "./shareFrontAnswers";
 import { type Contact, InvitationDesk, type Offer, SeatPlan } from "./shareFrontInvitations";
 import {
 	asksTheServer,
@@ -586,7 +586,7 @@ export class ShareFront {
 	private relay(answer: IncomingMessage, res: ServerResponse, forward: Forward): void {
 		const rewrite = forward.prefix !== "" && forward.path.startsWith("/v1/collab/tickets") && answer.statusCode === 200;
 		if (!rewrite) {
-			res.writeHead(answer.statusCode ?? 502, answer.headers);
+			res.writeHead(answer.statusCode ?? 502, withPagePolicy(answer.headers));
 			answer.pipe(res);
 			return;
 		}

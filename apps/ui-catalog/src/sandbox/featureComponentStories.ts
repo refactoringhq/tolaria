@@ -13,6 +13,7 @@ import {
 import type { SandboxStorySpec } from "./scenarioTypes.ts";
 import { WEB_ACCOUNT_SHARING_SCENARIOS } from "./webAccountSharingScenarios.ts";
 import { WEB_LIFECYCLE_SCENARIOS } from "./webLifecycleScenarios.ts";
+import { WEB_SHARED_IMAGE_STORIES } from "./webSharedImageScenarios.ts";
 
 export const FEATURE_COMPONENT_STORIES: Readonly<
 	Record<string, SandboxStorySpec>
@@ -65,6 +66,7 @@ export const FEATURE_COMPONENT_STORIES: Readonly<
 	"sharing.access-revoked":
 		WEB_ACCOUNT_SHARING_SCENARIOS["sharing.link-revoked-live"],
 	"sharing.note-gone": WEB_ACCOUNT_SHARING_SCENARIOS["sharing.note-gone"],
+	"sharing.missing-image": WEB_SHARED_IMAGE_STORIES["sharing.missing-image"],
 	"sharing.link-visitor-pill": {
 		id: "sharing.link-visitor-pill",
 		controls: [],

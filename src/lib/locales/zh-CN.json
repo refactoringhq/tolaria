@@ -1053,6 +1053,8 @@
   "editor.imageImport.unsupportedHeic": "{filename} 是一张 HEIC 图像。Tolaria 目前还无法导入 HEIC 或 HEIF 文件。请将照片导出为 JPG 或 PNG 格式，然后插入该文件。",
   "editor.imageImport.unsupported": "{filename} 是一张 {format} 图像。Tolaria 目前还无法导入此格式。请使用 JPG、PNG、GIF、WebP、SVG、BMP 或 TIFF。",
   "editor.imageImport.remoteDownloadFailed": "Tolaria 保留了原始链接，因为无法在本地保存 {totalCount} 张粘贴图片中的 {failedCount} 张。",
+  "editor.imageImport.filesRefused": "只有有权编辑整个 Vault 的人才能添加图片和其他文件。",
+  "editor.image.unavailable": "无法显示此图片。",
   "fileActions.copied.filePath": "文件路径已复制",
   "fileActions.copied.folderPath": "已复制文件夹路径",
   "fileActions.error.copyFolderPath": "无法复制文件夹路径：{detail}",

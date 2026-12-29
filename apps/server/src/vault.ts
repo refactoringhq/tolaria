@@ -14,7 +14,7 @@ import type {
   WriteOutcome,
   WriteResult,
 } from '../../../packages/protocol/src/index.ts'
-import type { CoAuthor } from './coAuthors.ts'
+import type { CommitWriters } from './commitWriters.ts'
 import { isCommitId } from './commitId.ts'
 import { type DeletedNotesQuery, deletedNotes } from './deletedNotes.ts'
 import { notFound, stale, VaultError } from './errors.ts'
@@ -94,7 +94,7 @@ interface PendingWrite {
   path: VaultPath
   bytes: Uint8Array
   precondition: WritePrecondition
-  coAuthors: readonly CoAuthor[]
+  writers: CommitWriters
   /** The commit message, instead of the one the outcome gives. */
   message?: string
 }
@@ -103,12 +103,6 @@ interface PullClock {
   started: number
   pulled: number
 }
-
-/**
- * Who a change was made with, besides the owner who commits it (ADR 0297). Empty for the owner,
- * whose commits stay as they were. Read when the commit is made, so a `FileProducer` may add to it.
- */
-export type CommitCoAuthors = readonly CoAuthor[]
 
 /** Called with the vault lock held, for every change to the vault's files. */
 export type ChangeListener = (changes: VaultChange[]) => Promise<void>
@@ -216,6 +210,11 @@ export class Vault {
     return { name, branch: this.repo.branch, head: await this.repo.head() }
   }
 
+  /** For something that reads the vault's history by itself. It must never change anything. */
+  readBy<T>(reader: (repo: GitRepo) => T): T {
+    return reader(this.repo)
+  }
+
   /** The commit the working clone is at. */
   head(): Promise<string> {
     return this.repo.head()
@@ -243,8 +242,8 @@ export class Vault {
     return { bytes, etag: blobEtag(bytes) }
   }
 
-  write(path: VaultPath, bytes: Uint8Array, precondition: WritePrecondition, coAuthors: CommitCoAuthors = []): Promise<TimedWriteResult> {
-    return this.writePending({ path, bytes, precondition, coAuthors })
+  write(path: VaultPath, bytes: Uint8Array, precondition: WritePrecondition, writers: CommitWriters = []): Promise<TimedWriteResult> {
+    return this.writePending({ path, bytes, precondition, writers })
   }
 
   private writePending(pending: PendingWrite): Promise<TimedWriteResult> {
@@ -276,11 +275,11 @@ export class Vault {
    * Puts a checkpoint's content back into the note as a new commit. Nothing is reset: the
    * checkpoints after it stay in the history, and a deleted note comes back.
    */
-  async restore(path: VaultPath, checkpoint: string, precondition: WritePrecondition, coAuthors: CommitCoAuthors = []): Promise<TimedWriteResult> {
+  async restore(path: VaultPath, checkpoint: string, precondition: WritePrecondition, writers: CommitWriters = []): Promise<TimedWriteResult> {
     const bytes = await this.readAt(path, checkpoint)
     if (!bytes) throw notFound(path)
     const message = restoreMessage(path, checkpoint)
-    return this.writePending({ path, bytes, precondition, coAuthors, message })
+    return this.writePending({ path, bytes, precondition, writers, message })
   }
 
   /**
@@ -289,7 +288,7 @@ export class Vault {
    * the write replaces: a change from the remote cannot slip in between. Returning null
    * leaves the file alone.
    */
-  update(path: VaultPath, produce: FileProducer, coAuthors: CommitCoAuthors = []): Promise<TimedWriteResult | null> {
+  update(path: VaultPath, produce: FileProducer, writers: CommitWriters = []): Promise<TimedWriteResult | null> {
     return this.locked(async () => {
       const started = performance.now()
       await this.catchUp()
@@ -298,7 +297,7 @@ export class Vault {
       const bytes = await produce(current ? { bytes: current, etag: blobEtag(current) } : null)
       if (!bytes) return null
       const precondition: WritePrecondition = current ? { kind: 'match', etag: blobEtag(current) } : { kind: 'absent' }
-      return this.storeAndPush({ path, bytes, precondition, coAuthors }, { started, pulled })
+      return this.storeAndPush({ path, bytes, precondition, writers }, { started, pulled })
     })
   }
 
@@ -328,12 +327,12 @@ export class Vault {
    * Moves a note in one commit; with `rewriteLinks`, the wikilinks to it in every other note
    * are rewritten in that same commit (see `RenameTransaction`).
    */
-  rename(from: VaultPath, to: VaultPath, options: RenameOptions = {}, coAuthors: CommitCoAuthors = []): Promise<RenameResult> {
+  rename(from: VaultPath, to: VaultPath, options: RenameOptions = {}, writers: CommitWriters = []): Promise<RenameResult> {
     return this.locked(async () => {
       await this.catchUp()
       const { files } = await this.list()
       const staged = await new RenameTransaction(this.repo, { ...options, from, to }).stage(files.map((file) => file.path as VaultPath))
-      await this.repo.commitStaged(staged.message, coAuthors)
+      await this.repo.commitStaged(staged.message, writers)
       await this.emit(staged.changes)
       const pushed = await this.pushNow([from, to, ...staged.rewritten])
       const path = this.sync.relocated.get(to) ?? to
@@ -350,36 +349,36 @@ export class Vault {
     from: VaultPath,
     to: VaultPath,
     options: { rewriteLinks?: boolean } = {},
-    coAuthors: CommitCoAuthors = [],
+    writers: CommitWriters = [],
   ): Promise<FolderRenameResult> {
     const transaction = new FolderRenameTransaction(this.repo, { ...options, from, to })
-    const { staged, commit, pushed } = await this.commitFolderChange((files) => transaction.stage(files), coAuthors)
+    const { staged, commit, pushed } = await this.commitFolderChange((files) => transaction.stage(files), writers)
     const result: FolderRenameResult = { from, path: to, commit, pushed, moved: staged.moved }
     return options.rewriteLinks ? { ...result, rewritten: staged.rewritten } : result
   }
 
   /** Creates an empty folder in one commit: git keeps it through its `.keep` file. */
-  async createFolder(path: VaultPath, coAuthors: CommitCoAuthors = []): Promise<FolderCreateResult> {
-    const { commit, pushed } = await this.commitFolderChange((files) => stageFolderCreate(this.repo, files, path), coAuthors)
+  async createFolder(path: VaultPath, writers: CommitWriters = []): Promise<FolderCreateResult> {
+    const { commit, pushed } = await this.commitFolderChange((files) => stageFolderCreate(this.repo, files, path), writers)
     return { path, commit, pushed }
   }
 
   /** Deletes every file of a folder in one commit; live documents of its notes close. */
-  async deleteFolder(path: VaultPath, coAuthors: CommitCoAuthors = []): Promise<FolderDeleteResult> {
-    const { staged, commit, pushed } = await this.commitFolderChange((files) => stageFolderDelete(this.repo, files, path), coAuthors)
+  async deleteFolder(path: VaultPath, writers: CommitWriters = []): Promise<FolderDeleteResult> {
+    const { staged, commit, pushed } = await this.commitFolderChange((files) => stageFolderDelete(this.repo, files, path), writers)
     return { path, commit, pushed, deleted: staged.deleted }
   }
 
   /** Stages a folder change from the tracked files after the pull, commits it once and pushes it. */
   private commitFolderChange<T extends StagedFolderChange>(
     stage: (files: VaultPath[]) => Promise<T>,
-    coAuthors: CommitCoAuthors,
+    writers: CommitWriters,
   ): Promise<{ staged: T; commit: string; pushed: boolean }> {
     return this.locked(async () => {
       await this.catchUp()
       const { files } = await this.list()
       const staged = await stage(files.map((file) => file.path as VaultPath))
-      await this.repo.commitStaged(staged.message, coAuthors)
+      await this.repo.commitStaged(staged.message, writers)
       await this.emit(staged.changes)
       const pushed = await this.pushNow(staged.changes.flatMap(changedPaths))
       return { staged, commit: await this.repo.head(), pushed }
@@ -392,13 +391,13 @@ export class Vault {
     return this.mirror.committed(await this.repo.head(), paths)
   }
 
-  remove(path: VaultPath, ifMatch: Etag, coAuthors: CommitCoAuthors = []): Promise<DeleteResult> {
+  remove(path: VaultPath, ifMatch: Etag, writers: CommitWriters = []): Promise<DeleteResult> {
     return this.locked(async () => {
       await this.catchUp()
       await this.currentEtag(path, ifMatch)
       const checkpoint = await this.repo.head()
       await this.repo.run(['rm', '-q', '--', path])
-      await this.repo.commitStaged(`Delete ${path}`, coAuthors)
+      await this.repo.commitStaged(`Delete ${path}`, writers)
       await this.emit([{ kind: 'delete', path }])
       const pushed = await this.pushNow([path])
       return { path, commit: await this.repo.head(), pushed, checkpoint }
@@ -470,12 +469,12 @@ export class Vault {
 
   /** Writes and commits the bytes where the precondition allows: the path or a conflict copy. */
   private async store(pending: PendingWrite): Promise<Placement> {
-    const { path, bytes, precondition, coAuthors } = pending
+    const { path, bytes, precondition, writers } = pending
     const current = await this.currentFor(pending)
     const outcome = writeOutcome(current ? blobEtag(current) : null, blobEtag(bytes), precondition)
     if (outcome === 'unchanged') return { outcome, path }
     const target = outcome === 'conflict' ? this.conflictPath(path) : path
-    await this.repo.commitFile(target, bytes, commitMessage(outcome, pending), coAuthors)
+    await this.repo.commitFile(target, bytes, commitMessage(outcome, pending), writers)
     await this.emit([{ kind: 'upsert', path: target }])
     return { outcome, path: target }
   }

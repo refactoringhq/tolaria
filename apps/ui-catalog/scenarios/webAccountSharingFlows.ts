@@ -458,6 +458,8 @@ export const WEB_ACCOUNT_SHARING_FLOWS: readonly FlowDefinition[] = [
 			"sharing.viewer-history",
 			"sharing.note-gone",
 			"sharing.nothing-shared",
+			"sharing.missing-image",
+			"sharing.image-refused",
 		],
 	},
 	{

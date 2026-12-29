@@ -1,8 +1,8 @@
-# Tolaria remote protocol, version 1.14
+# Tolaria remote protocol, version 1.15
 
 The HTTP protocol between a Tolaria client and a server that hosts one vault as a git repository. It is written so that anyone can implement a compatible server (self-hosting) or client. The reference implementation is `apps/server`; the wire types are in `packages/protocol/src/index.ts` and are the source of truth when this document and the code disagree.
 
-Status: spikes S3 (TOL-5) and S4 (TOL-8). The file API and the collaboration channel below are implemented and tested. Version 1.1 added the collaboration channel; it changed nothing in the file API of 1.0. Version 1.2 added the change feed (`GET /v1/changes`); it changed nothing in 1.1's file or collaboration API. Version 1.3 added remote image import (`POST /v1/attachments/imports`) and the `remote_unavailable` error code; it changed nothing else. Version 1.4 added the wikilink rewrite of `POST /v1/rename` (`rewriteLinks`, `title`, `oldTitle`); a rename without them works as in 1.0. Version 1.5 changed which side of a collaboration fork becomes the conflict copy: the live document keeps its edits and `meta.conflictCopy` names the copy of the incoming file (see "What the server does with a document"); nothing else changed. Version 1.6 added rate limits and websocket limits: the `rate_limited` error code with `Retry-After`, the `429` refusal of a websocket upgrade, and the `4408` close code of an idle connection (see "Limits"); a client within the limits sees no change. Version 1.7 added folder renames (`POST /v1/folders/rename`, capability `folders.rename`); nothing else changed. Version 1.8 added creating and deleting folders (`POST /v1/folders`, capability `folders.create`; `POST /v1/folders/delete`, capability `folders.delete`); nothing else changed. Version 1.9 added access tickets (capability `access.tickets`, see "Access tickets"): a front end that holds the token gives other users a role on the vault or on single notes, the `forbidden` error code, `POST /v1/access/revocations`, the `4403` close code, and `access` in `GET /v1/vault`; a client with the token sees no change. Version 1.10 added the optional `author` of an access ticket (capability `access.authors`): the commits a subject's changes cause name it in a `Co-authored-by` trailer; a ticket without it, and the token, see no change. Version 1.11 added note history (capabilities `history.read` and `history.restore`, `GET /v1/history/<path>` and `POST /v1/restore`); nothing else changed. Version 1.12 reserved the `link:` subject prefix for public-link visitors, whose tickets carry exactly one note grant (see "Public-link visitors"); every other ticket sees no change. Version 1.13 added the list of deleted notes (capability `history.deleted`, `GET /v1/deleted`) and `ifAbsent` in `POST /v1/restore`, which brings a note back only while nothing is in its place; a restore without it works as in 1.11. Version 1.14 lets a grant say which note it means and not only which path (capability `access.places`): the optional `at` of a grant, `POST /v1/access/places`, the `Tolaria-Access-Moved` header, `id` and `was` in the grants of `GET /v1/vault`, and `checkpoint` in the answer to a delete (see "Grants that follow their note"); a ticket without `at` works as in 1.13.
+Status: spikes S3 (TOL-5) and S4 (TOL-8). The file API and the collaboration channel below are implemented and tested. Version 1.1 added the collaboration channel; it changed nothing in the file API of 1.0. Version 1.2 added the change feed (`GET /v1/changes`); it changed nothing in 1.1's file or collaboration API. Version 1.3 added remote image import (`POST /v1/attachments/imports`) and the `remote_unavailable` error code; it changed nothing else. Version 1.4 added the wikilink rewrite of `POST /v1/rename` (`rewriteLinks`, `title`, `oldTitle`); a rename without them works as in 1.0. Version 1.5 changed which side of a collaboration fork becomes the conflict copy: the live document keeps its edits and `meta.conflictCopy` names the copy of the incoming file (see "What the server does with a document"); nothing else changed. Version 1.6 added rate limits and websocket limits: the `rate_limited` error code with `Retry-After`, the `429` refusal of a websocket upgrade, and the `4408` close code of an idle connection (see "Limits"); a client within the limits sees no change. Version 1.7 added folder renames (`POST /v1/folders/rename`, capability `folders.rename`); nothing else changed. Version 1.8 added creating and deleting folders (`POST /v1/folders`, capability `folders.create`; `POST /v1/folders/delete`, capability `folders.delete`); nothing else changed. Version 1.9 added access tickets (capability `access.tickets`, see "Access tickets"): a front end that holds the token gives other users a role on the vault or on single notes, the `forbidden` error code, `POST /v1/access/revocations`, the `4403` close code, and `access` in `GET /v1/vault`; a client with the token sees no change. Version 1.10 added the optional `author` of an access ticket (capability `access.authors`): the commits a subject's changes cause name it in a `Co-authored-by` trailer; a ticket without it, and the token, see no change. Version 1.11 added note history (capabilities `history.read` and `history.restore`, `GET /v1/history/<path>` and `POST /v1/restore`); nothing else changed. Version 1.12 reserved the `link:` subject prefix for public-link visitors, whose tickets carry exactly one note grant (see "Public-link visitors"); every other ticket sees no change. Version 1.13 added the list of deleted notes (capability `history.deleted`, `GET /v1/deleted`) and `ifAbsent` in `POST /v1/restore`, which brings a note back only while nothing is in its place; a restore without it works as in 1.11. Version 1.14 lets a grant say which note it means and not only which path (capability `access.places`): the optional `at` of a grant, `POST /v1/access/places`, the `Tolaria-Access-Moved` header, `id` and `was` in the grants of `GET /v1/vault`, and `checkpoint` in the answer to a delete (see "Grants that follow their note"); a ticket without `at` works as in 1.13. Version 1.15 opens the images of a shared note to those who have only the note (capability `access.images`, see "Images of shared notes"), and commits say in a trailer whether people with the whole vault or guests wrote them; nothing else changed.
 
 ## Design rules
 
@@ -44,6 +44,7 @@ Capabilities:
 | `access.tickets` | Access tickets are accepted as the bearer credential and `POST /v1/access/revocations` is served (since 1.9). |
 | `access.authors` | The `author` of an access ticket is named in the commits its subject's changes cause (since 1.10). |
 | `access.places` | A grant with `at` follows its note, and `POST /v1/access/places` says where notes are now (since 1.14). |
+| `access.images` | A ticket for single notes opens the images that belong to them (since 1.15). |
 | `history.read` | `GET /v1/history/<path>` lists a note's checkpoints and serves one checkpoint's content (since 1.11). |
 | `history.restore` | `POST /v1/restore` puts a checkpoint's content back into its note as a new checkpoint (since 1.11). |
 | `history.deleted` | `GET /v1/deleted` lists the notes that were deleted, and `POST /v1/restore` knows `ifAbsent` (since 1.13). |
@@ -82,7 +83,7 @@ What a subject may do is the strongest role any of its grants gives on the path 
 |---|---|
 | `GET /v1/vault`, `GET /v1/changes` | Any ticket. `GET /v1/vault` has `access: { subject, grants }` (subject `null` and `owner` on `*` for the token); since 1.14 the `scope` of a grant with `at` is the path its note has now, next to the grant's `id` and, when the ticket named another path, that one as `was`. The change feed leaves out commits that touched none of the subject's paths, and the paths it may not read. |
 | `GET /v1/files`, `/v1/entries` (and `?since=`), `/v1/search` | Any ticket; only readable paths are listed. The `ETag` of `/v1/entries` differs per subject and grants. |
-| `GET /v1/files/<path>`, a `read` collab ticket, opening the websocket | `viewer` on the path. Anything outside every grant is answered `404 not_found`, as if it did not exist. |
+| `GET /v1/files/<path>`, a `read` collab ticket, opening the websocket | `viewer` on the path. Anything outside every grant is answered `404 not_found`, as if it did not exist. Since 1.15 `GET /v1/files/<path>` also answers for an image that belongs to a note the subject may read (see "Images of shared notes"). |
 | `PUT /v1/files/<path>`, a `write` collab ticket | `editor` on the path. |
 | `DELETE /v1/files/<path>`, `POST /v1/rename`, the folder routes, `POST /v1/attachments/imports` | `editor` on `*`: only a vault editor adds, moves or deletes files. |
 | `POST /v1/sync` | `editor` on any scope. |
@@ -108,6 +109,15 @@ A grant without `at`, next to a ticket without `at`, covers the path as it stand
 
 When at least one note of the ticket is not where the ticket says, or gone, the answer to an HTTP request has the header `Tolaria-Access-Moved: 1`, also when the request is refused. Whoever minted the ticket then asks `POST /v1/access/places` and mints the next ones with the answer. Nothing depends on that: the old ticket says something true for good, and the server follows the note from there.
 
+### Images of shared notes (since 1.15)
+
+An image in a note is a file of its own, which a grant on the note doesn't name. `GET /v1/files/attachments/<path>` therefore also answers a ticket that covers only notes, when the image belongs to one of them. The request says nothing about the note. An image belongs to a note when both hold:
+
+- The note shows it now, saved or in the open live document.
+- Somebody with the whole vault put it into the note, and it was never taken out by them since. The server reads that from the history, and from who sent which change to the live document. An address that a guest wrote opens nothing, also after somebody with the whole vault saved the note with it. ADR 0357 has the rules.
+
+That is so for files below `attachments/` that end in `avif`, `bmp`, `gif`, `jpeg`, `jpg`, `png`, `svg`, `tif`, `tiff` or `webp`, and only for reading them. Every other file, and every image that belongs to none of the notes, is answered `404 not_found` in the same words as one that doesn't exist. The answer to such a request has the image's own `Content-Type` and `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'`, so that nothing in an SVG runs, whatever way somebody opens it. For a ticket that covers the file, and for the token, everything is as before.
+
 ### Public-link visitors (since 1.12)
 
 A subject that starts with `link:` is an anonymous visitor of an anyone-with-the-link URL of one note (TOL-431, ADR 0327), for example `link:l_8f3…`. Every visitor of the same link shares that subject, so one revocation of the subject closes all of them. Its `grants` hold exactly one grant, on one `.md` note, as `viewer` or `editor`: a ticket that gives a `link:` subject the scope `*`, a second grant or any other file is refused with `401`. A link visitor therefore never lists the vault, never sees another note, and never adds, moves or deletes files. The front end names it in git with an `author` such as `{ "name": "Link visitor", "email": "link-visitor@users.noreply.tolaria.md" }`.
@@ -123,6 +133,18 @@ Co-authored-by: ana <ana@example.com>
 ```
 
 This covers file writes, imports, renames, deletes and folder changes, and the writes of a live document, which name everyone with an `author` who edited it since it was last written (each address once). When the server replays unpushed commits onto a moved upstream, the replay commit keeps their trailers (since 1.14 it is a merge commit that has them as its second parent). The token, `owner` tickets and tickets without `author` add nothing: their commit messages are exactly those of 1.9.
+
+Since 1.15 a commit that is not the owner's alone also says what those who wrote it had:
+
+```text
+Update projects/alpha.md
+
+Co-authored-by: ana <ana@example.com>
+Tolaria-Access: vault, note
+Tolaria-Image: attachments/1761400000000-plan.png
+```
+
+`Tolaria-Access` is `vault` when all of them had the whole vault, the owner among them or not, `note` when all of them had single notes, and `vault, note` when both wrote before the note was saved. Only then one `Tolaria-Image` line, percent-encoded like `encodeURI` does it, names each image that somebody with the whole vault put into the note, at most 100. A ticket for single notes without an `author` gets the `Tolaria-Access` line, too. These lines decide which images belong to a shared note later, so a server that rewrites or squashes its commits has to keep them.
 
 ### `POST /v1/access/revocations`
 
@@ -267,7 +289,7 @@ Returns the bytes of the file.
 | Response header | Value |
 |---|---|
 | `ETag` | `"<etag>"` |
-| `Content-Type` | `text/markdown; charset=utf-8` for notes, `application/octet-stream` otherwise |
+| `Content-Type` | `text/markdown; charset=utf-8` for notes, `application/octet-stream` otherwise. Since 1.15 the image's own type when only a note opens it (see "Images of shared notes"). |
 | `Tolaria-Doc-Id` | The note's `docId` (notes only) |
 
 `If-None-Match: "<etag>"` gets `304` with no body when the client's copy is current.
@@ -467,7 +489,7 @@ The URL comes from a client, so the server refuses anything that is not a public
 - The answer must be `200` with an `image/jpeg`, `image/png`, `image/gif`, `image/webp`, `image/bmp` or `image/tiff` content type. SVG is refused, as on desktop.
 - At most 15 MB (`413 payload_too_large`) and 15 seconds in total (`502 remote_unavailable`).
 
-Attachments are read and written through the file routes with the bearer token like every other file. The web client shows them through object URLs, because an `<img>` cannot send the token.
+Attachments are read and written through the file routes with the bearer token like every other file. The web client shows them through object URLs, because an `<img>` cannot send the token, and SVGs through `data:` URLs, because an object URL of an SVG opened by itself would run its scripts with the rights of the page. A front end that sets a policy for the page has to allow `blob:` and `data:` images in it.
 
 ### `GET /v1/history/<path>` (since 1.11)
 
@@ -595,7 +617,7 @@ Messages are binary and framed as y-websocket frames them, so stock Yjs provider
 | Type | Payload | Meaning |
 |---|---|---|
 | `0` sync | y-protocols sync message: step 1 (state vector), step 2 (missing updates) or update | Both sides send step 1 on connect and answer the other's with step 2; afterwards every change is an update. A sync message of any other subtype is ignored. |
-| `1` awareness | y-protocols awareness update | Presence. Clients publish `{ "user": { "name": "…", "color": "#rrggbb" } }` and BlockNote adds the cursor. The server relays it and withdraws a client's presence when its socket closes. The web client sends caret moves at most every 100 ms and renews its state about every 1.2 s, and drops a peer not renewed for 3.5 s (ADR 0291); receivers take only a `#rrggbb` colour and the first 64 characters of a name. The server applies and relays a connection's awareness entries only for client ids that no other connection has announced and that are not the server's own; entries for other ids are dropped, so one client cannot publish or withdraw another's presence. Neither changes the wire format. |
+| `1` awareness | y-protocols awareness update | Presence. Clients publish `{ "user": { "name": "…", "color": "#rrggbb" } }` and BlockNote adds the cursor. The server relays it and withdraws a client's presence when its socket closes. The web client sends caret moves at most every 100 ms and renews its state about every 1.2 s, and drops a peer not renewed for 3.5 s (ADR 0291); receivers take only a `#rrggbb` colour and the first 64 characters of a name. The server applies and relays a connection's awareness entries only for client ids that no other connection has announced and that are not the server's own; entries for other ids are dropped, so one client cannot publish or withdraw another's presence. Neither changes the wire format. Since 1.15 the ids a connection has announced also say which changes are its own: an image counts as put in by its sender only when all that comes in the message was made with these ids. So a client announces its document's client id before it sends a change, and again when the document gets another one. |
 | `3` awareness query | none | The server answers with the awareness of everyone present. |
 
 Unknown message types are ignored. A message larger than 16 MiB (or the server's lower limit) closes the connection with `1009`; so does sending more than one message's worth before the document has opened. Bytes that are not a message close it with `4400`. When the note is deleted the server closes the room with `4410`. When the access a connection was opened with is revoked, or no longer reaches the document's note (since 1.14), it is closed with `4403` (since 1.9). A connection that answers no ping for the idle timeout is closed with `4408` (since 1.6).
