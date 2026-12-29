@@ -290,6 +290,8 @@ macro_rules! app_invoke_handler {
             commands::git_pull,
             commands::git_push,
             commands::git_remote_status,
+            #[cfg(desktop)]
+            git::vault_host::vault_git_host,
             commands::git_file_url,
             commands::git_provider_status,
             commands::test_git_provider,

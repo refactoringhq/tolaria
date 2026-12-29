@@ -1906,6 +1906,7 @@ interface PulseCommit {
 - Replaces the clean active tab from disk only when the pull changed that active note; same-path replacements keep the tab mounted, frontmatter-only replacements keep the current editor document and position, and content replacements restore editor focus when the editor owned focus beforehand
 - Detects merge conflicts → opens `ConflictResolverModal`
 - Tracks aggregate remote status (ahead/behind via `git_remote_status`)
+- Desktop `VaultDestination` reads `vault_git_host` when the switcher opens. It shows the branch upstream host (falling back to the primary remote when no upstream is configured) or the localized local-only label. No fetch runs and the full remote URL stays in Rust.
 - Tracks the active branch and whether it has an upstream, so status UI can explain non-main branches and missing tracking setup before pull/push
 - Handles push rejection (divergence) → sets `pull_required` status
 - `pullAndPush()`: pulls then auto-pushes each active repository for divergence recovery
