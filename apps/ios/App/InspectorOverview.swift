@@ -209,52 +209,17 @@ struct InspectorOptions: View {
 }
 
 private struct InspectorChoice<Icon: View>: View {
-    @Environment(\.dynamicTypeSize) private var textSize
     let name: String
     let value: String
     let expanded: Bool
     @ViewBuilder let icon: () -> Icon
 
     var body: some View {
-        Group {
-            if textSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        heading
-                        Spacer(minLength: 0)
-                        arrow
-                    }
-                    Text(verbatim: value)
-                        .multilineTextAlignment(.leading)
-                        .foregroundStyle(ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.vertical, 9)
-            } else {
-                LabeledContent {
-                    HStack(spacing: 6) {
-                        Text(verbatim: value).multilineTextAlignment(.trailing).lineLimit(2).truncationMode(.middle)
-                        arrow
-                    }
-                    .foregroundStyle(ink)
-                } label: { heading }
-            }
+        InspectorValueRow(name: name, expanded: expanded, icon: icon) {
+            Text(verbatim: value)
+                .foregroundStyle(expanded ? Color.inspectorAction : .libraryDetail)
         }
-        .frame(minHeight: 46)
-        .contentShape(Rectangle())
     }
-
-    private var heading: some View {
-        Label {
-            Text(name).foregroundStyle(.primary)
-        } icon: {
-            icon().accessibilityHidden(true)
-        }
-        .labelStyle(InspectorLabelStyle())
-    }
-
-    private var ink: Color { expanded ? .blue : .secondary }
-    private var arrow: some View { PhosphorMark("caret-up-down", size: 15).foregroundStyle(ink) }
 }
 
 struct InspectorResizeButton: View {

@@ -37,12 +37,11 @@ struct InspectorDisplayValue: View {
     var body: some View {
         Group {
             if field.text.isEmpty {
-                Text(tr("inspector.properties.none")).foregroundStyle(.secondary)
+                Text(tr("inspector.properties.none")).foregroundStyle(.libraryDetail)
             } else {
                 value
             }
         }
-        .multilineTextAlignment(.trailing)
         .lineLimit(3)
     }
 
@@ -67,19 +66,19 @@ struct InspectorDisplayValue: View {
             }
         case .date:
             if let date = InspectorDate.parse(field.text) {
-                Text(date, format: .dateTime.month(.wide).day().year()).foregroundStyle(.secondary)
+                Text(date, format: .dateTime.month(.wide).day().year()).foregroundStyle(.libraryDetail)
             } else {
                 label
             }
         case .url:
-            Text(verbatim: field.text).foregroundStyle(.tint)
+            Text(verbatim: field.text).foregroundStyle(Color.inspectorAction)
         default:
             label
         }
     }
 
     private var label: some View {
-        Text(verbatim: field.text).foregroundStyle(.secondary)
+        Text(verbatim: field.text).foregroundStyle(.libraryDetail)
     }
 }
 

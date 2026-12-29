@@ -60,7 +60,7 @@ final class InspectorOverviewTests: XCTestCase {
         XCTAssertTrue(button("inspector.status.Draft").isHittable)
         let done = button("inspector.status.Done")
         XCTAssertTrue(done.isHittable)
-        XCTAssertGreaterThanOrEqual(done.frame.height, 44)
+        checkTapHeight(done)
         XCTAssertTrue(button("inspector.status.Awaiting review").exists)
         XCTAssertFalse(button("inspector.status.DONE").exists)
         tap("inspector.customStatus")
@@ -92,7 +92,7 @@ final class InspectorOverviewTests: XCTestCase {
         capture("Type choices")
         XCTAssertTrue(inline)
         XCTAssertTrue(meeting.isSelected)
-        XCTAssertGreaterThanOrEqual(meeting.frame.height, 44)
+        checkTapHeight(meeting)
         tap("inspector.type")
         XCTAssertTrue(meeting.waitForNonExistence(timeout: 4))
         tap("inspector.folder")
@@ -136,11 +136,7 @@ final class InspectorOverviewTests: XCTestCase {
 
     func testLargeTextStacksChoicesWithoutClippingTheControls() throws {
         try openMeeting(largeText: true)
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            tap("inspector.resize")
-            let resize = button("inspector.resize")
-            XCTAssertTrue(resize.wait(for: \.label, toEqual: "Collapse properties", timeout: 5))
-        }
+        if UIDevice.current.userInterfaceIdiom == .phone { checkSheetSizes() }
         tap("inspector.edit.status")
         let current = button("inspector.status.In progress")
         let draft = button("inspector.status.Draft")
@@ -169,8 +165,25 @@ final class InspectorOverviewTests: XCTestCase {
         XCTAssertTrue(current.waitForNonExistence(timeout: 4))
         XCTAssertLessThanOrEqual(book.frame.maxY, essay.frame.minY)
         XCTAssertTrue(book.isHittable && essay.isHittable)
-        XCTAssertGreaterThanOrEqual(book.frame.height, 44)
+        checkTapHeight(book)
         tap("inspector.close")
+    }
+
+    private func checkTapHeight(_ control: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        // XCTest can return 43.99999999999997 for a 44-point row. Compare its edges on the pixel grid.
+        let frame = control.frame
+        let scale = XCUIScreen.main.screenshot().image.scale
+        let pixels = (frame.maxY * scale).rounded() - (frame.minY * scale).rounded()
+        XCTAssertGreaterThanOrEqual(pixels, 44 * scale, file: file, line: line)
+    }
+
+    private func checkSheetSizes() {
+        let resize = button("inspector.resize")
+        XCTAssertTrue(resize.wait(for: \.label, toEqual: "Collapse properties", timeout: 5))
+        resize.tap()
+        XCTAssertTrue(resize.wait(for: \.label, toEqual: "Expand properties", timeout: 5))
+        resize.tap()
+        XCTAssertTrue(resize.wait(for: \.label, toEqual: "Collapse properties", timeout: 5))
     }
 
     private func openMeeting(largeText: Bool = false) throws {

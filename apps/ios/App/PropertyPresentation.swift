@@ -5,15 +5,21 @@ struct PropertyPresentation: ViewModifier {
     @State private var navigation = InspectorNavigation()
     @Environment(\.horizontalSizeClass) private var width
     @Bindable var editor: EditorSession
-    @State private var detent: PresentationDetent = .medium
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var selectedDetent: PresentationDetent?
+
+    private var detent: Binding<PresentationDetent> {
+        Binding(get: { selectedDetent ?? (textSize.isAccessibilitySize ? .large : .medium) },
+                set: { selectedDetent = $0 })
+    }
 
     func body(content: Content) -> some View {
         if width == .compact || UIDevice.current.userInterfaceIdiom == .phone {
             content.sheet(isPresented: $editor.inspector, onDismiss: dismissed, content: {
-                NoteInspector(editor: editor, detent: $detent, sheetNavigation: navigation)
+                NoteInspector(editor: editor, detent: detent, sheetNavigation: navigation)
                     .id(editor.id)
                     .overlay(alignment: .bottom) { UndoNotice() }
-                    .presentationDetents([.medium, .large], selection: $detent)
+                    .presentationDetents([.medium, .large], selection: detent)
                     .presentationDragIndicator(.visible)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             })
@@ -23,7 +29,7 @@ struct PropertyPresentation: ViewModifier {
     }
 
     private func dismissed() {
-        detent = .medium
+        selectedDetent = nil
         navigation.finish(in: model, editor: editor, split: false)
     }
 }

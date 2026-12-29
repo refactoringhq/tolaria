@@ -35,6 +35,7 @@ struct NoteInspector: View {
                         invalidProperties
                     } else {
                         setupActions(schema)
+                            .listRowInsets(InspectorLabelStyle.insets)
                         properties(snapshot)
                         if inSplitView { placeholders(schema, beforeLinks: true) }
                         relationships(snapshot)
@@ -121,10 +122,7 @@ struct NoteInspector: View {
             if detent == nil {
                 PhosphorMark("plus").toolbarHitArea()
             } else {
-                Label {
-                    Text(tr("inspector.properties.addProperty"))
-                } icon: { PhosphorMark("plus") }
-                .labelStyle(InspectorLabelStyle())
+                InspectorActionLabel(title: tr("inspector.properties.addProperty"), icon: "plus")
             }
         }
         .accessibilityLabel(tr("inspector.properties.addProperty"))
@@ -133,15 +131,13 @@ struct NoteInspector: View {
     }
 
     @ViewBuilder private func additions(_ schema: InspectorSchema) -> some View {
-        if detent != nil { Section { addProperty.frame(minHeight: 46).listRowInsets(InspectorLabelStyle.insets) } }
+        if detent != nil { Section { addProperty.listRowInsets(InspectorLabelStyle.insets) } }
         placeholders(schema, beforeLinks: false)
         Section {
             Button {
                 destination = .relationship("")
             } label: {
-                Label { Text(tr("mobile.properties.addRelationships")) } icon: { PhosphorMark("link") }
-                    .labelStyle(InspectorLabelStyle())
-                    .frame(minHeight: 46)
+                InspectorActionLabel(title: tr("mobile.properties.addRelationships"), icon: "link")
             }
             .listRowInsets(InspectorLabelStyle.insets)
             .accessibilityIdentifier("inspector.relationship")
@@ -153,7 +149,7 @@ struct NoteInspector: View {
             Button {
                 change("type", to: editor.note.type)
             } label: {
-                Label { Text(tr("inspector.empty.initializeProperties")) } icon: { PhosphorMark("list-bullets") }
+                InspectorActionLabel(title: tr("inspector.empty.initializeProperties"), icon: "list-bullets")
             }
             .disabled(!model.canEditAppearance(editor))
             .accessibilityIdentifier("inspector.initialize")
@@ -161,7 +157,7 @@ struct NoteInspector: View {
             Button {
                 creatingType = TypeDraft(name: missing)
             } label: {
-                Label { Text(tr("inspector.properties.missingType")) } icon: { PhosphorMark("warning") }
+                InspectorActionLabel(title: tr("inspector.properties.missingType"), icon: "warning")
             }
             .accessibilityLabel(tr("inspector.properties.missingTypeAria").replacingOccurrences(
                 of: "{type}", with: missing
@@ -325,12 +321,7 @@ extension NoteInspector {
                 Button {
                     destination = .relationship(group.key)
                 } label: {
-                    Label {
-                        Text(tr("inspector.relationship.add"))
-                    } icon: { PhosphorMark("plus") }
-                    .labelStyle(InspectorLabelStyle())
-                    .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
-                    .contentShape(Rectangle())
+                    InspectorActionLabel(title: tr("inspector.relationship.add"), icon: "plus")
                 }
                 .listRowInsets(InspectorLabelStyle.insets)
             } header: {

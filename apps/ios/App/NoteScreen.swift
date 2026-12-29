@@ -203,7 +203,7 @@ struct NoteScreen: View {
                     PhosphorMark("caret-down", size: 13)
                 }
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(editor.inspector ? Color.accentColor : Color.secondary)
+                .foregroundStyle(editor.inspector ? Color.inspectorAction : Color.libraryDetail)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
@@ -280,6 +280,7 @@ extension NoteScreen {
             renaming = true
         } label: {
             NoteIcon(value: editor.note.noteIcon, fallbackType: editor.note.type)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(Phosphor.color(model.definitions[editor.note.type.folded]?.color))
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())

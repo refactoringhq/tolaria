@@ -8,9 +8,89 @@ struct InspectorLabelStyle: LabelStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 9) {
-            configuration.icon.frame(width: iconWidth, height: iconWidth)
+            // Phosphor artwork stops growing at XXXL. Keep the column proportional to it.
+            configuration.icon
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: min(iconWidth, 34), height: min(iconWidth, 34))
             configuration.title
         }
+    }
+}
+
+/// Keep short values on the same line. When either column runs out of space,
+/// give the value the full row width, including the space below the icon.
+struct InspectorValueRow<Icon: View, Value: View>: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let name: String
+    var expanded: Bool?
+    @ViewBuilder let icon: () -> Icon
+    @ViewBuilder let value: () -> Value
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            if !textSize.isAccessibilitySize {
+                HStack(spacing: 0) {
+                    heading.fixedSize()
+                    Spacer(minLength: 12)
+                    value().fixedSize()
+                    disclosure
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 0) {
+                    heading
+                    Spacer(minLength: 0)
+                    disclosure
+                }
+                value()
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 9)
+        }
+        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private var heading: some View {
+        Label {
+            Text(verbatim: name).foregroundStyle(.primary)
+        } icon: {
+            icon().accessibilityHidden(true)
+        }
+        .labelStyle(InspectorLabelStyle())
+    }
+
+    @ViewBuilder private var disclosure: some View {
+        if let expanded {
+            PhosphorMark("caret-up-down", size: 15)
+                .foregroundStyle(expanded ? Color.inspectorAction : .libraryDetail)
+                .padding(.leading, 6)
+        }
+    }
+}
+
+extension Color {
+    static var inspectorAction: Color {
+        Color(uiColor: UIColor { traits in
+            let colors = traits.modifyingTraits { $0.accessibilityContrast = .high }
+            return UIColor.systemBlue.resolvedColor(with: colors)
+        })
+    }
+}
+
+struct InspectorActionLabel: View {
+    let title: String
+    let icon: String
+
+    var body: some View {
+        Label {
+            Text(title).foregroundStyle(Color.inspectorAction)
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: { PhosphorMark(icon) }
+        .labelStyle(InspectorLabelStyle())
+        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
@@ -22,21 +102,11 @@ struct InspectorFilenameRow: View {
         let name = tr("noteList.rename.nameLabel")
         let filename = FileAction.rename(path, folder: false).filename
         Button(action: edit) {
-            LabeledContent {
-                Text(verbatim: filename)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-            } label: {
-                Label {
-                    Text(name).foregroundStyle(.primary)
-                } icon: {
-                    PhosphorMark("file-text").foregroundStyle(.tint)
-                }
-                .labelStyle(InspectorLabelStyle())
+            InspectorValueRow(name: name) {
+                PhosphorMark("file-text").foregroundStyle(.tint)
+            } value: {
+                Text(verbatim: filename).foregroundStyle(.libraryDetail)
             }
-            .frame(minHeight: 46)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)

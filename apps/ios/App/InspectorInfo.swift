@@ -8,8 +8,9 @@ struct InspectorInfo: View {
         let note = editor.note
         Section(tr("inspector.info.title")) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(note.title).font(.headline).lineLimit(3)
-                Text(note.path).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                Text(verbatim: note.title).font(.headline).lineLimit(3)
+                Text(verbatim: note.path).font(.footnote).foregroundStyle(.libraryDetail)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
             if !note.invalidFrontmatter { NoteIconRow(editor: editor) }

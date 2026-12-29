@@ -8,20 +8,14 @@ struct InspectorPropertyRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Button(action: edit) {
-                LabeledContent {
+                InspectorValueRow(name: field.displayName) {
+                    PhosphorMark(field.kind.mark).foregroundStyle(.tint)
+                } value: {
                     if field.switchValue == nil { InspectorDisplayValue(field: field) }
-                } label: {
-                    Label {
-                        Text(verbatim: field.displayName).foregroundStyle(.primary)
-                    } icon: {
-                        PhosphorMark(field.kind.mark).foregroundStyle(.tint)
-                    }
-                    .labelStyle(InspectorLabelStyle())
                 }
-                .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
-                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("inspector.edit." + field.key)
             if let checked = field.switchValue {
                 let state = Binding(get: { checked }, set: { apply(String($0)) })

@@ -33,12 +33,13 @@ struct InspectorSuggestionRow: View {
                 }
             } label: {
                 Text(verbatim: name).foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: 46)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        .listRowInsets(InspectorLabelStyle.insets)
         .accessibilityLabel(name)
         .accessibilityValue(action)
         .accessibilityIdentifier("inspector.suggest." + field.key)
