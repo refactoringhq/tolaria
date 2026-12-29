@@ -18,6 +18,8 @@ mod remote_status;
 mod remote_url;
 mod status;
 mod upstream;
+#[cfg(desktop)]
+pub(crate) mod vault_host;
 mod workspace;
 
 use std::ffi::{OsStr, OsString};
