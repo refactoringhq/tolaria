@@ -46,6 +46,8 @@ The comparison uses mobile revision `b258dfdb1a`. Native controls own some behav
 
 ## Creating, organizing and restoring
 
+For L34 and L35, prepared flags and deletions bind to the validated local vault directory. A missing trailing slash on the same folder URL no longer invalidates the edit. A different vault with identical notes still fails the check. See [flag tests](../Tests/TolariaCoreTests/PreparedFlagTests.swift) and [batch tests](../Tests/TolariaCoreTests/FlagBatchTests.swift).
+
 | ID | Native path | Scope and remaining work |
 | --- | --- | --- |
 | L31 | `NoteList`, `Workspace.create`, `NoteTextView`, `TabletListSelection` | A bottom toolbar control, keyboard command or palette action creates a focused draft without a title dialog. [TabletDraftTests](../UITests/TabletDraftTests.swift) checks that the new iPad row starts as New Note and leaves room for the first line. In split view the list keeps a matching collection or switches to one containing the new note. Relationship targets follow the same rule. When the new row is beyond the loaded list, the list extends to its position and reveals it. Title sorting follows the row as the title changes. On iPad the 44-point native toolbar target stays above the editor controls. Creating another note there preserves the first draft across relaunch. Check reachability against the 48-point reference on hardware. |

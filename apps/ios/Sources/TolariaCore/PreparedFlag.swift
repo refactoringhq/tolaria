@@ -1,5 +1,13 @@
 import Foundation
 
+private extension URL {
+    // Foundation can retain the caller's directory hint after standardization.
+    // Build both identities from the validated local path with the same hint.
+    var vaultDirectoryURL: URL {
+        URL(fileURLWithPath: standardizedFileURL.path, isDirectory: true)
+    }
+}
+
 /// The submitted notes supply the only bytes a flag can replace. Favorites also
 /// need the indexed order. A sample is never authority to write.
 /// The history executor compares the bytes again before publishing the intent.
@@ -12,7 +20,7 @@ struct PreparedFlag: Sendable {
         guard flag.isIndependent else { throw WorkspaceFileError.invalidPath }
         _ = try await ListNoteReadback(flag.note).readback(on: disk)
         let content = try flag.note.setting(flag.key, to: String(flag.enabled))
-        root = disk.root.standardizedFileURL
+        root = disk.root.vaultDirectoryURL
         revisions = [VaultRevision(note: flag.note, content: content, path: path)]
     }
 
@@ -25,13 +33,13 @@ struct PreparedFlag: Sendable {
             throw WorkspaceFileError.externalChange
         }
         _ = try await ListNoteReadback(note).readback(on: disk)
-        root = disk.root.standardizedFileURL
+        root = disk.root.vaultDirectoryURL
         revisions = [try FavoriteMutation.toggling(note, desired: flag.enabled, notes: library.notes)]
     }
 
     init(order move: FavoriteMove, on disk: VaultDisk) async throws {
         revisions = try move.revisions()
-        root = disk.root.standardizedFileURL
+        root = disk.root.vaultDirectoryURL
         _ = try await ListNoteReadback.readAll(move.notes.map(ListNoteReadback.init), on: disk)
     }
 
@@ -40,14 +48,14 @@ struct PreparedFlag: Sendable {
     }) async throws {
         guard Set(batch.paths).count == batch.paths.count else { throw WorkspaceFileError.invalidPath }
         let samples = try await readListNotes(batch.flags) { try await read($0, disk) }
-        let directory = disk.root.standardizedFileURL
+        let directory = disk.root.vaultDirectoryURL
         guard samples.allSatisfy({ $0.root == directory }) else { throw WorkspaceFileError.externalChange }
         root = directory
         revisions = samples.flatMap(\.revisions)
     }
 
     func plan(in directory: URL) throws -> VaultOperationPlan {
-        guard root == directory.standardizedFileURL else { throw WorkspaceFileError.externalChange }
+        guard root == directory.vaultDirectoryURL else { throw WorkspaceFileError.externalChange }
         var result = VaultOperationPlan()
         result.localFlag = true
         result.edits = try revisions.filter { try needsWrite($0, in: directory) }
@@ -105,12 +113,12 @@ struct PreparedDeletion: Sendable {
         guard !notes.isEmpty, Set(notes.map { $0.path.lowercased() }).count == notes.count else {
             throw WorkspaceFileError.invalidPath
         }
-        root = disk.root.standardizedFileURL
+        root = disk.root.vaultDirectoryURL
         self.notes = try await ListNoteReadback.readAll(notes.map(ListNoteReadback.init), on: disk)
     }
 
     func plan(in directory: URL) throws -> VaultOperationPlan {
-        guard root == directory.standardizedFileURL else { throw WorkspaceFileError.externalChange }
+        guard root == directory.vaultDirectoryURL else { throw WorkspaceFileError.externalChange }
         var result = VaultOperationPlan()
         var names = DirectoryNames()
         for note in notes {
