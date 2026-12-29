@@ -7,6 +7,7 @@ import {
 	test,
 } from "@playwright/test";
 import { REMOTE_URL } from "../playwright.config";
+import { putCaretBehind } from "./caret";
 import { OFFLINE_ORIGIN, OfflineOrigin } from "./offlineOrigin";
 import {
 	AUTHORIZATION,
@@ -133,8 +134,7 @@ async function startOffline(context: BrowserContext, note: OfflineNote): Promise
 async function typeInOpenNote(page: Page, note: OfflineNote) {
 	await expect(editor(page)).toContainText("First line.", { timeout: 10_000 });
 	await expect(editor(page)).toHaveAttribute("contenteditable", "true");
-	await editor(page).getByText("First line.").click();
-	await page.keyboard.press("End");
+	await putCaretBehind(editor(page).getByText("First line."));
 	await page.keyboard.type(note.typed);
 	await expect
 		.poll(() => queuedContent(page, note.path), { timeout: 10_000 })

@@ -4,6 +4,7 @@ import {
 	type Page,
 	type TestInfo,
 } from "@playwright/test";
+import { putCaretBehind } from "./caret";
 import { LINE, type VaultNote } from "./vaultNotes";
 
 /** What the specs about sharing do with an open note and its Share dialog. */
@@ -107,10 +108,9 @@ export async function expectReadOnly(
 
 /** Types behind the note's line, as a click there and the keyboard do it. */
 export async function typeAtLine(page: Page, text: string): Promise<void> {
-	await page
-		.locator(".bn-editor .bn-inline-content", { hasText: LINE })
-		.click();
-	await page.keyboard.press("End");
+	await putCaretBehind(
+		page.locator(".bn-editor .bn-inline-content", { hasText: LINE }),
+	);
 	await page.keyboard.type(text);
 }
 
