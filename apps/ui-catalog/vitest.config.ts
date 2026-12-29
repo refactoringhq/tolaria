@@ -3,13 +3,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { catalogVitePlugins } from "./vitePlugins.ts";
 
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const CATALOG_ROOT = fileURLToPath(new URL(".", import.meta.url));
 
 export default defineConfig({
 	root: CATALOG_ROOT,
-	plugins: [react()],
+	plugins: [...catalogVitePlugins(), react()],
 	resolve: {
 		alias: {
 			"@": join(REPO_ROOT, "src"),
@@ -27,7 +28,7 @@ export default defineConfig({
 			reporter: ["text-summary", "json-summary"],
 			reportsDirectory: join(tmpdir(), "tolaria-ui-catalog-coverage"),
 			include: ["scenarios/**/*.ts", "engine/**/*.ts", "src/**/*.{ts,tsx}"],
-			exclude: ["src/main.tsx", "engine/cli.ts", "engine/devReviewPlugin.ts"],
+			exclude: ["src/main.tsx", "src/sandbox/main.tsx", "engine/cli.ts"],
 			thresholds: { lines: 80, functions: 80, branches: 75, statements: 80 },
 		},
 	},

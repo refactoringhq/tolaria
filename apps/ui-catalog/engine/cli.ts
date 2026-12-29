@@ -1,16 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateRegistry } from "../scenarios/registry.ts";
-import type {
-	CatalogManifest,
-	CatalogPlatform,
-	CatalogTheme,
-	CatalogViewport,
-} from "../scenarios/schema.ts";
-import { approveBaseline, registerProposal } from "./baselineEngine.ts";
-import { mergeCatalog } from "./manifestMerger.ts";
+import type { CatalogManifest } from "../scenarios/schema.ts";
+import { buildCatalogManifest } from "./manifestBuilder.ts";
 import { readJsonFile } from "./pathSafety.ts";
 
 const CATALOG_ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -37,27 +29,17 @@ function readFlag(args: readonly string[], flag: string): string | undefined {
 	return idx >= 0 ? args[idx + 1] : undefined;
 }
 
-function readAllFlags(args: readonly string[], flag: string): string[] {
-	const values: string[] = [];
-	for (let i = 0; i < args.length; i += 1) {
-		if (args[i] === flag && args[i + 1]) {
-			values.push(args[i + 1] ?? "");
-		}
-	}
-	return values;
-}
-
 function printSummary(manifest: CatalogManifest): void {
 	const { desktop, web, all } = manifest.summary;
-	console.log(`Tolaria UI Catalog (${manifest.build.tolariaSha})`);
+	console.log(`Tolaria Live UI Catalog (${manifest.build.tolariaSha})`);
 	console.log(
-		`  Desktop: ${desktop.capturedScreens}/${desktop.totalScreens} captured, ${desktop.changedScreens} changed, ${desktop.newScreens} new (${desktop.flowCount} flows)`,
+		`  Desktop: ${desktop.liveScreens}/${desktop.totalScreens} live, ${desktop.recentlyChangedScreens} recently changed (${desktop.flowCount} flows)`,
 	);
 	console.log(
-		`  Web:     ${web.capturedScreens}/${web.totalScreens} captured, ${web.partialScreens} partial, ${web.plannedOrExternalScreens} planned/external, ${web.changedScreens} changed, ${web.newScreens} new (${web.flowCount} flows)`,
+		`  Web:     ${web.liveScreens}/${web.totalScreens} live, ${web.externalScreens} external, ${web.missingScreens} missing (${web.flowCount} flows)`,
 	);
 	console.log(
-		`  Total:   ${all.capturedScreens}/${all.totalScreens} fully captured across ${all.flowCount} flows`,
+		`  Total:   ${all.liveScreens}/${all.totalScreens} live interactive screens across ${all.flowCount} flows`,
 	);
 }
 
@@ -68,13 +50,16 @@ async function runValidate(): Promise<void> {
 		process.exitCode = 1;
 		return;
 	}
-	console.log("UI Catalog scenario registry is valid.");
+	console.log(
+		"UI Catalog scenario registry and live mounts are valid (100% mapped).",
+	);
 }
 
-async function runMerge(args: readonly string[]): Promise<void> {
+async function runBuildManifest(args: readonly string[]): Promise<void> {
 	const git = readGitMetadata();
 	const buildLabel = readFlag(args, "--label");
-	const manifest = await mergeCatalog({
+	const manifest = await buildCatalogManifest({
+		repoRoot: REPO_ROOT,
 		catalogRoot: CATALOG_ROOT,
 		tolariaSha: git.sha,
 		branch: git.branch,
@@ -83,62 +68,13 @@ async function runMerge(args: readonly string[]): Promise<void> {
 	printSummary(manifest);
 }
 
-async function runApprove(args: readonly string[]): Promise<void> {
-	const platformRaw = readFlag(args, "--platform");
-	const platform =
-		platformRaw === "desktop" || platformRaw === "web"
-			? (platformRaw as CatalogPlatform)
-			: undefined;
-	const screenKeys = readAllFlags(args, "--screen");
-	const git = readGitMetadata();
-	const result = await approveBaseline({
-		catalogRoot: CATALOG_ROOT,
-		platform,
-		screenKeys: screenKeys.length > 0 ? screenKeys : undefined,
-		tolariaSha: git.sha,
-	});
-	console.log(`Approved ${result.approvedVariants} captured variant(s).`);
-	printSummary(result.manifest);
-}
-
-async function runPropose(args: readonly string[]): Promise<void> {
-	const screenKey = readFlag(args, "--screen");
-	const imageFile = readFlag(args, "--image");
-	const title = readFlag(args, "--title") ?? "Design exploration";
-	const author = readFlag(args, "--author") ?? "Agent";
-	const rationale = readFlag(args, "--rationale") ?? "";
-	const linearIssue = readFlag(args, "--linear");
-	const viewport = (readFlag(args, "--viewport") ??
-		"desktop") as CatalogViewport;
-	const theme = (readFlag(args, "--theme") ?? "light") as CatalogTheme;
-
-	if (!screenKey || !imageFile) {
-		throw new Error(
-			"Usage: propose --screen <key> --image <png-path> [--title ...] [--author ...]",
-		);
-	}
-	const bytes = await readFile(resolve(process.cwd(), imageFile));
-	const { proposal } = await registerProposal({
-		catalogRoot: CATALOG_ROOT,
-		screenKey,
-		viewport,
-		theme,
-		imageBytes: bytes,
-		title,
-		author,
-		rationale,
-		linearIssue,
-	});
-	console.log(`Registered proposal ${proposal.id} for ${proposal.screenKey}.`);
-}
-
 async function runStats(): Promise<void> {
 	const manifest = await readJsonFile<CatalogManifest>(
 		CATALOG_ROOT,
 		"public/catalog-data/catalog.json",
 	);
 	if (!manifest) {
-		console.error("No catalog.json found. Run merge first.");
+		console.error("No catalog.json found. Run merge / build-manifest first.");
 		process.exitCode = 1;
 		return;
 	}
@@ -152,21 +88,14 @@ async function main(): Promise<void> {
 			await runValidate();
 			break;
 		case "merge":
-			await runMerge(args);
-			break;
-		case "approve":
-			await runApprove(args);
-			break;
-		case "propose":
-			await runPropose(args);
+		case "build-manifest":
+			await runBuildManifest(args);
 			break;
 		case "stats":
 			await runStats();
 			break;
 		default:
-			console.error(
-				"Unknown command. Use: validate | merge | approve | propose | stats",
-			);
+			console.error("Unknown command. Use: validate | build-manifest | stats");
 			process.exitCode = 1;
 	}
 }

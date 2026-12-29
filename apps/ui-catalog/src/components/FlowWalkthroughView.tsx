@@ -1,21 +1,16 @@
-import {
-	ArrowLeft,
-	ArrowRight,
-	Code,
-	Info,
-	UserCircle,
-} from "@phosphor-icons/react";
-import { useState } from "react";
+import { ArrowLeft, ArrowRight, UserCircle } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
-import {
-	type CatalogScreenEntry,
-	type FlowDefinition,
-	variantId,
+import type {
+	CatalogScreenEntry,
+	FlowDefinition,
 } from "../../scenarios/schema.ts";
 import type { CatalogRouteState } from "../state/catalogRoute.ts";
-import { CompareStage } from "./CompareStage.tsx";
+import { useSandboxConnection } from "../state/useSandboxConnection.ts";
 import { FlowFilmstrip, FlowSidebarList } from "./FlowSidebar.tsx";
-import { DiffStatusPill, SourcePill } from "./StatusPills.tsx";
+import { InspectDrawer } from "./InspectDrawer.tsx";
+import { LiveStage } from "./LiveStage.tsx";
+import { resolveLiveFrameForScreen } from "./liveFrameResolver.ts";
+import { LiveMountPill, SourcePill } from "./StatusPills.tsx";
 import { VariantToolbar } from "./VariantToolbar.tsx";
 
 interface FlowWalkthroughViewProps {
@@ -26,120 +21,19 @@ interface FlowWalkthroughViewProps {
 	route: CatalogRouteState;
 	onUpdateRoute: (patch: Partial<CatalogRouteState>) => void;
 	onNotify: (message: string) => void;
-	onApproveScreen: (key: string) => void;
-	onOpenProposalModal: () => void;
-}
-
-function ScreenMetadataStrip({
-	entry,
-	route,
-}: {
-	entry: CatalogScreenEntry;
-	route: CatalogRouteState;
-}) {
-	const variant = entry.current[variantId(route.viewport, route.theme)];
-	const hints = entry.scenario.componentHints ?? [];
-	return (
-		<div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--surface-note-list)] px-4 py-2 text-[11px] text-[var(--text-secondary)]">
-			<div className="flex flex-wrap items-center gap-3">
-				<span className="catalog-mono text-[var(--text-primary)]">
-					{entry.scenario.key}
-				</span>
-				{variant && (
-					<span>
-						{variant.width}×{variant.height} · commit{" "}
-						<span className="catalog-mono">
-							{variant.commitSha.slice(0, 8)}
-						</span>
-						{variant.cloudCommitSha && (
-							<>
-								{" "}
-								· cloud{" "}
-								<span className="catalog-mono">
-									{variant.cloudCommitSha.slice(0, 8)}
-								</span>
-							</>
-						)}
-					</span>
-				)}
-			</div>
-			{hints.length > 0 && (
-				<div className="flex items-center gap-1.5">
-					<Code size={12} />
-					<span className="catalog-mono truncate max-w-md">
-						{hints.join(" · ")}
-					</span>
-				</div>
-			)}
-		</div>
-	);
-}
-
-function StepNavButtons({
-	prevKey,
-	nextKey,
-	showMetadata,
-	onStep,
-	onToggleMetadata,
-}: {
-	prevKey: string | undefined;
-	nextKey: string | undefined;
-	showMetadata: boolean;
-	onStep: (key: string) => void;
-	onToggleMetadata: () => void;
-}) {
-	return (
-		<div className="flex items-center gap-1 shrink-0">
-			<Button
-				type="button"
-				variant="outline"
-				size="xs"
-				disabled={!prevKey}
-				aria-label="Previous step"
-				onClick={() => prevKey && onStep(prevKey)}
-			>
-				<ArrowLeft size={13} />
-				<span>Prev</span>
-			</Button>
-			<Button
-				type="button"
-				variant="outline"
-				size="xs"
-				disabled={!nextKey}
-				aria-label="Next step"
-				onClick={() => nextKey && onStep(nextKey)}
-			>
-				<span>Next</span>
-				<ArrowRight size={13} />
-			</Button>
-			<Button
-				type="button"
-				variant={showMetadata ? "secondary" : "ghost"}
-				size="icon-xs"
-				aria-label="Toggle screen metadata"
-				title="Screen provenance & components"
-				onClick={onToggleMetadata}
-			>
-				<Info size={14} />
-			</Button>
-		</div>
-	);
+	onOpenComponent: (componentId: string) => void;
 }
 
 function StepNarrativeHeader({
 	entry,
 	prevKey,
 	nextKey,
-	showMetadata,
 	onStep,
-	onToggleMetadata,
 }: {
 	entry: CatalogScreenEntry;
 	prevKey: string | undefined;
 	nextKey: string | undefined;
-	showMetadata: boolean;
 	onStep: (key: string) => void;
-	onToggleMetadata: () => void;
 }) {
 	return (
 		<div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
@@ -152,9 +46,9 @@ function StepNarrativeHeader({
 						{entry.scenario.title}
 					</h1>
 					<SourcePill source={entry.scenario.source} />
-					<DiffStatusPill
-						status={entry.changeStatus}
-						diffRatio={entry.maxDiffRatio}
+					<LiveMountPill
+						availability={entry.availability}
+						mountKind={entry.mountKind}
 					/>
 					{entry.scenario.role && (
 						<span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
@@ -172,13 +66,30 @@ function StepNarrativeHeader({
 					</p>
 				)}
 			</div>
-			<StepNavButtons
-				prevKey={prevKey}
-				nextKey={nextKey}
-				showMetadata={showMetadata}
-				onStep={onStep}
-				onToggleMetadata={onToggleMetadata}
-			/>
+			<div className="flex items-center gap-1 shrink-0">
+				<Button
+					type="button"
+					variant="outline"
+					size="xs"
+					disabled={!prevKey}
+					aria-label="Previous step"
+					onClick={() => prevKey && onStep(prevKey)}
+				>
+					<ArrowLeft size={13} />
+					<span>Prev</span>
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					size="xs"
+					disabled={!nextKey}
+					aria-label="Next step"
+					onClick={() => nextKey && onStep(nextKey)}
+				>
+					<span>Next</span>
+					<ArrowRight size={13} />
+				</Button>
+			</div>
 		</div>
 	);
 }
@@ -208,6 +119,89 @@ function findNeighbors(keys: readonly string[], key: string | undefined) {
 	};
 }
 
+function ActiveScreenPane({
+	activeScreen,
+	activeFlow,
+	screenMap,
+	orderedScreenKeys,
+	route,
+	onUpdateRoute,
+	onNotify,
+	onOpenComponent,
+}: {
+	activeScreen: CatalogScreenEntry;
+	activeFlow: FlowDefinition | undefined;
+	screenMap: Map<string, CatalogScreenEntry>;
+	orderedScreenKeys: readonly string[];
+	route: CatalogRouteState;
+	onUpdateRoute: (patch: Partial<CatalogRouteState>) => void;
+	onNotify: (message: string) => void;
+	onOpenComponent: (componentId: string) => void;
+}) {
+	const { prevKey, nextKey } = findNeighbors(
+		orderedScreenKeys,
+		activeScreen.scenario.key,
+	);
+	const liveFrame = resolveLiveFrameForScreen(activeScreen, route.theme);
+	const sandbox = useSandboxConnection(
+		activeScreen.scenario.key,
+		route.theme,
+		liveFrame?.isSandboxApp ?? false,
+	);
+
+	return (
+		<>
+			<StepNarrativeHeader
+				entry={activeScreen}
+				prevKey={prevKey}
+				nextKey={nextKey}
+				onStep={(key) => onUpdateRoute({ screenKey: key })}
+			/>
+			<VariantToolbar
+				entry={activeScreen}
+				route={route}
+				standaloneHref={liveFrame?.src ?? null}
+				controlCount={sandbox.controls.length}
+				eventCount={sandbox.events.length}
+				onUpdateRoute={onUpdateRoute}
+				onReset={sandbox.resetSandbox}
+				onNotify={onNotify}
+			/>
+			<div className="flex flex-1 min-h-0 overflow-hidden">
+				<LiveStage
+					frame={liveFrame}
+					fallbackEntry={activeScreen}
+					viewport={route.viewport}
+					resetKey={sandbox.resetKey}
+					iframeRef={sandbox.iframeRef}
+					sandboxError={sandbox.sandboxError}
+				/>
+				{route.inspect && (
+					<InspectDrawer
+						controls={sandbox.controls}
+						values={sandbox.values}
+						events={sandbox.events}
+						entry={activeScreen}
+						onChangeControl={sandbox.setControlValue}
+						onClearEvents={sandbox.clearEvents}
+						onOpenComponent={onOpenComponent}
+					/>
+				)}
+			</div>
+			{activeFlow && (
+				<FlowFilmstrip
+					flow={activeFlow}
+					screenMap={screenMap}
+					activeKey={activeScreen.scenario.key}
+					onSelectScreen={(screenKey) =>
+						onUpdateRoute({ flowId: activeFlow.id, screenKey })
+					}
+				/>
+			)}
+		</>
+	);
+}
+
 export function FlowWalkthroughView({
 	flows,
 	screenMap,
@@ -216,14 +210,8 @@ export function FlowWalkthroughView({
 	route,
 	onUpdateRoute,
 	onNotify,
-	onApproveScreen,
-	onOpenProposalModal,
+	onOpenComponent,
 }: FlowWalkthroughViewProps) {
-	const [showMetadata, setShowMetadata] = useState(false);
-	const { prevKey, nextKey } = findNeighbors(
-		orderedScreenKeys,
-		activeScreen?.scenario.key,
-	);
 	const activeFlow = activeScreen
 		? flows.find((flow) => flow.id === activeScreen.scenario.flowId)
 		: flows[0];
@@ -249,45 +237,16 @@ export function FlowWalkthroughView({
 			<main className="flex flex-1 min-w-0 flex-col p-2.5 pl-0">
 				<div className="catalog-card-inset flex flex-1 min-h-0 flex-col overflow-hidden rounded-xl">
 					{activeScreen ? (
-						<>
-							<StepNarrativeHeader
-								entry={activeScreen}
-								prevKey={prevKey}
-								nextKey={nextKey}
-								showMetadata={showMetadata}
-								onStep={(key) => onUpdateRoute({ screenKey: key })}
-								onToggleMetadata={() => setShowMetadata((open) => !open)}
-							/>
-							<VariantToolbar
-								entry={activeScreen}
-								route={route}
-								onUpdateRoute={onUpdateRoute}
-								onNotify={onNotify}
-								onApproveScreen={() =>
-									onApproveScreen(activeScreen.scenario.key)
-								}
-								onOpenProposalModal={onOpenProposalModal}
-							/>
-							<CompareStage
-								entry={activeScreen}
-								route={route}
-								onOpenProposalModal={onOpenProposalModal}
-							/>
-							{showMetadata && (
-								<ScreenMetadataStrip entry={activeScreen} route={route} />
-							)}
-							{activeFlow && (
-								<FlowFilmstrip
-									flow={activeFlow}
-									screenMap={screenMap}
-									activeKey={activeScreen.scenario.key}
-									route={route}
-									onSelectScreen={(screenKey) =>
-										onUpdateRoute({ flowId: activeFlow.id, screenKey })
-									}
-								/>
-							)}
-						</>
+						<ActiveScreenPane
+							activeScreen={activeScreen}
+							activeFlow={activeFlow}
+							screenMap={screenMap}
+							orderedScreenKeys={orderedScreenKeys}
+							route={route}
+							onUpdateRoute={onUpdateRoute}
+							onNotify={onNotify}
+							onOpenComponent={onOpenComponent}
+						/>
 					) : (
 						<div className="flex flex-1 items-center justify-center p-8 text-sm text-[var(--text-secondary)]">
 							No screens match the current filter.

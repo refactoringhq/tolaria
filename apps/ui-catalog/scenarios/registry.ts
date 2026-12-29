@@ -1,4 +1,5 @@
 import { DESKTOP_FLOWS, DESKTOP_SCENARIOS } from "./desktopFlows.ts";
+import { LIVE_SCENARIO_MOUNTS, SITE_SCENARIO_ROUTES } from "./liveMounts.ts";
 import {
 	type CatalogPlatform,
 	type FlowDefinition,
@@ -98,9 +99,35 @@ function validateFlowLinks(
 	return referencedKeys;
 }
 
+function validateLiveMountCoverage(
+	scenarios: readonly ScenarioDefinition[],
+	errors: string[],
+): void {
+	const scenarioKeys = new Set(scenarios.map((scenario) => scenario.key));
+	for (const scenario of scenarios) {
+		if (
+			(scenario.source === "desktop-app" || scenario.source === "web-app") &&
+			!LIVE_SCENARIO_MOUNTS[scenario.key]
+		) {
+			errors.push(
+				`Interactive mount missing for "${scenario.key}" (${scenario.source})`,
+			);
+		}
+		if (scenario.source === "web-site" && !SITE_SCENARIO_ROUTES[scenario.key]) {
+			errors.push(`Site route missing for "${scenario.key}" (web-site)`);
+		}
+	}
+	for (const mountKey of Object.keys(LIVE_SCENARIO_MOUNTS)) {
+		if (!scenarioKeys.has(mountKey)) {
+			errors.push(`Stale live mount references unknown scenario "${mountKey}"`);
+		}
+	}
+}
+
 export function validateRegistry(
 	flows: readonly FlowDefinition[] = ALL_FLOWS,
 	scenarios: readonly ScenarioDefinition[] = ALL_SCENARIOS,
+	checkMounts = scenarios === ALL_SCENARIOS,
 ): string[] {
 	const errors: string[] = [];
 	const scenarioMap = validateScenarioKeys(scenarios, errors);
@@ -110,6 +137,9 @@ export function validateRegistry(
 		if (!referenced.has(scenario.key)) {
 			errors.push(`Orphan scenario not listed in any flow: "${scenario.key}"`);
 		}
+	}
+	if (checkMounts) {
+		validateLiveMountCoverage(scenarios, errors);
 	}
 	return errors;
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LIVE_SCENARIO_MOUNTS } from "../scenarios/liveMounts.ts";
 import {
 	ALL_FLOWS,
 	ALL_SCENARIOS,
@@ -11,8 +12,10 @@ import {
 import {
 	type CatalogPlatform,
 	isValidScenarioKey,
-	variantId,
 } from "../scenarios/schema.ts";
+import { COMPONENT_CATALOG } from "../src/sandbox/componentCatalog.ts";
+import { getComponentStory } from "../src/sandbox/componentStoryRegistry.ts";
+import { getSandboxScenario } from "../src/sandbox/scenarioRegistry.ts";
 
 function expectFlowsMatchPlatform(platform: CatalogPlatform): void {
 	const flows = getFlowsByPlatform(platform);
@@ -26,9 +29,24 @@ function expectFlowsMatchPlatform(platform: CatalogPlatform): void {
 	}
 }
 
-describe("UI Catalog scenario registry", () => {
-	it("passes strict registry validation with zero errors", () => {
+describe("UI Catalog scenario registry and live mount completeness", () => {
+	it("passes strict registry + live mount validation with zero errors", () => {
 		expect(validateRegistry()).toEqual([]);
+	});
+
+	it("maps every desktop-app and web-app scenario to a real sandbox story", () => {
+		for (const key of Object.keys(LIVE_SCENARIO_MOUNTS)) {
+			expect(
+				getSandboxScenario(key),
+				`Missing runtime sandbox harness for ${key}`,
+			).toBeDefined();
+		}
+		for (const meta of COMPONENT_CATALOG) {
+			expect(
+				getComponentStory(meta.id),
+				`Missing runtime component story for ${meta.id}`,
+			).toBeDefined();
+		}
 	});
 
 	it("cleanly separates Desktop and Web flows and screens", () => {
@@ -39,8 +57,8 @@ describe("UI Catalog scenario registry", () => {
 
 		expect(desktopFlows.length).toBeGreaterThanOrEqual(7);
 		expect(webFlows.length).toBeGreaterThanOrEqual(11);
-		expect(desktopScreens.length).toBeGreaterThanOrEqual(25);
-		expect(webScreens.length).toBeGreaterThanOrEqual(60);
+		expect(desktopScreens.length).toBeGreaterThanOrEqual(28);
+		expect(webScreens.length).toBeGreaterThanOrEqual(80);
 		expect(desktopFlows.length + webFlows.length).toBe(ALL_FLOWS.length);
 		expect(desktopScreens.length + webScreens.length).toBe(
 			ALL_SCENARIOS.length,
@@ -55,7 +73,6 @@ describe("UI Catalog scenario registry", () => {
 			"desktop-app",
 		);
 		expect(getFlowById("web-invitations")?.platform).toBe("web");
-		expect(variantId("phone", "dark")).toBe("phone:dark");
 		expect(isValidScenarioKey("invite.wrong-account")).toBe(true);
 		expect(isValidScenarioKey("Invalid Key!")).toBe(false);
 	});
@@ -80,6 +97,7 @@ describe("UI Catalog scenario registry", () => {
 				},
 			],
 			[desktopOne, desktopOne, webOne],
+			false,
 		);
 		expect(errors.some((e) => e.includes("Duplicate scenario key"))).toBe(true);
 		expect(errors.some((e) => e.includes("unknown screen"))).toBe(true);
