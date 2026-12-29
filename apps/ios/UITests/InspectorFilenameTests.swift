@@ -38,6 +38,29 @@ final class InspectorFilenameTests: XCTestCase {
         XCTAssertFalse(automatic.exists)
     }
 
+    func testRenamingAnApostropheFilenameKeepsTheRelationshipAfterRelaunch() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_QUOTED_FIXTURE"] == "1",
+                          "Requires a disposable Work folder with Review and O'Brien")
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        open("O'Brien.md")
+        filename.tap()
+        changeName("Launch brief")
+        app.buttons["file.confirmName"].firstMatch.tap()
+        check("Launch brief.md")
+        capture("Renamed brief")
+        app.terminate()
+        open("Review.md")
+        let target = app.buttons["inspector.relationship.open.Work/Launch brief.md"].firstMatch
+        let found = target.waitForExistence(timeout: 5)
+        capture("Review after relaunch")
+        XCTAssertTrue(found)
+        target.tap()
+        let title = app.buttons["editor-filename-action"].firstMatch
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "Launch brief.md", timeout: 7))
+        capture("Opened the original brief")
+    }
+
     func testRenameRetainsLongExtensionAndCaret() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_ICON_FIXTURE"] == "1")
         continueAfterFailure = false
