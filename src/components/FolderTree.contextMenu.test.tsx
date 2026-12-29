@@ -231,13 +231,33 @@ describe("FolderTree context menu", () => {
 	});
 });
 
-describe("FolderTree context menu in a vault that can only be read", () => {
+describe("FolderTree context menu for folders on a server", () => {
 	afterEach(() => {
 		resetAccountForTests();
 		leaveHostedFront();
 	});
 
-	it("only shows where a folder is", () => {
+	it("doesn't say where a folder is", () => {
+		render(
+			<FolderTree
+				folders={mockFolders}
+				selection={defaultSelection}
+				onSelect={vi.fn()}
+				onStartRenameFolder={vi.fn()}
+			/>,
+		);
+
+		fireEvent.contextMenu(screen.getByText("projects"));
+
+		const menu = within(screen.getByTestId("folder-context-menu"));
+		const labels = menu.getAllByRole("button").map((item) => item.textContent);
+		expect(labels).toEqual([
+			"Create a new note in this folder",
+			"Rename folder...",
+		]);
+	});
+
+	it("leaves the right-click to the browser where the folders can only be read", () => {
 		openHostedFront();
 		resetAccountForTests({ status: "ready", account: ENDED });
 		render(
@@ -245,16 +265,14 @@ describe("FolderTree context menu in a vault that can only be read", () => {
 				folders={mockFolders}
 				selection={defaultSelection}
 				onSelect={vi.fn()}
-				folderFileActions={{ copyFolderPath: vi.fn(), revealFolder: vi.fn() }}
 			/>,
 		);
 
-		fireEvent.contextMenu(screen.getByText("projects"));
+		const opensBrowserMenu = fireEvent.contextMenu(
+			screen.getByText("projects"),
+		);
 
-		const menu = within(screen.getByTestId("folder-context-menu"));
-		expect(menu.getAllByRole("button")).toEqual([
-			menu.getByTestId("reveal-folder-menu-item"),
-			menu.getByTestId("copy-folder-path-menu-item"),
-		]);
+		expect(opensBrowserMenu).toBe(true);
+		expect(screen.queryByTestId("folder-context-menu")).not.toBeInTheDocument();
 	});
 });

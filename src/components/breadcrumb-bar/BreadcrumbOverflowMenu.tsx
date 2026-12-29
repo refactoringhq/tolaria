@@ -68,13 +68,6 @@ function archiveAction(
 	return archived ? onUnarchive : onArchive;
 }
 
-function pathAction(
-	action: ((path: string) => void) | undefined,
-	path: string,
-): (() => void) | undefined {
-	return action ? () => action(path) : undefined;
-}
-
 function entryAction(
 	action: ((entry: VaultEntry) => void) | undefined,
 	entry: VaultEntry,
@@ -321,21 +314,20 @@ function FilePathMenuItems({
 }: Pick<BreadcrumbBarProps, "entry" | "onRevealFile" | "onCopyFilePath"> & {
 	locale: AppLocale;
 }) {
-	const runRevealAction = pathAction(onRevealFile, entry.path);
-	const runCopyPathAction = pathAction(onCopyFilePath, entry.path);
 	return (
 		<>
-			<DropdownMenuItem disabled={!runRevealAction} onSelect={runRevealAction}>
-				<FolderOpen size={16} />
-				{translate(locale, "editor.toolbar.revealFile")}
-			</DropdownMenuItem>
-			<DropdownMenuItem
-				disabled={!runCopyPathAction}
-				onSelect={runCopyPathAction}
-			>
-				<ClipboardText size={16} />
-				{translate(locale, "editor.toolbar.copyFilePath")}
-			</DropdownMenuItem>
+			{onRevealFile && (
+				<DropdownMenuItem onSelect={() => onRevealFile(entry.path)}>
+					<FolderOpen size={16} />
+					{translate(locale, "editor.toolbar.revealFile")}
+				</DropdownMenuItem>
+			)}
+			{onCopyFilePath && (
+				<DropdownMenuItem onSelect={() => onCopyFilePath(entry.path)}>
+					<ClipboardText size={16} />
+					{translate(locale, "editor.toolbar.copyFilePath")}
+				</DropdownMenuItem>
+			)}
 		</>
 	);
 }
