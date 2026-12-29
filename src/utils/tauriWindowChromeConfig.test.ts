@@ -1,27 +1,29 @@
-import { existsSync, readFileSync } from "node:fs";
+import sharedConfig from "../../src-tauri/tauri.conf.json";
+import linuxConfig from "../../src-tauri/tauri.linux.conf.json";
+import windowsConfig from "../../src-tauri/tauri.windows.conf.json";
 
-const TAURI_DIR = `${process.cwd()}/src-tauri`;
+type TauriWindowConfig = { app: { windows: Record<string, unknown>[] } };
 
-function readMainWindowConfig(fileName: string): Record<string, unknown> {
-	const config = JSON.parse(readFileSync(`${TAURI_DIR}/${fileName}`, "utf8"));
+function mainWindow(config: TauriWindowConfig): Record<string, unknown> {
 	return config.app.windows[0];
 }
 
 describe("Tauri window chrome configuration", () => {
-	it.each(["windows", "linux"])(
+	it.each([
+		["windows", windowsConfig],
+		["linux", linuxConfig],
+	])(
 		"creates the %s main window without native decorations so no title bar strip covers the app (TOL-672)",
-		(platform) => {
-			const fileName = `tauri.${platform}.conf.json`;
-
-			expect(existsSync(`${TAURI_DIR}/${fileName}`)).toBe(true);
-			expect(readMainWindowConfig(fileName)).toEqual({
-				...readMainWindowConfig("tauri.conf.json"),
+		(_platform, platformConfig) => {
+			expect(platformConfig.app.windows).toHaveLength(1);
+			expect(mainWindow(platformConfig)).toEqual({
+				...mainWindow(sharedConfig),
 				decorations: false,
 			});
 		},
 	);
 
 	it("keeps native decorations on the shared window so macOS keeps its overlay title bar", () => {
-		expect(readMainWindowConfig("tauri.conf.json").decorations).toBeUndefined();
+		expect(mainWindow(sharedConfig)).not.toHaveProperty("decorations");
 	});
 });
