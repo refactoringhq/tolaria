@@ -12,6 +12,14 @@ enum NoteCreationError: Error {
 enum NoteFactory {
     static let emptyDraftBody = "\n# \n\n"
 
+    // Templates can supply their own empty heading and surrounding line breaks.
+    // Only the session that created the note can mark it for discard.
+    static func isBlankDraftBody(_ body: String) -> Bool {
+        let content = body.drop(while: \.isWhitespace)
+        guard let first = content.first else { return true }
+        return first == "#" && content.dropFirst().allSatisfy(\.isWhitespace)
+    }
+
     static func make(title: String, type: String, folder: String?, notes: [Note], now: Date) throws -> Note {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let requested = TypeName(type)

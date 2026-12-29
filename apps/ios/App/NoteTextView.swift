@@ -386,9 +386,10 @@ extension NoteTextView.Coordinator: UIGestureRecognizerDelegate {
         guard input.isEditable, !owner.readOnly, let position = input.closestPosition(to: point) else { return }
         // The blank lines around a new heading look like one empty page.
         // Resume at the title until there is actual content to hit-test.
-        let empty = !sourceMode && input.textStorage.length == NoteFactory.emptyDraftBody.utf16.count
+        let standard = input.textStorage.length == NoteFactory.emptyDraftBody.utf16.count
             && input.textStorage.string == NoteFactory.emptyDraftBody
-        let index = empty ? initialCursor(in: NoteFactory.emptyDraftBody)
+        let empty = !sourceMode && (standard || owner.tools?.session?.pristine == true)
+        let index = empty ? initialCursor(in: input.textStorage.string)
             : input.offset(from: input.beginningOfDocument, to: position)
         input.beginEditing(at: NSRange(location: index, length: 0))
     }

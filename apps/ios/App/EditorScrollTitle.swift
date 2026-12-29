@@ -35,7 +35,7 @@ final class EditorScrollTitle {
 
 extension NoteTextView.Coordinator {
     func initialCursor(in text: String) -> Int {
-        let range = (text as NSString).range(of: #"(?m)^# "#, options: .regularExpression)
+        let range = (text as NSString).range(of: #"(?m)^ {0,3}#[ \t]+"#, options: .regularExpression)
         return range.location == NSNotFound ? 0 : NSMaxRange(range)
     }
 

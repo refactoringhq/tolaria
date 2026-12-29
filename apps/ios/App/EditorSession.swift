@@ -46,7 +46,7 @@ final class EditorSession: Identifiable {
         self.disk = disk
         createdUntitled = created
         focused = created
-        pristine = created && note.body == NoteFactory.emptyDraftBody
+        pristine = created && NoteFactory.isBlankDraftBody(note.body)
         draft = DraftBuffer(path: note.path, original: note.source)
         visibleBody = note.body
         raw = note.invalidFrontmatter
