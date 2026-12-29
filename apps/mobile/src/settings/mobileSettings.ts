@@ -1,5 +1,7 @@
 export type MobileSettings = {
   autoGit: boolean
+  // Swift owns this preference. Retain it when a recovery client saves other settings.
+  autoRename?: boolean
   analytics: boolean
   crashReporting: boolean
   theme: 'system' | 'light' | 'dark'
@@ -19,6 +21,7 @@ export function parseMobileSettings(raw: string | null): MobileSettings {
   setting(value.uiScale, [1, 1.1, 1.2], defaultMobileSettings.uiScale)
   return {
     autoGit: setting(value.autoGit, [true, false], defaultMobileSettings.autoGit),
+    ...(value.autoRename == null ? {} : { autoRename: setting(value.autoRename, [true, false], true) }),
     analytics: setting(value.analytics, [true, false], defaultMobileSettings.analytics),
     crashReporting: setting(value.crashReporting, [true, false], defaultMobileSettings.crashReporting),
     theme: setting(value.theme, ['system', 'light', 'dark'], defaultMobileSettings.theme),

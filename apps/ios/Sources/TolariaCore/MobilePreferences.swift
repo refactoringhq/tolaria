@@ -46,6 +46,7 @@ actor MobilePreferences {
         try settings.read { recovered in
             var conservative = MobileSettings()
             conservative.theme = recovered.theme
+            conservative.autoRename = recovered.autoRename
             return conservative
         } ?? MobileSettings()
     }

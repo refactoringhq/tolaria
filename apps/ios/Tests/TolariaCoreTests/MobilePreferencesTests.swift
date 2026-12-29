@@ -4,6 +4,26 @@ import XCTest
 final class MobilePreferencesTests: XCTestCase {
     let path = "Documents/.tolaria-mobile-config/"
 
+    func testInterruptedRollbackPreservesDisabledRenamingWithoutRestoringOldGrants() async throws {
+        let fixture = try VaultStorageFixture(self)
+        let previous = """
+        {"theme":"dark","autoRename":false,"autoGit":true,
+         "analytics":true,"crashReporting":true,"updateChannel":"alpha"}
+        """
+        try fixture.write(previous, to: path + "settings.json.backup")
+        var expected = MobileSettings()
+        expected.theme = .dark
+        expected.autoRename = false
+        let missing = try await MobilePreferences(home: fixture.home).readSettings()
+        XCTAssertEqual(missing, expected)
+
+        try fixture.write("{", to: path + "settings.json")
+        let damaged = try await MobilePreferences(home: fixture.home).readSettings()
+        XCTAssertEqual(damaged, expected)
+        let backup = fixture.home.appending(path: path + "settings.json.backup")
+        XCTAssertEqual(try Data(contentsOf: backup), Data(previous.utf8))
+    }
+
     func testReactNativeSettingsAreReadAndRecoveredWithoutLosingChannel() async throws {
         let fixture = try VaultStorageFixture(self)
         let config = MobilePreferences(home: fixture.home)

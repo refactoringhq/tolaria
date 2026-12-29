@@ -84,6 +84,14 @@ The original client looks up preferences by the current vault URL alone. A **rec
 
 A valid Swift index is necessary for this recovery path. It cannot infer ownership after an unprepared move or fix a window that never starts React Native. Keep the signed checks and the separate window test below.
 
+### Installation preferences on return
+
+1. In Swift, turn automatic filename changes off. Return to the compatible React Native client, change the theme, then reopen Swift. Verify the theme changed and the filename preference stayed off. Edit the first heading of a disposable note and compare its path before and after a cold launch.
+2. With test data and network delivery disabled, prepare a backup containing the dark theme, automatic naming off, AutoGit on, both telemetry choices on and Alpha selected. Simulate an interrupted settings write with a missing or damaged primary. Reopen each client separately from the same fixture.
+3. Expect the dark theme and disabled renaming to survive. Analytics, crash reporting and AutoGit must remain off, and the channel must be Stable. Compare the backup bytes before and after reading. A failed file move must report a failed save.
+
+The [Swift settings tests](../Tests/TolariaCoreTests/MobilePreferencesTests.swift) and [React Native storage tests](../../mobile/src/settings/mobileSettingsStorage.test.ts) exercise recovery rules. The signed handoff, actual file-provider interruptions and delivery checks remain open.
+
 ### Retry a failed settings import on a simulator
 
 Use two disposable vaults with different list fields and default widths. Keep the Git vault offline and turn off automatic sync. For the opt-in [recovery tests](../UITests/VaultPreferencesRecoveryTests.swift), start in a local Inbox containing Plans.md. Preserve a matching Expo preference file, truncate its test origin record and set `TOLARIA_UNREADABLE_PREFERENCES=1` on the test runner.

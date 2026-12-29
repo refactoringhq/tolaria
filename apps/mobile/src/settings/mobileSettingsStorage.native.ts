@@ -1,5 +1,5 @@
 import { File, Paths } from 'expo-file-system'
-import { parseMobileSettings, type MobileSettings } from './mobileSettings'
+import { defaultMobileSettings, type MobileSettings, parseMobileSettings } from './mobileSettings'
 
 function settingsFile(suffix = '') { return new File(Paths.document, '.tolaria-mobile-config', `settings.json${suffix}`) }
 
@@ -8,12 +8,13 @@ export async function readMobileSettings(): Promise<MobileSettings> {
   const backup = settingsFile('.backup')
   try {
     if (current.exists) return parseMobileSettings(await current.text())
-    if (backup.exists) return parseMobileSettings(await backup.text())
-    return parseMobileSettings(null)
   } catch (error) {
-    if (backup.exists) return parseMobileSettings(await backup.text())
-    throw error
+    if (!backup.exists) throw error
   }
+  if (!backup.exists) return parseMobileSettings(null)
+  // A stale backup may predate a withdrawal. Match Swift's conservative recovery.
+  const { theme, autoRename } = parseMobileSettings(await backup.text())
+  return { ...defaultMobileSettings, theme, ...(autoRename === false ? { autoRename } : {}) }
 }
 
 export async function writeMobileSettings(settings: MobileSettings) {
@@ -25,7 +26,7 @@ export async function writeMobileSettings(settings: MobileSettings) {
   pending.write(content)
   parseMobileSettings(await pending.text())
   if (current.exists) await preserveCurrentSettings(current)
-  pending.move(settingsFile())
+  await pending.move(settingsFile())
 }
 
 async function preserveCurrentSettings(current: File) {
@@ -38,5 +39,5 @@ async function preserveCurrentSettings(current: File) {
     return
   }
   if (backup.exists) backup.delete()
-  current.move(backup)
+  await current.move(backup)
 }
