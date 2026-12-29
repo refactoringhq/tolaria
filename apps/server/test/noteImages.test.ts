@@ -7,7 +7,10 @@ import {
 	NoteImages,
 	vaultImage,
 } from "../src/images/noteImages.ts";
+import { noteCodec } from "../src/noteCodec.ts";
 import { GitVault } from "./gitVault.ts";
+import { HIDDEN, IN_A_SENTENCE, writtenAnew } from "./hiddenAddresses.ts";
+import { SALARY } from "./imageHistory.ts";
 
 // TOL-659: which images a note shows, by the parser the editor uses, and which ones it names. An
 // image opens only where it is shown, and what is shown must always be found as named.
@@ -146,6 +149,19 @@ describe("the versions of notes", () => {
 		);
 	});
 
+	it("are read once, whatever is asked about them later", async () => {
+		const blob = await blobOf(note(`![x](${PLAN})`));
+		const images = noteImages();
+		const reading = vi.spyOn(blobs, "readBlobsInBatches");
+		const asked = async (...paths: string[]): Promise<string[]> => [
+			...((await images.named([blob], paths)).get(blob) ?? []),
+		];
+		expect(await asked(PLAN)).toEqual([PLAN]);
+		expect(await asked("attachments/tree.png", PLAN)).toEqual([PLAN]);
+		expect(await asked("attachments/none.png")).toEqual([]);
+		expect(reading.mock.calls.flatMap(([, ids]) => [...ids])).toEqual([blob]);
+	});
+
 	it("could name anything when they are too long to be read", async () => {
 		const long = await blobOf(`${"Many words. ".repeat(400_000)}\n`);
 		const named = await noteImages().named([long], [PLAN]);
@@ -167,6 +183,46 @@ describe("the versions of notes", () => {
 		vi.spyOn(images, "text").mockRejectedValueOnce(new Error("no memory"));
 		await expect(images.shown(blob)).rejects.toThrow("no memory");
 		expect([...(await images.shown(blob))]).toEqual([PLAN]);
+	});
+
+	describe("that hide an image until they are written anew", () => {
+		it.each(HIDDEN)("are found out: in %s", async (_, hidden) => {
+			const text = note(hidden);
+			const blob = await blobOf(text);
+			const images = noteImages();
+			const named = await images.named([blob], [SALARY]);
+			expect([...(named.get(blob) ?? [])]).toEqual([]);
+			expect((await writtenAnew(text)).length).toBeGreaterThan(0);
+
+			expect(await images.hides({ blob, image: SALARY })).toBe(true);
+			expect(await images.hides({ blob, image: PLAN })).toBe(false);
+		});
+
+		it("are written anew once, whatever is asked about them", async () => {
+			const blob = await blobOf(note(IN_A_SENTENCE));
+			const images = noteImages();
+			const writing = vi.spyOn(noteCodec(), "canonical");
+			expect(await images.hides({ blob, image: SALARY })).toBe(true);
+			const times = writing.mock.calls.length;
+			expect(await images.hides({ blob, image: PLAN })).toBe(false);
+			expect(writing).toHaveBeenCalledTimes(times);
+		});
+
+		it("could hide anything when they are too long", async () => {
+			const blob = await blobOf(`${"Many words. ".repeat(50_000)}\n`);
+			const writing = vi.spyOn(noteCodec(), "canonical");
+			expect(await noteImages().hides({ blob, image: PLAN })).toBe(true);
+			expect(writing).not.toHaveBeenCalled();
+		});
+
+		it("could hide anything when they are different each time", async () => {
+			const blob = await blobOf(note("Some words."));
+			const writing = vi
+				.spyOn(noteCodec(), "canonical")
+				.mockImplementation(async (text) => `${text} And more.`);
+			expect(await noteImages().hides({ blob, image: PLAN })).toBe(true);
+			expect(writing.mock.calls.length).toBeLessThan(10);
+		});
 	});
 
 	it("come a few megabytes at a time, an empty one as well", async () => {

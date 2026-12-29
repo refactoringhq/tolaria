@@ -509,7 +509,7 @@ The checkpoints of a note, newest first, at most 100. A checkpoint is a saved ve
 | `id` | Opaque. Clients never parse it; they send it back to read or restore the checkpoint. A git-backed server uses the full commit id; another store may use anything else. |
 | `time` | ISO 8601 time the checkpoint was made. |
 | `author` | Who made it: the first co-author the change names (see "Attribution in git"), else the committer's name. |
-| `message` | What the store says the change was. |
+| `message` | What the store says the change was. Whoever was only given single notes reads `Update <path>` for each one, because a change can have included other notes, or renamed one that this note links to (since 1.14). |
 
 `GET /v1/history/<path>?checkpoint=<id>` answers the note's bytes at that checkpoint (`200`, `text/markdown`), `404 not_found` where the note did not exist then, and `400 invalid_request` for an id that is not one of this server's checkpoint ids.
 

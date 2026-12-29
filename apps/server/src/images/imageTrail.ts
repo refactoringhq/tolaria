@@ -4,11 +4,18 @@ import type { GitRepo } from "../gitRepo.ts";
 import { type CommitWithDiffs, readDiffs } from "../trail/commits.ts";
 import { isServerChange } from "../trail/serverCommits.ts";
 import { type FileAt, type FileVersion, FileVersions } from "./fileVersions.ts";
-import { CLOSED, joined, NONE, type Standing } from "./imageStanding.ts";
+import {
+	afterDeletion,
+	CLOSED,
+	joined,
+	NONE,
+	type Standing,
+} from "./imageStanding.ts";
 import type { History, Known, KnownBefore } from "./look.ts";
 import type { NoteImages } from "./noteImages.ts";
 import { afterOtherCommit } from "./otherCommits.ts";
 import { afterOwnCommit } from "./ownCommits.ts";
+import { Resemblance } from "./resemblance.ts";
 
 /**
  * Finds out who put an image into a note, from the vault's history (TOL-659, ADR 0357). It goes
@@ -76,37 +83,43 @@ function versionsAhead(
 	return ahead.reverse();
 }
 
-/** Where there is no note any more, only what was closed stays so. */
-function afterDeletion(before: Standing): Known {
-	const standing = before.kind === "closed" ? CLOSED : NONE;
-	return { standing, isMentioned: false };
-}
-
 export class ImageTrail {
 	private readonly repo: GitRepo;
 	private readonly images: NoteImages;
+	private readonly resemblance: Resemblance;
 	private readonly versions: FileVersions;
 	private readonly maxNotes: number;
 	private readonly known = new BoundedMap<KnownImages>(
 		MAX_KNOWN,
 		({ size }) => size,
 	);
-	private last: Promise<unknown> = Promise.resolve();
+	private readonly last = new Map<string, Promise<unknown>>();
 
 	constructor(repo: GitRepo, images: NoteImages, maxNotes = MAX_NOTES) {
 		this.repo = repo;
 		this.images = images;
 		this.maxNotes = maxNotes;
 		this.versions = new FileVersions(repo);
+		this.resemblance = new Resemblance(repo);
 	}
 
-	/** How each of the images stands in the note. One question at a time: they often ask the same. */
+	/**
+	 * How each of the images stands in the note. One question about a note at a time: they often
+	 * ask the same. Those about other notes don't wait for it.
+	 */
 	standings(
 		note: FileAt,
 		images: readonly string[],
 	): Promise<ReadonlyMap<string, Standing>> {
-		const answer = this.last.then(() => this.read(note, images));
-		this.last = answer.catch(() => undefined);
+		const { path } = note;
+		const before = this.last.get(path) ?? Promise.resolve();
+		const answer = before.then(() => this.read(note, images));
+		const done = answer
+			.catch(() => undefined)
+			.then(() => {
+				if (this.last.get(path) === done) this.last.delete(path);
+			});
+		this.last.set(path, done);
 		return answer;
 	}
 
@@ -183,13 +196,16 @@ export class ImageTrail {
 		passage: Passage,
 		{ commits, named }: Reading,
 	): Promise<Known> {
+		const { path } = passage;
 		const { id: commit, blob, previous } = version;
 		const before = previous.map((id): KnownBefore => {
 			const known = passage.known.get(id)?.get(image) ?? UNKNOWN;
-			return { ...known, blob: passage.blobs.get(id) ?? null };
+			const text = passage.blobs.get(id) ?? null;
+			return { ...known, path, commit: id, blob: text };
 		});
 		const standing = joined(before.map((entry) => entry.standing));
-		if (blob === null) return afterDeletion(standing);
+		if (blob === null)
+			return { standing: afterDeletion(standing), isMentioned: false };
 		// A text that is taken over as it was says nothing new, whoever took it over.
 		const same = before.find((entry) => entry.blob === blob);
 		if (same) return { standing, isMentioned: same.isMentioned };
@@ -198,7 +214,7 @@ export class ImageTrail {
 		const server = this.repo.committerEmail;
 		const isMentioned = named.get(blob)?.has(image) ?? true;
 		const look = {
-			...{ path: passage.path, commit, image, blob, isMentioned, before },
+			...{ path, commit, image, blob, isMentioned, before },
 			changed,
 			authorship: authorshipOf(version, server),
 		};
@@ -213,6 +229,7 @@ export class ImageTrail {
 		return {
 			repo: this.repo,
 			images: this.images,
+			resemblance: this.resemblance,
 			lookBack: async (note, image) => {
 				const known = await this.follow(note, [image], budget);
 				return known.get(image) ?? UNKNOWN;

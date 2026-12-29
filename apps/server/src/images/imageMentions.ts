@@ -1,4 +1,10 @@
-import { PlainText, READINGS, type Reading } from "./plainText.ts";
+import {
+	aroundImages,
+	endOf,
+	PlainText,
+	READINGS,
+	type Reading,
+} from "./plainText.ts";
 
 /**
  * Whether a note's text names an image of the vault in any way (TOL-659, ADR 0357). What a guest
@@ -10,49 +16,53 @@ import { PlainText, READINGS, type Reading } from "./plainText.ts";
 /** Where an image is in the vault, from its top folder on. */
 type ImagePath = string;
 
-/** Without any of these, a text says what it means. */
-const HIDES_SOMETHING = /[&%\\\p{Cf}]/u;
-const PLAIN_NAME = /^[!-$'-[\]-~]+$/u;
+interface ReadText {
+	readonly reading: Reading;
+	/** Null when nobody can read the text to its end. */
+	readonly text: PlainText | null;
+}
 
-/** A note's text, prepared for asking which images it names. */
-export class ImageMentions {
-	private readonly text: string;
-	private readonly hidesSomething: boolean;
-	private lowerCase: string | null = null;
-	private readonly plain = new Map<Reading, PlainText | null>();
+/** Which images of the vault one or more texts name. */
+export interface Mentions {
+	/** How much is kept to know it. */
+	readonly size: number;
+	has(image: ImagePath): boolean;
+}
+
+/** What can't be read to its end may name any image. */
+export const ANY_IMAGE: Mentions = { size: 1, has: () => true };
+
+/** More than this is no text with pictures, but one that is made to keep the server busy. */
+const MAX_AROUND = 100_000;
+
+function read(text: string, reading: Reading): ReadText {
+	const found = PlainText.of({ text, reading })?.aroundImages();
+	return { reading, text: found && found.size <= MAX_AROUND ? found : null };
+}
+
+/**
+ * What a note's text says about images. It keeps no more of the text than it needs for that, so
+ * the answers for the versions of a note can be remembered, and none is read twice.
+ */
+export class ImageMentions implements Mentions {
+	/** The text as it is written. */
+	private readonly written: string;
+	private readonly plain: readonly ReadText[];
+	readonly size: number;
 
 	constructor(text: string) {
-		this.text = text;
-		this.hidesSomething = HIDES_SOMETHING.test(text);
+		this.written = aroundImages(text);
+		this.plain = READINGS.map((reading) => read(text, reading));
+		const sizes = this.plain.map((found) => found.text?.size ?? 0);
+		this.size = sizes.reduce((sum, size) => sum + size, this.written.length);
 	}
 
 	/** Whether the text names the image in any way. */
 	has(image: ImagePath): boolean {
-		if (this.text.includes(image)) return true;
-		if (this.isPlainlyMissing(image)) return false;
-		return READINGS.some((reading) => this.namesAs(reading, image));
-	}
-
-	/** Every form of an address ends in the file's name, so most images are ruled out at once. */
-	private isPlainlyMissing(image: ImagePath): boolean {
-		const name = image.split("/").at(-1) ?? "";
-		if (this.hidesSomething || !PLAIN_NAME.test(name)) return false;
-		this.lowerCase ??= this.text.toLowerCase();
-		return !this.lowerCase.includes(name.toLowerCase());
-	}
-
-	/** What nobody can read to its end may name anything. */
-	private namesAs(reading: Reading, image: ImagePath): boolean {
-		const text = this.read(reading);
-		const path = PlainText.of({ text: image, reading });
-		return !text || !path || text.names(path);
-	}
-
-	private read(reading: Reading): PlainText | null {
-		const known = this.plain.get(reading);
-		if (known !== undefined) return known;
-		const text = PlainText.of({ text: this.text, reading });
-		this.plain.set(reading, text);
-		return text;
+		if (this.written.includes(endOf(image))) return true;
+		return this.plain.some(({ reading, text }) => {
+			const path = PlainText.of({ text: image, reading });
+			return !text || !path || text.names(path);
+		});
 	}
 }

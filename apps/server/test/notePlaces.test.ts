@@ -88,8 +88,9 @@ describe("a note that is where its share says", () => {
 		const head = await served.head();
 
 		expect(head).not.toBe(at);
-		const [place] = await places({ path: NOTE, at });
-		expect(place.path).toBe(NOTE);
+		expect(await places({ path: NOTE, at })).toEqual([
+			{ path: NOTE, at: head, title: "Trip to Norway" },
+		]);
 	});
 });
 

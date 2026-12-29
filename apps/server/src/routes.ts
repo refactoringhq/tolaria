@@ -38,7 +38,7 @@ import { notFound, VaultError } from './errors.ts'
 import { entityTag, errorReply, quoted, type Reply, singleHeader, unlessHeld } from './httpIo.ts'
 import { isAboutImageOfNotes, readImageOfNotes } from './imageRoute.ts'
 import type { SharedImages } from './images/sharedImages.ts'
-import { checkpointId, requireNote } from './noteHistory.ts'
+import { checkpointId, onlyAbout, requireNote } from './noteHistory.ts'
 import { NotePlaces, placeQuestions } from './notePlaces.ts'
 import { isNote, type VaultPath, vaultPath } from './paths.ts'
 import { type RemoteImageFetcher, remoteImageFetcher } from './remoteImage.ts'
@@ -194,7 +194,7 @@ async function visibleVersions({ access }: ApiRequest, vault: Vault, path: Vault
   const own: NoteCheckpoint[] = []
   // The oldest first: the way from there to today is read once, and serves all the others.
   for (const checkpoint of checkpoints.reverse()) {
-    if (await vault.trail.isHere({ path, commit: checkpoint.id })) own.push(checkpoint)
+    if (await vault.trail.isHere({ path, commit: checkpoint.id })) own.push(onlyAbout(path, checkpoint))
   }
   return own.reverse()
 }
@@ -237,6 +237,7 @@ async function restoreCheckpoint(request: ApiRequest, { vault, docs }: Services)
     await requireOwnVersion(request, vault, { path, commit: checkpoint })
   }
   const precondition: WritePrecondition = { kind: optionalFlag(body.ifAbsent, 'ifAbsent') ? 'free' : 'any', allowed }
+  await allowed()
   return writeReply(await vault.restore(path, checkpoint, precondition, request.access.writers()), docs)
 }
 
@@ -476,6 +477,11 @@ function onlyReads({ method, url }: ApiRequest): boolean {
   return method === 'GET' || url.pathname === ROUTES.collabTickets
 }
 
+/** Requests for the versions of a note, each of which has to be followed to today. */
+function readsHistory({ method, url }: ApiRequest): boolean {
+  return method === 'GET' && url.pathname.startsWith(`${ROUTES.history}/`)
+}
+
 /**
  * Gives a request the access its ticket stands for in the vault as it is now (ADR 0356). One
  * that only reads is answered between two changes, so no other note can take the place of its
@@ -486,6 +492,8 @@ async function followingNotes(request: ApiRequest, { vault }: Services, answer: 
   const dated = accessOf(request, vault.trail)
   const access = await dated.now()
   if (!onlyReads(request)) return answer({ ...request, access, dated })
+  // Following many versions takes a while. What that finds stays known, so nobody has to wait for it.
+  if (readsHistory(request)) await answer({ ...request, access, dated })
   const sent = await request.body()
   const body = async (): Promise<Buffer> => sent
   return vault.unchanged(async () => answer({ ...request, body, access: await dated.now(), dated }))

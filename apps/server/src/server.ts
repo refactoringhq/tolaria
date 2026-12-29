@@ -127,7 +127,7 @@ export async function createVaultServer(options: ServerOptions): Promise<Server>
   await docs.reconcile(files.map((file) => file.path as VaultPath).filter(isNote))
   vault.onChange((vaultChanges) => docs.apply(vaultChanges))
   const revocations = new Revocations()
-  vault.onChange(() => revocations.follow())
+  vault.onChange(() => revocations.follow(log))
   const index = await VaultIndex.open(vault, options.store, log)
   vault.onChange((vaultChanges) => index.apply(vaultChanges))
   const { SearchIndex } = await import('./searchIndex.ts')

@@ -1690,7 +1690,7 @@ Shared notes without the vault around them (ADR 0347, TOL-637) add:
 Shares that follow their notes (ADR 0356, TOL-658) add:
 
 - **In `apps/server/src`:**
-  - `trail/`: `NoteTrail` answers where a note of an earlier commit is now (`place`), and whether the note at a path is still the one of an earlier commit (`isHere`) or day (`isHereSince`). `stepOver` takes it over one commit: `serverCommits` reads what this server's own commits say, `noteText` compares the text for all others.
+  - `trail/`: `NoteTrail` answers where a note of an earlier commit is now (`place`), and whether the note at a path is still the one of an earlier commit (`isHere`) or day (`isHereSince`). `Walks` goes through the commits, each once for everybody. `stepOver` takes a note over one of them: `serverCommits` reads what this server's own commits say, for all others `NoteEdit` (`noteEdits`) tells whether a file changed in place is still the note, and `isSameNote` (`noteText`) whether another file has its text.
   - `datedAccess`: `DatedAccess` turns the grants of a ticket into the paths of this moment, for a request and again under the lock of a write. `feedAccess` does so for a change feed, `accessRevocations` for a revocation that arrives late.
   - `notePlaces`: `NotePlaces` answers `POST /v1/access/places`, only with commits the git remote has (`Vault.pushedHead`).
 - **`src/lib/sharing`:**
@@ -1702,7 +1702,7 @@ Images of shared notes (ADR 0357, TOL-659) add:
 
 - **In `apps/server/src`:**
   - `imageRoute`: answers `GET /v1/files/attachments/<image>` for tickets that cover only notes. `isAboutImageOfNotes` says when, by `attachmentImageType` (`packages/protocol/src/attachmentImages.ts`), the one list of what counts as an image there.
-  - `images/`: `SharedImages` (`Services.images`) decides on one moment of the vault whether one of the notes opens an image. `ImageTrail` goes through the versions of a note (`FileVersions`) and keeps a `Standing` (`none`, `open` since certain commits, or `closed`) for each image; `standingAfter` is the rule for one version, `ownCommits` and `otherCommits` read what a commit of this server or of anybody else did. `NoteImages` tells what a note shows, `ImageMentions` what it names in whatever form (`PlainText` takes away what hides it).
+  - `images/`: `SharedImages` (`Services.images`) decides on one moment of the vault whether one of the notes opens an image. `ImageTrail` goes through the versions of a note (`FileVersions`) and keeps a `Standing` (`none`, `open` since certain commits, or `closed`) for each image; `standingAfter` is the rule for one version, `ownCommits` and `otherCommits` read what a commit of this server or of anybody else did. `NoteImages` tells what a note shows, and what it `hides` until it is saved anew; `ImageMentions` what it names in whatever form (`PlainText` takes away what hides it). `Resemblance` says which of several notes a text comes from.
   - `commitWriters`: `Writer` (an author, and whether they have the `vault` or a `note`), the trailers of a commit and `authorshipOf`, which reads them.
   - `collab/liveWriters`: `LiveWriters` keeps who changed an open document since it was saved and which images people of the vault put in (`imagesIn`).
 - **`addedFiles`** (`src/lib/sharing`): `canAddFiles`, `refusesFiles` and `isRefusedPaste` for guests, who add no files. `useImageDrop`, `useEditorInstance` and `richPasteImageImport` ask it.

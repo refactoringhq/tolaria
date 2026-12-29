@@ -251,6 +251,35 @@ describe("a question about an image", () => {
 		expect(found.get(LOGO)?.kind).toBe("open");
 	});
 
+	it("doesn't wait for one about another note", async () => {
+		await there.save(
+			{ "trip.md": trip(LOGO), "bread.md": recipe(LOGO) },
+			OWNER,
+		);
+		const commit = await there.head();
+		const trail = images.newTrail();
+		vi.spyOn(NoteImages.prototype, "named").mockImplementationOnce(
+			() => new Promise(() => {}),
+		);
+		void trail.standings({ path: "trip.md", commit }, [LOGO]);
+		const found = await trail.standings({ path: "bread.md", commit }, [LOGO]);
+		expect(found.get(LOGO)?.kind).toBe("open");
+	});
+
+	it("is answered also when the one before it failed", async () => {
+		await there.save({ "trip.md": trip(LOGO) }, OWNER);
+		const note = { path: "trip.md", commit: await there.head() };
+		const trail = images.newTrail();
+		const failing = vi.spyOn(NoteImages.prototype, "named");
+		failing.mockRejectedValueOnce(new Error("no memory"));
+		const [failed, answered] = [
+			trail.standings(note, [LOGO]),
+			trail.standings(note, [LOGO]),
+		];
+		await expect(failed).rejects.toThrow("no memory");
+		expect((await answered).get(LOGO)?.kind).toBe("open");
+	});
+
 	it("reads the versions once when many ask at the same time", async () => {
 		await there.save({ "trip.md": trip(LOGO) }, OWNER);
 		const note = { path: "trip.md", commit: await there.head() };

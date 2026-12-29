@@ -157,32 +157,40 @@ function handleShareListOrDelete(
 	return handleLinksRoute(state, req);
 }
 
-/** What sharing a note needs the vault's server for. */
-function asksVault({ method, url }: VirtualRequest): boolean {
-	return (
-		method === "POST" &&
-		["/api/shares", "/api/shares/links"].includes(url.pathname)
-	);
+/** Sharing a note and turning its link on need the vault's server. */
+const ASKS_VAULT = new Set(["POST /api/shares", "POST /api/links"]);
+
+function whileVaultIsAway(
+	{ vaultAway }: VirtualState,
+	{ method, url }: VirtualRequest,
+): Response | null {
+	if (!vaultAway || !ASKS_VAULT.has(`${method} ${url.pathname}`)) return null;
+	return jsonResponse({ error: { code: "vault_unreachable" } }, 503);
 }
 
 export function handleShareApi(
 	state: VirtualState,
 	req: VirtualRequest,
 ): Response | null {
-	if (state.vaultAway && asksVault(req)) {
-		return jsonResponse({ error: { code: "vault_unreachable" } }, 503);
-	}
-	if (req.url.pathname === "/api/shares") {
-		if (req.method === "POST") return handleSharePost(state, req.bodyText);
-		if (req.method === "GET") {
-			return jsonResponse({
-				vaultId: state.account.vault?.id ?? null,
-				shares: state.shares,
-				invitations: state.invitations,
-				seats: createSeatSummary(state.guestCapReached),
-				links: state.links,
-			});
-		}
-	}
+	return whileVaultIsAway(state, req) ?? answerShareApi(state, req);
+}
+
+function answerShareApi(
+	state: VirtualState,
+	req: VirtualRequest,
+): Response | null {
+	const route = `${req.method} ${req.url.pathname}`;
+	if (route === "POST /api/shares") return handleSharePost(state, req.bodyText);
+	if (route === "GET /api/shares") return shareOverview(state);
 	return handleShareListOrDelete(state, req);
+}
+
+function shareOverview(state: VirtualState): Response {
+	return jsonResponse({
+		vaultId: state.account.vault?.id ?? null,
+		shares: state.shares,
+		invitations: state.invitations,
+		seats: createSeatSummary(state.guestCapReached),
+		links: state.links,
+	});
 }

@@ -2,27 +2,14 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { vaultPath } from "../src/paths.ts";
 import type { NoteMark } from "../src/trail/noteTrail.ts";
 import { GitVault } from "./gitVault.ts";
+import { markOf, meeting, placeOf, SALARIES, TRIP } from "./noteMarks.ts";
 
 // TOL-658: a share names a note by where it was in one commit. These tests show that the note
 // is found again after every kind of rename, and that no other note is ever taken for it.
 
-const TRIP = `# Trip to Norway
-
-We take the night train from Oslo to Bergen on the fourth of June.
-Anna books the cabin by the fjord, and Paul brings the boat.
-On the last evening everybody cooks one dish from home.
-The way back goes over the mountains, with a stop at the glacier.
-`;
-const SALARIES = `# Salaries
-
-Everything in this table is confidential and stays with the two founders.
-Maria moves to the senior level in March, with a raise of eight percent.
-Two open positions wait for the budget of the second quarter.
-`;
-const meeting = ({ name, own = "" }: { name: string; own?: string }): string =>
-	`---\ntype: Meeting\n---\n# ${name}\n\n## Who is there and who is missing today\n\n## What we decided and what comes next\n\n## Open questions for the next meeting\n${own}`;
-
 let there: GitVault;
+
+const CORRECTED = TRIP.replace("fourth", "fifth");
 
 beforeEach(async () => {
 	there = await GitVault.open();
@@ -30,17 +17,8 @@ beforeEach(async () => {
 
 afterEach(() => there.close());
 
-/** The note at `path` as a share names it: by the vault's current commit. */
-async function mark(path: string): Promise<NoteMark> {
-	return { path: vaultPath(path), commit: await there.head() };
-}
-
-/** Where a note is now, for reading: its path, or that it is gone and where it last was. */
-async function whereIs(note: NoteMark): Promise<string> {
-	const place = await there.vault.trail.place(note);
-	if (!place) return "unknown";
-	return place.gone ? `gone from ${place.path}` : place.path;
-}
+const mark = (path: string) => markOf(there, path);
+const whereIs = (note: NoteMark) => placeOf(there, note);
 
 /** The same question asked by a server that starts anew and has to look at all commits. */
 async function whereIsAfterRestart(note: NoteMark): Promise<string> {
@@ -237,12 +215,21 @@ describe("a note renamed with git", () => {
 		expect([await whereIs(a), await whereIs(b)]).toEqual(["b.md", "a.md"]);
 	});
 
-	it("is found when a new note takes its old name in the same commit", async () => {
-		await there.save({ "trip.md": TRIP });
-		const trip = await mark("trip.md");
-		await there.withGit({ "trip.md": SALARIES, "norway.md": TRIP });
-		expect(await whereIs(trip)).toBe("norway.md");
-	});
+	it.each([
+		["is about something else", SALARIES],
+		[
+			"quotes it",
+			`# Secret\n\nAnna books the cabin by the fjord, and Paul brings the boat.\n${SALARIES}`,
+		],
+	])(
+		"is found when a new note that %s takes its old name in the same commit",
+		async (_, taking) => {
+			await there.save({ "trip.md": TRIP });
+			const trip = await mark("trip.md");
+			await there.withGit({ "trip.md": taking, "norway.md": TRIP });
+			expect(await whereIs(trip)).toBe("norway.md");
+		},
+	);
 
 	it("is told apart from the other notes of its template by its own text", async () => {
 		await there.save({
@@ -289,23 +276,15 @@ describe("a change made with git that leaves the note in doubt", () => {
 				own: "Anna asks for the new office keys.\n",
 			}),
 		});
-		await there.save({
-			"tuesday.md": meeting({ name: "Tuesday" }),
-			"weekly.md": meeting({ name: "Weekly" }),
-		});
-		const [monday, weekly] = [await mark("monday.md"), await mark("weekly.md")];
+		await there.save({ "tuesday.md": meeting({ name: "Tuesday" }) });
+		const monday = await mark("monday.md");
 		await there.withGit({
 			"monday.md": meeting({
 				name: "Monday",
 				own: "Nobody may know that we sell the company.\n",
 			}),
-			"weekly.md": meeting({
-				name: "Weekly",
-				own: "Nobody may know that we sell the company.\n",
-			}),
 		});
 		expect(await whereIs(monday)).toBe("gone from monday.md");
-		expect(await whereIs(weekly)).toBe("gone from weekly.md");
 	});
 
 	it("closes a note that has no text of its own when it is moved", async () => {
@@ -335,16 +314,6 @@ describe("a change made with git that leaves the note in doubt", () => {
 		expect(await whereIs(b)).toBe("gone from b.md");
 	});
 
-	it("closes a note that a new one of its name quotes after it moved away", async () => {
-		await there.save({ "trip.md": TRIP });
-		const trip = await mark("trip.md");
-		await there.withGit({
-			"trip.md": `# Secret\n\nAnna books the cabin by the fjord, and Paul brings the boat.\n${SALARIES}`,
-			"norway.md": TRIP,
-		});
-		expect(await whereIs(trip)).toBe("gone from trip.md");
-	});
-
 	it("closes a note that was moved to a hidden folder, such as a trash", async () => {
 		await there.save({ "trip.md": TRIP });
 		const trip = await mark("trip.md");
@@ -361,40 +330,6 @@ describe("a change made with git that leaves the note in doubt", () => {
 		};
 		expect(await whereIs(never)).toBe("unknown");
 		expect(await whereIs(await mark("missing.md"))).toBe("unknown");
-	});
-});
-
-describe("a note edited with git", () => {
-	it("stays the same one while it keeps some of its own text", async () => {
-		await there.save({ "trip.md": TRIP });
-		await there.save({
-			"list.md": "# List\n\n- [ ] milk\n- [ ] eggs\n- [ ] bread\n",
-		});
-		const [trip, list] = [await mark("trip.md"), await mark("list.md")];
-		await there.withGit({
-			"trip.md": `# Norway\n\nAnna books the cabin by the fjord, and Paul brings the boat.\n${"A new paragraph about the ferry and the tickets. ".repeat(20)}\n`,
-			"list.md":
-				"# List\n\n- [x] milk\n- [x] eggs\n- [ ] butter\n- [ ] coffee\n",
-		});
-		expect([await whereIs(trip), await whereIs(list)]).toEqual([
-			"trip.md",
-			"list.md",
-		]);
-	});
-
-	it("stays the same one when only its properties change", async () => {
-		await there.save({
-			"monday.md": meeting({ name: "Monday" }),
-			"tuesday.md": meeting({ name: "Tuesday" }),
-		});
-		const monday = await mark("monday.md");
-		await there.withGit({
-			"monday.md": meeting({ name: "Monday" }).replace(
-				"type: Meeting",
-				"type: Meeting\nstatus: done",
-			),
-		});
-		expect(await whereIs(monday)).toBe("monday.md");
 	});
 });
 
@@ -426,6 +361,30 @@ describe("changes that cross each other", () => {
 		await there.vault.syncNow();
 		expect(await whereIs(trip)).toBe("gone from trip.md");
 	});
+
+	it.each([
+		["finds", "as it was", CORRECTED, "trip.md"],
+		[
+			"closes",
+			"with other words",
+			`${CORRECTED}And then home.\n`,
+			"gone from trip.md",
+		],
+	])(
+		"%s a note that was deleted here and edited there, when a merge keeps it %s",
+		async (_, __, kept, expected) => {
+			await there.save({ "trip.md": TRIP });
+			const trip = await mark("trip.md");
+			await there.pullThere();
+			await there.commitThere({ "trip.md": CORRECTED });
+			await there.remove("trip.md");
+			await there.pullThere().catch(() => "a conflict");
+			await there.commitThere({ "trip.md": kept });
+			await there.pushThere();
+			await there.vault.syncNow();
+			expect(await whereIs(trip)).toBe(expected);
+		},
+	);
 
 	it("finds a note by its text after the remote's history was rewritten, and leaves it rewritten", async () => {
 		await there.save({ "trip.md": TRIP });

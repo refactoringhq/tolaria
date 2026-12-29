@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { COLLAB_CLOSE, ROUTES } from "../../../packages/protocol/src/index.ts";
 import { TOKEN } from "./accessHelpers.ts";
 import { settle } from "./collabHelpers.ts";
+import { HIDDEN } from "./hiddenAddresses.ts";
 import { type OpenNote, OpenNotes } from "./openNotes.ts";
 import { Pictures } from "./pictures.ts";
 import { datedTicket } from "./servedVault.ts";
@@ -164,6 +165,37 @@ describe("the address of an image that a guest puts into an open note", () => {
 
 		await expectClosed();
 	});
+});
+
+describe("an address that a guest hides in the text, and that shows once the text is saved anew", () => {
+	const hiddenIn = new Map(HIDDEN);
+
+	it.each(["a formula in a sentence", "code in a link"])(
+		"opens nothing when the owner types next to it: %s",
+		async (form) => {
+			const words = `the boat. ${hiddenIn.get(form)}`;
+			const note = trip(LOGO).replace("the boat.", words);
+			const credential = await pictures.guest();
+			const visitor = await pictures.visitor();
+			const seen = async (): Promise<number[]> => [
+				await pictures.status({ path: SALARY, credential }),
+				await pictures.status({ path: SALARY, credential: visitor }),
+			];
+			await pictures.write(note, { credential });
+			expect(await seen()).toEqual([404, 404]);
+
+			const owner = await open();
+			owner.type("So: ", "night train");
+			await arrived();
+			expect(await seen()).toEqual([404, 404]);
+
+			// Now the address stands in the note, in a commit of nobody but the owner.
+			expect(await leave()).toContain(`](${SALARY})`);
+			expect(await seen()).toEqual([404, 404]);
+			// The picture that the owner had put in is still there.
+			expect(await pictures.status({ path: LOGO, credential })).toBe(200);
+		},
+	);
 });
 
 describe("an image that a guest cuts from an open note", () => {

@@ -1,6 +1,7 @@
 import { splitFrontmatter } from "../../../../src/utils/wikilinks";
 import type { GitRepo } from "../gitRepo.ts";
-import { isNote } from "../paths.ts";
+import { ownTitle } from "../noteTitle.ts";
+import { isNote, type VaultPath } from "../paths.ts";
 
 /**
  * Telling from the text alone whether a note is still the same one. Notes made from one
@@ -9,18 +10,28 @@ import { isNote } from "../paths.ts";
 
 /** A note's text, prepared for comparing. */
 export interface NoteText {
+	/** What the note calls itself; null when only its file has a name. */
+	readonly title: string | null;
 	/** The content without its title, which a rename changes. */
 	readonly text: string;
-	/** The content without its properties. */
-	readonly body: string;
+	/** What somebody wrote below the title and the properties. */
+	readonly prose: string;
+}
+
+/** A note as it was before a commit. */
+export interface OldNote {
+	readonly path: VaultPath;
+	readonly text: NoteText;
+	/** The parts of its prose that no other note had. Properties say little: a type has the same. */
+	readonly own: readonly string[];
 }
 
 /** Parts of a line shorter than this are only looked at in notes that have little else. */
 const LONG_PIECE_BYTES = 12;
 const SHORT_PIECE_BYTES = 3;
 const MUCH_TEXT_BYTES = 200;
-const SOME_TEXT_BYTES = 40;
-const LITTLE_TEXT_BYTES = 12;
+export const SOME_TEXT_BYTES = 40;
+export const LITTLE_TEXT_BYTES = 12;
 /** The longest parts are enough to know a note by, and git finds that many in one go. */
 const MAX_PIECES = 60;
 const PRACTICALLY_THE_SAME = 0.9;
@@ -45,22 +56,30 @@ export function noteTextOf(content: string): NoteText {
 	const properties = frontmatter
 		.split(LINE_END)
 		.filter((line) => !TITLE_PROPERTY.test(line));
-	const text = [...properties, withoutHeading(body).trim()].join("\n");
-	return { text, body: body.trim() };
+	const prose = withoutHeading(body).trim();
+	return {
+		title: ownTitle(content),
+		text: [...properties, prose].join("\n"),
+		prose,
+	};
 }
 
-function bytesOf(pieces: readonly string[]): number {
+export function bytesOf(pieces: readonly string[]): number {
 	return pieces.reduce((sum, piece) => sum + Buffer.byteLength(piece), 0);
 }
 
-/** The sentences and list items of a text, longest first. */
-function piecesOf({ text }: NoteText): string[] {
-	const pieces = text
+/** The sentences, headings and list items of a text. */
+export function partsOf(prose: string): string[] {
+	return prose
 		.split(LINE_END)
 		.flatMap((line) => line.replace(LINE_MARKERS, "").split(SENTENCE_END))
-		.map((piece) => piece.trim())
-		.filter((piece) => !piece.includes("\0"));
-	const bySize = [...new Set(pieces)]
+		.map((part) => part.trim())
+		.filter((part) => part !== "" && !part.includes("\0"));
+}
+
+/** What a note may be known by, longest first. */
+function piecesOf({ prose }: NoteText): string[] {
+	const bySize = [...new Set(partsOf(prose))]
 		.map((piece) => ({ piece, size: Buffer.byteLength(piece) }))
 		.filter(({ size }) => size >= SHORT_PIECE_BYTES)
 		.sort((a, b) => b.size - a.size);
@@ -114,36 +133,15 @@ export function likeness(a: NoteText, b: NoteText): number {
 }
 
 /** Whether a note had enough text of its own to be known by it. */
-export function hasOwnText(own: readonly string[]): boolean {
+export function hasOwnText({ own }: OldNote): boolean {
 	return bytesOf(own) >= LITTLE_TEXT_BYTES;
 }
 
-const kept = (own: readonly string[], now: NoteText): number =>
-	bytesOf(own.filter((piece) => now.text.includes(piece)));
-
-/** Whether `now` is practically the text `before` was, by what was its own. */
-export function isSameNote(
-	before: NoteText,
-	own: readonly string[],
-	now: NoteText,
-): boolean {
-	const size = kept(own, now);
-	if (now.text === before.text) return size >= LITTLE_TEXT_BYTES;
-	if (
-		size < SOME_TEXT_BYTES ||
-		size < Math.min(MUCH_TEXT_BYTES, bytesOf(own) / 2)
-	)
-		return false;
-	return likeness(before, now) >= PRACTICALLY_THE_SAME;
-}
-
-/** Whether a note changed in place kept enough of its own text to be an edited one, not a new one. */
-export function isEditedNote(
-	before: NoteText,
-	own: readonly string[],
-	now: NoteText,
-): boolean {
-	if (now.body === before.body) return true;
-	const size = kept(own, now);
-	return size >= SOME_TEXT_BYTES || (size > 0 && size * 2 >= bytesOf(own));
+/** Whether `now` has practically the text the note had, and with it what was its own. */
+export function isSameNote({ text, own }: OldNote, now: NoteText): boolean {
+	const kept = bytesOf(own.filter((piece) => now.prose.includes(piece)));
+	if (now.text === text.text) return kept >= LITTLE_TEXT_BYTES;
+	const enough = Math.min(MUCH_TEXT_BYTES, bytesOf(own) / 2);
+	if (kept < Math.max(SOME_TEXT_BYTES, enough)) return false;
+	return likeness(text, now) >= PRACTICALLY_THE_SAME;
 }

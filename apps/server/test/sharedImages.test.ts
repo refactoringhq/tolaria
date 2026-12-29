@@ -123,6 +123,18 @@ describe("an image in a shared note", () => {
 		expect(await pictures.status({ path: SALARY, credential })).toBe(404);
 	});
 
+	it("is closed once the note only says how to show it", async () => {
+		const guest = await pictures.guest();
+		const logo = { path: LOGO, credential: guest };
+		expect(await pictures.status(logo)).toBe(200);
+		const quoted = trip(LOGO).replace(/(!\[.*\))/u, "```\n$1\n```");
+		await pictures.write(quoted);
+
+		expect(await pictures.status(logo)).toBe(404);
+		const credential = await pictures.visitor();
+		expect(await pictures.status({ path: LOGO, credential })).toBe(404);
+	});
+
 	it("comes as before to people with the whole vault", async () => {
 		for (const credential of [TOKEN, VAULT_VIEWER()]) {
 			const answer = await pictures.picture({ path: SALARY, credential });

@@ -37,3 +37,24 @@ export async function hasStayed(
 	}
 	return true;
 }
+
+/** The image where it was last, up to a commit in which it may be gone; null when it never was there. */
+export async function lastThere(
+	repo: GitRepo,
+	image: FileAt,
+): Promise<FileAt | null> {
+	const { path, commit } = image;
+	if (await blobAt(repo, { tree: commit, path })) return image;
+	const { stdout } = await repo.run([
+		"log",
+		"-1",
+		"--full-history",
+		"--diff-filter=D",
+		"--format=%P",
+		commit,
+		"--",
+		path,
+	]);
+	const parent = stdout.trim();
+	return parent ? { path, commit: parent } : null;
+}

@@ -48,6 +48,14 @@ export async function checkpointsOf(repo: GitRepo, path: VaultPath, limit: numbe
   return log.stdout.split(RECORD).flatMap((record) => parseCheckpoint(record) ?? [])
 }
 
+/**
+ * A checkpoint as somebody sees it who was only given this note. The commit's own message can
+ * name others: those that changed with it, or one that was renamed and that this note links to.
+ */
+export function onlyAbout(path: VaultPath, checkpoint: NoteCheckpoint): NoteCheckpoint {
+  return { ...checkpoint, message: `Update ${path}` }
+}
+
 /** The note's content at a checkpoint; null where the note did not exist then. */
 export async function contentAt(repo: GitRepo, path: VaultPath, checkpoint: string): Promise<Buffer | null> {
   const object = await repo.run(['cat-file', 'blob', `${checkpointId(checkpoint)}:${path}`], { okCodes: [MISSING_OBJECT] })

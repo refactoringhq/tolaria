@@ -45,17 +45,25 @@ gone.**
 - **Other commits are judged by the text.** A file they left alone is the note. For the rest only
   the note's own text counts: the sentences and list items that no other note had, because notes
   made from one template look alike.
-  - The note is at another path when exactly one file there has practically its text: at least 90 %
-    of the words and at least half of its own text, 40 bytes or more. Text that is identical has
-    to have 12 bytes of its own.
-  - It is still at its path when it was edited there and at least half of its own text, or 40
-    bytes of it, is left.
-  - When both hold, or several files qualify, or none does, the note is gone.
+  - **Edited in place, it is still the note.** People change a lot in one commit, so this is
+    generous. Enough is the same title with practically the same text, or more than half of the own
+    text, compared by three words in a row, or the same title with whole sentences of its own (40
+    bytes, for a list that was cut down 12). A note with hardly any text of its own, such as an empty
+    one or one fresh from its template, may be filled in.
+  - **Unless another note of the commit could be the one.** When a note that the commit wrote has half
+    of the own text, or as much of it as is left here, nobody can tell which of them was shared. For a
+    note with hardly any text it is enough that a new one has the same, or that what was added comes
+    from a note the commit deleted or changed. Then the note is gone.
+  - **Not at its path any more, it is where exactly one file has practically its text:** at least 90 %
+    of the words and half of its own text, 40 bytes or more. Text that is identical has to have 12
+    bytes of its own. With several such files, or none, the note is gone. The same counts when another
+    note of the vault took the path as it was.
 - **A merge has to agree.** A side that left the file alone decides. Otherwise all sides have to
   come to the same path.
 - **A deleted note comes back** through a restore of this server, which names the version it
-  took, or when a commit puts the identical file to the same path. A new note that only has the
-  name is another note.
+  took, or when a commit puts the identical file to the same path, also when another note is there by
+  then. A new note that only has the name is another note. And a restore of a version from another
+  note, which had the path before, makes the one that is there now gone.
 - **"Undo" restores the deleted version when it can.** Deleting answers with the checkpoint that
   had the note, and "Undo" asks for that version, so its shares are back with it. ADR 0353 wrote
   the text back as a new note. That still happens without a connection, with an older server and
@@ -86,16 +94,23 @@ other files and of the whole vault, are not affected.
 
 ## Consequences
 
-- A share is lost when git can't tell a rename from a new note: when a note is renamed outside the
-  app and rewritten in the same commit, or when an empty note is renamed and filled in one. The owner
-  shares it again. The same holds for commits a rewritten history no longer has.
+- A share is lost when the history doesn't say for certain that it is still the note. The owner shares
+  it again. In the web app only a restore can do that (above). Outside of it, one commit does when it
+  - replaces a note's text, rewords one of a few words, or exchanges every entry of a short list;
+  - renames a note and changes more than about a tenth of it, or renames one with hardly any text;
+  - moves as much of its text to another note as stays, or puts a copy in its place, even one with
+    practically the same text;
+  - fills a note with hardly any text while it creates others like it, or with words of a deleted one.
+
+  The same holds for commits a rewritten history no longer has.
 - Following costs a look at every commit since the one in the grant. The server remembers where a
   note was last. The front replaces commits that are more than 200 behind when it asks.
 - Someone with push access to the repository can make a commit that looks like one of this server's.
   They can read and change every note of the vault anyway.
 - The history shows more merge commits than before. The desktop app makes the same kind when it pulls.
 - Who holds single notes gets neither the history of another note that had the path before, nor the
-  names of notes that take it later.
+  names of notes that take it later. The message of a commit made elsewhere can name any note, so they
+  read `Update <path>` for every version.
 
 ### What triggers re-evaluation
 

@@ -28,15 +28,18 @@ export interface OpenNote {
 	readonly socket: WebSocket;
 	/** The note as this editor has it. */
 	text(): string;
-	/** Types at the start of the note's title. */
-	type(text: string): void;
+	/** Types at the start of the note's title, or of the paragraph with these words. */
+	type(text: string, words?: string): void;
 }
 
-function titleOf(doc: Y.Doc): Y.XmlText {
+/** The first paragraph that says something, or the first of all: the title. */
+function paragraphWith(doc: Y.Doc, words = ""): Y.XmlText {
 	const texts = doc
 		.getXmlFragment("blocks")
 		.createTreeWalker((node) => node instanceof Y.XmlText);
-	return texts.next().value as Y.XmlText;
+	for (const text of texts)
+		if (String(text).includes(words)) return text as Y.XmlText;
+	throw new Error(`The note doesn't say: ${words}`);
 }
 
 /** Notes that tests open for live editing on a served vault. */
@@ -109,7 +112,7 @@ export class OpenNotes {
 			socket,
 			closed: new Promise((resolve) => socket.on("close", resolve)),
 			text: () => codec.read(doc),
-			type: (text) => titleOf(doc).insert(0, text),
+			type: (text, words) => paragraphWith(doc, words).insert(0, text),
 		};
 	}
 }

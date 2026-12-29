@@ -106,6 +106,53 @@ describe("names that are not plain letters", () => {
 	});
 });
 
+describe("a name that is very long", () => {
+	const LONG = `attachments/${"a long word ".repeat(18)}of 2027.png`;
+
+	it("is found in every form, too", () => {
+		expect(mentions(`![pay](<${LONG}>)`, LONG)).toBe(true);
+		expect(mentions(`![pay](${encodeURI(LONG)})`, LONG)).toBe(true);
+		expect(mentions(`![pay](${LONG.replaceAll(" ", "&#32;")})`, LONG)).toBe(
+			true,
+		);
+		expect(mentions(`![[${LONG.slice("attachments/".length)}]]`, LONG)).toBe(
+			true,
+		);
+	});
+
+	it("is told apart from another one by its end", () => {
+		const other = LONG.replace("2027", "2028");
+		expect(mentions(`![pay](<${LONG}>)`, other)).toBe(false);
+	});
+});
+
+describe("a name with the end of a name in it", () => {
+	it.each([
+		["attachments/plan.png.png", "![x](attachments/plan.png.png)"],
+		["attachments/plan.png/a.gif", "![x](attachments/plan%2Epng/a.gif)"],
+		["attachments/scan.tif", "![x](attachments/scan&#46;tif)"],
+		["attachments/scan.tiff", "![x](attachments/scan&#46;tiff)"],
+	])("is found: %s", (image, text) => {
+		expect(mentions(text, image)).toBe(true);
+	});
+});
+
+describe("how much of a text is kept", () => {
+	it("is what is around the names of images", () => {
+		const words = "Many words, but no picture. ".repeat(10_000);
+		expect(new ImageMentions(words).size).toBeLessThan(10);
+		const { size } = new ImageMentions(`${words}![x](attachments/a.png)`);
+		expect(size).toBeLessThan(1000);
+	});
+
+	it("is never so much that it couldn’t be looked through quickly", () => {
+		const lines = "![x](attachments/a.png) and some more words here. ";
+		const large = new ImageMentions(lines.repeat(10_000));
+		expect(large.has("attachments/never.png")).toBe(true);
+		expect(large.size).toBeLessThan(1_000_000);
+	});
+});
+
 describe("text that does not name the image", () => {
 	it.each([
 		"",

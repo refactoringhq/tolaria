@@ -3,12 +3,15 @@ import type { GitRepo } from "../gitRepo.ts";
 import type { CommitWithDiffs } from "../trail/commits.ts";
 import type { FileAt } from "./fileVersions.ts";
 import {
+	CLOSED,
 	dependsOnShown,
 	joined,
+	mayBeHidden,
 	type Standing,
 	standingAfter,
 } from "./imageStanding.ts";
 import type { NoteImages } from "./noteImages.ts";
+import type { Resemblance } from "./resemblance.ts";
 
 /** What is known of an image in one version of a note. */
 export interface Known {
@@ -17,7 +20,8 @@ export interface Known {
 	readonly isMentioned: boolean;
 }
 
-export interface KnownBefore extends Known {
+/** The same in a version that another one goes on from. */
+export interface KnownBefore extends Known, FileAt {
 	/** The version's text, or null where the note was deleted. */
 	readonly blob: string | null;
 }
@@ -37,6 +41,7 @@ export interface Look extends FileAt {
 export interface History {
 	readonly repo: GitRepo;
 	readonly images: NoteImages;
+	readonly resemblance: Resemblance;
 	/** What a note said about an image in an earlier commit. */
 	readonly lookBack: (note: FileAt, image: string) => Promise<Known>;
 }
@@ -44,16 +49,35 @@ export interface History {
 export const standingBefore = ({ before }: Look): Standing =>
 	joined(before.map(({ standing }) => standing));
 
+/**
+ * Whether a guest had hidden the image in one of the versions before: in a form that says nothing,
+ * until the editor or this server writes the note anew. Then whoever saves next puts it in unawares.
+ */
+export async function wasHidden(
+	{ before, image }: Pick<Look, "before" | "image">,
+	{ images }: History,
+): Promise<boolean> {
+	const unsaid = before.filter(
+		({ isMentioned, standing }) => !isMentioned && mayBeHidden(standing),
+	);
+	for (const { blob } of unsaid) {
+		if (blob && (await images.hides({ blob, image }))) return true;
+	}
+	return false;
+}
+
 /** What becomes of an image when somebody writes the note, by who that was. */
 export async function afterWriting(
-	{ commit, image, blob, isMentioned, authorship }: Look,
+	look: Look,
 	before: Standing,
-	{ images }: History,
+	history: History,
 ): Promise<Standing> {
+	const { commit, image, blob, isMentioned, authorship } = look;
 	const { by } = authorship;
 	const isListed = authorship.images.includes(image);
 	const version = { commit, by, isMentioned, isListed, isShown: false };
-	const isShown =
-		dependsOnShown(before, version) && (await images.shown(blob)).has(image);
+	if (!dependsOnShown(before, version)) return standingAfter(before, version);
+	if (await wasHidden(look, history)) return CLOSED;
+	const isShown = (await history.images.shown(blob)).has(image);
 	return standingAfter(before, { ...version, isShown });
 }

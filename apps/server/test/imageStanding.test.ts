@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+	afterDeletion,
 	CLOSED,
 	dependsOnShown,
 	type ImageVersion,
 	joined,
+	mayBeHidden,
 	NONE,
 	type Standing,
 	standingAfter,
+	UNSEEN,
 } from "../src/images/imageStanding.ts";
 
 // TOL-659: what each version of a note makes of an image. Only somebody with the whole vault
@@ -68,7 +71,12 @@ describe("an image nobody has put in yet", () => {
 	});
 
 	it.each(BY)("stays unknown while nobody names it: %s", (by) => {
-		expect(standingAfter(NONE, version({ by, ...WITHOUT }))).toEqual(NONE);
+		const next = standingAfter(NONE, version({ by, ...WITHOUT }));
+		expect(next.kind).toBe("none");
+		// Whoever has only the note may have hidden an address in what they wrote.
+		expect(mayBeHidden(next)).toBe(by !== "vault");
+		const later = standingAfter(UNSEEN, version({ by, ...WITHOUT }));
+		expect(mayBeHidden(later)).toBe(true);
 	});
 });
 
@@ -81,10 +89,13 @@ describe("an image that is open", () => {
 
 	it("is out when people of the vault take it out", () => {
 		const without = version({ by: "vault", ...WITHOUT });
-		expect(standingAfter(open("then"), without)).toEqual(NONE);
-		expect(standingAfter(open("then"), { ...without, by: "both" })).toEqual(
-			NONE,
-		);
+		for (const by of ["vault", "both"] as const) {
+			const next = standingAfter(open("then"), { ...without, by });
+			expect(next).toEqual(UNSEEN);
+			expect(standingAfter(next, version({ by: "note", ...SHOWN }))).toEqual(
+				CLOSED,
+			);
+		}
 	});
 
 	it.each(["note", "unclear"] as const)(
@@ -121,11 +132,23 @@ describe("versions that come together", () => {
 		expect(joined([])).toEqual(NONE);
 		expect(joined([NONE, NONE])).toEqual(NONE);
 	});
+
+	it("remember that guests wrote in one of them", () => {
+		expect(joined([NONE, UNSEEN])).toEqual(UNSEEN);
+	});
+});
+
+describe("a note that is deleted", () => {
+	it("keeps closed what was closed, and nothing else", () => {
+		expect(afterDeletion(CLOSED)).toEqual(CLOSED);
+		for (const before of [NONE, UNSEEN, open("then")])
+			expect(afterDeletion(before)).toEqual(UNSEEN);
+	});
 });
 
 describe("whether a note shows an image", () => {
 	it("only matters where that could open it", () => {
-		for (const before of [NONE, CLOSED, open("then")])
+		for (const before of [NONE, UNSEEN, CLOSED, open("then")])
 			for (const by of BY)
 				for (const isMentioned of [true, false])
 					for (const isListed of [true, false]) {

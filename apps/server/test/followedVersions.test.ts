@@ -3,6 +3,7 @@ import type {
 	NoteCheckpoint,
 	NoteHistoryResponse,
 } from "../../../packages/protocol/src/index.ts";
+import { commandsWhileHeld } from "./heldVault.ts";
 import { datedTicket, SALARIES, ServedVault, TRIP } from "./servedVault.ts";
 
 // TOL-658: a note may have the name another note had before. Whoever was given the one sees its
@@ -144,4 +145,58 @@ it("a note that was renamed has no versions under its old name for a guest", asy
 		status: 404,
 		text: "",
 	});
+});
+
+describe("a note whose versions were made with git", () => {
+	const DAYS = ["Monday", "Tuesday", "Wednesday"];
+	const textOn = (day: string) => `${TRIP}\nThe ship leaves on ${day}.\n`;
+
+	beforeEach(async () => {
+		await served.write({ path: NOTE, content: TRIP });
+		for (const day of DAYS) await served.commitWithGit({ [NOTE]: textOn(day) });
+	});
+
+	it("shows them to a guest, and nobody waits while they are followed", async () => {
+		const [credential] = await guests();
+		const commands = commandsWhileHeld(served.vault);
+
+		const own = await versions({ credential });
+
+		expect(own).toHaveLength(DAYS.length + 1);
+		expect(commands).toEqual(["log"]);
+	});
+
+	it("shows and restores a single one without holding the vault for it", async () => {
+		const [, , first] = await versions();
+		const [credential] = await guests();
+		const commands = commandsWhileHeld(served.vault);
+
+		const { text } = await versionText(first.id, { credential });
+		expect(text).toBe(textOn("Monday"));
+		expect(await restore(first.id, { credential })).toBe(200);
+
+		expect(commands.filter((command) => command === "grep")).toEqual([]);
+	});
+});
+
+it("a note's versions do not tell a guest what else changed with it", async () => {
+	const link = "See [[private/salaries]].\n";
+	await served.write({ path: "private/salaries.md", content: SALARIES });
+	await served.write({ path: NOTE, content: `${TRIP}\n${link}` });
+	const [credential] = await guests();
+	const [from, to] = ["private/salaries.md", "private/founders-pay.md"];
+	const body = { from, to, rewriteLinks: true };
+	await served.post({ path: "/v1/rename", body });
+	await served.commitWithGit({ [NOTE]: LATER, "private/plan.md": "# Plan\n" });
+
+	const all = await versions();
+	const own = await versions({ credential });
+
+	expect(all.map(({ message }) => message)).toEqual([
+		"desktop: several files",
+		`Rename ${from} to ${to}`,
+		`Create ${NOTE}`,
+	]);
+	expect(own.map(({ id }) => id)).toEqual(all.map(({ id }) => id));
+	for (const { message } of own) expect(message).toBe(`Update ${NOTE}`);
 });

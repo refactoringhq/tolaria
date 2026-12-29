@@ -82,9 +82,14 @@ function admitCredential(docId: DocId, access: Access, { docs }: UpgradeOptions)
   return { docId, access: access.canWrite(path) ? 'write' : 'read', holder: access.subject === null ? undefined : access }
 }
 
-/** The same for access that follows its notes: whether the document is one of them is only certain between two changes. */
-function admitDated(docId: DocId, sent: Access, options: UpgradeOptions): Promise<Admission> {
+/**
+ * The same for access that follows its notes: whether the document is one of them is only certain
+ * between two changes. Following them can take a while, and what that finds stays known. So it is
+ * done before, when nobody has to wait for it.
+ */
+async function admitDated(docId: DocId, sent: Access, options: UpgradeOptions): Promise<Admission> {
   const { vault } = options
+  await accessNow(sent, vault.trail)
   return vault.unchanged(async () => ({ ...admitCredential(docId, await accessNow(sent, vault.trail), options), holder: sent }))
 }
 

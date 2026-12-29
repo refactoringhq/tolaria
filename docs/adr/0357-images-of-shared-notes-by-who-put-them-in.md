@@ -42,7 +42,9 @@ guest writes never opens an image.**
 - **To open is strict, to stay is loose.** An image comes in only when the note shows it, read by the
   codec that live editing writes notes with. Whether an address is in a text at all is asked in every
   way it can be written. So an address that a guest wrote in some odd form is a guest's address
-  already before it becomes a picture.
+  already before it becomes a picture. Some forms can only be read once the note is saved anew, such as
+  the placeholder of a formula. So before an image comes into a note where guests wrote, the versions
+  from before are read once more as a save would write them.
 - **An address that a guest wrote first is closed in this note for good**, also when the owner saves
   the note with it a hundred times. The owner puts the image in again, which gives it an address of
   its own.
@@ -51,7 +53,8 @@ guest writes never opens an image.**
 - **Renames take the images along,** and a deleted note that is restored has those of the restored
   version. A commit from elsewhere can also have moved text from one note to another or renamed an
   image. There an address counts as a guest's when a guest had written it in any note it may have come
-  from.
+  from. And when such a commit takes a closed image out of a note where guests wrote and brings another
+  one in, that one is closed, too: it may be the same file under a new name.
 - **The file has to be the same one.** When it was deleted and another file came to its path, nobody
   put that one into the note. A picture that was only changed stays open.
 - **While a note is open for editing** the live document knows from which connection each change came.
@@ -86,6 +89,8 @@ In the app:
   notes saved in turns, and the order of their edits is not that of the saves.
 - **A route for images that names the note.** The server has to look at the same history, and the
   client would have to know which note a picture belongs to.
+- **The history of every attachment, to know a picture again under a new name.** It means comparing the
+  contents of all pictures of a vault. The simple rule above closes more, and reads only the note.
 
 ## Consequences
 
@@ -93,6 +98,12 @@ In the app:
   guest, stays closed until it is put in again. The owner's own images from before open at once.
 - An image can stay closed although it could be open, for example in the copy that keeps a conflict,
   when its file was committed later than the note, or after a crash in the seconds before a save.
+- Somebody who works outside the web app and in one commit takes a guest's address out and puts a new
+  image in has to put it in again, as a file with another name. In notes of more than 500,000
+  characters where guests wrote, and in those with more than 100,000 characters around the names of
+  images, every image that comes later stays closed.
+- A copy of a note is a new note, and whoever made the copy put in what it contains. When it is shared
+  with a guest, it opens the images whose addresses that guest had written in the first one.
 - Images outside `attachments/` are not shown to guests. Images inside a line of text, a quote or a
   table aren't shown on the web to anybody, as before.
 - The page needs a policy that allows `blob:` and `data:` images. The hosted front sends it with the

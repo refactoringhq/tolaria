@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import {
 	type AccessRevocationResult,
@@ -8,9 +8,11 @@ import {
 	type CollabAccess,
 	type DatedGrant,
 	ROUTES,
+	type SearchResponse,
 } from "../../../packages/protocol/src/index.ts";
 import { bearer } from "./accessHelpers.ts";
 import { settle } from "./collabHelpers.ts";
+import { commandsWhileHeld } from "./heldVault.ts";
 import { type OpenNote, OpenNotes, upgradeStatus } from "./openNotes.ts";
 import { datedTicket, SALARIES, ServedVault, TRIP } from "./servedVault.ts";
 
@@ -206,6 +208,19 @@ describe("opening a note while names change", () => {
 		).toBe(404);
 	});
 
+	it("keeps nobody waiting while the note is followed to today", async () => {
+		const credential = await guest();
+		const docId = await notes.docIdOf(NOTE);
+		await served.commitWithGit({ [NOTE]: `${TRIP}\nBring boots.\n` });
+		const commands = commandsWhileHeld(served.vault);
+
+		const open = await notes.openWithHeader({ docId, credential });
+		await open.provider.whenSynced();
+
+		expect(open.text()).toContain("Bring boots.");
+		expect(commands).toEqual([]);
+	});
+
 	it("keeps a viewer from writing when the credential comes with the upgrade", async () => {
 		const docId = await notes.docIdOf(NOTE);
 		const credential = await guest("viewer");
@@ -217,6 +232,46 @@ describe("opening a note while names change", () => {
 		await settle(30);
 
 		expect(await textOf(MOVED)).toBe(TRIP);
+	});
+});
+
+describe("a change after which nobody can say what a guest may open", () => {
+	const PLAN = "plans/packing.md";
+
+	/** The next look for a note's place fails. */
+	function failOnce(): void {
+		vi.spyOn(served.vault.trail, "place").mockRejectedValueOnce(
+			new Error("git took too long"),
+		);
+	}
+
+	it("closes the guest's note, and still counts for everybody else", async () => {
+		const open = await openAs(await guest());
+		failOnce();
+
+		const status = await served.write({ path: PLAN, content: "# Packing\n" });
+
+		expect(status).toBe(201);
+		expect(await open.closed).toBe(COLLAB_CLOSE.revoked);
+		expect(await notes.docIdOf(PLAN)).not.toBe("");
+		const found = await served.json<SearchResponse>({
+			path: `${ROUTES.search}?q=Packing`,
+		});
+		expect(found.results.map(({ path }) => path)).toEqual([PLAN]);
+	});
+
+	it("lets the guest in again as soon as it can be said", async () => {
+		const credential = await guest();
+		const { closed } = await openAs(credential);
+		failOnce();
+		await served.rename(NOTE, MOVED);
+		await closed;
+
+		const docId = await notes.docIdOf(MOVED);
+		const open = await notes.openWithHeader({ docId, credential });
+		await open.provider.whenSynced();
+
+		expect(open.text()).toContain("Trip to Norway");
 	});
 });
 

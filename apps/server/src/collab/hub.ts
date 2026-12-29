@@ -120,7 +120,7 @@ export class CollabHub {
   /** The images in the note at `path` right now, or null while nobody has it open. */
   async imagesIn(path: VaultPath): Promise<LiveImages | null> {
     const found = await this.byPath(path)
-    return found && found.entry.session.images()
+    return found?.entry.session.images() ?? null
   }
 
   /** Writes every open document to its file and closes the rooms. */

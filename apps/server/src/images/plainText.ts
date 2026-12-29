@@ -75,6 +75,36 @@ const LEADS = ["[", "(", "<", '"', "'", "=", "]:", "./"];
 /** Nobody writes an address in more layers than this by accident. */
 const MAX_ROUNDS = 10;
 
+const IMAGE_ENDING = /\.(?:avif|bmp|gif|jpe?g|png|svg|tiff?|webp)/giu;
+/** How much of an address counts, from its end on. */
+const REACH = 160;
+
+interface Part {
+	readonly start: number;
+	end: number;
+}
+
+/**
+ * All that counts in a text for the question which images it names: each ending of an image's name
+ * with what is in front of it. Little of most texts is left, so that can be kept for later.
+ */
+export function aroundImages(text: string): string {
+	const parts: Part[] = [];
+	for (const found of text.matchAll(IMAGE_ENDING)) {
+		const start = Math.max(0, found.index - REACH);
+		const end = found.index + found[0].length;
+		const last = parts.at(-1);
+		if (last && start <= last.end) last.end = end;
+		else parts.push({ start, end });
+	}
+	// Joined with something, they are a text of their own, which doesn't keep the whole one alive.
+	const texts = parts.map(({ start, end }) => text.slice(start, end));
+	return [...texts, ""].join("\n");
+}
+
+/** As much of an address as there surely is around images. */
+export const endOf = (address: string): string => address.slice(-REACH);
+
 /** One way to understand a text: it takes away one layer of what hides something. */
 export type Reading = (text: string) => string;
 
@@ -121,6 +151,8 @@ export const READINGS: readonly Reading[] = [
 	(text) => decoded(text).replace(BACKSLASH, "/"),
 ];
 
+const blurred: Reading = (text) => text.replace(ALL_NOT_ASCII, OTHER_SIGNS);
+
 export class PlainText {
 	private readonly text: string;
 
@@ -145,31 +177,45 @@ export class PlainText {
 		return new PlainText(sameCase.replace(SLASHES, "/"));
 	}
 
-	/** Whether this text has the path of `image` in it, or what could be a shorter way to it. */
-	names(image: PlainText): boolean {
-		return this.has(image) || this.mayHave(image);
+	get size(): number {
+		return this.text.length;
 	}
 
-	private has(image: PlainText): boolean {
-		if (this.text.includes(image.text)) return true;
-		return image
-			.ends()
-			.some((end) => LEADS.some((lead) => this.text.includes(`${lead}${end}`)));
+	/** All that is needed of this text to say which images it names. */
+	aroundImages(): PlainText {
+		return new PlainText(aroundImages(this.text));
+	}
+
+	/** Whether this text has the path of `image` in it, or what could be a shorter way to it. */
+	names(image: PlainText): boolean {
+		const has = (address: string): boolean => this.text.includes(address);
+		return (
+			(has(image.name()) && image.addresses().some(has)) || this.mayName(image)
+		);
 	}
 
 	/** A sign that is not known is one outside ASCII: only a name with such signs can have it. */
-	private mayHave(image: PlainText): boolean {
-		if (!this.text.includes(OTHER_SIGNS)) return false;
-		return NOT_ASCII.test(image.text) && this.blurred().has(image.blurred());
+	private mayName(image: PlainText): boolean {
+		const isPossible =
+			this.text.includes(OTHER_SIGNS) && NOT_ASCII.test(image.text);
+		if (!isPossible) return false;
+		const text = blurred(this.text);
+		return image
+			.addresses()
+			.filter((address) => NOT_ASCII.test(address))
+			.some((address) => text.includes(blurred(address)));
 	}
 
-	/** The path without its first folder, without the first two, and so on: `a/b/c`, `b/c`, `c`. */
-	private ends(): string[] {
+	/** What every address of the image ends with. */
+	private name(): string {
+		return endOf(this.text.slice(this.text.lastIndexOf("/") + 1));
+	}
+
+	/** The path `a/b/c`, and behind what an address may begin with also `b/c` and `c`. */
+	private addresses(): string[] {
 		const segments = this.text.split("/").slice(1);
-		return segments.map((_, index) => segments.slice(index).join("/"));
-	}
-
-	private blurred(): PlainText {
-		return new PlainText(this.text.replace(ALL_NOT_ASCII, OTHER_SIGNS));
+		const ends = segments.map((_, index) => segments.slice(index).join("/"));
+		const shorter = ends.flatMap((end) => LEADS.map((lead) => lead + end));
+		return [this.text, ...shorter].map(endOf);
 	}
 }
