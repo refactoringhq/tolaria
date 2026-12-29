@@ -39,6 +39,11 @@ export function trackSharedWithMeOpened(scope: ShareScopeKind, role: SharedRole)
   trackEvent('shared_with_me_opened', { scope, role })
 }
 
+/** Someone gave up what was shared with them (TOL-675). */
+export function trackShareLeft(scope: ShareScopeKind): void {
+  trackEvent('share_left', { scope })
+}
+
 /** The owner was shown that full vault access adds a paid seat, and what they chose. */
 export function trackShareSeat(choice: 'prompted' | 'confirmed' | 'cancelled'): void {
   trackEvent('share_seat_confirmation', { choice })

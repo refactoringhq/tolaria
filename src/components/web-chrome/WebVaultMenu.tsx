@@ -4,6 +4,7 @@ import {
 	type Icon,
 	PencilSimple,
 	ShareNetwork,
+	SignOut,
 	Trash,
 	UsersThree,
 } from "@phosphor-icons/react";
@@ -12,6 +13,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
+import { ACCESS_VAULT_SCOPE } from "../../../packages/protocol/src/index";
 import {
 	useCurrentVault,
 	useEndedVault,
@@ -21,6 +23,9 @@ import {
 import { shownName } from "../../lib/account/accountNames";
 import type { NamedPerson, OwnVault } from "../../lib/account/accountTypes";
 import { type AppLocale, type TranslationKey, translate } from "../../lib/i18n";
+import { askToLeave } from "../../lib/sharing/leavingShare";
+import type { IncomingShare } from "../../lib/sharing/sharesApi";
+import { useGivenShare } from "../sharing/useGivenShare";
 import { type SharingEntry, useSharingEntry } from "../sharing/useSharingEntry";
 import { VaultMenuTrigger } from "../status-bar/VaultMenuTrigger";
 import type { WebDialog } from "./WebDialogs";
@@ -97,6 +102,26 @@ function vaultRows(
 	return ownVault ? [...rows, ...managementRows(actions)] : rows;
 }
 
+/** The way out for whoever was given the whole vault. */
+function leaveRow(given: IncomingShare, name: string): VaultRow {
+	return {
+		icon: SignOut,
+		label: "sharing.leave.vault",
+		act: () => askToLeave(given, given.vault?.name ?? name),
+		testId: "vault-menu-leave",
+	};
+}
+
+function useVaultRows(
+	entry: SharingEntry,
+	name: string,
+	actions: VaultRowActions,
+): VaultRow[] {
+	const given = useGivenShare(ACCESS_VAULT_SCOPE);
+	const rows = vaultRows(entry, useOwnVault(), actions);
+	return given ? [...rows, leaveRow(given, name)] : rows;
+}
+
 /** What the person may do in someone else's vault: only read once its subscription has ended. */
 function useSharedRight({ role }: SharingEntry, locale: AppLocale) {
 	const ended = useEndedVault();
@@ -127,11 +152,10 @@ export function WebVaultMenu({
 }: WebVaultMenuProps) {
 	const { onOpenDialog } = actions;
 	const entry = useSharingEntry();
-	const ownVault = useOwnVault();
 	const detail = useVaultDetail(entry, locale);
 	const name = useShownVaultLabel(vaultLabel, locale);
 	const menuLabel = translate(locale, "webVaultMenu.open", { name });
-	const rows = vaultRows(entry, ownVault, actions);
+	const rows = useVaultRows(entry, name, actions);
 	const pick = (action: () => void) => () => {
 		onOpenChange(false);
 		action();
