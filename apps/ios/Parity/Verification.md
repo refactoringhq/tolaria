@@ -2,6 +2,28 @@
 
 The [capability map](README.md) compares the app with Tolaria Mobile through `498746c8f`. The following checks apply to the development app on `mobile-native-ui`. They cover selected paths through the 218 mapped requirements. Every path still needs its own acceptance evidence before the native app can replace the installed client.
 
+## Mac mini verification after the branch audit
+
+On 29 December 2026 the linked Mac used Xcode 27.1 and the iOS 27.0 simulator. The earlier 18.6 runtime was unavailable. The baseline was a private export of `1050de316` so that local work on the Mac was left intact. The Debug app and UI runner built successfully. The [local runner instructions](../README.md#tests) include the XCTest library paths needed on this host.
+
+The original Mac run had 14 failures in 11 tests. Ten tests involved UTF-8 byte order marks. A new 19-byte Markdown fixture was read as 16 bytes, producing a different digest and a false external-change error on save. The other test rejected a list edit when the same directory URL differed only in its trailing slash. Both failures also reproduced before the preceding six fixes.
+
+The seven changed Swift files matched the checksums for `b2e753e88`. All 1,230 core tests and 85 Git tests passed, including the link, checkout, rename, relationship and literal undo cases. The patched Debug app also built. To repeat the storage checks, run the two Swift package commands in the [README](../README.md#tests). Keep the app plist and locale catalogs in place. The three [fidelity tests](../Tests/TolariaCoreTests/VaultTextFidelityTests.swift) check the index, selection, digest, save, undo and redo, malformed UTF-8 and the React Native JSON contract. A separate Linux check passed the Swift JSON through the React Native parser and changed an existing status without adding a second YAML header. The iOS 17 fallback was exercised in a Swift harness only.
+
+### Editing toolbar and keyboard on iOS 27
+
+On iPhone 16 Pro at the default text size, four of six [shortcut tests](#editor-keyboard-shortcuts--l30) stopped because the system moved Done into a second More menu. Two others stayed in Inbox after a row tap. All five files remained unchanged. At Extra Large text, where Undo and Redo move into the app menu, both the delayed-save and unsaved-property cases passed.
+
+The [toolbar fix](../App/EditorToolbarActions.swift) groups the editing controls on iOS 26 and later, leaving the confirmation button to the system. The iPhone accessibility tree then showed separate Undo, Redo, Properties, More and Done controls at default size. On iPad the controls were already available. All six cases passed on iPad before and after the change. Tapping Undo, Redo and Undo returned the original bytes. Escape dismissed Properties, then four shortcut presses alternated between open and closed.
+
+On iPhone five of six cases passed in the full run with the fix, including the original Guide and Tide toggles. The Reef row did not open the editor on the first tap. The delayed-save test passed on one isolated retry. Preserve this failure when comparing later runs. Check initial Inbox taps during launch separately from keyboard delivery. The earlier iOS 18.6 failures, a physical keyboard, rapid dismissal and narrower split views still need checks.
+
+After relaunch, the five files on each simulator matched the expected bytes. Guide contained “Sea grass, ink”, Beach contained “Beach, Italy” and Reef contained “Coral reef”. Tide and Coast stayed unchanged. Direct Undo, Redo, Escape and repeated Properties toggles also worked on both devices.
+
+### Personal Inbox visual check
+
+The disposable Launch meeting fixtures followed the tracked prototypes. The iPhone Properties sheet showed the filename, Launch plan relationship, unlink control and Add action. In iPad landscape the inspector replaced the sidebar and kept Launch meeting selected. These checks cover the layout and controls. Compare motion, type, margins and interaction under split view and large vaults separately.
+
 ## Branch audit after the 509 handoff
 
 The [portable archive](Tolaria-iOS-Handoff-509.zip) contains 218 unique capability IDs. All 218 match the implementation tables. L59 remains experimental and disabled by default. The [React Native revert](https://github.com/refactoringhq/tolaria/commit/d2a35a509) means that row needs a separate comparison when the feature returns.

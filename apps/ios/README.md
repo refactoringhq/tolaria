@@ -93,6 +93,25 @@ xcodebuild test-without-building \
 
 </details>
 
+On Xcode 27.1 with the iOS 27.0 simulator, the direct-target runner can stop before the first test with `Library not loaded: @rpath/XCTest.framework/XCTest`. For that failure, add the simulator developer libraries to the test host in a **local copy** of the manifest. Keep any existing fixture variables. This change only applies to the test runner.
+
+```sh
+platform="$(xcrun --sdk iphonesimulator --show-sdk-platform-path)/Developer"
+python3 - "$out/Products/Debug-iphonesimulator" "$platform" <<'PY'
+import pathlib, plistlib, sys
+products = pathlib.Path(sys.argv[1])
+developer = sys.argv[2]
+run = plistlib.loads((products / "TolariaLocal.xctestrun").read_bytes())
+target = run["TestConfigurations"][0]["TestTargets"][0]
+env = target.setdefault("TestingEnvironmentVariables", {})
+env["DYLD_FRAMEWORK_PATH"] = f"{developer}/Library/Frameworks:{developer}/Library/PrivateFrameworks"
+env["DYLD_LIBRARY_PATH"] = f"{developer}/usr/lib"
+(products / "Tolaria27.xctestrun").write_bytes(plistlib.dumps(run))
+PY
+```
+
+Run the same `test-without-building` command with `Tolaria27.xctestrun` and a fresh result bundle path.
+
 The Debug build accepts `TOLARIA_MOTION_FRAME_PROBE=1` together with a short, filesystem-safe `TOLARIA_MOTION_BUILD_ID`. Copy the newest `tmp/tolaria-motion-*.log` from the app data container after each recorded scenario. The display link samples mounted views and logs geometry and timing without note identifiers or content. Set `TOLARIA_PREPARATION_DELAY_MS` to a value from 1 to 30000 to test selection during a delayed cold start after a cache has been written. Set `TOLARIA_READ_DELAY_MS` from 1 to 30000 to delay individual note reads. Set `TOLARIA_FAIL_FIRST_FLAG_WRITE=1` to interrupt the first row flag write during snapshot validation. The delays, simulated failure and frame recording are absent from Release.
 
 ### Testing Escape with a hardware key event
