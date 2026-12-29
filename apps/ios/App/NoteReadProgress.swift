@@ -4,28 +4,37 @@ struct NoteReadProgress: View {
     @Environment(Workspace.self) private var model
 
     var body: some View {
-        if let request = model.readRequest, request.waiting {
-            DelayedReadNotice(request: request)
+        if let id = model.listRequests.pendingCreation {
+            DelayedNoteNotice(message: tr("command.note.newNote"), cancelID: "note.create.cancel",
+                              waiting: { model.listRequests.pendingCreation == id },
+                              cancel: { model.listRequests.cancelCreation(id) })
+                .id(id)
+        } else if let request = model.readRequest, request.waiting {
+            DelayedNoteNotice(message: tr("mobile.editor.loading"), cancelID: "note.read.cancel",
+                              waiting: { request.waiting }, cancel: { request.cancel() })
                 .id(ObjectIdentifier(request))
         }
     }
 }
 
-private struct DelayedReadNotice: View {
+private struct DelayedNoteNotice: View {
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
-    let request: NoteReadRequest
+    let message: String
+    let cancelID: String
+    let waiting: () -> Bool
+    let cancel: () -> Void
     @State private var visible = false
 
     var body: some View {
         HStack(spacing: 12) {
             ProgressView().accessibilityHidden(true)
-            Text(tr("mobile.editor.loading"))
+            Text(message)
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(tr("common.cancel")) { request.cancel() }
+            Button(tr("common.cancel"), action: cancel)
                 .font(.subheadline.weight(.semibold))
                 .frame(minWidth: 44, minHeight: 44)
-                .accessibilityIdentifier("note.read.cancel")
+                .accessibilityIdentifier(cancelID)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
@@ -38,8 +47,8 @@ private struct DelayedReadNotice: View {
         .accessibilityHidden(!visible)
         .task {
             try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled, request.waiting else { return }
-            UIAccessibility.post(notification: .announcement, argument: tr("mobile.editor.loading"))
+            guard !Task.isCancelled, waiting() else { return }
+            UIAccessibility.post(notification: .announcement, argument: message)
             withAnimation(reducedMotion ? nil : .easeOut(duration: 0.15)) { visible = true }
         }
     }

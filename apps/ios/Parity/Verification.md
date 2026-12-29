@@ -859,3 +859,27 @@ For a failed read, set `_sort: title:asc` on the Procedure Type. Give Check an e
 Use a disposable vault with five root notes. Include one two-line preview, two dates or times, a custom Type and a folder. Leave the Inbox selected at launch. Set `TOLARIA_LIBRARY_AUDIT=1` on the test runner and run [LibraryAccessibilityTests](../UITests/LibraryAccessibilityTests.swift) on iPhone, once in each appearance. Check the count, previews, timestamps, More, Search and compose button. The test runs the entire system audit with no findings excluded. Compare the same notes in the cached list and after the workspace loads.
 
 On iPad the system audits all visible panes together. Inspect the selected note’s preview against its tinted background, check sidebar counts, and open Search from the middle column. Run [LibraryPresentationTests](../UITests/LibraryPresentationTests.swift) for layout, including the largest text size. Verify the favorite star changes from outline to filled after favoriting. Check the accessible names with VoiceOver on hardware. An automated contrast check cannot establish reading order or focus restoration.
+
+## New Note while saving · L31, E03, R03
+
+Run [ComposeDuringSaveTests](../UITests/ComposeDuringSaveTests.swift) on disposable iPhone and iPad simulators. Set `TOLARIA_COMPOSE_SAVE=1` on the test runner. Use a fresh copy for each suite run. Start in Inbox with automatic naming enabled, the Note type definition in `note.md` and these root notes. Give Guide the latest modification date. Keep the five single-line files free of trailing newlines.
+
+| File | Initial contents |
+| --- | --- |
+| Guide.md | Sea grass |
+| Coast.md | Coast |
+| Tide.md | Tide pools |
+| Breakers.md | Breakers |
+| Shells.md | Sea shells |
+| Blank.md | A blank Note with an empty heading |
+
+The simulator delays the named file’s save by six seconds. On iPhone, go Back during the edit. On iPad, use Command-S or let typing trigger autosave. Tap New Note before the save finishes. After 300 ms, check the progress notice and Cancel.
+
+- Let the save finish. Verify the empty heading receives focus and type Lagoon, Return and Morning walk. Reopen both notes after relaunch.
+- Tap Cancel or choose a different note. Verify the original edit persists without another untitled file.
+- Cancel the workspace task during a held save to simulate an expired background task. Verify that the edit persists and no new draft opens.
+- Interrupt the save and retry it. Check that the edit remains visible and the app stays on the same note.
+- Queue two favorite changes during a delayed read. Tap New Note, interrupt the first change and retry. Both changes should finish without opening a draft.
+- On iPad, type more text as a heading becomes a filename. Cancel New Note while saving under the new name. Reopen `harbor.md` and verify the full word Seashore.
+
+Compare the saved Markdown against the starting copy. Each single-line note should have only the suffix “ at low tide” added. Blank and the type definition must stay byte-identical. The only new files should be `lagoon.md` and, on iPad, `harbor.md`.

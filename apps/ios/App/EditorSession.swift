@@ -161,6 +161,8 @@ final class EditorSession: Identifiable {
         draft.dirty || tools.editor?.input?.markedTextRange != nil
     }
 
+    var needsSaveBeforeCreation: Bool { hasLiveInput || writing != nil || deferredSave }
+
     var canLeaveDuringMerge: Bool {
         guard !hasLiveInput, !pristine, !deferredSave, writing == nil else { return false }
         return !hasConflict && !failed && !focused
@@ -216,6 +218,9 @@ extension EditorSession {
 
     private func persist(_ write: DraftWrite) async throws -> VaultChange {
         #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["TOLARIA_SLOW_SAVE_PATH"] == draft.path {
+            try await Task.sleep(for: .seconds(6))
+        }
         if interruptNextSave {
             interruptNextSave = false
             throw CocoaError(.fileWriteOutOfSpace)

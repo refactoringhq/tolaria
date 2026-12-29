@@ -24,7 +24,7 @@ extension Workspace {
         if let input = editor?.tools.editor?.input, input.isFirstResponder {
             guard input.resignFirstResponder() else { return }
         }
-        perform("mobile.updates.failed", updating: true) { [self] in
+        perform("mobile.updates.failed", activity: .preparingUpdate) { [self] in
             try await request.deliver(in: state) {
                 guard editor?.hasLiveInput != true, editor?.failed != true else { return nil }
                 return updateContext

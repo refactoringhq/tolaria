@@ -59,8 +59,11 @@ final class Workspace {
     @ObservationIgnored var pendingCache: Task<Void, Never>?
     @ObservationIgnored let listRequests = ListRequests()
     @ObservationIgnored let automaticNames = AutomaticNaming()
-    var busy = false
-    private(set) var preparingUpdate = false
+    enum Activity { case standard, creatingNote, preparingUpdate }
+    private var activity: Activity?
+    var busy: Bool { activity != nil }
+    var creatingNote: Bool { activity == .creatingNote }
+    var preparingUpdate: Bool { activity == .preparingUpdate }
     @ObservationIgnored private var departing = false
     var linked = false
     let git = GitClient()
@@ -115,13 +118,12 @@ final class Workspace {
 extension Workspace {
     func perform(
         _ failure: String = "mobile.vaults.saveFailed", recovering recovery: DraftRecovery? = nil,
-        transferring: Bool = false, reading request: NoteReadRequest? = nil, updating: Bool = false,
+        transferring: Bool = false, reading request: NoteReadRequest? = nil, activity: Activity = .standard,
         destination: NoteLink? = nil, naming: AutomaticNaming.Operation? = nil,
         _ action: @escaping @MainActor () async throws -> Void
     ) {
         guard !busy, editor?.finishComposition() != false else { return }
-        busy = true
-        preparingUpdate = updating
+        self.activity = activity
         let retry = draftLink.begin(retryFor: recovery?.editor.id)
         readRequest = request
         automaticNames.moving = naming?.move
@@ -135,8 +137,7 @@ extension Workspace {
                 operation = nil
                 readRequest = nil
                 automaticNames.moving = nil
-                preparingUpdate = false
-                busy = false
+                self.activity = nil
                 resumeNavigation()
             }
             do {

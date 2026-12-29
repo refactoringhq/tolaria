@@ -24,10 +24,24 @@ extension Workspace {
     }
 
     func create(type requested: String? = nil, title: String = "", in folder: String? = nil) {
-        if readRequest != nil || automaticNames.moving != nil {
+        guard !creatingNote, !preparingUpdate else { return }
+        if busy {
+            // A live rename can accept more typing. Recheck the draft after it ends.
             queueCreation { $0.create(type: requested, title: title, in: folder) }
             return
         }
+        // An autosave can be in flight without a workspace operation. Join it
+        // before committing to a new file so navigation can still supersede it.
+        if editor?.needsSaveBeforeCreation == true {
+            perform {}
+            guard busy else { return }
+            queueCreation { $0.startCreation(type: requested, title: title, in: folder) }
+        } else {
+            startCreation(type: requested, title: title, in: folder)
+        }
+    }
+
+    private func startCreation(type requested: String?, title: String, in folder: String?) {
         guard let disk, let operations else { return }
         if let folder, !folders.contains(folder) { return }
         let type = requested ?? defaultType
@@ -35,7 +49,7 @@ extension Workspace {
             presented = .newType
             return
         }
-        perform { [self] in
+        perform(activity: .creatingNote) { [self] in
             defer { replacingDraft = nil }
             try await prepareDraftReplacement()
             try await recoverOperations()
@@ -63,20 +77,28 @@ extension Workspace {
         #endif
     }
 
-    // Queue one creation in the same collection. Cancel a pending selection,
-    // but let an automatic rename finish before leaving the current draft.
+    // A newer selection replaces this request. Let writes finish before leaving the draft.
     private func queueCreation(_ create: @escaping @MainActor (Workspace) -> Void) {
         let vault = active?.id
+        let archived = showArchived
         // A neighborhood follows its renamed note without changing the user's selection.
         var destinations = [scope]
         if let move = automaticNames.moving, scope == .neighborhood(move.note.path) {
             destinations.append(.neighborhood(move.destination))
         }
         readRequest?.cancel()
-        listRequests.visit(selectingNote: true) { [destinations] workspace in
-            guard workspace.active?.id == vault, destinations.contains(workspace.scope) else { return }
+        listRequests.queueCreation { [destinations] workspace in
+            guard workspace.failed == nil, workspace.failedWrite == nil,
+                  workspace.active?.id == vault, workspace.showArchived == archived,
+                  destinations.contains(workspace.scope) else { return }
             create(workspace)
         }
+        #if DEBUG && targetEnvironment(simulator)
+        // Simulate cancellation of the captured workspace task at background expiry.
+        if ProcessInfo.processInfo.environment["TOLARIA_CANCEL_SAVE_TASK"] == "1" {
+            operation?.cancel()
+        }
+        #endif
     }
 
     private func reflectCreation(_ created: [Note], change: VaultChange, folder: String?) {
