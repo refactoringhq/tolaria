@@ -7,6 +7,7 @@ struct NoteInspector: View {
     var inSplitView = false
     var detent: Binding<PresentationDetent>?
     var sheetNavigation: InspectorNavigation?
+    @State private var columnNavigation = InspectorNavigation()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expanded: OverviewField?
     @State private var inspectorWidth: CGFloat = 0
@@ -97,6 +98,9 @@ struct NoteInspector: View {
             }
         }
         .releaseNoteKeyboard(editor, when: editor.inspector)
+        .onDisappear {
+            if inSplitView { columnNavigation.finish(in: model, editor: editor, split: true) }
+        }
     }
 
     // The compact sheet owns the alert. Presenting it underneath would dismiss Properties.
@@ -274,20 +278,11 @@ private extension NoteInspector {
     }
 
     func follow(_ note: Note, action: InspectorNavigation.Action) {
-        let navigation = sheetNavigation ?? InspectorNavigation()
+        let navigation = sheetNavigation ?? columnNavigation
         guard editor.inspector, !model.busy,
               let source = navigation.source(in: model, editor: editor, split: inSplitView) else { return }
         navigation.request(action, path: note.path, from: source)
-        if inSplitView {
-            // The column can reach its destination before SwiftUI removes it.
-            var transition = Transaction()
-            transition.addAnimationCompletion(criteria: .logicallyComplete) {
-                navigation.finish(in: model, editor: editor, split: true)
-            }
-            withTransaction(transition) { editor.inspector = false }
-        } else {
-            editor.inspector = false
-        }
+        editor.inspector = false
     }
 }
 
