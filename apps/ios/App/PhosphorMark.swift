@@ -28,7 +28,7 @@ struct PhosphorMark: View {
         }
 
         var body: some View {
-            if name.count == 1 {
+            if name.count == 1, Phosphor.icons[name.lowercased()] == nil {
                 Text(verbatim: name).font(.system(size: size))
             } else {
                 Image(uiImage: .phosphorGlyph(name, size: size, filled: filled))
