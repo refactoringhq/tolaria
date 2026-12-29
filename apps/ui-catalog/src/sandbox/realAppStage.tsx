@@ -192,6 +192,10 @@ const APP_SHELL_CONFIGS: Readonly<Record<string, AppScenarioConfig>> = {
 		platform: "desktop",
 		postBoot: "editor-inspector",
 	},
+	"desktop.editor.backlink-preview": {
+		platform: "desktop",
+		postBoot: "editor-inspector",
+	},
 	"desktop.git.sync-menu": { platform: "desktop", postBoot: "git-sync-menu" },
 	"desktop.ai.panel": { platform: "desktop", postBoot: "ai-panel" },
 

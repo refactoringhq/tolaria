@@ -108,6 +108,8 @@ files:
     menu.application: bc16b1fbe2e90ace4991cafc5149955c
     menu.file: 0b27918290ff5323bea1e3b78a9cf04e
     menu.edit: 7dce122004969d56ae2e0245cb754d35
+    backlink.edit: 55d850a6b6526376eeb6c923a76e984c
+    backlink.changed: 7cfbbd7487d89b2096cf68f5b294e6f0
     menu.view: 4351cfebe4b61d8aa5efa1d020710005
     menu.go: 5f075ae3e1f9d0382bb8c4632991f96f
     menu.note: 3b0649c72650c313a357338dcdfb64ec
