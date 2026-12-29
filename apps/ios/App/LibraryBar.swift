@@ -58,7 +58,7 @@ struct LibraryBar: View {
                 PhosphorMark("magnifying-glass")
                 Text(tr("noteList.mobileSearchPlaceholder")).lineLimit(1)
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.libraryDetail)
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .contentShape(Capsule())
@@ -87,7 +87,7 @@ struct LibraryBar: View {
 
     @ViewBuilder private var filter: some View {
         HStack(spacing: 8) {
-            PhosphorMark("funnel").foregroundStyle(.secondary).allowsHitTesting(false)
+            PhosphorMark("funnel").foregroundStyle(.libraryDetail).allowsHitTesting(false)
             TextField(tr("mobile.native.filter"), text: $query)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -182,13 +182,15 @@ extension View {
     @ViewBuilder func librarySurface(accent: Bool = false) -> some View {
         if #available(iOS 26, *) {
             glassEffect(accent ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .capsule)
-        } else {
+        } else if accent {
             background {
                 Capsule()
-                    .fill(accent ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.regularMaterial))
+                    .fill(Color.accentColor)
                     .overlay { Capsule().strokeBorder(.quaternary, lineWidth: 0.5) }
                     .shadow(color: .black.opacity(0.11), radius: 8, y: 4)
             }
+        } else {
+            background(Color(uiColor: .secondarySystemBackground), in: Capsule())
         }
     }
 }

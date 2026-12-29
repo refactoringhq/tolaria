@@ -162,7 +162,7 @@ struct StartupScreen: View {
                         Text(note.title).modifier(LibraryText(.title, tablet: split)).lineLimit(2)
                         if let type = note.badge?.type {
                             Text(type).modifier(LibraryText(.preview, tablet: split))
-                                .foregroundStyle(.secondary).lineLimit(1)
+                                .foregroundStyle(.libraryDetail).lineLimit(1)
                         }
                     }
                     Spacer(minLength: 0)
@@ -210,7 +210,7 @@ struct StartupScreen: View {
                         .accessibilityLabel(tr("sidebar.group.favorites"))
                 }
                 Text(note.modified, style: .time).modifier(LibraryText(.time, tablet: split))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.libraryDetail)
             }
         }
         .fixedSize()

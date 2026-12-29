@@ -82,10 +82,14 @@ private enum PhosphorImage {
 
 extension UIImage {
     static func phosphor(_ name: String, size: CGFloat = 21) -> UIImage {
-        let slug = PhosphorImage.aliases[name] ?? name
-        let key = "\(slug)-\(size)" as NSString
+        phosphorGlyph(PhosphorImage.aliases[name] ?? name, size: size, filled: false)
+    }
+
+    static func phosphorGlyph(_ slug: String, size: CGFloat, filled: Bool) -> UIImage {
+        let face = filled ? "Phosphor-Fill" : "Phosphor"
+        let key = "\(face)-\(slug)-\(size)" as NSString
         if let prior = PhosphorImage.cache.object(forKey: key) { return prior }
-        guard let font = UIFont(name: "Phosphor", size: size) else { return UIImage() }
+        guard let font = UIFont(name: face, size: size) else { return UIImage() }
         let text = Phosphor.glyph(slug) as NSString
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
         let extent = text.size(withAttributes: attributes)

@@ -1,5 +1,14 @@
 import SwiftUI
 
+extension ShapeStyle where Self == Color {
+    // Previews and times also sit over tinted selections and the search material.
+    static var libraryDetail: Color {
+        Color(uiColor: UIColor { traits in
+            UIColor.label.withAlphaComponent(traits.accessibilityContrast == .high ? 0.84 : 0.62)
+        })
+    }
+}
+
 struct NoteRow: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dynamicTypeSize) private var textSize
@@ -34,7 +43,7 @@ struct NoteRow: View {
                         content(label.snippet.isEmpty ? " " : label.snippet)
                             .accessibilityHidden(label.snippet.isEmpty)
                             .modifier(LibraryText(.preview, tablet: tablet))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.libraryDetail)
                             .lineSpacing(1)
                             .lineLimit(textSize.isAccessibilitySize ? 3 : 2)
                             .fixedSize(horizontal: false, vertical: true)
@@ -96,7 +105,7 @@ struct NoteRow: View {
                 }
                 Text(note.modified, style: .time)
                     .modifier(LibraryText(.time, tablet: tablet))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.libraryDetail)
             }
             .fixedSize()
         }
@@ -173,7 +182,7 @@ struct CollectionHeading: View {
                 .lineLimit(2)
             Text(count, format: .number)
                 .modifier(LibraryText(.count, tablet: tablet))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.libraryDetail)
                 .contentTransition(.numericText())
                 .layoutPriority(1)
         }

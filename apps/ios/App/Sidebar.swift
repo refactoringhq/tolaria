@@ -261,7 +261,7 @@ struct SidebarRowLabel<Icon: View>: View {
                 }
             }
             if let detail {
-                Text(detail).font(.caption).foregroundStyle(.secondary)
+                Text(detail).font(.caption).foregroundStyle(.libraryDetail)
                     .lineLimit(1).truncationMode(.middle)
             }
         }
@@ -277,7 +277,7 @@ struct SidebarRowLabel<Icon: View>: View {
     private var total: some View {
         Text(count, format: .number)
             .font(.subheadline.monospacedDigit())
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.libraryDetail)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
     }
