@@ -3,6 +3,10 @@ import type {
 	VaultAttachmentUpload,
 } from "../../../src/lib/vaultBackend/types";
 import {
+	ATTACHMENTS_FOLDER,
+	attachmentImageType,
+} from "../../protocol/src/attachmentImages.ts";
+import {
 	type AttachmentImportRequest,
 	ROUTES,
 	type WriteResult,
@@ -31,31 +35,19 @@ export interface RemoteAttachments {
 	importFromUrl(url: string): Promise<VaultAttachment>;
 }
 
-const ATTACHMENTS_DIR = "attachments";
 const UNSAFE_NAME_CHARACTERS = /[^\p{L}\p{N}._-]/gu;
 const FALLBACK_NAME = "image";
-const IMAGE_TYPES = new Map([
-	["png", "image/png"],
-	["jpg", "image/jpeg"],
-	["jpeg", "image/jpeg"],
-	["gif", "image/gif"],
-	["webp", "image/webp"],
-	["svg", "image/svg+xml"],
-	["bmp", "image/bmp"],
-	["tiff", "image/tiff"],
-]);
 /** A created file, or the conflict copy the server kept when the name was taken meanwhile. */
 const STORED_STATUSES = new Set([201, 409]);
 
 /** `attachments/<millis>-<name>`, with the name reduced to what the desktop app keeps. */
 export function attachmentUploadPath(filename: string, now = Date.now()): string {
 	const safe = filename.replace(UNSAFE_NAME_CHARACTERS, "_").replace(/^\.+/u, "");
-	return `${ATTACHMENTS_DIR}/${now}-${safe || FALLBACK_NAME}`;
+	return `${ATTACHMENTS_FOLDER}/${now}-${safe || FALLBACK_NAME}`;
 }
 
 export function attachmentContentType(path: string): string {
-	const extension = path.split(".").pop()?.toLowerCase() ?? "";
-	return IMAGE_TYPES.get(extension) ?? "application/octet-stream";
+	return attachmentImageType(path) ?? "application/octet-stream";
 }
 
 async function storedPath(response: Response): Promise<VaultAttachment> {

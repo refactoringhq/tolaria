@@ -7,6 +7,7 @@ import {
 	WEB_LIFECYCLE_FLOWS,
 	WEB_LIFECYCLE_SCENARIOS,
 } from "./webLifecycleFlows.ts";
+import { WEB_SHARED_IMAGE_SCENARIOS } from "./webSharedImageScenarios.ts";
 import {
 	WEB_SITE_RECOVERY_FLOWS,
 	WEB_SITE_RECOVERY_SCENARIOS,
@@ -18,6 +19,7 @@ import {
 
 export const WEB_SCENARIOS: readonly ScenarioDefinition[] = [
 	...WEB_ACCOUNT_SHARING_SCENARIOS,
+	...WEB_SHARED_IMAGE_SCENARIOS,
 	...WEB_LIFECYCLE_SCENARIOS,
 	...WEB_WORKSPACE_SCENARIOS,
 	...WEB_SITE_RECOVERY_SCENARIOS,

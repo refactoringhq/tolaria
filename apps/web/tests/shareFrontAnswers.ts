@@ -1,4 +1,4 @@
-import type { OutgoingHttpHeaders } from "node:http";
+import type { IncomingHttpHeaders, OutgoingHttpHeaders } from "node:http";
 
 /** What the stand-in front end answers itself, without asking the vault's server. */
 export interface FrontAnswer {
@@ -41,4 +41,23 @@ export function redirect(
 	headers: OutgoingHttpHeaders = {},
 ): FrontAnswer {
 	return { status: 302, headers: { location, ...headers } };
+}
+
+/** What the pages of the hosted front may load, word for word. */
+const PAGE_POLICY = [
+	"default-src 'self'",
+	"script-src 'self' 'unsafe-inline'",
+	"style-src 'self' 'unsafe-inline'",
+	"connect-src 'self' https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io",
+	"img-src 'self' data: blob:",
+	"font-src 'self' data:",
+	"frame-ancestors 'none'",
+].join("; ");
+
+/** The app's page has the policy of the hosted front: what that blocks isn't shown here, either. */
+export function withPagePolicy(
+	headers: IncomingHttpHeaders,
+): OutgoingHttpHeaders {
+	if (!headers["content-type"]?.startsWith("text/html")) return headers;
+	return { ...headers, "content-security-policy": PAGE_POLICY };
 }

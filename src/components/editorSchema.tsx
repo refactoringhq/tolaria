@@ -58,6 +58,7 @@ import {
 import { SafeHtmlSpan } from "./SafeMarkup";
 import { TldrawBlockView } from "./TldrawBlockView";
 import { tolariaFileBlock } from "./tolariaFileBlockSpec";
+import { tolariaImageBlock } from "./tolariaImageBlockSpec";
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/textarea";
 import { WikilinkInline } from "./WikilinkInline";
@@ -462,6 +463,7 @@ export const schema = BlockNoteSchema.create({
 	blockSpecs: {
 		audio: audioBlock,
 		file: tolariaFileBlock,
+		image: tolariaImageBlock,
 		calloutBlock,
 		[EMBEDDED_BLOCK_TYPE]: embeddedBlock,
 		mathBlock,

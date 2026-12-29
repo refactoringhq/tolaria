@@ -1,4 +1,5 @@
 import { isHostedFront } from '../lib/account/hostedFront'
+import { placeNow } from '../lib/sharing/sharedMoves'
 import type { SidebarSelection, VaultEntry } from '../types'
 import { isSafeVaultRelativePath, relativePathForVaultItem, vaultDeepLinkSlug, type DeepLinkVault } from './deepLinks'
 import { normalizeVaultRelativePath, notePathsMatch } from './notePathIdentity'
@@ -76,9 +77,11 @@ export function routeNotePath({ notePath, vaultPath }: RouteNoteInput): string |
   return notePath.startsWith('/') ? null : safeRelativePath(notePath)
 }
 
-/** The entry whose route path is `notePath`. */
+/** The entry whose route path is `notePath`; a shared note is also found by a path it had before (TOL-658). */
 export function findRouteEntry(entries: readonly VaultEntry[], { notePath, vaultPath }: RouteNoteInput): VaultEntry | undefined {
-  return entries.find((entry) => routeNotePath({ notePath: entry.path, vaultPath }) === notePath)
+  const entryAt = (path: string) => entries.find((entry) => routeNotePath({ notePath: entry.path, vaultPath }) === path)
+  const movedTo = placeNow(notePath)
+  return entryAt(notePath) ?? (movedTo === null ? undefined : entryAt(movedTo))
 }
 
 /** The open vault's name in addresses; null where they don't name it. */

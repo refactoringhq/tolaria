@@ -1,7 +1,7 @@
-import { RemoteError } from "../../../packages/collab-client/src/remoteHttp";
 import { mapProtocolEntryToApp } from "../../../packages/collab-client/src/remoteVaultBackend";
 import { ACCESS_VAULT_SCOPE } from "../../../packages/protocol/src/index";
 import type { SearchResult, VaultEntry } from "../../types";
+import { isRefusedNote } from "../sharing/refusedNotes";
 import { reportSharedNotesLoad } from "../sharing/sharedNotesLoad";
 import {
 	checkVaultAccess,
@@ -63,14 +63,8 @@ interface SharedNotes {
 	notes: VaultFile[];
 	/** What kept notes back that may well be there. */
 	failures: unknown[];
-}
-
-/** The server knows this note no longer, or no longer gives it to this person. */
-function isGone(reason: unknown): boolean {
-	return (
-		reason instanceof RemoteError &&
-		(reason.status === 404 || reason.status === 403)
-	);
+	/** Whether a note was refused: it was renamed, deleted or taken back meanwhile. */
+	refused: boolean;
 }
 
 /** Leaves out a note that is gone, like one that was just taken back. */
@@ -82,12 +76,11 @@ async function readNotes(
 	const notes = answers.flatMap((answer) =>
 		answer.status === "fulfilled" ? [answer.value] : [],
 	);
-	const failures = answers.flatMap((answer) =>
-		answer.status === "rejected" && !isGone(answer.reason)
-			? [answer.reason]
-			: [],
+	const reasons: unknown[] = answers.flatMap((answer) =>
+		answer.status === "rejected" ? [answer.reason] : [],
 	);
-	return { notes, failures };
+	const failures = reasons.filter((reason) => !isRefusedNote(reason));
+	return { notes, failures, refused: failures.length < reasons.length };
 }
 
 /** The notes that could be read; when there is none for a failure, that failure. */
@@ -145,14 +138,24 @@ async function searchNotes(
 export function withSharedNotes(backend: VaultBackend): VaultBackend {
 	const { chrome, files } = backend;
 
-	/** One note. When it is refused, what the person was given has changed since: that is asked again. */
+	/**
+	 * One note. When it is refused, what the person was given has changed since: that is asked
+	 * again before the note counts as gone, for it may only have another name now (TOL-658).
+	 */
 	const read: VaultFileOps["read"] = (path) =>
-		files.read(path).catch((reason: unknown) => {
-			const gone = isGone(reason);
+		files.read(path).catch(async (reason: unknown) => {
+			const gone = isRefusedNote(reason);
 			reportSharedNotesLoad(gone ? "loaded" : "failed");
-			if (gone) void checkVaultAccess();
+			if (gone) await checkVaultAccess();
 			throw reason;
 		});
+
+	/** The notes someone was given; when one is refused, what they were given is asked again. */
+	const readGiven = async (paths: readonly string[]): Promise<SharedNotes> => {
+		const shared = await readNotes(files.read, paths);
+		if (shared.refused) void checkVaultAccess();
+		return shared;
+	};
 
 	/** Answers from the notes someone was given, or asks the server when it is the whole vault. */
 	const answer = async <T>(
@@ -163,7 +166,7 @@ export function withSharedNotes(backend: VaultBackend): VaultBackend {
 		return paths ? fromNotes(paths) : fromServer();
 	};
 	const listNotes = async (paths: string[]) => {
-		const shared = await readNotes(files.read, paths);
+		const shared = await readGiven(paths);
 		reportSharedNotesLoad(shared.failures.length > 0 ? "failed" : "loaded");
 		return entriesOf(readable(shared));
 	};
@@ -174,7 +177,7 @@ export function withSharedNotes(backend: VaultBackend): VaultBackend {
 		const start = Date.now();
 		return answer(
 			async (paths) => {
-				const notes = readable(await readNotes(files.read, paths));
+				const notes = readable(await readGiven(paths));
 				const results = await searchNotes(notes, query, options);
 				return { results, elapsedMs: Date.now() - start };
 			},

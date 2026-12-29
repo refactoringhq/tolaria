@@ -1,13 +1,13 @@
 import { Awareness, removeAwarenessStates } from 'y-protocols/awareness'
 import * as Y from 'yjs'
 import { awarenessMessage, receive, syncStep1, updateMessage } from '../../../../packages/protocol/src/collabWire.ts'
-import type { CoAuthor } from '../coAuthors.ts'
+import type { CommitWriters } from '../commitWriters.ts'
 
 /** One websocket of one client, as far as a room is concerned. */
 export interface Peer {
   readOnly: boolean
-  /** Who the commits of this peer's edits name besides the owner (ADR 0297); none for the owner. */
-  coAuthors?: readonly CoAuthor[]
+  /** Who the commits of this peer's edits are by, and what they may open. */
+  writers: CommitWriters
   send(data: Uint8Array): void
 }
 
@@ -17,14 +17,36 @@ interface AwarenessChange {
   removed: number[]
 }
 
+/** Says why a document is not acceptable, or null when it is. */
+export type DocCheck = (doc: Y.Doc) => string | null
+
+/** A peer's change that is all right and is applied next. */
+export interface PeerChange {
+  readonly peer: Peer
+  readonly before: Y.Doc
+  readonly after: Y.Doc
+  /** The client ids the peer calls its own. What came with another one, somebody else wrote. */
+  readonly ids: ReadonlySet<number>
+}
+
+export type ChangeListener = (change: PeerChange) => void
+
+/** What the room keeps about a peer. */
+interface Seat {
+  /** The awareness client ids it announced, to withdraw them when it leaves. */
+  readonly present: Set<number>
+  /** Every client id it has called its own, also one an older connection of it still held. */
+  readonly ids: Set<number>
+}
+
+/** A page has one id, and a new one when somebody else used its id. */
+const MAX_IDS = 100
+
 /**
  * The live document of one note and everyone connected to it. Changes from one peer are
  * applied to the server's copy and relayed to the others; so is presence. A change is first
  * tried on a scratch copy and applied only if the result passes the room's check.
  */
-/** Says why a document is not acceptable, or null when it is. */
-export type DocCheck = (doc: Y.Doc) => string | null
-
 export class Room {
   readonly doc = new Y.Doc()
   readonly awareness = new Awareness(this.doc)
@@ -34,13 +56,14 @@ export class Room {
    */
   private trial = new Y.Doc()
   private readonly check: DocCheck
-  /** Each peer with the awareness client ids it announced, to withdraw them when it leaves. */
-  private readonly peers = new Map<Peer, Set<number>>()
+  private readonly onChange: ChangeListener
+  private readonly peers = new Map<Peer, Seat>()
   /** Peers asked for what their last change built on, and not yet heard from with a change. */
   private readonly asked = new Set<Peer>()
 
-  constructor(check: DocCheck = () => null) {
+  constructor(check: DocCheck = () => null, onChange: ChangeListener = () => {}) {
     this.check = check
+    this.onChange = onChange
     // The server takes part in the document, not in presence.
     this.awareness.setLocalState(null)
     this.doc.on('update', (update: Uint8Array, origin: unknown) => {
@@ -55,7 +78,7 @@ export class Room {
   }
 
   join(peer: Peer): void {
-    this.peers.set(peer, new Set())
+    this.peers.set(peer, { present: new Set(), ids: new Set() })
     peer.send(syncStep1(this.doc))
     const present = [...this.awareness.getStates().keys()]
     if (present.length > 0) peer.send(awarenessMessage(this.awareness, present))
@@ -63,12 +86,13 @@ export class Room {
 
   /** Applies a message from a peer. Throws when the bytes are not a valid message. */
   receive(peer: Peer, data: Uint8Array): void {
-    if (!this.peers.has(peer)) return
+    const seat = this.peers.get(peer)
+    if (!seat) return
     const sender = {
       origin: peer,
       readOnly: peer.readOnly,
-      accept: (update: Uint8Array) => this.accepts(peer, update),
-      ownsClient: (clientId: number) => this.owns(peer, clientId),
+      accept: (update: Uint8Array) => this.accepts(peer, seat, update),
+      ownsClient: (clientId: number) => this.owns(seat, clientId),
     }
     const { reply } = receive(data, this, sender)
     if (reply) peer.send(reply)
@@ -82,14 +106,18 @@ export class Room {
    * sent a sync step 1: its step 2 carries the change together with what it builds on, and is
    * checked as a whole. The peer is asked once until a change of its is applied.
    */
-  private accepts(peer: Peer, update: Uint8Array): boolean | 'later' {
+  private accepts(peer: Peer, { ids }: Seat, update: Uint8Array): boolean | 'later' {
     const verdict = this.tryOnCopy(update)
-    if (verdict !== true) this.resetTrial()
+    if (verdict === true) {
+      this.asked.delete(peer)
+      this.onChange({ peer, before: this.doc, after: this.trial, ids })
+      return true
+    }
+    this.resetTrial()
     if (verdict === 'later' && !this.asked.has(peer)) {
       this.asked.add(peer)
       peer.send(syncStep1(this.doc))
     }
-    if (verdict === true) this.asked.delete(peer)
     return verdict
   }
 
@@ -112,20 +140,21 @@ export class Room {
   }
 
   /** A peer may publish presence for any client id that neither the server nor another peer uses. */
-  private owns(peer: Peer, clientId: number): boolean {
+  private owns(seat: Seat, clientId: number): boolean {
     if (clientId === this.doc.clientID) return false
-    for (const [other, announced] of this.peers) {
-      if (other !== peer && announced.has(clientId)) return false
+    if (seat.ids.size < MAX_IDS) seat.ids.add(clientId)
+    for (const other of this.peers.values()) {
+      if (other !== seat && other.present.has(clientId)) return false
     }
     return true
   }
 
   leave(peer: Peer): void {
-    const announced = this.peers.get(peer)
-    if (!announced) return
+    const seat = this.peers.get(peer)
+    if (!seat) return
     this.peers.delete(peer)
     this.asked.delete(peer)
-    removeAwarenessStates(this.awareness, [...announced], peer)
+    removeAwarenessStates(this.awareness, [...seat.present], peer)
   }
 
   destroy(): void {
@@ -137,10 +166,10 @@ export class Room {
   }
 
   private relayAwareness({ added, updated, removed }: AwarenessChange, origin: unknown): void {
-    const announced = this.peers.get(origin as Peer)
-    if (announced) {
-      for (const client of [...added, ...updated]) announced.add(client)
-      for (const client of removed) announced.delete(client)
+    const present = this.peers.get(origin as Peer)?.present
+    if (present) {
+      for (const client of [...added, ...updated]) present.add(client)
+      for (const client of removed) present.delete(client)
     }
     this.broadcast(awarenessMessage(this.awareness, [...added, ...updated, ...removed]), null)
   }

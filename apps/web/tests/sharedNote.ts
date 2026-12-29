@@ -1,4 +1,9 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import {
+	expect,
+	type Locator,
+	type Page,
+	type TestInfo,
+} from "@playwright/test";
 import { LINE, type VaultNote } from "./vaultNotes";
 
 /** What the specs about sharing do with an open note and its Share dialog. */
@@ -26,6 +31,31 @@ export async function openNote(
 /** What a guest finds under "Shared with me". */
 export function sharedRows(page: Page): Locator {
 	return page.getByTestId("shared-notes-list").getByRole("option");
+}
+
+/** From a guest's open note, or one that is gone, to everything that is shared with them. */
+export async function openTheList(
+	page: Page,
+	testInfo: TestInfo,
+): Promise<void> {
+	const phone = testInfo.project.name.startsWith("iphone");
+	await page
+		.getByTestId(phone ? "phone-back-to-notes" : "open-shared-list")
+		.click();
+	await expect(sharedRows(page).first()).toBeVisible({ timeout: OPEN_MS });
+}
+
+/** Its address stays, with a notice in the note's place. */
+export async function expectNoteGone(
+	page: Page,
+	note: VaultNote,
+): Promise<void> {
+	const gone = page.getByTestId("shared-note-gone");
+	await expect(gone).toContainText("This note isn’t here anymore", {
+		timeout: OPEN_MS,
+	});
+	await expect(page.locator(".bn-editor")).toHaveCount(0);
+	expect(decodeURIComponent(page.url())).toContain(note.path);
 }
 
 /** Someone without a vault of their own starts at what others share with them. */

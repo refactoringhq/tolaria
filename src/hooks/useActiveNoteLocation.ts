@@ -31,14 +31,17 @@ function useInitialWebRoute(enabled: boolean): WebRoute | null {
   return route
 }
 
-/** A shared note that is gone is said to be gone: no other note may pass for it (TOL-637). */
+/**
+ * A shared note that is gone is said to be gone: no other note may pass for it (TOL-637). A public
+ * link leads to one note only, so there the path in the address doesn't matter (TOL-658).
+ */
 function useRouteEntryResolver(
   route: WebRoute | null,
   { vaultPath, vaults }: Pick<ActiveNoteLocationOptions, 'vaultPath' | 'vaults'>,
 ): RouteEntryResolver | undefined {
   const resolve = useCallback<RouteEntryResolver>((entries) => {
     if (!route?.note || !routeMatchesVault(route, routeVaultSlug({ vaultPath, vaults }))) return undefined
-    return findRouteEntry(entries, { notePath: route.note, vaultPath }) ?? (getSharedNotesReader() ? null : undefined)
+    return findRouteEntry(entries, { notePath: route.note, vaultPath }) ?? (getSharedNotesReader() === 'guest' ? null : undefined)
   }, [route, vaultPath, vaults])
   return route?.note ? resolve : undefined
 }

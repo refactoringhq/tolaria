@@ -9,6 +9,7 @@ import {
 import { type AppLocale, DEFAULT_APP_LOCALE, translate } from "../lib/i18n";
 import { localPresenceUser } from "../lib/presenceIdentity";
 import { RUNTIME_STYLE_NONCE } from "../lib/runtimeStyleNonce";
+import { isRefusedPaste, refusesFiles } from "../lib/sharing/addedFiles";
 import { installRichEditorMarkdownSerializer } from "../utils/richEditorMarkdown";
 import { installRichEditorSafeTablePaste } from "../utils/richEditorSafeTablePaste";
 import { renderCollabCursor } from "./collabCursor";
@@ -66,6 +67,26 @@ function imageUploadFailure(
 	return emptyImageUploadResult(file);
 }
 
+interface PickedFile {
+	file: File;
+	vaultPath: string | undefined;
+	onError: ImageImportErrorHandler | undefined;
+}
+
+async function uploadPickedFile({
+	file,
+	vaultPath,
+	onError,
+}: PickedFile): Promise<UploadImageFileResult> {
+	if (refusesFiles({ source: "picker", onRefused: onError }))
+		throw new Error("Only people with the whole vault can add files");
+	try {
+		return await uploadImageFile(file, vaultPath);
+	} catch (error) {
+		return imageUploadFailure(file, error, onError);
+	}
+}
+
 interface EditorInstanceOptions {
 	collabBinding: CollabEditorBinding;
 	locale?: AppLocale;
@@ -90,14 +111,16 @@ export function useEditorInstance({
 			collabBinding,
 			locale ?? DEFAULT_APP_LOCALE,
 		),
-		uploadFile: async (file: File) => {
-			try {
-				return await uploadImageFile(file, vaultPathRef.current);
-			} catch (error) {
-				return imageUploadFailure(file, error, onImageImportErrorRef.current);
-			}
-		},
+		uploadFile: (file: File) =>
+			uploadPickedFile({
+				file,
+				vaultPath: vaultPathRef.current,
+				onError: onImageImportErrorRef.current,
+			}),
 		pasteHandler: (context) => {
+			const { clipboardData } = context.event;
+			if (isRefusedPaste(clipboardData, onImageImportErrorRef.current))
+				return true;
 			const pastePath = activeTabPathRef.current;
 			return handleRemoteRichEditorPaste(context, {
 				canApply: () => activeTabPathRef.current === pastePath,

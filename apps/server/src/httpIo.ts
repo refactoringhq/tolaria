@@ -67,6 +67,15 @@ export function quoted(etag: string): string {
 	return `"${etag}"`;
 }
 
+/** The reply, or only its headers when whoever asks has the version with that etag already. */
+export function unlessHeld(
+	{ headers, etag }: { headers: IncomingHttpHeaders; etag: string },
+	reply: Reply,
+): Reply {
+	if (entityTag(singleHeader(headers, "if-none-match")) !== etag) return reply;
+	return { status: 304, headers: reply.headers };
+}
+
 function declaredLength(request: IncomingMessage): number {
 	return Number(request.headers["content-length"] ?? 0);
 }

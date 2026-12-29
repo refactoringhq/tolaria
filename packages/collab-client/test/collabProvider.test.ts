@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate } from 'y-protocols/awareness'
+import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness'
 import * as Y from 'yjs'
 import { createHarness, type Harness, NOTE, settle } from '../../../apps/server/test/collabHelpers.ts'
+import { receive, updateMessage } from '../../protocol/src/collabWire.ts'
 import { COLLAB_MESSAGE } from '../../protocol/src/index.ts'
 import { type CollabStatus, CollabProvider, type SocketLike } from '../src/collabProvider.ts'
 
@@ -27,6 +28,16 @@ function openSocket(): SocketLike & { sent: Uint8Array[] } {
 
 function awarenessSent(socket: { sent: Uint8Array[] }): number {
   return socket.sent.filter((data) => data[0] === COLLAB_MESSAGE.awareness).length
+}
+
+/** The client ids a page calls its own in what it sent, as the server reads it. */
+function namedIn(sent: readonly Uint8Array[]): number[] {
+  const doc = new Y.Doc()
+  const room = { doc, awareness: new Awareness(doc) }
+  const named: number[] = []
+  for (const data of sent) receive(data, room, { origin: room, readOnly: true, ownsClient: (client) => named.push(client) > 0 })
+  room.awareness.destroy()
+  return named
 }
 
 async function wait(ms: number): Promise<void> {
@@ -230,6 +241,76 @@ describe('CollabProvider', () => {
       provider = undefined
       vi.useRealTimers()
     }
+  })
+
+  // The server tells by these ids whose the changes are that a page sends (TOL-659, ADR 0357).
+  describe('and the client id of its document', () => {
+    /** A page that is connected, somebody else in the note, and what the page sends from now on. */
+    async function connected(options: { awarenessThrottleMs?: number } = {}) {
+      const socket = openSocket()
+      const doc = new Y.Doc()
+      provider = new CollabProvider({ doc, ...options, openSocket: async () => socket })
+      await settle(1)
+      provider.awareness.setLocalStateField('user', { name: 'Luca' })
+      const before = socket.sent.length
+      return { doc, socket, awareness: provider.awareness, sent: () => socket.sent.slice(before) }
+    }
+
+    /** An edit that somebody made with a client id that is not theirs. */
+    function editAs(client: number): Uint8Array {
+      const forged = new Y.Doc()
+      forged.clientID = client
+      forged.getText('t').insert(0, 'forged')
+      return updateMessage(Y.encodeStateAsUpdate(forged))
+    }
+
+    it('tells it when it connects, also while the person is not to be seen', async () => {
+      const socket = { ...openSocket(), readyState: 0 }
+      const doc = new Y.Doc()
+      provider = new CollabProvider({ doc, openSocket: async () => socket })
+      provider.awareness.setLocalState(null)
+      await settle(1)
+      socket.readyState = 1
+      socket.onopen?.()
+
+      expect(namedIn(socket.sent)).toEqual([doc.clientID])
+    })
+
+    it('goes on with a new one when somebody else wrote with it', async () => {
+      const { doc, socket, awareness } = await connected()
+      const former = doc.clientID
+
+      socket.onmessage?.({ data: editAs(former) })
+
+      expect(doc.clientID).not.toBe(former)
+      expect(awareness.clientID).toBe(doc.clientID)
+      expect([...awareness.getStates()]).toEqual([[doc.clientID, { user: { name: 'Luca' } }]])
+    })
+
+    it('tells the new one before anything that is written with it', async () => {
+      const { doc, socket, sent } = await connected({ awarenessThrottleMs: 10_000 })
+      const former = doc.clientID
+
+      socket.onmessage?.({ data: editAs(former) })
+      doc.getText('t').insert(0, 'mine')
+
+      const [announced, ...written] = sent()
+      expect(namedIn([announced])).toEqual([former, doc.clientID])
+      expect(written.map(([kind]) => kind)).toEqual([COLLAB_MESSAGE.sync])
+    })
+
+    it('never tells one of somebody else', async () => {
+      const { awareness, sent } = await connected()
+      const other = new Awareness(new Y.Doc())
+      other.setLocalStateField('user', { name: 'Ana' })
+      applyAwarenessUpdate(awareness, encodeAwarenessUpdate(other, [other.clientID]), 'remote')
+
+      // What y-protocols does by itself with people it hasn't heard of for a while.
+      removeAwarenessStates(awareness, [other.clientID], 'timeout')
+      other.destroy()
+
+      expect(sent()).toEqual([])
+    })
   })
 
   it('ignores a frame that is not binary', async () => {
