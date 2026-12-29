@@ -79,7 +79,7 @@ struct Sidebar: View {
                 if folders {
                     ForEach(model.folders, id: \.self) { folder in
                         destination(.folder(folder), icon: "folder")
-                            .padding(.leading, CGFloat(folder.split(separator: "/").count - 1) * 12)
+                            .padding(.leading, folderIndent(folder))
                             .contextMenu { folderMenu(folder) }
                             .accessibilityActions { folderMenu(folder) }
                             .modifier(FolderDeletionDialog(deletion: $deletion, path: folder))
@@ -205,6 +205,12 @@ struct Sidebar: View {
         reveal = .view(path)
     }
 
+    private func folderIndent(_ path: String) -> CGFloat {
+        // Preserve space for the name even in deeply nested vaults.
+        let depth = path.split(separator: "/").dropFirst().count
+        return CGFloat(min(3, depth)) * (typeSize.isAccessibilitySize ? 8 : 12)
+    }
+
     private func destination(_ scope: CollectionScope, icon: String) -> some View {
         let count = model.pendingRows.count(in: scope, library: model.displayedLibrary)
         return Button {
@@ -217,69 +223,6 @@ struct Sidebar: View {
         }
         .accessibilityIdentifier("sidebar." + scope.title)
         .accessibilityAddTraits(model.scope == scope ? .isSelected : [])
-    }
-}
-
-/// A split sidebar already shows the destination alongside the selection.
-struct SidebarRowLabel<Icon: View>: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let title: String
-    var detail: String?
-    let count: Int
-    let selected: Bool
-    let split: Bool
-    @ViewBuilder let icon: () -> Icon
-
-    var body: some View {
-        HStack(spacing: split ? 8 : 14) {
-            icon().frame(minWidth: 24).accessibilityHidden(true)
-            content
-            if !split {
-                if selected {
-                    PhosphorMark("check", size: 17).foregroundStyle(.tint)
-                } else {
-                    PhosphorMark("caret-right", size: 15).foregroundStyle(.tertiary)
-                }
-            }
-        }
-        .contentShape(Rectangle())
-    }
-
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ViewThatFits(in: .horizontal) {
-                if !typeSize.isAccessibilitySize {
-                    HStack(spacing: 0) {
-                        name.fixedSize(horizontal: true, vertical: false)
-                        Spacer(minLength: 5)
-                        total
-                    }
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    name.lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
-                    total
-                }
-            }
-            if let detail {
-                Text(detail).font(.caption).foregroundStyle(.libraryDetail)
-                    .lineLimit(1).truncationMode(.middle)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var name: some View {
-        Text(title).font(.body)
-            .fontWeight(split && selected ? .semibold : .regular)
-            .foregroundStyle(split && selected ? Color.accentColor : .primary)
-    }
-
-    private var total: some View {
-        Text(count, format: .number)
-            .font(.subheadline.monospacedDigit())
-            .foregroundStyle(.libraryDetail)
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
     }
 }
 
