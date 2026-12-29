@@ -10,7 +10,7 @@ struct ViewEdit: Sendable {
     }
 
     fileprivate let changes: [Change]
-    // Unchanged definitions matter to a relative move, but never belong in the journal.
+    // Validate the whole ordering without journaling unchanged definitions.
     private var neighbors: [String: Data]?
 
     var paths: [String] { changes.map(\.path) }
@@ -20,14 +20,30 @@ struct ViewEdit: Sendable {
 
     static func save(_ draft: ViewDraft, replacing view: SavedView?, in views: [SavedView]) throws -> ViewEdit {
         guard view?.editable != false else { throw WorkspaceFileError.invalidPath }
-        let views = views.filter(\.editable)
-        let path = view?.path ?? filename(draft.name, in: views)
-        let highest = views.map(\.order).filter { $0 != .max }.max()
-        let order = view?.order ?? highest.map { $0 + 1 } ?? views.count
+        if let view {
+            let change = try revision(draft, view: view, path: view.path, order: view.order)
+            return ViewEdit(changes: [change])
+        }
+
+        // Entries without an order sort last. Assign just that suffix unless
+        // there is no space left below the unnumbered sentinel.
+        let current = views.filter(\.editable).sorted(by: SavedView.precedes)
+        let numbered = current.prefix { $0.order != .max }
+        let start = (numbered.last?.order ?? -1) + 1
+        let full = start >= Int.max - (current.count - numbered.count)
+        let rows = full ? current : Array(current.dropFirst(numbered.count))
+        let offset = full ? 0 : start
+        let path = filename(draft.name, in: current)
+        let create = try revision(draft, view: nil, path: path, order: offset + rows.count)
+        let positions = try reindex(rows, startingAt: offset)
+        return ordered(current, changes: positions + [create])
+    }
+
+    private static func revision(_ draft: ViewDraft, view: SavedView?, path: String, order: Int) throws -> Change {
         let source = try draft.source(replacing: view, order: order)
         let parsed = try SavedView(path: path, source: source)
         guard parsed.order == order else { throw NotePropertyError.unsafeReplacement }
-        return ViewEdit(changes: [Change(path: path, before: view?.source, after: source)])
+        return Change(path: path, before: view?.source, after: source)
     }
 
     static func delete(_ view: SavedView) -> ViewEdit {
@@ -44,11 +60,19 @@ struct ViewEdit: Sendable {
         }
         var sorted = views
         sorted.swapAt(index, index + offset)
-        let changes: [Change] = try sorted.enumerated().compactMap { order, entry in
+        return try ordered(sorted, changes: reindex(sorted, startingAt: 0))
+    }
+
+    private static func reindex(_ views: [SavedView], startingAt start: Int) throws -> [Change] {
+        try views.enumerated().compactMap { offset, entry in
+            let order = start + offset
             guard entry.order != order else { return nil }
-            let updated = try ViewMap(entry.source).replacing(["order": String(order)], in: entry.source)
+            let updated = try entry.sourceWithOrder(order)
             return Change(path: entry.path, before: entry.source, after: updated)
         }
+    }
+
+    private static func ordered(_ views: [SavedView], changes: [Change]) -> ViewEdit {
         let changed = Set(changes.map(\.path))
         let others = views.filter { !changed.contains($0.path) }
         let originals = others.map { ($0.path, Data($0.source.utf8)) }
@@ -59,7 +83,8 @@ struct ViewEdit: Sendable {
     private func checkOrder(_ current: [String: SavedView]) throws {
         guard let neighbors else { return }
         let current = current.filter { $0.value.editable }
-        guard current.count == changes.count + neighbors.count else { throw WorkspaceFileError.externalChange }
+        let existing = changes.filter { $0.before != nil }
+        guard current.count == existing.count + neighbors.count else { throw WorkspaceFileError.externalChange }
         for (path, expected) in neighbors {
             guard current[path]?.source.utf8.elementsEqual(expected) == true else {
                 throw WorkspaceFileError.externalChange
@@ -107,6 +132,15 @@ struct ViewEdit: Sendable {
 }
 
 extension VaultOperationPlan {
+    var isAppendingView: Bool {
+        guard transfers.count == 1, let transfer = transfers.first,
+              case .archive = transfer.source, case .file(let path) = transfer.destination,
+              path == "views" || SavedView.supports(path),
+              created.contains(path), created.contains(where: SavedView.supports),
+              moved.isEmpty, deleted.isEmpty, preferences == nil else { return false }
+        return !edits.isEmpty && edits.allSatisfy { $0.oldPath == $0.path && SavedView.supports($0.path) }
+    }
+
     mutating func applyViews(_ edit: ViewEdit, catalog: VaultOperationCatalog, record: URL) throws {
         try edit.validate(in: catalog)
         for change in edit.changes {
@@ -193,6 +227,20 @@ struct SavedViewSelection {
 }
 
 extension SavedView {
+    fileprivate func sourceWithOrder(_ position: Int) throws -> String {
+        let map = try ViewMap(source)
+        // A flow mapping has no top-level line for a new key. Insert at
+        // its opening brace and let the YAML parser verify the result.
+        if map["order"] == nil, let start = source.firstIndex(where: { !$0.isWhitespace }), source[start] == "{" {
+            var updated = source
+            updated.insert(contentsOf: "order: \(position), ", at: source.index(after: start))
+            let parsed = try SavedView(path: path, source: updated)
+            guard parsed.order == position, parsed.draft == draft else { throw NotePropertyError.unsafeReplacement }
+            return updated
+        }
+        return try map.replacing(["order": String(position)], in: source)
+    }
+
     // WorkspaceFileIndex intentionally excludes hidden directories. Read only the legacy view folder.
     static func legacyFiles(in root: URL) throws -> [VaultFile] {
         let directory = try workspaceFileURL(root: root, path: ".laputa/views")

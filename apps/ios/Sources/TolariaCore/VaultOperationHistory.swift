@@ -254,7 +254,16 @@ final class VaultOperationHistory {
         var cursor = request
         guard (0...engine.count).contains(cursor.step) else { throw WorkspaceTextRecoveryError.invalidRecord }
         while cursor.step < engine.count {
-            try engine.execute(step: cursor.step, identifier: cursor.identifier)
+            do {
+                try engine.execute(step: cursor.step, identifier: cursor.identifier)
+            } catch is VaultPlanExecutor.SupersededViewOrder {
+                // The transfer is durable. A retry or Undo must now concern
+                // only the new view, never the concurrent writer's metadata.
+                var published = engine.plan
+                published.edits.removeAll()
+                try save(published, at: engine.record)
+                return try finish(cursor, recording: ledger)
+            }
             try afterStep(cursor.step)
             cursor.step += 1
             try publish(cursor)

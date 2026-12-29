@@ -2,6 +2,7 @@ import Foundation
 
 struct VaultPlanExecutor {
     struct SupersededProperty: Error {}
+    struct SupersededViewOrder: Error {}
 
     let store: WorkspaceTextRecovery
     let record: URL
@@ -134,8 +135,19 @@ struct VaultPlanExecutor {
         }
         var writer = store
         writer.afterStage = { stage in
-            if stage == .prepared { try verifyText(beforeMoving: false) }
+            if stage == .prepared { try verifyPendingText() }
         }
         try writer.publishPreservingDates(changes, identifier: identifier.uuidString)
+    }
+
+    private func verifyPendingText() throws {
+        do {
+            try verifyText(beforeMoving: false)
+        } catch WorkspaceFileError.externalChange, CocoaError.fileReadNoSuchFile {
+            // At .prepared no text has been published. A separately published
+            // view can stand alone if a legacy view changed during the gap.
+            guard !undo, plan.isAppendingView else { throw WorkspaceFileError.externalChange }
+            throw SupersededViewOrder()
+        }
     }
 }
