@@ -137,7 +137,6 @@ fn setup_desktop_plugins(app: &mut tauri::App) -> Result<(), Box<dyn std::error:
     setup_deep_link_runtime_registration(app)?;
     install_desktop_runtime_plugins(app)?;
     setup_native_desktop_menu(app)?;
-    setup_custom_window_chrome(app)?;
     window_state::restore_main_window_state(app);
     show_debug_main_window(app);
     Ok(())
@@ -177,21 +176,6 @@ fn show_debug_main_window(_app: &mut tauri::App) {}
 
 fn should_use_native_desktop_menu(target_os: &str) -> bool {
     target_os == "macos"
-}
-
-#[cfg(all(desktop, any(target_os = "linux", target_os = "windows")))]
-fn setup_custom_window_chrome(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    use tauri::Manager;
-
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.set_decorations(false);
-    }
-    Ok(())
-}
-
-#[cfg(not(all(desktop, any(target_os = "linux", target_os = "windows"))))]
-fn setup_custom_window_chrome(_app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    Ok(())
 }
 
 #[cfg(any(test, all(desktop, target_os = "macos")))]
