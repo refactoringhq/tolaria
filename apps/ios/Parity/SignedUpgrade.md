@@ -81,6 +81,7 @@ The original client looks up preferences by the current vault URL alone. A **rec
 2. Install the recovery client over Swift. Before selecting Desk, compare both current preference files against the saved bytes and check the new index with the filenames Expo actually uses. Reopen both vaults and verify their visible fields. Reinstall Swift and check the same choices again.
 3. Interrupt the copy or simulate a full disk. Reading a confirmed source remains possible. Refuse changes to unresolved settings until a successful retry. A damaged file in an inactive vault should leave its binding available for repair while other vaults recover. Never resolve a conflict by replacing a different current file.
 4. Test an unchanged container with a registered historical directory URL lacking the final slash. Read and save using that registered filename. Creating a second variant would prevent Swift from choosing a file. The [regression cases](../../mobile/src/workspace/git/vaultSettingsRollback.test.ts) exercise these paths.
+5. For GitHub App sessions created in Swift, [githubAuth.ts](../../mobile/src/workspace/git/githubAuth.ts) now retains the GitHub App client ID and `provider: 'github-app'` across token refresh during rollback (covered by [githubAuth.test.ts](../../mobile/src/workspace/git/githubAuth.test.ts)).
 
 A valid Swift index is necessary for this recovery path. It cannot infer ownership after an unprepared move or fix a window that never starts React Native. Keep the signed checks and the separate window test below.
 

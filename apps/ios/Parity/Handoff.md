@@ -4,9 +4,9 @@
 
 ## Development since the 509 snapshot
 
-Start with the [latest startup and navigation checks](Verification.md#large-vault-startup-and-the-first-inbox-tap), then the [Mac mini results](Verification.md#mac-mini-verification-after-the-branch-audit). The Xcode 27.1 run uncovered failures involving UTF-8 byte order marks and directory URLs. The fixes passed all 1,230 core tests and 85 Git tests. The simulator used iOS 27.0. Keep the 18.6 checks below as historical evidence and verify the current build on older systems and physical devices.
+Start with the [latest hardening, visual parity, and performance pass](Verification.md#hardening-visual-parity-and-performance-pass), then the [startup and navigation checks](Verification.md#large-vault-startup-and-the-first-inbox-tap) and [Mac mini results](Verification.md#mac-mini-verification-after-the-branch-audit). On `mobile-native-ui` through `d3cb428c6`, the branch hardened iCloud/Files bookmark and directory handling, GitHub App token refresh and Git push/fetch/conflict recovery, transfer-draft and background-cancellation cleanup, and React Native GitHub App rollback refresh; resolved 12 iPhone/iPad visual parity defects against the prototypes; and removed key large-vault, typing, and iPad split-view stalls. On Xcode 27.1 / iOS 27.0 simulators, all 1,438 Apple-platform Swift tests (`98` workspace-access, `1,251` core, `89` Git), all 2,808 shared mobile tests, an unmodified Debug `build-for-testing`, `7/7` iPhone `EditorHardwareShortcutTests`, and `TabletPaneFlowTests/testAccessibilityFollowsTheVisiblePaneInPortrait` passed. Keep the 18.6 checks below as historical evidence and verify the current build on older systems and physical devices.
 
-The [branch audit](Verification.md#branch-audit-after-the-509-handoff) records the current checks. The branch now requires a valid primary catalog to remove a Git checkout, protects table boundaries and backlinks when editing links, keeps inserted media tied to the selected file and preserves disabled filename changes during [settings recovery](SignedUpgrade.md#installation-preferences-on-return). Shift-Command-I now waits for an active Done save and protects nested inspector forms. Start native QA with the [updated keyboard fixtures](Verification.md#editor-keyboard-shortcuts--l30). The results below describe the original handoff. No newer signed build or device verification is implied.
+The earlier [branch audit](Verification.md#branch-audit-after-the-509-handoff) records the initial post-509 checks (valid primary catalog required for Git checkout removal, table boundary and backlink protection when editing links, attachment path fidelity, disabled filename preservation during [settings recovery](SignedUpgrade.md#installation-preferences-on-return), and Shift-Command-I delayed-save/draft protection). Start native QA with the [updated keyboard fixtures](Verification.md#editor-keyboard-shortcuts--l30). The results below describe the original handoff. No newer signed build or device verification is implied.
 
 ## Start on another machine
 
@@ -45,7 +45,7 @@ The [latest SE run](Verification.md#large-vault-startup-and-the-first-inbox-tap)
 
 ## Coverage and design references
 
-The [inventory](README.md) maps **218 requirements**. It records intended behavior and implementation paths. Use the [verification record](Verification.md) for proof and limitations. The Swift package suite passed 1,209 tests during this work. The native branch has no server-side Codacy analysis. Local checks and the main-branch dashboard measure different sources.
+The [inventory](README.md) maps **218 requirements**. It records intended behavior and implementation paths. Use the [verification record](Verification.md) for proof and limitations. The Apple-platform Swift suites currently pass 1,438 tests (1,251 core, 89 Git, 98 workspace-access; up from 1,209 at the 509 handoff). The native branch has no server-side Codacy analysis. Local checks and the main-branch dashboard measure different sources.
 
 | Reference | Scope |
 | --- | --- |

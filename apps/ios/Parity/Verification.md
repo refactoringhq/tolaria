@@ -2,6 +2,42 @@
 
 The [capability map](README.md) compares the app with Tolaria Mobile through `498746c8f`. The following checks apply to the development app on `mobile-native-ui`. They cover selected paths through the 218 mapped requirements. Every path still needs its own acceptance evidence before the native app can replace the installed client.
 
+## Hardening, visual parity, and performance pass
+
+On 29 December 2026, seven commits (`d9cb6fdf5` through `d3cb428c6`) landed on `mobile-native-ui` covering Files/iCloud/bookmark safety, GitHub/Git recovery, transfer-draft and sync-cancellation cleanup, React Native GitHub App rollback refresh, iPhone/iPad visual parity against the prototypes, and large-vault/editor/split-view responsiveness. All risky storage, Git, and transfer-draft batches underwent independent fresh-context code review before verification.
+
+### Automated checks on Mac mini and Linux (`d3cb428c6`)
+
+| Check | Environment | Result |
+| --- | --- | --- |
+| `TolariaWorkspaceFilesTests` (`apps/mobile/modules/tolaria-workspace-access`) | Mac mini, Xcode 27.1 (`27A9275`) | 98/98 passed |
+| `TolariaCoreTests` (`apps`) | Mac mini, Xcode 27.1 (`27A9275`) | 1,251/1,251 passed |
+| `TolariaGitTests` (`apps/ios/Packages/TolariaGit`) | Mac mini, Xcode 27.1 (`27A9275`) | 89/89 passed |
+| Shared React Native mobile suite (`apps/mobile`) | Linux, Vitest + lint + typecheck | 2,808/2,808 passed |
+| `xcodebuild build-for-testing` (`Debug`, scheme `Tolaria`, unmodified source) | Mac mini, Xcode 27.1, iOS 27.0 SDK | Succeeded |
+| `EditorHardwareShortcutTests` (`TOLARIA_HARDWARE_FIXTURE=1`, `TOLARIA_HARDWARE_SAVE_FIXTURE=1`) | iPhone 16 Pro simulator, iOS 27.0 | 7/7 passed (including first-tap and delayed-save cases) |
+| `TabletPaneFlowTests/testAccessibilityFollowsTheVisiblePaneInPortrait` | iPad Air 11-inch (M3) simulator, iOS 27.0 | 1/1 passed (`vault.switcher` and `tablet.hideSidebar` both hittable without overflow) |
+| Static analysis (`swiftlint --strict`, CodeScene `cs review` / `cs delta`, local Codacy CLI) | Linux | 0 violations, 0 warnings, 0 local findings (server-side Codacy stays disabled for `mobile-native-ui` by owner direction) |
+
+Two pre-existing iOS 27 simulator test-harness differences remain documented rather than masked:
+- `ToolbarTargetTests` asserts `>= 43.999pt` height on navigation toolbar buttons, whereas iOS 27 Liquid Glass navigation pills report `36.0pt` on unmodified controls (`tablet.toggleSidebar`, `tablet.toggleList`, `sidebar.settings`).
+- `TabletSheetKeyboardTests` (`TypeDefinitionTests`) failed in the iOS 27 simulator run where `app.collectionViews["Sidebar"]`, `type.title`, and the on-screen keyboard button were unavailable without the software keyboard toggle.
+
+### Prototype visual parity audit and re-verification
+
+A disposable `Personal` vault matching [iPhone.html](Prototypes/iPhone.html) and [iPad.html](Prototypes/iPad.html) (`Launch meeting`, `Dolomites in July` with local lake photo and `_favorite: true`, `The craft of editing`, `An inbox for ideas`, `The Creative Act`, `Work/Launch plan`, and typed Phosphor badges) was captured in light and dark mode on iPhone 16 Pro and iPad Air 11-inch (M3) simulators (`iOS 27.0`).
+
+Resolved and visually re-verified across light and dark screenshots:
+- **iPad sidebar toolbar & title:** Moved `tablet.hideSidebar` out of `.bottomBar` (where it overlapped `Meetings`) and grouped `vault.switcher` + `tablet.hideSidebar` into one `.topBarTrailing` `HStack` so `[gear-six]` leads and `[folder-open | sidebar-simple]` trail cleanly with no `...` overflow on the 212pt sidebar; sidebar title now shows the active vault name (`"Personal"`) instead of hardcoded `"Notes"`.
+- **Sidebar & favorite consistency:** Unified the `Favorites` disclosure chevron inline with `Views`/`Types`/`Folders`, aligned the `Files` row label with `Inbox`/`All Notes`/`Archive`, and standardized filled orange stars (`star` filled) across Sidebar Favorites, Inbox rows, and the Editor metadata bar.
+- **Note list previews:** Stripped Markdown and wiki image embeds (`![alt](url)`, `![[file]]`) from snippets so `Dolomites in July` previews its opening prose instead of `!Lago di Braies`, and skipped the opening H1 fallback for image-only notes.
+- **Editor & Properties polish:** Started completed-task strikethrough at the text rather than the leading spacer; added a bottom hairline under pinned scrolled metadata; rounded inline editor photos (`14pt` continuous corners); added a `0.5pt` top hairline on the iPhone keyboard accessory bar; gave the compact iPhone Properties sheet a solid `.systemGroupedBackground` to eliminate text bleed; indented wrapped `Filename`/`Created`/`Modified` values under the iPad inspector title column; and replaced the double-boxed Settings Auto-rename icon with a single-silhouette white pencil glyph.
+
+Remaining lower-priority visual or hardware-dependent items still open:
+- iPad landscape editing: floating `Search`/`Compose` pill proximity to Inbox rows and the top of the keyboard accessory bar.
+- Properties suggested rows (`Date`, `URL`, `Related to`, `Has`) leading icon-column alignment; Browse listing empty `views`/`assets` folders and counting `Type` definition files in `All Notes`; prototype `Writing` / `Note List` Settings scope; subtle wikilink underline alpha and blockquote italic/secondary tint.
+- Older iOS 18.6/17.x runtime checks, physical hardware motion/large-vault profiling, VoiceOver/Dynamic Type/Reduce Motion sweeps, real GitHub private repo push & iCloud provider interruptions, and signed React Native → Swift upgrade/rollback rehearsal.
+
 ## Large vault startup and the first Inbox tap
 
 On 29 December 2026 a fresh clone of `c9caa2fc8` was tested on the Mac mini with disposable vaults. Both local HTML prototypes matched the bundled archive. In each, Personal → Inbox → Launch meeting retained an edit after opening and closing Properties.
