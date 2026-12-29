@@ -106,6 +106,8 @@
   "menu.application": "Menu de l'application",
   "menu.file": "Fichier",
   "menu.edit": "Modifier",
+  "backlink.edit": "Ctrl+E ou clic central pour modifier",
+  "backlink.changed": "Cette note a été modifiée. Copiez vos modifications avant de rouvrir l'aperçu.",
   "menu.view": "Afficher",
   "menu.go": "Aller",
   "menu.note": "Note",

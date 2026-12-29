@@ -5,6 +5,7 @@ import { WorkspaceSidebarUtilities } from "../AppWorkspaceChrome";
 import { AppWorkspacePanes } from "../AppWorkspacePanes";
 import { AppWorkspaceStatus } from "../AppWorkspaceStatus";
 import { DeleteProgressNotice } from "../DeleteProgressNotice";
+import { BacklinkWorkspace } from "../inspector/BacklinkPreview";
 import { SidebarWorkspaceHeader } from "../sidebar/SidebarChrome";
 import { VaultMenu } from "../status-bar/VaultMenu";
 import { createWorkspaceVaultMenu } from "../status-bar/workspaceVaultMenu";
@@ -127,6 +128,24 @@ function renderWorkspacePanes(ctx: MainAppContext) {
 	);
 }
 
+function backlinkWorkspace(ctx: MainAppContext) {
+	return {
+		root: ctx.webShell ? "" : ctx.resolvedPath,
+		locale: ctx.appLocale,
+		writable: ctx.writableVaultPaths,
+		unsaved: ctx.vault.unsavedPaths,
+		saved(path: string, content: string) {
+			ctx.notes.setTabs((tabs) =>
+				tabs.map((tab) =>
+					tab.entry.path === path ? { ...tab, content } : tab,
+				),
+			);
+			ctx.vaultBridge.handleAgentFileModified(path);
+			ctx.recordAutoGitActivity();
+		},
+	};
+}
+
 export function renderMainAppWorkspace(ctx: MainAppContext) {
 	return (
 		<AppPreferencesProvider
@@ -135,7 +154,9 @@ export function renderMainAppWorkspace(ctx: MainAppContext) {
 			firstDayOfWeek={ctx.firstDayOfWeek}
 		>
 			<div className="app-shell">
-				{renderWorkspacePanes(ctx)}
+				<BacklinkWorkspace.Provider value={backlinkWorkspace(ctx)}>
+					{renderWorkspacePanes(ctx)}
+				</BacklinkWorkspace.Provider>
 				<AppWorkspaceStatus {...mainAppStatusProps(ctx)} />
 				<DeleteProgressNotice count={ctx.deleteActions.pendingDeleteCount} />
 				<Toast

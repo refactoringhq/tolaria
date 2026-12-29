@@ -56,6 +56,10 @@ export const DESKTOP_LIVE_MOUNTS: Readonly<Record<string, LiveMountSpec>> = {
 		mountKind: "app-shell",
 		componentStoryIds: ["ui.badge", "ui.select"],
 	},
+	"desktop.editor.backlink-preview": {
+		mountKind: "app-shell",
+		componentStoryIds: ["ui.button", "ui.input"],
+	},
 	"desktop.commands.quick-open": {
 		mountKind: "component",
 		componentStoryIds: ["desktop.quick-open", "ui.input"],
@@ -233,7 +237,11 @@ export const WEB_APP_LIVE_MOUNTS: Readonly<Record<string, LiveMountSpec>> = {
 	},
 	"plan.ended-vault": {
 		mountKind: "component",
-		componentStoryIds: ["web.notice-bar", "web.read-only-pill", "web.vault-menu"],
+		componentStoryIds: [
+			"web.notice-bar",
+			"web.read-only-pill",
+			"web.vault-menu",
+		],
 	},
 	"plan.ended-member": {
 		mountKind: "component",
