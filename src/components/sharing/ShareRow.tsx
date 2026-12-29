@@ -5,11 +5,11 @@ interface ShareRowProps {
 	/** The small line below the name. */
 	detail: ReactNode;
 	testId: string;
-	/** What the owner can change. */
+	/** What can be done about it. */
 	children: ReactNode;
 }
 
-/** Someone in the Share dialog's list. */
+/** One line of a sharing dialog's list: someone, a public link, or what was shared with the person. */
 export function ShareRow({ name, detail, testId, children }: ShareRowProps) {
 	return (
 		<li className="flex min-w-0 items-center gap-2" data-testid={testId}>
