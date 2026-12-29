@@ -2,6 +2,7 @@ import { Folder, FolderOpen } from '@phosphor-icons/react'
 import { type DragEventHandler, type MouseEventHandler, type MouseEvent as ReactMouseEvent, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { phoneNoteStackControls } from '../../hooks/phoneNoteStackStore'
 import type { FolderNode } from '../../types'
 import { readDraggedNotePath } from '../../utils/noteDragDrop'
 import { SIDEBAR_ITEM_HOVER_CLASS } from '../sidebar/sidebarStyles'
@@ -120,7 +121,8 @@ export function FolderItemRow(options: FolderItemRowProps) {
             event.preventDefault()
             return
           }
-          onSelect()
+          // A phone would show the folder's notes in place of the sidebar, where the menu asks for names.
+          if (!phoneNoteStackControls().active) onSelect()
           onOpenMenu(node, event)
         }}
         onDoubleClick={handleRenameDoubleClick}
