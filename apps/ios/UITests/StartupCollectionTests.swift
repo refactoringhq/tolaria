@@ -140,6 +140,50 @@ extension StartupInteractionTests {
         capture("Stale folder rejected")
     }
 
+    func testFinishBrowsingFoldersWhenPreparationEnds() throws {
+        try holdStartupMenu()
+        let work = app.buttons["startup.folder.Work"].firstMatch
+        XCTAssertTrue(work.isHittable)
+        work.tap()
+        let icons = app.buttons["note.Work/Design/Icons.md"].firstMatch
+        XCTAssertTrue(app.buttons["library.more"].firstMatch.waitForExistence(timeout: 8))
+        capture("After choosing Work")
+        XCTAssertTrue(icons.isHittable)
+        XCTAssertFalse(app.buttons["note.Personal/Weekend.md"].firstMatch.exists)
+    }
+
+    func testDismissMenuAfterPreparationShowsOriginalCollection() throws {
+        try holdStartupMenu()
+        let corner = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.90))
+        corner.tap()
+        XCTAssertTrue(app.buttons["library.more"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["note.Personal/Weekend.md"].firstMatch.isHittable)
+        XCTAssertFalse(app.buttons["startup.browse"].firstMatch.exists)
+        capture("After dismissal")
+    }
+
+    private func holdStartupMenu() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_CACHED_COLLECTIONS"] == "1")
+        XCTAssertTrue(app.buttons["library.more"].firstMatch.waitForExistence(timeout: 12))
+        app.terminate()
+        app.launchEnvironment["TOLARIA_PREPARATION_DELAY_MS"] = "9000"
+        app.launch()
+        let browse = app.buttons["startup.browse"].firstMatch
+        XCTAssertTrue(browse.waitForExistence(timeout: 5))
+        capture("Before browsing")
+        browse.tap()
+        let folders = app.buttons["startup.folders"].firstMatch
+        XCTAssertTrue(folders.waitForExistence(timeout: 3))
+        folders.tap()
+        let work = app.buttons["startup.folder.Work"].firstMatch
+        XCTAssertTrue(work.waitForExistence(timeout: 3))
+        capture("Folder menu during loading")
+        // Keep the submenu open across the controlled nine-second loading interval.
+        RunLoop.current.run(until: Date().addingTimeInterval(10))
+        capture("Folder menu after loading")
+        XCTAssertTrue(work.exists)
+    }
+
     private func browsePreview(group: String, destination: String) throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_CACHED_COLLECTIONS"] == "1")
         XCTAssertTrue(app.buttons["library.more"].firstMatch.waitForExistence(timeout: 12))

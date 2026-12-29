@@ -26,6 +26,14 @@ final class StartupSession {
         return first?.order != nil
     }
 
+    func beginBrowsing(_ button: UIButton) {
+        contact.menu = ObjectIdentifier(button)
+    }
+
+    func endBrowsing(_ button: UIButton) {
+        if contact.menu == ObjectIdentifier(button) { contact.menu = nil }
+    }
+
     func choose(_ scope: CollectionScope, archived: Bool = false) {
         guard preview.request == nil else { return }
         navigated = true
@@ -81,7 +89,7 @@ struct StartupScreen: View {
 
     private var navigation: some View {
         List {
-            StartupNavigation(session: session, sidebar: true)
+            StartupNavigation(session: session)
         }
         .listStyle(.sidebar)
         .navigationTitle(tr("noteList.title.notes"))
@@ -174,13 +182,9 @@ struct StartupScreen: View {
 
     @ToolbarContentBuilder private var actions: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            Menu {
-                StartupNavigation(session: session, sidebar: false)
-            } label: {
-                Label(session.title, phosphor: split ? "list.bullet" : "sidebar.left")
-                    .motionProbe(.menu)
-            }
-            .accessibilityIdentifier("startup.browse")
+            StartupMenu(session: session, split: split)
+                .frame(width: 44, height: 44)
+                .motionProbe(.menu)
         }
         if model.startupFailure == nil {
             ToolbarItem(placement: .topBarTrailing) { ProgressView() }
@@ -220,8 +224,12 @@ private final class StartupContact: UIGestureRecognizer {
     private var contacts = Set<ObjectIdentifier>()
     private var completion: CheckedContinuation<Void, Never>?
 
+    var menu: ObjectIdentifier? {
+        didSet { if menu == nil { resumeIfIdle() } }
+    }
+
     func waitForRelease() async {
-        guard !contacts.isEmpty else { return }
+        guard !contacts.isEmpty || menu != nil else { return }
         await withCheckedContinuation { completion = $0 }
     }
 
@@ -247,10 +255,17 @@ private final class StartupContact: UIGestureRecognizer {
 
     func finish() {
         contacts.removeAll()
-        guard let completion else { return }
-        self.completion = nil
-        // Let the button dispatch its action before consuming the preview request.
-        DispatchQueue.main.async { completion.resume() }
+        resumeIfIdle()
+    }
+
+    private func resumeIfIdle() {
+        guard completion != nil else { return }
+        // UIKit can present a menu or dispatch its choice just after touch-up.
+        DispatchQueue.main.async { [self] in
+            guard menu == nil, contacts.isEmpty else { return }
+            completion?.resume()
+            completion = nil
+        }
     }
 }
 
