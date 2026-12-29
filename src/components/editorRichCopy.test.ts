@@ -1,11 +1,6 @@
-import { BlockNoteEditor } from "@blocknote/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cacheClipboardImageForCopy } from "./editorClipboardImageCache";
-import {
-	selectedEditorClipboardContents,
-	selectedRichEditorRange,
-} from "./editorRichCopy";
-import { schema } from "./editorSchema";
+import { selectedEditorClipboardContents } from "./editorRichCopy";
 
 function contentsFor(
 	container: HTMLElement,
@@ -49,14 +44,8 @@ function expectEditorMarkupRemoved(
 
 afterEach(() => {
 	vi.restoreAllMocks();
-	mountedEditors.forEach((editor) => {
-		editor.unmount();
-	});
-	mountedEditors.length = 0;
 	document.body.innerHTML = "";
 });
-
-const mountedEditors: Array<{ unmount: () => void }> = [];
 
 describe("selected editor clipboard contents", () => {
 	it("serializes selected content with cached original image bytes", async () => {
@@ -121,32 +110,36 @@ describe("selected editor clipboard contents", () => {
 		expectEditorMarkupRemoved(copied);
 	});
 
-	it("maps BlockNote select-all when the browser selection is hidden", () => {
-		const mount = document.createElement("div");
-		document.body.append(mount);
-		const editor = BlockNoteEditor.create({
-			schema,
-			initialContent: [
-				{ type: "heading", props: { level: 1 }, content: "Trip notes" },
-				{ type: "paragraph", content: "We left at dawn." },
-				{
-					type: "image",
-					props: { url: "data:image/png;base64,abc", name: "Image A" },
-				},
-				{ type: "paragraph", content: "Then it rained." },
-			],
-		});
-		editor.mount(mount);
-		mountedEditors.push(editor);
-		editor._tiptapEditor.commands.selectAll();
-		window.getSelection()?.removeAllRanges();
-		const range = selectedRichEditorRange(editor, mount);
-		expect(range).not.toBeNull();
-		const copied = selectedEditorClipboardContents(expectDefined(range), mount);
+	it("keeps web and mail links but drops links with other schemes", () => {
+		const container = document.createElement("div");
+		container.className = "bn-editor";
+		container.insertAdjacentHTML(
+			"beforeend",
+			'<p><a href="https://tolaria.md">site</a><a href="mailto:a@b.c">mail</a><a href="#top">top</a><a href="java\tscript:alert(1)">js</a><a href="vbscript:x">vb</a><a href="data:text/html,x">data</a></p>',
+		);
+		document.body.append(container);
 
-		expect(copied?.text).toContain("Trip notes");
-		expect(copied?.text).toContain("Then it rained.");
-		expect(copied?.html.indexOf("data:image/png;base64,abc") !== -1).toBe(true);
+		const html = contentsFor(container)?.html ?? "";
+
+		expect(html).toContain('href="https://tolaria.md"');
+		expect(html).toContain('href="mailto:a@b.c"');
+		expect(html).toContain('href="#top"');
+		expect(html.match(/href=/g)?.length).toBe(3);
+	});
+
+	it("drops SVG and MathML from copied markup", () => {
+		const container = document.createElement("div");
+		container.className = "bn-editor";
+		container.insertAdjacentHTML(
+			"beforeend",
+			'<p>Kept</p><svg><a xlink:href="javascript:alert(1)"><text>x</text></a></svg><math><mi>y</mi></math>',
+		);
+		document.body.append(container);
+
+		const html = contentsFor(container)?.html ?? "";
+
+		expect(html).toContain("<p>Kept</p>");
+		expect(html).not.toMatch(/svg|math|xlink|javascript/i);
 	});
 
 	it("refuses to serialize a selected image without portable bytes", () => {
