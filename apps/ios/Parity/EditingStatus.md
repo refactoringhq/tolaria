@@ -53,7 +53,7 @@ The comparison uses mobile revision `860b4a1f1`. These are source paths and diff
 | F17 | Indent | Rich editing moves the parent, descendants and continuations together. Source mode changes only selected lines. |
 | F18 | Outdent | Reverses the indentation of the selected list subtree. Source mode removes one literal level. |
 | F19 | Quote | Toggles a leading quote marker. A wrapped quotation keeps the blue vertical bar beside all its lines in the editor and reader. |
-| F20 | Plain paste | Reads the clipboard string into the selected range. |
+| F20 | `NoteTextView`, `InlineToolbarTests` | Paste without formatting replaces the selected range with the clipboard string in the styled and raw editors. Empty or unavailable text leaves the selection intact. Undo restores the original text. |
 | F21 | Attachment | Uses the captured position and import path from E16. |
 | F22 | Divider | Inserts a separated horizontal rule. |
 | F23 | Code block | Inserts a text-language fence and lengthens it around backticks. |

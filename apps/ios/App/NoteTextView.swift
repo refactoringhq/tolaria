@@ -249,8 +249,9 @@ extension NoteTextView {
             case .done: input.resignFirstResponder()
             }
         }
-        private func pastePlainText(_ input: UITextView) {
-            guard let value = UIPasteboard.general.string else { return }
+
+        private func pastePlainText(_ input: MarkdownTextInput) {
+            guard let value = input.clipboardText(), !value.isEmpty else { return }
             let range = input.selectedRange
             apply(richEdit(in: input, range: range, replacement: value) ?? MarkdownEdit(range, value))
         }

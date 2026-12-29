@@ -42,6 +42,18 @@ final class MarkdownTextInput: UITextView {
     private var buttons: [Int: TaskButton] = [:]
     private var tools: MarkdownAccessory? { inputAccessoryView as? MarkdownAccessory }
 
+    func clipboardText() -> String? {
+        #if DEBUG && targetEnvironment(simulator)
+        if let fixture = ProcessInfo.processInfo.environment["TOLARIA_TEST_PASTE"] {
+            let board = UIPasteboard.withUniqueName()
+            defer { UIPasteboard.remove(withName: board.name) }
+            board.items = [["public.utf8-plain-text": fixture, "public.rtf": Data("{\\rtf1\\b Rich}".utf8)]]
+            return board.string
+        }
+        #endif
+        return UIPasteboard.general.string
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window == nil { formulas.cancel() }
