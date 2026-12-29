@@ -230,7 +230,7 @@ final class MarkdownAppearance {
 
         let paragraph = NSMutableParagraphStyle()
         paragraph.minimumLineHeight = bodyHeight(bodyFont)
-        paragraph.paragraphSpacing = token.kind == .quote ? 4 : 2
+        paragraph.paragraphSpacing = token.kind == .quote ? 4 : ListMarkerLayout.itemSpacing
         if token.kind == .marker {
             let indent = NSRange(location: line.location, length: token.range.location - line.location)
             paragraph.firstLineHeadIndent = positionMarker(token.range, indent: indent, in: storage)

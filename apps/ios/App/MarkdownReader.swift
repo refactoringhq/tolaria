@@ -84,7 +84,7 @@ struct MarkdownReader: View {
     private func gap(for row: ReadingRow) -> CGFloat {
         switch row.kind {
         case .task: 0
-        case .list: 4
+        case .list: ListMarkerLayout.itemSpacing
         default: 14
         }
     }
@@ -330,10 +330,11 @@ private struct ReadingListMarker: View {
             Path(bullet.path(in: box, fontSize: bodySize).cgPath)
                 .fill()
                 .frame(width: box.width, height: box.height)
-                .padding(.top, bodySize * 0.17)
+                // Align to the text without increasing the height of single-line items.
+                .offset(y: bodySize * 0.17)
                 .accessibilityLabel(Text(verbatim: marker))
         } else {
-            Text(verbatim: marker).padding(.top, bodySize * 0.32)
+            Text(verbatim: marker).offset(y: bodySize * 0.32)
         }
     }
 }

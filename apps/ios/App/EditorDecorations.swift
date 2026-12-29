@@ -2,6 +2,9 @@ import UIKit
 
 /// Desktop uses a 24-point marker column with 8 points before and 6 after at 15-point text.
 struct ListMarkerLayout {
+    // Separate successive list items without changing the leading of wrapped text.
+    static let itemSpacing: CGFloat = 6
+
     let column: CGFloat
     let gap: CGFloat
     let leading: CGFloat
