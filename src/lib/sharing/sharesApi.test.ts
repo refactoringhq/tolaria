@@ -73,7 +73,7 @@ describe('the share API', () => {
 
   it('lists the paid seats and the public links next to the shares (TOL-431)', async () => {
     const seats = { paidSeats: 2, guestsPerSeat: 5, guests: 3 }
-    const link = { id: 'l_1', scope: 'notes/a.md', role: 'editor', url: 'https://front.test/links/abc.def/' }
+    const link = { id: 'l_1', scope: 'notes/a.md', title: 'A', role: 'editor', url: 'https://front.test/links/abc.def/' }
     vi.stubGlobal('fetch', answer(200, { vaultId: 'v_1', shares: [SHARE], seats, links: [link, { id: 'bad' }] }))
 
     await expect(listOutgoingShares()).resolves.toEqual({ vaultId: 'v_1', shares: [SHARE], invitations: [], seats, links: [link] })

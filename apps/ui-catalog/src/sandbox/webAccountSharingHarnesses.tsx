@@ -5,6 +5,7 @@ import { SharedNotesList } from "@/components/shared-notes/SharedNotesList";
 import { SharedRoleBadge } from "@/components/shared-notes/SharedRoleBadge";
 import { SharedStart } from "@/components/shared-notes/SharedStart";
 import { AccessRevokedDialog } from "@/components/sharing/AccessRevokedDialog";
+import { LeaveShareDialog } from "@/components/sharing/LeaveShareDialog";
 import { ShareDialog } from "@/components/sharing/ShareDialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,15 +23,17 @@ import { WEB_MENU_CLASS } from "@/components/web-chrome/webMenu";
 import { resetAccountForTests } from "@/lib/account/accountStore";
 import { openNoteHistory } from "@/lib/noteHistory/noteHistoryDrawerStore";
 import { resetAcceptedInvitationForTests } from "@/lib/sharing/invitationWelcome";
+import { askToLeave } from "@/lib/sharing/leavingShare";
 import { resetVaultAccessForTests } from "@/lib/sharing/vaultAccess";
 import {
 	type AccountPlanPreset,
+	createIncomingShares,
 	createSimpleVaultEntries,
 	createWebAccount,
 	createWebVaultMarkdownFiles,
 } from "./fixtures/webFixtures.ts";
-import { type ControlMap, emitSandboxEvent } from "./sandboxBridge.ts";
 import { SandboxStageFrame } from "./SandboxFrameShell.tsx";
+import { type ControlMap, emitSandboxEvent } from "./sandboxBridge.ts";
 import { useHostedSandboxBackend } from "./useHostedSandboxBackend.ts";
 import type { VirtualBackendOptions } from "./virtualBackend.ts";
 
@@ -203,6 +206,34 @@ export function ShareDialogHarness({
 					locale="en"
 				/>
 			)}
+		</SandboxStageFrame>
+	);
+}
+
+function askAboutLeaving(wholeVault: boolean): void {
+	const [share] = createIncomingShares();
+	if (wholeVault) askToLeave({ ...share, scope: "*" }, "Product Notes");
+	else askToLeave(share, "Q1 Architecture Roadmap");
+}
+
+export function LeaveShareHarness({ controls }: { controls: ControlMap }) {
+	const wholeVault = controls.wholeVault === true;
+	const ready = useHostedSandboxBackend({});
+	useEffect(() => {
+		if (ready) askAboutLeaving(wholeVault);
+	}, [ready, wholeVault]);
+
+	return (
+		<SandboxStageFrame layout="centered">
+			<Button
+				type="button"
+				variant="outline"
+				size="sm"
+				onClick={() => askAboutLeaving(wholeVault)}
+			>
+				Reopen Leave Dialog
+			</Button>
+			{ready && <LeaveShareDialog locale="en" />}
 		</SandboxStageFrame>
 	);
 }

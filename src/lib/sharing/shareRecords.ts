@@ -14,6 +14,8 @@ export interface ShareLink {
   id: string
   /** The note the link opens; a link never covers the whole vault. */
   scope: string
+  /** What the note was called when the link was made or changed; the front end may not know. */
+  title?: string | null
   role: LinkRole
   /** What the owner copies and sends. */
   url: string
@@ -46,7 +48,8 @@ export function shareLinkOf(value: unknown): ShareLink | null {
   if (!isRecord(value) || typeof value.id !== 'string') return null
   const { id, scope, url } = value
   const role = linkRoleOf(value.role)
-  return role && isNotePath(scope) && isWebUrl(url) ? { id, scope, role, url } : null
+  const title = typeof value.title === 'string' ? value.title : null
+  return role && isNotePath(scope) && isWebUrl(url) ? { id, scope, title, role, url } : null
 }
 
 /** What the front end reports about the owner's plan. */

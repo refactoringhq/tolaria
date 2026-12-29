@@ -46,69 +46,50 @@ export type AccountPlanPreset =
 	| "github"
 	| "no-vault";
 
-function createBillingForPreset(
-	preset: AccountPlanPreset,
-): AccountBilling | null {
-	if (preset === "no-vault") return null;
-	if (preset === "trial-ending") {
-		return {
-			status: "trialing",
-			plan: "cloud",
-			interval: "year",
-			seats: 1,
-			trialEnd: FIXED_NOW + 2 * DAY_MS,
-			cancelAtPeriodEnd: false,
-			nextCharge: { amount: 9600, currency: "eur" },
-			nextPaymentAttempt: null,
-			readOnly: false,
-			endedAt: null,
-			deleteAfter: null,
-		};
-	}
-	if (preset === "past-due") {
-		return {
-			status: "past_due",
-			plan: "cloud",
-			interval: "month",
-			seats: 2,
-			trialEnd: null,
-			cancelAtPeriodEnd: false,
-			nextCharge: { amount: 2000, currency: "eur" },
-			nextPaymentAttempt: FIXED_NOW + 3 * DAY_MS,
-			readOnly: false,
-			endedAt: null,
-			deleteAfter: null,
-		};
-	}
-	if (preset === "ended") {
-		return {
-			status: "ended",
-			plan: "cloud",
-			interval: "month",
-			seats: 1,
-			trialEnd: null,
-			cancelAtPeriodEnd: true,
-			nextCharge: null,
-			nextPaymentAttempt: null,
-			readOnly: true,
-			endedAt: FIXED_NOW - 5 * DAY_MS,
-			deleteAfter: FIXED_NOW + 25 * DAY_MS,
-		};
-	}
-	return {
-		status: "active",
-		plan: "cloud",
-		interval: "year",
-		seats: 2,
-		trialEnd: null,
-		cancelAtPeriodEnd: false,
-		nextCharge: { amount: 19200, currency: "eur" },
-		nextPaymentAttempt: null,
-		readOnly: false,
-		endedAt: null,
-		deleteAfter: null,
-	};
-}
+const ACTIVE_PLAN: AccountBilling = {
+	status: "active",
+	plan: "cloud",
+	interval: "year",
+	seats: 2,
+	trialEnd: null,
+	cancelAtPeriodEnd: false,
+	nextCharge: { amount: 19200, currency: "eur" },
+	nextPaymentAttempt: null,
+	readOnly: false,
+	endedAt: null,
+	deleteAfter: null,
+};
+
+const BILLING: Readonly<Record<AccountPlanPreset, AccountBilling | null>> = {
+	active: ACTIVE_PLAN,
+	github: ACTIVE_PLAN,
+	"trial-ending": {
+		...ACTIVE_PLAN,
+		status: "trialing",
+		seats: 1,
+		trialEnd: FIXED_NOW + 2 * DAY_MS,
+		nextCharge: { amount: 9600, currency: "eur" },
+	},
+	"past-due": {
+		...ACTIVE_PLAN,
+		status: "past_due",
+		interval: "month",
+		nextCharge: { amount: 2000, currency: "eur" },
+		nextPaymentAttempt: FIXED_NOW + 3 * DAY_MS,
+	},
+	ended: {
+		...ACTIVE_PLAN,
+		status: "ended",
+		interval: "month",
+		seats: 1,
+		cancelAtPeriodEnd: true,
+		nextCharge: null,
+		readOnly: true,
+		endedAt: FIXED_NOW - 5 * DAY_MS,
+		deleteAfter: FIXED_NOW + 25 * DAY_MS,
+	},
+	"no-vault": null,
+};
 
 export function createWebAccount(preset: AccountPlanPreset): Account {
 	return {
@@ -127,7 +108,7 @@ export function createWebAccount(preset: AccountPlanPreset): Account {
 						kind: preset === "github" ? "github" : "cloud",
 						historyMonths: 1,
 					},
-		billing: createBillingForPreset(preset),
+		billing: BILLING[preset],
 		shared: 2,
 	};
 }
@@ -206,8 +187,16 @@ export function createPublicLinks(enabled: boolean): ShareLink[] {
 		{
 			id: "lnk_roadmap",
 			scope: "roadmap/q1-architecture.md",
+			title: "Q1 Architecture Roadmap",
 			role: "editor",
 			url: "https://app.tolaria.example/links/sample-roadmap",
+		},
+		{
+			id: "lnk_protocol",
+			scope: "specs/sharing-protocol.md",
+			title: "Sharing Protocol Notes",
+			role: "viewer",
+			url: "https://app.tolaria.example/links/sample-protocol",
 		},
 	];
 }

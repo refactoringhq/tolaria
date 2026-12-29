@@ -5,8 +5,8 @@ import { shareLinkOf } from './shareRecords'
 
 // TOL-431: anyone with the link may view or edit one note, until the owner turns it off.
 
-const LINK: ShareLink = { id: 'l_1', scope: 'notes/a.md', role: 'editor', url: 'https://front.test/links/abc.def/?note=notes/a.md' }
 const TITLE = 'How the plan came about'
+const LINK: ShareLink = { id: 'l_1', scope: 'notes/a.md', title: TITLE, role: 'editor', url: 'https://front.test/links/abc.def/?note=notes/a.md' }
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -59,6 +59,10 @@ describe('the public links of notes', () => {
     expect(shareLinkOf({ ...LINK, url: 'javascript:alert(1)' })).toBeNull()
     expect(shareLinkOf({ ...LINK, role: 'owner' })).toBeNull()
     expect(shareLinkOf(null)).toBeNull()
+  })
+
+  it.each([undefined, null, 7])('knows no title when the front end says %j', (title) => {
+    expect(shareLinkOf({ ...LINK, title })).toEqual({ ...LINK, title: null })
   })
 
   it('takes a link that once allowed comments for one that allows viewing', () => {

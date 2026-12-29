@@ -36,7 +36,7 @@ export function PlainListText({ children }: { children: ReactNode }) {
 
 /**
  * A list that takes the note list's place and holds something other than the vault's entries,
- * with the note list's header, search and keys. It has no filters and no menus.
+ * with the note list's header, search and keys. It has no filters.
  */
 export function PlainNoteList({
 	title,

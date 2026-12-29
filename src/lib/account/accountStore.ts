@@ -136,6 +136,12 @@ export function isLoggedOut(): boolean {
 	return getAccount().status === "logged_out";
 }
 
+/** The front knows this person, and that they have no vault of their own to go to. */
+export function hasNoVault(): boolean {
+	const { status, account } = getAccount();
+	return status === "ready" && account !== null && !account.vault;
+}
+
 /** Whether the own vault can only be read, because the person's subscription has ended (TOL-640). */
 export function isOwnVaultReadOnly(): boolean {
 	return getAccount().account?.billing?.readOnly ?? false;

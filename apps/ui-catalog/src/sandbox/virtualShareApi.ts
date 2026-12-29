@@ -109,22 +109,37 @@ function handleInvitationRoute(
 	return jsonResponse({ invitation: updated });
 }
 
+interface LinkPayload {
+	path?: string;
+	title?: string;
+	role?: "viewer" | "editor";
+}
+
+/** A note has one link: setting it again changes what it allows, and its address stays. */
+function setLink(state: VirtualState, payload: LinkPayload): ShareLink {
+	const scope = payload.path ?? "roadmap/q1-architecture.md";
+	const id = `lnk_${Date.now()}`;
+	const known = state.links.find((link) => link.scope === scope);
+	const link: ShareLink = {
+		id,
+		scope,
+		title: payload.title ?? null,
+		url: `https://app.tolaria.example/links/${id}`,
+		...known,
+		role: payload.role ?? "viewer",
+	};
+	const others = state.links.filter((other) => other !== known);
+	state.links = [...others, link];
+	return link;
+}
+
 function handleLinksRoute(
 	state: VirtualState,
 	req: VirtualRequest,
 ): Response | null {
 	const { pathname } = req.url;
 	if (pathname === "/api/links" && req.method === "POST") {
-		const body = parseJsonBody<{ path?: string; role?: "viewer" | "editor" }>(
-			req.bodyText,
-		);
-		const link: ShareLink = {
-			id: "lnk_roadmap",
-			scope: body.path ?? "roadmap/q1-architecture.md",
-			role: body.role ?? "viewer",
-			url: "https://app.tolaria.example/links/sample-roadmap",
-		};
-		state.links = [link];
+		const link = setLink(state, parseJsonBody<LinkPayload>(req.bodyText));
 		emitSandboxEvent("api:set-public-link", `${link.scope} (${link.role})`);
 		return jsonResponse({ link });
 	}
@@ -151,6 +166,7 @@ function handleShareListOrDelete(
 	if (pathname.startsWith("/api/shares/") && req.method === "DELETE") {
 		const id = decodeURIComponent(pathname.slice("/api/shares/".length));
 		state.shares = state.shares.filter((share) => share.id !== id);
+		state.incoming = state.incoming.filter((share) => share.id !== id);
 		emitSandboxEvent("api:revoke-share", id);
 		return jsonResponse({ revoked: true });
 	}

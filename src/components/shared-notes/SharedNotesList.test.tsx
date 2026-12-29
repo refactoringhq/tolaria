@@ -18,6 +18,7 @@ import {
 } from "../../lib/sharing/sharedList";
 import type { IncomingShare } from "../../lib/sharing/sharesApi";
 import { makeEntry } from "../../test-utils/noteListTestUtils";
+import { LeaveShareDialog } from "../sharing/LeaveShareDialog";
 import { openIncomingShare } from "../sharing/shareView";
 import { SharedNotesList } from "./SharedNotesList";
 import {
@@ -165,6 +166,41 @@ describe("what others share with this person", () => {
 		expect(openIncomingShare).toHaveBeenCalledWith(
 			expect.objectContaining({ scope: ACCESS_VAULT_SCOPE, vaultId: "v_3" }),
 		);
+	});
+});
+
+describe("leaving something from the list", () => {
+	async function leave(name: string): Promise<void> {
+		render(<LeaveShareDialog locale="en" />);
+		fireEvent.contextMenu(await screen.findByText(name));
+		fireEvent.click(screen.getByRole("menuitem", { name: "Leave…" }));
+		expect(screen.queryByRole("menu")).toBeNull();
+		expect(await screen.findByRole("dialog")).toHaveAccessibleName(
+			`Leave “${name}”?`,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+	}
+
+	it("takes it off, and the open note stays", async () => {
+		renderList(shared(), SOUP);
+		await leave("Soup");
+		await waitFor(() => expect(screen.queryByText("Soup")).toBeNull());
+		expect(await row(/Bread/)).toHaveAttribute("aria-selected", "true");
+		expect(openPage).not.toHaveBeenCalled();
+	});
+
+	it("stays with another note of the same vault, too", async () => {
+		renderList(shared(), shared({ scope: "recipes/tea.md", title: "Tea" }));
+		await leave("Tea");
+		await waitFor(() => expect(screen.queryByText("Tea")).toBeNull());
+		expect(openPage).not.toHaveBeenCalled();
+	});
+
+	it("goes on to what is left when it was the open note", async () => {
+		renderList(shared(), SOUP);
+		await leave("Bread");
+		await waitFor(() => expect(openPage).toHaveBeenCalledWith("/shared"));
+		expect(screen.getByRole("dialog")).toBeVisible();
 	});
 });
 
