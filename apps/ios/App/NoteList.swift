@@ -27,7 +27,7 @@ struct NoteList: View {
     private var selected: [String] {
         let selection = marked.paths
         guard !selection.isEmpty else { return [] }
-        return grouped.flatMap(\.notes).map(\.path).filter(selection.contains)
+        return orderedRows.map(\.path).filter(selection.contains)
     }
 
     private var canSelect: Bool {
@@ -43,33 +43,32 @@ struct NoteList: View {
             .filter(rows, in: model.library, display: model.displayedFields)
     }
 
-    private typealias Day = NoteDay
+    private var orderedRows: [Note] { ordered(filtered(model.listRows)) }
 
-    private var grouped: [Day] { groups(for: filtered(model.listRows)) }
-
-    private var displayedGroups: [Day] {
+    private var displayedRows: [Note] {
         guard tablet, let draft = model.replacingDraft, draft.scope == model.scope,
-              draft.archived == model.showArchived else { return grouped }
+              draft.archived == model.showArchived else { return orderedRows }
         let rows = model.rows(in: draft.library)
         let visible = model.pendingRows.visible(rows, in: model.scope, archived: model.showArchived)
-        return groups(for: filtered(visible))
+        return ordered(filtered(visible))
     }
 
-    private func groups(for notes: [Note]) -> [Day] {
-        if let sort = model.selectedType?.definition?.sort, !sort.isEmpty {
-            return [Day(date: nil, notes: notes)]
-        }
-        if sortByTitle && model.currentView == nil {
-            let sorted = notes.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-            return [Day(date: nil, notes: sorted)]
-        }
-        if case .view = model.scope { return [Day(date: nil, notes: notes)] }
+    private var customOrder: Bool {
+        model.currentView != nil || model.selectedType?.definition?.sort?.isEmpty == false
+    }
+
+    private func ordered(_ notes: [Note]) -> [Note] {
+        guard sortByTitle, !customOrder else { return notes }
+        return notes.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    private func visibleGroups(_ notes: [Note]) -> [NoteDay] {
+        if customOrder || sortByTitle { return window.visible([NoteDay(date: nil, notes: notes)]) }
         let calendar = Calendar.current
-        let groups = Dictionary(grouping: notes) { calendar.startOfDay(for: $0.modified) }
-        return groups.keys.sorted(by: >).map { Day(date: $0, notes: groups[$0] ?? []) }
+        return window.visibleDays(notes) { calendar.startOfDay(for: $0.modified) }
     }
 
-    @ViewBuilder private func day(_ group: Day, edge: String?, count: Int) -> some View {
+    @ViewBuilder private func day(_ group: NoteDay, edge: String?, count: Int) -> some View {
         if let date = group.date {
             LibraryDate(date: date, tablet: tablet).selectionDisabled()
         }
@@ -83,15 +82,16 @@ struct NoteList: View {
     }
 
     private var list: some View {
-        let allGroups = displayedGroups
-        let groups = swipes.display(window.visible(allGroups))
-        let count = groups.reduce(0) { $0 + $1.notes.count }
-        let edge = count == window.limit ? groups.last?.notes.last?.path : nil
+        let rows = displayedRows
+        let visible = visibleGroups(rows)
+        let groups = swipes.display(visible)
+        let count = min(rows.count, window.limit)
+        let edge = count == window.limit ? visible.last?.notes.last?.path : nil
         let files = visibleFiles
         // Changing the binding to nil rebuilds the list at the top on mode changes.
         return List(selection: selection) {
             if columnSpace == .full {
-                CollectionHeading(title: title, tablet: tablet, count: allGroups.reduce(files.count) { $0 + $1.count })
+                CollectionHeading(title: title, tablet: tablet, count: rows.count + files.count)
                     .reportsTitleVisibility($collapsed)
                     .selectionDisabled()
                     .listRowSeparator(.hidden)
@@ -119,7 +119,7 @@ struct NoteList: View {
     }
 
     // Replacing a blank draft keeps the same visual slot. ForEach and selection still use real file paths.
-    private func animationOrder(_ groups: [Day]) -> [String?] {
+    private func animationOrder(_ groups: [NoteDay]) -> [String?] {
         let editor = tablet ? model.displayedEditor : nil
         let draftPath = editor?.pristine == true ? editor?.note.path : nil
         return groups.flatMap(\.notes).map { $0.path == draftPath ? nil : $0.path }
@@ -137,7 +137,7 @@ struct NoteList: View {
                 }
             } else if tablet {
                 NoteListArrows(enabled: acceptsArrows, window: $window, mode: $editMode, selection: selection,
-                               paths: { grouped.flatMap(\.notes).map(\.path) }, content: list)
+                               paths: { orderedRows.map(\.path) }, content: list)
             } else {
                 list
             }
@@ -232,7 +232,7 @@ struct NoteList: View {
             model.state.telemetry.capture(.swipe(.delete))
             deletion = NoteListDeletion(note, in: model)
         case .archive, .restore, .organize:
-            if canSelect { swipes.confirm(note, in: window.visible(grouped)) }
+            if canSelect { swipes.confirm(note, in: visibleGroups(orderedRows)) }
             let inbox = action == .organize
             model.state.telemetry.capture(.swipe(inbox ? .organize : .archive))
             model.flag(note, inbox ? "_organized" : "_archived", enabled: action != .restore)

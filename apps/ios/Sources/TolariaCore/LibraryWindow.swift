@@ -17,6 +17,13 @@ struct NoteDay {
 struct LibraryWindow {
     private(set) var limit = 48
 
+    // The library supplies newest-first rows. Grouping the whole vault here
+    // would calculate thousands of calendar dates before drawing the first row.
+    func visibleDays(_ newestFirst: [Note], by day: (Note) -> Date) -> [NoteDay] {
+        let groups = Dictionary(grouping: newestFirst.prefix(limit), by: day)
+        return groups.keys.sorted(by: >).map { NoteDay(date: $0, notes: groups[$0] ?? []) }
+    }
+
     func visible(_ groups: [NoteDay]) -> [NoteDay] {
         var remaining = limit
         var rows: [NoteDay] = []

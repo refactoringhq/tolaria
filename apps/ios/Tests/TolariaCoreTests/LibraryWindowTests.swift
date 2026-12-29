@@ -2,6 +2,27 @@ import XCTest
 @testable import TolariaCore
 
 final class LibraryWindowTests: XCTestCase {
+    func testDayGroupingOnlyVisitsTheVisiblePrefixAndPreservesOrderAcrossExpansion() {
+        var window = LibraryWindow()
+        let boundary = window.limit
+        let rows = (0..<(boundary + 2)).map { index in
+            Note(path: "\(index).md", source: "# Note",
+                 modified: index < boundary - 1 ? .distantFuture : .distantPast)
+        }
+        var visits = 0
+        let days = window.visibleDays(rows) { note in
+            visits += 1
+            return note.modified
+        }
+        XCTAssertEqual(visits, boundary)
+        XCTAssertEqual(days.map(\.date), [.distantFuture, .distantPast])
+        XCTAssertEqual(days.flatMap(\.notes).map(\.path), rows.prefix(boundary).map(\.path))
+        window.reveal(after: boundary)
+        let expanded = window.visibleDays(rows, by: \.modified)
+        XCTAssertEqual(expanded.map(\.notes.count), [boundary - 1, 3])
+        XCTAssertEqual(expanded.flatMap(\.notes).map(\.path), rows.map(\.path))
+    }
+
     func testInitialFootprintIsBoundedButAllSixThousandRowsAreReachableInOrder() {
         let paths = (1...6_000).map(String.init)
         var window = LibraryWindow()
