@@ -98,6 +98,7 @@ struct StartupScreen: View {
 
     private var list: some View {
         let rows = session.preview.rows(in: session.preview.scope, archived: session.archived)
+        let total = session.preview.primaryCount(in: session.preview.scope) ?? rows.count
         let choices = rows.prefix(window.limit)
         let ordered = session.usesCustomOrder(first: choices.first)
         let groups = ordered ? [:] : Dictionary(grouping: choices) { Calendar.current.startOfDay(for: $0.modified) }
@@ -106,7 +107,7 @@ struct StartupScreen: View {
                 StartupRecovery(failure: failure, preview: true, compact: true)
                     .listRowInsets(EdgeInsets())
             }
-            CollectionHeading(title: session.title, tablet: split, count: rows.count)
+            CollectionHeading(title: session.title, tablet: split, count: total)
                 .reportsTitleVisibility($collapsed)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 6, leading: split ? 16 : 20, bottom: 14, trailing: 16))

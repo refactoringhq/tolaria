@@ -85,8 +85,20 @@ struct StartupPreview: Codable {
         }
     }
 
+    private struct Totals: Codable {
+        let inbox: Int?
+        let all: Int?
+        let archive: Int?
+
+        init(_ counts: SidebarCounts) {
+            inbox = counts[.inbox]
+            all = counts[.all]
+            archive = counts[.archive]
+        }
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case id, folder, notes, navigation
+        case id, folder, notes, navigation, totals
     }
 
     let navigation: Navigation?
@@ -94,6 +106,7 @@ struct StartupPreview: Codable {
     private let id: String
     private let folder: String
     private let notes: [Item]
+    private let totals: Totals?
     var request: Request?
     var scope = CollectionScope.all
 
@@ -104,7 +117,8 @@ struct StartupPreview: Codable {
         let definitions = Dictionary(types.map { ($0.name.folded, $0) }, uniquingKeysWith: { first, _ in first })
         let catalog = TypeCollection(names: library.types, definitions: Array(definitions.values))
         navigation = Navigation(folders: folders, catalog: catalog)
-        let visible = library.notes.prefix(10_000)
+        let visible = Self.visibleNotes(library.notes)
+        totals = visible.count < library.notes.count ? Totals(library.sidebarCounts) : nil
         let ranks = Self.ranks(for: visible, catalog: catalog)
         notes = visible.map { note in
             let name = catalog.canonical(note.type)
@@ -113,6 +127,29 @@ struct StartupPreview: Codable {
             return item
         }
         resetScope()
+    }
+
+    // A large recent archive can otherwise hide every Inbox row until the
+    // live index arrives. Reserve one window per primary list in library order.
+    private static func visibleNotes(_ notes: [Note]) -> ArraySlice<Note> {
+        let limit = 10_000
+        guard notes.count > limit else { return notes[...] }
+        let window = LibraryWindow().limit
+        let indices = notes.indices
+        var selected = IndexSet(indices.lazy.filter { notes[$0].inInbox }.prefix(window))
+        selected.formUnion(IndexSet(indices.lazy.filter { notes[$0].inAllNotes }.prefix(window)))
+        selected.formUnion(IndexSet(indices.lazy.filter { notes[$0].archived }.prefix(window)))
+        let recent = indices.lazy.filter { !selected.contains($0) }.prefix(limit - selected.count)
+        return selected.union(IndexSet(recent)).map { notes[$0] }[...]
+    }
+
+    func primaryCount(in scope: CollectionScope) -> Int? {
+        switch scope {
+        case .inbox: totals?.inbox
+        case .all: totals?.all
+        case .archive: totals?.archive
+        default: nil
+        }
     }
 
     // Cache relative order only. The property used for sorting can be private.
