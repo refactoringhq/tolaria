@@ -195,6 +195,20 @@ export const DESKTOP_SCENARIOS: readonly ScenarioDefinition[] = [
 		componentHints: ["src/components/Inspector.tsx"],
 	},
 	{
+		key: "desktop.editor.backlink-preview",
+		step: "3.6",
+		title: "Backlink preview and edit",
+		platform: "desktop",
+		flowId: "desktop-editor",
+		source: "desktop-app",
+		role: "Local vault owner",
+		summary:
+			"Hover a backlink in the inspector and press Ctrl+E to edit its source.",
+		viewports: DESKTOP_ONLY,
+		themes: DESKTOP_THEMES,
+		componentHints: ["src/components/inspector/BacklinkPreview.tsx"],
+	},
+	{
 		key: "desktop.commands.quick-open",
 		step: "4.1",
 		title: "Quick Open palette",
@@ -398,6 +412,7 @@ export const DESKTOP_FLOWS: readonly FlowDefinition[] = [
 			"desktop.editor.raw",
 			"desktop.editor.find",
 			"desktop.editor.inspector",
+			"desktop.editor.backlink-preview",
 		],
 	},
 	{
