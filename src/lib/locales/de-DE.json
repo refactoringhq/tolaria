@@ -106,6 +106,8 @@
   "menu.application": "Anwendungsmenü",
   "menu.file": "Datei",
   "menu.edit": "Bearbeiten",
+  "backlink.edit": "Strg+E oder Mittelklick zum Bearbeiten",
+  "backlink.changed": "Diese Notiz wurde geändert. Kopieren Sie Ihre Änderungen, bevor Sie die Vorschau erneut öffnen.",
   "menu.view": "Anzeigen",
   "menu.go": "Los",
   "menu.note": "Notiz",

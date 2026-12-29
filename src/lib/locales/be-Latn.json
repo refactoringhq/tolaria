@@ -19,6 +19,8 @@
   "menu.application": "Mieniu prahramy",
   "menu.file": "Fajl",
   "menu.edit": "Redahavannie",
+  "backlink.edit": "Ctrl+E abo siaredni klik, kab redahavać",
+  "backlink.changed": "Hetaja natatka źmianilasia. Skapijujcie praŭki pierad paŭtornym adkryćciom pieradprahladu.",
   "menu.view": "Vyhliad",
   "menu.go": "Pierajsci",
   "menu.note": "Natatka",

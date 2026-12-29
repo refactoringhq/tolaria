@@ -106,6 +106,8 @@
   "menu.application": "Menu aplikacji",
   "menu.file": "Plik",
   "menu.edit": "Edytuj",
+  "backlink.edit": "Naciśnij Ctrl+E lub kliknij środkowym przyciskiem myszy, aby edytować",
+  "backlink.changed": "Ta notatka została zmieniona. Skopiuj swoje zmiany, zanim ponownie otworzysz podgląd.",
   "menu.view": "Widok",
   "menu.go": "Przejdź",
   "menu.note": "Notatka",
