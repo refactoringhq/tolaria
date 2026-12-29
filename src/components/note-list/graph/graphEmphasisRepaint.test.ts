@@ -9,11 +9,31 @@ function heldFrames(): FrameScheduler {
 }
 
 type GraphUpdate = { hints?: { attributes?: string[] } };
+type ItemKind = "node" | "edge";
 
-function touches(update: GraphUpdate, fields: string[]): boolean {
-	return (
-		update.hints?.attributes?.some((field) => fields.includes(field)) ?? false
-	);
+/** Attribute hints that make Sigma refresh the item's indexation instead of only repainting it. */
+const REINDEXING_HINTS = {
+	node: ["x", "y", "zIndex", "type"],
+	edge: ["zIndex", "type"],
+};
+
+/** Sigma's bulk node updater only repaints when hints are given; its bulk edge updater always does. */
+function repaintsOnly(kind: ItemKind, update: GraphUpdate): boolean {
+	const hinted = update.hints?.attributes;
+	if (!hinted) return kind === "edge";
+	const reindexing =
+		kind === "node" ? REINDEXING_HINTS.node : REINDEXING_HINTS.edge;
+	return !hinted.some((field) => reindexing.includes(field));
+}
+
+function assertIndexed(
+	kind: ItemKind,
+	keys: string[],
+	known: Set<string> | undefined,
+) {
+	const missing = keys.find((key) => !known?.has(key));
+	if (missing !== undefined)
+		throw new Error(`Sigma: ${kind} "${missing}" can't be repaint`);
 }
 
 /**
@@ -21,26 +41,18 @@ function touches(update: GraphUpdate, fields: string[]): boolean {
  * indexed yet, and a bulk attribute update that skips indexation repaints only indexed items.
  */
 function sigmaIndexer(graph: Graph) {
-	const indexed = { node: new Set<string>(), edge: new Set<string>() };
-	const repaint = (kind: "node" | "edge", keys: string[]) => {
-		for (const key of keys) {
-			if (!indexed[kind].has(key))
-				throw new Error(`Sigma: ${kind} "${key}" can't be repaint`);
-		}
-	};
+	const indexed = new Map<ItemKind, Set<string>>();
 	graph.on("eachNodeAttributesUpdated", (update: GraphUpdate) => {
-		if (
-			update.hints?.attributes &&
-			!touches(update, ["x", "y", "zIndex", "type"])
-		)
-			repaint("node", graph.nodes());
+		if (repaintsOnly("node", update))
+			assertIndexed("node", graph.nodes(), indexed.get("node"));
 	});
 	graph.on("eachEdgeAttributesUpdated", (update: GraphUpdate) => {
-		if (!touches(update, ["zIndex", "type"])) repaint("edge", graph.edges());
+		if (repaintsOnly("edge", update))
+			assertIndexed("edge", graph.edges(), indexed.get("edge"));
 	});
 	const render = () => {
-		indexed.node = new Set(graph.nodes());
-		indexed.edge = new Set(graph.edges());
+		indexed.set("node", new Set(graph.nodes()));
+		indexed.set("edge", new Set(graph.edges()));
 	};
 	render();
 	return { render };
