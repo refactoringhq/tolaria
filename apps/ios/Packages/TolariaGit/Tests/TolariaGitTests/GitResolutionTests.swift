@@ -52,5 +52,21 @@ final class GitResolutionTests: XCTestCase {
         XCTAssertEqual(try vault.read("Other.md"), "Other")
         XCTAssertEqual(try vault.run(["show", "HEAD:Note.md"], in: vault.origin), "Phone")
     }
+
+    func testBothChoiceAvoidsCaseInsensitiveCollisionInMergedIndex() async throws {
+        let vault = try GitFixture()
+        defer { try? vault.close() }
+        try await vault.clone()
+        try vault.save("Local")
+        _ = try await vault.commit()
+        try vault.changeRemote("Remote")
+        try vault.changeRemote("Taken", path: "note (remote).md")
+        guard case .conflicts(let review) = try await vault.sync() else { return XCTFail("Missing conflict") }
+        let outcome = try await vault.sync(GitResolution(review: review, choices: ["Note.md": .both]))
+        XCTAssertEqual(outcome, .updated)
+        XCTAssertEqual(try vault.read("Note.md"), "Local")
+        XCTAssertEqual(try vault.read("Note (remote 2).md"), "Remote")
+        XCTAssertEqual(try vault.read("note (remote).md"), "Taken")
+    }
 }
 #endif

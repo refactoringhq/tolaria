@@ -99,6 +99,41 @@ final class GitHubRepositoryTests: XCTestCase {
         XCTAssertEqual(count, 1)
     }
 
+    func testInaccessibleInstallationIsSkippedWhenOtherInstallationsSucceed() async throws {
+        let wire = FixtureHTTP([
+            .json(#"{"total_count":2,"installations":[{"id":7},{"id":9}]}"#),
+            .status(403),
+            .json(#"{"total_count":1,"repositories":[\#(Fixtures.repository(9))]}"#)
+        ])
+        let account = GitHubAccount(transport: wire, storage: FixtureStore(try Fixtures.app()), clock: FixtureClock())
+        let repos = try await account.repositories()
+        XCTAssertEqual(repos.map(\.id), [9])
+    }
+
+    func testServerOutageOnOneInstallationStillFailsTheListing() async throws {
+        let wire = FixtureHTTP([
+            .json(#"{"total_count":2,"installations":[{"id":7},{"id":9}]}"#),
+            .status(503),
+            .json(#"{"total_count":1,"repositories":[\#(Fixtures.repository(9))]}"#)
+        ])
+        let account = GitHubAccount(transport: wire, storage: FixtureStore(try Fixtures.app()), clock: FixtureClock())
+        do {
+            _ = try await account.repositories()
+            XCTFail("Expected 503 outage to fail instead of returning truncated repositories")
+        } catch GitHubError.request {}
+    }
+
+    func testOvercountedTotalOnLaterRepositoryPageReturnsFetchedItems() async throws {
+        let wire = FixtureHTTP([
+            .json(#"{"total_count":1,"installations":[{"id":7}]}"#),
+            .json(#"{"total_count":3,"repositories":[\#(Fixtures.repository(1))]}"#),
+            .json(#"{"total_count":3,"repositories":[]}"#)
+        ])
+        let account = GitHubAccount(transport: wire, storage: FixtureStore(try Fixtures.app()), clock: FixtureClock())
+        let repos = try await account.repositories()
+        XCTAssertEqual(repos.map(\.id), [1])
+    }
+
     func testOnlyPlainGitHubHTTPSCloneURLsAreAccepted() throws {
         let url = try GitHubRepository.normalizedURL("https://github.com/owner/project/")
         XCTAssertEqual(url.absoluteString, "https://github.com/owner/project.git")

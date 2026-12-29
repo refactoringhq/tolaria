@@ -43,7 +43,7 @@ final class GitTransport {
             return try shallowFileTip(repo, remote: remote, branch: branch)
         }
         var options = try fetchOptions()
-        try transfer("refs/heads/\(branch):refs/remotes/origin/\(branch)") {
+        try transfer("+refs/heads/\(branch):refs/remotes/origin/\(branch)") {
             git_remote_fetch(remote, $0, &options, nil)
         }
         return try GitAdvertisement.tip(remote, branch: branch)
@@ -89,9 +89,18 @@ final class GitTransport {
         do {
             try transfer("\(ref):\(ref)") { git_remote_push(remote, $0, &options) }
             if let rejection { throw rejection }
+            try updateTrackingBranch(repo, branch: branch, to: new)
         } catch GitFailure.remoteChanged {
             throw GitPushRace(tip: new)
         }
+    }
+
+    private func updateTrackingBranch(_ repo: OpaquePointer, branch: String, to target: git_oid) throws {
+        var reference: OpaquePointer?
+        var oid = target
+        let status = git_reference_create(&reference, repo, "refs/remotes/origin/\(branch)", &oid, 1, nil)
+        if let reference { git_reference_free(reference) }
+        try checkGit(status)
     }
 
     private func validatedRemote(_ repo: OpaquePointer) throws -> OpaquePointer {
@@ -165,11 +174,20 @@ final class GitTransport {
             guard let raw else { return GIT_EUSER.rawValue }
             if let status {
                 let context = Unmanaged<GitTransport>.fromOpaque(raw).takeUnretainedValue()
-                let stale = ["non-fast-forward", "not-fast-forward", "stale info", "fetch first"]
-                context.rejection = stale.contains(String(cString: status)) ? .remoteChanged : .rejected
+                context.rejection = GitTransport.isPushRaceStatus(String(cString: status)) ? .remoteChanged : .rejected
             }
             return 0
         }
+    }
+
+    static func isPushRaceStatus(_ raw: String) -> Bool {
+        let message = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let exact = ["non-fast-forward", "not-fast-forward", "stale info", "fetch first"]
+        if exact.contains(message) { return true }
+        guard message.hasPrefix("cannot lock ref ") else { return false }
+        if message.contains("reference already exists") { return true }
+        if message.contains("reference is missing but expected ") { return true }
+        return message.contains(" is at ") && message.contains(" but expected ")
     }
 
     private func registerProgress(_ callbacks: inout git_remote_callbacks) {

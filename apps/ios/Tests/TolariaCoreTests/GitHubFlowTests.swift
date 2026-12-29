@@ -138,6 +138,45 @@ final class GitHubFlowTests: XCTestCase {
         XCTAssertTrue(try store.read()?.refreshToken == "stub-refresh")
     }
 
+    func testRotatedRefreshTokenPersistsAcrossExtendedIdentityOutage() async throws {
+        let store = FixtureStore(try Fixtures.legacy(expiring: true))
+        let rotated = #"{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600}"#
+        let wire = FixtureHTTP([.json(rotated), .offline, .offline])
+        let account = GitHubAccount(transport: wire, storage: store, clock: FixtureClock())
+        do {
+            _ = try await account.currentSession()
+            XCTFail("Expected network error after repeated /user outage")
+        } catch GitHubError.network {}
+        let saved = try XCTUnwrap(try store.read())
+        XCTAssertEqual(saved.accessToken, "new-access")
+        XCTAssertEqual(saved.refreshToken, "new-refresh")
+        XCTAssertEqual(saved.userID, 42)
+        let active = try await account.currentSession()
+        XCTAssertEqual(active?.accessToken, "new-access")
+        let count = await wire.sent.count
+        XCTAssertEqual(count, 3)
+    }
+
+    func testRepositoriesRefreshesReactivelyOn401WhenRefreshTokenExists() async throws {
+        let json = """
+        {"accessToken":"stale-access","refreshToken":"old-refresh","expiresAt":9000000000,
+        "userId":42,"login":"sample","provider":"github-app"}
+        """
+        let store = FixtureStore(try GitHubSession.decode(Data(json.utf8)))
+        let rotated = #"{"access_token":"fresh-access","refresh_token":"fresh-refresh","expires_in":3600}"#
+        let wire = FixtureHTTP([
+            .status(401),
+            .json(rotated),
+            .json(Fixtures.identity),
+            .json(#"{"total_count":1,"installations":[{"id":7}]}"#),
+            .json(#"{"total_count":1,"repositories":[\#(Fixtures.repository(1))]}"#)
+        ])
+        let account = GitHubAccount(transport: wire, storage: store, clock: FixtureClock())
+        let repos = try await account.repositories()
+        XCTAssertEqual(repos.map(\.id), [1])
+        XCTAssertEqual(try store.read()?.accessToken, "fresh-access")
+    }
+
     func testSignOutCancelsInstallationRequestsBeforeNextPage() async throws {
         let store = FixtureStore(try Fixtures.app())
         let wire = FixtureHTTP([

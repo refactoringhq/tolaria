@@ -143,7 +143,10 @@ struct GitHubDeviceFlow: Sendable {
         throw GitHubError.expired
     }
 
-    func refresh(_ session: GitHubSession) async throws -> GitHubSession {
+    func refresh(
+        _ session: GitHubSession,
+        onRotated: @Sendable (GitHubSession) async throws -> Void = { _ in }
+    ) async throws -> GitHubSession {
         guard let refresh = session.refreshToken else { throw GitHubError.expired }
         let fields = [
             "client_id": session.needsReconnect ? Self.legacyID : clientID,
@@ -153,9 +156,23 @@ struct GitHubDeviceFlow: Sendable {
         let token: GitHubGrant = try await api.post(.token, fields: fields)
         guard token.accessToken != nil else { throw GitHubError.expired }
         let issued = IssuedToken(grant: token, date: await clock.now())
-        let renewed = try await identifyRenewal(issued, provider: session.provider ?? .oauth)
-        guard renewed.userID == session.userID else { throw GitHubError.denied }
-        return renewed
+        let provider = session.provider ?? .oauth
+        do {
+            let renewed = try await identifyRenewal(issued, provider: provider)
+            guard renewed.userID == session.userID else { throw GitHubError.denied }
+            return renewed
+        } catch let error where isTransientRenewalError(error) {
+            let identity = GitHubIdentity(login: session.login, id: session.userID)
+            let fallback = try GitHubSession(grant: issued.grant, user: identity,
+                                             provider: provider, issued: issued.date)
+            try await onRotated(fallback)
+            throw error
+        }
+    }
+
+    private func isTransientRenewalError(_ error: Error) -> Bool {
+        guard let failure = error as? GitHubError else { return false }
+        return failure == .network || failure == .timeout
     }
 
     private struct IssuedToken: GitHubSensitive {

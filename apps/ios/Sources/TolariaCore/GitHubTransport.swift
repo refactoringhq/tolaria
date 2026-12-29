@@ -65,12 +65,26 @@ struct GitHubAPI: Sendable {
     let transport: any GitHubTransport
 
     func get<Item: Decodable>(_ endpoint: GitHubEndpoint, token: String) async throws -> Item {
+        let request = try authorizedRequest(endpoint, token: token)
+        return try await perform(request)
+    }
+
+    /// Returns nil only when GitHub explicitly denies or hides a resource (403/404).
+    /// Outages (5xx), rate limits (429), 401 and transport errors still throw.
+    func getAccessible<Item: Decodable>(_ endpoint: GitHubEndpoint, token: String) async throws -> Item? {
+        let request = try authorizedRequest(endpoint, token: token)
+        let response = try await sendResponse(request)
+        if response.status == 403 || response.status == 404 { return nil }
+        return try decodeResponse(response)
+    }
+
+    private func authorizedRequest(_ endpoint: GitHubEndpoint, token: String) throws -> URLRequest {
         guard GitHubValidation.token(token) else { throw GitHubError.denied }
         guard let url = URL(string: "https://api.github.com/" + endpoint.path) else { throw GitHubError.request }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-        return try await perform(request)
+        return request
     }
 
     func post<Item: Decodable>(_ form: Form, fields: [String: String]) async throws -> Item {
@@ -93,9 +107,18 @@ struct GitHubAPI: Sendable {
     }
 
     private func perform<Item: Decodable>(_ request: URLRequest) async throws -> Item {
+        let response = try await sendResponse(request)
+        return try decodeResponse(response)
+    }
+
+    private func sendResponse(_ request: URLRequest) async throws -> GitHubResponse {
         try Task.checkCancellation()
         let response = try await send(request)
         try Task.checkCancellation()
+        return response
+    }
+
+    private func decodeResponse<Item: Decodable>(_ response: GitHubResponse) throws -> Item {
         if response.status == 401 { throw GitHubError.expired }
         guard (200...299).contains(response.status) else { throw GitHubError.request }
         let decoder = JSONDecoder()

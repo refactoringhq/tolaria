@@ -71,6 +71,33 @@ final class GitPushRaceTests: XCTestCase {
         XCTAssertEqual(try vault.run(["show", "HEAD:Note.md"], in: vault.origin), "Changed again")
     }
 
+    func testUpstreamAmendedCommitSyncsCleanlyWithoutStaleTrackingRef() async throws {
+        let vault = try GitFixture()
+        defer { try? vault.close() }
+        try await vault.clone()
+        try vault.run(["commit", "--amend", "-m", "Rewritten upstream"], in: vault.other)
+        try vault.run(["push", "--force", "origin", "HEAD"], in: vault.other)
+        let result = try await vault.sync()
+        XCTAssertEqual(result, .updated)
+        XCTAssertEqual(try vault.run(["rev-parse", "HEAD"], in: vault.root),
+                       try vault.run(["rev-parse", "HEAD"], in: vault.origin))
+    }
+
+    func testPushRaceStatusClassificationDistinguishesRacesFromPolicyRejections() {
+        XCTAssertTrue(GitTransport.isPushRaceStatus("non-fast-forward"))
+        XCTAssertTrue(GitTransport.isPushRaceStatus(
+            "cannot lock ref 'refs/heads/main': is at abcdef1 but expected 1234567"
+        ))
+        XCTAssertTrue(GitTransport.isPushRaceStatus(
+            "cannot lock ref 'refs/heads/main': reference already exists"
+        ))
+        XCTAssertFalse(GitTransport.isPushRaceStatus(
+            "cannot lock ref 'refs/heads/a/b': 'refs/heads/a' exists; cannot create 'refs/heads/a/b'"
+        ))
+        XCTAssertFalse(GitTransport.isPushRaceStatus("protected branch hook declined (non-fast-forward policy)"))
+        XCTAssertFalse(GitTransport.isPushRaceStatus("permission denied"))
+    }
+
     private func prepare(_ vault: GitFixture) async throws {
         try await vault.clone()
         try vault.save("Local", at: vault.root.appending(path: "Phone.md"))

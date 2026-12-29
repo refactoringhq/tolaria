@@ -38,7 +38,7 @@ struct GitCloneSource {
         guard try GitAdvertisement.tip(remote, branch: String(branch)).map(gitID) == gitID(head.oid) else {
             throw GitFailure.remoteChanged
         }
-        return "\(target):refs/remotes/origin/\(branch)"
+        return "+\(target):refs/remotes/origin/\(branch)"
     }
 
     private static func defaultRef(

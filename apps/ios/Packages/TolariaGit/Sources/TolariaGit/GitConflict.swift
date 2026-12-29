@@ -79,6 +79,19 @@ struct GitConflict {
 
     private func available(_ path: String) -> Bool {
         guard !FileManager.default.fileExists(atPath: root.appending(path: path).path) else { return false }
-        return (0...3).allSatisfy { git_index_get_bypath(index, path, $0) == nil }
+        let candidate = path.lowercased()
+        let count = git_index_entrycount(index)
+        for position in 0..<count {
+            guard let entry = git_index_get_byindex(index, position),
+                  let raw = entry.pointee.path else { continue }
+            if Self.collides(String(cString: raw).lowercased(), with: candidate) { return false }
+        }
+        return true
+    }
+
+    private static func collides(_ existing: String, with candidate: String) -> Bool {
+        if existing == candidate { return true }
+        if existing.hasPrefix(candidate + "/") { return true }
+        return candidate.hasPrefix(existing + "/")
     }
 }

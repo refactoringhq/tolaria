@@ -75,7 +75,7 @@ struct SyncRecord: Codable, Equatable, Sendable {
     mutating func classifyLocalFiles(_ ignored: Set<String>, through checkpoint: Int) {
         let newer = pendingPaths.filter { $0.revision > checkpoint }
         let excluded = ignored.filter { path in
-            !newer.contains { path == $0.path || path.hasPrefix($0.path + "/") }
+            validLocalPath(path) && !newer.contains { path == $0.path || path.hasPrefix($0.path + "/") }
         }
         localOnlyPaths = excluded
         pendingPaths.removeAll { $0.revision <= checkpoint && excluded.contains($0.path) }

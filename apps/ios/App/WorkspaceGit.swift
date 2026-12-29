@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 import TolariaGit
 
@@ -84,8 +85,10 @@ extension Workspace {
         }
         do {
             return try await ManagedVaults(home: home).clone(repository) { remote, root in
-                let session = try await connection.currentSession()
-                try await client.clone(remote: remote, to: root, token: session?.accessToken, progress: send)
+                let request = GitCloneRequest(
+                    remote: remote, root: root, client: client, connection: connection, progress: send
+                )
+                try await request.run()
             }
         } catch {
             let rejected = error as? GitFailure == .authentication
@@ -193,9 +196,7 @@ extension Workspace {
 
     private func synchronizeGit(_ vault: Vault, url: URL, revision: Int, resolution: GitResolution?) async throws {
         state.patch(vault) { $0.phase = .fetch }
-        let session = try await account.currentSession()
-        let outcome = try await git.sync(at: vault.root, remote: url, token: session?.accessToken,
-                                         author: session.gitAuthor, resolution: resolution, progress: progressHandler())
+        let outcome = try await syncWithAuthRecovery(vault: vault, url: url, resolution: resolution)
         try await reload()
         if case .conflicts(let review) = outcome {
             let comparison = try await git.previews(at: vault.root, review: review)
@@ -203,10 +204,55 @@ extension Workspace {
             gitReview = review
             failedSync(vault, kind: .conflict)
         } else {
-            versions = []
-            gitReview = nil
+            clearConflictReview()
             let ignored = try await localFiles(in: vault, verifyingTracked: true)
             completedSync(vault, revision: revision, excluding: ignored)
+        }
+    }
+
+    private func clearConflictReview() {
+        versions = []
+        gitReview = nil
+    }
+
+    private func syncWithAuthRecovery(
+        vault: Vault, url: URL, resolution: GitResolution?
+    ) async throws -> GitSync {
+        let reachedPush = OSAllocatedUnfairLock(initialState: false)
+        let forward = progressHandler()
+        let tracked: GitProgressHandler = { update in
+            if update.phase == .push { reachedPush.withLock { $0 = true } }
+            forward(update)
+        }
+        do {
+            return try await runSyncWithRefresh(
+                vault: vault, url: url, resolution: resolution, reachedPush: reachedPush, progress: tracked
+            )
+        } catch {
+            // Once merge has advanced HEAD and push began, any pre-merge conflict review is stale.
+            if resolution != nil, reachedPush.withLock({ $0 }) { clearConflictReview() }
+            throw error
+        }
+    }
+
+    private func runSyncWithRefresh(
+        vault: Vault, url: URL, resolution: GitResolution?,
+        reachedPush: OSAllocatedUnfairLock<Bool>, progress: @escaping GitProgressHandler
+    ) async throws -> GitSync {
+        let session = try await account.currentSession()
+        do {
+            return try await git.sync(at: vault.root, remote: url, token: session?.accessToken,
+                                      author: session.gitAuthor, resolution: resolution, progress: progress)
+        } catch GitFailure.authentication where session?.refreshToken != nil {
+            guard let token = session?.accessToken,
+                  let renewed = try await account.refreshedSession(replacing: token) else {
+                throw GitFailure.authentication
+            }
+            // If merge already advanced HEAD before push hit 401, retry pushing without re-applying resolution.
+            let nextResolution = reachedPush.withLock { $0 } ? nil : resolution
+            return try await git.sync(at: vault.root, remote: url, token: renewed.accessToken,
+                                      author: renewed.gitAuthor, resolution: nextResolution,
+                                      progress: progress)
         }
     }
 
@@ -239,12 +285,64 @@ extension Workspace {
     private func reportGitFailure(_ error: Error, vault: Vault, automatic: Bool) {
         let reason = GitIssue(error)
         if reason.kind == .local { state.telemetry.report(.git) }
-        if reason.resetReview {
-            versions = []
-            gitReview = nil
-        }
+        if reason.resetReview { clearConflictReview() }
         failedSync(vault, kind: reason.kind)
         if !automatic { failed = reason.key }
+    }
+}
+
+private struct GitCloneRequest: Sendable {
+    private enum RetryOutcome { case completed, fallback(Error?) }
+
+    let remote: URL
+    let root: URL
+    let client: GitClient
+    let connection: GitHubAccount
+    let progress: GitProgressHandler
+
+    func run() async throws {
+        let (session, sessionError) = try await loadSession()
+        do {
+            try await client.clone(remote: remote, to: root, token: session?.accessToken, progress: progress)
+        } catch GitFailure.authentication {
+            guard let failed = session else { throw sessionError ?? GitFailure.authentication }
+            try await retry(after: failed)
+        }
+    }
+
+    private func loadSession() async throws -> (GitHubSession?, Error?) {
+        do {
+            return (try await connection.currentSession(), nil)
+        } catch let error as GitHubError where error == .expired || error == .denied || error == .credentials {
+            // An expired or unreadable GitHub session must not prevent cloning a public repository by URL.
+            return (nil, error)
+        }
+    }
+
+    private func retry(after failed: GitHubSession) async throws {
+        guard case .fallback(let refreshError) = try await tryRefreshed(after: failed) else { return }
+        do {
+            try await client.clone(remote: remote, to: root, token: nil, progress: progress)
+        } catch GitFailure.authentication { throw refreshError ?? GitFailure.authentication }
+    }
+
+    private func tryRefreshed(after failed: GitHubSession) async throws -> RetryOutcome {
+        guard failed.refreshToken != nil else { return .fallback(nil) }
+        do {
+            guard let renewed = try await connection.refreshedSession(replacing: failed.accessToken) else {
+                return .fallback(nil)
+            }
+            return try await attemptAuthorized(token: renewed.accessToken)
+        } catch let error as GitHubError where error == .expired || error == .denied || error == .credentials {
+            return .fallback(error)
+        }
+    }
+
+    private func attemptAuthorized(token: String) async throws -> RetryOutcome {
+        do {
+            try await client.clone(remote: remote, to: root, token: token, progress: progress)
+            return .completed
+        } catch GitFailure.authentication { return .fallback(nil) }
     }
 }
 
@@ -288,6 +386,8 @@ private struct GitIssue {
         case .operation:
             key = "mobile.vaults.requestFailed"
             kind = .retry
+        case .rejected, .unsupportedConflict:
+            resetReview = true
         default: break
         }
     }

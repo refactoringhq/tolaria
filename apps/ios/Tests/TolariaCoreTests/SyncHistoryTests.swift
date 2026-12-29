@@ -128,4 +128,17 @@ final class SyncHistoryTests: XCTestCase {
         XCTAssertEqual(Set(current.pendingPaths.map(\.path)), paths)
         XCTAssertTrue(current.pending("New/Other.md"))
     }
+
+    @MainActor
+    func testIgnoredPathsWithBackslashDoNotPoisonSyncHistoryPersistence() async throws {
+        let fixture = try VaultStorageFixture(self)
+        let files = MobilePreferences(home: fixture.home)
+        let history = SyncHistory(files: files)
+        await history.restore()
+        history.patch("desk") { $0.classifyLocalFiles(["Private.md", #"bad\name.md"#], through: 0) }
+        try await history.persist()
+        let saved = try await files.readHistory()
+        XCTAssertEqual(saved["desk"]?.localOnlyPaths, ["Private.md"])
+        XCTAssertFalse(history.failed)
+    }
 }

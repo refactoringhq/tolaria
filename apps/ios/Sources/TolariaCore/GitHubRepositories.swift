@@ -69,14 +69,31 @@ struct GitHubRepositories: Sendable {
         let installations = try await collect(\.installations, token: token, endpoint: GitHubEndpoint.installations)
         var unique = [GitHubRepository]()
         var seen = Set<Int>()
+        var accessible = 0
         for installation in installations {
             guard GitHubValidation.id(installation.id) else { throw GitHubError.request }
-            let repos = try await collect(\.repositories, token: token) { index in
-                .repositories(installation: installation.id, page: index)
-            }
+            guard let repos = try await installationRepositories(installation.id, token: token) else { continue }
+            accessible += 1
             unique += repos.filter { seen.insert($0.id).inserted }
         }
+        if !installations.isEmpty && accessible == 0 { throw GitHubError.request }
         return unique
+    }
+
+    private func installationRepositories(_ id: Int, token: String) async throws -> [GitHubRepository]? {
+        var items = [GitHubRepository]()
+        var total: Int?
+        for index in 1...10_000 {
+            guard let response: Page = try await api.getAccessible(.repositories(installation: id, page: index),
+                                                                   token: token) else {
+                return index == 1 ? nil : items
+            }
+            if let finished = try appendPage(response, field: \.repositories, index: index,
+                                             total: &total, items: &items) {
+                return finished
+            }
+        }
+        throw GitHubError.request
     }
 
     private func legacy(_ token: String, page: Int?) async throws -> [GitHubRepository] {
@@ -107,18 +124,27 @@ struct GitHubRepositories: Sendable {
         _ field: KeyPath<Page, [Item]?>, token: String, endpoint: (Int) -> GitHubEndpoint
     ) async throws -> [Item] {
         var items = [Item]()
-        var index = 1
         var total: Int?
-        repeat {
+        for index in 1...10_000 {
             let response: Page = try await api.get(endpoint(index), token: token)
-            guard response.totalCount >= 0, let batch = response[keyPath: field] else { throw GitHubError.request }
-            let expected = min(total ?? response.totalCount, response.totalCount)
-            guard !batch.isEmpty || items.count >= expected else { throw GitHubError.request }
-            items += batch
-            if items.count >= expected { return items }
-            total = expected
-            index += 1
-        } while index <= 10_000
+            if let finished = try appendPage(response, field: field, index: index, total: &total, items: &items) {
+                return finished
+            }
+        }
         throw GitHubError.request
+    }
+
+    private func appendPage<Item>(
+        _ response: Page, field: KeyPath<Page, [Item]?>, index: Int, total: inout Int?, items: inout [Item]
+    ) throws -> [Item]? {
+        guard response.totalCount >= 0, let batch = response[keyPath: field] else { throw GitHubError.request }
+        let expected = min(total ?? response.totalCount, response.totalCount)
+        if batch.isEmpty {
+            guard index > 1 || items.count >= expected else { throw GitHubError.request }
+            return items
+        }
+        items += batch
+        total = expected
+        return items.count >= expected ? items : nil
     }
 }

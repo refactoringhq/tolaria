@@ -22,6 +22,26 @@ final class CopyImpactTests: XCTestCase {
         XCTAssertTrue(committed.unpublished)
         XCTAssertFalse(committed.modified)
         XCTAssertTrue(committed.privateFiles)
+        _ = try await vault.sync()
+        let synced = try await vault.client.removalImpact(at: vault.root)
+        XCTAssertFalse(synced.unpublished)
+        XCTAssertFalse(synced.modified)
+        XCTAssertTrue(synced.privateFiles)
+    }
+
+    func testEmptyRemoteFirstPushCreatesTrackingRefForRemovalReview() async throws {
+        let vault = try GitFixture()
+        defer { try? vault.close() }
+        let empty = vault.base.appending(path: "empty.git")
+        try vault.run(["init", "--bare", "-b", "main", empty.path])
+        let client = GitClient(localRemote: empty)
+        try await client.clone(remote: empty, to: vault.root)
+        try vault.save("First note")
+        _ = try await client.commit(at: vault.root, message: "Initial note", author: vault.author)
+        _ = try await client.sync(at: vault.root, remote: empty, author: vault.author)
+        let impact = try await client.removalImpact(at: vault.root)
+        XCTAssertFalse(impact.unpublished)
+        XCTAssertFalse(impact.modified)
     }
 }
 #endif

@@ -98,9 +98,43 @@ extension GitHubAccount {
         return refreshed
     }
 
-    func repositories(page: Int? = nil) async throws -> [GitHubRepository] {
-        guard let active = try await currentSession() else { throw GitHubError.expired }
+    func refreshedSession(replacing failedToken: String) async throws -> GitHubSession? {
+        try Task.checkCancellation()
         let id = revision
+        guard let current = try restore() else { return nil }
+        guard current.accessToken == failedToken else { return current }
+        guard current.refreshToken != nil else { throw GitHubError.expired }
+        let refreshed = try await renewal(current, id: id).value
+        try Task.checkCancellation()
+        guard revision == id else { throw CancellationError() }
+        return refreshed
+    }
+
+    func repositories(page: Int? = nil) async throws -> [GitHubRepository] {
+        let id = revision
+        guard let active = try await currentSession() else { throw GitHubError.expired }
+        guard revision == id else { throw CancellationError() }
+        do {
+            return try await fetchRepositories(for: active, page: page, revision: id)
+        } catch GitHubError.expired where active.refreshToken != nil {
+            return try await retryRepositoriesAfterExpiry(replacing: active.accessToken, page: page, revision: id)
+        }
+    }
+
+    private func retryRepositoriesAfterExpiry(
+        replacing failedToken: String, page: Int?, revision id: UUID
+    ) async throws -> [GitHubRepository] {
+        guard revision == id else { throw CancellationError() }
+        guard let renewed = try await refreshedSession(replacing: failedToken) else {
+            throw GitHubError.expired
+        }
+        guard revision == id else { throw CancellationError() }
+        return try await fetchRepositories(for: renewed, page: page, revision: id)
+    }
+
+    private func fetchRepositories(
+        for active: GitHubSession, page: Int?, revision id: UUID
+    ) async throws -> [GitHubRepository] {
         let requestID = UUID()
         let task = Task { try await catalog.list(for: active, page: page) }
         listings[requestID] = task
@@ -110,14 +144,20 @@ extension GitHubAccount {
         return items
     }
 
+    private func persistSession(_ updated: GitHubSession, ifRevision id: UUID) throws {
+        guard revision == id else { throw CancellationError() }
+        try storage.save(updated)
+        session = updated
+    }
+
     private func renewal(_ current: GitHubSession, id: UUID) -> Task<GitHubSession, Error> {
         if let refreshing { return refreshing }
         let task = Task {
             defer { if revision == id { refreshing = nil } }
-            let verified = try await flow.refresh(current)
-            guard revision == id else { throw CancellationError() }
-            try storage.save(verified)
-            session = verified
+            let verified = try await flow.refresh(current) { rotated in
+                try await self.persistSession(rotated, ifRevision: id)
+            }
+            try persistSession(verified, ifRevision: id)
             return verified
         }
         refreshing = task
