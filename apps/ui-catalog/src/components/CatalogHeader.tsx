@@ -1,6 +1,7 @@
 import {
+	ClockCounterClockwise,
+	Cube,
 	Desktop,
-	GitDiff,
 	Globe,
 	Keyboard,
 	ListBullets,
@@ -9,7 +10,7 @@ import {
 	SquaresFour,
 	Sun,
 } from "@phosphor-icons/react";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type {
@@ -24,33 +25,29 @@ interface CatalogHeaderProps {
 	manifest: CatalogManifest;
 	route: CatalogRouteState;
 	chromeTheme: CatalogTheme;
-	desktopChanges: number;
-	webChanges: number;
+	desktopRecentCount: number;
+	webRecentCount: number;
 	searchInputRef: RefObject<HTMLInputElement | null>;
 	onUpdateRoute: (patch: Partial<CatalogRouteState>) => void;
 	onToggleChromeTheme: () => void;
 	onOpenShortcuts: () => void;
 }
 
-interface PlatformTabProps {
-	platform: CatalogPlatform;
-	active: boolean;
-	label: string;
-	captured: number;
-	total: number;
-	changes: number;
-	onSelect: () => void;
-}
-
 function PlatformTab({
 	platform,
 	active,
 	label,
-	captured,
+	live,
 	total,
-	changes,
 	onSelect,
-}: PlatformTabProps) {
+}: {
+	platform: CatalogPlatform;
+	active: boolean;
+	label: string;
+	live: number;
+	total: number;
+	onSelect: () => void;
+}) {
 	return (
 		<button
 			type="button"
@@ -70,38 +67,38 @@ function PlatformTab({
 			)}
 			<span>{label}</span>
 			<span className="catalog-mono text-[11px] text-[var(--text-muted)]">
-				{captured}/{total}
+				{live}/{total}
 			</span>
-			{changes > 0 && (
-				<span
-					title={`${changes} unreviewed screen(s)`}
-					className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-blue)] px-1 text-[10px] font-semibold text-[var(--text-on-fill)]"
-				>
-					{changes}
-				</span>
-			)}
 		</button>
 	);
 }
 
-interface ViewTabProps {
+function iconForView(view: CatalogView, active: boolean): ReactNode {
+	if (view === "flows") {
+		return <ListBullets size={14} weight={active ? "bold" : "regular"} />;
+	}
+	if (view === "screens") {
+		return <SquaresFour size={14} weight={active ? "fill" : "regular"} />;
+	}
+	if (view === "components") {
+		return <Cube size={14} weight={active ? "fill" : "regular"} />;
+	}
+	return <ClockCounterClockwise size={14} weight={active ? "bold" : "regular"} />;
+}
+
+function ViewTab({
+	view,
+	active,
+	label,
+	badge,
+	onSelect,
+}: {
 	view: CatalogView;
 	active: boolean;
 	label: string;
 	badge?: number;
 	onSelect: () => void;
-}
-
-function ViewTab({ view, active, label, badge, onSelect }: ViewTabProps) {
-	const icon =
-		view === "flows" ? (
-			<ListBullets size={14} weight={active ? "bold" : "regular"} />
-		) : view === "screens" ? (
-			<SquaresFour size={14} weight={active ? "fill" : "regular"} />
-		) : (
-			<GitDiff size={14} weight={active ? "bold" : "regular"} />
-		);
-
+}) {
 	return (
 		<button
 			type="button"
@@ -114,10 +111,10 @@ function ViewTab({ view, active, label, badge, onSelect }: ViewTabProps) {
 					: "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
 			}`}
 		>
-			{icon}
+			{iconForView(view, active)}
 			<span>{label}</span>
 			{badge !== undefined && badge > 0 && (
-				<span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-red)] px-1 text-[10px] font-semibold text-[var(--text-on-fill)]">
+				<span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-blue)] px-1 text-[10px] font-semibold text-[var(--text-on-fill)]">
 					{badge}
 				</span>
 			)}
@@ -129,15 +126,15 @@ export function CatalogHeader({
 	manifest,
 	route,
 	chromeTheme,
-	desktopChanges,
-	webChanges,
+	desktopRecentCount,
+	webRecentCount,
 	searchInputRef,
 	onUpdateRoute,
 	onToggleChromeTheme,
 	onOpenShortcuts,
 }: CatalogHeaderProps) {
-	const activeChanges =
-		route.platform === "desktop" ? desktopChanges : webChanges;
+	const activeRecent =
+		route.platform === "desktop" ? desktopRecentCount : webRecentCount;
 	const { desktop, web } = manifest.summary;
 
 	return (
@@ -164,18 +161,16 @@ export function CatalogHeader({
 						platform="desktop"
 						active={route.platform === "desktop"}
 						label="Desktop"
-						captured={desktop.capturedScreens + desktop.partialScreens}
+						live={desktop.liveScreens}
 						total={desktop.totalScreens}
-						changes={desktopChanges}
 						onSelect={() => onUpdateRoute({ platform: "desktop" })}
 					/>
 					<PlatformTab
 						platform="web"
 						active={route.platform === "web"}
 						label="Web"
-						captured={web.capturedScreens + web.partialScreens}
+						live={web.liveScreens}
 						total={web.totalScreens}
-						changes={webChanges}
 						onSelect={() => onUpdateRoute({ platform: "web" })}
 					/>
 				</fieldset>
@@ -195,16 +190,22 @@ export function CatalogHeader({
 					onSelect={() => onUpdateRoute({ view: "screens" })}
 				/>
 				<ViewTab
+					view="components"
+					active={route.view === "components"}
+					label="Components"
+					onSelect={() => onUpdateRoute({ view: "components" })}
+				/>
+				<ViewTab
 					view="changes"
 					active={route.view === "changes"}
-					label="Changes"
-					badge={activeChanges}
+					label="Recent"
+					badge={activeRecent}
 					onSelect={() => onUpdateRoute({ view: "changes" })}
 				/>
 			</nav>
 
 			<div className="flex items-center gap-2">
-				<div className="relative hidden md:block w-52 lg:w-64">
+				<div className="relative hidden md:block w-48 lg:w-60">
 					<MagnifyingGlass
 						size={13}
 						className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
@@ -214,8 +215,8 @@ export function CatalogHeader({
 						type="search"
 						value={route.search}
 						onChange={(event) => onUpdateRoute({ search: event.target.value })}
-						placeholder="Filter screens… (/)"
-						aria-label="Filter screens"
+						placeholder="Filter… (/)"
+						aria-label="Filter catalog"
 						className="h-8 pl-8 pr-2 text-xs bg-[var(--surface-app)]"
 					/>
 				</div>

@@ -14,21 +14,14 @@ export type CaptureSource =
 	| "external"
 	| "planned";
 
-export type ScreenVersion = "current" | "proposed" | "previous";
+export type InteractiveMountKind =
+	| "component"
+	| "app-shell"
+	| "cloud-html"
+	| "site-page"
+	| "external";
 
-export type DiffStatus =
-	| "unchanged"
-	| "changed"
-	| "new"
-	| "removed"
-	| "missing";
-
-export type ScreenAvailability =
-	| "captured"
-	| "partial"
-	| "missing"
-	| "external"
-	| "planned";
+export type ScreenAvailability = "live" | "missing" | "external" | "planned";
 
 export interface ViewportSpec {
 	id: CatalogViewport;
@@ -59,6 +52,14 @@ export const SOURCE_LABELS: Record<CaptureSource, string> = {
 	planned: "Planned / Check",
 };
 
+export const MOUNT_LABELS: Record<InteractiveMountKind, string> = {
+	component: "Live Component",
+	"app-shell": "Live App",
+	"cloud-html": "Live Cloud HTML",
+	"site-page": "Live Website",
+	external: "External",
+};
+
 export interface ScenarioDefinition {
 	readonly key: string;
 	readonly step: string;
@@ -85,128 +86,60 @@ export interface FlowDefinition {
 	readonly screenKeys: readonly string[];
 }
 
-export interface CaptureVariantRecord {
-	viewport: CatalogViewport;
-	theme: CatalogTheme;
-	imagePath: string;
-	width: number;
-	height: number;
-	sha256: string;
-	capturedAt: string;
-	source: CaptureSource;
+export interface RecentChangeRecord {
 	commitSha: string;
-	cloudCommitSha?: string;
-	webLockSha?: string;
-	buildLabel?: string;
+	shortSha: string;
+	date: string;
+	subject: string;
+	matchedFiles: string[];
 }
 
-export interface CaptureFragmentEntry {
+export interface CloudDocFragmentEntry {
 	screenKey: string;
-	platform: CatalogPlatform;
-	viewport: CatalogViewport;
-	theme: CatalogTheme;
-	source: CaptureSource;
-	relativeImagePath: string;
-	width: number;
-	height: number;
-	capturedAt: string;
-	notes?: string;
-}
-
-export interface CaptureFragment {
-	schemaVersion: 1;
-	runner: string;
-	platform: CatalogPlatform;
-	source: CaptureSource;
+	source: "web-cloud" | "web-email";
+	relativeHtmlPath: string;
 	generatedAt: string;
-	commitSha: string;
-	cloudCommitSha?: string;
+}
+
+export interface CloudDocFragment {
+	schemaVersion: 2;
+	runner: "web-cloud";
+	generatedAt: string;
+	cloudCommitSha: string;
 	webLockSha?: string;
-	buildLabel?: string;
-	captures: CaptureFragmentEntry[];
+	docs: CloudDocFragmentEntry[];
 }
 
-export interface ChangedRegion {
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-}
-
-export interface VariantDiffRecord {
-	viewport: CatalogViewport;
-	theme: CatalogTheme;
-	status: DiffStatus;
-	diffPixels: number;
-	totalPixels: number;
-	diffRatio: number;
-	diffImagePath?: string;
-	baselineImagePath?: string;
-	baselineReviewedAt?: string;
-	baselineCommitSha?: string;
-	dimensionsChanged?: boolean;
-	changedRegions?: ChangedRegion[];
-}
-
-export interface ProposalRecord {
-	id: string;
-	screenKey: string;
-	platform: CatalogPlatform;
-	viewport: CatalogViewport;
-	theme: CatalogTheme;
-	imagePath: string;
-	title: string;
-	author: string;
-	rationale: string;
-	createdAt: string;
-	linearIssue?: string;
-	status: "draft" | "review" | "approved" | "implemented";
-}
-
-export interface BaselineVariantEntry {
-	screenKey: string;
-	platform: CatalogPlatform;
-	viewport: CatalogViewport;
-	theme: CatalogTheme;
-	imagePath: string;
+export interface LiveCloudHtmlPaths {
+	light: string;
+	dark: string;
 	sha256: string;
-	width: number;
-	height: number;
-	reviewedAt: string;
-	commitSha: string;
-}
-
-export interface BaselineManifest {
-	schemaVersion: 1;
-	updatedAt: string;
-	entries: Record<string, BaselineVariantEntry>;
+	generatedAt: string;
+	cloudCommitSha: string;
 }
 
 export interface CatalogScreenEntry {
 	scenario: ScenarioDefinition;
 	availability: ScreenAvailability;
-	current: Record<string, CaptureVariantRecord>;
-	previous: Record<string, BaselineVariantEntry>;
-	proposals: ProposalRecord[];
-	diffs: Record<string, VariantDiffRecord>;
-	hasChanges: boolean;
-	maxDiffRatio: number;
-	changeStatus: DiffStatus;
+	mountKind: InteractiveMountKind;
+	cloudHtml?: LiveCloudHtmlPaths;
+	siteRoute?: string;
+	componentStoryIds: string[];
+	recentChanges: RecentChangeRecord[];
+	lastChangedAt?: string;
 }
 
 export interface PlatformSummary {
 	totalScreens: number;
-	capturedScreens: number;
-	partialScreens: number;
-	plannedOrExternalScreens: number;
+	liveScreens: number;
+	externalScreens: number;
 	missingScreens: number;
-	changedScreens: number;
-	newScreens: number;
+	recentlyChangedScreens: number;
 	flowCount: number;
 }
 
 export interface CatalogManifest {
-	schemaVersion: 1;
+	schemaVersion: 2;
 	generatedAt: string;
 	build: {
 		tolariaSha: string;
@@ -225,21 +158,6 @@ export interface CatalogManifest {
 }
 
 const SCENARIO_KEY_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/u;
-
-export function variantId(
-	viewport: CatalogViewport,
-	theme: CatalogTheme,
-): string {
-	return `${viewport}:${theme}`;
-}
-
-export function baselineEntryKey(
-	screenKey: string,
-	viewport: CatalogViewport,
-	theme: CatalogTheme,
-): string {
-	return `${screenKey}::${variantId(viewport, theme)}`;
-}
 
 export function isValidScenarioKey(key: string): boolean {
 	return SCENARIO_KEY_PATTERN.test(key);

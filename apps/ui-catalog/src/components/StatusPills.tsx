@@ -1,17 +1,19 @@
 import {
-	CheckCircle,
 	Clock,
 	Desktop,
 	EnvelopeSimple,
 	Globe,
+	Lightning,
 	Sparkle,
 	WarningCircle,
 } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import {
 	type CaptureSource,
-	type DiffStatus,
+	type InteractiveMountKind,
+	MOUNT_LABELS,
 	SOURCE_LABELS,
+	type ScreenAvailability,
 } from "../../scenarios/schema.ts";
 
 interface SourceStyle {
@@ -75,39 +77,35 @@ export function SourcePill({ source }: { source: CaptureSource }) {
 	);
 }
 
-export function DiffStatusPill({
-	status,
-	diffRatio,
+export function LiveMountPill({
+	availability,
+	mountKind,
 }: {
-	status: DiffStatus;
-	diffRatio: number;
+	availability: ScreenAvailability;
+	mountKind: InteractiveMountKind;
 }) {
-	if (status === "changed") {
-		const pct = (diffRatio * 100).toFixed(diffRatio < 0.01 ? 2 : 1);
-		return (
-			<span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full bg-[var(--accent-red-light)] px-2 py-0.5 text-[11px] font-medium leading-4 text-[var(--accent-red-text)]">
-				<span className="size-1.5 rounded-full bg-[var(--accent-red)]" />
-				<span>Changed {pct}%</span>
-			</span>
-		);
-	}
-	if (status === "new") {
-		return (
-			<span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full bg-[var(--accent-blue-light)] px-2 py-0.5 text-[11px] font-medium leading-4 text-[var(--accent-blue-text)]">
-				<span className="size-1.5 rounded-full bg-[var(--accent-blue)]" />
-				<span>New capture</span>
-			</span>
-		);
-	}
-	if (status === "unchanged") {
+	if (availability === "live") {
 		return (
 			<span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full bg-[var(--accent-green-light)] px-2 py-0.5 text-[11px] font-medium leading-4 text-[var(--accent-green-text)]">
-				<CheckCircle size={12} weight="fill" />
-				<span>Reviewed</span>
+				<Lightning size={11} weight="fill" />
+				<span>{MOUNT_LABELS[mountKind]}</span>
 			</span>
 		);
 	}
-	return null;
+	if (availability === "external") {
+		return (
+			<span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full bg-[var(--accent-yellow-light)] px-2 py-0.5 text-[11px] font-medium leading-4 text-[var(--accent-yellow-text)]">
+				<WarningCircle size={11} weight="bold" />
+				<span>External handoff</span>
+			</span>
+		);
+	}
+	return (
+		<span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full bg-[var(--state-hover)] px-2 py-0.5 text-[11px] font-medium leading-4 text-[var(--text-secondary)]">
+			<Clock size={11} />
+			<span>Sync needed</span>
+		</span>
+	);
 }
 
 export function TolariaMark({ size = 20 }: { size?: number }) {
