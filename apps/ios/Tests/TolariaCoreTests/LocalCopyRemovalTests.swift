@@ -23,6 +23,23 @@ final class LocalCopyRemovalTests: XCTestCase {
         XCTAssertNil(reopened.active)
     }
 
+    func testDeletingLocalAndGitCopiesStillWorksAfterAnotherProviderFolderIsDeleted() async throws {
+        let copy = try await LocalVaultFixture(self, linked: true)
+        try FileManager.default.removeItem(at: copy.provider.deletingLastPathComponent())
+        let approval = try await copy.manager.reviewLocalCopy(copy.vault)
+        XCTAssertTrue(approval.linked)
+        let download = try await copy.manager.clone("https://github.com/tolaria-example/sample") { _, root in
+            try FileManager.default.createDirectory(at: root.appending(path: ".git"), withIntermediateDirectories: true)
+        }
+        let checkout = try XCTUnwrap(download.library.active)
+        let afterGit = try await copy.manager.removeCopy(checkout)
+        XCTAssertFalse(afterGit.vaults.contains(checkout))
+        let afterLocal = try await copy.manager.removeLocalCopy(approval)
+        XCTAssertEqual(afterLocal.vaults, [copy.starter])
+        XCTAssertFalse(copy.exists(copy.vault.root))
+        XCTAssertFalse(copy.exists(copy.bookmark))
+    }
+
     func testInterruptionBeforeCommitRestoresBothFilesAndBookmark() async throws {
         let copy = try await LocalVaultFixture(self, linked: true)
         let grant = try Data(contentsOf: copy.bookmark)

@@ -103,6 +103,28 @@ final class LocalVaultInstallationTests: XCTestCase {
         })
         try attempt.verifyPreserved(text: "Original")
     }
+
+    func testCreatingLocalVaultAfterBackupRecoveryStillRollsBackOnPublishFailure() async throws {
+        let fixture = try VaultStorageFixture(self)
+        try fixture.seed()
+        _ = try await fixture.store.start()
+        let config = VaultCatalogFile(home: fixture.home)
+        try config.publish(try XCTUnwrap(config.read()))
+        let primary = try config.location("git-vaults.json")
+        let backup = try config.location("git-vaults.json.backup")
+        let backupBytes = try Data(contentsOf: backup)
+        try FileManager.default.removeItem(at: primary)
+        let blocked = try config.location("git-vaults.json.pending")
+        try FileManager.default.createDirectory(at: blocked, withIntermediateDirectories: false)
+        await expectVaultError { _ = try await fixture.store.create(name: "Blocked") }
+        let vaultsDir = fixture.home.appending(path: "Documents/Local Vaults")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: vaultsDir.path), ["getting-started"])
+        XCTAssertEqual(try Data(contentsOf: backup), backupBytes)
+        try FileManager.default.removeItem(at: blocked)
+        let created = try await fixture.store.create(name: "Recovered")
+        XCTAssertEqual(created.active?.label, "Recovered")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: primary.path))
+    }
 }
 
 private struct Attempt {

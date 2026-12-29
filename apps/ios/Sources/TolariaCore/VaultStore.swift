@@ -112,6 +112,7 @@ actor VaultStore {
     }
 
     private func installLocal(label: String, source: URL?, in original: VaultCatalog) throws -> VaultLibrary {
+        try restoreMissingPrimaryFromBackup()
         var catalog = original
         let identifier = "local-" + UUID().uuidString.lowercased()
         let entry = VaultRecord(id: identifier, label: label, directory: "Local Vaults/" + identifier)
@@ -123,24 +124,51 @@ actor VaultStore {
         return try catalog.library(home: config.home)
     }
 
-    private func registeredFolder(_ source: URL, in catalog: VaultCatalog) throws -> Vault? {
-        let library = try catalog.library(home: config.home)
-        let matches = try FolderOpenFailure.during(.importFolder) {
-            try library.vaults.filter { vault in
-                guard vault.repositoryURL == nil else { return false }
+    private func restoreMissingPrimaryFromBackup() throws {
+        let primary = try config.location("git-vaults.json")
+        guard !FileManager.default.fileExists(atPath: primary.path) else { return }
+        let backup = try config.location("git-vaults.json.backup")
+        guard FileManager.default.fileExists(atPath: backup.path) else { return }
+        let bytes = try Data(contentsOf: backup)
+        _ = try JSONDecoder().decode(VaultCatalog.self, from: bytes).library(home: config.home)
+        try bytes.write(to: primary, options: .atomic)
+    }
+
+    private struct MatchedFolder {
+        let vault: Vault
+        let grant: LocalBookmark
+        let stale: LinkedWorkspaceState?
+    }
+
+    private func matchingFolders(for source: URL, in library: VaultLibrary) throws -> [MatchedFolder] {
+        try FolderOpenFailure.during(.importFolder) {
+            try library.vaults.compactMap { vault in
+                guard vault.repositoryURL == nil else { return nil }
                 let grant = try LocalBookmark(home: config.home, vault: vault)
-                return try grant.refers(to: source)
+                switch try grant.match(source) {
+                case .none: return nil
+                case .current: return MatchedFolder(vault: vault, grant: grant, stale: nil)
+                case .stale(let state): return MatchedFolder(vault: vault, grant: grant, stale: state)
+                }
             }
         }
+    }
+
+    private func registeredFolder(_ source: URL, in catalog: VaultCatalog) throws -> Vault? {
+        let library = try catalog.library(home: config.home)
+        let matches = try matchingFolders(for: source, in: library)
         try Task.checkCancellation()
         guard let match = matches.first else { return nil }
         // Older versions allowed independent drafts of the same provider.
         // Leave the active draft in place or require explicit selection.
-        let current = library.active.flatMap { matches.contains($0) ? $0 : nil }
+        let current = library.active.flatMap { active in matches.first { $0.vault == active } }
         guard matches.count == 1 || current != nil else { throw FolderOpenFailure(stage: .prepare) }
         let selected = current ?? match
-        try FolderOpenFailure.during(.prepare) { try requireWorkspaceMutationRoot(selected.root) }
-        return selected
+        try FolderOpenFailure.during(.prepare) { try requireWorkspaceMutationRoot(selected.vault.root) }
+        if let stale = selected.stale {
+            try? selected.grant.renew(stale, with: source)
+        }
+        return selected.vault
     }
 
     private func load() throws -> VaultCatalog {

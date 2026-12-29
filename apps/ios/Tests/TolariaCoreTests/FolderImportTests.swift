@@ -175,6 +175,59 @@ final class FolderImportTests: XCTestCase {
         XCTAssertEqual(try children(fixture, grants), ["older.json"])
     }
 
+    func testDeletedProviderBookmarkDoesNotBlockOpeningADifferentFolder() async throws {
+        let fixture = try await prepared()
+        let removed = fixture.home.appending(path: "Provider")
+        _ = try await fixture.store.linkFolder(url: removed)
+        try FileManager.default.removeItem(at: removed)
+        try fixture.write("Fresh", to: "Other/Note.md")
+        let other = fixture.home.appending(path: "Other")
+        let created = try await fixture.store.linkFolder(url: other)
+        XCTAssertEqual(created.active?.label, "Other")
+        XCTAssertEqual(try String(contentsOf: XCTUnwrap(created.active).root.appending(path: "Note.md"),
+                                  encoding: .utf8), "Fresh")
+    }
+
+    func testReopeningARenamedFolderRenewsStaleBookmarkAndPreservesUnsyncedWork() async throws {
+        let fixture = try await prepared()
+        let original = fixture.home.appending(path: "Provider")
+        let linked = try await fixture.store.linkFolder(url: original)
+        let vault = try XCTUnwrap(linked.active)
+        let draft = vault.root.appending(path: "Trip.md")
+        try Data("Offline edit".utf8).write(to: draft)
+        let renamed = fixture.home.appending(path: "RenamedProvider")
+        try FileManager.default.moveItem(at: original, to: renamed)
+        _ = try await fixture.store.select("getting-started")
+
+        guard case .existing(let target) = try await fixture.store.openFolder(url: renamed) else {
+            return XCTFail("Created a duplicate copy instead of renewing stale bookmark")
+        }
+        XCTAssertEqual(target, vault)
+        XCTAssertEqual(try String(contentsOf: draft, encoding: .utf8), "Offline edit")
+        let session = try LinkedWorkspaceStore(home: fixture.home).session(vault.root.absoluteString)
+        let state = try JSONDecoder().decode(LinkedWorkspaceState.self, from: Data(contentsOf: session.stateFile))
+        var stale = false
+        let resolved = try URL(resolvingBookmarkData: state.bookmark, options: .withoutUI, bookmarkDataIsStale: &stale)
+        XCTAssertFalse(stale)
+        XCTAssertEqual(resolved.resolvingSymlinksInPath().path, renamed.resolvingSymlinksInPath().path)
+    }
+
+    func testDeletedAndRecreatedFolderAtSamePathDoesNotHijackExistingBookmark() async throws {
+        let fixture = try await prepared()
+        let folder = fixture.home.appending(path: "Provider")
+        let linked = try await fixture.store.linkFolder(url: folder)
+        let vault = try XCTUnwrap(linked.active)
+        let session = try LinkedWorkspaceStore(home: fixture.home).session(vault.root.absoluteString)
+        let originalGrant = try Data(contentsOf: session.stateFile)
+        _ = try await fixture.store.select("getting-started")
+        try FileManager.default.removeItem(at: folder)
+        try fixture.write("Unrelated", to: "Provider/Fresh.md")
+
+        await expectVaultError { _ = try await fixture.store.openFolder(url: folder) }
+        XCTAssertEqual(try Data(contentsOf: session.stateFile), originalGrant)
+        XCTAssertEqual(try String(contentsOf: vault.root.appending(path: "Trip.md"), encoding: .utf8), "Original")
+    }
+
     private func prepared() async throws -> VaultStorageFixture {
         let fixture = try VaultStorageFixture(self)
         try fixture.seed()

@@ -107,4 +107,38 @@ final class FolderPublicationTests: XCTestCase {
         let retry = try await transfer.run(index: live)
         XCTAssertTrue(retry.needsRefresh)
     }
+
+    func testDeletingFolderWithFinderMetadataPublishesWithoutEmptyConflict() async throws {
+        let (fixture, transfer) = try await linked()
+        let root = await transfer.root
+        try fixture.write("Draft", to: "Provider/Archive/Sub.md")
+        try fixture.write("meta", to: "Provider/Archive/.DS_Store")
+        _ = try await transfer.run(index: index("Original"))
+        try FileManager.default.removeItem(at: root.appending(path: "Archive"))
+        let outcome = try await transfer.run(index: index("Original"))
+        XCTAssertNil(outcome.review)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.home.appending(path: "Provider/Archive").path))
+    }
+
+    func testDeletingFolderWithIgnoredGitMetadataFailsWithoutEmptyConflictReview() async throws {
+        let (fixture, transfer) = try await linked()
+        let root = await transfer.root
+        try fixture.write("Draft", to: "Provider/Sub/Note.md")
+        try fixture.write("ref: refs/heads/main\n", to: "Provider/Sub/.git/HEAD")
+        _ = try await transfer.run(index: index("Original"))
+        try FileManager.default.removeItem(at: root.appending(path: "Sub"))
+        do {
+            _ = try await transfer.run(index: index("Original"))
+            XCTFail("Expected non-conflict failure for hidden .git directory")
+        } catch let error as WorkspaceFileError {
+            XCTAssertEqual(error, .externalChange)
+        }
+        XCTAssertEqual(
+            try String(contentsOf: fixture.home.appending(path: "Provider/Sub/Note.md"), encoding: .utf8),
+            "Draft"
+        )
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: fixture.home.appending(path: "Provider/Sub/.git/HEAD").path)
+        )
+    }
 }

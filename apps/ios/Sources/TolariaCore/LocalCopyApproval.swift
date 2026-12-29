@@ -52,22 +52,34 @@ struct LocalBookmark {
         guard file.path == session.stateFile.path else { throw WorkspaceFileError.invalidPath }
     }
 
+    enum FolderMatch {
+        case none
+        case current
+        case stale(LinkedWorkspaceState)
+    }
+
     /// Match only folders that still have a resolvable grant. Never replace
     /// a grant or its sync baseline on the strength of the folder's label.
-    func refers(to folder: URL) throws -> Bool {
-        guard try Self.regularFile(at: file) else { return false }
-        let (source, stale) = try Self.source(of: file)
-        guard source.standardizedFileURL.path.utf8.elementsEqual(folder.standardizedFileURL.path.utf8)
-        else { return false }
-        guard !stale else { throw LinkedWorkspaceError.invalidState }
-        let scoped = source.startAccessingSecurityScopedResource()
-        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+    func match(_ folder: URL) throws -> FolderMatch {
+        guard try Self.regularFile(at: file) else { return .none }
+        let state = try Self.state(of: file)
+        guard let (source, stale) = try Self.resolvedSource(of: state, allowMissing: true) else { return .none }
+        let sourceScoped = source.startAccessingSecurityScopedResource()
+        defer { if sourceScoped { source.stopAccessingSecurityScopedResource() } }
+        let folderScoped = folder.startAccessingSecurityScopedResource()
+        defer { if folderScoped { folder.stopAccessingSecurityScopedResource() } }
         try requireWorkspaceMutationRoot(folder)
         let keys: Set<URLResourceKey> = [.fileResourceIdentifierKey]
         guard let saved = try source.resourceValues(forKeys: keys).fileResourceIdentifier,
               let selected = try folder.resourceValues(forKeys: keys).fileResourceIdentifier,
-              saved.isEqual(selected) else { throw WorkspaceFileError.externalChange }
-        return true
+              saved.isEqual(selected) else { return .none }
+        guard stale else { return .current }
+        // A stale bookmark at the same path can come from path fallback onto a
+        // deleted-and-recreated directory. Only allow stale renewal on a real rename.
+        guard Self.isRenamedBookmark(state.bookmark, resolved: source) else {
+            throw LinkedWorkspaceError.invalidState
+        }
+        return .stale(state)
     }
 
     /// Listing-only removal preserves the grant. Include those links as well
@@ -75,26 +87,83 @@ struct LocalBookmark {
     func requireIndependent(_ root: URL) throws {
         let manager = FileManager.default
         guard manager.fileExists(atPath: directory.path) else { return }
-        let copy = root.resolvingSymlinksInPath().pathComponents.map { $0.lowercased() }
+        let copy = Self.normalizedComponents(of: root)
         for name in try manager.contentsOfDirectory(atPath: directory.path) {
             guard name.range(of: #"^[0-9a-f]{64}\.json\z"#, options: .regularExpression) != nil else { continue }
             let grant = try workspaceFileURL(root: directory, path: name)
-            let (source, _) = try Self.source(of: grant)
-            let provider = source.resolvingSymlinksInPath().pathComponents.map { $0.lowercased() }
+            let state = try Self.state(of: grant)
+            guard let provider = try Self.providerComponents(of: state) else { continue }
             guard !copy.starts(with: provider), !provider.starts(with: copy) else {
                 throw WorkspaceFileError.externalChange
             }
         }
     }
 
-    private static func source(of file: URL) throws -> (URL, stale: Bool) {
+    func renew(_ state: LinkedWorkspaceState, with folder: URL) throws {
+        let scoped = folder.startAccessingSecurityScopedResource()
+        defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+        var updated = state
+        updated.bookmark = try folder.bookmarkData(options: .minimalBookmark)
+        try JSONEncoder().encode(updated).write(to: file, options: .atomic)
+    }
+
+    private static func state(of file: URL) throws -> LinkedWorkspaceState {
         guard try regularFile(at: file) else { throw LinkedWorkspaceError.invalidState }
         let state = try JSONDecoder().decode(LinkedWorkspaceState.self, from: Data(contentsOf: file))
         guard state.version == 1 else { throw LinkedWorkspaceError.invalidState }
+        return state
+    }
+
+    private static func providerComponents(of state: LinkedWorkspaceState) throws -> [String]? {
+        do {
+            if let (source, _) = try resolvedSource(of: state, allowMissing: true) {
+                return normalizedComponents(of: source)
+            }
+            return nil
+        } catch let error as NSError
+            where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoPermissionError {
+            guard let path = storedPath(in: state.bookmark) else { throw error }
+            return normalizedComponents(of: URL(fileURLWithPath: path))
+        }
+    }
+
+    private static func resolvedSource(
+        of state: LinkedWorkspaceState, allowMissing: Bool
+    ) throws -> (URL, stale: Bool)? {
         var stale = false
-        let url = try URL(resolvingBookmarkData: state.bookmark, options: .withoutUI, bookmarkDataIsStale: &stale)
-        guard url.isFileURL else { throw LinkedWorkspaceError.invalidState }
-        return (url, stale)
+        do {
+            let url = try URL(resolvingBookmarkData: state.bookmark, options: .withoutUI, bookmarkDataIsStale: &stale)
+            guard url.isFileURL else { throw LinkedWorkspaceError.invalidState }
+            return (url, stale)
+        } catch let error as NSError where allowMissing && isMissingBookmarkTarget(error, bookmark: state.bookmark) {
+            return nil
+        }
+    }
+
+    private static func isMissingBookmarkTarget(_ error: NSError, bookmark: Data) -> Bool {
+        guard error.domain == NSCocoaErrorDomain,
+              error.code == NSFileNoSuchFileError || error.code == NSFileReadNoSuchFileError else { return false }
+        return URL.resourceValues(forKeys: [], fromBookmarkData: bookmark) != nil
+    }
+
+    private static func isRenamedBookmark(_ bookmark: Data, resolved: URL) -> Bool {
+        guard let original = storedPath(in: bookmark) else { return false }
+        return normalizedComponents(of: URL(fileURLWithPath: original)) != normalizedComponents(of: resolved)
+    }
+
+    private static func storedPath(in bookmark: Data) -> String? {
+        URL.resourceValues(forKeys: [.pathKey], fromBookmarkData: bookmark)?.path
+    }
+
+    private static func normalizedComponents(of url: URL) -> [String] {
+        var parts = url.resolvingSymlinksInPath().standardizedFileURL.pathComponents.map {
+            $0.precomposedStringWithCanonicalMapping.lowercased()
+        }
+        if parts.count >= 3, parts[0] == "/", parts[1] == "private",
+           ["var", "tmp", "etc"].contains(parts[2]) {
+            parts.remove(at: 1)
+        }
+        return parts
     }
 
     func requireSettled() throws {

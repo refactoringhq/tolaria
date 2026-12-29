@@ -32,7 +32,9 @@ actor FolderPublication {
             return FolderOutcome(needsRefresh: refresh, review: nil)
         } catch LinkedWorkspaceError.conflict {
             // A late conflict may follow successful incoming replacements.
-            return FolderOutcome(needsRefresh: true, review: try session.reviewConflicts())
+            let review = try session.reviewConflicts()
+            guard !review.files.isEmpty else { throw WorkspaceFileError.externalChange }
+            return FolderOutcome(needsRefresh: true, review: review)
         }
     }
 

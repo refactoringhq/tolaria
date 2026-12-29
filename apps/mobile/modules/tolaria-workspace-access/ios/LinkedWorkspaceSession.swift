@@ -9,6 +9,7 @@ struct LinkedWorkspaceState: Codable {
 struct LinkedWorkspaceSession {
   let cache: URL
   let stateFile: URL
+  var requestDownload: (URL) -> Void = defaultWorkspaceDownloadRequest
 
   var isLinked: Bool { FileManager.default.fileExists(atPath: stateFile.path) }
 
@@ -19,8 +20,8 @@ struct LinkedWorkspaceSession {
     guard !cache.path.hasPrefix(source.path + "/"), !source.path.hasPrefix(cache.path + "/") else {
       throw LinkedWorkspaceError.invalidState
     }
-    try withLinkedWorkspaceAccess(source) { coordinated, bookmark in
-      let tree = LinkedWorkspaceTree(root: coordinated)
+    try withLinkedWorkspaceAccess(source, requestDownload: requestDownload) { coordinated, bookmark in
+      let tree = LinkedWorkspaceTree(root: coordinated, deferDownloads: true, requestDownload: requestDownload)
       let entries = try tree.snapshot()
       try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
       try LinkedWorkspaceTree(root: cache).apply(entries, previous: [:], source: tree)
@@ -58,14 +59,16 @@ struct LinkedWorkspaceSession {
     var stale = false
     let source = try URL(resolvingBookmarkData: state.bookmark, options: .withoutUI, bookmarkDataIsStale: &stale)
     let current = stale ? nil : state.bookmark
-    return try withLinkedWorkspaceAccess(source, bookmark: current) { coordinated, bookmark in
+    return try withLinkedWorkspaceAccess(
+      source, bookmark: current, requestDownload: requestDownload
+    ) { coordinated, bookmark in
       // A conflict can interrupt the merge. Retain the renewed grant with the
       // previous baseline so opening the review does not need another renewal.
       if stale {
         state.bookmark = bookmark
         try save(state)
       }
-      let external = LinkedWorkspaceTree(root: coordinated)
+      let external = LinkedWorkspaceTree(root: coordinated, deferDownloads: true, requestDownload: requestDownload)
       let result = try action(&state, external)
       try save(state)
       return result
@@ -98,7 +101,10 @@ private struct LinkedFolderIdentity: Equatable {
 }
 
 private func withLinkedWorkspaceAccess<T>(
-  _ root: URL, bookmark: Data? = nil, action: (URL, Data) throws -> T
+  _ root: URL,
+  bookmark: Data? = nil,
+  requestDownload: (URL) -> Void = defaultWorkspaceDownloadRequest,
+  action: (URL, Data) throws -> T
 ) throws -> T {
   let scoped = root.startAccessingSecurityScopedResource()
   defer { if scoped { root.stopAccessingSecurityScopedResource() } }
@@ -118,5 +124,11 @@ private func withLinkedWorkspaceAccess<T>(
   }
   if let error { throw error }
   guard let result else { throw WorkspaceFileError.coordinationFailed }
-  return try result.get()
+  do {
+    return try result.get()
+  } catch let pending as LinkedWorkspaceDownloadRequired {
+    // Request downloads after releasing the exclusive write barrier so File Provider can materialize them.
+    pending.items.forEach(requestDownload)
+    throw WorkspaceFileError.coordinationFailed
+  }
 }
