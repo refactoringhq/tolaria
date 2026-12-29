@@ -2,6 +2,55 @@ import XCTest
 @testable import TolariaCore
 
 final class CheckoutRemovalTests: XCTestCase {
+    func testBackupCannotAuthorizeDeletionWhenPrimaryIsCorrupt() async throws {
+        let copy = try await DownloadedVault(self)
+        try await copy.makeHistory()
+        let config = VaultCatalogFile(home: copy.home)
+        try config.publish(XCTUnwrap(config.read()))
+        let note = copy.vault.root.appending(path: "Unpublished.md")
+        try copy.write("Only on this device", to: note)
+        try copy.fixture.write("broken", to: copy.fixture.catalog)
+
+        await copy.expectRefusal()
+
+        XCTAssertEqual(try Data(contentsOf: note), Data("Only on this device".utf8))
+        XCTAssertEqual(try Data(contentsOf: config.location("git-vaults.json")), Data("broken".utf8))
+        XCTAssertTrue(copy.exists(copy.history))
+        XCTAssertNotNil(copy.cache.read(copy.vault))
+        XCTAssertFalse(copy.exists(copy.receipt))
+    }
+
+    func testPendingCatalogAloneCannotAuthorizeDeletion() async throws {
+        let copy = try await DownloadedVault(self)
+        let config = VaultCatalogFile(home: copy.home)
+        let primary = try config.location("git-vaults.json")
+        let pending = try config.location("git-vaults.json.pending")
+        let bytes = try Data(contentsOf: primary)
+        try FileManager.default.moveItem(at: primary, to: pending)
+        try FileManager.default.removeItem(at: config.location("git-vaults.json.backup"))
+
+        await copy.expectRefusal()
+
+        XCTAssertFalse(copy.exists(primary))
+        XCTAssertEqual(try Data(contentsOf: pending), bytes)
+    }
+
+    func testDuplicateCheckoutIDsCannotBeRemovedUsingTheBackup() async throws {
+        let copy = try await DownloadedVault(self)
+        let config = VaultCatalogFile(home: copy.home)
+        var catalog = try XCTUnwrap(config.read())
+        try config.publish(catalog)
+        let record = try XCTUnwrap(catalog.vaults.first)
+        catalog.vaults.append(record)
+        let bytes = try JSONEncoder().encode(catalog)
+        let primary = try config.location("git-vaults.json")
+        try bytes.write(to: primary)
+
+        await copy.expectRefusal()
+
+        XCTAssertEqual(try Data(contentsOf: primary), bytes)
+    }
+
     func testRemovalClearsUndoIncludingDeletedFilesReceiptsAndOwnStartupPreview() async throws {
         let copy = try await DownloadedVault(self)
         try await copy.makeHistory()

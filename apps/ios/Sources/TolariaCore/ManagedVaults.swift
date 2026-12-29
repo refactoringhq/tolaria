@@ -117,17 +117,16 @@ actor ManagedVaults {
     /// never go through this path. If publication fails the checkout is left intact.
     func removeCopy(_ vault: Vault) throws -> VaultLibrary {
         try workspaceMutationLock.withLock {
-            guard var catalog = try config.read(),
-                  let record = catalog.vaults.first(where: { $0.id == vault.id }),
-                  try record.resolve(home: config.home, git: true) == vault else {
+            var catalog = try currentCatalog()
+            // Validate every listing before removing the ID could hide a duplicate.
+            guard let remote = vault.repositoryURL,
+                  try catalog.library(home: config.home).vaults.contains(vault) else {
                 throw WorkspaceFileError.invalidPath
             }
             catalog.vaults.removeAll { $0.id == vault.id }
             if catalog.activeId == vault.id { catalog.activeId = nil }
             let updated = try catalog.library(home: config.home)
-            if let remote = vault.repositoryURL {
-                try CloneRegistration(home: config.home, remote: remote).clear(for: vault.id)
-            }
+            try CloneRegistration(home: config.home, remote: remote).clear(for: vault.id)
             try CheckoutCleanup(config: config).remove(vault, publishing: catalog)
             return updated
         }
