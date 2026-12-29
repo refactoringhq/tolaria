@@ -253,7 +253,7 @@ extension NoteScreen {
 
     private func finishEditing() {
         editor.focused = false
-        model.perform {}
+        model.perform(activity: .finishingEdit) {}
     }
 
     private var propertiesButton: some View {

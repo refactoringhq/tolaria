@@ -61,9 +61,10 @@ final class Workspace {
     @ObservationIgnored var pendingCache: Task<Void, Never>?
     @ObservationIgnored let listRequests = ListRequests()
     @ObservationIgnored let automaticNames = AutomaticNaming()
-    enum Activity { case standard, creatingNote, preparingUpdate }
+    enum Activity { case standard, finishingEdit, creatingNote, preparingUpdate }
     private var activity: Activity?
     var busy: Bool { activity != nil }
+    var finishingEdit: Task<Void, Never>? { activity == .finishingEdit ? operation : nil }
     var creatingNote: Bool { activity == .creatingNote }
     var preparingUpdate: Bool { activity == .preparingUpdate }
     @ObservationIgnored private var departing = false
@@ -111,10 +112,9 @@ final class Workspace {
     @ObservationIgnored var pendingCommand: (() -> Void)?
     @ObservationIgnored var store: VaultStore?
 
-    init() { state = MobileState(home: home) }
-
     var active: Vault? { catalog.active }
     var selected: Note? { editor?.note }
+    init() { state = MobileState(home: home) }
 }
 
 extension Workspace {

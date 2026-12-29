@@ -71,7 +71,6 @@ struct NoteInspector: View {
                     InspectorRelationshipForm(editor: editor, initialKey: group.key, selection: (group, index))
                 }
             }
-            .defersVaultChange(while: creatingType != nil || destination != nil || expanded != nil)
             .alert(tr("status.sync.error"), isPresented: workspaceFailure) {
                 model.errorButtons
             } message: { Text(tr(model.failed ?? "")) }
@@ -97,6 +96,9 @@ struct NoteInspector: View {
                 Button(tr("common.done"), role: .cancel) {}
             }
         }
+        // The overview disappears while a pushed property or filename draft is still open.
+        .defersVaultChange(while: creatingType != nil || destination != nil, owner: editor.id)
+        .defersVaultChange(while: expanded != nil)
         .releaseNoteKeyboard(editor, when: editor.inspector)
         .onDisappear {
             if inSplitView { columnNavigation.finish(in: model, editor: editor, split: true) }

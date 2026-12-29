@@ -4,8 +4,10 @@ import SwiftUI
 /// that presented it. Nested panels have independent lifetimes.
 private struct VaultPresentation: ViewModifier {
     @Environment(Workspace.self) private var model
-    @State private var key = UUID()
+    @State private var localKey = UUID()
     let active: Bool
+    let owner: UUID?
+    private var key: UUID { owner ?? localKey }
 
     func body(content: Content) -> some View {
         content
@@ -29,7 +31,7 @@ private struct VaultPresentation: ViewModifier {
 }
 
 extension View {
-    func defersVaultChange(while active: Bool) -> some View {
-        modifier(VaultPresentation(active: active))
+    func defersVaultChange(while active: Bool, owner: UUID? = nil) -> some View {
+        modifier(VaultPresentation(active: active, owner: owner))
     }
 }

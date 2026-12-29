@@ -4,12 +4,14 @@ import SwiftUI
 /// Register just that chord on the window's responder chain. The editor keeps
 /// Command-I for italics and the inspector keeps its own Escape action.
 struct InspectorShortcut: UIViewRepresentable {
+    @Environment(Workspace.self) private var model
     let editor: EditorSession
     let compact: Bool
 
     func makeUIView(context: Context) -> InspectorKeyAnchor { InspectorKeyAnchor() }
 
     func updateUIView(_ view: InspectorKeyAnchor, context: Context) {
+        view.model = model
         view.editor = editor
         view.compact = compact
     }
@@ -21,7 +23,11 @@ struct InspectorShortcut: UIViewRepresentable {
 
 final class InspectorKeyAnchor: UIView {
     fileprivate static let owners = NSMapTable<UIViewController, InspectorKeyAnchor>.weakToWeakObjects()
-    weak var editor: EditorSession?
+    weak var model: Workspace?
+    weak var editor: EditorSession? {
+        didSet { if editor !== oldValue { cancelPending() } }
+    }
+    private var pending: Task<Void, Never>?
     var compact = false
     private weak var host: UIViewController?
     private lazy var shortcut: UIKeyCommand = {
@@ -43,6 +49,7 @@ final class InspectorKeyAnchor: UIView {
     }
 
     func detach() {
+        cancelPending()
         guard let host else { return }
         host.removeKeyCommand(shortcut)
         Self.owners.removeObject(forKey: host)
@@ -50,11 +57,33 @@ final class InspectorKeyAnchor: UIView {
     }
 
     fileprivate func toggle() {
-        guard window?.isKeyWindow == true, let editor, !editor.suspended, !editor.tools.editingForm else { return }
-        if let sheet = host?.presentedViewController {
-            guard compact, editor.inspector, sheet.presentedViewController == nil else { return }
+        // A second press cancels the first even if the save has not finished yet.
+        if pending != nil { cancelPending(); return }
+        guard let editor, available(editor) else { return }
+        guard editor.suspended else { editor.inspector.toggle(); return }
+        guard let saving = model?.finishingEdit else { return }
+        let wasOpen = editor.inspector
+        pending = Task { [weak self, weak editor] in
+            await saving.value
+            guard !Task.isCancelled, let self else { return }
+            self.pending = nil
+            guard let editor, self.editor === editor, editor.inspector == wasOpen,
+                  !saving.isCancelled, !editor.suspended, !editor.failed, self.available(editor) else { return }
+            editor.inspector.toggle()
         }
-        editor.inspector.toggle()
+    }
+
+    private func available(_ editor: EditorSession) -> Bool {
+        guard window?.isKeyWindow == true, let model, model.visibleEditor(compact: compact) === editor,
+              model.presented == nil, !model.openPanels.contains(editor.id),
+              !editor.tools.editingForm else { return false }
+        guard let sheet = host?.presentedViewController else { return true }
+        return compact && editor.inspector && sheet.presentedViewController == nil
+    }
+
+    private func cancelPending() {
+        pending?.cancel()
+        pending = nil
     }
 }
 

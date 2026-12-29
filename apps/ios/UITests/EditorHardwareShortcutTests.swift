@@ -11,7 +11,46 @@ final class EditorHardwareShortcutTests: XCTestCase {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_HARDWARE_FIXTURE"] == "1")
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+    }
+
+    func testPropertiesShortcutDuringDoneSave() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_HARDWARE_SAVE_FIXTURE"] == "1")
+        app.launchEnvironment["TOLARIA_HOLD_TYPING_SAVE"] = "1"
+        app.launchEnvironment["TOLARIA_SLOW_SAVE_PATH"] = "Reef.md"
+        focus("Reef.md", text: "Coral")
+        editor.typeText(" reef")
+        XCTAssertEqual(editor.value as? String, "Coral reef")
+        done.tap()
+        let filename = app.buttons["editor-filename-action"].firstMatch
+        XCTAssertTrue(filename.waitForExistence(timeout: 3))
+        XCTAssertTrue(filename.wait(for: \.isEnabled, toEqual: false, timeout: 3))
+        app.typeKey("i", modifierFlags: [.command, .shift])
+        XCTAssertTrue(close.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        capture("Properties after delayed save")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(editor.value as? String, "Coral reef")
+    }
+
+    func testPropertiesShortcutKeepsUnsavedProperty() {
+        focus("Tide.md", text: "Tide pools")
+        app.buttons["note.properties"].firstMatch.tap()
+        let add = app.buttons["inspector.add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let name = app.textFields["inspector.key"].firstMatch
+        XCTAssertTrue(name.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        name.tap()
+        name.typeText("region")
+        app.typeKey("i", modifierFlags: [.command, .shift])
+        name.typeText("s")
+        capture("Property draft after shortcut")
+        XCTAssertEqual(name.value as? String, "regions")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(close.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        app.typeKey("i", modifierFlags: [.command, .shift])
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(editor.value as? String, "Tide pools")
     }
 
     func testPropertiesTogglesWhileEditingWithoutInsertingText() {
@@ -63,6 +102,7 @@ final class EditorHardwareShortcutTests: XCTestCase {
     }
 
     private func focus(_ filename: String, text: String) {
+        app.launch()
         let row = app.buttons["note." + filename].firstMatch
         XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 16))
         row.tap()

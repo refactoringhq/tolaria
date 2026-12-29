@@ -2,6 +2,10 @@
 
 **Resume on `mobile-native-ui` in `apps/ios`.** The last signed development preview is 508 at [4e90648a6](https://github.com/refactoringhq/tolaria/commit/4e90648a6587c6fcac112e49ae6ddde03f8cb969). The 509 work in this handoff is a simulator build. It has not been installed on a personal device or distributed. Keep the existing React Native app available. The switch to Swift still needs a signed migration rehearsal.
 
+## Development since the 509 snapshot
+
+The [branch audit](Verification.md#branch-audit-after-the-509-handoff) records the current checks. The branch now requires a valid primary catalog to remove a Git checkout, protects table boundaries and backlinks when editing links, keeps inserted media tied to the selected file and preserves disabled filename changes during [settings recovery](SignedUpgrade.md#installation-preferences-on-return). Shift-Command-I now waits for an active Done save and protects nested inspector forms. Start native QA with the [updated keyboard fixtures](Verification.md#editor-keyboard-shortcuts--l30). The results below describe the original handoff. No newer signed build or device verification is implied.
+
 ## Start on another machine
 
 From a fresh checkout of `refactoringhq/tolaria`, switch to `mobile-native-ui` and read the repository's `AGENTS.md`. This file is at `apps/ios/Parity/Handoff.md`. All design references and test evidence listed below travel with the branch.
