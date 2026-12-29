@@ -351,3 +351,4 @@ proposed → active → superseded
 | [0355](0355-exports-go-to-an-export-folder.md) | Word and Textbundle exports go straight into an export folder set in Settings, Downloads by default | active |
 | [0356](0356-shares-name-a-note-by-path-and-commit.md) | A share names its note by a path in one commit, and the vault's server finds the note again in the history | active |
 | [0357](0357-images-of-shared-notes-by-who-put-them-in.md) | A shared note opens the images that people with the whole vault put into it, which the vault's server reads from the history | active |
+| [0358](0358-windows-and-linux-main-window-starts-undecorated.md) | The Windows and Linux main window starts without native decorations | active |
