@@ -28,7 +28,10 @@ final class EditorSession: Identifiable {
     private let disk: VaultDisk
     private var visibleBody: String
     #if DEBUG && targetEnvironment(simulator)
-    @ObservationIgnored private var interruptNextSave = UpdateRehearsal.enabled
+    @ObservationIgnored private var remainingInterruptions: Int = {
+        guard UpdateRehearsal.enabled else { return 0 }
+        return ProcessInfo.processInfo.environment["TOLARIA_FAIL_DRAFT_TWICE"] == "1" ? 2 : 1
+    }()
     private static let holdTypingSave = UpdateRehearsal.enabled ||
         ProcessInfo.processInfo.environment["TOLARIA_HOLD_TYPING_SAVE"] == "1"
     #endif
@@ -221,8 +224,8 @@ extension EditorSession {
         if ProcessInfo.processInfo.environment["TOLARIA_SLOW_SAVE_PATH"] == draft.path {
             try await Task.sleep(for: .seconds(6))
         }
-        if interruptNextSave {
-            interruptNextSave = false
+        if remainingInterruptions > 0 {
+            remainingInterruptions -= 1
             throw CocoaError(.fileWriteOutOfSpace)
         }
         #endif

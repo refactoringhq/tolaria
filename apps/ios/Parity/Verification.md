@@ -862,12 +862,13 @@ On iPad the system audits all visible panes together. Inspect the selected note�
 
 ## New Note while saving · L31, E03, R03
 
-Run [ComposeDuringSaveTests](../UITests/ComposeDuringSaveTests.swift) on disposable iPhone and iPad simulators. Set `TOLARIA_COMPOSE_SAVE=1` on the test runner. Use a fresh copy for each suite run. Start in Inbox with automatic naming enabled, the Note type definition in `note.md` and these root notes. Give Guide the latest modification date. Keep the five single-line files free of trailing newlines.
+Run [ComposeDuringSaveTests](../UITests/ComposeDuringSaveTests.swift) on disposable iPhone and iPad simulators. Set `TOLARIA_COMPOSE_SAVE=1` on the test runner. Use a fresh copy for each suite run. Start in Inbox with automatic naming enabled, the Note type definition in `note.md` and these root notes. Give Guide the latest modification date. Keep the six single-line files free of trailing newlines.
 
 | File | Initial contents |
 | --- | --- |
 | Guide.md | Sea grass |
 | Coast.md | Coast |
+| Beach.md | Beach |
 | Tide.md | Tide pools |
 | Breakers.md | Breakers |
 | Shells.md | Sea shells |
@@ -878,8 +879,15 @@ The simulator delays the named file’s save by six seconds. On iPhone, go Back 
 - Let the save finish. Verify the empty heading receives focus and type Lagoon, Return and Morning walk. Reopen both notes after relaunch.
 - Tap Cancel or choose a different note. Verify the original edit persists without another untitled file.
 - Cancel the workspace task during a held save to simulate an expired background task. Verify that the edit persists and no new draft opens.
-- Interrupt the save and retry it. Check that the edit remains visible and the app stays on the same note.
+- Interrupt the save of Breakers. Verify that Retry is immediately available in the note, the button is at least 44 points in each dimension and there is no alert to dismiss. Retry once. Check that the button stays disabled while saving and that the edit survives relaunch.
+- Edit Beach with two immediate save failures. On iPad, leave Properties open beside it. Retry after each failure. Verify that the second attempt remains available and that the note reopens with the complete edit.
 - Queue two favorite changes during a delayed read. Tap New Note, interrupt the first change and retry. Both changes should finish without opening a draft.
 - On iPad, type more text as a heading becomes a filename. Cancel New Note while saving under the new name. Reopen `harbor.md` and verify the full word Seashore.
 
-Compare the saved Markdown against the starting copy. Each single-line note should have only the suffix “ at low tide” added. Blank and the type definition must stay byte-identical. The only new files should be `lagoon.md` and, on iPad, `harbor.md`.
+Compare the saved Markdown against the starting copy. Beach should contain “Beach again”. The other single-line notes should have only the suffix “ at low tide” added. Blank and the type definition must stay byte-identical. The only new files should be `lagoon.md` and, on iPad, `harbor.md`.
+
+## Draft save recovery · R05, V33
+
+For [incoming links](../UITests/IncomingLinkRecoveryTests.swift), use a disposable vault labeled Getting Started. Add a root file named `tolaria-editor.md` containing the heading `# Editor`. Open the link during a failed draft save. Verify that Retry opens the requested note after saving and that choosing another destination cancels the link. Relaunch and check both original edits.
+
+On iPhone, [switch panes with Command-2](../UITests/PaneShortcutTests.swift) during an interrupted save. The draft stays visible with inline Retry. A second Command-2 should save and leave the editor. On both devices, [rehearse a restart](../UITests/UpdateRecoveryTests.swift) from Settings. The sheet must report the failed save, keep the draft editable and leave the destination unopened.

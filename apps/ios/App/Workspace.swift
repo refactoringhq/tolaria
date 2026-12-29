@@ -30,6 +30,8 @@ final class Workspace {
     var history = NavigationHistory()
     var recents = SearchRecents()
     var pages: [PhonePage] = [.list]
+    @ObservationIgnored var splitEditor = false
+    var workspaceSheets = Set<UUID>()
     private(set) var layoutRequest = UUID()
     var columns = NavigationSplitViewVisibility.doubleColumn { didSet { layoutRequest = UUID() } }
     var presented: Presentation? {
@@ -159,7 +161,7 @@ extension Workspace {
     private func handleFailure(_ failure: String, destination: NoteLink?, request: NoteReadRequest?) {
         guard let editor, editor.failed else { failed = failure; return }
         pages = [.list, .editor]
-        failed = "mobile.vaults.saveFailed"
+        reportSaveFailure()
         guard let destination, let request, incoming == nil, !listRequests.hasPendingNavigation else { return }
         if (try? request.check()) != nil { draftLink.remember(destination, for: editor.id) }
     }

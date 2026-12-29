@@ -30,7 +30,7 @@ final class BackgroundSave {
             } catch is CancellationError {
                 return
             } catch {
-                workspace.failed = "mobile.vaults.saveFailed"
+                workspace.reportSaveFailure()
             }
             await workspace.state.flush()
         }

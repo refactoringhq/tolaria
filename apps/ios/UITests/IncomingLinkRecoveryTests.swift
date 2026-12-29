@@ -52,10 +52,10 @@ final class IncomingLinkRecoveryTests: XCTestCase {
         let url = try XCTUnwrap(URL(string: "tolaria://getting-started/tolaria-editor.md"))
         XCUIDevice.shared.system.open(url)
         let message = "Could not save local changes. Retry saving before switching or syncing vaults."
-        XCTAssertTrue(app.alerts.staticTexts[message].firstMatch.waitForExistence(timeout: 7))
-        app.alerts.buttons["Done"].firstMatch.tap()
         let retry = app.buttons["Retry"].firstMatch
-        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        XCTAssertTrue(retry.wait(for: \.isHittable, toEqual: true, timeout: 7))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertTrue(app.staticTexts[message].firstMatch.exists)
         XCTAssertEqual(editor.value as? String, source)
         capture("Original draft during the failed save")
         return (String(title), source)

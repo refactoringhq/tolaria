@@ -5,7 +5,6 @@ struct WorkspaceRoot: View {
     @Environment(\.horizontalSizeClass) private var width
 
     @State private var layoutWidth: UserInterfaceSizeClass?
-    @State private var tabletSheets = Set<UUID>()
 
     private var split: Bool {
         (layoutWidth ?? width) == .regular && UIDevice.current.userInterfaceIdiom == .pad
@@ -23,7 +22,7 @@ struct WorkspaceRoot: View {
             } else if model.active == nil {
                 NavigationStack { VaultManager() }
             } else if split {
-                TabletWorkspace(covered: !tabletSheets.isEmpty) { WorkspaceDetail() }
+                TabletWorkspace(covered: !workspace.workspaceSheets.isEmpty) { WorkspaceDetail() }
             } else {
                 phone
             }
@@ -54,7 +53,7 @@ struct WorkspaceRoot: View {
         .sheet(item: $workspace.presented, onDismiss: resumeWorkspace) { page in
             NavigationStack { Panel(page: page, compact: compact) }.workspaceSheet()
         }
-        .environment(\.tabletSheetIDs, UIDevice.current.userInterfaceIdiom == .pad ? $tabletSheets : nil)
+        .environment(\.tabletSheetIDs, $workspace.workspaceSheets)
         .alert(tr("status.sync.error"), isPresented: showError) {
             model.errorButtons
         } message: { Text(tr(model.failed ?? "")) }
@@ -64,6 +63,7 @@ struct WorkspaceRoot: View {
     // the current TextKit session before either hierarchy can remove its input.
     private func resize(to next: UserInterfaceSizeClass?) {
         guard UIDevice.current.userInterfaceIdiom == .pad, let next else { return }
+        model.splitEditor = next == .regular
         defer { layoutWidth = next }
         guard let layoutWidth, next != layoutWidth,
               let editor = model.editor, !editor.reading, editor.finishComposition(),

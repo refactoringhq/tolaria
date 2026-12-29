@@ -62,10 +62,10 @@ final class PaneShortcutTests: XCTestCase {
         let path = filenameButton.label
         editor.typeKey(.rightArrow, modifierFlags: [])
         command("2")
-        let done = app.alerts.buttons["Done"].firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        let retry = app.buttons["Retry"].firstMatch
+        XCTAssertTrue(retry.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
         capture("Save failed before switching panes")
-        done.tap()
         verifyEditor(path, title: title)
         command("2")
         waitForList()

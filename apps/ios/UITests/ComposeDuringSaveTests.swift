@@ -117,21 +117,61 @@ final class ComposeDuringSaveTests: XCTestCase {
         beginSave("Breakers.md", text: "Breakers")
         compose.tap()
         XCTAssertTrue(cancel.wait(for: \.isHittable, toEqual: true, timeout: 3))
-        let dismiss = app.alerts.buttons["Done"].firstMatch
-        XCTAssertTrue(dismiss.waitForExistence(timeout: 10))
-        dismiss.tap()
+        let retry = app.buttons["Retry"].firstMatch
+        let ready = retry.wait(for: \.isHittable, toEqual: true, timeout: 10)
+        capture("Save failure")
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertTrue(ready)
+        // XCTest can return 43.999999999999986 points for a 132-pixel button.
+        let scale = UIScreen.main.scale
+        XCTAssertGreaterThanOrEqual((retry.frame.height * scale).rounded(), 44 * scale)
+        XCTAssertGreaterThanOrEqual((retry.frame.width * scale).rounded(), 44 * scale)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == 'Retry'")).count, 1)
         XCTAssertEqual(filename.label, "Breakers.md")
         XCTAssertEqual(editor.value as? String, "Breakers at low tide")
-        let retry = app.buttons["Retry"].firstMatch
-        XCTAssertTrue(retry.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        capture("Save failure")
         retry.tap()
+        XCTAssertTrue(retry.wait(for: \.isEnabled, toEqual: false, timeout: 2))
         XCTAssertTrue(retry.waitForNonExistence(timeout: 10))
         XCTAssertEqual(filename.label, "Breakers.md")
         capture("After retry")
         restart()
         open("Breakers.md")
         XCTAssertEqual(editor.value as? String, "Breakers at low tide")
+    }
+
+    func testImmediateSecondFailureKeepsRetryAvailable() {
+        app.launchEnvironment["TOLARIA_REHEARSE_UPDATE"] = "1"
+        app.launchEnvironment["TOLARIA_FAIL_DRAFT_TWICE"] = "1"
+        app.launch()
+        open("Beach.md")
+        editor.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        editor.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.35)).tap()
+        editor.typeText(" again")
+        XCTAssertEqual(editor.value as? String, "Beach again")
+        editor.typeKey(.rightArrow, modifierFlags: [])
+        if !phone {
+            app.buttons["note.properties"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["inspector.close"].firstMatch.waitForExistence(timeout: 6))
+        }
+        app.typeKey("s", modifierFlags: .command)
+        let retry = app.buttons["Retry"].firstMatch
+        let visible = retry.wait(for: \.isHittable, toEqual: true, timeout: 5)
+        capture("Editor interrupted")
+        XCTAssertTrue(visible)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        retry.tap()
+        XCTAssertTrue(retry.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        XCTAssertTrue(retry.isEnabled)
+        XCTAssertNotEqual(retry.value as? String, "Saving editor...")
+        capture("Second failure")
+        retry.tap()
+        XCTAssertTrue(retry.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        restart()
+        open("Beach.md")
+        XCTAssertEqual(editor.value as? String, "Beach again")
+        capture("Reopened after retry")
     }
 
     func testCancelledWorkspaceTaskDoesNotStartANewWrite() {

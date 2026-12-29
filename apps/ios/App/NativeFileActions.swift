@@ -73,8 +73,8 @@ private struct FilePresentations: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background { FileAnchor(actions: actions).allowsHitTesting(false) }
-            .sheet(item: $actions.folder) { FolderPicker(access: $0) }
-            .sheet(item: $actions.sharing) { FileShare(file: $0.file) }
+            .sheet(item: $actions.folder) { FolderPicker(access: $0).workspaceSheet() }
+            .sheet(item: $actions.sharing) { FileShare(file: $0.file).workspaceSheet() }
             .alert(tr("filePreview.file"), isPresented: $actions.failed) {
                 Button(tr("common.done"), role: .cancel) {}
             } message: { Text(tr("mobile.editor.readFailed")) }
