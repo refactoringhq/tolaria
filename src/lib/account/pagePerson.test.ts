@@ -7,8 +7,10 @@ import {
 import {
 	abandonPage,
 	confirmPagePerson,
-	hasLoggedOut,
+	forgetPage,
+	isPersonHere,
 	isStillTheirs,
+	keepsNothing,
 	pageAccount,
 	resetPagePersonForTests,
 } from "./pagePerson";
@@ -101,11 +103,11 @@ describe("whose page this is", () => {
 		["somebody else has logged in", "u_nora", "u_tomas", false],
 		["the cookie is gone", "u_nora", null, false],
 		["nobody was logged in", "none", "none", false],
-	])("knows whether its person has logged out: %s", (_what, then, now, out) => {
+	])("keeps nothing more once its person has logged out: %s", (_what, then, now, out) => {
 		openPageFor(then);
-		expect(hasLoggedOut()).toBe(false);
+		expect(keepsNothing()).toBe(false);
 		setAccountCookie(now);
-		expect(hasLoggedOut()).toBe(out);
+		expect(keepsNothing()).toBe(out);
 	});
 
 	it("doesn't matter on a public link or another vault server", () => {
@@ -127,6 +129,25 @@ describe("a page that is being left", () => {
 
 		setAccountCookie("u_nora");
 		stay();
+		expect(isStillTheirs()).toBe(true);
+	});
+
+	it("still keeps what is typed, in case the person stays", () => {
+		openPageFor("u_nora");
+		abandonPage();
+		expect(keepsNothing()).toBe(false);
+	});
+
+	it("keeps and sends nothing while what it shows is forgotten here", () => {
+		openPageFor("u_nora");
+		const stay = forgetPage();
+		expect(keepsNothing()).toBe(true);
+		expect(isPersonHere()).toBe(false);
+		expect(isStillTheirs()).toBe(false);
+		expect(assign).not.toHaveBeenCalled();
+
+		stay();
+		expect(keepsNothing()).toBe(false);
 		expect(isStillTheirs()).toBe(true);
 	});
 });
