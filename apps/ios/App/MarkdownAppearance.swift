@@ -257,7 +257,14 @@ final class MarkdownAppearance {
         return max(0, layout.leading + side - prefix.size().width)
     }
 
-    private func styleTask(_ token: MarkdownToken, checked: Bool, in storage: NSTextStorage) {
+    private func revealed(_ range: NSRange) -> Bool {
+        activeLine.map { NSIntersectionRange(range, $0).length > 0 } ?? false
+    }
+
+}
+
+private extension MarkdownAppearance {
+    func styleTask(_ token: MarkdownToken, checked: Bool, in storage: NSTextStorage) {
         guard !source else {
             let tone = checked ? UIColor.tintColor : UIColor.secondaryLabel
             storage.addAttribute(.foregroundColor, value: tone, range: token.range)
@@ -266,8 +273,12 @@ final class MarkdownAppearance {
         let text = storage.string as NSString
         let line = text.lineRange(for: token.range)
         let start = NSMaxRange(token.range)
-        let label = NSRange(location: start, length: NSMaxRange(line) - start)
-        if checked {
+        var labelStart = start
+        while labelStart < NSMaxRange(line), [9, 32].contains(text.character(at: labelStart)) {
+            labelStart += 1
+        }
+        let label = NSRange(location: labelStart, length: NSMaxRange(line) - labelStart)
+        if checked, label.length > 0 {
             storage.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: label)
             storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: label)
         }
@@ -279,7 +290,7 @@ final class MarkdownAppearance {
         storage.addAttribute(.paragraphStyle, value: paragraph, range: line)
     }
 
-    private func taskParagraph(line: NSRange, start: Int, storage: NSTextStorage) -> NSParagraphStyle {
+    func taskParagraph(line: NSRange, start: Int, storage: NSTextStorage) -> NSParagraphStyle {
         let font = bodyFont
         let paragraph = NSMutableParagraphStyle()
         let height = bodyHeight(font)
@@ -293,13 +304,6 @@ final class MarkdownAppearance {
         return paragraph
     }
 
-    private func revealed(_ range: NSRange) -> Bool {
-        activeLine.map { NSIntersectionRange(range, $0).length > 0 } ?? false
-    }
-
-}
-
-private extension MarkdownAppearance {
     func updateSyntax(_ view: MarkdownTextInput, edit: NSRange?) -> NSRange? {
         let caret = edit?.length == 0 && view.isFirstResponder ? edit?.location : nil
         let changed = syntax.update(view.text, mode: source ? .source : .styled, caret: caret)

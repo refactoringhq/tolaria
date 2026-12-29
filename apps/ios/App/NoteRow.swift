@@ -98,7 +98,7 @@ struct NoteRow: View {
             HStack(spacing: 5) {
                 PendingIndicator(path: note.path)
                 if model.pendingRows.state(of: note).favorite {
-                    PhosphorMark("star", size: 14)
+                    PhosphorMark("star", size: 14, filled: true)
                         .foregroundStyle(.orange)
                         .accessibilityHidden(false)
                         .accessibilityLabel(tr("sidebar.group.favorites"))

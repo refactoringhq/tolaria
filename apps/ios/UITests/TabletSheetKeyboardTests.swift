@@ -120,13 +120,11 @@ extension TypeDefinitionTests {
         XCTAssertEqual(current.height, baseline.height, accuracy: 3)
         let actual = button(control).frame
         print(control, "before", expected, "covered", actual)
-        XCTAssertGreaterThan(expected.midY, app.frame.height * 0.8)
         if control == "tablet.hideSidebar" {
-            // UIKit lays out the native toolbar inside the keyboard area during presentation.
-            XCTAssertGreaterThanOrEqual(expected.midY, keyboard.minY)
-            XCTAssertGreaterThanOrEqual(actual.minY, keyboard.minY - 1)
+            XCTAssertEqual(actual.midY, expected.midY, accuracy: 3)
             XCTAssertEqual(actual.midX, expected.midX, accuracy: 1)
         } else {
+            XCTAssertGreaterThan(expected.midY, app.frame.height * 0.8)
             XCTAssertEqual(actual.midY, expected.midY, accuracy: 3)
         }
     }

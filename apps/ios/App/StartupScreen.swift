@@ -92,7 +92,7 @@ struct StartupScreen: View {
             StartupNavigation(session: session)
         }
         .listStyle(.sidebar)
-        .navigationTitle(tr("noteList.title.notes"))
+        .navigationTitle(session.label)
         .disabled(session.preview.request != nil)
     }
 
@@ -206,7 +206,7 @@ struct StartupScreen: View {
                 ProgressView()
             } else {
                 if note.badge?.favorite == true {
-                    PhosphorMark("star", size: 14)
+                    PhosphorMark("star", size: 14, filled: true)
                         .foregroundStyle(.orange)
                         .accessibilityLabel(tr("sidebar.group.favorites"))
                 }

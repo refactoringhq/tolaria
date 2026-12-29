@@ -60,20 +60,27 @@ final class MarkdownAccessory: UIInputView {
         isOpaque = true
         allowsSelfSizing = true
         accessibilityLabel = tr("editor.formatting.toolbar")
+        let hairline = UIView()
+        hairline.backgroundColor = .separator
         let done = button("keyboard", tr("editor.formatting.hideKeyboard"), .done)
         done.setTitleColor(.secondaryLabel, for: .normal)
         done.widthAnchor.constraint(equalToConstant: 44).isActive = true
         addSubview(done)
         addSubview(scroll)
+        addSubview(hairline)
         scroll.showsHorizontalScrollIndicator = false
         scroll.addSubview(stack)
         stack.alignment = .center
-        [stack, scroll, done].forEach { $0.translatesAutoresizingMaskIntoConstraints = false }
+        [hairline, stack, scroll, done].forEach { $0.translatesAutoresizingMaskIntoConstraints = false }
         let space = bottomAnchor.constraint(equalTo: scroll.bottomAnchor)
         space.priority = UILayoutPriority(999)
         bottomSpace = space
         NSLayoutConstraint.activate([
             space,
+            hairline.topAnchor.constraint(equalTo: topAnchor),
+            hairline.leadingAnchor.constraint(equalTo: leadingAnchor),
+            hairline.trailingAnchor.constraint(equalTo: trailingAnchor),
+            hairline.heightAnchor.constraint(equalToConstant: 0.5),
             scroll.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 5),
             scroll.trailingAnchor.constraint(equalTo: done.leadingAnchor),
             scroll.topAnchor.constraint(equalTo: topAnchor),

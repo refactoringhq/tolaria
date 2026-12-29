@@ -36,7 +36,7 @@ final class EditorPictureButton: UIButton {
         dimension = pixels
         super.init(frame: .zero)
         backgroundColor = .secondarySystemGroupedBackground
-        layer.cornerRadius = 12
+        layer.cornerRadius = 14
         layer.cornerCurve = .continuous
         clipsToBounds = true
         isEnabled = false
@@ -64,7 +64,7 @@ final class EditorPictureButton: UIButton {
             }
             isEnabled = true
             setImage(UIImage(cgImage: bitmap), for: .normal)
-            imageView?.contentMode = .scaleAspectFit
+            imageView?.contentMode = bitmap.width >= bitmap.height ? .scaleAspectFill : .scaleAspectFit
             accessibilityIdentifier = "note.picture.\(picture.index)"
             isAccessibilityElement = true
             guard !UIAccessibility.isReduceMotionEnabled else { return }

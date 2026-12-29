@@ -233,7 +233,7 @@ private struct SidebarToolbar<Control: View>: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         content.toolbar {
-            ToolbarItem(placement: .bottomBar) {
+            ToolbarItem(placement: .topBarTrailing) {
                 if exposure > 0 { control }
             }
         }

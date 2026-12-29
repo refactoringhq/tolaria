@@ -8,20 +8,23 @@ func sidebarHeading(_ key: String) -> String {
 
 struct SidebarCreationHeader: View {
     enum Content: String {
+        case favorites = "favorites"
         case views = "view"
         case folders = "folder"
         case types = "types"
 
         var title: String {
             switch self {
+            case .favorites: "sidebar.group.favorites"
             case .views: "sidebar.group.views"
             case .folders: "sidebar.group.folders"
             case .types: "sidebar.group.types"
             }
         }
 
-        var action: String {
+        var action: String? {
             switch self {
+            case .favorites: nil
             case .views: "sidebar.action.createView"
             case .folders: "sidebar.action.createFolder"
             case .types: "sidebar.action.createType"
@@ -35,7 +38,7 @@ struct SidebarCreationHeader: View {
     let content: Content
     @Binding var expanded: Bool
     var customize: (() -> Void)?
-    let create: () -> Void
+    var create: (() -> Void)?
 
     var body: some View {
         let narrow = (sidebarWidth ?? .infinity) < 240
@@ -73,9 +76,11 @@ struct SidebarCreationHeader: View {
                          symbol: "slider.horizontal.3", action: customize)
                 .frame(width: 44, height: 44)
         }
-        HeaderButton(id: content.rawValue + ".create", title: tr(content.action), symbol: "plus", action: create)
-            .frame(width: 44, height: 44)
-            .disabled(model.busy || model.syncing || model.active == nil)
+        if let create, let action = content.action {
+            HeaderButton(id: content.rawValue + ".create", title: tr(action), symbol: "plus", action: create)
+                .frame(width: 44, height: 44)
+                .disabled(model.busy || model.syncing || model.active == nil)
+        }
     }
 }
 

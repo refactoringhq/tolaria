@@ -3,6 +3,7 @@ import SwiftUI
 @Observable @MainActor
 final class EditorScrollTitle {
     private(set) var value = ""
+    private(set) var scrolled = false
     var readingScrolled = false
     private(set) var current = ""
     @ObservationIgnored private var pastTop = false
@@ -25,10 +26,12 @@ final class EditorScrollTitle {
     private func publish() {
         update?.cancel()
         let next = pastTop ? current : ""
-        guard value != next else { return }
+        let nextScrolled = pastTop
+        guard value != next || scrolled != nextScrolled else { return }
         update = Task { @MainActor [weak self] in
             guard !Task.isCancelled else { return }
             self?.value = next
+            self?.scrolled = nextScrolled
         }
     }
 }

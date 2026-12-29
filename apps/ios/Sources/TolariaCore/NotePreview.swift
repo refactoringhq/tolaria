@@ -9,7 +9,7 @@ struct NotePreview {
         let excerpt = Excerpt(body[...])
         let lines = excerpt.lines
         heading = lines.first.flatMap(Self.title)
-        let fallback = lines.first { !Self.opensCodeBlock($0) }
+        let fallback = lines.first { !Self.opensCodeBlock($0) && !Self.stripMarkdown(Self.stripMarkers($0)).isEmpty }
         snippet = excerpt.summary ?? Self.summary(Self.stripMarkers(fallback ?? ""))
         var scan = LinkScan()
         for line in lines { scan.read(line) }
@@ -63,7 +63,8 @@ struct NotePreview {
 
     fileprivate static func preferred(_ line: String) -> Bool {
         guard !line.hasPrefix("#"), !opensCodeBlock(line) else { return false }
-        return line.count < 3 || !line.allSatisfy { "-*_".contains($0) }
+        if line.count >= 3, line.allSatisfy({ "-*_".contains($0) }) { return false }
+        return !stripMarkdown(stripMarkers(line)).isEmpty
     }
 
     private static func stripMarkers(_ line: String) -> String {
@@ -73,7 +74,9 @@ struct NotePreview {
     }
 
     private static func stripMarkdown(_ line: String) -> String {
-        line.replacingOccurrences(of: #"\[\[[^\]|]+\|([^\]]+)\]\]"#, with: "$1", options: .regularExpression)
+        line.replacingOccurrences(of: #"!\[[^\]]*\]\([^)]*\)"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"!\[\[[^\]]+\]\]"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\[\[[^\]|]+\|([^\]]+)\]\]"#, with: "$1", options: .regularExpression)
             .replacingOccurrences(of: #"\[\[([^\]]+)\]\]"#, with: "$1", options: .regularExpression)
             .replacingOccurrences(of: #"\[([^\]]+)\]\([^)]+\)"#, with: "$1", options: .regularExpression)
             .replacingOccurrences(of: "[*_>#~`]", with: "", options: .regularExpression)

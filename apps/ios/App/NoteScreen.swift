@@ -28,6 +28,7 @@ struct NoteScreen: View {
         VStack(spacing: 0) {
             editorHeader
                 .background(.background)
+                .overlay(alignment: .bottom) { if showHeaderDivider { Divider() } }
                 .zIndex(1)
             if !editor.raw && editor.note.displaysAsSheet {
                 SpreadsheetFallback(editor: editor)
@@ -96,6 +97,11 @@ struct NoteScreen: View {
         }
         // Keep the text under the touch while TextKit places the first caret.
         if !editor.raw && !toolbarContext { context }
+    }
+
+    private var showHeaderDivider: Bool {
+        guard !editor.raw, !toolbarContext else { return false }
+        return editor.reading ? scrollTitle.readingScrolled : scrollTitle.scrolled
     }
 
     // Enlarging the system Done label can push it into a second overflow menu.

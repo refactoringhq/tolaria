@@ -50,24 +50,31 @@ struct Sidebar: View {
                 destination(.archive, icon: "archive-box")
                 if !model.assets.isEmpty {
                     Button { browsing = FolderBrowser(path: nil) } label: {
-                        Label { Text(tr("mobile.native.files")) } icon: { PhosphorMark("paperclip") }
+                        SidebarRowLabel(title: tr("mobile.native.files"), count: model.assets.count,
+                                        selected: false, split: inSplitView) {
+                            PhosphorMark("paperclip", size: 25).foregroundStyle(.tint)
+                        }
                     }
                     .accessibilityIdentifier("sidebar.assets")
                 }
             }
             let starred = model.favoriteRows
             if !starred.isEmpty {
-                Section(sidebarHeading("sidebar.group.favorites"), isExpanded: $favorites) {
-                    let visible = Array(starred.prefix(8))
-                    ForEach(visible) { note in
-                        Button { model.showNeighborhood(note.path, split: inSplitView) } label: {
-                            favoriteLabel(note, among: visible)
+                Section {
+                    if favorites {
+                        let visible = Array(starred.prefix(8))
+                        ForEach(visible) { note in
+                            Button { model.showNeighborhood(note.path, split: inSplitView) } label: {
+                                favoriteLabel(note, among: visible)
+                            }
+                            .accessibilityIdentifier("sidebar.favorite." + note.path)
+                            .contextMenu { favoriteActions(note, in: starred) }
+                            .accessibilityActions { favoriteActions(note, in: starred) }
                         }
-                        .accessibilityIdentifier("sidebar.favorite." + note.path)
-                        .contextMenu { favoriteActions(note, in: starred) }
-                        .accessibilityActions { favoriteActions(note, in: starred) }
+                        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: visible.map(\.path))
                     }
-                    .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: visible.map(\.path))
+                } header: {
+                    SidebarCreationHeader(content: .favorites, expanded: $favorites)
                 }
             }
             SavedViewSection(expanded: $viewsExpanded, editing: $editingView, split: inSplitView) {
@@ -105,7 +112,7 @@ struct Sidebar: View {
         .sheet(isPresented: $addingView, onDismiss: revealCreatedView) { SavedViewEditor(view: nil).workspaceSheet() }
         .sheet(item: $browsing) { AssetBrowser(folder: $0.path).workspaceSheet() }
         .nativeFileActions(files)
-        .navigationTitle(inSplitView ? tr("noteList.title.notes") : model.active?.label ?? tr("menu.vault"))
+        .navigationTitle(model.active?.label ?? tr("menu.vault"))
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button { model.presented = .settings } label: {
@@ -132,7 +139,7 @@ struct Sidebar: View {
                 }
             }
         } icon: {
-            PhosphorMark("star")
+            PhosphorMark("star", size: 18, filled: true).foregroundStyle(.orange)
         }
     }
 

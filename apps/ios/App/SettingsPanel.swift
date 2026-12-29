@@ -32,7 +32,7 @@ struct SettingsPanel: View {
             }
             Section {
                 Toggle(isOn: model.state.binding(\.autoRename)) {
-                    SettingsLabel(tr("settings.titles.autoRename"), "text-aa", .purple)
+                    SettingsLabel(tr("settings.titles.autoRename"), "pencil-simple", .purple)
                 }
                 .disabled(!model.state.loaded || model.state.saving)
                 .accessibilityIdentifier("settings.autoRename")

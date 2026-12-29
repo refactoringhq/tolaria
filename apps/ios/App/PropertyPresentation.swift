@@ -21,6 +21,7 @@ struct PropertyPresentation: ViewModifier {
                     .overlay(alignment: .bottom) { UndoNotice() }
                     .presentationDetents([.medium, .large], selection: detent)
                     .presentationDragIndicator(.visible)
+                    .presentationBackground(Color(uiColor: .systemGroupedBackground))
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             })
         } else {

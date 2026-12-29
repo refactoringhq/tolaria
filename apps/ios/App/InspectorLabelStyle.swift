@@ -21,6 +21,7 @@ struct InspectorLabelStyle: LabelStyle {
 /// give the value the full row width, including the space below the icon.
 struct InspectorValueRow<Icon: View, Value: View>: View {
     @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric private var iconWidth = 24.0
     let name: String
     var expanded: Bool?
     @ViewBuilder let icon: () -> Icon
@@ -31,7 +32,7 @@ struct InspectorValueRow<Icon: View, Value: View>: View {
             if !textSize.isAccessibilitySize {
                 HStack(spacing: 0) {
                     heading.fixedSize()
-                    Spacer(minLength: 12)
+                    Spacer(minLength: 8)
                     value().fixedSize()
                     disclosure
                 }
@@ -43,6 +44,7 @@ struct InspectorValueRow<Icon: View, Value: View>: View {
                     disclosure
                 }
                 value()
+                    .padding(.leading, textSize.isAccessibilitySize ? 0 : min(iconWidth, 34) + 9)
             }
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)

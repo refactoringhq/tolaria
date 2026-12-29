@@ -62,4 +62,15 @@ final class NoteRowPreviewTests: XCTestCase {
         XCTAssertEqual(preview.title, "Next trip")
         XCTAssertEqual(preview.snippet, "On the coast")
     }
+
+    func testImageEmbedsAreSkippedInNotePreviews() {
+        let markdown = "# Dolomites in July\n\n![Lago di Braies](../assets/dolomites-lake.png)\n\nTake the early train."
+        XCTAssertEqual(NotePreview(markdown).snippet, "Take the early train.")
+        let wiki = "# Gallery\n\n![[dolomites-lake.png]]\n\nMorning fog over the valley."
+        XCTAssertEqual(NotePreview(wiki).snippet, "Morning fog over the valley.")
+        let inline = "![icon](a.png) Lake sunrise"
+        XCTAssertEqual(NotePreview(inline).snippet, "Lake sunrise")
+        let onlyImage = "# Photo\n\n![Lago di Braies](../assets/dolomites-lake.png)"
+        XCTAssertEqual(NotePreview(onlyImage).snippet, "")
+    }
 }

@@ -82,7 +82,7 @@ private enum PhosphorImage {
 
 extension UIImage {
     static func phosphor(_ name: String, size: CGFloat = 21) -> UIImage {
-        phosphorGlyph(PhosphorImage.aliases[name] ?? name, size: size, filled: false)
+        phosphorGlyph(PhosphorImage.aliases[name] ?? name, size: size, filled: name == "star.fill")
     }
 
     static func phosphorGlyph(_ slug: String, size: CGFloat, filled: Bool) -> UIImage {
