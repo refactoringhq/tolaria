@@ -1,6 +1,36 @@
 import XCTest
 
 @MainActor
+extension XCUIApplication {
+    // The pending read's Cancel button also starts with "note.".
+    var markdownRows: XCUIElementQuery {
+        buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'note.' AND " +
+                "(identifier ENDSWITH[c] '.md' OR identifier ENDSWITH[c] '.markdown')"
+        ))
+    }
+
+    // At launch a split window shows a document beside the list. A stack shows only the list.
+    func initialDocument() -> String? {
+        XCTAssertTrue(buttons["library.more"].firstMatch.waitForExistence(timeout: 12))
+        guard buttons["tablet.toggleList"].firstMatch.exists else { return nil }
+        let file = buttons["editor-filename-action"].firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 6))
+        return file.label
+    }
+
+    func verifyDocument(_ expected: String?) {
+        guard let expected else {
+            XCTAssertFalse(textViews["note-text"].firstMatch.exists)
+            return
+        }
+        let file = buttons["editor-filename-action"].firstMatch
+        XCTAssertTrue(file.wait(for: \.label, toEqual: expected, timeout: 5))
+        XCTAssertTrue(textViews["note-text"].firstMatch.exists)
+    }
+}
+
+@MainActor
 final class LibraryFlowTests: XCTestCase {
     let app = XCUIApplication()
 
@@ -8,6 +38,22 @@ final class LibraryFlowTests: XCTestCase {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
+    }
+
+    func testPhoneLaunchKeepsTheListUntilANoteIsChosen() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_START_FIXTURE"] == "1")
+        let first = app.buttons["note.Work/Old draft.md"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 12))
+        XCTAssertTrue(app.buttons["library.more"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(first.isSelected)
+        XCTAssertFalse(app.textViews["note-text"].firstMatch.exists)
+        capture("Phone starts on the list")
+        app.buttons["note.Work/Atlas.v2.markdown"].firstMatch.tap()
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertTrue((editor.value as? String)?.contains("Atlas") == true)
+        capture("Phone opens the chosen note")
     }
 
     private func sample(_ name: String) throws -> XCUIElement {
@@ -54,13 +100,14 @@ final class LibraryFlowTests: XCTestCase {
     }
 
     func testScrollAndHoldSelectsWithoutOpeningTheNote() throws {
+        let original = app.initialDocument()
         let row = try sample("tolaria-editor")
         capture("Visible guide before selection")
         row.press(forDuration: 1.15)
         let done = app.buttons["Done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Archive selected notes"].firstMatch.isEnabled)
-        XCTAssertFalse(app.textViews["note-text"].exists)
+        app.verifyDocument(original)
         capture("Selected after scroll")
         let guide = NSPredicate(format: "label CONTAINS %@", "The editor is where you write")
         let matches = app.collectionViews.descendants(matching: .any).matching(guide)
@@ -252,6 +299,7 @@ final class StartupInteractionTests: XCTestCase {
     }
 
     func testCanceledPressDoesNotSelectTheMeeting() throws {
+        let original = app.initialDocument()
         try relaunchWithPreview()
         let row = app.buttons[meeting].firstMatch
         let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -259,7 +307,7 @@ final class StartupInteractionTests: XCTestCase {
         start.press(forDuration: 6, thenDragTo: end)
         XCTAssertTrue(app.buttons["startup.browse"].firstMatch.waitForNonExistence(timeout: 8))
         XCTAssertTrue(app.buttons["library.search"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.textViews["note-text"].firstMatch.exists)
+        app.verifyDocument(original)
         capture("Canceled selection")
         row.tap()
         assertMeeting()

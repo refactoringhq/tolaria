@@ -47,12 +47,12 @@ The comparison uses mobile revision `860b4a1f1`. These are source paths and diff
 | F11 | Heading 4 | Four hashes and headline style. |
 | F12 | Heading 5 | Five hashes and subheadline style. |
 | F13 | Heading 6 | Six hashes and footnote style. |
-| F14 | Bullet list | Converts selected lines to hyphen-prefixed rows. In rich text, Return continues the same bullet. Return on an empty row lifts one level or ends the list. The editor and reader share the mobile bullet sequence •, ◦, ▪, •. Tabs and two spaces each count as one level. Wrapped text starts under the words. |
-| F15 | Ordered list | Rich editing numbers grouped rows and continues the number, separator and zero padding on Return. Source mode renumbers all selected rows, including empty lines. Styled wrapping measures the marker and leading whitespace. The hanging indent is limited to 120 points to preserve writing space. |
-| F16 | Task list | Preserves checked items in mixed selections. Toggling changes only the checkbox marker. [TaskAppearanceTests](../UITests/TaskAppearanceTests.swift) checks a change in the editor and its reversal in reading view across relaunches. Return creates an unchecked sibling. Splitting before a completed task keeps its label checked. |
+| F14 | Bullet list | Converts selected lines to hyphen-prefixed rows. In rich text, Return continues the same bullet. Return on an empty row lifts one level or ends the list. The editor and reader cycle through blue discs, rings and squares. At a 17-point body size the bullet diameter is 6.8 points and each level adds 27.2 points of indentation. Tabs and two spaces each count as one level. Wrapped text starts under the words. |
+| F15 | Ordered list | Rich editing numbers grouped rows and continues the number, separator and zero padding on Return. Source mode renumbers all selected rows, including empty lines. In styled views the numbers are blue. Wrapping measures the marker and leading whitespace. The hanging indent is limited to 120 points to preserve writing space. |
+| F16 | Task list | Preserves checked items in mixed selections. The editor and reader use a blue outline for an open task and a filled blue checkmark circle for a completed task. Toggling changes only the checkbox marker. [TaskAppearanceTests](../UITests/TaskAppearanceTests.swift) checks a change in the editor and its reversal in reading view across relaunches. Return creates an unchecked sibling. Splitting before a completed task keeps its label checked. |
 | F17 | Indent | Rich editing moves the parent, descendants and continuations together. Source mode changes only selected lines. |
 | F18 | Outdent | Reverses the indentation of the selected list subtree. Source mode removes one literal level. |
-| F19 | Quote | Toggles a leading quote marker. A wrapped quotation keeps the vertical bar beside all its lines in the editor and reader. |
+| F19 | Quote | Toggles a leading quote marker. A wrapped quotation keeps the blue vertical bar beside all its lines in the editor and reader. |
 | F20 | Plain paste | Reads the clipboard string into the selected range. |
 | F21 | Attachment | Uses the captured position and import path from E16. |
 | F22 | Divider | Inserts a separated horizontal rule. |

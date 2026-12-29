@@ -101,6 +101,7 @@ final class SearchKeyTests: XCTestCase {
     }
 
     func testEditingTheQueryResetsTheChoiceAndCommandPeriodDismisses() {
+        let original = app.initialDocument()
         let field = openSearch()
         app.typeText("projec")
         let first = button("project.md")
@@ -117,7 +118,7 @@ final class SearchKeyTests: XCTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: 4))
         capture("Quick Open after Command Period")
         XCTAssertTrue(app.buttons["library.search"].firstMatch.isHittable)
-        XCTAssertFalse(app.textViews["note-text"].firstMatch.exists)
+        app.verifyDocument(original)
     }
 
     private func openSearch() -> XCUIElement {

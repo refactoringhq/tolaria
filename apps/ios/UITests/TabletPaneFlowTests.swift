@@ -175,24 +175,29 @@ final class TabletPaneFlowTests: XCTestCase {
         defer { device.orientation = previous }
         device.orientation = .portrait
         app.launch()
+        let original = app.initialDocument()
         if app.frame.width < 904 { tap("tablet.toggleSidebar") }
         let editor = app.textViews["note-text"].firstMatch
         app.typeKey(.downArrow, modifierFlags: [])
         if app.frame.width >= 801 {
             XCTAssertTrue(editor.waitForExistence(timeout: 5))
+            if ProcessInfo.processInfo.environment["TOLARIA_START_FIXTURE"] == "1" {
+                XCTAssertTrue(app.buttons["note.Work/Atlas.v2.markdown"].firstMatch
+                    .wait(for: \.isSelected, toEqual: true, timeout: 5))
+                verifyTitle("Atlas", in: editor, stage: "Down arrow selects the second note")
+            }
             XCTAssertTrue(app.buttons["sidebar.Inbox"].firstMatch.isHittable)
             XCTAssertTrue(app.buttons["library.more"].firstMatch.isHittable)
             capture("Arrow in visible list beside sidebar")
             return
         }
-        let opened = editor.waitForExistence(timeout: 1.5)
+        app.verifyDocument(original)
         capture("Arrow in sidebar")
-        XCTAssertFalse(opened)
         // A long sidebar scrolls by one step, which can move Inbox above the viewport.
         app.typeKey(.upArrow, modifierFlags: [])
         let inbox = app.buttons["sidebar.Inbox"].firstMatch
         XCTAssertTrue(inbox.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        XCTAssertFalse(editor.exists)
+        app.verifyDocument(original)
         capture("Back at Inbox")
         tap("sidebar.Inbox")
         app.typeKey(.downArrow, modifierFlags: [])
@@ -259,5 +264,84 @@ final class TabletPaneFlowTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+// MARK: - Initial split view
+
+extension TabletPaneFlowTests {
+    private func startInbox(holdingFirstRead: Bool = false) throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_START_FIXTURE"] == "1")
+        if holdingFirstRead { app.launchEnvironment["TOLARIA_HOLD_READ_PATH"] = "Work/Old draft.md" }
+        app.launch()
+    }
+
+    func testColdLinkTakesPriorityOverTheFirstRow() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_START_FIXTURE"] == "1")
+        app.open(try XCTUnwrap(URL(string: "tolaria://desk/Work/Atlas.v2.markdown")))
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 12))
+        verifyTitle("Atlas", in: editor, stage: "Incoming link")
+        XCTAssertTrue(app.buttons["note.Work/Atlas.v2.markdown"].firstMatch.isSelected)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+    }
+
+    func testEmptyVaultStillOffersCreation() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_EMPTY_INBOX"] == "1")
+        app.launch()
+        XCTAssertTrue(app.staticTexts["No note selected"].firstMatch.waitForExistence(timeout: 12))
+        XCTAssertFalse(app.textViews["note-text"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["note.read.cancel"].firstMatch.exists)
+        capture("Empty vault")
+        tap("library.compose")
+        XCTAssertTrue(app.textViews["note-text"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["note.done"].firstMatch.waitForExistence(timeout: 6))
+        capture("First draft in the empty vault")
+    }
+
+    func testOpeningInboxSelectsItsFirstRowWithoutStartingAnEdit() throws {
+        try startInbox()
+        let first = app.buttons["note.Work/Old draft.md"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 12))
+        let selected = first.wait(for: \.isSelected, toEqual: true, timeout: 5)
+        capture("First Inbox note")
+        XCTAssertTrue(selected)
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        verifyTitle("North Star", in: editor, stage: "First note content")
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        tap("note.Work/Atlas.v2.markdown")
+        XCTAssertTrue(app.buttons["note.Work/Atlas.v2.markdown"].firstMatch
+            .wait(for: \.isSelected, toEqual: true, timeout: 5))
+        verifyTitle("Atlas", in: editor, stage: "Explicit selection")
+        navigate("Go Back")
+        XCTAssertTrue(first.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        verifyTitle("North Star", in: editor, stage: "Back to the initial selection")
+    }
+
+    func testChoosingAnotherRowSupersedesTheOpeningRead() throws {
+        try startInbox(holdingFirstRead: true)
+        let cancel = app.buttons["note.read.cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 12))
+        capture("Waiting for first note")
+        tap("note.Work/Atlas.v2.markdown")
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        verifyTitle("Atlas", in: editor, stage: "Selection during launch")
+        XCTAssertFalse(app.staticTexts["No note selected"].firstMatch.exists)
+    }
+
+    func testCancelInitialReadLeavesTheListAvailable() throws {
+        try startInbox(holdingFirstRead: true)
+        tap("note.read.cancel")
+        let empty = app.staticTexts["No note selected"].firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textViews["note-text"].firstMatch.exists)
+        capture("Canceled the initial read")
+        tap("note.Work/Atlas.v2.markdown")
+        let editor = app.textViews["note-text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        verifyTitle("Atlas", in: editor, stage: "Opening after cancellation")
     }
 }

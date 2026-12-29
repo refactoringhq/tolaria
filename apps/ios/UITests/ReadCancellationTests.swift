@@ -87,7 +87,7 @@ final class ReadCancellationTests: XCTestCase {
     func testAnotherSelectionTakesPrecedenceOverThePendingRead() throws {
         app.launch()
         let first = try firstNote()
-        let notes = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'note.'"))
+        let notes = app.markdownRows
         let current = first.identifier
         let other = try XCTUnwrap(notes.allElementsBoundByIndex.first { $0.isHittable && $0.identifier != current })
         let path = String(other.identifier.dropFirst("note.".count))
@@ -130,8 +130,7 @@ final class ReadCancellationTests: XCTestCase {
 
     private func firstNote() throws -> XCUIElement {
         XCTAssertTrue(app.buttons["library.compose"].firstMatch.waitForExistence(timeout: 20))
-        let filter = NSPredicate(format: "identifier BEGINSWITH 'note.'")
-        let rows = app.buttons.matching(filter)
+        let rows = app.markdownRows
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
         return try XCTUnwrap(rows.allElementsBoundByIndex.first { $0.isHittable })
     }

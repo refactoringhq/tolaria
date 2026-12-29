@@ -16,7 +16,10 @@ final class NoteSwipeFlowTests: XCTestCase {
     }
 
     func testFastPartialSwipeOnlyRevealsAndClosingLeavesTheNoteInPlace() {
-        let row = app.buttons[notes.firstMatch.identifier].firstMatch
+        let original = app.initialDocument()
+        let target = app.markdownRows.matching(NSPredicate(format: "selected == NO")).firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        let row = app.buttons[target.identifier].firstMatch
         capture("Inbox before trailing swipe")
         drag(row, fraction: 0.66, speed: 1_300)
         capture("Actions after partial swipe")
@@ -26,7 +29,7 @@ final class NoteSwipeFlowTests: XCTestCase {
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["Mark as Organized"].firstMatch.waitForNonExistence(timeout: 4))
         XCTAssertTrue(row.isHittable)
-        XCTAssertFalse(app.textViews["note-text"].firstMatch.exists)
+        app.verifyDocument(original)
         XCTAssertFalse(undo.exists)
         capture("Closed without choosing an action")
     }

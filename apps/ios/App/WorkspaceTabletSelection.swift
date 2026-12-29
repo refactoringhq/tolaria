@@ -19,6 +19,18 @@ struct TabletListTracking: ViewModifier {
 }
 
 extension Workspace {
+    /// A preview tap, creation or incoming link already owns the destination.
+    /// Only fill an untouched split view once, when the live vault is ready.
+    func openInitialTabletNote() {
+        guard active != nil, startupFailure == nil, failed == nil, !busy,
+              editor == nil, presented == nil, incoming == nil, !listRequests.hasPendingNavigation,
+              let first = firstRow(TabletListSelection(query: "", sortByTitle: false)) else { return }
+        perform("mobile.editor.readFailed", reading: NoteReadRequest()) { [self] in
+            try await read(first, linked: false)
+            history.replaceCurrent(with: Location(scope: scope, path: first.path, archived: showArchived))
+        }
+    }
+
     func selectCollectionStart() async throws {
         guard let first = firstCollectionNote else {
             editor = nil

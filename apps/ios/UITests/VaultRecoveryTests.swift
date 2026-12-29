@@ -116,7 +116,12 @@ final class VaultRecoveryTests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 20))
         XCTAssertTrue(note.waitForExistence(timeout: 10))
         XCTAssertFalse(retry.exists)
-        XCTAssertFalse(editor.exists)
+        if app.buttons["tablet.toggleList"].firstMatch.exists {
+            app.verifyDocument("Field.md")
+            XCTAssertTrue(note.isSelected)
+        } else {
+            XCTAssertFalse(editor.exists)
+        }
         capture("Reopened Harbor after restart")
     }
 

@@ -7,6 +7,10 @@ struct WorkspaceRoot: View {
     @State private var layoutWidth: UserInterfaceSizeClass?
     @State private var tabletSheets = Set<UUID>()
 
+    private var split: Bool {
+        (layoutWidth ?? width) == .regular && UIDevice.current.userInterfaceIdiom == .pad
+    }
+
     var body: some View {
         @Bindable var workspace = model
         Group {
@@ -18,7 +22,7 @@ struct WorkspaceRoot: View {
                 StartupRecovery(failure: failure)
             } else if model.active == nil {
                 NavigationStack { VaultManager() }
-            } else if (layoutWidth ?? width) == .regular && UIDevice.current.userInterfaceIdiom == .pad {
+            } else if split {
                 TabletWorkspace(covered: !tabletSheets.isEmpty) { WorkspaceDetail() }
             } else {
                 phone
@@ -28,6 +32,9 @@ struct WorkspaceRoot: View {
         .onChange(of: width, initial: true) { _, next in resize(to: next) }
         // Installing the fresh catalog must not unmount a pressed preview row.
         .id(model.startup?.vaultID ?? model.active?.id)
+        .onChange(of: model.loading) { _, loading in
+            if !loading && split { model.openInitialTabletNote() }
+        }
         .background { if !model.loading && model.startupFailure == nil { shortcuts } }
         .overlay(alignment: .bottom) {
             VStack(spacing: 0) {
@@ -221,6 +228,9 @@ private struct WorkspaceDetail: View {
                 .id(editor.id)
                 .modifier(PropertyPresentation(editor: editor))
                 .disabled(model.editor == nil)
+        } else if model.readRequest != nil {
+            // NoteReadProgress already presents a cancellable notice for slow reads.
+            Color.clear
         } else {
             ContentUnavailableView {
                 Label(tr("inspector.empty.noNoteSelected"), phosphor: "file-text")
