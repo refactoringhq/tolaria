@@ -5,7 +5,7 @@
 		"useDefineForClassFields": true,
 		"lib": ["ES2022", "DOM", "DOM.Iterable"],
 		"module": "ESNext",
-		"types": ["vite/client", "node"],
+		"types": ["vite/client"],
 		"skipLibCheck": true,
 		"baseUrl": "../..",
 		"paths": {
@@ -26,6 +26,6 @@
 		"noFallthroughCasesInSwitch": true,
 		"noUncheckedSideEffectImports": true
 	},
-	"include": ["src", "scenarios", "engine", "worker/src", "test"],
-	"exclude": ["dist", "public/catalog-data", "data"]
+	"include": ["src", "scenarios", "worker/src", "test"],
+	"exclude": ["dist", "public/catalog-data", "data", "test/engineAndSanitizer.test.ts"]
 }
