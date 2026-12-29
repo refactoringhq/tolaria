@@ -53,7 +53,11 @@ function clickByAriaOrText(pattern: RegExp): boolean {
 }
 
 const POST_BOOT_RUNNERS: Readonly<Record<PostBootAction, () => boolean>> = {
-	"vault-switcher": () => clickMatching('[data-testid="vault-menu-trigger"]'),
+	"vault-switcher": () => {
+		if (window.__mockHandlers)
+			window.__mockHandlers.vault_git_host = () => "github.com";
+		return clickMatching('[data-testid="status-vault-trigger"]');
+	},
 	folders: () => clickByAriaOrText(/Folders/i),
 	inbox: () => clickByAriaOrText(/^Inbox\b/i),
 	"layout-kanban": () => clickByAriaOrText(/Kanban/i),
