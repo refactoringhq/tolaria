@@ -257,6 +257,14 @@ describe("the price of a member's seat", () => {
 			"Billing isn’t available right now, so nobody was invited. Try again later.",
 		],
 		["own_account", "This is your own account. You already have access."],
+		[
+			"note_not_found",
+			"This note isn’t saved in your vault yet. Wait a moment and try again.",
+		],
+		[
+			"vault_unreachable",
+			"Your vault can’t be reached right now, so nothing was changed. Try again in a minute.",
+		],
 	])("says why nobody was invited: %s", async (code, text) => {
 		shareApi({
 			"POST /api/shares": () =>

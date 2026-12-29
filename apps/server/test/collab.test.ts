@@ -166,7 +166,7 @@ describe('a room', () => {
   })
 
   it('refuses a document id that names no note', async () => {
-    expect(await harness.hub.connect('no-such-doc', { send: () => {}, close: () => {} }, 'write')).toBeNull()
+    expect(await harness.hub.connect('no-such-doc', { send: () => {}, close: () => {} }, { access: 'write', writers: [] })).toBeNull()
   })
 })
 
@@ -187,7 +187,7 @@ function isSyncStep1(data: Uint8Array): boolean {
 async function rawPeer(): Promise<RawPeer> {
   const peer: RawPeer = { received: [], closeCode: null, send: () => {}, answer: () => {} }
   const socket = { send: (data: Uint8Array) => peer.received.push(data), close: (code: number) => (peer.closeCode ??= code) }
-  const connection = await harness.hub.connect(harness.docId(), socket, 'write')
+  const connection = await harness.hub.connect(harness.docId(), socket, { access: 'write', writers: [] })
   if (!connection) throw new Error('no document')
   peer.send = (data) => connection.receive(data)
   peer.answer = (doc) => {

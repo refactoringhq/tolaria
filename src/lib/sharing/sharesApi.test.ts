@@ -113,6 +113,8 @@ describe('the share API', () => {
     [429, 'rate_limited', 'rate_limited'],
     [502, 'billing_error', 'billing_error'],
     [503, 'billing_unavailable', 'billing_unavailable'],
+    [404, 'note_not_found', 'note_not_found'],
+    [503, 'vault_unreachable', 'vault_unreachable'],
     [401, 'unauthorized', 'unavailable'],
     [404, 'not_found', 'not_found'],
     [500, 'internal_error', 'failed'],

@@ -225,6 +225,15 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: Readonly<
 				backendOptions: { guestCapReached: true },
 			}),
 	},
+	"invite.vault-away": {
+		id: "invite.vault-away",
+		controls: [],
+		render: () =>
+			createElement(ShareDialogHarness, {
+				notePath: "roadmap/q1-architecture.md",
+				backendOptions: { vaultAway: true },
+			}),
+	},
 	"onboarding.no-vault": {
 		id: "onboarding.no-vault",
 		controls: [],

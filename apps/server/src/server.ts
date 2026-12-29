@@ -12,6 +12,7 @@ import { type Credential, Credentials } from './credentials.ts'
 import { DocIndex } from './docIndex.ts'
 import { VaultError } from './errors.ts'
 import { errorReply, type Reply, readBody, send, singleHeader } from './httpIo.ts'
+import { SharedImages } from './images/sharedImages.ts'
 import { isNote, type VaultPath } from './paths.ts'
 import { ANONYMOUS, DEFAULT_RATE_LIMIT, type RateLimit, RateLimited, RateLimiter } from './rateLimit.ts'
 import { route, type Services } from './routes.ts'
@@ -125,14 +126,17 @@ export async function createVaultServer(options: ServerOptions): Promise<Server>
   const { files } = await vault.list()
   await docs.reconcile(files.map((file) => file.path as VaultPath).filter(isNote))
   vault.onChange((vaultChanges) => docs.apply(vaultChanges))
+  const revocations = new Revocations()
+  vault.onChange(() => revocations.follow(log))
   const index = await VaultIndex.open(vault, options.store, log)
   vault.onChange((vaultChanges) => index.apply(vaultChanges))
   const { SearchIndex } = await import('./searchIndex.ts')
   const search = await SearchIndex.open(vault, options.store, log)
   vault.onChange((vaultChanges) => search.apply(vaultChanges))
   const tickets = options.collab === false ? undefined : new TicketBook()
-  const revocations = new Revocations()
-  const services: Services = { vault, docs, index, search, collab: tickets !== undefined, tickets, changes, revocations }
+  const live: { hub?: CollabHub } = {}
+  const images = vault.readBy((repo) => new SharedImages({ vault, repo, liveIn: async (path) => (await live.hub?.imagesIn(path)) ?? null }))
+  const services: Services = { vault, docs, index, search, collab: tickets !== undefined, tickets, changes, revocations, images }
   const limiter = new RateLimiter(options.rateLimit ?? DEFAULT_RATE_LIMIT)
   const credentials = new Credentials(options.token, revocations)
 
@@ -150,7 +154,7 @@ export async function createVaultServer(options: ServerOptions): Promise<Server>
   options.onReady?.()
   const indexes = [index, search]
   if (tickets) {
-    serveCollab(server, { options, docs, indexes, tickets, changes, limiter, log, credentials, revocations })
+    live.hub = serveCollab(server, { options, docs, indexes, tickets, changes, limiter, log, credentials, revocations })
   } else {
     // Set up shutdown handler even without collab
     setupShutdown(server, { vault, indexes, changes, log })
@@ -175,7 +179,7 @@ interface CollabParts {
   log(message: string): void
 }
 
-function serveCollab(server: Server, parts: CollabParts): void {
+function serveCollab(server: Server, parts: CollabParts): CollabHub {
   const { options, docs, indexes, tickets, changes, limiter, log, credentials, revocations } = parts
   const { vault, store } = options
   const settings = options.collab || {}
@@ -189,6 +193,7 @@ function serveCollab(server: Server, parts: CollabParts): void {
   })
   const limits = { ...DEFAULT_CONNECTION_LIMITS, ...settings.limits }
   const sockets = attachCollab(server, {
+    vault,
     hub,
     tickets,
     docs,
@@ -201,6 +206,7 @@ function serveCollab(server: Server, parts: CollabParts): void {
     idleTimeoutMs: limits.idleTimeoutMs,
   })
   setupShutdown(server, { vault, indexes, hub, sockets, changes, log })
+  return hub
 }
 
 interface ShutdownParts {

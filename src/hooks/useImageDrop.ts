@@ -8,6 +8,11 @@ import {
 	useRef,
 	useState,
 } from "react";
+import {
+	canAddFiles,
+	type FilesRefused,
+	refusesFiles,
+} from "../lib/sharing/addedFiles";
 import { hasRemoteVault } from "../lib/vaultBackend";
 import { isTauri } from "../mock-tauri";
 import { createImageDropClaim } from "../utils/imageDropClaim";
@@ -48,6 +53,7 @@ type UnsupportedImageImportError = {
 	kind: "unsupported-heic";
 };
 export type ImageImportError =
+	| FilesRefused
 	| UnsupportedImageImportError
 	| {
 			failedCount: number;
@@ -182,6 +188,12 @@ function isDroppedImageFile(file: File): boolean {
 	);
 }
 
+/** Images; and all files of those who can't add any, so that none reaches the editor. */
+function droppedFilesToHandle({ files }: DataTransfer): File[] {
+	const dropped = Array.from(files);
+	return canAddFiles() ? dropped.filter(isDroppedImageFile) : dropped;
+}
+
 function isUnsupportedHeicPath(path: string): boolean {
 	return isUnsupportedHeicFilename(filenameFromPath(path));
 }
@@ -314,6 +326,7 @@ function insertHtmlDroppedImages({
 	onImageUrl,
 	vaultPath,
 }: HtmlDroppedImagesRequest): void {
+	if (refusesFiles({ source: "drop", onRefused: onImageImportError })) return;
 	for (const file of files) {
 		if (isUnsupportedHeicFile(file)) {
 			onImageImportError?.(unsupportedHeicImportError(file.name));
@@ -425,7 +438,7 @@ function handleImageDragOver(refs: ImageDropRefs, event: DragEvent) {
 	if (!event.dataTransfer || !hasImageFiles(event.dataTransfer)) return;
 	event.preventDefault();
 	event.dataTransfer.dropEffect = "copy";
-	refs.setIsDragOver(true);
+	refs.setIsDragOver(canAddFiles());
 }
 
 // BlockNote can forward a margin drop during document capture. Both events
@@ -435,7 +448,7 @@ const handledImageTransfers = new WeakSet<DataTransfer>();
 function handleHtmlImageDrop(refs: ImageDropRefs, event: DragEvent) {
 	refs.setIsDragOver(false);
 	if (!event.dataTransfer) return;
-	const files = Array.from(event.dataTransfer.files).filter(isDroppedImageFile);
+	const files = droppedFilesToHandle(event.dataTransfer);
 	const currentOnImageUrl = refs.onImageUrlRef.current;
 	if (files.length === 0 || !currentOnImageUrl) return;
 

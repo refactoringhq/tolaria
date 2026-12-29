@@ -1,13 +1,15 @@
-import { NoteCodec } from '../../../../packages/markdown-yjs/src/index.ts'
+import type { NoteCodec } from '../../../../packages/markdown-yjs/src/index.ts'
 import { RejectedChange } from '../../../../packages/protocol/src/collabWire.ts'
 import { COLLAB_CLOSE, type CollabAccess } from '../../../../packages/protocol/src/index.ts'
 import type { DocId, DocIndex } from '../docIndex.ts'
-import type { CoAuthor } from '../coAuthors.ts'
+import type { CommitWriters } from '../commitWriters.ts'
 import type { VaultChange } from '../gitSync.ts'
+import { noteCodec } from '../noteCodec.ts'
 import type { VaultPath } from '../paths.ts'
 import type { BlobStore } from '../store.ts'
 import type { Vault } from '../vault.ts'
 import type { FlushPolicy, Timers } from './flush.ts'
+import type { LiveImages } from './liveWriters.ts'
 import { NoteSession } from './noteSession.ts'
 import type { Peer } from './room.ts'
 import { SnapshotStore } from './snapshots.ts'
@@ -16,7 +18,7 @@ export interface HubOptions {
   vault: Vault
   docs: DocIndex
   store: BlobStore
-  /** Built on first use when omitted: it carries a headless editor. */
+  /** The server's own when omitted, built on first use: it carries a headless editor. */
   codec?: NoteCodec
   policy: FlushPolicy
   /** How long a room without clients stays open, so a reload does not rebuild it. */
@@ -37,6 +39,20 @@ export interface Connection {
   closed(): void
 }
 
+/** How a websocket takes part in a document. */
+export interface Joining {
+  access: CollabAccess
+  /** Who the commits of its edits are by. */
+  writers: CommitWriters
+  /** Asked between two changes of the vault, right before the document is handed out. */
+  allowed?: () => Promise<boolean>
+}
+
+interface Member {
+  socket: Socket
+  peer: Peer
+}
+
 interface Open {
   session: NoteSession
   sockets: Set<Socket>
@@ -49,7 +65,6 @@ export class CollabHub {
   private readonly options: HubOptions
   private readonly snapshots: SnapshotStore
   private readonly open = new Map<DocId, Promise<Open>>()
-  private codec: NoteCodec | undefined
   private closed = false
   /** Rooms that are being written and closed because everyone left. */
   private retiring: Promise<void> = Promise.resolve()
@@ -57,31 +72,55 @@ export class CollabHub {
   constructor(options: HubOptions) {
     this.options = options
     this.snapshots = new SnapshotStore(options.store)
-    this.codec = options.codec
     options.vault.onChange((changes) => this.fileChanges(changes))
   }
 
   /**
-   * Puts a websocket into the room of a document; the commits of its edits name `coAuthors`.
-   * Null when there is no such document, or the hub has closed.
+   * Puts a websocket into the room of a document. Null when there is no such document, the hub
+   * has closed, or the websocket was not allowed in; it is closed then.
    */
-  async connect(docId: DocId, socket: Socket, access: CollabAccess, coAuthors: readonly CoAuthor[] = []): Promise<Connection | null> {
+  async connect(docId: DocId, socket: Socket, joining: Joining): Promise<Connection | null> {
     const entry = await this.entry(docId)
     if (!entry) return null
-    const peer: Peer = { readOnly: access === 'read', coAuthors, send: (data) => socket.send(data) }
+    const { access, writers } = joining
+    const peer: Peer = { readOnly: access === 'read', writers, send: (data) => socket.send(data) }
     if (entry.closing) clearTimeout(entry.closing)
     entry.closing = null
     entry.sockets.add(socket)
-    entry.session.room.join(peer)
-    return {
-      receive: (data) => this.receive(entry, { socket, peer }, data),
-      closed: () => this.disconnect(docId, entry, { socket, peer }),
+    const member = { socket, peer }
+    if (!(await this.join(entry, member, joining))) {
+      socket.close(COLLAB_CLOSE.revoked, 'this access does not cover the document')
+      this.disconnect(docId, entry, member)
+      return null
     }
+    return {
+      receive: (data) => this.receive(entry, member, data),
+      closed: () => this.disconnect(docId, entry, member),
+    }
+  }
+
+  /** Lets a peer in. One that has to be asked for is let in in the same moment it is found to be allowed. */
+  private async join({ session }: Open, { peer }: Member, { allowed }: Joining): Promise<boolean> {
+    if (allowed) {
+      return this.options.vault.unchanged(async () => {
+        const may = await allowed()
+        if (may) session.room.join(peer)
+        return may
+      })
+    }
+    session.room.join(peer)
+    return true
   }
 
   /** The open session of a document, for tests and tools. */
   async session(docId: DocId): Promise<NoteSession | undefined> {
     return (await this.open.get(docId))?.session
+  }
+
+  /** The images in the note at `path` right now, or null while nobody has it open. */
+  async imagesIn(path: VaultPath): Promise<LiveImages | null> {
+    const found = await this.byPath(path)
+    return found?.entry.session.images() ?? null
   }
 
   /** Writes every open document to its file and closes the rooms. */
@@ -107,13 +146,12 @@ export class CollabHub {
   }
 
   private async openEntry(docId: DocId, path: VaultPath): Promise<Open> {
-    const { vault, policy, timers, log } = this.options
-    this.codec ??= new NoteCodec()
-    const services = { vault, codec: this.codec, policy, timers, log, snapshots: this.snapshots }
+    const { vault, codec = noteCodec(), policy, timers, log } = this.options
+    const services = { vault, codec, policy, timers, log, snapshots: this.snapshots }
     return { session: await NoteSession.open({ docId, path }, services), sockets: new Set(), closing: null }
   }
 
-  private receive(entry: Open, { socket, peer }: { socket: Socket; peer: Peer }, data: Uint8Array): void {
+  private receive(entry: Open, { socket, peer }: Member, data: Uint8Array): void {
     try {
       entry.session.room.receive(peer, data)
     } catch (error) {
@@ -122,7 +160,7 @@ export class CollabHub {
     }
   }
 
-  private disconnect(docId: DocId, entry: Open, { socket, peer }: { socket: Socket; peer: Peer }): void {
+  private disconnect(docId: DocId, entry: Open, { socket, peer }: Member): void {
     entry.session.room.leave(peer)
     entry.sockets.delete(socket)
     if (entry.sockets.size > 0 || entry.closing) return
@@ -187,7 +225,7 @@ export class CollabHub {
     if (!unwritten) return
     // Queued behind the operation that reported the deletion: the vault lock is held right now.
     const precondition = { kind: 'match', etag: unwritten.revision } as const
-    const restore = vault.write(session.path, Buffer.from(unwritten.markdown), precondition, session.takeCoAuthors())
+    const restore = vault.write(session.path, Buffer.from(unwritten.markdown), precondition, session.takeWriters())
     restore.catch((error: unknown) => log(`collab: restoring ${session.path} failed: ${String(error)}`))
   }
 

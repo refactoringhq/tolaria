@@ -205,7 +205,7 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: readonly ScenarioDefinition[] = [
 		source: "web-app",
 		role: "Named guest",
 		summary:
-			"In the note's place: whoever shared it moved it, deleted it or stopped sharing it. No other note opens instead.",
+			"In the note's place: whoever shared it deleted it or stopped sharing it. No other note opens instead.",
 		viewports: DESKTOP_AND_PHONE,
 		themes: WEB_THEMES,
 		componentHints: ["src/components/shared-notes/SharedNoteGone.tsx"],
@@ -406,6 +406,20 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: readonly ScenarioDefinition[] = [
 		themes: WEB_THEMES,
 		componentHints: ["src/components/sharing/ShareSeatNotice.tsx"],
 	},
+	{
+		key: "invite.vault-away",
+		step: "3.14",
+		title: "The vault can't be reached",
+		platform: "web",
+		flowId: "web-invitations",
+		source: "web-app",
+		role: "Vault owner",
+		summary:
+			"Invite someone or turn the public link on: a message inside the dialog when the vault doesn't answer which note is shared. Nothing was changed, and trying again in a minute helps.",
+		viewports: DESKTOP_AND_PHONE,
+		themes: WEB_THEMES,
+		componentHints: ["src/components/sharing/ShareDialog.tsx"],
+	},
 ];
 
 export const WEB_ACCOUNT_SHARING_FLOWS: readonly FlowDefinition[] = [
@@ -444,6 +458,8 @@ export const WEB_ACCOUNT_SHARING_FLOWS: readonly FlowDefinition[] = [
 			"sharing.viewer-history",
 			"sharing.note-gone",
 			"sharing.nothing-shared",
+			"sharing.missing-image",
+			"sharing.image-refused",
 		],
 	},
 	{
@@ -468,6 +484,7 @@ export const WEB_ACCOUNT_SHARING_FLOWS: readonly FlowDefinition[] = [
 			"invite.asked",
 			"invite.vault-member",
 			"invite.guest-cap",
+			"invite.vault-away",
 		],
 	},
 ];
