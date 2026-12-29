@@ -23,6 +23,7 @@ struct NeighborhoodList<Row: View>: View {
     @Environment(Workspace.self) private var model
     let source: Note
     let query: String
+    let sortByTitle: Bool
     @ViewBuilder let row: (Note) -> Row
 
     var body: some View {
@@ -31,7 +32,7 @@ struct NeighborhoodList<Row: View>: View {
                 if let result {
                     let filtered = result.filtered(by: query, preferences: model.listPreferences,
                                                    display: model.displayedFields)
-                    NeighborhoodSections(neighborhood: filtered, row: row)
+                    NeighborhoodSections(neighborhood: filtered, sortByTitle: sortByTitle, row: row)
                 } else {
                     row(source)
                     ProgressView().frame(maxWidth: .infinity)

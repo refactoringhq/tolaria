@@ -2,19 +2,25 @@ import SwiftUI
 
 struct NeighborhoodSections<Row: View>: View {
     let neighborhood: Neighborhood
+    let sortByTitle: Bool
     @ViewBuilder let row: (Note) -> Row
 
     var body: some View {
         row(neighborhood.source)
         ForEach(neighborhood.groups) { group in
             Section {
-                ForEach(group.notes) { note in
+                ForEach(orderedNotes(in: group)) { note in
                     row(note).id(NeighborhoodRowID(group: group.id, path: note.path))
                 }
             } header: {
                 heading(group)
             }
         }
+    }
+
+    private func orderedNotes(in group: NeighborhoodGroup) -> [Note] {
+        guard sortByTitle else { return group.notes }
+        return group.notes.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     private func heading(_ group: NeighborhoodGroup) -> some View {

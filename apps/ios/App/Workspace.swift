@@ -319,10 +319,7 @@ extension Workspace {
             try await discardPristine()
             try request?.check()
             if let editor { history.remember(editor.visitPosition, for: editor.note.path) }
-            revealCollection(destination, archived: archived)
-            presented = nil
-            try await selectCollectionStart()
-            history.visit(Location(scope: scope, path: selected?.path, archived: archived))
+            try await selectCollection(destination, archived: archived)
         }
     }
 

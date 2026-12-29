@@ -272,8 +272,10 @@ private extension NoteList {
     }
 
     func neighborhood(_ source: Note) -> some View {
-        NeighborhoodList(source: source, query: query) { note in
-            if !model.pendingRows.state(of: note).removed { row(note) }
+        NeighborhoodList(source: source, query: query, sortByTitle: sortByTitle) { note in
+            if !model.pendingRows.state(of: note).removed {
+                DeferredListRow { row(note) }.listRowInsets(EdgeInsets())
+            }
         }
             .id(model.scope)
             .motionProbe(.list)

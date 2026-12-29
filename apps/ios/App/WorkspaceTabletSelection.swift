@@ -31,7 +31,26 @@ extension Workspace {
         }
     }
 
-    func selectCollectionStart() async throws {
+    func selectCollection(_ destination: CollectionScope, archived: Bool) async throws {
+        guard tabletList != nil else {
+            // Pop the detail and replace the list in one navigation transaction.
+            // Clearing the editor first can strand the phone on an empty detail.
+            withAnimation {
+                revealCollection(destination, archived: archived)
+                presented = nil
+                editor = nil
+                pages = [.list]
+                history.visit(Location(scope: destination, path: nil, archived: archived))
+            }
+            return
+        }
+        revealCollection(destination, archived: archived)
+        presented = nil
+        try await selectCollectionStart()
+        history.visit(Location(scope: scope, path: selected?.path, archived: archived))
+    }
+
+    private func selectCollectionStart() async throws {
         guard let first = firstCollectionNote else {
             editor = nil
             withAnimation { pages = [.list] }
