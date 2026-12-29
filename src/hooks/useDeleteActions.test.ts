@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
+import { takeOwnDeletions } from './ownDeletions'
 import { useDeleteActions } from './useDeleteActions'
 
 vi.mock('../mock-tauri', () => ({
@@ -112,6 +113,19 @@ describe('useDeleteActions', () => {
       expect(result.current.pendingDeleteCount).toBe(0)
       expect(refreshModifiedFiles).toHaveBeenCalledTimes(1)
       expect(setToastMessage).toHaveBeenLastCalledWith('Note permanently deleted')
+    })
+
+    it('says that the note was deleted here before it leaves the list (TOL-671)', async () => {
+      mockInvokeFn.mockResolvedValue(['/vault/a.md'])
+      const deletedHere: string[] = []
+      removeEntries.mockImplementation(() => { deletedHere.push(...takeOwnDeletions(new Set())) })
+      const { result } = renderDeleteActions()
+
+      await act(async () => {
+        await result.current.deleteNoteFromDisk('/vault/a.md')
+      })
+
+      expect(deletedHere).toEqual(['/vault/a.md'])
     })
 
     it('passes the owning vault path when deleting a note outside the default vault', async () => {

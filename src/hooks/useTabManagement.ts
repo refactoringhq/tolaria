@@ -23,6 +23,7 @@ import {
 } from './noteContentCache'
 import { clearParsedNoteBlockCache } from './editorParsedBlockCache'
 import { closeDeletedNote } from '../lib/deletedNotes/deletedNotesStore'
+import { isMissingNoteError } from '../lib/missingNotes'
 import { notePathsMatch } from '../utils/notePathIdentity'
 import { normalizeVaultEntry } from '../utils/vaultMetadataNormalization'
 
@@ -183,15 +184,6 @@ function openBinaryEntry(options: {
   finishNoteOpenTrace(entry.path)
 }
 
-function isMissingNotePathError(error: unknown): boolean {
-  const message = error instanceof Error
-    ? error.message
-    : typeof error === 'string'
-      ? error
-      : String(error)
-  return /does not exist|not found|enoent/i.test(message)
-}
-
 function shouldApplyLoadedEntry(options: {
   seq: number
   navSeqRef: React.MutableRefObject<number>
@@ -228,7 +220,7 @@ type RecoverableEntryLoadFailureKind = Exclude<EntryLoadFailureKind, 'load-faile
 
 function getEntryLoadFailureKind(error: unknown): EntryLoadFailureKind {
   if (isNoActiveVaultSelectedError(error)) return 'missing-active-vault'
-  if (isMissingNotePathError(error)) return 'missing-path'
+  if (isMissingNoteError(error)) return 'missing-path'
   if (isUnreadableNoteContentError(error)) return 'unreadable-content'
   return 'load-failed'
 }

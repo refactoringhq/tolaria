@@ -5,6 +5,7 @@ import { workspacePathForEntry } from '../utils/workspaces'
 import { markNoteOpenTrace } from '../utils/noteOpenPerformance'
 import { errorMessage, isActiveVaultUnavailableError } from '../utils/vaultErrors'
 import { getNoteWindowParams, isNoteWindow } from '../utils/windowMode'
+import { isMissingNoteError } from '../lib/missingNotes'
 import { createVaultBackend, hasRemoteVault } from '../lib/vaultBackend'
 import { noteFetched, noteOpened } from '../lib/offline/noteRevisions'
 
@@ -197,13 +198,9 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-function isMissingNoteContentError(error: unknown): boolean {
-  return /does not exist|not found|enoent/i.test(errorMessage(error))
-}
-
 function isRetryableNoteContentLoadError(error: unknown): boolean {
   return !isNoActiveVaultSelectedError(error)
-    && !isMissingNoteContentError(error)
+    && !isMissingNoteError(error)
     && !isUnreadableNoteContentError(error)
 }
 

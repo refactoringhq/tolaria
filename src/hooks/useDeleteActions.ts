@@ -4,6 +4,7 @@ import { isTauri, mockInvoke } from '../mock-tauri'
 import { trackEvent } from '../lib/telemetry'
 import { deleteRemoteNotes, hasRemoteVault } from '../lib/remoteNotes'
 import type { ToastContent } from '../lib/toastContent'
+import { rememberOwnDeletion } from './ownDeletions'
 import type { NoteTrash } from './useNoteTrash'
 
 interface DeleteQuestion {
@@ -98,6 +99,7 @@ function useOptimisticRemoval({
   removeEntries,
 }: Pick<UseDeleteActionsInput, 'onDeselectNote' | 'removeEntry' | 'removeEntries'>) {
   return useCallback((paths: string[]) => {
+    rememberOwnDeletion(paths)
     startTransition(() => {
       for (const path of paths) onDeselectNote(path)
       if (removeEntries) {
