@@ -43,10 +43,11 @@ describe("file action error messages", () => {
 
 vi.mock("../utils/url", () => ({ openLocalFile: vi.fn() }));
 
-function renderFileActions(vaultPaths: string[]) {
+function renderFileActions(vaultPaths: string[], localVaults = true) {
 	const setToastMessage = vi.fn();
 	const { result } = renderHook(() =>
 		useFileActions({
+			localVaults,
 			locale: "en",
 			selection: { kind: "filter", filter: "all" },
 			setToastMessage,
@@ -54,8 +55,27 @@ function renderFileActions(vaultPaths: string[]) {
 			vaultPaths,
 		}),
 	);
-	return { open: result.current.openExternalFile, setToastMessage };
+	return { actions: result.current, setToastMessage };
 }
+
+describe("what can be done with a vault's files", () => {
+	it("is everything on the computer they are on", () => {
+		expect(Object.keys(renderFileActions(["/primary"]).actions).sort()).toEqual(
+			[
+				"copyFilePath",
+				"copySelectedFolderPath",
+				"folderActions",
+				"openExternalFile",
+				"revealFile",
+				"revealSelectedFolder",
+			],
+		);
+	});
+
+	it("is nothing in a browser, where they aren't on this computer", () => {
+		expect(renderFileActions(["/primary"], false).actions).toEqual({});
+	});
+});
 
 describe("Open in default app", () => {
 	it.each([
@@ -66,7 +86,7 @@ describe("Open in default app", () => {
 	] as const)("opens files in %j with their owning root %s", (roots, owner) => {
 		const path = `${owner}/attachments/sample.pdf`;
 		vi.mocked(openLocalFile).mockResolvedValueOnce(undefined);
-		renderFileActions([...roots]).open(path);
+		renderFileActions([...roots]).actions.openExternalFile?.(path);
 		expect(openLocalFile).toHaveBeenLastCalledWith(path, owner);
 	});
 
@@ -75,11 +95,11 @@ describe("Open in default app", () => {
 		["/secondary/sample.pdf", "/secondary", "opener failed"],
 	])("shows the native failure for %s", async (path, root, error) => {
 		vi.mocked(openLocalFile).mockRejectedValueOnce(error);
-		const { open, setToastMessage } = renderFileActions([
+		const { actions, setToastMessage } = renderFileActions([
 			"/primary",
 			"/secondary",
 		]);
-		open(path);
+		actions.openExternalFile?.(path);
 		expect(openLocalFile).toHaveBeenLastCalledWith(path, root);
 		await waitFor(() =>
 			expect(setToastMessage).toHaveBeenCalledWith(

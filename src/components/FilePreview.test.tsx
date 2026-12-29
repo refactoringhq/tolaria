@@ -256,8 +256,19 @@ describe('FilePreview', () => {
     expect(onOpenExternalFile).toHaveBeenCalledWith('/vault/Attachments/demo.mp4')
   })
 
+  it('only offers the link of a file that is not on this computer', () => {
+    const { rerender } = render(<FilePreview entry={videoEntry} onCopyDeepLink={vi.fn()} />)
+    const buttonNames = () => screen.getAllByRole('button').map((button) => button.textContent)
+    expect(buttonNames()).toEqual(['Copy link'])
+
+    externalMediaPreviewMock.mockReturnValue(true)
+    rerender(<FilePreview entry={videoEntry} onCopyDeepLink={vi.fn()} />)
+    expect(screen.getByTestId('file-preview-fallback')).toHaveTextContent('Preview unavailable')
+    expect(buttonNames()).toEqual(['Copy link'])
+  })
+
   it('provides a graceful fallback when a PDF preview cannot render', () => {
-    render(<FilePreview entry={pdfEntry} />)
+    render(<FilePreview entry={pdfEntry} onOpenExternalFile={vi.fn()} />)
 
     expect(screen.getByTestId('file-preview-fallback')).toHaveTextContent('PDF preview failed')
     expect(screen.getByRole('button', { name: 'Open in default app' })).toBeInTheDocument()

@@ -23,6 +23,7 @@ export function useMainAppPreferences(ctx: MainAppSelectionState) {
 	});
 	const { aiAgentPreferences, appLocale } = preferences;
 	const fileActions = useFileActions({
+		localVaults: ctx.platformCapabilities.localVaults,
 		vaultPaths: ctx.watchedVaultPaths,
 		locale: appLocale,
 		selection: ctx.effectiveSelection,

@@ -118,6 +118,17 @@ export class VaultNotes {
 		return note;
 	}
 
+	/** Puts a file with exactly this content into the vault, such as a saved view. */
+	async addFile(
+		request: APIRequestContext,
+		path: string,
+		data: string | Buffer,
+	): Promise<void> {
+		const file = { path, title: path };
+		await putNew(request, file, data);
+		this.created.push(file);
+	}
+
 	/** Puts a picture into the vault. Resolves with its address in a note. */
 	async addPicture(
 		request: APIRequestContext,
@@ -125,9 +136,7 @@ export class VaultNotes {
 		{ name, data }: PictureFile,
 	): Promise<string> {
 		const path = `attachments/${testInfo.project.name}-${Date.now()}-${name}`;
-		const picture = { path, title: name };
-		await putNew(request, picture, data);
-		this.created.push(picture);
+		await this.addFile(request, path, data);
 		return path;
 	}
 
@@ -217,13 +226,24 @@ export class VaultNotes {
 			const name = `many-${String(many.length + 1).padStart(3, "0")}`;
 			many.push(await this.create(request, testInfo, name, folder));
 		}
+		await this.deleteFolder(request, folder);
+		return many;
+	}
+
+	/** Deletes a folder with everything in it, also what the app put there. */
+	async deleteFolder(
+		request: APIRequestContext,
+		folder: string,
+	): Promise<void> {
 		const response = await request.post(`${REMOTE_URL}/v1/folders/delete`, {
 			headers: AUTH,
 			data: { path: folder },
 		});
 		expect(response.status(), `deleting ${folder}`).toBe(200);
-		this.created.splice(-count);
-		return many;
+		const others = this.created
+			.splice(0)
+			.filter(({ path }) => !path.startsWith(`${folder}/`));
+		this.created.push(...others);
 	}
 
 	async deleteAll(request: APIRequestContext): Promise<void> {
