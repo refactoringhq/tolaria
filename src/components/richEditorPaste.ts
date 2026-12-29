@@ -243,7 +243,7 @@ function clipboardMarkdownSource(clipboardData: DataTransfer | null): string {
 
 function standaloneCodeFenceLines(markdown: string): string[] | null {
   return STANDALONE_CODE_FENCE_RE.test(markdown)
-    ? markdown.trim().split(/\r?\n/u)
+    ? markdown.trim().split(/\r?\n/)
     : null
 }
 

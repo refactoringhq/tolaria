@@ -458,7 +458,7 @@ export function normalizeBareImageUrls(markdown: Markdown): Markdown {
   if (!markdown.includes('![')) return markdown
 
   let fence: MarkdownFence | null = null
-  return markdown.split(/(\r?\n)/u).map(part => {
+  return markdown.split(/(\r?\n)/).map(part => {
     if (part === '\n' || part === '\r\n') return part
 
     const nextFence = advanceMarkdownFence(part, fence)
