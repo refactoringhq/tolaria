@@ -12,6 +12,7 @@ struct NoteList: View {
     @State private var searching = false
     @State private var window = LibraryWindow()
     @State private var collapsed = false
+    @State private var shortColumn = false
     @State private var customizing = false
 
     @State private var editMode: EditMode = .inactive
@@ -89,11 +90,13 @@ struct NoteList: View {
         let files = visibleFiles
         // Changing the binding to nil rebuilds the list at the top on mode changes.
         return List(selection: selection) {
-            CollectionHeading(title: title, tablet: tablet, count: allGroups.reduce(files.count) { $0 + $1.count })
-                .reportsTitleVisibility($collapsed)
-                .selectionDisabled()
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 6, leading: tablet ? 16 : 20, bottom: 14, trailing: 16))
+            if !shortColumn {
+                CollectionHeading(title: title, tablet: tablet, count: allGroups.reduce(files.count) { $0 + $1.count })
+                    .reportsTitleVisibility($collapsed)
+                    .selectionDisabled()
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 6, leading: tablet ? 16 : 20, bottom: 14, trailing: 16))
+            }
             if showsFilter { filter.selectionDisabled() }
             ForEach(groups, id: \.date) { group in day(group, edge: edge, count: count) }
             if !files.isEmpty {
@@ -155,7 +158,8 @@ struct NoteList: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             LibraryBar(filtering: $searching, query: $query, selection: selectionBar)
         }
-        .navigationTitle(!canSelect || collapsed ? title : "")
+        .modifier(LibraryColumnHeight(tablet: tablet, short: $shortColumn))
+        .navigationTitle(showsInlineTitle ? title : "")
         .toolbarRole(.editor)
         .navigationBarTitleDisplayMode(canSelect ? .inline : .large)
         .toolbar {
@@ -179,6 +183,8 @@ struct NoteList: View {
         .onChange(of: editMode.isEditing) { swipes.reset() }
         .sheet(item: $editingView) { SavedViewEditor(view: $0).workspaceSheet() }
     }
+
+    private var showsInlineTitle: Bool { !canSelect || collapsed || shortColumn }
 
     private var title: String {
         if case .neighborhood(let path) = model.scope { return model.library[path]?.title ?? model.scope.title }
@@ -244,7 +250,7 @@ struct NoteList: View {
     }
 
     @ToolbarContentBuilder private var actions: some ToolbarContent {
-        if !canSelect || collapsed, let section = model.selectedType {
+        if showsInlineTitle, let section = model.selectedType {
             ToolbarItem(placement: .principal) {
                 TypeCollectionTitle(section: section) { editingType = section.draft }
             }

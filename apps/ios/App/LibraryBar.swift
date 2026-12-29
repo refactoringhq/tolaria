@@ -17,10 +17,27 @@ private struct KeyboardClearance: GeometryEffect {
     }
 }
 
+/// A docked keyboard or a small iPad window can leave room for just a date and one title.
+/// Only report crossings so keyboard animation frames don't regroup the notes.
+struct LibraryColumnHeight: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let tablet: Bool
+    @Binding var short: Bool
+
+    func body(content: Content) -> some View {
+        let largeLabels = tablet && textSize.isAccessibilitySize
+        content.onGeometryChange(for: Bool.self) { proxy in
+            let insets = proxy.safeAreaInsets
+            return largeLabels && proxy.size.height - insets.top - insets.bottom < 320
+        } action: { short = $0 }
+    }
+}
+
 struct LibraryBar: View {
     @Environment(Workspace.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.editorKeyboardInset) private var keyboardInset
+    @Environment(\.dynamicTypeSize) private var textSize
     @FocusState private var focused: Bool
     @Binding var filtering: Bool
     @Binding var query: String
@@ -41,10 +58,16 @@ struct LibraryBar: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 8)
         .background {
-            LinearGradient(colors: [.clear, Color(uiColor: .systemBackground).opacity(0.94)],
-                           startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
+            let surface = Color(uiColor: .systemBackground)
+            Group {
+                if textSize.isAccessibilitySize {
+                    surface
+                } else {
+                    LinearGradient(colors: [.clear, surface.opacity(0.94)], startPoint: .top, endPoint: .bottom)
+                }
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
         }
         .animation(reduced ? nil : .snappy(duration: 0.24), value: filtering)
         .modifier(KeyboardClearance(inset: keyboardInset, destination: keyboardInset))
