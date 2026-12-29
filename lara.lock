@@ -1055,6 +1055,8 @@ files:
     editor.imageImport.unsupportedHeic: 75481136eb7ca33ef4f82806765e406f
     editor.imageImport.unsupported: 9008202219a82edb8e70700bf351ce60
     editor.imageImport.remoteDownloadFailed: 3a2f1825109b0ddd4a9eec1ab2bdffa5
+    editor.imageImport.filesRefused: 45ef057676e434888e6df707e8524a9c
+    editor.image.unavailable: b01f86be22877b46f568e6e11d750fda
     fileActions.copied.filePath: 702fb6fd2ae69083e8f5ee9603d7e5f6
     fileActions.copied.folderPath: 7d6ed7052d7570a7d1fec70dc65d9363
     fileActions.error.copyFolderPath: 0b63215944372916aee6d99bcc99af25
@@ -1238,8 +1240,8 @@ files:
     sharedNotes.tryAgain: f915a95e609bbd517a8a1e7bdcceef37
     sharedNotes.closeList: bc60fe4d4a4494c1791105919ac711a1
     sharedNotes.gone.title: 8e351e9955e018ff299e20a111c664bf
-    sharedNotes.gone.hint: f5e049abb4c59160e5164319e47b4e7d
-    sharedNotes.gone.hintUnnamed: 0b997a2936763823fc36c61bbc22bfdd
+    sharedNotes.gone.hint: 7bc53d3f8bb9be3344e06de2b5708070
+    sharedNotes.gone.hintUnnamed: 11644d85936c7f54eb3b7353c76885e3
     sharedNotes.gone.failed: e11713fc27cd0713a1649a9db3149c7a
     sharedNotes.visitor.label: 776439de4804bccc971e55e9ca2cd82a
     sharedNotes.visitor.hint: f7c70f81d9798e5c9e4acacf0e5f7f8b
@@ -1658,6 +1660,8 @@ files:
     sharing.error.subscriptionEnded: fa8ee01e7c0d0f7ba9fde349497eaf3f
     sharing.error.billingError: 5c09754a516d47145a0466fde72ac433
     sharing.error.billingUnavailable: d943706898edb1e379e8c4ccc735d128
+    sharing.error.noteNotFound: 304f092d57dbb8b3ca950d1dc43d28a9
+    sharing.error.vaultUnreachable: 14f15b6fead8fb5f15b5375edb89671d
     sharing.error.shareLimit: b1849ebddb28c9ee9ef171f2465c8335
     sharing.error.rateLimited: fda4e72287123c9decaf8ed1fad76d4b
     sharing.error.unavailable: 18cd277e95409c395903270ecf7cb462

@@ -19,6 +19,8 @@ const SHARE_ERROR_KEYS = new Map<ShareErrorCode, TranslationKey>([
   ['subscription_ended', 'sharing.error.subscriptionEnded'],
   ['billing_error', 'sharing.error.billingError'],
   ['billing_unavailable', 'sharing.error.billingUnavailable'],
+  ['note_not_found', 'sharing.error.noteNotFound'],
+  ['vault_unreachable', 'sharing.error.vaultUnreachable'],
   ['unavailable', 'sharing.error.unavailable'],
 ])
 

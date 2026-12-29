@@ -37,6 +37,8 @@ export interface VirtualBackendOptions {
 	withPublicLink?: boolean;
 	withPendingInvite?: boolean;
 	guestCapReached?: boolean;
+	/** The vault's server doesn't say which note is shared. */
+	vaultAway?: boolean;
 	requireSeatConfirmation?: boolean;
 	emptyDeleted?: boolean;
 	emptyIncoming?: boolean;
@@ -55,6 +57,7 @@ export interface VirtualState {
 	incoming: IncomingShare[];
 	links: ShareLink[];
 	guestCapReached: boolean;
+	vaultAway: boolean;
 	requireSeatConfirmation: boolean;
 	files: Map<string, string>;
 	deleted: DeletedNote[];
@@ -127,6 +130,7 @@ export function createVirtualState(opts: VirtualBackendOptions): VirtualState {
 		incoming: opts.emptyIncoming ? [] : createIncomingShares(),
 		links: createPublicLinks(opts.withPublicLink ?? false),
 		guestCapReached: opts.guestCapReached ?? false,
+		vaultAway: opts.vaultAway ?? false,
 		requireSeatConfirmation: opts.requireSeatConfirmation ?? false,
 		files: createWebVaultMarkdownFiles(opts.starterVault ?? false),
 		deleted: opts.emptyDeleted ? [] : createDeletedNotes(),

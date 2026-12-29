@@ -146,13 +146,17 @@ describe('anyone with the link', () => {
     expect(writeText).toHaveBeenCalledWith(LINK.url)
   })
 
-  it('reports a link change that failed', async () => {
-    shareApi({ 'POST /api/links': () => Response.json({ error: { code: 'internal' } }, { status: 500 }) })
+  it.each([
+    [500, 'internal', "That didn't work."],
+    [404, 'note_not_found', 'This note isn’t saved in your vault yet.'],
+    [503, 'vault_unreachable', 'Your vault can’t be reached right now, so nothing was changed.'],
+  ])('reports a link change that failed: %i %s', async (status, code, text) => {
+    shareApi({ 'POST /api/links': () => Response.json({ error: { code } }, { status }) })
     await openShareDialog(available())
 
     chooseOption(screen.getByTestId('share-link-role'), 'Can view')
 
-    expect(await screen.findByTestId('share-link-status')).toHaveTextContent("That didn't work.")
+    expect(await screen.findByTestId('share-link-status')).toHaveTextContent(text)
   })
 })
 

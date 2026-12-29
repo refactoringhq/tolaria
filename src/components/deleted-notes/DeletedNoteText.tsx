@@ -13,7 +13,7 @@ import { richEditorFileUrlResolver } from "../richEditorFileUrl";
 import "./DeletedNoteText.css";
 
 const WEB_ADDRESS = /^https?:/i;
-const PICTURE_ADDRESS = /^(?:https?|blob):/i;
+const PICTURE_ADDRESS = /^(?:https?:|blob:|data:image\/)/i;
 
 /** Links to the web work. One to another note would leave the list, so it only looks like one. */
 function NoteLink({ href, children }: { href?: string; children?: ReactNode }) {

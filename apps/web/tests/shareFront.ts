@@ -1,4 +1,4 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac } from "node:crypto";
 import {
 	createServer,
 	type IncomingMessage,
@@ -8,8 +8,8 @@ import {
 } from "node:http";
 import { connect, type Socket } from "node:net";
 import { AccountDesk, OWNER_NAME } from "./shareFrontAccounts";
-import { type FrontAnswer, page, redirect } from "./shareFrontAnswers";
-import { type Contact, type Holder, InvitationDesk, type Offer, SeatPlan } from "./shareFrontInvitations";
+import { type FrontAnswer, page, redirect, withPagePolicy } from "./shareFrontAnswers";
+import { type Contact, InvitationDesk, type Offer, SeatPlan } from "./shareFrontInvitations";
 import {
 	asksTheServer,
 	isWithinReach,
@@ -19,6 +19,7 @@ import {
 	pageWithoutVault,
 	type VaultRequest,
 } from "./shareFrontPages";
+import { type AboutNote, isNew, type NoteGrant, UNTOLD, VaultServer } from "./shareFrontPlaces";
 import {
 	isLinkRole,
 	LINK_AUTHOR,
@@ -29,13 +30,16 @@ import {
 	linkSubject,
 } from "./shareFrontPlans";
 import { SessionDesk } from "./shareFrontSessions";
+import { ShareBook, type ShareRecord } from "./shareFrontShares";
 import { SubscriptionDesk, type SubscriptionState } from "./shareFrontSubscription";
 
 /**
  * A stand-in for the hosted front end of Tolaria Web in the browser specs (TOL-237). The real
  * one (the private Worker of tolaria-cloud) keeps accounts and share records and mints access
  * tickets; this one does the same in memory, from the open protocol's text (protocol 1.9,
- * "Access tickets"), so the shell's sharing UI runs against the real Tolaria server:
+ * "Access tickets"), so the shell's sharing UI runs against the real Tolaria server. Since TOL-658
+ * whatever is shared goes with its note when that is renamed, moved, deleted or restored
+ * (shareFrontPlaces.ts):
  *
  * - `/api/shares*` and `/api/links*`: the share API's routes and answers, for fixed users told
  *   apart by a cookie (`tolaria-e2e-user`), like the Worker's session. Since TOL-431 also the
@@ -67,9 +71,12 @@ const LOOPBACK_HOSTS = new Set([LOOPBACK]);
 export const USER_COOKIE = "tolaria-e2e-user";
 export const VAULT_ID = "v_e2e";
 const TICKET_LIFETIME_MS = 60_000;
+const MOVED_HEADER = "tolaria-access-moved";
 const SHARED_PATH = /^\/vaults\/([A-Za-z0-9_-]+)(\/v1(?:[/?].*)?)$/u;
 /** A shared vault's server path without the prefix it is served under. */
 const BELOW_PREFIX = /^\/(?:vaults|links)\/[^/]+(\/v1\/.*)$/u;
+/** What names shared notes: the front's lists and its pages, but not what the app loads from the server. */
+const NAMES_NOTES = /^\/(?:(?:api|invites)\/.*|(?:(?:links|vaults)\/[^/]+\/(?:about)?)?(?:\?.*)?)$/u;
 
 export interface FrontUser {
 	userId: string;
@@ -97,18 +104,7 @@ const USERS = [OWNER, GRANTEE, ...GUEST_USERS];
 
 type Role = "editor" | "viewer";
 
-interface Grant {
-	scope: string;
-	role: Role;
-}
-
-interface ShareRecord {
-	id: string;
-	scope: string;
-	title: string;
-	role: Role;
-	granteeUserId: string;
-}
+type Grant = NoteGrant<Role>;
 
 interface Upstream {
 	host: string;
@@ -151,6 +147,7 @@ const UNAUTHORIZED: Refusal = { status: 401, code: "unauthorized" };
 const NOT_FOUND: Refusal = { status: 404, code: "not_found" };
 const FORBIDDEN: Refusal = { status: 403, code: "forbidden" };
 const INVALID_REQUEST: Refusal = { status: 400, code: "invalid_request" };
+const NOTE_NOT_FOUND: Refusal = { status: 404, code: "note_not_found" };
 
 function base64url(text: string | Buffer): string {
 	return Buffer.from(text).toString("base64url");
@@ -159,7 +156,7 @@ function base64url(text: string | Buffer): string {
 /** An access ticket as the protocol defines it: `ta1.<payload>.<HMAC>`, keyed from the token. */
 interface TicketClaims {
 	sub: string;
-	grants: { scope: string; role: string }[];
+	grants: NoteGrant[];
 	author?: { name: string; email: string };
 }
 
@@ -280,13 +277,13 @@ export interface ShareFrontOptions {
 
 export class ShareFront {
 	private server: Server | null = null;
-	private readonly shares = new Map<string, ShareRecord>();
+	private readonly shares = new ShareBook();
 	private readonly seats = new SeatPlan();
 	private readonly invitations = new InvitationDesk({
 		vaultId: VAULT_ID,
 		origin: () => this.origin,
 		seats: this.seats,
-		sharedWith: () => this.shareHolders(),
+		sharedWith: () => this.shares.holders(),
 		personOf,
 	});
 	private readonly links = new LinkBook();
@@ -303,8 +300,11 @@ export class ShareFront {
 	/** Collab ticket requests per user, so a test can tell a reconnect loop from a stop. */
 	readonly ticketRequests = new Map<string, number>();
 	origin = "";
+	private readonly vault: VaultServer;
 
-	constructor(private readonly options: ShareFrontOptions) {}
+	constructor(private readonly options: ShareFrontOptions) {
+		this.vault = new VaultServer({ ...upstreamOf(options.remoteUrl), token: options.token });
+	}
 
 	async start(): Promise<void> {
 		const server = createServer((req, res) => {
@@ -369,7 +369,7 @@ export class ShareFront {
 	/** Revokes every share, as the owner would one by one. */
 	async reset(): Promise<void> {
 		this.reconnect();
-		for (const share of [...this.shares.values()]) await this.revoke(share);
+		for (const share of this.shares.all()) await this.revoke(share);
 		for (const link of this.links.all()) await this.revokeLink(link);
 		this.invitations.clear();
 		this.seats.paidSeats = 1;
@@ -405,13 +405,12 @@ export class ShareFront {
 	/** Shares a note, or with `*` the whole vault, as if the owner had done it. */
 	share(user: FrontUser, scope: string, role: Role): void {
 		const title = scope === "*" ? "" : titleOf({}, scope);
-		this.upsert(user, { scope, title, role });
+		this.shares.give(user.userId, { scope, title, role });
 	}
 
 	/** Takes back what was shared with someone under this scope, as if the owner had done it. */
 	async takeBack(user: FrontUser, scope: string): Promise<void> {
-		for (const share of [...this.shares.values()])
-			if (share.granteeUserId === user.userId && share.scope === scope) await this.revoke(share);
+		for (const share of this.shares.of(user.userId)) if (share.scope === scope) await this.revoke(share);
 	}
 
 	/** Turns a note's public link on and answers its address, as if the owner had done it. */
@@ -437,9 +436,16 @@ export class ShareFront {
 
 	/** What was shared with somebody. */
 	grantsOf(userId: string): Grant[] {
-		return [...this.shares.values()]
-			.filter((share) => share.granteeUserId === userId)
-			.map(({ scope, role }) => ({ scope, role }));
+		return this.shares.grantsOf(userId);
+	}
+
+	private records(): AboutNote[] {
+		return [...this.shares.all(), ...this.links.all(), ...this.invitations.all()];
+	}
+
+	/** Finds out where all the shared notes are now. A test that renames one right after sharing it does so first. */
+	follow(): Promise<void> {
+		return this.vault.follow(this.records());
 	}
 
 	/** What somebody can do in the vault at the moment. */
@@ -452,12 +458,22 @@ export class ShareFront {
 		const path = req.url ?? "/";
 		const gate = this.sessions.gateAnswer(path, req.headers) ?? this.subscription.answer({ route: routeOf(req), origin: req.headers.origin });
 		if (gate) return sendAnswer(res, gate);
+		if (NAMES_NOTES.test(path)) await this.follow();
 		if (isUnder(path, "/api/shares") || isUnder(path, "/api/links")) return this.sharesApi(req, res);
 		const answer = this.pageAnswer(req, path) ?? (await this.accountAnswer(req));
 		if (answer) return sendAnswer(res, answer);
-		const forward = this.forwardFor(req, path);
+		const forward = await this.followedForward(req, path);
 		if ("status" in forward) return sendError(res, forward);
 		return this.proxy(req, res, forward);
+	}
+
+	/** Where a request goes. Whoever is refused may ask for a note under a name it has only just got. */
+	private async followedForward(req: IncomingMessage, path: string): Promise<Forward | Refusal> {
+		if (this.records().some(isNew)) await this.follow();
+		const forward = this.forwardFor(req, path);
+		if (forward !== FORBIDDEN) return forward;
+		await this.follow();
+		return this.forwardFor(req, path);
 	}
 
 	/** The front's own page, or where it sends a visitor on; null for the app and all it asks for. */
@@ -469,21 +485,17 @@ export class ShareFront {
 		const user = this.sessions.userOf(req.headers);
 		const invitation = /^\/invites\/([\w-]+)$/u.exec(path);
 		if (invitation) return this.accept(invitation[1] ?? "", user);
-		return user && user !== OWNER ? pageWithoutVault(path, this.grantsOf(user.userId)) : null;
+		return user && user !== OWNER ? pageWithoutVault(path, this.shares.of(user.userId)) : null;
 	}
 
 	/** Gives whoever the invitation is for what it offers, and leads there. */
 	private accept(id: string, user: FrontUser | null): FrontAnswer {
 		const offer = user && this.invitations.accept(id, user.userId);
 		if (!user || !offer) return page("This invitation isn’t for you", 403);
-		this.upsert(user, offer);
-		this.seats.payFor(this.shareHolders());
+		this.shares.give(user.userId, offer);
+		this.seats.payFor(this.shares.holders());
 		const note = offer.scope === "*" ? [] : [["note", offer.scope]];
 		return redirect(`/vaults/${VAULT_ID}/?${new URLSearchParams([...note, ["welcome", "1"]])}`);
-	}
-
-	private shareHolders(): Holder[] {
-		return [...this.shares.values()].map(({ granteeUserId, scope }) => ({ person: granteeUserId, scope }));
 	}
 
 	private accountAnswer(req: IncomingMessage): Promise<FrontAnswer | null> {
@@ -558,16 +570,23 @@ export class ShareFront {
 		}
 		const upstream = httpRequest(
 			{ ...forward.upstream, method: req.method, path: forward.path, headers },
-			(answer) => this.relay(answer, res, forward),
+			(answer) => void this.followed(answer).then(() => this.relay(answer, res, forward)),
 		);
 		upstream.on("error", () => sendError(res, { status: 502, code: "upstream_unreachable" }));
 		req.pipe(upstream);
 	}
 
+	/** The server says on its answers when a note isn't where the ticket had it. That is for the front alone. */
+	private async followed({ headers }: IncomingMessage): Promise<void> {
+		const { [MOVED_HEADER]: moved } = headers;
+		delete headers[MOVED_HEADER];
+		if (moved) await this.follow();
+	}
+
 	private relay(answer: IncomingMessage, res: ServerResponse, forward: Forward): void {
 		const rewrite = forward.prefix !== "" && forward.path.startsWith("/v1/collab/tickets") && answer.statusCode === 200;
 		if (!rewrite) {
-			res.writeHead(answer.statusCode ?? 502, answer.headers);
+			res.writeHead(answer.statusCode ?? 502, withPagePolicy(answer.headers));
 			answer.pipe(res);
 			return;
 		}
@@ -642,7 +661,7 @@ export class ShareFront {
 
 	/** The owner revokes, or the invitee leaves; anyone else is told there is no such share. */
 	private async remove(res: ServerResponse, user: FrontUser, id: string): Promise<void> {
-		const share = this.shares.get(id);
+		const share = this.shares.byId(id);
 		if (!share || !mayRemove(user, share)) return sendError(res, NOT_FOUND);
 		await this.revoke(share);
 		sendJson(res, 200, { revoked: true });
@@ -650,7 +669,7 @@ export class ShareFront {
 
 	private view(share: ShareRecord) {
 		const { granteeUserId, ...record } = share;
-		return { ...record, vaultId: VAULT_ID, grantee: person(granteeUserId) };
+		return { ...record, ...UNTOLD, vaultId: VAULT_ID, grantee: person(granteeUserId) };
 	}
 
 	private linkView(link: LinkRecord) {
@@ -658,14 +677,13 @@ export class ShareFront {
 	}
 
 	private list(res: ServerResponse, user: FrontUser): void {
-		const records = [...this.shares.values()];
 		const body = user === OWNER
 			? {
 					vaultId: VAULT_ID,
-					shares: records.map((share) => this.view(share)),
+					shares: this.shares.open().map((share) => this.view(share)),
 					invitations: this.invitations.list(),
 					seats: this.seats.summary(this.invitations.holders()),
-					links: this.links.all().map((link) => this.linkView(link)),
+					links: this.links.open().map((link) => this.linkView(link)),
 				}
 			: { shares: [] };
 		sendJson(res, 200, body);
@@ -674,9 +692,7 @@ export class ShareFront {
 	private incoming(res: ServerResponse, user: FrontUser): void {
 		const { name } = this.accounts.vault();
 		const from = { owner: person(OWNER.userId), vault: { name }, base: `/vaults/${VAULT_ID}` };
-		const shares = [...this.shares.values()]
-			.filter((share) => share.granteeUserId === user.userId)
-			.map((share) => ({ ...this.view(share), ...from }));
+		const shares = this.shares.of(user.userId).map((share) => ({ ...this.view(share), ...from }));
 		sendJson(res, 200, { shares });
 	}
 
@@ -688,6 +704,7 @@ export class ShareFront {
 		const contact = contactOf(body);
 		if (!offer) return sendError(res, INVALID_REQUEST);
 		if (grantee === OWNER) return sendError(res, { status: 400, code: "own_account" });
+		if (!(await this.vault.has(offer.scope))) return sendError(res, NOTE_NOT_FOUND);
 		if (grantee && this.isGivenAtOnce(grantee, offer)) return this.give(res, grantee, offer);
 		if (!contact) return sendError(res, INVALID_REQUEST);
 		sendAnswer(res, this.invitations.invite(contact, offer, body.confirmSeat === true));
@@ -701,28 +718,19 @@ export class ShareFront {
 	private async give(res: ServerResponse, grantee: FrontUser, offer: Offer): Promise<void> {
 		if (this.seats.isFullFor({ person: grantee.userId, scope: offer.scope }, this.invitations.holders()))
 			return sendError(res, { status: 402, code: "guest_limit" });
-		const { share, previous } = this.upsert(grantee, offer);
+		const { share, previous } = this.shares.give(grantee.userId, offer);
 		if (previous?.role === "editor" && share.role === "viewer") await this.pushRevocation(grantee.userId);
 		const answer = { share: this.view(share) };
 		if (previous) return sendJson(res, 200, answer);
 		sendJson(res, 201, { ...answer, sent: true });
 	}
 
-	/** Shares a scope with the invitee; the same scope again changes the role. */
-	private upsert(grantee: FrontUser, { scope, title, role }: Offer): { share: ShareRecord; previous?: ShareRecord } {
-		const previous = [...this.shares.values()].find(
-			(share) => share.granteeUserId === grantee.userId && share.scope === scope,
-		);
-		const share = { id: previous?.id ?? randomUUID(), scope, title, role, granteeUserId: grantee.userId };
-		this.shares.set(share.id, share);
-		return { share, previous };
-	}
-
 	/** Turns a note's link on or changes it; a downgrade closes what the new role no longer covers. */
 	private async setLink(req: IncomingMessage, res: ServerResponse, user: FrontUser): Promise<void> {
 		if (user !== OWNER) return sendError(res, NOT_FOUND);
 		const choice = linkChoiceOf(await readJson(req));
-		if (!choice) return sendError(res, { status: 400, code: "invalid_request" });
+		if (!choice) return sendError(res, INVALID_REQUEST);
+		if (!(await this.vault.has(choice.scope))) return sendError(res, NOTE_NOT_FOUND);
 		const link = this.links.set(choice);
 		await this.pushRevocationOf(linkSubject(link), linkGrants(link));
 		sendJson(res, 200, { link: this.linkView(link) });
@@ -741,7 +749,7 @@ export class ShareFront {
 	}
 
 	private async revoke(share: ShareRecord): Promise<void> {
-		this.shares.delete(share.id);
+		this.shares.remove(share.id);
 		await this.pushRevocation(share.granteeUserId);
 	}
 
@@ -750,20 +758,7 @@ export class ShareFront {
 		return this.pushRevocationOf(subject, this.rightsOf(subject));
 	}
 
-
 	private async pushRevocationOf(subject: string, grants: object[]): Promise<void> {
-		const { host, port } = upstreamOf(this.options.remoteUrl);
-		const body = JSON.stringify({ subject, grants, before: Date.now() });
-		await new Promise<void>((resolve, reject) => {
-			const call = httpRequest(
-				{ host, port, method: "POST", path: "/v1/access/revocations", headers: { authorization: `Bearer ${this.options.token}`, "content-type": "application/json" } },
-				(answer) => {
-					answer.resume();
-					answer.on("end", resolve);
-				},
-			);
-			call.on("error", reject);
-			call.end(body);
-		});
+		await this.vault.post("/v1/access/revocations", { subject, grants, before: Date.now() });
 	}
 }

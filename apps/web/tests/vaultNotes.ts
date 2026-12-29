@@ -5,6 +5,7 @@ import {
 	type TestInfo,
 } from "@playwright/test";
 import { COLLAB_TOKEN, REMOTE_URL } from "../playwright.config";
+import type { PictureFile } from "./vaultPictures";
 
 /**
  * Notes of a test's own on the vault server of the run, so the other specs' notes and the other
@@ -33,6 +34,20 @@ export async function noteContent(
 	return response.text();
 }
 
+/** Changes the text of a note with the vault's own token, as its owner does on the desktop. */
+export async function rewriteNote(
+	request: APIRequestContext,
+	note: VaultNote,
+	change: (text: string) => string,
+): Promise<void> {
+	const read = await request.get(fileUrl(note), { headers: AUTH });
+	const written = await request.put(fileUrl(note), {
+		headers: { ...AUTH, "if-match": read.headers().etag ?? "" },
+		data: change(await read.text()),
+	});
+	expect(written.status(), `writing ${note.path}`).toBe(200);
+}
+
 /** Whether the vault server has the note; a deleted one is gone there, too. */
 export async function noteExists(
 	request: APIRequestContext,
@@ -56,11 +71,11 @@ export async function latestAuthor(
 	return body.checkpoints?.at(0)?.author ?? "";
 }
 
-/** Writes a note where there is none. */
+/** Writes a note, or another file, where there is none. */
 async function putNew(
 	request: APIRequestContext,
 	note: VaultNote,
-	data: string,
+	data: string | Buffer,
 ): Promise<void> {
 	const response = await request.put(fileUrl(note), {
 		headers: { ...AUTH, "if-none-match": "*" },
@@ -103,6 +118,19 @@ export class VaultNotes {
 		return note;
 	}
 
+	/** Puts a picture into the vault. Resolves with its address in a note. */
+	async addPicture(
+		request: APIRequestContext,
+		testInfo: TestInfo,
+		{ name, data }: PictureFile,
+	): Promise<string> {
+		const path = `attachments/${testInfo.project.name}-${Date.now()}-${name}`;
+		const picture = { path, title: name };
+		await putNew(request, picture, data);
+		this.created.push(picture);
+		return path;
+	}
+
 	/** Another note where a deleted one was. Resolves with its text. */
 	async takePlaceOf(
 		request: APIRequestContext,
@@ -129,6 +157,46 @@ export class VaultNotes {
 		const note = { path: copy?.path ?? "", title };
 		this.created.push(note);
 		return note;
+	}
+
+	/** Renames or moves one with the vault's own token, as its owner does. */
+	rename(
+		request: APIRequestContext,
+		note: VaultNote,
+		to: string,
+	): Promise<VaultNote> {
+		return this.move(request, note, { route: "rename", from: note.path, to });
+	}
+
+	/** Renames the folder it is in. */
+	renameFolder(
+		request: APIRequestContext,
+		note: VaultNote,
+		to: string,
+	): Promise<VaultNote> {
+		const from = note.path.slice(0, note.path.lastIndexOf("/"));
+		return this.move(request, note, { route: "folders/rename", from, to });
+	}
+
+	private async move(
+		request: APIRequestContext,
+		note: VaultNote,
+		{ route, from, to }: { route: string; from: string; to: string },
+	): Promise<VaultNote> {
+		const response = await request.post(`${REMOTE_URL}/v1/${route}`, {
+			headers: AUTH,
+			data: { from, to },
+		});
+		expect(response.status(), `renaming ${from}`).toBe(200);
+		return this.changed(note, { path: note.path.replace(from, to) });
+	}
+
+	/** The test renamed or restored one in the app: `deleteAll` finds it as it is now. */
+	changed(note: VaultNote, change: Partial<VaultNote> = {}): VaultNote {
+		const now = { ...note, ...change };
+		const others = this.created.splice(0).filter((other) => other !== note);
+		this.created.push(...others, now);
+		return now;
 	}
 
 	/** Deletes one with the vault's own token, as its owner does. */

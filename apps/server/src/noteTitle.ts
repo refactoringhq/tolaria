@@ -43,6 +43,11 @@ function capitalised(word: string): string {
   return first.toUpperCase() + rest.join('')
 }
 
+/** The title a note gives itself, or null when only its file has a name. */
+export function ownTitle(content: string): string | null {
+  return h1Title(content) ?? propertyTitle(content)
+}
+
 export function noteTitle(content: string, path: string): string {
-  return h1Title(content) ?? propertyTitle(content) ?? slugToTitle(posix.basename(path))
+  return ownTitle(content) ?? slugToTitle(posix.basename(path))
 }

@@ -11,6 +11,7 @@ import { accountFetch } from '../account/accountFetch'
 import { isOwnVaultReadOnly, refreshAccount, subscribeAccount } from '../account/accountStore'
 import { askNothing } from '../account/freshness'
 import { remoteVaultConfig } from '../vaultBackend/remoteConfig'
+import { followGivenNotes, resetSharedMovesForTests } from './sharedMoves'
 import { isPublicLinkPage, showsOthersVault } from './sharedVaultLocation'
 import { isNotePath } from './shareRecords'
 
@@ -23,7 +24,7 @@ import { isNotePath } from './shareRecords'
  * - `locked`: the own vault once its subscription has ended: it can be read, and nothing else (TOL-640).
  * - `checking`: a shared vault whose access is not known yet.
  * - `shared`: the grants the server reported.
- * - `revoked`: the share is gone; the server no longer shows this vault to the user.
+ * - `revoked`: the share is gone, or every note of it; the server no longer shows this vault to the user.
  */
 export type VaultAccessState =
   | { kind: 'owner' }
@@ -123,11 +124,10 @@ function isGrant(value: unknown): value is AccessGrant {
   return typeof grant?.scope === 'string' && grant.scope !== '' && ACCESS_ROLES.includes(grant.role as AccessRole)
 }
 
-/** A link visitor holds exactly one note (protocol 1.12), never the vault. */
-function fitsLinkSubject(access: VaultAccess): boolean {
-  if (!access.subject?.startsWith(ACCESS_LINK_SUBJECT_PREFIX)) return true
-  const [grant] = access.grants
-  return access.grants.length === 1 && grant.role !== 'owner' && isNotePath(grant.scope)
+/** A link visitor holds one note (protocol 1.12), or none once it is gone, never the vault. */
+function fitsLinkSubject({ subject, grants }: VaultAccess): boolean {
+  if (!subject?.startsWith(ACCESS_LINK_SUBJECT_PREFIX)) return true
+  return grants.length < 2 && grants.every((grant) => grant.role !== 'owner' && isNotePath(grant.scope))
 }
 
 /** A well-formed `access` of `GET /v1/vault`; anything else is not trusted with any role. */
@@ -154,7 +154,8 @@ function isOwnerAccess(access: VaultAccess): boolean {
 function fromAccess(value: unknown): VaultAccessState | null {
   if (!isVaultAccess(value)) return null
   if (isOwnerAccess(value)) return OWNER
-  return value.subject === null ? null : { kind: 'shared', access: value }
+  if (value.subject === null) return null
+  return value.grants.length === 0 ? REVOKED : { kind: 'shared', access: value }
 }
 
 // ── The page's state ────────────────────────────────────────────────────────
@@ -188,6 +189,7 @@ export function subscribeVaultAccess(listener: () => void): () => void {
 function publish(next: VaultAccessState): void {
   state = next
   linkVisitorPage ||= isLinkVisitor(next)
+  if (next.kind === 'shared') followGivenNotes(next.access.grants)
   for (const listener of listeners) listener()
 }
 
@@ -274,4 +276,5 @@ export function resetVaultAccessForTests(next: VaultAccessState | null = null): 
   state = next
   linkVisitorPage = next !== null && isLinkVisitor(next)
   listeners.clear()
+  resetSharedMovesForTests(next ? sharedGrants(next) : [])
 }

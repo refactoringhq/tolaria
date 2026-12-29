@@ -1,10 +1,4 @@
-import {
-	expect,
-	type Locator,
-	type Page,
-	type TestInfo,
-	test,
-} from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { COLLAB_TOKEN, REMOTE_URL } from "../playwright.config";
 import {
 	expectNoCommand,
@@ -15,8 +9,11 @@ import {
 	askToDelete,
 	deletedRow,
 	deletedRows,
+	deleteOpenNote,
 	leaveNote,
 	openDeletedNotes,
+	pressUndo,
+	restoreFrom,
 	searchDeletedNotes,
 	toast,
 } from "./deletedNotes";
@@ -83,30 +80,6 @@ test.afterEach(async ({ browser, request }) => {
 	await front.reset();
 	await notes.deleteAll(request);
 });
-
-/** Deletes the open note and waits until the server has done it. */
-async function deleteOpenNote(page: Page): Promise<void> {
-	const question = await askToDelete(page);
-	await question.getByRole("button", { name: "Delete note" }).click();
-	await expect(toast(page)).toContainText("deleted", { timeout: OPEN_MS });
-}
-
-/** With the keyboard, where there is one: a toast's button is a stop like any other. */
-async function pressUndo(page: Page, { project }: TestInfo): Promise<void> {
-	const undo = toast(page).getByRole("button", { name: "Undo" });
-	if (project.use.hasTouch) return undo.click();
-	await expect(async () => {
-		await page.keyboard.press("Shift+Tab");
-		await expect(undo).toBeFocused({ timeout: 50 });
-	}).toPass({ intervals: [0], timeout: 7_000 });
-	await page.keyboard.press("Enter");
-}
-
-async function restoreFrom(row: Locator): Promise<void> {
-	await row.click();
-	const preview = row.page().getByTestId("deleted-note");
-	await preview.getByRole("button", { name: "Restore" }).click();
-}
 
 /** Down to its end, and no table or code gives way to make a long note fit the screen. */
 async function expectWholeText(preview: Locator, end: string): Promise<void> {

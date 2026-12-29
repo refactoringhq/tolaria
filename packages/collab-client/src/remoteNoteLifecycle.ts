@@ -6,7 +6,7 @@ import type {
 } from "../../../src/lib/vaultBackend/types";
 import { slugifyNoteStem } from "../../../src/utils/noteSlug";
 import { isPortableName } from "../../../src/utils/portableName";
-import { type RenameRequest, ROUTES } from "../../protocol/src/index.ts";
+import { type DeleteResult, type RenameRequest, ROUTES } from "../../protocol/src/index.ts";
 import {
 	assertVaultPath,
 	jsonWithStrings,
@@ -34,6 +34,9 @@ const creating = new Map<string, Promise<unknown>>();
 /** Live documents open in this page, by the path of their note. */
 const openDocs = new Set<{ path: string }>();
 
+/** The last versions of notes deleted from this page, by path. */
+const lastVersions = new Map<string, string>();
+
 /** Runs a note's creating write; opening that note's document waits for it. */
 export function trackCreate<T>(path: string, write: Promise<T>): Promise<T> {
 	const settled = write.catch(() => undefined);
@@ -55,6 +58,18 @@ export function followRenames(doc: { path: string }): () => void {
 	return () => {
 		openDocs.delete(doc);
 	};
+}
+
+/** Keeps which version of a note was its last, as the server said when it deleted it (protocol 1.14). */
+export async function keepLastVersion(path: string, answer: Response): Promise<void> {
+	const { checkpoint } = ((await answer.json().catch(() => null)) ?? {}) as Partial<DeleteResult>;
+	if (typeof checkpoint === "string") lastVersions.set(path, checkpoint);
+	else lastVersions.delete(path);
+}
+
+/** What restores a note that was deleted from this page; null when the server didn't say. */
+export function lastVersionOf(path: string): string | null {
+	return lastVersions.get(path) ?? null;
 }
 
 /** A note moving from one path to another. */

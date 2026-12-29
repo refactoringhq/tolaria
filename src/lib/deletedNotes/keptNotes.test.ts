@@ -1,13 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RemoteError } from "../../../packages/collab-client/src/remoteHttp";
 import { makeEntry } from "../../test-utils/noteListTestUtils";
 import { bringBackNotes, keepNotes } from "./keptNotes";
 
-const { createRemoteNote, lastEditOf, read } = vi.hoisted(() => ({
+const {
+	createRemoteNote,
+	isWebDisconnected,
+	lastEditOf,
+	lastVersionOf,
+	read,
+	restore,
+} = vi.hoisted(() => ({
 	createRemoteNote: vi.fn(),
+	isWebDisconnected: vi.fn(),
 	lastEditOf: vi.fn(),
+	lastVersionOf: vi.fn(),
 	read: vi.fn(),
+	restore: vi.fn(),
 }));
 
+vi.mock("../../../packages/collab-client/src/remoteNoteLifecycle", () => ({
+	lastVersionOf,
+}));
+vi.mock("../noteHistory/noteHistoryClient", () => ({
+	noteHistoryClient: () => ({ restore }),
+}));
+vi.mock("../offline/offlineMode", () => ({ isWebDisconnected }));
 vi.mock("../liveNoteEdits", () => ({ lastEditOf }));
 vi.mock("../remoteNotes", async (original) => ({
 	...(await original<typeof import("../remoteNotes")>()),
@@ -37,6 +55,7 @@ function file(content: string, revision = "rev-1") {
 beforeEach(() => {
 	vi.useFakeTimers({ now: NOW });
 	lastEditOf.mockReturnValue(null);
+	lastVersionOf.mockReturnValue(null);
 });
 
 afterEach(() => {
@@ -145,5 +164,52 @@ describe("bringing deleted notes back", () => {
 		expect(await bringBackNotes([venues, agenda])).toEqual([
 			{ ...agenda, oldPath: AGENDA.path },
 		]);
+	});
+});
+
+describe("bringing back the very note that was deleted", () => {
+	const venues = { entry: VENUES, content: "Two rooms" };
+
+	beforeEach(() => {
+		lastVersionOf.mockImplementation((path: string) =>
+			path === VENUES.path ? "checkpoint-7" : null,
+		);
+		createRemoteNote.mockResolvedValue(VENUES.path);
+	});
+
+	it("restores its last version, so that it is shared again with the same people", async () => {
+		restore.mockResolvedValue("restored");
+
+		expect(await bringBackNotes([venues])).toEqual([
+			{ ...venues, oldPath: VENUES.path },
+		]);
+		expect(restore).toHaveBeenCalledExactlyOnceWith(
+			VENUES.path,
+			"checkpoint-7",
+			{ ifAbsent: true },
+		);
+		expect(createRemoteNote).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["something else took its place", new RemoteError(409, "taken")],
+		["the server refuses", new RemoteError(404, "not found")],
+		["the connection is lost", new TypeError("Failed to fetch")],
+	])("writes its text when %s", async (_, problem) => {
+		restore.mockRejectedValue(problem);
+
+		expect(await bringBackNotes([venues])).toHaveLength(1);
+		expect(createRemoteNote).toHaveBeenCalledExactlyOnceWith({
+			path: VENUES.path,
+			content: "Two rooms",
+		});
+	});
+
+	it("writes its text while there is no connection, for the outbox to send", async () => {
+		isWebDisconnected.mockReturnValue(true);
+
+		expect(await bringBackNotes([venues])).toHaveLength(1);
+		expect(restore).not.toHaveBeenCalled();
+		expect(createRemoteNote).toHaveBeenCalledOnce();
 	});
 });

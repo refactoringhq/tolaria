@@ -6,6 +6,7 @@ import { useActiveNoteLocation } from '../useActiveNoteLocation'
 import { useAiWorkspaceWindowBridgeEvents } from '../useAiWorkspaceWindowBridgeEvents'
 import { useAppNavigation } from '../useAppNavigation'
 import type { useAutoSync } from '../useAutoSync'
+import { useMovedNote } from '../useMovedNote'
 import type { useNoteActions } from '../useNoteActions'
 import { syncVaultAssetScope, useNoteWindowLifecycle } from '../useNoteWindowLifecycle'
 import { useSharedNotesReader } from '../useSharedNotesView'
@@ -52,6 +53,7 @@ export function useMainAppNoteTabs(ctx: MainAppEditorFlush, notes: NoteActions) 
     tabs: notes.tabs,
   })
   useTakenBackNote(notes.activeTabPath, notes.closeAllTabs)
+  useMovedNote(notes, ctx.visibleEntries)
   /** Whether a shared note is still on its way: only then may an empty editor say that it is gone. */
   const openingSharedNote = sharedNotesOnly && !ready && notes.activeTabPath === null
   return { ...ctx, notes, createNoteInPinnedView, openingSharedNote }

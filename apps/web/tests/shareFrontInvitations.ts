@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { type FrontAnswer, json, refusal } from "./shareFrontAnswers";
+import { type AboutNote, isThere, UNTOLD } from "./shareFrontPlaces";
 
 /**
  * Who the stand-in front end lets into the vault (TOL-431, TOL-638), kept apart from its routing in
@@ -95,7 +96,7 @@ export interface Contact {
 	github: string | null;
 }
 
-interface InvitationRecord extends Offer, Contact {
+interface InvitationRecord extends Offer, Contact, AboutNote {
 	id: string;
 	/** The owner agreed to pay for another seat. */
 	confirmed: boolean;
@@ -130,7 +131,7 @@ export class InvitationDesk {
 
 	/** Everyone who has something in the vault, or is invited to it. */
 	holders(): Holder[] {
-		const invited = [...this.records.values()].map((open) => ({
+		const invited = this.open().map((open) => ({
 			person: this.options.personOf(open),
 			scope: open.scope,
 		}));
@@ -138,7 +139,21 @@ export class InvitationDesk {
 	}
 
 	list() {
-		return [...this.records.values()].map((open) => this.view(open));
+		return this.open().map((open) => this.view(open));
+	}
+
+	/** All that nobody has accepted yet, with those to notes that are gone. */
+	all(): InvitationRecord[] {
+		return [...this.records.values()];
+	}
+
+	/** Those that still lead somewhere. */
+	private open(): InvitationRecord[] {
+		return this.all().filter(isThere);
+	}
+
+	private byId(id: string): InvitationRecord | undefined {
+		return this.open().find((open) => open.id === id);
 	}
 
 	clear(): void {
@@ -152,21 +167,13 @@ export class InvitationDesk {
 		const person = this.options.personOf(contact);
 		const refused = this.refusalOf({ person, scope: offer.scope }, confirmed);
 		if (refused) return refused;
-		const { id, createdAt } = open ?? {
-			id: randomUUID(),
-			createdAt: Date.now(),
-		};
 		const { email, github } = contact;
 		const { scope, title, role } = offer;
 		const kept = {
-			id,
-			email,
-			github,
-			scope,
-			title,
-			role,
-			confirmed,
-			createdAt,
+			id: randomUUID(),
+			createdAt: Date.now(),
+			...open,
+			...{ email, github, scope, title, role, confirmed },
 		};
 		return this.sent(open ? 200 : 201, { ...kept, ...twoWeeks() });
 	}
@@ -178,7 +185,7 @@ export class InvitationDesk {
 		);
 		if (!asked) return null;
 		const [, method, id = "", send] = asked;
-		const open = this.records.get(id);
+		const open = this.byId(id);
 		if (!open) return refusal(404, "not_found");
 		if (method === "POST" && send)
 			return this.sent(200, { ...open, ...twoWeeks() });
@@ -190,7 +197,7 @@ export class InvitationDesk {
 
 	/** Hands an invitation over to the person it is for; null for anyone else. */
 	accept(id: string, person: string): Offer | null {
-		const open = this.records.get(id);
+		const open = this.byId(id);
 		if (!open || this.options.personOf(open) !== person) return null;
 		this.records.delete(id);
 		return open;
@@ -231,16 +238,14 @@ export class InvitationDesk {
 	): InvitationRecord | undefined {
 		const isSame = (open: InvitationRecord) =>
 			open.email === email && open.github === github;
-		return [...this.records.values()].find(
-			(open) => open.scope === scope && isSame(open),
-		);
+		return this.open().find((open) => open.scope === scope && isSame(open));
 	}
 
 	/** What the front tells: everything but what the owner agreed to. */
 	private view(open: InvitationRecord) {
 		const { vaultId, origin } = this.options;
 		const url = `${origin()}/invites/${open.id}`;
-		return { ...open, confirmed: undefined, vaultId, url };
+		return { ...open, ...UNTOLD, confirmed: undefined, vaultId, url };
 	}
 
 	private keep(record: InvitationRecord): InvitationRecord {

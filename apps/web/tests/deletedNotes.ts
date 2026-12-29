@@ -1,5 +1,11 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import {
+	expect,
+	type Locator,
+	type Page,
+	type TestInfo,
+} from "@playwright/test";
 import { commandKey } from "./commandPalette";
+import { OPEN_MS } from "./sharedNote";
 import { openVaultMenu } from "./sidebar";
 
 /** Deleting the open note and the list "Recently deleted", for the specs and the UI catalog. */
@@ -26,6 +32,27 @@ export async function askToDelete(page: Page): Promise<Locator> {
 	// By its attribute: a menu that still fades away behind the question has no role any more.
 	await expect(page.locator('[role="menu"]')).toHaveCount(0);
 	return question;
+}
+
+/** Deletes the open note and waits until the server has done it. */
+export async function deleteOpenNote(page: Page): Promise<void> {
+	const question = await askToDelete(page);
+	await question.getByRole("button", { name: "Delete note" }).click();
+	await expect(toast(page)).toContainText("deleted", { timeout: OPEN_MS });
+}
+
+/** With the keyboard, where there is one: a toast's button is a stop like any other. */
+export async function pressUndo(
+	page: Page,
+	{ project }: TestInfo,
+): Promise<void> {
+	const undo = toast(page).getByRole("button", { name: "Undo" });
+	if (project.use.hasTouch) return undo.click();
+	await expect(async () => {
+		await page.keyboard.press("Shift+Tab");
+		await expect(undo).toBeFocused({ timeout: 50 });
+	}).toPass({ intervals: [0], timeout: 7_000 });
+	await page.keyboard.press("Enter");
 }
 
 /** On a phone the open note covers the list, and with it the way to the vault. */
@@ -66,4 +93,11 @@ export async function searchDeletedNotes(
 	if (await button.isVisible()) await button.click();
 	else await list.getByRole("listbox").press(`${commandKey()}+f`);
 	await list.getByPlaceholder("Search notes...").fill(query);
+}
+
+/** Out of the list, from the preview of the note. */
+export async function restoreFrom(row: Locator): Promise<void> {
+	await row.click();
+	const preview = row.page().getByTestId("deleted-note");
+	await preview.getByRole("button", { name: "Restore" }).click();
 }
