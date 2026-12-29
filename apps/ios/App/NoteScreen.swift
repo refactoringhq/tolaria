@@ -8,6 +8,7 @@ struct NoteScreen: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.layoutDirection) private var direction
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.verticalSizeClass) private var height
     @Bindable var editor: EditorSession
     private var tools: NoteEditorTools { editor.tools }
     @Environment(\.tabletEditorWidth) private var tabletEditorWidth
@@ -93,12 +94,12 @@ struct NoteScreen: View {
                 .accessibilityIdentifier("source.propertyWarning")
         }
         // Keep the text under the touch while TextKit places the first caret.
-        if !editor.raw { context }
+        if !editor.raw && !toolbarContext { context }
     }
 
     // Enlarging the system Done label can push it into a second overflow menu.
     private var compactHistory: Bool {
-        columnWidth < 600 && (textSize >= .xLarge || !navigationHeading.isEmpty)
+        toolbarContext || (columnWidth < 600 && (textSize >= .xLarge || !navigationHeading.isEmpty))
     }
 
     private var navigationHeading: String {
@@ -171,35 +172,23 @@ struct NoteScreen: View {
             .motionProbe(.editor)
     }
 
-    @ViewBuilder private var metadata: some View {
-        let note = editor.note
-        if textSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: [note.type, note.status].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .lineLimit(2).multilineTextAlignment(.leading)
-                Text(note.modified, style: .time).font(.footnote)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        } else {
-            Text(note.type)
-            if !note.status.isEmpty {
-                Text("·")
-                Text(note.status)
-            }
-            Text("·")
-            Text(note.modified, style: .time)
-        }
+    // The landscape keyboard can leave less than one line of text below a separate header.
+    private var toolbarContext: Bool {
+        height == .compact && editor.focused && !editor.raw && !renaming
     }
 
     private var context: some View {
         let layout = measure(columnWidth)
         return HStack(spacing: 0) {
             filenameButton
+            if toolbarContext && !navigationHeading.isEmpty {
+                Text(navigationHeading).font(.headline).lineLimit(1).padding(.trailing, 10)
+            }
             Button {
                 editor.inspector = true
             } label: {
                 HStack(spacing: 8) {
-                    metadata
+                    EditorMetadata(note: editor.note, inToolbar: toolbarContext)
                     PhosphorMark("caret-down", size: 13)
                 }
                 .font(.subheadline.weight(.medium))
@@ -217,9 +206,9 @@ struct NoteScreen: View {
             }
         }
         .buttonStyle(.plain)
-        .padding(.leading, layout.inset - 12)
-        .padding(.trailing, layout.inset)
-        .frame(maxWidth: layout.column)
+        .padding(.leading, toolbarContext ? 0 : layout.inset - 12)
+        .padding(.trailing, toolbarContext ? 0 : layout.inset)
+        .frame(maxWidth: toolbarContext ? nil : layout.column)
     }
 }
 
@@ -231,7 +220,11 @@ extension NoteScreen {
     }
 
     @ToolbarContentBuilder private var actions: some ToolbarContent {
-        if !navigationHeading.isEmpty {
+        if toolbarContext {
+            ToolbarItem(placement: .principal) {
+                context.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            }
+        } else if !navigationHeading.isEmpty {
             ToolbarItem(placement: .principal) {
                 Text(navigationHeading).font(.headline).lineLimit(1).truncationMode(.tail)
                     .frame(maxWidth: max(64, columnWidth - (editor.focused ? 278 : 210)))
