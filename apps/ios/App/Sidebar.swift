@@ -288,10 +288,11 @@ extension Workspace {
     func count(for scope: CollectionScope) -> Int {
         let library = displayedLibrary
         if case .view(let name) = scope {
-            let notes = savedView(for: name)?.rows(in: library) ?? []
-            return pendingRows.visible(notes, in: scope).count
+            guard let view = savedView(for: name) else { return 0 }
+            if pendingRows.isEmpty { return view.count(in: library) }
+            return pendingRows.visible(view.matching(in: library), in: scope).count
         }
-        return library.members(of: scope).count
+        return library.sidebarCounts[scope] ?? library.members(of: scope).count
     }
 }
 

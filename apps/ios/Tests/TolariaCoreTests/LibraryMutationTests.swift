@@ -67,8 +67,36 @@ final class LibraryMutationTests: XCTestCase {
         XCTAssertEqual(changed.notes.count, 2)
     }
 
+    func testCachedFavoritesAndTypesStayExactAcrossMutations() {
+        let first = Note(path: "A.md", source: "---\ntype: Project\n_favorite: true\n_favorite_index: 2\n---\n# A",
+                         modified: Date(timeIntervalSince1970: 1))
+        let second = Note(path: "B.md", source: "---\ntype: Place\n_favorite: true\n_favorite_index: 1\n---\n# B",
+                          modified: Date(timeIntervalSince1970: 2))
+        let kind = Note(path: "Book.md", source: "---\ntype: Type\n---\n# Book",
+                        modified: Date(timeIntervalSince1970: 3))
+        var library = Library(notes: [first, second, kind])
+        XCTAssertEqual(library.favorites.map(\.path), ["B.md", "A.md"])
+        XCTAssertEqual(library.types, ["Book", "Place", "Project"])
+
+        let archived = Note(path: "B.md", source: "---\ntype: Place\n_favorite: true\n_archived: true\n---\n# B",
+                            modified: Date(timeIntervalSince1970: 4))
+        library = library.replacing(archived)
+        XCTAssertEqual(library.favorites.map(\.path), ["A.md"])
+
+        let renamedType = Note(path: "Book.md", source: "---\ntype: Type\n---\n# Essay",
+                               modified: Date(timeIntervalSince1970: 5))
+        library = library.replacing(renamedType)
+        XCTAssertEqual(library.types, ["Essay", "Place", "Project"])
+
+        library = library.removing(first)
+        XCTAssertTrue(library.favorites.isEmpty)
+        XCTAssertEqual(library.types, ["Essay", "Place"])
+    }
+
     private func compare(_ actual: Library, with expected: Library) {
         XCTAssertEqual(actual.notes, expected.notes)
+        XCTAssertEqual(actual.favorites, expected.favorites)
+        XCTAssertEqual(actual.types, expected.types)
         for note in actual.notes {
             XCTAssertEqual(actual[note.path], expected[note.path])
             XCTAssertEqual(actual.backlinks(to: note), expected.backlinks(to: note))

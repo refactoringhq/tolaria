@@ -25,7 +25,10 @@ final class SavedViewTests: XCTestCase {
             note("B", "type: Project\nonboarding: 2\nstatus: Active\nrelated_to: \"[[tolaria]]\""),
             note("C", "type: Note"), note("D", "type: Project\nstatus: Closed")
         ]
-        XCTAssertEqual(view.rows(in: Library(notes: data)).map(\.path), ["B.md", "A.md"])
+        let library = Library(notes: data)
+        XCTAssertEqual(view.rows(in: library).map(\.path), ["B.md", "A.md"])
+        XCTAssertEqual(view.count(in: library), 2)
+        XCTAssertEqual(Set(view.matching(in: library).map(\.path)), ["A.md", "B.md"])
     }
 
     private func note(_ name: String, _ yaml: String) -> Note {

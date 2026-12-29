@@ -368,6 +368,7 @@ extension Workspace {
         previous?.cancel()
         pendingCache = Task.detached(priority: .utility) {
             await previous?.value
+            do { try await Task.sleep(for: .milliseconds(750)) } catch { return }
             guard !Task.isCancelled else { return }
             let preview = StartupPreview(vault: active, library: snapshot, folders: directories)
             guard !Task.isCancelled else { return }

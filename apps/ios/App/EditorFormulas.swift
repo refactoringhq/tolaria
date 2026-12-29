@@ -32,6 +32,7 @@ final class EditorFormulas {
     var match: NSRange?
     private var pending: Key?
     private var task: Task<Void, Never>?
+    private var resizeTask: Task<Void, Never>?
     private var refresh: ((NSRange) -> Void)?
     var hasEquations: Bool { items.contains { $0.key.block == nil } }
     var needsLayout: Bool { !items.isEmpty || !buttons.isEmpty }
@@ -79,6 +80,8 @@ final class EditorFormulas {
     func cancel() {
         task?.cancel()
         task = nil
+        resizeTask?.cancel()
+        resizeTask = nil
         pending = nil
     }
 
@@ -148,8 +151,27 @@ final class EditorFormulas {
     private func updateTheme(_ view: MarkdownTextInput) {
         let next = BlockPreviewStyle(view)
         guard next != style else { return }
+        let appearanceChanged = style.map { $0.dark != next.dark || $0.category != next.category } ?? true
         style = next
         guard !images.isEmpty || !failed.isEmpty || pending != nil else { return }
+        if appearanceChanged {
+            invalidateRenderedPreviews(in: view)
+        } else {
+            scheduleResizeInvalidation(in: view)
+        }
+    }
+
+    private func scheduleResizeInvalidation(in view: MarkdownTextInput) {
+        resizeTask?.cancel()
+        resizeTask = Task { [weak self, weak view] in
+            do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+            guard let self, let view else { return }
+            self.resizeTask = nil
+            self.invalidateRenderedPreviews(in: view)
+        }
+    }
+
+    private func invalidateRenderedPreviews(in view: MarkdownTextInput) {
         cancel()
         images.removeAll()
         failed.removeAll()

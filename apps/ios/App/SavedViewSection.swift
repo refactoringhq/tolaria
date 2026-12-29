@@ -46,21 +46,24 @@ struct SavedViewSection: View {
     private func link(_ view: SavedView, among views: [SavedView]) -> some View {
         let scope = model.destination(for: view)
         let duplicate = views.contains { $0.path != view.path && $0.name == view.name }
-        return Button {
-            model.show(scope)
-        } label: {
-            SidebarRowLabel(title: view.name, detail: duplicate ? view.path : nil,
-                            count: model.count(for: scope), selected: model.scope == scope, split: split) {
-                if view.warnings.isEmpty {
-                    PhosphorMark(view.draft.icon.isEmpty ? "stack" : view.draft.icon, size: 25)
-                        .foregroundStyle(Phosphor.color(view.draft.color))
-                } else {
-                    PhosphorMark("warning", size: 25).foregroundStyle(.orange)
+        return DeferredListRow {
+            let selected = model.scope == scope
+            Button {
+                model.show(scope)
+            } label: {
+                SidebarRowLabel(title: view.name, detail: duplicate ? view.path : nil,
+                                count: model.count(for: scope), selected: selected, split: split) {
+                    if view.warnings.isEmpty {
+                        PhosphorMark(view.draft.icon.isEmpty ? "stack" : view.draft.icon, size: 25)
+                            .foregroundStyle(Phosphor.color(view.draft.color))
+                    } else {
+                        PhosphorMark("warning", size: 25).foregroundStyle(.orange)
+                    }
                 }
             }
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("view." + view.path)
         }
-        .accessibilityAddTraits(model.scope == scope ? .isSelected : [])
-        .accessibilityIdentifier("view." + view.path)
     }
 
     @ViewBuilder private func actions(_ view: SavedView, in views: [SavedView]) -> some View {

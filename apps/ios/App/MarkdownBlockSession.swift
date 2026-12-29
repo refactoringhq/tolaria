@@ -104,10 +104,10 @@ private extension MarkdownSourceBlock {
 
 struct MarkdownBlockOptions: View {
     let tools: NoteEditorTools
-    let text: String
+    let editor: EditorSession
 
     var body: some View {
-        let blocks = MarkdownBlocks(text)
+        let blocks = MarkdownBlocks(editor.text)
         if !blocks.tables.isEmpty {
             Button(tr("editor.table.edit"), phosphor: "table") {
                 tools.blockSession = MarkdownBlockSession(tools: tools, blocks: blocks, category: .table)

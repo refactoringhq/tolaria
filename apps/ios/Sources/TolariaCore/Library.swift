@@ -3,6 +3,8 @@ import Foundation
 struct Library {
     private(set) var notes: [Note]
     private(set) var sidebarCounts: SidebarCounts
+    private(set) var favorites: [Note]
+    private(set) var types: [String]
     var hasDuplicatePaths: Bool { byPath.count != notes.count }
     private(set) var suggestionRevision = UUID()
     private var byPath: [String: LibraryEntry]
@@ -13,8 +15,11 @@ struct Library {
 
     init(notes: [Note], files: FileSearch = FileSearch([])) {
         fileSearch = files
-        self.notes = notes.sorted(by: Self.newest)
+        let sorted = notes.sorted(by: Self.newest)
+        self.notes = sorted
         sidebarCounts = SidebarCounts(notes)
+        favorites = Self.computeFavorites(sorted)
+        types = Self.computeTypes(sorted)
         let entries = notes.map(LibraryEntry.init)
         byPath = Dictionary(entries.map { ($0.note.path, $0) }, uniquingKeysWith: { first, _ in first })
         searchIndex = entries
@@ -24,14 +29,13 @@ struct Library {
 
     subscript(path: String) -> Note? { byPath[path]?.note }
 
-    var favorites: [Note] {
-        let marked = notes.filter { $0.favorite && !$0.archived }
-        return marked.sorted { $0.favoriteOrder < $1.favoriteOrder }
+    private static func computeFavorites(_ notes: [Note]) -> [Note] {
+        notes.filter { $0.favorite && !$0.archived }.sorted { $0.favoriteOrder < $1.favoriteOrder }
     }
 
-    var types: [String] {
-        let types = notes.map { $0.type == "Type" ? $0.title : $0.type }
-        return Set(types).filter { !$0.isEmpty }.sorted(by: Self.alphabetical)
+    private static func computeTypes(_ notes: [Note]) -> [String] {
+        let names = notes.map { $0.type == "Type" ? $0.title : $0.type }
+        return Set(names).filter { !$0.isEmpty }.sorted(by: Self.alphabetical)
     }
 
     func replacing(_ note: Note) -> Self {
@@ -143,9 +147,21 @@ struct Library {
         next.byPath[path] = change.after
         next.sidebarCounts.update(from: change.before?.note, to: replacement)
         next.updateOrder(change)
+        next.updateCaches(from: change.before?.note, to: replacement)
         next.updateNames(change)
         next.inbound.update(change)
         return next
+    }
+
+    private mutating func updateCaches(from previous: Note?, to current: Note?) {
+        if previous?.favorite == true || current?.favorite == true {
+            favorites = Self.computeFavorites(notes)
+        }
+        let previousType = previous.map { $0.type == "Type" ? $0.title : $0.type }
+        let currentType = current.map { $0.type == "Type" ? $0.title : $0.type }
+        if previousType != currentType {
+            types = Self.computeTypes(notes)
+        }
     }
 
     private mutating func updateNames(_ change: LibraryChange) {
@@ -165,11 +181,23 @@ struct Library {
     private mutating func updateOrder(_ change: LibraryChange) {
         let path = change.source.path
         if let old = notes.firstIndex(where: { $0.path == path }) { notes.remove(at: old) }
-        if let old = searchIndex.firstIndex(where: { $0.note.path == path }) { searchIndex.remove(at: old) }
+        updateSearchIndex(path: path, entry: change.after)
         guard let entry = change.after else { return }
-        searchIndex.insert(entry, at: 0)
         let position = insertionIndex(for: entry.note)
         notes.insert(entry.note, at: position)
+    }
+
+    private mutating func updateSearchIndex(path: String, entry: LibraryEntry?) {
+        if let old = searchIndex.firstIndex(where: { $0.note.path == path }) {
+            if let entry {
+                searchIndex[old] = entry
+            } else {
+                searchIndex.swapAt(old, searchIndex.count - 1)
+                searchIndex.removeLast()
+            }
+        } else if let entry {
+            searchIndex.append(entry)
+        }
     }
 
     private func insertionIndex(for note: Note) -> Int {

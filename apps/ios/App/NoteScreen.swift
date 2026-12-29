@@ -337,7 +337,7 @@ extension NoteScreen {
                     NoteAppearanceActions(editor: editor)
                 }
             }
-            if !editor.raw && !editor.reading { MarkdownBlockOptions(tools: tools, text: editor.text) }
+            if !editor.raw && !editor.reading { MarkdownBlockOptions(tools: tools, editor: editor) }
             Divider()
             NoteFileMenus(editor: editor)
             Divider()

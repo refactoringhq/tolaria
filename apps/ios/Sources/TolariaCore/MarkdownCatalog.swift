@@ -92,19 +92,26 @@ struct MarkdownCatalog {
         let query = match.query.folded
         guard !query.isEmpty else { return [] }
         let person = match.trigger == .person
-        let ranked = entries.compactMap { entry -> Ranked? in
-            if person && !entry.isPerson(matching: query) { return nil }
-            guard let score = entry.rank(query) else { return nil }
-            return Ranked(identity: entry, rank: score)
+        var top = [Ranked]()
+        var titleCounts = [String: Int]()
+        for entry in entries {
+            if person && !entry.isPerson(matching: query) { continue }
+            guard let score = entry.rank(query) else { continue }
+            titleCounts[entry.title, default: 0] += 1
+            insert(Ranked(identity: entry, rank: score), into: &top)
         }
-        let ordered = ranked.sorted { $0.rank < $1.rank }
-        let titles = Dictionary(grouping: ordered) { $0.identity.title }
-        return ordered.prefix(10).map {
+        return top.map {
             let item = $0.identity
-            let duplicate = titles[item.title]?.count ?? 0
-            let title = duplicate > 1 ? item.qualifiedTitle : item.title
+            let title = (titleCounts[item.title] ?? 0) > 1 ? item.qualifiedTitle : item.title
             return MarkdownChoice(trigger: match.trigger, title: title, insertion: "[[" + item.linkTarget + "]]")
         }
+    }
+
+    private func insert(_ candidate: Ranked, into top: inout [Ranked]) {
+        if top.count == 10, let last = top.last, candidate.rank >= last.rank { return }
+        let index = top.firstIndex { candidate.rank < $0.rank } ?? top.endIndex
+        top.insert(candidate, at: index)
+        if top.count > 10 { top.removeLast() }
     }
 
     private func matching<Item>(_ items: [Item], query: String, key: (Item) -> String) -> [Item] {

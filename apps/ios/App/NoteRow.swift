@@ -117,22 +117,26 @@ struct NoteRow: View {
     }
 
     private func loadPreview(_ request: NoteThumbnail.Request) async {
-        guard let vault = request.vault, !model.assets.isEmpty else {
+        guard let vault = request.vault, !model.assets.isEmpty, NoteThumbnail.mayHavePicture(in: note.body) else {
             preview = nil
             return
         }
         if let preview, preview.request.matches(request, departing: model.library[note.path] == nil) { return }
-        let result = await ReadingPictureLoader.shared.listImage(for: note, assets: model.assets, root: vault.root)
+        let result = await ReadingPictureLoader.shared.listImage(
+            for: note, assets: model.assets, root: vault.root, revision: request.revision
+        )
         guard !Task.isCancelled, vault == model.active, request.revision == model.assetRevision else { return }
         preview = Preview(request: request, image: result)
     }
 }
 
 private extension ReadingPictureLoader {
-    func listImage(for note: Note, assets: [String], root: URL) -> CGImage? {
+    func listImage(for note: Note, assets: [String], root: URL, revision: UUID) -> CGImage? {
         guard !Task.isCancelled, let file = NoteThumbnail.first(in: note.body, path: note.path, assets: assets),
               !Task.isCancelled else { return nil }
-        return AssetImage.load(file, root: root, maxDimension: 360)
+        return cachedThumbnail(key: "\(root.path)|\(file.path)|\(revision.uuidString)") {
+            AssetImage.load(file, root: root, maxDimension: 360)
+        }
     }
 }
 

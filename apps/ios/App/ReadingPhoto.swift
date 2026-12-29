@@ -119,6 +119,20 @@ private struct ReadingPictureView: View {
 
 actor ReadingPictureLoader {
     static let shared = ReadingPictureLoader()
+    private var thumbnails = [String: CGImage]()
+    private var thumbnailOrder = [String]()
+    private let thumbnailLimit = 96
+
+    func cachedThumbnail(key: String, load: () -> CGImage?) -> CGImage? {
+        if let cached = thumbnails[key] { return cached }
+        guard let image = load() else { return nil }
+        thumbnails[key] = image
+        thumbnailOrder.append(key)
+        if thumbnailOrder.count > thumbnailLimit {
+            thumbnails.removeValue(forKey: thumbnailOrder.removeFirst())
+        }
+        return image
+    }
 
     func local(_ asset: AssetReference, root: URL) -> CGImage? {
         guard !Task.isCancelled else { return nil }

@@ -56,12 +56,16 @@ extension Workspace {
             withAnimation { pages = [.list] }
             return
         }
-        if selected?.path != first.path {
-            editor = nil
-            pages = [.list]
-        }
         editor?.inspector = false
-        try await read(first, linked: false)
+        do {
+            try await read(first, linked: false)
+        } catch {
+            if selected?.path != first.path {
+                editor = nil
+                pages = [.list]
+            }
+            throw error
+        }
     }
 
     /// The new collection clears inline search. Match its order immediately,

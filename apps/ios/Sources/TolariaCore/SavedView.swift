@@ -57,10 +57,20 @@ struct SavedView: Identifiable, Sendable {
         return lhs.localizedCompare(rhs) == .orderedAscending
     }
 
-    func rows(in library: Library) -> [Note] {
+    func matching(in library: Library) -> [Note] {
         let now = Date()
-        let eligible = library.notes.filter { !$0.archived && draft.filters.matches($0, now: now) }
-        return ViewSort(sort).ordered(eligible)
+        return library.notes.filter { !$0.archived && draft.filters.matches($0, now: now) }
+    }
+
+    func count(in library: Library) -> Int {
+        let now = Date()
+        return library.notes.reduce(0) { total, note in
+            total + (!note.archived && draft.filters.matches(note, now: now) ? 1 : 0)
+        }
+    }
+
+    func rows(in library: Library) -> [Note] {
+        ViewSort(sort).ordered(matching(in: library))
     }
 }
 

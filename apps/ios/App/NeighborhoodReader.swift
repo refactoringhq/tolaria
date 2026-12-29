@@ -1,20 +1,36 @@
 import SwiftUI
 
 struct NeighborhoodReader<Content: View>: View {
+    private struct Target: Equatable {
+        let path: String
+        let alias: String?
+        let scope: NeighborhoodRequest.Scope
+    }
+
     @Environment(Workspace.self) private var model
     @State private var snapshot: NeighborhoodSnapshot?
+    @State private var cached: (target: Target, value: Neighborhood)?
     let path: String
     var scope: NeighborhoodRequest.Scope = .full
     @ViewBuilder let content: (Neighborhood?) -> Content
 
     var body: some View {
-        let request = NeighborhoodRequest(path: path, alias: model.active?.alias,
+        let alias = model.active?.alias
+        let target = Target(path: path, alias: alias, scope: scope)
+        let request = NeighborhoodRequest(path: path, alias: alias,
                                           revision: model.libraryRevision, scope: scope)
-        content(snapshot?.matching(request))
+        let displayed = snapshot?.matching(request) ?? (cached?.target == target ? cached?.value : nil)
+        content(displayed)
             .task(id: request) {
                 let library = model.library
                 let result = try? await ReaderWork.run { try request.resolve(in: library) }
-                if let result, !Task.isCancelled { snapshot = result }
+                guard let result, !Task.isCancelled else { return }
+                snapshot = result
+                if let value = result.matching(request) {
+                    cached = (target, value)
+                } else if cached?.target == target {
+                    cached = nil
+                }
             }
     }
 }

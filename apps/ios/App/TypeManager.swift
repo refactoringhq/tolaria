@@ -102,15 +102,18 @@ struct TypeSectionList: View {
 
     private func row(_ section: TypeSection, in visible: [TypeSection], count: Int) -> some View {
         let scope = CollectionScope.type(section.name)
-        return Button {
-            model.show(scope)
-        } label: {
-            SidebarRowLabel(title: section.label, count: count, selected: model.scope == scope, split: split) {
-                TypeBadge(name: section.name)
+        return DeferredListRow {
+            let selected = model.scope == scope
+            Button {
+                model.show(scope)
+            } label: {
+                SidebarRowLabel(title: section.label, count: count, selected: selected, split: split) {
+                    TypeBadge(name: section.name)
+                }
             }
+            .accessibilityIdentifier("sidebar." + section.name)
+            .accessibilityAddTraits(selected ? .isSelected : [])
         }
-        .accessibilityIdentifier("sidebar." + section.name)
-        .accessibilityAddTraits(model.scope == scope ? .isSelected : [])
         .contextMenu { actions(section, in: visible) }
         .accessibilityActions { actions(section, in: visible) }
         .swipeActions(allowsFullSwipe: false) {
