@@ -6,6 +6,7 @@ import {
 	test,
 } from "@playwright/test";
 import { COLLAB_TOKEN } from "../playwright.config";
+import { VaultNotes } from "./vaultNotes";
 
 /**
  * TOL-193: at phone width the web app is a single-pane stack, the note list and then the
@@ -129,18 +130,19 @@ test("phone: a shared note URL opens the note, and back control shows the list",
 
 async function seedPhoneNavigationFixture(
 	request: APIRequestContext,
+	files: VaultNotes,
 ): Promise<string> {
 	const folderNote = "projects/phone-navigation-sample.md";
-	const created = await request.put(`/v1/files/${folderNote}`, {
-		headers: { ...AUTH, "if-none-match": "*" },
-		data: "---\ntype: Project\n_favorite: true\n_favorite_index: 0\n---\n# Phone navigation sample\n\nA phone folder fixture.\n",
-	});
-	expect(created.status()).toBe(201);
-	const savedView = await request.put("/v1/files/views/phone-navigation.yml", {
-		headers: { ...AUTH, "if-none-match": "*" },
-		data: 'name: Phone Projects\nicon: rocket\ncolor: blue\nsort: "modified:desc"\nfilters:\n  all:\n    - field: type\n      op: equals\n      value: Project\n',
-	});
-	expect(savedView.status()).toBe(201);
+	await files.addFile(
+		request,
+		folderNote,
+		"---\ntype: Project\n_favorite: true\n_favorite_index: 0\n---\n# Phone navigation sample\n\nA phone folder fixture.\n",
+	);
+	await files.addFile(
+		request,
+		"views/phone-navigation.yml",
+		'name: Phone Projects\nicon: rocket\ncolor: blue\nsort: "modified:desc"\nfilters:\n  all:\n    - field: type\n      op: equals\n      value: Project\n',
+	);
 	return folderNote;
 }
 
@@ -232,8 +234,9 @@ test.describe("phone navigation", () => {
 		request,
 	}, testInfo) => {
 		test.skip(!isPhone(testInfo), "phone layout only");
-		const folderNote = await seedPhoneNavigationFixture(request);
+		const files = new VaultNotes();
 		try {
+			const folderNote = await seedPhoneNavigationFixture(request, files);
 			await openRemoteVault(page);
 			await expectListPane(page);
 			await shot(page, testInfo, "phone-navigation-list");
@@ -247,10 +250,7 @@ test.describe("phone navigation", () => {
 			await openPhoneNavigationNote(page, testInfo, folderNote);
 		} finally {
 			// Later specs share this server's vault, so a failed run must not leave the fixture behind.
-			await request.delete(`/v1/files/${folderNote}`, { headers: AUTH });
-			await request.delete("/v1/files/views/phone-navigation.yml", {
-				headers: AUTH,
-			});
+			await files.deleteAll(request);
 		}
 	});
 });

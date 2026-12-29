@@ -354,6 +354,22 @@ describe('commands for the active note and the note list', () => {
     expect(onOpenActiveFileExternal).toHaveBeenCalledWith('/vault/Attachments/photo.png')
   })
 
+  it('offers a new window for the note only where the app can open one', () => {
+    const onOpenInNewWindow = vi.fn()
+    const { result, rerender } = renderHook(
+      (props) => useCommandRegistry(props),
+      { initialProps: makeConfig({ onOpenInNewWindow }) },
+    )
+    const openInNewWindow = () => findCommand(result.current, 'open-in-new-window')
+
+    expect(openInNewWindow()?.enabled).toBe(true)
+    openInNewWindow()?.execute()
+    expect(onOpenInNewWindow).toHaveBeenCalledOnce()
+
+    rerender(makeConfig({ onOpenInNewWindow: undefined }))
+    expect(openInNewWindow()?.enabled).toBe(false)
+  })
+
   it('disables Toggle Raw Editor when the active file cannot switch to rich mode', () => {
     const config = makeConfig({ onToggleRawEditor: undefined })
     const { result } = renderHook(() => useCommandRegistry(config))

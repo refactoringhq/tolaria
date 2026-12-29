@@ -12,13 +12,22 @@ export interface FolderFileActions {
 	revealFolder: (folderPath: string, rootPath?: string) => void;
 }
 
-interface UseFileActionsInput {
+interface LocalFileActionsInput {
 	locale: AppLocale;
 	selection: SidebarSelection;
 	setToastMessage: (message: string) => void;
 	vaultPath: VaultPath;
 	vaultPaths: readonly VaultPath[];
 }
+
+interface UseFileActionsInput extends LocalFileActionsInput {
+	/** Whether the vault's files are on this computer. A browser has none to show, open or copy the path of. */
+	localVaults: boolean;
+}
+
+type FileActions = ReturnType<typeof useLocalFileActions>;
+
+const NO_FILE_ACTIONS: Partial<FileActions> = {};
 
 type FileActionErrorKey = Extract<
 	TranslationKey,
@@ -43,13 +52,22 @@ export function fileActionErrorMessage(
 	});
 }
 
+/** What can be done with a vault's files; menus and commands leave out what is missing here. */
 export function useFileActions({
+	localVaults,
+	...input
+}: UseFileActionsInput): Partial<FileActions> {
+	const actions = useLocalFileActions(input);
+	return localVaults ? actions : NO_FILE_ACTIONS;
+}
+
+function useLocalFileActions({
 	locale,
 	selection,
 	setToastMessage,
 	vaultPath,
 	vaultPaths,
-}: UseFileActionsInput) {
+}: LocalFileActionsInput) {
 	const revealFile = useCallback(
 		(path: NotePath) => {
 			void revealLocalPath(path).catch((error) => {
@@ -123,7 +141,7 @@ function useFolderActions({
 	setToastMessage,
 	vaultPath,
 	revealFile,
-}: Omit<UseFileActionsInput, "vaultPaths"> & {
+}: Omit<LocalFileActionsInput, "vaultPaths"> & {
 	revealFile: (path: NotePath) => void;
 }) {
 	const resolveFolderPath = useCallback(

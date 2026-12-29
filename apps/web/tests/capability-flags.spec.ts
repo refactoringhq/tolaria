@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { COLLAB_TOKEN } from '../playwright.config'
-import { showSidebar } from './sidebar'
+import { hideSidebar, showSidebar } from './sidebar'
 
 /**
  * TOL-174: Capability flags hide desktop-only UI in the web build.
@@ -11,6 +11,8 @@ import { showSidebar } from './sidebar'
  * - Updater (update banner, release channel, auto-update checks)
  * - Multi-window (new window commands)
  * - Vaults on this computer (open, create and repair)
+ * - Files on this computer (show them in the Finder, copy their path, open them with another app)
+ * - The MCP server that runs next to the desktop app, which a page would look for on the visitor's computer
  */
 
 // The service worker would keep a copy of the page, without the vault server set below.
@@ -44,6 +46,96 @@ async function expectSettingsHideDesktopFeatures(page: Page) {
   await expect(page.getByTestId('settings-automatic-update-checks')).toHaveCount(0)
 }
 
+/** What the menus call the things only the desktop app can do with a file. */
+const ON_THIS_COMPUTER = /finder|(file|folder) path|new window|default app/i
+
+async function expectNothingOnThisComputer(page: Page) {
+  for (const role of ['button', 'menuitem'] as const) {
+    await expect(page.getByRole(role, { name: ON_THIS_COMPUTER })).toHaveCount(0)
+  }
+}
+
+function welcomeNote(page: Page) {
+  return page.getByTestId('note-list-container').getByText('Welcome', { exact: true })
+}
+
+async function openApp(page: Page) {
+  await page.goto('/')
+  await expect(welcomeNote(page)).toBeVisible()
+}
+
+async function openWelcomeNote(page: Page) {
+  await openApp(page)
+  await welcomeNote(page).click()
+  await expect(page.locator('.bn-editor h1', { hasText: 'Welcome' })).toBeVisible()
+}
+
+/** An action that is left out leaves no gap behind: two in a row would look like a missing button. */
+async function expectEvenlySpacedToolbar(page: Page) {
+  const buttons = page.locator('.breadcrumb-bar__actions').getByRole('button')
+  await expect.poll(() => buttons.evaluateAll((all) => {
+    const boxes = all.map((button) => button.getBoundingClientRect())
+    const gaps = boxes.slice(1).map((box, index) => box.left - boxes[index].right)
+    return Math.max(...gaps) - Math.min(...gaps)
+  })).toBeLessThanOrEqual(1)
+}
+
+async function expectNoteHidesDesktopActions(page: Page) {
+  await openWelcomeNote(page)
+  await expectNothingOnThisComputer(page)
+  await expectEvenlySpacedToolbar(page)
+
+  await page.getByRole('button', { name: 'More note actions' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Copy link' })).toBeVisible()
+  await expectNothingOnThisComputer(page)
+}
+
+async function expectNoteListMenuHidesDesktopActions(page: Page) {
+  await openApp(page)
+  await welcomeNote(page).click({ button: 'right' })
+  await expect(page.getByTestId('note-list-context-menu')).toBeVisible()
+  await expectNothingOnThisComputer(page)
+}
+
+async function expectFolderHidesDesktopActions(page: Page) {
+  await openApp(page)
+  await showSidebar(page)
+  await page.getByTestId('folder-row:attachments').click({ button: 'right' })
+  await expect(page.getByTestId('delete-folder-menu-item')).toBeVisible()
+  await expectNothingOnThisComputer(page)
+}
+
+/** The preview of a file that isn't a note, whether or not the browser can show the file itself. */
+async function expectFilePreviewOffersOnlyTheLink(page: Page) {
+  await openApp(page)
+  await showSidebar(page)
+  await page.getByTestId('folder-row:attachments').click()
+  // An upright tablet floats the sidebar over the note list.
+  if (test.info().project.name === 'ipad') await hideSidebar(page)
+  await page.locator('[data-note-path$="attachments/pixel.png"]').click()
+
+  const preview = page.getByTestId('file-preview')
+  await expect(preview.getByTestId('image-file-preview').or(preview.getByTestId('file-preview-fallback'))).toBeVisible()
+  await expect(preview.getByRole('button')).toHaveText(['Copy link'])
+}
+
+/**
+ * The page talks to the server it came from, never to a program on the visitor's computer.
+ * Routed rather than watched: Playwright's `websocket` event leaves out a socket nobody answers.
+ */
+async function expectSocketsOnlyToTheServer(page: Page) {
+  const hosts = new Set<string>()
+  await page.routeWebSocket(/.*/, (route) => {
+    hosts.add(new URL(route.url()).host)
+    route.connectToServer()
+  })
+  await openWelcomeNote(page)
+
+  const server = new URL(page.url()).host
+  await expect.poll(() => [...hosts]).toContain(server)
+  expect([...hosts]).toEqual([server])
+}
+
 async function expectUpdateBannerHidden(page: Page) {
   await page.goto('/')
 
@@ -71,8 +163,7 @@ function paletteCommands(page: Page) {
 
 /** WebKit's devices report a Mac, an iPhone or an iPad, where the palette opens with Cmd+K. */
 async function openPalette(page: Page) {
-  await page.goto('/')
-  await expect(page.getByTestId('note-list-container').getByText('Welcome', { exact: true })).toBeVisible()
+  await openWelcomeNote(page)
   await page.keyboard.press(test.info().project.name === 'chromium' ? 'Control+k' : 'Meta+k')
   await expect(paletteCommands(page).first()).toBeVisible()
 }
@@ -96,6 +187,9 @@ async function expectPaletteHidesDesktopCommands(page: Page) {
     ['open vault', /open vault/i],
     ['empty vault', /empty vault/i],
     ['repair', /repair/i],
+    ['finder', /finder/i],
+    ['path', /path/i],
+    ['default app', /default app/i],
   ] as const) {
     await search.fill(query)
     await expect(search).toHaveValue(query)
@@ -149,6 +243,16 @@ test.describe('Web capability flags', () => {
   test('MCP setup dialog is not rendered', async ({ page }) => expectMcpDialogHidden(page))
 
   test('command palette hides desktop-only commands', async ({ page }) => expectPaletteHidesDesktopCommands(page))
+
+  test('a note offers nothing that needs its file on this computer', async ({ page }) => expectNoteHidesDesktopActions(page))
+
+  test('the note list menu hides desktop-only actions', async ({ page }) => expectNoteListMenuHidesDesktopActions(page))
+
+  test('the folder menu hides desktop-only actions', async ({ page }) => expectFolderHidesDesktopActions(page))
+
+  test('a file preview offers only the link of the file', async ({ page }) => expectFilePreviewOffersOnlyTheLink(page))
+
+  test('nothing on this computer is contacted', async ({ page }) => expectSocketsOnlyToTheServer(page))
 
   test('sidebar hides desktop-only controls', async ({ page }) => expectSidebarHidesDesktopControls(page))
 
