@@ -85,7 +85,7 @@ export function isInsideMarkdownFence(
 ): boolean {
   let fence: MarkdownFence | null = null
 
-  for (const line of markdownBeforeCursor.split(/\r?\n/u)) {
+  for (const line of markdownBeforeCursor.split(/\r?\n/)) {
     fence = advanceMarkdownFence(line, fence, options)
   }
 
