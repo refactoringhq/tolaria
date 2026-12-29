@@ -143,7 +143,10 @@ final class InlineToolbarTests: XCTestCase {
         word.tap()
         let more = app.buttons["More formatting"].firstMatch
         let tip = NSPredicate(format: "label CONTAINS %@", "sliding your finger across the letters")
-        if app.staticTexts.matching(tip).firstMatch.exists { tap("Continue") }
+        // The first-use keyboard sheet can arrive after the text view takes focus.
+        if app.staticTexts.matching(tip).firstMatch.waitForExistence(timeout: 3) {
+            tap("Continue")
+        }
         XCTAssertTrue(more.wait(for: \.isHittable, toEqual: true, timeout: 8))
         return word
     }
