@@ -9,6 +9,7 @@ final class InspectorLegibilityTests: XCTestCase {
 
     func testLargestTextKeepsFilenameReadableAndEditable() throws {
         try openProperties(size: "UICTContentSizeCategoryAccessibilityXXXL")
+        XCTAssertGreaterThanOrEqual(expectedName.count, 20)
         capture("Largest Properties")
         let close = app.buttons["inspector.close"].firstMatch
         if phone {
@@ -57,6 +58,36 @@ final class InspectorLegibilityTests: XCTestCase {
         capture("Overview restored")
     }
 
+    func testLargestTextShowsCurrentPropertyKindAndOpensChoices() throws {
+        try openProperties(size: "UICTContentSizeCategoryAccessibilityXXXL")
+        let add = app.buttons["inspector.add"].firstMatch
+        if phone {
+            let form = app.collectionViews.containing(.button, identifier: "inspector.type").firstMatch
+            for _ in 0..<4 {
+                if add.isHittable { break }
+                form.swipeUp(velocity: .slow)
+            }
+        }
+        XCTAssertTrue(add.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        capture("Add at largest size")
+        add.tap()
+        let picker = app.buttons["inspector.kind"].firstMatch
+        XCTAssertTrue(picker.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        capture("Property kind")
+        XCTAssertEqual(picker.label, "Value type")
+        XCTAssertEqual(picker.value as? String, "Text")
+        picker.tap()
+        let boolean = app.buttons["Boolean"].firstMatch
+        XCTAssertTrue(boolean.waitForExistence(timeout: 5))
+        capture("Available kinds")
+        boolean.tap()
+        XCTAssertTrue(app.switches["Value"].firstMatch.waitForExistence(timeout: 5))
+        capture("Boolean kind")
+        XCTAssertEqual(picker.value as? String, "Boolean")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 5))
+    }
+
     private func openProperties(size: String) throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_LIBRARY_AUDIT"] == "1",
                           "Requires an Inbox with a multiword filename and a folder")
@@ -68,7 +99,6 @@ final class InspectorLegibilityTests: XCTestCase {
         let note = app.buttons.matching(notes).firstMatch
         XCTAssertTrue(note.wait(for: \.isHittable, toEqual: true, timeout: 15))
         expectedName = (String(note.identifier.dropFirst("note.".count)) as NSString).lastPathComponent
-        XCTAssertGreaterThanOrEqual(expectedName.count, 20)
         note.tap()
         let properties = app.buttons["note.properties"].firstMatch
         XCTAssertTrue(properties.wait(for: \.isHittable, toEqual: true, timeout: 8))

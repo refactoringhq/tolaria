@@ -3,6 +3,7 @@ import SwiftUI
 struct InspectorPropertyForm: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     let editor: EditorSession
     let field: InspectorField?
     @State private var baseline: InspectorBaseline
@@ -102,13 +103,31 @@ struct InspectorPropertyForm: View {
             .accessibilityIdentifier("inspector.key")
     }
 
-    private var kindPicker: some View {
+    @ViewBuilder private var kindPicker: some View {
+        let title = tr("inspector.properties.valueKind")
         let selection = Binding(get: { kind }, set: select)
-        return Picker(tr("inspector.properties.valueKind"), selection: selection) {
+        let picker = Picker(title, selection: selection) {
             ForEach(InspectorKind.allCases, id: \.self) { option in
                 Label(option.label, phosphor: option.icon).tag(option)
             }
         }
+        Group {
+            if textSize.isAccessibilitySize {
+                Menu {
+                    picker.pickerStyle(.inline)
+                } label: {
+                    InspectorValueRow(name: title, expanded: false) {
+                        PhosphorMark(kind.mark).foregroundStyle(.tint)
+                    } value: {
+                        Text(kind.label).foregroundStyle(.libraryDetail)
+                    }
+                }
+            } else {
+                picker
+            }
+        }
+        .accessibilityLabel(title)
+        .accessibilityValue(kind.label)
         .accessibilityIdentifier("inspector.kind")
     }
 
