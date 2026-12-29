@@ -1,13 +1,13 @@
-import { randomUUID } from "node:crypto";
 import type {
 	DeletedNote,
 	DeletedNotesResponse,
 } from "../../../packages/protocol/src/index.ts";
 import { buildVaultIndex } from "../../../packages/vault-index/src/index.ts";
+import { readBlobs } from "./blobs.ts";
 import { VaultError } from "./errors.ts";
 import type { GitRepo } from "./gitRepo.ts";
 import { coAuthorName } from "./noteHistory.ts";
-import { isNote, vaultPath } from "./paths.ts";
+import { visibleNote } from "./paths.ts";
 
 /**
  * The notes that were deleted and are not there again (protocol 1.13, ADR 0353). Nothing keeps
@@ -150,18 +150,6 @@ async function deletionsIn(
 	return { deletions: deletions.slice(skip), next: stopped ?? next };
 }
 
-/** Whether the vault shows the file as a note: hidden folders never appear in it. */
-function isVisibleNote(path: string): boolean {
-	if (!isNote(path)) return false;
-	try {
-		return vaultPath(path)
-			.split("/")
-			.every((segment) => !segment.startsWith("."));
-	} catch {
-		return false;
-	}
-}
-
 /** The latest of these deletions of every note that is gone, newest first. */
 async function notesStillGone(
 	repo: GitRepo,
@@ -171,32 +159,10 @@ async function notesStillGone(
 	const tree = await repo.run(["ls-tree", "-r", "-z", "--name-only", "HEAD"]);
 	const known = new Set(tree.stdout.split("\0"));
 	return deletions.filter(({ path }) => {
-		if (known.has(path) || !isVisibleNote(path)) return false;
+		if (known.has(path) || !visibleNote(path)) return false;
 		known.add(path);
 		return true;
 	});
-}
-
-/** The text of each blob, by its id. */
-async function readBlobs(
-	repo: GitRepo,
-	blobs: string[],
-): Promise<Map<string, string>> {
-	// No note contains a marker made up for this one request.
-	const marker = randomUUID();
-	const { stdout } = await repo.run(
-		["cat-file", `--batch=${marker}%(objectname)`],
-		{ input: `${blobs.join("\n")}\n` },
-	);
-	return new Map(
-		stdout
-			.split(marker)
-			.slice(1)
-			.map((object) => {
-				const headerEnd = object.indexOf("\n");
-				return [object.slice(0, headerEnd), object.slice(headerEnd + 1)];
-			}),
-	);
 }
 
 /** The title and the type the vault's own list would show for a note with this content. */

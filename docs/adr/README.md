@@ -345,3 +345,5 @@ proposed → active → superseded
 | [0353](0353-deleted-notes-come-back-on-the-web.md) | On the web a deleted note comes back out of the vault's history: at once with Undo, later from a list, and still without a trash | active |
 | [0354](0354-word-and-textbundle-note-export.md) | A note exports as a Word file or a Textbundle from the note's menu, written by the Rust backend | active |
 | [0355](0355-exports-go-to-an-export-folder.md) | Word and Textbundle exports go straight into an export folder set in Settings, Downloads by default | active |
+| [0356](0356-shares-name-a-note-by-path-and-commit.md) | A share names its note by a path in one commit, and the vault's server finds the note again in the history | active |
+| [0357](0357-images-of-shared-notes-by-who-put-them-in.md) | A shared note opens the images that people with the whole vault put into it, which the vault's server reads from the history | active |

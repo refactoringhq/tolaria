@@ -179,4 +179,28 @@ describe('useActiveNoteLocation', () => {
     expect(currentUrl()).toBe('/vaults/v_1/?vault=demo-vault-v2&note=people/ada.md')
     resetVaultAccessForTests()
   })
+
+  it('opens a shared note that its address still names by its former path (TOL-658)', async () => {
+    const grants = [{ scope: 'people/ada.md', role: 'viewer' as const, id: 'a1', was: 'people/countess.md' }]
+    resetVaultAccessForTests({ kind: 'shared', access: { subject: 'u_iris', grants } })
+    const { result } = renderAt('/vaults/v_1/?note=people/countess.md')
+
+    await waitFor(() => { expect(currentUrl()).toContain('note=people/ada.md') })
+    expect(result.current.activeNotePath).toBe('people/ada.md')
+    result.current.openNote.mockClear()
+
+    popTo('/vaults/v_1/?note=people/countess.md')
+    expect(result.current.openNote).toHaveBeenCalledExactlyOnceWith(ENTRIES[1])
+    resetVaultAccessForTests()
+  })
+
+  it('opens the note of a public link, whatever path the address names (TOL-658)', async () => {
+    const grants = [{ scope: 'people/ada.md', role: 'viewer' as const }]
+    resetVaultAccessForTests({ kind: 'shared', access: { subject: 'link:l_1', grants } })
+    const { result } = renderAt('/links/tok-1/?note=people/countess.md')
+
+    await waitFor(() => { expect(result.current.ready).toBe(true) })
+    expect(result.current.openNote).toHaveBeenCalledExactlyOnceWith(ENTRIES[0])
+    resetVaultAccessForTests()
+  })
 })

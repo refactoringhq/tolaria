@@ -79,12 +79,15 @@ export class CollabProvider {
   private attempts = 0
   private retry: ReturnType<typeof setTimeout> | null = null
   private readonly outgoingAwareness: AwarenessThrottle
+  /** The client ids this page has had. It speaks for nobody else. */
+  private readonly ownIds = new Set<number>()
   private readonly stopPresenceRenewal: Stop
 
   constructor(options: ProviderOptions) {
     this.options = options
     this.doc = options.doc
     this.awareness = new Awareness(options.doc)
+    this.ownIds.add(this.awareness.clientID)
     this.outgoingAwareness = new AwarenessThrottle(
       (clients) => this.send(awarenessMessage(this.awareness, clients)),
       options.awarenessThrottleMs,
@@ -130,7 +133,7 @@ export class CollabProvider {
   /** Leaves the document: withdraws presence and closes the connection for good. */
   destroy(): void {
     if (this.current === 'closed') return
-    removeAwarenessStates(this.awareness, [this.doc.clientID], 'destroy')
+    removeAwarenessStates(this.awareness, [this.awareness.clientID], 'destroy')
     this.outgoingAwareness.flush()
     this.outgoingAwareness.stop()
     this.stopPresenceRenewal()
@@ -182,7 +185,8 @@ export class CollabProvider {
     if (socket !== this.socket || this.current === 'syncing') return
     this.setStatus('syncing')
     socket.send(syncStep1(this.doc))
-    if (this.awareness.getLocalState() !== null) socket.send(awarenessMessage(this.awareness, [this.doc.clientID]))
+    // Before any change, and also while this page is not to be seen: it tells the server whose the changes are.
+    socket.send(awarenessMessage(this.awareness, [this.awareness.clientID]))
   }
 
   private received(socket: SocketLike, data: Uint8Array): void {
@@ -195,6 +199,7 @@ export class CollabProvider {
       socket.close()
       return
     }
+    this.followClientId()
     const { kind, reply } = received
     if (reply) socket.send(reply)
     if (kind !== 'sync-step2') return
@@ -202,12 +207,28 @@ export class CollabProvider {
     this.setStatus('synced')
   }
 
+  /**
+   * Yjs gives the document a new client id when somebody else wrote with its id. Presence goes on
+   * with the new one, and the server hears of it before the first change that is made with it.
+   */
+  private followClientId(): void {
+    const { clientID } = this.doc
+    const former = this.awareness.clientID
+    if (former === clientID) return
+    const state = this.awareness.getLocalState()
+    this.ownIds.add(clientID)
+    removeAwarenessStates(this.awareness, [former], 'client-id')
+    this.awareness.clientID = clientID
+    this.awareness.setLocalState(state)
+    this.outgoingAwareness.flush()
+  }
+
   private dropped(socket: SocketLike | null): void {
     if (socket !== this.socket || this.current === 'closed') return
     this.socket = null
     this.setStatus('offline')
     // Everyone else is out of sight while offline; they announce themselves again on reconnect.
-    const others = [...this.awareness.getStates().keys()].filter((client) => client !== this.doc.clientID)
+    const others = [...this.awareness.getStates().keys()].filter((client) => client !== this.awareness.clientID)
     removeAwarenessStates(this.awareness, others, this)
     const { retryMs = DEFAULT_RETRY_MS, maxRetryMs = DEFAULT_MAX_RETRY_MS } = this.options
     const delay = Math.min(retryMs * 2 ** this.attempts++, maxRetryMs)
@@ -229,7 +250,9 @@ export class CollabProvider {
   }
 
   private readonly sendAwareness = ({ added, updated, removed }: AwarenessChange, origin: unknown): void => {
-    if (origin !== this) this.outgoingAwareness.push([...added, ...updated, ...removed])
+    if (origin === this) return
+    const own = [...added, ...updated, ...removed].filter((client) => this.ownIds.has(client))
+    if (own.length > 0) this.outgoingAwareness.push(own)
   }
 
   private send(data: Uint8Array): void {

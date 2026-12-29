@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { placeNow } from '../sharing/sharedMoves'
 
 /** Which note's history drawer is open (TOL-421): one at a time, opened from the note's menu. */
 
@@ -15,8 +16,9 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/** A guest's note may have been renamed since its history was opened (TOL-658). */
 function snapshot(): string | null {
-  return openPath
+  return openPath && (placeNow(openPath) ?? openPath)
 }
 
 export function openNoteHistory(path: string): void {

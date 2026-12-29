@@ -63,6 +63,7 @@ import {
 } from "./remoteHttp.ts";
 import {
 	followRenames,
+	keepLastVersion,
 	renameNote,
 	trackCreate,
 	whenCreated,
@@ -349,9 +350,8 @@ async function deleteFiles(
 				method: "DELETE",
 				headers: { "if-match": `"${file.revision}"` },
 			};
-			await released(
-				await ok(await request(`${ROUTES.files}/${encoded(path)}`, init)),
-			);
+			const answer = await request(`${ROUTES.files}/${encoded(path)}`, init);
+			await keepLastVersion(path, await ok(answer));
 			deleted.push(path);
 		} catch {
 			// File doesn't exist or delete failed - skip it and continue

@@ -11,6 +11,7 @@ import {
 import {
 	getVaultAccess,
 	resetVaultAccessForTests,
+	subscribeVaultAccess,
 	type VaultAccessState,
 } from "../sharing/vaultAccess";
 import { createCommandVaultBackend } from "./commandVaultBackend";
@@ -178,6 +179,57 @@ describe("someone who was given single notes", () => {
 			expect(sharedNotesFailed()).toBe(false);
 		},
 	);
+
+	it("says that a note is refused only when it knows what is shared now", async () => {
+		openHostedFront("/vaults/v_1/?note=budget.md");
+		resetVaultAccessForTests(given("budget.md", "trips/lisbon.md"));
+		const access = Promise.withResolvers<Response>();
+		vi.stubGlobal("fetch", () => access.promise);
+		const { backend, read } = serverBackend();
+		read.mockRejectedValue(new RemoteError(404, "refused"));
+		const order: string[] = [];
+		const stop = subscribeVaultAccess(() => order.push("access"));
+
+		const refused = backend.files.read("budget.md").catch(() => {
+			order.push("refused");
+		});
+		await vi.waitFor(() => expect(read).toHaveBeenCalled());
+		const grants = [{ scope: "costs.md", role: "viewer" }];
+		access.resolve(Response.json({ access: { subject: "u_ben", grants } }));
+		await refused;
+		stop();
+
+		expect(order).toEqual(["access", "refused"]);
+	});
+
+	it("asks once what is shared now when the list lacks notes", async () => {
+		openHostedFront("/vaults/v_1/");
+		resetVaultAccessForTests(given("gone.md", "moved.md", "budget.md"));
+		const grants = [{ scope: "budget.md", role: "viewer" }];
+		const fetch = vi.fn(async () =>
+			Response.json({ access: { subject: "u_ben", grants } }),
+		);
+		vi.stubGlobal("fetch", fetch);
+
+		const entries = await serverBackend().backend.files.list();
+
+		expect(entries.map((entry) => entry.path)).toEqual(["budget.md"]);
+		await vi.waitFor(() =>
+			expect(getVaultAccess()).toEqual(given("budget.md")),
+		);
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it("doesn't ask what is shared when all notes of the list are there", async () => {
+		openHostedFront("/vaults/v_1/");
+		resetVaultAccessForTests(given("trips/lisbon.md", "budget.md"));
+		const fetch = vi.fn();
+		vi.stubGlobal("fetch", fetch);
+
+		await serverBackend().backend.files.list();
+
+		expect(fetch).not.toHaveBeenCalled();
+	});
 
 	it("knows that a note it opens is missing for a failure", async () => {
 		resetVaultAccessForTests(given("budget.md"));

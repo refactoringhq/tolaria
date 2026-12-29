@@ -188,6 +188,9 @@ function imageImportErrorMessage(
 	error: ImageImportError,
 	locale: AppLocale | undefined,
 ): string {
+	if (error.kind === "files-refused") {
+		return translate(locale ?? "en", "editor.imageImport.filesRefused");
+	}
 	if (error.kind === "remote-download") {
 		return translate(
 			locale ?? "en",

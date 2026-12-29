@@ -167,6 +167,14 @@ export const WEB_APP_LIVE_MOUNTS: Readonly<Record<string, LiveMountSpec>> = {
 		mountKind: "component",
 		componentStoryIds: ["ui.card", "ui.button"],
 	},
+	"sharing.missing-image": {
+		mountKind: "component",
+		componentStoryIds: ["sharing.missing-image"],
+	},
+	"sharing.image-refused": {
+		mountKind: "component",
+		componentStoryIds: ["desktop.toast"],
+	},
 	"invite.compose": {
 		mountKind: "component",
 		componentStoryIds: ["sharing.dialog", "ui.dialog", "ui.input"],
@@ -190,6 +198,10 @@ export const WEB_APP_LIVE_MOUNTS: Readonly<Record<string, LiveMountSpec>> = {
 	"invite.guest-cap": {
 		mountKind: "component",
 		componentStoryIds: ["sharing.dialog", "ui.badge"],
+	},
+	"invite.vault-away": {
+		mountKind: "component",
+		componentStoryIds: ["sharing.dialog"],
 	},
 	"login.return-to-note": {
 		mountKind: "app-shell",
