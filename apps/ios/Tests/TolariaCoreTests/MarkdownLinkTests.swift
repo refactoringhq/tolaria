@@ -149,6 +149,30 @@ final class MarkdownLinkTests: XCTestCase {
         XCTAssertNotNil(draft.edit(in: source, label: "mail", destination: "mailto:a@example.com"))
     }
 
+    func testTelephoneLinksCanBeCreatedReopenedAndRetargeted() throws {
+        let text = "Call desk"
+        let selection = (text as NSString).range(of: "desk")
+        let draft = try XCTUnwrap(MarkdownLinkDraft(text, selection: selection))
+        let edit = try XCTUnwrap(draft.edit(in: text, label: "desk", destination: "tel:+1234"))
+        let saved = edit.applying(to: text)
+        XCTAssertEqual(saved, "Call [desk](tel:+1234)")
+        let link = try XCTUnwrap(MarkdownLinkDraft(saved, selection: (saved as NSString).range(of: "desk")))
+        XCTAssertEqual(link.actionTarget, "tel:+1234")
+        let change = try XCTUnwrap(link.edit(in: saved, label: "desk", destination: "TEL:555-0100"))
+        let reopened = ReadingInline.parse(change.applying(to: saved))
+        XCTAssertEqual(reopened.last?.navigationTarget, "TEL:555-0100")
+    }
+
+    func testTelephoneLinksRejectNonNumbersAndDialCommands() throws {
+        for target in ["tel:", "tel:+", "tel:---", "tel://123", "tel:1+23", "tel:123#4", "tel:123?x=5",
+                       "tel:%2A123%23", "tel:123,4", "tel:123%3B4", "tel:123%0A", "telprompt:123"] {
+            let source = "[desk](\(target))"
+            let link = try XCTUnwrap(MarkdownLinkDraft(source, selection: NSRange(location: 2, length: 0)))
+            XCTAssertNil(link.actionTarget, target)
+            XCTAssertNil(link.edit(in: source, label: "Contact", destination: target), target)
+        }
+    }
+
     func testNoNestedLinksInCodeImagesOrCrossingSelections() {
         let source = "`[one](https://example.org)`\n![image](cover.png)\n[A](a) [B](b)\n~~~\n[[Code]]\n~~~"
         for label in ["one", "image", "A](a) [B", "Code"] {

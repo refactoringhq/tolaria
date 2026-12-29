@@ -377,7 +377,7 @@ extension NoteScreen {
     private func follow(_ link: String) {
         if let url = URL(string: link), let scheme = url.scheme?.lowercased() {
             if scheme == "tolaria" { model.receive(url, from: editor) }
-            if ["http", "https", "mailto"].contains(scheme) { openURL(url) }
+            if ["http", "https", "mailto"].contains(scheme) || url.isTelephoneLink { openURL(url) }
         } else if let note = model.referenceLinks.resolveDocument(link, from: editor.note.path) {
             model.open(note, linked: true)
         } else if let file = AssetReference.resolve(link, from: editor.note.path, assets: model.assets) {

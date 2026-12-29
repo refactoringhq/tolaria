@@ -161,6 +161,17 @@ struct MarkdownLinkLabel {
     }
 }
 
+extension URL {
+    /// Only hand ordinary numbers to the system. Reject dial commands even when percent-encoded.
+    var isTelephoneLink: Bool {
+        guard scheme?.lowercased() == "tel",
+              let number = String(absoluteString.dropFirst("tel:".count)).removingPercentEncoding else { return false }
+        let body = number.hasPrefix("+") ? number.dropFirst() : number[...]
+        let digits = "0123456789"
+        return body.contains { digits.contains($0) } && body.allSatisfy { "0123456789 ()-.".contains($0) }
+    }
+}
+
 private struct MarkdownLinkTarget {
     let target: String
 
@@ -185,6 +196,7 @@ private struct MarkdownLinkTarget {
             if bare && !validDomain(url) { return nil }
             return proposed
         case "mailto": return url.path.contains("@") ? proposed : nil
+        case "tel": return url.url?.isTelephoneLink == true ? proposed : nil
         case "tolaria": return url.url.flatMap(NoteLink.init(url:)) == nil ? nil : proposed
         default: return nil
         }
