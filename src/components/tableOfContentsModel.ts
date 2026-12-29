@@ -164,7 +164,7 @@ function parseMarkdownHeadings({ markdown }: { markdown: string }): MarkdownHead
   let codeFence: MarkdownFence | null = null
   const [, body] = splitFrontmatter(markdown)
 
-  body.split(/\r?\n/u).forEach((line) => {
+  body.split(/\r?\n/).forEach((line) => {
     const nextFence = advanceMarkdownFence(line, codeFence)
     if (codeFence || nextFence) {
       codeFence = nextFence
