@@ -51,6 +51,7 @@ const kept = ({ path, at, goneBy }: NotePlaceAnswer): NotePlaceQuery => ({
 	...(goneBy && { goneBy }),
 });
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const inTheFuture = (): number => Date.now() + 60_000;
 
 describe("a note that is where its share says", () => {
@@ -230,6 +231,47 @@ describe("a share from before shares kept a commit", () => {
 		await served.write({ path: NOTE, content: SALARIES });
 
 		expect(await places({ path: NOTE, since })).toEqual([{ path: NOTE }]);
+	});
+
+	it("does not come to mean a note that took the place around the time it was shared", async () => {
+		await served.remove(NOTE);
+		await served.write({ path: NOTE, content: SALARIES });
+
+		expect(await places({ path: NOTE, since: inTheFuture() })).toEqual([
+			{ path: NOTE },
+		]);
+	});
+
+	it("does not come to mean a note that was moved there around that time", async () => {
+		await served.write({ path: OTHER, content: SALARIES });
+		await served.remove(NOTE);
+		await served.rename(OTHER, NOTE);
+
+		expect(await places({ path: NOTE, since: inTheFuture() })).toEqual([
+			{ path: NOTE },
+		]);
+	});
+
+	it("means the only note that was there since the one before had been gone for a day", async () => {
+		await served.remove(NOTE);
+		const gone = Date.now();
+		await new Promise((resolve) => setTimeout(resolve, 1100));
+		await served.write({ path: NOTE, content: SALARIES });
+
+		expect(await places({ path: NOTE, since: gone + DAY_MS })).toEqual([
+			{ path: NOTE, at: await served.head(), title: "Salaries" },
+		]);
+	});
+
+	it("means the note that had been there for more than a day when it was shared", async () => {
+		await served.remove(NOTE);
+		await served.write({ path: NOTE, content: SALARIES });
+		const at = await served.head();
+		const since = Date.now() + 2 * DAY_MS;
+
+		expect(await places({ path: NOTE, since })).toEqual([
+			{ path: NOTE, at, title: "Salaries" },
+		]);
 	});
 });
 

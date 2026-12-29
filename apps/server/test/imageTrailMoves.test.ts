@@ -258,10 +258,10 @@ describe("a question about an image", () => {
 		);
 		const commit = await there.head();
 		const trail = images.newTrail();
-		vi.spyOn(NoteImages.prototype, "named").mockImplementationOnce(
-			() => new Promise(() => {}),
-		);
+		const named = vi.spyOn(NoteImages.prototype, "named");
+		named.mockImplementationOnce(() => new Promise(() => {}));
 		void trail.standings({ path: "trip.md", commit }, [LOGO]);
+		await vi.waitFor(() => expect(named).toHaveBeenCalled(), 20_000);
 		const found = await trail.standings({ path: "bread.md", commit }, [LOGO]);
 		expect(found.get(LOGO)?.kind).toBe("open");
 	});

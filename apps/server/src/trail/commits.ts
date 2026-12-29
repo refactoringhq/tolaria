@@ -86,22 +86,41 @@ export async function commitsSince(
 	return missing === 0 ? ahead : null;
 }
 
-/** The last commit before a time (ms) that touched `path`, by the committers' clocks. */
-export async function changedBefore(
+/** A path, and a time (ms) by the committers' clocks, which only know whole seconds. */
+export interface PathAndTime {
+	readonly path: string;
+	readonly time: number;
+}
+
+/** The first commit git lists for the options, of those until a time that touched the path. */
+async function firstCommit(
 	repo: GitRepo,
-	{ path, time }: { readonly path: string; readonly time: number },
+	options: readonly string[],
+	{ path, time }: PathAndTime,
 ): Promise<string | null> {
 	const until = `--min-age=${Math.floor(time / 1000)}`;
-	const { stdout } = await repo.run([
-		"rev-list",
-		"-1",
-		until,
-		"HEAD",
-		"--",
-		path,
-	]);
-	return stdout.trim() || null;
+	const args = ["rev-list", until, ...options, "--", path];
+	const { stdout } = await repo.run(args);
+	return stdout.split("\n")[0] || null;
 }
+
+/** The last commit until a time that touched `path`. */
+export const lastChange = (
+	repo: GitRepo,
+	until: PathAndTime,
+): Promise<string | null> => firstCommit(repo, ["-1", "HEAD"], until);
+
+/** The first commit until a time that touched `path`, of those after `commit` or of all. */
+export const firstChange = (
+	repo: GitRepo,
+	commit: string | null,
+	until: PathAndTime,
+): Promise<string | null> =>
+	firstCommit(
+		repo,
+		["--reverse", commit === null ? "HEAD" : `${commit}..HEAD`],
+		until,
+	);
 
 /** The blob of the regular file at `path` in a commit or tree, or null when there is none. */
 export async function blobAt(
