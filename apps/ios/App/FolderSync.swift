@@ -145,19 +145,66 @@ extension Workspace {
         if notes.contains(where: { $0.path == selected?.path }) { reconcileEditor(disk: disk, moved: [:]) }
     }
 
+    private var editorRefreshBlocked: Bool {
+        if busy || !foreground { return true }
+        return syncInteraction.defersTransfer || editor?.needsSaveBeforeCreation == true
+    }
+
     func resumeEditorRefresh() {
-        let blocked = busy || syncInteraction.defersTransfer
-        guard deferredRefresh.resume(editor?.id, blocked: blocked), let disk, editor?.failed != true else { return }
+        guard deferredRefresh.resume(editor?.id, blocked: editorRefreshBlocked),
+              let disk, editor?.failed != true else { return }
         reconcileEditor(disk: disk, moved: [:])
+    }
+
+    func run(
+        _ action: @MainActor () async throws -> Void, during transfer: EditorSession?
+    ) async throws {
+        transfer?.beginTransfer()
+        do {
+            try await action()
+        } catch is CancellationError {
+            try await stopTransfer(transfer, cancelled: true)
+            throw CancellationError()
+        } catch {
+            try await stopTransfer(transfer, cancelled: Task.isCancelled)
+            throw error
+        }
+        try await stopTransfer(transfer, cancelled: Task.isCancelled)
+    }
+
+    private func stopTransfer(_ transfer: EditorSession?, cancelled: Bool) async throws {
+        guard let transfer else { return }
+        if cancelled {
+            transfer.cancelTransfer()
+            if editor === transfer { deferredRefresh.deferUntilDismissal(transfer.id) }
+            if foreground { transfer.flushIfPending { [weak self] in self?.resumeEditorRefresh() } }
+            return
+        }
+        try await transfer.endTransfer()
+        reconcileAfterTransfer(transfer)
+    }
+
+    private func reconcileAfterTransfer(_ transfer: EditorSession) {
+        guard editor === transfer, !transfer.needsSaveBeforeCreation,
+              !transfer.hasConflict, !transfer.failed, let disk else { return }
+        if !foreground || syncInteraction.defersTransfer {
+            deferredRefresh.deferUntilDismissal(transfer.id)
+        } else {
+            reconcileEditor(disk: disk, moved: [:])
+        }
+    }
+
+    private func shouldDeferReconcile(_ session: EditorSession) -> Bool {
+        if !foreground || session.needsSaveBeforeCreation { return true }
+        return syncing && syncInteraction.defersTransfer
     }
 
     private func reconcileEditor(disk: VaultDisk, moved: [String: String]) {
         guard let previous = selected, let session = editor else { return }
-        if syncing && syncInteraction.defersTransfer {
-            deferredRefresh.deferUntilDismissal(session.id)
+        if shouldDeferReconcile(session) {
+            if !session.hasLiveInput { deferredRefresh.deferUntilDismissal(session.id) }
             return
         }
-        guard !session.hasLiveInput else { return }
         let destination = moved[previous.path] ?? previous.path
         guard let updated = library[destination] else { return closeMissingEditor() }
         if keepEditor(session, previous: previous, updated: updated, on: disk) { return }

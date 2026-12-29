@@ -46,10 +46,12 @@ extension VaultDisk {
     }
 
     func deferWrite(path: String, original: String, text: String, session: UUID) throws {
-        let draft = TransferDraft(path: path, original: original, text: text, session: session)
-        try validateDeferred(draft)
-        try FileManager.default.createDirectory(at: transferDirectory, withIntermediateDirectories: true)
-        try JSONEncoder().encode(draft).write(to: transferFile, options: .atomic)
+        try workspaceMutationLock.withLock {
+            let draft = TransferDraft(path: path, original: original, text: text, session: session)
+            try validateDeferred(draft)
+            try FileManager.default.createDirectory(at: transferDirectory, withIntermediateDirectories: true)
+            try JSONEncoder().encode(draft).write(to: transferFile, options: .atomic)
+        }
     }
 
     private func validateDeferred(_ draft: TransferDraft) throws {
@@ -62,39 +64,115 @@ extension VaultDisk {
     }
 
     func clearDeferred(session: UUID) throws {
-        guard let draft = try deferred() else { return }
-        guard draft.session == session else { throw WorkspaceFileError.externalChange }
-        try FileManager.default.removeItem(at: transferFile)
+        try workspaceMutationLock.withLock {
+            guard let draft = try deferred() else { return }
+            guard draft.session == session else { throw WorkspaceFileError.externalChange }
+            try FileManager.default.removeItem(at: transferFile)
+        }
     }
 
-    func resumeDeferred(after recovered: VaultChange, recording ledger: SyncReplayLedger? = nil) throws -> VaultChange {
-        guard let draft = try deferred() else { return recovered }
-        guard draft.path.isMarkdownPath else { throw WorkspaceFileError.invalidPath }
-        let change = try reconcile(draft, with: recovered)
+    func resumeDeferred(
+        after recovered: VaultChange,
+        recording ledger: SyncReplayLedger? = nil,
+        afterStage: @escaping @Sendable (WorkspaceTextWriteStage) throws -> Void = { _ in }
+    ) throws -> VaultChange {
         try workspaceMutationLock.withLock {
+            guard let draft = try deferred() else { return recovered }
+            guard draft.path.isMarkdownPath else { throw WorkspaceFileError.invalidPath }
+            let change = try reconcile(draft, with: recovered, afterStage: afterStage)
             _ = try ledger?.prepare(change.changedPaths)
             try clearDeferred(session: draft.session)
+            return change
         }
-        return change
     }
 
-    private func reconcile(_ draft: TransferDraft, with recovered: VaultChange) throws -> VaultChange {
-        let url = try workspaceFileURL(root: root, path: draft.path)
-        let current = try FileManager.default.fileExists(atPath: url.path) ? Data(contentsOf: url) : nil
+    private func reconcile(
+        _ draft: TransferDraft, with recovered: VaultChange,
+        afterStage: @escaping @Sendable (WorkspaceTextWriteStage) throws -> Void
+    ) throws -> VaultChange {
+        let current = try currentBytes(at: draft.path)
         let text = Data(draft.text.utf8)
         if current == text { return recovered.including([draft.path]) }
         if current == Data(draft.original.utf8) {
-            let change = try save(DraftWrite(path: draft.path, content: draft.text, expected: draft.original))
-            return change.including(recovered.changedPaths)
+            let write = DraftWrite(path: draft.path, content: draft.text, expected: draft.original)
+            do {
+                let change = try save(write, afterStage: afterStage)
+                return recovered.combiningSave(change)
+            } catch WorkspaceFileError.externalChange {
+                try cleanupInterruptedDraft(write.token)
+                if try currentBytes(at: draft.path) == text { return recovered.including([draft.path]) }
+            }
         }
         let copy = try DraftRescue.restore(text, token: draft.session, root: root, directory: transferDirectory)
         return recovered.including([copy])
+    }
+
+    private func cleanupInterruptedDraft(_ token: UUID) throws {
+        let directory = try transferDirectory
+        guard (try? VaultOperationHistory.stagedDraft(token, at: directory)) != nil else {
+            throw WorkspaceFileError.externalChange
+        }
+        let store = try managedWorkspaceText(root.absoluteString, home: home)
+        if try completedReceipt(for: token, in: store) { throw WorkspaceFileError.externalChange }
+        try removePendingJournal(for: token, in: store)
+        try VaultOperationHistory.retireDraft(token, at: directory)
+    }
+
+    private func completedReceipt(for token: UUID, in store: WorkspaceTextRecovery) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: store.receipt.path) else { return false }
+        return try CompletedWorkspaceText.read(Data(contentsOf: store.receipt)).identifier == token.uuidString
+    }
+
+    private func removePendingJournal(for token: UUID, in store: WorkspaceTextRecovery) throws {
+        let relative = "Library/Application Support/TolariaWorkspaceWrites/" + store.journal.lastPathComponent
+        let journal = try workspaceFileURL(root: home, path: relative)
+        guard journal.standardizedFileURL == store.journal.standardizedFileURL,
+              !FileManager.default.fileExists(atPath: journal.appendingPathExtension("entry").path) else {
+            throw WorkspaceFileError.externalChange
+        }
+        let bytes: Data
+        do {
+            bytes = try Data(contentsOf: journal)
+        } catch CocoaError.fileReadNoSuchFile {
+            return
+        }
+        let pending = try WorkspaceTextRecord.read(bytes)
+        guard pending.identifier == token.uuidString else { throw WorkspaceFileError.externalChange }
+        try FileManager.default.removeItem(at: journal)
+    }
+
+    private func currentBytes(at path: String) throws -> Data? {
+        do {
+            return try CoordinatedWorkspaceFile(root: root).read(path).data
+        } catch let error as NSError
+            where error.domain == NSCocoaErrorDomain &&
+            (error.code == NSFileReadNoSuchFileError || error.code == NSFileNoSuchFileError) {
+            return nil
+        }
     }
 }
 
 private extension VaultChange {
     func including(_ paths: Set<String>) -> Self {
-        Self(moved: moved, deleted: deleted, changedPaths: changedPaths.union(paths),
-             canUndo: canUndo, canRedo: canRedo, preferencesUpdated: preferencesUpdated)
+        var updated = self
+        updated.changedPaths.formUnion(paths)
+        updated.clearPartialRefresh()
+        return updated
+    }
+
+    func combiningSave(_ save: Self) -> Self {
+        var updated = self
+        updated.changedPaths.formUnion(save.changedPaths)
+        updated.canUndo = save.canUndo
+        updated.canRedo = save.canRedo
+        updated.clearPartialRefresh()
+        return updated
+    }
+
+    private mutating func clearPartialRefresh() {
+        localFlags = []
+        noteRemovalPaths = []
+        singleRevision = nil
+        submittedFlags = []
     }
 }

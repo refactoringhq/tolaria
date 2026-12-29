@@ -171,19 +171,6 @@ extension Workspace {
         incoming = link
     }
 
-    private func run(
-        _ action: @MainActor () async throws -> Void, during transfer: EditorSession?
-    ) async throws {
-        transfer?.beginTransfer()
-        do {
-            try await action()
-        } catch {
-            try await transfer?.endTransfer()
-            throw error
-        }
-        try await transfer?.endTransfer()
-    }
-
     private func resumeNavigation() {
         listRequests.preview.finish()
         if departing {

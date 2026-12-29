@@ -87,9 +87,9 @@ struct InterruptedSubmission: Error {
 struct VaultChange: Sendable {
     let moved: [String: String]
     let deleted: Set<String>
-    let changedPaths: Set<String>
-    let canUndo: Bool
-    let canRedo: Bool
+    var changedPaths: Set<String>
+    var canUndo: Bool
+    var canRedo: Bool
     var preferencesUpdated = false
     var restoredNote: String?
     var recoveredStorage = false

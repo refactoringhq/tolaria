@@ -6,12 +6,14 @@ struct DraftConflict {
 
     /// A replay could replace the external version or fail before the newest draft reaches disk.
     /// Create and verify a distinct file first. Never claim completion of the original request.
-    func preserve(_ draft: DraftBuffer) throws -> Note {
+    func preserve(_ draft: DraftBuffer, session: UUID? = nil) throws -> Note {
         workspaceMutationLock.lock()
         defer { workspaceMutationLock.unlock() }
         try requireWorkspaceMutationRoot(store.root)
         let journal = try safeJournal()
         let pending = try matchingRecord(journal, draft: draft)
+        let directory = try VaultOperationHistory.location(root: store.root, home: home)
+        let transfer = try matchingTransfer(session: session, directory: directory)
         let destination = try newPath(for: draft.path)
         let files = CoordinatedWorkspaceFile(root: store.root)
         let data = Data(draft.text.utf8)
@@ -19,15 +21,33 @@ struct DraftConflict {
         try protection.remember([destination])
         try files.write(destination, data: data, expectedRevision: nil)
         guard try files.read(destination).data == data else { throw WorkspaceFileError.externalChange }
+        try retirePending(journal: journal, pending: pending, token: draft.retryToken,
+                          directory: directory, transfer: transfer)
+        return Note(path: destination, source: draft.text, modified: Date())
+    }
+
+    private func retirePending(
+        journal: URL, pending: Data?, token: UUID?, directory: URL, transfer: URL?
+    ) throws {
         if let pending {
             guard try Data(contentsOf: safeJournal()) == pending else { throw WorkspaceFileError.externalChange }
-            try FileManager.default.removeItem(at: journal)
         }
-        if let token = draft.retryToken {
-            let directory = try VaultOperationHistory.location(root: store.root, home: home)
-            try VaultOperationHistory.retireDraft(token, at: directory)
+        // Remove the transfer draft while the journal still gates startup recovery.
+        if let transfer { try FileManager.default.removeItem(at: transfer) }
+        if pending != nil { try FileManager.default.removeItem(at: journal) }
+        if let token { try VaultOperationHistory.retireDraft(token, at: directory) }
+    }
+
+    private func matchingTransfer(session: UUID?, directory: URL) throws -> URL? {
+        guard let session else { return nil }
+        let file = try workspaceFileURL(root: directory, path: "sync-draft.json")
+        do {
+            let saved = try JSONDecoder().decode(TransferDraft.self, from: Data(contentsOf: file))
+            guard saved.session == session else { throw WorkspaceFileError.externalChange }
+            return file
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
         }
-        return Note(path: destination, source: draft.text, modified: Date())
     }
 
     private func safeJournal() throws -> URL {

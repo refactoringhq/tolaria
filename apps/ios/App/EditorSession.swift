@@ -177,6 +177,21 @@ extension EditorSession {
         transferring = true
     }
 
+    func cancelTransfer() {
+        transferring = false
+    }
+
+    func flushIfPending(completion: (@MainActor () -> Void)? = nil) {
+        guard !transferring, !suspended, !hasConflict, !failed, draft.dirty || deferredSave else {
+            completion?()
+            return
+        }
+        Task { [weak self] in
+            do { try await self?.flush() } catch { self?.failed = true }
+            completion?()
+        }
+    }
+
     func endTransfer() async throws {
         transferring = false
         try await flush()
@@ -205,6 +220,7 @@ extension EditorSession {
         await namingOperation?.value
         if transferring { try await preserveLatest(); return }
         try await settleOutstandingWrite()
+        if transferring { try await preserveLatest(); return }
         guard let write = draft.prepare() else { return }
         let task = saveTask(write)
         writing = task
@@ -257,8 +273,9 @@ extension EditorSession {
     func keepBoth() async throws {
         guard hasConflict, suspended, writing == nil else { throw WorkspaceFileError.externalChange }
         delay?.cancel()
-        let copy = try await disk.keepBoth(draft)
-        try await retireDeferred()
+        let version = pendingTransfer.version
+        let copy = try await disk.keepBoth(draft, session: id)
+        if let version { pendingTransfer.didClear(version) }
         note = copy
         committed = copy
         draft = DraftBuffer(path: copy.path, original: copy.source)

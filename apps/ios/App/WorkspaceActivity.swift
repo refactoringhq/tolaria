@@ -32,6 +32,11 @@ extension Workspace {
     func phaseChanged(_ phase: ScenePhase) {
         foreground = phase == .active
         if foreground {
+            if !busy, let editor {
+                editor.flushIfPending { [weak self] in self?.resumeEditorRefresh() }
+            } else {
+                resumeEditorRefresh()
+            }
             scheduleIdle(after: 1)
             return
         }
