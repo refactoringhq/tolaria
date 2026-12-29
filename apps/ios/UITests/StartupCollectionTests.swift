@@ -67,6 +67,31 @@ extension StartupInteractionTests {
         XCTAssertTrue((editor.value as? String)?.contains("Reference 0-998") == true)
         XCTAssertTrue(row.isSelected)
         capture("Book from disk")
+        verifySidebarRows()
+    }
+
+    func testCompactSidebarOpensBookCollection() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_PREVIEW_LARGE"] == "1")
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        XCTAssertTrue(app.buttons["library.more"].firstMatch.waitForExistence(timeout: 20))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["sidebar.Book"].firstMatch.waitForExistence(timeout: 5))
+        capture("Phone sidebar")
+        verifySidebarRows()
+        app.buttons["sidebar.Book"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["note.Reference/1/Book 998.md"].firstMatch.waitForExistence(timeout: 6))
+        capture("Books on phone")
+    }
+
+    private func verifySidebarRows() {
+        let inbox = app.buttons["sidebar.Inbox"].firstMatch
+        XCTAssertTrue(inbox.isHittable)
+        for (name, count) in [("All Notes", "5,999"), ("Book", "5,994"), ("Meeting", "1")] {
+            let item = app.buttons["sidebar." + name].firstMatch
+            XCTAssertTrue(item.isHittable)
+            XCTAssertTrue(item.label.contains(count), item.label)
+            XCTAssertEqual(item.frame.height, inbox.frame.height, accuracy: 1, name)
+        }
     }
 
     func testCreateFromArchivedPreviewWaitsForVerifiedType() throws {

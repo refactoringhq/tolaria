@@ -70,11 +70,11 @@ struct Sidebar: View {
                     .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: visible.map(\.path))
                 }
             }
-            SavedViewSection(expanded: $viewsExpanded, editing: $editingView) {
+            SavedViewSection(expanded: $viewsExpanded, editing: $editingView, split: inSplitView) {
                 priorViews = Set(model.savedViews.map(\.path))
                 addingView = true
             }
-            TypeSectionList(editing: $editingType) { managingTypes = true }
+            TypeSectionList(editing: $editingType, split: inSplitView) { managingTypes = true }
             Section {
                 if folders {
                     ForEach(model.folders, id: \.self) { folder in
@@ -207,37 +207,79 @@ struct Sidebar: View {
 
     private func destination(_ scope: CollectionScope, icon: String) -> some View {
         let count = model.pendingRows.count(in: scope, library: model.displayedLibrary)
-        let title = Text(model.sidebarTitle(scope)).font(.body)
-        let total = Text(count, format: .number).font(.subheadline).foregroundStyle(.secondary)
         return Button {
             model.show(scope)
         } label: {
-            Label {
-                HStack(spacing: 12) {
-                    if typeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: 2) {
-                            title.lineLimit(3)
-                            total
-                        }
-                        Spacer(minLength: 0)
-                    } else {
-                        title.lineLimit(1)
-                        Spacer(minLength: 0)
-                        total
-                    }
-                    if model.scope == scope {
-                        PhosphorMark("check", size: 17).foregroundStyle(.tint)
-                    } else if !inSplitView {
-                        PhosphorMark("caret-right", size: 15).foregroundStyle(.tertiary)
-                    }
-                }
-            } icon: {
-                PhosphorMark(icon, size: 25)
+            SidebarRowLabel(title: model.sidebarTitle(scope), count: count, selected: model.scope == scope,
+                            split: inSplitView) {
+                PhosphorMark(icon, size: 25).foregroundStyle(.tint)
             }
-            .contentShape(Rectangle())
         }
         .accessibilityIdentifier("sidebar." + scope.title)
         .accessibilityAddTraits(model.scope == scope ? .isSelected : [])
+    }
+}
+
+/// A split sidebar already shows the destination alongside the selection.
+struct SidebarRowLabel<Icon: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let title: String
+    var detail: String?
+    let count: Int
+    let selected: Bool
+    let split: Bool
+    @ViewBuilder let icon: () -> Icon
+
+    var body: some View {
+        HStack(spacing: split ? 8 : 14) {
+            icon().frame(minWidth: 24).accessibilityHidden(true)
+            content
+            if !split {
+                if selected {
+                    PhosphorMark("check", size: 17).foregroundStyle(.tint)
+                } else {
+                    PhosphorMark("caret-right", size: 15).foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ViewThatFits(in: .horizontal) {
+                if !typeSize.isAccessibilitySize {
+                    HStack(spacing: 0) {
+                        name.fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 5)
+                        total
+                    }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    name.lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                    total
+                }
+            }
+            if let detail {
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var name: some View {
+        Text(title).font(.body)
+            .fontWeight(split && selected ? .semibold : .regular)
+            .foregroundStyle(split && selected ? Color.accentColor : .primary)
+    }
+
+    private var total: some View {
+        Text(count, format: .number)
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
     }
 }
 

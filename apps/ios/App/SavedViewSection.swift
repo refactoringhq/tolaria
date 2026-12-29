@@ -5,6 +5,7 @@ struct SavedViewSection: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var expanded: Bool
     @Binding var editing: SavedView?
+    let split: Bool
     let create: () -> Void
     @State private var deletion: SavedView?
 
@@ -44,31 +45,12 @@ struct SavedViewSection: View {
 
     private func link(_ view: SavedView, among views: [SavedView]) -> some View {
         let scope = model.destination(for: view)
+        let duplicate = views.contains { $0.path != view.path && $0.name == view.name }
         return Button {
             model.show(scope)
         } label: {
-            Label {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(view.name).font(.body).lineLimit(2)
-                        if views.contains(where: { $0.path != view.path && $0.name == view.name }) {
-                            Text(view.path)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                        }
-                    }
-                    Spacer(minLength: 4)
-                    Text(model.count(for: scope), format: .number)
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    if model.scope == scope {
-                        PhosphorMark("check", size: 17).foregroundStyle(.tint)
-                    } else {
-                        PhosphorMark("caret-right", size: 15).foregroundStyle(.tertiary)
-                    }
-                }
-            } icon: {
+            SidebarRowLabel(title: view.name, detail: duplicate ? view.path : nil,
+                            count: model.count(for: scope), selected: model.scope == scope, split: split) {
                 if view.warnings.isEmpty {
                     PhosphorMark(view.draft.icon.isEmpty ? "stack" : view.draft.icon, size: 25)
                         .foregroundStyle(Phosphor.color(view.draft.color))
@@ -76,7 +58,6 @@ struct SavedViewSection: View {
                     PhosphorMark("warning", size: 25).foregroundStyle(.orange)
                 }
             }
-            .contentShape(Rectangle())
         }
         .accessibilityAddTraits(model.scope == scope ? .isSelected : [])
         .accessibilityIdentifier("view." + view.path)

@@ -66,6 +66,7 @@ struct TypeSectionList: View {
     @Environment(Workspace.self) private var model
     @State private var expanded = true
     @Binding var editing: TypeDraft?
+    let split: Bool
     let customize: () -> Void
     @State private var deletion: TypeDeletion?
 
@@ -104,15 +105,9 @@ struct TypeSectionList: View {
         return Button {
             model.show(scope)
         } label: {
-            HStack {
-                TypeBadge(name: section.name).accessibilityHidden(true)
-                Text(section.label).lineLimit(2)
-                Spacer(minLength: 4)
-                Text(count, format: .number).font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                Image(phosphor: "caret-right").font(.caption.bold()).foregroundStyle(.tertiary)
+            SidebarRowLabel(title: section.label, count: count, selected: model.scope == scope, split: split) {
+                TypeBadge(name: section.name)
             }
-            .contentShape(Rectangle())
         }
         .accessibilityIdentifier("sidebar." + section.name)
         .accessibilityAddTraits(model.scope == scope ? .isSelected : [])
