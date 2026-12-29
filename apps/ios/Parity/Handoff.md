@@ -2,7 +2,15 @@
 
 **Resume on `mobile-native-ui` in `apps/ios`.** The last signed development preview is 508 at [4e90648a6](https://github.com/refactoringhq/tolaria/commit/4e90648a6587c6fcac112e49ae6ddde03f8cb969). The 509 work in this handoff is a simulator build. It has not been installed on a personal device or distributed. Keep the existing React Native app available. The switch to Swift still needs a signed migration rehearsal.
 
-## Start here
+## Start on another machine
+
+From a fresh checkout of `refactoringhq/tolaria`, switch to `mobile-native-ui` and read the repository's `AGENTS.md`. This file is at `apps/ios/Parity/Handoff.md`. All design references and test evidence listed below travel with the branch.
+
+- Open the [iPhone prototype](Prototypes/iPhone.html) and [iPad prototype](Prototypes/iPad.html) from the checkout in a browser. They run offline. On GitHub, download the HTML before opening it.
+- Compare Personal → Inbox → Launch meeting. Open Properties, close it and edit the note. Treat the later review changes at the end of this document as the current design direction.
+- Extract [Tolaria-iOS-Handoff-509.zip](Tolaria-iOS-Handoff-509.zip) and open `START-HERE.md` for the December snapshot. It includes the same prototypes, the 508 feature inventory, simulator screenshots, test outcomes and motion measurements. Use this branch's [capability map](README.md) for subsequent changes.
+
+## Build and verify
 
 1. Follow the [build instructions](../README.md) with a disposable simulator and test vault. The target is iOS 17 or later. This pass used Xcode 26.3 and the 18.6 simulator. The direct simulator build excludes the icon catalog.
 2. Run `swift test --package-path apps` from the repository root. For UI checks use the Tolaria scheme and the [fixture instructions](Verification.md#editor-keyboard-shortcuts--l30). Start with the shortcut issue below before doing another broad UI pass.
