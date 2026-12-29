@@ -124,9 +124,9 @@ struct MarkdownTable: Identifiable {
     }
 
     var rendered: String? {
-        guard alignments.count == divider.cells.count, rows[0].cells.contains(where: { !$0.value.isEmpty }) else {
-            return nil
-        }
+        // The parser trims horizontal whitespace before checking for a nonempty heading.
+        let hasHeader = rows[0].cells.contains { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
+        guard hasHeader, alignments.count == divider.cells.count else { return nil }
         let lines = physicalRows
         var output = ""
         for (index, line) in lines.enumerated() {

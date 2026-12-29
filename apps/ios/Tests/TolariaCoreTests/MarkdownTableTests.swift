@@ -72,6 +72,23 @@ final class MarkdownTableTests: XCTestCase {
         }
     }
 
+    func testOnlyWhitespaceCannotReplaceTheLastTableHeader() throws {
+        let text = "| A |  |\n| :--- | ---: |\n|  | 2 |"
+        let blocks = MarkdownBlocks(text)
+        var grid = try XCTUnwrap(blocks.tables.first)
+        grid[1, 0] = "Lamp"
+        for blank in ["", "  ", "\t", "\u{00A0}"] {
+            grid[0, 0] = blank
+            XCTAssertNil(blocks.edit(grid, in: text))
+        }
+        grid[0, 0] = "Item"
+        let edit = try XCTUnwrap(blocks.edit(grid, in: text))
+        let saved = try XCTUnwrap(MarkdownBlocks(edit.replacement).tables.first)
+        XCTAssertEqual(saved[0, 0], "Item")
+        XCTAssertEqual(saved[1, 0], "Lamp")
+        XCTAssertEqual(saved.alignments, [.left, .right])
+    }
+
     func testHeaderOnlyAndStaleTableEditsAreSafe() throws {
         let text = "A | B\r\n--- | ---"
         let blocks = MarkdownBlocks(text)

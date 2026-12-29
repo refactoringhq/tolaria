@@ -57,6 +57,24 @@ final class MarkdownBlockSession: Identifiable {
 
     var canSave: Bool { edit != nil }
 
+    /// Clearing a heading or typing an unfinished language can temporarily prevent saving.
+    /// Keep the draft in its sheet until the user fixes the input, reverts it or cancels.
+    var hasChanges: Bool {
+        switch category {
+        case .table:
+            guard let draft = tables[selected].rendered, let initial = blocks.tables[selected].rendered else {
+                return true
+            }
+            return !draft.utf8.elementsEqual(initial.utf8)
+        case .source:
+            let draft = sources[selected]
+            let initial = blocks.sources[selected]
+            return !draft.content.utf8.elementsEqual(initial.content.utf8)
+                || !draft.language.utf8.elementsEqual(initial.language.utf8)
+                || !draft.metadata.utf8.elementsEqual(initial.metadata.utf8)
+        }
+    }
+
     func save() {
         guard let edit, let editor else { return }
         editor.apply(edit, focus: false)

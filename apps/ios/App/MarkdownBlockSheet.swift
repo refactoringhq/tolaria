@@ -6,9 +6,10 @@ struct MarkdownBlockSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let changed = session.hasChanges
         NavigationStack {
             VStack(spacing: 0) {
-                if session.titles.count > 1 { targetPicker }
+                if session.titles.count > 1 { targetPicker.disabled(changed) }
                 switch session.category {
                 case .table:
                     MarkdownTableGrid(table: $session.tables[session.selected], initial: session.initialCell)
@@ -37,7 +38,7 @@ struct MarkdownBlockSheet: View {
         }
         .onDisappear { session.resumeEditing() }
         .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(session.canSave)
+        .interactiveDismissDisabled(changed)
     }
 
     private var targetPicker: some View {
@@ -50,7 +51,6 @@ struct MarkdownBlockSheet: View {
             }
         }
         .pickerStyle(.menu)
-        .disabled(session.canSave)
         .accessibilityIdentifier("note.block.target")
         .padding(.bottom, 6)
     }
