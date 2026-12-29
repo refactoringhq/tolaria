@@ -238,6 +238,7 @@ describe('Editor', () => {
       tabs: [{ entry: imageEntry, content: '' }],
       activeTabPath: imageEntry.path,
       entries: [imageEntry],
+      onOpenExternalFile: vi.fn(),
     })
 
     fireEvent.error(screen.getByRole('img', { name: 'broken.png' }))

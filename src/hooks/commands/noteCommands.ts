@@ -387,7 +387,7 @@ function buildPresentationCommands(config: NoteCommandsConfig): CommandAction[] 
       label: 'Open in New Window',
       shortcut: getAppCommandShortcutDisplay(APP_COMMAND_IDS.noteOpenInNewWindow),
       keywords: ['window', 'new', 'detach', 'pop', 'external', 'separate'],
-      enabled: config.hasActiveNote,
+      enabled: config.hasActiveNote && !!config.onOpenInNewWindow,
       execute: () => config.onOpenInNewWindow?.(),
     }),
   ]
