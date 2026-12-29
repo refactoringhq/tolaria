@@ -12,6 +12,8 @@ const ENTRIES = ['welcome.md', 'people/ada.md', 'projects/heron.md'].map((path) 
 const VIEWS = [{ filename: 'active.yml' } as ViewFile]
 const INBOX: SidebarSelection = { kind: 'filter', filter: 'inbox' }
 
+const lookUpNote = vi.fn(async (): Promise<VaultEntry | null> => null)
+
 interface HarnessOptions {
   enabled?: boolean
   views?: ViewFile[]
@@ -26,6 +28,7 @@ function useHarness({ enabled = true, views = VIEWS }: HarnessOptions) {
     enabled,
     entries: ENTRIES,
     isVaultLoading: false,
+    lookUpNote,
     openNote,
     selection,
     setSelection,
@@ -55,6 +58,7 @@ function currentUrl(): string {
 describe('useActiveNoteLocation', () => {
   beforeEach(() => {
     localStorage.clear()
+    lookUpNote.mockClear()
     vi.stubEnv('VITE_TOLARIA_WEB_BUILD', 'true')
   })
 
@@ -70,6 +74,30 @@ describe('useActiveNoteLocation', () => {
 
     await waitFor(() => { expect(result.current.activeNotePath).toBe('people/ada.md') })
     await waitFor(() => { expect(currentUrl()).toBe('/?vault=demo-vault-v2&note=people/ada.md') })
+    expect(lookUpNote).not.toHaveBeenCalled()
+  })
+
+  it('looks for a note that is not in the list, and its URL stays meanwhile (TOL-671)', async () => {
+    localStorage.setItem(APP_STORAGE_KEYS.lastActiveNotePath, 'welcome.md')
+    let resolve!: (entry: VaultEntry | null) => void
+    lookUpNote.mockReturnValueOnce(new Promise((found) => { resolve = found }))
+    const { result } = renderAt('/?note=people/newer.md')
+
+    await waitFor(() => { expect(lookUpNote).toHaveBeenCalledExactlyOnceWith('people/newer.md') })
+    expect(result.current.ready).toBe(false)
+    expect(currentUrl()).toBe('/?note=people/newer.md')
+
+    await act(async () => { resolve({ path: 'people/newer.md' } as VaultEntry) })
+    expect(result.current.activeNotePath).toBe('people/newer.md')
+    expect(currentUrl()).toBe('/?vault=demo-vault-v2&note=people/newer.md')
+  })
+
+  it('opens no other note in place of one that is missing (TOL-671)', async () => {
+    localStorage.setItem(APP_STORAGE_KEYS.lastActiveNotePath, 'welcome.md')
+    const { result } = renderAt('/?note=people/gone.md')
+
+    await waitFor(() => { expect(currentUrl()).toBe('/?vault=demo-vault-v2') })
+    expect(result.current.openNote).not.toHaveBeenCalled()
   })
 
   it('names the restored last note in the URL without adding history', async () => {
@@ -201,6 +229,7 @@ describe('useActiveNoteLocation', () => {
 
     await waitFor(() => { expect(result.current.ready).toBe(true) })
     expect(result.current.openNote).toHaveBeenCalledExactlyOnceWith(ENTRIES[0])
+    expect(lookUpNote).not.toHaveBeenCalled()
     resetVaultAccessForTests()
   })
 })

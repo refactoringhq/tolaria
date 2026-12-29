@@ -8,6 +8,11 @@ import {
 import * as Y from "yjs";
 import { updateMessage } from "../../../packages/protocol/src/collabWire";
 import { COLLAB_TOKEN } from "../playwright.config";
+import {
+	expectClearOfFloatingControls,
+	lowerScreen,
+	showSidebar,
+} from "./sidebar";
 import { syncPill, syncStatus } from "./syncStatus";
 
 /**
@@ -206,6 +211,24 @@ test("is offline while the server cannot be reached, and synced once it is back"
 
 	reachable = true;
 	await expectSync(page, "synced", testInfo);
+});
+
+test("leaves the end of the sidebar free", async ({ page }, testInfo) => {
+	await lowerScreen(page);
+	await page.routeWebSocket(COLLAB_SOCKET, (route) => route.close());
+	await openApp(page);
+	await openNote(page);
+	await expectSync(page, "offline", testInfo);
+
+	await showNoteList(page);
+	await showSidebar(page);
+	await page
+		.locator(".app__sidebar nav")
+		.evaluate((list) => list.scrollTo(0, list.scrollHeight));
+	await expect(page.locator("[data-sidebar-pill]")).toBeVisible();
+	const lastRow = page.locator('[data-testid^="folder-row:"]').last();
+	await expect(lastRow).toBeInViewport();
+	await expectClearOfFloatingControls(page, lastRow);
 });
 
 test("shows a conflict when the server kept the edits as a conflict copy", async ({

@@ -51,6 +51,11 @@ export function phoneNoteStackControls(): PhoneNoteStackControls {
   return current
 }
 
+/** Whether a phone shows the list or the sidebar, with the open note out of sight behind it. */
+export function isNotePageHidden(): boolean {
+  return current.active && current.pane !== 'note'
+}
+
 export function usePhoneNoteStackControls(): PhoneNoteStackControls {
   return useSyncExternalStore(subscribe, phoneNoteStackControls, phoneNoteStackControls)
 }

@@ -1193,14 +1193,16 @@ body.custom-window-chrome {
   border-bottom-width: 0;
 }
 
+/* The list ends above the floating buttons, and above the pill on top of them if there is one. */
 .app__sidebar aside:has(> .sidebar-utilities) > nav {
-  padding-bottom: calc(2.5rem + 2 * var(--workspace-inset, 0.75rem));
-  scroll-padding-bottom: calc(2.5rem + 2 * var(--workspace-inset, 0.75rem));
+  --floating-row: calc(var(--sidebar-floating-height, 2rem) + 0.5rem);
+  --floating-rows: var(--floating-row);
+  padding-bottom: calc(var(--floating-rows) + 2 * var(--workspace-inset, 0.75rem));
+  scroll-padding-bottom: calc(var(--floating-rows) + 2 * var(--workspace-inset, 0.75rem));
 }
 
 .app__sidebar aside:has(> .sidebar-utilities > [data-sidebar-pill]) > nav {
-  padding-bottom: calc(5rem + 2 * var(--workspace-inset, 0.75rem));
-  scroll-padding-bottom: calc(5rem + 2 * var(--workspace-inset, 0.75rem));
+  --floating-rows: calc(2 * var(--floating-row));
 }
 
 @media (hover: hover) {

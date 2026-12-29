@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import type { VaultEntry, VaultPropertyValue } from '../types'
 import type { FrontmatterValue } from '../components/Inspector'
+import { isNotePageHidden } from './phoneNoteStackStore'
 import { cacheNoteContent, useTabManagement } from './useTabManagement'
 import {
   GITIGNORED_VISIBILITY_APPLIED_EVENT,
   type GitignoredVisibilityAppliedEvent,
 } from '../lib/gitignoredVisibilityEvents'
+import { missingNoteMessage } from '../lib/missingNotes'
+import type { ToastContent } from '../lib/toastContent'
 import { resolveEntry, wikilinkHeadingParts } from '../utils/wikilink'
 import { requestHeadingReveal } from '../utils/wikilinkHeadingNavigation'
 import { useNoteCreation } from './useNoteCreation'
@@ -31,7 +34,7 @@ export interface NoteActionsConfig {
   flushBeforeNoteSwitch?: (path: string) => Promise<void>
   flushBeforeNoteMutation?: (path: string) => Promise<void>
   reloadVault?: () => Promise<unknown>
-  setToastMessage: (msg: string | null) => void
+  setToastMessage: (msg: ToastContent | null) => void
   updateEntry: (path: string, patch: Partial<VaultEntry>) => void
   vaultPath: string
   defaultWorkspacePath?: string | null
@@ -451,8 +454,8 @@ function buildTabManagementOptions(
       void config.onMissingActiveVault?.(entry, error)
     },
     onMissingNotePath: (entry) => {
-      const label = entryDisplayLabel(entry)
-      config.setToastMessage(`"${label}" could not be opened because its file is missing or moved.`)
+      // Behind a phone's list the app opened the last note by itself: nobody asked for it.
+      if (!isNotePageHidden()) config.setToastMessage(missingNoteMessage(entryDisplayLabel(entry)))
       void config.reloadVault?.()
     },
     onUnreadableNoteContent: (entry) => {
@@ -487,7 +490,7 @@ function handleMissingFrontmatterTarget({
   const entry = findByNotePath(entries, path)
   const label = entry ? entryDisplayLabel(entry) : notePathFilename(path) || 'Note'
   if (notePathsMatch(activeTabPathRef.current, path)) closeAllTabs()
-  setToastMessage(`"${label}" could not be opened because its file is missing or moved.`)
+  setToastMessage(missingNoteMessage(label))
   void reloadVault?.()
 }
 

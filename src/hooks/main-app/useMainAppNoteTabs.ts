@@ -6,10 +6,10 @@ import { useActiveNoteLocation } from '../useActiveNoteLocation'
 import { useAiWorkspaceWindowBridgeEvents } from '../useAiWorkspaceWindowBridgeEvents'
 import { useAppNavigation } from '../useAppNavigation'
 import type { useAutoSync } from '../useAutoSync'
+import { useLinkedNoteLookup } from '../useLinkedNoteLookup'
 import { useMovedNote } from '../useMovedNote'
 import type { useNoteActions } from '../useNoteActions'
 import { syncVaultAssetScope, useNoteWindowLifecycle } from '../useNoteWindowLifecycle'
-import { useSharedNotesReader } from '../useSharedNotesView'
 import { useTakenBackNote } from '../useTakenBackNote'
 import { useVaultBridge } from '../useVaultBridge'
 import { useVaultRefreshHandlers } from '../useVaultRefreshHandlers'
@@ -31,12 +31,18 @@ export function useMainAppNoteTabs(ctx: MainAppEditorFlush, notes: NoteActions) 
       properties: { ...pinnedSavedView.creationProperties, ...options?.properties },
     })
   }
-  const sharedNotesOnly = useSharedNotesReader() !== null
+  const lookUpNote = useLinkedNoteLookup({
+    locale: ctx.appLocale,
+    reloadVault: ctx.vault.reloadVault,
+    setToastMessage: ctx.setToastMessage,
+    vaultPath: resolvedPath,
+  })
   const { ready } = useActiveNoteLocation({
     activeNotePath: notes.activeTabPath,
     enabled: !noteWindowParams,
     entries: ctx.visibleEntries,
     isVaultLoading: ctx.noteLocationLoading,
+    lookUpNote,
     openNote: notes.handleSelectNote,
     selection: ctx.selection,
     setSelection: handleSetSelection,
@@ -54,9 +60,9 @@ export function useMainAppNoteTabs(ctx: MainAppEditorFlush, notes: NoteActions) 
   })
   useTakenBackNote(notes.activeTabPath, notes.closeAllTabs)
   useMovedNote(notes, ctx.visibleEntries)
-  /** Whether a shared note is still on its way: only then may an empty editor say that it is gone. */
-  const openingSharedNote = sharedNotesOnly && !ready && notes.activeTabPath === null
-  return { ...ctx, notes, createNoteInPinnedView, openingSharedNote }
+  /** Until the note to start with is known, the editor says neither that it is gone nor that none is selected. */
+  const openingNote = !ready && notes.activeTabPath === null
+  return { ...ctx, notes, createNoteInPinnedView, openingNote }
 }
 
 function useVaultAssetScopeSync(watchedVaultPaths: string[]) {
