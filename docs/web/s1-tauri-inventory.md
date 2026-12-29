@@ -354,7 +354,7 @@ Recorded so nobody mistakes the static build for a finished web app. Deliberate 
 | Web-only surfaces | None | Login, account, sharing and permissions dialogs, add to home screen |
 | Multiplayer UI | None | Presence avatars, live cursors and selections, sharing state |
 | Offline | Local disk | Service-worker cache for read; explicit offline and conflict states |
-| MCP bridge | The shell opens `ws://localhost:9711` | Must not run on the web: on a phone, `localhost` is the phone. Today it fails silently with a console error |
+| MCP bridge | The shell opens `ws://localhost:9711` | Must not run on the web: on a phone, `localhost` is the phone. The web build leaves it alone since TOL-668 (`platformCapabilities.mcp`) |
 | Dev vault API probe | `mock-tauri/vault-api.ts` pings `/api/vault/ping` before each vault command when it is unavailable | Harmless but noisy against a static host. Removed naturally once the remote backend replaces `mockInvoke` |
 
 ## Static web build (TOL-3)

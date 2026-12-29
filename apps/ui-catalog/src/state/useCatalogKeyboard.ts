@@ -12,7 +12,8 @@ interface KeyboardNavigationOptions {
 const STATIC_ROUTE_KEYS = new Map<string, Partial<CatalogRouteState>>([
 	["1", { view: "flows" }],
 	["2", { view: "screens" }],
-	["3", { view: "changes" }],
+	["3", { view: "components" }],
+	["4", { view: "changes" }],
 	["d", { platform: "desktop" }],
 	["w", { platform: "web" }],
 ]);
@@ -51,21 +52,62 @@ function resolveAdjacentScreen(
 	return nextIdx === idx ? null : (keys[nextIdx] ?? null);
 }
 
+type ShortcutAction = (
+	event: KeyboardEvent,
+	options: KeyboardNavigationOptions,
+) => void;
+
+const ACTION_HANDLERS = new Map<string, ShortcutAction>([
+	[
+		"t",
+		(_event, options) =>
+			options.onUpdateRoute({
+				theme: options.route.theme === "light" ? "dark" : "light",
+			}),
+	],
+	[
+		"i",
+		(_event, options) =>
+			options.onUpdateRoute({ inspect: !options.route.inspect }),
+	],
+	[
+		"/",
+		(event, options) => {
+			event.preventDefault();
+			options.onFocusSearch();
+		},
+	],
+	[
+		"?",
+		(event, options) => {
+			event.preventDefault();
+			options.onToggleShortcuts();
+		},
+	],
+]);
+
+function handleFlowStep(
+	event: KeyboardEvent,
+	options: KeyboardNavigationOptions,
+	delta: number,
+): void {
+	const target = resolveAdjacentScreen(
+		options.orderedScreenKeys,
+		options.route.screenKey,
+		delta,
+	);
+	if (!target) return;
+	event.preventDefault();
+	options.onUpdateRoute({ screenKey: target });
+}
+
 function dispatchShortcut(
 	event: KeyboardEvent,
 	options: KeyboardNavigationOptions,
 ): void {
 	const delta = STEP_DELTAS.get(event.key);
-	if (delta !== undefined) {
-		const target = resolveAdjacentScreen(
-			options.orderedScreenKeys,
-			options.route.screenKey,
-			delta,
-		);
-		if (target) {
-			event.preventDefault();
-			options.onUpdateRoute({ screenKey: target });
-		}
+	if (delta !== undefined && options.route.view === "flows") {
+		handleFlowStep(event, options, delta);
 		return;
 	}
 	const routePatch = STATIC_ROUTE_KEYS.get(event.key);
@@ -73,20 +115,8 @@ function dispatchShortcut(
 		options.onUpdateRoute(routePatch);
 		return;
 	}
-	if (event.key === "t") {
-		const nextTheme = options.route.theme === "light" ? "dark" : "light";
-		options.onUpdateRoute({ theme: nextTheme });
-		return;
-	}
-	if (event.key === "/") {
-		event.preventDefault();
-		options.onFocusSearch();
-		return;
-	}
-	if (event.key === "?") {
-		event.preventDefault();
-		options.onToggleShortcuts();
-	}
+	const action = ACTION_HANDLERS.get(event.key);
+	if (action) action(event, options);
 }
 
 export function useCatalogKeyboard(options: KeyboardNavigationOptions): void {

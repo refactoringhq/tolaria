@@ -1,7 +1,11 @@
+import { lastVersionOf } from "../../../packages/collab-client/src/remoteNoteLifecycle";
 import type { VaultEntry } from "../../types";
 import { lastEditOf } from "../liveNoteEdits";
+import { noteHistoryClient } from "../noteHistory/noteHistoryClient";
+import { isWebDisconnected } from "../offline/offlineMode";
 import { createRemoteNote, entryAtStoredPath } from "../remoteNotes";
 import { createVaultBackend } from "../vaultBackend";
+import { restoreDeletedNote } from "./restoreDeletedNote";
 
 /** A note with the text it had when it was deleted, so that it can be brought back (TOL-642). */
 export interface KeptNote {
@@ -48,8 +52,24 @@ export async function keepNotes(
 	return Promise.all(entries.map(keepNote)).catch(() => null);
 }
 
+/**
+ * Restored from its last version, the note is the one that was deleted: whoever it was shared with
+ * can open it again (TOL-658). The same words in a new note may be another note, when they are few.
+ */
+async function isRestored(path: string): Promise<boolean> {
+	const history = isWebDisconnected() ? null : noteHistoryClient();
+	const checkpoint = lastVersionOf(path);
+	if (!history || !checkpoint) return false;
+	return restoreDeletedNote(history, { path, checkpoint }).then(
+		(result) => result === "restored",
+		() => false,
+	);
+}
+
 async function bringBack({ entry, content }: KeptNote): Promise<ReturnedNote> {
-	const storedPath = await createRemoteNote({ path: entry.path, content });
+	const storedPath = (await isRestored(entry.path))
+		? entry.path
+		: await createRemoteNote({ path: entry.path, content });
 	return {
 		entry: entryAtStoredPath(entry, storedPath),
 		content,

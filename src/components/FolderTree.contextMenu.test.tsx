@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CREATE_NOTE_IN_FOLDER_EVENT } from "../hooks/noteCreationRequests";
+import { publishPhoneNoteStack } from "../hooks/phoneNoteStackStore";
+import { onPhone } from "../hooks/phoneNoteStackStore.testUtils";
 import {
 	ENDED,
 	leaveHostedFront,
@@ -197,6 +199,25 @@ describe("FolderTree context menu", () => {
 		});
 	});
 
+	it("selects the folder a mouse opens the menu of", () => {
+		const onSelect = vi.fn();
+		render(
+			<FolderTree
+				folders={mockFolders}
+				selection={defaultSelection}
+				onSelect={onSelect}
+				onStartRenameFolder={vi.fn()}
+			/>,
+		);
+
+		fireEvent.contextMenu(screen.getByText("projects"));
+
+		expect(screen.getByTestId("folder-context-menu")).toBeInTheDocument();
+		expect(onSelect).toHaveBeenCalledWith(
+			expect.objectContaining({ kind: "folder", path: "projects" }),
+		);
+	});
+
 	it("keeps destructive folder actions off the vault root row and menu", () => {
 		render(
 			<FolderTree
@@ -231,13 +252,56 @@ describe("FolderTree context menu", () => {
 	});
 });
 
-describe("FolderTree context menu in a vault that can only be read", () => {
+describe("FolderTree context menu on a phone", () => {
+	afterEach(() => act(() => publishPhoneNoteStack(null)));
+
+	it("leaves the sidebar where the folder and the name typed for it can be seen", () => {
+		const onSelect = vi.fn();
+		onPhone("navigation");
+		render(
+			<FolderTree
+				folders={mockFolders}
+				selection={defaultSelection}
+				onSelect={onSelect}
+				onCreateFolder={vi.fn().mockResolvedValue(true)}
+			/>,
+		);
+
+		fireEvent.contextMenu(screen.getByText("projects"));
+		fireEvent.click(screen.getByTestId("create-folder-in-folder-menu-item"));
+
+		expect(screen.getByTestId("new-folder-input")).toBeInTheDocument();
+		expect(onSelect).not.toHaveBeenCalled();
+	});
+});
+
+describe("FolderTree context menu for folders on a server", () => {
 	afterEach(() => {
 		resetAccountForTests();
 		leaveHostedFront();
 	});
 
-	it("only shows where a folder is", () => {
+	it("doesn't say where a folder is", () => {
+		render(
+			<FolderTree
+				folders={mockFolders}
+				selection={defaultSelection}
+				onSelect={vi.fn()}
+				onStartRenameFolder={vi.fn()}
+			/>,
+		);
+
+		fireEvent.contextMenu(screen.getByText("projects"));
+
+		const menu = within(screen.getByTestId("folder-context-menu"));
+		const labels = menu.getAllByRole("button").map((item) => item.textContent);
+		expect(labels).toEqual([
+			"Create a new note in this folder",
+			"Rename folder...",
+		]);
+	});
+
+	it("leaves the right-click to the browser where the folders can only be read", () => {
 		openHostedFront();
 		resetAccountForTests({ status: "ready", account: ENDED });
 		render(
@@ -245,16 +309,14 @@ describe("FolderTree context menu in a vault that can only be read", () => {
 				folders={mockFolders}
 				selection={defaultSelection}
 				onSelect={vi.fn()}
-				folderFileActions={{ copyFolderPath: vi.fn(), revealFolder: vi.fn() }}
 			/>,
 		);
 
-		fireEvent.contextMenu(screen.getByText("projects"));
+		const opensBrowserMenu = fireEvent.contextMenu(
+			screen.getByText("projects"),
+		);
 
-		const menu = within(screen.getByTestId("folder-context-menu"));
-		expect(menu.getAllByRole("button")).toEqual([
-			menu.getByTestId("reveal-folder-menu-item"),
-			menu.getByTestId("copy-folder-path-menu-item"),
-		]);
+		expect(opensBrowserMenu).toBe(true);
+		expect(screen.queryByTestId("folder-context-menu")).not.toBeInTheDocument();
 	});
 });

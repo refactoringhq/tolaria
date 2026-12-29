@@ -10,8 +10,8 @@ import { codec } from '../../../apps/server/test/collabHelpers.ts'
 import { createFixture, type Fixture } from '../../../apps/server/test/helpers.ts'
 import type { VaultBackend, VaultCollabDoc } from '../../../src/lib/vaultBackend/types'
 import type { SocketLike } from '../src/collabProvider.ts'
-import { renameCandidate, renameNote } from '../src/remoteNoteLifecycle.ts'
-import { createRemoteVaultBackend, type RemoteBindings } from '../src/remoteVaultBackend.ts'
+import { lastVersionOf, renameCandidate, renameNote } from '../src/remoteNoteLifecycle.ts'
+import { createRemoteHistory, createRemoteVaultBackend, type RemoteBindings } from '../src/remoteVaultBackend.ts'
 
 /**
  * TOL-202: notes created, renamed and deleted on the web reach the desktop through git, and
@@ -254,5 +254,22 @@ describe('rename naming', () => {
     const taken = () => Promise.resolve(new Response('{}', { status: 409 }))
 
     await expect(renameNote(taken, { path: 'x.md', newTitle: 'Idea' })).rejects.toMatchObject({ status: 409 })
+  })
+})
+
+describe('deleted notes', () => {
+  it('leave the name of their last version behind, which brings back exactly them (TOL-658)', async () => {
+    await fixture.desktop.commit('inbox/empty.md', '')
+    await syncServer()
+
+    expect(await backend.files.delete(['inbox/empty.md'])).toEqual(['inbox/empty.md'])
+    const history = createRemoteHistory({ baseUrl: base, token: TOKEN })
+    await history.restore('inbox/empty.md', lastVersionOf('inbox/empty.md') ?? '', { ifAbsent: true })
+
+    expect(await listedPaths()).toContain('inbox/empty.md')
+  })
+
+  it('have no last version when they were not deleted from this page', () => {
+    expect(lastVersionOf('notes/never-deleted.md')).toBeNull()
   })
 })

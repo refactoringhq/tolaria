@@ -4,29 +4,21 @@ import type {
 	CatalogScreenEntry,
 	CatalogTheme,
 	CatalogViewport,
-	ScreenVersion,
 } from "../../scenarios/schema.ts";
 
-export type CatalogView = "flows" | "screens" | "changes";
-
-export type CompareMode =
-	| "single"
-	| "slider"
-	| "side-by-side"
-	| "diff"
-	| "onion";
+export type CatalogView = "flows" | "screens" | "components" | "changes";
 
 export interface CatalogRouteState {
 	platform: CatalogPlatform;
 	view: CatalogView;
 	flowId: string;
 	screenKey: string;
+	componentId: string;
 	viewport: CatalogViewport;
 	theme: CatalogTheme;
-	version: ScreenVersion;
-	compare: CompareMode;
 	search: string;
 	sourceFilter: CaptureSource | "all";
+	inspect: boolean;
 }
 
 export const DEFAULT_ROUTE: CatalogRouteState = {
@@ -34,34 +26,27 @@ export const DEFAULT_ROUTE: CatalogRouteState = {
 	view: "flows",
 	flowId: "",
 	screenKey: "",
+	componentId: "ui.button",
 	viewport: "desktop",
 	theme: "light",
-	version: "current",
-	compare: "single",
 	search: "",
 	sourceFilter: "all",
+	inspect: false,
 };
 
 const VALID_PLATFORMS = new Set<CatalogPlatform>(["desktop", "web"]);
-const VALID_VIEWS = new Set<CatalogView>(["flows", "screens", "changes"]);
+const VALID_VIEWS = new Set<CatalogView>([
+	"flows",
+	"screens",
+	"components",
+	"changes",
+]);
 const VALID_VIEWPORTS = new Set<CatalogViewport>([
 	"desktop",
 	"tablet",
 	"phone",
 ]);
 const VALID_THEMES = new Set<CatalogTheme>(["light", "dark"]);
-const VALID_VERSIONS = new Set<ScreenVersion>([
-	"current",
-	"proposed",
-	"previous",
-]);
-const VALID_COMPARES = new Set<CompareMode>([
-	"single",
-	"slider",
-	"side-by-side",
-	"diff",
-	"onion",
-]);
 const VALID_SOURCES = new Set<CaptureSource | "all">([
 	"all",
 	"desktop-app",
@@ -90,12 +75,12 @@ export function parseRouteSearch(search: string): CatalogRouteState {
 		view: readEnum(params.get("view"), VALID_VIEWS, "flows"),
 		flowId: params.get("flow") ?? "",
 		screenKey: params.get("screen") ?? "",
+		componentId: params.get("component") ?? "ui.button",
 		viewport: readEnum(params.get("viewport"), VALID_VIEWPORTS, "desktop"),
 		theme: readEnum(params.get("theme"), VALID_THEMES, "light"),
-		version: readEnum(params.get("version"), VALID_VERSIONS, "current"),
-		compare: readEnum(params.get("compare"), VALID_COMPARES, "single"),
 		search: params.get("q") ?? "",
 		sourceFilter: readEnum(params.get("source"), VALID_SOURCES, "all"),
+		inspect: params.get("inspect") === "1",
 	};
 }
 
@@ -116,12 +101,12 @@ export function serializeRouteSearch(state: CatalogRouteState): string {
 	params.set("view", state.view);
 	setOptionalParam(params, "flow", state.flowId, "");
 	setOptionalParam(params, "screen", state.screenKey, "");
+	setOptionalParam(params, "component", state.componentId, "ui.button");
 	setOptionalParam(params, "viewport", state.viewport, "desktop");
 	setOptionalParam(params, "theme", state.theme, "light");
-	setOptionalParam(params, "version", state.version, "current");
-	setOptionalParam(params, "compare", state.compare, "single");
 	setOptionalParam(params, "q", state.search.trim(), "");
 	setOptionalParam(params, "source", state.sourceFilter, "all");
+	if (state.inspect) params.set("inspect", "1");
 	return `?${params.toString()}`;
 }
 

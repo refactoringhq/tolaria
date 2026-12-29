@@ -1,3 +1,4 @@
+import { canAddFiles } from '../lib/sharing/addedFiles'
 import { hasRemoteVault } from '../lib/vaultBackend'
 import { importRemoteImages, type RemoteImageImportResult, type RemotePasteImage } from '../utils/remoteImagePaste'
 import { vaultAttachmentAssetUrl } from '../utils/vaultAttachments'
@@ -24,8 +25,9 @@ async function importImagesToRemoteVault(images: RemotePasteImage[]): Promise<Re
   return importRemoteImagesToVault(images)
 }
 
-/** Null when pasted remote images stay remote: no remote and no open vault. */
+/** Null when pasted remote images stay remote: no remote and no open vault, or no right to add files. */
 export function remoteImageImportTarget(options: RemoteImageImportOptions): RemoteImageImportTarget | null {
+  if (!canAddFiles()) return null
   if (hasRemoteVault()) {
     return { importImages: importImagesToRemoteVault, attachmentUrl: attachmentPath => attachmentPath }
   }

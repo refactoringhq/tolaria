@@ -21,6 +21,8 @@ import {
 import { ENDED, leaveHostedFront, NORA, openHostedFront, stubFront } from '../account/account.testUtils'
 import { resetAccountForTests } from '../account/accountStore'
 import { applySharedVaultBase, remoteVaultConfig } from '../vaultBackend/remoteConfig'
+import type { VaultAccess } from '../../../packages/protocol/src/index'
+import { subscribeSharedMoves } from './sharedMoves'
 
 type RemoteWindow = { TOLARIA_REMOTE_URL?: string; TOLARIA_REMOTE_TOKEN?: string }
 
@@ -207,6 +209,30 @@ describe("the page's access", () => {
     await checkVaultAccess()
 
     expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['u_1', 'link:l_1'])('is revoked when every note %s was given is gone (TOL-658)', async (subject) => {
+    openPage('/vaults/v_1/')
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ access: { subject, grants: [] } })))
+
+    await checkVaultAccess()
+
+    expect(getVaultAccess()).toEqual({ kind: 'revoked' })
+  })
+
+  it('says where the notes went before anyone hears of the new access (TOL-658)', async () => {
+    openPage('/vaults/v_1/')
+    const renamed: VaultAccess = { subject: 'u_1', grants: [{ scope: 'projects/beta.md', role: 'editor', id: 'a1' }] }
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ access: renamed })))
+    resetVaultAccessForTests({ kind: 'shared', access: { subject: 'u_1', grants: [{ scope: NOTE, role: 'editor', id: 'a1' }] } })
+    const heard: unknown[] = []
+    subscribeVaultAccess(() => heard.push(getVaultAccess().kind))
+    subscribeSharedMoves((moves) => heard.push([...moves], canWritePath(getVaultAccess(), 'projects/beta.md')))
+
+    reportAccessDenied()
+    await vi.waitFor(() => expect(heard).toHaveLength(4))
+
+    expect(heard).toEqual(['checking', [[NOTE, 'projects/beta.md']], true, 'shared'])
   })
 
   it('tries again later while a failing server leaves the access unknown', async () => {

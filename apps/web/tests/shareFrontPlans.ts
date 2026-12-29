@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { type AboutNote, grantOf, isThere, UNTOLD } from "./shareFrontPlaces";
 
 /**
  * The public links of the stand-in front end (TOL-431, ADR 0327), kept apart from its routing in
@@ -21,14 +22,14 @@ export interface LinkChoice {
 	role: LinkRole;
 }
 
-export interface LinkRecord extends LinkChoice {
+export interface LinkRecord extends LinkChoice, AboutNote {
 	id: string;
 	token: string;
 	createdAt: number;
 }
 
-export function linkGrants({ scope, role }: LinkRecord) {
-	return [{ scope, role }];
+export function linkGrants(link: LinkRecord) {
+	return [grantOf(link)];
 }
 
 export function linkSubject(link: LinkRecord): string {
@@ -50,7 +51,7 @@ export class LinkBook {
 	private readonly tokens = new Map<string, string>();
 
 	set(choice: LinkChoice): LinkRecord {
-		const previous = [...this.links.values()].find((link) => link.scope === choice.scope);
+		const previous = this.open().find((link) => link.scope === choice.scope);
 		const link = previous
 			? { ...previous, ...choice }
 			: { ...choice, id: `l_${randomUUID().slice(0, 8)}`, token: linkToken(), createdAt: Date.now() };
@@ -63,9 +64,11 @@ export class LinkBook {
 		return this.links.get(id) ?? null;
 	}
 
+	/** Null also while its note is gone: the link then works as little as one that is off. */
 	byToken(token: string): LinkRecord | null {
 		const id = this.tokens.get(token);
-		return id === undefined ? null : this.byId(id);
+		const link = id === undefined ? null : this.byId(id);
+		return link && isThere(link) ? link : null;
 	}
 
 	remove(id: string): void {
@@ -74,13 +77,19 @@ export class LinkBook {
 		this.links.delete(id);
 	}
 
+	/** All of them, with those of notes that are gone. */
 	all(): LinkRecord[] {
 		return [...this.links.values()];
+	}
+
+	/** The links that are on. */
+	open(): LinkRecord[] {
+		return this.all().filter(isThere);
 	}
 
 	view({ token, ...link }: LinkRecord, { origin, vaultId }: { origin: string; vaultId: string }) {
 		const base = `/links/${token}`;
 		const url = `${origin}${base}/?${new URLSearchParams({ note: link.scope })}`;
-		return { ...link, vaultId, base, url, updatedAt: link.createdAt };
+		return { ...link, ...UNTOLD, vaultId, base, url, updatedAt: link.createdAt };
 	}
 }

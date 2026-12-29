@@ -1,4 +1,7 @@
 use super::boundary::with_existing_path_in_requested_vault;
+use super::export_destination::{
+    available_destination, export_folder_choice, resolve_export_folder, ExportFolderChoice,
+};
 use crate::note_export::{write_docx, write_textbundle, NoteExport, NoteLocation};
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
@@ -28,7 +31,7 @@ impl NoteExportFormat {
 }
 
 /// The open note's Markdown and where it lives. The destination is never part
-/// of the request: the backend asks the user for it in a native save dialog.
+/// of the request: the backend picks it from the export folder in Settings.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteExportRequest {
@@ -82,20 +85,35 @@ fn ask_for_destination(app: &tauri::AppHandle, request: &NoteExportRequest) -> O
         .and_then(|path| path.into_path().ok())
 }
 
+/// A free name in the export folder (Settings, else Downloads); `None` when
+/// neither folder exists, so the caller asks instead.
+fn destination_in_export_folder(
+    request: &NoteExportRequest,
+    choice: ExportFolderChoice,
+) -> Result<Option<PathBuf>, String> {
+    let folder = resolve_export_folder(choice)?;
+    Ok(folder.map(|folder| available_destination(&folder, &suggested_filename(request))))
+}
+
 fn export_note_document_blocking(
     app: tauri::AppHandle,
     request: NoteExportRequest,
 ) -> Result<Option<String>, String> {
-    // Validate the note before asking where to save it.
+    // Validate the note before choosing where to save it.
     with_existing_path_in_requested_vault(&request.vault_path, &request.note_path, |_, _| Ok(()))?;
-    let Some(output_path) = ask_for_destination(&app, &request) else {
+    let destination = match destination_in_export_folder(&request, export_folder_choice())? {
+        Some(path) => Some(path),
+        None => ask_for_destination(&app, &request),
+    };
+    let Some(output_path) = destination else {
         return Ok(None);
     };
     write_export(&request, &output_path).map(Some)
 }
 
-/// Exports the open note as a Word file or a Textbundle after the user picks
-/// where to save it; returns the path written, or nothing when cancelled.
+/// Exports the open note as a Word file or a Textbundle into the export folder
+/// (Settings, else Downloads); returns the path written, or nothing when the
+/// fallback save dialog is cancelled.
 #[tauri::command]
 pub async fn export_note_document(
     app: tauri::AppHandle,
@@ -137,6 +155,36 @@ mod tests {
         request.format = NoteExportFormat::Docx;
         request.default_filename = "   ".to_string();
         assert_eq!(suggested_filename(&request), "Untitled Note.docx");
+    }
+
+    #[test]
+    fn exports_into_the_folder_from_settings_with_a_free_name() {
+        let vault = tempfile::tempdir().unwrap();
+        let note = vault.path().join("note.md");
+        std::fs::write(&note, "# Title\n").unwrap();
+        let export_test = tempfile::tempdir().unwrap();
+        std::fs::create_dir(export_test.path().join("Title.textbundle")).unwrap();
+        let downloads = tempfile::tempdir().unwrap();
+        let request = request(vault.path(), &note);
+        let choice = ExportFolderChoice {
+            configured: Some(export_test.path().to_path_buf()),
+            downloads: Some(downloads.path().to_path_buf()),
+        };
+
+        let destination = destination_in_export_folder(&request, choice)
+            .unwrap()
+            .unwrap();
+        let written = write_export(&request, &destination).unwrap();
+
+        assert_eq!(
+            PathBuf::from(written),
+            export_test.path().join("Title (1).textbundle")
+        );
+        assert!(export_test
+            .path()
+            .join("Title (1).textbundle/text.md")
+            .is_file());
+        assert_eq!(std::fs::read_dir(downloads.path()).unwrap().count(), 0);
     }
 
     #[test]

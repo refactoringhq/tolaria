@@ -516,6 +516,7 @@ function SettingsBody(
 			<SettingsBodyNav
 				t={props.t}
 				showGit={props.platformCapabilities?.git !== false}
+				showExport={props.platformCapabilities?.localVaults !== false}
 				showFeatureFlags={showFeatureFlags}
 			/>
 			<div

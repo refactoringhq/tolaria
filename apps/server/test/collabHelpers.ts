@@ -1,10 +1,12 @@
 import { join } from 'node:path'
+import { vi } from 'vitest'
 import * as Y from 'yjs'
 import { CollabProvider, type SocketLike } from '../../../packages/collab-client/src/collabProvider.ts'
 import { NoteCodec } from '../../../packages/markdown-yjs/src/index.ts'
 import type { CollabAccess } from '../../../packages/protocol/src/index.ts'
+import { Access } from '../src/access.ts'
 import { DEFAULT_FLUSH_POLICY, type FlushPolicy } from '../src/collab/flush.ts'
-import { CollabHub } from '../src/collab/hub.ts'
+import { CollabHub, type Joining } from '../src/collab/hub.ts'
 import type { NoteSession } from '../src/collab/noteSession.ts'
 import { DocIndex } from '../src/docIndex.ts'
 import { isNote, type VaultPath } from '../src/paths.ts'
@@ -81,6 +83,12 @@ function textContaining(doc: Y.Doc, anchor: string): Y.XmlText {
   return found
 }
 
+/** Who opens a note, and what their page has of it already. */
+export interface Participant extends Partial<Joining> {
+  path?: string
+  doc?: Y.Doc
+}
+
 export interface Harness {
   fixture: Fixture
   vault: Vault
@@ -89,10 +97,14 @@ export interface Harness {
   logs: string[]
   docId(path?: string): string
   session(path?: string): Promise<NoteSession>
-  /** Connects a client and waits until it has the document. */
+  /** Connects a client of the owner and waits until it has the document. */
   client(path?: string, access?: CollabAccess): Promise<TestClient>
+  /** The same for anybody. Left out, it is the owner. */
+  join(participant: Participant): Promise<TestClient>
   /** A second hub over the same vault and state, as after a restart. */
   restart(): Promise<void>
+  /** The same after a crash: what was not saved yet is only in the pages. */
+  crash(): Promise<void>
   file(path?: string): Promise<string>
   commits(): Promise<string[]>
   cleanup(): Promise<void>
@@ -105,9 +117,9 @@ export interface HarnessOptions {
   vault?: Partial<VaultOptions>
 }
 
-async function openSocket(hub: CollabHub, docId: string, access: CollabAccess): Promise<MemorySocket> {
+async function openSocket(hub: CollabHub, docId: string, joining: Joining): Promise<MemorySocket> {
   const socket = new MemorySocket()
-  const connection = await hub.connect(docId, { send: (data) => socket.deliver(data), close: (code) => socket.close(code) }, access)
+  const connection = await hub.connect(docId, { send: (data) => socket.deliver(data), close: (code) => socket.close(code) }, joining)
   if (!connection) throw new Error(`no document ${docId}`)
   socket.toServer = (data) => connection.receive(data)
   socket.serverClosed = () => connection.closed()
@@ -132,14 +144,14 @@ export async function createHarness({ policy = DEFAULT_FLUSH_POLICY, lingerMs = 
     logs,
     docId: (path = NOTE) => docs.docId(path) ?? '',
     session: async (path = NOTE) => (await harness.hub.session(harness.docId(path))) as NoteSession,
-    client: async (path = NOTE, access = 'write') => {
-      const doc = new Y.Doc()
+    client: (path, access) => harness.join({ path, access }),
+    join: async ({ path = NOTE, access = 'write', writers = Access.OWNER.writers(), doc = new Y.Doc() }) => {
       const sockets: MemorySocket[] = []
       const provider = new CollabProvider({
         doc,
         retryMs: 1,
         openSocket: async () => {
-          sockets.push(await openSocket(harness.hub, harness.docId(path), access))
+          sockets.push(await openSocket(harness.hub, harness.docId(path), { access, writers }))
           return sockets.at(-1) as MemorySocket
         },
       })
@@ -149,6 +161,14 @@ export async function createHarness({ policy = DEFAULT_FLUSH_POLICY, lingerMs = 
     },
     restart: async () => {
       await harness.hub.close()
+      harness.hub = newHub()
+    },
+    crash: async () => {
+      const session = await harness.hub.session(harness.docId())
+      const writing = vi.spyOn(vault, 'update').mockRejectedValue(new Error('the server is gone'))
+      await harness.hub.close().catch(() => {})
+      session?.discard()
+      writing.mockRestore()
       harness.hub = newHub()
     },
     file: async (path = NOTE) => (await vault.read(path as VaultPath)).bytes.toString('utf8'),

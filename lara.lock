@@ -108,6 +108,8 @@ files:
     menu.application: bc16b1fbe2e90ace4991cafc5149955c
     menu.file: 0b27918290ff5323bea1e3b78a9cf04e
     menu.edit: 7dce122004969d56ae2e0245cb754d35
+    backlink.edit: 55d850a6b6526376eeb6c923a76e984c
+    backlink.changed: 7cfbbd7487d89b2096cf68f5b294e6f0
     menu.view: 4351cfebe4b61d8aa5efa1d020710005
     menu.go: 5f075ae3e1f9d0382bb8c4632991f96f
     menu.note: 3b0649c72650c313a357338dcdfb64ec
@@ -418,6 +420,13 @@ files:
     settings.titles.autoRename: 5383db8e790ebf5f956d9c59cb4c4f67
     settings.titles.autoRenameDescription: cc28c28d8817736e658082a2261d9a6e
     settings.vaultContent.title: f15c1cae7882448b3fb0404682e17e61
+    settings.export.title: 0095a9fa74d1713e43e370a7d7846224
+    settings.export.folder.title: 914f0f5c309f9de01aa33c6a2bb92da2
+    settings.export.folder.description: 6ef40a84c23182c28caa19af23533dd6
+    settings.export.folder.downloads: c20c35ef53bf1b70789ce94e66800147
+    settings.export.folder.change: 4e5d1d4b244e0d47cf7d973ed0838626
+    settings.export.folder.useDownloads: b66c00e9d9b47db55c9bbfb51068c48a
+    settings.export.folder.pick: ccc218b34097b9b39b4935e111305b87
     settings.vaultContent.description: a53487bf1c7898a1459dc1510e216f7d
     settings.dateDisplay.default: 915e8ca934abe6625e17695ee7ae266a
     settings.dateDisplay.defaultDescription: e286107c4a43a06a0a4fbb1ecd7c7a91
@@ -1044,10 +1053,12 @@ files:
     editor.exportPdf.letter: e3e789c22ae1ddcafaeb56405f3d88f1
     editor.exportDocument.unavailable: b859b7093f5c25c3c1c1e339ba47b76e
     editor.exportDocument.failed: 2295497212f0d4b9c5bd610e208d18b2
-    editor.exportDocument.done: 8b7f40f0fa4c79fbe7258baf4f8dc68d
+    editor.exportDocument.savedIn: 40aad66fa447c0b083e5be7ea2dd7fa4
     editor.imageImport.unsupportedHeic: 75481136eb7ca33ef4f82806765e406f
     editor.imageImport.unsupported: 9008202219a82edb8e70700bf351ce60
     editor.imageImport.remoteDownloadFailed: 3a2f1825109b0ddd4a9eec1ab2bdffa5
+    editor.imageImport.filesRefused: 45ef057676e434888e6df707e8524a9c
+    editor.image.unavailable: b01f86be22877b46f568e6e11d750fda
     fileActions.copied.filePath: 702fb6fd2ae69083e8f5ee9603d7e5f6
     fileActions.copied.folderPath: 7d6ed7052d7570a7d1fec70dc65d9363
     fileActions.error.copyFolderPath: 0b63215944372916aee6d99bcc99af25
@@ -1231,8 +1242,8 @@ files:
     sharedNotes.tryAgain: f915a95e609bbd517a8a1e7bdcceef37
     sharedNotes.closeList: bc60fe4d4a4494c1791105919ac711a1
     sharedNotes.gone.title: 8e351e9955e018ff299e20a111c664bf
-    sharedNotes.gone.hint: f5e049abb4c59160e5164319e47b4e7d
-    sharedNotes.gone.hintUnnamed: 0b997a2936763823fc36c61bbc22bfdd
+    sharedNotes.gone.hint: 7bc53d3f8bb9be3344e06de2b5708070
+    sharedNotes.gone.hintUnnamed: 11644d85936c7f54eb3b7353c76885e3
     sharedNotes.gone.failed: e11713fc27cd0713a1649a9db3149c7a
     sharedNotes.visitor.label: 776439de4804bccc971e55e9ca2cd82a
     sharedNotes.visitor.hint: f7c70f81d9798e5c9e4acacf0e5f7f8b
@@ -1651,6 +1662,8 @@ files:
     sharing.error.subscriptionEnded: fa8ee01e7c0d0f7ba9fde349497eaf3f
     sharing.error.billingError: 5c09754a516d47145a0466fde72ac433
     sharing.error.billingUnavailable: d943706898edb1e379e8c4ccc735d128
+    sharing.error.noteNotFound: 304f092d57dbb8b3ca950d1dc43d28a9
+    sharing.error.vaultUnreachable: 14f15b6fead8fb5f15b5375edb89671d
     sharing.error.shareLimit: b1849ebddb28c9ee9ef171f2465c8335
     sharing.error.rateLimited: fda4e72287123c9decaf8ed1fad76d4b
     sharing.error.unavailable: 18cd277e95409c395903270ecf7cb462

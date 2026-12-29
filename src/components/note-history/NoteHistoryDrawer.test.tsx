@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useEffect, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NoteCheckpoint } from '../../../packages/protocol/src/index'
 import { DropdownMenu, DropdownMenuContent } from '@/components/ui/dropdown-menu'
 import { closeNoteHistory, openNoteHistory } from '../../lib/noteHistory/noteHistoryDrawerStore'
+import { subscribeSharedMoves } from '../../lib/sharing/sharedMoves'
 import { resetVaultAccessForTests } from '../../lib/sharing/vaultAccess'
 import { NoteHistoryDrawer } from './NoteHistoryDrawer'
 import { NoteHistoryMenuItem } from './NoteHistoryMenuItem'
@@ -10,6 +12,7 @@ import { NoteHistoryMenuItem } from './NoteHistoryMenuItem'
 type RemoteWindow = { TOLARIA_REMOTE_URL?: string; TOLARIA_REMOTE_TOKEN?: string }
 
 const NOTE = 'projects/alpha.md'
+const RENAMED = 'projects/beta.md'
 const NOW = '# Alpha\n\nSecond edit.\n'
 const FIRST = '# Alpha\n\nFirst edit.\n'
 const LATEST: NoteCheckpoint = { id: 'b'.repeat(40), time: '2026-11-25T20:40:10Z', author: 'Luca', message: `Update ${NOTE}` }
@@ -22,6 +25,8 @@ interface ServerState {
   versions: Map<string, string>
   failList?: boolean
   failRestore?: boolean
+  /** A guest's note was renamed: nothing is at the old path for them, and their access names the new one. */
+  renamed?: boolean
 }
 
 let server: ServerState
@@ -29,10 +34,19 @@ let server: ServerState
 /** The Tolaria remote's history and file routes, answered from `server`. */
 function answer(url: string, init: RequestInit = {}): Response {
   const { pathname, searchParams } = new URL(url)
+  if (pathname === '/v1/vault') return Response.json({ access: { subject: 'u_ana', grants: [guestGrant(RENAMED)] } })
+  if (server.renamed) return renamedAnswer(pathname)
   if (pathname === '/v1/restore') return restoreAnswer(JSON.parse(String(init.body)) as { checkpoint: string })
   if (pathname === `/v1/history/${NOTE}`) return historyAnswer(searchParams.get('checkpoint'))
   if (pathname === `/v1/files/${NOTE}`) return new Response(server.content, { headers: { etag: '"e"' } })
   return Response.json({ error: { code: 'not_found' } }, { status: 404 })
+}
+
+const guestGrant = (scope: string) => ({ scope, role: 'editor' as const, id: 'g-1' })
+
+function renamedAnswer(pathname: string): Response {
+  if (pathname === `/v1/history/${RENAMED}`) return Response.json({ path: RENAMED, checkpoints: server.checkpoints })
+  return Response.json({ error: { code: 'forbidden' } }, { status: 403 })
 }
 
 function historyAnswer(checkpoint: string | null): Response {
@@ -160,6 +174,23 @@ describe('NoteHistoryDrawer', () => {
 
     expect(screen.queryByTestId('note-history-restore')).toBeNull()
     expect(screen.getByTestId('note-history-view-only')).toBeTruthy()
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('goes on with a guest’s note under its new name when it was renamed meanwhile', async () => {
+    window.history.replaceState(null, '', '/vaults/v_1/')
+    resetVaultAccessForTests({ kind: 'shared', access: { subject: 'u_ana', grants: [guestGrant(NOTE)] } })
+    server.renamed = true
+    /** The bar of the open note, which `useMovedNote` opens again where the note is now. */
+    function OpenNote() {
+      const [path, setPath] = useState(NOTE)
+      useEffect(() => subscribeSharedMoves((moves) => setPath((open) => moves.get(open) ?? open)), [])
+      return <NoteHistoryDrawer notePath={path} locale="en" />
+    }
+    render(<OpenNote />)
+    act(() => openNoteHistory(NOTE))
+
+    expect(await checkpointRows()).toHaveLength(2)
     window.history.replaceState(null, '', '/')
   })
 

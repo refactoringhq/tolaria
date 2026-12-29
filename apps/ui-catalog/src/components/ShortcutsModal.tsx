@@ -15,12 +15,13 @@ const SHORTCUTS: readonly { keys: string; action: string }[] = [
 	{ keys: "← / →", action: "Previous / Next step in flow" },
 	{ keys: "J / K", action: "Next / Previous screen" },
 	{ keys: "D / W", action: "Switch between Tolaria Desktop and Tolaria Web" },
-	{ keys: "1 / 2 / 3", action: "Switch view: Flows / Screens / Changes" },
 	{
-		keys: "T",
-		action: "Toggle captured screen preview between Light and Dark",
+		keys: "1 / 2 / 3 / 4",
+		action: "Switch view: Flows / Screens / Components / Recent",
 	},
-	{ keys: "/", action: "Focus screen search filter" },
+	{ keys: "I", action: "Toggle live Inspect drawer (controls & event log)" },
+	{ keys: "T", action: "Toggle live frame between Light and Dark" },
+	{ keys: "/", action: "Focus search filter" },
 	{ keys: "?", action: "Show or hide this shortcuts guide" },
 ];
 
@@ -31,8 +32,8 @@ export function ShortcutsModal({ open, onOpenChange }: ShortcutsModalProps) {
 				<DialogHeader>
 					<DialogTitle>Keyboard Shortcuts</DialogTitle>
 					<DialogDescription>
-						Navigate flows, switch platforms, and review diffs without touching
-						the mouse.
+						Step through interactive flows, switch platforms, and inspect live
+						components quickly.
 					</DialogDescription>
 				</DialogHeader>
 				<ul className="divide-y divide-[var(--border-subtle)] text-xs">

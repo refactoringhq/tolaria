@@ -350,6 +350,32 @@ Residual risk: **LOW**. The server can still be made to send GET requests to arb
 **Recommendations:**
 - None; implementation is sound
 
+### 9. Images of Shared Notes
+
+**Implementation:** `apps/server/src/imageRoute.ts`, `apps/server/src/images/`, `apps/server/src/collab/liveWriters.ts` ([ADR 0357](../adr/0357-images-of-shared-notes-by-who-put-them-in.md))
+
+People with single notes, and visitors of a public link, have no right to any file but those notes. They get the images of a shared note, too, and somebody who may edit the note can write the address of any file of the vault into it.
+
+**Controls in place:**
+- ✅ What a guest writes opens nothing: an image is open only when somebody with the whole vault put it into a note the ticket covers, by the versions of that note. A guest's address stays closed when the owner later corrects a typo, renames the note or restores an older version
+- ✅ An address that a guest hid in the text, as in a comment, in entities or in the placeholder of a formula, counts as theirs before anybody's save makes a picture of it. So does the new name of a file whose old name a guest had written
+- ✅ Who wrote a version comes from what the server wrote into the commit from the ticket. A commit from elsewhere that names guests or opened images counts as written by guests
+- ✅ While a note is open, a change counts as its sender's own only when all of it was written on their connection. What a guest wrote and somebody else's editor passes on stays the guest's
+- ✅ Only `GET`, only files below `attachments/` with the name of an image, through the same `vaultPath()` as every other file. No listing
+- ✅ An image that isn't open has the same answer as one that doesn't exist (404), so names can't be tried out
+- ✅ An image that was deleted and a new file with its name are two different images: the new one stays closed
+- ✅ `Content-Type` by the file's name, `nosniff`, and `Content-Security-Policy: sandbox; default-src 'none'` on the answer, so an SVG opened by its address runs no script. The app shows an SVG from a `data:` URL, never from an object URL of the page
+- ✅ Taking the note away or turning the link off closes its images with it, because every request is decided anew
+- ✅ When it isn't clear, the image stays closed, and the page shows a panel in its place
+- ✅ Nobody keeps the server busy with it: each version of a note is read once, only what is around the names of images is kept, and the questions about one note wait for each other, not for the vault
+
+**Tests:** `apps/server/test/{imageHidden,imageMentions,imageStanding,imageTrail,imageTrailMoves,imageTrailSteps,liveWriters,liveWritersAfterwards,noteImages,resemblance,sharedImages,sharedImagesLive,sharedImagesMoment,sharedImagesRenamed}.test.ts`, `apps/web/tests/shared-images.spec.ts`
+
+**Risk assessment:** **LOW**
+- An image the owner takes out of an open note can be loaded until the note is saved, a few seconds later
+- A copy of a note counts as written by whoever made it. When somebody with the vault copies a note and shares the copy with the same guest, it opens the images whose addresses the guest had written in the first one
+- Whoever may write the vault with git can write commits that open an image. They have the whole vault anyway
+
 ## Cross-Boundary Issues for tolaria-cloud
 
 These security concerns span the boundary between the open-source server (this repo) and the private Worker (tolaria-cloud repo):
@@ -398,3 +424,4 @@ These security concerns span the boundary between the open-source server (this r
 
 - 2026-10-23: Initial threat model created (TOL-200 Part A review)
 - 2026-10-24: Remote image import guard added to the SSRF section (TOL-204)
+- 2026-12-28: Images of shared notes (TOL-659)

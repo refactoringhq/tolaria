@@ -3,15 +3,22 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import { catalogDevReviewPlugin } from "./engine/devReviewPlugin.ts";
+import { catalogVitePlugins } from "./vitePlugins.ts";
 
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const CATALOG_ROOT = fileURLToPath(new URL(".", import.meta.url));
 
+function catalogManualChunks(id: string): string | undefined {
+	if (id.includes("/@phosphor-icons/react/dist/csr/")) {
+		return "phosphor-icons";
+	}
+	return undefined;
+}
+
 export default defineConfig({
 	root: CATALOG_ROOT,
 	base: "./",
-	plugins: [react(), tailwindcss(), catalogDevReviewPlugin(CATALOG_ROOT)],
+	plugins: [...catalogVitePlugins(), react(), tailwindcss()],
 	resolve: {
 		alias: {
 			"@": join(REPO_ROOT, "src"),
@@ -31,6 +38,15 @@ export default defineConfig({
 	build: {
 		outDir: join(CATALOG_ROOT, "dist"),
 		emptyOutDir: true,
-		sourcemap: true,
+		sourcemap: false,
+		rollupOptions: {
+			input: {
+				index: join(CATALOG_ROOT, "index.html"),
+				sandbox: join(CATALOG_ROOT, "sandbox.html"),
+			},
+			output: {
+				manualChunks: catalogManualChunks,
+			},
+		},
 	},
 });

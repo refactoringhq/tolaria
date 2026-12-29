@@ -79,6 +79,10 @@ Two kinds of people and one kind of link, as in [ADR 0327](../adr/0327-members-g
 
 `title` is the note's title when it is shared, at most 200 characters. It appears in emails and lists. Without one the file name is used.
 
+**What is shared is the note, not its path** ([ADR 0356](../adr/0356-shares-name-a-note-by-path-and-commit.md)). When the note is renamed or moved, or its folder is, its shares, links and open invitations go with it: `scope` and `title` are what it has now, and the link keeps its address. While the note is deleted they are in no list and open nothing; when it is restored they are back. Another note that comes to the old path is shared with nobody. With a vault server older than protocol 1.14 all of this goes by the path.
+
+**The images of a shared note come with it** ([ADR 0357](../adr/0357-images-of-shared-notes-by-who-put-them-in.md)), for guests and for visitors of its link, as long as the note is shared or the link is on. Which images those are only the vault's server knows, so the front passes every `GET /v1/files/attachments/<image>` of theirs on to it and refuses all other files of the vault itself. With a vault server older than protocol 1.15 the server refuses them, and the page shows a panel in their place. The front's `Content-Security-Policy` for the app's page allows images from `blob:` and `data:`, which is how the app shows the files of a vault.
+
 Only the vault's owner can use these routes, except `GET /api/shares/incoming` and leaving a share.
 
 ### `GET /api/shares[?vaultId=<id>]`
@@ -106,7 +110,7 @@ Only the vault's owner can use these routes, except `GET /api/shares/incoming` a
 }
 ```
 
-- `scope` is a note's path, or `*` for the whole vault.
+- `scope` is the path the note has now, or `*` for the whole vault. The front asks the vault first where the notes are. When it doesn't answer within a few seconds, the list says where they were last.
 - An invitation has either `email` or `github`. It is listed until it is accepted or canceled, also after `expiresAt`, so it can be sent again.
 - `invitations[].url` is for sending by hand. It names the invitation but does not prove who opens it: whoever does has to log in as the invited person. The link in the email is a different one, which does prove the address. No API answer contains it.
 - `seats.guests` counts guests and people with an open invitation to single notes, each person once.
@@ -153,6 +157,7 @@ Other refusals:
 | `invalid_request` | 400 | Malformed address, role or path; more than one person |
 | `own_account` | 400 | The owner's own address |
 | `not_found` | 404 | Not the caller's vault |
+| `note_not_found` | 404 | The vault has no note at `path`, for example because it isn't saved yet |
 | `subscription_ended` | 402 | The vault is read-only |
 | `seat_required` | 402 | The whole vault, for an account that has no subscription to add a seat to |
 | `guest_limit` | 402 | More guests than five per seat |
@@ -160,10 +165,13 @@ Other refusals:
 | `rate_limited` | 429 | Too many invitations or emails, from this owner or to this address |
 | `billing_error` | 502 | Stripe did not answer |
 | `billing_unavailable` | 503 | Billing is not set up |
+| `vault_unreachable` | 503 | The vault can't say which note is at `path` right now. Nothing was changed |
+
+To take editing away works even when the vault can't be reached.
 
 ### `DELETE /api/shares/<id>`
 
-The owner takes access away, or the person leaves the share. 200 `{ "revoked": true }`. Open connections that are no longer covered close at once.
+The owner takes access away, or the person leaves the share. It works without the vault, too. 200 `{ "revoked": true }`. Open connections that are no longer covered close at once.
 
 ### `PATCH /api/shares/invitations/<id>`
 
@@ -171,7 +179,7 @@ The owner takes access away, or the person leaves the share. 200 `{ "revoked": t
 
 ### `POST /api/shares/invitations/<id>/send`
 
-Sends the email again and starts another 14 days: `{ "invitation": …, "sent": true }`.
+Sends the email again and starts another 14 days: `{ "invitation": …, "sent": true }`. 503 `vault_unreachable` when the front doesn't know yet which note the invitation is about (one from before TOL-658) and the vault can't say.
 
 ### `DELETE /api/shares/invitations/<id>`
 
@@ -192,11 +200,11 @@ What others share with this person:
 }
 ```
 
-`base` is where the vault is served: its page is `<base>/` and its protocol `<base>/v1/…`. For a single note the page is `<base>/?note=<path>`.
+`base` is where the vault is served: its page is `<base>/` and its protocol `<base>/v1/…`. For a single note the page is `<base>/?note=<path>`. Notes that were renamed or deleted meanwhile are listed as for the owner.
 
 ### `POST /api/links`
 
-`{ "path": "workshops/plan.md", "title": "Workshop plan", "role": "viewer" }` turns the note's link on, or changes what it allows: 201 or 200 `{ "link": … }`. `role` is `viewer` or `editor`. The app does not offer `commenter` until notes have comments. A note keeps the same address while its link is on.
+`{ "path": "workshops/plan.md", "title": "Workshop plan", "role": "viewer" }` turns the note's link on, or changes what it allows: 201 or 200 `{ "link": … }`. `role` is `viewer` or `editor`. The app does not offer `commenter` until notes have comments. A note keeps the same address while its link is on, whatever it is called. 404 `note_not_found` and 503 `vault_unreachable` as for a share.
 
 ### `DELETE /api/links/<id>`
 
@@ -210,7 +218,7 @@ Who shared this note, for the public page. No account needed:
 { "path": "workshops/plan.md", "title": "Workshop plan", "role": "viewer", "owner": { "name": "Nora Lind" }, "readOnly": false }
 ```
 
-`owner.name` is `null` when the owner has not set a name; never an email address or a username. 404 `link_off` when the link is off or was never valid.
+`owner.name` is `null` when the owner has not set a name; never an email address or a username. `path` and `title` are what the note has now. 404 `link_off` when the link is off or was never valid, and while the note is deleted.
 
 ## Pages
 
@@ -218,8 +226,8 @@ Who shared this note, for the public page. No account needed:
 |---|---|---|
 | `/` | app | People with a vault. Others are sent to `/shared` when something is shared with them, else to `/onboarding` |
 | `/shared` | app | Anyone logged in: everything others share with them |
-| `/vaults/<id>/` | app | People with access. Others get the front's "You can’t open this note" page, also when `note` is not covered by what they have |
-| `/links/<token>/` | app | Anyone while the link is on; otherwise the front's "This link doesn’t work" page |
+| `/vaults/<id>/` | app | People with access. Others get the front's "You can’t open this note" page, also when `note` is not covered by what they have. When `note` is a path the shared note had before, the browser is sent on to the one it has now |
+| `/links/<token>/` | app | Anyone while the link is on; otherwise the front's "This link doesn’t work" page. It opens its one note whatever `note` says |
 | `/login`, `/signup`, `/auth/…`, `/reset-passphrase` | front | Anyone |
 | `/invites/<token>` | front | Anyone with an invitation |
 | `/account`, `/billing`, `/onboarding` | front | Anyone logged in |

@@ -3,11 +3,25 @@ import { webAttachmentPath } from '../utils/vaultAttachments'
 
 export type RichEditorFileUrlResolver = (url: string) => Promise<string>
 
+/** Shows nothing, so a picture with this address says that it can't be shown. */
+const NOTHING_TO_SHOW = 'data:,'
+
+/** The preview of a PDF asks whether its file came. BlockNote's pictures and players don't. */
+function asksWhetherItCame(path: string): boolean {
+  return /\.pdf$/iu.test(path)
+}
+
 /** A vault attachment is fetched with the session's token, in code loaded only then. */
 async function resolveRemoteFileUrl(url: string): Promise<string> {
-  if (!webAttachmentPath({ url })) return url
-  const { resolveRemoteAttachmentUrl } = await import('../lib/remoteAttachments')
-  return resolveRemoteAttachmentUrl(url)
+  const path = webAttachmentPath({ url })
+  if (!path) return url
+  try {
+    const { resolveRemoteAttachmentUrl } = await import('../lib/remoteAttachments')
+    return await resolveRemoteAttachmentUrl(url)
+  } catch (error) {
+    if (asksWhetherItCame(path)) throw error
+    return NOTHING_TO_SHOW
+  }
 }
 
 /**

@@ -1,3 +1,4 @@
+import { DESKTOP_SETTINGS_SCENARIOS } from "./desktopSettingsFlows.ts";
 import type { FlowDefinition, ScenarioDefinition } from "./schema.ts";
 
 const DESKTOP_THEMES = ["light", "dark"] as const;
@@ -194,6 +195,20 @@ export const DESKTOP_SCENARIOS: readonly ScenarioDefinition[] = [
 		componentHints: ["src/components/Inspector.tsx"],
 	},
 	{
+		key: "desktop.editor.backlink-preview",
+		step: "3.6",
+		title: "Backlink preview and edit",
+		platform: "desktop",
+		flowId: "desktop-editor",
+		source: "desktop-app",
+		role: "Local vault owner",
+		summary:
+			"Hover a backlink in the inspector and press Ctrl+E to edit its source.",
+		viewports: DESKTOP_ONLY,
+		themes: DESKTOP_THEMES,
+		componentHints: ["src/components/inspector/BacklinkPreview.tsx"],
+	},
+	{
 		key: "desktop.commands.quick-open",
 		step: "4.1",
 		title: "Quick Open palette",
@@ -349,50 +364,7 @@ export const DESKTOP_SCENARIOS: readonly ScenarioDefinition[] = [
 		themes: DESKTOP_THEMES,
 		componentHints: ["src/components/McpSetupDialog.tsx"],
 	},
-	{
-		key: "desktop.settings.appearance",
-		step: "7.1",
-		title: "Settings: Appearance & theme",
-		platform: "desktop",
-		flowId: "desktop-settings",
-		source: "desktop-app",
-		role: "Local vault owner",
-		summary:
-			"Installation settings displaying theme mode (System/Light/Dark), zoom, typography, and desktop-only sections.",
-		notes:
-			"Includes Git, MCP, CLI AI agents, and update channel controls hidden on Tolaria Web.",
-		viewports: DESKTOP_ONLY,
-		themes: DESKTOP_THEMES,
-		componentHints: ["src/components/SettingsPanel.tsx"],
-	},
-	{
-		key: "desktop.settings.git",
-		step: "7.2",
-		title: "Settings: Git & synchronization",
-		platform: "desktop",
-		flowId: "desktop-settings",
-		source: "desktop-app",
-		role: "Local vault owner",
-		summary:
-			"Scrolled settings view showing Git visibility, AutoGit interval, repository root, and remote sync options.",
-		viewports: DESKTOP_ONLY,
-		themes: DESKTOP_THEMES,
-		componentHints: ["src/components/GitSettingsSection.tsx"],
-	},
-	{
-		key: "desktop.delete.confirm",
-		step: "7.3",
-		title: "Permanent delete confirmation",
-		platform: "desktop",
-		flowId: "desktop-settings",
-		source: "desktop-app",
-		role: "Local vault owner",
-		summary:
-			"Destructive confirmation modal before permanently removing a note from disk (ADR 0045).",
-		viewports: DESKTOP_ONLY,
-		themes: DESKTOP_THEMES,
-		componentHints: ["src/components/ConfirmDeleteDialog.tsx"],
-	},
+	...DESKTOP_SETTINGS_SCENARIOS,
 ];
 
 export const DESKTOP_FLOWS: readonly FlowDefinition[] = [
@@ -440,6 +412,7 @@ export const DESKTOP_FLOWS: readonly FlowDefinition[] = [
 			"desktop.editor.raw",
 			"desktop.editor.find",
 			"desktop.editor.inspector",
+			"desktop.editor.backlink-preview",
 		],
 	},
 	{
@@ -489,11 +462,12 @@ export const DESKTOP_FLOWS: readonly FlowDefinition[] = [
 		platform: "desktop",
 		title: "7. Settings & Modals",
 		description:
-			"Desktop installation preferences (appearance, typography, Git) and permanent delete confirmation.",
+			"Desktop installation preferences (appearance, typography, Git, export folder) and permanent delete confirmation.",
 		category: "Settings",
 		screenKeys: [
 			"desktop.settings.appearance",
 			"desktop.settings.git",
+			"desktop.settings.export",
 			"desktop.delete.confirm",
 		],
 	},

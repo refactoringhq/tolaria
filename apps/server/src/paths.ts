@@ -75,3 +75,13 @@ export function blobEtag(bytes: Uint8Array): string {
 export function isNote(path: string): boolean {
   return path.toLowerCase().endsWith('.md')
 }
+
+/** The path as one the vault shows as a note, or null: hidden folders never appear in it. */
+export function visibleNote(path: string): VaultPath | null {
+  if (!isNote(path) || path.split('/').some((segment) => segment.startsWith('.'))) return null
+  try {
+    return vaultPath(path)
+  } catch {
+    return null
+  }
+}

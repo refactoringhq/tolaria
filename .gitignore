@@ -31,6 +31,7 @@ _site/
 # Playwright
 /test-results/
 /playwright-report/
+apps/ui-catalog/test-results/
 
 # Coverage reports
 /coverage/

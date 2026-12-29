@@ -19,6 +19,33 @@ vi.mock("./hooks/useAutoSync", async (importOriginal) => {
  * Verifies that desktop-only features are hidden in web builds.
  */
 
+/** Records which addresses the app opens a socket to, without ever connecting. */
+function recordSockets(): string[] {
+	const addresses: string[] = [];
+	class RecordedWebSocket {
+		onopen = null;
+		onmessage = null;
+		onclose = null;
+		onerror = null;
+
+		constructor(address: string | URL) {
+			addresses.push(String(address));
+		}
+
+		addEventListener() {}
+
+		removeEventListener() {}
+
+		close() {}
+
+		send() {}
+	}
+	vi.stubGlobal("WebSocket", RecordedWebSocket);
+	return addresses;
+}
+
+const MCP_SOCKET = /^ws:\/\/localhost:9711/;
+
 describe("App platform capabilities", () => {
 	beforeEach(() => {
 		// Clean up any stubs from previous tests
@@ -115,6 +142,27 @@ describe("App platform capabilities", () => {
 		// The same floating buttons and inset card as on the desktop.
 		expect(shell).toHaveAttribute("data-desktop-sidebar-chrome");
 		expect(shell).toHaveAttribute("data-browser-window");
+	});
+
+	test("asks nothing of the computer a browser runs on", async () => {
+		vi.stubGlobal("TOLARIA_REMOTE_URL", "https://example.com");
+		vi.stubGlobal("TOLARIA_REMOTE_TOKEN", "test-token");
+		const sockets = recordSockets();
+
+		render(<App />);
+
+		await screen.findByTestId("sidebar-utilities");
+		expect(sockets).not.toContainEqual(expect.stringMatching(MCP_SOCKET));
+	});
+
+	test("listens to the MCP server next to the desktop app", async () => {
+		const sockets = recordSockets();
+
+		render(<App />);
+
+		await vi.waitFor(() =>
+			expect(sockets).toContainEqual(expect.stringMatching(MCP_SOCKET)),
+		);
 	});
 
 	test("keeps local Git actions available in the sidebar without a remote server", async () => {

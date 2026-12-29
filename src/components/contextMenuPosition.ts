@@ -65,10 +65,13 @@ export function getContextMenuPositionStyle(point: ContextMenuPoint, options: Co
 
   if (options.minWidth !== undefined) style.minWidth = options.minWidth
 
+  // `translate` brings a menu that is wider than the room beside the pointer back onto the screen.
   if (x > viewport.width / 2) {
     style.right = trailingOffset(viewport.width, x)
+    style.translate = `max(0px, calc(100% - ${spaceBefore(x)}px))`
   } else {
     style.left = x
+    style.translate = `min(0px, calc(${spaceAfter(viewport.width, x)}px - 100%))`
   }
 
   if (availableAbove > availableBelow) {
