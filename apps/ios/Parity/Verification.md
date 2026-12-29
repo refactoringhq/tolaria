@@ -2,6 +2,16 @@
 
 The [capability map](README.md) compares the app with Tolaria Mobile through `498746c8f`. The following checks apply to the development app on `mobile-native-ui`. They cover selected paths through the 218 mapped requirements. Every path still needs its own acceptance evidence before the native app can replace the installed client.
 
+## Large vault startup and the first Inbox tap
+
+On 29 December 2026 a fresh clone of `c9caa2fc8` was tested on the Mac mini with disposable vaults. Both local HTML prototypes matched the bundled archive. In each, Personal → Inbox → Launch meeting retained an edit after opening and closing Properties.
+
+- **Cached lists (V05).** With 10,000 newer archived notes and 60 older Inbox notes, the previous preview opened an empty All Notes list. The refreshed cache now opens Inbox with a count of 60. [StartupWindowTests](../Tests/TolariaCoreTests/StartupWindowTests.swift) checks the first 48 paths and total for each primary list after cache reload, the 10,000-item cap, exclusion of body text and delivery of a queued open. Existing caches need a live refresh.
+- **Scrolling (L23).** [LibraryWindowTests](../Tests/TolariaCoreTests/LibraryWindowTests.swift) checks the day boundary across expansion. A standalone optimized Swift benchmark on Linux used 10,000 synthetic rows and the same calendar operation. Twenty initial groupings took 590 ms before and 6.7 ms after, with 10,000 and 48 date lookups per pass respectively. This isolates grouping cost. Frame times and memory on devices remain unmeasured. On both the iPhone SE and iPad simulators, the 60-note Inbox expanded to row 60, revealed and dismissed swipe actions, and opened `58.md` while keeping all 10,060 large-fixture files byte-identical.
+- **First tap (L30).** On the SE, a single tap on Reef failed before keyboard input. A separate quick tap showed “Loading note…” and then Inbox. Both SE runs and the earlier 16 Pro failure logs produced SwiftUI’s `Update NavigationAuthority bound path tried to update multiple times per frame`. The compact stack now accepts a Back action only when it shortens the route that the workspace is still showing. A late update from the list can no longer dismiss a newly opened editor.
+
+All 1,232 core tests passed with both large-vault changes, including the new large-archive startup regression (which failed four assertions on the baseline before the fix). On the SE, the updated Debug app and UI runner passed both [first-tap and delayed-save tests](../UITests/EditorHardwareShortcutTests.swift) on the first attempt. Tide opened on one tap and Back returned to Inbox. Reef opened, saved “Coral reef” and showed Properties after Shift-Command-I during the delayed save. Quick Reef opening, Command-2 / Command-1 pane switching, Back to Inbox, Back to sidebar and tapping into the 60-note large-vault Inbox on launch all passed without logging the navigation fault. The iPad large-vault check preceded the phone navigation patch; compact iPad multitasking, linked-note Back and physical keyboards remain unverified. Use the [keyboard fixture](#editor-keyboard-shortcuts--l30) with the extra Reef file for the slow-save case. Keep testing the first tap independently from keyboard delivery.
+
 ## Mac mini verification after the branch audit
 
 On 29 December 2026 the linked Mac used Xcode 27.1 and the iOS 27.0 simulator. The earlier 18.6 runtime was unavailable. The baseline was a private export of `1050de316` so that local work on the Mac was left intact. The Debug app and UI runner built successfully. The [local runner instructions](../README.md#tests) include the XCTest library paths needed on this host.
@@ -928,6 +938,8 @@ On iPhone, [switch panes with Command-2](../UITests/PaneShortcutTests.swift) dur
 ## Editor keyboard shortcuts · L30
 
 Run [EditorHardwareShortcutTests](../UITests/EditorHardwareShortcutTests.swift) on iPhone and iPad with the test runner environment variable `TOLARIA_HARDWARE_FIXTURE=1`. Seed a disposable Inbox with four single-line files, without trailing newlines. Use `Guide.md` containing “Sea grass”, `Tide.md` containing “Tide pools”, `Beach.md` containing “Beach” and `Coast.md` containing “Coast”. Keep all four rows visible on launch.
+
+- On iPhone, run the first-tap test alone on a fresh launch. Tap Tide once as soon as its row is hittable. Verify “Tide pools” in the editor and use Back to return to Inbox. Record any return to the list before sending a key or tapping Back.
 
 - With the caret in Guide, type “, ink”. Shift-Command-I twice should show and hide Properties. On iPad the column returns to the list. On iPhone the sheet closes.
 - In Tide, tap Done and repeat the shortcut twice. Also try one Escape while Properties is visible. XCTest can drop Escape on iOS 18.6. For an independent check, use AXe on the disposable simulator with `key-combo --modifiers 227,225 --key 12`, then `key 41`, each with the simulator UDID. Check the visibility of `inspector.close` after each key.

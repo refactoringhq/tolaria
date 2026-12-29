@@ -93,8 +93,18 @@ struct WorkspaceRoot: View {
         return [.list] + (0...model.navigationTrail.linkedSources.count).map(Route.note)
     }
 
+    private var phonePath: Binding<[Route]> {
+        let shown = routes
+        return Binding(get: { shown }, set: { updated in
+            // The workspace owns pushes. A stack still mounting the list can
+            // echo its old path after the first note has already opened.
+            guard updated.count < shown.count, shown.starts(with: updated), shown == routes else { return }
+            changeRoutes(updated)
+        })
+    }
+
     private var phone: some View {
-        NavigationStack(path: Binding(get: { routes }, set: changeRoutes)) {
+        NavigationStack(path: phonePath) {
             ZStack { Sidebar() }
                 .navigationDestination(for: Route.self) { page in
                     switch page {

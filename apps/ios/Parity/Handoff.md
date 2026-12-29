@@ -4,7 +4,7 @@
 
 ## Development since the 509 snapshot
 
-Start with the [Mac mini results](Verification.md#mac-mini-verification-after-the-branch-audit). The Xcode 27.1 run uncovered failures involving UTF-8 byte order marks and directory URLs. The fixes passed all 1,230 core tests and 85 Git tests. The simulator used iOS 27.0. Keep the 18.6 checks below as historical evidence and verify the current build on older systems and physical devices.
+Start with the [latest startup and navigation checks](Verification.md#large-vault-startup-and-the-first-inbox-tap), then the [Mac mini results](Verification.md#mac-mini-verification-after-the-branch-audit). The Xcode 27.1 run uncovered failures involving UTF-8 byte order marks and directory URLs. The fixes passed all 1,230 core tests and 85 Git tests. The simulator used iOS 27.0. Keep the 18.6 checks below as historical evidence and verify the current build on older systems and physical devices.
 
 The [branch audit](Verification.md#branch-audit-after-the-509-handoff) records the current checks. The branch now requires a valid primary catalog to remove a Git checkout, protects table boundaries and backlinks when editing links, keeps inserted media tied to the selected file and preserves disabled filename changes during [settings recovery](SignedUpgrade.md#installation-preferences-on-return). Shift-Command-I now waits for an active Done save and protects nested inspector forms. Start native QA with the [updated keyboard fixtures](Verification.md#editor-keyboard-shortcuts--l30). The results below describe the original handoff. No newer signed build or device verification is implied.
 
@@ -24,7 +24,7 @@ From a fresh checkout of `refactoringhq/tolaria`, switch to `mobile-native-ui` a
 
 ## Next check · L30 and the first Inbox tap
 
-Read the [iOS 27 results](Verification.md#editing-toolbar-and-keyboard-on-ios-27) first. Done now stays visible at the default phone text size. On a fresh iPhone launch, record the first row tap and whether the editor opens before sending any keys. The first Reef attempt remained in Inbox. Verify the same behavior on a smaller iPhone and in an iPad split view. The following observations are from the earlier 509 run.
+The [latest SE run](Verification.md#large-vault-startup-and-the-first-inbox-tap) reproduced a return to Inbox before keyboard input. The compact navigation fix passed both first-tap tests. Run `testFirstPhoneTapOpensTheNoteAndBackStillReturnsToInbox` before testing shortcuts. Keep the [earlier iOS 27 observations](Verification.md#editing-toolbar-and-keyboard-on-ios-27) for comparison. Check repeated cold starts, interactive Back and split-view resizing on a physical iPad with a keyboard. The following observations are from the earlier 509 run.
 
 [InspectorShortcut](../App/InspectorShortcut.swift) registers Shift-Command-I on the current window through [WorkspaceRoot](../App/WorkspaceRoot.swift). The command stays registered across sheet presentation. Command-I still belongs to the text editor. This change addresses missed key presses after Done and after closing Properties on iPhone. It still needs a reliable result under repeated input.
 

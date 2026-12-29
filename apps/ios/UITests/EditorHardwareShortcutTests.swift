@@ -13,6 +13,21 @@ final class EditorHardwareShortcutTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     }
 
+    func testFirstPhoneTapOpensTheNoteAndBackStillReturnsToInbox() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        app.launch()
+        let row = app.buttons["note.Tide.md"].firstMatch
+        XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 16))
+        row.tap()
+        XCTAssertTrue(editor.wait(for: \.isHittable, toEqual: true, timeout: 7))
+        XCTAssertEqual(editor.value as? String, "Tide pools")
+        capture("First tap opened Tide")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        capture("Back returned to Inbox")
+    }
+
     func testPropertiesShortcutDuringDoneSave() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TOLARIA_HARDWARE_SAVE_FIXTURE"] == "1")
         app.launchEnvironment["TOLARIA_HOLD_TYPING_SAVE"] = "1"
