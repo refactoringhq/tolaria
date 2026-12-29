@@ -28,6 +28,7 @@ function useHarness() {
     enabled: true,
     entries,
     isVaultLoading: false,
+    lookUpNote: async () => null,
     openNote,
     selection,
     setSelection,
@@ -149,6 +150,15 @@ describe('usePhoneNoteStack', () => {
     expect(back).not.toHaveBeenCalled()
     expect(result.current.stack.pane).toBe('list')
     await waitFor(() => { expect(noteParam()).toBeNull() })
+  })
+
+  it('shows the list when the note in the URL is nowhere to be found', async () => {
+    localStorage.setItem(APP_STORAGE_KEYS.lastActiveNotePath, 'welcome.md')
+    const { result } = renderAt('/?vault=demo-vault-v2&note=gone.md')
+
+    await waitFor(() => { expect(window.location.search).toBe('?vault=demo-vault-v2') })
+    expect(result.current.stack.pane).toBe('list')
+    expect(result.current.activeNotePath).toBeNull()
   })
 
   it('shows a note opened elsewhere, such as a wikilink or search', async () => {
