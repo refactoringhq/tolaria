@@ -1,35 +1,39 @@
 ---
 type: ADR
 id: "0345"
-title: "Living UI catalog with separated Desktop and Web capture pipelines"
+title: "Living interactive UI catalog with separated Desktop and Web live mounts"
 status: active
-date: 2026-12-27
+date: 2026-12-28
 ---
 
 ## Context
 
-Tolaria now spans two distinct primary shells built from shared React/BlockNote code — **Tolaria Desktop** (Tauri shell with local multi-vault management, Git sync/history, MCP setup, CLI AI agents, and desktop-only Settings) and **Tolaria Web** (static browser bundle against the remote collaboration server, plus hosted account, billing, onboarding, invitation, recovery, and transactional email surfaces in the private `tolaria-cloud` repository, plus public marketing/legal pages).
+Tolaria spans two distinct primary shells built from shared React/BlockNote code — **Tolaria Desktop** (Tauri shell with local multi-vault management, Git sync/history, MCP setup, CLI AI agents, export folder settings, and permanent deletion) and **Tolaria Web** (static browser bundle against the remote collaboration server, plus hosted account, billing, onboarding, invitation, recovery, and transactional email surfaces in the private `tolaria-cloud` repository, plus public marketing/legal pages).
 
-Reviewing the entire interface across both platforms, themes (Light/Dark), viewports (Desktop/Tablet/Phone), and edge-case flows (expired invitations, revoked public links, payment failures, interrupted sessions, seat caps, GitHub connection errors) previously required either opening each flow manually or reading disconnected static mockups that drifted from the real app.
+An initial iteration captured static PNG screenshots via Playwright and ran pixel diffs. While faithful to rendered pixels, static screenshots prevented interactive inspection (clicking buttons, opening menus/dialogs, typing in forms, testing responsive widths, toggling state knobs) and added heavy Playwright capture churn and binary storage overhead.
 
 ## Decision
 
-**Build a private, living UI catalog in `apps/ui-catalog` that keeps Desktop and Web strictly separated at the registry, capture, diff, and UI levels, while keeping proprietary cloud templates inside `tolaria-cloud`.**
+**Run the Tolaria UI Catalog (`apps/ui-catalog`) as a screenshot-free, live interactive catalog by default, mounting real Tolaria components, real app shells, real Cloud HTML, and real email templates inside isolated sandbox iframes.**
 
-- **Declarative scenario registry, automated visuals**: Flows and screen stops live in version-controlled TypeScript registries (`apps/ui-catalog/scenarios/desktopFlows.ts` and `apps/ui-catalog/scenarios/webFlows.ts`) with stable dot-separated keys (e.g., `desktop.workspace.default`, `invite.email`, `sharing.link-edit`), descriptions, roles, and provenance (`desktop-app`, `desktop-native`, `web-app`, `web-cloud`, `web-email`, `web-site`, `external`, `planned`). Screenshots are never hand-drawn; they are generated automatically from the running products.
-- **Strict Desktop vs. Web separation**: Desktop captures run against the desktop Vite target (`apps/ui-catalog/capture/desktop.capture.spec.ts`) with desktop capabilities enabled; Web App captures run against the built static web bundle (`apps/web/dist`), the real `apps/server`, and `ShareFront` (`apps/ui-catalog/capture/web.capture.spec.ts`); Website captures run against the built landing/docs site. Native captures remain labeled distinctly from browser-mode previews.
-- **AGPL / proprietary boundary preserved**: `tolaria-cloud` never leaks proprietary source code into `refactoringhq/tolaria`. Instead, `apps/ui-catalog/engine/manifestMerger.ts` ingests standard JSON capture fragments (`fragment.json` + PNG assets). A sibling capture adapter in `tolaria-cloud/tools/ui-catalog-capture/` imports the real `worker/src/*Pages.ts` and `worker/src/emails.ts` renderers, captures them via Playwright, and emits a fragment that merges into the unified catalog.
-- **Zero-dependency visual diffing & baseline review**: `apps/ui-catalog/engine/pngCodec.ts`, `pixelDiff.ts`, and `baselineEngine.ts` decode/encode PNGs using Node's built-in `zlib`, compute perceptual YIQ pixel diffs and heatmap overlays against the last reviewed baseline, and track review approvals (`Current` vs. `Previous` vs. `Proposed` design explorations) without introducing native image-processing binaries.
-- **Custom Tolaria-styled viewer & private hosting**: `apps/ui-catalog/src/` renders a three-view React + Vite application (`Flows`, `Screens`, `Changes`) using Tolaria's own palette and shadcn/ui primitives, permanent deep-linkable URLs, arrow-key flow stepping, interactive before/after comparison modes (Split Slider, Side-by-Side, Pixel Diff Heatmap, Onion Skin), and connected design proposals. A ready-to-deploy Cloudflare Worker + R2 + Access package (`apps/ui-catalog/worker/`) serves `ui.tolaria.md` privately.
+- **Real components & real app shells (hybrid)**: Dialogs, menus, notices, drawers, and panels import and render real components directly from `src/components/*` inside `sandbox.html`, backed by a typed in-frame Virtual Hosted Backend (`src/sandbox/virtualBackend.ts`) that intercepts `/api/*` and `/v1/*` in memory so real hooks and stores (`accountStore`, `sharingStore`, `deletedNotesStore`, `noteHistoryClient`) stay unmodified. Full workspace, editor, and collection screens lazy-boot the real `src/App.tsx` shell in disposable Desktop or Web mode.
+- **Strict Desktop vs. Web separation**: Scenarios remain strictly separated in `apps/ui-catalog/scenarios/` (`desktopFlows.ts` vs. `web*.ts`) with explicit platform tabs and source badges (`Desktop App`, `Web App`, `Cloud Page`, `Email Template`, `Website`, `External Handoff`).
+- **AGPL / proprietary boundary preserved without Playwright**: `tolaria-cloud/tools/ui-catalog-capture/exportHtml.mjs` executes the real `worker/src/*Pages.ts` and `worker/src/emails.ts` functions directly in Node (~200 ms) and emits raw HTML documents. `apps/ui-catalog/engine/htmlSanitizer.ts` strips active scripts, neutralizes links/forms, stamps static Light/Dark theme attributes, and publishes them strictly to the private R2 bucket behind Cloudflare Access, served under `default-src 'none'` + `frame-ancestors 'self'` and mounted in zero-script `<iframe sandbox="">` frames.
+- **Structural reliability guardrails**:
+  1. Same-repo `tsc --noEmit` + Vite multi-page build catches component prop or protocol drift before push.
+  2. `pnpm ui-catalog:validate` enforces 1-to-1 coverage between `scenarios/` and `scenarios/liveMounts.ts` + `src/sandbox/`.
+  3. `pnpm ui-catalog:health` runs a fast Playwright render-health smoke test asserting zero uncaught exceptions, zero `console.error`, zero failed HTTP responses, and non-empty DOM across live mounts and the Components workbench.
+  4. Lightweight Git history matching (`engine/gitHistory.ts`) powers the **Recent** view without storing baseline PNGs or pixel-diff artifacts.
+- **Dedicated Components workbench & Inspect drawer**: A built-in **Components** tab (`src/components/ui/*`, `web-chrome/*`, `sharing/*`, dialogs, design tokens) and collapsible **Inspect** drawer provide live prop/state controls, an interactive callback/navigation event log, free viewport width resizing, and bidirectional links between Flows and Components.
 
 ## Options considered
 
-- **Custom catalog viewer + Playwright capture + fragment merge** (chosen): Reviews complete connected user journeys across Desktop, Web App, Cloud pages, and Emails with permanent URLs, baseline diffs, and design proposals, while reusing existing Playwright and `apps/server` infrastructure.
-- **Storybook as the primary catalog**: Strong for isolated UI primitives, but costly and brittle for full multi-user journeys, server-rendered Worker pages, and transactional emails.
-- **Hand-maintained mockup artifacts**: Fast to sketch initially, but immediately drifts from shipped components and misses real layout/theme regressions.
+- **Real-component interactive sandbox + sanitized Cloud HTML (chosen)**: Instant interactive inspection across 116 of 118 screens with compile-time safety, fast CI render-health checks, and zero binary screenshot churn.
+- **Playwright PNG screenshot capture + pixel-diffing**: Accurate snapshots, but non-interactive, slow to refresh, and noisy to maintain across hundreds of variants.
+- **External Storybook installation**: Strong for isolated UI primitives, but adds heavy dependency/bundler friction alongside React 19 + Tailwind v4 + Vite 7 and does not naturally unify connected Flows, full app shells, Cloud pages, and emails.
 
 ## Consequences
 
-- Every new user-facing screen or meaningful edge-case state in Desktop or Web should register a scenario in `apps/ui-catalog/scenarios/` and add or update its capture step.
-- Generated capture binaries and merged catalog artifacts stay gitignored (`apps/ui-catalog/public/catalog-data/` and `apps/ui-catalog/data/`); CI uploads them to R2 (or CircleCI artifacts) and refreshes the catalog automatically on `main` and nightly schedules.
-- Unimplemented or third-party states (such as Stripe-hosted checkout or planned trash/undo flows governed by ADR 0045) remain explicitly badged as `external` or `planned` instead of being faked.
+- Every new user-facing screen or meaningful UI state in Desktop or Web registers its scenario in `apps/ui-catalog/scenarios/` and adds its live mount in `apps/ui-catalog/scenarios/liveMounts.ts` + `apps/ui-catalog/src/sandbox/`.
+- Generated runtime data stays gitignored (`apps/ui-catalog/public/catalog-data/` and `apps/ui-catalog/data/`).
+- Only external third-party surfaces (Stripe Checkout) remain unmounted and explicitly badged as `External Handoff`.

@@ -1,38 +1,33 @@
-import {
-	type CatalogScreenEntry,
-	type FlowDefinition,
-	variantId,
+import type {
+	CatalogScreenEntry,
+	FlowDefinition,
 } from "../../scenarios/schema.ts";
-import type { CatalogRouteState } from "../state/catalogRoute.ts";
 
 function stepStatusDot(
 	entry: CatalogScreenEntry,
-): { color: string; title: string } | null {
-	if (entry.changeStatus === "changed") {
-		return {
-			color: "bg-[var(--accent-red)]",
-			title: "Visual diff awaiting review",
-		};
-	}
-	if (entry.changeStatus === "new") {
-		return {
-			color: "bg-[var(--accent-blue)]",
-			title: "New capture awaiting review",
-		};
-	}
-	if (entry.changeStatus === "unchanged") {
+): { color: string; title: string } {
+	if (entry.availability === "live") {
+		if (entry.recentChanges.length > 0) {
+			return {
+				color: "bg-[var(--accent-blue)]",
+				title: "Live · changed in recent commits",
+			};
+		}
 		return {
 			color: "bg-[var(--accent-green)]",
-			title: "Reviewed and matching baseline",
+			title: "Live interactive screen",
 		};
 	}
-	if (entry.availability === "planned" || entry.availability === "external") {
+	if (entry.availability === "external" || entry.availability === "planned") {
 		return {
-			color: "bg-[var(--border-strong)]",
-			title: "Planned or external stop",
+			color: "bg-[var(--accent-yellow)]",
+			title: "External third-party handoff",
 		};
 	}
-	return null;
+	return {
+		color: "bg-[var(--border-strong)]",
+		title: "Pending asset sync",
+	};
 }
 
 function FlowStepRow({
@@ -62,12 +57,10 @@ function FlowStepRow({
 					</span>
 					<span className="truncate">{entry.scenario.title}</span>
 				</span>
-				{dot && (
-					<span
-						title={dot.title}
-						className={`size-1.5 shrink-0 rounded-full ${dot.color}`}
-					/>
-				)}
+				<span
+					title={dot.title}
+					className={`size-1.5 shrink-0 rounded-full ${dot.color}`}
+				/>
 			</button>
 		</li>
 	);
@@ -114,49 +107,32 @@ export function FlowSidebarList({
 	);
 }
 
-function FilmstripThumb({
+function FilmstripStepPill({
 	entry,
 	isActive,
-	route,
 	onClick,
 }: {
 	entry: CatalogScreenEntry;
 	isActive: boolean;
-	route: CatalogRouteState;
 	onClick: () => void;
 }) {
-	const variant =
-		entry.current[variantId(route.viewport, route.theme)] ??
-		Object.values(entry.current)[0];
+	const dot = stepStatusDot(entry);
 	const borderClass = isActive
-		? "border-[var(--accent-blue)] ring-2 ring-[var(--state-focus-halo)]"
-		: "border-[var(--border-default)] hover:border-[var(--border-strong)]";
+		? "border-[var(--accent-blue)] bg-[var(--state-selected)] text-[var(--text-primary)]"
+		: "border-[var(--border-default)] bg-[var(--surface-sidebar)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]";
 	return (
 		<button
 			type="button"
 			onClick={onClick}
-			className={`group flex w-32 shrink-0 flex-col overflow-hidden rounded-md border text-left transition-all cursor-pointer ${borderClass}`}
+			className={`flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${borderClass}`}
 		>
-			<div className="relative h-14 w-full overflow-hidden bg-[var(--surface-sidebar)]">
-				{variant ? (
-					<img
-						src={`./${variant.imagePath}`}
-						alt={entry.scenario.title}
-						loading="lazy"
-						className="h-full w-full object-cover object-top"
-					/>
-				) : (
-					<div className="flex h-full items-center justify-center text-[10px] text-[var(--text-muted)]">
-						{entry.scenario.source}
-					</div>
-				)}
-			</div>
-			<div className="truncate px-1.5 py-1 text-[10px] text-[var(--text-secondary)]">
-				<span className="catalog-mono mr-1 text-[var(--text-muted)]">
-					{entry.scenario.step}
-				</span>
+			<span className={`size-1.5 shrink-0 rounded-full ${dot.color}`} />
+			<span className="catalog-mono text-[10px] text-[var(--text-muted)]">
+				{entry.scenario.step}
+			</span>
+			<span className="max-w-44 truncate font-medium">
 				{entry.scenario.title}
-			</div>
+			</span>
 		</button>
 	);
 }
@@ -165,13 +141,11 @@ export function FlowFilmstrip({
 	flow,
 	screenMap,
 	activeKey,
-	route,
 	onSelectScreen,
 }: {
 	flow: FlowDefinition;
 	screenMap: Map<string, CatalogScreenEntry>;
 	activeKey: string;
-	route: CatalogRouteState;
 	onSelectScreen: (screenKey: string) => void;
 }) {
 	return (
@@ -180,11 +154,10 @@ export function FlowFilmstrip({
 				const entry = screenMap.get(key);
 				if (!entry) return null;
 				return (
-					<FilmstripThumb
+					<FilmstripStepPill
 						key={key}
 						entry={entry}
 						isActive={key === activeKey}
-						route={route}
 						onClick={() => onSelectScreen(key)}
 					/>
 				);

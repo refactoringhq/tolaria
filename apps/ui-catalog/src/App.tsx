@@ -6,9 +6,9 @@ import type {
 	FlowDefinition,
 } from "../scenarios/schema.ts";
 import { CatalogHeader } from "./components/CatalogHeader.tsx";
-import { ChangesReviewView } from "./components/ChangesReviewView.tsx";
+import { ComponentWorkbenchView } from "./components/ComponentWorkbenchView.tsx";
 import { FlowWalkthroughView } from "./components/FlowWalkthroughView.tsx";
-import { ProposalModal } from "./components/ProposalModal.tsx";
+import { RecentChangesView } from "./components/RecentChangesView.tsx";
 import { ScreenGalleryView } from "./components/ScreenGalleryView.tsx";
 import { ShortcutsModal } from "./components/ShortcutsModal.tsx";
 import { useCatalogKeyboard } from "./state/useCatalogKeyboard.ts";
@@ -23,8 +23,8 @@ interface DerivedCatalogView {
 	platformFlows: FlowDefinition[];
 	orderedScreenKeys: string[];
 	activeScreen: CatalogScreenEntry | undefined;
-	desktopChanges: number;
-	webChanges: number;
+	desktopRecentCount: number;
+	webRecentCount: number;
 	platformChangedScreens: CatalogScreenEntry[];
 }
 
@@ -40,12 +40,13 @@ function matchesSearch(entry: CatalogScreenEntry, query: string): boolean {
 	return fields.some((field) => field.toLowerCase().includes(needle));
 }
 
-function countChanges(
+function countRecent(
 	manifest: CatalogManifest,
 	platform: CatalogPlatform,
 ): number {
 	return manifest.screens.filter(
-		(item) => item.scenario.platform === platform && item.hasChanges,
+		(item) =>
+			item.scenario.platform === platform && item.recentChanges.length > 0,
 	).length;
 }
 
@@ -80,21 +81,31 @@ function deriveCatalogView(
 		platformFlows,
 		orderedScreenKeys,
 		activeScreen,
-		desktopChanges: countChanges(manifest, "desktop"),
-		webChanges: countChanges(manifest, "web"),
-		platformChangedScreens: platformScreens.filter((entry) => entry.hasChanges),
+		desktopRecentCount: countRecent(manifest, "desktop"),
+		webRecentCount: countRecent(manifest, "web"),
+		platformChangedScreens: platformScreens.filter(
+			(entry) => entry.recentChanges.length > 0,
+		),
 	};
 }
 
 function CatalogActiveView({
+	manifest,
 	state,
 	derived,
-	onOpenProposal,
 }: {
+	manifest: CatalogManifest;
 	state: CatalogAppState;
 	derived: DerivedCatalogView;
-	onOpenProposal: () => void;
 }) {
+	const openScreen = (entry: CatalogScreenEntry) =>
+		state.updateRoute({
+			view: "flows",
+			platform: entry.scenario.platform,
+			flowId: entry.scenario.flowId,
+			screenKey: entry.scenario.key,
+		});
+
 	if (state.route.view === "screens") {
 		return (
 			<ScreenGalleryView
@@ -102,27 +113,26 @@ function CatalogActiveView({
 				screens={derived.filteredScreens}
 				route={state.route}
 				onUpdateRoute={state.updateRoute}
-				onOpenScreen={(entry) =>
-					state.updateRoute({
-						view: "flows",
-						platform: entry.scenario.platform,
-						flowId: entry.scenario.flowId,
-						screenKey: entry.scenario.key,
-					})
-				}
+				onOpenScreen={openScreen}
+			/>
+		);
+	}
+	if (state.route.view === "components") {
+		return (
+			<ComponentWorkbenchView
+				screens={manifest.screens}
+				route={state.route}
+				onUpdateRoute={state.updateRoute}
+				onOpenScreen={openScreen}
 			/>
 		);
 	}
 	if (state.route.view === "changes") {
 		return (
-			<ChangesReviewView
+			<RecentChangesView
 				platform={state.route.platform}
 				changedScreens={derived.platformChangedScreens}
-				route={state.route}
-				onUpdateRoute={state.updateRoute}
-				onNotify={state.notify}
-				onApproveScreens={state.approveScreens}
-				onOpenProposalModal={onOpenProposal}
+				onOpenScreen={openScreen}
 			/>
 		);
 	}
@@ -135,10 +145,9 @@ function CatalogActiveView({
 			route={state.route}
 			onUpdateRoute={state.updateRoute}
 			onNotify={state.notify}
-			onApproveScreen={(key) =>
-				void state.approveScreens([key], state.route.platform)
+			onOpenComponent={(componentId) =>
+				state.updateRoute({ view: "components", componentId })
 			}
-			onOpenProposalModal={onOpenProposal}
 		/>
 	);
 }
@@ -160,7 +169,6 @@ export function App() {
 	const state = useCatalogState();
 	const searchInputRef = useRef<HTMLInputElement | null>(null);
 	const [shortcutsOpen, setShortcutsOpen] = useState(false);
-	const [proposalOpen, setProposalOpen] = useState(false);
 
 	const derived = useMemo(
 		() => (state.manifest ? deriveCatalogView(state.manifest, state) : null),
@@ -198,8 +206,8 @@ export function App() {
 				manifest={state.manifest}
 				route={state.route}
 				chromeTheme={state.chromeTheme}
-				desktopChanges={derived.desktopChanges}
-				webChanges={derived.webChanges}
+				desktopRecentCount={derived.desktopRecentCount}
+				webRecentCount={derived.webRecentCount}
 				searchInputRef={searchInputRef}
 				onUpdateRoute={state.updateRoute}
 				onToggleChromeTheme={state.toggleChromeTheme}
@@ -207,19 +215,9 @@ export function App() {
 			/>
 
 			<CatalogActiveView
+				manifest={state.manifest}
 				state={state}
 				derived={derived}
-				onOpenProposal={() => setProposalOpen(true)}
-			/>
-
-			<ProposalModal
-				open={proposalOpen}
-				entry={derived.activeScreen}
-				viewport={state.route.viewport}
-				theme={state.route.theme}
-				writable={state.writable}
-				onOpenChange={setProposalOpen}
-				onSubmit={state.submitProposal}
 			/>
 
 			<ShortcutsModal open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
