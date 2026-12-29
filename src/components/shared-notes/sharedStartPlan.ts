@@ -5,9 +5,9 @@ import { setSharedListOpen } from "../../lib/sharing/sharedList";
 import { sharedVaultHref } from "../../lib/sharing/sharedVaultLocation";
 import {
 	type IncomingShare,
+	isWholeVault,
 	listIncomingShares,
 } from "../../lib/sharing/sharesApi";
-import { isWholeVault } from "./sharedRows";
 
 /** Why the page has nothing to open; `leaving` while the browser is on its way elsewhere. */
 export type SharedStartState = "leaving" | "empty" | "failed";

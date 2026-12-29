@@ -143,8 +143,7 @@ describe('sharing in the vault menu', () => {
     expect(screen.queryByTestId('vault-menu-popover')).toBeNull()
     const item = await screen.findByTestId('shared-with-me-item')
     expect(item).toHaveTextContent('tea')
-    expect(item).toHaveTextContent('from @luca')
-    expect(item).toHaveTextContent('Can view')
+    expect(item).toHaveTextContent('from @luca · View only')
     fireEvent.click(screen.getByTestId('shared-with-me-open'))
 
     expect(assign).toHaveBeenCalledWith('/vaults/v_9/?note=ideas%2Ftea.md')

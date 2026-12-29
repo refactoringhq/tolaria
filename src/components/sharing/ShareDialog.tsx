@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { translate, type AppLocale } from '../../lib/i18n'
 import { refreshSharing } from '../../lib/sharing/sharingStore'
+import { PublicLinksList } from './PublicLinksList'
 import { ShareLinkSection } from './ShareLinkSection'
 import { SharePeopleList } from './SharePeopleList'
 import { ShareInviteForm } from './ShareInviteForm'
@@ -24,7 +25,9 @@ function ShareDialogBody({ vaultId, notePath, noteTitle = '', locale }: Omit<Sha
     <>
       <ShareInviteForm form={form} canShareNote={notePath !== null} locale={locale} />
       <SharePeopleList vaultId={vaultId} notePath={listedFor} form={form} locale={locale} />
-      {listedFor && <ShareLinkSection notePath={listedFor} noteTitle={noteTitle} locale={locale} />}
+      {listedFor
+        ? <ShareLinkSection notePath={listedFor} noteTitle={noteTitle} locale={locale} />
+        : <PublicLinksList locale={locale} />}
     </>
   )
 }
@@ -32,7 +35,7 @@ function ShareDialogBody({ vaultId, notePath, noteTitle = '', locale }: Omit<Sha
 /**
  * Invite people to a note as guests or to the entire vault as members, whether they have an account
  * or not (TOL-638), change their role or take it away (TOL-237), and share the note with anyone who
- * has its link (TOL-431).
+ * has its link (TOL-431). The vault's dialog lists the links of all its notes (TOL-674).
  */
 export function ShareDialog({ open, onOpenChange, ...shared }: ShareDialogProps) {
   const { locale } = shared

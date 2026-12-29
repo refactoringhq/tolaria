@@ -99,6 +99,11 @@ export function forgetOutgoingShare(id: string): void {
   publish({ ...state, outgoing: state.outgoing.filter((share) => share.id !== id) })
 }
 
+/** Something others shared was given up in this page (TOL-675). */
+export function forgetIncomingShare(id: string): void {
+  publish({ ...state, incoming: state.incoming.filter((share) => share.id !== id) })
+}
+
 /** Someone was invited in this page, or their invitation changed. */
 export function rememberInvitation(invitation: ShareInvitation): void {
   const others = state.invitations.filter((existing) => existing.id !== invitation.id)

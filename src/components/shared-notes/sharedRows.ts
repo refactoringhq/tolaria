@@ -1,7 +1,6 @@
-import { ACCESS_VAULT_SCOPE } from "../../../packages/protocol/src/index";
 import { shownName } from "../../lib/account/accountNames";
 import { type AppLocale, type TranslationKey, translate } from "../../lib/i18n";
-import type { IncomingShare } from "../../lib/sharing/sharesApi";
+import { type IncomingShare, isWholeVault } from "../../lib/sharing/sharesApi";
 import type { SharedRole } from "../../lib/sharing/vaultAccess";
 import type { VaultEntry } from "../../types";
 import { noteName } from "../sharing/shareView";
@@ -27,10 +26,6 @@ interface SharedRowsOptions {
 /** A role as the person who was given it reads it. */
 export function ownRoleKey(role: SharedRole): TranslationKey {
 	return role === "editor" ? "sharing.role.editor" : "sharedNotes.viewOnly";
-}
-
-export function isWholeVault({ scope }: IncomingShare): boolean {
-	return scope === ACCESS_VAULT_SCOPE;
 }
 
 function titleOf(
