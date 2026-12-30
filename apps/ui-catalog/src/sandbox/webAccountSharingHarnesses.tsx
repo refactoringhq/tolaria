@@ -21,6 +21,7 @@ import { RenameVaultDialog } from "@/components/web-chrome/RenameVaultDialog";
 import { WebVaultMenu } from "@/components/web-chrome/WebVaultMenu";
 import { WEB_MENU_CLASS } from "@/components/web-chrome/webMenu";
 import { resetAccountForTests } from "@/lib/account/accountStore";
+import { keepInstallQuestion } from "@/lib/installApp";
 import { openNoteHistory } from "@/lib/noteHistory/noteHistoryDrawerStore";
 import { resetAcceptedInvitationForTests } from "@/lib/sharing/invitationWelcome";
 import { askToLeave } from "@/lib/sharing/leavingShare";
@@ -37,9 +38,23 @@ import { type ControlMap, emitSandboxEvent } from "./sandboxBridge.ts";
 import { useHostedSandboxBackend } from "./useHostedSandboxBackend.ts";
 import type { VirtualBackendOptions } from "./virtualBackend.ts";
 
+/** Stands in for a browser that can install the site; its question only says that it was asked. */
+function useInstallOffer(offered: boolean): void {
+	useEffect(() => keepInstallQuestion(), []);
+	useEffect(() => {
+		if (!offered) return;
+		const prompt = async () => emitSandboxEvent("install-app:ask", "open");
+		const userChoice = Promise.resolve({ outcome: "dismissed" });
+		const offer = new Event("beforeinstallprompt", { cancelable: true });
+		window.dispatchEvent(Object.assign(offer, { prompt, userChoice }));
+		return () => void window.dispatchEvent(new Event("appinstalled"));
+	}, [offered]);
+}
+
 export function AccountMenuHarness({ controls }: { controls: ControlMap }) {
 	const plan = String(controls.plan ?? "active") as AccountPlanPreset;
 	const loggedOut = controls.loggedOut === true;
+	useInstallOffer(controls.installable === true);
 	const [open, setOpen] = useState(true);
 	const account = createWebAccount(plan);
 	const state = loggedOut

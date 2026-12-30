@@ -532,6 +532,7 @@ files:
     settings.accountAi.removedFeedback: ca4ddee98251687951e9688c597c1770
     ai.accountModel.error.noKey: 3c555290530af094bc2faf9d5ba5d739
     ai.accountModel.error.invalidKey: 1de9d72154345c49a4be58b37961d74a
+    ai.accountModel.error.noCredit: 76d0e5f50c0cee84d6455bcb5a49d5cd
     ai.accountModel.error.rateLimited: a488995310781eb70afe482d1881df10
     ai.accountModel.error.providerFailed: 75ba614344f46a14a11ef9eb4f134577
     ai.accountModel.error.unavailable: d0736a39a6d6875ac060df307207f5b1
@@ -1257,6 +1258,8 @@ files:
     accountMenu.paymentFailed: 1305a2b0c6c0eaf556d3ac2b18e25155
     accountMenu.ended: 56aa315c6c13bf09d9a96f1f1750ff24
     accountMenu.docs: a3907cd461d8739aa3266047bc4b8c0c
+    accountMenu.install: a263e5cc54ab2a069964d442d7faa2d3
+    accountMenu.installHint: a8d716e7674f00b51219810f122346c7
     accountMenu.logIn: bffe9a3c9a7e00ba00a11749e022d911
     accountMenu.logOut: 4394c8d8e63c470de62ced3ae85de5ae
     logOut.unsentTitle: 58df8ee66dee0d70f5c6392e2ac6ca71

@@ -16,7 +16,8 @@ Every non-2xx answer is JSON: `{ "error": { "code": "<code>", "message": "<text 
 |---|---|---|
 | `no_key` | `/api/ai/chat` for an account with no saved key | 409 |
 | `invalid_key` | The provider refused the key (401/403 from the provider), when saving or chatting | 400 on save, 502 on chat |
-| `invalid_request` | Unknown provider, empty model or key, message too large | 400 |
+| `invalid_request` | Unknown provider, empty model or key, a model the provider doesn't know (when saving), message too large | 400 |
+| `no_credit` | The provider says that the account of the key has no credit left | 502 |
 | `rate_limited` | The front's own limit, or the provider's 429 | 429 |
 | `provider_failed` | The provider failed or timed out | 502 |
 
@@ -27,7 +28,7 @@ Any other code is shown as a generic failure. A 401, 404 or 503 without a known 
 The account's model, or `null`.
 
 ```json
-{ "model": { "provider": "anthropic", "modelId": "claude-sonnet-4-5", "keyHint": "x7Qa" } }
+{ "model": { "provider": "anthropic", "modelId": "claude-sonnet-5-6", "keyHint": "x7Qa" } }
 ```
 
 `provider` is one of `anthropic`, `open_ai`, `gemini`, `open_router`. `keyHint` is the key's last 4 characters. Never the key.
@@ -35,7 +36,7 @@ The account's model, or `null`.
 ## `PUT /api/ai/model`
 
 ```json
-{ "provider": "anthropic", "modelId": "claude-sonnet-4-5", "apiKey": "sk-ant-…" }
+{ "provider": "anthropic", "modelId": "claude-sonnet-5-6", "apiKey": "sk-ant-…" }
 ```
 
 Replaces the account's model and key. The front should check the key with one cheap provider call and answer `invalid_key` if the provider refuses it. Answers like `GET`.

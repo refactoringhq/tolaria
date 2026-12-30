@@ -39,6 +39,7 @@ import {
 import { claimDevice } from './lib/account/deviceStorage'
 import { leaveNothingBehind } from './lib/account/leaveNothing'
 import { onLoggedOut } from './lib/account/pagePerson'
+import { keepInstallQuestion } from './lib/installApp'
 import { prefetchCache } from '../packages/collab-client/src/entriesCachePrefetch'
 import { entriesCacheKey } from '../packages/collab-client/src/entriesCache'
 import { applySharedVaultBase, remoteVaultConfig } from './lib/vaultBackend/remoteConfig'
@@ -329,6 +330,7 @@ function renderWebRoot(): void {
 
 // Web only (TOL-24): touch targets and long-press menus, set before the first paint.
 if (IS_WEB_BUILD) installTouchInput()
+if (IS_WEB_BUILD) keepInstallQuestion()
 if (IS_WEB_BUILD) renderWebRoot()
 else renderLazyRoot()
 
