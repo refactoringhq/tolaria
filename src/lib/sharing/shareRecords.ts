@@ -25,7 +25,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-const NOTE_FILE = /\.md$/iu
+const NOTE_FILE = /\.md$/i
 
 /** A vault-relative path of one `.md` note: no leading slash, no empty, `.` or `..` segment. */
 export function isNotePath(path: unknown): path is string {

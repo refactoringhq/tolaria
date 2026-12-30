@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { imitateAppleSiliconWebKit } from '../../../../src/test-utils/appleSiliconWebKit'
 import { mobileDiagramFenceHtml, mobileMarkdownHasDiagrams, readMobileDiagramSource } from './mobileDiagramMarkdown'
 import { mobileMarkdownBodyToTentapHtml, tiptapJsonToMobileMarkdown } from './mobileDocumentContent'
 
@@ -18,6 +19,15 @@ describe('mobile diagram source preservation', () => {
       expect(readMobileDiagramSource(source)).toBeNull()
       expect(mobileDiagramFenceHtml(source)).toBeNull()
     }
+  })
+
+  it('recognizes a diagram with an emoji where WebKit misses line breaks after an emoji', () => {
+    imitateAppleSiliconWebKit()
+    const source = '```mermaid\nflowchart LR\n  A[🔨 Tech] --> B[Process]\n```'
+    expect(readMobileDiagramSource(source)).toEqual({
+      kind: 'mermaid', source, content: 'flowchart LR\n  A[🔨 Tech] --> B[Process]',
+    })
+    expect(mobileMarkdownHasDiagrams(`🔨 Tech\n\n${source}`)).toBe(true)
   })
 
   it('encodes diagram source as inert HTML data', () => {

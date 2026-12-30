@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { imitateAppleSiliconWebKit } from '../test-utils/appleSiliconWebKit'
 import {
   installRichEditorMarkdownSerializer,
   restoreBlankBlockquoteParagraphs,
@@ -43,5 +44,21 @@ describe('rich-editor Markdown serialization', () => {
 
     expect(serializeRichEditorBodyToMarkdown(editor)).toBe('Keep [[Project Alpha]] fast.\n')
     expect(blocksToMarkdownLossy).not.toHaveBeenCalled()
+  })
+
+  it('ends a code block without an empty line where WebKit misses what follows an emoji', () => {
+    const editor: RichEditorMarkdownSerializer = {
+      document: [{
+        type: 'codeBlock',
+        props: { language: 'js' },
+        content: [{ type: 'text', text: '// 🔨 test\n', styles: {} }],
+        children: [],
+      }],
+      blocksToMarkdownLossy: vi.fn(() => ''),
+    }
+    installRichEditorMarkdownSerializer(editor)
+    imitateAppleSiliconWebKit()
+
+    expect(serializeRichEditorBodyToMarkdown(editor)).toBe('```js\n// 🔨 test\n```\n')
   })
 })
