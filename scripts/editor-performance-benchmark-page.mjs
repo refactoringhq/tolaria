@@ -1,4 +1,4 @@
-/* global document, Event, HTMLElement, localStorage, performance, requestAnimationFrame, Response, URL, window */
+/* global document, Event, HTMLElement, localStorage, MessageChannel, performance, requestAnimationFrame, Response, URL, window */
 
 // Synthetic vault fixtures and browser-page helpers for editor-performance-benchmark.mjs.
 
@@ -24,6 +24,18 @@ export function largeMarkdown(sectionCount, title) {
     '',
     ...paragraphs,
   ].join('\n')
+}
+
+export function chapteredMarkdown({ chapterCount, paragraphsPerChapter, title }) {
+  const chapters = Array.from({ length: chapterCount }, (_, chapterIndex) => {
+    const chapter = chapterIndex + 1
+    const paragraphs = Array.from({ length: paragraphsPerChapter }, (_, paragraphIndex) => (
+      `Paragraph ${chapter}.${paragraphIndex + 1} has ordinary text with **bold** and *italic* words.`
+    ))
+    return [`## Section ${chapter}`, ...paragraphs].join('\n\n')
+  })
+
+  return [`---\ntitle: ${title}\ntype: Note\n---`, `# ${title}`, ...chapters].join('\n\n')
 }
 
 export function syntheticEntry({ index = 0, markdown = '', title }) {
@@ -193,6 +205,43 @@ export async function measureEditFrame(page) {
     const startedAt = performance.now()
     document.execCommand('insertText', false, 'x')
     await new Promise(resolveFrame => requestAnimationFrame(() => resolveFrame()))
+    return performance.now() - startedAt
+  })
+}
+
+export async function waitForEditableParagraph(page, paragraphLabel) {
+  await page.locator('.bn-editor[contenteditable="true"]')
+    .getByText(`Paragraph ${paragraphLabel} has`)
+    .waitFor({ state: 'visible', timeout: 30_000 })
+}
+
+export async function foldSection(page, sectionNumber) {
+  const heading = page.locator('.bn-editor [data-content-type="heading"]')
+    .getByText(`Section ${sectionNumber}`, { exact: true })
+  await heading.hover()
+  await page.locator('.bn-side-menu button:has([data-test="headingCollapseToggle"])').click()
+  await page.locator('.bn-editor')
+    .getByText(`Paragraph ${sectionNumber}.1 has`)
+    .waitFor({ state: 'hidden', timeout: 5_000 })
+}
+
+export async function placeCaretInParagraph(page, paragraphLabel) {
+  await page.locator('.bn-editor').getByText(`Paragraph ${paragraphLabel} has`).click()
+}
+
+// Resolves after the style, layout and paint work of the frame that shows the character.
+export async function measurePaintedEdit(page) {
+  return await page.evaluate(async () => {
+    const startedAt = performance.now()
+    document.execCommand('insertText', false, 'x')
+    await Promise.resolve()
+    await new Promise((resolvePaint) => {
+      requestAnimationFrame(() => {
+        const channel = new MessageChannel()
+        channel.port1.onmessage = () => resolvePaint()
+        channel.port2.postMessage(null)
+      })
+    })
     return performance.now() - startedAt
   })
 }

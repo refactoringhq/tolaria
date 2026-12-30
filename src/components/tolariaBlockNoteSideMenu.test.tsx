@@ -353,6 +353,33 @@ describe('TolariaSideMenu', () => {
     expect(mockEditor.onChange).toHaveBeenCalledTimes(1)
   })
 
+  it('leaves the collapsed-section stylesheet untouched when an edit hides the same blocks', async () => {
+    const heading = headingBlock('heading', 2)
+    const blocks = [heading, testBlock('paragraph', 'paragraph', ['Text'])]
+    mockEditor.document = blocks
+    appendBlockOuters(blocks)
+    mockEditor.getBlock.mockImplementation((id: string) => blocks.find((block) => block.id === id))
+
+    renderSideMenuAndCollapseControllerWithBlock(heading)
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse section' }))
+    const styleElement = document.head.querySelector('style[data-tolaria-collapsed-sections]')
+    const renderedRules = styleElement?.firstChild
+    const notifyEditorChange = mockEditor.onChange.mock.calls[0][0] as () => void
+    const nextFrame = () => new Promise((resolve) => { requestAnimationFrame(resolve) })
+    expect(renderedRules).toBeInstanceOf(Text)
+
+    notifyEditorChange()
+    await nextFrame()
+    expect(styleElement?.firstChild).toBe(renderedRules)
+
+    const addedBlock = testBlock('added-paragraph', 'paragraph', ['More text'])
+    mockEditor.document = [...blocks, addedBlock]
+    appendBlockOuters([addedBlock])
+    notifyEditorChange()
+    await nextFrame()
+    expectCollapsedSectionStyleToTarget('added-paragraph')
+  })
+
   it('removes collapsed-heading edit subscriptions after the final section is expanded', () => {
     const unsubscribeEditorChange = vi.fn()
     const heading = headingBlock('heading', 2)

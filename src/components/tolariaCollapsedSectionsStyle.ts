@@ -133,7 +133,9 @@ export function syncCollapsedSectionStyle(
   editorElement: HTMLElement,
   renderState: CollapsedSectionRenderState,
 ) {
-  collapsedSectionStyleElement(editorElement).textContent = collapsedSectionStyleText(editorElement, renderState)
+  const styleElement = collapsedSectionStyleElement(editorElement)
+  const styleText = collapsedSectionStyleText(editorElement, renderState)
+  if (styleElement.textContent !== styleText) styleElement.textContent = styleText
 }
 
 export function removeCollapsedSectionStyle(editorElement: HTMLElement) {

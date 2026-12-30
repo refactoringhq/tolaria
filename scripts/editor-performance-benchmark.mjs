@@ -20,14 +20,19 @@ import {
   writeThresholds,
 } from './editor-performance-thresholds.mjs'
 import {
+  chapteredMarkdown,
+  foldSection,
   largeMarkdown,
   measureEditFrame,
   measureListScroll,
+  measurePaintedEdit,
   openFixturePage,
   parsePerfMetrics,
+  placeCaretInParagraph,
   startupMarkMs,
   syntheticEntry,
   syntheticVaultEntries,
+  waitForEditableParagraph,
   waitForEditorSection,
 } from './editor-performance-benchmark-page.mjs'
 
@@ -81,6 +86,16 @@ const scenarios = {
     sectionCount: 460,
     title: 'Perf Large Note',
   },
+  folded: {
+    chapterCount: 3,
+    entryCount: 500,
+    fixtureLabel: '3-section, 1,500-paragraph note with 2 folded sections',
+    foldedSections: [2, 3],
+    kind: 'folded',
+    metricNames: ['foldedEditPaintMs'],
+    paragraphsPerChapter: 500,
+    title: 'Perf Folded Note',
+  },
 }
 const defaultScenarioNames = Object.keys(scenarios)
 const metricLabels = {
@@ -89,6 +104,7 @@ const metricLabels = {
   editFrameMs: 'edit frame',
   editorVisibleMs: 'editor visible',
   firstContentMs: 'first content rendered',
+  foldedEditPaintMs: 'edit painted, folded',
   fullAppliedMs: 'full note applied',
   noteOpenEditorSwapMs: 'note open editor swap',
   noteOpenTotalMs: 'note open total',
@@ -206,7 +222,7 @@ Options:
   --base-url <url>       Reuse an existing dev server instead of starting Vite.
   --iterations <count>   Runs per scenario. Default: 5.
   --warmups <count>      Discarded warmup runs per scenario. Default: 1.
-  --scenario <names>     Comma-separated scenarios: startup,list,small,large.
+  --scenario <names>     Comma-separated scenarios: startup,list,small,large,folded.
   --thresholds <path>    Threshold JSON path. Default: .editor-performance-thresholds.json.
   --update               Ratchet stored baselines and thresholds from the current run.
   --headful              Run Chromium headed for debugging.
@@ -303,8 +319,7 @@ const runListIteration = async ({ baseUrl, browser, scenario }) => {
   }
 }
 
-const runNoteIteration = async ({ baseUrl, browser, scenario }) => {
-  const markdown = largeMarkdown(scenario.sectionCount, scenario.title)
+function openNoteFixture({ baseUrl, browser, markdown, scenario }) {
   const entry = syntheticEntry({
     index: scenario.entryCount + 1,
     markdown,
@@ -313,12 +328,17 @@ const runNoteIteration = async ({ baseUrl, browser, scenario }) => {
   const entries = syntheticVaultEntries(scenario.entryCount, entry)
   const contentByPath = {}
   Reflect.set(contentByPath, entry.path, markdown)
-  const fixture = await openFixturePage({
+  return openFixturePage({
     baseUrl,
     browser,
     contentByPath,
     entries,
   })
+}
+
+const runNoteIteration = async ({ baseUrl, browser, scenario }) => {
+  const markdown = largeMarkdown(scenario.sectionCount, scenario.title)
+  const fixture = await openNoteFixture({ baseUrl, browser, markdown, scenario })
   try {
     const title = fixture.page.getByText(scenario.title, { exact: true }).first()
     await title.waitFor({ state: 'visible', timeout: 30_000 })
@@ -354,15 +374,35 @@ const runNoteIteration = async ({ baseUrl, browser, scenario }) => {
   }
 }
 
+const runFoldedIteration = async ({ baseUrl, browser, scenario }) => {
+  const markdown = chapteredMarkdown(scenario)
+  const fixture = await openNoteFixture({ baseUrl, browser, markdown, scenario })
+  try {
+    await fixture.page.getByText(scenario.title, { exact: true }).first().click({ timeout: 30_000 })
+    await waitForEditableParagraph(fixture.page, `${scenario.chapterCount}.${scenario.paragraphsPerChapter}`)
+    for (const section of scenario.foldedSections) await foldSection(fixture.page, section)
+    await placeCaretInParagraph(fixture.page, '1.1')
+
+    const foldedEditPaintMs = []
+    for (let sample = 0; sample < 8; sample += 1) {
+      foldedEditPaintMs.push(await measurePaintedEdit(fixture.page))
+      await fixture.page.waitForTimeout(80)
+    }
+    return { foldedEditPaintMs, perfLogs: fixture.perfLogs }
+  } finally {
+    await fixture.context.close()
+  }
+}
+
 function runScenarioIteration(args) {
   if (args.scenario.kind === 'startup') return runStartupIteration(args)
   if (args.scenario.kind === 'list') return runListIteration(args)
+  if (args.scenario.kind === 'folded') return runFoldedIteration(args)
   return runNoteIteration(args)
 }
 
 function metricSamples(runs, metricName) {
-  if (metricName === 'editFrameMs') return runs.flatMap(run => run.editFrameMs)
-  return runs.map(run => Reflect.get(run, metricName))
+  return runs.flatMap(run => Reflect.get(run, metricName))
 }
 
 function summarizeScenario(scenarioName, scenario, runs) {
@@ -390,7 +430,7 @@ function summarizeScenario(scenarioName, scenario, runs) {
 
 function roundRun(run) {
   return Object.fromEntries(Object.entries(run).map(([name, value]) => {
-    if (Array.isArray(value) && name === 'editFrameMs') return [name, value.map(round)]
+    if (Array.isArray(value) && name.endsWith('Ms')) return [name, value.map(round)]
     if (typeof value === 'number') return [name, round(value)]
     return [name, value]
   }))
@@ -399,9 +439,7 @@ function roundRun(run) {
 function runMetricSummary(scenario, run) {
   return scenario.metricNames
     .map((metricName) => {
-      const value = metricName === 'editFrameMs'
-        ? aggregateSamples(run.editFrameMs).median
-        : Reflect.get(run, metricName)
+      const value = aggregateSamples([Reflect.get(run, metricName)].flat()).median
       return `${metricName}=${round(value)}ms`
     })
     .join(' ')

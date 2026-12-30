@@ -119,9 +119,19 @@
           "p90Ms": 31.5
         }
       }
+    },
+    "folded": {
+      "fixtureLabel": "3-section, 1,500-paragraph note with 2 folded sections",
+      "metrics": {
+        "foldedEditPaintMs": {
+          "baselineMs": 14.5,
+          "maxMs": 40,
+          "p90Ms": 17.7
+        }
+      }
     }
   },
   "version": 2,
-  "updatedAt": "2026-07-27T15:42:56Z",
+  "updatedAt": "2026-12-30T18:47:29.121Z",
   "description": "Ratcheted perceived-latency budgets for stable synthetic Tolaria flows. Lower is better; maxMs values only move down unless a reviewer explicitly changes the threshold file."
 }
