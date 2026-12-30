@@ -17,6 +17,7 @@ import { showsOthersVault } from "../../lib/sharing/sharedVaultLocation";
 import { openExternalUrl } from "../../utils/url";
 import { AccountAvatar } from "./AccountAvatar";
 import { billingDetail } from "./billingDetail";
+import { InstallRow } from "./InstallRow";
 import { WebMenuRow, WebMenuSeparator } from "./webMenu";
 
 interface AccountMenuProps {
@@ -118,6 +119,7 @@ function AppRows({
 				onSelect={pick(openDocs)}
 				testId="account-menu-docs"
 			/>
+			<InstallRow pick={pick} locale={locale} />
 		</>
 	);
 }

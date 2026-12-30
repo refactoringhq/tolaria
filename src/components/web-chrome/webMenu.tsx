@@ -64,6 +64,31 @@ export function WebMenuRow({
 	);
 }
 
+interface WebMenuNoteProps {
+	icon: Icon;
+	label: string;
+	text: string;
+	testId: string;
+}
+
+/** A row that only says how something is done outside of the page. */
+export function WebMenuNote({
+	icon: NoteIcon,
+	label,
+	text,
+	testId,
+}: WebMenuNoteProps) {
+	return (
+		<div className="flex gap-2 px-2 py-1.5" data-testid={testId}>
+			<NoteIcon size={14} className="mt-0.5 shrink-0 text-muted-foreground" />
+			<div className="min-w-0">
+				<p className="m-0 text-sm text-foreground">{label}</p>
+				<p className="m-0 text-xs text-muted-foreground">{text}</p>
+			</div>
+		</div>
+	);
+}
+
 export function WebMenuSeparator() {
 	return <Separator className="my-1" />;
 }
