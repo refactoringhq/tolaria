@@ -164,11 +164,13 @@ export function portableClipboardHtml(
 	removeUnsafeClipboardMarkup(fragment);
 	ensureImagesAreStandalone(fragment);
 	const clipboardFragment = document.createElement("div");
-	clipboardFragment.append(fragment);
-	const html = DOMPurify.sanitize(clipboardFragment.innerHTML, {
-		USE_PROFILES: { html: true },
-	});
-	return { html, imageCount: images.length };
+	clipboardFragment.append(
+		DOMPurify.sanitize(fragment, {
+			USE_PROFILES: { html: true },
+			RETURN_DOM_FRAGMENT: true,
+		}),
+	);
+	return { html: clipboardFragment.innerHTML, imageCount: images.length };
 }
 
 export function selectedEditorClipboardContents(

@@ -12,6 +12,14 @@ function contentsFor(
 	return selectedEditorClipboardContents(range, container);
 }
 
+function copiedRoot(
+	copied: ReturnType<typeof selectedEditorClipboardContents>,
+): HTMLElement {
+	const root = document.createElement("div");
+	root.innerHTML = copied?.html ?? "";
+	return root;
+}
+
 function expectDefined<T>(value: T | null): T {
 	expect(value).not.toBeNull();
 	return value as T;
@@ -113,33 +121,37 @@ describe("selected editor clipboard contents", () => {
 	it("keeps web and mail links but drops links with other schemes", () => {
 		const container = document.createElement("div");
 		container.className = "bn-editor";
-		container.insertAdjacentHTML(
-			"beforeend",
-			'<p><a href="https://tolaria.md">site</a><a href="mailto:a@b.c">mail</a><a href="#top">top</a><a href="java\tscript:alert(1)">js</a><a href="vbscript:x">vb</a><a href="data:text/html,x">data</a></p>',
-		);
+		container.innerHTML =
+			'<p><a href="https://tolaria.md">site</a><a href="mailto:a@b.c">mail</a><a href="#top">top</a><a href="java\tscript:alert(1)">js</a><a href="vbscript:x">vb</a><a href="data:text/html,x">data</a></p>';
 		document.body.append(container);
 
-		const html = contentsFor(container)?.html ?? "";
+		const links = copiedRoot(contentsFor(container)).querySelectorAll("[href]");
 
-		expect(html).toContain('href="https://tolaria.md"');
-		expect(html).toContain('href="mailto:a@b.c"');
-		expect(html).toContain('href="#top"');
-		expect(html.match(/href=/g)?.length).toBe(3);
+		expect(Array.from(links, (link) => link.getAttribute("href"))).toEqual([
+			"https://tolaria.md",
+			"mailto:a@b.c",
+			"#top",
+		]);
 	});
 
 	it("drops SVG and MathML from copied markup", () => {
 		const container = document.createElement("div");
 		container.className = "bn-editor";
-		container.insertAdjacentHTML(
-			"beforeend",
-			'<p>Kept</p><svg><a xlink:href="javascript:alert(1)"><text>x</text></a></svg><math><mi>y</mi></math>',
-		);
+		container.innerHTML =
+			'<p>Kept</p><svg><a xlink:href="javascript:alert(1)"><text>x</text></a></svg><math><mi>y</mi></math>';
 		document.body.append(container);
 
-		const html = contentsFor(container)?.html ?? "";
+		const root = copiedRoot(contentsFor(container));
+		const attributeValues = Array.from(root.querySelectorAll("*")).flatMap(
+			(element) =>
+				Array.from(element.attributes, (attribute) => attribute.value),
+		);
 
-		expect(html).toContain("<p>Kept</p>");
-		expect(html).not.toMatch(/svg|math|xlink|javascript/i);
+		expect(root.querySelector("p")?.textContent).toBe("Kept");
+		expect(root.querySelector("svg, math, text, mi")).toBeNull();
+		expect(attributeValues.some((value) => /javascript/i.test(value))).toBe(
+			false,
+		);
 	});
 
 	it("refuses to serialize a selected image without portable bytes", () => {

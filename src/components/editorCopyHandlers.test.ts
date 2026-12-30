@@ -11,6 +11,8 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 import { handleEditorCopy } from "./editorCopyHandlers";
 import { schema } from "./editorSchema";
 
+type EditorClipboardEvent = ClipboardEvent<HTMLDivElement>;
+
 const mountedEditors: Array<{ unmount: () => void }> = [];
 
 afterEach(() => {
@@ -28,7 +30,7 @@ function copyEvent(container: HTMLElement) {
 		currentTarget: container,
 		clipboardData: { setData: vi.fn() },
 		preventDefault,
-	} as unknown as ClipboardEvent<HTMLDivElement>;
+	} as unknown as EditorClipboardEvent;
 	return { event, preventDefault };
 }
 

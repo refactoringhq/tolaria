@@ -2,6 +2,7 @@ import { BlockNoteEditor, type PartialBlock } from "@blocknote/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { selectedBlockNoteClipboardContents } from "./editorBlockNoteCopy";
 import { cacheClipboardImageForCopy } from "./editorClipboardImageCache";
+import type { SelectedEditorClipboardContents } from "./editorRichCopy";
 import { schema } from "./editorSchema";
 
 type TestEditor = BlockNoteEditor<
@@ -42,8 +43,18 @@ function copyAll(initialContent: PartialBlock[]) {
 	return selectedBlockNoteClipboardContents(editor as never, mount);
 }
 
-function htmlDocument(html: string): HTMLElement {
-	return new DOMParser().parseFromString(html, "text/html").body;
+function copiedRoot(
+	copied: SelectedEditorClipboardContents | null,
+): HTMLElement {
+	const root = document.createElement("div");
+	root.innerHTML = copied?.html ?? "";
+	return root;
+}
+
+function copiedImageSource(
+	copied: SelectedEditorClipboardContents | null,
+): string | null | undefined {
+	return copiedRoot(copied).querySelector("img")?.getAttribute("src");
 }
 
 const listNote: PartialBlock[] = [
@@ -64,7 +75,7 @@ const listNote: PartialBlock[] = [
 describe("rich editor copy keeps document structure", () => {
 	it("puts real nested list markup on the clipboard", () => {
 		const copied = copyAll(listNote);
-		const root = htmlDocument(copied?.html ?? "");
+		const root = copiedRoot(copied);
 
 		expect(root.querySelector("h1")?.textContent).toBe("Trip notes");
 		expect(root.querySelector("ul > li > ul > li")?.textContent).toBe("Boots");
@@ -114,7 +125,7 @@ describe("rich editor copy keeps document structure", () => {
 				},
 			},
 		]);
-		const root = htmlDocument(copied?.html ?? "");
+		const root = copiedRoot(copied);
 
 		expect(root.querySelector("pre code")?.textContent).toBe(
 			"const a = 1;const b = 2;",
@@ -136,7 +147,7 @@ describe("rich editor copy keeps document structure", () => {
 		]);
 
 		expect(copied?.text).toBe("See [[Other note]]");
-		expect(copied?.html).toContain("See ");
+		expect(copiedRoot(copied).textContent).toContain("See ");
 	});
 
 	it("does not build wikilink syntax from a target that could break out of it", () => {
@@ -167,9 +178,7 @@ describe("rich editor copy keeps document structure", () => {
 		const copied = selectedBlockNoteClipboardContents(editor as never, mount);
 
 		expect(copied?.text).toBe(["- ots", "- Leave"].join("\n"));
-		expect(htmlDocument(copied?.html ?? "").querySelectorAll("li").length).toBe(
-			2,
-		);
+		expect(copiedRoot(copied).querySelectorAll("li").length).toBe(2);
 	});
 
 	it("copies a vault image as bytes in the markup and its vault path in the text", async () => {
@@ -195,8 +204,8 @@ describe("rich editor copy keeps document structure", () => {
 
 		const copied = selectedBlockNoteClipboardContents(editor as never, mount);
 
-		expect(copied?.html).toContain(`src="${dataUrl}"`);
-		expect(copied?.html).not.toContain("asset:");
+		expect(copiedImageSource(copied)).toBe(dataUrl);
+		expect(copiedRoot(copied).querySelector('[src^="asset:"]')).toBeNull();
 		expect(copied?.text).toBe("Route\n\n![Map](attachments/map.png)");
 	});
 
@@ -210,7 +219,7 @@ describe("rich editor copy keeps document structure", () => {
 		]);
 
 		expect(copied?.imageCount).toBe(1);
-		expect(copied?.html).toContain('src="data:image/png;base64,abc"');
+		expect(copiedImageSource(copied)).toBe("data:image/png;base64,abc");
 		expect(copied?.text).toBe("Before\n\nMap");
 	});
 
