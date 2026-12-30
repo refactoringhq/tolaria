@@ -9,6 +9,7 @@ import {
 	test,
 } from "@playwright/test";
 import { COLLAB_TOKEN, REMOTE_GIT_DIR } from "../playwright.config";
+import { putCaretBehind } from "./caret";
 
 /**
  * TOL-236: the server takes in a desktop rewrite of the paragraph someone is typing in on the
@@ -118,8 +119,7 @@ async function placeCaretInSecond(page: Page, note: RewriteNote): Promise<void> 
 	await page.goto(`/?note=${note.path}`, { waitUntil: "networkidle" });
 	const second = paragraph(page, SECOND);
 	await expect(second).toBeVisible({ timeout: 15_000 });
-	await second.click();
-	await page.keyboard.press("End");
+	await putCaretBehind(second);
 }
 
 /** The server pulls the desktop push now (the e2e server has no fetch timer, TOL-234). */

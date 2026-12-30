@@ -15,6 +15,8 @@ export const NOBODY = "none";
 /** An account's id, `none`, or null while neither the cookie nor the front said. */
 let person: string | null | undefined;
 let abandoned = false;
+/** What the page shows is gone and is being taken out of this browser. */
+let forgotten = false;
 
 function owner(): string | null {
 	if (person === undefined) person = hasAccounts() ? accountCookie() : null;
@@ -40,9 +42,12 @@ export function confirmPagePerson(id: string | null): void {
 	if (owner() === null) person = id ?? NOBODY;
 }
 
-/** The page's person logged out, here or in another tab: nothing of theirs may be kept anymore. */
-export function hasLoggedOut(): boolean {
-	return pageAccount() !== null && accountCookie() === NOBODY;
+/**
+ * Nothing of this page may be kept anymore: its person logged out, here or in another tab, or
+ * the page itself is being forgotten.
+ */
+export function keepsNothing(): boolean {
+	return forgotten || (pageAccount() !== null && accountCookie() === NOBODY);
 }
 
 /** Where somebody else's page leads: back to logging in, or to the start of the app. */
@@ -79,8 +84,22 @@ export function abandonPage(): () => void {
 	};
 }
 
+/**
+ * What this page shows is gone (TOL-676): it sends nothing more, and keeps nothing either.
+ * Answers how to take that back.
+ */
+export function forgetPage(): () => void {
+	const stay = abandonPage();
+	forgotten = true;
+	return () => {
+		forgotten = false;
+		stay();
+	};
+}
+
 /** Tests only: the page loads again. */
 export function resetPagePersonForTests(): void {
 	person = undefined;
 	abandoned = false;
+	forgotten = false;
 }

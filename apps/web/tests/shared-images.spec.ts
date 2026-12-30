@@ -7,6 +7,7 @@ import {
 	test,
 } from "@playwright/test";
 import { COLLAB_TOKEN, REMOTE_URL } from "../playwright.config";
+import { putCaretBehind } from "./caret";
 import { toast } from "./deletedNotes";
 import { closeHostedPages, hostedPage } from "./hostedPage";
 import {
@@ -134,10 +135,9 @@ async function expectSaved(
 }
 
 async function putCursorAtLine(page: Page): Promise<void> {
-	await page
-		.locator(".bn-editor .bn-inline-content", { hasText: LINE })
-		.click();
-	await page.keyboard.press("End");
+	await putCaretBehind(
+		page.locator(".bn-editor .bn-inline-content", { hasText: LINE }),
+	);
 }
 
 test("everyone who can open a note sees its pictures, until the link is off", async ({

@@ -9,6 +9,7 @@ What the web app needs from the hosted front (the Worker of `tolaria-cloud`) bes
 - A state-changing call with an `Origin` header of another site is refused with 403 `forbidden`.
 - Every non-2xx answer is `{ "error": { "code": "<code>", "message": "<text for logs>" } }`. The app has its own words for each code and never shows `message`.
 - **401 `unauthorized` means there is no valid session**, on `/v1`, `/vaults/<id>/v1` and `/api` alike. It never means that access was taken away: that is 403 or 404. Nothing under `/links/<token>/` answers 401.
+- **503 `no_vault_configured` on `/v1` means that the person has no vault of their own.** The app then asks `GET /api/account`, because an open page may show a vault that has just been deleted.
 - The app's HTML sets `window.TOLARIA_HOSTED = true` next to `TOLARIA_REMOTE_URL`, so the app knows before its first paint that these routes exist.
 
 ### Whose data is on this device
@@ -16,6 +17,8 @@ What the web app needs from the hosted front (the Worker of `tolaria-cloud`) bes
 `tolaria_account` is a cookie the page can read. It is not a credential. It holds the user's id from the moment a session starts, and `none` after logging out and after deleting the account. It stays when a session merely expires. `GET /api/account` sets it when it is missing or names someone else.
 
 Everything the app stores on the device (note list, cached notes, unsent changes, what it remembers in the browser) is kept under the account the page was loaded with, and read only for that account. With another id in the cookie, the first person's list, cached notes and remembered settings are deleted; their unsent changes stay under their own account until they log in again. With `none`, everything of the person who logged out is deleted, unsent changes included. No cookie: nothing happens.
+
+The person's own vault is stored under the account, too, so the app also notes the vault's id ([ADR 0359](../adr/0359-what-a-browser-keeps-goes-with-the-vault.md)). When `GET /api/account` names another vault or none, it deletes everything it keeps of the old one, unsent changes included. **So the id of a vault must never change while the vault exists, and a new vault must never get the id of an earlier one.**
 
 Requests to `/v1` and `/vaults/<id>/v1` name that account: `Authorization: Bearer <TOLARIA_REMOTE_TOKEN>:<user id>`. When the session belongs to somebody else, the answer is 401, as if there were none. Without a name in it the session alone decides.
 
@@ -37,7 +40,7 @@ Requests to `/v1` and `/vaults/<id>/v1` name that account: `Authorization: Beare
 ```
 
 - `user.name`, `user.email` and `user.github` may each be `null`. The app shows the first one that is set.
-- `vault` is the vault this person owns, or `null`. `kind` is `cloud` or `github`. `historyMonths` is how far back deleted notes and versions can be restored; `null` means without a limit.
+- `vault` is the vault this person owns, or `null`. By its `id` the app knows whether it is still the one it keeps things of. `kind` is `cloud` or `github`. `historyMonths` is how far back deleted notes and versions can be restored; `null` means without a limit.
 - `billing` is `null` for a person who never had a subscription. `status` is `trialing`, `active`, `past_due` or `ended`. `nextCharge` is the plan's price for all seats before tax, or `null` when nothing will be charged. `nextPaymentAttempt` is set while `past_due`, when the date is known. `readOnly` says whether the person's own vault can be edited; the app relies on it and not on `status`.
 - `shared` is how many notes and vaults others share with this person.
 - `user: null` (with `vault`, `billing` `null` and `shared` 0) is for someone let in by the deployment's own access gate without a Tolaria session.
@@ -244,3 +247,7 @@ Built files (`/assets/…`, icons, the manifest, the service worker) and `/index
 ### Logging out
 
 `POST /auth/signout` ends the session. It answers with a redirect to `/login`. The app then deletes what it stored on the device. When the form is sent from one of the front's own pages, the service worker does that: it passes `POST /auth/signout` and `POST /account/delete` on unchanged, asks `GET /api/account` before and after whose session it is, and deletes that person's data once nobody is logged in.
+
+### Deleting the vault
+
+`POST /account/vault/delete` is a form on the front's account page. It answers with a redirect to `/account?vault=deleted` once the vault is gone. The service worker passes it on unchanged, asks `GET /api/account` before and after which vault the person has, and deletes the note list, the opened notes and the unsent changes of the one that is gone. It can't reach `localStorage`, so the page at `/account?vault=deleted` removes two keys there: `tolaria:device-owner` and `tolaria:hosted-account`. With no owner's name, the app's next start deletes the settings of the old vault before it reads any. When scripts are off there, the app finds out from `GET /api/account`, clears up by itself and loads once more.

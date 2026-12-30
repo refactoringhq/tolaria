@@ -1,5 +1,5 @@
 import { assertVaultPath, RemoteError } from '../../../packages/collab-client/src/remoteHttp'
-import { subscribeAccount } from '../account/accountStore'
+import { confirmAccount, onLoggedInAgain } from '../account/accountStore'
 import { openLiveNotes, subscribeLiveNotes } from '../liveNoteDocuments'
 import { createVaultBackend, hasRemoteVault } from '../vaultBackend'
 import type { VaultWriteResult } from '../vaultBackend/types'
@@ -102,12 +102,13 @@ export const WEB_OUTBOX: OfflineReplayOptions = {
     write: (path, content, options) => createVaultBackend().files.write(path, content, options),
     read: (path) => createVaultBackend().files.read(path),
   },
+  ready: confirmAccount,
   ...openLiveNotes,
 }
 
 /** An open note has caught up or was left, or the person has logged in again. */
 function onChance(listener: () => void): () => void {
-  const stops = [subscribeLiveNotes(listener), subscribeAccount(listener)]
+  const stops = [subscribeLiveNotes(listener), onLoggedInAgain(listener)]
   return () => {
     for (const stop of stops) stop()
   }

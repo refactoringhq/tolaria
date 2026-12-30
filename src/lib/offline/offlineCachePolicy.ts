@@ -20,13 +20,21 @@ const API_PATH_PREFIXES = ['/v1/', '/api/']
 const ACCOUNT_KEY_HEX_LENGTH = 32
 const BUILT_ASSETS_PATH_PREFIX = '/assets/'
 const ROOT_FILE_PATTERN = /^\/[\w.-]+\.\w+$/
-/** The front's own forms after which nobody may be logged in anymore: logging out, deleting the account. */
-const SESSION_END_PATHS = new Set(['/auth/signout', '/account/delete'])
 
 /** Most recently opened notes kept per account, plus the entries list. */
 export const MAX_CACHED_ACCOUNT_RESPONSES = 200
 
-export type OfflineRequestRoute = 'navigation' | 'shell-asset' | 'account-data' | 'session-end' | 'bypass'
+export type OfflineRequestRoute = 'navigation' | 'shell-asset' | 'account-data' | 'session-end' | 'vault-end' | 'bypass'
+
+/**
+ * The front's own forms after which nobody may be logged in anymore (TOL-646), or the person's
+ * vault may be gone (TOL-676). The app's own log-out clears up by itself.
+ */
+const ENDING_FORMS = new Map<string, OfflineRequestRoute>([
+  ['/auth/signout', 'session-end'],
+  ['/account/delete', 'session-end'],
+  ['/account/vault/delete', 'vault-end'],
+])
 
 export function shellCacheName(version: string): string {
   return `${SHELL_CACHE_PREFIX}${version}`
@@ -63,15 +71,16 @@ function routeApiRequest(request: Request, url: URL): OfflineRequestRoute {
   return isOfflineReadablePath(url) ? 'account-data' : 'bypass'
 }
 
-/** A form on one of the front's own pages that may end the session (TOL-646). The app's own log-out clears up by itself. */
-function mayEndSession({ method, mode }: Request, url: URL): boolean {
-  return method === 'POST' && mode === 'navigate' && SESSION_END_PATHS.has(url.pathname)
+/** What a request may end, if it is one of those forms being sent. */
+function endOf({ method, mode }: Request, { pathname }: URL): OfflineRequestRoute | undefined {
+  return method === 'POST' && mode === 'navigate' ? ENDING_FORMS.get(pathname) : undefined
 }
 
 /** Decides how the service worker answers a request; `bypass` means it does not touch it. */
 export function routeOfflineRequest(request: Request, scopeOrigin: string): OfflineRequestRoute {
   const url = new URL(request.url)
-  if (url.origin === scopeOrigin && mayEndSession(request, url)) return 'session-end'
+  const end = url.origin === scopeOrigin ? endOf(request, url) : undefined
+  if (end) return end
   if (request.method !== 'GET') return 'bypass'
   if (isApiUrl(url)) return routeApiRequest(request, url)
   if (url.origin !== scopeOrigin) return 'bypass'
@@ -99,16 +108,27 @@ export async function trimCache(cache: Cache, limit: number): Promise<void> {
   await Promise.all(excess.map((key) => cache.delete(key)))
 }
 
+async function deleteCachesWhere(cacheStorage: CacheStorage, isGone: (name: string) => boolean): Promise<void> {
+  const names = await cacheStorage.keys()
+  await Promise.all(names.filter(isGone).map((name) => cacheStorage.delete(name)))
+}
+
+function isAccountCacheName(name: string): boolean {
+  return name.startsWith(ACCOUNT_CACHE_PREFIX)
+}
+
 /** Deletes the cached notes of every account but the one whose credential `own` carries (TOL-646). */
 export async function deleteOtherAccountCaches({ caches, crypto }: Pick<Window, 'caches' | 'crypto'>, own: Request): Promise<void> {
   const kept = accountCacheName((await accountKeyFor(crypto.subtle, own)) ?? '')
-  const names = await caches.keys()
-  const others = names.filter((name) => name.startsWith(ACCOUNT_CACHE_PREFIX) && name !== kept)
-  await Promise.all(others.map((name) => caches.delete(name)))
+  await deleteCachesWhere(caches, (name) => isAccountCacheName(name) && name !== kept)
+}
+
+/** Deletes every cached note and keeps the shell. Only notes of the own vault are ever cached (TOL-676). */
+export function deleteAccountCaches(cacheStorage: CacheStorage): Promise<void> {
+  return deleteCachesWhere(cacheStorage, isAccountCacheName)
 }
 
 /** Deletes every cache this app created: the shell and all account caches. */
-export async function deleteTolariaCaches(cacheStorage: CacheStorage): Promise<void> {
-  const names = await cacheStorage.keys()
-  await Promise.all(names.filter(isTolariaCacheName).map((name) => cacheStorage.delete(name)))
+export function deleteTolariaCaches(cacheStorage: CacheStorage): Promise<void> {
+  return deleteCachesWhere(cacheStorage, isTolariaCacheName)
 }

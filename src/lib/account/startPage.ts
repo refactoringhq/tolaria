@@ -7,10 +7,15 @@ import type { Account } from "./accountTypes";
  * asking: then the page itself does the same, once it knows who is here (TOL-641).
  */
 export function belongsHere({ user, vault }: Account): boolean {
-	return user === null || vault !== null || window.location.pathname !== "/";
+	return user === null || vault !== null || !showsOwnVault();
 }
 
-/** Leads on to what was shared with the person, or else to a vault of their own. */
-export function goToStart({ shared }: Account): void {
-	openPage(shared > 0 ? "/shared" : "/onboarding");
+export function showsOwnVault(): boolean {
+	return window.location.pathname === "/";
+}
+
+/** Leads to the person's own vault; without one to what was shared with them, or else to a first. */
+export function goToStart({ vault, shared }: Account): void {
+	if (vault) openPage("/");
+	else openPage(shared > 0 ? "/shared" : "/onboarding");
 }

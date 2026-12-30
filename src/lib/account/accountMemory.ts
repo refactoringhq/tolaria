@@ -47,7 +47,8 @@ function write(memory: Memory): void {
 	try {
 		localStorage.setItem(KEY, JSON.stringify(memory));
 	} catch {
-		// Without storage a page shows the names once the front answered.
+		// Better nothing than something outdated: a page shows the names once the front answered.
+		forgetAccount();
 	}
 }
 
