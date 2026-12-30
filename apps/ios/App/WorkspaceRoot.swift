@@ -3,7 +3,6 @@ import SwiftUI
 struct WorkspaceRoot: View {
     @Environment(Workspace.self) private var model
     @Environment(\.horizontalSizeClass) private var width
-    @Environment(\.accessibilityReduceMotion) private var reducedMotion
 
     @State private var layoutWidth: UserInterfaceSizeClass?
 
@@ -66,28 +65,7 @@ struct WorkspaceRoot: View {
                 NavigationStack { Panel(page: page, compact: compact) }.workspaceSheet()
             }
         }
-        .overlay {
-            if model.presented == .search {
-                QuickOpenOverlay(onDismiss: resumeWorkspace)
-            }
-        }
-        .overlay {
-            if model.createMenuOpen {
-                FloatingCreateMenu()
-            }
-        }
-        .overlay {
-            if let step = model.welcomeStep {
-                WelcomeTour(step: step)
-                    .transition(.opacity)
-            }
-        }
-        .animation(reducedMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.24),
-                   value: model.presented == .search)
-        .animation(reducedMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.24),
-                   value: model.createMenuOpen)
-        .animation(reducedMotion ? .easeOut(duration: 0.16) : .snappy(duration: 0.28),
-                   value: model.welcomeStep != nil)
+        .overlay { WorkspaceOverlays(resumeWorkspace: resumeWorkspace) }
         .environment(\.tabletSheetIDs, $workspace.workspaceSheets)
         .alert(tr("status.sync.error"), isPresented: showError) {
             model.errorButtons
@@ -192,6 +170,33 @@ struct WorkspaceRoot: View {
         .clipped()
         .accessibilityHidden(true)
         .allowsHitTesting(false)
+    }
+}
+
+private struct WorkspaceOverlays: View {
+    @Environment(Workspace.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    let resumeWorkspace: () -> Void
+
+    var body: some View {
+        ZStack {
+            if model.presented == .search {
+                QuickOpenOverlay(onDismiss: resumeWorkspace)
+            }
+            if model.createMenuOpen {
+                FloatingCreateMenu()
+            }
+            if let step = model.welcomeStep {
+                WelcomeTour(step: step)
+                    .transition(.opacity)
+            }
+        }
+        .animation(reducedMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.24),
+                   value: model.presented == .search)
+        .animation(reducedMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.24),
+                   value: model.createMenuOpen)
+        .animation(reducedMotion ? .easeOut(duration: 0.16) : .snappy(duration: 0.28),
+                   value: model.welcomeStep != nil)
     }
 }
 
@@ -320,6 +325,46 @@ private extension Workspace {
 }
 
 extension Workspace {
+    // Write backing state before notifying Observation so any synchronous view
+    // re-evaluation triggered during willSet always observes the new value.
+    var createMenuOpen: Bool {
+        get {
+            access(keyPath: \.createMenuOpen)
+            return createMenuStorage
+        }
+        set {
+            guard createMenuStorage != newValue else { return }
+            createMenuStorage = newValue
+            withMutation(keyPath: \.createMenuOpen) {}
+        }
+    }
+
+    var welcomeStep: WelcomeTourStep? {
+        get {
+            access(keyPath: \.welcomeStep)
+            return welcomeStepStorage
+        }
+        set {
+            guard welcomeStepStorage != newValue else { return }
+            welcomeStepStorage = newValue
+            withMutation(keyPath: \.welcomeStep) {}
+        }
+    }
+
+    var presented: Presentation? {
+        get {
+            access(keyPath: \.presented)
+            return presentedStorage
+        }
+        set {
+            let oldValue = presentedStorage
+            guard oldValue != newValue else { return }
+            presentedStorage = newValue
+            didChangePresented(from: oldValue, to: newValue)
+            withMutation(keyPath: \.presented) {}
+        }
+    }
+
     var workspaceFailureVisible: Bool {
         fileAction == nil && presented == nil && linkedAsset == nil && failed != nil
     }

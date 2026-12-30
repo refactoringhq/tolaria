@@ -5,7 +5,7 @@ import SwiftUI
 struct FloatingCreateMenu: View {
     @Environment(Workspace.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @ScaledMetric(relativeTo: .subheadline) private var typeRowHeight: CGFloat = 46
+    @ScaledMetric(relativeTo: .subheadline) private var typeRowHeight: CGFloat = 42
     @State private var choosingType = false
 
     private let charcoal = Color(red: 0.17, green: 0.18, blue: 0.21)
@@ -158,7 +158,7 @@ struct FloatingCreateMenu: View {
             }
             .scrollIndicators(.visible)
             .scrollBounceBehavior(.basedOnSize)
-            .frame(height: min(350, CGFloat(model.typeCatalog.visible.count + 1) * typeRowHeight + 12))
+            .frame(height: min(340, CGFloat(model.typeCatalog.visible.count + 1) * typeRowHeight + 10))
         }
     }
 

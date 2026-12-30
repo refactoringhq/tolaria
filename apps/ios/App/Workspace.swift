@@ -34,18 +34,17 @@ final class Workspace {
     var workspaceSheets = Set<UUID>()
     private(set) var layoutRequest = UUID()
     var columns = NavigationSplitViewVisibility.doubleColumn { didSet { layoutRequest = UUID() } }
-    var createMenuOpen = false
-    var composeAnchor: CGRect?
-    var welcomeStep: WelcomeTourStep?
-    var presented: Presentation? {
-        didSet {
-            guard oldValue != presented else { return }
-            if presented != nil { createMenuOpen = false }
-            settingsVisit = UUID()
-            if presented == .commands { editor?.tools.editingBeforePalette = editor?.focused == true }
-            if presented == .sync { conflicts.hide() }
-            if presented != nil || oldValue == .search { cancelNoteSelection() }
-        }
+    @ObservationIgnored var createMenuStorage = false
+    @ObservationIgnored var composeAnchor: CGRect?
+    @ObservationIgnored var welcomeStepStorage: WelcomeTourStep?
+    @ObservationIgnored var presentedStorage: Presentation?
+
+    func didChangePresented(from oldValue: Presentation?, to newValue: Presentation?) {
+        if newValue != nil { createMenuOpen = false }
+        settingsVisit = UUID()
+        if newValue == .commands { editor?.tools.editingBeforePalette = editor?.focused == true }
+        if newValue == .sync { conflicts.hide() }
+        if newValue != nil || oldValue == .search { cancelNoteSelection() }
     }
     private(set) var readRequest: NoteReadRequest?
     var editor: EditorSession?
