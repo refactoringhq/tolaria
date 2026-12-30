@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { imitateAppleSiliconWebKit } from '../test-utils/appleSiliconWebKit'
 import {
   clipboardRemoteImages,
   importRemoteImages,
@@ -47,6 +48,16 @@ describe('remote image paste', () => {
       '',
       '![Photo](https://cdn.example.com/photo.png)',
     ].join('\n'))
+  })
+
+  it('keeps a bracket in an image name from ending it, where WebKit misses what follows an emoji', () => {
+    imitateAppleSiliconWebKit()
+    const data = clipboardData({
+      'text/html': '<img src="https://cdn.example.com/plan.png" alt="🔨 Plan [v2]">',
+      'text/plain': '',
+    })
+
+    expect(rawRemoteImagePasteText(data)).toBe(String.raw`![🔨 Plan [v2\]](https://cdn.example.com/plan.png)`)
   })
 
   it('keeps failed URLs remote while rewriting successful imports portably', async () => {

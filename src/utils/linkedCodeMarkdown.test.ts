@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { imitateAppleSiliconWebKit } from '../test-utils/appleSiliconWebKit'
 import { injectLinkedCodeInBlocks, preProcessLinkedCodeMarkdown } from './linkedCodeMarkdown'
 
 describe('linked code Markdown', () => {
@@ -18,6 +19,12 @@ describe('linked code Markdown', () => {
     expect(processed).toContain(String.raw`\[\`escaped\`](https://example.com/escaped)`)
     expect(processed).toContain('![`image`](https://example.com/image.png)')
     expect(processed).toContain('[`fenced`](https://example.com/fenced)')
+  })
+
+  it('protects linked code where WebKit misses what follows an emoji', () => {
+    imitateAppleSiliconWebKit()
+
+    expect(preProcessLinkedCodeMarkdown('🔨 See my [`plan`](https://example.com)')).not.toContain('`')
   })
 
   it('restores code styling inside links and preserves unchanged block identity', () => {

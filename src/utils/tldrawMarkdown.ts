@@ -112,7 +112,7 @@ function readTldrawCodeBlock(block: BlockLike): TldrawPayload | null {
 }
 
 function fenceLengthForSnapshot({ snapshot }: SnapshotSource): number {
-  const longestRun = Math.max(0, ...Array.from(snapshot.matchAll(/`+/gu), match => match[0].length))
+  const longestRun = Math.max(0, ...Array.from(snapshot.matchAll(/`+/g), match => match[0].length))
   return Math.max(3, longestRun + 1)
 }
 

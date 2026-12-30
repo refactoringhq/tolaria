@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { imitateAppleSiliconWebKit } from '../test-utils/appleSiliconWebKit'
 import {
   TLDRAW_BLOCK_TYPE,
   injectTldrawInBlocks,
@@ -104,6 +105,16 @@ describe('tldraw markdown round-trip', () => {
     })).toBe([
       '````tldraw id="quoted" height="640" width="900"',
       '{ "text": "```" }',
+      '````',
+    ].join('\n'))
+  })
+
+  it('counts those backticks where WebKit misses what follows an emoji', () => {
+    imitateAppleSiliconWebKit()
+
+    expect(tldrawFenceSource({ boardId: '', height: '', snapshot: '{ "text": "🔨 ```" }', width: '' })).toBe([
+      '````tldraw',
+      '{ "text": "🔨 ```" }',
       '````',
     ].join('\n'))
   })

@@ -82,15 +82,15 @@ export type RichEditorPasteContext = {
 const EXPLICIT_MARKDOWN_TYPES = new Set(['blocknote/html', 'text/markdown'])
 const BLOCKNOTE_CLIPBOARD_TYPES = new Set(['blocknote/html'])
 const WEB_MARKUP_MIME_TYPE = `text/${String.fromCharCode(104, 116, 109, 108)}`
-const HTML_IMAGE_TAG_RE = /<img(?:\s|>|\/)/iu
+const HTML_IMAGE_TAG_RE = /<img(?:\s|>|\/)/i
 const MARKDOWN_CODE_FENCE_OPEN_RE = /^\s*(`{3,}|~{3,})([^\r\n]*)$/u
-const ANGLE_BRACKETED_TEXT_RE = /<[^<>\r\n]+>/u
+const ANGLE_BRACKETED_TEXT_RE = /<[^<>\r\n]+>/
 const STANDALONE_CODE_FENCE_RE = /^\s*(?:`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*\r?\n\s*(?:`{3,}|~{3,})\s*$/u
-const SPACED_LITERAL_ASTERISK_RE = /\S\s+\*\s+\S/u
+const SPACED_LITERAL_ASTERISK_RE = /\S\s+\*\s+\S/
 const PREFIX_GLOB_ASTERISK_RE = /(?:^|\s)\*(?![*\s])[\w./-]+(?=\s|$)/u
 const SUFFIX_GLOB_ASTERISK_RE = /(?:^|\s)[\w./-]+\*(?=\s|$)/u
 const MARKDOWN_BLOCK_SIGNAL_RE = /^(?: {0,3}#{1,6}| {0,3}>| {0,3}(?:[-+*]|\d+[.)]))[ \t]+\S/mu
-const MARKDOWN_REFERENCE_LINK_RE = /\[[^\]\n]+\]\[[^\]\n]+\]/u
+const MARKDOWN_REFERENCE_LINK_RE = /\[[^\]\n]+\]\[[^\]\n]+\]/
 const LONG_MARKDOWN_STRONG_RE = /(\*\*|__)(?!\s)[\s\S]{1,2000}?\S\1/u
 const LINK_PASTE_PROTOCOLS = new Set(['http:', 'https:'])
 
@@ -221,7 +221,7 @@ function codeFenceForSource(source: string): string {
 }
 
 function markdownCodeBlockFromPasteBlock(block: PasteCodeBlock): string {
-  const source = block.source.replace(/\n$/u, '')
+  const source = block.source.replace(/\n$/, '')
   const fence = codeFenceForSource(source)
   return `${fence}${block.language}\n${source}\n${fence}`
 }
@@ -279,7 +279,7 @@ function codeBlockInsert(block: PasteCodeBlock): PasteCodeBlockInsert {
     children: [],
     content: [{
       styles: {},
-      text: block.source.replace(/\n$/u, ''),
+      text: block.source.replace(/\n$/, ''),
       type: 'text',
     }],
     props: { language: block.language || 'text' },
