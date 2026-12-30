@@ -1,6 +1,7 @@
 import { clearCache as clearEntriesSnapshot, clearOtherCaches } from '../../../packages/collab-client/src/entriesCache'
 import { isLoggedOut } from '../account/accountStore'
 import { currentOwner } from '../account/deviceStorage'
+import { NOBODY } from '../account/pagePerson'
 import { resolveBrowserBackendKind, resolvePlatformCapabilities } from '../platformCapabilities'
 import { assertSharedVaultWritable } from '../sharing/vaultAccess'
 import { remoteVaultConfig } from '../vaultBackend/remoteConfig'
@@ -179,16 +180,19 @@ async function clearOthersCaches(win: Window, owner: string): Promise<void> {
 
 /**
  * Once the app has started, what other people of this browser had cached goes (TOL-646). Their
- * unsent changes stay for them.
+ * unsent changes stay for them. After logging out it goes at once: that page only leads to the
+ * log-in, and may be gone before it has started.
  */
 export function scheduleOthersCleanup(win: Window = window): void {
   const owner = currentOwner()
   if (!owner) return
-  afterStartup(win, () => {
+  const clean = () => {
     clearOthersCaches(win, owner).catch((error: unknown) => {
       console.warn('[offline] Clearing what others cached failed:', error)
     })
-  })
+  }
+  if (owner === NOBODY) clean()
+  else afterStartup(win, clean)
 }
 
 /** Clears offline data whenever the account signs out or is deleted. Returns the unsubscribe. */

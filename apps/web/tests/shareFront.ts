@@ -357,6 +357,11 @@ export class ShareFront {
 		this.sessions.end(user);
 	}
 
+	/** Someone logs their browser out from another one. The next answer it gets says so. */
+	logOutFromElsewhere(user: FrontUser): void {
+		this.sessions.endFromElsewhere(user);
+	}
+
 	/** From now on nothing is answered without the gate's cookie, as behind Cloudflare Access. */
 	putGateInFront(): void {
 		this.sessions.guarded = true;
@@ -469,6 +474,7 @@ export class ShareFront {
 
 	private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
 		const path = req.url ?? "/";
+		this.sessions.tell(path, req.headers, res);
 		const gate = this.sessions.gateAnswer(path, req.headers) ?? this.subscription.answer({ route: routeOf(req), origin: req.headers.origin });
 		if (gate) return sendAnswer(res, gate);
 		if (NAMES_NOTES.test(path)) await this.follow();

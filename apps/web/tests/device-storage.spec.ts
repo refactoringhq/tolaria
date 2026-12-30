@@ -22,8 +22,9 @@ import { LINE, noteContent, type VaultNote, VaultNotes } from "./vaultNotes";
 /**
  * TOL-646: what the app keeps in a browser belongs to one account. It opens from there without a
  * connection, nobody else who logs in in the same browser ever sees it, and logging out takes it
- * away. Since TOL-676 so does deleting the vault: nothing of it gets into the next one. The front
- * end is the stand-in of shareFront.ts, here with the offline service worker.
+ * away, from another browser, too (TOL-677). Since TOL-676 so does deleting the vault: nothing of
+ * it gets into the next one. The front end is the stand-in of shareFront.ts, here with the offline
+ * service worker.
  */
 
 const UNSENT = " Only here.";
@@ -281,6 +282,47 @@ test("logging out on the account page leaves nothing of the person in the browse
 	await page.waitForURL(/\/login\?next=/u, { timeout: OPEN_MS });
 	expect(await personalSettings(page)).toEqual([]);
 	expect(await keptNotes(page)).toEqual([]);
+});
+
+test("a browser that was logged out from another one takes everything away at its next start", async ({
+	browser,
+	request,
+}, testInfo) => {
+	const { page } = await visitOnce(
+		{ browser, request, testInfo },
+		"logged-out-elsewhere",
+	);
+	await writeWithoutConnection(page);
+
+	front.logOutFromElsewhere(OWNER);
+	await page.goto("/");
+	await page.waitForURL(/\/login$/u, { timeout: OPEN_MS });
+	expect(await keptNotes(page)).toEqual([]);
+	expect(await personalSettings(page)).toEqual([]);
+
+	// Nothing of the change that was given up comes back with the next log-in.
+	await logInLink(page, OWNER).click();
+	await expect(noteList(page)).toBeVisible({ timeout: OPEN_MS });
+	expect(await queuedEdits(page)).toEqual([]);
+});
+
+test("an open page whose person is logged out from another browser takes everything away and is left", async ({
+	browser,
+	request,
+}, testInfo) => {
+	const { page } = await visitOnce(
+		{ browser, request, testInfo },
+		"logged-out-open",
+	);
+	expect(await keptNotes(page)).not.toEqual([]);
+	expect(await personalSettings(page)).not.toEqual([]);
+
+	// The front also closes the connections that were opened with that session.
+	front.logOutFromElsewhere(OWNER);
+	front.dropLiveConnections();
+	await page.waitForURL(/\/login$/u, { timeout: 2 * OPEN_MS });
+	expect(await keptNotes(page)).toEqual([]);
+	expect(await personalSettings(page)).toEqual([]);
 });
 
 test("a vault deleted on the account page leaves nothing in the browser for the next one", async ({

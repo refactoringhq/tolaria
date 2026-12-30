@@ -1,4 +1,4 @@
-import type { IncomingHttpHeaders } from "node:http";
+import type { IncomingHttpHeaders, ServerResponse } from "node:http";
 import { ACCOUNT_COOKIE, cookie } from "./shareFrontAccounts";
 import { type FrontAnswer, page, redirect } from "./shareFrontAnswers";
 
@@ -12,6 +12,9 @@ import { type FrontAnswer, page, redirect } from "./shareFrontAnswers";
  * - A page of the app names the person it was loaded for in its token. Once somebody else is
  *   logged in, its requests to a vault are refused like those of someone without a session.
  *
+ * Whoever was logged out from another browser hears it with the next answer (TOL-677): their
+ * `tolaria_account` says `none` from then on, unlike after a session that ran out.
+ *
  * With `guarded` on, a gate stands in front of everything, as Cloudflare Access does on staging:
  * whoever comes without its cookie is led to a page of the gate's own.
  */
@@ -19,6 +22,8 @@ import { type FrontAnswer, page, redirect } from "./shareFrontAnswers";
 /** The gate's pass, which every window of the specs has. */
 export const GATE_COOKIE = "tolaria-e2e-gate";
 const GATE_PAGE = "/gate";
+/** What is answered for whoever is logged in, unlike the app's files. */
+const ASKED_FOR_SOMEBODY = /^\/(?:api|v1)\//;
 
 interface Person {
 	userId: string;
@@ -52,6 +57,7 @@ export class SessionDesk<User extends Person> {
 	guarded = false;
 	private readonly options: SessionOptions<User>;
 	private readonly ended = new Set<string>();
+	private readonly loggedOut = new Set<string>();
 
 	constructor(options: SessionOptions<User>) {
 		this.options = options;
@@ -60,6 +66,7 @@ export class SessionDesk<User extends Person> {
 	reset(): void {
 		this.guarded = false;
 		this.ended.clear();
+		this.loggedOut.clear();
 	}
 
 	/** Whoever sent the request, as long as their session counts. */
@@ -79,6 +86,20 @@ export class SessionDesk<User extends Person> {
 	/** Their session has run out: the cookie is still there, but nothing accepts it. */
 	end({ userId }: Person): void {
 		this.ended.add(userId);
+	}
+
+	/** They logged this browser out from another one. */
+	endFromElsewhere(user: Person): void {
+		this.end(user);
+		this.loggedOut.add(user.userId);
+	}
+
+	/** Tells a browser that was logged out from another one so, along with whatever it asked for its person. */
+	tell(path: string, headers: IncomingHttpHeaders, res: ServerResponse): void {
+		if (!ASKED_FOR_SOMEBODY.test(path)) return;
+		const id = cookieValue(headers, this.options.sessionCookie) ?? "";
+		if (this.loggedOut.has(id))
+			res.setHeader("set-cookie", cookie(ACCOUNT_COOKIE, "none"));
 	}
 
 	/** The gate's answer to whoever has no pass, or null for everyone it lets through. */
@@ -111,6 +132,7 @@ export class SessionDesk<User extends Person> {
 
 	private start(id: string, next: string): FrontAnswer {
 		this.ended.delete(id);
+		this.loggedOut.delete(id);
 		const cookies = [
 			cookie(this.options.sessionCookie, id),
 			cookie(ACCOUNT_COOKIE, id),
