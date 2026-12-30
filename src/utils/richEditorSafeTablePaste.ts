@@ -6,7 +6,7 @@ import { isSafeTableSpan as isSafeTableSpanNumber } from "./blockNoteTableCardin
 // BlockNote materializes one empty cell per spanned column, so both paste and
 // serialization use the same bound before it can allocate an unsafe array.
 const TABLE_SPAN_ATTRIBUTES = ["colspan", "rowspan"] as const;
-const TABLE_SPAN_SIGNAL_RE = /\b(?:col|row)span\b/iu;
+const TABLE_SPAN_SIGNAL_RE = /\b(?:col|row)span\b/i;
 const guardedEditors = new WeakSet<object>();
 // BlockNote's paste entry points and the DOM serializer, read by name so the
 // clipboard markup flows through plain string helpers (Codacy xss naming).

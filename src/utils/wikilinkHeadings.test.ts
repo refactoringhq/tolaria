@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { imitateAppleSiliconWebKit } from "../test-utils/appleSiliconWebKit";
 import {
 	detectHeadingRename,
 	extractMarkdownHeadings,
@@ -65,6 +66,19 @@ describe("headingLinkText", () => {
 			"Bold link a b c",
 		);
 	});
+
+	it.each([
+		["🔨 Plans | v2", "🔨 Plans v2"],
+		["🛠️ #1 plan", "🛠️ 1 plan"],
+		["🔨 See [the docs](https://example.com)", "🔨 See the docs"],
+	])(
+		'does so for "%s" where WebKit misses what follows an emoji',
+		(heading, linkText) => {
+			imitateAppleSiliconWebKit();
+
+			expect(headingLinkText(heading)).toBe(linkText);
+		},
+	);
 });
 
 describe("extractMarkdownHeadings", () => {

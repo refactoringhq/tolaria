@@ -3,16 +3,17 @@ import { describe, expect, it } from 'vitest'
 import { BlockNoteEditor } from '@blocknote/core'
 import { schema } from '../components/editorSchema'
 import { syncActiveTabIntoRawBuffer } from '../components/editorRawModeSync'
+import { imitateAppleSiliconWebKit } from '../test-utils/appleSiliconWebKit'
 import { installRichEditorMarkdownSerializer, serializeRichEditorDocumentToMarkdown } from '../utils/richEditorMarkdown'
 import { resolveBlocksForTarget } from './editorBlockResolution'
 
 const source = integrityMarkdown
 const path = '/vault/integrity.md'
 
-async function loadedEditor() {
+async function loadedEditor(content = source) {
   const editor = BlockNoteEditor.create({ schema })
   installRichEditorMarkdownSerializer(editor)
-  const { blocks } = await resolveBlocksForTarget({ editor, cache: new Map(), content: source, targetPath: path })
+  const { blocks } = await resolveBlocksForTarget({ editor, cache: new Map(), content, targetPath: path })
   editor.replaceBlocks(editor.document, blocks)
   return editor
 }
@@ -78,4 +79,24 @@ describe('real editor Markdown source integrity', () => {
       .toBe(withProperties)
   })
 
+  it.each([['italic', '*'], ['strike', '~~']])(
+    'keeps the space after %s text outside its markers where WebKit misses what follows an emoji',
+    async (style, marker) => {
+      const note = '# Tips\n\n🔨 Tip: use it\n'
+      imitateAppleSiliconWebKit()
+      const editor = await loadedEditor(note)
+      editor.updateBlock(editor.document[1], { content: [
+        { type: 'text', text: '🔨 Tip: ', styles: { [style]: true } },
+        { type: 'text', text: 'use it', styles: {} },
+      ] })
+      expect(serializeRichEditorDocumentToMarkdown({ editor, tabContent: note, notePath: path }))
+        .toBe(`# Tips\n\n${marker}🔨 Tip:${marker} use it\n`)
+    },
+  )
+
+  it('keeps the backslash before a brace where WebKit misses what follows an emoji', async () => {
+    imitateAppleSiliconWebKit()
+    const editor = await loadedEditor('# Template\n\n🔨 Hello \\{name}\n')
+    expect(editor.document[1].content).toMatchObject([{ type: 'text', text: '🔨 Hello \\{name}' }])
+  })
 })

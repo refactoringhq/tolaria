@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { imitateAppleSiliconWebKit } from '../../test-utils/appleSiliconWebKit'
 import { ShareApiError } from './sharesApi'
 import { LINK_ROLES, revokeShareLink, setShareLink, type ShareLink } from './shareLinksApi'
 import { shareLinkOf } from './shareRecords'
@@ -34,6 +35,14 @@ describe('the public links of notes', () => {
     const error = await setShareLink({ path, title: TITLE, role: 'viewer' }).catch((failure: unknown) => failure)
     expect((error as ShareApiError).code).toBe('invalid_request')
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('asks for a link to a note with an emoji in its file name, where WebKit misses what follows an emoji', async () => {
+    imitateAppleSiliconWebKit()
+    const link = { ...LINK, scope: 'notes/🔨 plan.md' }
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ link })))
+
+    await expect(setShareLink({ path: 'notes/🔨 plan.md', title: TITLE, role: 'editor' })).resolves.toEqual(link)
   })
 
   it('revokes a link by id', async () => {

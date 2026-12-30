@@ -97,6 +97,14 @@ describe('tryParseFastMarkdownBlocks', () => {
     ])
   })
 
+  it('reads the name of an image where WebKit misses what follows an emoji', () => {
+    imitateAppleSiliconWebKit()
+
+    const { blocks } = tryParseFastMarkdownBlocks('![🔨 [draft\\]](attachments/plan.png)')
+
+    expect(blocks).toMatchObject([{ type: 'image', props: { name: '🔨 [draft]' } }])
+  })
+
   it('rejects ambiguous Markdown constructs that need BlockNote parsing to preserve semantics', () => {
     const html = tryParseFastMarkdownBlocks('<aside>custom html</aside>')
     const referenceLink = tryParseFastMarkdownBlocks('[docs]: https://example.com')
