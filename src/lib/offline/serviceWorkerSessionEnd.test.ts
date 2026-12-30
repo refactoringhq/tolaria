@@ -1,17 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	entriesCacheKey,
-	keysOfAccount,
+	keptVault,
+	noteKeptVault,
 } from "../../../packages/collab-client/src/entriesCache";
 import { NO_ACCOUNT, NORA } from "../account/account.testUtils";
 import type { Account } from "../account/accountTypes";
 import { stubIndexedDb } from "./fakeIndexedDb.testUtils";
+import { shellCacheName } from "./offlineCachePolicy";
+import { outboxPrefix } from "./offlineEditDatabase";
 import {
 	asAccount,
 	createWorker,
 	NOTE_URL,
 	navigation,
 	ORIGIN,
+	VERSION,
 } from "./serviceWorker.testUtils";
 
 const OMAR: Account = {
@@ -24,12 +28,11 @@ let databases: ReturnType<typeof stubIndexedDb>;
 const listings = () => [...databases("tolaria-entries").keys()];
 const unsent = () => [...databases("tolaria-offline-edits").values()];
 
-/** What one person's visit leaves in this browser. */
-function keepSomething({ account }: { account: string }): void {
-	const key = entriesCacheKey({ baseUrl: ORIGIN, account });
-	databases("tolaria-entries").set(key, []);
-	const [first] = keysOfAccount(account);
-	databases("tolaria-offline-edits").set(`${first}a.md`, account);
+/** What one person's visit to a vault leaves in this browser; the vault is their own at the origin. */
+function keepSomething({ account = "", baseUrl = ORIGIN }): void {
+	const vault = { baseUrl, account };
+	databases("tolaria-entries").set(entriesCacheKey(vault), []);
+	databases("tolaria-offline-edits").set(`${outboxPrefix(vault)}a.md`, account);
 }
 
 /** A front that says in turn whose session it is: an account, or the status it answers with. */
@@ -105,6 +108,10 @@ describe("a form of the front that ends the session (TOL-646)", () => {
 			"a script's own request",
 			new Request(`${ORIGIN}/auth/signout`, { method: "POST" }),
 		],
+		[
+			"a script that deletes the vault",
+			new Request(`${ORIGIN}/api/vaults`, { method: "DELETE" }),
+		],
 		["another form", navigation(`${ORIGIN}/account/name`, "POST")],
 		[
 			"another site's page",
@@ -114,5 +121,53 @@ describe("a form of the front that ends the session (TOL-646)", () => {
 		const worker = createWorker();
 		expect(await worker.request(request)).toBeNull();
 		expect(worker.fetch).not.toHaveBeenCalled();
+	});
+});
+
+describe("the form that deletes the vault (TOL-676)", () => {
+	const SHARED = { account: "u_nora", baseUrl: `${ORIGIN}/vaults/v_9/` };
+	const GONE: Account = { ...NORA, vault: null };
+	const NEXT: Account = {
+		...NORA,
+		vault: { id: "v_next", name: "Next", kind: "cloud", historyMonths: null },
+	};
+
+	beforeEach(async () => {
+		keepSomething(SHARED);
+		await noteKeptVault("u_nora", "v_nora");
+	});
+
+	it.each([
+		["nothing", GONE],
+		["a new one", NEXT],
+	])("takes its notes along when there is %s afterwards", async (_what, after) => {
+		const worker = await sendForm("/account/vault/delete", [NORA, after]);
+
+		expect(await worker.caches.keys()).toEqual([shellCacheName(VERSION)]);
+		expect(await keptVault("u_nora")).toBeNull();
+		expect(listings()).toEqual([
+			entriesCacheKey({ baseUrl: ORIGIN, account: "u_omar" }),
+			entriesCacheKey(SHARED),
+		]);
+		expect([...databases("tolaria-offline-edits").keys()]).toEqual([
+			`${outboxPrefix({ baseUrl: ORIGIN, account: "u_omar" })}a.md`,
+			`${outboxPrefix(SHARED)}a.md`,
+		]);
+	});
+
+	it.each([
+		["the vault is still there", [NORA, NORA]],
+		["the front can't say afterwards", [NORA, 503]],
+		["nobody is logged in afterwards", [NORA, 401]],
+		["somebody else is logged in afterwards", [NORA, OMAR]],
+		["there was no vault before", [GONE, NEXT]],
+		["the front couldn't say before", [503, GONE]],
+	])("keeps everything when %s", async (_what, sessions) => {
+		const worker = await sendForm("/account/vault/delete", sessions);
+
+		expect(await worker.caches.keys()).toHaveLength(2);
+		expect(await keptVault("u_nora")).toBe("v_nora");
+		expect(listings()).toHaveLength(4);
+		expect(unsent()).toHaveLength(3);
 	});
 });

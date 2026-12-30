@@ -1,5 +1,6 @@
 import { mapProtocolEntryToApp } from '../../../packages/collab-client/src/remoteVaultBackend'
 import type { VaultEntry } from '../../types'
+import { confirmAccount } from '../account/accountStore'
 import { openLiveNotes } from '../liveNoteDocuments'
 import type { VaultBackend, VaultCollabBindings, VaultFile, VaultFileOps, VaultFolderRenameResult } from '../vaultBackend/types'
 import { moveNoteRevision, rememberNoteRevision } from './noteRevisions'
@@ -52,7 +53,7 @@ async function withOfflineCreates(entries: VaultEntry[]): Promise<VaultEntry[]> 
 async function sendWaitingEdits(write: VaultFileOps['write'], paths: readonly string[]): Promise<void> {
   await loadOfflineEdits()
   if (isWebDisconnected() || !paths.some((path) => offlineEdit(path))) return
-  await replayOfflineEdits({ files: { write }, ...openLiveNotes, paths })
+  await replayOfflineEdits({ files: { write }, ready: confirmAccount, ...openLiveNotes, paths })
 }
 
 async function readAsTyped(files: VaultFileOps, path: string): Promise<VaultFile> {

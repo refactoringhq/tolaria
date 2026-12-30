@@ -7,6 +7,7 @@ import {
 import { resetPagePersonForTests } from "../account/pagePerson";
 import { applySharedVaultBase } from "../vaultBackend/remoteConfig";
 import { stubIndexedDb } from "./fakeIndexedDb.testUtils";
+import { deleteOutboxOfOwnVault } from "./offlineEditDatabase";
 import {
 	indexedDbOfflineEditStorage,
 	type OfflineEditStorage,
@@ -63,6 +64,15 @@ describe("the offline outbox of a browser several people use (TOL-646)", () => {
 		expect(await noras.count()).toBe(2);
 		await noras.clear();
 		expect(outbox.size).toBe(0);
+	});
+
+	it("gives up the changes to one's own vault alone, once that is gone (TOL-676)", async () => {
+		const omars = openAs("u_omar");
+		await keep(omars, "c.md");
+		await deleteOutboxOfOwnVault("u_nora");
+		expect(await pathsIn(omars)).toEqual(["c.md"]);
+		expect(await pathsIn(openAs("u_nora"))).toEqual([]);
+		expect(await pathsIn(openAs("u_nora", "/vaults/v_1/"))).toEqual(["b.md"]);
 	});
 
 	it("keeps what a visitor of a public link typed apart from every account", async () => {

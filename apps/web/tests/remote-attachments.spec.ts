@@ -6,6 +6,7 @@ import {
 	test,
 } from "@playwright/test";
 import { COLLAB_TOKEN, REMOTE_GIT_DIR } from "../playwright.config";
+import { putCaretBehind } from "./caret";
 
 /**
  * TOL-204: an image pasted into a note on the web is stored on the server under
@@ -72,11 +73,11 @@ async function openNote(page: Page, title: string): Promise<void> {
 
 /** Pastes an image file the way a browser does when the clipboard holds a screenshot. */
 async function pasteImage(page: Page): Promise<void> {
-	await page
-		.locator(".bn-editor .bn-inline-content", { hasText: BODY_LINE })
-		.first()
-		.click();
-	await page.keyboard.press("End");
+	await putCaretBehind(
+		page
+			.locator(".bn-editor .bn-inline-content", { hasText: BODY_LINE })
+			.first(),
+	);
 	await page.evaluate((base64) => {
 		const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
 		const data = new DataTransfer();

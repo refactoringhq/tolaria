@@ -52,7 +52,8 @@ import { SubscriptionDesk, type SubscriptionState } from "./shareFrontSubscripti
  * - `/vaults/<vaultId>/v1/*`: the owner's vault for whoever it is shared with, through an
  *   access ticket minted per request; collab ticket paths keep the prefix. People with single
  *   notes are refused everything that is not about one of them.
- * - `/v1/*`: the owner's own vault with the server token; a user without a vault gets 503.
+ * - `/v1/*`: the owner's own vault with the server token; a user without a vault gets 503. Since
+ *   TOL-676 the owner can be without one, too, or start another.
  * - `/api/account`, `/api/vaults/*`, `/auth/signout` and the front's own pages: since TOL-634,
  *   see shareFrontAccounts.ts.
  * - The subscription behind the vault, and what is left once it has ended: since TOL-640, see
@@ -387,6 +388,18 @@ export class ShareFront {
 		this.subscription.set(state);
 	}
 
+	/**
+	 * From now on the owner has another vault, or none, as after deleting theirs in another browser.
+	 * Open pages aren't told. Whatever it is called, its notes are those of the run's server.
+	 */
+	setOwnVault(id: string | null): void {
+		this.accounts.ownVaultId = id;
+	}
+
+	private hasVault(user: FrontUser): boolean {
+		return user === OWNER && this.accounts.ownVaultId !== null;
+	}
+
 	/** For how many months the owner's plan keeps deleted notes; null for a plan without a limit. */
 	setHistoryMonths(months: number | null): void {
 		this.accounts.historyMonths = months;
@@ -485,7 +498,7 @@ export class ShareFront {
 		const user = this.sessions.userOf(req.headers);
 		const invitation = /^\/invites\/([\w-]+)$/u.exec(path);
 		if (invitation) return this.accept(invitation[1] ?? "", user);
-		return user && user !== OWNER ? pageWithoutVault(path, this.shares.of(user.userId)) : null;
+		return user && !this.hasVault(user) ? pageWithoutVault(path, this.shares.of(user.userId)) : null;
 	}
 
 	/** Gives whoever the invitation is for what it offers, and leads there. */
@@ -515,10 +528,10 @@ export class ShareFront {
 		return { upstream: upstreamOf(this.options.previewUrl), path, authorization: null, prefix: "" };
 	}
 
-	/** `/v1`: the owner's vault with the token; the invitee has no vault of their own. */
+	/** `/v1`: the owner's vault with the token; nobody else has a vault of their own. */
 	private ownVaultForward(user: FrontUser | null, path: string): Forward | Refusal {
 		if (!user) return UNAUTHORIZED;
-		if (user === GRANTEE) return NO_VAULT;
+		if (!this.hasVault(user)) return NO_VAULT;
 		return this.ownerForward({ path, prefix: "" });
 	}
 

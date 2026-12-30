@@ -1,4 +1,4 @@
-import { isLoggedOut, refreshAccount } from "./accountStore";
+import { confirmAccount, isLoggedOut, refreshAccount } from "./accountStore";
 import { hasAccounts } from "./hostedFront";
 import { isStillTheirs } from "./pagePerson";
 
@@ -20,6 +20,8 @@ function unanswered(): Promise<never> {
 /** An answer to a session that has ended, or to somebody else's, is no answer to this page. */
 function answerFor(response: Response): Response | Promise<never> {
 	if (!isStillTheirs()) return unanswered();
+	// The front also says this when the person's own vault is gone (TOL-676).
+	if (response.status === 503) void confirmAccount();
 	if (response.status !== 401) return response;
 	void refreshAccount();
 	return unanswered();

@@ -1,5 +1,6 @@
 import { clearCache } from '../../../packages/collab-client/src/entriesCache'
 import { accountOf } from '../account/accountGuards'
+import type { Account } from '../account/accountTypes'
 import { deleteOutboxOf } from './offlineEditDatabase'
 import {
   accountCacheName,
@@ -13,6 +14,7 @@ import {
   shellCacheName,
   trimCache,
 } from './offlineCachePolicy'
+import { forgetOwnVault } from './ownVaultData'
 
 /**
  * The Tolaria web service worker (TOL-198), written against a minimal scope interface so it
@@ -25,7 +27,8 @@ import {
  *   to the cache of the account that sent the request. Nothing else under `/v1` or `/api`
  *   is cached, and no write of a note is ever intercepted, so nothing can be queued here.
  * - Logging out on one of the front's own pages (TOL-646): the form passes through, and once
- *   nobody is logged in anymore, everything of that person leaves the browser.
+ *   nobody is logged in anymore, everything of that person leaves the browser. The same goes for
+ *   what is kept of somebody's own vault once they have deleted it there (TOL-676).
  */
 
 const SHELL_FALLBACK_URL = '/'
@@ -211,27 +214,42 @@ async function respondWithAccountData(scope: OfflineServiceWorkerScope, event: O
   }
 }
 
-/** Who is logged in here: an account's id, null for nobody, undefined while the front can't say. */
-function sessionOwner(scope: OfflineServiceWorkerScope): Promise<string | null | undefined> {
+/** Who is logged in here, with their vault: null for nobody, undefined while the front can't say. */
+function sessionAccount(scope: OfflineServiceWorkerScope): Promise<Account | null | undefined> {
   const question = new Request(new URL(ACCOUNT_URL, scope.location.origin), { credentials: 'same-origin' })
   return scope.fetch(question).then(async (response) => {
     if (response.status === 401) return null
-    return response.ok ? (accountOf(await response.json())?.user?.id ?? null) : undefined
+    return response.ok ? accountOf(await response.json()) : undefined
   }).catch(() => undefined)
 }
 
 async function forgetOnceGone(scope: OfflineServiceWorkerScope, shell: ShellStore, person: string): Promise<void> {
-  const now = await sessionOwner(scope)
-  if (now === undefined || now === person) return
+  const now = await sessionAccount(scope)
+  if (now === undefined || now?.user?.id === person) return
   shell.forget()
   await Promise.allSettled([deleteTolariaCaches(scope.caches), clearCache(), deleteOutboxOf(person)])
 }
 
 /** Passes the form on; when it ended the session, that person's notes leave this browser. */
 async function respondWithSessionEnd(scope: OfflineServiceWorkerScope, shell: ShellStore, event: OfflineFetchEvent): Promise<Response> {
-  const person = await sessionOwner(scope)
+  const person = (await sessionAccount(scope))?.user?.id
   const response = await scope.fetch(event.request)
   if (person) event.waitUntil(forgetOnceGone(scope, shell, person))
+  return response
+}
+
+async function forgetVaultOnceGone(scope: OfflineServiceWorkerScope, person: string, vault: string): Promise<void> {
+  const now = await sessionAccount(scope)
+  // Whoever else is logged in by now: the app clears away what isn't theirs when it starts.
+  if (now?.user?.id !== person || now.vault?.id === vault) return
+  await forgetOwnVault(person, scope.caches)
+}
+
+/** Passes the form on; when it deleted the vault, that vault's notes leave this browser. */
+async function respondWithVaultEnd(scope: OfflineServiceWorkerScope, event: OfflineFetchEvent): Promise<Response> {
+  const before = await sessionAccount(scope)
+  const response = await scope.fetch(event.request)
+  if (before?.user && before.vault) event.waitUntil(forgetVaultOnceGone(scope, before.user.id, before.vault.id))
   return response
 }
 
@@ -241,6 +259,7 @@ function respondTo(scope: OfflineServiceWorkerScope, shell: ShellStore, event: O
     case 'shell-asset': return respondWithShellAsset(scope, shell, event)
     case 'account-data': return respondWithAccountData(scope, event)
     case 'session-end': return respondWithSessionEnd(scope, shell, event)
+    case 'vault-end': return respondWithVaultEnd(scope, event)
     default: return null
   }
 }

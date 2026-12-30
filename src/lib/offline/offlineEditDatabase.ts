@@ -1,4 +1,8 @@
-import { keysOfAccount } from "../../../packages/collab-client/src/entriesCache";
+import {
+	type CachedVault,
+	entriesCacheKey,
+	keysOfAccount,
+} from "../../../packages/collab-client/src/entriesCache";
 
 /**
  * The database behind the offline outbox. A record's key starts with the account whose page
@@ -8,6 +12,8 @@ import { keysOfAccount } from "../../../packages/collab-client/src/entriesCache"
 
 const DB_NAME = "tolaria-offline-edits";
 const STORE_NAME = "outbox";
+/** Between a vault's key and the record's own: no vault key or path contains it. */
+const SEPARATOR = "\u0001";
 
 /** False when nothing survives the page: edits then stay in memory. */
 export function hasOutbox(): boolean {
@@ -48,10 +54,30 @@ export function editsOf(account: string | null): IDBKeyRange {
 	return IDBKeyRange.bound(...keysOfAccount(account));
 }
 
-/** Gives up what one account hadn't sent, in every vault. */
-export async function deleteOutboxOf(account: string | null): Promise<void> {
+/** What the key of every edit in a vault starts with: each account and shared vault has its own outbox. */
+export function outboxPrefix(vault: CachedVault): string {
+	return `${entriesCacheKey(vault)}${SEPARATOR}`;
+}
+
+/** What one account kept of a single vault. */
+export function editsOfVault(vault: CachedVault): IDBKeyRange {
+	const prefix = outboxPrefix(vault);
+	return IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+}
+
+async function deleteEdits(which: () => IDBKeyRange): Promise<void> {
 	if (!hasOutbox()) return;
 	await withOutbox("readwrite", (outbox) =>
-		requestResult(outbox.delete(editsOf(account))),
+		requestResult(outbox.delete(which())),
 	);
+}
+
+/** Gives up what one account hadn't sent, in every vault. */
+export function deleteOutboxOf(account: string | null): Promise<void> {
+	return deleteEdits(() => editsOf(account));
+}
+
+/** Gives up what an account hadn't sent to its own vault, which is gone (TOL-676). */
+export function deleteOutboxOfOwnVault(account: string): Promise<void> {
+	return deleteEdits(() => editsOfVault({ baseUrl: "", account }));
 }

@@ -1,3 +1,4 @@
+import type { OutgoingHttpHeaders } from "node:http";
 import { type FrontAnswer, json, page, refusal } from "./shareFrontAnswers";
 import type { SubscriptionDesk } from "./shareFrontSubscription";
 
@@ -12,8 +13,11 @@ import type { SubscriptionDesk } from "./shareFrontSubscription";
  *   its owner only. Anyone else is told there is no such vault.
  * - `GET /api/vaults/export/zip`: the owner's vault as a download.
  * - `POST /auth/signout`: ends the session and leads to the log-in page.
+ * - `POST /account/vault/delete`: takes the owner's vault away, and leads back to the account page
+ *   (TOL-676).
  * - `/signup`, `/account`, `/billing` and `/onboarding`: pages of the front, empty but for their
- *   title and, on the account page, the button that logs out. `/login` is in shareFrontSessions.ts.
+ *   title and, on the account page, the buttons that log out and delete the vault. `/login` is in
+ *   shareFrontSessions.ts.
  */
 
 export const ACCOUNT_COOKIE = "tolaria_account";
@@ -29,11 +33,20 @@ const EMPTY_ZIP = Buffer.concat([
 	Buffer.from("PK\u0005\u0006", "latin1"),
 	Buffer.alloc(18),
 ]);
-const LOG_OUT_FORM =
-	'<form method="post" action="/auth/signout"><button>Log out</button></form>';
+const DELETED = "/account?vault=deleted";
+/** As the hosted front's page does it: the next vault then opens like in a new browser. */
+const FORGET_VAULT = `
+if (location.pathname + location.search === "${DELETED}")
+	for (const key of ["tolaria:device-owner", "tolaria:hosted-account"]) localStorage.removeItem(key);
+`;
+const ACCOUNT_PAGE = `
+<form method="post" action="/auth/signout"><button>Log out</button></form>
+<form method="post" action="/account/vault/delete"><button>Delete vault</button></form>
+<script>${FORGET_VAULT}</script>
+`;
 const PAGES = new Map([
 	["GET /signup", page("Create your account")],
-	["GET /account", page("Account settings", 200, LOG_OUT_FORM)],
+	["GET /account", page("Account settings", 200, ACCOUNT_PAGE)],
 	["GET /billing", page("Billing")],
 	["GET /onboarding", page("Where do you want your notes?")],
 ]);
@@ -69,6 +82,14 @@ export function cookie(name: string, value: string, attributes = ""): string {
 	return `${name}=${value}; Path=/; SameSite=Lax${attributes}`;
 }
 
+/** Where a form leads once it has done its work. */
+function seeOther(
+	location: string,
+	headers: OutgoingHttpHeaders = {},
+): FrontAnswer {
+	return { status: 303, headers: { location, ...headers } };
+}
+
 function vaultNameOf(value: unknown): string | null {
 	if (typeof value !== "string") return null;
 	const name = value.trim();
@@ -86,6 +107,8 @@ function accessOf(grants: readonly Grant[]) {
 
 export class AccountDesk {
 	private readonly options: DeskOptions;
+	/** The vault the owner has at the moment; null for none. */
+	ownVaultId: string | null;
 	private vaultName = VAULT_NAME;
 	/** Null when the plan sets no limit. */
 	historyMonths: number | null = HISTORY_MONTHS;
@@ -94,9 +117,11 @@ export class AccountDesk {
 
 	constructor(options: DeskOptions) {
 		this.options = options;
+		this.ownVaultId = options.vaultId;
 	}
 
 	reset(): void {
+		this.ownVaultId = this.options.vaultId;
 		this.vaultName = VAULT_NAME;
 		this.historyMonths = HISTORY_MONTHS;
 		this.deletedNotesPart = null;
@@ -110,7 +135,7 @@ export class AccountDesk {
 	}
 
 	private get vaultAddress(): string {
-		return `/api/vaults/${this.options.vaultId}`;
+		return `/api/vaults/${this.ownVaultId}`;
 	}
 
 	/** The answer to `route` ("GET /api/account"), or null when another part of the front has it. */
@@ -118,6 +143,7 @@ export class AccountDesk {
 		const own = PAGES.get(route);
 		if (own) return own;
 		if (route === "POST /auth/signout") return this.signOut();
+		if (route === "POST /account/vault/delete") return this.deleteVault();
 		if (!/^[A-Z]+ \/api\/(?:account|vaults\/)/u.test(route)) return null;
 		if (!visitor.user) return refusal(401, "unauthorized");
 		return this.accountAnswer(route, visitor, visitor.user);
@@ -128,10 +154,10 @@ export class AccountDesk {
 		visitor: Visitor,
 		user: Person,
 	): Promise<FrontAnswer> {
-		const owns = user.userId === this.options.owner.userId;
+		const isOwner = user.userId === this.options.owner.userId;
 		if (route === "GET /api/account")
-			return this.account(user, owns, visitor.grants.length);
-		if (owns) return this.ownerAnswer(route, visitor);
+			return this.account(user, isOwner, isOwner ? 0 : visitor.grants.length);
+		if (isOwner) return this.ownerAnswer(route, visitor);
 		const known =
 			route === `GET ${this.vaultAddress}` && visitor.grants.length > 0;
 		return known
@@ -153,16 +179,15 @@ export class AccountDesk {
 
 	private account(
 		{ userId, email, github }: Person,
-		owns: boolean,
+		isOwner: boolean,
 		shared: number,
 	): FrontAnswer {
-		const name = owns ? OWNER_NAME : null;
+		const name = isOwner ? OWNER_NAME : null;
 		const body = {
 			user: { id: userId, name, email, github },
-			vault: owns
-				? { ...this.vault(), kind: "cloud", historyMonths: this.historyMonths }
-				: null,
-			billing: owns ? this.options.subscription.billing : null,
+			vault: isOwner ? this.ownVault() : null,
+			// The subscription goes on without a vault.
+			billing: isOwner ? this.options.subscription.billing : null,
 			shared,
 		};
 		return json(200, body, { "set-cookie": cookie(ACCOUNT_COOKIE, userId) });
@@ -170,7 +195,16 @@ export class AccountDesk {
 
 	/** The vault as everyone who can open it knows it. */
 	vault() {
-		return { id: this.options.vaultId, name: this.vaultName };
+		return { id: this.ownVaultId, name: this.vaultName };
+	}
+
+	private ownVault() {
+		if (this.ownVaultId === null) return null;
+		return {
+			...this.vault(),
+			kind: "cloud",
+			historyMonths: this.historyMonths,
+		};
 	}
 
 	private describe(access: ReturnType<typeof accessOf>): FrontAnswer {
@@ -203,9 +237,11 @@ export class AccountDesk {
 			cookie(this.options.sessionCookie, "", "; Max-Age=0"),
 			cookie(ACCOUNT_COOKIE, "none"),
 		];
-		return {
-			status: 303,
-			headers: { location: "/login", "set-cookie": cookies },
-		};
+		return seeOther("/login", { "set-cookie": cookies });
+	}
+
+	private deleteVault(): FrontAnswer {
+		this.ownVaultId = null;
+		return seeOther(DELETED);
 	}
 }
