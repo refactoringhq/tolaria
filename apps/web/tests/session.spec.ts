@@ -101,6 +101,7 @@ async function endSession(work: OpenNote): Promise<void> {
 async function writeOn({ page }: OpenNote): Promise<void> {
 	await page.getByRole("button", { name: "Not now" }).click();
 	await expect(sessionDialog(page)).toBeHidden();
+	await expect(page.locator(".bn-editor")).toBeFocused();
 	await page.keyboard.type(AFTER);
 	await expect(page.locator(".bn-editor")).toContainText(WRITTEN);
 	await expect

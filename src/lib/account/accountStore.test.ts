@@ -7,8 +7,10 @@ import {
 	setAccountCookie,
 	stubFront,
 } from "./account.testUtils";
-import { rememberAccount } from "./accountMemory";
+import { APP_STORAGE_KEYS } from "../../constants/appStorage";
+import { rememberAccount, rememberedAccount } from "./accountMemory";
 import {
+	confirmAccount,
 	getAccount,
 	isLoggedOut,
 	leaveAccount,
@@ -20,6 +22,21 @@ import {
 import type { Account } from "./accountTypes";
 
 const NORA_ANSWERS = { "/api/account": () => Response.json(NORA) };
+
+/** The app opens at `path`, and the front says `account` uses it. Answers what leads elsewhere. */
+function openStart(account: Account, path = "/") {
+	openHostedFront(path);
+	const { search } = window.location;
+	const assign = vi.fn();
+	vi.stubGlobal("location", {
+		...window.location,
+		pathname: path,
+		search,
+		assign,
+	});
+	stubFront({ "/api/account": () => Response.json(account) });
+	return assign;
+}
 
 beforeEach(() => {
 	vi.useFakeTimers();
@@ -90,6 +107,7 @@ describe("who uses the page", () => {
 		stubFront({ "/api/account": () => Response.json(NO_ACCOUNT) });
 		await refreshAccount();
 		expect(getAccount()).toEqual({ status: "ready", account: NO_ACCOUNT });
+		expect(rememberedAccount()).toBeNull();
 	});
 
 	it("stays as it was when the front can't answer", async () => {
@@ -120,20 +138,6 @@ describe("who uses the page", () => {
 
 describe("a person without a vault", () => {
 	const PRIYA: Account = { ...NORA, vault: null, billing: null };
-
-	function openStart(account: Account, path = "/") {
-		openHostedFront(path);
-		const { search } = window.location;
-		const assign = vi.fn();
-		vi.stubGlobal("location", {
-			...window.location,
-			pathname: path,
-			search,
-			assign,
-		});
-		stubFront({ "/api/account": () => Response.json(account) });
-		return assign;
-	}
 
 	it("starts with the notes shared with them", async () => {
 		const assign = openStart({ ...PRIYA, shared: 2 });
@@ -169,6 +173,146 @@ describe("a person without a vault", () => {
 		const assign = openStart(NO_ACCOUNT);
 		await refreshAccount();
 		expect(assign).not.toHaveBeenCalled();
+	});
+});
+
+describe("a vault that is gone", () => {
+	const NONE: Account = { ...NORA, vault: null };
+	const WORKSHOPS: Account = {
+		...NORA,
+		vault: { id: "v_2", name: "Workshops", kind: "cloud", historyMonths: 12 },
+	};
+	const LAST_NOTE = APP_STORAGE_KEYS.lastActiveNotePath;
+
+	/** Nora's browser opens the app; her own vault was `v_nora` until now. */
+	function openWithOldVault(now: Account, path?: string) {
+		setAccountCookie("u_nora");
+		rememberAccount(NORA);
+		localStorage.setItem(LAST_NOTE, "bread.md");
+		return openStart(now, path);
+	}
+
+	/** The front names the new vault, and `act` happens as soon as the page knows. */
+	async function hearOfIt(act: () => void): Promise<void> {
+		let due = true;
+		const leave = subscribeAccount(() => {
+			if (!due || getAccount().account?.vault?.id !== "v_2") return;
+			due = false;
+			act();
+		});
+		await refreshAccount();
+		expect(due).toBe(false);
+		leave();
+	}
+
+	it.each([
+		["the new one", WORKSHOPS, "/"],
+		["what was shared", { ...NONE, shared: 2 }, "/shared"],
+		["a new start", NONE, "/onboarding"],
+	])("makes place for %s", async (_, now, start) => {
+		const assign = openWithOldVault(now);
+		await refreshAccount();
+		expect(assign).toHaveBeenCalledExactlyOnceWith(start);
+		expect(localStorage.getItem(LAST_NOTE)).toBeNull();
+		expect(rememberedAccount()).toEqual(now);
+	});
+
+	it("goes when that happens while the page is open", async () => {
+		const assign = openWithOldVault(NORA);
+		await refreshAccount();
+		expect(assign).not.toHaveBeenCalled();
+		expect(localStorage.getItem(LAST_NOTE)).toBe("bread.md");
+
+		stubFront({ "/api/account": () => Response.json(WORKSHOPS) });
+		await refreshAccount();
+		expect(assign).toHaveBeenCalledExactlyOnceWith("/");
+	});
+
+	it("goes from the page's own memory where nothing else knows it anymore", async () => {
+		const assign = openWithOldVault(WORKSHOPS);
+		expect(getAccount().account).toEqual(NORA);
+		localStorage.clear();
+		await refreshAccount();
+		expect(assign).toHaveBeenCalledExactlyOnceWith("/");
+	});
+
+	it("goes from this page, too, once another tab knows the new one", async () => {
+		const assign = openWithOldVault(WORKSHOPS);
+		expect(getAccount().account).toEqual(NORA);
+		rememberAccount(WORKSHOPS);
+		await refreshAccount();
+		expect(assign).toHaveBeenCalledExactlyOnceWith("/");
+	});
+
+	it("is still known at the next start when the page closes before anything could go", async () => {
+		openWithOldVault(WORKSHOPS);
+		vi.stubGlobal("indexedDB", { open: () => ({}) });
+		void refreshAccount();
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(getAccount().account).toEqual(WORKSHOPS);
+		expect(rememberedAccount()).toEqual(NORA);
+	});
+
+	it("goes without a word on a page that shows something else", async () => {
+		const assign = openWithOldVault(WORKSHOPS, "/shared");
+		await refreshAccount();
+		expect(assign).not.toHaveBeenCalled();
+		expect(localStorage.getItem(LAST_NOTE)).toBeNull();
+		expect(rememberedAccount()).toEqual(WORKSHOPS);
+	});
+
+	it("goes, too, when the new one gets another name meanwhile", async () => {
+		const assign = openWithOldVault(WORKSHOPS);
+		await hearOfIt(() => renameOwnVault("Kitchen"));
+		expect(assign).toHaveBeenCalledExactlyOnceWith("/");
+		expect(rememberedAccount()?.vault?.name).toBe("Kitchen");
+	});
+
+	it("keeps nobody who logs out meanwhile", async () => {
+		const assign = openWithOldVault(WORKSHOPS);
+		await hearOfIt(leaveAccount);
+		expect(assign).not.toHaveBeenCalled();
+		expect(rememberedAccount()).toBeNull();
+	});
+});
+
+describe("the front's word before something depends on it", () => {
+	it("is asked for unless it was just given", async () => {
+		const fetch = stubFront(NORA_ANSWERS);
+		await confirmAccount();
+		await confirmAccount();
+		await vi.advanceTimersByTimeAsync(9_000);
+		await confirmAccount();
+		expect(fetch).toHaveBeenCalledTimes(1);
+
+		await vi.advanceTimersByTimeAsync(2_000);
+		await confirmAccount();
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
+	it("isn't given by a front that can't answer", async () => {
+		stubFront({});
+		await confirmAccount();
+		const fetch = stubFront(NORA_ANSWERS);
+		await confirmAccount();
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it("is waited for while it is on its way", async () => {
+		stubFront(NORA_ANSWERS);
+		await refreshAccount();
+		const renamed = { ...NORA, shared: 3 };
+		stubFront({ "/api/account": () => Response.json(renamed) });
+		void refreshAccount();
+		await confirmAccount();
+		expect(getAccount().account).toEqual(renamed);
+	});
+
+	it("isn't needed where there are no accounts", async () => {
+		leaveHostedFront();
+		const fetch = stubFront(NORA_ANSWERS);
+		await confirmAccount();
+		expect(fetch).not.toHaveBeenCalled();
 	});
 });
 

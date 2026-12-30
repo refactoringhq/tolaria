@@ -9,6 +9,7 @@ import {
 	test,
 } from "@playwright/test";
 import { COLLAB_TOKEN, REMOTE_GIT_DIR } from "../playwright.config";
+import { putCaretBehind } from "./caret";
 
 /**
  * TOL-15: the desktop app pushes a change to the paragraph someone is typing in on the web.
@@ -145,8 +146,7 @@ async function typeWhileTheDesktopPushes(
 	// The server only sees the push when its own push of the web edit is rejected (ADR 0310):
 	// the e2e server does not pull on a timer (playwright.config.ts), which could adopt it first.
 	git(clone, ["push", "-q", "origin", "HEAD:main"]);
-	await second.click();
-	await page.keyboard.press("End");
+	await putCaretBehind(second);
 	await page.keyboard.type(note.webText);
 }
 
