@@ -28,7 +28,7 @@ Any other code is shown as a generic failure. A 401, 404 or 503 without a known 
 The account's model, or `null`.
 
 ```json
-{ "model": { "provider": "anthropic", "modelId": "claude-sonnet-4-5", "keyHint": "x7Qa" } }
+{ "model": { "provider": "anthropic", "modelId": "claude-sonnet-5-6", "keyHint": "x7Qa" } }
 ```
 
 `provider` is one of `anthropic`, `open_ai`, `gemini`, `open_router`. `keyHint` is the key's last 4 characters. Never the key.
@@ -36,7 +36,7 @@ The account's model, or `null`.
 ## `PUT /api/ai/model`
 
 ```json
-{ "provider": "anthropic", "modelId": "claude-sonnet-4-5", "apiKey": "sk-ant-…" }
+{ "provider": "anthropic", "modelId": "claude-sonnet-5-6", "apiKey": "sk-ant-…" }
 ```
 
 Replaces the account's model and key. The front should check the key with one cheap provider call and answer `invalid_key` if the provider refuses it. Answers like `GET`.
