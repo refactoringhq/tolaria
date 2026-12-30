@@ -19,6 +19,7 @@ import { createImageDropClaim } from "../utils/imageDropClaim";
 import { encodeIpcHeaders } from "../utils/ipcByteHeaders";
 import { cleanupTauriEventListeners } from "../utils/tauriEventCleanup";
 import { attachmentAssetUrlFromPath } from "../utils/vaultAttachments";
+import { errorMessage } from "../utils/vaultErrors";
 
 const IMAGE_MIME_TYPES = [
 	"image/jpeg",
@@ -118,7 +119,7 @@ function isStringArray(value: unknown): value is string[] {
 }
 
 function filenameFromPath(path: string): string {
-	return path.split(/[\\/]/u).pop() || path;
+	return path.split(/[\\/]/).pop() || path;
 }
 
 function extensionFromFilename(filename: string): string {
@@ -202,26 +203,11 @@ export function emptyImageUploadResult(file: File): UploadImageFileResult {
 	return { props: { name: file.name, url: "" } };
 }
 
-function uploadErrorText(error: unknown): string {
-	if (error instanceof Error)
-		return [error.name, error.message].filter(Boolean).join(": ");
-	if (typeof error === "string") return error;
-	if (!isRecord(error)) return "";
-
-	const name = Reflect.get(error, "name");
-	const message = Reflect.get(error, "message");
-	return [
-		typeof name === "string" ? name : undefined,
-		typeof message === "string" ? message : undefined,
-	]
-		.filter(Boolean)
-		.join(": ");
-}
-
 function isUnreadableFileUploadError(error: unknown): boolean {
-	const text = uploadErrorText(error);
+	const name = isRecord(error) ? Reflect.get(error, "name") : undefined;
 	return (
-		text.includes("NotReadableError") || text.includes("could not be read")
+		name === "NotReadableError" ||
+		/NotReadableError|could not be read/.test(errorMessage(error, ""))
 	);
 }
 

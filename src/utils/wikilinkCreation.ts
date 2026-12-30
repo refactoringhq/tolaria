@@ -2,7 +2,7 @@ import type { VaultOption } from '../components/status-bar/types'
 import type { VaultEntry } from '../types'
 import { normalizeVaultRelativePath } from './notePathIdentity'
 import { slugifyNoteStem } from './noteSlug'
-import { relativePathStem, wikilinkDisplay, wikilinkTarget } from './wikilink'
+import { relativePathStem, type WikilinkTarget, wikilinkDisplay, wikilinkTarget } from './wikilink'
 import { workspaceAliasFromOption } from './workspaces'
 
 export interface WikilinkCreationDestination {
@@ -33,9 +33,9 @@ interface ResolvedCreationTarget {
   targetTitle: string
 }
 
-function normalizedTargetSegments(target: string): string[] {
+function normalizedTargetSegments(target: WikilinkTarget): string[] {
   const segments: string[] = []
-  for (const segment of target.replace(/\\/gu, '/').split('/')) {
+  for (const segment of target.replace(/\\/g, '/').split('/')) {
     const trimmed = segment.trim()
     if (!trimmed || trimmed === '.') continue
     if (trimmed === '..') {
@@ -66,16 +66,16 @@ function sourceFolder(sourceEntry: VaultEntry | undefined, vaultPath: string): s
   return sourceStem.split('/').slice(0, -1).join('/')
 }
 
-function titleFromTarget(target: string): string {
-  return wikilinkDisplay(target.replace(/\.md$/iu, ''))
+function titleFromTarget(target: WikilinkTarget): string {
+  return wikilinkDisplay(target.replace(/\.md$/i, ''))
 }
 
-function parseCreationTarget(target: string): ParsedCreationTarget | null {
-  const rawTarget = wikilinkTarget(target).trim().replace(/\.md$/iu, '')
+function parseCreationTarget(target: WikilinkTarget): ParsedCreationTarget | null {
+  const rawTarget = wikilinkTarget(target).trim().replace(/\.md$/i, '')
   const segments = normalizedTargetSegments(rawTarget)
   if (segments.length === 0) return null
   return {
-    hasPathQualifier: rawTarget.replace(/\\/gu, '/').includes('/'),
+    hasPathQualifier: rawTarget.replace(/\\/g, '/').includes('/'),
     segments,
   }
 }

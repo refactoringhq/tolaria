@@ -5,26 +5,27 @@ function shouldEscapeBackslash(nextCharacter: string): boolean {
   return nextCharacter !== '{' && MARKDOWN_ESCAPABLE_PUNCTUATION_RE.test(nextCharacter)
 }
 
-export function escapeInlineMarkdownText(text: string): string {
-  const characters = [...text]
-  return characters.map((character, index) => {
-    if (character === '\\') {
-      return shouldEscapeBackslash(characters.at(index + 1) ?? '') ? '\\\\' : character
-    }
-    if (character === '`' || character === '*') return `\\${character}`
-    if (character !== '_') return character
-    const surroundedByWordCharacters = WORD_CHARACTER_RE.test(characters.at(index - 1) ?? '')
-      && WORD_CHARACTER_RE.test(characters.at(index + 1) ?? '')
-    return surroundedByWordCharacters ? character : `\\${character}`
-  }).join('')
+function isInsideWord(previousCharacter: string, nextCharacter: string): boolean {
+  return WORD_CHARACTER_RE.test(previousCharacter) && WORD_CHARACTER_RE.test(nextCharacter)
 }
 
+function escapeCharacter(character: string, previousCharacter: string, nextCharacter: string): string {
+  if (character === '\\') return shouldEscapeBackslash(nextCharacter) ? '\\\\' : character
+  if (character === '_') return isInsideWord(previousCharacter, nextCharacter) ? character : '\\_'
+  return character === '`' || character === '*' ? `\\${character}` : character
+}
+
+export function escapeInlineMarkdownText(text: string): string {
+  const characters = [...text]
+  return characters.map((character, index) => (
+    escapeCharacter(character, characters.at(index - 1) ?? '', characters.at(index + 1) ?? '')
+  )).join('')
+}
+
+/** Puts the markers around the text and leaves its outer spaces outside: `** Tip: **` would not be bold. */
 export function wrapInlineMarkdown(text: string, marker: string): string {
-  if (!text) return text
-  const leadingWhitespace = text.match(/^\s*/u)?.[0] ?? ''
-  const trailingWhitespace = text.slice(leadingWhitespace.length).match(/\s*$/u)?.[0] ?? ''
-  const contentEnd = text.length - trailingWhitespace.length
-  const content = text.slice(leadingWhitespace.length, contentEnd)
+  const content = text.trim()
   if (!content) return text
-  return `${leadingWhitespace}${marker}${content}${marker}${trailingWhitespace}`
+  const start = text.indexOf(content)
+  return `${text.slice(0, start)}${marker}${content}${marker}${text.slice(start + content.length)}`
 }

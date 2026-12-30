@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { imitateAppleSiliconWebKit } from '../test-utils/appleSiliconWebKit'
 import {
   tryParseFastMarkdownBlocks,
   tryParseFastMarkdownBlocksOffThread,
@@ -28,31 +29,6 @@ function commonLongNoteMarkdown(): string {
     '',
     '---',
   ].join('\n')
-}
-
-/**
- * Stands in for WebKit on Apple Silicon (macOS 15.6 and 26.0), because our tests run on x86. When it
- * splits by a regex with the `u` flag, it moves two characters at a time once it has passed an emoji, so
- * it misses the line breaks at an odd distance.
- */
-function splitLinesLikeAppleSiliconWebKit(): void {
-  const split = RegExp.prototype[Symbol.split]
-  vi.spyOn(RegExp.prototype, Symbol.split).mockImplementation(function (this: RegExp, text: string, limit?: number) {
-    if (!this.unicode || this.source !== '\\r?\\n') return split.call(this, text, limit)
-    const lines: string[] = []
-    let start = 0
-    let step = 1
-    for (let at = 0; at < text.length; at += step) {
-      if (text.charAt(at) === '\n') {
-        lines.push(text.slice(start, at))
-        start = at + 1
-        step = 1
-      } else if ((text.codePointAt(at) ?? 0) > 0xffff) {
-        step = 2
-      }
-    }
-    return [...lines, text.slice(start)]
-  })
 }
 
 afterEach(() => {
@@ -121,6 +97,14 @@ describe('tryParseFastMarkdownBlocks', () => {
     ])
   })
 
+  it('reads the name of an image where WebKit misses what follows an emoji', () => {
+    imitateAppleSiliconWebKit()
+
+    const { blocks } = tryParseFastMarkdownBlocks('![🔨 [draft\\]](attachments/plan.png)')
+
+    expect(blocks).toMatchObject([{ type: 'image', props: { name: '🔨 [draft]' } }])
+  })
+
   it('rejects ambiguous Markdown constructs that need BlockNote parsing to preserve semantics', () => {
     const html = tryParseFastMarkdownBlocks('<aside>custom html</aside>')
     const referenceLink = tryParseFastMarkdownBlocks('[docs]: https://example.com')
@@ -181,7 +165,7 @@ describe('tryParseFastMarkdownBlocks', () => {
   })
 
   it('keeps emoji-led list items apart where WebKit misses line breaks after an emoji', () => {
-    splitLinesLikeAppleSiliconWebKit()
+    imitateAppleSiliconWebKit()
 
     const { blocks } = tryParseFastMarkdownBlocks([
       '- 📱 Product',
