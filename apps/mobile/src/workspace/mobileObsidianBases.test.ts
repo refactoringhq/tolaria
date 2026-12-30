@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { mobileFileKindForPath } from './localVaultFileKinds'
 import { buildLocalVaultWorkspaceSnapshot } from './localVaultSnapshot'
+import { convertBaseExpression } from './mobileObsidianBaseExpressions'
 import { mobileObsidianBasesEnabled, parseMobileObsidianBaseFile } from './mobileObsidianBases'
 import { evaluateMobileSavedView } from './mobileSavedViews'
 import { note } from './mobileSavedViewsTestFixtures'
@@ -46,6 +47,19 @@ const testNotes = [
 ]
 
 describe('mobile Obsidian Bases reader', () => {
+  it('reverses date comparisons when the literal is on the left', () => {
+    expect(convertBaseExpression('date("2025-01-01") < due', () => undefined)).toEqual({
+      field: 'due',
+      op: 'after',
+      value: '2025-01-01'
+    })
+    expect(convertBaseExpression('date("2025-01-01") > due', () => undefined)).toEqual({
+      field: 'due',
+      op: 'before',
+      value: '2025-01-01'
+    })
+  })
+
   it('keeps the flag off unless the local QA override is explicitly enabled', () => {
     expect(mobileObsidianBasesEnabled(null)).toBe(false)
     expect(mobileObsidianBasesEnabled({ getItem: () => null })).toBe(false)
@@ -154,7 +168,7 @@ describe('mobile Obsidian Bases reader', () => {
     expect(first?.id).not.toBe(second?.id)
   })
 
-  it('loads Bases only behind the override, treats them as text, and keeps edits read-only', () => {
+  it('loads Bases only behind the override, keeps their source files non-editable, and keeps view edits read-only', () => {
     const file = {
       absolutePath: '/vault/projects.base',
       content: fixture('projects'),
@@ -170,7 +184,7 @@ describe('mobile Obsidian Bases reader', () => {
       return buildLocalVaultWorkspaceSnapshot({ files: [file], vaultLabel: 'Test', vaultPath: '/vault' })
     }
 
-    expect(mobileFileKindForPath('projects.base')).toBe('text')
+    expect(mobileFileKindForPath('projects.base')).toBe('binary')
     expect(snapshotFor(false).views).toEqual([])
     const snapshot = snapshotFor(true)
     expect(snapshot.views?.map(({ definition }) => definition.name)).toEqual(['projects'])

@@ -228,14 +228,27 @@ class BaseExpressionParser {
 }
 
 function comparisonNode(left: Operand, operator: BaseText, right: Operand): MobileViewFilterNode {
-  const property = left.kind === 'property' ? left : right.kind === 'property' ? right : null
-  if (!property) throw new Error('comparison needs a property')
-  const literalOperand = left === property ? right : left
-  const literal = constantValue(literalOperand)
-  const field = propertyField(property.path)
-  const op = comparisonOperator(operator, literal)
+  const operands = comparisonOperands(left, operator, right)
+  if (!operands) throw new Error('comparison needs a property')
+  const literal = constantValue(operands.literal)
+  const op = comparisonOperator(operands.operator, literal)
   if (!op) throw new Error('unsupported comparison')
-  return { field, op, value: literalValue(literal) }
+  return { field: propertyField(operands.property.path), op, value: literalValue(literal) }
+}
+
+function comparisonOperands(left: Operand, operator: BaseText, right: Operand) {
+  const propertyOnLeft = left.kind === 'property'
+  const property = propertyOnLeft ? left : right
+  if (property.kind !== 'property') return null
+  return {
+    literal: propertyOnLeft ? right : left,
+    operator: propertyOnLeft ? operator : reverseComparisonOperator(operator),
+    property
+  }
+}
+
+function reverseComparisonOperator(operator: BaseText): BaseText {
+  return ({ '<': '>', '>': '<' } as Record<string, BaseText>)[operator] ?? operator
 }
 
 function comparisonOperator(

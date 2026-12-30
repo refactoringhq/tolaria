@@ -40,7 +40,6 @@ const textFileExtensions = new Set([
   'lisp',
   'lua',
   'makefile',
-  'base',
   'mdx',
   'ml',
   'nix',
