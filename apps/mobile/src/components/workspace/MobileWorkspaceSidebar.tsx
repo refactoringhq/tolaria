@@ -9,6 +9,7 @@ import {
 } from "../../qa/mobileLayoutProbe";
 import { MobilePanel } from "../../ui/MobilePanel";
 import { useMobileStyles } from "../../ui/theme/useMobileTheme";
+import { isMobileBaseViewId } from "../../workspace/mobileObsidianBases";
 import type {
 	MobileNote,
 	MobileSidebarIcon,
@@ -321,6 +322,10 @@ function sidebarLongPressHandler({
 	sectionId: SidebarSectionId;
 	selection: MobileSidebarItemSelection;
 }): SidebarSelectionHandler | undefined {
+	if (sectionId === "views")
+		return isMobileBaseViewId(selection.viewId ?? "")
+			? undefined
+			: onOpenViewActions;
 	if (sectionId === "primary")
 		return primaryItemCanCustomizeColumns(selection.id)
 			? onOpenPrimaryActions
@@ -331,7 +336,6 @@ function sidebarLongPressHandler({
 	> = {
 		favorites: onOpenFavoriteActions,
 		types: onOpenTypeActions,
-		views: onOpenViewActions,
 	};
 	return handlers[sectionId];
 }
