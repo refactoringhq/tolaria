@@ -16,7 +16,8 @@ Every non-2xx answer is JSON: `{ "error": { "code": "<code>", "message": "<text 
 |---|---|---|
 | `no_key` | `/api/ai/chat` for an account with no saved key | 409 |
 | `invalid_key` | The provider refused the key (401/403 from the provider), when saving or chatting | 400 on save, 502 on chat |
-| `invalid_request` | Unknown provider, empty model or key, message too large | 400 |
+| `invalid_request` | Unknown provider, empty model or key, a model the provider doesn't know (when saving), message too large | 400 |
+| `no_credit` | The provider says that the account of the key has no credit left | 502 |
 | `rate_limited` | The front's own limit, or the provider's 429 | 429 |
 | `provider_failed` | The provider failed or timed out | 502 |
 

@@ -3,6 +3,7 @@ export type AccountAiErrorCode =
   | 'no_key'
   | 'invalid_key'
   | 'invalid_request'
+  | 'no_credit'
   | 'rate_limited'
   | 'provider_failed'
   | 'unavailable'
@@ -19,7 +20,7 @@ export class AccountAiError extends Error {
 }
 
 /** The codes the front may send; anything else is a generic failure. */
-const KNOWN_ERRORS = new Set<string>(['no_key', 'invalid_key', 'invalid_request', 'rate_limited', 'provider_failed'])
+const KNOWN_ERRORS = new Set<string>(['no_key', 'invalid_key', 'invalid_request', 'no_credit', 'rate_limited', 'provider_failed'])
 
 export function accountAiErrorCode(code: unknown): AccountAiErrorCode {
   return typeof code === 'string' && KNOWN_ERRORS.has(code) ? (code as AccountAiErrorCode) : 'failed'

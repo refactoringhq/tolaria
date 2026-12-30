@@ -145,6 +145,55 @@ test("the account menu says who is logged in and leads to their account and plan
 	await page.waitForURL(/\/account$/u);
 });
 
+/** What a browser that can install the site hands the page; asking it leaves a mark on the page. */
+async function offerInstall(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		const offer = new Event("beforeinstallprompt", { cancelable: true });
+		const prompt = async () => {
+			document.documentElement.dataset.installAsked = "yes";
+		};
+		const userChoice = Promise.resolve({ outcome: "accepted" });
+		window.dispatchEvent(Object.assign(offer, { prompt, userChoice }));
+	});
+}
+
+test("the account menu installs Tolaria, or says how on an iPhone and iPad", async ({
+	browser,
+}, testInfo) => {
+	const page = await openApp({ browser, testInfo, user: OWNER });
+	const menu = await openAccountMenu(page);
+	const hint = menu.getByTestId("account-menu-install-hint");
+	const install = menu.getByTestId("account-menu-install");
+	if (/^(?:iphone|ipad)/u.test(testInfo.project.name)) {
+		await expect(hint).toHaveText(
+			"Install appTap Share, then “Add to Home Screen”.",
+		);
+		await testInfo.attach("install-hint", {
+			body: await page.screenshot(),
+			contentType: "image/png",
+		});
+		return;
+	}
+	await expect(menu.getByTestId("account-menu-docs")).toBeVisible();
+	await expect(hint).toHaveCount(0);
+	await expect(install).toHaveCount(0);
+
+	await offerInstall(page);
+	await expect(install).toHaveText("Install app");
+	await testInfo.attach("install-row", {
+		body: await page.screenshot(),
+		contentType: "image/png",
+	});
+	await install.click();
+	await expect(page.locator("html")).toHaveAttribute(
+		"data-install-asked",
+		"yes",
+	);
+	await expect(menu).toBeHidden();
+	await openAccountMenu(page);
+	await expect(install).toHaveCount(0);
+});
+
 test("without a session the app leads to the log-in page and back", async ({
 	browser,
 }, testInfo) => {

@@ -40,6 +40,12 @@ export const WEB_ACCOUNT_SHARING_SCENARIOS: Readonly<
 				type: "boolean",
 				defaultValue: false,
 			},
+			{
+				id: "installable",
+				label: "Browser can install the app",
+				type: "boolean",
+				defaultValue: false,
+			},
 		],
 		render: (controls) => createElement(AccountMenuHarness, { controls }),
 	},

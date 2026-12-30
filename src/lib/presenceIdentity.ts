@@ -52,6 +52,12 @@ function deviceOf({ userAgent, maxTouchPoints }: DeviceHints): string | null {
 	return device === "Mac" && maxTouchPoints > 1 ? "iPad" : device;
 }
 
+/** An iPhone or iPad, also one that calls itself a Mac. */
+export function isAppleTouchDevice(hints: DeviceHints): boolean {
+	const device = deviceOf(hints);
+	return device === "iPhone" || device === "iPad";
+}
+
 /** "Safari · iPhone", or whichever half is known. */
 export function deviceName(hints: DeviceHints): string {
 	const parts = [firstMatch(BROWSERS, hints.userAgent), deviceOf(hints)];
