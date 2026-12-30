@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { imitateAppleSiliconWebKit } from '../test-utils/appleSiliconWebKit'
 import type { VaultEntry } from '../types'
 import { resolveWikilinkCreationRequest } from './wikilinkCreation'
 
@@ -42,6 +43,20 @@ describe('resolveWikilinkCreationRequest', () => {
         vaultPath: '/team',
       },
       title: 'New Topic',
+    })
+  })
+
+  it('leaves the extension out of the new name, where WebKit misses what follows an emoji', () => {
+    imitateAppleSiliconWebKit()
+
+    expect(resolveWikilinkCreationRequest({
+      fallbackVaultPath: '/personal',
+      sourceEntry,
+      target: '🔨 plan.md',
+      vaults,
+    })).toEqual({
+      destination: { relativePath: 'projects/plan.md', vaultPath: '/personal' },
+      title: '🔨 Plan',
     })
   })
 

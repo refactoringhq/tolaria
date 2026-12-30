@@ -89,7 +89,7 @@ function escapeMarkdownTitle(value: MarkdownText): MarkdownText {
 }
 
 function escapeMarkdownDestination(value: AttachmentUrl): MarkdownText {
-	if (/[\s<>]/u.test(value)) return `<${value.replace(/>/g, "%3E")}>`;
+	if (/[\s<>]/.test(value)) return `<${value.replace(/>/g, "%3E")}>`;
 	return value.replace(/\\/g, "\\\\").replace(/\)/g, "\\)");
 }
 
@@ -100,8 +100,8 @@ function unescapeMarkdownDestination(value: MarkdownText): AttachmentUrl {
 }
 
 function fileNameFromUrl(url: AttachmentUrl): MarkdownText {
-	const path = safeDecode(url.split(/[?#]/u)[0] ?? url);
-	return path.split(/[\\/]/u).filter(Boolean).at(-1) ?? url;
+	const path = safeDecode(url.split(/[?#]/)[0] ?? url);
+	return path.split(/[\\/]/).filter(Boolean).at(-1) ?? url;
 }
 
 function serializeMarkdownFileLink(payload: FileAttachmentPayload): Markdown {

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
+import { imitateAppleSiliconWebKit } from '../test-utils/appleSiliconWebKit'
 import { uploadImageFile, useImageDrop } from './useImageDrop'
 import { createRef } from 'react'
 
@@ -204,15 +205,15 @@ describe('uploadImageFile', () => {
     tauriMode = false
   })
 
-  it('resolves unreadable local files to an empty upload state', async () => {
+  it.each([
+    new DOMException('The I/O read operation failed.', 'NotReadableError'),
+    new Error('The requested file could not be read, typically due to permission problems.'),
+    'NotReadableError: The I/O read operation failed.',
+  ])('resolves unreadable local files to an empty upload state (%s)', async (readError) => {
     tauriMode = true
     const { invoke } = await import('@tauri-apps/api/core')
     vi.mocked(invoke).mockClear()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const readError = new DOMException(
-      'The requested file could not be read, typically due to permission problems.',
-      'NotReadableError',
-    )
     const arrayBuffer = vi.spyOn(File.prototype, 'arrayBuffer').mockRejectedValue(readError)
 
     try {
@@ -229,6 +230,21 @@ describe('uploadImageFile', () => {
     } finally {
       arrayBuffer.mockRestore()
       warn.mockRestore()
+      tauriMode = false
+    }
+  })
+
+  it('reports any other upload failure', async () => {
+    tauriMode = true
+    const failure = new Error('No space left on device')
+    const arrayBuffer = vi.spyOn(File.prototype, 'arrayBuffer').mockRejectedValue(failure)
+
+    try {
+      const file = new File(['data'], 'photo.png', { type: 'image/png' })
+
+      await expect(uploadImageFile(file, '/vault')).rejects.toBe(failure)
+    } finally {
+      arrayBuffer.mockRestore()
       tauriMode = false
     }
   })
@@ -471,8 +487,9 @@ describe('useImageDrop — Tauri native drag-drop', () => {
   })
 
   it.each([
-    ['native-first', 1], ['dom-first', 1], ['native-first', 2], ['dom-first', 2],
-  ] as const)('imports each image once when both drop channels fire (%s, %i images)', async (order, count) => {
+    ['native-first', 1, '/tmp'], ['dom-first', 1, '/tmp'], ['native-first', 2, '/tmp'], ['dom-first', 2, '/tmp'], ['native-first', 1, '/tmp/🔨 Projects'],
+  ] as const)('imports each image once when both drop channels fire (%s, %i images from %s), also where WebKit misses what follows an emoji', async (order, count, folder) => {
+    imitateAppleSiliconWebKit()
     const onImageUrl = vi.fn()
     const { invoke } = await import('@tauri-apps/api/core')
     vi.mocked(invoke).mockClear()
@@ -481,7 +498,7 @@ describe('useImageDrop — Tauri native drag-drop', () => {
     await waitForNativeDropListeners()
 
     const files = ['photo.png', 'other.png'].slice(0, count).map(name => new File(['png'], name, { type: 'image/png' }))
-    const nativeDrop = () => emitNativeDropEvent({ type: 'drop', paths: [...files.map(file => `/tmp/${file.name}`), '/tmp/readme.txt'], position: { x: 100, y: 100 } })
+    const nativeDrop = () => emitNativeDropEvent({ type: 'drop', paths: [...files.map(file => `${folder}/${file.name}`), `${folder}/readme.txt`], position: { x: 100, y: 100 } })
     const domDrop = () => container.dispatchEvent(createDragEvent('drop', files))
     act(() => {
       if (order === 'native-first') { nativeDrop(); domDrop() }

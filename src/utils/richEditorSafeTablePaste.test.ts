@@ -1,6 +1,7 @@
 import { BlockNoteEditor } from "@blocknote/core";
 import { describe, expect, it, vi } from "vitest";
 import { schema } from "../components/editorSchema";
+import { imitateAppleSiliconWebKit } from "../test-utils/appleSiliconWebKit";
 import { normalizeUnsafeTableCardinalities } from "./blockNoteTableCardinality";
 import {
 	installRichEditorSafeTablePaste,
@@ -76,6 +77,13 @@ describe("rich editor safe table paste", () => {
 
 		expect(() => editor.pasteMarkdown(markdown)).not.toThrow();
 		expect(viewPaste).toHaveBeenCalledTimes(1);
+	});
+
+	it("removes an unsafe span where WebKit misses what follows an emoji", () => {
+		const markup = tableMarkup([[{ text: "🔨" }, { text: "A", span: "1.5" }]]);
+		imitateAppleSiliconWebKit();
+
+		expect(sanitizePastedTableSpans(markup)).not.toContain("1.5");
 	});
 
 	it("leaves markup without unsafe spans untouched", () => {

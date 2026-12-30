@@ -78,7 +78,7 @@ function uniqueImages(images: RemotePasteImage[]): RemotePasteImage[] {
 }
 
 function markdownAlt({ alt }: Pick<RemotePasteImage, 'alt'>): string {
-  return alt.replace(/\\/gu, '\\\\').replace(/\]/gu, '\\]')
+  return alt.replace(/\\/g, '\\\\').replace(/\]/g, '\\]')
 }
 
 function appendedRemoteImages({ text, images }: { text: string; images: RemotePasteImage[] }): string {

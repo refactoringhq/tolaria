@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { imitateAppleSiliconWebKit } from '../test-utils/appleSiliconWebKit'
 import {
   HTML_BLOCK_DEFAULT_HEIGHT,
   HTML_BLOCK_TYPE,
@@ -63,6 +64,14 @@ describe('HTML block markdown', () => {
       '<code>```</code>',
       '````',
     ].join('\n'))
+  })
+
+  it('counts those backticks where WebKit misses what follows an emoji', () => {
+    imitateAppleSiliconWebKit()
+
+    const lines = htmlFenceSource({ height: '320', html: '<p>🔨 ```</p>' }).split('\n')
+
+    expect([lines.at(0), lines.at(-1)]).toEqual(['````html height="320"', '````'])
   })
 
   it('normalizes unsafe or missing heights to the default', () => {
