@@ -71,11 +71,39 @@ where
     })
 }
 
+// Apple AGX (Aurora/Asahi) has no PCI vendor file; match its DRM driver.
+fn has_mesa_gpu_driver_with<D>(mut read_driver: D) -> bool
+where
+    D: FnMut(usize) -> Option<String>,
+{
+    (0..16).any(|index| {
+        read_driver(index).is_some_and(|driver| driver.trim().eq_ignore_ascii_case("drm_aurora"))
+    })
+}
+
+fn has_mesa_gpu_from<V, D>(mut read_vendor: V, mut read_driver: D) -> bool
+where
+    V: FnMut(usize) -> Option<String>,
+    D: FnMut(usize) -> Option<String>,
+{
+    has_mesa_gpu_with(&mut read_vendor) || has_mesa_gpu_driver_with(&mut read_driver)
+}
+
+#[cfg(all(desktop, target_os = "linux"))]
+fn drm_driver_name(index: usize) -> Option<String> {
+    std::fs::read_link(format!("/sys/class/drm/card{index}/device/driver"))
+        .ok()
+        .and_then(|target| target.file_name()?.to_str().map(ToOwned::to_owned))
+}
+
 #[cfg(all(desktop, target_os = "linux"))]
 fn has_mesa_gpu() -> bool {
-    has_mesa_gpu_with(|index| {
-        std::fs::read_to_string(format!("/sys/class/drm/card{index}/device/vendor")).ok()
-    })
+    has_mesa_gpu_from(
+        |index| {
+            std::fs::read_to_string(format!("/sys/class/drm/card{index}/device/vendor")).ok()
+        },
+        drm_driver_name,
+    )
 }
 
 #[cfg(all(desktop, target_os = "linux"))]
