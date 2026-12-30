@@ -79,6 +79,10 @@ schemes:
       targets:
         Tolaria: all
     test:
+      environmentVariables:
+        - variable: TOLARIA_WELCOME_TOUR
+          value: "0"
+          isEnabled: true
       targets:
         - name: TolariaUITests
           parallelizable: false

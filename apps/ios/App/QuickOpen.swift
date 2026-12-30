@@ -16,10 +16,10 @@ struct QuickOpenOverlay: View {
                     .ignoresSafeArea()
                     .onTapGesture { model.presented = nil }
                     .accessibilityHidden(true)
-                QuickOpen(maxCardHeight: max(260, min(520, proxy.size.height - 20)))
+                QuickOpen(maxCardHeight: max(260, min(520, proxy.size.height - 10)))
                     .padding(.horizontal, 14)
-                    .padding(.top, 8)
-                    .padding(.bottom, 12)
+                    .padding(.top, 4)
+                    .padding(.bottom, 6)
                     .frame(maxWidth: 520)
                     .transition(reduced ? .opacity : .scale(scale: 0.96, anchor: .top).combined(with: .opacity))
             }
@@ -108,13 +108,12 @@ private struct QuickOpenResults: View {
 
     @ViewBuilder private var restingHeader: some View {
         if resting {
+            quickCollectionsStrip
             recentQueries
-            if model.recents.paths.isEmpty { quickCollections }
         }
     }
 
     @ViewBuilder private var restingFooter: some View {
-        if resting && !model.recents.paths.isEmpty { quickCollections }
         if resting { hintFooter }
     }
 
@@ -161,32 +160,42 @@ private struct QuickOpenResults: View {
         }
     }
 
-    private var quickCollections: some View {
-        Section(tr("mobile.native.sidebar")) {
-            collectionRow(.inbox, icon: "tray")
-            collectionRow(.all, icon: "files")
-            collectionRow(.archive, icon: "archive-box")
+    private var quickCollectionsStrip: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                collectionPill(.inbox, icon: "tray")
+                collectionPill(.all, icon: "files")
+                collectionPill(.archive, icon: "archive-box")
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
         }
+        .scrollIndicators(.hidden)
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 
-    private func collectionRow(_ scope: CollectionScope, icon: String) -> some View {
+    private func collectionPill(_ scope: CollectionScope, icon: String) -> some View {
         let active = model.scope == scope
         return Button {
             model.presented = nil
             model.show(scope)
         } label: {
-            HStack(spacing: 12) {
-                PhosphorMark(icon, size: 20).foregroundStyle(.tint)
-                Text(model.sidebarTitle(scope)).font(.body.weight(.medium)).foregroundStyle(.primary)
-                Spacer()
+            HStack(spacing: 6) {
+                PhosphorMark(icon, size: 17).foregroundStyle(active ? Color.accentColor : Color.secondary)
+                Text(model.sidebarTitle(scope)).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                 if active {
-                    PhosphorMark("check", size: 17).foregroundStyle(.tint).accessibilityHidden(true)
+                    PhosphorMark("check", size: 14).foregroundStyle(.tint).accessibilityHidden(true)
                 }
             }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
+            .background(active ? Color.accentColor.opacity(0.13) : Color(uiColor: .tertiarySystemFill), in: Capsule())
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(Color.clear)
         .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier("quickfind.scope." + scope.title)
     }

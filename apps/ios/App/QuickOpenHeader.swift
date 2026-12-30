@@ -31,7 +31,7 @@ struct QuickOpenHeader: View {
             }
         }
         .padding(.top, 2)
-        .padding(.bottom, 6)
+        .padding(.bottom, 2)
     }
 
     private func chip(_ option: QuickOpenFilter, selected: Bool) -> some View {

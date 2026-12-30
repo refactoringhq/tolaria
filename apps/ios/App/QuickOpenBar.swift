@@ -29,8 +29,8 @@ struct QuickOpenBar: View {
             QuickOpenCloseButton(action: cancel)
         }
         .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 6)
+        .padding(.top, 10)
+        .padding(.bottom, 4)
     }
 }
 

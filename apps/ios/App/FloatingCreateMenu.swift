@@ -5,23 +5,22 @@ import SwiftUI
 struct FloatingCreateMenu: View {
     @Environment(Workspace.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @ScaledMetric(relativeTo: .subheadline) private var typeRowHeight: CGFloat = 46
     @State private var choosingType = false
 
     private let charcoal = Color(red: 0.17, green: 0.18, blue: 0.21)
 
     var body: some View {
         GeometryReader { proxy in
-            let bounds = proxy.frame(in: .global)
-            let width = min(286, max(220, bounds.width - 28))
-            let position = cardInsets(in: bounds, width: width)
+            let layout = cardLayout(in: proxy.frame(in: .global))
             ZStack(alignment: .bottomLeading) {
                 Color.black.opacity(0.18)
                     .ignoresSafeArea()
                     .onTapGesture(perform: dismiss)
                     .accessibilityHidden(true)
-                card(width: width)
-                    .padding(.leading, position.leading)
-                    .padding(.bottom, position.bottom)
+                card(width: layout.width)
+                    .padding(.leading, layout.leading)
+                    .padding(.bottom, layout.bottom)
                     .transition(reduced
                         ? .opacity
                         : .scale(scale: 0.92, anchor: .bottomTrailing).combined(with: .opacity))
@@ -39,15 +38,24 @@ struct FloatingCreateMenu: View {
         }
     }
 
-    private func cardInsets(in bounds: CGRect, width: CGFloat) -> (leading: CGFloat, bottom: CGFloat) {
+    private struct Placement {
+        let width: CGFloat
+        let leading: CGFloat
+        let bottom: CGFloat
+    }
+
+    private func cardLayout(in bounds: CGRect) -> Placement {
+        let fallbackWidth = min(286, max(220, bounds.width - 28))
         guard let anchor = model.composeAnchor, anchor.width > 0 else {
-            return (max(14, bounds.width - width - 16), 86)
+            return Placement(width: fallbackWidth, leading: max(14, bounds.width - fallbackWidth - 16), bottom: 86)
         }
         let localMaxX = anchor.maxX - bounds.minX
         let localMinY = anchor.minY - bounds.minY
+        let rightAlignedFit = localMaxX - 14
+        let width = rightAlignedFit >= 220 ? min(286, rightAlignedFit) : fallbackWidth
         let clampedLeading = min(max(14, localMaxX - width), max(14, bounds.width - width - 14))
         let bottom = min(max(24, bounds.height - localMinY + 12), max(24, bounds.height - 220))
-        return (clampedLeading, bottom)
+        return Placement(width: width, leading: clampedLeading, bottom: bottom)
     }
 
     private func card(width: CGFloat) -> some View {
@@ -146,9 +154,11 @@ struct FloatingCreateMenu: View {
                     }
                     .buttonStyle(.plain)
                 }
+                .padding(.bottom, 4)
             }
             .scrollIndicators(.visible)
-            .frame(maxHeight: 290)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: min(350, CGFloat(model.typeCatalog.visible.count + 1) * typeRowHeight + 12))
         }
     }
 

@@ -78,7 +78,15 @@ struct LibraryBar: View {
 
     private var search: some View {
         Button {
-            if let startup { startup.preview.enqueue(.search) } else { model.presented = .search }
+            if let startup {
+                if model.startup === startup {
+                    startup.preview.enqueue(.search)
+                } else if model.startup == nil, model.startupFailure == nil {
+                    model.presented = .search
+                }
+            } else {
+                model.presented = .search
+            }
         } label: {
             HStack(spacing: 9) {
                 PhosphorMark("magnifying-glass")
@@ -100,7 +108,15 @@ struct LibraryBar: View {
                 suppressTap = false
                 return
             }
-            if let startup { startup.preview.enqueue(.create) } else { model.create() }
+            if let startup {
+                if model.startup === startup {
+                    startup.preview.enqueue(.create)
+                } else if model.startup == nil, model.startupFailure == nil {
+                    model.create()
+                }
+            } else {
+                model.create()
+            }
         } label: {
             PhosphorMark("note-pencil", size: 25)
                 .foregroundStyle(.white)

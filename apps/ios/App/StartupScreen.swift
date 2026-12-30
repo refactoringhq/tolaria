@@ -155,7 +155,12 @@ struct StartupScreen: View {
     private func row(_ note: StartupPreview.Item) -> some View {
         DeferredListRow {
             Button {
-                session.preview.enqueue(.open(note.path))
+                if model.startup === session {
+                    session.preview.enqueue(.open(note.path))
+                } else if model.startup == nil, model.startupFailure == nil,
+                          model.active?.id == session.vaultID, let live = model.library[note.path] {
+                    model.open(live)
+                }
             } label: {
                 HStack(alignment: .top, spacing: 10) {
                     badge(note.badge).frame(width: 24, height: 24).accessibilityHidden(true)

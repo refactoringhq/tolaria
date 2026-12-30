@@ -7,6 +7,7 @@ final class ThingsInteractionTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["TOLARIA_WELCOME_TOUR"] = "0"
     }
 
     func testWelcomeTourProgressesThroughAllFourSteps() {
