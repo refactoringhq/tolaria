@@ -4,12 +4,17 @@ const collapsedSectionStyleElements = createWeakKeyMap<HTMLElement, HTMLStyleEle
 let collapsedSectionScopeSequence = 0
 
 
+// Control characters (newlines, form feed, NUL) would end or break a CSS string, so they
+// become hex escapes; the trailing space ends each escape.
+function cssStringCharacter(character: string) {
+  const code = character.charCodeAt(0)
+  if (code < 0x20 || code === 0x7f) return `\\${code.toString(16)} `
+  if (character === '\\' || character === '"') return `\\${character}`
+  return character
+}
+
 function cssString(value: string) {
-  return `"${value
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
-    .replace(/\n/g, '\\A ')
-    .replace(/\r/g, '\\D ')}"`
+  return `"${Array.from(value, cssStringCharacter).join('')}"`
 }
 
 export function collapsedSectionContainer(editorElement: HTMLElement) {
@@ -133,7 +138,9 @@ export function syncCollapsedSectionStyle(
   editorElement: HTMLElement,
   renderState: CollapsedSectionRenderState,
 ) {
-  collapsedSectionStyleElement(editorElement).textContent = collapsedSectionStyleText(editorElement, renderState)
+  const styleElement = collapsedSectionStyleElement(editorElement)
+  const styleText = collapsedSectionStyleText(editorElement, renderState)
+  if (styleElement.textContent !== styleText) styleElement.textContent = styleText
 }
 
 export function removeCollapsedSectionStyle(editorElement: HTMLElement) {
