@@ -1,4 +1,4 @@
-import type { useCreateBlockNote } from "@blocknote/react";
+import DOMPurify from "dompurify";
 import { clipboardImageDataUrl } from "./editorClipboardImageCache";
 
 export const CODE_BLOCK_SELECTOR = '[data-content-type="codeBlock"]';
@@ -42,27 +42,6 @@ export function selectedEditorRange(
 	container: HTMLElement,
 ): Range | null {
 	return activeRange(selection, container);
-}
-
-export function selectedRichEditorRange(
-	editor: ReturnType<typeof useCreateBlockNote>,
-	container: HTMLElement,
-): Range | null {
-	const selection = editor.prosemirrorState?.selection;
-	const view = editor.prosemirrorView;
-	if (!selection) return null;
-	if (selection.empty) return null;
-	if (!view) return null;
-	try {
-		const start = view.domAtPos(selection.from);
-		const end = view.domAtPos(selection.to);
-		const range = document.createRange();
-		range.setStart(start.node, start.offset);
-		range.setEnd(end.node, end.offset);
-		return rangeIsInside(range, container) ? range : null;
-	} catch {
-		return null;
-	}
 }
 
 export function selectedCodeBlockText(options: {
@@ -145,7 +124,15 @@ function isUnsafeClipboardAttribute(attribute: Attr): boolean {
 		return true;
 	if (hasUnsafeAttributePrefix(name)) return true;
 	if (name !== "href") return false;
-	return /^\s*javascript:/iu.test(attribute.value);
+	return !isSafeClipboardHref(attribute.value);
+}
+
+const SAFE_HREF_SCHEMES = ["http", "https", "mailto", "tel"];
+
+/** Allows web, mail and phone links plus scheme-less (relative or fragment) links. */
+function isSafeClipboardHref(href: string): boolean {
+	const scheme = /^([a-z][a-z\d+.-]*):/i.exec(href.replace(/\s/g, ""));
+	return !scheme || SAFE_HREF_SCHEMES.includes(scheme[1].toLowerCase());
 }
 
 function hasUnsafeAttributePrefix(name: string): boolean {
@@ -161,21 +148,35 @@ function ensureImagesAreStandalone(fragment: DocumentFragment): void {
 	});
 }
 
-export function selectedEditorClipboardContents(
-	range: Range,
+export type PortableClipboardHtml = {
+	html: string;
+	imageCount: number;
+};
+
+/** Makes copied editor markup safe and self-contained for other apps. */
+export function portableClipboardHtml(
+	fragment: DocumentFragment,
 	container: HTMLElement,
-): SelectedEditorClipboardContents | null {
-	const fragment = range.cloneContents();
+): PortableClipboardHtml | null {
 	const images = portableImages(fragment, container);
 	if (images.some((image) => !image.getAttribute("src")?.startsWith("data:")))
 		return null;
 	removeUnsafeClipboardMarkup(fragment);
 	ensureImagesAreStandalone(fragment);
 	const clipboardFragment = document.createElement("div");
-	clipboardFragment.append(fragment);
-	return {
-		html: clipboardFragment.innerHTML,
-		text: range.toString(),
-		imageCount: images.length,
-	};
+	clipboardFragment.append(
+		DOMPurify.sanitize(fragment, {
+			USE_PROFILES: { html: true },
+			RETURN_DOM_FRAGMENT: true,
+		}),
+	);
+	return { html: clipboardFragment.innerHTML, imageCount: images.length };
+}
+
+export function selectedEditorClipboardContents(
+	range: Range,
+	container: HTMLElement,
+): SelectedEditorClipboardContents | null {
+	const portable = portableClipboardHtml(range.cloneContents(), container);
+	return portable ? { ...portable, text: range.toString() } : null;
 }
