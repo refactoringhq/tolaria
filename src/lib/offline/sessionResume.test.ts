@@ -20,6 +20,11 @@ import { resumeAfterLogIn, resumeWhenBack } from "./sessionResume";
 
 const written = () => new Response("{}", { headers: { etag: '"rev-2"' } });
 const refusedWith = (status: number) => () => new Response("", { status });
+const asNora = { "/api/account": () => Response.json(NORA) };
+
+/** The changes sent to the front. */
+const sentTo = ({ mock }: ReturnType<typeof stubFront>) =>
+	mock.calls.filter(([, init]) => init?.method === "PUT");
 
 const endSession = () =>
 	resetAccountForTests({ status: "logged_out", account: NORA });
@@ -51,6 +56,7 @@ afterEach(() => {
 describe("logging in again after the session ended (TOL-639)", () => {
 	it("sends what waited, says how much it was, and lists the notes again", async () => {
 		const fetch = stubFront({
+			...asNora,
 			"https://front.test/v1/files/a.md": written,
 			"https://front.test/v1/files/b.md": written,
 		});
@@ -62,10 +68,7 @@ describe("logging in again after the session ended (TOL-639)", () => {
 
 		window.removeEventListener(VAULT_ENTRIES_STALE_EVENT, listAgain);
 		expect(offlineEdits()).toEqual([]);
-		expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual([
-			"PUT",
-			"PUT",
-		]);
+		expect(sentTo(fetch)).toHaveLength(2);
 		expect(listAgain).toHaveBeenCalled();
 	});
 
@@ -76,7 +79,7 @@ describe("logging in again after the session ended (TOL-639)", () => {
 	});
 
 	it("lets an open note send its own changes as soon as it is connected again", async () => {
-		const fetch = stubFront({});
+		const fetch = stubFront(asNora);
 		const open = liveNote("open.md", "offline");
 		open.provider.reconnect.mockImplementation(() =>
 			open.provider.become("synced"),
@@ -93,7 +96,7 @@ describe("logging in again after the session ended (TOL-639)", () => {
 
 		unregister();
 		expect(offlineEdits()).toEqual([]);
-		expect(fetch).not.toHaveBeenCalled();
+		expect(sentTo(fetch)).toEqual([]);
 	});
 
 	it.each([
@@ -147,22 +150,22 @@ describe("a page whose session comes back (TOL-639)", () => {
 describe("the outbox without a session (TOL-639)", () => {
 	it("waits for the session, and keeps trying when the first try after it fails", async () => {
 		vi.useFakeTimers();
+		let session = refusedWith(401);
 		let answer = refusedWith(503);
 		const fetch = stubFront({
-			"/api/account": refusedWith(401),
+			"/api/account": () => session(),
 			"https://front.test/v1/files/a.md": () => answer(),
 		});
-		const sent = () =>
-			fetch.mock.calls.filter(([, init]) => init?.method === "PUT");
 		const stop = startWebOfflineEditSync(window);
 		endSession();
 		await typeWhileLoggedOut("a.md");
 		window.dispatchEvent(new Event("online"));
 		await vi.advanceTimersByTimeAsync(20_000);
-		expect(sent()).toEqual([]);
+		expect(sentTo(fetch)).toEqual([]);
 
+		session = asNora["/api/account"];
 		logInAgain();
-		await vi.waitFor(() => expect(sent()).toHaveLength(1));
+		await vi.waitFor(() => expect(sentTo(fetch)).toHaveLength(1));
 		answer = written;
 		await vi.advanceTimersByTimeAsync(20_000);
 		stop();

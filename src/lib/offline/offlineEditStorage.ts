@@ -1,7 +1,7 @@
-import { entriesCacheKey } from '../../../packages/collab-client/src/entriesCache'
+import type { CachedVault } from '../../../packages/collab-client/src/entriesCache'
 import { deviceOwner } from '../account/pagePerson'
 import { remoteVaultConfig } from '../vaultBackend/remoteConfig'
-import { deleteOutboxOf, editsOf, hasOutbox, requestResult, withOutbox } from './offlineEditDatabase'
+import { deleteOutboxOf, editsOf, editsOfVault, hasOutbox, outboxPrefix, requestResult, withOutbox } from './offlineEditDatabase'
 import type { OfflineEdit } from './offlineEdits'
 
 /**
@@ -27,23 +27,19 @@ export interface OfflineEditStorage {
   clear(): Promise<void>
 }
 
-// Between the vault's key and the record's own: no vault key or path contains it.
-const SEPARATOR = '\u0001'
-
-/** The page's vault, as the entries snapshot keys it: each account and shared vault has its own outbox. */
-function vaultPrefix(): string {
-  return `${entriesCacheKey(remoteVaultConfig() ?? { baseUrl: '' })}${SEPARATOR}`
+/** The page's vault, as the entries snapshot keys it. */
+function pageVault(): CachedVault {
+  return remoteVaultConfig() ?? { baseUrl: '' }
 }
 
 function loadRecords(outbox: IDBObjectStore): Promise<OfflineEdit[]> {
-  const prefix = vaultPrefix()
-  return requestResult(outbox.getAll(IDBKeyRange.bound(prefix, `${prefix}\uffff`))) as Promise<OfflineEdit[]>
+  return requestResult(outbox.getAll(editsOfVault(pageVault()))) as Promise<OfflineEdit[]>
 }
 
 function updateRecord(outbox: IDBObjectStore, key: string, change: OfflineEditChange): Promise<OfflineEdit | undefined> {
   return new Promise((resolve, reject) => {
     const { transaction } = outbox
-    const storedKey = `${vaultPrefix()}${key}`
+    const storedKey = `${outboxPrefix(pageVault())}${key}`
     let left: OfflineEdit | undefined
     const read = outbox.get(storedKey)
     read.onsuccess = () => {

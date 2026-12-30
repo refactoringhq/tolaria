@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { leaveHostedFront, openHostedFront, setAccountCookie } from '../account/account.testUtils'
-import { pageAccount, resetPagePersonForTests } from '../account/pagePerson'
+import { forgetPage, pageAccount, resetPagePersonForTests } from '../account/pagePerson'
 import {
   clearOfflineEdits,
   countOfflineEdits,
@@ -114,6 +114,26 @@ describe('the offline outbox (TOL-422)', () => {
     expect(await storage.count()).toBe(0)
     leaveHostedFront()
     resetPagePersonForTests()
+  })
+
+  it('takes nothing more in while the vault it was typed into is forgotten here (TOL-676)', async () => {
+    const edit = { path: 'a.md', content: 'typed into the old vault', baseRevision: 'rev-1' }
+    // The page learns that its vault is gone just as the edit gets to the storage.
+    resetOfflineEditsForTests({
+      ...storage,
+      update: (key, change) => {
+        forgetPage()
+        return storage.update(key, change)
+      },
+    })
+    await keepOfflineEdit(edit)
+    expect(offlineEdits()).toEqual([])
+    expect(await storage.count()).toBe(0)
+
+    resetPagePersonForTests()
+    resetOfflineEditsForTests(storage)
+    await keepOfflineEdit(edit)
+    expect(await storage.count()).toBe(1)
   })
 
   it('keeps working in memory when storage fails', async () => {

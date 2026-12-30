@@ -14,14 +14,18 @@ export const DEFAULT_CACHE_KEY = "snapshot";
 /** Ends an account's id; no id and no address contains it. */
 const SEPARATOR = "\u0001";
 
+/** Under what something is kept in the store. */
+type CacheKey = string;
+type AccountId = string;
+
 /** A vault as one page sees it: where it is served, and whose page that is. */
 export interface CachedVault {
 	baseUrl: string;
 	/** Only this account's pages read what is kept (TOL-646); null where there are no accounts. */
-	account?: string | null;
+	account?: AccountId | null;
 }
 
-function keyPrefix(account: string | null | undefined): string {
+function keyPrefix(account: AccountId | null | undefined): string {
 	return account ? `account:${account}${SEPARATOR}` : "";
 }
 
@@ -30,7 +34,7 @@ function keyPrefix(account: string | null | undefined): string {
  * vault under a path prefix (`/vaults/<id>`) gets one of its own. Where people have accounts,
  * the key starts with the account's id.
  */
-export function entriesCacheKey({ baseUrl, account }: CachedVault): string {
+export function entriesCacheKey({ baseUrl, account }: CachedVault): CacheKey {
 	const path = baseUrl ? new URL(baseUrl, "http://localhost").pathname : "/";
 	const vault =
 		path === "/" ? DEFAULT_CACHE_KEY : `${DEFAULT_CACHE_KEY}:${path}`;
@@ -39,8 +43,8 @@ export function entriesCacheKey({ baseUrl, account }: CachedVault): string {
 
 /** Everything one account keeps lies between these two keys, whichever vault it is from. */
 export function keysOfAccount(
-	account: string | null,
-): [first: string, last: string] {
+	account: AccountId | null,
+): [first: CacheKey, last: CacheKey] {
 	const first = keyPrefix(account) || DEFAULT_CACHE_KEY;
 	return [first, `${first}\uffff`];
 }
@@ -77,25 +81,19 @@ async function openDB(): Promise<IDBDatabase | null> {
 	}
 }
 
-/**
- * Reads the cached entries from IndexedDB. Returns null when the cache is empty
- * or unavailable.
- */
-export async function readCache(
-	key: string = DEFAULT_CACHE_KEY,
-): Promise<CachedEntries | null> {
+async function readRecord<T>(key: CacheKey): Promise<T | null> {
 	const db = await openDB();
 	if (!db) return null;
 
 	try {
-		return await new Promise<CachedEntries | null>((resolve, reject) => {
+		return await new Promise<T | null>((resolve, reject) => {
 			const tx = db.transaction(STORE_NAME, "readonly");
 			const store = tx.objectStore(STORE_NAME);
 			const request = store.get(key);
 
 			request.onerror = () => reject(request.error);
 			request.onsuccess = () => {
-				const data = request.result as CachedEntries | undefined;
+				const data = request.result as T | undefined;
 				resolve(data ?? null);
 			};
 		});
@@ -104,6 +102,16 @@ export async function readCache(
 	} finally {
 		db.close();
 	}
+}
+
+/**
+ * Reads the cached entries from IndexedDB. Returns null when the cache is empty
+ * or unavailable.
+ */
+export function readCache(
+	key: CacheKey = DEFAULT_CACHE_KEY,
+): Promise<CachedEntries | null> {
+	return readRecord<CachedEntries>(key);
 }
 
 /**
@@ -136,11 +144,41 @@ async function changeCache(
 export function writeCache(
 	head: string,
 	entries: ProtocolVaultEntry[],
-	key: string = DEFAULT_CACHE_KEY,
+	key: CacheKey = DEFAULT_CACHE_KEY,
 ): Promise<void> {
 	const snapshot: CachedEntries = { head, entries, cachedAt: Date.now() };
 	return changeCache((store) => {
 		store.put(snapshot, key);
+	});
+}
+
+/** Where it says which vault the account's own was when this browser kept something of it. */
+function ownVaultKey(account: AccountId): CacheKey {
+	return `${keyPrefix(account)}vault`;
+}
+
+/**
+ * The id of the vault this browser keeps things of as the account's own (TOL-676). Everything
+ * of the own vault is kept under the account, so this tells whether it is still the same one.
+ */
+export function keptVault(account: AccountId): Promise<string | null> {
+	return readRecord<string>(ownVaultKey(account));
+}
+
+export function noteKeptVault(
+	account: AccountId,
+	vault: string,
+): Promise<void> {
+	return changeCache((store) => {
+		store.put(vault, ownVaultKey(account));
+	});
+}
+
+/** Clears what is kept of the account's own vault, which is gone. Shared vaults stay. */
+export function clearOwnVaultCache(account: AccountId): Promise<void> {
+	return changeCache((store) => {
+		store.delete(entriesCacheKey({ baseUrl: "", account }));
+		store.delete(ownVaultKey(account));
 	});
 }
 
@@ -154,7 +192,7 @@ export function clearCache(): Promise<void> {
 }
 
 /** Clears what is kept for anybody but `account` (TOL-646). */
-export function clearOtherCaches(account: string): Promise<void> {
+export function clearOtherCaches(account: AccountId): Promise<void> {
 	const [first, last] = keysOfAccount(account);
 	return changeCache((store) => {
 		store.delete(IDBKeyRange.upperBound(first, true));

@@ -1,4 +1,4 @@
-import { hasLoggedOut } from '../account/pagePerson'
+import { keepsNothing } from '../account/pagePerson'
 import { forgetNoteRevisions } from './noteRevisions'
 import { indexedDbOfflineEditStorage, type OfflineEditChange, type OfflineEditStorage } from './offlineEditStorage'
 
@@ -140,11 +140,15 @@ function keptEdit(stored: OfflineEdit | undefined, input: OfflineEditInput): Off
   }
 }
 
-/** Logging out deleted the outbox, so what was typed just before doesn't come back into it. */
+/**
+ * Logging out deletes the outbox, and so does a vault that is gone (TOL-676): what was typed just
+ * before doesn't come back into it. The storage asks while it changes the record, because the
+ * edit may have been on its way there when that happened.
+ */
 export async function keepOfflineEdit(input: OfflineEditInput): Promise<void> {
   await loadOfflineEdits()
-  if (hasLoggedOut()) return
-  setQueued(input.path, await applyChange(input.path, (stored) => keptEdit(stored, input), edits.get(input.path)))
+  const change: OfflineEditChange = (stored) => (keepsNothing() ? undefined : keptEdit(stored, input))
+  setQueued(input.path, await applyChange(input.path, change, edits.get(input.path)))
 }
 
 /**
