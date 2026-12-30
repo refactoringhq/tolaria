@@ -1,8 +1,4 @@
-import {
-	getAccount,
-	isLoggedOut,
-	subscribeAccount,
-} from "../account/accountStore";
+import { onLoggedInAgain } from "../account/accountStore";
 import { reconnectLiveNotes } from "../liveNoteDocuments";
 import { checkVaultAccess } from "../sharing/vaultAccess";
 import { requestVaultEntriesReload } from "../vaultEntriesStale";
@@ -36,13 +32,9 @@ export async function resumeAfterLogIn(): Promise<number> {
 export function resumeWhenBack(
 	onResumed: (changes: number) => void,
 ): () => void {
-	let over = isLoggedOut();
-	return subscribeAccount(() => {
-		const back = over && getAccount().status === "ready";
-		over = isLoggedOut();
-		if (back)
-			void resumeAfterLogIn()
-				.catch(() => 0)
-				.then(onResumed);
+	return onLoggedInAgain(() => {
+		void resumeAfterLogIn()
+			.catch(() => 0)
+			.then(onResumed);
 	});
 }

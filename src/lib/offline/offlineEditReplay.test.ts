@@ -178,6 +178,33 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
   })
 })
 
+describe('an outbox that may belong to a vault that is gone (TOL-676)', () => {
+  const written: Write = async () => ({ status: 'written', revision: 'rev-2' })
+
+  it('is sent as it is once that is known', async () => {
+    const storage = memoryOfflineEditStorage()
+    resetOfflineEditsForTests(storage)
+    await keepOfflineEdit({ path: 'a.md', content: 'typed into the old vault', baseRevision: 'rev-1' })
+    const write = vi.fn<Write>(written)
+    const ready = vi.fn(() => storage.clear())
+
+    await replayOfflineEdits({ files: { write }, ...NOTHING_OPEN, ready })
+
+    expect(ready).toHaveBeenCalledTimes(1)
+    expect(write).not.toHaveBeenCalled()
+    expect(offlineEdits()).toEqual([])
+  })
+
+  it('asks nothing while there is nothing to send', async () => {
+    const ready = vi.fn(async () => {})
+    const options = { files: { write: written }, ...NOTHING_OPEN, ready }
+    await replayOfflineEdits(options)
+    await keepOfflineEdit({ path: 'a.md', content: 'typed', baseRevision: 'rev-1' })
+    await replayOfflineEdits({ ...options, paths: ['b.md'] })
+    expect(ready).not.toHaveBeenCalled()
+  })
+})
+
 describe('which refusals are for good', () => {
   it('counts only client errors that sending again cannot change', () => {
     expect(isPermanentRejection(new RemoteError(403, 'forbidden'))).toBe(true)

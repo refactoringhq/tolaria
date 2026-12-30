@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   accountCacheName,
   accountKeyFor,
+  deleteAccountCaches,
   deleteOtherAccountCaches,
   deleteTolariaCaches,
   isStaleShellCacheName,
@@ -51,6 +52,18 @@ describe('routeOfflineRequest', () => {
   it('treats page loads as navigations', () => {
     const navigation = { method: 'GET', url: `${ORIGIN}/?note=a`, mode: 'navigate', headers: new Headers() } as Request
     expect(routeOfflineRequest(navigation, ORIGIN)).toBe('navigation')
+  })
+
+  it.each([
+    ['/auth/signout', 'session-end'],
+    ['/account/delete', 'session-end'],
+    ['/account/vault/delete', 'vault-end'],
+    ['/account/name', 'bypass'],
+  ])('knows what the form %s of the front may end: %s', (path, route) => {
+    const form = { method: 'POST', url: `${ORIGIN}${path}`, mode: 'navigate', headers: new Headers() } as Request
+    expect(routeOfflineRequest(form, ORIGIN)).toBe(route)
+    expect(routeOfflineRequest({ ...form, mode: 'cors' }, ORIGIN)).toBe('bypass')
+    expect(routeOfflineRequest({ ...form, url: `https://other.test${path}` }, ORIGIN)).toBe('bypass')
   })
 })
 
@@ -102,6 +115,14 @@ describe('cache maintenance', () => {
     for (const name of [shellCacheName('v1'), ownCache, accountCacheName('bob'), 'another-app']) await storage.open(name)
     await deleteOtherAccountCaches({ caches: storage.asCacheStorage(), crypto }, own)
     expect(await storage.keys()).toEqual([shellCacheName('v1'), ownCache, 'another-app'])
+  })
+
+  it('deletes every cached note and keeps the shell (TOL-676)', async () => {
+    const storage = new FakeCacheStorage()
+    const notes = [accountCacheName('alice'), accountCacheName('bob')]
+    for (const name of [shellCacheName('v1'), ...notes, 'another-app']) await storage.open(name)
+    await deleteAccountCaches(storage.asCacheStorage())
+    expect(await storage.keys()).toEqual([shellCacheName('v1'), 'another-app'])
   })
 
   it('deletes only the caches this app created', async () => {

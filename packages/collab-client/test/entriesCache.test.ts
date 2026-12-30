@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { VaultEntry } from '../../protocol/src/index.ts'
-import { clearCache, clearOtherCaches, entriesCacheKey, readCache, writeCache } from '../src/entriesCache.ts'
+import {
+  clearCache,
+  clearOtherCaches,
+  clearOwnVaultCache,
+  entriesCacheKey,
+  keptVault,
+  noteKeptVault,
+  readCache,
+  writeCache,
+} from '../src/entriesCache.ts'
 import { prefetchCache, takeCache } from '../src/entriesCachePrefetch.ts'
 
 type FakeKeyRange = { includes: (key: string) => boolean }
@@ -24,7 +33,7 @@ function fakeStore(records: Map<string, unknown>, done: () => void) {
       req.result = key
       queueMicrotask(done)
     }),
-    delete: (range: FakeKeyRange) => remove(range.includes),
+    delete: (which: string | FakeKeyRange) => remove(typeof which === 'string' ? (key) => key === which : which.includes),
     clear: () => remove(() => true),
   }
 }
@@ -88,6 +97,8 @@ describe('web entries cache', () => {
     await expect(readCache()).resolves.toBeNull()
     await expect(writeCache('head', [])).resolves.toBeUndefined()
     await expect(clearCache()).resolves.toBeUndefined()
+    await expect(noteKeptVault('u_nora', 'v_nora')).resolves.toBeUndefined()
+    await expect(keptVault('u_nora')).resolves.toBeNull()
   })
 
   it('round-trips and clears the cached snapshot', async () => {
@@ -188,6 +199,39 @@ describe('web entries cache', () => {
     expect((await readCache(nora))?.head).toBe(nora)
     expect((await readCache(norasOwn))?.head).toBe(norasOwn)
     for (const key of others) await expect(readCache(key)).resolves.toBeNull()
+  })
+
+  it('knows which own vault something was kept of, and clears that alone (TOL-676)', async () => {
+    vi.stubGlobal('indexedDB', fakeIndexedDb().factory)
+    vi.stubGlobal('IDBKeyRange', fakeKeyRange)
+    const own = entriesCacheKey({ baseUrl: '', account: 'u_nora' })
+    const shared = entriesCacheKey({ baseUrl: 'https://tolaria.example/vaults/v_1', account: 'u_nora' })
+    const omars = entriesCacheKey({ baseUrl: '', account: 'u_omar' })
+    for (const key of [own, shared, omars]) await writeCache(key, [entry('a.md')], key)
+    await expect(keptVault('u_nora')).resolves.toBeNull()
+    await noteKeptVault('u_nora', 'v_nora')
+    await noteKeptVault('u_omar', 'v_omar')
+    await expect(keptVault('u_nora')).resolves.toBe('v_nora')
+
+    await clearOwnVaultCache('u_nora')
+    await expect(readCache(own)).resolves.toBeNull()
+    await expect(keptVault('u_nora')).resolves.toBeNull()
+    expect((await readCache(shared))?.head).toBe(shared)
+    expect((await readCache(omars))?.head).toBe(omars)
+    await expect(keptVault('u_omar')).resolves.toBe('v_omar')
+  })
+
+  it('forgets which vault somebody had with everything else of theirs (TOL-676)', async () => {
+    vi.stubGlobal('indexedDB', fakeIndexedDb().factory)
+    vi.stubGlobal('IDBKeyRange', fakeKeyRange)
+    await noteKeptVault('u_nora', 'v_nora')
+    await noteKeptVault('u_omar', 'v_omar')
+
+    await clearOtherCaches('u_nora')
+    await expect(keptVault('u_nora')).resolves.toBe('v_nora')
+    await expect(keptVault('u_omar')).resolves.toBeNull()
+    await clearCache()
+    await expect(keptVault('u_nora')).resolves.toBeNull()
   })
 
   it('keeps the snapshots of two vaults apart, and clears them all', async () => {

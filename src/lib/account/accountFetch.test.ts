@@ -30,6 +30,7 @@ function front(answer: () => Response, account = () => Response.json(NORA)) {
 }
 
 const over = () => new Response("", { status: 401 });
+const away = () => new Response("", { status: 503 });
 
 beforeEach(async () => {
 	assign.mockClear();
@@ -41,6 +42,7 @@ beforeEach(async () => {
 afterEach(() => {
 	leaveHostedFront();
 	resetAccountForTests();
+	vi.useRealTimers();
 });
 
 describe("asking in the person's name", () => {
@@ -70,6 +72,19 @@ describe("asking in the person's name", () => {
 
 		front(() => new Response("bread"));
 		await expect(accountFetch(NOTE)).resolves.toMatchObject({ status: 200 });
+	});
+
+	it("asks whether there still is a vault when it doesn't answer", async () => {
+		const later = Date.now() + 11_000;
+		const gone = { ...NORA, vault: null, shared: 2 };
+		const fetch = front(away, () => Response.json(gone));
+		await expect(accountFetch(NOTE)).resolves.toMatchObject({ status: 503 });
+		// The front has just said so. Asking for every such answer could go on forever.
+		expect(fetch).toHaveBeenCalledTimes(1);
+
+		vi.useFakeTimers({ toFake: ["Date"], now: later });
+		await expect(accountFetch(NOTE)).resolves.toMatchObject({ status: 503 });
+		await vi.waitFor(() => expect(getAccount().account).toEqual(gone));
 	});
 
 	it("never asks as somebody else", async () => {

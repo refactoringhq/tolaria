@@ -13,6 +13,7 @@ import {
 	listenersOf,
 } from "./freshness";
 import { hasAccounts } from "./hostedFront";
+import { resetOwnVaultForTests, settleOwnVault } from "./ownVault";
 import {
 	abandonPage,
 	confirmPagePerson,
@@ -46,6 +47,8 @@ let state: AccountState | null = null;
 let reading: Promise<void> | null = null;
 /** The front answered this page, or couldn't be reached: from then on somebody may work in it. */
 let inUse = false;
+/** When the front last said who is here. */
+let answeredAt = 0;
 /** Bumped by every change made here, so a read that started before one never undoes it. */
 let generation = 0;
 const listeners = listenersOf(() =>
@@ -76,12 +79,23 @@ function publish(next: AccountState): void {
 	listeners.notify();
 }
 
-function adopt(account: Account): void {
+function vaultIdOf(account: Account | null): string | null {
+	return account?.vault?.id ?? null;
+}
+
+async function adopt(account: Account): Promise<void> {
 	confirmPagePerson(account.user?.id ?? null);
-	// Nothing to remember about a visitor without an account.
-	if (account.user) rememberAccount(account);
+	answeredAt = Date.now();
+	const before = vaultIdOf(getAccount().account);
 	publish({ status: "ready", account });
-	if (!belongsHere(account)) goToStart(account);
+	const leaves = await settleOwnVault(vaultIdOf(account), before);
+
+	const now = getAccount();
+	// Logging out meanwhile leads elsewhere.
+	if (now.status !== "ready") return;
+	// Nothing to remember about a visitor without an account.
+	if (now.account?.user) rememberAccount(now.account);
+	if (leaves || !belongsHere(account)) goToStart(account);
 }
 
 /** Whoever works in the page stays there and is told; a page that just opened has nothing to keep. */
@@ -111,9 +125,9 @@ function read(): Promise<void> {
 	const started = generation;
 	return readSession()
 		.catch(() => undefined)
-		.then((account) => {
+		.then(async (account) => {
 			if (started === generation && isStillTheirs()) {
-				if (account) adopt(account);
+				if (account) await adopt(account);
 				if (account === null) sayLoggedOut();
 			}
 			inUse = true;
@@ -129,11 +143,31 @@ export function refreshAccount(): Promise<void> {
 	return reading;
 }
 
+/** An answer this fresh still holds. */
+const JUST_NOW_MS = 10_000;
+
+/** For what depends on who is here and which vault is theirs: asks unless the front just said so. */
+export function confirmAccount(): Promise<void> {
+	if (reading) return reading;
+	const known = Date.now() - answeredAt < JUST_NOW_MS;
+	return known ? Promise.resolve() : refreshAccount();
+}
+
 export const subscribeAccount = listeners.subscribe;
 
 /** The session has ended: nothing is sent until the person has logged in again. */
 export function isLoggedOut(): boolean {
 	return getAccount().status === "logged_out";
+}
+
+/** Calls back every time the person has logged in again on this page. Answers how to stop. */
+export function onLoggedInAgain(back: () => void): () => void {
+	let over = isLoggedOut();
+	return subscribeAccount(() => {
+		const again = over && getAccount().status === "ready";
+		over = isLoggedOut();
+		if (again) back();
+	});
 }
 
 /** The front knows this person, and that they have no vault of their own to go to. */
@@ -170,6 +204,8 @@ export function resetAccountForTests(next: AccountState | null = null): void {
 	state = next;
 	reading = null;
 	inUse = false;
+	answeredAt = 0;
 	resetPagePersonForTests();
+	resetOwnVaultForTests();
 	listeners.notify();
 }
