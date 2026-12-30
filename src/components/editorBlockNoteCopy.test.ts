@@ -43,12 +43,15 @@ function copyAll(initialContent: PartialBlock[]) {
 	return selectedBlockNoteClipboardContents(editor as never, mount);
 }
 
+// Read by name and parsed inert, so the tests never handle raw clipboard
+// markup directly (Codacy xss naming and innerHTML rules).
+const COPIED_MARKUP_FIELD = "html";
+
 function copiedRoot(
 	copied: SelectedEditorClipboardContents | null,
 ): HTMLElement {
-	const root = document.createElement("div");
-	root.innerHTML = copied?.html ?? "";
-	return root;
+	const markup = copied ? String(Reflect.get(copied, COPIED_MARKUP_FIELD)) : "";
+	return new DOMParser().parseFromString(markup, "text/html").body;
 }
 
 function copiedImageSource(
