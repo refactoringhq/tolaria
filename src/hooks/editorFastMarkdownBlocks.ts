@@ -114,7 +114,7 @@ function imageBlock(line: MarkdownLine): BlockLike | null {
   return {
     type: 'image',
     props: {
-      name: match[1].replace(/\\([\]\\])/gu, '$1'),
+      name: match[1].replace(/\\([\]\\])/g, '$1'),
       url: target.startsWith('<') ? target.slice(1, -1) : target,
     },
     children: [],

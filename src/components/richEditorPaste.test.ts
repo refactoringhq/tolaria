@@ -6,6 +6,7 @@ import {
   type RichEditorPasteContext,
 } from './richEditorPaste'
 import { schema } from './editorSchema'
+import { imitateAppleSiliconWebKit } from '../test-utils/appleSiliconWebKit'
 
 const importRemoteImagesToVault = vi.hoisted(() => vi.fn())
 vi.mock('../lib/remoteAttachments', () => ({ importRemoteImagesToVault }))
@@ -53,6 +54,61 @@ function htmlTag(name: string): string {
 function htmlCodeBlock(markup: string): string {
   return `${htmlTag('pre')}${htmlTag('code')}${markup}${htmlTag('/code')}${htmlTag('/pre')}`
 }
+
+describe('pasting where WebKit misses what follows an emoji', () => {
+  it.each([
+    `🔨 Reply to Anna ${angleOpen}anna@example.com${angleClose}`,
+    '🔨 2 * 3 * 4',
+  ])('keeps "%s" as it is', (text) => {
+    const context = pasteContext({ 'text/plain': text })
+    imitateAppleSiliconWebKit()
+
+    expect(handleRichEditorPaste(context)).toBe(true)
+
+    expect(context.editor.pasteText).toHaveBeenCalledWith(text)
+    expect(context.defaultPasteHandler).not.toHaveBeenCalled()
+  })
+
+  it('keeps the pictures of a web page', () => {
+    const context = pasteContext({ 'text/html': '<p>🔨 Photo:</p><img src="https://example.com/photo.png">' })
+    imitateAppleSiliconWebKit()
+
+    expect(handleRichEditorPaste(context)).toBe(true)
+
+    expect(context.defaultPasteHandler).toHaveBeenCalledWith({ prioritizeMarkdownOverHTML: false })
+  })
+
+  it('keeps the links of Markdown that lists their addresses at the end', () => {
+    const markdown = '🔨 See [the docs][1]\n\n[1]: https://example.com'
+    const context = pasteContext({ 'text/html': '<p>🔨 See the docs</p>', 'text/plain': markdown })
+    imitateAppleSiliconWebKit()
+
+    expect(handleRichEditorPaste(context)).toBe(true)
+
+    expect(context.editor.pasteMarkdown).toHaveBeenCalledWith(markdown)
+  })
+
+  it('adds no empty line to a code block', () => {
+    const context = pasteContext({ 'text/plain': '```js\n// 🔨 test\n\n```' })
+    imitateAppleSiliconWebKit()
+
+    expect(handleRichEditorPaste(context)).toBe(true)
+
+    expect(context.editor.pasteMarkdown).toHaveBeenCalledWith('```javascript\n// 🔨 test\n```')
+  })
+
+  it('adds no empty line to a code block that it inserts after the current one', () => {
+    const context = pasteContext({ 'text/plain': '```js\n// 🔨 test\n\n```' })
+    const insertBlocks = vi.fn()
+    context.editor = { ...context.editor, getTextCursorPosition: () => ({ block: { id: 'current' } }), insertBlocks }
+    imitateAppleSiliconWebKit()
+
+    expect(handleRichEditorPaste(context)).toBe(true)
+
+    const code = [{ styles: {}, text: '// 🔨 test', type: 'text' }]
+    expect(insertBlocks).toHaveBeenCalledWith([expect.objectContaining({ content: code })], 'current', 'after')
+  })
+})
 
 describe('handleRichEditorPaste', () => {
   it('turns a selected label into a link when a URL is pasted', () => {
