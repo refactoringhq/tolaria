@@ -37,6 +37,8 @@ import {
   scheduleOthersCleanup,
 } from './lib/offline/offlineMode'
 import { claimDevice } from './lib/account/deviceStorage'
+import { leaveNothingBehind } from './lib/account/leaveNothing'
+import { onLoggedOut } from './lib/account/pagePerson'
 import { prefetchCache } from '../packages/collab-client/src/entriesCachePrefetch'
 import { entriesCacheKey } from '../packages/collab-client/src/entriesCache'
 import { applySharedVaultBase, remoteVaultConfig } from './lib/vaultBackend/remoteConfig'
@@ -335,6 +337,7 @@ else renderLazyRoot()
 // painted, and the outbox loads with the app's modules, after the first paint.
 if (hasOfflineRead()) {
   clearOfflineDataOnAccountExit(window)
+  onLoggedOut(leaveNothingBehind)
   scheduleOthersCleanup(window)
   void import('./lib/offline/offlineNoteWrites').then(({ startWebOfflineEditSync }) => startWebOfflineEditSync(window))
 }
