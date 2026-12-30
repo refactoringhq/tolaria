@@ -50,6 +50,16 @@ describe('syncCollapsedSectionStyle', () => {
     expect(styleText).toContain('display: none !important;')
   })
 
+  it('hides blocks marked by the editor with one rule, whatever their number', () => {
+    editorElement = mountEditorElement()
+    const hiddenBlockIds = Array.from({ length: 750 }, (_, index) => `hidden-${index}`)
+    syncCollapsedSectionStyle(editorElement, renderState(['heading'], hiddenBlockIds), 'decorated')
+
+    const styleText = collapsedSectionStyle().textContent ?? ''
+    expect(styleText).toContain('.bn-block-outer[data-tolaria-collapsed-hidden] {\ndisplay: none !important;\n}')
+    expect(styleText).not.toContain('hidden-0')
+  })
+
   it('escapes control characters in block ids so they cannot end the selector string', () => {
     editorElement = mountEditorElement()
     syncCollapsedSectionStyle(editorElement, renderState([], ['line\nfeed\fnul\u0000']))

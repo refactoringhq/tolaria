@@ -1,0 +1,155 @@
+import { BlockNoteEditor, type PartialBlock } from '@blocknote/core'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { schema } from './editorSchema'
+import { toggleCollapsedHeading } from './tolariaCollapsedSections'
+import {
+  COLLAPSED_HIDDEN_BLOCK_ATTRIBUTE,
+  createTolariaCollapsedSectionsExtension,
+  syncCollapsedHiddenBlocks,
+} from './tolariaCollapsedSectionsDecorations'
+
+type FixtureBlock = PartialBlock<typeof schema.blockSchema, typeof schema.inlineContentSchema, typeof schema.styleSchema>
+type TestEditor = ReturnType<typeof BlockNoteEditor.create>
+
+const cleanups: Array<() => void> = []
+
+function sectionBlocks(): FixtureBlock[] {
+  return [
+    { id: 'heading', type: 'heading', content: 'Heading', props: { level: 2 } },
+    { id: 'hidden-a', type: 'paragraph', content: 'Hidden paragraph' },
+    { id: 'hidden-b', type: 'bulletListItem', content: 'Hidden point' },
+    { id: 'next', type: 'heading', content: 'Next heading', props: { level: 2 } },
+    { id: 'after', type: 'paragraph', content: 'After' },
+  ]
+}
+
+const editorElements = new WeakMap<TestEditor, HTMLElement>()
+
+// The app's BlockNoteView renders the editor in .bn-editor inside this container.
+function mountEditor({ withPlugin = true } = {}) {
+  const container = document.createElement('div')
+  container.className = 'editor__blocknote-container'
+  const editorElement = document.createElement('div')
+  editorElement.className = 'bn-editor'
+  container.appendChild(editorElement)
+  document.body.appendChild(container)
+  const editor = BlockNoteEditor.create({
+    extensions: withPlugin ? [createTolariaCollapsedSectionsExtension()] : [],
+    initialContent: sectionBlocks(),
+    schema,
+  })
+  editor.mount(editorElement)
+  editorElements.set(editor, editorElement)
+  cleanups.push(() => {
+    editor.unmount()
+    container.remove()
+  })
+  return editor
+}
+
+function requiredEditorElement(editor: TestEditor) {
+  const editorElement = editorElements.get(editor)
+  if (!editorElement) throw new Error('editor is not mounted')
+  return editorElement
+}
+
+function hiddenBlockIds(editor: TestEditor) {
+  return Array.from(requiredEditorElement(editor).querySelectorAll(`[${COLLAPSED_HIDDEN_BLOCK_ATTRIBUTE}]`))
+    .map((element) => element.getAttribute('data-id'))
+}
+
+function foldHeading(editor: TestEditor, headingId: string) {
+  toggleCollapsedHeading(editor as never, headingId, requiredEditorElement(editor))
+}
+
+function collapsedSectionStyleText() {
+  return document.head.querySelector('style[data-tolaria-collapsed-sections]')?.textContent ?? ''
+}
+
+function nextFrame() {
+  return new Promise((resolve) => { requestAnimationFrame(resolve) })
+}
+
+afterEach(() => {
+  cleanups.splice(0).forEach((cleanup) => { cleanup() })
+  document.head.querySelectorAll('style[data-tolaria-collapsed-sections]').forEach((style) => { style.remove() })
+})
+
+describe('collapsed section decorations', () => {
+  it('marks the blocks of a folded section instead of writing one selector per block', () => {
+    const editor = mountEditor()
+
+    foldHeading(editor, 'heading')
+
+    expect(hiddenBlockIds(editor)).toEqual(['hidden-a', 'hidden-b'])
+    expect(collapsedSectionStyleText()).not.toContain('data-id="hidden-a"')
+    expect(collapsedSectionStyleText()).toContain(`.bn-block-outer[${COLLAPSED_HIDDEN_BLOCK_ATTRIBUTE}] {\ndisplay: none !important;\n}`)
+    expect(collapsedSectionStyleText()).toContain('content: "...";')
+  })
+
+  it('shows the blocks again when the section is unfolded', () => {
+    const editor = mountEditor()
+    foldHeading(editor, 'heading')
+
+    foldHeading(editor, 'heading')
+
+    expect(hiddenBlockIds(editor)).toEqual([])
+  })
+
+  it('keeps the section folded while typing next to it, without a new fold transaction', async () => {
+    const editor = mountEditor()
+    foldHeading(editor, 'heading')
+    const dispatch = vi.spyOn(editor._tiptapEditor.view, 'dispatch')
+
+    editor.setTextCursorPosition('after', 'end')
+    editor.insertInlineContent(' typed')
+    editor.setTextCursorPosition('heading', 'end')
+    editor.insertInlineContent(' edited')
+    await nextFrame()
+    await nextFrame()
+
+    expect(hiddenBlockIds(editor)).toEqual(['hidden-a', 'hidden-b'])
+    const foldTransactions = dispatch.mock.calls.filter(([transaction]) => transaction.getMeta('addToHistory') === false)
+    expect(foldTransactions).toHaveLength(0)
+  })
+
+  it('hides a block added at the end of a folded section on the next frame', async () => {
+    const editor = mountEditor()
+    foldHeading(editor, 'heading')
+
+    editor.insertBlocks([{ id: 'added', type: 'paragraph', content: 'Added' }], 'hidden-b', 'after')
+    await nextFrame()
+    await nextFrame()
+
+    expect(hiddenBlockIds(editor)).toEqual(['hidden-a', 'hidden-b', 'added'])
+  })
+
+  it('falls back to the stylesheet for an editor without the plugin', () => {
+    const editor = mountEditor({ withPlugin: false })
+
+    foldHeading(editor, 'heading')
+
+    expect(hiddenBlockIds(editor)).toEqual([])
+    expect(collapsedSectionStyleText()).toContain('.bn-block-outer[data-id="hidden-a"]')
+    expect(collapsedSectionStyleText()).toContain('display: none !important;')
+  })
+})
+
+describe('syncCollapsedHiddenBlocks', () => {
+  it('reports that it cannot hide blocks without a live editor view', () => {
+    expect(syncCollapsedHiddenBlocks(null, new Set(['a']))).toBe(false)
+    expect(syncCollapsedHiddenBlocks({ dispatch: vi.fn(), isDestroyed: true, state: {} as never }, new Set(['a']))).toBe(false)
+  })
+
+  it('dispatches only when the hidden blocks change', () => {
+    const editor = mountEditor()
+    const view = editor._tiptapEditor.view
+    const dispatch = vi.spyOn(view, 'dispatch')
+
+    expect(syncCollapsedHiddenBlocks(view, new Set(['hidden-a']))).toBe(true)
+    expect(syncCollapsedHiddenBlocks(view, new Set(['hidden-a']))).toBe(true)
+
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(hiddenBlockIds(editor)).toEqual(['hidden-a'])
+  })
+})
