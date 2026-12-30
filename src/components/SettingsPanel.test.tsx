@@ -135,7 +135,7 @@ describe('SettingsPanel', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Gemini' }))
     expect(screen.getByDisplayValue('Gemini')).toBeInTheDocument()
     expect(screen.getByDisplayValue('https://generativelanguage.googleapis.com/v1beta/openai')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('gemini-2.5-flash')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('gemini-3.6-flash')).toBeInTheDocument()
   })
 
   it('supports API key storage for local model providers', async () => {

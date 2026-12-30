@@ -153,7 +153,7 @@ describe('ai target provider contract', () => {
       base_url: 'https://api.anthropic.com/v1',
       api_key_storage: 'local_file',
       api_key_env_var: 'ANTHROPIC_API_KEY',
-      default_model_id: 'claude-3-5-sonnet-latest',
+      default_model_id: 'claude-sonnet-5-6',
       local: false,
     })
     expect(aiModelProviderCatalogEntry('open_ai_compatible')).toMatchObject({

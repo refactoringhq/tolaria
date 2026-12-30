@@ -15,6 +15,7 @@ export interface AccountAiStreamRequest {
 const ERROR_KEYS = new Map<AccountAiErrorCode, TranslationKey>([
   ['no_key', 'ai.accountModel.error.noKey'],
   ['invalid_key', 'ai.accountModel.error.invalidKey'],
+  ['no_credit', 'ai.accountModel.error.noCredit'],
   ['rate_limited', 'ai.accountModel.error.rateLimited'],
   ['provider_failed', 'ai.accountModel.error.providerFailed'],
   ['unavailable', 'ai.accountModel.error.unavailable'],
