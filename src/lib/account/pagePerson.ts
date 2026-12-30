@@ -17,6 +17,8 @@ let person: string | null | undefined;
 let abandoned = false;
 /** What the page shows is gone and is being taken out of this browser. */
 let forgotten = false;
+/** Takes everything of the page's person out of this browser. Set by the app that keeps it. */
+let clearAway: (() => Promise<void>) | null = null;
 
 function owner(): string | null {
 	if (person === undefined) person = hasAccounts() ? accountCookie() : null;
@@ -58,16 +60,29 @@ function wayOut(): "/" | "/login" | null {
 	return now === NOBODY ? "/login" : "/";
 }
 
+/** What happens before a page is left because its person has logged out somewhere else. */
+export function onLoggedOut(clear: () => Promise<void>): void {
+	clearAway = clear;
+}
+
+/**
+ * Leaves for good. Whoever was logged out from another browser (TOL-677) could clear nothing
+ * away here, so the page does that first.
+ */
+function leaveFor(exit: "/" | "/login"): void {
+	abandoned = true;
+	const leave = () => openPage(exit);
+	if (exit === "/login" && clearAway) void clearAway().finally(leave);
+	else leave();
+}
+
 /**
  * Whether this page still belongs to whoever uses the browser. When it doesn't, it is left at
  * once: nothing of it may be shown to or sent as somebody else.
  */
 export function isStillTheirs(): boolean {
 	const exit = abandoned ? null : wayOut();
-	if (exit) {
-		abandoned = true;
-		openPage(exit);
-	}
+	if (exit) leaveFor(exit);
 	return !abandoned;
 }
 
@@ -102,4 +117,5 @@ export function resetPagePersonForTests(): void {
 	person = undefined;
 	abandoned = false;
 	forgotten = false;
+	clearAway = null;
 }
