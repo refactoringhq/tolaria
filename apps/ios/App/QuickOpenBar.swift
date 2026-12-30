@@ -29,8 +29,8 @@ struct QuickOpenBar: View {
             QuickOpenCloseButton(action: cancel)
         }
         .padding(.horizontal, 14)
-        .padding(.top, 14)
-        .padding(.bottom, 8)
+        .padding(.top, 12)
+        .padding(.bottom, 6)
     }
 }
 
@@ -77,6 +77,7 @@ private struct QuickOpenField: UIViewRepresentable {
         field.borderStyle = .none
         field.backgroundColor = .clear
         field.leftView = nil
+        field.leftViewMode = .never
         field.clearButtonMode = .whileEditing
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         field.delegate = field
@@ -96,6 +97,27 @@ private final class SearchInput: UISearchTextField, UISearchTextFieldDelegate {
     var input: Binding<String>?
     var submit: ((String) -> Void)?
     var removeFilter: (() -> Void)?
+
+    override func leftViewRect(forBounds bounds: CGRect) -> CGRect { .zero }
+
+    override func textRect(forBounds bounds: CGRect) -> CGRect {
+        trimLeading(super.textRect(forBounds: bounds), in: bounds)
+    }
+
+    override func editingRect(forBounds bounds: CGRect) -> CGRect {
+        trimLeading(super.editingRect(forBounds: bounds), in: bounds)
+    }
+
+    override func placeholderRect(forBounds bounds: CGRect) -> CGRect {
+        trimLeading(super.placeholderRect(forBounds: bounds), in: bounds)
+    }
+
+    private func trimLeading(_ rect: CGRect, in bounds: CGRect) -> CGRect {
+        if effectiveUserInterfaceLayoutDirection == .rightToLeft {
+            return CGRect(x: rect.minX, y: rect.minY, width: max(0, bounds.width - rect.minX), height: rect.height)
+        }
+        return CGRect(x: 0, y: rect.minY, width: max(0, rect.maxX), height: rect.height)
+    }
 
     override func deleteBackward() {
         if markedTextRange == nil && !hasText { removeFilter?() }

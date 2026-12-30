@@ -19,12 +19,24 @@ final class WelcomeTourTests: XCTestCase {
         XCTAssertTrue(WelcomeTourPolicy.shouldPresentOnLaunch(defaults: defaults, environment: [:]))
         XCTAssertFalse(WelcomeTourPolicy.shouldPresentOnLaunch(
             defaults: defaults,
+            environment: ["TOLARIA_WELCOME_TOUR": "0"]
+        ))
+        XCTAssertFalse(WelcomeTourPolicy.shouldPresentOnLaunch(
+            defaults: defaults,
             environment: ["XCTestConfigurationFilePath": "/tmp/test.xctestconfiguration"]
+        ))
+        XCTAssertFalse(WelcomeTourPolicy.shouldPresentOnLaunch(
+            defaults: defaults,
+            environment: ["XCTestSessionIdentifier": "session-123"]
+        ))
+        XCTAssertFalse(WelcomeTourPolicy.shouldPresentOnLaunch(
+            defaults: defaults,
+            environment: ["DYLD_INSERT_LIBRARIES": "/usr/lib/libXCTTargetBootstrapInject.dylib"]
         ))
         XCTAssertTrue(WelcomeTourPolicy.shouldPresentOnLaunch(
             defaults: defaults,
             environment: [
-                "XCTestConfigurationFilePath": "/tmp/test.xctestconfiguration",
+                "XCTestSessionIdentifier": "session-123",
                 "TOLARIA_WELCOME_TOUR": "1"
             ]
         ))

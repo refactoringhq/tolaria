@@ -35,6 +35,7 @@ final class Workspace {
     private(set) var layoutRequest = UUID()
     var columns = NavigationSplitViewVisibility.doubleColumn { didSet { layoutRequest = UUID() } }
     var createMenuOpen = false
+    var composeAnchor: CGRect?
     var welcomeStep: WelcomeTourStep?
     var presented: Presentation? {
         didSet {

@@ -10,15 +10,23 @@ struct FloatingCreateMenu: View {
     private let charcoal = Color(red: 0.17, green: 0.18, blue: 0.21)
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            Color.black.opacity(0.18)
-                .ignoresSafeArea()
-                .onTapGesture(perform: dismiss)
-                .accessibilityHidden(true)
-            card
-                .padding(.trailing, 16)
-                .padding(.bottom, 86)
-                .transition(reduced ? .opacity : .scale(scale: 0.92, anchor: .bottomTrailing).combined(with: .opacity))
+        GeometryReader { proxy in
+            let bounds = proxy.frame(in: .global)
+            let width = min(286, max(220, bounds.width - 28))
+            let position = cardInsets(in: bounds, width: width)
+            ZStack(alignment: .bottomLeading) {
+                Color.black.opacity(0.18)
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: dismiss)
+                    .accessibilityHidden(true)
+                card(width: width)
+                    .padding(.leading, position.leading)
+                    .padding(.bottom, position.bottom)
+                    .transition(reduced
+                        ? .opacity
+                        : .scale(scale: 0.92, anchor: .bottomTrailing).combined(with: .opacity))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
         .workspaceSheet()
         .accessibilityAddTraits(.isModal)
@@ -31,7 +39,18 @@ struct FloatingCreateMenu: View {
         }
     }
 
-    private var card: some View {
+    private func cardInsets(in bounds: CGRect, width: CGFloat) -> (leading: CGFloat, bottom: CGFloat) {
+        guard let anchor = model.composeAnchor, anchor.width > 0 else {
+            return (max(14, bounds.width - width - 16), 86)
+        }
+        let localMaxX = anchor.maxX - bounds.minX
+        let localMinY = anchor.minY - bounds.minY
+        let clampedLeading = min(max(14, localMaxX - width), max(14, bounds.width - width - 14))
+        let bottom = min(max(24, bounds.height - localMinY + 12), max(24, bounds.height - 220))
+        return (clampedLeading, bottom)
+    }
+
+    private func card(width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if choosingType {
                 typeChoices
@@ -40,7 +59,7 @@ struct FloatingCreateMenu: View {
             }
         }
         .padding(8)
-        .frame(width: 286)
+        .frame(width: width)
         .background {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(.ultraThinMaterial)
@@ -55,6 +74,7 @@ struct FloatingCreateMenu: View {
         }
         .shadow(color: .black.opacity(0.32), radius: 24, y: 12)
         .environment(\.colorScheme, .dark)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("createMenu.card")
     }
 
@@ -127,7 +147,8 @@ struct FloatingCreateMenu: View {
                     .buttonStyle(.plain)
                 }
             }
-            .frame(maxHeight: 230)
+            .scrollIndicators(.visible)
+            .frame(maxHeight: 290)
         }
     }
 

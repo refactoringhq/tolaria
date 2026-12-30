@@ -10,12 +10,21 @@ enum WelcomeTourStep: Int, CaseIterable, Equatable, Sendable {
 enum WelcomeTourPolicy {
     static let storageKey = "tolaria.ios.welcomeTourCompleted.v1"
 
+    static func isRunningTests(environment: [String: String]) -> Bool {
+        if environment.keys.contains(where: { $0.hasPrefix("XCTest") || $0.hasPrefix("XCUI") }) {
+            return true
+        }
+        if environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" { return true }
+        return (environment["DYLD_INSERT_LIBRARIES"] ?? "").contains("XCT")
+    }
+
     static func shouldPresentOnLaunch(
         defaults: UserDefaults = .standard,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> Bool {
         if environment["TOLARIA_WELCOME_TOUR"] == "1" { return true }
-        if environment["XCTestConfigurationFilePath"] != nil { return false }
+        if environment["TOLARIA_WELCOME_TOUR"] == "0" { return false }
+        if isRunningTests(environment: environment) { return false }
         return !defaults.bool(forKey: storageKey)
     }
 

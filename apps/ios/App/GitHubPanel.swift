@@ -89,13 +89,11 @@ struct GitHubPanel: View {
     private var signIn: some View {
         Form {
             Section {
-                VStack(spacing: 10) {
-                    TolariaEmblem(icon: "github-logo", tint: .primary)
-                    Text(tr("mobile.vaults.github")).font(.headline)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-                .listRowBackground(Color.clear)
+                TolariaEmblem(icon: "github-logo", tint: .primary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
             Section {
                 Button {
@@ -115,9 +113,9 @@ struct GitHubPanel: View {
         }
     }
 
-    private func verification(_ code: GitHubDeviceCode) -> some View {
-        Section {
-            if !code.progress.approved {
+    @ViewBuilder private func verification(_ code: GitHubDeviceCode) -> some View {
+        if !code.progress.approved {
+            Section {
                 VStack(spacing: 12) {
                     TolariaEmblem(icon: "github-logo", tint: .accentColor)
                     Text(tr("mobile.vaults.deviceCode"))
@@ -134,7 +132,10 @@ struct GitHubPanel: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
+                .listRowSeparator(.hidden)
             }
+        }
+        Section {
             if let warning = code.progress.warning {
                 Label(tr(warning), phosphor: "warning")
                     .foregroundStyle(.secondary)

@@ -71,6 +71,7 @@ struct WelcomeTour: View {
                 .padding(.horizontal, 24)
                 .padding(.vertical, 26)
             }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("welcome.card")
             skipButton
             Spacer()
@@ -108,11 +109,11 @@ struct WelcomeTour: View {
                 VStack(spacing: 0) {
                     WelcomeSpotlightRow(title: tr("sidebar.nav.allNotes"), icon: "files", tint: .accentColor,
                                         count: model.count(for: .all))
-                    WelcomeSpotlightRow(title: tr("sidebar.favorites"), icon: "star", tint: .orange,
+                    WelcomeSpotlightRow(title: sidebarHeading("sidebar.group.favorites"), icon: "star", tint: .orange,
                                         filled: true, count: model.favoriteRows.count)
-                    WelcomeSpotlightRow(title: tr("sidebar.views"), icon: "funnel-simple", tint: .green,
-                                        count: model.savedViews.count)
-                    WelcomeSpotlightRow(title: tr("sidebar.types"), icon: "cube", tint: .purple,
+                    WelcomeSpotlightRow(title: sidebarHeading("sidebar.group.views"), icon: "funnel-simple",
+                                        tint: .green, count: model.savedViews.count)
+                    WelcomeSpotlightRow(title: sidebarHeading("sidebar.group.types"), icon: "cube", tint: .purple,
                                         count: model.typeCatalog.visible.count)
                 }
             }
@@ -284,6 +285,7 @@ private struct WelcomePointerCard: View {
                 }
                 .padding(20)
             }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("welcome.card")
         }
     }

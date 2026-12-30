@@ -124,10 +124,15 @@ struct NoteListEmptyState: View {
     }
 
     private var filterEmpty: some View {
-        TolariaEmptyState(tr("noteList.noResults"), phosphor: "magnifying-glass", tint: .accentColor) {
-            Button(tr("noteList.quickOpenCreate").replacingOccurrences(of: "{title}", with: trimmedQuery),
-                   phosphor: "plus") {
+        let label = tr("noteList.quickOpenCreate").replacingOccurrences(of: "{title}", with: trimmedQuery)
+        return TolariaEmptyState(tr("noteList.noResults"), phosphor: "magnifying-glass", tint: .accentColor) {
+            Button {
                 model.create(title: trimmedQuery)
+            } label: {
+                HStack(spacing: 6) {
+                    PhosphorMark("plus", size: 17).foregroundStyle(.white)
+                    Text(label)
+                }
             }
             .buttonStyle(.borderedProminent)
             Button(tr("common.cancel")) { query = "" }

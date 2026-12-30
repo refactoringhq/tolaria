@@ -9,17 +9,21 @@ struct QuickOpenOverlay: View {
     let onDismiss: () -> Void
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Color.black.opacity(scheme == .dark ? 0.50 : 0.28)
-                .ignoresSafeArea()
-                .onTapGesture { model.presented = nil }
-                .accessibilityHidden(true)
-            QuickOpen()
-                .padding(.horizontal, 14)
-                .padding(.top, 8)
-                .padding(.bottom, 12)
-                .frame(maxWidth: 520)
-                .transition(reduced ? .opacity : .scale(scale: 0.96, anchor: .top).combined(with: .opacity))
+        GeometryReader { proxy in
+            ZStack(alignment: .top) {
+                Color.black.opacity(scheme == .dark ? 0.56 : 0.34)
+                    .background(.ultraThinMaterial.opacity(0.30))
+                    .ignoresSafeArea()
+                    .onTapGesture { model.presented = nil }
+                    .accessibilityHidden(true)
+                QuickOpen(maxCardHeight: max(260, min(520, proxy.size.height - 20)))
+                    .padding(.horizontal, 14)
+                    .padding(.top, 8)
+                    .padding(.bottom, 12)
+                    .frame(maxWidth: 520)
+                    .transition(reduced ? .opacity : .scale(scale: 0.96, anchor: .top).combined(with: .opacity))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .workspaceSheet()
         .releaseNoteKeyboard(model.editor)
@@ -30,6 +34,7 @@ struct QuickOpenOverlay: View {
 
 struct QuickOpen: View {
     @Environment(Workspace.self) private var model
+    var maxCardHeight: CGFloat = 520
     @State private var local = false
     @State private var filters: [QuickOpenFilter] = []
 
@@ -40,7 +45,7 @@ struct QuickOpen: View {
         let options = QuickOpenOptions(notes: scoped ? model.listRows : model.library.notes,
                                        filters: filters, collectPaths: restricted)
         let header = QuickOpenHeader(scopeTitle: title, choices: options.choices, local: $local, filters: $filters)
-        QuickOpenResults(within: restricted ? options.paths : nil, header: header)
+        QuickOpenResults(within: restricted ? options.paths : nil, header: header, maxCardHeight: maxCardHeight)
     }
 
     private var scopeTitle: String? {
@@ -53,6 +58,7 @@ private struct QuickOpenResults: View {
     @Environment(Workspace.self) private var model
     let within: Set<String>?
     let header: QuickOpenHeader
+    let maxCardHeight: CGFloat
     @State private var query = ""
     @State private var cursor: Int?
 
@@ -69,7 +75,7 @@ private struct QuickOpenResults: View {
                 Divider().padding(.horizontal, 14)
                 resultList(matches: matches, paths: paths)
             }
-            .frame(maxHeight: 540)
+            .frame(maxHeight: maxCardHeight)
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         }
         .resultKeys(selection: $cursor, count: matches.count, searchPresented: true) {
@@ -83,11 +89,12 @@ private struct QuickOpenResults: View {
             List {
                 restingHeader
                 matchSection(matches, paths: paths)
-                restingFooter(emptyMatches: matches.isEmpty)
+                restingFooter
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
+            .overlay { if matches.isEmpty && !resting { empty } }
             .onChange(of: query) {
                 cursor = nil
                 if !query.folded.isEmpty, let path = paths.first { reader.scrollTo(path, anchor: .top) }
@@ -106,9 +113,8 @@ private struct QuickOpenResults: View {
         }
     }
 
-    @ViewBuilder private func restingFooter(emptyMatches: Bool) -> some View {
+    @ViewBuilder private var restingFooter: some View {
         if resting && !model.recents.paths.isEmpty { quickCollections }
-        if emptyMatches { empty }
         if resting { hintFooter }
     }
 
@@ -229,16 +235,19 @@ private struct QuickOpenResults: View {
             .listRowSeparator(.hidden)
         } else if !query.folded.isEmpty {
             let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            let label = tr("noteList.quickOpenCreate").replacingOccurrences(of: "{title}", with: trimmed)
             TolariaEmptyState(tr("noteList.noResults"), phosphor: "magnifying-glass",
                               description: Text(verbatim: trimmed)) {
-                Button(tr("noteList.quickOpenCreate").replacingOccurrences(of: "{title}", with: trimmed),
-                       phosphor: "plus") {
+                Button {
                     model.create(title: trimmed)
+                } label: {
+                    HStack(spacing: 6) {
+                        PhosphorMark("plus", size: 17).foregroundStyle(.white)
+                        Text(label)
+                    }
                 }
                 .buttonStyle(.borderedProminent)
             }
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
         }
     }
 
@@ -277,7 +286,7 @@ private struct QuickOpenResults: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("\(item.title), \(item.path)"))
-        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+        .listRowInsets(EdgeInsets(top: 9, leading: 16, bottom: 9, trailing: 16))
     }
 
     private func highlighted(_ text: String) -> AttributedString {

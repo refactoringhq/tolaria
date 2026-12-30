@@ -58,6 +58,8 @@ struct LibraryBar: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 8)
+        .opacity(model.presented == .search ? 0 : 1)
+        .allowsHitTesting(model.presented != .search)
         .background {
             let surface = Color(uiColor: .systemBackground)
             Group {
@@ -108,6 +110,9 @@ struct LibraryBar: View {
                 .librarySurface(accent: true)
         }
         .buttonStyle(.plain)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+            if startup == nil, frame.width > 0 { model.composeAnchor = frame }
+        }
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.35).onEnded { _ in
                 guard startup == nil else { return }
