@@ -4,7 +4,7 @@ import TolariaGit
 enum PhonePage: Hashable { case list, editor }
 
 enum Presentation: String, Identifiable {
-    case settings, vaults, search, commands, sync, create, newType
+    case settings, vaults, search, commands, sync, create, newType, newView
     var id: String { rawValue }
 }
 
@@ -34,9 +34,12 @@ final class Workspace {
     var workspaceSheets = Set<UUID>()
     private(set) var layoutRequest = UUID()
     var columns = NavigationSplitViewVisibility.doubleColumn { didSet { layoutRequest = UUID() } }
+    var createMenuOpen = false
+    var welcomeStep: WelcomeTourStep?
     var presented: Presentation? {
         didSet {
             guard oldValue != presented else { return }
+            if presented != nil { createMenuOpen = false }
             settingsVisit = UUID()
             if presented == .commands { editor?.tools.editingBeforePalette = editor?.focused == true }
             if presented == .sync { conflicts.hide() }
@@ -107,7 +110,12 @@ final class Workspace {
     var conflicts = ConflictNotices()
     var syncing = false
     var fileAction: FileAction? {
-        didSet { if fileAction != nil { cancelNoteSelection() } }
+        didSet {
+            if fileAction != nil {
+                createMenuOpen = false
+                cancelNoteSelection()
+            }
+        }
     }
     @ObservationIgnored var pendingCommand: (() -> Void)?
     @ObservationIgnored var store: VaultStore?

@@ -18,28 +18,37 @@ struct VaultManager: View {
     var body: some View {
         let links = VaultLinks(model.catalog.vaults)
         List {
-            Section {
-                ForEach(model.catalog.vaults) { vault in
-                    Button { model.selectVault(vault) } label: {
-                        Label {
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(vault.label).foregroundStyle(.primary)
-                                    Text(links.slug(for: vault)).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if vault == model.active { Image(phosphor: "check") }
-                            }
-                        } icon: {
-                            PhosphorMark(vault.repositoryURL == nil ? "folder" : "git-branch")
-                        }
-                        .labelStyle(InspectorLabelStyle())
-                    }
-                    .accessibilityAddTraits(vault == model.active ? .isSelected : [])
-                    .contextMenu { actions(vault) }
-                    .swipeActions(allowsFullSwipe: false) { actions(vault) }
+            if model.catalog.vaults.isEmpty {
+                Section {
+                    TolariaEmptyState(tr("mobile.native.emptyVaultsTitle"), phosphor: "folder", tint: .accentColor,
+                                      description: Text(tr("mobile.native.emptyVaultsBody")))
                 }
-            } header: { Text(tr("status.vault.availableHeader")) }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            } else {
+                Section {
+                    ForEach(model.catalog.vaults) { vault in
+                        Button { model.selectVault(vault) } label: {
+                            Label {
+                                HStack {
+                                    VStack(alignment: .leading) {
+                                        Text(vault.label).foregroundStyle(.primary)
+                                        Text(links.slug(for: vault)).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if vault == model.active { Image(phosphor: "check") }
+                                }
+                            } icon: {
+                                PhosphorMark(vault.repositoryURL == nil ? "folder" : "git-branch")
+                            }
+                            .labelStyle(InspectorLabelStyle())
+                        }
+                        .accessibilityAddTraits(vault == model.active ? .isSelected : [])
+                        .contextMenu { actions(vault) }
+                        .swipeActions(allowsFullSwipe: false) { actions(vault) }
+                    }
+                } header: { Text(tr("status.vault.availableHeader")) }
+            }
             Section {
                 NavigationLink { GitHubPanel() } label: {
                     vaultAction("mobile.vaults.github", icon: "github-logo")
@@ -170,8 +179,7 @@ struct SyncPanel: View {
                 if comparing {
                     comparisonDestination
                 } else {
-                    destination
-                    Text(model.syncStatus).font(.subheadline).foregroundStyle(.secondary)
+                    syncOverview
                     if model.remoteVault { history }
                 }
             }
@@ -203,6 +211,30 @@ struct SyncPanel: View {
         .onChange(of: model.conflicts.pending, initial: true) { _, notice in
             if let notice { model.conflicts.dismiss(notice) }
         }
+    }
+
+    private var syncOverview: some View {
+        VStack(spacing: 8) {
+            TolariaEmblem(icon: syncVisual.icon, tint: syncVisual.tint)
+            Text(model.syncStatus)
+                .font(.headline)
+                .multilineTextAlignment(.center)
+            Text(verbatim: model.active?.label ?? tr("menu.vault"))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+    }
+
+    private var syncVisual: (icon: String, tint: Color) {
+        if model.syncing { return ("arrows-clockwise", .accentColor) }
+        guard model.remoteVault else { return ("folder", .accentColor) }
+        if model.syncPresentation == .conflict || model.syncPresentation == .authentication {
+            return ("warning-circle", .red)
+        }
+        if model.syncNeedsAttention { return ("cloud-warning", .orange) }
+        return ("cloud-check", .green)
     }
 
     private var destination: some View {

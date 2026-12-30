@@ -89,6 +89,15 @@ struct GitHubPanel: View {
     private var signIn: some View {
         Form {
             Section {
+                VStack(spacing: 10) {
+                    TolariaEmblem(icon: "github-logo", tint: .primary)
+                    Text(tr("mobile.vaults.github")).font(.headline)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .listRowBackground(Color.clear)
+            }
+            Section {
                 Button {
                     connection.signIn(account, telemetry: model.state.telemetry)
                 } label: {
@@ -109,8 +118,22 @@ struct GitHubPanel: View {
     private func verification(_ code: GitHubDeviceCode) -> some View {
         Section {
             if !code.progress.approved {
-                copyCode(code)
-                Link(tr("mobile.vaults.openGitHub"), destination: code.verificationURL)
+                VStack(spacing: 12) {
+                    TolariaEmblem(icon: "github-logo", tint: .accentColor)
+                    Text(tr("mobile.vaults.deviceCode"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    copyCode(code)
+                    Link(destination: code.verificationURL) {
+                        Text(tr("mobile.vaults.openGitHub"))
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 34)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
             }
             if let warning = code.progress.warning {
                 Label(tr(warning), phosphor: "warning")
@@ -131,17 +154,14 @@ struct GitHubPanel: View {
                 }
             }
             Button(tr("common.cancel"), role: .cancel) { connection.cancel() }
-        } header: {
-            if !code.progress.approved { Text(tr("mobile.vaults.deviceCode")) }
         }
         .onAppear { copied = false }
     }
 
     private func copyCode(_ code: GitHubDeviceCode) -> some View {
-        HStack {
+        HStack(spacing: 10) {
             Text(code.userCode)
-                .font(.title2.monospaced().weight(.medium)).textSelection(.enabled).privacySensitive()
-            Spacer()
+                .font(.title2.monospaced().weight(.semibold)).textSelection(.enabled).privacySensitive()
             Button(tr(copied ? "mobile.vaults.codeCopied" : "editor.codeBlock.copy"),
                    phosphor: copied ? "checkmark" : "doc.on.doc") {
                 UIPasteboard.general.setItems([["public.utf8-plain-text": code.userCode]],
@@ -149,7 +169,11 @@ struct GitHubPanel: View {
                 copied = true
             }
             .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Color.accentColor.opacity(0.09), in: Capsule())
     }
 }
 

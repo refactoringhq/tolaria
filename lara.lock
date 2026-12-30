@@ -1461,3 +1461,26 @@ files:
     mobile.swipe.organize: cc47cd58c237fa1d22abc2714272c5a6
     mobile.native.invalidFolderName: 7d6173f063a6d0551b6d705893482072
     mobile.native.historyConflict: dc0886c54946b1b4cd9c4b411f10ea34
+    mobile.native.welcomeTour: 031d50cc3088cadf19b623336269c38c
+    mobile.native.welcomeBody: 180c3af67882325d58cde213b574f1cc
+    mobile.native.welcomeStart: 181c03000762d742e76c860133df5a83
+    mobile.native.welcomeSkip: 72ef2b9b6965d078e3c7f95487a82d1c
+    mobile.native.welcomeInboxTitle: b16f6b495bade011bb0c10143b583938
+    mobile.native.welcomeInboxBody: 4f7f9ec87a73c5f89916415f23ee806e
+    mobile.native.welcomeStructureTitle: 1ae6a1d62b33bed7d9a4f9b3c890b9e6
+    mobile.native.welcomeStructureBody: c04ad2e4fe99111c2664de51129e304b
+    mobile.native.welcomeVaultsTitle: f732263dd0457ef0571bdcdee47bab24
+    mobile.native.welcomeVaultsBody: 7afdd1ee25713566eed1700e19adb059
+    mobile.native.welcomeFinish: 7ae65bab1fd3fc54566fc5335e998fa1
+    mobile.native.quickFindRecent: dae52b80711ee1029c7006f95018d300
+    mobile.native.quickFindHint: b9110f71d657bfd9a1b26e7ef0ae977d
+    mobile.native.createMenu: 40856d80b4a4cd0d6c173bb7d94a6d1f
+    mobile.native.createNoteHint: f0f5c6602d55327c430eba52c6b05d2f
+    mobile.native.createFromType: fe9bd1af270de0d1baf62603d8e1469b
+    mobile.native.createFromTypeHint: 2d3f21d1cd8f232714106c863efc5fcd
+    mobile.native.createViewHint: 79e1e284799ada91572e662ba10cf099
+    mobile.native.createFolderHint: a3c44397eafb19b6e4e456e1fc14eb89
+    mobile.native.emptyInboxTitle: 0e91b93dd92ff58a8778850d1e8e4b4f
+    mobile.native.emptyInboxBody: fbf56ca541b2eab40765b7ad43969f20
+    mobile.native.emptyVaultsTitle: aede1fa3a4125ad5dc52f5f38c3d6fb6
+    mobile.native.emptyVaultsBody: 5a16dc9180fbc3f18cb05af053e6bac3

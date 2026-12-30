@@ -15,7 +15,7 @@ struct QuickOpenHeader: View {
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("search.scope")
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 14)
             }
             if !choices.isEmpty {
                 ScrollView(.horizontal) {
@@ -24,15 +24,14 @@ struct QuickOpenHeader: View {
                             chip(choice, selected: filters.contains(choice))
                         }
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, 14)
                 }
                 .scrollIndicators(.hidden)
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.top, 12)
-        .padding(.bottom, 4)
-        .background(.bar)
+        .padding(.top, 2)
+        .padding(.bottom, 6)
     }
 
     private func chip(_ option: QuickOpenFilter, selected: Bool) -> some View {

@@ -23,7 +23,10 @@ struct CommandPalette: View {
             }
             .listStyle(.plain)
             .overlay {
-                if commands.isEmpty { ContentUnavailableView.search(text: search) }
+                if commands.isEmpty {
+                    TolariaEmptyState(tr("noteList.noResults"), phosphor: "magnifying-glass",
+                                      description: Text(verbatim: search))
+                }
             }
             .onChange(of: search) { cursor = nil }
             .onChange(of: cursor) { _, value in

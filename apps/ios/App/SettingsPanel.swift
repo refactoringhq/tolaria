@@ -52,6 +52,14 @@ struct SettingsPanel: View {
                 NavigationLink { SyncPanel() } label: {
                     SettingsLabel(tr("mobile.sync.action"), "cloud-check", .cyan)
                 }
+                Button {
+                    model.presented = nil
+                    model.welcomeStep = .welcome
+                } label: {
+                    SettingsLabel(tr("mobile.native.welcomeTour"), "sparkle", .blue)
+                }
+                .foregroundStyle(.primary)
+                .accessibilityIdentifier("settings.welcomeTour")
             }
             Section {
                 Picker(selection: model.state.binding(\.updateChannel)) {

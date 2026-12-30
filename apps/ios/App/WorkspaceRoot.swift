@@ -3,8 +3,17 @@ import SwiftUI
 struct WorkspaceRoot: View {
     @Environment(Workspace.self) private var model
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
 
     @State private var layoutWidth: UserInterfaceSizeClass?
+
+    private var sheetPresentation: Binding<Presentation?> {
+        Binding(get: {
+            model.presented == .search ? nil : model.presented
+        }, set: { next in
+            if next != nil || model.presented != .search { model.presented = next }
+        })
+    }
 
     private var split: Bool {
         (layoutWidth ?? width) == .regular && UIDevice.current.userInterfaceIdiom == .pad
@@ -34,7 +43,7 @@ struct WorkspaceRoot: View {
         .onChange(of: model.loading) { _, loading in
             if !loading && split { model.openInitialTabletNote() }
         }
-        .background { if !model.loading && model.startupFailure == nil { shortcuts } }
+        .background { if !model.loading && model.startupFailure == nil && model.welcomeStep == nil { shortcuts } }
         .overlay(alignment: .bottom) {
             VStack(spacing: 0) {
                 NoteReadProgress().padding(.bottom, 50)
@@ -50,9 +59,35 @@ struct WorkspaceRoot: View {
         .sheet(item: $workspace.linkedAsset, onDismiss: model.processIncomingLink) { asset in
             AssetReader(asset: asset).workspaceSheet()
         }
-        .sheet(item: $workspace.presented, onDismiss: resumeWorkspace) { page in
-            NavigationStack { Panel(page: page, compact: compact) }.workspaceSheet()
+        .sheet(item: sheetPresentation, onDismiss: resumeWorkspace) { page in
+            if page == .newView {
+                SavedViewEditor(view: nil).workspaceSheet()
+            } else {
+                NavigationStack { Panel(page: page, compact: compact) }.workspaceSheet()
+            }
         }
+        .overlay {
+            if model.presented == .search {
+                QuickOpenOverlay(onDismiss: resumeWorkspace)
+            }
+        }
+        .overlay {
+            if model.createMenuOpen {
+                FloatingCreateMenu()
+            }
+        }
+        .overlay {
+            if let step = model.welcomeStep {
+                WelcomeTour(step: step)
+                    .transition(.opacity)
+            }
+        }
+        .animation(reducedMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.24),
+                   value: model.presented == .search)
+        .animation(reducedMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.24),
+                   value: model.createMenuOpen)
+        .animation(reducedMotion ? .easeOut(duration: 0.16) : .snappy(duration: 0.28),
+                   value: model.welcomeStep != nil)
         .environment(\.tabletSheetIDs, $workspace.workspaceSheets)
         .alert(tr("status.sync.error"), isPresented: showError) {
             model.errorButtons
@@ -203,6 +238,7 @@ struct Panel: View {
         case .sync: SyncPanel()
         case .create: CreateVault()
         case .newType: NewTypePanel()
+        case .newView: SavedViewEditor(view: nil)
         }
     }
 }
@@ -241,10 +277,9 @@ private struct WorkspaceDetail: View {
             // NoteReadProgress already presents a cancellable notice for slow reads.
             Color.clear
         } else {
-            ContentUnavailableView {
-                Label(tr("inspector.empty.noNoteSelected"), phosphor: "file-text")
-            } actions: {
-                Button(tr("command.note.newNote")) { model.create() }
+            TolariaEmptyState(tr("inspector.empty.noNoteSelected"), phosphor: "file-text") {
+                Button(tr("command.note.newNote"), phosphor: "note-pencil") { model.create() }
+                    .buttonStyle(.borderedProminent)
             }
         }
     }

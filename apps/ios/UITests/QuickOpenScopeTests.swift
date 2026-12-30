@@ -24,7 +24,7 @@ final class QuickOpenScopeTests: XCTestCase {
         findLaunch()
         capture("Launch results")
         if UIDevice.current.userInterfaceIdiom == .phone {
-            XCTAssertGreaterThan(field.frame.minY, project.frame.maxY)
+            XCTAssertLessThanOrEqual(field.frame.maxY, project.frame.minY)
             XCTAssertEqual(field.frame.midY, cancel.frame.midY, accuracy: 3)
             XCTAssertGreaterThanOrEqual(cancel.frame.height, 44)
             let keyboard = app.keyboards.firstMatch

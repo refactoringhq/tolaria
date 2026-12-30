@@ -50,7 +50,18 @@ extension Workspace {
             await recoverStartup(checkDraft: false)
         }
         loading = false
-        if startupFailure == nil { processIncomingLink() }
+        finishStartup()
+    }
+
+    private func finishStartup() {
+        guard startupFailure == nil else { return }
+        if active != nil && WelcomeTourPolicy.shouldPresentOnLaunch() { welcomeStep = .welcome }
+        processIncomingLink()
+    }
+
+    func finishWelcomeTour() {
+        welcomeStep = nil
+        WelcomeTourPolicy.markCompleted()
     }
 
     private func recoverStartup(checkDraft: Bool) async {
@@ -114,6 +125,10 @@ struct StartupRecovery: View {
         Text(message)
     }
 
+    private var tint: Color {
+        failure.conflict == nil ? .orange : .accentColor
+    }
+
     var body: some View {
         if compact {
             VStack(alignment: .leading, spacing: 8) {
@@ -127,11 +142,10 @@ struct StartupRecovery: View {
             .padding()
             .background(.bar)
         } else {
-            ContentUnavailableView {
-                Label(failure.title, phosphor: symbol)
-            } description: {
-                description
-            } actions: {
+            TolariaEmptyState(failure.title, phosphor: symbol, tint: tint, description: Text(message)) {
+                if let conflict = failure.conflict {
+                    Text(verbatim: conflict.path).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                }
                 actions
             }
         }

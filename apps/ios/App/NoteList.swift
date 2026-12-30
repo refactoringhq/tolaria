@@ -111,7 +111,7 @@ struct NoteList: View {
         .motionProbe(.list)
         .overlay {
             if groups.first?.notes.isEmpty != false && files.isEmpty {
-                PhosphorUnavailable(emptyMessage, phosphor: "tray")
+                NoteListEmptyState(query: $query)
             }
         }
         .id(model.scope)
@@ -204,15 +204,6 @@ struct NoteList: View {
         let counts = library.scopeCounts(model.scope, catalog: catalog, pending: model.pendingRows)
         let archived = Binding(get: { model.showArchived }, set: { model.show(model.scope, archived: $0) })
         return CollectionArchiveFilter(counts: counts, archived: archived)
-    }
-
-    private var emptyMessage: String {
-        if !query.folded.isEmpty { return tr("noteList.noResults") }
-        return switch model.scope {
-        case .inbox: tr("noteList.empty.allOrganized")
-        case .archive: tr("noteList.empty.noArchived")
-        default: tr("noteList.empty.noNotes")
-        }
     }
 
     private func row(_ note: Note) -> some View {

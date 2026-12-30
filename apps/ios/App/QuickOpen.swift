@@ -1,5 +1,33 @@
 import SwiftUI
 
+/// Dimmed backdrop hosting the floating Quick Find card near the top of the
+/// current screen so the workspace remains spatially legible behind it.
+struct QuickOpenOverlay: View {
+    @Environment(Workspace.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    let onDismiss: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color.black.opacity(scheme == .dark ? 0.50 : 0.28)
+                .ignoresSafeArea()
+                .onTapGesture { model.presented = nil }
+                .accessibilityHidden(true)
+            QuickOpen()
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
+                .frame(maxWidth: 520)
+                .transition(reduced ? .opacity : .scale(scale: 0.96, anchor: .top).combined(with: .opacity))
+        }
+        .workspaceSheet()
+        .releaseNoteKeyboard(model.editor)
+        .accessibilityAddTraits(.isModal)
+        .onDisappear(perform: onDismiss)
+    }
+}
+
 struct QuickOpen: View {
     @Environment(Workspace.self) private var model
     @State private var local = false
@@ -23,65 +51,43 @@ struct QuickOpen: View {
 
 private struct QuickOpenResults: View {
     @Environment(Workspace.self) private var model
-    @Environment(\.verticalSizeClass) private var height
     let within: Set<String>?
     let header: QuickOpenHeader
     @State private var query = ""
-    @State private var searchPresented = true
     @State private var cursor: Int?
 
+    private var resting: Bool { query.folded.isEmpty && within == nil }
+
     var body: some View {
-        Group {
-            if UIDevice.current.userInterfaceIdiom == .phone {
-                results
-                    .toolbar(.hidden, for: .navigationBar)
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        QuickOpenBar(query: $query, submit: submit, cancel: { model.presented = nil },
-                                     removeFilter: removeLastFilter)
-                    }
-            } else {
-                results
-                    .searchable(text: $query, isPresented: $searchPresented,
-                                placement: .navigationBarDrawer(displayMode: .always),
-                                prompt: tr("noteList.searchAction"))
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .onSubmit(of: .search) { submit(query) }
-                    .navigationTitle(tr("menu.file.quickOpen"))
+        let matches = searchResults
+        let paths = matches.map(\.path)
+        TolariaCard(cornerRadius: 28) {
+            VStack(spacing: 0) {
+                QuickOpenBar(query: $query, submit: submit, cancel: { model.presented = nil },
+                             removeFilter: removeLastFilter)
+                header
+                Divider().padding(.horizontal, 14)
+                resultList(matches: matches, paths: paths)
             }
+            .frame(maxHeight: 540)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        }
+        .resultKeys(selection: $cursor, count: matches.count, searchPresented: true) {
+            model.presented = nil
         }
         .onAppear { model.state.telemetry.capture(.searchUsed) }
     }
 
-    private var results: some View {
-        let matches = searchResults
-        let paths = matches.map(\.path)
-        return ScrollViewReader { reader in
+    private func resultList(matches: [NoteLink.Destination], paths: [String]) -> some View {
+        ScrollViewReader { reader in
             List {
-                if height == .compact {
-                    header.listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
-                }
-                if query.folded.isEmpty && within == nil { recent }
-                ForEach(matches.indices, id: \.self) { index in
-                    let selected = index == (cursor ?? 0)
-                    result(matches[index])
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                        .id(paths[index])
-                        .listRowBackground(Group {
-                            if selected && (cursor != nil || !query.folded.isEmpty) {
-                                RoundedRectangle(cornerRadius: 13)
-                                    .fill(Color.accentColor.opacity(0.11))
-                                    .padding(.horizontal, 7)
-                            }
-                        })
-                }
-                if matches.isEmpty { empty }
+                restingHeader
+                matchSection(matches, paths: paths)
+                restingFooter(emptyMatches: matches.isEmpty)
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if height != .compact { header }
-            }
             .onChange(of: query) {
                 cursor = nil
                 if !query.folded.isEmpty, let path = paths.first { reader.scrollTo(path, anchor: .top) }
@@ -91,9 +97,92 @@ private struct QuickOpenResults: View {
                 if let value, paths.indices.contains(value) { reader.scrollTo(paths[value]) }
             }
         }
-        .resultKeys(selection: $cursor, count: matches.count, searchPresented: searchPresented) {
-            model.presented = nil
+    }
+
+    @ViewBuilder private var restingHeader: some View {
+        if resting {
+            recentQueries
+            if model.recents.paths.isEmpty { quickCollections }
         }
+    }
+
+    @ViewBuilder private func restingFooter(emptyMatches: Bool) -> some View {
+        if resting && !model.recents.paths.isEmpty { quickCollections }
+        if emptyMatches { empty }
+        if resting { hintFooter }
+    }
+
+    @ViewBuilder private func matchSection(_ matches: [NoteLink.Destination], paths: [String]) -> some View {
+        if resting && !matches.isEmpty {
+            Section(tr("mobile.native.quickFindRecent")) {
+                matchRows(matches, paths: paths)
+            }
+        } else {
+            matchRows(matches, paths: paths)
+        }
+    }
+
+    private var hintFooter: some View {
+        Text(tr("mobile.native.quickFindHint"))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+    }
+
+    private func isRowHighlighted(_ selected: Bool) -> Bool {
+        selected && (cursor != nil || !query.folded.isEmpty)
+    }
+
+    @ViewBuilder private func matchRows(_ matches: [NoteLink.Destination], paths: [String]) -> some View {
+        ForEach(matches.indices, id: \.self) { index in
+            let selected = index == (cursor ?? 0)
+            result(matches[index])
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .id(paths[index])
+                .listRowBackground(Group {
+                    if isRowHighlighted(selected) {
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(Color.accentColor.opacity(0.11))
+                            .padding(.horizontal, 8)
+                    } else {
+                        Color.clear
+                    }
+                })
+        }
+    }
+
+    private var quickCollections: some View {
+        Section(tr("mobile.native.sidebar")) {
+            collectionRow(.inbox, icon: "tray")
+            collectionRow(.all, icon: "files")
+            collectionRow(.archive, icon: "archive-box")
+        }
+    }
+
+    private func collectionRow(_ scope: CollectionScope, icon: String) -> some View {
+        let active = model.scope == scope
+        return Button {
+            model.presented = nil
+            model.show(scope)
+        } label: {
+            HStack(spacing: 12) {
+                PhosphorMark(icon, size: 20).foregroundStyle(.tint)
+                Text(model.sidebarTitle(scope)).font(.body.weight(.medium)).foregroundStyle(.primary)
+                Spacer()
+                if active {
+                    PhosphorMark("check", size: 17).foregroundStyle(.tint).accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(Color.clear)
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityIdentifier("quickfind.scope." + scope.title)
     }
 
     private func removeLastFilter() {
@@ -128,9 +217,7 @@ private struct QuickOpenResults: View {
 
     @ViewBuilder private var empty: some View {
         if within != nil {
-            VStack(spacing: 12) {
-                PhosphorMark("magnifying-glass", size: 32).foregroundStyle(.secondary)
-                Text(tr("noteList.noResults")).font(.headline)
+            TolariaEmptyState(tr("noteList.noResults"), phosphor: "magnifying-glass") {
                 Button(tr("sidebar.nav.allNotes")) {
                     header.local = false
                     header.filters = []
@@ -138,23 +225,29 @@ private struct QuickOpenResults: View {
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("search.broaden")
             }
-            .padding(.vertical, 16)
-            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         } else if !query.folded.isEmpty {
-            ContentUnavailableView.search(text: query)
-            Button(tr("noteList.quickOpenCreate").replacingOccurrences(of: "{title}", with: query),
-                   phosphor: "plus") {
-                model.create(title: query.trimmingCharacters(in: .whitespacesAndNewlines))
+            let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            TolariaEmptyState(tr("noteList.noResults"), phosphor: "magnifying-glass",
+                              description: Text(verbatim: trimmed)) {
+                Button(tr("noteList.quickOpenCreate").replacingOccurrences(of: "{title}", with: trimmed),
+                       phosphor: "plus") {
+                    model.create(title: trimmed)
+                }
+                .buttonStyle(.borderedProminent)
             }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
     }
 
-    @ViewBuilder private var recent: some View {
+    @ViewBuilder private var recentQueries: some View {
         if !model.recents.queries.isEmpty {
             Section(tr("noteList.recentSearches")) {
                 ForEach(model.recents.queries, id: \.self) { previous in
                     Button(previous, phosphor: "clock") { query = previous }
+                        .listRowBackground(Color.clear)
                 }
             }
         }
@@ -164,7 +257,7 @@ private struct QuickOpenResults: View {
         Button {
             open(item, search: query)
         } label: {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 4) {
                 switch item {
                 case .note(let note):
                     NoteRow(note: note, tablet: UIDevice.current.userInterfaceIdiom == .pad, highlight: highlighted)
@@ -184,7 +277,7 @@ private struct QuickOpenResults: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("\(item.title), \(item.path)"))
-        .listRowInsets(EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18))
+        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
     }
 
     private func highlighted(_ text: String) -> AttributedString {

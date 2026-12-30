@@ -129,19 +129,17 @@ extension Menu where Label == SwiftUI.Label<Text, Image> {
 struct PhosphorUnavailable: View {
     let title: String
     let icon: String
+    let tint: Color
     let detail: Text?
 
-    init(_ title: String, phosphor icon: String, description: Text? = nil) {
+    init(_ title: String, phosphor icon: String, tint: Color = .accentColor, description: Text? = nil) {
         self.title = title
         self.icon = icon
+        self.tint = tint
         self.detail = description
     }
 
     var body: some View {
-        ContentUnavailableView {
-            Label { Text(title) } icon: { Image(phosphor: icon, size: 44) }
-        } description: {
-            detail
-        }
+        TolariaEmptyState(title, phosphor: icon, tint: tint, description: detail)
     }
 }

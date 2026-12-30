@@ -1,27 +1,60 @@
 import SwiftUI
 
 struct QuickOpenBar: View {
+    @Environment(\.colorScheme) private var scheme
     @ScaledMetric(relativeTo: .body) private var inputHeight: CGFloat = 32
     @Binding var query: String
     let submit: (String) -> Void
     let cancel: () -> Void
     let removeFilter: () -> Void
 
+    private var fieldFill: Color {
+        scheme == .dark ? Color(uiColor: .tertiarySystemGroupedBackground) : Color(uiColor: .secondarySystemBackground)
+    }
+
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             HStack(spacing: 8) {
-                PhosphorMark("magnifying-glass").foregroundStyle(.secondary)
+                PhosphorMark("magnifying-glass", size: 18).foregroundStyle(.secondary)
                 QuickOpenField(query: $query, submit: submit, removeFilter: removeFilter)
                     .frame(height: max(44, inputHeight))
             }
-            .padding(.leading, 16)
-            .padding(.trailing, 10)
-            .frame(minHeight: 52)
-            .librarySurface()
-            SearchCancelButton(action: cancel)
+            .padding(.leading, 14)
+            .padding(.trailing, 8)
+            .frame(minHeight: 44)
+            .background(fieldFill, in: Capsule())
+            .overlay {
+                Capsule().strokeBorder(Color(uiColor: .separator).opacity(0.42), lineWidth: 0.75)
+            }
+            QuickOpenCloseButton(action: cancel)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 14)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
+    }
+}
+
+private struct QuickOpenCloseButton: View {
+    @Environment(\.colorScheme) private var scheme
+    let action: () -> Void
+
+    private var fill: Color {
+        scheme == .dark ? Color(uiColor: .tertiarySystemGroupedBackground) : Color(uiColor: .systemBackground)
+    }
+
+    var body: some View {
+        Button(action: action) {
+            PhosphorMark("x", size: 18)
+                .foregroundStyle(.primary)
+                .frame(width: 44, height: 44)
+                .background(fill, in: Circle())
+                .overlay {
+                    Circle().strokeBorder(Color(uiColor: .separator).opacity(0.42), lineWidth: 0.75)
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tr("common.cancel"))
     }
 }
 
@@ -29,7 +62,6 @@ struct QuickOpenBar: View {
 private struct QuickOpenField: UIViewRepresentable {
     @Binding var query: String
     let submit: (String) -> Void
-
     let removeFilter: () -> Void
 
     func makeUIView(context: Context) -> SearchInput {

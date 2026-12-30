@@ -39,6 +39,7 @@ struct LibraryBar: View {
     @Environment(\.editorKeyboardInset) private var keyboardInset
     @Environment(\.dynamicTypeSize) private var textSize
     @FocusState private var focused: Bool
+    @State private var suppressTap = false
     @Binding var filtering: Bool
     @Binding var query: String
     let selection: SelectionBar?
@@ -93,6 +94,10 @@ struct LibraryBar: View {
 
     private var compose: some View {
         Button {
+            if suppressTap {
+                suppressTap = false
+                return
+            }
             if let startup { startup.preview.enqueue(.create) } else { model.create() }
         } label: {
             PhosphorMark("note-pencil", size: 25)
@@ -103,6 +108,18 @@ struct LibraryBar: View {
                 .librarySurface(accent: true)
         }
         .buttonStyle(.plain)
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.35).onEnded { _ in
+                guard startup == nil else { return }
+                suppressTap = true
+                model.createMenuOpen = true
+            }
+        )
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: model.createMenuOpen) { _, open in open }
+        .accessibilityAction(named: tr("mobile.native.createMenu")) {
+            guard startup == nil else { return }
+            model.createMenuOpen = true
+        }
         .accessibilityLabel(tr("command.note.newNote"))
         .accessibilityIdentifier("library.compose")
         .keyboardShortcut(startup == nil ? nil : KeyboardShortcut("n"))

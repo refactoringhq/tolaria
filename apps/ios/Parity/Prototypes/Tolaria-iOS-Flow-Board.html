@@ -1,0 +1,1108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tolaria iOS — Screen Flow Board & Things-Inspired Interactions</title>
+<style>
+:root{
+  --bg:var(--background,#f7f8fa);
+  --fg:var(--foreground,#16181d);
+  --mut:var(--muted-foreground,#646974);
+  --surface:var(--card,#ffffff);
+  --surface2:var(--secondary,#eef0f4);
+  --bdr:var(--border,#dfe2e8);
+  --blue:var(--primary,#0867e9);
+  --blue-soft:color-mix(in srgb,var(--primary,#0867e9) 12%,transparent);
+  --amber:var(--warning,#d58809);
+  --amber-soft:color-mix(in srgb,var(--warning,#d58809) 14%,transparent);
+  --green:var(--success,#12946b);
+  --green-soft:color-mix(in srgb,var(--success,#12946b) 13%,transparent);
+  --red:var(--destructive,#d93838);
+  --red-soft:color-mix(in srgb,var(--destructive,#d93838) 12%,transparent);
+  --violet:#8b5cf6;
+  --violet-soft:color-mix(in srgb,#8b5cf6 14%,transparent);
+  --rad:var(--radius,14px);
+  --sans:var(--font-sans,-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif);
+  --mono:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);
+  /* iOS device mockup tokens (authentic iOS light mode by default, toggleable) */
+  --ios-paper:#ffffff;
+  --ios-group:#f2f2f7;
+  --ios-canvas:#f4f5f8;
+  --ios-ink:#17171a;
+  --ios-sub:#6c6d75;
+  --ios-dim:#8e8f98;
+  --ios-line:#e5e5ea;
+  --ios-blue:#0867e9;
+  --ios-gold:#d58809;
+  --ios-green:#12946b;
+  --ios-violet:#8c52d6;
+  --ios-coral:#e05a4d;
+  --ios-dark-card:rgba(44,46,52,0.94);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:var(--sans);color:var(--fg);-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.app{width:100%;max-width:1340px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+
+/* Top Studio Header */
+.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:var(--surface);border:1px solid var(--bdr);border-radius:var(--rad)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(155deg,#1d7bf5,#0656cc);color:#fff;display:grid;place-items:center;box-shadow:0 2px 8px rgba(8,103,233,.28)}
+.brand h1{margin:0;font-size:15px;font-weight:700;letter-spacing:-.3px}
+.brand p{margin:1px 0 0;font-size:12px;color:var(--mut)}
+.tabs{display:inline-flex;background:var(--surface2);padding:3px;border-radius:11px;gap:2px}
+.tab{border:0;background:transparent;padding:6px 12px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--mut);transition:all .16s;display:inline-flex;align-items:center;gap:6px}
+.tab.active{background:var(--surface);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.tab-badge{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:99px;background:var(--blue-soft);color:var(--blue)}
+
+/* Filter & Controls Strip */
+.controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:var(--surface);border:1px solid var(--bdr);border-radius:var(--rad)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{border:1px solid var(--bdr);background:transparent;padding:4px 10px;border-radius:99px;font-size:11.5px;font-weight:600;color:var(--mut);display:inline-flex;align-items:center;gap:5px;transition:all .15s}
+.chip:hover{border-color:var(--blue);color:var(--fg)}
+.chip.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.zoom-group{display:inline-flex;align-items:center;gap:4px;background:var(--surface2);padding:3px;border-radius:9px}
+.zbtn{border:0;background:transparent;padding:4px 8px;border-radius:6px;font-size:11.5px;font-weight:600;color:var(--mut)}
+.zbtn.active,.zbtn:hover{background:var(--surface);color:var(--fg)}
+
+/* Board Canvas */
+.board-shell{position:relative;border:1px solid var(--bdr);border-radius:var(--rad);background:var(--surface);overflow:hidden}
+.board-viewport{width:100%;height:540px;overflow:auto;position:relative;cursor:grab;background-image:radial-gradient(color-mix(in srgb,var(--bdr) 85%,transparent) 1px,transparent 1px);background-size:18px 18px}
+.board-viewport:active{cursor:grabbing}
+.board-stage{position:relative;width:1420px;height:985px;transform-origin:0 0;transition:transform .16s ease}
+.lane-band{position:absolute;left:16px;right:16px;border-radius:16px;border:1px dashed var(--bdr);background:color-mix(in srgb,var(--surface2) 38%,transparent);pointer-events:none}
+.lane-title{position:absolute;top:10px;left:14px;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.7px;color:var(--mut);display:flex;align-items:center;gap:7px}
+.lane-title span{font-weight:500;text-transform:none;letter-spacing:0;opacity:.85}
+
+svg.edges{position:absolute;inset:0;width:1420px;height:985px;pointer-events:none;z-index:2}
+.edge-path{fill:none;stroke:color-mix(in srgb,var(--mut) 36%,transparent);stroke-width:1.65;transition:stroke .16s,stroke-width .16s,opacity .16s}
+.edge-path.dashed{stroke-dasharray:5 4}
+.edge-path.hi{stroke:var(--blue);stroke-width:2.8;opacity:1}
+.edge-path.dim{opacity:.14}
+.edge-lbl{font-size:10.5px;font-weight:700;fill:var(--blue);paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round;opacity:0;transition:opacity .15s}
+.edge-lbl.hi{opacity:1}
+
+/* Screen Node Cards */
+.node{position:absolute;width:200px;border-radius:15px;background:var(--surface);border:1.5px solid var(--bdr);box-shadow:0 3px 12px rgba(15,20,32,.06);padding:8px;z-index:3;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s,opacity .18s;user-select:none}
+.node:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--blue) 60%,var(--bdr));box-shadow:0 8px 20px rgba(8,103,233,.12)}
+.node.selected{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft),0 10px 24px rgba(8,103,233,.16);z-index:5}
+.node.dim{opacity:.24}
+.node-head{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:6px}
+.node-title{font-size:11.5px;font-weight:700;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:9px;font-weight:700;padding:2px 6px;border-radius:99px;flex:none;text-transform:uppercase;letter-spacing:.3px}
+.tag.proto{background:var(--blue-soft);color:var(--blue)}
+.tag.things{background:var(--violet-soft);color:var(--violet)}
+.tag.empty{background:var(--green-soft);color:var(--green)}
+.tag.missing{background:var(--amber-soft);color:var(--amber)}
+.tag.recovery{background:var(--red-soft);color:var(--red)}
+
+/* Miniature Phone Wireframe inside each node */
+.mini{height:112px;border-radius:10px;background:var(--ios-paper);border:1px solid #e2e4ea;color:var(--ios-ink);padding:7px;font-size:8.5px;line-height:1.25;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:4px}
+.mini.canvas{background:var(--ios-canvas)}
+.mini.group{background:var(--ios-group)}
+.mini.dimmed{background:#d7dbe3}
+.mini-bar{display:flex;align-items:center;justify-content:space-between;font-size:8px;font-weight:700;color:var(--ios-ink)}
+.mini-pill{background:#fff;border:1px solid #e3e5ec;border-radius:99px;padding:1.5px 5px;font-size:7px;color:var(--ios-sub);display:inline-flex;align-items:center;gap:3px}
+.mini-h1{font-size:12px;font-weight:800;letter-spacing:-.4px;display:flex;align-items:baseline;gap:4px}
+.mini-h1 small{font-size:8.5px;color:var(--ios-dim);font-weight:500}
+.mini-row{display:flex;align-items:center;gap:4px;background:#fff;padding:3px 5px;border-radius:6px;border:1px solid #eceef3}
+.mini-row.flat{background:transparent;border:0;padding:2px 0;border-bottom:1px solid #eeeef2;border-radius:0}
+.mini-row b{font-size:8px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.mini-row span{font-size:7.5px;color:var(--ios-dim)}
+.mini-card{background:#fff;border-radius:10px;padding:7px;box-shadow:0 4px 12px rgba(10,16,30,.12);border:1px solid #eaecf2}
+.mini-cta{background:var(--ios-blue);color:#fff;border-radius:99px;text-align:center;font-size:7.5px;font-weight:700;padding:3.5px 6px;margin-top:4px}
+.mini-halo{border:1.5px solid var(--ios-blue);border-radius:8px;padding:3px 5px;background:#fff;box-shadow:0 0 0 2px rgba(8,103,233,.12)}
+.mini-beak{width:8px;height:8px;background:#fff;transform:rotate(45deg);margin:-4px auto -4px;border-top:1px solid #eaecf2;border-left:1px solid #eaecf2}
+.mini-darkpop{background:var(--ios-dark-card);color:#fff;border-radius:10px;padding:6px 7px;box-shadow:0 6px 16px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:4px;margin-top:auto}
+.mini-darkpop div{display:flex;gap:5px;align-items:flex-start}
+.mini-darkpop b{font-size:7.5px;display:block;color:#fff}
+.mini-darkpop small{font-size:6.5px;color:rgba(255,255,255,.68);display:block;line-height:1.15}
+.mini-foot{margin-top:auto;display:flex;gap:4px;align-items:center}
+.mini-search{flex:1;background:#fff;border:1px solid #e2e4ea;border-radius:99px;padding:3px 6px;font-size:7.5px;color:var(--ios-dim)}
+.mini-fab{width:17px;height:17px;border-radius:50%;background:var(--ios-blue);color:#fff;display:grid;place-items:center;font-size:10px;font-weight:700;flex:none}
+.mini-sheet{margin-top:auto;background:var(--ios-group);border-radius:11px 11px 0 0;padding:5px 6px;border-top:1px solid #dcdfe8;box-shadow:0 -4px 12px rgba(0,0,0,.1)}
+.mini-grip{width:20px;height:2.5px;border-radius:99px;background:#c4c7d0;margin:0 auto 4px}
+.mini-cols{display:grid;grid-template-columns:26% 30% 44%;gap:3px;height:100%}
+.mini-col{background:#fff;border:1px solid #e4e6ec;border-radius:5px;padding:3px;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.mini-col.side{background:#f3f4f8}
+.mini-empty{margin:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px}
+.mini-emblem{width:22px;height:22px;border-radius:50%;background:rgba(8,103,233,.11);color:var(--ios-blue);display:grid;place-items:center}
+.node-foot{margin-top:6px;font-size:10px;color:var(--mut);display:flex;align-items:center;justify-content:space-between;gap:4px}
+
+/* Inspector Panel Below Board */
+.inspector{background:var(--surface);border:1px solid var(--bdr);border-radius:var(--rad);padding:14px 16px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:680px){.inspector{grid-template-columns:1fr}}
+.insp-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.insp-head h2{margin:0;font-size:15px;font-weight:700;letter-spacing:-.25px}
+.insp-desc{margin:0 0 10px;font-size:13px;line-height:1.48;color:var(--mut)}
+.insp-note{padding:9px 11px;border-radius:10px;background:var(--surface2);font-size:12px;line-height:1.45;color:var(--fg)}
+.insp-note strong{color:var(--blue)}
+.conn-group{margin-bottom:10px}
+.conn-label{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);margin-bottom:5px}
+.conn-pills{display:flex;flex-wrap:wrap;gap:5px}
+.conn-pill{border:1px solid var(--bdr);background:var(--surface2);padding:4px 9px;border-radius:8px;font-size:11.5px;font-weight:600;color:var(--fg);display:inline-flex;align-items:center;gap:5px}
+.conn-pill:hover{border-color:var(--blue);color:var(--blue)}
+.conn-pill small{font-weight:500;color:var(--mut)}
+.lab-jump{margin-top:6px;border:0;background:var(--blue);color:#fff;padding:7px 13px;border-radius:9px;font-size:12px;font-weight:650;display:inline-flex;align-items:center;gap:6px}
+
+/* VIEW 2: Interactive Things-Inspired Lab */
+.lab-wrap{display:grid;grid-template-columns:336px minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:700px){.lab-wrap{grid-template-columns:1fr}}
+.phone-frame{width:336px;max-width:100%;margin:0 auto;border-radius:42px;padding:9px;background:linear-gradient(145deg,#30333a,#121318);box-shadow:0 18px 40px rgba(10,16,30,.24),inset 0 0 0 1px rgba(255,255,255,.15)}
+.phone-screen{position:relative;height:664px;border-radius:34px;overflow:hidden;background:var(--ios-paper);color:var(--ios-ink);display:flex;flex-direction:column;isolation:isolate}
+.phone-screen.dark-mode{--ios-paper:#151517;--ios-group:#0b0b0d;--ios-canvas:#111215;--ios-ink:#f6f6f9;--ios-sub:#a7a8b2;--ios-dim:#8b8d98;--ios-line:#2e2e34;--ios-blue:#5aa4ff;--ios-dark-card:rgba(46,48,56,0.96)}
+.ios-status{height:42px;padding:10px 22px 0;display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:700;flex:none;position:relative;z-index:20}
+.ios-island{width:92px;height:24px;border-radius:99px;background:#050507;position:absolute;left:50%;transform:translateX(-50%);top:8px}
+.phone-body{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.ios-home{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:112px;height:4px;border-radius:99px;background:currentColor;opacity:.85;z-index:40;pointer-events:none}
+
+/* Live Interactive Phone UI Elements */
+.p-nav{display:flex;align-items:center;justify-content:space-between;padding:4px 14px 6px;gap:8px;flex:none}
+.p-circle{width:36px;height:36px;border-radius:50%;background:var(--ios-paper);box-shadow:0 2px 10px rgba(15,20,35,.09),inset 0 0 0 1px var(--ios-line);border:0;display:grid;place-items:center;color:var(--ios-ink)}
+.p-back{height:36px;padding:0 12px 0 8px;border-radius:99px;background:var(--ios-paper);box-shadow:0 2px 10px rgba(15,20,35,.09),inset 0 0 0 1px var(--ios-line);border:0;display:inline-flex;align-items:center;gap:4px;font-size:13.5px;font-weight:600;color:var(--ios-ink)}
+.p-scroll{flex:1;overflow:auto;padding:4px 16px 86px}
+.p-title{font-size:28px;font-weight:760;letter-spacing:-1px;margin:2px 0 12px;display:flex;align-items:baseline;gap:8px}
+.p-title small{font-size:18px;color:var(--ios-dim);font-weight:450}
+.p-day{font-size:15px;font-weight:700;margin:12px 0 6px;letter-spacing:-.3px}
+.p-note{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--ios-line);align-items:flex-start;cursor:pointer}
+.p-note:last-child{border-bottom:0}
+.p-note-txt{flex:1;min-width:0}
+.p-note-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.p-note-top b{font-size:14.5px;font-weight:650;letter-spacing:-.3px}
+.p-note-top time{font-size:11.5px;color:var(--ios-dim);display:inline-flex;align-items:center;gap:3px}
+.p-note-snip{font-size:12.8px;color:var(--ios-sub);margin-top:3px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.p-foot{position:absolute;left:0;right:0;bottom:0;padding:20px 14px 20px;background:linear-gradient(transparent,color-mix(in srgb,var(--ios-paper) 92%,transparent) 45%,var(--ios-paper));display:flex;gap:10px;align-items:center;z-index:8}
+.p-search-pill{flex:1;height:44px;border-radius:99px;background:var(--ios-paper);box-shadow:0 3px 14px rgba(15,20,35,.10),inset 0 0 0 1px var(--ios-line);border:0;padding:0 14px;display:flex;align-items:center;gap:8px;font-size:14.5px;color:var(--ios-sub)}
+.p-fab{width:46px;height:46px;border-radius:50%;background:var(--ios-blue);color:#fff;border:0;display:grid;place-items:center;box-shadow:0 5px 14px rgba(8,103,233,.36);transition:transform .16s}
+.p-fab:active{transform:scale(.93)}
+
+/* Things-Inspired Onboarding inside Phone */
+.ob-stage{flex:1;background:var(--ios-canvas);padding:14px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.ob-welcome{margin:auto;width:100%;max-width:274px;background:var(--ios-paper);border-radius:26px;padding:24px 20px 20px;box-shadow:0 14px 36px rgba(15,20,38,.12);text-align:center;animation:popIn .26s cubic-bezier(.2,.9,.3,1)}
+.ob-logo{display:inline-flex;align-items:center;gap:9px;margin-bottom:12px}
+.ob-icon{width:34px;height:34px;border-radius:10px;background:linear-gradient(155deg,#1d7bf5,#0656cc);color:#fff;display:grid;place-items:center}
+.ob-logo strong{font-size:24px;font-weight:800;letter-spacing:-.7px}
+.ob-welcome p{margin:0 0 18px;font-size:14px;line-height:1.42;color:var(--ios-sub)}
+.ob-btn{width:100%;height:44px;border-radius:99px;border:0;background:var(--ios-blue);color:#fff;font-size:14.5px;font-weight:650;box-shadow:0 4px 12px rgba(8,103,233,.25)}
+.ob-group{border-radius:15px;padding:2px 4px;transition:all .24s ease;border:2px solid transparent}
+.ob-group.halo{border-color:var(--ios-blue);background:color-mix(in srgb,var(--ios-paper) 75%,transparent);box-shadow:0 0 0 4px rgba(8,103,233,.10)}
+.ob-row{display:flex;align-items:center;gap:10px;padding:9px 10px;font-size:15px;font-weight:600;letter-spacing:-.2px}
+.ob-row small{margin-left:auto;color:var(--ios-dim);font-weight:500;font-size:13px}
+.ob-popover{position:relative;margin:14px auto 0;width:100%;max-width:276px;background:var(--ios-paper);border-radius:24px;padding:18px 18px 16px;box-shadow:0 16px 38px rgba(15,20,38,.14);animation:popIn .24s cubic-bezier(.2,.9,.3,1)}
+.ob-beak{position:absolute;top:-7px;left:50%;transform:translateX(-50%) rotate(45deg);width:14px;height:14px;background:var(--ios-paper);border-radius:2px}
+.ob-popover h3{margin:0 0 7px;font-size:15.5px;font-weight:750;letter-spacing:-.25px}
+.ob-popover p{margin:0 0 15px;font-size:13.5px;line-height:1.42;color:var(--ios-sub)}
+.ob-dots{display:flex;justify-content:center;gap:5px;margin-top:auto;padding-bottom:14px}
+.ob-dot{width:6px;height:6px;border-radius:99px;background:var(--ios-line);transition:all .2s}
+.ob-dot.on{width:18px;background:var(--ios-blue)}
+
+/* Things-Inspired Floating Quick Find Overlay */
+.qf-backdrop{position:absolute;inset:0;background:rgba(15,19,28,.34);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);z-index:25;padding:44px 12px 16px;display:flex;flex-direction:column;animation:fadeIn .16s ease}
+.qf-card{background:var(--ios-paper);border-radius:26px;padding:12px;box-shadow:0 20px 48px rgba(8,14,26,.26);animation:dropIn .22s cubic-bezier(.2,.9,.3,1);max-height:430px;display:flex;flex-direction:column}
+.qf-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.qf-input-wrap{flex:1;height:40px;border-radius:99px;border:1px solid var(--ios-line);background:var(--ios-canvas);display:flex;align-items:center;gap:7px;padding:0 12px;color:var(--ios-sub)}
+.qf-input-wrap input{border:0;background:transparent;outline:none;width:100%;font-size:14.5px;color:var(--ios-ink);caret-color:var(--ios-blue)}
+.qf-close{width:38px;height:38px;border-radius:50%;border:1px solid var(--ios-line);background:var(--ios-paper);display:grid;place-items:center;color:var(--ios-ink);flex:none}
+.qf-sec{font-size:12px;font-weight:700;color:var(--ios-dim);padding:2px 6px 6px;border-bottom:1px solid var(--ios-line);margin-bottom:4px}
+.qf-list{overflow:auto;display:flex;flex-direction:column}
+.qf-row{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:11px;border:0;background:transparent;text-align:left;width:100%}
+.qf-row:hover{background:var(--ios-canvas)}
+.qf-row-txt{flex:1;min-width:0}
+.qf-row-txt b{display:block;font-size:14px;font-weight:620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qf-row-txt small{display:block;font-size:11.5px;color:var(--ios-dim)}
+.qf-hint{text-align:center;font-size:12px;line-height:1.38;color:var(--ios-dim);padding:12px 16px 4px}
+
+/* Things-Inspired Dark Floating Create Card */
+.dc-backdrop{position:absolute;inset:0;background:rgba(15,19,28,.16);z-index:26;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;padding:0 14px 76px;animation:fadeIn .15s ease}
+.dc-card{width:258px;background:var(--ios-dark-card);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.11);border-radius:24px;padding:8px;box-shadow:0 18px 42px rgba(8,12,24,.34);color:#fff;animation:riseIn .22s cubic-bezier(.18,.9,.3,1)}
+.dc-item{width:100%;border:0;background:transparent;text-align:left;padding:10px 11px;border-radius:16px;display:flex;gap:11px;align-items:flex-start;color:#fff;transition:background .14s}
+.dc-item:hover{background:rgba(255,255,255,.09)}
+.dc-item b{display:block;font-size:14.5px;font-weight:680;letter-spacing:-.2px;color:#fff}
+.dc-item small{display:block;font-size:12px;line-height:1.32;color:rgba(255,255,255,.66);margin-top:2px}
+.dc-ic{width:22px;height:22px;display:grid;place-items:center;margin-top:1px;flex:none}
+
+/* Empty & Recovery States inside Phone */
+.es-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 22px 76px;gap:10px}
+.es-badge{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;margin-bottom:2px}
+.es-wrap h3{margin:0;font-size:18px;font-weight:750;letter-spacing:-.35px}
+.es-wrap p{margin:0;font-size:13.5px;line-height:1.45;color:var(--ios-sub);max-width:250px}
+.es-actions{display:flex;flex-direction:column;gap:8px;width:100%;max-width:236px;margin-top:8px}
+.es-btn{height:40px;border-radius:99px;border:0;font-size:13.5px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.es-btn.pri{background:var(--ios-blue);color:#fff}
+.es-btn.sec{background:var(--ios-group);color:var(--ios-ink)}
+.conflict-pair{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left;margin-top:4px}
+.conflict-box{background:var(--ios-group);border:1px solid var(--ios-line);border-radius:13px;padding:9px;font-size:11.5px;line-height:1.35}
+.conflict-box b{display:block;font-size:11px;margin-bottom:4px}
+.conflict-box.pick{border-color:var(--ios-blue);background:rgba(8,103,233,.08)}
+
+/* Lab Right Column */
+.lab-panel{display:flex;flex-direction:column;gap:10px}
+.scenario-card{border:1.5px solid var(--bdr);background:var(--surface);border-radius:var(--rad);padding:12px 14px;cursor:pointer;transition:all .15s;text-align:left;width:100%}
+.scenario-card:hover{border-color:color-mix(in srgb,var(--blue) 55%,var(--bdr))}
+.scenario-card.active{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.scenario-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.scenario-top b{font-size:13.5px;font-weight:700}
+.scenario-card p{margin:0;font-size:12.2px;line-height:1.45;color:var(--mut)}
+.sub-pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.sub-pill{border:1px solid var(--bdr);background:var(--surface2);padding:4px 9px;border-radius:99px;font-size:11px;font-weight:650;color:var(--fg)}
+.sub-pill.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.swift-tip{padding:11px 13px;border-radius:12px;background:var(--surface2);font-size:12px;line-height:1.48;color:var(--mut)}
+.swift-tip strong{color:var(--fg)}
+
+/* VIEW 3: Missing Screens Gallery */
+.gal-section{margin-bottom:14px}
+.gal-title{font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.65px;color:var(--mut);margin:0 0 8px 2px;display:flex;align-items:center;gap:8px}
+.gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.gal-card{background:var(--surface);border:1px solid var(--bdr);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:7px}
+.gal-card h4{margin:0;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.gal-card p{margin:0;font-size:11.5px;line-height:1.4;color:var(--mut)}
+.gal-meta{font-size:10.5px;color:var(--blue);font-weight:600;margin-top:auto}
+
+.p-toast{position:absolute;bottom:76px;left:16px;right:16px;background:var(--ios-ink);color:var(--ios-paper);padding:9px 14px;border-radius:14px;font-size:12.5px;font-weight:600;text-align:center;z-index:35;box-shadow:0 8px 22px rgba(0,0,0,.22);animation:popIn .18s ease}
+.hidden{display:none!important}
+@keyframes popIn{from{opacity:0;transform:scale(.95) translateY(6px)}to{opacity:1;transform:none}}
+@keyframes dropIn{from{opacity:0;transform:translateY(-10px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes riseIn{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+</style>
+</head>
+<body>
+<!-- Inline Phosphor Icon Symbols -->
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+  <symbol id="ic-tray" viewBox="0 0 256 256"><path fill="currentColor" d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,16V152h-28.7A15.86,15.86,0,0,0,168,156.69L148.69,176H107.31L88,156.69A15.86,15.86,0,0,0,76.69,152H48V48Zm0,160H48V168H76.69L96,187.31A15.86,15.86,0,0,0,107.31,192h41.38A15.86,15.86,0,0,0,160,187.31L179.31,168H208v40Z"/></symbol>
+  <symbol id="ic-files" viewBox="0 0 256 256"><path fill="currentColor" d="M213.66,66.34l-40-40A8,8,0,0,0,168,24H88A16,16,0,0,0,72,40V56H56A16,16,0,0,0,40,72V216a16,16,0,0,0,16,16H168a16,16,0,0,0,16-16V200h16a16,16,0,0,0,16-16V72A8,8,0,0,0,213.66,66.34ZM168,216H56V72h76.69L168,107.31Zm32-32H184V104a8,8,0,0,0-2.34-5.66l-40-40A8,8,0,0,0,136,56H88V40h76.69L200,75.31Z"/></symbol>
+  <symbol id="ic-archive" viewBox="0 0 256 256"><path fill="currentColor" d="M223.16,68.42l-16-32A8,8,0,0,0,200,32H56a8,8,0,0,0-7.16,4.42l-16,32A8.08,8.08,0,0,0,32,72V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V72A8.08,8.08,0,0,0,223.16,68.42ZM60.94,48H195.06l8,16H52.94ZM208,208H48V80H208Z"/></symbol>
+  <symbol id="ic-folder" viewBox="0 0 256 256"><path fill="currentColor" d="M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40ZM216,200H40V88H216Z"/></symbol>
+  <symbol id="ic-star-fill" viewBox="0 0 256 256"><path fill="currentColor" d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"/></symbol>
+  <symbol id="ic-search" viewBox="0 0 256 256"><path fill="currentColor" d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></symbol>
+  <symbol id="ic-compose" viewBox="0 0 256 256"><path fill="currentColor" d="M229.66,58.34l-32-32a8,8,0,0,0-11.32,0l-96,96A8,8,0,0,0,88,128v32a8,8,0,0,0,8,8h32a8,8,0,0,0,5.66-2.34l96-96A8,8,0,0,0,229.66,58.34ZM124.69,152H104V131.31l64-64L188.69,88ZM224,128v80a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32h80a8,8,0,0,1,0,16H48V208H208V128a8,8,0,0,1,16,0Z"/></symbol>
+  <symbol id="ic-cal" viewBox="0 0 256 256"><path fill="currentColor" d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,176H48V96H208Z"/></symbol>
+  <symbol id="ic-pin" viewBox="0 0 256 256"><path fill="currentColor" d="M128,64a40,40,0,1,0,40,40A40,40,0,0,0,128,64Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,128Zm0-112a88.1,88.1,0,0,0-88,88c0,31.4,14.51,64.68,42,96.25a254.19,254.19,0,0,0,41.45,38.3,8,8,0,0,0,9.18,0A254.19,254.19,0,0,0,174,200.25c27.45-31.57,42-64.85,42-96.25A88.1,88.1,0,0,0,128,16Z"/></symbol>
+  <symbol id="ic-feather" viewBox="0 0 256 256"><path fill="currentColor" d="M221.28,34.75a64,64,0,0,0-90.49,0L60.69,104A15.9,15.9,0,0,0,56,115.31v73.38L26.34,218.34a8,8,0,0,0,11.32,11.32L67.32,200H140.7A15.92,15.92,0,0,0,152,195.32l69.23-70A64,64,0,0,0,221.28,34.75Z"/></symbol>
+  <symbol id="ic-bulb" viewBox="0 0 256 256"><path fill="currentColor" d="M176,232a8,8,0,0,1-8,8H88a8,8,0,0,1,0-16h80A8,8,0,0,1,176,232Zm40-128a87.55,87.55,0,0,1-33.64,69.21A16.24,16.24,0,0,0,176,186v6a16,16,0,0,1-16,16H96a16,16,0,0,1-16-16v-6a16,16,0,0,0-6.23-12.66A87.59,87.59,0,0,1,40,104.49C39.74,56.83,78.26,17.14,125.88,16A88,88,0,0,1,216,104Z"/></symbol>
+  <symbol id="ic-book" viewBox="0 0 256 256"><path fill="currentColor" d="M232,48H160a40,40,0,0,0-32,16A40,40,0,0,0,96,48H24a8,8,0,0,0-8,8V200a8,8,0,0,0,8,8H96a24,24,0,0,1,24,24,8,8,0,0,0,16,0,24,24,0,0,1,24-24h72a8,8,0,0,0,8-8V56A8,8,0,0,0,232,48Z"/></symbol>
+  <symbol id="ic-cube" viewBox="0 0 256 256"><path fill="currentColor" d="M223.68,66.15,135.68,18a15.88,15.88,0,0,0-15.36,0l-88,48.17a16,16,0,0,0-8.32,14v95.64a16,16,0,0,0,8.32,14l88,48.17a15.88,15.88,0,0,0,15.36,0l88-48.17a16,16,0,0,0,8.32-14V80.18A16,16,0,0,0,223.68,66.15ZM128,32l80.34,44L128,120,47.66,76ZM40,90l80,43.78v85.79L40,175.82Zm96,129.57V133.82L216,90v85.78Z"/></symbol>
+  <symbol id="ic-funnel" viewBox="0 0 256 256"><path fill="currentColor" d="M200,136a8,8,0,0,1-8,8H64a8,8,0,0,1,0-16H192A8,8,0,0,1,200,136Zm32-56H24a8,8,0,0,0,0,16H232a8,8,0,0,0,0-16Zm-80,96H104a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16Z"/></symbol>
+  <symbol id="ic-cloud" viewBox="0 0 256 256"><path fill="currentColor" d="M160,40A88.09,88.09,0,0,0,81.29,88.67,64,64,0,1,0,72,216h88a88,88,0,0,0,0-176Zm0,160H72a48,48,0,0,1,0-96c1.1,0,2.2,0,3.29.11A88,88,0,0,0,72,128a8,8,0,0,0,16,0,72,72,0,1,1,72,72Zm37.66-93.66a8,8,0,0,1,0,11.32l-48,48a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L144,148.69l42.34-42.35A8,8,0,0,1,197.66,106.34Z"/></symbol>
+  <symbol id="ic-check" viewBox="0 0 256 256"><path fill="currentColor" d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></symbol>
+  <symbol id="ic-x" viewBox="0 0 256 256"><path fill="currentColor" d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></symbol>
+  <symbol id="ic-plus" viewBox="0 0 256 256"><path fill="currentColor" d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></symbol>
+  <symbol id="ic-dots" viewBox="0 0 256 256"><path fill="currentColor" d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"/></symbol>
+  <symbol id="ic-left" viewBox="0 0 256 256"><path fill="currentColor" d="M165.66,202.34a8,8,0,0,1-11.32,11.32l-80-80a8,8,0,0,1,0-11.32l80-80a8,8,0,0,1,11.32,11.32L91.31,128Z"/></symbol>
+  <symbol id="ic-gear" viewBox="0 0 256 256"><path fill="currentColor" d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Z"/></symbol>
+  <symbol id="ic-warn" viewBox="0 0 256 256"><path fill="currentColor" d="M236.8,188.09,149.35,36.22a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z"/></symbol>
+  <symbol id="ic-git" viewBox="0 0 256 256"><path fill="currentColor" d="M248,120H183.42a56,56,0,0,0-110.84,0H8a8,8,0,0,0,0,16H72.58a56,56,0,0,0,110.84,0H248a8,8,0,0,0,0-16Zm-120,48a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/></symbol>
+</svg>
+
+<div class="app">
+  <!-- Studio Header -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark"><svg width="17" height="17"><use href="#ic-files"/></svg></div>
+      <div>
+        <h1>Tolaria iOS — Screen Flow Board &amp; Things-Inspired Lab</h1>
+        <p>21 screens mapped across Prototype, Missing Flows, Empty States &amp; Tactile Interactions</p>
+      </div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="board" role="tab" aria-selected="true">Flow Board <span class="tab-badge">21</span></button>
+      <button class="tab" data-tab="lab" role="tab" aria-selected="false">Things-Inspired Lab <span class="tab-badge">Live</span></button>
+      <button class="tab" data-tab="missing" role="tab" aria-selected="false">Missing Screens <span class="tab-badge">13</span></button>
+    </div>
+  </div>
+
+  <!-- TAB 1: FLOW BOARD -->
+  <section id="view-board">
+    <div class="controls">
+      <div class="chips" id="filters">
+        <button class="chip active" data-filter="all">All (21)</button>
+        <button class="chip" data-filter="proto"><span class="dot" style="background:var(--blue)"></span>Prototype (8)</button>
+        <button class="chip" data-filter="things"><span class="dot" style="background:var(--violet)"></span>Things-Inspired (6)</button>
+        <button class="chip" data-filter="empty"><span class="dot" style="background:var(--green)"></span>Empty States (3)</button>
+        <button class="chip" data-filter="recovery"><span class="dot" style="background:var(--red)"></span>Recovery &amp; App (4)</button>
+      </div>
+      <div class="zoom-group">
+        <button class="zbtn active" data-zoom="fit">Fit</button>
+        <button class="zbtn" data-zoom="0.72">72%</button>
+        <button class="zbtn" data-zoom="0.92">92%</button>
+        <button class="zbtn" data-zoom="1.1">110%</button>
+      </div>
+    </div>
+
+    <div class="board-shell" style="margin-top:10px">
+      <div class="board-viewport" id="viewport">
+        <div class="board-stage" id="stage">
+          <!-- Swimlanes -->
+          <div class="lane-band" style="top:14px;height:212px">
+            <div class="lane-title">1 · Onboarding &amp; First-Run <span>Things-inspired progressive reveal on the live Browse canvas (missing in prototype)</span></div>
+          </div>
+          <div class="lane-band" style="top:242px;height:228px">
+            <div class="lane-title">2 · Core Prototype Loop <span>Existing iPhone.html &amp; iPad.html screens + Handoff.md design overrides</span></div>
+          </div>
+          <div class="lane-band" style="top:486px;height:228px">
+            <div class="lane-title">3 · Fast Navigation, Creation &amp; Discovery <span>Things-inspired Quick Find &amp; dark Compose card + Neighborhood &amp; Vaults</span></div>
+          </div>
+          <div class="lane-band" style="top:730px;height:232px">
+            <div class="lane-title">4 · Empty States, Sync Conflicts &amp; Recovery <span>Calm zero-states and non-destructive recovery flows missing from prototype</span></div>
+          </div>
+          <svg class="edges" id="edges">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M1,1 L9,5 L1,9 z" fill="currentColor" style="color:var(--mut)"/>
+              </marker>
+              <marker id="arr-hi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M1,1 L9,5 L1,9 z" fill="currentColor" style="color:var(--blue)"/>
+              </marker>
+            </defs>
+          </svg>
+          <!-- Nodes injected by JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Selected Screen Inspector -->
+    <div class="inspector" id="inspector" style="margin-top:10px"></div>
+  </section>
+
+  <!-- TAB 2: LIVE THINGS-INSPIRED INTERACTION LAB -->
+  <section id="view-lab" class="hidden">
+    <div class="lab-wrap">
+      <div class="phone-frame">
+        <div class="phone-screen" id="live-phone">
+          <div class="ios-status"><span>9:41</span><div class="ios-island"></div><span style="font-size:11px">5G · 100%</span></div>
+          <div class="phone-body" id="phone-body"></div>
+          <div class="ios-home"></div>
+        </div>
+      </div>
+
+      <div class="lab-panel">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div style="font-size:13px;font-weight:700">Try Tolaria's Things-Inspired Interactions</div>
+          <button class="chip" id="toggle-theme">Dark Preview</button>
+        </div>
+
+        <button class="scenario-card active" data-sc="onboarding">
+          <div class="scenario-top"><b>1. Progressive Spotlight Onboarding</b><span class="tag things">IMG_8424–8426</span></div>
+          <p>Replaces stock onboarding carousels with a floating Welcome card that progressively reveals the live Browse list — blue rounded halos + anchored pointer popovers for Inbox, Collections &amp; Types, and Vault Sync.</p>
+        </button>
+
+        <button class="scenario-card" data-sc="quickfind">
+          <div class="scenario-top"><b>2. Floating Quick Find Card</b><span class="tag things">IMG_8427</span></div>
+          <p>Instead of a full-screen sheet, Quick Find hovers near the top of the dimmed note list. Type live to filter notes/types, see the active checkmark in Recent, or create a new note in one tap.</p>
+        </button>
+
+        <button class="scenario-card" data-sc="createcard">
+          <div class="scenario-top"><b>3. Dark Floating Compose Popover</b><span class="tag things">IMG_8428</span></div>
+          <p>Tap the blue FAB for instant note capture; <b>hold (or click the blue Compose button in the preview)</b> to lift a charcoal frosted popover with Phosphor icons + bold titles + 2-line descriptions for Note, Type Template, Saved View, and Folder.</p>
+        </button>
+
+        <button class="scenario-card" data-sc="emptystates">
+          <div class="scenario-top"><b>4. Calm Empty &amp; Recovery States</b><span class="tag empty">Missing Flows</span></div>
+          <p>Warm, tactile zero-states and non-destructive conflict/offline cards that keep users moving without harsh system alerts.</p>
+          <div class="sub-pills" id="empty-pills">
+            <span class="sub-pill on" data-es="inboxZero">Inbox Zero</span>
+            <span class="sub-pill" data-es="noMatch">No Search Match</span>
+            <span class="sub-pill" data-es="conflict">Sync Conflict</span>
+            <span class="sub-pill" data-es="offline">Offline / Retry</span>
+            <span class="sub-pill" data-es="revoked">Files Reconnect</span>
+          </div>
+        </button>
+
+        <div class="swift-tip" id="swift-tip"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: MISSING SCREENS INVENTORY -->
+  <section id="view-missing" class="hidden"></section>
+</div>
+
+<script>
+const I = (name, size=14, color='currentColor') =>
+  `<svg width="${size}" height="${size}" style="color:${color};flex:none;display:inline-block;vertical-align:middle"><use href="#ic-${name}"/></svg>`;
+
+const NODES = [
+  // LANE 1: Onboarding (y: 44, 5 evenly spaced columns)
+  {id:'ob_welcome', x:36, y:44, cat:'things', badge:'Things', title:'Welcome Card',
+   sub:'First launch · Floating card',
+   desc:'Centered white card over Tolaria\'s calm canvas with mark, one concise line ("Markdown notes, organized around your thinking"), and a full-width blue "Let\'s Go!" pill.',
+   craft:'Inspired by Things IMG_8424. Zero carousel dots or permission walls on frame 1; sets a tactile, unhurried tone before revealing the real app.',
+   lab:'onboarding',
+   mini:`<div class="mini canvas"><div class="mini-card" style="margin:auto;width:90%;text-align:center"><div style="display:flex;align-items:center;justify-content:center;gap:4px;font-weight:800;font-size:10px;margin-bottom:3px"><span style="width:14px;height:14px;border-radius:4px;background:#0867e9;color:#fff;display:grid;place-items:center">${I('files',8,'#fff')}</span>Tolaria</div><div style="font-size:7px;color:#6c6d75">Plain Markdown notes, structured around your mind.</div><div class="mini-cta">Let’s Go!</div></div></div>`},
+
+  {id:'ob_inbox', x:292, y:44, cat:'things', badge:'Things', title:'Spotlight: Inbox',
+   sub:'Blue halo + pointer card',
+   desc:'Reveals the live Inbox row alone inside a crisp blue rounded outline ring, with a floating white pointer popover anchored directly beneath it.',
+   craft:'Inspired by Things IMG_8425. Teaches "Capture first, organize later" directly on the real control instead of an abstract illustration.',
+   lab:'onboarding',
+   mini:`<div class="mini canvas"><div class="mini-halo"><div style="display:flex;align-items:center;gap:4px;font-weight:700">${I('tray',10,'#0867e9')} Inbox</div></div><div class="mini-beak"></div><div class="mini-card"><b style="font-size:8px">Keep your mind clear</b><div style="font-size:6.8px;color:#6c6d75;margin-top:2px">Drop quick notes into Inbox. Organize them when ready.</div><div class="mini-cta">Continue</div></div></div>`},
+
+  {id:'ob_collections', x:548, y:44, cat:'things', badge:'Things', title:'Spotlight: Types',
+   sub:'Progressive reveal step 2',
+   desc:'Inbox settles above while All Notes, Archive, Favorites, Views, and Types slide into a single blue halo with a pointer card explaining lightweight structure.',
+   craft:'Inspired by Things IMG_8426. Introduces Tolaria\'s Types & Saved Views progressively without overwhelming a first-time writer.',
+   lab:'onboarding',
+   mini:`<div class="mini canvas"><div style="display:flex;gap:4px;padding:1px 4px;font-weight:650;opacity:.7">${I('tray',9,'#0867e9')} Inbox</div><div class="mini-halo" style="display:flex;flex-direction:column;gap:2px"><div style="display:flex;gap:4px">${I('files',8,'#0867e9')} All Notes</div><div style="display:flex;gap:4px">${I('star-fill',8,'#d58809')} Favorites</div><div style="display:flex;gap:4px">${I('cube',8,'#8c52d6')} Types &amp; Views</div></div><div class="mini-beak"></div><div class="mini-card" style="padding:5px"><b style="font-size:7.5px">Structure without lock-in</b><div class="mini-cta" style="margin-top:3px">Continue</div></div></div>`},
+
+  {id:'ob_vault', x:804, y:44, cat:'things', badge:'Things', title:'Vault Source Setup',
+   sub:'Local · iCloud · GitHub',
+   desc:'Final onboarding spotlight on the sidebar folder menu: start instantly with Getting Started on-device, link an iCloud/Files folder, or connect GitHub.',
+   craft:'Uses the same soft elevated card language so choosing Local vs Files vs GitHub feels approachable rather than technical.',
+   lab:'onboarding',
+   mini:`<div class="mini canvas"><div class="mini-bar"><span></span><span class="mini-halo" style="padding:2px 6px;border-radius:99px">${I('folder',9,'#0867e9')} Personal</span></div><div class="mini-beak" style="margin-left:auto;margin-right:20px"></div><div class="mini-card"><b style="font-size:8px">Your files, anywhere</b><div style="font-size:6.8px;color:#6c6d75;margin-top:2px">Stay offline, link iCloud Files, or sync via GitHub.</div><div class="mini-cta">Start Writing</div></div></div>`},
+
+  {id:'gh_pair', x:1060, y:44, cat:'recovery', badge:'New', title:'GitHub Pairing',
+   sub:'Code copy + Safari + repo pick',
+   desc:'Guided device-code card with 1-tap code copy, Safari handoff, background-safe polling resume, and searchable repository picker with visibility pills.',
+   craft:'Replaces raw OAuth/settings rows with a calm centered pairing card matching Welcome, plus graceful resume when returning from Safari.',
+   mini:`<div class="mini group"><div class="mini-bar"><span>Cancel</span><b>GitHub</b><span></span></div><div class="mini-card" style="text-align:center;margin:auto 0"><div style="font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:1.2px;color:#0867e9">A4K9-7M2P</div><div style="font-size:6.8px;color:#6c6d75;margin:2px 0 4px">Paste code in GitHub to link repos</div><div class="mini-cta">Copy &amp; Open GitHub</div></div></div>`},
+
+  // LANE 2: Core Prototype Loop (y: 276, 6 evenly spaced columns)
+  {id:'browse', x:36, y:276, cat:'proto', badge:'Proto', title:'Browse / Sidebar',
+   sub:'Personal · Vaults · Types',
+   desc:'Top-level navigation: Settings gear leading, Vaults & Sync folder menu trailing; Inbox, All Notes, Archive, Files; Favorites (filled gold stars), Views, Types, and Folders.',
+   craft:'Ratified Handoff override: Phosphor icons throughout, active vault name in header (iPhone & iPad), unified inline disclosure chevrons.',
+   mini:`<div class="mini group"><div class="mini-bar">${I('gear',10,'#17171a')}<span class="mini-pill">${I('folder',8,'#0867e9')} Personal</span></div><div class="mini-h1">Personal</div><div class="mini-row">${I('tray',9,'#0867e9')}<b>Inbox</b><span>7</span></div><div class="mini-row">${I('files',9,'#0867e9')}<b>All Notes</b><span>12</span></div><div class="mini-row">${I('star-fill',9,'#d58809')}<b>Dolomites in July</b></div></div>`},
+
+  {id:'notelist', x:264, y:276, cat:'proto', badge:'Proto', title:'Note List (Inbox)',
+   sub:'Day groups · Swipe · Bulk',
+   desc:'Minimal header (Back + More only), title + count, Today/Yesterday sections, 2-line prose snippets, lake thumbnails, filled gold stars, swipe-to-organize, bottom Search pill + blue Compose FAB.',
+   craft:'Also owns Long-Press Context Peek and Bulk Selection mode (replacing Search/Compose in the same bottom inset).',
+   mini:`<div class="mini"><div class="mini-bar"><span>‹ Personal</span>${I('dots',10)}</div><div class="mini-h1">Inbox <small>7</small></div><div class="mini-row flat">${I('cal',9,'#12946b')}<b>Launch meeting</b><span>09:32</span></div><div class="mini-row flat">${I('pin',9,'#0867e9')}<b>Dolomites in July</b><span>${I('star-fill',8,'#d58809')}</span></div><div class="mini-foot"><div class="mini-search">Search</div><div class="mini-fab">+</div></div></div>`},
+
+  {id:'editor_read', x:492, y:276, cat:'proto', badge:'Proto', title:'Editor (Reading)',
+   sub:'Pinned meta · WYSIWYG',
+   desc:'Reading mode keeps keyboard closed, shows compact metadata row (pinned with hairline on scroll + H1 in nav bar), blue task circles, collapsible ## sections, wikilinks, rounded photos & tables.',
+   craft:'Tap text to focus directly at the tapped character; tap metadata or ⇧⌘I for Properties; pull down to sync.',
+   mini:`<div class="mini"><div class="mini-bar"><span>‹ Inbox</span><span>${I('dots',10)}</span></div><div style="font-size:7px;color:#6c6d75">Meeting · In progress · 09:32 ⌄</div><div style="font-size:11px;font-weight:800;letter-spacing:-.4px">Launch meeting</div><div style="font-size:7.5px;color:#17171a">Review <span style="color:#0867e9;text-decoration:underline">Launch plan</span> before beta.</div><div style="font-size:7.5px;color:#8e8f98;text-decoration:line-through">✓ Confirm the room</div><div style="font-size:7.5px">○ Share preview build</div></div>`},
+
+  {id:'editor_write', x:720, y:276, cat:'proto', badge:'Proto', title:'Editor (Writing)',
+   sub:'Accessory · Slash · [[',
+   desc:'Grouped Undo/Redo/Info/More + blue Done checkmark; WYSIWYG keyboard accessory bar with Bold, Italic, Link, Headings, Lists, Insert, More submenus, slash commands & [[ wikilink completion.',
+   craft:'Native TextKit 2 editing with single-line incremental reparsing, floating selection bar, and 0.5pt accessory top hairline.',
+   mini:`<div class="mini"><div class="mini-bar"><span>‹</span><span class="mini-pill" style="background:#0867e9;color:#fff;border:0">✓ Done</span></div><div style="font-size:10px;font-weight:750">Launch meeting</div><div style="font-size:7.5px">Ship checklist <span style="color:#0867e9">[[Launch|</span></div><div style="margin-top:auto;border-top:1px solid #e3e5ec;padding-top:4px;display:flex;justify-content:space-around;font-weight:700;font-size:8px"><b>B</b><i>I</i><span>H</span><span>☑</span><span style="color:#0867e9">🔗</span><span>+</span></div></div>`},
+
+  {id:'properties', x:948, y:276, cat:'proto', badge:'Proto', title:'Properties Sheet',
+   sub:'Medium/Full · iPad rail',
+   desc:'Solid grouped sheet on iPhone (medium + expanded detents) or trailing inspector on iPad. Type, Status, Folder, editable Filename, Relationships (target icon + × + aligned Add), custom fields. No backlinks.',
+   craft:'Backlinks live in Neighborhood; auto-naming stays editable here; wrapped values align cleanly under the title column.',
+   mini:`<div class="mini dimmed"><div class="mini-sheet"><div class="mini-grip"></div><div class="mini-bar"><b>Properties</b><span style="color:#0867e9">+</span></div><div class="mini-row" style="margin-top:3px">${I('cal',8,'#12946b')}<b>Type</b><span>Meeting</span></div><div class="mini-row" style="margin-top:2px">${I('cube',8,'#0867e9')}<b>Launch plan</b><span>×</span></div><div class="mini-row" style="margin-top:2px"><b>Filename</b><span>Launch…md</span></div></div></div>`},
+
+  {id:'ipad_split', x:1176, y:276, cat:'proto', badge:'Proto', title:'iPad 3-Col & Swap',
+   sub:'Adaptive panes · ⇧⌘I',
+   desc:'Landscape shows Sidebar + List + Editor; opening Properties swaps out Sidebar while keeping the active note selected. Portrait pairs List + Editor with draggable divider and ⌘1/⌘2/⌘3/⇧⌘I.',
+   craft:'Grouped trailing sidebar controls prevent iOS 27 overflow; previous editor stays mounted during collection switch to avoid flashes.',
+   mini:`<div class="mini"><div class="mini-cols"><div class="mini-col side"><b style="font-size:7px">Personal</b><span style="font-size:6.5px;color:#0867e9">Inbox</span><span style="font-size:6.5px">Types</span></div><div class="mini-col"><b style="font-size:7px">Inbox</b><div style="background:#e7f1ff;border-radius:3px;padding:2px;font-size:6.5px;font-weight:700">Launch</div><span style="font-size:6.5px">Dolomites</span></div><div class="mini-col"><b style="font-size:8px">Launch meeting</b><span style="font-size:6.5px;color:#6c6d75">Review beta scope…</span></div></div></div>`},
+
+  // LANE 3: Fast Navigation, Creation & Discovery (y: 518, 5 evenly spaced columns)
+  {id:'quickfind', x:36, y:518, cat:'things', badge:'Things', title:'Floating Quick Find',
+   sub:'Dimmed backdrop · Recent',
+   desc:'Compact floating rounded card hovering near the top of the dimmed current screen. Pill search field + circular × button, Recent list with active blue checkmark, live Notes/Types/Views/Files search, and + Create fallback.',
+   craft:'Inspired by Things IMG_8427. Preserves spatial context behind the dimmed overlay while feeling far faster than a stock full-screen modal sheet.',
+   lab:'quickfind',
+   mini:`<div class="mini dimmed"><div class="mini-card" style="padding:6px"><div style="display:flex;gap:4px;align-items:center"><div class="mini-search" style="font-size:7px">🔍 Quick Find</div><span style="width:14px;height:14px;border-radius:50%;border:1px solid #ddd;display:grid;place-items:center;font-size:8px">×</span></div><div style="font-size:6.5px;color:#8e8f98;margin:4px 0 2px">Recent</div><div class="mini-row flat">${I('tray',8,'#0867e9')}<b>Inbox</b><span style="color:#0867e9">✓</span></div><div class="mini-row flat">${I('cal',8,'#12946b')}<b>Launch meeting</b></div></div></div>`},
+
+  {id:'darkcreate', x:292, y:518, cat:'things', badge:'Things', title:'Dark Floating Create',
+   sub:'Hold FAB · Descriptions',
+   desc:'Tapping Compose creates a note immediately; long-pressing lifts a dark frosted popover above the FAB with colored Phosphor icons, white titles, and 1–2 line subtitles (New Note, From Type, Saved View, Folder).',
+   craft:'Inspired by Things IMG_8428. Solves discoverability of Types, Views, and Folders without cluttering headers or relying on sterile stock UIMenu rows.',
+   lab:'createcard',
+   mini:`<div class="mini dimmed"><div class="mini-darkpop"><div>${I('compose',9,'#60a8ff')}<span><b>New Note</b><small>Quickly capture to Inbox.</small></span></div><div>${I('cube',9,'#bb93ff')}<span><b>New From Type…</b><small>Use a Meeting, Book or Place template.</small></span></div><div>${I('funnel',9,'#55d4a9')}<span><b>New Saved View</b><small>Filter notes or open a board.</small></span></div></div></div>`},
+
+  {id:'neighborhood', x:548, y:518, cat:'recovery', badge:'App', title:'Neighborhood Graph',
+   sub:'Backlinks · Related · Links',
+   desc:'Dedicated view (reached from Favorites, Properties long-press, or Note menu) pinning the source note above Instances, Direct Relationships, Inverse Links, and Backlinks.',
+   craft:'Already implemented in Swift (L22) but absent from the HTML prototypes — completes the rule to keep backlinks out of Properties.',
+   mini:`<div class="mini"><div class="mini-bar"><span>‹ Back</span><b>Neighborhood</b><span></span></div><div class="mini-row" style="background:#e7f1ff;border-color:#c8dffe">${I('cube',9,'#0867e9')}<b>Launch plan</b></div><div style="font-size:6.8px;color:#8e8f98;margin-top:2px">BACKLINKS (2)</div><div class="mini-row flat">${I('cal',8,'#12946b')}<b>Launch meeting</b></div><div class="mini-row flat">${I('bulb',8,'#d57c0b')}<b>An inbox for ideas</b></div></div>`},
+
+  {id:'vault_sync', x:804, y:518, cat:'proto', badge:'Proto', title:'Vaults & Sync Sheet',
+   sub:'Switch · Manual Commit',
+   desc:'Grouped under the sidebar folder menu: switch vaults (Personal, Work, Studio), view Local/Files/GitHub status, run Sync Now, or enter a commit message for pending notes.',
+   craft:'Keeps sync status calm and out of the note-list header while staying 1 tap away from Browse.',
+   mini:`<div class="mini group"><div class="mini-bar"><span>×</span><b>Sync Status</b><span></span></div><div style="text-align:center;margin:3px 0">${I('cloud',18,'#12946b')}<div style="font-weight:750;font-size:8.5px">Up to date</div></div><div class="mini-row">${I('git',8,'#0867e9')}<b>Personal · main</b><span>2m ago</span></div><div class="mini-cta">Sync Now</div></div>`},
+
+  {id:'settings', x:1060, y:518, cat:'proto', badge:'Proto', title:'Settings & Vaults',
+   sub:'Phosphor badges · Manage',
+   desc:'Filled white Phosphor icons on colored rounded squares: Active Vault, AutoGit, Auto-rename H1, Appearance, Writing/Editor, Manage Vaults → Add Local / Files / GitHub.',
+   craft:'Uses single-silhouette Phosphor glyphs inside colored badges (matching iOS Settings rhythm while staying distinctly Tolaria).',
+   mini:`<div class="mini group"><div class="mini-bar"><span>×</span><b>Settings</b><span></span></div><div class="mini-row"><span style="width:12px;height:12px;border-radius:3px;background:#0867e9;display:grid;place-items:center">${I('folder',7,'#fff')}</span><b>Vaults</b><span>Personal</span></div><div class="mini-row"><span style="width:12px;height:12px;border-radius:3px;background:#8c52d6;display:grid;place-items:center">${I('compose',7,'#fff')}</span><b>Auto-rename</b><span>On</span></div><div class="mini-row"><span style="width:12px;height:12px;border-radius:3px;background:#12946b;display:grid;place-items:center">${I('cloud',7,'#fff')}</span><b>AutoGit</b><span>On</span></div></div>`},
+
+  // LANE 4: Empty States & Recovery (y: 764, 5 evenly spaced columns)
+  {id:'empty_inbox', x:36, y:764, cat:'empty', badge:'Empty', title:'Inbox Zero',
+   sub:'Calm reward + 1-tap capture',
+   desc:'When every note is organized out of Inbox: warm Phosphor tray-check emblem, "Inbox is clear — every note has a home", and primary New Note pill.',
+   craft:'Avoids sterile stock ContentUnavailableView; feels calm and rewarding like Things\' completed Today view.',
+   lab:'emptystates', es:'inboxZero',
+   mini:`<div class="mini"><div class="mini-empty"><div class="mini-emblem" style="background:rgba(18,148,107,.13);color:#12946b">${I('check',12,'#12946b')}</div><b style="font-size:9px">Inbox is clear</b><span style="font-size:7px;color:#6c6d75">Every note has a home.</span><div class="mini-cta" style="padding:3px 10px">New Note</div></div></div>`},
+
+  {id:'empty_search', x:292, y:764, cat:'empty', badge:'Empty', title:'No Search Matches',
+   sub:'Instant + Create "query"',
+   desc:'Inside Floating Quick Find or collection filter when 0 notes match: shows "No notes match \'roadmap\'" with 1-tap "+ Create \'roadmap\'" and "Search All Notes" scope expansion.',
+   craft:'Turns every failed search into zero-friction creation or broader discovery.',
+   lab:'emptystates', es:'noMatch',
+   mini:`<div class="mini"><div class="mini-empty"><div class="mini-emblem">${I('search',11,'#0867e9')}</div><b style="font-size:8.8px">No matches for “roadmap”</b><div class="mini-cta" style="padding:3px 9px">+ Create “roadmap”</div><span style="font-size:7px;color:#0867e9">Search All Notes</span></div></div>`},
+
+  {id:'empty_vaults', x:548, y:764, cat:'empty', badge:'Empty', title:'Empty Vault / Type',
+   sub:'Context-aware setup CTA',
+   desc:'Covers both an empty Type/Folder ("No Meetings yet — New Meeting") and an empty Vault list after removing all vaults (Create Local, Link Files Folder, Clone GitHub).',
+   craft:'Never leaves a blank screen; adapts button label and Phosphor emblem to the exact empty scope.',
+   lab:'emptystates', es:'inboxZero',
+   mini:`<div class="mini group"><div class="mini-empty"><div class="mini-emblem">${I('folder',11,'#0867e9')}</div><b style="font-size:8.8px">Add a Vault</b><div class="mini-cta" style="width:100%">Create Local Vault</div><div style="font-size:7px;color:#0867e9;margin-top:2px">Link Files · Clone GitHub</div></div></div>`},
+
+  {id:'conflict_ui', x:804, y:764, cat:'recovery', badge:'Recovery', title:'Sync Conflict Compare',
+   sub:'Non-blocking banner + diff',
+   desc:'Non-blocking banner when sync diverges while editing; opens side-by-side / stacked Local vs Remote cards with per-file Keep Local, Keep Remote, or Keep Both choices.',
+   craft:'Matches Swift\'s ConflictComparison without interrupting active typing or losing unsaved drafts.',
+   lab:'emptystates', es:'conflict',
+   mini:`<div class="mini"><div class="mini-bar"><span>Cancel</span><b>Conflict (2)</b><span style="color:#0867e9">Apply</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px;flex:1"><div style="background:#e7f1ff;border:1px solid #0867e9;border-radius:6px;padding:4px"><b>This iPhone</b><div style="font-size:6.5px">Ship Friday ✓</div></div><div style="background:#f3f3f7;border:1px solid #ddd;border-radius:6px;padding:4px"><b>GitHub</b><div style="font-size:6.5px">Ship Monday</div></div></div><div class="mini-cta">Keep Both Versions</div></div>`},
+
+  {id:'offline_reconnect', x:1060, y:764, cat:'recovery', badge:'Recovery', title:'Offline & Reconnect',
+   sub:'Saved locally · Re-grant access',
+   desc:'Reassuring offline/auth failure card ("Saved on this iPhone — couldn\'t reach GitHub") with Retry Sync, plus a calm Files permission reconnect card when an iCloud/Files bookmark is revoked.',
+   craft:'Explicitly reassures users that local Markdown bytes are safe while offering a single clear recovery action.',
+   lab:'emptystates', es:'offline',
+   mini:`<div class="mini"><div class="mini-empty"><div class="mini-emblem" style="background:rgba(213,136,9,.15);color:#d58809">${I('warn',11,'#d58809')}</div><b style="font-size:8.5px">Saved on this iPhone</b><span style="font-size:6.8px;color:#6c6d75">Couldn’t reach GitHub · 2 pending</span><div class="mini-cta" style="padding:3px 10px">Retry Sync</div></div></div>`}
+];
+
+const EDGES = [
+  {from:'ob_welcome', to:'ob_inbox', label:"Let's Go!"},
+  {from:'ob_inbox', to:'ob_collections', label:'Continue'},
+  {from:'ob_collections', to:'ob_vault', label:'Continue'},
+  {from:'ob_vault', to:'browse', label:'Start Writing', curve:30},
+  {from:'ob_vault', to:'gh_pair', label:'Connect GitHub', dashed:true},
+  {from:'gh_pair', to:'vault_sync', label:'Repo cloned', dashed:true, curve:40},
+
+  {from:'browse', to:'notelist', label:'Tap Inbox / Type'},
+  {from:'notelist', to:'editor_read', label:'Tap note'},
+  {from:'editor_read', to:'editor_write', label:'Tap text'},
+  {from:'editor_write', to:'editor_read', label:'Done'},
+  {from:'editor_read', to:'properties', label:'Meta / ⇧⌘I'},
+  {from:'properties', to:'ipad_split', label:'iPad swap', dashed:true},
+
+  {from:'notelist', to:'quickfind', label:'Tap Search / ⌘F', curve:-22},
+  {from:'notelist', to:'darkcreate', label:'Hold + FAB'},
+  {from:'quickfind', to:'editor_read', label:'Open result', dashed:true, curve:-18},
+  {from:'quickfind', to:'empty_search', label:'0 matches', dashed:true},
+  {from:'darkcreate', to:'editor_write', label:'New Note / Type', dashed:true, curve:18},
+  {from:'editor_read', to:'neighborhood', label:'Backlinks / Long-press'},
+  {from:'properties', to:'neighborhood', label:'Hold relation', dashed:true},
+  {from:'browse', to:'vault_sync', label:'Folder menu', curve:25},
+  {from:'browse', to:'settings', label:'Gear icon', dashed:true, curve:34},
+  {from:'settings', to:'gh_pair', label:'GitHub sign-in', dashed:true, curve:48},
+
+  {from:'notelist', to:'empty_inbox', label:'All organized', dashed:true, curve:-35},
+  {from:'browse', to:'empty_vaults', label:'No notes / vaults', dashed:true, curve:16},
+  {from:'vault_sync', to:'conflict_ui', label:'Diverged', dashed:true},
+  {from:'vault_sync', to:'offline_reconnect', label:'Offline / revoked', dashed:true}
+];
+
+const stage = document.getElementById('stage');
+const edgesSvg = document.getElementById('edges');
+const inspectorEl = document.getElementById('inspector');
+let selectedId = 'quickfind';
+let activeFilter = 'all';
+let zoomMode = 'fit';
+let zoom = 0.50;
+
+function computeZoom(){
+  if(zoomMode === 'fit'){
+    const w = document.getElementById('viewport').clientWidth || 700;
+    return Math.min(1, Math.max(0.46, (w - 16) / 1420));
+  }
+  return parseFloat(zoomMode);
+}
+
+function nodeCenter(n){ return {x:n.x+100, y:n.y+82}; }
+function anchorPoint(a, b){
+  const ac = nodeCenter(a), bc = nodeCenter(b);
+  const dx = bc.x - ac.x, dy = bc.y - ac.y;
+  if(Math.abs(dx) > Math.abs(dy)*1.15){
+    return dx > 0 ? {x:a.x+200, y:ac.y} : {x:a.x, y:ac.y};
+  }
+  return dy > 0 ? {x:ac.x, y:a.y+164} : {x:ac.x, y:a.y};
+}
+
+function renderBoard(){
+  stage.querySelectorAll('.node').forEach(el=>el.remove());
+  edgesSvg.querySelectorAll('.edge-g').forEach(el=>el.remove());
+  const byId = Object.fromEntries(NODES.map(n=>[n.id,n]));
+
+  // Draw edges
+  EDGES.forEach((e,i)=>{
+    const a = byId[e.from], b = byId[e.to];
+    const p1 = anchorPoint(a,b), p2 = anchorPoint(b,a);
+    const mx = (p1.x+p2.x)/2, my = (p1.y+p2.y)/2;
+    const dx = p2.x-p1.x, dy = p2.y-p1.y;
+    const len = Math.hypot(dx,dy)||1;
+    const off = e.curve || 0;
+    const cx = mx - (dy/len)*off, cy = my + (dx/len)*off;
+    const d = `M ${p1.x} ${p1.y} Q ${cx} ${cy} ${p2.x} ${p2.y}`;
+    const hi = e.from===selectedId || e.to===selectedId;
+    const vis = activeFilter==='all' || a.cat===activeFilter || b.cat===activeFilter;
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('class','edge-g');
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d',d);
+    path.setAttribute('class',`edge-path ${e.dashed?'dashed':''} ${hi?'hi':''} ${!vis?'dim':''}`);
+    path.setAttribute('marker-end',hi?'url(#arr-hi)':'url(#arr)');
+    g.appendChild(path);
+    const lx = 0.25*p1.x + 0.5*cx + 0.25*p2.x;
+    const ly = 0.25*p1.y + 0.5*cy + 0.25*p2.y - 4;
+    const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x',lx); txt.setAttribute('y',ly); txt.setAttribute('text-anchor','middle');
+    txt.setAttribute('class',`edge-lbl ${hi?'hi':''} ${!vis?'dim':''}`);
+    txt.textContent = e.label;
+    g.appendChild(txt);
+    edgesSvg.appendChild(g);
+  });
+
+  // Draw nodes
+  NODES.forEach(n=>{
+    const el = document.createElement('div');
+    const match = activeFilter==='all' || n.cat===activeFilter;
+    el.className = `node ${n.id===selectedId?'selected':''} ${!match?'dim':''}`;
+    el.style.left = n.x+'px'; el.style.top = n.y+'px';
+    el.innerHTML = `
+      <div class="node-head">
+        <span class="node-title">${n.title}</span>
+        <span class="tag ${n.cat}">${n.badge}</span>
+      </div>
+      ${n.mini}
+      <div class="node-foot"><span>${n.sub}</span>${n.lab?'<span style="color:var(--blue);font-weight:700">Interactive →</span>':''}</div>`;
+    el.addEventListener('click',()=>{ selectedId=n.id; renderBoard(); renderInspector(); });
+    stage.appendChild(el);
+  });
+
+  zoom = computeZoom();
+  stage.style.transform = `scale(${zoom})`;
+}
+
+function renderInspector(){
+  const n = NODES.find(x=>x.id===selectedId) || NODES[0];
+  const byId = Object.fromEntries(NODES.map(x=>[x.id,x]));
+  const incoming = EDGES.filter(e=>e.to===n.id);
+  const outgoing = EDGES.filter(e=>e.from===n.id);
+  inspectorEl.innerHTML = `
+    <div>
+      <div class="insp-head">
+        <h2>${n.title}</h2>
+        <span class="tag ${n.cat}">${n.badge}</span>
+        <span style="font-size:12px;color:var(--mut)">${n.sub}</span>
+      </div>
+      <p class="insp-desc">${n.desc}</p>
+      <div class="insp-note"><strong>Design direction:</strong> ${n.craft}</div>
+      ${n.lab ? `<button class="lab-jump" id="jump-lab">Try “${n.title}” Live in Interaction Lab →</button>` : ''}
+    </div>
+    <div>
+      <div class="conn-group">
+        <div class="conn-label">Arrives from (${incoming.length})</div>
+        <div class="conn-pills">${incoming.length ? incoming.map(e=>`<button class="conn-pill" data-nav="${e.from}">${byId[e.from].title} <small>· ${e.label}</small></button>`).join('') : '<span style="font-size:12px;color:var(--mut)">Entry screen (first launch)</span>'}</div>
+      </div>
+      <div class="conn-group" style="margin-bottom:0">
+        <div class="conn-label">Transitions to (${outgoing.length})</div>
+        <div class="conn-pills">${outgoing.length ? outgoing.map(e=>`<button class="conn-pill" data-nav="${e.to}">${byId[e.to].title} <small>· ${e.label}</small></button>`).join('') : '<span style="font-size:12px;color:var(--mut)">Returns to previous screen on dismiss/resolve</span>'}</div>
+      </div>
+    </div>`;
+  inspectorEl.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>{
+    selectedId = b.dataset.nav;
+    renderBoard(); renderInspector();
+    const target = NODES.find(x=>x.id===selectedId);
+    if(target){
+      const vp = document.getElementById('viewport');
+      vp.scrollTo({left:Math.max(0,target.x*zoom-140), top:Math.max(0,target.y*zoom-120), behavior:'smooth'});
+    }
+  }));
+  const jl = document.getElementById('jump-lab');
+  if(jl) jl.addEventListener('click',()=>{
+    switchTab('lab');
+    selectScenario(n.lab, n.es);
+  });
+}
+
+// Drag-to-pan on viewport
+const vp = document.getElementById('viewport');
+let dragging=false, sx=0, sy=0, sl=0, st=0;
+vp.addEventListener('mousedown',e=>{
+  if(e.target.closest('.node')) return;
+  dragging=true; sx=e.clientX; sy=e.clientY; sl=vp.scrollLeft; st=vp.scrollTop;
+});
+window.addEventListener('mousemove',e=>{
+  if(!dragging) return;
+  vp.scrollLeft = sl - (e.clientX - sx);
+  vp.scrollTop = st - (e.clientY - sy);
+});
+window.addEventListener('mouseup',()=>dragging=false);
+
+// Filters & Zoom
+document.getElementById('filters').addEventListener('click',e=>{
+  const c = e.target.closest('.chip'); if(!c) return;
+  activeFilter = c.dataset.filter;
+  document.querySelectorAll('#filters .chip').forEach(x=>x.classList.toggle('active',x===c));
+  renderBoard();
+});
+document.querySelectorAll('.zbtn').forEach(b=>b.addEventListener('click',()=>{
+  zoomMode = b.dataset.zoom;
+  document.querySelectorAll('.zbtn').forEach(x=>x.classList.toggle('active',x===b));
+  renderBoard();
+}));
+window.addEventListener('resize',()=>{ if(zoomMode==='fit') renderBoard(); });
+
+// Tabs
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(t=>{
+    const on = t.dataset.tab===name;
+    t.classList.toggle('active',on);
+    t.setAttribute('aria-selected',String(on));
+  });
+  ['board','lab','missing'].forEach(v=>document.getElementById('view-'+v).classList.toggle('hidden',v!==name));
+}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>switchTab(t.dataset.tab)));
+
+// ==================== TAB 2: LIVE INTERACTION LAB ====================
+const SAMPLE_NOTES = [
+  {id:'launch', title:'Launch meeting', kind:'Meeting', icon:'cal', color:'#12946b', time:'09:32', fav:false, snip:'Review Launch plan and decide what ships in the first beta.'},
+  {id:'dolomites', title:'Dolomites in July', kind:'Place', icon:'pin', color:'#0867e9', time:'08:54', fav:true, snip:'Take the early train to Bolzano, then head up to the lake before sunset.'},
+  {id:'craft', title:'The craft of editing', kind:'Essay', icon:'feather', color:'#8c52d6', time:'Yesterday', fav:false, snip:'Good editing removes friction between a thought and the page.'},
+  {id:'ideas', title:'An inbox for ideas', kind:'Idea', icon:'bulb', color:'#d57c0b', time:'Yesterday', fav:false, snip:'Capture fleeting observations before organizing them into projects.'},
+  {id:'book', title:'The Creative Act', kind:'Book', icon:'book', color:'#e05a4d', time:'Mon', fav:true, snip:'Notes on attention, patience, and finishing creative work.'},
+  {id:'plan', title:'Launch plan', kind:'Project', icon:'cube', color:'#4f46e5', time:'Mon', fav:false, snip:'Native iPhone and iPad roadmap, milestones, and QA checks.'}
+];
+const RECENTS = [
+  {label:'Inbox', sub:'Personal · 7 notes', icon:'tray', color:'#0867e9', current:true},
+  {label:'Launch meeting', sub:'Meeting · Today', icon:'cal', color:'#12946b'},
+  {label:'Dolomites in July', sub:'Place · Favorite', icon:'pin', color:'#0867e9'},
+  {label:'Launch plan', sub:'Project · Work/', icon:'cube', color:'#4f46e5'}
+];
+
+let labScenario = 'onboarding';
+let obStep = 0; // 0 welcome, 1 inbox, 2 collections, 3 vault
+let qfOpen = true;
+let qfQuery = '';
+let dcOpen = true;
+let esMode = 'inboxZero';
+let phoneToast = '';
+let toastT = null;
+
+function showPhoneToast(msg){
+  phoneToast = msg;
+  renderLab();
+  clearTimeout(toastT);
+  toastT = setTimeout(()=>{ phoneToast=''; renderLab(); }, 1800);
+}
+
+const SWIFT_TIPS = {
+  onboarding: `<strong>SwiftUI implementation note:</strong> Render inside a <code>ZStack</code> over the real <code>Sidebar</code> using <code>anchorPreference</code> / <code>overlayPreferenceValue</code> to trace the blue rounded halo (<code>RoundedRectangle(cornerRadius: 16).stroke(Color.accentColor, lineWidth: 2)</code>) and anchor the elevated pointer card with <code>.spring(response: 0.34, dampingFraction: 0.86)</code>.`,
+  quickfind: `<strong>SwiftUI implementation note:</strong> Present as a custom dimmed overlay (<code>.fullScreenCover</code> with clear background or root <code>ZStack</code>) rather than a stock <code>.sheet</code>. Float a <code>RoundedRectangle(cornerRadius: 26, style: .continuous)</code> card near the top safe area; reuse <code>Library.ranked</code> + <code>SearchRecents</code> so keyboard navigation and <code>+ Create</code> stay identical.`,
+  createcard: `<strong>SwiftUI implementation note:</strong> Keep single-tap on <code>library.compose</code> instant (creates a note right away). Attach <code>.simultaneousGesture(LongPressGesture(minimumDuration: 0.32))</code> (plus a Browse <code>+</code> trigger) to raise a dark <code>.ultraThinMaterial</code> + charcoal tint floating card with custom 2-line rows—something stock SwiftUI <code>Menu</code> cannot render.`,
+  emptystates: `<strong>SwiftUI implementation note:</strong> Replace bare <code>ContentUnavailableView</code> with a shared <code>TolariaEmptyState</code> component (tinted 56pt rounded-square Phosphor emblem, concise headline + 1-line helper, pill CTA) and keep conflict/offline notices non-blocking inside the editor and list.`
+};
+
+function inboxBaseHTML(dimHint=''){
+  return `
+    <div class="p-nav">
+      <button class="p-back" id="p-back-btn">${I('left',13)} Personal</button>
+      <button class="p-circle" id="p-more-btn" aria-label="More">${I('dots',16)}</button>
+    </div>
+    <div class="p-scroll">
+      <div class="p-title">Inbox <small>7</small></div>
+      <div class="p-day">Today</div>
+      ${SAMPLE_NOTES.slice(0,2).map(n=>`
+        <div class="p-note">
+          <div style="margin-top:2px">${I(n.icon,16,n.color)}</div>
+          <div class="p-note-txt">
+            <div class="p-note-top"><b>${n.title}</b><time>${n.fav?I('star-fill',11,'#d58809'):''}${n.time}</time></div>
+            <div class="p-note-snip">${n.snip}</div>
+          </div>
+        </div>`).join('')}
+      <div class="p-day">Yesterday</div>
+      ${SAMPLE_NOTES.slice(2,5).map(n=>`
+        <div class="p-note">
+          <div style="margin-top:2px">${I(n.icon,16,n.color)}</div>
+          <div class="p-note-txt">
+            <div class="p-note-top"><b>${n.title}</b><time>${n.fav?I('star-fill',11,'#d58809'):''}${n.time}</time></div>
+            <div class="p-note-snip">${n.snip}</div>
+          </div>
+        </div>`).join('')}
+    </div>
+    <div class="p-foot">
+      <button class="p-search-pill" id="p-open-qf">${I('search',15,'var(--ios-sub)')} <span>${dimHint||'Search'}</span></button>
+      <button class="p-fab" id="p-fab-btn" title="Tap: New Note · Hold / Click in Demo 3: Create Card">${I('compose',20,'#fff')}</button>
+    </div>`;
+}
+
+function renderLab(){
+  const body = document.getElementById('phone-body');
+  document.getElementById('swift-tip').innerHTML = SWIFT_TIPS[labScenario];
+
+  if(labScenario === 'onboarding'){
+    const dots = `<div class="ob-dots">${[0,1,2,3].map(i=>`<span class="ob-dot ${i===obStep?'on':''}"></span>`).join('')}</div>`;
+    if(obStep === 0){
+      body.innerHTML = `<div class="ob-stage">
+        <div class="ob-welcome">
+          <div class="ob-logo"><div class="ob-icon">${I('files',18,'#fff')}</div><strong>Tolaria</strong></div>
+          <p>Welcome. Plain Markdown notes, organized around how you think—in a nutshell…</p>
+          <button class="ob-btn" id="ob-next">Let’s Go!</button>
+        </div>
+        ${dots}
+      </div>`;
+    } else if(obStep === 1){
+      body.innerHTML = `<div class="ob-stage" style="padding-top:34px">
+        <div class="ob-group halo">
+          <div class="ob-row">${I('tray',20,'#0867e9')} <span>Inbox</span><small>7</small></div>
+        </div>
+        <div class="ob-popover">
+          <div class="ob-beak"></div>
+          <h3>Keep your mind clear</h3>
+          <p>Drop ideas, meeting notes, and links straight into Inbox. Organize them into types or folders whenever you’re ready.</p>
+          <button class="ob-btn" id="ob-next">Continue</button>
+        </div>
+        ${dots}
+      </div>`;
+    } else if(obStep === 2){
+      body.innerHTML = `<div class="ob-stage" style="padding-top:24px">
+        <div class="ob-group">
+          <div class="ob-row">${I('tray',20,'#0867e9')} <span>Inbox</span><small>7</small></div>
+        </div>
+        <div class="ob-group halo" style="margin-top:6px">
+          <div class="ob-row">${I('files',20,'#0867e9')} <span>All Notes</span><small>12</small></div>
+          <div class="ob-row">${I('star-fill',20,'#d58809')} <span>Favorites</span><small>2</small></div>
+          <div class="ob-row">${I('funnel',20,'#12946b')} <span>Saved Views</span><small>3</small></div>
+          <div class="ob-row">${I('cube',20,'#8c52d6')} <span>Types</span><small>6</small></div>
+        </div>
+        <div class="ob-popover">
+          <div class="ob-beak"></div>
+          <h3>Structure without lock-in</h3>
+          <p>Use Types, Favorites, and Saved Views to slice your vault—everything stays clean Markdown files you own.</p>
+          <button class="ob-btn" id="ob-next">Continue</button>
+        </div>
+        ${dots}
+      </div>`;
+    } else {
+      body.innerHTML = `<div class="ob-stage" style="padding-top:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <span class="p-circle" style="opacity:.5">${I('gear',16)}</span>
+          <div class="ob-group halo" style="border-radius:99px;padding:4px 12px;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px">${I('folder',16,'#0867e9')} Personal</div>
+        </div>
+        <div class="ob-popover" style="margin-top:10px">
+          <div class="ob-beak" style="left:82%"></div>
+          <h3>Your files, anywhere</h3>
+          <p>Start locally right now. Whenever you want, link an iCloud / Files folder or sync a GitHub repository from here.</p>
+          <button class="ob-btn" id="ob-next">Start Writing</button>
+        </div>
+        <div style="opacity:.35;margin-top:14px">
+          <div class="ob-row">${I('tray',19,'#0867e9')} <span>Inbox</span><small>7</small></div>
+          <div class="ob-row">${I('files',19,'#0867e9')} <span>All Notes</span><small>12</small></div>
+        </div>
+        ${dots}
+      </div>`;
+    }
+    document.getElementById('ob-next').addEventListener('click',()=>{
+      if(obStep < 3){ obStep++; renderLab(); }
+      else { obStep = 0; showPhoneToast('Entered Personal → Inbox'); }
+    });
+  } else if(labScenario === 'quickfind'){
+    const q = qfQuery.trim().toLowerCase();
+    const matches = q ? SAMPLE_NOTES.filter(n=>(n.title+' '+n.kind+' '+n.snip).toLowerCase().includes(q)) : [];
+    const listHTML = !q
+      ? `<div class="qf-sec">Recent</div><div class="qf-list">${RECENTS.map(r=>`
+          <button class="qf-row" data-qf-pick="${r.label}">
+            ${I(r.icon,18,r.color)}
+            <div class="qf-row-txt"><b>${r.label}</b><small>${r.sub}</small></div>
+            ${r.current ? I('check',16,'var(--ios-blue)') : ''}
+          </button>`).join('')}</div>
+         <div class="qf-hint">Quickly switch collections, find notes,<br>or search by Type and tag…</div>`
+      : matches.length
+        ? `<div class="qf-sec">Matches (${matches.length})</div><div class="qf-list">${matches.map(n=>`
+            <button class="qf-row" data-qf-pick="${n.title}">
+              ${I(n.icon,18,n.color)}
+              <div class="qf-row-txt"><b>${n.title}</b><small>${n.kind} · ${n.time}</small></div>
+            </button>`).join('')}</div>`
+        : `<div class="qf-sec">No Matches</div>
+           <div style="padding:16px 8px;text-align:center">
+             <div style="font-size:13px;color:var(--ios-sub);margin-bottom:10px">No notes match “${qfQuery}”</div>
+             <button class="ob-btn" style="height:38px;font-size:13.5px" data-qf-pick="Created “${qfQuery}”">+ Create “${qfQuery}” in Inbox</button>
+           </div>`;
+
+    body.innerHTML = inboxBaseHTML('Quick Find') + (qfOpen ? `
+      <div class="qf-backdrop" id="qf-bg">
+        <div class="qf-card" onclick="event.stopPropagation()">
+          <div class="qf-top">
+            <div class="qf-input-wrap">${I('search',15,'var(--ios-sub)')}<input id="qf-in" placeholder="Quick Find" value="${qfQuery.replace(/"/g,'&quot;')}" autocomplete="off"></div>
+            <button class="qf-close" id="qf-x" aria-label="Close">${I('x',15)}</button>
+          </div>
+          ${listHTML}
+        </div>
+      </div>` : '');
+    const openBtn = document.getElementById('p-open-qf');
+    if(openBtn) openBtn.addEventListener('click',()=>{ qfOpen=true; renderLab(); });
+    const bg = document.getElementById('qf-bg');
+    if(bg) bg.addEventListener('click',()=>{ qfOpen=false; renderLab(); });
+    const xBtn = document.getElementById('qf-x');
+    if(xBtn) xBtn.addEventListener('click',()=>{ qfOpen=false; renderLab(); });
+    const inp = document.getElementById('qf-in');
+    if(inp){
+      inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+      inp.addEventListener('input',e=>{ qfQuery=e.target.value; renderLab(); });
+    }
+    body.querySelectorAll('[data-qf-pick]').forEach(b=>b.addEventListener('click',()=>{
+      const lbl = b.dataset.qfPick; qfOpen=false; qfQuery=''; showPhoneToast('Opened: '+lbl);
+    }));
+  } else if(labScenario === 'createcard'){
+    body.innerHTML = inboxBaseHTML('Search') + (dcOpen ? `
+      <div class="dc-backdrop" id="dc-bg">
+        <div class="dc-card" onclick="event.stopPropagation()">
+          <button class="dc-item" data-dc="New Note in Inbox">
+            <span class="dc-ic">${I('plus',18,'#ffffff')}</span>
+            <span><b>New Note</b><small>Quickly capture a Markdown note straight into Inbox.</small></span>
+          </button>
+          <button class="dc-item" data-dc="Choose Type Template">
+            <span class="dc-ic">${I('cube',18,'#79b8ff')}</span>
+            <span><b>New From Type…</b><small>Start with fields &amp; a template for Meeting, Place, or Book.</small></span>
+          </button>
+          <button class="dc-item" data-dc="New Saved View">
+            <span class="dc-ic">${I('funnel',18,'#5eead4')}</span>
+            <span><b>New Saved View</b><small>Create a dynamic filtered list or Kanban board.</small></span>
+          </button>
+          <button class="dc-item" data-dc="New Folder">
+            <span class="dc-ic">${I('folder',18,'#fbbf24')}</span>
+            <span><b>New Folder</b><small>Group Markdown files into a subfolder in Personal.</small></span>
+          </button>
+        </div>
+      </div>` : '');
+    const fab = document.getElementById('p-fab-btn');
+    if(fab) fab.addEventListener('click',()=>{ dcOpen=!dcOpen; renderLab(); });
+    const bg = document.getElementById('dc-bg');
+    if(bg) bg.addEventListener('click',()=>{ dcOpen=false; renderLab(); });
+    body.querySelectorAll('[data-dc]').forEach(b=>b.addEventListener('click',()=>{
+      dcOpen=false; showPhoneToast(b.dataset.dc);
+    }));
+  } else {
+    const states = {
+      inboxZero: `<div class="p-nav"><button class="p-back">${I('left',13)} Personal</button><button class="p-circle">${I('dots',16)}</button></div>
+        <div class="es-wrap">
+          <div class="es-badge" style="background:rgba(18,148,107,.13);color:#12946b">${I('check',26,'#12946b')}</div>
+          <h3>Inbox is clear</h3>
+          <p>Every note has been organized into a folder, type, or archive. Enjoy the quiet.</p>
+          <div class="es-actions">
+            <button class="es-btn pri" data-toast="Created new note in Inbox">${I('compose',15,'#fff')} New Note</button>
+            <button class="es-btn sec" data-toast="Switched to All Notes">Browse All Notes</button>
+          </div>
+        </div>`,
+      noMatch: `<div class="p-nav"><button class="p-back">${I('left',13)} Inbox</button><span style="font-size:13px;font-weight:650;color:var(--ios-sub)">Filter: “roadmap”</span><span></span></div>
+        <div class="es-wrap">
+          <div class="es-badge" style="background:rgba(8,103,233,.12);color:#0867e9">${I('search',25,'#0867e9')}</div>
+          <h3>No matches in Inbox</h3>
+          <p>Nothing in this collection matches “roadmap”. Create it now or widen your search.</p>
+          <div class="es-actions">
+            <button class="es-btn pri" data-toast="Created “roadmap.md” in Inbox">${I('plus',15,'#fff')} Create “roadmap”</button>
+            <button class="es-btn sec" data-toast="Searching across All Notes">Search All Notes (12)</button>
+          </div>
+        </div>`,
+      conflict: `<div class="p-nav"><button class="p-back">${I('x',13)} Later</button><b style="font-size:14.5px">Resolve Conflict</b><span style="width:36px"></span></div>
+        <div class="es-wrap" style="justify-content:flex-start;padding-top:14px">
+          <div style="font-size:12px;font-weight:700;color:var(--ios-sub)">Launch meeting.md · 1 of 2</div>
+          <p>This note changed on GitHub while you edited offline. Choose which version to keep.</p>
+          <div class="conflict-pair">
+            <div class="conflict-box pick"><b style="color:var(--ios-blue)">This iPhone · 09:34</b>Ship beta build Friday after simulator QA passes.</div>
+            <div class="conflict-box"><b>GitHub · 09:31</b>Ship beta build Monday after TestFlight review.</div>
+          </div>
+          <div class="es-actions" style="margin-top:12px">
+            <button class="es-btn pri" data-toast="Saved both versions safely">Keep Both Versions</button>
+            <button class="es-btn sec" data-toast="Kept iPhone version">Keep This iPhone</button>
+            <button class="es-btn sec" data-toast="Applied GitHub version">Keep GitHub Version</button>
+          </div>
+        </div>`,
+      offline: `<div class="p-nav"><button class="p-back">${I('x',13)} Close</button><b style="font-size:14.5px">Sync Status</b><span style="width:36px"></span></div>
+        <div class="es-wrap">
+          <div class="es-badge" style="background:rgba(213,136,9,.14);color:#d58809">${I('warn',26,'#d58809')}</div>
+          <h3>Saved on this iPhone</h3>
+          <p>Couldn’t reach GitHub right now. Your 2 edited notes are safely stored locally and ready to sync.</p>
+          <div class="es-actions">
+            <button class="es-btn pri" data-toast="Retrying GitHub sync…">Retry Sync</button>
+            <button class="es-btn sec" data-toast="Showing 2 pending notes">View Pending Notes (2)</button>
+          </div>
+        </div>`,
+      revoked: `<div class="p-nav"><button class="p-back">${I('x',13)} Later</button><b style="font-size:14.5px">Folder Access</b><span style="width:36px"></span></div>
+        <div class="es-wrap">
+          <div class="es-badge" style="background:rgba(217,56,56,.12);color:#d93838">${I('folder',26,'#d93838')}</div>
+          <h3>Reconnect iCloud Folder</h3>
+          <p>iOS revoked access to “Personal” in Files. Your local edits are safe—re-select the folder to resume syncing.</p>
+          <div class="es-actions">
+            <button class="es-btn pri" data-toast="Opened iOS Files picker">Choose Folder in Files</button>
+            <button class="es-btn sec" data-toast="Kept working offline">Continue Offline</button>
+          </div>
+        </div>`
+    };
+    body.innerHTML = states[esMode];
+    body.querySelectorAll('[data-toast]').forEach(b=>b.addEventListener('click',()=>showPhoneToast(b.dataset.toast)));
+  }
+
+  if(phoneToast){
+    const t = document.createElement('div');
+    t.className = 'p-toast';
+    t.textContent = phoneToast;
+    body.appendChild(t);
+  }
+}
+
+function selectScenario(sc, es){
+  labScenario = sc;
+  if(sc === 'onboarding') obStep = 0;
+  if(sc === 'quickfind'){ qfOpen = true; qfQuery = ''; }
+  if(sc === 'createcard') dcOpen = true;
+  if(es) esMode = es;
+  document.querySelectorAll('.scenario-card').forEach(c=>c.classList.toggle('active', c.dataset.sc===sc));
+  document.querySelectorAll('#empty-pills .sub-pill').forEach(p=>p.classList.toggle('on', p.dataset.es===esMode));
+  renderLab();
+}
+
+document.querySelectorAll('.scenario-card').forEach(c=>c.addEventListener('click',e=>{
+  const sp = e.target.closest('.sub-pill');
+  if(sp){ e.stopPropagation(); selectScenario('emptystates', sp.dataset.es); return; }
+  selectScenario(c.dataset.sc);
+}));
+document.getElementById('toggle-theme').addEventListener('click',e=>{
+  const ph = document.getElementById('live-phone');
+  const dark = ph.classList.toggle('dark-mode');
+  e.target.textContent = dark ? 'Light Preview' : 'Dark Preview';
+  e.target.classList.toggle('active', dark);
+});
+
+// ==================== TAB 3: MISSING SCREENS INVENTORY ====================
+function renderMissingGallery(){
+  const groups = [
+    {title:'Onboarding & Setup (Things-Inspired)', color:'var(--violet)', ids:['ob_welcome','ob_inbox','ob_collections','ob_vault','gh_pair']},
+    {title:'Fast Navigation & Creation Overlays', color:'var(--blue)', ids:['quickfind','darkcreate','neighborhood']},
+    {title:'Thoughtful Empty States', color:'var(--green)', ids:['empty_inbox','empty_search','empty_vaults']},
+    {title:'Sync Conflicts, Offline & Permission Recovery', color:'var(--red)', ids:['conflict_ui','offline_reconnect']}
+  ];
+  const byId = Object.fromEntries(NODES.map(n=>[n.id,n]));
+  const el = document.getElementById('view-missing');
+  el.innerHTML = groups.map(g=>`
+    <div class="gal-section">
+      <div class="gal-title"><span class="dot" style="background:${g.color}"></span>${g.title}</div>
+      <div class="gal-grid">
+        ${g.ids.map(id=>{
+          const n = byId[id];
+          return `<div class="gal-card">
+            <h4><span>${n.title}</span><span class="tag ${n.cat}">${n.badge}</span></h4>
+            ${n.mini}
+            <p>${n.desc}</p>
+            <div class="gal-meta">${n.sub}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`).join('');
+}
+
+// Initial Render
+renderBoard();
+renderInspector();
+renderLab();
+renderMissingGallery();
+</script>
+</body>
+</html>
