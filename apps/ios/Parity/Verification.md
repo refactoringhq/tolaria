@@ -2,6 +2,36 @@
 
 The [capability map](README.md) compares the app with Tolaria Mobile through `498746c8f`. The following checks apply to the development app on `mobile-native-ui`. They cover selected paths through the 218 mapped requirements. Every path still needs its own acceptance evidence before the native app can replace the installed client.
 
+## Things-inspired interactions and screen flow board
+
+On 30 December 2026, four commits (`bdc3427e4` through `15a45e9be`) landed on `mobile-native-ui` delivering the [interactive screen flow board](Prototypes/Tolaria-iOS-Flow-Board.html) and cohesive Things-inspired native iOS interactions across iPhone and iPad:
+
+- **Progressive spotlight onboarding (`WelcomeTour.swift`, `WelcomeTourState.swift`, `SettingsPanel.swift`):** 4-step tour (`welcome` centered card -> `inbox` blue halo + upward pointer card -> `structure` blue halo with localized `Favorites`/`Views`/`Types` counts -> `vaults` capsule halo + `Start Writing`), persisted via `WelcomeTourPolicy.storageKey`, replayable anytime from Settings (`settings.welcomeTour`), forceable via `TOLARIA_WELCOME_TOUR=1`, and suppressed for UI tests via `TOLARIA_WELCOME_TOUR=0` in `ThingsInteractionTests` and the `Tolaria` test scheme in `apps/ios/project.yml`.
+- **Floating Quick Find (`QuickOpen.swift`, `QuickOpenBar.swift`, `QuickOpenHeader.swift`):** Moved `.search` from a full sheet to a top-anchored floating `TolariaCard(cornerRadius: 28)` over a softly dimmed backdrop, with a trimmed `UISearchTextField` leading inset (`SearchInput`), a compact horizontal `Inbox / All Notes / Archive` quick-collection strip, adaptive keyboard-aware card height, explicit white `+` icon on the `Create note` empty-state button, and faded `LibraryBar` while open.
+- **Dark frosted Compose popover (`FloatingCreateMenu.swift`, `LibraryBar.swift`):** Preserved instant single-tap note creation while adding a guarded `0.35s` long-press (plus soft haptic and accessibility action) that anchors a charcoal frosted creation card directly above Compose in its column (`New Note`, inline `New From Type...` picker, `New Saved View`, `New Folder`), sized to right-align flush with Compose on iPhone, iPad Landscape, and iPad Portrait.
+- **Tactile empty states & visual cohesion (`TolariaSurface.swift`, `NoteList.swift`, `WorkspaceRoot.swift`, `CommandPalette.swift`, `StartupRecovery.swift`, `VaultPanels.swift`, `GitHubPanel.swift`, `ConflictComparison.swift`, `InspectorSuggestionRow.swift`):** Shared `TolariaEmblem`, `TolariaCard`, `TolariaEmptyState`, and `NoteListEmptyState` across Inbox Zero, filtered/empty collections, unselected detail, recovery, vaults, sync, GitHub sign-in/device-code pairing, conflict comparison cards, and icon-aligned Properties suggestions.
+- **Presentation reliability (`Workspace.swift`, `WorkspaceRoot.swift`, `StartupScreen.swift`, `LibraryBar.swift`):** Fixed an intermittent iOS 27 failure (~22% of runs before `15a45e9be`) where SwiftUI synchronously re-evaluated `body` inside `@Observable`'s `willSet` before `presented` was assigned, permanently missing Quick Find presentation. Writing backing storage (and `presented` side effects) before calling `withMutation(keyPath:)` for `presented`, `createMenuOpen`, and `welcomeStep` and isolating overlays in `WorkspaceOverlays` resolved the miss across all 57 soak runs. Also guarded stale `StartupSession` taps during the `StartupScreen` handoff.
+- **Localization:** Added 23 `mobile.native.*` keys to `en.json`, translated via Lara across 19 targets plus Belarusian Latin (`be-Latn.json`), and validated all 21 locale catalogs against 1,483 English keys (`pnpm l10n:validate`).
+
+### Automated checks and reliability soak (`15a45e9be`)
+
+| Check | Environment | Result |
+| --- | --- | --- |
+| `TolariaCoreTests` (`apps`, including `WelcomeTourTests` 2/2) | Mac mini, Xcode 27.1 (`27A9275`) | 1,253/1,253 passed |
+| `TolariaWorkspaceFilesTests` & `TolariaGitTests` (unchanged since `53a536022`) | Mac mini, Xcode 27.1 (`27A9275`) | 98/98 and 89/89 passed |
+| `xcodebuild build-for-testing` (`Debug`, scheme `Tolaria`, unmodified) | Mac mini, Xcode 27.1, iOS 27.0 SDK | Succeeded |
+| `ThingsInteractionTests` (fresh install, no manual setup) | iPhone 16 Pro simulator, iOS 27.0 | 2/2 passed |
+| `ThingsInteractionTests` (fresh install, no manual setup) | iPad Air 11-inch (M3) simulator, iOS 27.0 | 2/2 passed |
+| `QuickOpenFileTests` (fresh install, no manual setup) | iPhone 16 Pro simulator, iOS 27.0 | 1/1 passed |
+| `QuickOpenScopeTests` (Personal vault) | iPhone 16 Pro simulator, iOS 27.0 | 4/4 passed |
+| Quick Find & Create Menu reliability soak (`testFavoriteSearchCanReturnToUnfilteredResults` x20 iPhone, `testFloatingQuickFindAndDarkCreatePopover` x10 iPhone + x20 iPad) | iPhone 16 Pro & iPad Air 11-inch (M3), iOS 27.0 | 57/57 Quick Find opens, 32/32 Create Menu opens passed |
+| Localization (`pnpm l10n:validate`) & static analysis (`swiftlint --strict`, CodeScene `cs review` / `cs delta`, local Codacy CLI Lizard/Opengrep/Trivy) | Linux | 21/21 locales (1,483 keys), 0 lint violations, 10.0 on all scorable Swift files, 0 warnings, 0 local findings |
+
+Known cosmetic/untested caveats from this pass:
+- In `FloatingCreateMenu`'s `New From Type...` picker, 6 types + `New Type` sit 12 pt clear of the bottom edge; with 7 types, the `340pt` scroll cap leaves `New Type` tight on the edge until scrolled (scrolling and scroll indicators work).
+- Rotating an iPad while `FloatingCreateMenu` is already open was not checked (`composeAnchor` is `@ObservationIgnored` and relies on `GeometryReader` layout updates).
+- Pre-existing iOS 27 `SearchKeyTests` Command Palette failures (lines 57 & 99) reproduced identically on the unpatched base `53a536022`. Dark-mode screenshots were verified on `e8c17c3b8` (not re-captured on `15a45e9be`), and non-English visual checks, iOS 17/18 runtimes, and physical devices remain open.
+
 ## Hardening, visual parity, and performance pass
 
 On 29 December 2026, seven commits (`d9cb6fdf5` through `d3cb428c6`) landed on `mobile-native-ui` covering Files/iCloud/bookmark safety, GitHub/Git recovery, transfer-draft and sync-cancellation cleanup, React Native GitHub App rollback refresh, iPhone/iPad visual parity against the prototypes, and large-vault/editor/split-view responsiveness. All risky storage, Git, and transfer-draft batches underwent independent fresh-context code review before verification.
@@ -35,7 +65,7 @@ Resolved and visually re-verified across light and dark screenshots:
 
 Remaining lower-priority visual or hardware-dependent items still open:
 - iPad landscape editing: floating `Search`/`Compose` pill proximity to Inbox rows and the top of the keyboard accessory bar.
-- Properties suggested rows (`Date`, `URL`, `Related to`, `Has`) leading icon-column alignment; Browse listing empty `views`/`assets` folders and counting `Type` definition files in `All Notes`; prototype `Writing` / `Note List` Settings scope; subtle wikilink underline alpha and blockquote italic/secondary tint.
+- Browse listing empty `views`/`assets` folders and counting `Type` definition files in `All Notes`; prototype `Writing` / `Note List` Settings scope; subtle wikilink underline alpha and blockquote italic/secondary tint.
 - Older iOS 18.6/17.x runtime checks, physical hardware motion/large-vault profiling, VoiceOver/Dynamic Type/Reduce Motion sweeps, real GitHub private repo push & iCloud provider interruptions, and signed React Native → Swift upgrade/rollback rehearsal.
 
 ## Large vault startup and the first Inbox tap

@@ -1,10 +1,17 @@
-# Native iOS handoff · 29 December 2026
+# Native iOS handoff · 30 December 2026
 
 **Resume on `mobile-native-ui` in `apps/ios`.** The last signed development preview is 508 at [4e90648a6](https://github.com/refactoringhq/tolaria/commit/4e90648a6587c6fcac112e49ae6ddde03f8cb969). The 509 work in this handoff is a simulator build. It has not been installed on a personal device or distributed. Keep the existing React Native app available. The switch to Swift still needs a signed migration rehearsal.
 
 ## Development since the 509 snapshot
 
-Start with the [latest hardening, visual parity, and performance pass](Verification.md#hardening-visual-parity-and-performance-pass), then the [startup and navigation checks](Verification.md#large-vault-startup-and-the-first-inbox-tap) and [Mac mini results](Verification.md#mac-mini-verification-after-the-branch-audit). On `mobile-native-ui` through `d3cb428c6`, the branch hardened iCloud/Files bookmark and directory handling, GitHub App token refresh and Git push/fetch/conflict recovery, transfer-draft and background-cancellation cleanup, and React Native GitHub App rollback refresh; resolved 12 iPhone/iPad visual parity defects against the prototypes; and removed key large-vault, typing, and iPad split-view stalls. On Xcode 27.1 / iOS 27.0 simulators, all 1,438 Apple-platform Swift tests (`98` workspace-access, `1,251` core, `89` Git), all 2,808 shared mobile tests, an unmodified Debug `build-for-testing`, `7/7` iPhone `EditorHardwareShortcutTests`, and `TabletPaneFlowTests/testAccessibilityFollowsTheVisiblePaneInPortrait` passed. Keep the 18.6 checks below as historical evidence and verify the current build on older systems and physical devices.
+Start with the [Things-inspired interactions and flow board pass](Verification.md#things-inspired-interactions-and-screen-flow-board), then the [hardening, visual parity, and performance pass](Verification.md#hardening-visual-parity-and-performance-pass), the [startup and navigation checks](Verification.md#large-vault-startup-and-the-first-inbox-tap), and the [Mac mini results](Verification.md#mac-mini-verification-after-the-branch-audit).
+
+On `mobile-native-ui` through `15a45e9be`:
+- Mapped 21 screens across 4 swimlanes plus missing flows, empty states, and interactive interaction demos in [Tolaria-iOS-Flow-Board.html](Prototypes/Tolaria-iOS-Flow-Board.html).
+- Implemented Things-inspired native interactions and cohesive tactile surfaces: a 4-step progressive spotlight `WelcomeTour` (replayable from Settings), a top-anchored floating `QuickOpenOverlay` with a compact horizontal collection switcher, a long-press dark frosted `FloatingCreateMenu` anchored to Compose (keeping single-tap instant), `TolariaSurface` empty/recovery/GitHub/conflict cards, and aligned Properties suggestion icons — localized across all 21 locale catalogs (1,483 English keys).
+- Fixed an intermittent iOS 27 SwiftUI `@Observable` presentation miss by writing backing storage before `withMutation(keyPath:)` for `presented`, `createMenuOpen`, and `welcomeStep` and isolating overlays in `WorkspaceOverlays`, alongside a stale-`StartupSession` tap handoff guard.
+- Earlier through `d3cb428c6`, hardened iCloud/Files bookmark and directory handling, GitHub App token refresh and Git push/fetch/conflict recovery, transfer-draft and sync-cancellation cleanup, React Native GitHub App rollback refresh, 12 prototype visual parity fixes, and large-vault/editor/iPad responsiveness.
+- On Xcode 27.1 / iOS 27.0 simulators, all 1,440 Apple-platform Swift tests (`98` workspace-access, `1,253` core including `WelcomeTourTests`, `89` Git), unmodified Debug `build-for-testing`, fresh-install `ThingsInteractionTests` (`2/2` iPhone, `2/2` iPad), `QuickOpenFileTests` (`1/1`), `QuickOpenScopeTests` (`4/4`), and a `57/57` Quick Find / `32/32` Create Menu reliability soak passed. Keep the 18.6 checks below as historical evidence and verify on older systems and physical devices.
 
 The earlier [branch audit](Verification.md#branch-audit-after-the-509-handoff) records the initial post-509 checks (valid primary catalog required for Git checkout removal, table boundary and backlink protection when editing links, attachment path fidelity, disabled filename preservation during [settings recovery](SignedUpgrade.md#installation-preferences-on-return), and Shift-Command-I delayed-save/draft protection). Start native QA with the [updated keyboard fixtures](Verification.md#editor-keyboard-shortcuts--l30). The results below describe the original handoff. No newer signed build or device verification is implied.
 
@@ -12,7 +19,7 @@ The earlier [branch audit](Verification.md#branch-audit-after-the-509-handoff) r
 
 From a fresh checkout of `refactoringhq/tolaria`, switch to `mobile-native-ui` and read the repository's `AGENTS.md`. This file is at `apps/ios/Parity/Handoff.md`. All design references and test evidence listed below travel with the branch.
 
-- Open the [iPhone prototype](Prototypes/iPhone.html) and [iPad prototype](Prototypes/iPad.html) from the checkout in a browser. They run offline. On GitHub, download the HTML before opening it.
+- Open the [iPhone prototype](Prototypes/iPhone.html), [iPad prototype](Prototypes/iPad.html), and [screen flow board](Prototypes/Tolaria-iOS-Flow-Board.html) from the checkout in a browser. They run offline. On GitHub, download the HTML before opening it.
 - Compare Personal → Inbox → Launch meeting. Open Properties, close it and edit the note. Treat the later review changes at the end of this document as the current design direction.
 - Extract [Tolaria-iOS-Handoff-509.zip](Tolaria-iOS-Handoff-509.zip) and open `START-HERE.md` for the December snapshot. It includes the same prototypes, the 508 feature inventory, simulator screenshots, test outcomes and motion measurements. Use this branch's [capability map](README.md) for subsequent changes.
 
@@ -45,7 +52,7 @@ The [latest SE run](Verification.md#large-vault-startup-and-the-first-inbox-tap)
 
 ## Coverage and design references
 
-The [inventory](README.md) maps **218 requirements**. It records intended behavior and implementation paths. Use the [verification record](Verification.md) for proof and limitations. The Apple-platform Swift suites currently pass 1,438 tests (1,251 core, 89 Git, 98 workspace-access; up from 1,209 at the 509 handoff). The native branch has no server-side Codacy analysis. Local checks and the main-branch dashboard measure different sources.
+The [inventory](README.md) maps **218 requirements**. It records intended behavior and implementation paths. Use the [verification record](Verification.md) for proof and limitations. The Apple-platform Swift suites currently pass 1,440 tests (1,253 core, 89 Git, 98 workspace-access; up from 1,209 at the 509 handoff). The native branch has no server-side Codacy analysis. Local checks and the main-branch dashboard measure different sources.
 
 | Reference | Scope |
 | --- | --- |
