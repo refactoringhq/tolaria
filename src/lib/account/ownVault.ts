@@ -5,6 +5,7 @@ import {
 import { forgetOwnVault } from "../offline/ownVaultData";
 import { forgetPersonalSettings } from "./deviceStorage";
 import { forgetPage, pageAccount } from "./pagePerson";
+import { inTime } from "./patience";
 import { showsOwnVault } from "./startPage";
 
 /**
@@ -15,9 +16,6 @@ import { showsOwnVault } from "./startPage";
  * belongs to a vault that is gone goes.
  */
 
-/** Storage that never answers must not hold the page up. */
-const PATIENCE_MS = 5_000;
-
 /** The vault this page has taken for the person's own since the front named it. */
 let confirmed: string | null | undefined;
 
@@ -27,14 +25,6 @@ interface Change {
 	/** The vault this browser has noted as the one it keeps things of; null when it can't say. */
 	kept: string | null;
 	vault: string | null;
-}
-
-function inTime<T>(answer: Promise<T>, otherwise: T): Promise<T> {
-	let timer = 0;
-	const late = new Promise<T>((resolve) => {
-		timer = window.setTimeout(resolve, PATIENCE_MS, otherwise);
-	});
-	return Promise.race([answer, late]).finally(() => window.clearTimeout(timer));
 }
 
 /** Takes what is kept of a vault that is gone out of this browser. Answers if that worked. */

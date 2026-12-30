@@ -351,6 +351,22 @@ describe('what other people of this browser had cached (TOL-646)', () => {
     expect(clearOtherCaches).toHaveBeenCalledWith('u_omar')
   })
 
+  it('goes at once where everybody has logged out, because that page only leads to the log-in', async () => {
+    setAccountCookie('none')
+    const { win, caches } = createFakeWindow({ readyState: 'loading' })
+    await caches.open(accountCacheName('nora'))
+    scheduleOthersCleanup(win)
+    await vi.waitFor(async () => expect(await caches.keys()).toEqual([]))
+    expect(clearOtherCaches).toHaveBeenCalledWith('none')
+  })
+
+  it('waits until the app has started while somebody uses it', async () => {
+    setAccountCookie('u_omar')
+    scheduleOthersCleanup(createFakeWindow({ readyState: 'loading' }).win)
+    await settle()
+    expect(clearOtherCaches).not.toHaveBeenCalled()
+  })
+
   it('stays while nothing says who is here', async () => {
     const { left, nora, omar } = await startAs(null)
     expect(left).toEqual([shellCacheName('v1'), nora, omar])
