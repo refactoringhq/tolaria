@@ -119,6 +119,8 @@ describe("pasting into a note with a table (TOL-691)", () => {
 		const reopened = await pasteBelowTableAndReopen(markup);
 
 		expectAllText(reopened, ["Name", "Done", "Merged", "Top", "Left", "Right"]);
+		expect(reopened).toContain("| Merged | Top |  |");
+		expect(reopened).toContain("|  | Left | Right |");
 	});
 
 	it("pastes a table whose rowspan runs past the last row", async () => {
