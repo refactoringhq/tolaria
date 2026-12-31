@@ -1118,6 +1118,7 @@ files:
     editor.htmlBlock.previewTitle: 9cdc9d596904070d7e489e1cf8650ed5
     editor.htmlBlock.blockedFallback: 591ec71869a83e53a9a8e904cec5c86a
     editor.callout.defaultHeading: 3b0649c72650c313a357338dcdfb64ec
+    editor.callout.changeStyle: 9ed91c274ade652ab3089e44c9076b81
     tableOfContents.title: f61d6c3e3733db355168b7e1aee6780b
     tableOfContents.close: d3292972a10edd1a06a627f3552f760a
     tableOfContents.empty: e4f02ad69cbbce1ec65d14215e3d5871

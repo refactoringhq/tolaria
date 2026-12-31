@@ -351,3 +351,4 @@ proposed → active → superseded
 | [0359](0359-what-a-browser-keeps-goes-with-the-vault.md) | What a browser keeps of a vault goes when the vault is gone | active |
 | [0360](0360-folded-sections-hide-blocks-with-editor-decorations.md) | Folded sections hide their blocks with editor decorations, not one selector per block | active |
 | [0361](0361-folded-long-note-typing-in-the-linux-render-gate.md) | Folded long-note typing cases in the Linux render gate, with a ratio to the same note unfolded | active |
+| [0362](0362-callout-style-picker-in-the-rich-editor.md) | Callouts are Tolaria's admonition blocks, with a style picker in the rich editor | active |

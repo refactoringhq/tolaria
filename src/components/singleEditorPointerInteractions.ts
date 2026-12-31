@@ -29,6 +29,7 @@ const CONTAINER_CLICK_IGNORE_SELECTOR = [
 	'[role="menu"]',
 	'[role="dialog"]',
 ].join(", ");
+const INTERACTIVE_CONTROL_SELECTOR = "button, input, select, textarea";
 const DRAG_SELECTION_THRESHOLD_PX = 3;
 
 type WhitespaceDragState = WhitespaceSelectionStart & {
@@ -76,14 +77,18 @@ function isUnmodifiedPrimaryClick(event: MouseEvent): boolean {
 	return event.button === 0 && !modifierPressed;
 }
 
+function isEditableText(target: HTMLElement): boolean {
+	return (
+		target.closest('[contenteditable="true"]') !== null &&
+		target.closest(INTERACTIVE_CONTROL_SELECTOR) === null
+	);
+}
+
 function editableClickNeedsCaretRecovery(
 	container: HTMLElement,
 	target: HTMLElement,
 ): boolean {
-	return (
-		target.closest('[contenteditable="true"]') !== null &&
-		!selectionIsInsideContainer(container)
-	);
+	return isEditableText(target) && !selectionIsInsideContainer(container);
 }
 
 function recoverMissingEditableSelection(options: {
