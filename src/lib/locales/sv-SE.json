@@ -1116,6 +1116,7 @@
   "editor.htmlBlock.previewTitle": "Förhandsgranskning av HTML-block i sandlåda",
   "editor.htmlBlock.blockedFallback": "Denna HTML blockerades av sandbox-reglerna.",
   "editor.callout.defaultHeading": "Obs",
+  "editor.callout.changeStyle": "Ändra stil på textrutor",
   "tableOfContents.title": "Innehållsförteckning",
   "tableOfContents.close": "Stäng innehållsförteckning",
   "tableOfContents.empty": "Inga rubriker i den här anteckningen",

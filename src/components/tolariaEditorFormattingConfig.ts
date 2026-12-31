@@ -1,14 +1,13 @@
 import { filterSuggestionItems } from '@blocknote/core/extensions'
 import {
-  getDefaultReactSlashMenuItems,
   type DefaultReactSuggestionItem,
+  getDefaultReactSlashMenuItems,
 } from '@blocknote/react'
-import { createElement, type ReactElement } from 'react'
 import {
   CalendarBlank,
   CalendarDots,
-  CodeBlock,
   Clock,
+  CodeBlock,
   File,
   FlowArrow,
   ImageSquare,
@@ -17,38 +16,35 @@ import {
   ListNumbers,
   Minus,
   Note,
-  Pi,
   Paragraph,
+  type Icon as PhosphorIcon,
+  Pi,
   Quotes,
   ScribbleLoop,
   Smiley,
   SpeakerHigh,
   Table,
-  TextHOne,
-  TextHTwo,
-  TextHThree,
-  TextHFour,
   TextHFive,
+  TextHFour,
+  TextHOne,
   TextHSix,
+  TextHThree,
+  TextHTwo,
   Video,
-  type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
+import { createElement, type ReactElement } from 'react'
 import { trackEvent } from '../lib/telemetry'
-import { CALLOUT_BLOCK_TYPE, calloutHeading } from '../utils/calloutMarkdown'
-import {
-  OBSIDIAN_CALLOUT_DEFINITIONS,
-  type ObsidianCalloutType,
-} from '../utils/calloutCatalog'
+import type { ObsidianCalloutType } from '../utils/calloutCatalog'
+import { HTML_BLOCK_DEFAULT_HEIGHT, HTML_BLOCK_TYPE } from '../utils/htmlBlockMarkdown'
+import { MATH_BLOCK_TYPE } from '../utils/mathMarkdown'
+import { MERMAID_BLOCK_TYPE, mermaidFenceSource } from '../utils/mermaidMarkdown'
 import {
   RICH_EDITOR_BLOCK_TYPE_DEFINITIONS,
   type RichEditorBlockTypeDefinition,
   type RichEditorBlockTypeKey,
 } from '../utils/richEditorBlockTypes'
-import { HTML_BLOCK_DEFAULT_HEIGHT, HTML_BLOCK_TYPE } from '../utils/htmlBlockMarkdown'
-import { MATH_BLOCK_TYPE } from '../utils/mathMarkdown'
-import { MERMAID_BLOCK_TYPE, mermaidFenceSource } from '../utils/mermaidMarkdown'
 import { TLDRAW_BLOCK_TYPE, TLDRAW_DEFAULT_HEIGHT } from '../utils/tldrawMarkdown'
-import { calloutIconForType } from './calloutIcons'
+import { createCalloutSlashMenuItem } from './calloutSlashMenuItem'
 
 export type TolariaSlashMenuItem = DefaultReactSuggestionItem & {
   key: string
@@ -70,7 +66,7 @@ type BlockSlashMenuItemConfig = {
   title: string
   type: string
 }
-type TolariaSlashMenuLabels = {
+export type TolariaSlashMenuLabels = {
   calloutTitle: string
   calloutTypeTitles: Record<ObsidianCalloutType, string>
   dateTitle: string
@@ -156,10 +152,6 @@ const TOLARIA_SLASH_MENU_ICONS: Partial<Record<string, PhosphorIcon>> = {
   video: Video,
   whiteboard: ScribbleLoop,
 }
-
-const DEFAULT_CALLOUT_TYPE_TITLES = Object.fromEntries(
-  OBSIDIAN_CALLOUT_DEFINITIONS.map(({ type }) => [type, calloutHeading(type, '')]),
-) as Record<ObsidianCalloutType, string>
 
 const DATE_TIME_SLASH_COMMANDS: ReadonlyArray<{
   aliases: string[]
@@ -292,44 +284,6 @@ export function createSandboxBlockSlashMenuItem(
       html: HTML_SLASH_COMMAND_SOURCE,
     },
   })
-}
-
-export function createCalloutSlashMenuItem(
-  editor: Parameters<typeof getDefaultReactSlashMenuItems>[0],
-  labels: Pick<TolariaSlashMenuLabels, 'calloutTitle' | 'calloutTypeTitles'> = {
-    calloutTitle: 'Callout',
-    calloutTypeTitles: DEFAULT_CALLOUT_TYPE_TITLES,
-  },
-): TolariaSlashMenuItem {
-  const blockEditor = editor as unknown as SlashInsertEditor
-  const submenuItems = OBSIDIAN_CALLOUT_DEFINITIONS.map(({ aliases, type }) => ({
-    aliases: [...aliases],
-    icon: createElement(calloutIconForType(type), {
-      'aria-hidden': true,
-      className: 'size-[18px]',
-      size: 18,
-      weight: 'regular',
-    }),
-    key: `callout_${type}`,
-    onItemClick: () => {
-      const block = blockEditor.getTextCursorPosition().block
-      blockEditor.replaceBlocks([block], [{
-        type: CALLOUT_BLOCK_TYPE,
-        props: { calloutType: type, title: '' },
-      }])
-      trackEvent('editor_callout_slash_command_used', { type })
-    },
-    title: labels.calloutTypeTitles[type],
-  } satisfies TolariaSlashMenuItem))
-
-  return {
-    aliases: ['admonition', 'alert', 'aside'],
-    badge: '›',
-    key: 'callout',
-    onItemClick: () => {},
-    submenuItems,
-    title: labels.calloutTitle,
-  } as TolariaSlashMenuItem
 }
 
 function createBlockSlashMenuItem(

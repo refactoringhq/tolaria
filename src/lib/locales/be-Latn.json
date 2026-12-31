@@ -772,6 +772,7 @@
   "editor.htmlBlock.previewTitle": "Papiaredni prahlad HTML-bloka ŭ piasočnicy",
   "editor.htmlBlock.blockedFallback": "Hety HTML byŭ zablakavany pravilami piasočnicy.",
   "editor.callout.defaultHeading": "Zaŭvaha",
+  "editor.callout.changeStyle": "Źmianić styl vynoski",
   "editor.empty.selectNote": "Abiarycie natatku dlia redahavannia",
   "editor.table.alignColumnLeft": "Vyraŭnavać pa lievym krai",
   "editor.table.alignColumnCenter": "Vyraŭnavać pa centry",

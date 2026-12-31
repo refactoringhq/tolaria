@@ -1116,6 +1116,7 @@
   "editor.htmlBlock.previewTitle": "Pratinjau blok HTML sandbox",
   "editor.htmlBlock.blockedFallback": "HTML ini diblokir oleh aturan sandbox.",
   "editor.callout.defaultHeading": "Catatan",
+  "editor.callout.changeStyle": "Ubah gaya callout",
   "tableOfContents.title": "Daftar Isi",
   "tableOfContents.close": "Tutup daftar isi",
   "tableOfContents.empty": "Tidak ada judul di catatan ini",

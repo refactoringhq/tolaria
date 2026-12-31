@@ -1116,6 +1116,7 @@
   "editor.htmlBlock.previewTitle": "Anteprima blocco HTML in sandbox",
   "editor.htmlBlock.blockedFallback": "Questo HTML è stato bloccato dalle regole del sandbox.",
   "editor.callout.defaultHeading": "Nota",
+  "editor.callout.changeStyle": "Modifica lo stile del callout",
   "tableOfContents.title": "Indice",
   "tableOfContents.close": "Chiudi l'indice",
   "tableOfContents.empty": "Nessun titolo in questa nota",
