@@ -1116,6 +1116,7 @@
   "editor.htmlBlock.previewTitle": "Pré-visualização do bloco HTML em sandbox",
   "editor.htmlBlock.blockedFallback": "Este HTML foi bloqueado pelas regras do sandbox.",
   "editor.callout.defaultHeading": "Observação",
+  "editor.callout.changeStyle": "Alterar o estilo do texto explicativo",
   "tableOfContents.title": "Índice",
   "tableOfContents.close": "Fechar índice",
   "tableOfContents.empty": "Não há títulos nesta nota",

@@ -21,6 +21,7 @@ type PostBootAction =
 	| "editor-find"
 	| "editor-inspector"
 	| "editor-slash"
+	| "editor-callout-style"
 	| "git-sync-menu"
 	| "ai-panel";
 
@@ -72,6 +73,15 @@ const POST_BOOT_RUNNERS: Readonly<Record<PostBootAction, () => boolean>> = {
 	},
 	"editor-inspector": () => clickByAriaOrText(/Inspector|Properties/i),
 	"editor-slash": () => Boolean(document.querySelector(".bn-editor")),
+	"editor-callout-style": () => {
+		const trigger = document.querySelector<HTMLElement>(
+			".tolaria-callout__style-trigger",
+		);
+		trigger?.dispatchEvent(
+			new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+		);
+		return Boolean(trigger);
+	},
 	"git-sync-menu": () => clickByAriaOrText(/Sync|Git/i),
 	"ai-panel": () => clickByAriaOrText(/AI Workspace|Ask AI|AI Panel/i),
 };
@@ -191,6 +201,10 @@ const APP_SHELL_CONFIGS: Readonly<Record<string, AppScenarioConfig>> = {
 		postBoot: "editor-slash",
 	},
 	"desktop.editor.raw": { platform: "desktop", postBoot: "editor-raw" },
+	"desktop.editor.callout-style": {
+		platform: "desktop",
+		postBoot: "editor-callout-style",
+	},
 	"desktop.editor.find": { platform: "desktop", postBoot: "editor-find" },
 	"desktop.editor.inspector": {
 		platform: "desktop",
