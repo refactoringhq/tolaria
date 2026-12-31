@@ -1,7 +1,17 @@
 // User flows measured by the Linux render latency gate (TOL-512). Each launch starts the app
 // once with one window size and start environment, then runs its measurements in order.
 import { setTimeout as delay } from 'node:timers/promises'
-import { CODE_BLOCK_CASES, codeBlockScenario, LONG_NOTE_TITLE, TYPING_NOTE_TITLE } from './linux-render-perf-fixture.mjs'
+import {
+  CODE_BLOCK_CASES,
+  codeBlockScenario,
+  FOLD_NOTE_CASES,
+  FOLDED_SECTIONS,
+  foldNoteAnchor,
+  foldNoteScenario,
+  foldSectionHeading,
+  LONG_NOTE_TITLE,
+  TYPING_NOTE_TITLE,
+} from './linux-render-perf-fixture.mjs'
 import { ACCELERATED_ENV, CPU_PAINT_ENV, scrollFrameIntervals, summarizeKeyLongTasks, summarizeSamples } from './linux-render-perf-gate.mjs'
 
 export const TYPED_TEXT = 'the quick brown fox jumps over the lazy dog while we type'
@@ -34,6 +44,19 @@ export const LAUNCHES = [
     ],
     windowSize: LARGE,
   },
+  // The pre-fix build can take several seconds per key at 2,500 blocks. Keep that
+  // stress pair available separately without replaying it on main on every retry.
+  ...FOLD_NOTE_CASES.map((foldNoteCase, index) => ({
+    diagnostic: foldNoteCase.blocks === 2500,
+    env: CPU_PAINT_ENV,
+    name: foldNoteCase.blocks === 1000 ? 'folded' : `folded-${foldNoteCase.blocks}`,
+    scale: 1,
+    steps: [
+      ['foldTyping', foldNoteScenario(foldNoteCase, false), index, false],
+      ['foldTyping', foldNoteScenario(foldNoteCase, true), index, true],
+    ],
+    windowSize: LARGE,
+  })),
   {
     env: CPU_PAINT_ENV,
     name: 'small',
@@ -277,6 +300,68 @@ const codeBlockTypingNote = ({ title }) => ({
   title,
 })
 
+const foldTypingNote = (foldNoteCase, folded) => ({
+  anchor: foldNoteAnchor(foldNoteCase),
+  foldHeadings: folded ? FOLDED_SECTIONS.map(foldSectionHeading) : [],
+  lastLine: foldNoteAnchor(foldNoteCase),
+  title: foldNoteCase.title,
+})
+
+const HEADING_SELECTOR = '.bn-editor [data-content-type="heading"] .bn-inline-content'
+
+// The caret of the side menu next to the hovered heading; a menu still showing for another
+// block would add a block instead of folding.
+const FOLD_TOGGLE_CENTER = `
+const button = document.querySelector('.bn-side-menu [data-test="headingCollapseToggle"]')?.closest('button');
+if (!button) return null;
+const rect = button.getBoundingClientRect();
+const y = rect.top + rect.height / 2;
+return rect.width > 0 && Math.abs(y - arguments[0]) < 24 ? { dpr: devicePixelRatio, x: rect.left + rect.width / 2, y } : null;`
+
+// A folded section hides the block right after its heading.
+const SECTION_FOLDED = `
+const heading = [...document.querySelectorAll(arguments[0])].find((node) => (node.textContent ?? "").trim().startsWith(arguments[1]));
+const next = heading?.closest('.bn-block-outer')?.nextElementSibling;
+return Boolean(next && getComputedStyle(next).display === 'none');`
+
+const FOLD_ATTEMPTS = 3
+const FOLD_HOVER_OFFSET_PX = 60
+const FOLD_HOVER_SETTLE_MS = 300
+
+async function revealHeading(app, heading) {
+  if (!(await app.js(ELEMENT_CENTER, [HEADING_SELECTOR, heading, true]))) throw new Error(`no heading starting with "${heading}"`)
+  await delay(FOLD_HOVER_SETTLE_MS)
+  return app.js(ELEMENT_CENTER, [HEADING_SELECTOR, heading, false])
+}
+
+function sectionFolded(app, heading) {
+  return app.js(SECTION_FOLDED, [HEADING_SELECTOR, heading])
+}
+
+// Hovering a heading shows its side menu, and its caret folds the section, as a user does it.
+// A build that is slow with folded sections (TOL-689) can miss a hover or a click, so both are
+// retried, never clicking a section that folded meanwhile.
+async function tryFoldHeading(app, heading) {
+  const box = await revealHeading(app, heading)
+  // Coming from the block below makes the side menu move to this heading even when it
+  // already showed for it before the note scrolled.
+  app.xdotool(['mousemove', ...devicePoint(box.x, box.y + FOLD_HOVER_OFFSET_PX, box.dpr)])
+  await delay(FOLD_HOVER_SETTLE_MS)
+  app.xdotool(['mousemove', ...devicePoint(box.x, box.y, box.dpr)])
+  await waitForPage({ app, args: [box.y], label: `the fold caret of "${heading}"`, script: FOLD_TOGGLE_CENTER })
+  const toggle = await app.js(FOLD_TOGGLE_CENTER, [box.y])
+  if (await sectionFolded(app, heading)) return
+  app.xdotool(['mousemove', ...devicePoint(toggle.x, toggle.y, toggle.dpr), 'click', '1'])
+  await waitUntil({ check: () => sectionFolded(app, heading), label: `"${heading}" to fold`, timeoutMs: KEY_PAINT_TIMEOUT_MS })
+}
+
+function foldHeading(app, heading, attempt = 1) {
+  return tryFoldHeading(app, heading).catch((error) => {
+    if (attempt >= FOLD_ATTEMPTS) throw error
+    return foldHeading(app, heading, attempt + 1)
+  })
+}
+
 async function prepareTypingNote(app, note) {
   const openStallMs = await openNote(app, {
     lastLine: note.lastLine,
@@ -284,6 +369,7 @@ async function prepareTypingNote(app, note) {
     timeoutMs: KEY_PAINT_TIMEOUT_MS,
     title: note.title,
   })
+  for (const heading of note.foldHeadings ?? []) await foldHeading(app, heading)
   await clickElementStartingWith(app, {
     atEnd: true,
     reveal: true,
@@ -388,8 +474,15 @@ async function measureListScroll(app) {
   return measureScroll(app, selector)
 }
 
+async function measureFoldTyping(app, foldNoteIndex, folded) {
+  const foldNoteCase = FOLD_NOTE_CASES.at(foldNoteIndex)
+  if (!foldNoteCase) throw new Error(`unknown fold note performance case ${foldNoteIndex + 1}`)
+  return measureTyping(app, foldTypingNote(foldNoteCase, folded))
+}
+
 const MEASUREMENTS = {
   codeBlockTyping: (app, codeBlockIndex) => measureCodeBlockTyping(app, codeBlockIndex),
+  foldTyping: measureFoldTyping,
   longNoteTyping: app => measureTyping(app, LONG_NOTE),
   scrollList: measureListScroll,
   scrollNote: measureNoteScroll,

@@ -1,15 +1,25 @@
 import { createWeakKeyMap, type CollapsedSectionRenderState } from './tolariaCollapsedSectionsModel'
+import { COLLAPSED_HIDDEN_BLOCK_ATTRIBUTE } from './tolariaCollapsedSectionsDecorations'
+
+// 'decorated': the editor marks hidden blocks itself, so one rule hides them all (TOL-689).
+// 'selectors': an editor without the collapsed-sections plugin gets one selector per block.
+export type CollapsedSectionHiddenBlocks = 'decorated' | 'selectors'
 
 const collapsedSectionStyleElements = createWeakKeyMap<HTMLElement, HTMLStyleElement>()
 let collapsedSectionScopeSequence = 0
 
 
+// Control characters (newlines, form feed, NUL) would end or break a CSS string, so they
+// become hex escapes; the trailing space ends each escape.
+function cssStringCharacter(character: string) {
+  const code = character.charCodeAt(0)
+  if (code < 0x20 || code === 0x7f) return `\\${code.toString(16)} `
+  if (character === '\\' || character === '"') return `\\${character}`
+  return character
+}
+
 function cssString(value: string) {
-  return `"${value
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
-    .replace(/\n/g, '\\A ')
-    .replace(/\r/g, '\\D ')}"`
+  return `"${Array.from(value, cssStringCharacter).join('')}"`
 }
 
 export function collapsedSectionContainer(editorElement: HTMLElement) {
@@ -90,12 +100,24 @@ function headingDotsHoverCssDeclarations() {
   ].join('\n')
 }
 
+function hiddenBlockSelectors(
+  editorElement: HTMLElement,
+  renderState: CollapsedSectionRenderState,
+  hiddenBlocks: CollapsedSectionHiddenBlocks,
+) {
+  if (renderState.hiddenBlockIds.size === 0) return []
+  if (hiddenBlocks === 'decorated') return [`.bn-block-outer[${COLLAPSED_HIDDEN_BLOCK_ATTRIBUTE}]`]
+
+  return Array.from(renderState.hiddenBlockIds)
+    .flatMap((blockId) => blockOuterSelectorsForStyle(editorElement, blockId))
+}
+
 function collapsedSectionStyleText(
   editorElement: HTMLElement,
   renderState: CollapsedSectionRenderState,
+  hiddenBlocks: CollapsedSectionHiddenBlocks,
 ) {
-  const hiddenSelectors = Array.from(renderState.hiddenBlockIds)
-    .flatMap((blockId) => blockOuterSelectorsForStyle(editorElement, blockId))
+  const hiddenSelectors = hiddenBlockSelectors(editorElement, renderState, hiddenBlocks)
   const collapsedHeadingSelectors = Array.from(renderState.collapsedHeadingIds)
     .flatMap((blockId) => headingDotsSelectorsForStyle(editorElement, blockId))
   const collapsedHeadingHoverSelectors = collapsedHeadingHoverRuleSelectors(editorElement, renderState)
@@ -132,8 +154,11 @@ function collapsedHeadingHoverRuleSelectors(
 export function syncCollapsedSectionStyle(
   editorElement: HTMLElement,
   renderState: CollapsedSectionRenderState,
+  hiddenBlocks: CollapsedSectionHiddenBlocks = 'selectors',
 ) {
-  collapsedSectionStyleElement(editorElement).textContent = collapsedSectionStyleText(editorElement, renderState)
+  const styleElement = collapsedSectionStyleElement(editorElement)
+  const styleText = collapsedSectionStyleText(editorElement, renderState, hiddenBlocks)
+  if (styleElement.textContent !== styleText) styleElement.textContent = styleText
 }
 
 export function removeCollapsedSectionStyle(editorElement: HTMLElement) {
