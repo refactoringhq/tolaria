@@ -122,6 +122,13 @@ async function askInSharedWithMe(name: string): Promise<HTMLElement> {
 	return screen.findByTestId("leave-share-dialog");
 }
 
+// Closing the dialog can remount the list. Check the current node on each retry.
+async function expectEmptyShareList(): Promise<void> {
+	await waitFor(() =>
+		expect(screen.getByTestId("shared-with-me-empty")).toBeVisible(),
+	);
+}
+
 function confirm(): void {
 	fireEvent.click(screen.getByRole("button", { name: "Leave" }));
 }
@@ -172,7 +179,7 @@ describe("leaving something from “Shared with me”", () => {
 		expect(givenUp(fetch)).toEqual([]);
 
 		confirm();
-		expect(await screen.findByTestId("shared-with-me-empty")).toBeVisible();
+		await expectEmptyShareList();
 		expect(screen.queryByTestId("leave-share-dialog")).toBeNull();
 		expect(givenUp(fetch)).toEqual(["/api/shares/s_tea"]);
 		expect(trackEvent).toHaveBeenLastCalledWith("share_left", {
@@ -208,7 +215,7 @@ describe("leaving something from “Shared with me”", () => {
 
 		broken = false;
 		confirm();
-		expect(await screen.findByTestId("shared-with-me-empty")).toBeVisible();
+		await expectEmptyShareList();
 		expect(givenUp(fetch)).toHaveLength(2);
 	});
 
@@ -218,7 +225,7 @@ describe("leaving something from “Shared with me”", () => {
 		given([TEA], gone);
 		await askInSharedWithMe("Tea");
 		confirm();
-		expect(await screen.findByTestId("shared-with-me-empty")).toBeVisible();
+		await expectEmptyShareList();
 	});
 
 	it("doesn't promise that a note is gone while its vault is shared as well", async () => {
