@@ -13,6 +13,12 @@ import {
   codeBlockLines,
   codeBlockNote,
   createFixtureVault,
+  FOLD_NOTE_CASES,
+  FOLD_NOTE_SECTIONS,
+  FOLDED_SECTIONS,
+  foldNote,
+  foldNoteAnchor,
+  foldSectionHeading,
   LIST_NOTE_COUNT,
   listNoteName,
   longNote,
@@ -89,7 +95,7 @@ test('a failed launch reports the last lines the app and driver wrote', () => {
   assert.equal(launchFailure(new Error('no log'), '').message, 'no log')
 })
 
-test('the gated launches cover 1920x1080 typing, code-block and long-note typing and scrolling plus 1000x700 typing in the CPU-paint environment', () => {
+test('the gated launches cover 1920x1080 typing, code-block, long-note and folded-note typing and scrolling plus 1000x700 typing in the CPU-paint environment', () => {
   const gated = selectLaunches({ diagnostics: false })
   assert.ok(gated.every(launch => launch.env === CPU_PAINT_ENV && launch.scale === 1))
   assert.deepEqual(requestedScenarios(gated), [
@@ -102,19 +108,31 @@ test('the gated launches cover 1920x1080 typing, code-block and long-note typing
     'scroll-note-1920x1080',
     'scroll-list-1920x1080',
     'typing-long-note-1920x1080',
+    'typing-fold-open-1000-1920x1080',
+    'typing-fold-folded-1000-1920x1080',
     'typing-1000x700',
   ])
   assert.deepEqual(
     gated.map(launch => `${launch.windowSize.width}x${launch.windowSize.height}`),
-    ['1920x1080', '1000x700'],
+    ['1920x1080', '1920x1080', '1000x700'],
   )
 })
 
-test('diagnostics add HiDPI scale 2 and the accelerated override without gating them', () => {
+test('the 2,500-block pair runs separately so CI retries never replay it on a slow baseline (TOL-689)', () => {
+  const stress = selectLaunches({ diagnostics: false, only: 'folded-2500' })
+  assert.deepEqual(requestedScenarios(stress), [
+    'typing-fold-open-2500-1920x1080',
+    'typing-fold-folded-2500-1920x1080',
+  ])
+  assert.equal(selectLaunches({ diagnostics: false }).includes(stress[0]), false)
+})
+
+test('diagnostics add the fold stress case, HiDPI scale 2 and the accelerated override without gating them', () => {
   const diagnostics = LAUNCHES.filter(launch => launch.diagnostic)
   assert.deepEqual(
     diagnostics.map(launch => [launch.name, launch.scale, launch.env]),
     [
+      ['folded-2500', 1, CPU_PAINT_ENV],
       ['large-hidpi', 2, CPU_PAINT_ENV],
       ['large-accelerated', 1, ACCELERATED_ENV],
     ],
@@ -152,6 +170,22 @@ test('the long-code fixtures cover the 710-line vendec block as Pine, unlabeled 
   }
   const vendecBlock = Buffer.byteLength(codeBlockNote(CODE_BLOCK_CASES[0]))
   assert.ok(vendecBlock > 30_000 && vendecBlock < 36_000, `${vendecBlock}`)
+})
+
+test('the fold notes have 1,000 and 2,500 blocks in 10 sections, 3 folded, typed in the last paragraph of the last section (TOL-689)', () => {
+  assert.deepEqual(FOLD_NOTE_CASES.map(foldNoteCase => foldNoteCase.blocks), [1000, 2500])
+  assert.deepEqual(FOLDED_SECTIONS, [2, 5, 8])
+  for (const foldNoteCase of FOLD_NOTE_CASES) {
+    const note = foldNote(foldNoteCase)
+    const body = note.split(`# ${foldNoteCase.title}\n`).at(1)
+    const blocks = body.split('\n').filter(line => line.trim() !== '')
+    assert.equal(blocks.length, foldNoteCase.blocks)
+    assert.equal(blocks.filter(line => line.startsWith('## ')).length, FOLD_NOTE_SECTIONS)
+    assert.ok(note.includes(`## ${foldSectionHeading(FOLD_NOTE_SECTIONS)}\n`))
+    const lastSection = body.split(`## ${foldSectionHeading(FOLD_NOTE_SECTIONS)}\n`).at(1)
+    assert.ok(lastSection.includes(`\n${foldNoteAnchor(foldNoteCase)} `), foldNoteCase.title)
+    assert.equal(note.split(`\n${foldNoteAnchor(foldNoteCase)} `).length, 2, 'the anchor paragraph is unique')
+  }
 })
 
 test('quick open is confirmed only once the typed title is the selected match', () => {
@@ -211,6 +245,9 @@ test('the fixture adds a short typing note, a long note and a scrollable list to
         }),
         codeBlockNote(codeBlockCase),
       )
+    })
+    FOLD_NOTE_CASES.forEach((foldNoteCase, index) => {
+      assert.equal(readText({ file: path.join(vaultDir, `perf-fold-note-${index + 1}.md`) }), foldNote(foldNoteCase))
     })
     assert.ok(listDir({ dir: vaultDir }).includes('.git'))
     delete process.env.GIT_DIR

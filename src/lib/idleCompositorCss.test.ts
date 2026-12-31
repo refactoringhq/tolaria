@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 // literal; the first test fails when a stylesheet is added and not listed here.
 const desktopCss: Record<string, string> = {
   '/src/App.css': readFileSync('src/App.css', 'utf8'),
+  '/src/components/CalloutBlock.css': readFileSync('src/components/CalloutBlock.css', 'utf8'),
   '/src/components/Editor.css': readFileSync('src/components/Editor.css', 'utf8'),
   '/src/components/EditorTheme.css': readFileSync('src/components/EditorTheme.css', 'utf8'),
   '/src/components/SheetEditor.css': readFileSync('src/components/SheetEditor.css', 'utf8'),

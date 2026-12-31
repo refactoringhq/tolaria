@@ -209,6 +209,20 @@ export const DESKTOP_SCENARIOS: readonly ScenarioDefinition[] = [
 		componentHints: ["src/components/inspector/BacklinkPreview.tsx"],
 	},
 	{
+		key: "desktop.editor.callout-style",
+		step: "3.7",
+		title: "Callout style menu",
+		platform: "desktop",
+		flowId: "desktop-editor",
+		source: "desktop-app",
+		role: "Local vault owner",
+		summary:
+			"Click a callout's header icon to pick another style (note, tip, warning, danger, and the other default types).",
+		viewports: DESKTOP_ONLY,
+		themes: DESKTOP_THEMES,
+		componentHints: ["src/components/CalloutStylePicker.tsx"],
+	},
+	{
 		key: "desktop.commands.quick-open",
 		step: "4.1",
 		title: "Quick Open palette",
@@ -413,6 +427,7 @@ export const DESKTOP_FLOWS: readonly FlowDefinition[] = [
 			"desktop.editor.find",
 			"desktop.editor.inspector",
 			"desktop.editor.backlink-preview",
+			"desktop.editor.callout-style",
 		],
 	},
 	{

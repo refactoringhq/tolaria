@@ -51,25 +51,32 @@ describe("rich editor safe table paste", () => {
 		[10000, false],
 		[1.5, false],
 		[-1, false],
-	] as const)("uses the same span rule for paste and serialization: %s", (span, safe) => {
-		const pasted = sanitizePastedTableSpans(
-			tableMarkup([[{ text: "A", span: String(span) }]]),
-		);
-		const serialized = normalizeUnsafeTableCardinalities([
-			{
-				type: "table",
-				content: {
-					type: "tableContent",
-					rows: [{ cells: [{ type: "tableCell", props: { colspan: span } }] }],
+	] as const)(
+		"uses the same span rule for paste and serialization: %s",
+		(span, safe) => {
+			const pasted = sanitizePastedTableSpans(
+				tableMarkup([[{ text: "A", span: String(span) }]]),
+			);
+			const serialized = normalizeUnsafeTableCardinalities([
+				{
+					type: "table",
+					content: {
+						type: "tableContent",
+						rows: [
+							{ cells: [{ type: "tableCell", props: { colspan: span } }] },
+						],
+					},
 				},
-			},
-		]) as { content: { rows: { cells: { props: { colspan: number }[] }[] } }[] }[];
+			]) as {
+				content: { rows: { cells: { props: { colspan: number }[] }[] } }[];
+			}[];
 
-		expect(pasted.includes(`colspan="${span}"`)).toBe(safe);
-		expect(serialized[0]?.content.rows[0]?.cells[0]?.props.colspan).toBe(
-			safe ? span : 1,
-		);
-	});
+			expect(pasted.includes(`colspan="${span}"`)).toBe(safe);
+			expect(serialized[0]?.content.rows[0]?.cells[0]?.props.colspan).toBe(
+				safe ? span : 1,
+			);
+		},
+	);
 
 	it("pastes Markdown with an unsafe table span without a RangeError", () => {
 		const { editor, viewPaste } = guardedEditor();
@@ -107,6 +114,19 @@ describe("rich editor safe table paste", () => {
 	it("ignores values that are not BlockNote editors", () => {
 		expect(() => installRichEditorSafeTablePaste(null)).not.toThrow();
 		expect(() => installRichEditorSafeTablePaste({})).not.toThrow();
+	});
+
+	it("strips script handlers from pasted markup before BlockNote parses it", () => {
+		const { editor, viewPaste } = guardedEditor();
+		const image = document.createElement("img");
+		image.setAttribute("src", "https://example.com/a.png");
+		image.setAttribute("onerror", "window.pasted = true");
+
+		editor.pasteHTML(String(Reflect.get(image, "outerHTML")), true);
+
+		const pasted = String(viewPaste.mock.calls[0]?.[0]);
+		expect(pasted).toContain("https://example.com/a.png");
+		expect(pasted).not.toContain("onerror");
 	});
 
 	it("sanitizes raw BlockNote clipboard markup before ProseMirror parses it", () => {

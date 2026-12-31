@@ -1116,6 +1116,7 @@
   "editor.htmlBlock.previewTitle": "サンドボックス化されたHTMLブロックのプレビュー",
   "editor.htmlBlock.blockedFallback": "このHTMLはサンドボックスのルールによってブロックされました。",
   "editor.callout.defaultHeading": "注",
+  "editor.callout.changeStyle": "吹き出しのスタイルを変更",
   "tableOfContents.title": "目次",
   "tableOfContents.close": "目次を閉じる",
   "tableOfContents.empty": "このノートには見出しがありません",
