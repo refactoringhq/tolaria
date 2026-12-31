@@ -1,6 +1,7 @@
 import { BlockNoteEditor, type PartialBlock } from '@blocknote/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { schema } from './editorSchema'
+import { BLOCK_OUTER_SELECTOR } from './tolariaBlockNoteDom'
 import { toggleCollapsedHeading } from './tolariaCollapsedSections'
 import {
   COLLAPSED_HIDDEN_BLOCK_ATTRIBUTE,
@@ -122,6 +123,37 @@ describe('collapsed section decorations', () => {
     expect(hiddenBlockIds(editor)).toEqual(['hidden-a', 'hidden-b'])
     const foldTransactions = dispatch.mock.calls.filter(([transaction]) => transaction.getMeta('addToHistory') === false)
     expect(foldTransactions).toHaveLength(0)
+  })
+
+  it('does not rescan all rendered blocks on each keystroke with a fold', async () => {
+    // BlockNote appends a trailing paragraph on the first edit to the last block.
+    const editor = mountEditor({ initialContent: [...sectionBlocks(), { id: 'tail', type: 'paragraph' }] })
+    foldHeading(editor, 'heading')
+    editor.setTextCursorPosition('after', 'end')
+    await nextFrame()
+    await nextFrame()
+    const queries = vi.spyOn(requiredEditorElement(editor), 'querySelectorAll')
+
+    editor.insertInlineContent('a')
+    await nextFrame()
+    editor.insertInlineContent('b')
+    await nextFrame()
+
+    expect(queries).not.toHaveBeenCalledWith(BLOCK_OUTER_SELECTOR)
+    expect(hiddenBlockIds(editor)).toEqual(['hidden-a', 'hidden-b'])
+  })
+
+  it('updates fold boundaries when a heading changes level just before typing', async () => {
+    const editor = mountEditor({ initialContent: [...sectionBlocks(), { id: 'tail', type: 'paragraph' }] })
+    foldHeading(editor, 'heading')
+    await nextFrame()
+    editor.updateBlock('next', { type: 'heading', props: { level: 3 } })
+    editor.setTextCursorPosition('heading', 'end')
+    editor.insertInlineContent('!')
+
+    await nextFrame()
+
+    expect(hiddenBlockIds(editor)).toEqual(['hidden-a', 'hidden-b', 'next', 'after', 'tail'])
   })
 
   it('hides a block added at the end of a folded section on the next frame', async () => {
