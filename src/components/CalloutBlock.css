@@ -66,6 +66,10 @@
 	cursor: pointer;
 }
 
+.tolaria-callout__style-trigger svg {
+	pointer-events: none;
+}
+
 .tolaria-callout__style-trigger:hover,
 .tolaria-callout__style-trigger[data-state="open"] {
 	background: var(--bg-hover);
