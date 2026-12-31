@@ -26,7 +26,18 @@ function sectionBlocks(): FixtureBlock[] {
 const editorElements = new WeakMap<TestEditor, HTMLElement>()
 
 // The app's BlockNoteView renders the editor in .bn-editor inside this container.
-function mountEditor({ withPlugin = true } = {}) {
+function nestedSectionBlocks(): FixtureBlock[] {
+  return [
+    { id: 'outer', type: 'heading', content: 'Outer', props: { level: 2 } },
+    { id: 'outer-text', type: 'paragraph', content: 'Outer text' },
+    { id: 'inner', type: 'heading', content: 'Inner', props: { level: 3 } },
+    { id: 'inner-text', type: 'paragraph', content: 'Inner text' },
+    { id: 'parent', type: 'bulletListItem', content: 'Parent', children: [{ id: 'child', type: 'bulletListItem', content: 'Child' }] },
+    { id: 'sibling', type: 'heading', content: 'Sibling', props: { level: 2 } },
+  ]
+}
+
+function mountEditor({ withPlugin = true, initialContent = sectionBlocks() } = {}) {
   const container = document.createElement('div')
   container.className = 'editor__blocknote-container'
   const editorElement = document.createElement('div')
@@ -35,7 +46,7 @@ function mountEditor({ withPlugin = true } = {}) {
   document.body.appendChild(container)
   const editor = BlockNoteEditor.create({
     extensions: withPlugin ? [createTolariaCollapsedSectionsExtension()] : [],
-    initialContent: sectionBlocks(),
+    initialContent,
     schema,
   })
   editor.mount(editorElement)
@@ -122,6 +133,26 @@ describe('collapsed section decorations', () => {
     await nextFrame()
 
     expect(hiddenBlockIds(editor)).toEqual(['hidden-a', 'hidden-b', 'added'])
+  })
+
+  it('keeps nested folds when the outer section is folded and unfolded', () => {
+    const editor = mountEditor({ initialContent: nestedSectionBlocks() })
+    foldHeading(editor, 'inner')
+    expect(hiddenBlockIds(editor)).toEqual(['inner-text', 'parent', 'child'])
+
+    foldHeading(editor, 'outer')
+    expect(hiddenBlockIds(editor)).toEqual(['outer-text', 'inner', 'inner-text', 'parent', 'child'])
+
+    foldHeading(editor, 'outer')
+    expect(hiddenBlockIds(editor)).toEqual(['inner-text', 'parent', 'child'])
+  })
+
+  it('folds the children of a list item', () => {
+    const editor = mountEditor({ initialContent: nestedSectionBlocks() })
+
+    foldHeading(editor, 'parent')
+
+    expect(hiddenBlockIds(editor)).toEqual(['child'])
   })
 
   it('falls back to the stylesheet for an editor without the plugin', () => {
