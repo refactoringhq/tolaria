@@ -28,7 +28,6 @@ import {
   removeCollapsedSectionStyle,
   syncCollapsedSectionStyle,
 } from './tolariaCollapsedSectionsStyle'
-import { collapsedStructureVersion, syncCollapsedHiddenBlocks } from './tolariaCollapsedSectionsDecorations'
 import {
   collapsedHeadingDotsHitFromEvent,
   collapsedHeadingIdFromDotsEvent,
@@ -39,11 +38,6 @@ export type { CollapsibleBlock } from './tolariaCollapsedSectionsModel'
 export { blockHeadingLevel, collapsedSectionEndBlock } from './tolariaCollapsedSectionsModel'
 
 
-type CollapsedSectionRenderTarget = {
-  editor: TolariaBlockNoteEditor
-  editorElement: HTMLElement
-  store: CollapsedHeadingStore
-}
 type CollapsedHeadingRenderingController = {
   attachedEditorElement: HTMLElement | null
   frame: number | null
@@ -57,12 +51,59 @@ export function useCollapsedHeadingIds(editor: TolariaBlockNoteEditor) {
   return store.collapsedHeadingIds
 }
 
-function collapsedSectionRenderStateFor(
-  editor: TolariaBlockNoteEditor,
+function applyCollapsedSectionRenderingToElement(
   editorElement: HTMLElement,
-  store: CollapsedHeadingStore,
+  collapsedHeadingIds: ReadonlySet<string>,
+  fallbackBlocks: readonly CollapsibleBlock[],
+  visibleBlockIds: ReadonlySet<string>,
 ) {
+  const blockElements = renderedSectionBlockElements(editorElement)
+  const renderState = mergeCollapsedSectionRenderStates(
+    fallbackBlocks.length > 0
+      ? collapsedSectionRenderState(fallbackBlocks, collapsedHeadingIds, visibleBlockIds)
+      : emptyCollapsedSectionRenderState(),
+    blockElements.length > 0
+      ? collapsedSectionRenderStateFromElements(blockElements, collapsedHeadingIds, visibleBlockIds)
+      : emptyCollapsedSectionRenderState(),
+  )
+
+  syncCollapsedSectionStyle(editorElement, renderState)
+}
+
+function applyCollapsedSectionRenderingFromHeadingIds(
+  editorElement: HTMLElement,
+  collapsedHeadingIds: ReadonlySet<string>,
+  fallbackBlocks: readonly CollapsibleBlock[] = [],
+  visibleBlockIds: ReadonlySet<string> = new Set(),
+) {
+  applyCollapsedSectionRenderingToElement(editorElement, collapsedHeadingIds, fallbackBlocks, visibleBlockIds)
+}
+
+function applyCollapsedSectionRendering(
+  editor: TolariaBlockNoteEditor,
+  collapsedHeadingIds: ReadonlySet<string>,
+) {
+  const editorElement = editorBlockElement(editor)
+  if (!editorElement) return
+
+  applyCollapsedSectionRenderingToElement(
+    editorElement,
+    collapsedHeadingIds,
+    editor.document as readonly CollapsibleBlock[],
+    collapsedHeadingStore(editor).visibleBlockIds,
+  )
+}
+
+export function collapsedSectionHiddenBlockIds(editor: TolariaBlockNoteEditor): ReadonlySet<string> {
+  const store = collapsedHeadingStore(editor)
+  if (store.collapsedHeadingIds.size === 0) return new Set()
+
   const fallbackBlocks = editor.document as readonly CollapsibleBlock[]
+  const editorElement = editorBlockElement(editor)
+  if (!editorElement) {
+    return collapsedSectionRenderState(fallbackBlocks, store.collapsedHeadingIds, store.visibleBlockIds).hiddenBlockIds
+  }
+
   const blockElements = renderedSectionBlockElements(editorElement)
   return mergeCollapsedSectionRenderStates(
     fallbackBlocks.length > 0
@@ -71,48 +112,7 @@ function collapsedSectionRenderStateFor(
     blockElements.length > 0
       ? collapsedSectionRenderStateFromElements(blockElements, store.collapsedHeadingIds, store.visibleBlockIds)
       : emptyCollapsedSectionRenderState(),
-  )
-}
-
-function editorView(editor: TolariaBlockNoteEditor) {
-  try {
-    return editor.prosemirrorView
-  } catch {
-    return undefined
-  }
-}
-
-// Hidden blocks are marked through editor decorations, so the stylesheet needs one rule for
-// them instead of one selector per block (only an editor without the plugin still needs those).
-function renderCollapsedSections({ editor, editorElement, store }: CollapsedSectionRenderTarget) {
-  const renderState = collapsedSectionRenderStateFor(editor, editorElement, store)
-  const hiddenByDecorations = syncCollapsedHiddenBlocks(editorView(editor), renderState.hiddenBlockIds)
-  syncCollapsedSectionStyle(editorElement, renderState, hiddenByDecorations ? 'decorated' : 'selectors')
-}
-
-function applyCollapsedSectionRendering(editor: TolariaBlockNoteEditor) {
-  const editorElement = editorBlockElement(editor)
-  if (!editorElement) return
-
-  renderCollapsedSections({ editor, editorElement, store: collapsedHeadingStore(editor) })
-}
-
-function clearCollapsedSectionRendering(editor: TolariaBlockNoteEditor, editorElement: HTMLElement) {
-  syncCollapsedHiddenBlocks(editorView(editor), new Set())
-  removeCollapsedSectionStyle(editorElement)
-}
-
-export function collapsedSectionHiddenBlockIds(editor: TolariaBlockNoteEditor): ReadonlySet<string> {
-  const store = collapsedHeadingStore(editor)
-  if (store.collapsedHeadingIds.size === 0) return new Set()
-
-  const editorElement = editorBlockElement(editor)
-  if (!editorElement) {
-    const fallbackBlocks = editor.document as readonly CollapsibleBlock[]
-    return collapsedSectionRenderState(fallbackBlocks, store.collapsedHeadingIds, store.visibleBlockIds).hiddenBlockIds
-  }
-
-  return collapsedSectionRenderStateFor(editor, editorElement, store).hiddenBlockIds
+  ).hiddenBlockIds
 }
 
 export function isCollapsibleSectionBlockForEditor(
@@ -127,13 +127,22 @@ export function isCollapsibleSectionBlockForEditor(
   return Boolean(blockElement && renderedListItemHasChildren(blockElement))
 }
 
-function expandCollapsedHeading(target: CollapsedSectionRenderTarget, headingId: string) {
-  const { store } = target
+function expandCollapsedHeading(
+  editorElement: HTMLElement,
+  store: CollapsedHeadingStore,
+  headingId: string,
+  fallbackBlocks: readonly CollapsibleBlock[] = [],
+) {
   const collapsedHeadingIds = new Set(store.collapsedHeadingIds)
   if (!collapsedHeadingIds.delete(headingId)) return
 
   store.collapsedHeadingIds = collapsedHeadingIds
-  renderCollapsedSections(target)
+  applyCollapsedSectionRenderingFromHeadingIds(
+    editorElement,
+    store.collapsedHeadingIds,
+    fallbackBlocks,
+    store.visibleBlockIds,
+  )
   store.emit()
 }
 
@@ -148,12 +157,12 @@ function ensureCollapsedHeadingRenderer(
   if (!ownerWindow) return
 
   let frame: number | null = null
-  const target: CollapsedSectionRenderTarget = { editor, editorElement, store }
-  let version: number | undefined
-  const apply = () => {
-    renderCollapsedSections(target)
-    version = collapsedStructureVersion(editorView(editor))
-  }
+  const apply = () => { applyCollapsedSectionRenderingFromHeadingIds(
+    editorElement,
+    store.collapsedHeadingIds,
+    editor.document as readonly CollapsibleBlock[],
+    store.visibleBlockIds,
+  ); }
   const scheduleApply = () => {
     if (frame !== null) return
     frame = ownerWindow.requestAnimationFrame(() => {
@@ -161,14 +170,7 @@ function ensureCollapsedHeadingRenderer(
       apply()
     })
   }
-  // The plugin already moves decorations through inline edits. A structural edit must
-  // still schedule a scan even if another keystroke arrives before the next frame.
-  const onDocumentChange = () => {
-    const next = collapsedStructureVersion(editorView(editor))
-    if (next !== undefined && next === version) return
-    scheduleApply()
-  }
-  const mutationObserver = new ownerWindow.MutationObserver(onDocumentChange)
+  const mutationObserver = new ownerWindow.MutationObserver(scheduleApply)
   mutationObserver.observe(editorElement, {
     childList: true,
     subtree: true,
@@ -210,14 +212,19 @@ function ensureCollapsedHeadingRenderer(
     event.preventDefault()
     event.stopPropagation()
     setHoveredDotsHit()
-    expandCollapsedHeading(target, headingId)
+    expandCollapsedHeading(
+      editorElement,
+      store,
+      headingId,
+      editor.document as readonly CollapsibleBlock[],
+    )
   }
   editorElement.addEventListener('mousemove', handleCollapsedHeadingMouseMove, true)
   editorElement.addEventListener('mouseleave', handleCollapsedHeadingMouseLeave, true)
   editorElement.addEventListener('mousedown', handleCollapsedHeadingMouseDown, true)
   editorElement.addEventListener('click', handleCollapsedHeadingClick, true)
   const unsubscribeStore = store.subscribe(scheduleApply)
-  const unsubscribeEditorChange = editor.onChange(onDocumentChange)
+  const unsubscribeEditorChange = editor.onChange(scheduleApply)
   const cleanup = () => {
     if (frame !== null) ownerWindow.cancelAnimationFrame(frame)
     mutationObserver.disconnect()
@@ -226,7 +233,7 @@ function ensureCollapsedHeadingRenderer(
     editorElement.removeEventListener('mouseleave', handleCollapsedHeadingMouseLeave, true)
     editorElement.removeEventListener('mousedown', handleCollapsedHeadingMouseDown, true)
     editorElement.removeEventListener('click', handleCollapsedHeadingClick, true)
-    clearCollapsedSectionRendering(editor, editorElement)
+    removeCollapsedSectionStyle(editorElement)
     unsubscribeEditorChange()
     unsubscribeStore()
   }
@@ -276,18 +283,23 @@ function applyCollapsedHeadingToggleRendering(options: {
   }
 
   if (!editorElement) {
-    applyCollapsedSectionRendering(editor)
+    applyCollapsedSectionRendering(editor, store.collapsedHeadingIds)
     return
   }
 
   ensureCollapsedHeadingRenderer(editor, editorElement, store)
-  renderCollapsedSections({ editor, editorElement, store })
+  applyCollapsedSectionRenderingFromHeadingIds(
+    editorElement,
+    store.collapsedHeadingIds,
+    editor.document as readonly CollapsibleBlock[],
+    store.visibleBlockIds,
+  )
 }
 
 export function keepBlockVisibleOutsideCollapsedSection(editor: TolariaBlockNoteEditor, blockId: string) {
   const store = collapsedHeadingStore(editor)
   store.visibleBlockIds.add(blockId)
-  applyCollapsedSectionRendering(editor)
+  applyCollapsedSectionRendering(editor, store.collapsedHeadingIds)
 }
 
 function releaseAttachedCollapsedHeadingRenderer(controller: CollapsedHeadingRenderingController) {
