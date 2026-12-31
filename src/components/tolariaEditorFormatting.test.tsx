@@ -7,15 +7,11 @@ vi.mock('../lib/telemetry', () => ({
 }))
 
 import { trackEvent } from '../lib/telemetry'
-import type { ObsidianCalloutType } from '../utils/calloutCatalog'
-import { CALLOUT_BLOCK_TYPE } from '../utils/calloutMarkdown'
 import { HTML_BLOCK_DEFAULT_HEIGHT, HTML_BLOCK_TYPE } from '../utils/htmlBlockMarkdown'
 import { MATH_BLOCK_TYPE } from '../utils/mathMarkdown'
 import { mermaidFenceSource } from '../utils/mermaidMarkdown'
-import { calloutIconForType } from './calloutIcons'
 import {
   addItemsToMediaGroup,
-  createCalloutSlashMenuItem,
   createDateTimeSlashMenuItems,
   createMathSlashMenuItem,
   createSandboxBlockSlashMenuItem,
@@ -33,8 +29,7 @@ function createSlashCommandEditorFixture() {
   const editor = {
     getTextCursorPosition: () => ({ block }),
     insertInlineContent: () => {},
-    replaceBlocks: () => ({ insertedBlocks: [{ id: 'inserted-block' }] }),
-    setTextCursorPosition: () => {},
+    replaceBlocks: () => {},
     updateBlock: () => {},
   }
 
@@ -43,7 +38,6 @@ function createSlashCommandEditorFixture() {
     editor: editor as never,
     insertInlineContent: vi.spyOn(editor, 'insertInlineContent'),
     replaceBlocks: vi.spyOn(editor, 'replaceBlocks'),
-    setTextCursorPosition: vi.spyOn(editor, 'setTextCursorPosition'),
     updateBlock: vi.spyOn(editor, 'updateBlock'),
   }
 }
@@ -292,78 +286,6 @@ describe('tolariaEditorFormatting', () => {
     }])
     expect(updateBlock).not.toHaveBeenCalled()
     expect(trackEvent).toHaveBeenCalledWith('editor_math_slash_command_used')
-  })
-
-  it('creates a callout parent command with every default style in its submenu', () => {
-    const { block, editor, replaceBlocks } = createSlashCommandEditorFixture()
-    const calloutTypeTitles = Object.fromEntries([
-      'note',
-      'abstract',
-      'info',
-      'todo',
-      'tip',
-      'success',
-      'question',
-      'warning',
-      'failure',
-      'danger',
-      'bug',
-      'example',
-      'quote',
-    ].map(type => [type, type])) as Record<ObsidianCalloutType, string>
-    const calloutItem = createCalloutSlashMenuItem(editor, {
-      calloutTitle: 'Callout',
-      calloutTypeTitles,
-    })
-
-    expect(calloutItem).toEqual(expect.objectContaining({
-      key: 'callout',
-      title: 'Callout',
-      aliases: ['admonition', 'alert', 'aside'],
-    }))
-    expect(calloutItem.submenuItems?.map(item => item.key)).toEqual(
-      Object.keys(calloutTypeTitles).map(type => `callout_${type}`),
-    )
-
-    calloutItem.submenuItems?.find(item => item.key === 'callout_tip')?.onItemClick()
-
-    expect(replaceBlocks).toHaveBeenCalledWith([block], [{
-      type: CALLOUT_BLOCK_TYPE,
-      props: { calloutType: 'tip', title: '' },
-    }])
-    expect(trackEvent).toHaveBeenCalledWith('editor_callout_slash_command_used', {
-      type: 'tip',
-    })
-  })
-
-  it('puts the cursor in the body of a callout inserted from the slash menu', () => {
-    const { editor, setTextCursorPosition } = createSlashCommandEditorFixture()
-
-    createCalloutSlashMenuItem(editor).submenuItems
-      ?.find(item => item.key === 'callout_note')
-      ?.onItemClick()
-
-    expect(setTextCursorPosition).toHaveBeenCalledWith('inserted-block', 'end')
-  })
-
-  it('uses a distinct Phosphor icon for every default callout type', () => {
-    const types: ObsidianCalloutType[] = [
-      'note', 'abstract', 'info', 'todo', 'tip', 'success', 'question',
-      'warning', 'failure', 'danger', 'bug', 'example', 'quote',
-    ]
-
-    expect(new Set(types.map(calloutIconForType)).size).toBe(types.length)
-  })
-
-  it('renders one Phosphor icon node for each callout submenu item', () => {
-    const { editor } = createSlashCommandEditorFixture()
-    const submenuItems = createCalloutSlashMenuItem(editor).submenuItems ?? []
-
-    submenuItems.forEach((item) => {
-      const type = item.key.replace('callout_', '')
-      expect(isValidElement(item.icon)).toBe(true)
-      expect((item.icon as ReactElement).type).toBe(calloutIconForType(type))
-    })
   })
 
   it('inserts resolved local date and time values from slash commands', () => {

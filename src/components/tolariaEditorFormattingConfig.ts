@@ -34,11 +34,7 @@ import {
 } from '@phosphor-icons/react'
 import { createElement, type ReactElement } from 'react'
 import { trackEvent } from '../lib/telemetry'
-import {
-  OBSIDIAN_CALLOUT_DEFINITIONS,
-  type ObsidianCalloutType,
-} from '../utils/calloutCatalog'
-import { CALLOUT_BLOCK_TYPE, calloutHeading } from '../utils/calloutMarkdown'
+import type { ObsidianCalloutType } from '../utils/calloutCatalog'
 import { HTML_BLOCK_DEFAULT_HEIGHT, HTML_BLOCK_TYPE } from '../utils/htmlBlockMarkdown'
 import { MATH_BLOCK_TYPE } from '../utils/mathMarkdown'
 import { MERMAID_BLOCK_TYPE, mermaidFenceSource } from '../utils/mermaidMarkdown'
@@ -48,7 +44,7 @@ import {
   type RichEditorBlockTypeKey,
 } from '../utils/richEditorBlockTypes'
 import { TLDRAW_BLOCK_TYPE, TLDRAW_DEFAULT_HEIGHT } from '../utils/tldrawMarkdown'
-import { calloutIconForType } from './calloutIcons'
+import { createCalloutSlashMenuItem } from './calloutSlashMenuItem'
 
 export type TolariaSlashMenuItem = DefaultReactSuggestionItem & {
   key: string
@@ -60,11 +56,7 @@ type TolariaBlockTypeSelectItem = RichEditorBlockTypeDefinition & {
 type SlashInsertEditor = {
   getTextCursorPosition: () => { block: unknown }
   insertInlineContent: (content: string, options: { updateSelection: true }) => void
-  replaceBlocks: (
-    blocksToReplace: unknown[],
-    blocksToInsert: Array<Record<string, unknown>>,
-  ) => { insertedBlocks?: Array<{ id: string }> } | undefined
-  setTextCursorPosition?: (blockId: string, placement: 'end') => void
+  replaceBlocks: (blocksToReplace: unknown[], blocksToInsert: Array<Record<string, unknown>>) => void
 }
 type BlockSlashMenuItemConfig = {
   aliases: string[]
@@ -74,7 +66,7 @@ type BlockSlashMenuItemConfig = {
   title: string
   type: string
 }
-type TolariaSlashMenuLabels = {
+export type TolariaSlashMenuLabels = {
   calloutTitle: string
   calloutTypeTitles: Record<ObsidianCalloutType, string>
   dateTitle: string
@@ -160,10 +152,6 @@ const TOLARIA_SLASH_MENU_ICONS: Partial<Record<string, PhosphorIcon>> = {
   video: Video,
   whiteboard: ScribbleLoop,
 }
-
-const DEFAULT_CALLOUT_TYPE_TITLES = Object.fromEntries(
-  OBSIDIAN_CALLOUT_DEFINITIONS.map(({ type }) => [type, calloutHeading(type, '')]),
-) as Record<ObsidianCalloutType, string>
 
 const DATE_TIME_SLASH_COMMANDS: ReadonlyArray<{
   aliases: string[]
@@ -296,46 +284,6 @@ export function createSandboxBlockSlashMenuItem(
       html: HTML_SLASH_COMMAND_SOURCE,
     },
   })
-}
-
-export function createCalloutSlashMenuItem(
-  editor: Parameters<typeof getDefaultReactSlashMenuItems>[0],
-  labels: Pick<TolariaSlashMenuLabels, 'calloutTitle' | 'calloutTypeTitles'> = {
-    calloutTitle: 'Callout',
-    calloutTypeTitles: DEFAULT_CALLOUT_TYPE_TITLES,
-  },
-): TolariaSlashMenuItem {
-  const blockEditor = editor as unknown as SlashInsertEditor
-  const submenuItems = OBSIDIAN_CALLOUT_DEFINITIONS.map(({ aliases, type }) => ({
-    aliases: [...aliases],
-    icon: createElement(calloutIconForType(type), {
-      'aria-hidden': true,
-      className: 'size-[18px]',
-      size: 18,
-      weight: 'regular',
-    }),
-    key: `callout_${type}`,
-    onItemClick: () => {
-      const block = blockEditor.getTextCursorPosition().block
-      const result = blockEditor.replaceBlocks([block], [{
-        type: CALLOUT_BLOCK_TYPE,
-        props: { calloutType: type, title: '' },
-      }])
-      const inserted = result?.insertedBlocks?.at(0)
-      if (inserted) blockEditor.setTextCursorPosition?.(inserted.id, 'end')
-      trackEvent('editor_callout_slash_command_used', { type })
-    },
-    title: labels.calloutTypeTitles[type],
-  } satisfies TolariaSlashMenuItem))
-
-  return {
-    aliases: ['admonition', 'alert', 'aside'],
-    badge: '›',
-    key: 'callout',
-    onItemClick: () => {},
-    submenuItems,
-    title: labels.calloutTitle,
-  } as TolariaSlashMenuItem
 }
 
 function createBlockSlashMenuItem(
