@@ -1,8 +1,9 @@
-// Code-block and long-note typing cases of the Linux render latency gate (TOL-541, ADR 0331).
+// Code-block, long-note and folded-note typing cases of the Linux render latency gate (TOL-541,
+// ADR 0331; TOL-689, ADR 0361).
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import test from 'node:test'
-import { CODE_BLOCK_CASES, CODE_BLOCK_LINE_COUNT, codeBlockScenario } from './linux-render-perf-fixture.mjs'
+import { CODE_BLOCK_CASES, CODE_BLOCK_LINE_COUNT, codeBlockScenario, FOLD_NOTE_CASES, foldNoteScenario } from './linux-render-perf-fixture.mjs'
 import { blockingFindings, evaluateReport, fastestAttempt } from './linux-render-perf-gate.mjs'
 import { renderMarkdown } from './linux-render-perf-report.mjs'
 import { TYPING_PROBE } from './linux-render-perf-scenarios.mjs'
@@ -261,4 +262,48 @@ test('the typing probe runs no timer, keeps one probe per page and records the g
   const state = page.window.__tolariaRenderPerf
   assert.deepEqual(state.gaps, [[4, 60, 16]])
   assert.deepEqual(state.samples, [80])
+})
+
+const foldReport = ({ blocks, folded, open }) => {
+  const typing = median => ({ ...scenario({ keyToSecondFrameMs: { count: 49, median, p90: median, p95: median } }), longTasks: { count: 0, maxMs: 0, totalMs: 0 } })
+  const [openName, foldedName] = [false, true].map(isFolded => foldNoteScenario({ blocks }, isFolded))
+  return {
+    host,
+    requestedScenarios: [openName, foldedName],
+    scenarios: { [foldedName]: typing(folded), [openName]: typing(open) },
+    sha: 'head',
+  }
+}
+
+const foldFindings = measured => blockingFindings(evaluateReport({ baseline: null, budgets: budgetsFile, report: foldReport(measured) }))
+
+test('each folded long note is gated on p50, p95 and 1.5x the same note unfolded, which stays report-only (TOL-689)', () => {
+  for (const foldNoteCase of FOLD_NOTE_CASES) {
+    const folded = typingBudgetOf(foldNoteScenario(foldNoteCase, true))
+    const open = typingBudgetOf(foldNoteScenario(foldNoteCase, false))
+    assert.equal(folded?.absoluteGate, 'enforced', foldNoteCase.title)
+    assert.equal(typeof folded.maxMedianMs, 'number', foldNoteCase.title)
+    assert.equal(typeof folded.maxP95Ms, 'number', foldNoteCase.title)
+    assert.equal(folded.relativeToScenario, foldNoteScenario(foldNoteCase, false), foldNoteCase.title)
+    assert.equal(folded.maxRatio, 1.5, foldNoteCase.title)
+    assert.ok(folded.minSamples >= 49, foldNoteCase.title)
+    assert.equal(open?.absoluteGate, 'report-only', foldNoteCase.title)
+    assert.equal(open.compareToMain, false, foldNoteCase.title)
+  }
+})
+
+test('the folded-note numbers measured before the TOL-689 fix fail the gate and the ones after it pass', () => {
+  // Linux app, agent-claude: before the fix 489 / 69 ms at 1,000 blocks and 6,727 / 168 ms at
+  // 2,500 (folded / unfolded); after it, the slowest of 13 repeats.
+  assert.deepEqual(foldFindings({ blocks: 1000, folded: 489, open: 69 }).map(finding => finding.reason).sort(), ['median-over-budget', 'p95-over-budget', 'relative-budget-exceeded'])
+  assert.ok(foldFindings({ blocks: 2500, folded: 6727, open: 168 }).some(finding => finding.reason === 'relative-budget-exceeded'))
+  assert.deepEqual(foldFindings({ blocks: 1000, folded: 94, open: 76 }), [])
+  assert.deepEqual(foldFindings({ blocks: 2500, folded: 194, open: 172 }), [])
+})
+
+test('a folded note slower than 1.5x the unfolded one blocks even within its absolute thresholds', () => {
+  const [finding] = foldFindings({ blocks: 2500, folded: 200, open: 120 })
+  assert.equal(finding.reason, 'relative-budget-exceeded')
+  assert.equal(finding.reference, 'typing-fold-open-2500-1920x1080')
+  assert.equal(finding.limit, 180)
 })
