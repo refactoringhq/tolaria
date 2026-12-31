@@ -1,5 +1,7 @@
 import { markdownToHTML } from "@blocknote/core";
+import DOMPurify from "dompurify";
 import { isSafeTableSpan as isSafeTableSpanNumber } from "./blockNoteTableCardinality";
+import { normalizePastedTableLayout } from "./pastedTableLayout";
 
 // BlockNote sizes arrays from pasted table spans, so a fractional, negative
 // or huge colspan/rowspan throws "Invalid array length" mid-paste (TOL-452).
@@ -43,6 +45,10 @@ export function sanitizePastedTableSpans(markup: string): string {
 	for (const cell of Array.from(parsed.querySelectorAll("td, th"))) {
 		changed = sanitizeCellSpans(cell) || changed;
 	}
+	// Merged cells BlockNote cannot place on its grid throw mid-paste (TOL-691).
+	for (const table of Array.from(parsed.querySelectorAll("table"))) {
+		changed = normalizePastedTableLayout(table) || changed;
+	}
 	return changed ? bodyMarkup(parsed) : markup;
 }
 
@@ -65,8 +71,10 @@ export function installRichEditorSafeTablePaste(editor: unknown): void {
 	const pasteMarkup = (
 		editorMethod(editor, CLIPBOARD_PASTE_METHOD) as ClipboardPaste
 	).bind(editor);
+	// BlockNote parses pasted markup in the live document, so strip script
+	// handlers first, as the block clipboard does with its copied markup.
 	const guardedPaste: ClipboardPaste = (markup, raw = false) => {
-		pasteMarkup(sanitizePastedTableSpans(markup), raw);
+		pasteMarkup(sanitizePastedTableSpans(DOMPurify.sanitize(markup)), raw);
 	};
 	Reflect.set(editor, CLIPBOARD_PASTE_METHOD, guardedPaste);
 	// BlockNote's own pasteMarkdown converts to markup and pastes it internally,
