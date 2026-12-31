@@ -1,6 +1,6 @@
 // Throwaway vault for the Linux render latency gate (TOL-512): a copy of demo-vault-v2
 // plus a short typing note, a long note, enough small notes to make the list scroll and notes
-// with one long code block (TOL-537, TOL-541). Every note is generated; none comes from a real vault.
+// with one long code block (TOL-537, TOL-541) and long notes whose headings get folded (TOL-689). Every note is generated; none comes from a real vault.
 import { execFileSync } from 'node:child_process'
 import { cpSync } from 'node:fs'
 import path from 'node:path'
@@ -22,12 +22,49 @@ export const CODE_BLOCK_CASES = [
   { language: 'pine', lines: 1500, title: 'Perf Huge Pine Block' },
 ]
 
+// TOL-689: a note of 10 sections, 3 of them folded, as in the GitHub report (issue 1424) where a
+// key took 199 ms at 1,000 blocks and 754 ms at 2,500, against 7 and 13 ms with nothing folded.
+export const FOLD_NOTE_CASES = [
+  { blocks: 1000, title: 'Perf Fold Note 1000' },
+  { blocks: 2500, title: 'Perf Fold Note 2500' },
+]
+export const FOLD_NOTE_SECTIONS = 10
+export const FOLDED_SECTIONS = [2, 5, 8]
+
 export function codeBlockLines({ lines = CODE_BLOCK_LINE_COUNT }) {
   return lines
 }
 
 export function codeBlockScenario(codeBlockCase) {
   return `typing-code-${codeBlockCase.language || 'none'}-${codeBlockLines(codeBlockCase)}-1920x1080`
+}
+
+export function foldNoteScenario({ blocks }, folded) {
+  return `typing-fold-${folded ? 'folded' : 'open'}-${blocks}-1920x1080`
+}
+
+export function foldSectionHeading(section) {
+  return `Part ${section} heading`
+}
+
+function foldSectionBodyLength({ blocks }) {
+  return blocks / FOLD_NOTE_SECTIONS - 1
+}
+
+// Keys go at the end of the last paragraph of the last section, which is never folded.
+export function foldNoteAnchor(foldNoteCase) {
+  const lastParagraph = Math.floor((foldSectionBodyLength(foldNoteCase) - 1) / 3) * 3
+  return `Part ${FOLD_NOTE_SECTIONS} line ${lastParagraph + 1} keeps`
+}
+
+function foldSectionBlock(section, line) {
+  if (line % 3 === 1) return `\nPart ${section} line ${line} keeps an ordinary paragraph of prose to paint while we type.\n`
+  return `- Point ${line} of part ${section}`
+}
+
+function foldSection(foldNoteCase, section) {
+  const body = Array.from({ length: foldSectionBodyLength(foldNoteCase) }, (_, index) => foldSectionBlock(section, index + 1))
+  return [`## ${foldSectionHeading(section)}`, ...body, ''].join('\n')
 }
 
 function noteFile(title, body) {
@@ -52,6 +89,11 @@ function longNoteSection(index) {
 export function longNote(sections = 120) {
   const body = Array.from({ length: sections }, (_, index) => longNoteSection(index + 1)).join('\n')
   return noteFile(LONG_NOTE_TITLE, body)
+}
+
+export function foldNote(foldNoteCase) {
+  const sections = Array.from({ length: FOLD_NOTE_SECTIONS }, (_, index) => foldSection(foldNoteCase, index + 1))
+  return noteFile(foldNoteCase.title, sections.join('\n'))
 }
 
 export function listNoteName(index) {
@@ -91,6 +133,9 @@ export function createFixtureVault({ repoRoot, vaultDir }) {
     writeFile({ file: path.join(vaultDir, `perf-long-code-${index + 1}.md`), content: codeBlockNote(codeBlockCase) })
   })
   writeFile({ file: path.join(vaultDir, 'perf-long-scroll-note.md'), content: longNote() })
+  FOLD_NOTE_CASES.forEach((foldNoteCase, index) => {
+    writeFile({ file: path.join(vaultDir, `perf-fold-note-${index + 1}.md`), content: foldNote(foldNoteCase) })
+  })
   const listDir = ensureDir({ dir: path.join(vaultDir, 'perf-list') })
   for (let index = 1; index <= LIST_NOTE_COUNT; index += 1) {
     writeFile({ file: path.join(listDir, listNoteName(index)), content: listNote(index) })

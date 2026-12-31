@@ -23,6 +23,7 @@ import { createImeCompositionKeyGuardExtension } from "./imeCompositionKeyGuardE
 import { createMarkdownHighlightShortcutExtension } from "./markdownHighlightShortcutExtension";
 import { RICH_EDITOR_BLOCKNOTE_PERFORMANCE_OPTIONS } from "./richEditorBlockNoteOptions";
 import { createRichEditorBlockSelectionExtension } from "./richEditorBlockSelectionExtension";
+import { createTolariaCollapsedSectionsExtension } from "./tolariaCollapsedSectionsDecorations";
 import { createRichEditorCodeBlockArrowNavigationExtension } from "./richEditorCodeBlockArrowNavigationExtension";
 import { createRichEditorCodeBlockShortcutExtension } from "./richEditorCodeBlockShortcutExtension";
 import { createRichEditorCodeBlockTabExtension } from "./richEditorCodeBlockTabExtension";
@@ -154,6 +155,7 @@ export function useEditorInstance({
 			createRichEditorTextDirectionExtension(),
 			createRichEditorTableEscapeExtension(),
 			createRichEditorBlockSelectionExtension(),
+			createTolariaCollapsedSectionsExtension(),
 		],
 	});
 	applyBlockNoteLocale(editor, locale);

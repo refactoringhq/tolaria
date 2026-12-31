@@ -349,3 +349,5 @@ proposed → active → superseded
 | [0357](0357-images-of-shared-notes-by-who-put-them-in.md) | A shared note opens the images that people with the whole vault put into it, which the vault's server reads from the history | active |
 | [0358](0358-windows-and-linux-main-window-starts-undecorated.md) | The Windows and Linux main window starts without native decorations | active |
 | [0359](0359-what-a-browser-keeps-goes-with-the-vault.md) | What a browser keeps of a vault goes when the vault is gone | active |
+| [0360](0360-folded-sections-hide-blocks-with-editor-decorations.md) | Folded sections hide their blocks with editor decorations, not one selector per block | active |
+| [0361](0361-folded-long-note-typing-in-the-linux-render-gate.md) | Folded long-note typing cases in the Linux render gate, with a ratio to the same note unfolded | active |
