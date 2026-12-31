@@ -28,7 +28,7 @@ import {
   removeCollapsedSectionStyle,
   syncCollapsedSectionStyle,
 } from './tolariaCollapsedSectionsStyle'
-import { syncCollapsedHiddenBlocks } from './tolariaCollapsedSectionsDecorations'
+import { collapsedStructureVersion, syncCollapsedHiddenBlocks } from './tolariaCollapsedSectionsDecorations'
 import {
   collapsedHeadingDotsHitFromEvent,
   collapsedHeadingIdFromDotsEvent,
@@ -149,7 +149,11 @@ function ensureCollapsedHeadingRenderer(
 
   let frame: number | null = null
   const target: CollapsedSectionRenderTarget = { editor, editorElement, store }
-  const apply = () => { renderCollapsedSections(target) }
+  let version: number | undefined
+  const apply = () => {
+    renderCollapsedSections(target)
+    version = collapsedStructureVersion(editorView(editor))
+  }
   const scheduleApply = () => {
     if (frame !== null) return
     frame = ownerWindow.requestAnimationFrame(() => {
@@ -157,7 +161,14 @@ function ensureCollapsedHeadingRenderer(
       apply()
     })
   }
-  const mutationObserver = new ownerWindow.MutationObserver(scheduleApply)
+  // The plugin already moves decorations through inline edits. A structural edit must
+  // still schedule a scan even if another keystroke arrives before the next frame.
+  const onDocumentChange = () => {
+    const next = collapsedStructureVersion(editorView(editor))
+    if (next !== undefined && next === version) return
+    scheduleApply()
+  }
+  const mutationObserver = new ownerWindow.MutationObserver(onDocumentChange)
   mutationObserver.observe(editorElement, {
     childList: true,
     subtree: true,
@@ -206,7 +217,7 @@ function ensureCollapsedHeadingRenderer(
   editorElement.addEventListener('mousedown', handleCollapsedHeadingMouseDown, true)
   editorElement.addEventListener('click', handleCollapsedHeadingClick, true)
   const unsubscribeStore = store.subscribe(scheduleApply)
-  const unsubscribeEditorChange = editor.onChange(scheduleApply)
+  const unsubscribeEditorChange = editor.onChange(onDocumentChange)
   const cleanup = () => {
     if (frame !== null) ownerWindow.cancelAnimationFrame(frame)
     mutationObserver.disconnect()
