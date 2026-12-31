@@ -1116,6 +1116,7 @@
   "editor.htmlBlock.previewTitle": "Перадпрагляд HTML-блока ў пясочніцы",
   "editor.htmlBlock.blockedFallback": "Гэты HTML быў заблакаваны правіламі пясочніцы.",
   "editor.callout.defaultHeading": "Заўвага",
+  "editor.callout.changeStyle": "Змяніць стыль выноскі",
   "tableOfContents.title": "Змест",
   "tableOfContents.close": "Закрыць змест",
   "tableOfContents.empty": "Няма загалоўкаў",

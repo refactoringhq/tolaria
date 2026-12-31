@@ -1,0 +1,94 @@
+.tolaria-callout {
+	--callout-accent: var(--feedback-info-text);
+	--callout-background: var(--feedback-info-bg);
+	margin: 0.5rem 0;
+	overflow: hidden;
+	border-radius: 0.5rem;
+	background: var(--callout-background);
+}
+
+.tolaria-callout-style-option {
+	--callout-accent: var(--feedback-info-text);
+}
+
+.tolaria-callout--success {
+	--callout-accent: var(--feedback-success-text);
+	--callout-background: var(--feedback-success-bg);
+}
+
+.tolaria-callout--warning {
+	--callout-accent: var(--feedback-warning-text);
+	--callout-background: var(--feedback-warning-bg);
+}
+
+.tolaria-callout--error {
+	--callout-accent: var(--feedback-error-text);
+	--callout-background: var(--feedback-error-bg);
+}
+
+.tolaria-callout--example {
+	--callout-accent: var(--accent-purple);
+	--callout-background: var(--accent-purple-light);
+}
+
+.tolaria-callout--quote {
+	--callout-accent: var(--text-secondary);
+	--callout-background: var(--surface-secondary);
+}
+
+.tolaria-callout__header {
+	display: flex;
+	min-height: 2rem;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.45rem 0.75rem 0.25rem;
+	color: var(--callout-accent);
+	font-size: 1.25rem;
+	font-weight: 650;
+}
+
+.tolaria-callout__header svg {
+	width: 1.25rem;
+	height: 1.25rem;
+}
+
+.tolaria-callout__style-trigger {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	margin: -0.25rem;
+	padding: 0.25rem;
+	border: 0;
+	border-radius: 0.375rem;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+}
+
+.tolaria-callout__style-trigger svg {
+	pointer-events: none;
+}
+
+.tolaria-callout__style-trigger:hover,
+.tolaria-callout__style-trigger[data-state="open"] {
+	background: var(--bg-hover);
+}
+
+.tolaria-callout__style-trigger:focus-visible {
+	outline: 2px solid var(--callout-accent);
+	outline-offset: 1px;
+}
+
+.tolaria-callout-style-option svg {
+	color: var(--callout-accent);
+}
+
+.tolaria-callout__body {
+	padding: 0.15rem 0.75rem 0.65rem;
+	color: var(--color-foreground);
+}
+
+.tolaria-callout__body[hidden] {
+	display: none;
+}
