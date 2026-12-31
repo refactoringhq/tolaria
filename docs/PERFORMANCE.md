@@ -368,7 +368,14 @@ The 4-second rows are a different, older stall: the 2,500-block note sometimes t
 It hit the unfolded case in 5 of 13 repeats and the folded case once (run 2, where both were
 slow), and it ends when the note is opened again. The thresholds leave those runs out. The gate
 copes with it: a stalled unfolded case only lowers the ratio, and a folded case that stalls is
-measured again up to three times, keeping its fastest attempt. Its cause is not known yet.
+measured up to three times. The cause of the stall is still unknown.
+
+Keep both measurements from one launch. Prefer a launch that clears the sample count,
+median, p95 and ratio checks together. Break ties with the lower folded median.
+For example, a 72 ms median with a 171 ms p95 fails the 1,000-block check even if its
+median beats a passing retry. If every launch fails a check, the gate still fails.
+The JSON report includes the individual attempt pairs for diagnosing these failures.
+The comparison with the cached main build still uses the original back-to-back pairs.
 
 The combined launch timed out in CircleCI after three attempts. Each attempt also
 ran the 2,500-block case on the cached build, where one folded key took several
