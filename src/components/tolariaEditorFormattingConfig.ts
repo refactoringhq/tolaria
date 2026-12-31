@@ -1,14 +1,13 @@
 import { filterSuggestionItems } from '@blocknote/core/extensions'
 import {
-  getDefaultReactSlashMenuItems,
   type DefaultReactSuggestionItem,
+  getDefaultReactSlashMenuItems,
 } from '@blocknote/react'
-import { createElement, type ReactElement } from 'react'
 import {
   CalendarBlank,
   CalendarDots,
-  CodeBlock,
   Clock,
+  CodeBlock,
   File,
   FlowArrow,
   ImageSquare,
@@ -17,36 +16,37 @@ import {
   ListNumbers,
   Minus,
   Note,
-  Pi,
   Paragraph,
+  type Icon as PhosphorIcon,
+  Pi,
   Quotes,
   ScribbleLoop,
   Smiley,
   SpeakerHigh,
   Table,
-  TextHOne,
-  TextHTwo,
-  TextHThree,
-  TextHFour,
   TextHFive,
+  TextHFour,
+  TextHOne,
   TextHSix,
+  TextHThree,
+  TextHTwo,
   Video,
-  type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
+import { createElement, type ReactElement } from 'react'
 import { trackEvent } from '../lib/telemetry'
-import { CALLOUT_BLOCK_TYPE, calloutHeading } from '../utils/calloutMarkdown'
 import {
   OBSIDIAN_CALLOUT_DEFINITIONS,
   type ObsidianCalloutType,
 } from '../utils/calloutCatalog'
+import { CALLOUT_BLOCK_TYPE, calloutHeading } from '../utils/calloutMarkdown'
+import { HTML_BLOCK_DEFAULT_HEIGHT, HTML_BLOCK_TYPE } from '../utils/htmlBlockMarkdown'
+import { MATH_BLOCK_TYPE } from '../utils/mathMarkdown'
+import { MERMAID_BLOCK_TYPE, mermaidFenceSource } from '../utils/mermaidMarkdown'
 import {
   RICH_EDITOR_BLOCK_TYPE_DEFINITIONS,
   type RichEditorBlockTypeDefinition,
   type RichEditorBlockTypeKey,
 } from '../utils/richEditorBlockTypes'
-import { HTML_BLOCK_DEFAULT_HEIGHT, HTML_BLOCK_TYPE } from '../utils/htmlBlockMarkdown'
-import { MATH_BLOCK_TYPE } from '../utils/mathMarkdown'
-import { MERMAID_BLOCK_TYPE, mermaidFenceSource } from '../utils/mermaidMarkdown'
 import { TLDRAW_BLOCK_TYPE, TLDRAW_DEFAULT_HEIGHT } from '../utils/tldrawMarkdown'
 import { calloutIconForType } from './calloutIcons'
 
@@ -60,7 +60,11 @@ type TolariaBlockTypeSelectItem = RichEditorBlockTypeDefinition & {
 type SlashInsertEditor = {
   getTextCursorPosition: () => { block: unknown }
   insertInlineContent: (content: string, options: { updateSelection: true }) => void
-  replaceBlocks: (blocksToReplace: unknown[], blocksToInsert: Array<Record<string, unknown>>) => void
+  replaceBlocks: (
+    blocksToReplace: unknown[],
+    blocksToInsert: Array<Record<string, unknown>>,
+  ) => { insertedBlocks?: Array<{ id: string }> } | undefined
+  setTextCursorPosition?: (blockId: string, placement: 'end') => void
 }
 type BlockSlashMenuItemConfig = {
   aliases: string[]
@@ -313,10 +317,12 @@ export function createCalloutSlashMenuItem(
     key: `callout_${type}`,
     onItemClick: () => {
       const block = blockEditor.getTextCursorPosition().block
-      blockEditor.replaceBlocks([block], [{
+      const result = blockEditor.replaceBlocks([block], [{
         type: CALLOUT_BLOCK_TYPE,
         props: { calloutType: type, title: '' },
       }])
+      const inserted = result?.insertedBlocks?.at(0)
+      if (inserted) blockEditor.setTextCursorPosition?.(inserted.id, 'end')
       trackEvent('editor_callout_slash_command_used', { type })
     },
     title: labels.calloutTypeTitles[type],

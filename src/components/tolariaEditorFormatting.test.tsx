@@ -1,17 +1,24 @@
+import { getFormattingToolbarItems } from '@blocknote/react'
 import { Children, isValidElement, type ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { getFormattingToolbarItems } from '@blocknote/react'
 
 vi.mock('../lib/telemetry', () => ({
   trackEvent: vi.fn(),
 }))
 
+import { trackEvent } from '../lib/telemetry'
+import type { ObsidianCalloutType } from '../utils/calloutCatalog'
+import { CALLOUT_BLOCK_TYPE } from '../utils/calloutMarkdown'
+import { HTML_BLOCK_DEFAULT_HEIGHT, HTML_BLOCK_TYPE } from '../utils/htmlBlockMarkdown'
+import { MATH_BLOCK_TYPE } from '../utils/mathMarkdown'
+import { mermaidFenceSource } from '../utils/mermaidMarkdown'
+import { calloutIconForType } from './calloutIcons'
 import {
   addItemsToMediaGroup,
   createCalloutSlashMenuItem,
   createDateTimeSlashMenuItems,
-  createSandboxBlockSlashMenuItem,
   createMathSlashMenuItem,
+  createSandboxBlockSlashMenuItem,
   filterTolariaFormattingToolbarItems,
   filterTolariaSlashMenuItems,
   getTolariaBlockTypeSelectItems,
@@ -19,13 +26,6 @@ import {
   MATH_SLASH_COMMAND_LATEX,
   MERMAID_SLASH_COMMAND_DIAGRAM,
 } from './tolariaEditorFormattingConfig'
-import { HTML_BLOCK_DEFAULT_HEIGHT, HTML_BLOCK_TYPE } from '../utils/htmlBlockMarkdown'
-import { trackEvent } from '../lib/telemetry'
-import { MATH_BLOCK_TYPE } from '../utils/mathMarkdown'
-import { mermaidFenceSource } from '../utils/mermaidMarkdown'
-import { CALLOUT_BLOCK_TYPE } from '../utils/calloutMarkdown'
-import type { ObsidianCalloutType } from '../utils/calloutCatalog'
-import { calloutIconForType } from './calloutIcons'
 import { withViewportSafeMiddleware } from './tolariaEditorFormattingFloating'
 
 function createSlashCommandEditorFixture() {
@@ -33,7 +33,8 @@ function createSlashCommandEditorFixture() {
   const editor = {
     getTextCursorPosition: () => ({ block }),
     insertInlineContent: () => {},
-    replaceBlocks: () => {},
+    replaceBlocks: () => ({ insertedBlocks: [{ id: 'inserted-block' }] }),
+    setTextCursorPosition: () => {},
     updateBlock: () => {},
   }
 
@@ -42,6 +43,7 @@ function createSlashCommandEditorFixture() {
     editor: editor as never,
     insertInlineContent: vi.spyOn(editor, 'insertInlineContent'),
     replaceBlocks: vi.spyOn(editor, 'replaceBlocks'),
+    setTextCursorPosition: vi.spyOn(editor, 'setTextCursorPosition'),
     updateBlock: vi.spyOn(editor, 'updateBlock'),
   }
 }
@@ -332,6 +334,16 @@ describe('tolariaEditorFormatting', () => {
     expect(trackEvent).toHaveBeenCalledWith('editor_callout_slash_command_used', {
       type: 'tip',
     })
+  })
+
+  it('puts the cursor in the body of a callout inserted from the slash menu', () => {
+    const { editor, setTextCursorPosition } = createSlashCommandEditorFixture()
+
+    createCalloutSlashMenuItem(editor).submenuItems
+      ?.find(item => item.key === 'callout_note')
+      ?.onItemClick()
+
+    expect(setTextCursorPosition).toHaveBeenCalledWith('inserted-block', 'end')
   })
 
   it('uses a distinct Phosphor icon for every default callout type', () => {

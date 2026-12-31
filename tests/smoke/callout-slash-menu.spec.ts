@@ -119,7 +119,6 @@ test("callout style picker changes the style and the note keeps it after reopeni
 	await page.getByRole("menuitem", { name: "Note" }).click();
 	const callout = page.locator(".tolaria-callout").last();
 	await expect(callout).toHaveAttribute("data-callout-type", "note");
-	await callout.locator(".tolaria-callout__body").click();
 	await page.keyboard.type("Keep the build green");
 
 	await callout.getByRole("button", { name: "Change callout style" }).click();
