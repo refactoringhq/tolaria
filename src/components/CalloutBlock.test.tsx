@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { trackEvent } from "../lib/telemetry";
 import { CALLOUT_BLOCK_TYPE } from "../utils/calloutMarkdown";
 import { CalloutBlock, type CalloutBlockEditor } from "./CalloutBlock";
@@ -23,6 +23,10 @@ function openStyleMenu() {
 }
 
 describe("CalloutBlock", () => {
+	beforeEach(() => {
+		vi.mocked(trackEvent).mockClear();
+	});
+
 	it("keeps the existing heading and color family for a callout", () => {
 		const { view } = renderCallout({
 			calloutType: "warning",
@@ -84,5 +88,14 @@ describe("CalloutBlock", () => {
 		fireEvent.click(screen.getByRole("menuitemradio", { name: "Tip" }));
 
 		expect(editor.updateBlock).not.toHaveBeenCalled();
+	});
+
+	it("keeps an alias marker when its canonical style is picked", () => {
+		const { editor } = renderCallout({ calloutType: "hint", title: "" });
+		openStyleMenu();
+		fireEvent.click(screen.getByRole("menuitemradio", { name: "Tip" }));
+
+		expect(editor.updateBlock).not.toHaveBeenCalled();
+		expect(trackEvent).not.toHaveBeenCalled();
 	});
 });

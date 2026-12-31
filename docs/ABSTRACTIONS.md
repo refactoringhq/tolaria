@@ -1986,7 +1986,7 @@ Defined in `src/components/editorSchema.tsx` and styled in `src/components/Edito
 
 ### Blockquote Callouts
 
-Defined in `src/utils/calloutCatalog.ts`, `src/utils/calloutMarkdown.ts`, `src/utils/richEditorMarkdown.ts`, `src/utils/editorDurableMarkdown.ts`, `src/components/CalloutBlock.tsx`, `src/components/CalloutStylePicker.tsx`, `src/components/calloutIcons.ts`, `src/components/TolariaSlashMenu.tsx`, `src/components/tolariaEditorFormattingConfig.ts`, `src/components/editorSchema.tsx`, and styled in `src/components/Editor.css`:
+Defined in `src/utils/calloutCatalog.ts`, `src/utils/calloutMarkdown.ts`, `src/utils/richEditorMarkdown.ts`, `src/utils/editorDurableMarkdown.ts`, `src/components/CalloutBlock.tsx`, `src/components/CalloutStylePicker.tsx`, `src/components/calloutIcons.ts`, `src/components/TolariaSlashMenu.tsx`, `src/components/tolariaEditorFormattingConfig.ts`, `src/components/editorSchema.tsx`, and styled in `src/components/CalloutBlock.css`:
 
 - Blockquotes whose first line matches `[!type]`, with an optional title, become `calloutBlock` schema nodes after BlockNote parsing. Ordinary blockquotes and collapsible `[!type]+` / `[!type]-` variants pass through untouched.
 - Marker metadata lives in block props, but the body remains editable BlockNote inline content. Conversion slices only the marker prefix, preserving body text styles, links, wikilinks, and other supported inline nodes.

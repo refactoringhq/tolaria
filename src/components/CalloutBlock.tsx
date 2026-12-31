@@ -11,6 +11,7 @@ import {
 } from "../utils/calloutCatalog";
 import { CALLOUT_BLOCK_TYPE, calloutHeading } from "../utils/calloutMarkdown";
 import { CalloutStylePicker } from "./CalloutStylePicker";
+import "./CalloutBlock.css";
 
 const CALLOUT_BLOCK_CONFIG = {
 	type: CALLOUT_BLOCK_TYPE,
