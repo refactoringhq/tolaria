@@ -3,6 +3,10 @@ import {
 	separatorCellForAlignment,
 	tableColumnAlignments,
 } from "./tableAlignmentMarkdown";
+import {
+	layOutTableMarkdownRows,
+	type TableMarkdownCell,
+} from "./tableMarkdownGrid";
 
 interface TableCellLike {
 	content?: InlineItem[];
@@ -27,6 +31,7 @@ interface TableBlockLike {
 }
 
 const ESCAPE_TABLE_CELL_RE = /[|\n\r]/g;
+const UNSAFE_TABLE_WIKILINK_TARGET_RE = /[\n\r]|\]\]/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null;
@@ -54,7 +59,10 @@ function escapeTableCellMarkdown(markdown: string): string {
 
 function tableWikilinkMarkdown(item: InlineItem): string {
 	const target = item.props?.target;
-	if (!target) return "";
+	if (typeof target !== "string" || !target) return "";
+	// A line break or "]]" would end the link early and break the table row.
+	if (UNSAFE_TABLE_WIKILINK_TARGET_RE.test(target))
+		return escapeTableCellMarkdown(target);
 
 	const aliasSeparator = target.indexOf("|");
 	if (aliasSeparator < 0) return `[[${target}]]`;
@@ -75,12 +83,23 @@ function tableCellMarkdown(cell: TableCellValue): string {
 	return contentArray(cell.content).map(tableInlineItemMarkdown).join("");
 }
 
+function tableMarkdownCell(cell: TableCellValue): TableMarkdownCell {
+	const props = typeof cell === "string" ? null : cell.props;
+	return {
+		colspan: isRecord(props) ? props.colspan : 1,
+		rowspan: isRecord(props) ? props.rowspan : 1,
+		text: tableCellMarkdown(cell),
+	};
+}
+
 export function tableMarkdown(block: TableBlockLike): string {
 	const content = tableContent(block.content);
 	const rows = content?.rows ?? [];
 	if (rows.length === 0) return "";
 
-	const cellRows = rows.map((row) => row.cells?.map(tableCellMarkdown) ?? []);
+	const cellRows = layOutTableMarkdownRows(
+		rows.map((row) => row.cells?.map(tableMarkdownCell) ?? []),
+	);
 	const width = Math.max(...cellRows.map((row) => row.length), 0);
 	if (width === 0) return "";
 
