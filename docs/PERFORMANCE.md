@@ -80,7 +80,7 @@ every required check for that reason. `scripts/linux-render-perf.mjs` closes the
   renderer, debug Rust) and starts it under Xvfb through `tauri-driver` with
   `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `WEBKIT_DISABLE_COMPOSITING_MODE=1`, the production
   AppImage values, on a throwaway copy of `demo-vault-v2` plus a short typing note, a
-  120-section note and 1,200 list notes.
+  120-section note, two 10-section notes of 1,000 and 2,500 blocks and 1,200 list notes.
 - Typing: real X11 key presses (xdotool) into the short note in the rich editor. Each sample
   is the time from the `keydown` event to the second animation frame after it, one key at a
   time, so every keystroke is painted before the next one (the GitHub #1375 method). 8 warmup
@@ -93,6 +93,9 @@ every required check for that reason. `scripts/linux-render-perf.mjs` closes the
   records `openStallMs`, the longest gap between animation frames while it opens, with a
   500 ms budget. It is one sample per open, too noisy to compare with `main`, so
   `"compareToMain": false` leaves it to that budget alone.
+- Folded long notes (TOL-689): the `folded` launch types the 1,000- and 2,500-block notes
+  with nothing folded, then with 3 of their 10 sections folded through the side-menu caret.
+  See "Typing in a long note with folded headings" below.
 - Scrolling at 1920×1080: 40 wheel ticks down and 40 up over the long note and over the note
   list. Each sample is an animation-frame interval in which the view scrolled.
 - The gate fails when an enforced budget is missed, or when a median rises versus `main` by
@@ -300,6 +303,78 @@ the slowest p50 and p95 of each case, and set the threshold above it with a marg
 from the spread of the repeats. The commit that changes `.linux-render-perf-budgets.json` must
 carry those numbers in its message (each repeat's p50 and p95, the host and the commit). A
 threshold never changes without measured numbers, and never rises just to make `main` pass.
+
+### Typing in a long note with folded headings (TOL-689)
+
+GitHub issue 1424 measured typing in a long note slowing down with every folded heading:
+199 ms per key at 1,000 blocks and 754 ms at 2,500 in a macOS WKWebView, against 7 and 13 ms
+with nothing folded. The folded sections were hidden by one generated selector per hidden
+block, and every restyle of the note matched each block against all of them. ADR 0360 hides
+them with editor decorations and one rule instead. ADR 0361 adds two launches at 1920×1080 with CPU painting. The routine gate runs
+`folded` at 1,000 blocks. Run `folded-2500` separately to check the larger note.
+
+| Scenario | Note |
+| --- | --- |
+| `typing-fold-open-1000-1920x1080` | 10 sections, 1,000 blocks, nothing folded: the reference for the ratio rule (report-only) |
+| `typing-fold-folded-1000-1920x1080` | the same note with sections 2, 5 and 8 folded |
+| `typing-fold-open-2500-1920x1080` | 10 sections, 2,500 blocks, nothing folded (report-only) |
+| `typing-fold-folded-2500-1920x1080` | the same note with sections 2, 5 and 8 folded |
+
+Keys go at the end of the last paragraph of section 10, which is never folded, one at a time
+as in the other typing cases. The folds are made the way a user makes them: hover the heading,
+click the caret in the side menu. Each folded case fails the gate when its p50 or p95 passes
+its threshold, when its p50 is more than 1.5 times the p50 of the same note unfolded in the
+same launch (`relativeToScenario`, `maxRatio`), or when it rises versus `main`. The unfolded
+cases are report-only and never compared with `main`. Long tasks are only reported: every key
+in a 2,500-block note takes over 100 ms, folded or not.
+
+```bash
+node --experimental-strip-types scripts/linux-render-perf.mjs --binary <app> --launch folded --out-dir <dir>
+node --experimental-strip-types scripts/linux-render-perf.mjs --binary <app> --launch folded-2500 --out-dir <stress-dir>
+```
+
+Current thresholds (2026-12-31): p50 100 ms and p95 130 ms at 1,000 blocks, p50 210 ms and
+p95 230 ms at 2,500 blocks, and the 1.5× ratio for both. They come from 13 repeats of
+the original combined launch on the build of the fix (agent-claude: AMD EPYC-Genoa, 8 vCPUs, WebKitGTK
+2.52.6, Xvfb, CPU paint), 10 on an idle host and 3 with 7 busy cores (load average up to 8.6),
+with the rule of the code-block thresholds: the slowest repeat plus the gap between the
+slowest and the median repeat, rounded up to 10 ms. The ratio's slowest repeat was 1.23 at
+1,000 blocks and 1.13 at 2,500; 1.5 keeps a margin and still fails the build before the fix
+(7× and 40×). Load barely moved these cases: the app is bound to one thread.
+
+p50 / p95 in ms per key:
+
+| Run | Load | Open 1,000 | Folded 1,000 | Open 2,500 | Folded 2,500 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1.7 | 84 / 96 | 87 / 103 | 172 / 186.6 | 185 / 204 |
+| 2 | 1.9 | 79 / 92 | 88 / 102.6 | 4,213 / 8,859.6 | 3,934 / 8,087.6 |
+| 3 | 1.1 | 78 / 94.6 | 90 / 106 | 176 / 194 | 182 / 200.2 |
+| 4 | 1.1 | 70 / 86.2 | 86 / 102.6 | 174 / 192.2 | 190 / 210.6 |
+| 5 | 1.4 | 78 / 93.6 | 89 / 103 | 172 / 187.6 | 194 / 207.6 |
+| 6 | 0.9 | 80 / 94.2 | 89 / 105.4 | 173 / 188.6 | 190 / 212 |
+| 7 | 1.0 | 79 / 94.6 | 91 / 102.6 | 3,688 / 9,670.4 | 183 / 201.6 |
+| 8 | 1.1 | 75 / 91.2 | 78 / 98.2 | 3,994 / 8,671 | 177 / 212.2 |
+| 9 | 1.1 | 77 / 95.6 | 94 / 103.2 | 169 / 189 | 174 / 198 |
+| 10 | 1.1 | 70 / 92 | 82 / 102.2 | 3,855 / 9,617.4 | 183 / 212.6 |
+| 11 (7 busy cores) | 1.1 | 76 / 90.8 | 77 / 105.8 | 168 / 191.4 | 171 / 187.6 |
+| 12 (7 busy cores) | 6.9 | 76 / 112.6 | 82 / 97.6 | 3,751 / 8,254.4 | 174 / 200 |
+| 13 (7 busy cores) | 8.6 | 77 / 89.8 | 82 / 114.2 | 165 / 195.4 | 176 / 194 |
+| Before the fix (`main`) | 1.0 | 69 / 84.2 | 489 / 557.6 | 168 / 197.6 | 6,727 / 6,908.4 |
+| Only the stylesheet rewrite fixed | 0.6 | 64 / 85.6 | 89 / 98.6 | 169 / 185.2 | 4,653 / 10,107 |
+
+The 4-second rows are a different, older stall: the 2,500-block note sometimes types at about
+4 s per key with nothing folded, in a fresh app that never folded anything, on `main` too (1 of
+5 runs of the unfolded case alone on the build before the fix, 1 of 4 on the build of the fix).
+It hit the unfolded case in 5 of 13 repeats and the folded case once (run 2, where both were
+slow), and it ends when the note is opened again. The thresholds leave those runs out. The gate
+copes with it: a stalled unfolded case only lowers the ratio, and a folded case that stalls is
+measured again up to three times, keeping its fastest attempt. Its cause is not known yet.
+
+The combined launch timed out in CircleCI after three attempts. Each attempt also
+ran the 2,500-block case on the cached build, where one folded key took several
+seconds. Keeping that pair in a separate diagnostic launch bounds the routine
+workload to one open and one folded pass at 1,000 blocks per build and attempt.
+Both sizes retain the same thresholds when run.
 
 ## Big-vault web bench (TOL-225)
 
