@@ -417,3 +417,49 @@ test("a folded note slower than 1.5x the unfolded one blocks even within its abs
 	assert.equal(finding.reference, "typing-fold-open-2500-1920x1080");
 	assert.equal(finding.limit, 180);
 });
+
+function retryFold(first, second) {
+	const report = foldReport({ blocks: 1000, ...first });
+	const [open, folded] = report.requestedScenarios;
+	const retry = foldReport({ blocks: 1000, ...second });
+	const metric = (run, name) =>
+		new Map(Object.entries(run.scenarios)).get(name).metrics.keyToSecondFrameMs;
+	metric(report, folded).p95 = first.p95;
+	metric(retry, folded).p95 = second.p95;
+	report.scenarios = fastestAttempt(
+		report.scenarios,
+		retry.scenarios,
+		budgetsFile,
+	);
+	return {
+		failures: blockingFindings(
+			evaluateReport({ budgets: budgetsFile, report }),
+		).map((finding) => finding.reason),
+		open: metric(report, open).median,
+		folded: metric(report, folded).median,
+		p95: metric(report, folded).p95,
+	};
+}
+
+test("a folded retry can recover a noisy p95 even with a slightly higher median (TOL-689)", () => {
+	const noisy = { open: 70, folded: 72, p95: 171 };
+	const steady = { open: 76, folded: 78, p95: 95 };
+	for (const result of [retryFold(noisy, steady), retryFold(steady, noisy)]) {
+		assert.deepEqual(result, { ...steady, failures: [] });
+	}
+});
+
+test("fold retries cannot combine a good ratio and a good p95 from different launches", () => {
+	const noisy = { open: 70, folded: 72, p95: 171 };
+	const slow = { open: 50, folded: 80, p95: 95 };
+	assert.deepEqual(retryFold(noisy, slow), {
+		...noisy,
+		failures: ["p95-over-budget"],
+	});
+});
+
+test("a missing folded p95 cannot win a retry", () => {
+	const missing = { open: 70, folded: 72, p95: null };
+	const steady = { open: 76, folded: 78, p95: 95 };
+	assert.deepEqual(retryFold(missing, steady), { ...steady, failures: [] });
+});
