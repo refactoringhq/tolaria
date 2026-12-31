@@ -43,8 +43,8 @@ function hiddenBlockDecorations(doc: ProsemirrorNode, hiddenBlockIds: ReadonlySe
 function editsInlineContent(transaction: Transaction) {
   return transaction.steps.every((step, index) => {
     if (!(step instanceof ReplaceStep) || step.slice.openStart || step.slice.openEnd) return false
-    const start = transaction.docs[index].resolve(step.from)
-    return start.parent.isTextblock && step.to <= start.end()
+    const start = transaction.docs.at(index)?.resolve(step.from)
+    return start?.parent.isTextblock && step.to <= start.end()
   })
 }
 
