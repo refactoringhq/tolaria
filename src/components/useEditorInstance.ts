@@ -37,7 +37,6 @@ import { createRichEditorTextDirectionExtension } from "./richEditorTextDirectio
 import { createRichEditorTextTabExtension } from "./richEditorTextTabExtension";
 import { createRichEditorTransformErrorRecoveryExtension } from "./richEditorTransformErrorRecoveryExtension";
 import { createTodoBlockShortcutExtension } from "./todoBlockShortcutExtension";
-import { createTolariaCollapsedSectionsExtension } from "./tolariaCollapsedSectionsDecorations";
 import type { ImageImportErrorHandler } from "./useEditorSetup";
 
 const EDITOR_BIDI_DOM_ATTRIBUTES = {
@@ -155,7 +154,6 @@ export function useEditorInstance({
 			createRichEditorTextDirectionExtension(),
 			createRichEditorTableEscapeExtension(),
 			createRichEditorBlockSelectionExtension(),
-			createTolariaCollapsedSectionsExtension(),
 		],
 	});
 	applyBlockNoteLocale(editor, locale);
