@@ -4,6 +4,7 @@ import {
   consumeKeyboardEvent,
   createCaptureKeydownMount,
   isComposingKeyboardEvent,
+  isTabKeyboardEvent,
   type RichEditorView,
 } from './richEditorKeyboard'
 import { unnestBlockKeepingChildren } from './richEditorSafeBlockLift'
@@ -20,6 +21,7 @@ type ListTabEditor = EditorLike & { isEditable?: boolean }
 type ListTabEvent = Pick<
   KeyboardEvent,
   | 'altKey'
+  | 'code'
   | 'ctrlKey'
   | 'isComposing'
   | 'key'
@@ -38,7 +40,7 @@ function isListCursor(editor: ListTabEditor): boolean {
 }
 
 function isTabWithoutNavigationModifier(event: ListTabEvent): boolean {
-  return event.key === 'Tab' && ![event.altKey, event.ctrlKey, event.metaKey].some(Boolean)
+  return isTabKeyboardEvent(event) && ![event.altKey, event.ctrlKey, event.metaKey].some(Boolean)
 }
 
 function shouldHandle(event: ListTabEvent, editor: ListTabEditor, view?: RichEditorView | null): boolean {

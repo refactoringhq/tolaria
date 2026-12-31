@@ -6,6 +6,7 @@ type KeyListener = (event: KeyboardEvent) => void
 function keyboardEvent(options: Partial<KeyboardEvent> = {}) {
   return {
     altKey: false,
+    code: 'Tab',
     ctrlKey: false,
     isComposing: false,
     key: 'Tab',
@@ -91,6 +92,14 @@ describe('createRichEditorListTabExtension', () => {
 
     expect(fixture.editor.unnestBlock).toHaveBeenCalledOnce()
     expect(fixture.editor.nestBlock).not.toHaveBeenCalled()
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+  })
+
+  it('outdents on the Linux WebKitGTK Shift+Tab event shape', () => {
+    const fixture = createFixture()
+    const event = fixture.fire({ code: 'Tab', key: 'Unidentified', shiftKey: true })
+
+    expect(fixture.editor.unnestBlock).toHaveBeenCalledOnce()
     expect(event.preventDefault).toHaveBeenCalledOnce()
   })
 
