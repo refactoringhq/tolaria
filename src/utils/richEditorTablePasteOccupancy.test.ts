@@ -57,6 +57,12 @@ function tableMarkup(rows: CellSpec[][]): string {
 	return String(Reflect.get(table, "outerHTML"));
 }
 
+function paragraphMarkup(text: string): string {
+	const paragraph = document.createElement("p");
+	paragraph.textContent = text;
+	return String(Reflect.get(paragraph, "outerHTML"));
+}
+
 async function openNote(source: string) {
 	const mount = document.createElement("div");
 	document.body.append(mount);
@@ -99,7 +105,9 @@ function expectAllText(markdown: string, texts: string[]): void {
 
 describe("pasting into a note with a table (TOL-691)", () => {
 	it("keeps all four cells and the pasted paragraph", async () => {
-		const reopened = await pasteBelowTableAndReopen("<p>Alpha paragraph</p>");
+		const reopened = await pasteBelowTableAndReopen(
+			paragraphMarkup("Alpha paragraph"),
+		);
 
 		expectAllText(reopened, [
 			"Name",

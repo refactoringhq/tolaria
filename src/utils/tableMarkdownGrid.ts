@@ -10,7 +10,8 @@ export interface TableMarkdownCell {
 	text: string;
 }
 
-type GridRow = (string | undefined)[];
+// The text in each filled column of one row.
+type GridRow = Map<number, string>;
 
 interface PlacedMarkdownCell {
 	cell: TableMarkdownCell;
@@ -24,14 +25,14 @@ function spanOf(value: unknown): number {
 }
 
 function fillCell({ cell, column, grid, rowIndex }: PlacedMarkdownCell): void {
-	const lastRow = Math.min(rowIndex + spanOf(cell.rowspan), grid.length);
+	const coveredRows = grid.slice(rowIndex, rowIndex + spanOf(cell.rowspan));
 	const lastColumn = column + spanOf(cell.colspan);
-	for (let row = rowIndex; row < lastRow; row++) {
+	for (const row of coveredRows) {
 		for (let slot = column; slot < lastColumn; slot++) {
-			grid[row][slot] ??= "";
+			if (!row.has(slot)) row.set(slot, "");
 		}
 	}
-	grid[rowIndex][column] = cell.text;
+	coveredRows.at(0)?.set(column, cell.text);
 }
 
 function placeRow(
@@ -39,20 +40,27 @@ function placeRow(
 	rowIndex: number,
 	grid: GridRow[],
 ) {
+	const row = grid.at(rowIndex);
 	let column = 0;
 	for (const cell of cells) {
-		while (grid[rowIndex][column] !== undefined) column += 1;
+		while (row?.has(column)) column += 1;
 		fillCell({ cell, column, grid, rowIndex });
 		column += spanOf(cell.colspan);
 	}
 }
 
+// Columns no cell covers stay empty, like holes in a sparse array.
+function rowTexts(row: GridRow): string[] {
+	const width = Math.max(0, ...Array.from(row.keys(), (column) => column + 1));
+	return Array.from({ length: width }, (_, column) => row.get(column) ?? "");
+}
+
 export function layOutTableMarkdownRows(
 	rows: TableMarkdownCell[][],
 ): string[][] {
-	const grid: GridRow[] = rows.map(() => []);
+	const grid: GridRow[] = rows.map(() => new Map<number, string>());
 	rows.forEach((cells, rowIndex) => {
 		placeRow(cells, rowIndex, grid);
 	});
-	return grid.map((row) => Array.from(row, (text) => text ?? ""));
+	return grid.map(rowTexts);
 }

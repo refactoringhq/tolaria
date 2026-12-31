@@ -80,8 +80,8 @@ describe("tableMarkdown", () => {
 			},
 		};
 
-		expect(tableMarkdown(block)).toBe(
-			["| a]] \\| b<br>c |", "| --- |"].join("\n"),
-		);
+		const [cellRow, separatorRow] = tableMarkdown(block).split("\n");
+		expect(cellRow.split(/<br>/)).toEqual(["| a]] \\| b", "c |"]);
+		expect(separatorRow).toBe("| --- |");
 	});
 });

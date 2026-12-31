@@ -27,6 +27,22 @@ function describeRows(table: HTMLTableElement): string[][] {
 }
 
 describe("normalizePastedTableLayout", () => {
+	it("resets spans BlockNote cannot size to 1 before laying out", () => {
+		const table = buildTable([
+			[
+				{ text: "Zero", rowspan: 0 },
+				{ text: "Huge", rowspan: 5000 },
+			],
+			[{ text: "C" }, { text: "D" }],
+		]);
+
+		expect(normalizePastedTableLayout(table)).toBe(true);
+		expect(describeRows(table)).toEqual([
+			["Zero:1x1", "Huge:1x1"],
+			["C:1x1", "D:1x1"],
+		]);
+	});
+
 	it("leaves tables without merged cells untouched", () => {
 		const table = buildTable([[{ text: "A" }, { text: "B" }], [{ text: "C" }]]);
 
@@ -89,5 +105,18 @@ describe("normalizePastedTableLayout", () => {
 
 		expect(normalizePastedTableLayout(table)).toBe(true);
 		expect(describeRows(table)).toEqual([["A:1x2", "B:1x1"], ["C:1x1"]]);
+	});
+
+	it("drops the merges of a table whose layout would expand far past its cells, keeping every cell", () => {
+		// Laid out, each row would need 500 cells: 250,000 for 500 pasted cells.
+		const rows: CellSpec[][] = Array.from({ length: 500 }, (_, index) => [
+			{ text: `Tall ${index}`, rowspan: 500 },
+		]);
+		const table = buildTable(rows);
+
+		expect(normalizePastedTableLayout(table)).toBe(true);
+		expect(describeRows(table)).toEqual(
+			rows.map((_, index) => [`Tall ${index}:1x1`]),
+		);
 	});
 });
