@@ -340,25 +340,25 @@ function sectionFolded(app, heading) {
 // Hovering a heading shows its side menu, and its caret folds the section, as a user does it.
 // A build that is slow with folded sections (TOL-689) can miss a hover or a click, so both are
 // retried, never clicking a section that folded meanwhile.
-async function foldHeading(app, heading) {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      const box = await revealHeading(app, heading)
-      // Coming from the block below makes the side menu move to this heading even when it
-      // already showed for it before the note scrolled.
-      app.xdotool(['mousemove', ...devicePoint(box.x, box.y + FOLD_HOVER_OFFSET_PX, box.dpr)])
-      await delay(FOLD_HOVER_SETTLE_MS)
-      app.xdotool(['mousemove', ...devicePoint(box.x, box.y, box.dpr)])
-      await waitForPage({ app, args: [box.y], label: `the fold caret of "${heading}"`, script: FOLD_TOGGLE_CENTER })
-      const toggle = await app.js(FOLD_TOGGLE_CENTER, [box.y])
-      if (await sectionFolded(app, heading)) return
-      app.xdotool(['mousemove', ...devicePoint(toggle.x, toggle.y, toggle.dpr), 'click', '1'])
-      await waitUntil({ check: () => sectionFolded(app, heading), label: `"${heading}" to fold`, timeoutMs: KEY_PAINT_TIMEOUT_MS })
-      return
-    } catch (error) {
-      if (attempt >= FOLD_ATTEMPTS) throw error
-    }
-  }
+async function tryFoldHeading(app, heading) {
+  const box = await revealHeading(app, heading)
+  // Coming from the block below makes the side menu move to this heading even when it
+  // already showed for it before the note scrolled.
+  app.xdotool(['mousemove', ...devicePoint(box.x, box.y + FOLD_HOVER_OFFSET_PX, box.dpr)])
+  await delay(FOLD_HOVER_SETTLE_MS)
+  app.xdotool(['mousemove', ...devicePoint(box.x, box.y, box.dpr)])
+  await waitForPage({ app, args: [box.y], label: `the fold caret of "${heading}"`, script: FOLD_TOGGLE_CENTER })
+  const toggle = await app.js(FOLD_TOGGLE_CENTER, [box.y])
+  if (await sectionFolded(app, heading)) return
+  app.xdotool(['mousemove', ...devicePoint(toggle.x, toggle.y, toggle.dpr), 'click', '1'])
+  await waitUntil({ check: () => sectionFolded(app, heading), label: `"${heading}" to fold`, timeoutMs: KEY_PAINT_TIMEOUT_MS })
+}
+
+function foldHeading(app, heading, attempt = 1) {
+  return tryFoldHeading(app, heading).catch((error) => {
+    if (attempt >= FOLD_ATTEMPTS) throw error
+    return foldHeading(app, heading, attempt + 1)
+  })
 }
 
 async function prepareTypingNote(app, note) {

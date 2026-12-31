@@ -23,9 +23,8 @@ function sectionBlocks(): FixtureBlock[] {
   ]
 }
 
-const editorElements = new WeakMap<TestEditor, HTMLElement>()
+const mountedEditorRoots = new WeakMap<TestEditor, Element>()
 
-// The app's BlockNoteView renders the editor in .bn-editor inside this container.
 function nestedSectionBlocks(): FixtureBlock[] {
   return [
     { id: 'outer', type: 'heading', content: 'Outer', props: { level: 2 } },
@@ -37,6 +36,7 @@ function nestedSectionBlocks(): FixtureBlock[] {
   ]
 }
 
+// The app's BlockNoteView renders the editor in .bn-editor inside this container.
 function mountEditor({ withPlugin = true, initialContent = sectionBlocks() } = {}) {
   const container = document.createElement('div')
   container.className = 'editor__blocknote-container'
@@ -50,7 +50,7 @@ function mountEditor({ withPlugin = true, initialContent = sectionBlocks() } = {
     schema,
   })
   editor.mount(editorElement)
-  editorElements.set(editor, editorElement)
+  mountedEditorRoots.set(editor, editorElement)
   cleanups.push(() => {
     editor.unmount()
     container.remove()
@@ -59,8 +59,8 @@ function mountEditor({ withPlugin = true, initialContent = sectionBlocks() } = {
 }
 
 function requiredEditorElement(editor: TestEditor) {
-  const editorElement = editorElements.get(editor)
-  if (!editorElement) throw new Error('editor is not mounted')
+  const editorElement = mountedEditorRoots.get(editor)
+  if (!(editorElement instanceof HTMLElement)) throw new Error('editor is not mounted')
   return editorElement
 }
 
