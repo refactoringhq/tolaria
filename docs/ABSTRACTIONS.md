@@ -1986,7 +1986,7 @@ Defined in `src/components/editorSchema.tsx` and styled in `src/components/Edito
 
 ### Blockquote Callouts
 
-Defined in `src/utils/calloutCatalog.ts`, `src/utils/calloutMarkdown.ts`, `src/utils/richEditorMarkdown.ts`, `src/utils/editorDurableMarkdown.ts`, `src/components/CalloutBlock.tsx`, `src/components/calloutIcons.ts`, `src/components/TolariaSlashMenu.tsx`, `src/components/tolariaEditorFormattingConfig.ts`, `src/components/editorSchema.tsx`, and styled in `src/components/Editor.css`:
+Defined in `src/utils/calloutCatalog.ts`, `src/utils/calloutMarkdown.ts`, `src/utils/richEditorMarkdown.ts`, `src/utils/editorDurableMarkdown.ts`, `src/components/CalloutBlock.tsx`, `src/components/CalloutStylePicker.tsx`, `src/components/calloutIcons.ts`, `src/components/TolariaSlashMenu.tsx`, `src/components/tolariaEditorFormattingConfig.ts`, `src/components/editorSchema.tsx`, and styled in `src/components/Editor.css`:
 
 - Blockquotes whose first line matches `[!type]`, with an optional title, become `calloutBlock` schema nodes after BlockNote parsing. Ordinary blockquotes and collapsible `[!type]+` / `[!type]-` variants pass through untouched.
 - Marker metadata lives in block props, but the body remains editable BlockNote inline content. Conversion slices only the marker prefix, preserving body text styles, links, wikilinks, and other supported inline nodes.
@@ -1994,6 +1994,7 @@ Defined in `src/utils/calloutCatalog.ts`, `src/utils/calloutMarkdown.ts`, `src/u
 - The mixed durable serializer serializes the live body through BlockNote, restores `> [!type]` syntax, and keeps the callout in the same autosave/raw-mode/tab-swap pipeline as other Markdown.
 - The editor `/` menu exposes a localized Callout parent command whose pointer- and keyboard-accessible submenu opens to the right and inserts any default Obsidian type. The action emits `editor_callout_slash_command_used` with the canonical type only.
 - Callout body serialization uses the direct Markdown projection where available and removes only serializer-owned hard-break markers from fallback multiline output, so opening the raw editor does not add trailing backslashes to quote lines.
+- The header icon is a `CalloutStylePicker` (`src/components/CalloutStylePicker.tsx`) dropdown listing the default styles; picking a different one updates `calloutType`, keeps the title and body, and emits `editor_callout_style_changed` with the canonical type (ADR-0362). Re-picking the current style or its alias is a no-op.
 - Callouts are always expanded and expose no disclosure control. Untitled note callouts resolve their visible fallback heading through the app locale published by `AppPreferencesProvider`.
 
 ### Markdown Math
