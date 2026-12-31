@@ -37,7 +37,9 @@ function createFixture({
     getTextCursorPosition: vi.fn(() => ({ block: { type: blockType } })),
     isEditable: editable,
     nestBlock: vi.fn(),
+    pmSchema: { nodes: {} },
     prosemirrorView: view,
+    transact: vi.fn(() => false),
     unnestBlock: vi.fn(),
   }
   const dom = {

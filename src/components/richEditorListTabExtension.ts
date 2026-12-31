@@ -6,6 +6,7 @@ import {
   isComposingKeyboardEvent,
   type RichEditorView,
 } from './richEditorKeyboard'
+import { unnestBlockKeepingChildren } from './richEditorSafeBlockLift'
 
 const LIST_BLOCK_TYPES = new Set([
   'bulletListItem',
@@ -49,7 +50,7 @@ function shouldHandle(event: ListTabEvent, editor: ListTabEditor, view?: RichEdi
 
 function applyIndent(editor: ListTabEditor, outdent: boolean): void {
   if (outdent) {
-    if (editor.canUnnestBlock()) editor.unnestBlock()
+    if (editor.canUnnestBlock()) unnestBlockKeepingChildren(editor)
     return
   }
 
