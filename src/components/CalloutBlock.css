@@ -7,6 +7,10 @@
 	background: var(--callout-background);
 }
 
+.tolaria-callout-style-option {
+	--callout-accent: var(--feedback-info-text);
+}
+
 .tolaria-callout--success {
 	--callout-accent: var(--feedback-success-text);
 	--callout-background: var(--feedback-success-bg);
