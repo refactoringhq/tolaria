@@ -3,6 +3,7 @@ import { handleAppKeyboardEvent, type KeyboardActions } from './appKeyboardShort
 
 function commandPaletteActions(): KeyboardActions {
   return {
+    activeTabPathRef: { current: null },
     onCommandPalette: vi.fn(),
   } as unknown as KeyboardActions
 }

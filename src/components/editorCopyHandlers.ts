@@ -2,12 +2,15 @@ import type { useCreateBlockNote } from "@blocknote/react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ClipboardEvent } from "react";
 import { trackEvent } from "../lib/telemetry";
+import { selectedBlockNoteClipboardContents } from "./editorBlockNoteCopy";
 import {
+	type SelectedEditorClipboardContents,
 	selectedCodeBlockText,
 	selectedEditorClipboardContents,
 	selectedEditorRange,
-	selectedRichEditorRange,
 } from "./editorRichCopy";
+
+type CopyEditor = ReturnType<typeof useCreateBlockNote>;
 
 function handleCodeBlockCopy(event: ClipboardEvent<HTMLDivElement>): boolean {
 	const codeText = selectedCodeBlockText({
@@ -21,22 +24,21 @@ function handleCodeBlockCopy(event: ClipboardEvent<HTMLDivElement>): boolean {
 	return true;
 }
 
-function handleSelectedEditorCopy(
+/** `undefined` when nothing is selected, `null` when the selection can't be copied. */
+function selectedClipboardContents(
 	event: ClipboardEvent<HTMLDivElement>,
-	editor: ReturnType<typeof useCreateBlockNote>,
-): void {
-	const selection = window.getSelection();
-	const range =
-		selectedRichEditorRange(editor, event.currentTarget) ??
-		selectedEditorRange(selection, event.currentTarget);
-	if (!range) return;
-	const imageCount = range.cloneContents().querySelectorAll("img").length;
-	const contents = selectedEditorClipboardContents(range, event.currentTarget);
-	event.preventDefault();
-	if (!contents) return;
-	void invoke("copy_rich_content_to_clipboard", {
-		payload: { html: contents.html, text: contents.text },
-	})
+	editor: CopyEditor,
+): SelectedEditorClipboardContents | null | undefined {
+	if (editor.prosemirrorState?.selection.empty === false)
+		return selectedBlockNoteClipboardContents(editor, event.currentTarget);
+	const range = selectedEditorRange(window.getSelection(), event.currentTarget);
+	if (!range) return undefined;
+	return selectedEditorClipboardContents(range, event.currentTarget);
+}
+
+function writeRichClipboard(contents: SelectedEditorClipboardContents): void {
+	const { html, text, imageCount } = contents;
+	void invoke("copy_rich_content_to_clipboard", { payload: { html, text } })
 		.then(() => {
 			if (imageCount > 0)
 				trackEvent("rich_note_copied_with_images", {
@@ -46,9 +48,19 @@ function handleSelectedEditorCopy(
 		.catch(() => undefined);
 }
 
+function handleSelectedEditorCopy(
+	event: ClipboardEvent<HTMLDivElement>,
+	editor: CopyEditor,
+): void {
+	const contents = selectedClipboardContents(event, editor);
+	if (contents === undefined) return;
+	event.preventDefault();
+	if (contents) writeRichClipboard(contents);
+}
+
 export function handleEditorCopy(
 	event: ClipboardEvent<HTMLDivElement>,
-	editor: ReturnType<typeof useCreateBlockNote>,
+	editor: CopyEditor,
 ) {
 	if (!handleCodeBlockCopy(event)) handleSelectedEditorCopy(event, editor);
 }

@@ -73,6 +73,11 @@ body.mac-chrome
 	display: none;
 }
 
+/* A group without buttons would still take its gap in the row. */
+.breadcrumb-bar__overflowable-action:empty {
+	display: none;
+}
+
 /* Scroll area wrapping title + editor — single scroll context for alignment */
 .editor-scroll-area {
 	flex: 1;
@@ -190,6 +195,15 @@ body.mac-chrome
 .editor__blocknote-container .bn-editor {
 	width: 100%;
 	padding: 20px 0;
+}
+
+/* BlockNote puts children beside the item. Resolve their logical indent
+   from the parent item's reading edge, even in a mixed-direction note. */
+.editor__blocknote-container
+	[data-content-type$="ListItem"]:dir(rtl)
+	+ .bn-block-group {
+	margin-inline-start: 0;
+	margin-inline-end: var(--lists-indent-size);
 }
 
 .editor__blocknote-container .bn-suggestion-menu {

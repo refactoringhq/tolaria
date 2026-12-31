@@ -11,10 +11,13 @@ import {
   ACCESS_VAULT_SCOPE,
   type AccessGrant,
   type AccessTicketPayload,
+  type DatedGrant,
 } from '../../../packages/protocol/src/index.ts'
 import { Access } from './access.ts'
 import { type CoAuthor, isCoAuthor } from './coAuthors.ts'
+import { isCommitId } from './commitId.ts'
 import { vaultPath } from './paths.ts'
+import { isRecord } from './requestBody.ts'
 
 /**
  * Access tickets (protocol 1.9): `ta1.<payload>.<signature>`, both base64url. The signature is
@@ -61,10 +64,6 @@ function decoded(signed: string): unknown {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value instanceof Object && !Array.isArray(value)
-}
-
 function isPathScope(scope: string): boolean {
   try {
     vaultPath(scope)
@@ -74,8 +73,15 @@ function isPathScope(scope: string): boolean {
   }
 }
 
+/** What the minting front end calls a grant (since 1.14): it is only ever handed back. */
+const GRANT_ID = /^[\w-]{1,64}$/u
+
+function validId(id: unknown): boolean {
+  return id === undefined || (typeof id === 'string' && GRANT_ID.test(id))
+}
+
 function validGrant(value: unknown): value is AccessGrant {
-  if (!isRecord(value) || typeof value.scope !== 'string') return false
+  if (!isRecord(value) || typeof value.scope !== 'string' || !validId(value.id)) return false
   if (value.scope === ACCESS_VAULT_SCOPE) return ACCESS_ROLES.includes(value.role as AccessGrant['role'])
   return (value.role === 'viewer' || value.role === 'editor') && isPathScope(value.scope)
 }
@@ -88,7 +94,7 @@ function validSubject(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_SUBJECT_LENGTH
 }
 
-function validTimes(iat: unknown, exp: unknown, now: number): boolean {
+function validTimes({ iat, exp }: Record<string, unknown>, now: number): boolean {
   if (!Number.isSafeInteger(iat) || !Number.isSafeInteger(exp)) return false
   const [issued, expires] = [iat as number, exp as number]
   return issued <= now + CLOCK_SKEW_MS && expires > now && expires - issued <= ACCESS_TICKET_MAX_LIFETIME_MS
@@ -96,16 +102,36 @@ function validTimes(iat: unknown, exp: unknown, now: number): boolean {
 
 const NOTE_FILE = /\.md$/iu
 
+const isOnNote = ({ scope }: AccessGrant): boolean => scope !== ACCESS_VAULT_SCOPE && NOTE_FILE.test(scope)
+
 /** A public-link visitor holds exactly one note (since 1.12): never the vault scope or another file. */
-function fitsSubject(sub: string, grants: AccessGrant[]): boolean {
+function fitsSubject({ sub, grants }: Pick<AccessTicketPayload, 'sub' | 'grants'>): boolean {
   if (!sub.startsWith(ACCESS_LINK_SUBJECT_PREFIX)) return true
-  const [grant] = grants
-  return grants.length === 1 && grant.scope !== ACCESS_VAULT_SCOPE && NOTE_FILE.test(grant.scope)
+  return grants.length === 1 && grants.every(isOnNote)
+}
+
+/** The grant with its own commit, or the one given for all; null when that names something else than a note. */
+function datedGrant({ at, ...grant }: DatedGrant, forAll: string | undefined): DatedGrant | null {
+  const isNote = isOnNote(grant)
+  if (at !== undefined) return isNote && isCommitId(at) ? { ...grant, at } : null
+  if (forAll === undefined || grant.scope === ACCESS_VAULT_SCOPE) return grant
+  return isNote ? { ...grant, at: forAll } : null
+}
+
+/**
+ * The grants with the commit each note is named in (since 1.14). Null when one is malformed or
+ * on something else than a note, which spoils the ticket: a grant must never cover more than
+ * whoever minted it meant.
+ */
+function datedGrants(grants: readonly DatedGrant[], forAll: unknown): DatedGrant[] | null {
+  if (forAll !== undefined && !isCommitId(forAll)) return null
+  const dated = grants.map((grant) => datedGrant(grant, forAll))
+  return dated.every((grant) => grant !== null) ? dated : null
 }
 
 /** The payload's grants are well-formed and fit its (already valid) subject. */
-function validGrantsOf(payload: Record<string, unknown>): boolean {
-  return validGrants(payload.grants) && fitsSubject(payload.sub as string, payload.grants)
+function validGrantsOf({ sub, grants }: Record<string, unknown>): boolean {
+  return validGrants(grants) && fitsSubject({ sub: sub as string, grants })
 }
 
 /** The optional author (since 1.10): null when absent, undefined when malformed, which spoils the ticket. */
@@ -114,20 +140,25 @@ function authorOf(value: unknown): CoAuthor | null | undefined {
   return isCoAuthor(value) ? value : undefined
 }
 
+/** A payload of this version that is current and gives a subject what fits it. */
+function isCurrent(payload: unknown, now: number): payload is Record<string, unknown> {
+  if (!isRecord(payload) || payload.v !== ACCESS_TICKET_VERSION || !validSubject(payload.sub)) return false
+  return validGrantsOf(payload) && validTimes(payload, now)
+}
+
 /** The access a ticket gives, or null when it is not authentic, not current or not well-formed. */
 export function readAccessTicket(ticket: string, key: Buffer, now: number): Access | null {
   const signed = signedPart(ticket, key)
   const payload = signed === null ? null : decoded(signed)
-  if (!isRecord(payload) || payload.v !== ACCESS_TICKET_VERSION) return null
-  const { sub, grants, iat, exp } = payload
-  if (!validSubject(sub) || !validGrantsOf(payload) || !validTimes(iat, exp, now)) return null
+  if (!isCurrent(payload, now)) return null
   const author = authorOf(payload.author)
-  if (author === undefined) return null
-  return new Access(sub, grants as AccessGrant[], iat as number, author)
+  const grants = datedGrants(payload.grants as DatedGrant[], payload.at)
+  if (author === undefined || !grants) return null
+  return new Access(payload.sub as string, grants, payload.iat as number, author)
 }
 
-/** Grants from a request body, validated like a ticket's. */
-export function grantsFrom(value: unknown): AccessGrant[] | null {
+/** Grants from a request body, and the commit given for all of them, validated like a ticket's. */
+export function grantsFrom(value: unknown, at: unknown): DatedGrant[] | null {
   if (value === undefined || (Array.isArray(value) && value.length === 0)) return []
-  return validGrants(value) ? value : null
+  return validGrants(value) ? datedGrants(value, at) : null
 }

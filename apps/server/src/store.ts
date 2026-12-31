@@ -84,6 +84,8 @@ export interface R2Config {
   region: string
   accessKeyId: string
   secretAccessKey: string
+  /** Temporary credentials have one (TOL-654): every request carries it, signed like its other headers. */
+  sessionToken?: string
 }
 
 const EMPTY_SHA256 = createHash('sha256').digest('hex')
@@ -215,8 +217,11 @@ export class R2BlobStore implements BlobStore {
     const amzDate = this.now().toISOString().replace(/[:-]|\.\d{3}/g, '')
     const dateStamp = amzDate.slice(0, 8)
     const payloadHash = body ? createHash('sha256').update(body).digest('hex') : EMPTY_SHA256
-    const canonicalHeaders = `host:${url.host}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${amzDate}\n`
-    const signedHeaders = 'host;x-amz-content-sha256;x-amz-date'
+    const { sessionToken } = this.config
+    const signed = [`host:${url.host}`, `x-amz-content-sha256:${payloadHash}`, `x-amz-date:${amzDate}`]
+    if (sessionToken) signed.push(`x-amz-security-token:${sessionToken}`)
+    const canonicalHeaders = signed.map((header) => `${header}\n`).join('')
+    const signedHeaders = signed.map((header) => header.slice(0, header.indexOf(':'))).join(';')
     const canonicalRequest = [method, url.pathname, url.search.slice(1), canonicalHeaders, signedHeaders, payloadHash].join('\n')
     const canonicalRequestHash = createHash('sha256').update(canonicalRequest).digest('hex')
     const credentialScope = `${dateStamp}/${this.config.region}/${SIGV4_SERVICE}/aws4_request`
@@ -231,6 +236,7 @@ export class R2BlobStore implements BlobStore {
       'X-Amz-Date': amzDate,
       'X-Amz-Content-Sha256': payloadHash,
       'Authorization': authorizationHeader,
+      ...(sessionToken ? { 'X-Amz-Security-Token': sessionToken } : {}),
     }
   }
 

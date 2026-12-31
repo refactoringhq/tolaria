@@ -49,6 +49,7 @@ export interface SettingsPreferenceDraft {
 	gitFeaturesEnabled: boolean;
 	multiWorkspaceEnabled: boolean;
 	mcpAllowedRoots: string[];
+	exportFolder: string | null;
 	sidebarTypePluralizationEnabled: boolean;
 }
 
@@ -153,6 +154,7 @@ function trackFeaturePreferenceChanges(
 		"multi_workspace_mode_changed",
 	);
 	trackMcpAllowedRootsChange(settings, draft);
+	trackExportFolderChange(settings, draft);
 }
 
 /** Reports how many roots are set, never the folder paths. */
@@ -166,6 +168,21 @@ function trackMcpAllowedRootsChange(
 		() =>
 			trackEvent("mcp_allowed_roots_changed", {
 				root_count: draft.mcpAllowedRoots.length,
+			}),
+	);
+}
+
+/** Reports only whether a folder other than Downloads is set, never the path. */
+function trackExportFolderChange(
+	settings: Settings,
+	draft: SettingsPreferenceDraft,
+): void {
+	trackPreferenceChange(
+		settings.export_folder ?? null,
+		draft.exportFolder,
+		(folder) =>
+			trackEvent("export_folder_changed", {
+				custom_folder: numericFlag(folder !== null),
 			}),
 	);
 }

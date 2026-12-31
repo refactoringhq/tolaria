@@ -24,7 +24,7 @@ class LocalStorageMock implements Storage {
   }
 
   key(index: number) {
-    return Array.from(this.store.keys())[index] ?? null
+    return Array.from(this.store.keys()).at(index) ?? null
   }
 
   removeItem(key: string) {
@@ -53,11 +53,12 @@ class BroadcastChannelMock {
   }
 }
 
-function createTestStore() {
+function createTestStore(mayShare?: () => boolean) {
   return createCrossWindowPersistedStore<TestSnapshot>({
     broadcastChannelName: CHANNEL_NAME,
     broadcastMessage: { type: 'test-updated' },
     emptySnapshot: { value: '' },
+    mayShare,
     sanitizeStoredValue: (value) => {
       if (!value || typeof value !== 'object' || Array.isArray(value)) return { value: '' }
       const candidate = value as Partial<TestSnapshot>
@@ -111,5 +112,22 @@ describe('createCrossWindowPersistedStore', () => {
 
     expect(secondStore.getSnapshot()).toEqual({ value: 'published' })
     expect(secondListener).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps to itself while it may not share (TOL-646)', () => {
+    let here = true
+    const left = createTestStore(() => here)
+    const other = createTestStore()
+    left.ensureCrossWindowSync()
+    other.ensureCrossWindowSync()
+
+    here = false
+    left.publishSnapshot({ value: 'mine' })
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(other.getSnapshot()).toEqual({ value: '' })
+
+    other.publishSnapshot({ value: 'theirs' })
+    expect(left.getSnapshot()).toEqual({ value: 'mine' })
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify({ value: 'theirs' }))
   })
 })

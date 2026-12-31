@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
-import type { VaultOption } from '../components/StatusBar'
+import type { VaultOption } from '../components/status-bar/types'
 import { loadVaultList } from '../utils/vaultListStore'
 
 const VAULT_REGISTRY_CHANGED_EVENT = 'tolaria:vault-registry-changed'

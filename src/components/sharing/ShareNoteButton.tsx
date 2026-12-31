@@ -2,25 +2,25 @@ import { useState } from 'react'
 import { ShareNetwork } from '@phosphor-icons/react'
 import { ActionTooltip } from '@/components/ui/action-tooltip'
 import { Button } from '@/components/ui/button'
-import { useSharing } from '../../hooks/useSharing'
 import { translate, type AppLocale } from '../../lib/i18n'
-import { currentSharedVaultId } from '../../lib/sharing/sharedVaultLocation'
 import { ShareDialog } from './ShareDialog'
+import { useSharingEntry } from './useSharingEntry'
 
 interface ShareNoteButtonProps {
   notePath: string
+  noteTitle?: string
   locale?: AppLocale
 }
 
 /**
  * The note bar's Share button (TOL-237): only where the hosted share API answers, in the
- * user's own vault. A vault shared with the user is not theirs to share on.
+ * user's own vault while its subscription runs. A vault shared with the user is not theirs to
+ * share on.
  */
-export function ShareNoteButton({ notePath, locale = 'en' }: ShareNoteButtonProps) {
-  const sharing = useSharing()
+export function ShareNoteButton({ notePath, noteTitle, locale = 'en' }: ShareNoteButtonProps) {
+  const { ownVaultId: vaultId } = useSharingEntry()
   const [open, setOpen] = useState(false)
-  const vaultId = sharing.status === 'available' ? sharing.vaultId : null
-  if (!vaultId || currentSharedVaultId()) return null
+  if (!vaultId) return null
   const label = translate(locale, 'sharing.share.button')
   return (
     <>
@@ -37,7 +37,7 @@ export function ShareNoteButton({ notePath, locale = 'en' }: ShareNoteButtonProp
           <ShareNetwork />
         </Button>
       </ActionTooltip>
-      <ShareDialog open={open} onOpenChange={setOpen} vaultId={vaultId} notePath={notePath} locale={locale} />
+      <ShareDialog open={open} onOpenChange={setOpen} vaultId={vaultId} notePath={notePath} noteTitle={noteTitle} locale={locale} />
     </>
   )
 }

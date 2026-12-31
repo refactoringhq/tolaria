@@ -11,6 +11,7 @@ vi.mock('../utils/url', async () => {
   }
 })
 
+import { imitateAppleSiliconWebKit } from '../test-utils/appleSiliconWebKit'
 import { openExternalUrl, openLocalFile } from '../utils/url'
 import { useEditorLinkActivation } from './useEditorLinkActivation'
 
@@ -259,6 +260,17 @@ describe('useEditorLinkActivation', () => {
 
     await Promise.resolve()
     expect(onNavigateWikilink).toHaveBeenCalledWith('other')
+  })
+
+  it('opens a note with an emoji in its file name, where WebKit misses what follows an emoji', async () => {
+    imitateAppleSiliconWebKit()
+    const { container, onNavigateWikilink } = renderHarness()
+    const link = appendUrl(container, encodeURI('🔨 plan.md'))
+
+    dispatchMouseEvent(link, 'click', { metaKey: true })
+    await Promise.resolve()
+
+    expect(onNavigateWikilink).toHaveBeenCalledWith('🔨 plan')
   })
 
   it('normalizes relative markdown note links from the source note path', async () => {

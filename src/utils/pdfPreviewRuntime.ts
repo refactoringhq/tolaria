@@ -1,5 +1,5 @@
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import type { PDFPageProxy, PageViewport, RenderTask } from 'pdfjs-dist/types/src/pdf'
+import { installPdfRuntimePolyfills } from './pdfRuntimePolyfills'
 
 export type PdfPage = PDFPageProxy
 export type PdfViewport = PageViewport
@@ -39,14 +39,29 @@ function assertSupportedPdfSource(source: string): void {
   if (!isSupportedPdfSource(source)) throw new Error('Unsupported PDF source')
 }
 
+// The legacy build plus our polyfills keeps older system webviews (macOS 13 WebKit) supported.
+function startPdfWorker(): Worker {
+  return new Worker(new URL('./pdfPreview.worker.ts', import.meta.url), { type: 'module' })
+}
+
 export async function loadPdfDocument(source: string): Promise<PdfDocument> {
   assertSupportedPdfSource(source)
-  const pdfjs = await import('pdfjs-dist')
-  pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
-  const loadingTask = pdfjs.getDocument({ url: source })
-  const document = await loadingTask.promise
+  installPdfRuntimePolyfills()
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const port = startPdfWorker()
+  const worker = pdfjs.PDFWorker.create({ port })
+  const loadingTask = pdfjs.getDocument({ url: source, worker })
+  const destroy = async () => {
+    await loadingTask.destroy()
+    worker.destroy()
+    port.terminate()
+  }
+  const document = await loadingTask.promise.catch(async (error: unknown) => {
+    await destroy()
+    throw error
+  })
   return {
-    destroy: () => loadingTask.destroy(),
+    destroy,
     getPage: (pageNumber) => document.getPage(pageNumber),
     numPages: document.numPages,
   }

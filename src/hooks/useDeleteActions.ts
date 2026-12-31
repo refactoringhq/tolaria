@@ -3,11 +3,19 @@ import { invoke } from '@tauri-apps/api/core'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import { trackEvent } from '../lib/telemetry'
 import { deleteRemoteNotes, hasRemoteVault } from '../lib/remoteNotes'
+import type { ToastContent } from '../lib/toastContent'
+import { rememberOwnDeletion } from './ownDeletions'
+import type { NoteTrash } from './useNoteTrash'
 
-interface ConfirmDeleteState {
+interface DeleteQuestion {
   title: string
   message: string
   confirmLabel?: string
+  cancelLabel?: string
+  restorable?: boolean
+}
+
+interface ConfirmDeleteState extends DeleteQuestion {
   onConfirm: () => void
 }
 
@@ -19,7 +27,9 @@ interface UseDeleteActionsInput {
   resolveVaultPathForPath?: (path: string) => string | null | undefined
   refreshModifiedFiles: () => Promise<unknown> | undefined
   reloadVault: () => Promise<unknown> | undefined
-  setToastMessage: (msg: string | null) => void
+  setToastMessage: (msg: ToastContent | null) => void
+  /** Where deleted notes can come back; everywhere else deleting is final. */
+  trash?: NoteTrash
 }
 
 interface DeleteCommandBatch {
@@ -83,6 +93,24 @@ async function runDeleteCommand(
   return deletedGroups.flat()
 }
 
+function useOptimisticRemoval({
+  onDeselectNote,
+  removeEntry,
+  removeEntries,
+}: Pick<UseDeleteActionsInput, 'onDeselectNote' | 'removeEntry' | 'removeEntries'>) {
+  return useCallback((paths: string[]) => {
+    rememberOwnDeletion(paths)
+    startTransition(() => {
+      for (const path of paths) onDeselectNote(path)
+      if (removeEntries) {
+        removeEntries(paths)
+        return
+      }
+      for (const path of paths) removeEntry(path)
+    })
+  }, [onDeselectNote, removeEntries, removeEntry])
+}
+
 function useDeleteRunner({
   onDeselectNote,
   removeEntry,
@@ -91,6 +119,7 @@ function useDeleteRunner({
   refreshModifiedFiles,
   reloadVault,
   setToastMessage,
+  trash,
 }: UseDeleteActionsInput) {
   const [pendingDeleteCount, setPendingDeleteCount] = useState(0)
 
@@ -101,25 +130,18 @@ function useDeleteRunner({
     ])
   }, [refreshModifiedFiles, reloadVault])
 
-  const optimisticallyRemoveEntries = useCallback((paths: string[]) => {
-    startTransition(() => {
-      for (const path of paths) onDeselectNote(path)
-      if (removeEntries) {
-        removeEntries(paths)
-        return
-      }
-      for (const path of paths) removeEntry(path)
-    })
-  }, [onDeselectNote, removeEntries, removeEntry])
+  const optimisticallyRemoveEntries = useOptimisticRemoval({ onDeselectNote, removeEntry, removeEntries })
 
   const deleteNotesFromDisk = useCallback(async (paths: string[]) => {
     if (paths.length === 0) return 0
 
+    const keeping = trash?.keep(paths)
     setPendingDeleteCount((count) => count + paths.length)
     setToastMessage(buildDeleteProgressMessage(paths.length))
     optimisticallyRemoveEntries(paths)
 
     try {
+      const kept = keeping && await keeping
       const deletedPaths = await runDeleteCommand(paths, resolveVaultPathForPath)
       const deletedCount = deletedPaths.length
 
@@ -134,7 +156,7 @@ function useDeleteRunner({
       }
 
       await Promise.resolve(refreshModifiedFiles())
-      setToastMessage(buildDeleteSuccessMessage(deletedCount))
+      setToastMessage(kept ? kept() : buildDeleteSuccessMessage(deletedCount))
       return deletedCount
     } catch (e) {
       await reconcileDeleteFailure()
@@ -143,7 +165,7 @@ function useDeleteRunner({
     } finally {
       setPendingDeleteCount((count) => Math.max(0, count - paths.length))
     }
-  }, [optimisticallyRemoveEntries, reconcileDeleteFailure, refreshModifiedFiles, resolveVaultPathForPath, setToastMessage])
+  }, [optimisticallyRemoveEntries, reconcileDeleteFailure, refreshModifiedFiles, resolveVaultPathForPath, setToastMessage, trash])
 
   const deleteNoteFromDisk = useCallback(async (path: string) => {
     const deletedCount = await deleteNotesFromDisk([path])
@@ -161,52 +183,44 @@ function buildDeleteSuccessMessage(count: number): string {
   return count === 1 ? 'Note permanently deleted' : `${count} notes permanently deleted`
 }
 
-export function useDeleteActions({
-  onDeselectNote,
-  removeEntry,
-  removeEntries,
-  resolveVaultPathForPath,
-  refreshModifiedFiles,
-  reloadVault,
-  setToastMessage,
-}: UseDeleteActionsInput) {
+const FINAL_QUESTION: DeleteQuestion = {
+  title: 'Delete permanently?',
+  message: 'Delete permanently? This cannot be undone. You can recover it from Git history.',
+}
+
+const buildFinalBulkQuestion = (count: number): DeleteQuestion => ({
+  title: `Delete ${count} ${count === 1 ? 'note' : 'notes'} permanently?`,
+  message: `${count === 1 ? 'This note' : `These ${count} notes`} will be permanently deleted. This cannot be undone.`,
+})
+
+export function useDeleteActions(input: UseDeleteActionsInput) {
+  const { trash } = input
   const [confirmDelete, setConfirmDelete] = useState<ConfirmDeleteState | null>(null)
   const {
     deleteNoteFromDisk,
     deleteNotesFromDisk,
     pendingDeleteCount,
-  } = useDeleteRunner({
-    onDeselectNote,
-    removeEntry,
-    removeEntries,
-    resolveVaultPathForPath,
-    refreshModifiedFiles,
-    reloadVault,
-    setToastMessage,
-  })
+  } = useDeleteRunner(input)
 
-  const handleDeleteNote = useCallback(async (path: string) => {
-    setConfirmDelete({
-      title: 'Delete permanently?',
-      message: 'Delete permanently? This cannot be undone. You can recover it from Git history.',
-      onConfirm: async () => {
-        setConfirmDelete(null)
-        await deleteNoteFromDisk(path)
-      },
-    })
-  }, [deleteNoteFromDisk])
-
-  const handleBulkDeletePermanently = useCallback((paths: string[]) => {
-    const count = paths.length
-    setConfirmDelete({
-      title: `Delete ${count} ${count === 1 ? 'note' : 'notes'} permanently?`,
-      message: `${count === 1 ? 'This note' : `These ${count} notes`} will be permanently deleted. This cannot be undone.`,
+  const askBeforeDelete = useCallback((paths: string[], finalQuestion: DeleteQuestion) => {
+    const ask = (question: DeleteQuestion) => setConfirmDelete({
+      ...question,
       onConfirm: async () => {
         setConfirmDelete(null)
         await deleteNotesFromDisk(paths)
       },
     })
-  }, [deleteNotesFromDisk])
+    if (!trash) return ask(finalQuestion)
+    void trash.question(paths).then((question) => ask(question ?? finalQuestion))
+  }, [deleteNotesFromDisk, trash])
+
+  const handleDeleteNote = useCallback(async (path: string) => {
+    askBeforeDelete([path], FINAL_QUESTION)
+  }, [askBeforeDelete])
+
+  const handleBulkDeletePermanently = useCallback((paths: string[]) => {
+    askBeforeDelete(paths, buildFinalBulkQuestion(paths.length))
+  }, [askBeforeDelete])
 
   return {
     confirmDelete,

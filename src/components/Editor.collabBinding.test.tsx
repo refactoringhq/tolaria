@@ -43,12 +43,21 @@ function deferred() {
 	return { promise, resolve, reject };
 }
 
+/** A connection that has caught up with the server. */
+function syncedProvider(): RemoteBindings["provider"] {
+	return {
+		id: "provider",
+		status: "synced",
+		onStatus: () => () => undefined,
+	} as unknown as RemoteBindings["provider"];
+}
+
 function liveDocument(synced: Promise<void>): VaultCollabDoc<RemoteBindings> {
 	return {
 		path: mockTab.entry.path,
-		doc: { id: "doc", clientID: 1 } as unknown as RemoteBindings["doc"],
+		doc: new Y.Doc(),
 		fragment: { id: "fragment" } as unknown as RemoteBindings["fragment"],
-		provider: { id: "provider" } as unknown as RemoteBindings["provider"],
+		provider: syncedProvider(),
 		awareness: new Awareness(new Y.Doc()),
 		synced,
 		close: vi.fn(),
@@ -114,7 +123,9 @@ describe("Editor collaboration binding", () => {
 		renderWebEditor(remoteBackend(openDoc));
 		await flushEditorSwapWork();
 
-		expect(openDoc).toHaveBeenCalledWith(mockTab.entry.path, { readOnly: false });
+		expect(openDoc).toHaveBeenCalledWith(mockTab.entry.path, {
+			readOnly: false,
+		});
 		expect(latestCollaboration()).toBeUndefined();
 		expect(screen.queryByTestId("blocknote-view")).not.toBeInTheDocument();
 		expect(mockEditor.replaceBlocks).not.toHaveBeenCalled();
@@ -155,16 +166,24 @@ describe("Editor collaboration binding", () => {
 		expect(view.state.doc.toString()).toMatch(/^---\nstatus: Live\n---\n/);
 		act(() => {
 			view.dispatch({
-				changes: { from: 0, to: view.state.doc.length, insert: "---\nstatus: Raw\n---\nRaw body\n" },
+				changes: {
+					from: 0,
+					to: view.state.doc.length,
+					insert: "---\nstatus: Raw\n---\nRaw body\n",
+				},
 			});
 		});
 		await toggleRaw(rawToggleRef);
 
 		await waitFor(() =>
-			expect(doc.getText(DOC_FRONTMATTER_FIELD).toString()).toBe("---\nstatus: Raw\n---\n"),
+			expect(doc.getText(DOC_FRONTMATTER_FIELD).toString()).toBe(
+				"---\nstatus: Raw\n---\n",
+			),
 		);
 		expect(onContentChange).not.toHaveBeenCalled();
-		expect(screen.queryByTestId("raw-editor-codemirror")).not.toBeInTheDocument();
+		expect(
+			screen.queryByTestId("raw-editor-codemirror"),
+		).not.toBeInTheDocument();
 	});
 
 	it("falls back to the tab content when the live document cannot be opened", async () => {

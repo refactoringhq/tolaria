@@ -19,6 +19,8 @@ export interface OfflineReplayResult {
   conflictCopies: string[]
   /** Edits the server refused for good; they leave the queue and wait for the user. */
   rejected: string[]
+  /** Edits an open live document still has to send itself; their copies stay queued until it has. */
+  waiting: string[]
   /** False when the network failed before every edit was sent; the rest stays queued. */
   complete: boolean
 }
@@ -28,8 +30,15 @@ export interface OfflineReplayOptions {
   files: Pick<VaultFileOps, 'write'> & Partial<Pick<VaultFileOps, 'read'>>
   /** The note is open as a live document on this page, which sends its own edits. */
   isLive: (path: string) => boolean
+  /** That document has sent them: the server has everything typed into it. */
+  isInStep: (path: string) => boolean
   /** Only these notes' edits; every queued edit when absent. */
   paths?: readonly string[]
+  /**
+   * Waits until it is known whether the outbox still belongs to the vault it goes to, and
+   * empties it otherwise (TOL-676). Called only when there is something to send.
+   */
+  ready?: () => Promise<void>
 }
 
 /** What a conflict copy holds: edits made offline, or a save of a version the note no longer had. */
@@ -63,9 +72,10 @@ export function announceConflictCopy(path: string, kind: ConflictCopyKind): void
   for (const listener of conflictCopyListeners) listener(path)
 }
 
-async function replayEdit(edit: OfflineEdit, { files, isLive }: OfflineReplayOptions, result: OfflineReplayResult): Promise<void> {
+async function replayEdit(edit: OfflineEdit, { files, isLive, isInStep }: OfflineReplayOptions, result: OfflineReplayResult): Promise<void> {
   if (edit.live && isLive(edit.path)) {
-    await settleOfflineEdit(edit, null)
+    if (isInStep(edit.path)) await settleOfflineEdit(edit, null)
+    else result.waiting.push(edit.path)
     return
   }
   const write = await files.write(edit.path, edit.content, { baseRevision: edit.baseRevision })
@@ -108,12 +118,23 @@ async function failEdit(edit: OfflineEdit, error: unknown, result: OfflineReplay
   result.complete = false
 }
 
-async function replayNow(options: OfflineReplayOptions): Promise<OfflineReplayResult> {
-  // What every tab of the vault has queued now: another tab may have kept or sent edits.
+/** What every tab of the vault has queued now: another tab may have kept or sent edits. */
+async function queuedEdits({ paths }: OfflineReplayOptions): Promise<OfflineEdit[]> {
   await refreshOfflineEdits()
-  const result: OfflineReplayResult = { written: [], conflictCopies: [], rejected: [], complete: true }
-  const queued = offlineEdits().filter((edit) => !options.paths || options.paths.includes(edit.path))
-  for (const edit of queued) {
+  return offlineEdits().filter((edit) => !paths || paths.includes(edit.path))
+}
+
+/** What is still there to send once that is allowed. */
+async function editsToSend(options: OfflineReplayOptions): Promise<OfflineEdit[]> {
+  const queued = await queuedEdits(options)
+  if (!options.ready || queued.length === 0) return queued
+  await options.ready()
+  return queuedEdits(options)
+}
+
+async function replayNow(options: OfflineReplayOptions): Promise<OfflineReplayResult> {
+  const result: OfflineReplayResult = { written: [], conflictCopies: [], rejected: [], waiting: [], complete: true }
+  for (const edit of await editsToSend(options)) {
     await replayEdit(edit, options, result).catch((error: unknown) => failEdit(edit, error, result))
   }
   if (result.written.length > 0 || result.conflictCopies.length > 0) requestVaultEntriesReload()

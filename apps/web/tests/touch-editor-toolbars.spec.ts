@@ -5,11 +5,12 @@ import {
 	type TestInfo,
 	test,
 } from "@playwright/test";
+import { showSidebar } from "./sidebar";
 
 /**
- * TOL-419: with a finger, the editor's toolbars and the status bar measure at least 44 × 44 px,
- * a tap never leaves a hover tooltip on screen, and the status bar stays above the on-screen
- * keyboard. A mouse keeps the compact desktop toolbars and its hover tooltips.
+ * TOL-419: with a finger, the editor's toolbars and the floating buttons can be hit on at least
+ * 44 × 44 px, a tap never leaves a hover tooltip on screen, and the floating buttons stay above
+ * the on-screen keyboard. A mouse keeps the compact desktop toolbars and its hover tooltips.
  */
 
 const TOUCH_PROJECTS = ["iphone-15", "ipad", "ipad-landscape"];
@@ -53,7 +54,7 @@ async function visibleControls(container: Locator): Promise<Locator[]> {
 	return controls;
 }
 
-async function expectTouchTargets(
+async function measureTouchTargets(
 	container: Locator,
 	name: string,
 ): Promise<void> {
@@ -73,6 +74,56 @@ async function expectTouchTargets(
 	}
 }
 
+/** Measures until it holds: just after it appears, a toolbar still moves what doesn't fit into its menu. */
+async function expectTouchTargets(
+	container: Locator,
+	name: string,
+): Promise<void> {
+	await expect(() => measureTouchTargets(container, name)).toPass({
+		timeout: 5_000,
+	});
+}
+
+/** A finger half a target's width away from a control's middle still hits it, also when it is drawn smaller. */
+async function expectFingerAreas(
+	container: Locator,
+	name: string,
+): Promise<void> {
+	const controls = await visibleControls(container);
+	expect(controls.length, `${name} controls`).toBeGreaterThan(0);
+	for (const control of controls) {
+		const misses = await control.evaluate(
+			(element, reach) => {
+				const box = element.getBoundingClientRect();
+				const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+				return [
+					[x - reach, y],
+					[x + reach, y],
+					[x, y - reach],
+					[x, y + reach],
+				].filter(
+					([left, top]) =>
+						!element.contains(document.elementFromPoint(left, top)),
+				);
+			},
+			MIN_TARGET_PX / 2 - 1,
+		);
+		expect(
+			misses,
+			`${name} control "${await control.getAttribute("aria-label")}"`,
+		).toEqual([]);
+	}
+}
+
+async function expectEndsAbove(control: Locator, y: number): Promise<void> {
+	await expect
+		.poll(async () => {
+			const box = await control.boundingBox();
+			return Math.round((box?.y ?? Number.NaN) + (box?.height ?? 0));
+		})
+		.toBeLessThanOrEqual(y);
+}
+
 /** Selects the first formatted word, as a double tap does: the formatting toolbar follows. */
 async function selectBoldWord(page: Page): Promise<void> {
 	await page.locator(".bn-editor strong").first().tap();
@@ -88,7 +139,7 @@ async function selectBoldWord(page: Page): Promise<void> {
 	});
 }
 
-test("touch: the editor toolbar and the status bar measure at least 44 × 44 px", async ({
+test("touch: the editor toolbar and the floating buttons can be hit on at least 44 × 44 px", async ({
 	page,
 }, testInfo) => {
 	test.skip(!isTouch(testInfo), "touch layouts only");
@@ -97,11 +148,23 @@ test("touch: the editor toolbar and the status bar measure at least 44 × 44 px"
 		page.locator(".breadcrumb-bar__actions"),
 		"editor toolbar",
 	);
-	if (TABLET_PROJECTS.includes(testInfo.project.name)) {
-		await expectTouchTargets(page.getByTestId("status-bar"), "status bar");
-	}
+	const aiButton = await page
+		.getByTestId("ai-workspace-floating-button")
+		.boundingBox();
+	expect(aiButton).toMatchObject({
+		width: MIN_TARGET_PX,
+		height: MIN_TARGET_PX,
+	});
 	await page.screenshot({
 		path: testInfo.outputPath("touch-editor-toolbar.png"),
+	});
+
+	// The phone's navigation pane is measured in phone-layout.spec.ts.
+	if (!TABLET_PROJECTS.includes(testInfo.project.name)) return;
+	await showSidebar(page);
+	await expectFingerAreas(page.getByTestId("sidebar-utilities"), "sidebar");
+	await page.screenshot({
+		path: testInfo.outputPath("touch-sidebar-buttons.png"),
 	});
 });
 
@@ -138,7 +201,7 @@ test("touch: a tap leaves no tooltip on screen", async ({ page }, testInfo) => {
 
 	// A menu hands focus back to its button when an item is chosen: no press precedes that focus.
 	await page.getByRole("button", { name: "More note actions" }).tap();
-	await page.getByRole("menuitem", { name: "Copy note deeplink" }).tap();
+	await page.getByRole("menuitem", { name: "Copy link" }).tap();
 	await page.waitForTimeout(300);
 	await expect(tooltips(page), "after choosing a menu item").toHaveCount(0);
 	const screenshot = testInfo.outputPath("touch-no-sticky-tooltip.png");
@@ -149,7 +212,7 @@ test("touch: a tap leaves no tooltip on screen", async ({ page }, testInfo) => {
 	});
 });
 
-test("touch: on the iPad the status bar stays above the keyboard", async ({
+test("touch: on the iPad the floating buttons stay above the keyboard", async ({
 	page,
 }, testInfo) => {
 	test.skip(
@@ -187,20 +250,14 @@ test("touch: on the iPad the status bar stays above the keyboard", async ({
 	);
 
 	const visibleBottom = (page.viewportSize()?.height ?? 0) - KEYBOARD_HEIGHT;
-	await expect
-		.poll(
-			async () =>
-				Math.round(
-					(await page.getByTestId("status-bar").boundingBox())?.y ?? 0,
-				) + MIN_TARGET_PX,
-		)
-		.toBeLessThanOrEqual(visibleBottom);
-	await expectTouchTargets(
-		page.getByTestId("status-bar"),
-		"status bar above the keyboard",
+	await expectEndsAbove(
+		page.getByTestId("ai-workspace-floating-button"),
+		visibleBottom,
 	);
+	await showSidebar(page);
+	await expectEndsAbove(page.getByTestId("sidebar-utilities"), visibleBottom);
 	await page.screenshot({
-		path: testInfo.outputPath("touch-status-bar-above-keyboard.png"),
+		path: testInfo.outputPath("touch-floating-buttons-above-keyboard.png"),
 	});
 });
 

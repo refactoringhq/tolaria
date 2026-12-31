@@ -26,6 +26,12 @@ describe('BulkActionBar', () => {
     expect(screen.getByText('5 selected')).toBeInTheDocument()
   })
 
+  it('leaves only the way out of the selection where nothing may be changed', () => {
+    render(<BulkActionBar count={2} onClear={vi.fn()} />)
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Clear selection' })])
+  })
+
   it('shows organize, unarchive, and delete buttons in archived view', () => {
     render(<BulkActionBar {...defaultProps} isArchivedView={true} />)
     expect(screen.getByTestId('bulk-organize-btn')).toBeInTheDocument()
@@ -40,6 +46,11 @@ describe('BulkActionBar', () => {
     expect(screen.getByRole('button', { name: 'Archive selected notes' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Permanently delete selected notes' })).toHaveAttribute('data-variant', 'destructive')
     expect(screen.getByRole('button', { name: 'Clear selection' })).toBeInTheDocument()
+  })
+
+  it('calls deleting what the app says it is', () => {
+    render(<BulkActionBar {...defaultProps} deleteLabel="Delete selected notes" />)
+    expect(screen.getByTestId('bulk-delete-btn')).toHaveAccessibleName('Delete selected notes')
   })
 
   it('keeps the icon-only controls focusable and activatable', () => {

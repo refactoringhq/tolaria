@@ -1,7 +1,7 @@
-import { memo, useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { memo, type CSSProperties, type ReactNode } from 'react'
 import { Sparkle, X, PaperPlaneRight, Plus, Link, Stop } from '@phosphor-icons/react'
 import { AiMessage } from './AiMessage'
-import { shouldFollowTranscript } from './aiPanelScroll'
+import { useTranscriptFollow } from './aiPanelScroll'
 import { Button } from '@/components/ui/button'
 import { ActionTooltip } from '@/components/ui/action-tooltip'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -428,32 +428,16 @@ export const AiPanelMessageHistory = memo(function AiPanelMessageHistory(options
     onScrollStateChange,
     hasContext,
   } = options
-  const containerRef = useRef<HTMLDivElement>(null)
-  const shouldFollowMessagesRef = useRef(true)
-  const onScrollStateChangeRef = useRef(onScrollStateChange)
-
-  useEffect(() => {
-    onScrollStateChangeRef.current = onScrollStateChange
-  }, [onScrollStateChange])
-
-  const updateScrollState = useCallback(() => {
-    const element = containerRef.current
-    if (!element) return
-    shouldFollowMessagesRef.current = shouldFollowTranscript(element)
-    onScrollStateChangeRef.current?.(element.scrollTop > 1)
-  }, [])
-
-  useEffect(() => {
-    const element = containerRef.current
-    if (element && shouldFollowMessagesRef.current) {
-      element.scrollTop = element.scrollHeight
-    }
-    if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(updateScrollState)
-    else updateScrollState()
-  }, [messages, updateScrollState])
+  const { containerRef, handleScroll } = useTranscriptFollow(messages, onScrollStateChange)
 
   return (
-    <div ref={containerRef} className="flex-1 overflow-y-auto" style={{ padding: 12 }} onScroll={updateScrollState}>
+    <div
+      ref={containerRef}
+      className="flex-1 overflow-y-auto"
+      style={{ padding: 12 }}
+      onScroll={handleScroll}
+      data-testid="ai-message-history"
+    >
       {messages.length === 0 && !isActive && (
         <AiPanelEmptyState
           agentLabel={agentLabel}

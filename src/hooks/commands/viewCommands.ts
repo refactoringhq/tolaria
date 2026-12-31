@@ -47,8 +47,9 @@ interface ViewCommandsConfig {
   canMoveSelectedViewDown?: boolean
 }
 
+const NOTE_WIDTH_MODES: readonly NoteWidthMode[] = ['normal', 'wide']
+
 interface NoteWidthCommandSpec {
-  idPrefix: string
   labels: Record<NoteWidthMode, string>
   extraKeywords: string[]
   currentMode: NoteWidthMode
@@ -56,10 +57,15 @@ interface NoteWidthCommandSpec {
   onSetMode?: (mode: NoteWidthMode) => void
 }
 
-function buildNoteWidthCommand(mode: NoteWidthMode, spec: NoteWidthCommandSpec): CommandAction {
+interface NoteWidthCommandTarget {
+  id: string
+  mode: NoteWidthMode
+}
+
+function buildNoteWidthCommand({ id, mode }: NoteWidthCommandTarget, spec: NoteWidthCommandSpec): CommandAction {
   const { onSetMode } = spec
   return {
-    id: `${spec.idPrefix}-${mode}`,
+    id,
     label: Reflect.get(spec.labels, mode) as string,
     group: 'View',
     keywords: ['layout', 'note', 'column', 'width', mode, ...spec.extraKeywords],
@@ -78,7 +84,6 @@ interface NoteWidthCommandsInput {
 
 function buildNoteWidthCommands(input: NoteWidthCommandsInput): CommandAction[] {
   const noteSpec: NoteWidthCommandSpec = {
-    idPrefix: 'set-note-width',
     labels: NOTE_WIDTH_COMMAND_LABELS,
     extraKeywords: ['reading'],
     currentMode: input.noteWidth,
@@ -86,7 +91,6 @@ function buildNoteWidthCommands(input: NoteWidthCommandsInput): CommandAction[] 
     onSetMode: input.onSetNoteWidth,
   }
   const defaultSpec: NoteWidthCommandSpec = {
-    idPrefix: 'set-default-note-width',
     labels: DEFAULT_NOTE_WIDTH_COMMAND_LABELS,
     extraKeywords: ['default', 'reading'],
     currentMode: input.defaultNoteWidth,
@@ -94,10 +98,8 @@ function buildNoteWidthCommands(input: NoteWidthCommandsInput): CommandAction[] 
     onSetMode: input.onSetDefaultNoteWidth,
   }
   return [
-    buildNoteWidthCommand('normal', noteSpec),
-    buildNoteWidthCommand('wide', noteSpec),
-    buildNoteWidthCommand('normal', defaultSpec),
-    buildNoteWidthCommand('wide', defaultSpec),
+    ...NOTE_WIDTH_MODES.map((mode) => buildNoteWidthCommand({ id: `set-note-width-${mode}`, mode }, noteSpec)),
+    ...NOTE_WIDTH_MODES.map((mode) => buildNoteWidthCommand({ id: `set-default-note-width-${mode}`, mode }, defaultSpec)),
   ]
 }
 

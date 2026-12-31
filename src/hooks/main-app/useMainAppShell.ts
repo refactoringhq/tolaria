@@ -1,20 +1,22 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { NoteListMultiSelectionCommands } from '../../components/note-list/multiSelectionCommands'
+import type { WebDialog } from '../../components/web-chrome/WebDialogs'
 import { CONTRIBUTION_ANALYTICS_EVENT, TOLARIA_DISCORD_INVITE_URL, TOLARIA_DOCS_URL } from '../../constants/feedback'
-import { areAiFeaturesEnabled } from '../../lib/aiFeatures'
 import type { AiTarget } from '../../lib/aiTargets'
 import { trackEvent } from '../../lib/telemetry'
+import type { ToastContent } from '../../lib/toastContent'
 import type { VaultEntry } from '../../types'
 import { aiWorkspaceWindowContextForPath } from '../../utils/appOrchestration'
 import { INBOX_SELECTION } from '../../utils/organizationWorkflow'
 import { openExternalUrl } from '../../utils/url'
 import type { NoteWindowParams } from '../../utils/windowMode'
+import { useAiFeatures } from '../useAiFeatures'
 import { useAppAiWorkspaceBridge } from '../useAppAiWorkspaceBridge'
 import { useAppCollectionNavigation } from '../useAppCollectionNavigation'
 import { useAppShellPlatform } from '../useAppShellPlatform'
 import { useAppVaultStartup } from '../useAppVaultStartup'
-import { useAppWorkspaceLayout } from '../useAppWorkspaceView'
 import { useDialogs } from '../useDialogs'
+import { useLayoutPanels } from '../useLayoutPanels'
 import { useNetworkStatus } from '../useNetworkStatus'
 import { useSettings } from '../useSettings'
 import { useWorkspaceAiOnboarding } from '../useWorkspaceAiOnboarding'
@@ -30,23 +32,24 @@ export interface MainAppLateNotes {
 
 export function useMainAppShell(noteWindowParams: NoteWindowParams | null) {
   const secondaryWindow = Boolean(noteWindowParams)
-  const { platformCapabilities, vaultBackend, showDesktopSidebarChrome } = useAppShellPlatform()
+  const { platformCapabilities, vaultBackend, webShell } = useAppShellPlatform()
   const [workspacePickerOpen, setWorkspacePickerOpen] = useState(false)
+  const [webDialog, setWebDialog] = useState<WebDialog>('none')
   const { selections, noteList, collectionLayout } = useAppCollectionNavigation()
   const { selection, selectionRef, setSelection, neighborhoodHistoryRef, handleSetSelection, handleEnterNeighborhood } = selections
   const { noteListFilter, setNoteListFilter, inboxPeriod } = noteList
-  const { layout, showPrimaryDesktopChrome } = useAppWorkspaceLayout(secondaryWindow, showDesktopSidebarChrome)
+  const layout = useLayoutPanels(secondaryWindow ? { initialInspectorCollapsed: true } : undefined)
   const visibleNotesRef = useRef<VaultEntry[]>([])
   const multiSelectionCommandRef = useRef<NoteListMultiSelectionCommands | null>(null)
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [toastMessage, setToastMessage] = useState<ToastContent | null>(null)
   const [gitHistoryRefreshKey, setGitHistoryRefreshKey] = useState(0)
   const dialogs = useDialogs()
   return {
-    noteWindowParams, secondaryWindow, platformCapabilities, vaultBackend, showDesktopSidebarChrome,
-    workspacePickerOpen, setWorkspacePickerOpen, collectionLayout,
+    noteWindowParams, secondaryWindow, platformCapabilities, vaultBackend, webShell,
+    workspacePickerOpen, setWorkspacePickerOpen, webDialog, setWebDialog, collectionLayout,
     selection, selectionRef, setSelection, neighborhoodHistoryRef, handleSetSelection, handleEnterNeighborhood,
     noteListFilter, setNoteListFilter, inboxPeriod, layout, setInspectorCollapsed: layout.setInspectorCollapsed,
-    showPrimaryDesktopChrome, visibleNotesRef, multiSelectionCommandRef, toastMessage, setToastMessage,
+    visibleNotesRef, multiSelectionCommandRef, toastMessage, setToastMessage,
     gitHistoryRefreshKey, setGitHistoryRefreshKey, dialogs,
   }
 }
@@ -70,7 +73,7 @@ export function useMainAppStartup(ctx: MainAppShell, { getNotes }: MainAppLateNo
   const feedback = useMainAppFeedback()
   const networkStatus = useNetworkStatus()
   const { settings, loaded: settingsLoaded, saveSettings } = useSettings()
-  const aiFeaturesEnabled = areAiFeaturesEnabled(settings)
+  const aiFeaturesEnabled = useAiFeatures(settings)
 
   // The switch callback is called on user interaction, after note actions are ready.
   const { vaultSwitcher, onboarding, cloneGettingStartedVault, resolvedPath } = useAppVaultStartup({

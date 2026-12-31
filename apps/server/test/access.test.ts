@@ -337,4 +337,19 @@ describe('revoking', () => {
     expect(revocations.refuses(access)).toBe(true)
     expect(revocations.refuses(new Access('s', [], 2))).toBe(false)
   })
+
+  it('closes a connection that cannot follow a change, and lets the others go on', async () => {
+    const revocations = new Revocations()
+    const [events, logs]: string[][] = [[], []]
+    const connection = (name: string, follow?: () => Promise<void>) => ({ allowedBy: () => false, follow, close: () => events.push(`${name} closed`) })
+    revocations.track('s', connection('lost', () => Promise.reject(new Error('git took too long'))))
+    revocations.track('s', connection('still'))
+    revocations.track('t', connection('other', async () => { events.push('other goes on') }))
+
+    await revocations.follow((message) => logs.push(message))
+
+    expect(events).toEqual(['lost closed', 'other goes on'])
+    expect(logs).toEqual([expect.stringContaining('git took too long')])
+    expect(revocations.revoke('s', { remaining: new Access('s', [], 0), before: 1 })).toBe(1)
+  })
 })

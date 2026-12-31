@@ -1,8 +1,8 @@
-# Tolaria remote protocol, version 1.12
+# Tolaria remote protocol, version 1.15
 
 The HTTP protocol between a Tolaria client and a server that hosts one vault as a git repository. It is written so that anyone can implement a compatible server (self-hosting) or client. The reference implementation is `apps/server`; the wire types are in `packages/protocol/src/index.ts` and are the source of truth when this document and the code disagree.
 
-Status: spikes S3 (TOL-5) and S4 (TOL-8). The file API and the collaboration channel below are implemented and tested. Version 1.1 added the collaboration channel; it changed nothing in the file API of 1.0. Version 1.2 added the change feed (`GET /v1/changes`); it changed nothing in 1.1's file or collaboration API. Version 1.3 added remote image import (`POST /v1/attachments/imports`) and the `remote_unavailable` error code; it changed nothing else. Version 1.4 added the wikilink rewrite of `POST /v1/rename` (`rewriteLinks`, `title`, `oldTitle`); a rename without them works as in 1.0. Version 1.5 changed which side of a collaboration fork becomes the conflict copy: the live document keeps its edits and `meta.conflictCopy` names the copy of the incoming file (see "What the server does with a document"); nothing else changed. Version 1.6 added rate limits and websocket limits: the `rate_limited` error code with `Retry-After`, the `429` refusal of a websocket upgrade, and the `4408` close code of an idle connection (see "Limits"); a client within the limits sees no change. Version 1.7 added folder renames (`POST /v1/folders/rename`, capability `folders.rename`); nothing else changed. Version 1.8 added creating and deleting folders (`POST /v1/folders`, capability `folders.create`; `POST /v1/folders/delete`, capability `folders.delete`); nothing else changed. Version 1.9 added access tickets (capability `access.tickets`, see "Access tickets"): a front end that holds the token gives other users a role on the vault or on single notes, the `forbidden` error code, `POST /v1/access/revocations`, the `4403` close code, and `access` in `GET /v1/vault`; a client with the token sees no change. Version 1.10 added the optional `author` of an access ticket (capability `access.authors`): the commits a subject's changes cause name it in a `Co-authored-by` trailer; a ticket without it, and the token, see no change. Version 1.11 added note history (capabilities `history.read` and `history.restore`, `GET /v1/history/<path>` and `POST /v1/restore`); nothing else changed. Version 1.12 reserved the `link:` subject prefix for public-link visitors, whose tickets carry exactly one note grant (see "Public-link visitors"); every other ticket sees no change.
+Status: spikes S3 (TOL-5) and S4 (TOL-8). The file API and the collaboration channel below are implemented and tested. Version 1.1 added the collaboration channel; it changed nothing in the file API of 1.0. Version 1.2 added the change feed (`GET /v1/changes`); it changed nothing in 1.1's file or collaboration API. Version 1.3 added remote image import (`POST /v1/attachments/imports`) and the `remote_unavailable` error code; it changed nothing else. Version 1.4 added the wikilink rewrite of `POST /v1/rename` (`rewriteLinks`, `title`, `oldTitle`); a rename without them works as in 1.0. Version 1.5 changed which side of a collaboration fork becomes the conflict copy: the live document keeps its edits and `meta.conflictCopy` names the copy of the incoming file (see "What the server does with a document"); nothing else changed. Version 1.6 added rate limits and websocket limits: the `rate_limited` error code with `Retry-After`, the `429` refusal of a websocket upgrade, and the `4408` close code of an idle connection (see "Limits"); a client within the limits sees no change. Version 1.7 added folder renames (`POST /v1/folders/rename`, capability `folders.rename`); nothing else changed. Version 1.8 added creating and deleting folders (`POST /v1/folders`, capability `folders.create`; `POST /v1/folders/delete`, capability `folders.delete`); nothing else changed. Version 1.9 added access tickets (capability `access.tickets`, see "Access tickets"): a front end that holds the token gives other users a role on the vault or on single notes, the `forbidden` error code, `POST /v1/access/revocations`, the `4403` close code, and `access` in `GET /v1/vault`; a client with the token sees no change. Version 1.10 added the optional `author` of an access ticket (capability `access.authors`): the commits a subject's changes cause name it in a `Co-authored-by` trailer; a ticket without it, and the token, see no change. Version 1.11 added note history (capabilities `history.read` and `history.restore`, `GET /v1/history/<path>` and `POST /v1/restore`); nothing else changed. Version 1.12 reserved the `link:` subject prefix for public-link visitors, whose tickets carry exactly one note grant (see "Public-link visitors"); every other ticket sees no change. Version 1.13 added the list of deleted notes (capability `history.deleted`, `GET /v1/deleted`) and `ifAbsent` in `POST /v1/restore`, which brings a note back only while nothing is in its place; a restore without it works as in 1.11. Version 1.14 lets a grant say which note it means and not only which path (capability `access.places`): the optional `at` of a grant, `POST /v1/access/places`, the `Tolaria-Access-Moved` header, `id` and `was` in the grants of `GET /v1/vault`, and `checkpoint` in the answer to a delete (see "Grants that follow their note"); a ticket without `at` works as in 1.13. Version 1.15 opens the images of a shared note to those who have only the note (capability `access.images`, see "Images of shared notes"), and commits say in a trailer whether people with the whole vault or guests wrote them; nothing else changed.
 
 ## Design rules
 
@@ -43,8 +43,11 @@ Capabilities:
 | `collab.tickets` | `POST /v1/collab/tickets` issues websocket tickets (since 1.1). |
 | `access.tickets` | Access tickets are accepted as the bearer credential and `POST /v1/access/revocations` is served (since 1.9). |
 | `access.authors` | The `author` of an access ticket is named in the commits its subject's changes cause (since 1.10). |
+| `access.places` | A grant with `at` follows its note, and `POST /v1/access/places` says where notes are now (since 1.14). |
+| `access.images` | A ticket for single notes opens the images that belong to them (since 1.15). |
 | `history.read` | `GET /v1/history/<path>` lists a note's checkpoints and serves one checkpoint's content (since 1.11). |
 | `history.restore` | `POST /v1/restore` puts a checkpoint's content back into its note as a new checkpoint (since 1.11). |
+| `history.deleted` | `GET /v1/deleted` lists the notes that were deleted, and `POST /v1/restore` knows `ifAbsent` (since 1.13). |
 
 ## Authentication and transport
 
@@ -67,7 +70,8 @@ Format: `ta1.<payload>.<signature>`. `<payload>` is the base64url (no padding) o
 |---|---|
 | `v` | `1`. |
 | `sub` | The user the ticket was minted for: 1 to 200 characters, stable. Rate limits and websocket limits count per subject. |
-| `grants` | 1 to 100 `{ scope, role }`. `scope` is `*` (the whole vault) or the path of one file (the rules of "Paths"). `role` is `viewer`, `editor` or `owner`; `owner` only with scope `*`. |
+| `grants` | 1 to 100 `{ scope, role }`. `scope` is `*` (the whole vault) or the path of one file (the rules of "Paths"). `role` is `viewer`, `editor` or `owner`; `owner` only with scope `*`. Since 1.14 a grant can also have `at` (see "Grants that follow their note") and an `id` of at most 64 letters, digits, `-` and `_`, which the server hands back in `GET /v1/vault` and otherwise ignores. |
+| `at` | Optional (since 1.14): the `at` of every note grant that has none of its own. |
 | `iat`, `exp` | Milliseconds since the epoch on the minting clock. Refused once `exp` has passed, when `exp - iat` exceeds 10 minutes, or when `iat` is more than 60 s ahead of the server's clock. |
 | `author` | Optional (since 1.10): `{ "name", "email" }`, who the subject is in git. `name` is 1 to 100 characters, `email` at most 254 with one `@` and no whitespace; neither has control characters, `<`, `>` or surrounding spaces. A malformed `author` spoils the ticket. |
 
@@ -77,15 +81,42 @@ What a subject may do is the strongest role any of its grants gives on the path 
 
 | Request | Needs |
 |---|---|
-| `GET /v1/vault`, `GET /v1/changes` | Any ticket. `GET /v1/vault` has `access: { subject, grants }` (subject `null` and `owner` on `*` for the token). The change feed leaves out commits that touched none of the subject's paths, and the paths it may not read. |
+| `GET /v1/vault`, `GET /v1/changes` | Any ticket. `GET /v1/vault` has `access: { subject, grants }` (subject `null` and `owner` on `*` for the token); since 1.14 the `scope` of a grant with `at` is the path its note has now, next to the grant's `id` and, when the ticket named another path, that one as `was`. The change feed leaves out commits that touched none of the subject's paths, and the paths it may not read. |
 | `GET /v1/files`, `/v1/entries` (and `?since=`), `/v1/search` | Any ticket; only readable paths are listed. The `ETag` of `/v1/entries` differs per subject and grants. |
-| `GET /v1/files/<path>`, a `read` collab ticket, opening the websocket | `viewer` on the path. Anything outside every grant is answered `404 not_found`, as if it did not exist. |
+| `GET /v1/files/<path>`, a `read` collab ticket, opening the websocket | `viewer` on the path. Anything outside every grant is answered `404 not_found`, as if it did not exist. Since 1.15 `GET /v1/files/<path>` also answers for an image that belongs to a note the subject may read (see "Images of shared notes"). |
 | `PUT /v1/files/<path>`, a `write` collab ticket | `editor` on the path. |
 | `DELETE /v1/files/<path>`, `POST /v1/rename`, the folder routes, `POST /v1/attachments/imports` | `editor` on `*`: only a vault editor adds, moves or deletes files. |
 | `POST /v1/sync` | `editor` on any scope. |
 | `POST /v1/access/revocations` | `owner` on `*`, or the token. |
+| `POST /v1/access/places` | The token. A ticket of any kind gets `403 forbidden`. |
 
 A readable path the subject may not change gets `403 forbidden`. A stale write by an editor still becomes a conflict copy next to the note, which the editor of only that note cannot read.
+
+### Grants that follow their note (since 1.14)
+
+A path is not a note: after a rename another note can be there. A grant on a note (a path that ends in `.md`) can therefore carry `at`, the full id of a commit in which the note was at `scope`. It then means that note, wherever it is:
+
+- The server looks where the note is at the moment of each request, so a grant opens the note's path of now and no longer the old one, from the commit of the rename on. A write is checked again under the lock it is made with.
+- While the note is deleted the grant opens nothing, whatever comes to the path. A restore of the note brings it back.
+- When the server can't tell for certain what became of the note, or doesn't have the commit, the grant opens nothing. ADR 0356 has the rules by which it recognises a note.
+- Open websockets and change feeds follow, too. A websocket whose document is no longer the holder's is closed with `4403`.
+
+A grant without `at`, next to a ticket without `at`, covers the path as it stands, as before 1.14. An `at` of its own on `*` or on a file that is no note spoils the ticket, and so does the ticket's `at` next to a grant on such a file; next to `*` it means nothing. A server older than 1.14 ignores `at` and goes by the path.
+
+```json
+{ "v": 1, "sub": "u_8f3…", "grants": [{ "scope": "projects/alpha.md", "role": "editor", "id": "s_41" }], "at": "4f1c…", "iat": 1761400000000, "exp": 1761400060000 }
+```
+
+When at least one note of the ticket is not where the ticket says, or gone, the answer to an HTTP request has the header `Tolaria-Access-Moved: 1`, also when the request is refused. Whoever minted the ticket then asks `POST /v1/access/places` and mints the next ones with the answer. Nothing depends on that: the old ticket says something true for good, and the server follows the note from there.
+
+### Images of shared notes (since 1.15)
+
+An image in a note is a file of its own, which a grant on the note doesn't name. `GET /v1/files/attachments/<path>` therefore also answers a ticket that covers only notes, when the image belongs to one of them. The request says nothing about the note. An image belongs to a note when both hold:
+
+- The note shows it now, saved or in the open live document.
+- Somebody with the whole vault put it into the note, and it was never taken out by them since. The server reads that from the history, and from who sent which change to the live document. An address that a guest wrote opens nothing, also after somebody with the whole vault saved the note with it. ADR 0357 has the rules.
+
+That is so for files below `attachments/` that end in `avif`, `bmp`, `gif`, `jpeg`, `jpg`, `png`, `svg`, `tif`, `tiff` or `webp`, and only for reading them. Every other file, and every image that belongs to none of the notes, is answered `404 not_found` in the same words as one that doesn't exist. The answer to such a request has the image's own `Content-Type` and `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'`, so that nothing in an SVG runs, whatever way somebody opens it. For a ticket that covers the file, and for the token, everything is as before.
 
 ### Public-link visitors (since 1.12)
 
@@ -101,7 +132,19 @@ Update projects/alpha.md
 Co-authored-by: ana <ana@example.com>
 ```
 
-This covers file writes, imports, renames, deletes and folder changes, and the writes of a live document, which name everyone with an `author` who edited it since it was last written (each address once). When the server replays unpushed commits onto a moved upstream, the replay commit keeps their trailers. The token, `owner` tickets and tickets without `author` add nothing: their commit messages are exactly those of 1.9.
+This covers file writes, imports, renames, deletes and folder changes, and the writes of a live document, which name everyone with an `author` who edited it since it was last written (each address once). When the server replays unpushed commits onto a moved upstream, the replay commit keeps their trailers (since 1.14 it is a merge commit that has them as its second parent). The token, `owner` tickets and tickets without `author` add nothing: their commit messages are exactly those of 1.9.
+
+Since 1.15 a commit that is not the owner's alone also says what those who wrote it had:
+
+```text
+Update projects/alpha.md
+
+Co-authored-by: ana <ana@example.com>
+Tolaria-Access: vault, note
+Tolaria-Image: attachments/1761400000000-plan.png
+```
+
+`Tolaria-Access` is `vault` when all of them had the whole vault, the owner among them or not, `note` when all of them had single notes, and `vault, note` when both wrote before the note was saved. Only then one `Tolaria-Image` line, percent-encoded like `encodeURI` does it, names each image that somebody with the whole vault put into the note, at most 100. A ticket for single notes without an `author` gets the `Tolaria-Access` line, too. These lines decide which images belong to a shared note later, so a server that rewrites or squashes its commits has to keep them.
 
 ### `POST /v1/access/revocations`
 
@@ -109,7 +152,50 @@ This covers file writes, imports, renames, deletes and folder changes, and the w
 { "subject": "u_8f3…", "grants": [{ "scope": "projects/alpha.md", "role": "viewer" }], "before": 1761400061000 }
 ```
 
-`grants` is what the subject still holds (default none) and `before` a time on the minting clock (default the server's now). From then on the subject's tickets with `iat <= before` and the collab tickets issued for them are refused, and each of its open websockets and change feeds that `grants` no longer covers is closed (websockets with `4403`): a write socket of a subject that keeps only `viewer` closes, its read sockets stay. Answer, `200`: `{ "closed": <count> }`. The front end calls this after it removes or reduces a share, then mints new tickets from its records; a client that reconnects gets what the subject still holds.
+`grants` is what the subject still holds (default none) and `before` a time on the minting clock (default the server's now). Since 1.14 the grants and the body can have `at` like those of a ticket, and are then compared by note. From then on the subject's tickets with `iat <= before` and the collab tickets issued for them are refused, and each of its open websockets and change feeds that `grants` no longer covers is closed (websockets with `4403`): a write socket of a subject that keeps only `viewer` closes, its read sockets stay. Answer, `200`: `{ "closed": <count> }`. The front end calls this after it removes or reduces a share, then mints new tickets from its records; a client that reconnects gets what the subject still holds.
+
+### `POST /v1/access/places` (since 1.14)
+
+Where shared notes are now. It is for whoever keeps the shares and holds the token; a ticket gets `403 forbidden`.
+
+```json
+{
+  "notes": [
+    { "path": "projects/alpha.md", "at": "4f1c…" },
+    { "path": "people/ana.md", "at": "4f1c…", "goneBy": "9a07…" },
+    { "path": "ideas.md" },
+    { "path": "plans.md", "since": 1761400000000 }
+  ]
+}
+```
+
+| Field of a question | Meaning |
+|---|---|
+| `path` | Where the note was in the commit `at`. |
+| `at` | The full id of that commit. Without it, the note that is at `path` now is meant: the question for a new share. |
+| `goneBy` | With `at`: a later commit up to which the note is known to be gone, from an earlier answer. |
+| `since` | Instead of `at`, for a share that never kept a commit: when it was made, in milliseconds. The note is only known if the one at `path` now was there then, and no other one was in the day before: clocks differ, and in doubt it is not known. |
+
+The answer, `200`, has one place per question, in the same order:
+
+```json
+{
+  "notes": [
+    { "path": "archive/alpha.md", "at": "c20e…", "title": "Alpha" },
+    { "path": "people/ana.md", "at": "77d1…", "goneBy": "c20e…" },
+    { "path": "ideas.md", "at": "c20e…", "title": "Ideas" },
+    { "path": "plans.md" }
+  ]
+}
+```
+
+- `at` without `goneBy`: the note is at `path` in that commit, with that `title`.
+- `at` with `goneBy`: the note is gone. `path` and `at` name its last version, and it did not come back up to `goneBy`.
+- `path` alone: the server doesn't know the note. There is none at the path, the history no longer has the commit, or the path is hidden.
+
+An answer takes the place of the question and is itself the next question. It stays true whatever happens later, so it does no harm to ask late, twice or not at all, or to get answers in another order. When nothing has changed, the questions come back as they were, with the titles; when they name different commits, or one that is more than 200 behind, all of them get the newest one, so that a ticket needs its `at` only once.
+
+At most 1000 notes per request; more, or a malformed field, is `400 invalid_request`. The server names only commits that the git remote has, because others could still be lost. It pushes first when it has to, and answers `503 remote_unavailable` when the remote doesn't take them.
 
 ## Limits
 
@@ -153,7 +239,7 @@ Every error has the same JSON body. `code` is stable; `message` is for people.
 | 403 | `forbidden` | The access ticket does not allow this change (since 1.9). |
 | 404 | `not_found` | No such file, or no such route. |
 | 405 | `method_not_allowed` | The route exists but not for this method. `Allow` lists the supported ones. |
-| 409 | `destination_exists` | A rename target exists, or the path runs through a file or names a folder. |
+| 409 | `destination_exists` | A rename target exists, a restore with `ifAbsent` finds something in the note's place, or the path runs through a file or names a folder. |
 | 412 | `precondition_failed` | Rename or delete with an `etag` that is no longer current. `details.current` has the current one. |
 | 413 | `payload_too_large` | The body exceeds the server's limit (25 MB by default). |
 | 428 | `precondition_required` | A write or delete without the header that says what it was based on. |
@@ -162,6 +248,7 @@ Every error has the same JSON body. `code` is stable; `message` is for people.
 | 426 | `upgrade_required` | A plain HTTP request to the websocket route of the collaboration channel. |
 | 501 | `not_implemented` | The collaboration channel on a server that does not serve it. |
 | 502 | `remote_unavailable` | A remote image import could not be downloaded: the host failed, answered an error, redirected too often or took too long (since 1.3). |
+| 503 | `remote_unavailable` | `POST /v1/access/places` needs a commit that the git remote doesn't have yet, and the remote doesn't take it (since 1.14). |
 
 A write that ends in a conflict copy is not an error body: see `PUT` below.
 
@@ -202,10 +289,12 @@ Returns the bytes of the file.
 | Response header | Value |
 |---|---|
 | `ETag` | `"<etag>"` |
-| `Content-Type` | `text/markdown; charset=utf-8` for notes, `application/octet-stream` otherwise |
+| `Content-Type` | `text/markdown; charset=utf-8` for notes, `application/octet-stream` otherwise. Since 1.15 the image's own type when only a note opens it (see "Images of shared notes"). |
 | `Tolaria-Doc-Id` | The note's `docId` (notes only) |
 
 `If-None-Match: "<etag>"` gets `304` with no body when the client's copy is current.
+
+A proxy that compresses the answer may mark the revision as weak, `W/"<etag>"` (Cloudflare does, in front of the hosted server). It is the same revision: take the `W/` and the quotes off before keeping it.
 
 ### `PUT /v1/files/<path>`
 
@@ -256,8 +345,10 @@ On `conflict`, `path` and `etag` describe the conflict copy and `current` descri
 Requires `If-Match: "<etag>"`; `*` is not accepted. `412 precondition_failed` when the file has changed. One commit, pushed.
 
 ```json
-{ "path": "welcome.md", "commit": "…", "pushed": true }
+{ "path": "welcome.md", "commit": "…", "pushed": true, "checkpoint": "4f1c…" }
 ```
+
+`checkpoint` (since 1.14) is the file's last version. For a note, `POST /v1/restore` with it brings the note back, and the grants that follow the note with it.
 
 ### `POST /v1/rename`
 
@@ -398,11 +489,11 @@ The URL comes from a client, so the server refuses anything that is not a public
 - The answer must be `200` with an `image/jpeg`, `image/png`, `image/gif`, `image/webp`, `image/bmp` or `image/tiff` content type. SVG is refused, as on desktop.
 - At most 15 MB (`413 payload_too_large`) and 15 seconds in total (`502 remote_unavailable`).
 
-Attachments are read and written through the file routes with the bearer token like every other file. The web client shows them through object URLs, because an `<img>` cannot send the token.
+Attachments are read and written through the file routes with the bearer token like every other file. The web client shows them through object URLs, because an `<img>` cannot send the token, and SVGs through `data:` URLs, because an object URL of an SVG opened by itself would run its scripts with the rights of the page. A front end that sets a policy for the page has to allow `blob:` and `data:` images in it.
 
 ### `GET /v1/history/<path>` (since 1.11)
 
-The checkpoints of a note, newest first, at most 100. A checkpoint is a saved version of the note; on a git-backed server it is a commit that changed the note's file. Only notes (`.md`) have a history (`400 invalid_request` otherwise). The caller needs read access to the note.
+The checkpoints of a note, newest first, at most 100. A checkpoint is a saved version of the note; on a git-backed server it is a commit that changed the note's file. Only notes (`.md`) have a history (`400 invalid_request` otherwise). The caller needs read access to the note. Somebody who holds only single notes gets the checkpoints of the note that is there now, not those of another one that had the path before (since 1.14).
 
 ```json
 {
@@ -418,7 +509,7 @@ The checkpoints of a note, newest first, at most 100. A checkpoint is a saved ve
 | `id` | Opaque. Clients never parse it; they send it back to read or restore the checkpoint. A git-backed server uses the full commit id; another store may use anything else. |
 | `time` | ISO 8601 time the checkpoint was made. |
 | `author` | Who made it: the first co-author the change names (see "Attribution in git"), else the committer's name. |
-| `message` | What the store says the change was. |
+| `message` | What the store says the change was. Whoever was only given single notes reads `Update <path>` for each one, because a change can have included other notes, or renamed one that this note links to (since 1.14). |
 
 `GET /v1/history/<path>?checkpoint=<id>` answers the note's bytes at that checkpoint (`200`, `text/markdown`), `404 not_found` where the note did not exist then, and `400 invalid_request` for an id that is not one of this server's checkpoint ids.
 
@@ -427,10 +518,40 @@ The checkpoints of a note, newest first, at most 100. A checkpoint is a saved ve
 Puts a checkpoint's content back into its note. Nothing is reset: the restore is a new checkpoint on top of the history, so every later checkpoint stays listed and readable, and a note deleted since comes back. It overwrites whatever the note holds (like `If-Match: *`), which the history keeps. The caller needs write access to the note (`403 forbidden` for a viewer).
 
 ```json
-{ "path": "projects/alpha.md", "checkpoint": "4f1c…" }
+{ "path": "projects/alpha.md", "checkpoint": "4f1c…", "ifAbsent": true }
 ```
 
+`ifAbsent` is optional (since 1.13) and is for a note that was deleted. With it the note comes back only while nothing is at `path`; otherwise nothing is written, no conflict copy either, and the answer is `409 destination_exists`. The server looks and writes in one step, so a note that somebody creates there in the same moment is safe, too. Anything but a boolean is `400 invalid_request`.
+
 The answer is the `WriteResult` of the note: `200` with `outcome: "updated"`, `201` with `"created"` for a note that had been deleted, and `200` with `"unchanged"` (no new checkpoint) when the note already had that content. An open collaborative document of the note takes the restored content the way it takes any commit (see "What the server does with a document").
+
+### `GET /v1/deleted` (since 1.13)
+
+The notes that were deleted and are not there again, newest first and in parts. `?since=<ISO 8601 time>` leaves out what was deleted before that time (`400 invalid_request` for anything that is not a time). The caller needs read access to the whole vault (`403 forbidden` for somebody who only holds single notes), because the list names notes from all of it.
+
+```json
+{
+  "notes": [
+    {
+      "path": "projects/alpha.md",
+      "title": "Alpha",
+      "type": "Project",
+      "deletedAt": "2026-12-28T09:12:44+00:00",
+      "deletedBy": "Ana",
+      "checkpoint": "4f1c…"
+    }
+  ],
+  "next": "9a07….3"
+}
+```
+
+`limit` is how many notes a part holds at most. It defaults to 100 and is capped at 500; anything that is not a positive whole number is `400 invalid_request`. `next` is where the part after this one begins: the client sends it back as `cursor`, with the same `since`, until it is `null`. It is opaque, like the `id` of a checkpoint.
+
+- A part can hold fewer notes than `limit`, or none, although others follow, because one request looks through a limited stretch of the history (2,000 commits in this server). Only `next` says whether that was all.
+- Every part is read when it is asked for. A note that was deleted more than once can be named again in a later part, by an older deletion; a client keeps the one it got first.
+- A `cursor` that the history doesn't have, for example because it was replaced meanwhile, is `400 invalid_request`. The client then starts again without one.
+
+`checkpoint` is the note's last version: `POST /v1/restore` with it, the `path` and `ifAbsent` brings the note back with its folder and content. `title` and `type` are what the vault's list showed for that version, and `deletedBy` follows the rule of a checkpoint's `author`. What the vault's owner deletes on the web names no co-author, so `deletedBy` is the server's own name in git there, `Tolaria Remote` (`SERVER_COMMITTER_NAME`), which the app shows as the owner. The server keeps no separate list: a git-backed one reads the deletions from its history, so a note deleted by the desktop app and synced is listed, too. A note that was moved, a file that is no note, and anything in a hidden folder are left out, and so is a note whose path exists again.
 
 ## How the server keeps git consistent
 
@@ -439,7 +560,7 @@ Every mutation runs alone: change files, commit (flushed to disk), answer. The r
 - **Push:** about 2 s after the last commit, and at most 5 s after the first commit still waiting, so a commit reaches the remote within a few seconds even while saves keep coming. A failed push is retried on its own, with a growing delay up to 30 s, until it lands; meanwhile writes go on and answer `pushed: false`.
 - **Fetch:** every 30 s (`TOLARIA_VAULT_FETCH_INTERVAL_MS`), on `POST /v1/sync`, and when a push is rejected. What it brings is integrated between two mutations:
   - **Remote ahead, nothing local pending:** fast-forward.
-  - **Local commits pending and the remote moved** (another device pushed first, or the server was offline): the remote's history wins. The server resets to it and re-applies its pending changes file by file in one commit. For a file the remote also changed, the server's version keeps the path and the remote's version becomes a conflict copy, because the server has already answered that save (ADR 0310); with inline pushes (`pushDebounceMs: 0`) the remote's version keeps the path and the pending change becomes the copy. A pending deletion of such a file is dropped.
+  - **Local commits pending and the remote moved** (another device pushed first, or the server was offline): the remote's history wins. The server resets to it and re-applies its pending changes file by file in one commit. Since 1.14 that commit joins both histories: its first parent is the remote's, its second the server's own, so the commits that were pending stay in the history and a note can be followed through them. Only when the remote's history was rewritten does it have one parent, because joining would bring back what was removed there. For a file the remote also changed, the server's version keeps the path and the remote's version becomes a conflict copy, because the server has already answered that save (ADR 0310); with inline pushes (`pushDebounceMs: 0`) the remote's version keeps the path and the pending change becomes the copy. A pending deletion of such a file is dropped.
 - **Push rejected:** integrate and retry, up to three times, then retry later as above.
 
 A server started with no push debounce runs the older, inline order instead: fetch and integrate, change files, commit, push, then answer.
@@ -496,10 +617,10 @@ Messages are binary and framed as y-websocket frames them, so stock Yjs provider
 | Type | Payload | Meaning |
 |---|---|---|
 | `0` sync | y-protocols sync message: step 1 (state vector), step 2 (missing updates) or update | Both sides send step 1 on connect and answer the other's with step 2; afterwards every change is an update. A sync message of any other subtype is ignored. |
-| `1` awareness | y-protocols awareness update | Presence. Clients publish `{ "user": { "name": "…", "color": "#rrggbb" } }` and BlockNote adds the cursor. The server relays it and withdraws a client's presence when its socket closes. The web client sends caret moves at most every 100 ms and renews its state about every 1.2 s, and drops a peer not renewed for 3.5 s (ADR 0291); receivers take only a `#rrggbb` colour and the first 64 characters of a name. The server applies and relays a connection's awareness entries only for client ids that no other connection has announced and that are not the server's own; entries for other ids are dropped, so one client cannot publish or withdraw another's presence. Neither changes the wire format. |
+| `1` awareness | y-protocols awareness update | Presence. Clients publish `{ "user": { "name": "…", "color": "#rrggbb" } }` and BlockNote adds the cursor. The server relays it and withdraws a client's presence when its socket closes. The web client sends caret moves at most every 100 ms and renews its state about every 1.2 s, and drops a peer not renewed for 3.5 s (ADR 0291); receivers take only a `#rrggbb` colour and the first 64 characters of a name. The server applies and relays a connection's awareness entries only for client ids that no other connection has announced and that are not the server's own; entries for other ids are dropped, so one client cannot publish or withdraw another's presence. Neither changes the wire format. Since 1.15 the ids a connection has announced also say which changes are its own: an image counts as put in by its sender only when all that comes in the message was made with these ids. So a client announces its document's client id before it sends a change, and again when the document gets another one. |
 | `3` awareness query | none | The server answers with the awareness of everyone present. |
 
-Unknown message types are ignored. A message larger than 16 MiB (or the server's lower limit) closes the connection with `1009`; so does sending more than one message's worth before the document has opened. Bytes that are not a message close it with `4400`. When the note is deleted the server closes the room with `4410`. When the access a connection was opened with is revoked, it is closed with `4403` (since 1.9). A connection that answers no ping for the idle timeout is closed with `4408` (since 1.6).
+Unknown message types are ignored. A message larger than 16 MiB (or the server's lower limit) closes the connection with `1009`; so does sending more than one message's worth before the document has opened. Bytes that are not a message close it with `4400`. When the note is deleted the server closes the room with `4410`. When the access a connection was opened with is revoked, or no longer reaches the document's note (since 1.14), it is closed with `4403` (since 1.9). A connection that answers no ping for the idle timeout is closed with `4408` (since 1.6).
 
 The server tries every change on a copy of the document before applying it. A change that would add a shared type other than the three of the format, a node type or attribute the editor schema does not have, or an unknown mark, is not applied, and the connection that sent it is closed with `4422`. A change that builds on something the server has not received yet (for example another tab's edit that has not reached the server) cannot be checked: it is not applied and the connection stays open, and the server sends that client a sync step 1 (once, until a change from that client is applied). The client's sync step 2 carries the change together with what it builds on and is checked as a whole. So content the server has not checked never enters the document, and no client is closed because of another client's change. The `meta` map is written by the server only; a client's change to it is reverted.
 

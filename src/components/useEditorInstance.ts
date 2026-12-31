@@ -9,6 +9,7 @@ import {
 import { type AppLocale, DEFAULT_APP_LOCALE, translate } from "../lib/i18n";
 import { localPresenceUser } from "../lib/presenceIdentity";
 import { RUNTIME_STYLE_NONCE } from "../lib/runtimeStyleNonce";
+import { isRefusedPaste, refusesFiles } from "../lib/sharing/addedFiles";
 import { installRichEditorMarkdownSerializer } from "../utils/richEditorMarkdown";
 import { installRichEditorSafeTablePaste } from "../utils/richEditorSafeTablePaste";
 import { renderCollabCursor } from "./collabCursor";
@@ -22,6 +23,7 @@ import { createImeCompositionKeyGuardExtension } from "./imeCompositionKeyGuardE
 import { createMarkdownHighlightShortcutExtension } from "./markdownHighlightShortcutExtension";
 import { RICH_EDITOR_BLOCKNOTE_PERFORMANCE_OPTIONS } from "./richEditorBlockNoteOptions";
 import { createRichEditorBlockSelectionExtension } from "./richEditorBlockSelectionExtension";
+import { createTolariaCollapsedSectionsExtension } from "./tolariaCollapsedSectionsDecorations";
 import { createRichEditorCodeBlockArrowNavigationExtension } from "./richEditorCodeBlockArrowNavigationExtension";
 import { createRichEditorCodeBlockShortcutExtension } from "./richEditorCodeBlockShortcutExtension";
 import { createRichEditorCodeBlockTabExtension } from "./richEditorCodeBlockTabExtension";
@@ -30,6 +32,8 @@ import { createRichEditorEmptyListNavigationExtension } from "./richEditorEmptyL
 import { createRichEditorMarkdownInputTransformExtension } from "./richEditorInputTransformExtension";
 import { createRichEditorListTabExtension } from "./richEditorListTabExtension";
 import { handleRemoteRichEditorPaste } from "./richEditorPaste";
+import { createRichEditorTableEscapeExtension } from "./richEditorTableEscape";
+import { createRichEditorTableTabExtension } from "./richEditorTableTabExtension";
 import { createRichEditorTextDirectionExtension } from "./richEditorTextDirection";
 import { createRichEditorTextTabExtension } from "./richEditorTextTabExtension";
 import { createRichEditorTransformErrorRecoveryExtension } from "./richEditorTransformErrorRecoveryExtension";
@@ -64,6 +68,26 @@ function imageUploadFailure(
 	return emptyImageUploadResult(file);
 }
 
+interface PickedFile {
+	file: File;
+	vaultPath: string | undefined;
+	onError: ImageImportErrorHandler | undefined;
+}
+
+async function uploadPickedFile({
+	file,
+	vaultPath,
+	onError,
+}: PickedFile): Promise<UploadImageFileResult> {
+	if (refusesFiles({ source: "picker", onRefused: onError }))
+		throw new Error("Only people with the whole vault can add files");
+	try {
+		return await uploadImageFile(file, vaultPath);
+	} catch (error) {
+		return imageUploadFailure(file, error, onError);
+	}
+}
+
 interface EditorInstanceOptions {
 	collabBinding: CollabEditorBinding;
 	locale?: AppLocale;
@@ -88,14 +112,16 @@ export function useEditorInstance({
 			collabBinding,
 			locale ?? DEFAULT_APP_LOCALE,
 		),
-		uploadFile: async (file: File) => {
-			try {
-				return await uploadImageFile(file, vaultPathRef.current);
-			} catch (error) {
-				return imageUploadFailure(file, error, onImageImportErrorRef.current);
-			}
-		},
+		uploadFile: (file: File) =>
+			uploadPickedFile({
+				file,
+				vaultPath: vaultPathRef.current,
+				onError: onImageImportErrorRef.current,
+			}),
 		pasteHandler: (context) => {
+			const { clipboardData } = context.event;
+			if (isRefusedPaste(clipboardData, onImageImportErrorRef.current))
+				return true;
 			const pastePath = activeTabPathRef.current;
 			return handleRemoteRichEditorPaste(context, {
 				canApply: () => activeTabPathRef.current === pastePath,
@@ -120,13 +146,16 @@ export function useEditorInstance({
 			createRichEditorEmptyListNavigationExtension(),
 			createRichEditorCodeBlockTabExtension(),
 			createRichEditorListTabExtension(),
+			createRichEditorTableTabExtension(),
 			createRichEditorTextTabExtension(),
 			createRichEditorCodeBlockShortcutExtension(),
 			createMarkdownHighlightShortcutExtension(),
 			createTodoBlockShortcutExtension(),
 			createRichEditorMarkdownInputTransformExtension(),
 			createRichEditorTextDirectionExtension(),
+			createRichEditorTableEscapeExtension(),
 			createRichEditorBlockSelectionExtension(),
+			createTolariaCollapsedSectionsExtension(),
 		],
 	});
 	applyBlockNoteLocale(editor, locale);

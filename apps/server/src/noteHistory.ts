@@ -1,4 +1,5 @@
 import type { NoteCheckpoint } from '../../../packages/protocol/src/index.ts'
+import { isCommitId } from './commitId.ts'
 import { VaultError } from './errors.ts'
 import type { GitRepo } from './gitRepo.ts'
 import { isNote, type VaultPath } from './paths.ts'
@@ -9,8 +10,6 @@ import { isNote, type VaultPath } from './paths.ts'
  * store behind it can change without changing the protocol.
  */
 
-/** A full commit id (SHA-1 or SHA-256): never an option or a revision expression. */
-const COMMIT_ID = /^([0-9a-f]{40}|[0-9a-f]{64})$/
 const FIELD = '\x1f'
 const RECORD = '\x1e'
 const TRAILER = '\x1d'
@@ -20,7 +19,7 @@ const MISSING_OBJECT = 128
 
 /** A checkpoint id from a request: a full commit id, refused otherwise. */
 export function checkpointId(value: unknown): string {
-  if (typeof value === 'string' && COMMIT_ID.test(value)) return value
+  if (isCommitId(value)) return value
   throw new VaultError(400, 'invalid_request', 'checkpoint must be a checkpoint id from the note history')
 }
 
@@ -31,7 +30,7 @@ export function requireNote(path: VaultPath): VaultPath {
 }
 
 /** `Ana <ana@example.com>` -> `Ana`: the first co-author of a change. */
-function coAuthorName(trailers: string): string {
+export function coAuthorName(trailers: string): string {
   const first = trailers.split(TRAILER)[0] ?? ''
   const bracket = first.indexOf('<')
   return (bracket < 0 ? first : first.slice(0, bracket)).trim()
@@ -39,7 +38,7 @@ function coAuthorName(trailers: string): string {
 
 function parseCheckpoint(record: string): NoteCheckpoint | null {
   const [id, time, committer, message, trailers] = record.trim().split(FIELD)
-  if (!id || !COMMIT_ID.test(id)) return null
+  if (!isCommitId(id)) return null
   return { id, time, author: coAuthorName(trailers ?? '') || committer, message }
 }
 
@@ -47,6 +46,14 @@ function parseCheckpoint(record: string): NoteCheckpoint | null {
 export async function checkpointsOf(repo: GitRepo, path: VaultPath, limit: number): Promise<NoteCheckpoint[]> {
   const log = await repo.run(['log', `--max-count=${limit}`, `--format=${LOG_FORMAT}`, 'HEAD', '--', path])
   return log.stdout.split(RECORD).flatMap((record) => parseCheckpoint(record) ?? [])
+}
+
+/**
+ * A checkpoint as somebody sees it who was only given this note. The commit's own message can
+ * name others: those that changed with it, or one that was renamed and that this note links to.
+ */
+export function onlyAbout(path: VaultPath, checkpoint: NoteCheckpoint): NoteCheckpoint {
+  return { ...checkpoint, message: `Update ${path}` }
 }
 
 /** The note's content at a checkpoint; null where the note did not exist then. */

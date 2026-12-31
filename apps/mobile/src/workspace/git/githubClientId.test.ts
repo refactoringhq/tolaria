@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+	GITHUB_APP_INSTALL_URL,
 	resolveGitHubClientId,
 	resolveGitHubConfiguration,
 } from "./githubClientId";
@@ -30,4 +31,10 @@ it("uses the App for new sign-ins and retains the legacy client for existing ses
 		provider: "github-app",
 		appConfigured: true,
 	});
+});
+
+it("opens the public GitHub App installation route", () => {
+	expect(GITHUB_APP_INSTALL_URL).toBe(
+		"https://github.com/apps/tolaria-md/installations/new",
+	);
 });

@@ -16,12 +16,14 @@ import {
 import { ActionTooltip } from "@/components/ui/action-tooltip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { getAppCommandShortcutDisplay } from "../../hooks/appCommandCatalog";
 import {
 	APP_COMMAND_EVENT_NAME,
 	APP_COMMAND_IDS,
 } from "../../hooks/appCommandDispatcher";
 import { useDragRegion } from "../../hooks/useDragRegion";
+import { useTabletLayout } from "../../hooks/useTabletSidebar";
 import { type AppLocale, translate } from "../../lib/i18n";
 import { trackEvent } from "../../lib/telemetry";
 import { TOUCH_TARGET_CLASSNAME } from "../../lib/touchInput";
@@ -50,6 +52,10 @@ interface NoteListHeaderProps {
 	listDirection: SortDirection;
 	customProperties: string[];
 	sidebarCollapsed?: boolean;
+	/** No sidebar belongs to this list: there is none to open, and looking for a note starts here. */
+	withoutSidebar?: boolean;
+	/** Puts the list away, where it only stands beside a note for a while. */
+	onClose?: () => void;
 	searchVisible: boolean;
 	search: string;
 	isSearching: boolean;
@@ -78,7 +84,9 @@ function dispatchSidebarLayout(collapsed: boolean) {
 	if (collapsed) trackEvent("sidebar_expanded_from_note_list_header");
 	window.dispatchEvent(
 		new CustomEvent(APP_COMMAND_EVENT_NAME, {
-			detail: collapsed ? APP_COMMAND_IDS.viewAll : APP_COMMAND_IDS.viewEditorList,
+			detail: collapsed
+				? APP_COMMAND_IDS.viewAll
+				: APP_COMMAND_IDS.viewEditorList,
 		}),
 	);
 }
@@ -180,7 +188,7 @@ function LayoutSortActions({ options }: { options: NoteListHeaderProps }) {
 }
 
 function SearchAction({ options }: { options: NoteListHeaderProps }) {
-	const { locale = "en", onToggleSearch } = options;
+	const { locale = "en", onToggleSearch, withoutSidebar } = options;
 	return (
 		<ActionTooltip
 			copy={{
@@ -192,11 +200,38 @@ function SearchAction({ options }: { options: NoteListHeaderProps }) {
 				type="button"
 				variant="ghost"
 				size="icon-xs"
-				className={`note-list-search-action ${NOTE_LIST_ACTION_BUTTON_CLASSNAME}`}
+				className={cn(
+					NOTE_LIST_ACTION_BUTTON_CLASSNAME,
+					!withoutSidebar && "note-list-search-action",
+				)}
 				onClick={onToggleSearch}
 				aria-label={translate(locale, "noteList.tooltip.search")}
 			>
 				<MagnifyingGlass size={16} />
+			</Button>
+		</ActionTooltip>
+	);
+}
+
+function CloseListAction({
+	onClose,
+	locale,
+}: {
+	onClose: () => void;
+	locale: AppLocale;
+}) {
+	const label = translate(locale, "sharedNotes.closeList");
+	return (
+		<ActionTooltip copy={{ label }}>
+			<Button
+				type="button"
+				variant="ghost"
+				size="icon-xs"
+				className={NOTE_LIST_ACTION_BUTTON_CLASSNAME}
+				onClick={onClose}
+				aria-label={label}
+			>
+				<X size={16} />
 			</Button>
 		</ActionTooltip>
 	);
@@ -260,9 +295,17 @@ export function CreateNoteAction({
 function SidebarToggleButton({
 	locale,
 	collapsed = false,
-}: { locale: AppLocale; collapsed?: boolean }) {
-	const label = translate(locale, collapsed ? "sidebar.action.expand" : "sidebar.action.collapse");
-	const shortcut = collapsed ? undefined : getAppCommandShortcutDisplay(APP_COMMAND_IDS.viewEditorList);
+}: {
+	locale: AppLocale;
+	collapsed?: boolean;
+}) {
+	const label = translate(
+		locale,
+		collapsed ? "sidebar.action.expand" : "sidebar.action.collapse",
+	);
+	const shortcut = collapsed
+		? undefined
+		: getAppCommandShortcutDisplay(APP_COMMAND_IDS.viewEditorList);
 
 	return (
 		<ActionTooltip copy={{ label, shortcut }}>
@@ -273,6 +316,7 @@ function SidebarToggleButton({
 				className={NOTE_LIST_ACTION_BUTTON_CLASSNAME}
 				onClick={() => dispatchSidebarLayout(collapsed)}
 				aria-label={label}
+				data-sidebar-toggle=""
 				data-no-drag
 			>
 				<SidebarSimple size={16} weight="regular" />
@@ -287,7 +331,11 @@ function HeaderActions(options: NoteListHeaderProps) {
 		sidebarCollapsed,
 		onCreateNote,
 		locale = "en",
+		withoutSidebar,
+		onClose,
 	} = options;
+	const tablet = useTabletLayout();
+	const opensSidebar = !withoutSidebar && (sidebarCollapsed || tablet);
 	return (
 		<div
 			className="ml-3 flex shrink-0 items-center justify-end gap-1 [html[data-touch-input]_&]:!ml-0 [html[data-touch-input]_&]:!w-full [html[data-touch-input]_&]:!justify-end"
@@ -295,8 +343,8 @@ function HeaderActions(options: NoteListHeaderProps) {
 		>
 			{options.leadingActions}
 			<div className="note-list-general-actions flex shrink-0 items-center justify-end gap-1">
-				{sidebarCollapsed && !shouldUseCustomWindowChrome() && (
-					<SidebarToggleButton locale={locale} collapsed />
+				{opensSidebar && !shouldUseCustomWindowChrome() && (
+					<SidebarToggleButton locale={locale} collapsed={sidebarCollapsed} />
 				)}
 				<LayoutSortActions options={options} />
 				<SearchAction options={options} />
@@ -308,6 +356,7 @@ function HeaderActions(options: NoteListHeaderProps) {
 				{onCreateNote && (
 					<CreateNoteAction onCreateNote={onCreateNote} locale={locale} />
 				)}
+				{onClose && <CloseListAction onClose={onClose} locale={locale} />}
 			</div>
 		</div>
 	);
@@ -429,7 +478,14 @@ function HeaderPrimaryRow({
 	options: NoteListHeaderProps;
 	collapsedSidebarPadding: string | undefined;
 }) {
-	const { title, typeDocument, onOpenType, locale = "en", sidebarCollapsed } = options;
+	const {
+		title,
+		typeDocument,
+		onOpenType,
+		locale = "en",
+		sidebarCollapsed,
+		withoutSidebar,
+	} = options;
 	const { dragRegionRef } = useDragRegion<HTMLDivElement>();
 
 	return (
@@ -438,8 +494,8 @@ function HeaderPrimaryRow({
 			className="flex h-[52px] shrink-0 items-center justify-between border-b border-border px-4 [html[data-touch-input]_&]:!h-auto [html[data-touch-input]_&]:!min-h-[92px] [html[data-touch-input]_&]:!flex-wrap [html[data-touch-input]_&]:!justify-start [html[data-touch-input]_&]:!content-center [html[data-touch-input]_&]:!gap-0 [html[data-touch-input]_&]:!px-1.5"
 			style={{ cursor: "default", paddingLeft: collapsedSidebarPadding }}
 		>
-			<div className="flex min-w-0 flex-1 items-center gap-2 [html[data-touch-input]_&]:!basis-full">
-				{shouldUseCustomWindowChrome() && (
+			<div className="flex min-w-0 flex-1 items-center gap-2 [html[data-touch-input]_&]:!basis-full [html[data-touch-input]_&]:ps-2.5">
+				{!withoutSidebar && shouldUseCustomWindowChrome() && (
 					<SidebarToggleButton locale={locale} collapsed={sidebarCollapsed} />
 				)}
 				<HeaderTitle

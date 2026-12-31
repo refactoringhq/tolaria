@@ -39,7 +39,7 @@ export function useActiveCommandEntry(config: CommandRegistryConfig): VaultEntry
 export function useNavigationCommandGroup(config: CommandRegistryConfig) {
   const {
     onQuickOpen, onSelect, selection, onRenameFolder, onDeleteFolder,
-    onRevealSelectedFolder, onCopySelectedFolderPath, showInbox,
+    onRevealSelectedFolder, onCopySelectedFolderPath, gitFeaturesEnabled, showInbox,
     onGoBack, onGoForward, canGoBack, canGoForward,
   } = config
   return useMemo(() => buildNavigationCommands({
@@ -50,6 +50,7 @@ export function useNavigationCommandGroup(config: CommandRegistryConfig) {
     onDeleteFolder,
     onRevealSelectedFolder,
     onCopySelectedFolderPath,
+    gitFeaturesEnabled,
     showInbox,
     onGoBack,
     onGoForward,
@@ -57,7 +58,7 @@ export function useNavigationCommandGroup(config: CommandRegistryConfig) {
     canGoForward,
   }), [
     onQuickOpen, onSelect, selection, onRenameFolder, onDeleteFolder,
-    onRevealSelectedFolder, onCopySelectedFolderPath, showInbox,
+    onRevealSelectedFolder, onCopySelectedFolderPath, gitFeaturesEnabled, showInbox,
     onGoBack, onGoForward, canGoBack, canGoForward,
   ])
 }
@@ -165,18 +166,18 @@ export function useViewCommandGroup(config: CommandRegistryConfig) {
 
 export function useSettingsCommandGroup(config: CommandRegistryConfig) {
   const {
-    mcpStatus, vaultCount, isGettingStartedHidden, onOpenSettings, onOpenFeedback,
+    mcpStatus, vaultCount, isGettingStartedHidden, onOpenSettings, onOpenFeedback, onOpenDocs,
     onOpenVault, onCreateEmptyVault, onRemoveActiveVault, onRestoreGettingStarted,
     onCheckForUpdates, onInstallMcp, onReloadVault, onRepairVault,
     locale, systemLocale, selectedUiLanguage, onSetUiLanguage, onSetThemeMode,
   } = config
   return useMemo(() => buildSettingsCommands({
     mcpStatus, vaultCount, isGettingStartedHidden,
-    onOpenSettings, onOpenFeedback, onOpenVault, onCreateEmptyVault, onRemoveActiveVault, onRestoreGettingStarted,
+    onOpenSettings, onOpenFeedback, onOpenDocs, onOpenVault, onCreateEmptyVault, onRemoveActiveVault, onRestoreGettingStarted,
     onCheckForUpdates, onInstallMcp, onReloadVault, onRepairVault,
     locale, systemLocale, selectedUiLanguage, onSetUiLanguage, onSetThemeMode,
   }), [
-    mcpStatus, vaultCount, isGettingStartedHidden, onOpenSettings, onOpenFeedback,
+    mcpStatus, vaultCount, isGettingStartedHidden, onOpenSettings, onOpenFeedback, onOpenDocs,
     onOpenVault, onCreateEmptyVault, onRemoveActiveVault, onRestoreGettingStarted,
     onCheckForUpdates, onInstallMcp, onReloadVault, onRepairVault,
     locale, systemLocale, selectedUiLanguage, onSetUiLanguage, onSetThemeMode,

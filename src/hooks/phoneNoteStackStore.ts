@@ -13,6 +13,8 @@ export interface PhoneNoteStackControls {
   showNavigation: () => void
   showList: () => void
   showNote: () => void
+  /** Shows what stands in the note's place without an address of its own: a deleted note (TOL-642). */
+  showPreview: () => void
 }
 
 type NoteOpener = (entry: VaultEntry) => unknown
@@ -28,6 +30,7 @@ const INACTIVE: PhoneNoteStackControls = {
   showNavigation: ignore,
   showList: ignore,
   showNote: ignore,
+  showPreview: ignore,
 }
 
 let current = INACTIVE
@@ -43,12 +46,18 @@ function subscribe(listener: () => void): () => void {
   return () => { listeners.delete(listener) }
 }
 
-function snapshot(): PhoneNoteStackControls {
+/** Read outside of React too, by a command that moves the stack. */
+export function phoneNoteStackControls(): PhoneNoteStackControls {
   return current
 }
 
+/** Whether a phone shows the list or the sidebar, with the open note out of sight behind it. */
+export function isNotePageHidden(): boolean {
+  return current.active && current.pane !== 'note'
+}
+
 export function usePhoneNoteStackControls(): PhoneNoteStackControls {
-  return useSyncExternalStore(subscribe, snapshot, snapshot)
+  return useSyncExternalStore(subscribe, phoneNoteStackControls, phoneNoteStackControls)
 }
 
 /** The list's opener; on the phone a tapped note is then shown, the already open one included. */

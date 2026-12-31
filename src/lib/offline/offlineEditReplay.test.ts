@@ -15,7 +15,7 @@ import { memoryOfflineEditStorage } from './offlineEditStorage.testUtils'
 
 type Write = (path: string, content: string, options?: VaultWriteOptions) => Promise<VaultWriteResult>
 
-const notLive = () => false
+const NOTHING_OPEN = { isLive: () => false, isInStep: () => false }
 
 beforeEach(() => {
   resetOfflineEditsForTests(memoryOfflineEditStorage())
@@ -30,14 +30,14 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
     const stale = vi.fn()
     window.addEventListener(VAULT_ENTRIES_STALE_EVENT, stale)
 
-    const result = await replayOfflineEdits({ files: { write }, isLive: notLive })
+    const result = await replayOfflineEdits({ files: { write }, ...NOTHING_OPEN })
 
     window.removeEventListener(VAULT_ENTRIES_STALE_EVENT, stale)
     expect(write.mock.calls).toEqual([
       ['a.md', 'edited', { baseRevision: 'rev-1' }],
       ['new.md', '# New', { baseRevision: null }],
     ])
-    expect(result).toEqual({ written: ['a.md', 'new.md'], conflictCopies: [], rejected: [], complete: true })
+    expect(result).toEqual({ written: ['a.md', 'new.md'], conflictCopies: [], rejected: [], waiting: [], complete: true })
     expect(rememberedNoteRevision('a.md')).toBe('rev-2')
     expect(offlineEdits()).toEqual([])
     expect(stale).toHaveBeenCalledTimes(1)
@@ -53,7 +53,7 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
     const announced = vi.fn()
     const stop = subscribeOfflineConflictCopies(announced)
 
-    const result = await replayOfflineEdits({ files: { write }, isLive: notLive })
+    const result = await replayOfflineEdits({ files: { write }, ...NOTHING_OPEN })
 
     stop()
     expect(result.conflictCopies).toEqual(['a (conflict 2026-11-29 2300).md'])
@@ -73,9 +73,9 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
       return { status: 'written', revision: 'rev-2' }
     })
 
-    const result = await replayOfflineEdits({ files: { write }, isLive: notLive })
+    const result = await replayOfflineEdits({ files: { write }, ...NOTHING_OPEN })
 
-    expect(result).toEqual({ written: ['b.md'], conflictCopies: [], rejected: [], complete: false })
+    expect(result).toEqual({ written: ['b.md'], conflictCopies: [], rejected: [], waiting: [], complete: false })
     expect(offlineEdits().map((edit) => edit.path)).toEqual(['a.md'])
     vi.restoreAllMocks()
   })
@@ -84,11 +84,27 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
     await keepOfflineEdit({ path: 'open.md', content: 'live', baseRevision: 'rev-1', live: true })
     await keepOfflineEdit({ path: 'closed.md', content: 'live', baseRevision: 'rev-1', live: true })
     const write = vi.fn<Write>(async () => ({ status: 'written', revision: 'rev-2' }))
+    const isOpen = (path: string) => path === 'open.md'
 
-    await replayOfflineEdits({ files: { write }, isLive: (path) => path === 'open.md' })
+    await replayOfflineEdits({ files: { write }, isLive: isOpen, isInStep: isOpen })
 
     expect(write.mock.calls.map(([path]) => path)).toEqual(['closed.md'])
     expect(offlineEdits()).toEqual([])
+  })
+
+  it('keeps its copy until that document has sent it (TOL-639)', async () => {
+    await keepOfflineEdit({ path: 'open.md', content: 'live', baseRevision: 'rev-1', live: true })
+    const write = vi.fn<Write>(async () => ({ status: 'written', revision: 'rev-2' }))
+    const open = { files: { write }, isLive: () => true }
+
+    const cutOff = await replayOfflineEdits({ ...open, isInStep: () => false })
+    expect(cutOff).toEqual({ written: [], conflictCopies: [], rejected: [], waiting: ['open.md'], complete: true })
+    expect(offlineEdit('open.md')?.content).toBe('live')
+
+    const caughtUp = await replayOfflineEdits({ ...open, isInStep: () => true })
+    expect(caughtUp.waiting).toEqual([])
+    expect(offlineEdits()).toEqual([])
+    expect(write).not.toHaveBeenCalled()
   })
 
   it('stops sending an edit the server refused for good, and keeps it for the user to copy', async () => {
@@ -100,10 +116,10 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
       return { status: 'written', revision: 'rev-2' }
     })
 
-    const result = await replayOfflineEdits({ files: { write }, isLive: notLive })
-    await replayOfflineEdits({ files: { write }, isLive: notLive })
+    const result = await replayOfflineEdits({ files: { write }, ...NOTHING_OPEN })
+    await replayOfflineEdits({ files: { write }, ...NOTHING_OPEN })
 
-    expect(result).toEqual({ written: ['ok.md'], conflictCopies: [], rejected: ['viewer.md'], complete: true })
+    expect(result).toEqual({ written: ['ok.md'], conflictCopies: [], rejected: ['viewer.md'], waiting: [], complete: true })
     expect(write.mock.calls.filter(([path]) => path === 'viewer.md')).toHaveLength(1)
     expect(offlineEdit('viewer.md')).toBeUndefined()
     expect(rejectedOfflineEdits()).toEqual([
@@ -119,9 +135,9 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
       throw new RemoteError(status, `the server answered ${status}`)
     })
 
-    const result = await replayOfflineEdits({ files: { write }, isLive: notLive })
+    const result = await replayOfflineEdits({ files: { write }, ...NOTHING_OPEN })
 
-    expect(result).toMatchObject({ rejected: [], complete: false })
+    expect(result).toMatchObject({ rejected: [], waiting: [], complete: false })
     expect(offlineEdit('a.md')).toBeDefined()
     expect(rejectedOfflineEdits()).toEqual([])
     vi.restoreAllMocks()
@@ -131,7 +147,7 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
     await keepOfflineEdit({ path: 'folder-now.md', content: 'typed', baseRevision: 'rev-1' })
     const write = vi.fn<Write>(async () => ({ status: 'conflict', current: null }))
 
-    const result = await replayOfflineEdits({ files: { write }, isLive: notLive })
+    const result = await replayOfflineEdits({ files: { write }, ...NOTHING_OPEN })
 
     expect(result).toMatchObject({ rejected: ['folder-now.md'], conflictCopies: [] })
     expect(offlineEdit('folder-now.md')).toBeUndefined()
@@ -143,7 +159,7 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
     await keepOfflineEdit({ path: 'b.md', content: 'two', baseRevision: 'rev-1' })
     const write = vi.fn<Write>(async () => ({ status: 'written', revision: 'rev-2' }))
 
-    await replayOfflineEdits({ files: { write }, isLive: notLive, paths: ['b.md'] })
+    await replayOfflineEdits({ files: { write }, ...NOTHING_OPEN, paths: ['b.md'] })
 
     expect(write.mock.calls.map(([path]) => path)).toEqual(['b.md'])
     expect(offlineEdits().map((edit) => edit.path)).toEqual(['a.md'])
@@ -154,11 +170,38 @@ describe('sending the offline outbox on reconnect (TOL-422)', () => {
     const write = vi.fn<Write>(async () => ({ status: 'written', revision: 'rev-2' }))
 
     await Promise.all([
-      replayOfflineEdits({ files: { write }, isLive: notLive }),
-      replayOfflineEdits({ files: { write }, isLive: notLive }),
+      replayOfflineEdits({ files: { write }, ...NOTHING_OPEN }),
+      replayOfflineEdits({ files: { write }, ...NOTHING_OPEN }),
     ])
 
     expect(write).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('an outbox that may belong to a vault that is gone (TOL-676)', () => {
+  const written: Write = async () => ({ status: 'written', revision: 'rev-2' })
+
+  it('is sent as it is once that is known', async () => {
+    const storage = memoryOfflineEditStorage()
+    resetOfflineEditsForTests(storage)
+    await keepOfflineEdit({ path: 'a.md', content: 'typed into the old vault', baseRevision: 'rev-1' })
+    const write = vi.fn<Write>(written)
+    const ready = vi.fn(() => storage.clear())
+
+    await replayOfflineEdits({ files: { write }, ...NOTHING_OPEN, ready })
+
+    expect(ready).toHaveBeenCalledTimes(1)
+    expect(write).not.toHaveBeenCalled()
+    expect(offlineEdits()).toEqual([])
+  })
+
+  it('asks nothing while there is nothing to send', async () => {
+    const ready = vi.fn(async () => {})
+    const options = { files: { write: written }, ...NOTHING_OPEN, ready }
+    await replayOfflineEdits(options)
+    await keepOfflineEdit({ path: 'a.md', content: 'typed', baseRevision: 'rev-1' })
+    await replayOfflineEdits({ ...options, paths: ['b.md'] })
+    expect(ready).not.toHaveBeenCalled()
   })
 })
 

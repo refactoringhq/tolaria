@@ -15,6 +15,11 @@ import { restartApp } from "../hooks/useUpdater";
 import { type AppLocale, translate } from "../lib/i18n";
 import { trackEvent } from "../lib/telemetry";
 import { openExternalUrl } from "../utils/url";
+import {
+	bannerStyle,
+	iconStyle,
+	primaryActionStyle,
+} from "./announcementBarStyle";
 import { Button } from "./ui/button";
 
 const COMMUNITY_BANNER_DISMISSED_KEY = "tolaria.community-banner.dismissed";
@@ -34,6 +39,19 @@ function isUpdateBannerVisible(
 	return status.state !== "idle";
 }
 
+const communityBannerStyle = {
+	...bannerStyle,
+	background: "var(--fill-success)",
+	color: "var(--text-on-fill)",
+	flexWrap: "wrap",
+} as const;
+
+const communityActionStyle = {
+	...primaryActionStyle,
+	background: "var(--text-on-fill)",
+	color: "var(--fill-success-hover)",
+} as const;
+
 function readCommunityBannerDismissed(): boolean {
 	try {
 		return (
@@ -43,32 +61,6 @@ function readCommunityBannerDismissed(): boolean {
 		return false;
 	}
 }
-
-const bannerStyle = {
-	display: "flex",
-	alignItems: "center",
-	gap: 10,
-	padding: "6px 12px",
-	background: "var(--fill-primary)",
-	borderBottom: "none",
-	fontSize: 13,
-	color: "var(--text-on-fill)",
-	flexShrink: 0,
-} satisfies CSSProperties;
-
-const iconStyle = {
-	color: "var(--text-on-fill)",
-	flexShrink: 0,
-} satisfies CSSProperties;
-
-const primaryActionStyle = {
-	marginLeft: "auto",
-	padding: "3px 10px",
-	background: "var(--text-on-fill)",
-	color: "var(--fill-primary)",
-	fontSize: 12,
-	fontWeight: 500,
-} satisfies CSSProperties;
 
 const dismissButtonStyle = {
 	color: "var(--text-on-fill)",
@@ -274,6 +266,68 @@ function renderBannerContent(
 	}
 }
 
+function rememberCommunityBannerDismissed(): void {
+	try {
+		window.localStorage.setItem(COMMUNITY_BANNER_DISMISSED_KEY, "true");
+	} catch {
+		// Keep the banner dismissed for this session if storage is unavailable.
+	}
+}
+
+function openCommunityPage(action: string, url: string): void {
+	trackEvent(CONTRIBUTION_ANALYTICS_EVENT, {
+		action,
+		surface: "bottom_banner",
+	});
+	void openExternalUrl(url);
+}
+
+function CommunityBanner({
+	locale,
+	onDismiss,
+}: {
+	locale: AppLocale;
+	onDismiss: () => void;
+}) {
+	return (
+		<div data-testid="community-banner" style={communityBannerStyle}>
+			<span>{translate(locale, "communityBanner.invite")}</span>
+			<Button
+				type="button"
+				variant="link"
+				size="xs"
+				data-testid="community-banner-ios"
+				onClick={() =>
+					openCommunityPage("ios_download", TOLARIA_IOS_DOWNLOAD_URL)
+				}
+				style={{ ...communityActionStyle, marginLeft: "auto" }}
+			>
+				{translate(locale, "communityBanner.ios")}
+			</Button>
+			<Button
+				type="button"
+				variant="link"
+				size="xs"
+				onClick={() => openCommunityPage("discord", TOLARIA_DISCORD_INVITE_URL)}
+				style={communityActionStyle}
+			>
+				{translate(locale, "communityBanner.joinCommunity")}
+			</Button>
+			<Button
+				type="button"
+				variant="ghost"
+				size="icon-xs"
+				data-testid="community-banner-dismiss"
+				onClick={onDismiss}
+				style={dismissButtonStyle}
+				aria-label={translate(locale, "communityBanner.dismiss")}
+			>
+				<X size={14} />
+			</Button>
+		</div>
+	);
+}
+
 export function UpdateBanner({
 	status,
 	actions,
@@ -298,6 +352,11 @@ export function UpdateBanner({
 		);
 	}, [communityDismissed, updateVisible]);
 
+	const dismissCommunity = () => {
+		rememberCommunityBannerDismissed();
+		setCommunityDismissed(true);
+	};
+
 	return (
 		<div
 			data-testid="bottom-banner-stack"
@@ -309,78 +368,7 @@ export function UpdateBanner({
 				</div>
 			)}
 			{!communityDismissed && (
-				<div
-					data-testid="community-banner"
-					style={{
-						...bannerStyle,
-						background: "var(--fill-success)",
-						color: "var(--text-on-fill)",
-						flexWrap: "wrap",
-					}}
-				>
-					<span>{translate(locale, "communityBanner.invite")}</span>
-					<Button
-						type="button"
-						variant="link"
-						size="xs"
-						data-testid="community-banner-ios"
-						onClick={() => {
-							trackEvent(CONTRIBUTION_ANALYTICS_EVENT, {
-								action: "ios_download",
-								surface: "bottom_banner",
-							});
-							void openExternalUrl(TOLARIA_IOS_DOWNLOAD_URL);
-						}}
-						style={{
-							...primaryActionStyle,
-							marginLeft: "auto",
-							background: "var(--text-on-fill)",
-							color: "var(--fill-success-hover)",
-						}}
-					>
-						{translate(locale, "communityBanner.ios")}
-					</Button>
-					<Button
-						type="button"
-						variant="link"
-						size="xs"
-						onClick={() => {
-							trackEvent(CONTRIBUTION_ANALYTICS_EVENT, {
-								action: "discord",
-								surface: "bottom_banner",
-							});
-							void openExternalUrl(TOLARIA_DISCORD_INVITE_URL);
-						}}
-						style={{
-							...primaryActionStyle,
-							background: "var(--text-on-fill)",
-							color: "var(--fill-success-hover)",
-						}}
-					>
-						{translate(locale, "communityBanner.joinCommunity")}
-					</Button>
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon-xs"
-						data-testid="community-banner-dismiss"
-						onClick={() => {
-							try {
-								window.localStorage.setItem(
-									COMMUNITY_BANNER_DISMISSED_KEY,
-									"true",
-								);
-							} catch {
-								// Keep the banner dismissed for this session if storage is unavailable.
-							}
-							setCommunityDismissed(true);
-						}}
-						style={dismissButtonStyle}
-						aria-label={translate(locale, "communityBanner.dismiss")}
-					>
-						<X size={14} />
-					</Button>
-				</div>
+				<CommunityBanner locale={locale} onDismiss={dismissCommunity} />
 			)}
 		</div>
 	);

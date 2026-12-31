@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PRESENCE_COLORS } from "../../packages/collab-client/src/presence";
+import {
+	PRESENCE_COLORS,
+	userColor,
+} from "../../packages/collab-client/src/presence";
+import { NORA } from "./account/account.testUtils";
+import { resetAccountForTests } from "./account/accountStore";
 import { deviceName, localPresenceUser } from "./presenceIdentity";
 import { resetVaultAccessForTests } from "./sharing/vaultAccess";
 
@@ -19,6 +24,7 @@ const ANDROID_FIREFOX =
 afterEach(() => {
 	vi.unstubAllGlobals();
 	resetVaultAccessForTests();
+	resetAccountForTests();
 });
 
 describe("deviceName", () => {
@@ -55,6 +61,25 @@ describe("localPresenceUser", () => {
 		vi.stubGlobal("navigator", undefined);
 
 		expect(localPresenceUser(0).name).toBe("Tolaria");
+	});
+
+	it("names a person with an account, in a color of their own (TOL-634)", () => {
+		resetAccountForTests({ status: "ready", account: NORA });
+
+		expect(localPresenceUser(3)).toEqual({
+			name: "Nora Lindqvist",
+			color: userColor("Nora Lindqvist"),
+		});
+	});
+
+	it("never names someone who follows a public link", () => {
+		resetAccountForTests({ status: "ready", account: NORA });
+		resetVaultAccessForTests({
+			kind: "shared",
+			access: { subject: "link:l_1", grants: [{ scope: "a.md", role: "viewer" }] },
+		});
+
+		expect(localPresenceUser(3).name).not.toContain("Nora");
 	});
 
 	it("says it is a public-link visitor when the page's access is a link (TOL-431)", () => {

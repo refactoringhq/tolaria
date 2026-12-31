@@ -14,7 +14,7 @@ function tapOn(element: Element) {
 }
 
 function renderShell() {
-  document.body.innerHTML = '<div class="app"><div class="app__sidebar"><button id="type"></button></div><div id="list"></div></div><div id="menu"></div>'
+  document.body.innerHTML = '<div class="app"><div class="app__sidebar"><button id="type"></button></div><div id="list"><button data-sidebar-toggle id="toggle"></button></div></div><div id="menu"></div>'
   return (id: string) => document.getElementById(id) as HTMLElement
 }
 
@@ -57,18 +57,40 @@ describe('useTabletSidebar', () => {
     expect(document.documentElement.hasAttribute(TABLET_LAYOUT_ATTRIBUTE)).toBe(false)
   })
 
-  it('closes the portrait sidebar on a tap beside it, not inside it or in a menu', () => {
+  it("closes the portrait sidebar on a tap beside it, not inside it, on the note list's button for it or in a menu", () => {
     stubMediaQueries({ [TABLET_LAYOUT_QUERY]: true, [PORTRAIT]: true })
     const byId = renderShell()
     const { result } = renderSidebar()
     act(() => { result.current.followViewMode('all') })
 
     tapOn(byId('type'))
+    tapOn(byId('toggle'))
     tapOn(byId('menu'))
     expect(result.current.sidebarVisible).toBe(true)
 
     tapOn(byId('list'))
     expect(result.current.sidebarVisible).toBe(false)
+  })
+
+  it('closes the portrait sidebar on a tap beside it whose place the loaded editor just took', () => {
+    stubMediaQueries({ [TABLET_LAYOUT_QUERY]: true, [PORTRAIT]: true })
+    const byId = renderShell()
+    const { result } = renderSidebar()
+    act(() => { result.current.followViewMode('all') })
+    const placeholder = byId('list')
+    window.addEventListener('pointerdown', () => { placeholder.remove() }, { capture: true, once: true })
+
+    tapOn(placeholder)
+    expect(result.current.sidebarVisible).toBe(false)
+  })
+
+  it.each([[true, false], [false, true]])('uncovers the note list in portrait %s: the sidebar stays %s', (portrait, stays) => {
+    stubMediaQueries({ [TABLET_LAYOUT_QUERY]: true, [PORTRAIT]: portrait })
+    const { result } = renderSidebar()
+    act(() => { result.current.followViewMode('all') })
+
+    act(() => { result.current.uncoverNoteList() })
+    expect(result.current.sidebarVisible).toBe(stays)
   })
 
   it('keeps the landscape sidebar open on a tap beside it', () => {

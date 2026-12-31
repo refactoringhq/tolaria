@@ -27,6 +27,9 @@ const NOTE_EDIT: AccessGrant[] = [{ scope: NOTE, role: 'editor' }]
 const VAULT_EDIT: AccessGrant[] = [{ scope: '*', role: 'editor' }]
 const TRAILER_ANA = 'Co-authored-by: ana <ana@example.com>'
 const TRAILER_BEN = 'Co-authored-by: ben <1234+ben@users.noreply.github.com>'
+/** The commit is by somebody who was given single notes (TOL-659), or by somebody of the vault. */
+const BY_GUEST = 'Tolaria-Access: note'
+const BY_MEMBER = 'Tolaria-Access: vault'
 
 interface Collaborator {
   sub: string
@@ -91,11 +94,12 @@ describe('the author of an access ticket', () => {
     const access = read(authored({ sub: 'ana-1', grants: NOTE_EDIT, author: ANA }))
 
     expect(access?.author).toEqual(ANA)
-    expect(access?.coAuthors()).toEqual([ANA])
+    expect(access?.writers()).toEqual([{ access: 'note', author: ANA }])
   })
 
-  it('is optional: a ticket from an older front end names nobody', () => {
-    expect(read(authored({ sub: 'ana-1', grants: NOTE_EDIT }))?.coAuthors()).toEqual([])
+  it('is optional: a ticket from an older front end names nobody, but says what they may open', () => {
+    expect(read(authored({ sub: 'ana-1', grants: NOTE_EDIT }))?.writers()).toEqual([{ access: 'note' }])
+    expect(read(authored({ sub: 'ana-1', grants: VAULT_EDIT }))?.writers()).toEqual([{ access: 'vault' }])
   })
 
   it('spoils the ticket when it is malformed', () => {
@@ -104,8 +108,8 @@ describe('the author of an access ticket', () => {
   })
 
   it('is never named for the owner', () => {
-    expect(read(authored({ sub: 'owner-1', grants: [{ scope: '*', role: 'owner' }], author: ANA }))?.coAuthors()).toEqual([])
-    expect(Access.OWNER.coAuthors()).toEqual([])
+    expect(read(authored({ sub: 'owner-1', grants: [{ scope: '*', role: 'owner' }], author: ANA }))?.writers()).toEqual([{ access: 'vault' }])
+    expect(Access.OWNER.writers()).toEqual([{ access: 'vault' }])
   })
 })
 
@@ -194,8 +198,8 @@ describe('REST edits of a shared note', () => {
     expect((await put(ben, { path: NOTE, content: '# Alpha\n\nAna and Ben were here.\n' })).status).toBe(200)
 
     const [benCommit, anaCommit] = await messages()
-    expect(anaCommit).toBe(`Update ${NOTE}\n\n${TRAILER_ANA}`)
-    expect(benCommit).toBe(`Update ${NOTE}\n\n${TRAILER_BEN}`)
+    expect(anaCommit).toBe(`Update ${NOTE}\n\n${TRAILER_ANA}\n${BY_GUEST}`)
+    expect(benCommit).toBe(`Update ${NOTE}\n\n${TRAILER_BEN}\n${BY_GUEST}`)
     // The owner still makes the commit: only the trailer names the collaborator.
     expect((await signatures())[0]).toBe('Tolaria Remote <remote@tolaria.invalid> / Tolaria Remote <remote@tolaria.invalid>')
   })
@@ -203,9 +207,14 @@ describe('REST edits of a shared note', () => {
   it('keep the owner’s commits exactly as they were', async () => {
     await put(TOKEN, { path: NOTE, content: '# Alpha\n\nThe owner was here.\n' })
     await put(authored({ sub: 'owner-1', grants: [{ scope: '*', role: 'owner' }], author: ANA }), { path: NOTE, content: '# Alpha\n\nAgain.\n' })
+
+    expect((await messages()).slice(0, 2)).toEqual([`Update ${NOTE}`, `Update ${NOTE}`])
+  })
+
+  it('say that somebody with single notes wrote it, also when nobody knows who', async () => {
     await put(authored({ sub: 'ana-1', grants: NOTE_EDIT }), { path: NOTE, content: '# Alpha\n\nAn older front end.\n' })
 
-    expect((await messages()).slice(0, 3)).toEqual([`Update ${NOTE}`, `Update ${NOTE}`, `Update ${NOTE}`])
+    expect((await messages())[0]).toBe(`Update ${NOTE}\n\n${BY_GUEST}`)
   })
 
   it('name a vault editor in creates, renames, deletes and folder changes', async () => {
@@ -222,13 +231,13 @@ describe('REST edits of a shared note', () => {
 
     const authoredByAna = (await messages()).slice(0, 6)
     expect(authoredByAna).toHaveLength(6)
-    for (const message of authoredByAna) expect(message).toMatch(new RegExp(`\n\n${TRAILER_ANA}$`))
+    for (const message of authoredByAna) expect(message).toMatch(new RegExp(`\n\n${TRAILER_ANA}\n${BY_MEMBER}$`))
   })
 
   it('advertise that tickets may carry an author', async () => {
     const vaultInfo = (await (await as(TOKEN, '/v1/vault')).json()) as VaultResponse
 
-    expect(vaultInfo.protocolVersion).toBe('1.12')
+    expect(vaultInfo.protocolVersion).toBe('1.15')
     expect(vaultInfo.capabilities).toContain('access.authors')
   })
 })

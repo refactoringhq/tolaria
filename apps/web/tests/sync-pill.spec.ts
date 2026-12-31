@@ -8,11 +8,17 @@ import {
 import * as Y from "yjs";
 import { updateMessage } from "../../../packages/protocol/src/collabWire";
 import { COLLAB_TOKEN } from "../playwright.config";
+import {
+	expectClearOfFloatingControls,
+	lowerScreen,
+	showSidebar,
+} from "./sidebar";
+import { syncPill, syncStatus } from "./syncStatus";
 
 /**
- * TOL-201: the web status bar shows one sync pill in place of the git controls. Every state
- * is driven here through the network the app really uses, and the pill's spinning icon is
- * the only busy indicator: nothing spins or pulses over the note list or the editor.
+ * TOL-201: the web syncs by itself where the desktop has its git controls. Every state is driven
+ * here through the network the app really uses. All is well without a word: nothing spins or
+ * pulses anywhere, and the sync pill only comes up for a problem (TOL-633).
  */
 
 // The routes below must see the app's requests, which a service worker would answer first.
@@ -21,10 +27,11 @@ test.describe.configure({ retries: 0 });
 
 const NOTE_TITLE = "Welcome";
 const COLLAB_SOCKET = /\/v1\/collab\//;
-const BUSY_INDICATORS =
-	'.animate-spin, .animate-pulse, [role="progressbar"], [data-testid="note-list-loading-skeleton"]';
+const SPINNING = '[class*="animate-spin"]';
+const BUSY_INDICATORS = `${SPINNING}, .animate-pulse, [role="progressbar"], [data-testid="note-list-loading-skeleton"]`;
 
-type PillState = "connecting" | "syncing" | "synced" | "offline" | "conflict";
+type SyncState = "connecting" | "syncing" | "synced" | "offline" | "conflict";
+const PROBLEM_STATES: readonly SyncState[] = ["offline", "conflict"];
 
 /** A request or message held until the test lets it through. */
 function gate() {
@@ -50,36 +57,34 @@ function noteListItem(page: Page) {
 		.getByText(NOTE_TITLE, { exact: true });
 }
 
-function pill(page: Page) {
-	return page.getByTestId("status-sync-pill");
-}
-
-async function expectPill(
+/** The app is in `state`, and there is a pill for it only if it is a problem. */
+async function expectSync(
 	page: Page,
-	state: PillState,
+	state: SyncState,
 	testInfo: TestInfo,
 ): Promise<void> {
-	await expect(pill(page)).toHaveAttribute("data-state", state, {
+	await expect(syncStatus(page)).toHaveAttribute("data-sync", state, {
 		timeout: 10_000,
 	});
-	const icon = pill(page).getByTestId("sync-pill-icon");
-	if (state === "connecting" || state === "syncing")
-		await expect(icon).toHaveClass(/animate-spin/);
-	else await expect(icon).not.toHaveClass(/animate-spin/);
+	const pill = syncPill(page);
+	if (!PROBLEM_STATES.includes(state)) {
+		await expect(pill).toHaveCount(0);
+		return;
+	}
+	await expect(pill).toHaveAttribute("data-sync", state);
 	await testInfo.attach(`sync-pill-${state}`, {
-		body: await pill(page).screenshot(),
+		body: await pill.screenshot(),
 		contentType: "image/png",
 	});
 }
 
-/** Luca's rule: the pill's icon is the one indicator; the note list and the editor stay still. */
-async function expectOnlyThePillIsBusy(page: Page): Promise<void> {
+/** Luca's rule: the note list and the editor stay still, and so does everything around them. */
+async function expectNothingIsBusy(page: Page): Promise<void> {
 	await expect(
 		page.getByTestId("note-list-container").locator(BUSY_INDICATORS),
 	).toHaveCount(0);
 	await expect(page.locator(".editor").locator(BUSY_INDICATORS)).toHaveCount(0);
-	await expect(page.locator(".animate-spin")).toHaveCount(1);
-	await expect(pill(page).locator(".animate-spin")).toHaveCount(1);
+	await expect(page.locator(SPINNING).filter({ visible: true })).toHaveCount(0);
 }
 
 async function openNote(page: Page): Promise<void> {
@@ -127,13 +132,13 @@ async function showNoteList(page: Page): Promise<boolean> {
 	return true;
 }
 
-test("is synced, and only the pill spins while the vault reloads in the background", async ({
+test("is synced, and stays still while the vault reloads in the background", async ({
 	page,
 }, testInfo) => {
 	await openApp(page);
 	await openNote(page);
-	await expectPill(page, "synced", testInfo);
-	await expect(page.getByTestId("status-commit-push")).toHaveCount(0);
+	await expectSync(page, "synced", testInfo);
+	await expect(page.getByTestId("sidebar-sync")).toHaveCount(0);
 	await showNoteList(page);
 
 	const reload = gate();
@@ -145,12 +150,12 @@ test("is synced, and only the pill spins while the vault reloads in the backgrou
 		window.__laputaTest?.dispatchBrowserMenuCommand?.("vault-reload"),
 	);
 
-	await expectPill(page, "syncing", testInfo);
-	await expectOnlyThePillIsBusy(page);
+	await expectSync(page, "syncing", testInfo);
+	await expectNothingIsBusy(page);
 	await expect(noteListItem(page)).toBeVisible();
 
 	reload.open();
-	await expectPill(page, "synced", testInfo);
+	await expectSync(page, "synced", testInfo);
 });
 
 test("is connecting while the note's document is opened", async ({
@@ -164,11 +169,11 @@ test("is connecting while the note's document is opened", async ({
 	});
 
 	await openNote(page);
-	await expectPill(page, "connecting", testInfo);
-	await expectOnlyThePillIsBusy(page);
+	await expectSync(page, "connecting", testInfo);
+	await expectNothingIsBusy(page);
 
 	ticket.open();
-	await expectPill(page, "synced", testInfo);
+	await expectSync(page, "synced", testInfo);
 });
 
 test("is syncing while the document catches up with the server", async ({
@@ -179,11 +184,11 @@ test("is syncing while the document catches up with the server", async ({
 	await openApp(page);
 
 	await openNote(page);
-	await expectPill(page, "syncing", testInfo);
-	await expectOnlyThePillIsBusy(page);
+	await expectSync(page, "syncing", testInfo);
+	await expectNothingIsBusy(page);
 
 	caughtUp.open();
-	await expectPill(page, "synced", testInfo);
+	await expectSync(page, "synced", testInfo);
 });
 
 test("is offline while the server cannot be reached, and synced once it is back", async ({
@@ -198,14 +203,32 @@ test("is offline while the server cannot be reached, and synced once it is back"
 	});
 	await openApp(page);
 	await openNote(page);
-	await expectPill(page, "synced", testInfo);
+	await expectSync(page, "synced", testInfo);
 
 	reachable = false;
 	for (const socket of sockets) await socket.close();
-	await expectPill(page, "offline", testInfo);
+	await expectSync(page, "offline", testInfo);
 
 	reachable = true;
-	await expectPill(page, "synced", testInfo);
+	await expectSync(page, "synced", testInfo);
+});
+
+test("leaves the end of the sidebar free", async ({ page }, testInfo) => {
+	await lowerScreen(page);
+	await page.routeWebSocket(COLLAB_SOCKET, (route) => route.close());
+	await openApp(page);
+	await openNote(page);
+	await expectSync(page, "offline", testInfo);
+
+	await showNoteList(page);
+	await showSidebar(page);
+	await page
+		.locator(".app__sidebar nav")
+		.evaluate((list) => list.scrollTo(0, list.scrollHeight));
+	await expect(page.locator("[data-sidebar-pill]")).toBeVisible();
+	const lastRow = page.locator('[data-testid^="folder-row:"]').last();
+	await expect(lastRow).toBeInViewport();
+	await expectClearOfFloatingControls(page, lastRow);
 });
 
 test("shows a conflict when the server kept the edits as a conflict copy", async ({
@@ -214,7 +237,7 @@ test("shows a conflict when the server kept the edits as a conflict copy", async
 	const { client, mute } = await forwardCollabSocket(page);
 	await openApp(page);
 	await openNote(page);
-	await expectPill(page, "synced", testInfo);
+	await expectSync(page, "synced", testInfo);
 
 	// What the server sends when it forks a conflict copy: the copy's path in the meta map.
 	// The server puts back a meta map a client writes to, so the page's echo stays here.
@@ -225,6 +248,9 @@ test("shows a conflict when the server kept the edits as a conflict copy", async
 		Buffer.from(updateMessage(Y.encodeStateAsUpdate(conflict))),
 	);
 
-	await expectPill(page, "conflict", testInfo);
-	await expect(pill(page)).toHaveAttribute("title", /Welcome \(conflict\)\.md/);
+	await expectSync(page, "conflict", testInfo);
+	await syncPill(page).click();
+	await expect(page.getByTestId("sync-description")).toContainText(
+		"Welcome (conflict).md",
+	);
 });

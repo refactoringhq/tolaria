@@ -25,19 +25,63 @@ const NOTES: [path: string, content: string][] = [
   ['journal/2026-10-10.md', '---\ntype: Journal\n---\n# 10 October 2026\n\n- Sketched the sync protocol.\n'],
 ]
 
+/**
+ * Deleted more than a year ago, so a list of the last twelve months leaves it out (TOL-642). With
+ * its table and its code it is longer than any screen the tests use.
+ */
+const LONG_GONE: [path: string, content: string] = ['archive/old-lease.md', `---
+type: Note
+---
+# Old lease
+
+The keys go back to the agency.
+
+| Room | Rent |
+| --- | --- |
+| Studio | 900 |
+| Cellar | 100 |
+
+\`\`\`
+meter 4711: 20318
+\`\`\`
+
+All of them:
+
+${Array.from({ length: 40 }, (_, index) => `- Key ${index + 1}`).join('\n')}
+`]
+
 function fillerNote(index: number): [path: string, content: string] {
   const body = `Filler note ${index} so listing and search run over a vault of realistic size.\n`
   return [`filler/note-${String(index).padStart(4, '0')}.md`, `---\ntype: Note\n---\n# Filler ${index}\n\n${body.repeat(20)}`]
 }
 
-async function writeVault(dir: string, fillerNotes: number): Promise<void> {
-  const filler = Array.from({ length: fillerNotes }, (_, index) => fillerNote(index + 1))
-  for (const [path, content] of [...NOTES, ...filler]) {
+async function writeNotes(dir: string, notes: [path: string, content: string][]): Promise<void> {
+  for (const [path, content] of notes) {
     await mkdir(dirname(join(dir, path)), { recursive: true })
     await writeFile(join(dir, path), content)
   }
+}
+
+async function writeVault(dir: string, fillerNotes: number): Promise<void> {
+  const filler = Array.from({ length: fillerNotes }, (_, index) => fillerNote(index + 1))
+  await writeNotes(dir, [...NOTES, ...filler])
   await mkdir(join(dir, 'attachments'), { recursive: true })
   await writeFile(join(dir, 'attachments', 'pixel.png'), Buffer.from(PIXEL_PNG, 'base64'))
+}
+
+async function commitAll(dir: string, message: string, monthsAgo = 0): Promise<void> {
+  const date = new Date()
+  date.setMonth(date.getMonth() - monthsAgo)
+  const when = { GIT_AUTHOR_DATE: date.toISOString(), GIT_COMMITTER_DATE: date.toISOString() }
+  await git(dir, ['add', '-A'])
+  await git(dir, ['commit', '-q', '-m', message], { env: { ...AUTHOR, ...when } })
+}
+
+async function writeAndDelete(dir: string, note: [path: string, content: string]): Promise<void> {
+  await writeNotes(dir, [note])
+  await commitAll(dir, 'Add a note', 16)
+  await rm(join(dir, note[0]))
+  await commitAll(dir, 'Delete the note', 15)
 }
 
 function fillerCount(raw: string | undefined): number {
@@ -51,9 +95,9 @@ async function seed(target: string, fillerNotes: number): Promise<void> {
   const work = await mkdtemp(join(tmpdir(), 'tolaria-seed-'))
   try {
     await git(work, ['init', '-q', '-b', 'main'])
+    await writeAndDelete(work, LONG_GONE)
     await writeVault(work, fillerNotes)
-    await git(work, ['add', '-A'])
-    await git(work, ['commit', '-q', '-m', 'Seed throwaway test vault'], { env: AUTHOR })
+    await commitAll(work, 'Seed throwaway test vault')
     await mkdir(dirname(target), { recursive: true })
     await git(work, ['clone', '-q', '--bare', work, target])
   } finally {

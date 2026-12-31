@@ -53,7 +53,7 @@ function InviteRow({ form, locale }: Pick<ShareInviteFormProps, 'form' | 'locale
       <div className="flex flex-wrap gap-2">
         <Input
           id={inputId}
-          className="h-9 min-w-[12rem] flex-1"
+          className="h-9 min-w-[12rem] flex-1 text-ellipsis"
           value={form.invitee}
           onChange={(event) => form.editInvitee(event.target.value)}
           placeholder={translate(locale, 'sharing.invitee.placeholder')}
@@ -87,7 +87,7 @@ export function ShareInviteForm({ form, canShareNote, locale }: ShareInviteFormP
     <form className="flex flex-col gap-2" onSubmit={submit} data-testid="share-invite-form">
       {canShareNote && <ScopeSelect form={form} locale={locale} />}
       <ShareAccessNote form={form} locale={locale} />
-      {form.confirmingSeat ? <SeatConfirmation form={form} locale={locale} /> : <InviteRow form={form} locale={locale} />}
+      {form.quote ? <SeatConfirmation form={form} quote={form.quote} locale={locale} /> : <InviteRow form={form} locale={locale} />}
       <FeedbackLine feedback={form.feedback} />
     </form>
   )

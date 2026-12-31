@@ -2,6 +2,8 @@ import { useCallback, type MouseEvent as ReactMouseEvent } from 'react'
 import type { FolderNode } from '../../types'
 import type { FolderFileActions } from '../../hooks/useFileActions'
 import { requestCreateNoteInFolder } from '../../hooks/noteCreationRequests'
+import { useCanChangeVault } from '../../hooks/useVaultAccess'
+import { optionalHandler } from '../../utils/optionalHandler'
 import { useContextMenu } from '../useContextMenu'
 
 interface UseFolderContextMenuInput {
@@ -12,6 +14,15 @@ interface UseFolderContextMenuInput {
   canRenameDeleteFolder?: (folderPath: string, rootPath?: string) => boolean
 }
 
+/** Stays closed without any action: an empty menu would only take the browser's own away. */
+function useFolderMenu(hasActions: boolean) {
+  const { openContextMenuFromPointer, ...menu } = useContextMenu<{ path: string; rootPath?: string }>()
+  const handleOpenMenu = useCallback((node: FolderNode, event: ReactMouseEvent<HTMLElement>) => {
+    if (hasActions) openContextMenuFromPointer({ path: node.path, rootPath: node.rootPath }, event)
+  }, [hasActions, openContextMenuFromPointer])
+  return { ...menu, handleOpenMenu }
+}
+
 export function useFolderContextMenu({
   onDeleteFolder,
   folderFileActions,
@@ -19,16 +30,9 @@ export function useFolderContextMenu({
   onStartRenameFolder,
   canRenameDeleteFolder,
 }: UseFolderContextMenuInput) {
-  const {
-    closeContextMenu,
-    contextMenu,
-    contextMenuRef,
-    openContextMenuFromPointer,
-  } = useContextMenu<{ path: string; rootPath?: string }>()
-
-  const handleOpenMenu = useCallback((node: FolderNode, event: ReactMouseEvent<HTMLElement>) => {
-    openContextMenuFromPointer({ path: node.path, rootPath: node.rootPath }, event)
-  }, [openContextMenuFromPointer])
+  const canCreateNotes = useCanChangeVault()
+  const hasActions = [canCreateNotes, onCreateFolder, folderFileActions, onStartRenameFolder, onDeleteFolder].some(Boolean)
+  const { closeContextMenu, contextMenu, contextMenuRef, handleOpenMenu } = useFolderMenu(hasActions)
 
   const handleCreateNoteFromMenu = useCallback((folderPath: string, rootPath?: string) => {
     closeContextMenu()
@@ -70,13 +74,13 @@ export function useFolderContextMenu({
   return {
     closeContextMenu,
     contextMenu: menu,
-    handleCopyPathFromMenu,
-    handleCreateFolderFromMenu,
-    handleCreateNoteFromMenu,
-    handleDeleteFromMenu,
+    handleCopyPathFromMenu: optionalHandler(folderFileActions, handleCopyPathFromMenu),
+    handleCreateFolderFromMenu: optionalHandler(onCreateFolder, handleCreateFolderFromMenu),
+    handleCreateNoteFromMenu: optionalHandler(canCreateNotes, handleCreateNoteFromMenu),
+    handleDeleteFromMenu: optionalHandler(onDeleteFolder, handleDeleteFromMenu),
     handleOpenMenu,
-    handleRevealFromMenu,
-    handleRenameFromMenu,
+    handleRevealFromMenu: optionalHandler(folderFileActions, handleRevealFromMenu),
+    handleRenameFromMenu: optionalHandler(onStartRenameFolder, handleRenameFromMenu),
     menuRef: contextMenuRef,
   }
 }

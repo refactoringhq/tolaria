@@ -1,5 +1,5 @@
 import { ArrowsClockwise, DiscordLogo, GearSix, MagnifyingGlass, Megaphone, NotePencil, type Icon } from '@phosphor-icons/react'
-import { useEffect, useState, type MouseEventHandler } from 'react'
+import { useEffect, useState, type MouseEventHandler, type ReactNode } from 'react'
 import { ActionTooltip } from '@/components/ui/action-tooltip'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,12 +12,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useCanChangeVault } from '../../hooks/useVaultAccess'
 import { rememberFeedbackDialogOpener } from '../../lib/feedbackDialogOpener'
 import { translate, type AppLocale, type TranslationKey } from '../../lib/i18n'
 import type { SyncStatus } from '../../types'
 import type { GitRepositoryOption } from '../../utils/gitRepositories'
-import { VaultMenu } from '../status-bar/VaultMenu'
-import type { VaultMenuProps } from '../status-bar/vaultMenuTypes'
 
 const ICON_BUTTON_CLASS = 'size-7 shrink-0 rounded-lg text-sidebar-foreground'
 const UTILITY_BUTTON_CLASS = 'floating-pane-control relative w-8 shrink-0 rounded-full text-sidebar-foreground'
@@ -40,20 +39,28 @@ function SidebarIconButton({ icon: Icon, label, onClick, floating = false, testI
   )
 }
 
-export function SidebarWorkspaceHeader({ vaultMenu, onSearch, onCreateNote, locale }: {
-  vaultMenu: VaultMenuProps
+export function SidebarWorkspaceHeader({ vaultMenu, note, onSearch, onCreateNote, locale }: {
+  vaultMenu: ReactNode
+  /** A line under the vault's name. */
+  note?: ReactNode
   onSearch: () => void
   onCreateNote: () => void
   locale: AppLocale
 }) {
+  const canCreateNotes = useCanChangeVault()
   return (
-    <div className="flex min-w-0 items-center gap-1 pb-2 pl-[6px] pr-[15px]" data-testid="sidebar-workspace-header">
-      <VaultMenu {...vaultMenu} sidebar />
-      <SidebarIconButton icon={MagnifyingGlass} label={translate(locale, 'command.navigation.searchNotes')}
-        onClick={onSearch} testId="sidebar-global-search" />
-      <SidebarIconButton icon={NotePencil} label={translate(locale, 'command.note.newNote')}
-        onClick={onCreateNote} testId="sidebar-new-note" />
-    </div>
+    <>
+      <div className="flex min-w-0 items-center gap-1 pb-2 pl-[6px] pr-[15px]" data-testid="sidebar-workspace-header">
+        {vaultMenu}
+        <SidebarIconButton icon={MagnifyingGlass} label={translate(locale, 'command.navigation.searchNotes')}
+          onClick={onSearch} testId="sidebar-global-search" />
+        {canCreateNotes && (
+          <SidebarIconButton icon={NotePencil} label={translate(locale, 'command.note.newNote')}
+            onClick={onCreateNote} testId="sidebar-new-note" />
+        )}
+      </div>
+      {note}
+    </>
   )
 }
 
@@ -173,16 +180,21 @@ function SidebarSyncMenu(props: SidebarSyncMenuProps) {
   )
 }
 
-export function SidebarUtilities({ sync, onOpenSettings, onContribute, onDiscord }: {
-  sync: SidebarSyncMenuProps
+interface SidebarUtilityActions {
   onOpenSettings: () => void
   onContribute: () => void
   onDiscord: () => void
+}
+
+/** The floating controls at the bottom of the sidebar: the platform's own first, then what is about the app. */
+export function SidebarUtilityRow({ leading, locale, onOpenSettings, onContribute, onDiscord }: SidebarUtilityActions & {
+  /** The desktop's sync menu, or the account button in a browser. */
+  leading: ReactNode
+  locale: AppLocale
 }) {
-  const { locale } = sync
   return (
     <div className="sidebar-utilities pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center gap-2 px-3 [&_button]:pointer-events-auto" data-testid="sidebar-utilities">
-      <SidebarSyncMenu {...sync} />
+      {leading}
       <SidebarIconButton floating icon={GearSix} label={translate(locale, 'status.settings.open')}
         onClick={onOpenSettings} testId="status-settings" />
       <SidebarIconButton floating icon={Megaphone} label={translate(locale, 'status.feedback.contribute')}
@@ -194,4 +206,8 @@ export function SidebarUtilities({ sync, onOpenSettings, onContribute, onDiscord
         onClick={onDiscord} testId="sidebar-discord" />
     </div>
   )
+}
+
+export function SidebarUtilities({ sync, ...actions }: SidebarUtilityActions & { sync: SidebarSyncMenuProps }) {
+  return <SidebarUtilityRow {...actions} locale={sync.locale} leading={<SidebarSyncMenu {...sync} />} />
 }

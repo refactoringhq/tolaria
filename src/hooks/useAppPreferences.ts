@@ -135,7 +135,6 @@ function useDocumentThemePreferences(
 		settings.always_show_scrollbars,
 		`${settings.theme_mode ?? ""}:${documentThemeMode}`,
 	);
-	return documentThemeMode;
 }
 
 function useSettingsDisplayPreferences(settings: Settings) {
@@ -161,31 +160,18 @@ function useSettingsDisplayPreferences(settings: Settings) {
 	};
 }
 
-interface ThemeModePreferenceConfig {
-	documentThemeMode: ThemeMode;
-	saveSettings: (settings: Settings) => void | Promise<void>;
-	settings: Settings;
-	settingsLoaded: boolean;
-}
-
-function useThemeModePreferences({
-	documentThemeMode,
-	saveSettings,
-	settings,
-	settingsLoaded,
-}: ThemeModePreferenceConfig) {
-	const handleToggleThemeMode = useCallback(() => {
-		const theme_mode = documentThemeMode === "dark" ? "light" : "dark";
-		void saveSettings({ ...settings, theme_mode });
-	}, [documentThemeMode, saveSettings, settings]);
-	const handleSetThemeMode = useCallback(
+function useThemeModePreference(
+	settings: Settings,
+	settingsLoaded: boolean,
+	saveSettings: AppPreferencesConfig["saveSettings"],
+) {
+	return useCallback(
 		(theme_mode: ThemeMode) => {
 			if (!settingsLoaded) return;
 			void saveSettings({ ...settings, theme_mode });
 		},
 		[saveSettings, settings, settingsLoaded],
 	);
-	return { handleSetThemeMode, handleToggleThemeMode };
 }
 
 function useUiLanguagePreference(
@@ -213,18 +199,12 @@ export function useAppPreferences({
 	const { appLocale, systemLocale } = useAppLanguage(settings.ui_language);
 	const displayPreferences = useSettingsDisplayPreferences(settings);
 
-	const documentThemeMode = useDocumentThemePreferences(
+	useDocumentThemePreferences(settings, settingsLoaded);
+	useSettingsEditorTypography(settings);
+	const handleSetThemeMode = useThemeModePreference(
 		settings,
 		settingsLoaded,
-	);
-	useSettingsEditorTypography(settings);
-	const { handleSetThemeMode, handleToggleThemeMode } = useThemeModePreferences(
-		{
-			documentThemeMode,
-			saveSettings,
-			settings,
-			settingsLoaded,
-		},
+		saveSettings,
 	);
 	const handleSetUiLanguage = useUiLanguagePreference(settings, saveSettings);
 	const aiAgentPreferences = useAiAgentPreferences({
@@ -242,10 +222,8 @@ export function useAppPreferences({
 		aiAgentPreferences,
 		...displayPreferences,
 		appLocale,
-		documentThemeMode,
 		handleSetThemeMode,
 		handleSetUiLanguage,
-		handleToggleThemeMode,
 		systemLocale,
 	};
 }

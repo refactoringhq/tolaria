@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { imitateAppleSiliconWebKit } from '../test-utils/appleSiliconWebKit'
 import {
   tryParseFastMarkdownBlocks,
   tryParseFastMarkdownBlocksOffThread,
@@ -29,6 +30,10 @@ function commonLongNoteMarkdown(): string {
     '---',
   ].join('\n')
 }
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('tryParseFastMarkdownBlocks', () => {
   it('parses common long-note Markdown blocks directly', () => {
@@ -92,6 +97,14 @@ describe('tryParseFastMarkdownBlocks', () => {
     ])
   })
 
+  it('reads the name of an image where WebKit misses what follows an emoji', () => {
+    imitateAppleSiliconWebKit()
+
+    const { blocks } = tryParseFastMarkdownBlocks('![🔨 [draft\\]](attachments/plan.png)')
+
+    expect(blocks).toMatchObject([{ type: 'image', props: { name: '🔨 [draft]' } }])
+  })
+
   it('rejects ambiguous Markdown constructs that need BlockNote parsing to preserve semantics', () => {
     const html = tryParseFastMarkdownBlocks('<aside>custom html</aside>')
     const referenceLink = tryParseFastMarkdownBlocks('[docs]: https://example.com')
@@ -148,6 +161,27 @@ describe('tryParseFastMarkdownBlocks', () => {
     expect(checklistBlocks).toEqual([
       expect.objectContaining({ content: [], props: expect.objectContaining({ checked: false }) }),
       expect.objectContaining({ content: [], props: expect.objectContaining({ checked: true }) }),
+    ])
+  })
+
+  it('keeps emoji-led list items apart where WebKit misses line breaks after an emoji', () => {
+    imitateAppleSiliconWebKit()
+
+    const { blocks } = tryParseFastMarkdownBlocks([
+      '- 📱 Product',
+      '- 🔨 Tech',
+      '- 🚚 Process',
+      '- 🪴 Team',
+      '',
+      'The same four.',
+    ].join('\n'))
+
+    expect(blocks).toMatchObject([
+      { type: 'bulletListItem', content: [{ text: '📱 Product' }] },
+      { type: 'bulletListItem', content: [{ text: '🔨 Tech' }] },
+      { type: 'bulletListItem', content: [{ text: '🚚 Process' }] },
+      { type: 'bulletListItem', content: [{ text: '🪴 Team' }] },
+      { type: 'paragraph', content: [{ text: 'The same four.' }] },
     ])
   })
 

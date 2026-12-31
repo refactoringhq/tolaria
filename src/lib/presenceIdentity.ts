@@ -1,11 +1,17 @@
-import { clientColor } from "../../packages/collab-client/src/presence";
+import {
+	clientColor,
+	userColor,
+} from "../../packages/collab-client/src/presence";
+import { publicName } from "./account/accountNames";
+import { getAccount } from "./account/accountStore";
 import { getVaultAccess, isLinkVisitor } from "./sharing/vaultAccess";
 import type { VaultCollabUser } from "./vaultBackend/types";
 
 /**
- * Who this window is to the others in a note. The Tolaria server has one token and no
- * accounts, so the people in a note are mostly the owner's own devices: each one is named
- * by its browser and device ("Safari · iPhone"), product names that need no translation.
+ * Who this window is to the others in a note: a person with an account by their name
+ * (TOL-634). The Tolaria server has one token and no accounts, so the people in a note are
+ * mostly the owner's own devices: each one is named by its browser and device
+ * ("Safari · iPhone"), product names that need no translation.
  */
 
 interface DeviceHints {
@@ -46,6 +52,12 @@ function deviceOf({ userAgent, maxTouchPoints }: DeviceHints): string | null {
 	return device === "Mac" && maxTouchPoints > 1 ? "iPad" : device;
 }
 
+/** An iPhone or iPad, also one that calls itself a Mac. */
+export function isAppleTouchDevice(hints: DeviceHints): boolean {
+	const device = deviceOf(hints);
+	return device === "iPhone" || device === "iPad";
+}
+
 /** "Safari · iPhone", or whichever half is known. */
 export function deviceName(hints: DeviceHints): string {
 	const parts = [firstMatch(BROWSERS, hints.userAgent), deviceOf(hints)];
@@ -62,11 +74,20 @@ function browserHints(): DeviceHints {
 	};
 }
 
+function ownPublicName(): string | null {
+	return publicName(getAccount().account?.user ?? null);
+}
+
 /**
  * The user this window announces in the live document of `clientId`. A public-link visitor
  * (TOL-431) also says so, and everyone shows them as a link visitor in their own language.
  */
-export function localPresenceUser(clientId: number): VaultCollabUser {
+export function localPresenceUser(
+	clientId: number,
+	name: string | null = ownPublicName(),
+): VaultCollabUser {
+	const visits = isLinkVisitor(getVaultAccess());
+	if (name && !visits) return { name, color: userColor(name) };
 	const user = { name: deviceName(browserHints()), color: clientColor(clientId) };
-	return isLinkVisitor(getVaultAccess()) ? { ...user, visitor: "link" } : user;
+	return visits ? { ...user, visitor: "link" } : user;
 }

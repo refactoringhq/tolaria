@@ -41,8 +41,10 @@ export function MobileNoteSwipeActions(props: ActionProps) {
 		props.primarySwipeAction ?? "archive",
 	);
 	const organizeIsPrimary = actionOrder.at(-1) === "organize";
-	const { containerStyle, secondaryStyle, primaryStyle } =
-		useSwipeActionWidths(props, actionOrder.length);
+	const { containerStyle, secondaryStyle, primaryStyle } = useSwipeActionWidths(
+		props,
+		actionOrder.length,
+	);
 	return (
 		<Animated.View style={containerStyle}>
 			<Animated.View
@@ -83,10 +85,7 @@ function useSwipeActionWidths(props: ActionProps, actionCount: number) {
 		),
 	);
 	const containerStyle = useAnimatedStyle<ViewStyle>(() => ({
-		width:
-			props.width.get() > 0
-				? props.width.get()
-				: mobileNoteSwipeTrayWidth(actionCount),
+		width: mobileNoteSwipeTrayWidth(actionCount),
 	}));
 	const secondaryStyle = useAnimatedStyle<ViewStyle>(() => ({
 		width: secondaryWidth.get(),

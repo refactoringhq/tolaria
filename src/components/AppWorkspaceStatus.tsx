@@ -2,19 +2,17 @@ import type { ComponentProps } from 'react'
 import { DesktopAddRemoteDialog } from './DesktopAddRemoteDialog'
 import { GitSetupDialog } from './GitRequiredModal'
 import { RenameDetectedBanner } from './RenameDetectedBanner'
-import { StatusBar } from './StatusBar'
 import { UpdateBanner } from './UpdateBanner'
+import { SessionNotices } from './web-chrome/SessionNotices'
+import { SubscriptionNotices } from './web-chrome/SubscriptionNotices'
+import { WebWorkspaceNotices } from './web-chrome/WebWorkspaceNotices'
 
-type StatusBarProps = ComponentProps<typeof StatusBar>
 type UpdateBannerProps = ComponentProps<typeof UpdateBanner>
 
 interface AppWorkspaceStatusProps {
-  desktopSidebar: boolean
   primaryDesktopWindow: boolean
-  statusBar: StatusBarProps
-  vaultReloading: boolean
-  vaultContentLoading: boolean
-  settingsLoaded: boolean
+  /** Only in the web app. */
+  web?: ComponentProps<typeof WebWorkspaceNotices> & { onExport: () => void }
   updaterAvailable: boolean
   update: UpdateBannerProps
   rename: ComponentProps<typeof RenameDetectedBanner>
@@ -23,27 +21,16 @@ interface AppWorkspaceStatusProps {
   gitSetup: ComponentProps<typeof GitSetupDialog>
 }
 
-function WorkspaceBanners({ updaterAvailable, update, rename }: Pick<
-  AppWorkspaceStatusProps, 'updaterAvailable' | 'update' | 'rename'
+function WorkspaceBanners({ web, updaterAvailable, update, rename }: Pick<
+  AppWorkspaceStatusProps, 'web' | 'updaterAvailable' | 'update' | 'rename'
 >) {
   return (
     <div data-testid="app-bottom-banner-stack" style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
       {updaterAvailable && <UpdateBanner {...update} />}
       <RenameDetectedBanner {...rename} />
+      {web && <SubscriptionNotices locale={web.sync.locale} onExport={web.onExport} />}
+      {web && <SessionNotices locale={web.sync.locale} />}
     </div>
-  )
-}
-
-function WorkspaceStatusBar({ desktopSidebar, settingsLoaded, statusBar, vaultReloading, vaultContentLoading }: Pick<
-  AppWorkspaceStatusProps, 'desktopSidebar' | 'settingsLoaded' | 'statusBar' | 'vaultReloading' | 'vaultContentLoading'
->) {
-  if (desktopSidebar) return null
-  return (
-    <StatusBar
-      {...statusBar}
-      isVaultReloading={vaultReloading || vaultContentLoading}
-      onToggleThemeMode={settingsLoaded ? statusBar.onToggleThemeMode : undefined}
-    />
   )
 }
 
@@ -67,14 +54,13 @@ function WorkspaceGitDialogs({ primaryDesktopWindow, gitFeaturesEnabled, addRemo
 export function AppWorkspaceStatus(props: AppWorkspaceStatusProps) {
   return (
     <>
-      <WorkspaceBanners updaterAvailable={props.updaterAvailable} update={props.update} rename={props.rename} />
-      <WorkspaceStatusBar
-        desktopSidebar={props.desktopSidebar}
-        statusBar={props.statusBar}
-        settingsLoaded={props.settingsLoaded}
-        vaultReloading={props.vaultReloading}
-        vaultContentLoading={props.vaultContentLoading}
+      <WorkspaceBanners
+        web={props.web}
+        updaterAvailable={props.updaterAvailable}
+        update={props.update}
+        rename={props.rename}
       />
+      {props.web && <WebWorkspaceNotices {...props.web} />}
       <WorkspaceGitDialogs
         primaryDesktopWindow={props.primaryDesktopWindow}
         gitFeaturesEnabled={props.gitFeaturesEnabled}

@@ -2,8 +2,8 @@ import { advanceMarkdownFence, type MarkdownFence } from './markdownFences'
 
 const LINKED_CODE_START = '\u2039LINKED_CODE:'
 const LINKED_CODE_END = '\u203A'
-const LINKED_CODE_LABEL_RE = /(^|[^!\\])\[(`+)([^\r\n]*?)\2\](?=\()/gu
-const LINKED_CODE_TOKEN_RE = /\u2039LINKED_CODE:([0-9a-f-]+)\u203A/giu
+const LINKED_CODE_LABEL_RE = /(^|[^!\\])\[(`+)([^\r\n]*?)\2\](?=\()/g
+const LINKED_CODE_TOKEN_RE = /\u2039LINKED_CODE:([0-9a-f-]+)\u203A/gi
 
 interface InlineItem {
   type: string
@@ -80,7 +80,7 @@ function processMarkdownPart(part: string, fence: MarkdownFence | null): [string
 
 export function preProcessLinkedCodeMarkdown(markdown: string): string {
   let fence: MarkdownFence | null = null
-  return markdown.split(/(\r?\n)/u).map(part => {
+  return markdown.split(/(\r?\n)/).map(part => {
     const [processed, nextFence] = processMarkdownPart(part, fence)
     fence = nextFence
     return processed

@@ -1,6 +1,8 @@
 mod attachment_cmds;
 mod boundary;
 mod byte_requests;
+mod export_cmds;
+mod export_destination;
 mod file_cmds;
 mod frontmatter_cmds;
 mod layout_cmds;
@@ -11,6 +13,7 @@ mod view_cmds;
 
 pub use attachment_cmds::*;
 pub(super) use boundary::VaultBoundary;
+pub use export_cmds::*;
 pub use file_cmds::*;
 pub use frontmatter_cmds::*;
 pub use layout_cmds::*;

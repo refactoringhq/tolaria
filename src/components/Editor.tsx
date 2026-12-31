@@ -46,6 +46,7 @@ import {
 	shouldKeepFindInEditorMode,
 	shouldSwitchFindToRaw,
 } from "./richEditorFind";
+import { useEditorDocumentExport } from "./useEditorDocumentExport";
 import { useEditorPdfExport } from "./useEditorPdfExport";
 import {
 	type ImageImportErrorHandler,
@@ -187,6 +188,9 @@ function imageImportErrorMessage(
 	error: ImageImportError,
 	locale: AppLocale | undefined,
 ): string {
+	if (error.kind === "files-refused") {
+		return translate(locale ?? "en", "editor.imageImport.filesRefused");
+	}
 	if (error.kind === "remote-download") {
 		return translate(
 			locale ?? "en",
@@ -338,10 +342,8 @@ function EditorInner(
 		onImageImportError,
 		locale: props.locale,
 	});
-	const { findRequest, pdfExport, rightPanel } = useEditorInnerCommands(
-		props,
-		runtime,
-	);
+	const { exportActions, findRequest, pdfExport, rightPanel } =
+		useEditorInnerCommands(props, runtime);
 	useEditorFlushRegistration(props, runtime);
 	useTableOfContentsToggleRegistration(props, rightPanel);
 
@@ -358,7 +360,7 @@ function EditorInner(
 				}
 				showTableOfContents={rightPanel.showTableOfContents}
 				onToggleTableOfContents={rightPanel.handleToggleTableOfContents}
-				onExportPdf={pdfExport.exportNoteAsPdf}
+				{...exportActions}
 			/>
 			<RichEditorFindHost
 				editor={runtime.editor}
@@ -395,8 +397,21 @@ function useEditorInnerCommands(props: EditorProps, runtime: EditorRuntime) {
 		pdfExportRef: props.pdfExportRef,
 		rawMode: runtime.rawMode,
 	});
+	const documentExport = useEditorDocumentExport({
+		activeTab: runtime.activeTab,
+		flushPendingEditorChange: runtime.flushPendingEditorChange,
+		locale: props.locale,
+		onToast: props.onToast,
+		rawLatestContentRef: runtime.rawLatestContentRef,
+		rawMode: runtime.rawMode,
+		vaultPath: props.vaultPath,
+	});
 	const rightPanel = useRightPanelExclusion(props);
-	return { findRequest, pdfExport, rightPanel };
+	const exportActions = {
+		onExportDocument: documentExport,
+		onExportPdf: pdfExport.exportNoteAsPdf,
+	};
+	return { exportActions, findRequest, pdfExport, rightPanel };
 }
 
 function useEditorFlushRegistration(

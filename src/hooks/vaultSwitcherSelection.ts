@@ -1,5 +1,5 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
-import type { VaultOption } from '../components/StatusBar'
+import type { VaultOption } from '../components/status-bar/types'
 import { trackEvent } from '../lib/telemetry'
 import { saveVaultList } from '../utils/vaultListStore'
 import { labelFromWorkspacePath } from '../utils/workspaces'

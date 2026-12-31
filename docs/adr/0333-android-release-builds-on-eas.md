@@ -17,7 +17,9 @@ Google Play requires every uploaded Android build to have a `versionCode` higher
 
 **Build Android releases on EAS from `apps/mobile/eas.json`.** The `preview` profile produces an APK and `production` produces a Play-ready AAB; the Android release profiles use `md.tolaria.mobile`, block `android.permission.SYSTEM_ALERT_WINDOW`, and leave iOS configuration unchanged. Development remains `com.tolaria.mobile.dev`, while `ota-validation` remains `md.tolaria.mobile.ota_validation`.
 
-EAS owns the Android `versionCode` and increments it remotely for each release build using `appVersionSource: "remote"` and `autoIncrement: true`. EAS also manages the Android upload keystore. Android OTA updates remain disabled for these release profiles. Android-only build inputs, including `eas.json`, stay out of the iOS OTA runtime fingerprint.
+EAS owns the Android `versionCode` and increments it remotely for each release build using `appVersionSource: "remote"` and `autoIncrement: true`. EAS also manages the Android upload keystore. Android-only build inputs, including `eas.json`, stay out of the iOS OTA runtime fingerprint.
+
+**Update (2026-12-24, TOL-617):** Android OTA updates are enabled for these release profiles. `preview` reads the `alpha` channel and `production` reads `stable` (also named as `channel` in `eas.json`), and CI publishes and promotes Android updates as described in [ADR 0247](0247-automatic-alpha-manual-stable-mobile-ota.md). Enabling updates changes the Android runtime fingerprint, so the first OTA-capable Android build must be installed and accepted before Android updates publish.
 
 ## Alternatives considered
 
@@ -30,4 +32,4 @@ EAS owns the Android `versionCode` and increments it remotely for each release b
 
 Preview and production Android artifacts share a permanent install identity and can be uploaded without maintaining a version counter in Git. Development and OTA-validation installations remain distinct. The Android package and permission policy do not leak into iOS configuration or its OTA fingerprint.
 
-Release builds depend on the Refactoring Expo account, its EAS-managed credentials, and EAS's remote version state. Android updates cannot be delivered through OTA until an Android update channel is explicitly introduced. The current operational steps and profile commands are documented in [Android release builds](../ANDROID-RELEASE.md).
+Release builds depend on the Refactoring Expo account, its EAS-managed credentials, and EAS's remote version state. Android updates reach installed builds through the alpha and stable OTA channels once their runtime is accepted (see the update above). The current operational steps and profile commands are documented in [Android release builds](../ANDROID-RELEASE.md).

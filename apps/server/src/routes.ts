@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders, ServerResponse } from 'node:http'
 import {
+  ACCESS_VAULT_SCOPE,
   type AccessRevocationResult,
   COLLAB_CAPABILITIES,
   type CollabAccess,
@@ -11,9 +12,14 @@ import {
   type EntriesDeltaResponse,
   type EntriesResponse,
   FILE_CAPABILITIES,
+  DELETED_NOTES_CURSOR_PARAM,
+  DELETED_NOTES_SINCE_PARAM,
+  type DeletedNotesResponse,
   HISTORY_CHECKPOINT_PARAM,
   HISTORY_MAX_CHECKPOINTS,
+  type NoteCheckpoint,
   type NoteHistoryResponse,
+  type NotePlacesResponse,
   PROTOCOL_VERSION,
   ROUTES,
   type VaultResponse,
@@ -24,13 +30,20 @@ import type { Revocations } from './accessRevocations.ts'
 import { grantsFrom } from './accessTickets.ts'
 import type { ChangeEmitter } from './changeEmitter.ts'
 import type { TicketBook } from './collab/tickets.ts'
+import { accessNow, accessOf, type DatedAccess, isDated } from './datedAccess.ts'
+import { FeedAccess } from './feedAccess.ts'
+import { deletedSince } from './deletedNotes.ts'
 import type { DocIndex } from './docIndex.ts'
 import { notFound, VaultError } from './errors.ts'
-import { entityTag, errorReply, quoted, type Reply, singleHeader } from './httpIo.ts'
-import { checkpointId, requireNote } from './noteHistory.ts'
+import { entityTag, errorReply, quoted, type Reply, singleHeader, unlessHeld } from './httpIo.ts'
+import { isAboutImageOfNotes, readImageOfNotes } from './imageRoute.ts'
+import type { SharedImages } from './images/sharedImages.ts'
+import { checkpointId, onlyAbout, requireNote } from './noteHistory.ts'
+import { NotePlaces, placeQuestions } from './notePlaces.ts'
 import { isNote, type VaultPath, vaultPath } from './paths.ts'
 import { type RemoteImageFetcher, remoteImageFetcher } from './remoteImage.ts'
 import type { RenameOptions } from './renameTransaction.ts'
+import { invalidRequest, jsonObject, optionalFlag, optionalString } from './requestBody.ts'
 import type { SearchIndex } from './searchIndex.ts'
 import type { TimedWriteResult, Timings, Vault, WritePrecondition } from './vault.ts'
 import type { VaultIndex } from './vaultIndex.ts'
@@ -50,6 +63,8 @@ export interface Services {
   revocations: Revocations
   /** Downloads images for `POST /v1/attachments/imports`; public hosts only unless a test swaps it. */
   remoteImages?: RemoteImageFetcher
+  /** The images that come with single notes. */
+  images?: SharedImages
 }
 
 export interface ApiRequest {
@@ -61,23 +76,22 @@ export interface ApiRequest {
   response?: ServerResponse
   /** What the request's credential allows: the owner for the bearer token. */
   access: Access
+  /** Present when that access follows its notes: what to ask again before a write is stored. */
+  dated?: DatedAccess
 }
 
 type Handler = (request: ApiRequest, services: Services, path: VaultPath) => Promise<Reply>
 type Methods = Map<string, Handler>
 
-const DEFAULT_SEARCH_LIMIT = 50
-const MAX_SEARCH_LIMIT = 200
+/** How many results a request gets without a `limit`, and at most. */
+const SEARCH_LIMITS = { standard: 50, max: 200 }
+const DELETED_NOTES_LIMITS = { standard: 100, max: 500 }
 const MAX_QUERY_CHARS = 200
 const WRITE_STATUS = new Map<string, number>([
   ['created', 201],
   ['recreated', 201],
   ['conflict', 409],
 ])
-
-function invalidRequest(message: string): VaultError {
-  return new VaultError(400, 'invalid_request', message)
-}
 
 function withDocId<T extends { path: string }>(result: T, docs: DocIndex): T & { docId?: string } {
   const docId = docs.docId(result.path)
@@ -116,8 +130,7 @@ async function readFile({ headers, access }: ApiRequest, { vault, docs }: Servic
   }
   const docId = docs.docId(path)
   if (docId) replyHeaders[DOC_ID_HEADER] = docId
-  if (entityTag(singleHeader(headers, 'if-none-match')) === etag) return { status: 304, headers: replyHeaders }
-  return { status: 200, headers: replyHeaders, body: bytes }
+  return unlessHeld({ headers, etag }, { status: 200, headers: replyHeaders, body: bytes })
 }
 
 function writePrecondition(headers: IncomingHttpHeaders): WritePrecondition {
@@ -146,10 +159,15 @@ function writeReply({ timings, ...result }: TimedWriteResult, docs: DocIndex): R
   }
 }
 
+/** The writer's access once more, right before the write is stored: another note may be there by then. */
+async function requireWriteStill({ dated }: ApiRequest, path: VaultPath): Promise<void> {
+  if (dated) (await dated.now()).requireWrite(path)
+}
+
 async function writeFile(request: ApiRequest, { vault, docs }: Services, path: VaultPath): Promise<Reply> {
   request.access.requireWrite(path)
-  const precondition = writePrecondition(request.headers)
-  return writeReply(await vault.write(path, await request.body(), precondition, request.access.coAuthors()), docs)
+  const precondition = { ...writePrecondition(request.headers), allowed: () => requireWriteStill(request, path) }
+  return writeReply(await vault.write(path, await request.body(), precondition, request.access.writers()), docs)
 }
 
 async function deleteFile({ headers, access }: ApiRequest, { vault }: Services, path: VaultPath): Promise<Reply> {
@@ -158,22 +176,54 @@ async function deleteFile({ headers, access }: ApiRequest, { vault }: Services, 
   if (!ifMatch || ifMatch === '*') {
     throw new VaultError(428, 'precondition_required', 'send If-Match with the etag of the file to delete')
   }
-  return { status: 200, body: await vault.remove(path, ifMatch, access.coAuthors()) }
+  return { status: 200, body: await vault.remove(path, ifMatch, access.writers()) }
+}
+
+/**
+ * Who has the whole vault sees every version there was at a path. Who only has the note sees
+ * versions of that note, and not of an earlier one that had the same name.
+ */
+async function requireOwnVersion({ access }: ApiRequest, { trail }: Vault, version: { path: VaultPath; commit: string }): Promise<void> {
+  if (access.canRead(ACCESS_VAULT_SCOPE)) return
+  if (!(await trail.isHere(version))) throw notFound(version.path)
+}
+
+async function visibleVersions({ access }: ApiRequest, vault: Vault, path: VaultPath): Promise<NoteCheckpoint[]> {
+  const checkpoints = await vault.history(path, HISTORY_MAX_CHECKPOINTS)
+  if (access.canRead(ACCESS_VAULT_SCOPE)) return checkpoints
+  const own: NoteCheckpoint[] = []
+  // The oldest first: the way from there to today is read once, and serves all the others.
+  for (const checkpoint of checkpoints.reverse()) {
+    if (await vault.trail.isHere({ path, commit: checkpoint.id })) own.push(onlyAbout(path, checkpoint))
+  }
+  return own.reverse()
 }
 
 /** The checkpoints of a note, or with `?checkpoint=<id>` the note's content at one of them. */
-async function noteHistory({ url, access }: ApiRequest, { vault }: Services, path: VaultPath): Promise<Reply> {
-  access.requireRead(requireNote(path))
-  const checkpoint = url.searchParams.get(HISTORY_CHECKPOINT_PARAM)
-  if (checkpoint !== null) return checkpointContent(vault, path, checkpoint)
-  const body: NoteHistoryResponse = { path, checkpoints: await vault.history(path, HISTORY_MAX_CHECKPOINTS) }
+async function noteHistory(request: ApiRequest, { vault }: Services, path: VaultPath): Promise<Reply> {
+  request.access.requireRead(requireNote(path))
+  const checkpoint = request.url.searchParams.get(HISTORY_CHECKPOINT_PARAM)
+  if (checkpoint !== null) return checkpointContent(request, vault, { path, commit: checkpointId(checkpoint) })
+  const body: NoteHistoryResponse = { path, checkpoints: await visibleVersions(request, vault, path) }
   return { status: 200, body }
 }
 
-async function checkpointContent(vault: Vault, path: VaultPath, checkpoint: string): Promise<Reply> {
-  const bytes = await vault.readAt(path, checkpointId(checkpoint))
-  if (!bytes) throw notFound(path)
+async function checkpointContent(request: ApiRequest, vault: Vault, version: { path: VaultPath; commit: string }): Promise<Reply> {
+  await requireOwnVersion(request, vault, version)
+  const bytes = await vault.readAt(version.path, version.commit)
+  if (!bytes) throw notFound(version.path)
   return { status: 200, headers: { 'content-type': 'text/markdown; charset=utf-8' }, body: bytes }
+}
+
+/** A part of the notes that were deleted; for people who see the whole vault, because the list names them all. */
+async function listDeletedNotes({ url, access }: ApiRequest, { vault }: Services): Promise<Reply> {
+  access.requireVaultRead()
+  const body: DeletedNotesResponse = await vault.deleted({
+    since: deletedSince(url.searchParams.get(DELETED_NOTES_SINCE_PARAM)),
+    cursor: url.searchParams.get(DELETED_NOTES_CURSOR_PARAM),
+    limit: limitOf(url, DELETED_NOTES_LIMITS),
+  })
+  return { status: 200, body }
 }
 
 /** Puts a checkpoint's content back into its note as a new commit; editors only. */
@@ -181,34 +231,14 @@ async function restoreCheckpoint(request: ApiRequest, { vault, docs }: Services)
   const body = jsonObject(await request.body())
   const path = requireNote(vaultPath(body.path))
   request.access.requireWrite(path)
-  return writeReply(await vault.restore(path, checkpointId(body.checkpoint), request.access.coAuthors()), docs)
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value instanceof Object && !Array.isArray(value)
-}
-
-function jsonObject(bytes: Buffer): Record<string, unknown> {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(bytes.toString('utf8'))
-  } catch {
-    throw invalidRequest('the body is not valid JSON')
+  const checkpoint = checkpointId(body.checkpoint)
+  const allowed = async (): Promise<void> => {
+    await requireWriteStill(request, path)
+    await requireOwnVersion(request, vault, { path, commit: checkpoint })
   }
-  if (isRecord(parsed)) return parsed
-  throw invalidRequest('the body must be a JSON object')
-}
-
-function optionalString(value: unknown, name: string): string | undefined {
-  if (value === undefined || value === null) return undefined
-  if (typeof value !== 'string') throw invalidRequest(`${name} must be a string`)
-  return value
-}
-
-function optionalFlag(value: unknown, name: string): boolean | undefined {
-  if (value === undefined || value === null) return undefined
-  if (typeof value !== 'boolean') throw invalidRequest(`${name} must be a boolean`)
-  return value
+  const precondition: WritePrecondition = { kind: optionalFlag(body.ifAbsent, 'ifAbsent') ? 'free' : 'any', allowed }
+  await allowed()
+  return writeReply(await vault.restore(path, checkpoint, precondition, request.access.writers()), docs)
 }
 
 function renameOptions(body: Record<string, unknown>): RenameOptions {
@@ -223,7 +253,7 @@ function renameOptions(body: Record<string, unknown>): RenameOptions {
 async function renameFile(request: ApiRequest, { vault, docs }: Services): Promise<Reply> {
   request.access.requireVaultWrite()
   const body = jsonObject(await request.body())
-  const result = await vault.rename(vaultPath(body.from), vaultPath(body.to), renameOptions(body), request.access.coAuthors())
+  const result = await vault.rename(vaultPath(body.from), vaultPath(body.to), renameOptions(body), request.access.writers())
   return { status: 200, body: withDocId(result, docs) }
 }
 
@@ -231,7 +261,7 @@ async function renameFolder(request: ApiRequest, { vault }: Services): Promise<R
   request.access.requireVaultWrite()
   const body = jsonObject(await request.body())
   const rewriteLinks = optionalFlag(body.rewriteLinks, 'rewriteLinks')
-  const result = await vault.renameFolder(vaultPath(body.from), vaultPath(body.to), { rewriteLinks }, request.access.coAuthors())
+  const result = await vault.renameFolder(vaultPath(body.from), vaultPath(body.to), { rewriteLinks }, request.access.writers())
   return { status: 200, body: result }
 }
 
@@ -241,18 +271,19 @@ async function folderPath(request: ApiRequest): Promise<VaultPath> {
 }
 
 async function createFolder(request: ApiRequest, { vault }: Services): Promise<Reply> {
-  return { status: 201, body: await vault.createFolder(await folderPath(request), request.access.coAuthors()) }
+  return { status: 201, body: await vault.createFolder(await folderPath(request), request.access.writers()) }
 }
 
 async function deleteFolder(request: ApiRequest, { vault }: Services): Promise<Reply> {
-  return { status: 200, body: await vault.deleteFolder(await folderPath(request), request.access.coAuthors()) }
+  return { status: 200, body: await vault.deleteFolder(await folderPath(request), request.access.writers()) }
 }
 
-function searchLimit(raw: string | null): number {
-  if (raw === null) return DEFAULT_SEARCH_LIMIT
+function limitOf({ searchParams }: URL, { standard, max }: typeof SEARCH_LIMITS): number {
+  const raw = searchParams.get('limit')
+  if (raw === null) return standard
   const limit = Number(raw)
   if (!Number.isInteger(limit) || limit < 1) throw invalidRequest('limit must be a positive integer')
-  return Math.min(limit, MAX_SEARCH_LIMIT)
+  return Math.min(limit, max)
 }
 
 function searchQuery(query: string): string {
@@ -263,7 +294,7 @@ function searchQuery(query: string): string {
 
 async function search({ url, access }: ApiRequest, { search }: Services): Promise<Reply> {
   const query = searchQuery(url.searchParams.get('q') ?? '')
-  const found = await search.search(query, searchLimit(url.searchParams.get('limit')))
+  const found = await search.search(query, limitOf(url, SEARCH_LIMITS))
   return { status: 200, body: { ...found, results: access.visible(found.results, (result) => result.path) } }
 }
 
@@ -316,6 +347,12 @@ async function collabDocument(_request: ApiRequest, { collab }: Services): Promi
   return { ...errorReply(refused), headers: { upgrade: 'websocket', connection: 'Upgrade' } }
 }
 
+/** Whose collab ticket it is: the access as it was sent, which follows its notes; nobody's for the bearer token. */
+function holderOf({ access, dated }: ApiRequest): Access | undefined {
+  const holder = dated?.sent ?? access
+  return holder.subject === null ? undefined : holder
+}
+
 async function issueTicket(request: ApiRequest, { docs, tickets }: Services): Promise<Reply> {
   if (!tickets) throw collabNotServed()
   const body = jsonObject(await request.body())
@@ -324,8 +361,7 @@ async function issueTicket(request: ApiRequest, { docs, tickets }: Services): Pr
   if (!path || !request.access.canRead(path)) throw new VaultError(404, 'not_found', 'no such document')
   const access = collabAccess(body.access)
   if (access === 'write') request.access.requireWrite(path)
-  const holder = request.access.subject === null ? undefined : request.access
-  return { status: 201, body: tickets.issue({ docId, access, holder }) }
+  return { status: 201, body: tickets.issue({ docId, access, holder: holderOf(request) }) }
 }
 
 function revocationTime(value: unknown): number {
@@ -335,16 +371,27 @@ function revocationTime(value: unknown): number {
 }
 
 /** Withdraws what a subject's tickets gave: older tickets stop working, uncovered connections close. */
-async function revokeAccess(request: ApiRequest, { revocations }: Services): Promise<Reply> {
+async function revokeAccess(request: ApiRequest, { revocations, vault }: Services): Promise<Reply> {
   request.access.requireOwner()
   const body = jsonObject(await request.body())
   const subject = optionalString(body.subject, 'subject')
   if (!subject) throw invalidRequest('subject is required')
-  const grants = grantsFrom(body.grants)
+  const grants = grantsFrom(body.grants, body.at)
   if (!grants) throw invalidRequest('grants must be a list of { scope, role } grants')
   const remaining = new Access(subject, grants, 0)
-  const result: AccessRevocationResult = { closed: revocations.revoke(subject, { remaining, before: revocationTime(body.before) }) }
-  return { status: 200, body: result }
+  const before = revocationTime(body.before)
+  const revoke = (left: Access): AccessRevocationResult => ({ closed: revocations.revoke(subject, { remaining: left, before }) })
+  if (!isDated(remaining)) return { status: 200, body: revoke(remaining) }
+  // Between two changes: the open connections are where their notes are, and so must be what is left.
+  return { status: 200, body: await vault.unchanged(async () => revoke(await accessNow(remaining, vault.trail))) }
+}
+
+/** Tells whoever keeps the shares where their notes are now. */
+async function findNotes(request: ApiRequest, { vault, index }: Services): Promise<Reply> {
+  request.access.requireOwner()
+  const questions = placeQuestions(jsonObject(await request.body()).notes)
+  const body: NotePlacesResponse = { notes: await new NotePlaces(vault, index).answers(questions) }
+  return { status: 200, body }
 }
 
 const publicRemoteImages = remoteImageFetcher()
@@ -355,17 +402,14 @@ async function importAttachment(request: ApiRequest, { vault, docs, remoteImages
   const url = optionalString(jsonObject(await request.body()).url, 'url')
   if (!url) throw invalidRequest('url is required')
   const image = await (remoteImages ?? publicRemoteImages)(url)
-  return writeReply(await vault.write(vaultPath(image.path), image.bytes, { kind: 'absent' }, request.access.coAuthors()), docs)
+  return writeReply(await vault.write(vaultPath(image.path), image.bytes, { kind: 'absent' }, request.access.writers()), docs)
 }
 
-async function changeFeed(request: ApiRequest, { changes, revocations }: Services): Promise<Reply> {
+async function changeFeed(request: ApiRequest, { changes, revocations, vault }: Services): Promise<Reply> {
   if (!request.response) throw new VaultError(500, 'internal', 'SSE response not available')
-  const { access } = request
-  const close = changes.connect(request.response, access)
-  if (access.subject !== null) {
-    const forget = revocations.track(access.subject, { allowedBy: (remaining) => access.coveredBy(remaining), close })
-    request.response.once('close', forget)
-  }
+  const live = new FeedAccess(request, vault.trail)
+  live.close = changes.connect(request.response, live)
+  if (request.access.subject !== null) request.response.once('close', revocations.track(request.access.subject, live))
   // Return a special marker that tells the server not to send anything
   return { status: 200, sse: true }
 }
@@ -391,7 +435,9 @@ const EXACT_ROUTES = new Map<string, Methods>([
   [ROUTES.collabTickets, new Map([['POST', issueTicket]])],
   [ROUTES.attachmentImports, new Map([['POST', importAttachment]])],
   [ROUTES.accessRevocations, new Map([['POST', revokeAccess]])],
+  [ROUTES.accessPlaces, new Map([['POST', findNotes]])],
   [ROUTES.restore, new Map([['POST', restoreCheckpoint]])],
+  [ROUTES.deleted, new Map([['GET', listDeletedNotes]])],
 ])
 /** Routes followed by a vault path. */
 const PATH_ROUTES: [string, Methods][] = [
@@ -426,12 +472,40 @@ function resolveRoute(pathname: string): Resolved | null {
   return null
 }
 
+/** Requests that change nothing: a collab ticket only passes on what its holder has already. */
+function onlyReads({ method, url }: ApiRequest): boolean {
+  return method === 'GET' || url.pathname === ROUTES.collabTickets
+}
+
+/** Requests for the versions of a note, each of which has to be followed to today. */
+function readsHistory({ method, url }: ApiRequest): boolean {
+  return method === 'GET' && url.pathname.startsWith(`${ROUTES.history}/`)
+}
+
+/**
+ * Gives a request the access its ticket stands for in the vault as it is now (ADR 0356). One
+ * that only reads is answered between two changes, so no other note can take the place of its
+ * own on the way. One that writes asks again when it has the vault to itself.
+ */
+async function followingNotes(request: ApiRequest, { vault }: Services, answer: (request: ApiRequest) => Promise<Reply>): Promise<Reply> {
+  if (!isDated(request.access)) return answer(request)
+  const dated = accessOf(request, vault.trail)
+  const access = await dated.now()
+  if (!onlyReads(request)) return answer({ ...request, access, dated })
+  // Following many versions takes a while. What that finds stays known, so nobody has to wait for it.
+  if (readsHistory(request)) await answer({ ...request, access, dated })
+  const sent = await request.body()
+  const body = async (): Promise<Buffer> => sent
+  return vault.unchanged(async () => answer({ ...request, body, access: await dated.now(), dated }))
+}
+
 /** Finds the handler for a request and runs it. Throws `VaultError` for anything it refuses. */
 export async function route(request: ApiRequest, services: Services): Promise<Reply> {
   const resolved = resolveRoute(request.url.pathname)
   if (!resolved) throw new VaultError(404, 'not_found', `no route for ${request.url.pathname}`)
   const handler = resolved.methods.get(request.method)
-  if (handler) return handler(request, services, resolved.path)
+  if (handler === readFile && isAboutImageOfNotes(request, resolved.path)) return readImageOfNotes(request, services, resolved.path)
+  if (handler) return followingNotes(request, services, (followed) => handler(followed, services, resolved.path))
   const refused = new VaultError(405, 'method_not_allowed', `${request.method} is not supported here`)
   return { ...errorReply(refused), headers: { allow: [...resolved.methods.keys()].join(', ') } }
 }

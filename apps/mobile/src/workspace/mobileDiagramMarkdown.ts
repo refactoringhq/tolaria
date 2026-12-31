@@ -4,7 +4,7 @@ export type MobileDiagramKind = 'mermaid' | 'tldraw'
 export type MobileDiagramSource = { kind: MobileDiagramKind; source: string; content: string }
 
 export function readMobileDiagramSource(source: string): MobileDiagramSource | null {
-  const lines = source.trimEnd().split(/\r?\n/u)
+  const lines = source.trimEnd().split(/\r?\n/)
   const opening = readMobileMarkdownCodeFence(lines[0] ?? '')
   if (!opening || !isMobileMarkdownCodeFenceClose(lines[lines.length - 1] ?? '', opening)) return null
   const kind = diagramKind(opening.info)
@@ -27,7 +27,7 @@ export function mobileDiagramHtmlBlock(lines: string[], start: number) {
 }
 
 export function mobileMarkdownHasDiagrams(markdown: string, kind?: MobileDiagramKind): boolean {
-  const lines = markdown.split(/\r?\n/u)
+  const lines = markdown.split(/\r?\n/)
   let index = 0
   while (index < lines.length) {
     const opening = readMobileMarkdownCodeFence(lines[index] ?? '')

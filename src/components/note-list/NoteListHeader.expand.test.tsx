@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	APP_COMMAND_EVENT_NAME,
 	APP_COMMAND_IDS,
 } from "../../hooks/appCommandDispatcher";
+import { TABLET_LAYOUT_QUERY } from "../../hooks/useTabletSidebar";
 import { trackEvent } from "../../lib/telemetry";
+import { stubMediaQueries } from "../../test-utils/mediaQueries";
 import * as platform from "../../utils/platform";
 import { TooltipProvider } from "../ui/tooltip";
 import { NoteListHeader } from "./NoteListHeader";
@@ -181,5 +183,43 @@ describe("NoteListHeader title space", () => {
 		expect(latestCreate).toHaveBeenCalledOnce();
 		rawEditor.remove();
 		vi.useRealTimers();
+	});
+});
+
+describe("the sidebar's button over the note list in a browser", () => {
+	beforeEach(() => vi.stubEnv("VITE_TOLARIA_WEB_BUILD", "true"));
+
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.unstubAllGlobals();
+	});
+
+	it("puts the sidebar away on a tablet, which has no divider to click", () => {
+		stubMediaQueries({ [TABLET_LAYOUT_QUERY]: true });
+		const onCommand = vi.fn();
+		window.addEventListener(APP_COMMAND_EVENT_NAME, onCommand);
+		renderHeader({ sidebarCollapsed: false });
+		fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+		window.removeEventListener(APP_COMMAND_EVENT_NAME, onCommand);
+		expect(onCommand).toHaveBeenCalledWith(
+			expect.objectContaining({ detail: APP_COMMAND_IDS.viewEditorList }),
+		);
+	});
+
+	it("only brings it back elsewhere", () => {
+		stubMediaQueries({ [TABLET_LAYOUT_QUERY]: false });
+		renderHeader({ sidebarCollapsed: false });
+		expect(
+			screen.queryByRole("button", { name: "Collapse sidebar" }),
+		).toBeNull();
+	});
+
+	it("is missing over a list no sidebar belongs to, which is searched from here", () => {
+		stubMediaQueries({ [TABLET_LAYOUT_QUERY]: true });
+		renderHeader({ sidebarCollapsed: true, withoutSidebar: true });
+		expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
+		expect(
+			screen.getByRole("button", { name: "Search notes" }),
+		).not.toHaveClass("note-list-search-action");
 	});
 });

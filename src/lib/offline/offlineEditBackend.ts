@@ -1,18 +1,21 @@
 import { mapProtocolEntryToApp } from '../../../packages/collab-client/src/remoteVaultBackend'
 import type { VaultEntry } from '../../types'
-import { liveNoteDocument } from '../liveNoteDocuments'
-import type { VaultBackend, VaultCollabBindings, VaultFile, VaultFileOps } from '../vaultBackend/types'
+import { confirmAccount } from '../account/accountStore'
+import { openLiveNotes } from '../liveNoteDocuments'
+import type { VaultBackend, VaultCollabBindings, VaultFile, VaultFileOps, VaultFolderRenameResult } from '../vaultBackend/types'
 import { moveNoteRevision, rememberNoteRevision } from './noteRevisions'
 import { replayOfflineEdits } from './offlineEditReplay'
-import { loadOfflineEdits, type OfflineEdit, offlineEdit, offlineEdits } from './offlineEdits'
+import { dropOfflineEdit, loadOfflineEdits, moveOfflineEdit, type OfflineEdit, offlineEdit, offlineEdits } from './offlineEdits'
+import { isWebDisconnected } from './offlineMode'
 
 /**
  * The remote backend as this device sees it while edits wait in the offline outbox (TOL-422):
  * a note reads as last typed, and a note created offline is listed, also after a reload with
  * the network still gone. Online, a note's waiting edit is sent before the note is read,
- * renamed or deleted, so none of them acts on a version the server does not have yet. Every
- * write the server takes records the note's new revision. Everything else goes to the server
- * (or the service worker's cache).
+ * renamed or deleted, so none of them acts on a version the server does not have yet. What an
+ * open document still has to send itself goes where its note goes. Every write the server takes
+ * records the note's new revision. Everything else goes to the server (or the service worker's
+ * cache).
  */
 
 const H1 = /^#\s+(.+)$/mu
@@ -46,13 +49,11 @@ async function withOfflineCreates(entries: VaultEntry[]): Promise<VaultEntry[]> 
   return created.length === 0 ? entries : [...entries, ...created.map(offlineCreatedEntry)]
 }
 
-const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false
-
-/** Sends the waiting edits of `paths`, if any and if there is a network; one that fails stays. */
+/** Sends the waiting edits of `paths`, if any and if the server can be reached; one that fails stays. */
 async function sendWaitingEdits(write: VaultFileOps['write'], paths: readonly string[]): Promise<void> {
   await loadOfflineEdits()
-  if (!isOnline() || !paths.some((path) => offlineEdit(path))) return
-  await replayOfflineEdits({ files: { write }, isLive: (path) => liveNoteDocument(path) !== null, paths })
+  if (isWebDisconnected() || !paths.some((path) => offlineEdit(path))) return
+  await replayOfflineEdits({ files: { write }, ready: confirmAccount, ...openLiveNotes, paths })
 }
 
 async function readAsTyped(files: VaultFileOps, path: string): Promise<VaultFile> {
@@ -67,6 +68,14 @@ function waitingIn(folderPath: string): string[] {
   return offlineEdits()
     .map((edit) => edit.path)
     .filter((path) => path.startsWith(prefix))
+}
+
+async function moveWaitingEdits({ oldPath, newPath }: VaultFolderRenameResult): Promise<void> {
+  await Promise.all(waitingIn(oldPath).map((from) => moveOfflineEdit({ from, to: `${newPath}${from.slice(oldPath.length)}` })))
+}
+
+async function dropWaitingEdits(paths: readonly string[]): Promise<void> {
+  await Promise.all(paths.map(dropOfflineEdit))
 }
 
 function recordingWrites(files: VaultFileOps): VaultFileOps['write'] {
@@ -88,20 +97,28 @@ export function withOfflineEdits<TBindings extends VaultCollabBindings>(backend:
       rename: async (request) => {
         await sendWaitingEdits(write, [request.path])
         const renamed = await files.rename(request)
-        moveNoteRevision({ from: request.path, to: renamed.newPath })
+        const move = { from: request.path, to: renamed.newPath }
+        moveNoteRevision(move)
+        await moveOfflineEdit(move)
         return renamed
       },
       delete: async (paths) => {
         await sendWaitingEdits(write, paths)
-        return files.delete(paths)
+        const deleted = await files.delete(paths)
+        await dropWaitingEdits(deleted)
+        return deleted
       },
       renameFolder: async (request) => {
         await sendWaitingEdits(write, waitingIn(request.folderPath))
-        return files.renameFolder(request)
+        const renamed = await files.renameFolder(request)
+        await moveWaitingEdits(renamed)
+        return renamed
       },
       deleteFolder: async (folderPath) => {
         await sendWaitingEdits(write, waitingIn(folderPath))
-        return files.deleteFolder(folderPath)
+        const deleted = await files.deleteFolder(folderPath)
+        await dropWaitingEdits(waitingIn(folderPath))
+        return deleted
       },
       list: async () => withOfflineCreates(await files.list()),
       reload: async () => withOfflineCreates(await files.reload()),

@@ -53,6 +53,7 @@ Risky areas also need a review of the diff by a fresh-context agent (a new sessi
 
 For product/UI cards, follow the shared skills in `.agents/skills/`: research comparables before building when the design is undecided, attach visual evidence before handoff, and review the work against the card. Claude Code discovers the same skill files through `.claude/skills/` links.
 Read `REVIEW.md` from main before handoff.
+When adding a new user-facing screen or meaningful UI state on Desktop or Web, register its scenario in `apps/ui-catalog/scenarios/` (`desktopFlows.ts` or `web*.ts`), map its live mount in `apps/ui-catalog/scenarios/liveMounts.ts` + `apps/ui-catalog/src/sandbox/`, and run `pnpm ui-catalog:validate` so the interactive UI catalog stays synchronized (ADR 0345).
 
 ### Done gate (full CI)
 
@@ -68,6 +69,7 @@ Every incident or revert adds a regression test. If it's a pattern, also add one
 
 - Desktop color tokens feed the mobile app (ADR 0213): after editing `src/index.css` or `src/styles/*.css`, regenerate `apps/mobile/src/ui/theme/desktopThemes.generated.json` (`node apps/mobile/scripts/generate-desktop-themes.ts`) and run `pnpm mobile:test`, or mobile-ota-quality turns main red (TOL-406).
 - Web Playwright in WebKit (also the iPhone/iPad projects): the offline service worker can stall every later load of a page (a cancelled worker-served body, TOL-230; a navigation just as the new worker takes over, sharing.spec.ts). A spec that is not about offline read and hits such a stall blocks the worker (`serviceWorkers: "block"`, as sync-pill, sharing and remote-note-editing do) instead of retrying.
+- On some macOS versions (15.6 and 26.0), WebKit on Apple Silicon can misread regexes with the `u` flag in text with emoji: splitting notes by `/\r?\n/u` missed line breaks, so list items showed as plain text (TOL-1). Split lines by `/\r?\n/`, which `pnpm lint` checks, and keep `u` for patterns that need it, such as `\p{L}`. The bug shows on ARM processors and our tests run on x86, so an ordinary test passes either way; one that imitates the bug with `src/test-utils/appleSiliconWebKit.ts` catches it.
 
 ### Start working on a task
 

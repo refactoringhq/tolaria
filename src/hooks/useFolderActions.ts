@@ -16,6 +16,8 @@ interface UseFolderActionsInput {
   reloadVault: () => Promise<VaultEntry[]>
   reloadFolders: () => Promise<FolderNode[]>
   setToastMessage: (message: string | null) => void
+  /** What of a deleted folder can be restored; without it, the question says that all of it is gone. */
+  deletionHint?: string
 }
 
 export function useFolderActions(options: UseFolderActionsInput) {
@@ -30,6 +32,7 @@ export function useFolderActions(options: UseFolderActionsInput) {
     reloadVault,
     reloadFolders,
     setToastMessage,
+    deletionHint,
   } = options
   const renameActions = useFolderRename({
     activeTabPathRef,
@@ -46,6 +49,7 @@ export function useFolderActions(options: UseFolderActionsInput) {
     activeTabPathRef,
     clearFolderRename: renameActions.cancelFolderRename,
     closeAllTabs,
+    deletionHint,
     reloadFolders,
     reloadVault,
     selection,

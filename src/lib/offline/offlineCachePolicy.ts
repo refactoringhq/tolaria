@@ -24,7 +24,17 @@ const ROOT_FILE_PATTERN = /^\/[\w.-]+\.\w+$/
 /** Most recently opened notes kept per account, plus the entries list. */
 export const MAX_CACHED_ACCOUNT_RESPONSES = 200
 
-export type OfflineRequestRoute = 'navigation' | 'shell-asset' | 'account-data' | 'bypass'
+export type OfflineRequestRoute = 'navigation' | 'shell-asset' | 'account-data' | 'session-end' | 'vault-end' | 'bypass'
+
+/**
+ * The front's own forms after which nobody may be logged in anymore (TOL-646), or the person's
+ * vault may be gone (TOL-676). The app's own log-out clears up by itself.
+ */
+const ENDING_FORMS = new Map<string, OfflineRequestRoute>([
+  ['/auth/signout', 'session-end'],
+  ['/account/delete', 'session-end'],
+  ['/account/vault/delete', 'vault-end'],
+])
 
 export function shellCacheName(version: string): string {
   return `${SHELL_CACHE_PREFIX}${version}`
@@ -61,10 +71,17 @@ function routeApiRequest(request: Request, url: URL): OfflineRequestRoute {
   return isOfflineReadablePath(url) ? 'account-data' : 'bypass'
 }
 
+/** What a request may end, if it is one of those forms being sent. */
+function endOf({ method, mode }: Request, { pathname }: URL): OfflineRequestRoute | undefined {
+  return method === 'POST' && mode === 'navigate' ? ENDING_FORMS.get(pathname) : undefined
+}
+
 /** Decides how the service worker answers a request; `bypass` means it does not touch it. */
 export function routeOfflineRequest(request: Request, scopeOrigin: string): OfflineRequestRoute {
-  if (request.method !== 'GET') return 'bypass'
   const url = new URL(request.url)
+  const end = url.origin === scopeOrigin ? endOf(request, url) : undefined
+  if (end) return end
+  if (request.method !== 'GET') return 'bypass'
   if (isApiUrl(url)) return routeApiRequest(request, url)
   if (url.origin !== scopeOrigin) return 'bypass'
   if (request.mode === 'navigate') return 'navigation'
@@ -91,8 +108,27 @@ export async function trimCache(cache: Cache, limit: number): Promise<void> {
   await Promise.all(excess.map((key) => cache.delete(key)))
 }
 
-/** Deletes every cache this app created: the shell and all account caches. */
-export async function deleteTolariaCaches(cacheStorage: CacheStorage): Promise<void> {
+async function deleteCachesWhere(cacheStorage: CacheStorage, isGone: (name: string) => boolean): Promise<void> {
   const names = await cacheStorage.keys()
-  await Promise.all(names.filter(isTolariaCacheName).map((name) => cacheStorage.delete(name)))
+  await Promise.all(names.filter(isGone).map((name) => cacheStorage.delete(name)))
+}
+
+function isAccountCacheName(name: string): boolean {
+  return name.startsWith(ACCOUNT_CACHE_PREFIX)
+}
+
+/** Deletes the cached notes of every account but the one whose credential `own` carries (TOL-646). */
+export async function deleteOtherAccountCaches({ caches, crypto }: Pick<Window, 'caches' | 'crypto'>, own: Request): Promise<void> {
+  const kept = accountCacheName((await accountKeyFor(crypto.subtle, own)) ?? '')
+  await deleteCachesWhere(caches, (name) => isAccountCacheName(name) && name !== kept)
+}
+
+/** Deletes every cached note and keeps the shell. Only notes of the own vault are ever cached (TOL-676). */
+export function deleteAccountCaches(cacheStorage: CacheStorage): Promise<void> {
+  return deleteCachesWhere(cacheStorage, isAccountCacheName)
+}
+
+/** Deletes every cache this app created: the shell and all account caches. */
+export function deleteTolariaCaches(cacheStorage: CacheStorage): Promise<void> {
+  return deleteCachesWhere(cacheStorage, isTolariaCacheName)
 }

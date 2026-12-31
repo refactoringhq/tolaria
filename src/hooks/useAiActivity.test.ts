@@ -37,8 +37,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function renderAiActivity(callbacks?: AiActivityCallbacks) {
-  const rendered = renderHook(() => useAiActivity(callbacks))
+async function renderAiActivity(callbacks?: AiActivityCallbacks, hasMcpServer?: boolean) {
+  const rendered = renderHook(() => useAiActivity(callbacks, hasMcpServer))
   await act(async () => { await Promise.resolve() })
   return rendered
 }
@@ -64,6 +64,13 @@ describe('useAiActivity', () => {
     bridgeToken.value = null
     await renderAiActivity()
     expect(MockWebSocket.latest?.url).toBe('ws://localhost:9711')
+  })
+
+  it('leaves this computer alone where the app has no MCP server', async () => {
+    const { result } = await renderAiActivity({}, false)
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+    expect(MockWebSocket.latest).toBeNull()
+    expect(result.current).toEqual({ highlightElement: null, highlightPath: null })
   })
 
   it('sets highlight on ui_action highlight message', async () => {

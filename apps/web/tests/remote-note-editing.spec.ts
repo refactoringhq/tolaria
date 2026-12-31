@@ -5,6 +5,7 @@ import {
 	test,
 } from "@playwright/test";
 import { COLLAB_TOKEN } from "../playwright.config";
+import { syncStatus } from "./syncStatus";
 
 /**
  * TOL-190: an edit typed into the web editor reaches the server through the note's live
@@ -50,9 +51,33 @@ function lastLine(page: Page) {
 		.first();
 }
 
+/**
+ * Puts the caret at the end of the last line through the DOM selection, as collab.spec.ts
+ * does, and checks it is there before typing: in WebKit a click plus End once left the caret
+ * in another block, so the marker landed on the title and every later project lost the note.
+ */
 async function typeAtEndOfLastLine(page: Page, text: string): Promise<void> {
-	await lastLine(page).click();
-	await page.keyboard.press("End");
+	await expect
+		.poll(() =>
+			lastLine(page).evaluate((element) => {
+				(element.closest('[contenteditable="true"]') as HTMLElement).focus();
+				const range = document.createRange();
+				range.selectNodeContents(element);
+				range.collapse(false);
+				const selection = window.getSelection() as Selection;
+				selection.removeAllRanges();
+				selection.addRange(range);
+				document.dispatchEvent(new Event("selectionchange"));
+				return new Promise<boolean>((resolve) =>
+					requestAnimationFrame(() =>
+						resolve(
+							element.contains(window.getSelection()?.anchorNode ?? null),
+						),
+					),
+				);
+			}),
+		)
+		.toBe(true);
 	await page.keyboard.type(text);
 }
 
@@ -92,12 +117,11 @@ test("an edit in the web editor is saved to the server and survives a reload", a
 	await configureRemoteVault(page);
 	await openNote(page);
 
-	// Git runs on the server: the shell shows its sync pill, not the mock git controls.
-	const statusBar = page.getByTestId("status-bar");
-	await expect(statusBar).toBeVisible();
-	await expect(statusBar.getByTestId("status-sync-pill")).toBeVisible();
-	await expect(statusBar).not.toContainText("Not synced");
-	await expect(statusBar).not.toContainText("Changes");
+	// Git runs on the server: the shell shows its sync state, not the desktop's git sync.
+	await expect(syncStatus(page)).toHaveAttribute("data-sync", "synced", {
+		timeout: 10_000,
+	});
+	await expect(page.getByTestId("sidebar-sync")).toHaveCount(0);
 
 	await typeAtEndOfLastLine(page, marker);
 

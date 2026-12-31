@@ -1,4 +1,5 @@
 import { X } from "@phosphor-icons/react";
+import { getVersion } from "@tauri-apps/api/app";
 import {
 	type ReactNode,
 	useCallback,
@@ -27,6 +28,12 @@ import {
 } from "../utils/allNotesFileVisibility";
 import { registerMacosDismissableEscapeSurface } from "../utils/macosDismissableEscapeSurface";
 import { SettingsBodyNav } from "./SettingsBodyNav";
+import {
+	SectionHeading,
+	SettingsGroup,
+	SettingsRow,
+	SettingsSection,
+} from "./SettingsControls";
 import { SettingsFooter } from "./SettingsFooter";
 import {
 	SettingsAgentWorkflowSections,
@@ -287,6 +294,20 @@ function useSettingsPanelInteractions(options: {
 function SettingsPanelInner(options: SettingsPanelInnerProps) {
 	const backdropRef = useRef<HTMLDivElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
+	const [appVersion, setAppVersion] = useState<string | null>(null);
+	useEffect(() => {
+		let active = true;
+		void getVersion()
+			.then((version) => {
+				if (active) setAppVersion(version);
+			})
+			.catch(() => {
+				if (active) setAppVersion(null);
+			});
+		return () => {
+			active = false;
+		};
+	}, []);
 	const draftActions = useSettingsDraftActions({
 		initialDraft: options.initialDraft,
 		onClose: options.onClose,
@@ -317,7 +338,7 @@ function SettingsPanelInner(options: SettingsPanelInnerProps) {
 		<SettingsPanelFrame
 			{...{ backdropRef, handleSave, onClose: options.onClose, panelRef, t }}
 		>
-			<SettingsBodyFromDraft {...bodyProps} />
+			<SettingsBodyFromDraft {...bodyProps} appVersion={appVersion} />
 		</SettingsPanelFrame>
 	);
 }
@@ -334,7 +355,7 @@ function createSettingsPanelBodyProps(
 	>,
 	draftLocale: AppLocale,
 	t: Translate,
-): SettingsBodyFromDraftProps {
+): Omit<SettingsBodyFromDraftProps, "appVersion"> {
 	return {
 		t,
 		onFeatureFlagsChanged: options.onFeatureFlagsChanged,
@@ -455,6 +476,7 @@ type SettingsBodyFromDraftProps = Omit<
 		SettingsBodyProps,
 		"setThemeMode" | "setHideGitignoredFiles" | "setAllNotesFileVisibility"
 	> & {
+		appVersion: string | null;
 		draft: SettingsDraft;
 		updateDraft: SettingsDraftUpdater;
 		onFeatureFlagsChanged?: () => void;
@@ -483,12 +505,20 @@ function SettingsBodyFromDraft({
 }
 
 function SettingsBody(
-	props: SettingsBodyProps & { onFeatureFlagsChanged?: () => void },
+	props: SettingsBodyProps & {
+		appVersion: string | null;
+		onFeatureFlagsChanged?: () => void;
+	},
 ) {
 	const showFeatureFlags = typeof isAlphaBuild === "function" && isAlphaBuild();
 	return (
 		<div className="flex min-h-0 flex-1 overflow-hidden">
-			<SettingsBodyNav t={props.t} showFeatureFlags={showFeatureFlags} />
+			<SettingsBodyNav
+				t={props.t}
+				showGit={props.platformCapabilities?.git !== false}
+				showExport={props.platformCapabilities?.localVaults !== false}
+				showFeatureFlags={showFeatureFlags}
+			/>
 			<div
 				className="min-w-0 flex-1 overflow-auto px-6 py-4"
 				data-testid="settings-scroll-area"
@@ -502,6 +532,19 @@ function SettingsBody(
 						onFeatureFlagsChanged={props.onFeatureFlagsChanged}
 					/>
 				)}
+				<SettingsSection>
+					<SectionHeading title={props.t("settings.version.title")} />
+					<SettingsGroup>
+						<SettingsRow
+							label={props.t("settings.version.label")}
+							testId="settings-app-version"
+						>
+							<span className="text-sm text-muted-foreground">
+								{props.appVersion ?? "—"}
+							</span>
+						</SettingsRow>
+					</SettingsGroup>
+				</SettingsSection>
 			</div>
 		</div>
 	);

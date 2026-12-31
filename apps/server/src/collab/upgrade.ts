@@ -8,17 +8,20 @@ import {
   type CollabAccess,
   ROUTES,
 } from '../../../../packages/protocol/src/index.ts'
-import type { Access } from '../access.ts'
-import type { Revocations } from '../accessRevocations.ts'
+import { Access } from '../access.ts'
+import type { LiveAccess, Revocations } from '../accessRevocations.ts'
 import { type Credential, type Credentials, subjectAccount } from '../credentials.ts'
+import { accessNow, isDated } from '../datedAccess.ts'
 import type { DocId, DocIndex } from '../docIndex.ts'
 import { singleHeader } from '../httpIo.ts'
 import { ACCOUNT, ANONYMOUS, type RateLimiter, retryAfterSeconds } from '../rateLimit.ts'
+import type { Vault } from '../vault.ts'
 import { type ConnectionCounter, watchIdle } from './connectionLimits.ts'
 import type { CollabHub, Connection } from './hub.ts'
 import type { TicketBook } from './tickets.ts'
 
 export interface UpgradeOptions {
+  vault: Vault
   hub: CollabHub
   tickets: TicketBook
   docs: DocIndex
@@ -73,9 +76,21 @@ function credentialOf(request: IncomingMessage, { credentials }: UpgradeOptions)
 }
 
 /** Header credentials open a document with the most they allow on it; one that allows nothing finds no document. */
-function admitCredential(docId: DocId, path: string, { access }: Credential): Admission {
-  if (!access.canRead(path)) throw new Refusal(404)
+function admitCredential(docId: DocId, access: Access, { docs }: UpgradeOptions): Admission {
+  const path = docs.pathOf(docId)
+  if (!path || !access.canRead(path)) throw new Refusal(404)
   return { docId, access: access.canWrite(path) ? 'write' : 'read', holder: access.subject === null ? undefined : access }
+}
+
+/**
+ * The same for access that follows its notes: whether the document is one of them is only certain
+ * between two changes. Following them can take a while, and what that finds stays known. So it is
+ * done before, when nobody has to wait for it.
+ */
+async function admitDated(docId: DocId, sent: Access, options: UpgradeOptions): Promise<Admission> {
+  const { vault } = options
+  await accessNow(sent, vault.trail)
+  return vault.unchanged(async () => ({ ...admitCredential(docId, await accessNow(sent, vault.trail), options), holder: sent }))
 }
 
 /** A collab ticket asked for on an access ticket stops working once that access is revoked. */
@@ -90,13 +105,13 @@ function isRevoked(holder: Access | undefined, revocations: Revocations): boolea
 }
 
 /** Who may open which document: the bearer token or an access ticket, or a ticket issued for this document. */
-function admit(request: IncomingMessage, options: UpgradeOptions): Admission {
+async function admit(request: IncomingMessage, options: UpgradeOptions): Promise<Admission> {
   const url = new URL(request.url ?? '/', 'http://vault.invalid')
   const docId = url.pathname.startsWith(DOC_PREFIX) ? url.pathname.slice(DOC_PREFIX.length) : ''
-  const path = options.docs.pathOf(docId)
-  if (!path) throw new Refusal(404)
+  if (!options.docs.pathOf(docId)) throw new Refusal(404)
   const credential = credentialOf(request, options)
-  return credential ? admitCredential(docId, path, credential) : admitTicket(url, docId, options)
+  if (!credential) return admitTicket(url, docId, options)
+  return isDated(credential.access) ? admitDated(docId, credential.access, options) : admitCredential(docId, credential.access, options)
 }
 
 /** Charges one upgrade to `account`'s request bucket; a `429` refusal once it is empty. */
@@ -109,9 +124,9 @@ function charge(account: string, limiter: RateLimiter): void {
  * Admits the upgrade, or charges its refusal to the bucket an HTTP request with the same
  * credentials would use: the anonymous one without the token, so refusals cost the account nothing.
  */
-function admitCharged(request: IncomingMessage, options: UpgradeOptions): Admission {
+async function admitCharged(request: IncomingMessage, options: UpgradeOptions): Promise<Admission> {
   try {
-    return admit(request, options)
+    return await admit(request, options)
   } catch (refusal) {
     charge(credentialOf(request, options)?.account ?? ANONYMOUS, options.limiter)
     throw refusal
@@ -184,7 +199,9 @@ class Arrival {
     else if (!this.waiting.hold(data)) this.ws.close(MESSAGE_TOO_BIG, 'too much sent before the document opened')
   }
 
+  /** The end of the websocket, or of what it may do: nothing it still sends reaches the document. */
   close(): void {
+    if (this.closed) return
     this.closed = true
     this.connection?.closed()
   }
@@ -196,36 +213,83 @@ class Arrival {
       return
     }
     this.connection = connection
-    if (this.closed) connection.closed()
+    if (this.closed) {
+      connection.closed()
+      return
+    }
     for (const data of this.waiting.release()) connection.receive(data)
   }
 }
 
-/** A socket admitted on an access ticket closes when a revocation leaves its subject without what it opened. */
-function followRevocations(ws: WebSocket, { docId, access, holder }: Admission, { docs, revocations }: UpgradeOptions): void {
-  if (!holder?.subject) return
-  const allowedBy = (remaining: Access): boolean => {
-    const path = docs.pathOf(docId) ?? ''
-    return access === 'read' ? remaining.canRead(path) : remaining.canWrite(path)
+/** What a socket admitted on an access ticket may go on doing, as access is revoked and notes change places. */
+class SocketAccess implements LiveAccess {
+  private readonly admission: Admission
+  private readonly options: UpgradeOptions
+  private readonly end: () => void
+
+  constructor(admission: Admission, options: UpgradeOptions, end: () => void) {
+    this.admission = admission
+    this.options = options
+    this.end = end
   }
-  const close = (): void => ws.close(COLLAB_CLOSE.revoked, 'access to this document was revoked')
-  const forget = revocations.track(holder.subject, { allowedBy, close })
-  ws.on('close', forget)
+
+  /**
+   * What a socket writes counts as its holder's for as long as it is open. So somebody who had the
+   * whole vault and is left with single notes has to come in anew, also to a note they keep.
+   */
+  allowedBy(remaining: Access): boolean {
+    const { docId, access, holder = Access.OWNER } = this.admission
+    const path = this.options.docs.pathOf(docId) ?? ''
+    if (access === 'read') return remaining.canRead(path)
+    const isReduced = holder.canWrite('*') && !remaining.canWrite('*')
+    return remaining.canWrite(path) && !isReduced
+  }
+
+  /** Whether the ticket of its holder still leads to this document, and was not revoked meanwhile. */
+  async allowedNow(): Promise<boolean> {
+    const { holder } = this.admission
+    const { vault, revocations } = this.options
+    if (!holder) return true
+    return !revocations.refuses(holder) && this.allowedBy(await accessNow(holder, vault.trail))
+  }
+
+  /** The room of a deleted note closes by itself, and says why. */
+  async follow(): Promise<void> {
+    const { docId, holder } = this.admission
+    if (!holder || !isDated(holder) || !this.options.docs.pathOf(docId)) return
+    if (!this.allowedBy(await accessNow(holder, this.options.vault.trail))) this.close()
+  }
+
+  close(): void {
+    this.end()
+  }
+}
+
+/** Closes a socket when its subject loses what it opened, and keeps out what is still on its way. */
+function followAccess(ws: WebSocket, admission: Admission, options: UpgradeOptions, arrival: Arrival): SocketAccess {
+  const access = new SocketAccess(admission, options, () => {
+    arrival.close()
+    ws.close(COLLAB_CLOSE.revoked, 'access to this document was revoked')
+  })
+  const subject = admission.holder?.subject
+  if (subject) ws.on('close', options.revocations.track(subject, access))
+  return access
 }
 
 /** Joins a websocket to its document. Messages that arrive while the document opens wait. */
 function serve(ws: WebSocket, admission: Admission, options: UpgradeOptions): void {
-  const { docId, access } = admission
+  const { docId, access, holder } = admission
   const { hub, log, maxMessageBytes, idleTimeoutMs } = options
   const arrival = new Arrival(ws, maxMessageBytes)
-  followRevocations(ws, admission, options)
+  const live = followAccess(ws, admission, options, arrival)
+  const allowed = holder && isDated(holder) ? () => live.allowedNow() : undefined
   watchIdle(ws, idleTimeoutMs)
   ws.on('message', (data) => arrival.message(bytes(data)))
   ws.on('close', () => arrival.close())
   ws.on('error', (error) => log(`collab: websocket error: ${error.message}`))
   const socket = { send: (data: Uint8Array) => ws.send(data), close: (code: number, reason: string) => ws.close(code, reason) }
   hub
-    .connect(docId, socket, access, admission.holder?.coAuthors())
+    .connect(docId, socket, { access, writers: (holder ?? Access.OWNER).writers(), allowed })
     .then((joined) => arrival.joined(joined))
     .catch((error: unknown) => {
       log(`collab: opening document ${docId} failed: ${error instanceof Error ? error.message : String(error)}`)
@@ -238,14 +302,16 @@ export function attachCollab(server: Server, options: UpgradeOptions): WebSocket
   // The websocket layer closes a connection that sends more, before the frame is buffered.
   const maxPayload = Math.min(options.maxMessageBytes, COLLAB_MAX_MESSAGE_BYTES)
   const sockets = new WebSocketServer({ noServer: true, maxPayload })
+  const upgrade = async (request: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> => {
+    const admission = await admitCharged(request, options)
+    if (socket.destroyed) return
+    reserve(socket, admission, options)
+    sockets.handleUpgrade(request, socket, head, (ws) => serve(ws, admission, options))
+  }
   server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
-    try {
-      const admission = admitCharged(request, options)
-      reserve(socket, admission, options)
-      sockets.handleUpgrade(request, socket, head, (ws) => serve(ws, admission, options))
-    } catch (error) {
-      refuse(socket, error)
-    }
+    // Nobody else listens to the socket until the websocket takes over, and an error nobody hears stops the server.
+    socket.on('error', () => socket.destroy())
+    upgrade(request, socket, head).catch((error: unknown) => refuse(socket, error))
   })
   return sockets
 }

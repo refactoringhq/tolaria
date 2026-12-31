@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AiAgentsStatus } from '../lib/aiAgents'
-import { THEME_MODE_STORAGE_KEY } from '../lib/themeMode'
 import type { Settings } from '../types'
 import { SettingsPanel } from './SettingsPanel'
-import type { VaultOption } from './StatusBar'
+import { emptySettings, saveSettingsPanel, prepareSettingsEnvironment } from './SettingsPanel.testUtils'
+import type { VaultOption } from './status-bar/types'
 
 const { trackEventMock, registerEscapeSurfaceMock, unregisterEscapeSurfaceMock } = vi.hoisted(() => ({
   trackEventMock: vi.fn(),
@@ -22,84 +22,13 @@ vi.mock('../utils/macosDismissableEscapeSurface', () => ({
   registerMacosDismissableEscapeSurface: registerEscapeSurfaceMock,
 }))
 
-const emptySettings: Settings = {
-  auto_pull_interval_minutes: null,
-  git_enabled: null,
-  git_path: null,
-  git_provider: null,
-  git_wsl_distro: null,
-  autogit_enabled: null,
-  autogit_use_ai_commit_messages: null,
-  autogit_idle_threshold_seconds: null,
-  autogit_inactive_threshold_seconds: null,
-  auto_advance_inbox_after_organize: null,
-  telemetry_consent: null,
-  crash_reporting_enabled: null,
-  analytics_enabled: null,
-  anonymous_id: null,
-  release_channel: null,
-  automatic_update_checks_enabled: null,
-  theme_mode: null,
-  ui_language: null,
-  date_display_format: null,
-  default_ai_agent: null,
-  hide_gitignored_files: null,
-  all_notes_show_pdfs: null,
-  all_notes_show_images: null,
-  all_notes_show_unsupported: null,
-}
+const onSave = vi.fn()
+const onClose = vi.fn()
 
 const workspaceVaults: VaultOption[] = [
   { label: 'Personal Notes', path: '/personal', alias: 'personal', color: 'purple', available: true, mounted: true },
   { label: 'Team Vault', path: '/team', alias: 'team', available: true, mounted: false },
 ]
-
-function installPointerCapturePolyfill() {
-  if (!HTMLElement.prototype.hasPointerCapture) {
-    HTMLElement.prototype.hasPointerCapture = () => false
-  }
-  if (!HTMLElement.prototype.setPointerCapture) {
-    HTMLElement.prototype.setPointerCapture = () => {}
-  }
-  if (!HTMLElement.prototype.releasePointerCapture) {
-    HTMLElement.prototype.releasePointerCapture = () => {}
-  }
-}
-
-function createStorageMock(): Storage {
-  const values = new Map<string, string>()
-  return {
-    get length() { return values.size },
-    clear: vi.fn(() => { values.clear() }),
-    getItem: vi.fn((key: string) => values.get(key) ?? null),
-    key: vi.fn((index: number) => Array.from(values.keys())[index] ?? null),
-    removeItem: vi.fn((key: string) => { values.delete(key) }),
-    setItem: vi.fn((key: string, value: string) => { values.set(key, value) }),
-  }
-}
-
-function installMatchMedia(matches = false) {
-  Object.defineProperty(window, 'matchMedia', {
-    configurable: true,
-    value: vi.fn((query: string) => ({
-      matches,
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(() => true),
-    })),
-  })
-}
-
-function expectAutoGitControlsDisabled() {
-  expect(screen.getByRole('switch', { name: 'Enable AutoGit' })).toBeDisabled()
-  expect(screen.getByRole('switch', { name: 'Use AI for AutoGit commit messages' })).toBeDisabled()
-  expect(screen.getByTestId('settings-autogit-idle-threshold')).toBeDisabled()
-  expect(screen.getByTestId('settings-autogit-inactive-threshold')).toBeDisabled()
-}
 
 function editWorkspaceNameAndLabel(onUpdateWorkspaceIdentity: ReturnType<typeof vi.fn>) {
   const nameInput = screen.getByLabelText('Vault name for Personal Notes')
@@ -126,35 +55,17 @@ function editWorkspaceSlug(onUpdateWorkspaceIdentity: ReturnType<typeof vi.fn>) 
   expect(onUpdateWorkspaceIdentity).toHaveBeenCalledWith('/personal', { alias: 'laputa-main' })
 }
 
-const onSave = vi.fn()
-const onClose = vi.fn()
-const localStorageMock = createStorageMock()
-
 function renderOpenSettings(settings: Settings = emptySettings) {
   return render(<SettingsPanel open={true} settings={settings} onSave={onSave} onClose={onClose} />)
-}
-
-function saveSettingsPanel() {
-  fireEvent.click(screen.getByTestId('settings-save'))
 }
 
 function expectSettingsSaved(partial: Partial<Settings>) {
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining(partial))
 }
 
-function selectThemeMode(label: string) {
-  fireEvent.click(screen.getByRole('radio', { name: label }))
-}
-
 beforeEach(() => {
   vi.clearAllMocks()
-  trackEventMock.mockClear()
-  Object.defineProperty(window, 'localStorage', { value: localStorageMock, configurable: true })
-  installMatchMedia(false)
-  window.localStorage.clear()
-  document.documentElement.removeAttribute('data-theme')
-  document.documentElement.classList.remove('dark')
-  installPointerCapturePolyfill()
+  prepareSettingsEnvironment()
 })
 
 describe('SettingsPanel visibility', () => {
@@ -168,7 +79,7 @@ describe('SettingsPanel visibility', () => {
 
   it('renders nothing when not open', () => {
     const { container } = render(<SettingsPanel open={false} settings={emptySettings} onSave={onSave} onClose={onClose} />)
-    expect(container.innerHTML).toBe('')
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('renders modal when open', () => {
@@ -224,7 +135,7 @@ describe('SettingsPanel', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Gemini' }))
     expect(screen.getByDisplayValue('Gemini')).toBeInTheDocument()
     expect(screen.getByDisplayValue('https://generativelanguage.googleapis.com/v1beta/openai')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('gemini-2.5-flash')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('gemini-3.6-flash')).toBeInTheDocument()
   })
 
   it('supports API key storage for local model providers', async () => {
@@ -343,11 +254,8 @@ describe('SettingsPanel', () => {
 
     expect(screen.getByTestId('settings-workspace-row-personal')).toBeInTheDocument()
     expect(screen.getByLabelText('Vault name for Personal Notes')).toBeInTheDocument()
-    const labelInput = screen.getByLabelText('Vault label for Personal Notes') as HTMLInputElement
-    expect(labelInput).toHaveValue('PN')
-    const slugInput = screen.getByLabelText('Vault slug for Personal Notes') as HTMLInputElement
-    expect(slugInput).toBeInTheDocument()
-    expect(slugInput.readOnly).toBe(false)
+    expect(screen.getByLabelText('Vault label for Personal Notes')).toHaveValue('PN')
+    expect(screen.getByLabelText('Vault slug for Personal Notes')).not.toHaveAttribute('readonly')
     expect(screen.getAllByLabelText('The display name shown in menus, settings, and vault selectors.').length).toBeGreaterThan(0)
     expect(screen.getAllByLabelText('The short initials shown on notes, search results, breadcrumbs, and vault badges.').length).toBeGreaterThan(0)
     expect(screen.getAllByLabelText('The stable prefix used in cross-vault links and relationships. Editing it updates generated and incoming links.').length).toBeGreaterThan(0)
@@ -479,522 +387,6 @@ describe('SettingsPanel', () => {
   })
   })
 
-  it('defaults the color mode control to light', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    expect(screen.getByTestId('settings-theme-mode')).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'false')
-    expect(screen.getByRole('radio', { name: 'System' })).toHaveAttribute('aria-checked', 'false')
-  })
-
-  it('defaults the language selector to system language', () => {
-    render(
-      <SettingsPanel
-        open={true}
-        settings={emptySettings}
-        locale="en"
-        systemLocale="zh-CN"
-        onSave={onSave}
-        onClose={onClose}
-      />
-    )
-
-    expect(screen.getByTestId('settings-ui-language')).toHaveAttribute('data-value', 'system')
-    expect(screen.getByText('系统（简体中文）')).toBeInTheDocument()
-  })
-
-  it('defaults date display to friendly in Appearance, note width to normal, and sidebar type pluralization to enabled', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    expect(screen.getByTestId('settings-date-display-format')).toHaveAttribute('data-value', 'friendly')
-    expect(document.getElementById('settings-section-appearance')).toContainElement(screen.getByTestId('settings-date-display-format'))
-    expect(screen.getByTestId('settings-default-note-width')).toHaveAttribute('data-value', 'normal')
-    expect(
-      within(screen.getByTestId('settings-sidebar-type-pluralization')).getByRole('switch')
-    ).toHaveAttribute('aria-checked', 'true')
-  })
-
-  it('preserves saved date display, default note width, and sidebar type pluralization preferences', () => {
-    render(
-      <SettingsPanel
-        open={true}
-        settings={{
-          ...emptySettings,
-          date_display_format: 'iso',
-          note_width_mode: 'wide',
-          sidebar_type_pluralization_enabled: false,
-        }}
-        onSave={onSave}
-        onClose={onClose}
-      />
-    )
-
-    expect(screen.getByTestId('settings-date-display-format')).toHaveAttribute('data-value', 'iso')
-    expect(screen.getByTestId('settings-default-note-width')).toHaveAttribute('data-value', 'wide')
-    expect(
-      within(screen.getByTestId('settings-sidebar-type-pluralization')).getByRole('switch')
-    ).toHaveAttribute('aria-checked', 'false')
-  })
-
-  it('saves date display, default note width, and sidebar type pluralization preferences', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    fireEvent.pointerDown(screen.getByTestId('settings-date-display-format'), { button: 0, pointerType: 'mouse' })
-    fireEvent.click(screen.getByRole('option', { name: 'ISO (2026-05-11)' }))
-    fireEvent.pointerDown(screen.getByTestId('settings-default-note-width'), { button: 0, pointerType: 'mouse' })
-    fireEvent.click(screen.getByRole('option', { name: 'Wide' }))
-    fireEvent.click(within(screen.getByTestId('settings-sidebar-type-pluralization')).getByRole('switch'))
-    fireEvent.click(screen.getByTestId('settings-save'))
-
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      date_display_format: 'iso',
-      note_width_mode: 'wide',
-      sidebar_type_pluralization_enabled: false,
-    }))
-    expect(trackEventMock).toHaveBeenCalledWith('date_display_format_changed', { format: 'iso' })
-  })
-
-  it('keeps the language selector keyboard accessible', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    const trigger = screen.getByTestId('settings-ui-language')
-    trigger.focus()
-    fireEvent.keyDown(trigger, { key: 'ArrowDown', code: 'ArrowDown' })
-
-    expect(screen.getByRole('option', { name: 'Simplified Chinese' })).toBeInTheDocument()
-  })
-
-  it('saves the selected UI language and updates visible settings text', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    fireEvent.pointerDown(screen.getByTestId('settings-ui-language'), { button: 0, pointerType: 'mouse' })
-    fireEvent.click(screen.getByRole('option', { name: 'Simplified Chinese' }))
-
-    expect(screen.getByText('设置')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByTestId('settings-save'))
-
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      ui_language: 'zh-CN',
-    }))
-  })
-
-  it('uses the stored color mode mirror when settings have no saved mode', () => {
-    window.localStorage.setItem(THEME_MODE_STORAGE_KEY, 'dark')
-
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true')
-  })
-
-  it('saves the selected dark color mode', () => {
-    renderOpenSettings()
-
-    selectThemeMode('Dark')
-    saveSettingsPanel()
-
-    expectSettingsSaved({
-      theme_mode: 'dark',
-    })
-  })
-
-  it('applies the selected dark color mode immediately while settings stays open', () => {
-    renderOpenSettings()
-
-    selectThemeMode('Dark')
-
-    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
-    expect(document.documentElement).toHaveClass('dark')
-    expect(window.localStorage.getItem(THEME_MODE_STORAGE_KEY)).toBe('dark')
-    expectSettingsSaved({
-      theme_mode: 'dark',
-    })
-  })
-
-  it('saves system color mode while applying the current OS appearance immediately', () => {
-    installMatchMedia(true)
-    renderOpenSettings()
-
-    selectThemeMode('System')
-    saveSettingsPanel()
-
-    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
-    expect(document.documentElement).toHaveClass('dark')
-    expect(window.localStorage.getItem(THEME_MODE_STORAGE_KEY)).toBe('system')
-    expectSettingsSaved({
-      theme_mode: 'system',
-    })
-  })
-
-  it('preserves a saved dark color mode until changed', () => {
-    render(
-      <SettingsPanel
-        open={true}
-        settings={{ ...emptySettings, theme_mode: 'dark' }}
-        onSave={onSave}
-        onClose={onClose}
-      />
-    )
-
-    expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true')
-    fireEvent.click(screen.getByTestId('settings-save'))
-
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      theme_mode: 'dark',
-    }))
-  })
-
-  it('defaults the release channel trigger to stable', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    expect(screen.getByTestId('settings-release-channel')).toHaveAttribute('data-value', 'stable')
-    expect(screen.queryByText(/Beta\/Stable/i)).not.toBeInTheDocument()
-  })
-
-  it('defaults automatic update checks to on', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    expect(screen.getByRole('switch', { name: 'Check for updates automatically' })).toHaveAttribute('aria-checked', 'true')
-  })
-
-  it('saves and tracks the automatic update checks preference when toggled off', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Check for updates automatically' }))
-    fireEvent.click(screen.getByTestId('settings-save'))
-
-    expectSettingsSaved({
-      automatic_update_checks_enabled: false,
-    })
-    expect(trackEventMock).toHaveBeenCalledWith('automatic_update_checks_changed', {
-      enabled: 0,
-    })
-  })
-
-  it('anchors the default agent dropdown with the popper strategy', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    fireEvent.pointerDown(screen.getByTestId('settings-default-ai-agent'), { button: 0, pointerType: 'mouse' })
-
-    expect(document.querySelector('[data-anchor-strategy="popper"]')).toBeInTheDocument()
-  })
-
-  it('keeps keyboard opening enabled for the default agent dropdown', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    const trigger = screen.getByTestId('settings-default-ai-agent')
-    trigger.focus()
-    fireEvent.keyDown(trigger, { key: 'ArrowDown', code: 'ArrowDown' })
-
-    expect(document.querySelector('[data-anchor-strategy="popper"]')).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /Codex/i })).toBeInTheDocument()
-  })
-
-  it('treats a legacy beta release channel as stable', () => {
-    render(
-      <SettingsPanel
-        open={true}
-        settings={{ ...emptySettings, release_channel: 'beta' }}
-        onSave={onSave}
-        onClose={onClose}
-      />
-    )
-
-    expect(screen.getByTestId('settings-release-channel')).toHaveAttribute('data-value', 'stable')
-    expect(screen.queryByText('Beta')).not.toBeInTheDocument()
-  })
-
-  it('preserves alpha when alpha is already selected', () => {
-    const alphaSettings: Settings = {
-      ...emptySettings,
-      release_channel: 'alpha',
-    }
-
-    render(
-      <SettingsPanel open={true} settings={alphaSettings} onSave={onSave} onClose={onClose} />
-    )
-
-    fireEvent.click(screen.getByTestId('settings-save'))
-
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      release_channel: 'alpha',
-    }))
-  })
-
-  it('defaults the organization workflow switch to on', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-    expect(screen.getByRole('switch', { name: 'Organize notes explicitly' })).toHaveAttribute('aria-checked', 'true')
-  })
-
-  it('defaults auto-advance to the next inbox item to off', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-    expect(screen.getByRole('switch', { name: 'Auto-advance to next Inbox item' })).toHaveAttribute('aria-checked', 'false')
-  })
-
-  it('defaults the initial H1 auto-rename switch to on', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-    expect(screen.getByRole('switch', { name: 'Auto-rename untitled notes from first H1' })).toHaveAttribute('aria-checked', 'true')
-  })
-
-  it('defaults AutoGit to off with recommended thresholds', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    expect(screen.getAllByText('Git')).not.toHaveLength(0)
-    expect(screen.getByRole('switch', { name: 'Enable Git features' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('switch', { name: 'Enable AutoGit' })).toHaveAttribute('aria-checked', 'false')
-    expect(screen.getByTestId('settings-autogit-idle-threshold')).toHaveValue(90)
-    expect(screen.getByTestId('settings-autogit-inactive-threshold')).toHaveValue(30)
-  })
-
-  it('defaults the Git provider selector to native Git', () => {
-    renderOpenSettings()
-
-    expect(screen.getByTestId('settings-git-provider')).toHaveAttribute('data-value', 'native')
-    expect(screen.queryByTestId('settings-git-wsl-distro')).not.toBeInTheDocument()
-  })
-
-  it('saves an explicit WSL Git provider and distribution', async () => {
-    renderOpenSettings()
-
-    fireEvent.pointerDown(screen.getByTestId('settings-git-provider'), { button: 0, pointerType: 'mouse' })
-    fireEvent.click(screen.getByRole('option', { name: 'WSL2 Git' }))
-
-    await waitFor(() => {
-      expect(screen.getByTestId('settings-git-wsl-distro')).toHaveAttribute('data-value', 'Ubuntu')
-    })
-
-    saveSettingsPanel()
-
-    expectSettingsSaved({
-      git_provider: 'wsl',
-      git_wsl_distro: 'Ubuntu',
-    })
-    expect(trackEventMock).toHaveBeenCalledWith('git_provider_changed', { provider: 'wsl' })
-  })
-
-  it('tests the selected WSL Git provider without leaving settings', async () => {
-    renderOpenSettings()
-
-    fireEvent.pointerDown(screen.getByTestId('settings-git-provider'), { button: 0, pointerType: 'mouse' })
-    fireEvent.click(screen.getByRole('option', { name: 'WSL2 Git' }))
-    await waitFor(() => {
-      expect(screen.getByTestId('settings-git-wsl-distro')).toHaveAttribute('data-value', 'Ubuntu')
-    })
-
-    fireEvent.click(screen.getByTestId('settings-git-provider-test'))
-
-    expect(await screen.findByText('Connection works. git version 2.43.0')).toBeInTheDocument()
-    expect(trackEventMock).toHaveBeenCalledWith('git_provider_tested', {
-      available: 1,
-      provider: 'wsl',
-    })
-  })
-
-  it('tracks explicit WSL distribution changes without leaking distro names', async () => {
-    renderOpenSettings({
-      ...emptySettings,
-      git_provider: 'wsl',
-      git_wsl_distro: 'Ubuntu',
-    })
-
-    fireEvent.pointerDown(screen.getByTestId('settings-git-wsl-distro'), { button: 0, pointerType: 'mouse' })
-    fireEvent.click(screen.getByRole('option', { name: 'Default WSL distribution' }))
-
-    expect(trackEventMock).toHaveBeenCalledWith('git_wsl_distro_changed', {
-      has_distro: 0,
-    })
-  })
-
-  it('keeps the Git provider selector keyboard accessible', () => {
-    renderOpenSettings()
-
-    const trigger = screen.getByTestId('settings-git-provider')
-    trigger.focus()
-    fireEvent.keyDown(trigger, { key: 'ArrowDown', code: 'ArrowDown' })
-
-    expect(screen.getByRole('option', { name: 'WSL2 Git' })).toBeInTheDocument()
-  })
-
-  it('saves the global Git feature preference when toggled off', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Enable Git features' }))
-    fireEvent.click(screen.getByTestId('settings-save'))
-
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      git_enabled: false,
-    }))
-  })
-
-  it('disables AutoGit controls when Git features are disabled globally', () => {
-    render(
-      <SettingsPanel
-        open={true}
-        settings={{ ...emptySettings, git_enabled: false, autogit_enabled: true }}
-        onSave={onSave}
-        onClose={onClose}
-      />
-    )
-
-    expect(screen.getByRole('switch', { name: 'Enable Git features' })).toHaveAttribute('aria-checked', 'false')
-    expectAutoGitControlsDisabled()
-  })
-
-  it('saves AutoGit preferences when toggled and edited', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Enable AutoGit' }))
-    fireEvent.change(screen.getByTestId('settings-autogit-idle-threshold'), { target: { value: '120' } })
-    fireEvent.change(screen.getByTestId('settings-autogit-inactive-threshold'), { target: { value: '45' } })
-    fireEvent.click(screen.getByTestId('settings-save'))
-
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      autogit_enabled: true,
-      autogit_idle_threshold_seconds: 120,
-      autogit_inactive_threshold_seconds: 45,
-    }))
-  })
-
-  it('saves the AutoGit AI commit-message preference', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Use AI for AutoGit commit messages' }))
-    fireEvent.click(screen.getByTestId('settings-save'))
-
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      autogit_use_ai_commit_messages: true,
-    }))
-    expect(trackEventMock).toHaveBeenCalledWith('autogit_ai_commit_messages_changed', {
-      enabled: 1,
-    })
-  })
-
-  it('disables AutoGit controls when the current vault is not git-enabled', () => {
-    render(
-      <SettingsPanel
-        open={true}
-        settings={emptySettings}
-        isGitVault={false}
-        onSave={onSave}
-        onClose={onClose}
-      />
-    )
-
-    expectAutoGitControlsDisabled()
-  })
-
-  it('shows the parent Git repository root', async () => {
-    const handlers = window.__mockHandlers as Record<string, unknown>
-    const originalHandler = handlers.git_workspace_info
-    handlers.git_workspace_info = () => ({
-      vaultRoot: '/repo/docs',
-      gitRoot: '/repo',
-      vaultPathspec: 'docs',
-      gitRootRelation: 'parent',
-      resolutionFailure: null,
-    })
-
-    render(
-      <SettingsPanel
-        open={true}
-        settings={emptySettings}
-        isGitVault={true}
-        vaultPath="/repo/docs"
-        onSave={onSave}
-        onClose={onClose}
-      />
-    )
-
-    const root = await screen.findByTestId('settings-git-root')
-    expect(root).toHaveTextContent('/repo')
-    expect(root).toBeVisible()
-    expect(screen.getByText(/Repository-wide sync actions use this parent folder/)).toBeInTheDocument()
-
-    handlers.git_workspace_info = originalHandler
-  })
-
-  it('saves the initial H1 auto-rename preference when toggled off', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Auto-rename untitled notes from first H1' }))
-    fireEvent.click(screen.getByTestId('settings-save'))
-
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      initial_h1_auto_rename_enabled: false,
-    }))
-  })
-
-  it('saves the organization workflow preference when toggled off', () => {
-    const onSaveExplicitOrganization = vi.fn()
-    render(
-      <SettingsPanel
-        open={true}
-        settings={emptySettings}
-        onSave={onSave}
-        explicitOrganizationEnabled={true}
-        onSaveExplicitOrganization={onSaveExplicitOrganization}
-        onClose={onClose}
-      />
-    )
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Organize notes explicitly' }))
-    fireEvent.click(screen.getByTestId('settings-save'))
-
-    expect(onSaveExplicitOrganization).toHaveBeenCalledWith(false)
-  })
-
-  it('saves the auto-advance inbox preference when toggled on', () => {
-    render(
-      <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-    )
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Auto-advance to next Inbox item' }))
-    fireEvent.click(screen.getByTestId('settings-save'))
-
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      auto_advance_inbox_after_organize: true,
-    }))
-  })
-
   it('calls onClose when Cancel is clicked', () => {
     render(
       <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
@@ -1106,48 +498,5 @@ describe('SettingsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy MCP config' }))
 
     expect(onCopyMcpConfig).toHaveBeenCalledOnce()
-  })
-
-  describe('Privacy & Telemetry section', () => {
-    it('renders crash reporting and analytics toggles', () => {
-      render(
-        <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-      )
-      expect(screen.getByTestId('settings-crash-reporting')).toBeInTheDocument()
-      expect(screen.getByTestId('settings-analytics')).toBeInTheDocument()
-    })
-
-    it('toggles reflect initial settings state', () => {
-      const withTelemetry: Settings = {
-        ...emptySettings,
-        telemetry_consent: true,
-        crash_reporting_enabled: true,
-        analytics_enabled: false,
-        anonymous_id: 'test-uuid',
-      }
-      render(
-        <SettingsPanel open={true} settings={withTelemetry} onSave={onSave} onClose={onClose} />
-      )
-
-      const crashCheckbox = within(screen.getByTestId('settings-crash-reporting')).getByRole('checkbox')
-      const analyticsCheckbox = within(screen.getByTestId('settings-analytics')).getByRole('checkbox')
-
-      expect(crashCheckbox).toHaveAttribute('aria-checked', 'true')
-      expect(analyticsCheckbox).toHaveAttribute('aria-checked', 'false')
-    })
-
-    it('saves telemetry settings when toggled and saved', () => {
-      render(
-        <SettingsPanel open={true} settings={emptySettings} onSave={onSave} onClose={onClose} />
-      )
-
-      fireEvent.click(within(screen.getByTestId('settings-crash-reporting')).getByRole('checkbox'))
-      fireEvent.click(screen.getByTestId('settings-save'))
-
-      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-        crash_reporting_enabled: true,
-        analytics_enabled: false,
-      }))
-    })
   })
 })

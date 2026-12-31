@@ -6,7 +6,7 @@ module.exports = ({ config }) => withSentry({
   ...config,
   owner: 'refactoring',
   runtimeVersion: { policy: 'fingerprint' },
-  updates: updateConfiguration(process.env.TOLARIA_BUILD_PROFILE, process.env.TOLARIA_UPDATE_CHANNEL),
+  updates: updateConfiguration(updateProfile(process.env.TOLARIA_BUILD_PROFILE), process.env.TOLARIA_UPDATE_CHANNEL),
   plugins: [...(config.plugins || []), ['expo-build-properties', buildProperties()]],
   ios: iosBuildConfiguration(config.ios),
   android: androidBuildConfiguration(config.android),
@@ -24,6 +24,14 @@ module.exports = ({ config }) => withSentry({
 
 // Android store profiles (eas.json) build Android only, so they keep the iOS config unchanged.
 const ANDROID_RELEASE_PROFILES = ['android-preview', 'android-production']
+
+// Android release builds follow the iOS release channels (alpha, stable). The mapping lives here because
+// updates.config.js is hashed into every platform's runtime fingerprint, and the iOS runtime must not move.
+const ANDROID_UPDATE_PROFILES = { 'android-preview': 'testflight', 'android-production': 'production' }
+
+function updateProfile(profile) {
+  return ANDROID_UPDATE_PROFILES[profile] ?? profile
+}
 
 // Plugin options are part of every platform's runtime fingerprint, so Android-only options stay on the
 // Android store profiles; otherwise they would change the iOS runtime without any iOS native change.

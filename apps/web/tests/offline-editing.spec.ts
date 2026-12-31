@@ -7,19 +7,24 @@ import {
 	test,
 } from "@playwright/test";
 import { REMOTE_URL } from "../playwright.config";
+import { putCaretBehind } from "./caret";
 import { OFFLINE_ORIGIN, OfflineOrigin } from "./offlineOrigin";
 import {
 	AUTHORIZATION,
 	configurePage,
 	deleteNote,
 	editor,
+	expectOfflinePill,
 	isCached,
 	noteList,
 	openNote,
+	queuedEdits,
 	serverContent,
 	setDeviceOnline,
+	showNoteList,
 	uncachedAssets,
 } from "./offlineSession";
+import { syncStatus } from "./syncStatus";
 
 /**
  * TOL-422: with the network gone the user keeps editing a note and creates another. Both
@@ -50,12 +55,6 @@ interface OfflineNote {
 	path: string;
 	title: string;
 	typed: string;
-}
-
-interface QueuedEdit {
-	path: string;
-	content: string;
-	live: boolean;
 }
 
 function noteFor(projectName: string): OfflineNote {
@@ -92,37 +91,6 @@ async function serverPaths(request: APIRequestContext): Promise<string[]> {
 	const response = await request.get("/v1/files", { headers: AUTHORIZATION });
 	const body = (await response.json()) as { files: { path: string }[] };
 	return body.files.map((file) => file.path);
-}
-
-/** The phone shows the note or the list (TOL-193): back to the list there. */
-async function showNoteList(page: Page): Promise<void> {
-	const back = page.getByTestId("phone-back-to-notes");
-	if (await back.isVisible()) await back.click();
-}
-
-/** The offline outbox as this device stored it: one record per note, in any version of the database. */
-function queuedEdits(page: Page): Promise<QueuedEdit[]> {
-	return page.evaluate(
-		() =>
-			new Promise<QueuedEdit[]>((resolve) => {
-				const open = indexedDB.open("tolaria-offline-edits");
-				open.onerror = () => resolve([]);
-				open.onsuccess = () => {
-					const db = open.result;
-					if (!db.objectStoreNames.contains("outbox")) {
-						db.close();
-						resolve([]);
-						return;
-					}
-					const read = db.transaction("outbox", "readonly").objectStore("outbox").getAll();
-					read.onsuccess = () => {
-						db.close();
-						resolve(read.result as QueuedEdit[]);
-					};
-					read.onerror = () => resolve([]);
-				};
-			}),
-	);
 }
 
 async function queuedContent(page: Page, path: string): Promise<string> {
@@ -166,8 +134,7 @@ async function startOffline(context: BrowserContext, note: OfflineNote): Promise
 async function typeInOpenNote(page: Page, note: OfflineNote) {
 	await expect(editor(page)).toContainText("First line.", { timeout: 10_000 });
 	await expect(editor(page)).toHaveAttribute("contenteditable", "true");
-	await editor(page).getByText("First line.").click();
-	await page.keyboard.press("End");
+	await putCaretBehind(editor(page).getByText("First line."));
 	await page.keyboard.type(note.typed);
 	await expect
 		.poll(() => queuedContent(page, note.path), { timeout: 10_000 })
@@ -217,9 +184,7 @@ test("edits and new notes made offline survive a reload and reach the server on 
 	const page = await startOffline(context, note);
 
 	// Offline, nothing claims the vault is read-only, and the note is editable.
-	const syncPill = page.getByTestId("status-sync-pill");
-	await expect(syncPill).toHaveAttribute("data-state", "offline");
-	await expect(syncPill).toHaveText("Offline · saved on this device");
+	await expectOfflinePill(page);
 	await expect(page.getByText(/read-only/i)).toHaveCount(0);
 	await typeOffline(page, note);
 	const newPath = await createOffline(page, newTitle);
@@ -310,7 +275,7 @@ test("a note open when the network drops stays editable and its live document se
 	await page.goto("/");
 	await openNote(page, note.title);
 	await expect(editor(page)).toContainText("First line.", { timeout: 10_000 });
-	await expect(page.getByTestId("status-sync-pill")).toHaveAttribute("data-state", "synced", {
+	await expect(syncStatus(page)).toHaveAttribute("data-sync", "synced", {
 		timeout: 10_000,
 	});
 

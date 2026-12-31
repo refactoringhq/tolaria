@@ -31,6 +31,7 @@ import type { MobileMetrics } from "../../ui/mobileMetrics";
 import type { MobileColors } from "../../ui/theme/mobilePalette";
 import { useMobileStyles } from "../../ui/theme/useMobileTheme";
 import type { GitHubRepository } from "../../workspace/git/githubAuth";
+import { GITHUB_APP_INSTALL_URL } from "../../workspace/git/githubClientId";
 import {
 	filterGitHubRepositories,
 	githubRepositoryEmptyState,
@@ -53,9 +54,7 @@ export function MobileGitHubRepositories({ account, clone, disabled }: Props) {
 	useMobileModalDismiss(() => setOpen(false), open);
 	const configureInstallations = () => {
 		analytics.capture({ name: "mobile_github_installations_opened" });
-		void Linking.openURL("https://github.com/settings/installations").catch(
-			() => {},
-		);
+		void Linking.openURL(GITHUB_APP_INSTALL_URL).catch(() => {});
 	};
 	const cloneRepository = async (url: string) => {
 		setOpen(false);

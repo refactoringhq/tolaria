@@ -1,20 +1,21 @@
 import { assertVaultPath, RemoteError } from '../../../packages/collab-client/src/remoteHttp'
-import { liveNoteDocument } from '../liveNoteDocuments'
+import { confirmAccount, onLoggedInAgain } from '../account/accountStore'
+import { openLiveNotes, subscribeLiveNotes } from '../liveNoteDocuments'
 import { createVaultBackend, hasRemoteVault } from '../vaultBackend'
 import type { VaultWriteResult } from '../vaultBackend/types'
 import { requestVaultEntriesReload } from '../vaultEntriesStale'
 import { conflictCopyOf, keepEditsInCopy, rememberedNoteRevision } from './noteRevisions'
-import { announceConflictCopy, isPermanentRejection } from './offlineEditReplay'
+import { announceConflictCopy, isPermanentRejection, type OfflineReplayOptions } from './offlineEditReplay'
 import { keepOfflineEdit, offlineEdit } from './offlineEdits'
 import { startOfflineEditSync } from './offlineEditSync'
-import { isWebOffline } from './offlineMode'
+import { isWebDisconnected } from './offlineMode'
 
 /**
  * Note saves on a Tolaria remote outside a live document (TOL-422): a sheet, a note whose
  * document is not open yet, or any note offline. Online the save is written at once on the
  * revision the editor loaded, so a version someone else saved since becomes a conflict copy
- * instead of being overwritten. Offline, or when the server cannot be reached, it waits in the
- * outbox, and a newer save of the same note never overtakes one still waiting there.
+ * instead of being overwritten. Offline, logged out, or when the server cannot be reached, it
+ * waits in the outbox, and a newer save of the same note never overtakes one still waiting there.
  */
 
 /** A note body to save: the note's vault-relative path and its whole markdown. */
@@ -72,7 +73,7 @@ async function writeNow({ path, content }: NoteSave): Promise<VaultWriteResult> 
 }
 
 async function saveNow(save: NoteSave): Promise<void> {
-  if (isWebOffline() || offlineEdit(save.path)) return keepOfflineNoteContent(save)
+  if (isWebDisconnected() || offlineEdit(save.path)) return keepOfflineNoteContent(save)
   let result: VaultWriteResult
   try {
     result = await writeNow(save)
@@ -95,14 +96,30 @@ export async function keepOfflineNewNote({ path, content }: NoteSave): Promise<v
   await keepOfflineEdit({ path, content, baseRevision: null })
 }
 
-/** Sends the outbox to the page's server whenever the network is back. Returns the stop. */
+/** How this page sends its outbox: to its own server, except what open documents send themselves. */
+export const WEB_OUTBOX: OfflineReplayOptions = {
+  files: {
+    write: (path, content, options) => createVaultBackend().files.write(path, content, options),
+    read: (path) => createVaultBackend().files.read(path),
+  },
+  ready: confirmAccount,
+  ...openLiveNotes,
+}
+
+/** An open note has caught up or was left, or the person has logged in again. */
+function onChance(listener: () => void): () => void {
+  const stops = [subscribeLiveNotes(listener), onLoggedInAgain(listener)]
+  return () => {
+    for (const stop of stops) stop()
+  }
+}
+
+/** Sends the outbox to the page's server whenever it can be reached again. Returns the stop. */
 export function startWebOfflineEditSync(win: Window): () => void {
   return startOfflineEditSync({
     window: win,
-    files: {
-      write: (path, content, options) => createVaultBackend().files.write(path, content, options),
-      read: (path) => createVaultBackend().files.read(path),
-    },
-    isLive: (path) => liveNoteDocument(path) !== null,
+    ...WEB_OUTBOX,
+    isConnected: () => !isWebDisconnected(),
+    onChance,
   })
 }

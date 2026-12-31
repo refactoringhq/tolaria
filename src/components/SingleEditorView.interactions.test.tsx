@@ -215,7 +215,7 @@ describe("SingleEditorView interactions", () => {
 			inlineHeading,
 			editor,
 			clipboardData,
-			"Pasted Title\nCell",
+			"Pasted Title Cell",
 		);
 	});
 

@@ -150,8 +150,14 @@ function useUiActionMessageHandler(
   }, [callbacksRef, showHighlight])
 }
 
-function useUiActionSocket(handleMessage: (event: MessageEvent) => void, clearHighlightTimer: () => void): void {
+function useUiActionSocket(
+  handleMessage: (event: MessageEvent) => void,
+  clearHighlightTimer: () => void,
+  hasMcpServer: boolean,
+): void {
   useEffect(() => {
+    if (!hasMcpServer) return
+
     let ws: WebSocket | null = null
     let mounted = true
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
@@ -184,16 +190,17 @@ function useUiActionSocket(handleMessage: (event: MessageEvent) => void, clearHi
       clearHighlightTimer()
       if (reconnectTimer) clearTimeout(reconnectTimer)
     }
-  }, [clearHighlightTimer, handleMessage])
+  }, [clearHighlightTimer, handleMessage, hasMcpServer])
 }
 
 /**
  * Listens on the UI WebSocket bridge (port 9711), sending the bridge token
  * Tolaria created for this launch, for UI action events
  * from the MCP server. Handles highlight, open_note, open_tab, set_filter,
- * and vault_changed actions.
+ * and vault_changed actions. Without an MCP server next to the app, as in a
+ * browser, it opens no socket: the port would be one on the visitor's computer.
  */
-export function useAiActivity(callbacks?: AiActivityCallbacks): AiActivity {
+export function useAiActivity(callbacks?: AiActivityCallbacks, hasMcpServer = true): AiActivity {
   const callbacksRef = useLatestAiActivityCallbacks(callbacks)
   const {
     clearHighlightTimer,
@@ -203,7 +210,7 @@ export function useAiActivity(callbacks?: AiActivityCallbacks): AiActivity {
   } = useAiHighlightState()
   const handleMessage = useUiActionMessageHandler(callbacksRef, showHighlight)
 
-  useUiActionSocket(handleMessage, clearHighlightTimer)
+  useUiActionSocket(handleMessage, clearHighlightTimer, hasMcpServer)
 
   return { highlightElement, highlightPath }
 }

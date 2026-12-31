@@ -14,6 +14,7 @@ files:
     calendar.created: 0eceeb45861f9585dd7a97a3e36f85c6
     calendar.modified: 35e0c8c0b180c95d4e122e55ed62cc64
     calendar.showWeekends: c8dfe8de612817f8631d6c927c656977
+    calendar.showWeekNumbers: 5cca5243cbeb6a338dedac28d1218eed
     calendar.viewLabel: f3bbe0849020dcfb35fe37c121f4f967
     calendar.month: 7cbb885aa1164b390a0bc050a64e1812
     calendar.week: d2ce009594dcc60befa6a4e6cbeb71fc
@@ -102,10 +103,13 @@ files:
     command.openH1Setting: 05b4f6edc0e98b29670e8ee902cdb9bf
     command.toggleGitignoredFilesVisibility: 0a2d3ea4e8ff8b00a801183caeb97a03
     command.contribute: 9887a4451812854f0f1b6f669a874307
+    command.openDocs: 734f5e8764b09f46084b2107998e98fd
     command.checkUpdates: f77f38f684c8b974dd4a56bb321cfd5f
     menu.application: bc16b1fbe2e90ace4991cafc5149955c
     menu.file: 0b27918290ff5323bea1e3b78a9cf04e
     menu.edit: 7dce122004969d56ae2e0245cb754d35
+    backlink.edit: 55d850a6b6526376eeb6c923a76e984c
+    backlink.changed: 7cfbbd7487d89b2096cf68f5b294e6f0
     menu.view: 4351cfebe4b61d8aa5efa1d020710005
     menu.go: 5f075ae3e1f9d0382bb8c4632991f96f
     menu.note: 3b0649c72650c313a357338dcdfb64ec
@@ -319,6 +323,8 @@ files:
     command.ai.switchDefault: 42724de254240d598fbcc40fdb5b18a3
     command.ai.switchDefaultWithAgent: d405f7914bb1cd86172f108f3c33d953
     settings.title: f4f70727dc34561dfde1a3c529b6205c
+    settings.version.title: d50f76d34d9c458c3749e796c639f444
+    settings.version.label: 83af9a21d46669d8acb787c562fe8cf6
     settings.close: 7812b3644f897c5d3efb0dd63440e751
     settings.sync.title: 36f62a237420dcdc7096ad3a9018c4d9
     settings.sync.description: 06a6957c40867be2c28783183dc1bf5f
@@ -414,6 +420,13 @@ files:
     settings.titles.autoRename: 5383db8e790ebf5f956d9c59cb4c4f67
     settings.titles.autoRenameDescription: cc28c28d8817736e658082a2261d9a6e
     settings.vaultContent.title: f15c1cae7882448b3fb0404682e17e61
+    settings.export.title: 0095a9fa74d1713e43e370a7d7846224
+    settings.export.folder.title: 914f0f5c309f9de01aa33c6a2bb92da2
+    settings.export.folder.description: 6ef40a84c23182c28caa19af23533dd6
+    settings.export.folder.downloads: c20c35ef53bf1b70789ce94e66800147
+    settings.export.folder.change: 4e5d1d4b244e0d47cf7d973ed0838626
+    settings.export.folder.useDownloads: b66c00e9d9b47db55c9bbfb51068c48a
+    settings.export.folder.pick: ccc218b34097b9b39b4935e111305b87
     settings.vaultContent.description: a53487bf1c7898a1459dc1510e216f7d
     settings.dateDisplay.default: 915e8ca934abe6625e17695ee7ae266a
     settings.dateDisplay.defaultDescription: e286107c4a43a06a0a4fbb1ecd7c7a91
@@ -519,6 +532,7 @@ files:
     settings.accountAi.removedFeedback: ca4ddee98251687951e9688c597c1770
     ai.accountModel.error.noKey: 3c555290530af094bc2faf9d5ba5d739
     ai.accountModel.error.invalidKey: 1de9d72154345c49a4be58b37961d74a
+    ai.accountModel.error.noCredit: 76d0e5f50c0cee84d6455bcb5a49d5cd
     ai.accountModel.error.rateLimited: a488995310781eb70afe482d1881df10
     ai.accountModel.error.providerFailed: 75ba614344f46a14a11ef9eb4f134577
     ai.accountModel.error.unavailable: d0736a39a6d6875ac060df307207f5b1
@@ -974,7 +988,39 @@ files:
     noteHistory.unchanged: dcb5a86dd235af1801bc540540a0e1e2
     noteHistory.restoreFailed: b6a4c794c910ff8516ed9c71e65447c3
     noteHistory.viewOnly: 44018663db990b69d1b1a18454cc29bb
+    deletedNotes.title: 6bc879d175ef81697429e7022c4d14a0
+    deletedNotes.byYou: a26ce466e506a286822312269277fef4
+    deletedNotes.by: 75877ef1cdef2c953843756ca1b02e22
+    deletedNotes.on: 103e0b9fcba60a7dd78ffa2cafe49b8d
+    deletedNotes.empty: 03db74ee32cdef9fffded359d9b25312
+    deletedNotes.emptySince: e1b60eb950309c48a2af96591581133c
+    deletedNotes.loadFailed: 19b8af2b712e95bed416ef2e59df0cf0
+    deletedNotes.restore: 2bd339d85ee3b33e513359ce781b60cc
+    deletedNotes.taken: dc983b2b3a9219315cd7ad39d927136e
+    deletedNotes.restoreFailed: 0e292c115defd52b25d14b588d77af65
+    deletedNotes.back: 0ecf942a784a6ad5c5571d438b49ee31
+    deletedNotes.backIn: 5e0e507901561314cb8b766393edcd59
+    deletedNotes.backMany: 2bbcb62586f6ab2d9f6b70848555dd78
+    deletedNotes.backAsCopy: b8e280707d663085fe8a19a2ab008952
+    deletedNotes.deleted: 7a5cc2fc74ee8359132a8054e57197c9
+    deletedNotes.deletedMany: d7b8244e64c6e430be4965f0fba087f3
+    deletedNotes.undo: 1cdc076b28f70afac5fcedadf99fa119
+    deletedNotes.undoFailed: 135290758414145205dafac0b5dafff5
+    deletedNotes.undoFailedMany: c314b1ced5159e45f206d5a78ae9ef5c
+    deletedNotes.question.one: bb27cb6b13a4a55471e4108ed39b9999
+    deletedNotes.question.many: b4c613349cf25453a709bb038a279f19
+    deletedNotes.question.oneHint: c12941e6ae13317b189892ab9ce13f08
+    deletedNotes.question.oneHintMonths: 6e1941459b6f49de541ec5884ef9ca10
+    deletedNotes.question.manyHint: 4b0a6d4b38add2b390c1ba8292b18d90
+    deletedNotes.question.manyHintMonths: acd56a7402319eb14d0b14a070d7b983
+    deletedNotes.question.folderHint: e6bdd696e2c18347ada95d088034e982
+    deletedNotes.question.folderHintMonths: b7c3127120184e56a991fd11192961f5
+    deletedNotes.question.confirmOne: 776d6d348a916bb4e7e89f9349d68b7c
+    deletedNotes.question.confirmMany: d5c1dd05deb0fa39a60cacf6db4b9b5f
+    deletedNotes.bulkDelete: f749c044c3763202974010666ec47e79
     editor.toolbar.exportPdf: 7a39acf8742a59d1a4f7ae064b6219a0
+    editor.toolbar.exportWord: c3b45caf7ae14dfdf1e089d240a69b5d
+    editor.toolbar.exportTextbundle: 9a0bca7f3aaebe7c657bea5b6121b805
     editor.toolbar.moreActions: 89e19353176b94068dec4c768c25e70b
     editor.toolbar.openProperties: 948b90b60b8ce827f179e8c5b85b112e
     editor.sideMenu.expandSection: 2d8eda764f87bd48192245a238fe8b65
@@ -1006,9 +1052,14 @@ files:
     editor.exportPdf.export: af80706065c0fcf653b18f05b0a7e99f
     editor.exportPdf.a4: 0c2f3adf2a48bab3adb470f4da57f3d0
     editor.exportPdf.letter: e3e789c22ae1ddcafaeb56405f3d88f1
+    editor.exportDocument.unavailable: b859b7093f5c25c3c1c1e339ba47b76e
+    editor.exportDocument.failed: 2295497212f0d4b9c5bd610e208d18b2
+    editor.exportDocument.savedIn: 40aad66fa447c0b083e5be7ea2dd7fa4
     editor.imageImport.unsupportedHeic: 75481136eb7ca33ef4f82806765e406f
     editor.imageImport.unsupported: 9008202219a82edb8e70700bf351ce60
     editor.imageImport.remoteDownloadFailed: 3a2f1825109b0ddd4a9eec1ab2bdffa5
+    editor.imageImport.filesRefused: 45ef057676e434888e6df707e8524a9c
+    editor.image.unavailable: b01f86be22877b46f568e6e11d750fda
     fileActions.copied.filePath: 702fb6fd2ae69083e8f5ee9603d7e5f6
     fileActions.copied.folderPath: 7d6ed7052d7570a7d1fec70dc65d9363
     fileActions.error.copyFolderPath: 0b63215944372916aee6d99bcc99af25
@@ -1139,15 +1190,8 @@ files:
     update.readyRestart: 4d7487b02d955a44d599189ec383e469
     update.restartNow: 2d9c2140c53daf05855033aaceeaa8fd
     status.update.check: eb1b4bb3667dd670210c7822badc2f1d
-    status.zoom.reset: dbf36ab275e5fbd256590e65aa1ca9a3
     status.feedback.contribute: 96ab5025e38aef43fdb73c9830795264
-    status.feedback.label: 9887a4451812854f0f1b6f669a874307
-    status.docs.open: 2066997d2262d4a9b79de68f255dc4a9
-    status.docs.label: a3907cd461d8739aa3266047bc4b8c0c
-    status.theme.light: 4abf27a209985375949aaa426c7c7f3d
-    status.theme.dark: 541be2a55a52b518b8e510c476c7cc95
     status.settings.open: bae08226d065231df6f01b08cd681c9b
-    status.build.unknown: d250349dd489bdfeb0cb0750b8b3ff89
     status.vault.switch: 8a2ad262643c556ff0cfa99497aaa529
     status.vault.default: 5b70a213f150f01f0776fa9481ef2ddf
     status.vault.createEmpty: f37c03f236fbf1516222360a936249e8
@@ -1172,81 +1216,104 @@ files:
     workspace.manager.label: ce0aa8f9a9fad0faf99b6185fbc09a1f
     workspace.manager.alias: e89ff14f985995ab3af3bd8af66d019c
     workspace.manager.mounted: 38ca22b706f01504d11883bc1984d45b
-    status.remote.noneConfigured: 18a4edd4e8d862ccb343937f45585fb1
-    status.remote.inSync: a56f571b4df55d88fb06e61e343b3c91
-    status.remote.aheadTitle: 1516f4b92671b83c17441b4cddf25a7a
-    status.remote.behindTitle: 55ee20469bc46b7c61e7515fbfdc0b5d
-    status.remote.ahead: 681557ace3a84e15060ffca1623b75e6
-    status.remote.behind: 1825bb12c857a71861280e490e29debd
-    status.remote.add: f292f8ef85219f0acde6b66eb9c9c0f4
-    status.remote.none: ed3f2ebe0d847584fd62fc9e0db2df33
-    status.remote.noneDescription: f47636010c21c88a6f81cc41a962b26c
-    status.remote.noUpstream: 41c05263e8d71d526a70f01481ded660
-    status.git.currentBranch: db28ec1bca968fc1dc7a2d32006afc8e
-    status.git.branchLine: cfda131b88d16e9f47db17a9a8c40102
-    status.git.unknownBranch: 658240910e4c727d045070efe206beb6
     status.sync.syncing: b21888f3f83c224b3451901da243d00a
     status.sync.conflict: f1d4ac54357cc0932f385d56814ba7e4
     status.sync.failed: 85b08b086888f8ee2680ddd3398f3574
     status.sync.pullRequired: 1ea27a2d3048b078a18665b24e8dcd91
     status.sync.notSynced: d18d6927f7ffe96f72e18b4da12e306b
-    status.sync.justNow: 7b9275ee2786ef410555041b92b36bb3
-    status.sync.minutesAgo: b3ac76d1e2595531940035a8e2e2d13c
     status.sync.resolveConflicts: b9f44cc5ee01c964f004f16e3a2833ca
-    status.sync.inProgress: 278d2bf6768809fbf6e97e7bb319a7c0
-    status.sync.pullAndPush: e07c084a9e734a54bd079d5327a924e7
-    status.sync.retry: ca43e18d4f930e8a3e6d403f31d30a39
     status.sync.now: c03fafa3a653240e6104348e1293bb88
     status.sync.synced: 5befab0dde764b6dd8b24a34dc30afa7
-    status.sync.conflicts: d35cef9595a935771f5e8158f387227b
-    status.sync.error: 902b0d55fddef6f8d651fe1035b7d4bd
-    status.sync.status: 76590d5f9708692e3735891bdca40903
-    status.sync.pull: 718f59718640c6506b3721fbc8bf3a4d
+    status.sync.unsentOne: eed0b86ba322b6cbf6f82f9353e32b57
+    status.sync.unsentMany: ec2435def8d9356b7f1ce65d3cffa183
+    status.sync.unsentDescription: af7ec1d18f0893815783fedaab26fd1b
     status.conflict.count: 46293d20ed2071fb30762b71fdaa5894
-    status.offline.title: 3bf45a7003646cc4f963810b0b7ac0f5
     status.offline.label: 8d9da4bc0e49a50e09ac9f7e56789d39
-    status.offline.readOnlyTitle: 08ebb02c7326c7e5cf59ae1ed6b166e2
-    status.offline.readOnlyLabel: 4ccb24e416cc4616a63df3e8a128a5ff
     status.offline.keptTitle: 496e5ec5f16927a339008254c2ba5d96
-    status.offline.keptLabel: b1c7403f5bc4b7e5419f44545f3a3a15
+    webVaultMenu.open: a13a5b83ba6c80e914a45a05812ae0a4
+    webVaultMenu.share: 2340bdf484d37ecd154e490e01ce00c9
+    webVaultMenu.export: c0b34295cfaa4873e8498245ee31eae1
+    webVaultMenu.exportStarted: 58dbc628d8bef8b7c351b9a3a10556bf
+    webVaultMenu.exportLoggedOut: 4731c3ab876f4e155e10d92a95ae7ad4
+    webVaultMenu.rename: 72d3a0e26ba1368170fa0035c9581995
+    webVaultMenu.sharedBy: 906e5ea01a72ac1e21e40f5a707d2fed
+    sharedNotes.viewOnly: 488dc508ca92d7cbcd701b0363d19527
+    sharedNotes.tryTolaria: 31ce51a4052d5ec4efa1615774f356b4
+    sharedNotes.failed: 65686baa4ecd9ceb000632e65fe23397
+    sharedNotes.tryAgain: f915a95e609bbd517a8a1e7bdcceef37
+    sharedNotes.closeList: bc60fe4d4a4494c1791105919ac711a1
+    sharedNotes.gone.title: 8e351e9955e018ff299e20a111c664bf
+    sharedNotes.gone.hint: 7bc53d3f8bb9be3344e06de2b5708070
+    sharedNotes.gone.hintUnnamed: 11644d85936c7f54eb3b7353c76885e3
+    sharedNotes.gone.failed: e11713fc27cd0713a1649a9db3149c7a
+    sharedNotes.visitor.label: 776439de4804bccc971e55e9ca2cd82a
+    sharedNotes.visitor.hint: f7c70f81d9798e5c9e4acacf0e5f7f8b
+    sharedNotes.ownVault.title: d519abdab59ffff4cfb9b1237ff8f14b
+    sharedNotes.ownVault.hint: 121b6cc332276cb72c5166aaa23a3131
+    sharedNotes.ownVault.create: 1665a1924fecdc54867331db757141f5
+    accountMenu.label: 08bd40c7543007ad06e4fce31618f6ec
+    accountMenu.settings: 8af703b2bf59cc9742883ae7f4cb0e5b
+    accountMenu.billing: 780c462e85ba4399a5d42e88f69a15ca
+    accountMenu.trialEnds: 9e6f20016afac23827f00ab5cc347fa0
+    accountMenu.paymentFailed: 1305a2b0c6c0eaf556d3ac2b18e25155
+    accountMenu.ended: 56aa315c6c13bf09d9a96f1f1750ff24
+    accountMenu.docs: a3907cd461d8739aa3266047bc4b8c0c
+    accountMenu.install: a263e5cc54ab2a069964d442d7faa2d3
+    accountMenu.installHint: a8d716e7674f00b51219810f122346c7
+    accountMenu.logIn: bffe9a3c9a7e00ba00a11749e022d911
+    accountMenu.logOut: 4394c8d8e63c470de62ced3ae85de5ae
+    logOut.unsentTitle: 58df8ee66dee0d70f5c6392e2ac6ca71
+    logOut.unsentOne: 496ba556600d41ccec17331a516449f6
+    logOut.unsentMany: fe224b7ccf37c5dfd04fe0dbd8f8fc53
+    logOut.anyway: 60031ffa3197b205a590a36b5d653477
+    logOut.failedTitle: 831512e480460ebad97df35a1732a73f
+    logOut.failedText: 898023828b579ec5a903edf9a63e00e7
+    logOut.tryAgain: f915a95e609bbd517a8a1e7bdcceef37
+    session.over.title: 15e56edffaee8b99778d40f5f400f16e
+    session.over.text: 061e411ce9b4d6daa2eff460e6279bf9
+    session.over.later: 3049dacdbd8857b7f0d88d05364916bd
+    session.over.logIn: fd4d7c490b6b2a77faf5cdeced044fae
+    session.over.notice: 6d9f0be79aadcb26b850193b69606ced
+    session.back.none: 4ac126ee53cf7d71ea8660f7a63a0d4b
+    session.back.one: 30f54919c415fda790117278fc041470
+    session.back.many: a2763e8adb400195e22edb6c7303813c
+    subscription.readOnly: d8bd6e60adcc01ce20f509ea6800de8f
+    subscription.trial.days: 1d05170b3079430f117c12abc4abdf5f
+    subscription.trial.tomorrow: c413ac9a88fdcb27ab3c0b157bb2d00a
+    subscription.trial.today: 34ef335f7a019f9200648e1c1a0e0e73
+    subscription.trial.year: d2c5f461ba8e9c9cfb4f2576bd1a3ef7
+    subscription.trial.yearSeats: 38b303a579d20c260f89b972c8ab3cd0
+    subscription.trial.month: 42ee4fc60147f7210f03d895b0e0e50e
+    subscription.trial.monthSeats: 2e075b10df42e3d039cf6011963646d3
+    subscription.trial.undecided: 0411710a12238833b9673159ceeaf6b4
+    subscription.trial.canceled: 4bd0d00bfd2ccb764c30d698fc2d5df9
+    subscription.trial.manage: 2feaafec2afd5fa059ec38514519e3fb
+    subscription.failed.title: a6a5ee78f8ba890b37c757f68e4c4432
+    subscription.failed.retry: 1de724da7461112731684535405cb430
+    subscription.failed.outlook: c6c66bb9080bce483cb3fc23a6640a00
+    subscription.failed.updateCard: ca8b233e5df6cdec22690ec7965f4784
+    subscription.ended.since: 76e09119dcc20ba97cf9f0222581e7b6
+    subscription.ended.undated: b96549fabb33d4c46a762d945bde635c
+    subscription.ended.deleted: 01046e73cb24504eca592cdc8ca13371
+    subscription.ended.leaves: 565bfeedcb23724cbbc8b96455fd228a
+    subscription.ended.subscribe: b26917587d98330d93f87808fc9d7267
+    subscription.ended.export: 0095a9fa74d1713e43e370a7d7846224
+    subscription.member.ended: c4d948f21dd043da23b9d8eb0bf962e3
+    subscription.member.renew: fbbb796242125da6d52934d0e7f0d26f
+    subscription.member.until: 8ca3bf1833d8770bb29aca0df8848844
+    renameVault.title: 4aeec81ecf99a9458e03f20651728197
+    renameVault.description: ea00a5e42817f1d9e3945d0f99cde08e
+    renameVault.name: 49ee3087348e8d44e1feda1917443987
+    renameVault.submit: 904a8304056d77e4547744781b7ceb50
+    renameVault.invalid: 0fc6f1611f2b3aedeed5ea9b5ca8a93f
+    renameVault.loggedOut: 83f62db1b76142e4f38c9fedbdf3de71
+    renameVault.failed: 6f4653a95476013929ea134dd81bff3a
     offline.rejected.title: b9c540f3a95d04b0ddde2108a29d0d97
     offline.rejected.message: 43046ea2345e41981c15faf0af5d0f01
     offline.rejected.copy: 3ebd868e347e9c1fdb4762f891bf6ce3
     offline.rejected.copied: a588b1abc58b8b758c4b34b69b9e10bb
-    status.changes.view: 6d60d24d8f475ddaef94bbbc58514b5a
-    status.changes.label: c112bb3542e98308d12d5ecb10a67abc
-    status.commit.local: 6474fe7e2ed525df3da3eb447943bfcd
-    status.commit.push: a4aaf10ef20cf17a982bb5b6dad198e0
-    status.commit.label: 59d5b10c3a447f036d85cb5ce524c96c
-    status.commit.openOnGitHub: 445ad18680a573c2aab062c3273ae16a
-    status.git.disabledTooltip: 6981fe5b4993e4b3299c774b185ecd70
-    status.git.disabled: 7f822b0ee91b8922b0c41723da867bd1
-    status.history.onlyGit: 7da5397c33ada1b73a81c5a449cbab16
-    status.history.open: 802ec1fd97592612c19ebef7bebbb5c2
-    status.history.label: 16d2b386b2034b9488996466aaae0b57
-    status.mcp.notConnected: 7e8850f4a564088ced4f592996a39309
-    status.mcp.unknown: 051ff29ff900592f75974d0ef554c2eb
-    status.claude.missing: 89021856e6152467f54ed33faed55e2f
-    status.claude.label: 38c66b824d5769e42c3866005296525b
-    status.claude.install: 1f4688bc2a2acc268811c9edcec810a1
-    status.ai.noAgents: 0876a176a6297e79366d0a2935851f81
-    status.ai.noAgentsTooltip: 1bdc02ec2dd7f9701b4371ffd5770318
-    status.ai.selectedMissing: a37f3dbc73725219e90d709fe0d3ad97
-    status.ai.defaultAgent: 79650d57d1678e56c75dbbcba6ea87f7
-    status.ai.defaultTarget: 65ea5bdb609833c4baffd2cbd0e86542
-    status.ai.restoreDetails: 47a913b58ce40add6521bc93e807476f
-    status.ai.withGuidance: 1eafd34810db6bba54dac7aa549b5182
-    status.ai.active: 059e3a3167c2ab00f4ca872e82a48d98
-    status.ai.unavailable: 0d3e6e3afef545710aa24ed2ea4990af
     status.ai.install: 349838fb1d851d3e2014b9fe39203275
     status.ai.installAgent: 78ac3395d977f8b86ca9a02f781f4af8
-    status.ai.vaultGuidance: 7bb4644efe6ae7cec9993c8bd85f1519
-    status.ai.restoreGuidance: 23331fecc692d11d85cf24838ed273f2
-    status.ai.openOptions: d387b1ab67586c7a2d83db8900a4dd8e
-    status.ai.openWorkspace: 178247429f30251ce21265570b612e9f
-    status.ai.modelTargets: 8f3ceb96e088f8bdaecc236778401ac9
-    status.ai.localChat: 215a24e3d38fb8b68deea6dad0142326
-    status.ai.apiChat: 6dffd5b9997885efe701631cea5c470d
     pulse.title: 16d2b386b2034b9488996466aaae0b57
     pulse.today: 1dd1c5fb7f25cd41b291d43a89e3aefd
     pulse.yesterday: ebfe9ce86e6e9fb953aa7a25b59c1956
@@ -1563,8 +1630,7 @@ files:
     noteList.conflictCopyBadge: 6c3971119ba0316e6a21bd347295f463
     sharing.share.button: 5a95a425f74314a96f13a2f136992178
     sharing.dialog.title: 5a95a425f74314a96f13a2f136992178
-    sharing.dialog.descriptionNote: 31bffd87abb3df85b4b2190469ea1a84
-    sharing.dialog.descriptionVault: 25f355a57c98c67d727caf636c6c137e
+    sharing.dialog.description: 47ed386bfc22397339c40e97176c33ff
     sharing.scope.label: a4d4c94f776760a37ec9d1d358b6e78a
     sharing.scope.note: 0c0270c6c947785502ef5ca584259222
     sharing.scope.vault: f06fb0afb4808d18123bdfe5a5aa7cff
@@ -1575,9 +1641,32 @@ files:
     sharing.role.viewer: 0b19e616a6f965a1fee427de877c3fd7
     sharing.invite.submit: c6a00f137b92ad22c007677fb2113a9f
     sharing.invite.sent: 6b7ad30230cf2c9870400c1cd453acee
+    sharing.invite.emailed: f1d3dd7031f7117b0834fcc19cef29ec
+    sharing.invitation.sent: 4a917f1e1481b19ef11a9a79defd39f6
+    sharing.invitation.sentAgain: e2c100570b07a6ad5160334dbba23ab8
+    sharing.invitation.notEmailed: bedcda0fd1f6a4035c1377c4af41137d
+    sharing.invitation.github: 3b68dca655afdbb9dda9ec8d34d2da2c
+    sharing.invitation.renewed: 46f63f0c951f28aa969eb362e55c01bb
+    sharing.invitation.copied: 8e8c89add9246488c14c230ba8b95fe4
+    sharing.invitation.cancelled: d973d13ea7c09db39642c9be26cba8d3
+    sharing.invitation.invited: 351c3416f9f8f778bb17467fa53b8397
+    sharing.invitation.expired: d4e494e41a1432ed1a3fee9845c437da
+    sharing.invitation.menu: 7f07293f4e18b9e68d6076193e48e951
+    sharing.invitation.resend: 93cb002d7abfe319ba91cd4cca8cb2c0
+    sharing.invitation.renew: 3c33b62de3bb5033c02391fa7ba57dfe
+    sharing.invitation.copy: e2198d6228e92c77263466f0c7e673de
+    sharing.invitation.cancel: 09a079e0dd829abf5ac4ef399fd10a0b
+    sharing.welcome.note: d5ab8ae80dea8b9ae9f40027e1a50530
+    sharing.welcome.vault: 9e86571f933edf3db3bad94a4e6c47c1
     sharing.error.invalidInvitee: 05ce36361e61f00be49c5e709e6d3532
-    sharing.error.userNotFound: 7cac98287de1d93e7d90dc1a1714fe6d
     sharing.error.invalidRequest: f2aebcda0730fbb3134ee6807fbe5c2e
+    sharing.error.notFound: 920e9a0972a7d209567d2b56c3a319c4
+    sharing.error.ownAccount: 5433a62a6526ebc2ac6c447b6f7fe8c2
+    sharing.error.subscriptionEnded: fa8ee01e7c0d0f7ba9fde349497eaf3f
+    sharing.error.billingError: 5c09754a516d47145a0466fde72ac433
+    sharing.error.billingUnavailable: d943706898edb1e379e8c4ccc735d128
+    sharing.error.noteNotFound: 304f092d57dbb8b3ca950d1dc43d28a9
+    sharing.error.vaultUnreachable: 14f15b6fead8fb5f15b5375edb89671d
     sharing.error.shareLimit: b1849ebddb28c9ee9ef171f2465c8335
     sharing.error.rateLimited: fda4e72287123c9decaf8ed1fad76d4b
     sharing.error.unavailable: 18cd277e95409c395903270ecf7cb462
@@ -1586,6 +1675,9 @@ files:
     sharing.people.empty: a8883ffe61db48609a50ac1bee6e0691
     sharing.people.remove: 98dad3659ede0251418d7a22a1df0fdb
     sharing.people.removeLabel: cc77a2227f753cab2203f0b49add838f
+    sharing.people.guestOn: 7f034fd4bb2b716783c0d71a35396e6d
+    sharing.people.hasAccess: 28a0a059378c54939d38e15da65eb58b
+    sharing.people.removed: 072968806b099a8a14663bd0e093cdc9
     sharing.people.roleLabel: 849ee5bf231f2fec7432219a226b2a52
     sharing.people.scopeVault: f06fb0afb4808d18123bdfe5a5aa7cff
     sharing.sharedWithMe.button: f07e75296c2154ca9a5a5083d0158b85
@@ -1595,8 +1687,17 @@ files:
     sharing.sharedWithMe.from: 6a61dc216de63af463bbf564ebc12bb0
     sharing.sharedWithMe.open: c3bf447eabe632720a3aa1a7ce401274
     sharing.sharedWithMe.openLabel: a64c86443dd775087f080bc37105a756
+    sharing.sharedWithMe.menu: 5e9a22de56b21022756b6a916a0dc65b
     sharing.sharedWithMe.myVault: 117180f2563a5c458ec0553c94aea3e5
     sharing.sharedWithMe.shareVault: 92e32720a91f3ac8579e7b15fb168a09
+    sharing.leave.action: 036962b81d30874aab23e47c3dec9325
+    sharing.leave.vault: b62a2612821e6411dc122ffcc3b884c2
+    sharing.leave.note: 99031381976aee8fc8015e0021ea9c57
+    sharing.leave.title: 3b2f6b2051134780adead0662c4d1c3d
+    sharing.leave.text: 3687058d793548afb46015fd7467a987
+    sharing.leave.textUnnamed: 7ce0fbe7fa66057b20a2a54d347dcb84
+    sharing.leave.stillInVault: cc6833c4adfbb0b78dd7b962374d2b3c
+    sharing.leave.confirm: a52945dbe283de2f7e9d63ca3417f36a
     sharing.status.editor: 570b51e7fa0bcf20c95a1c2d12b46f9a
     sharing.status.viewer: ca27716a9affad2ae56052e5e2470099
     sharing.readOnly.banner: 375ea827f2615ccd503376bfe4123367
@@ -1604,28 +1705,39 @@ files:
     sharing.revoked.description: f49060d7f6f4c8292b73e0f2279aeeff
     sharing.revoked.linkDescription: e163572d5ce81cdb6cb838c184c6242f
     sharing.access.guest: 8703166d9e31dc54cb8e1243a2279553
+    sharing.access.guestNone: 6c751726aaab3e4702a0302207d0bb4f
     sharing.access.guestFull: f5c25466253b5331acb85500dd770508
     sharing.access.member: e6de29253238335ba0564d7c6f0d5601
     sharing.seat.title: b8a1f8c1ffdbd12bc62b55d3db3ead46
-    sharing.seat.body: c3bc7bb596d08f6441531c7f2c546c67
-    sharing.seat.bodyCount: 43bab8ad984f0099c44e80e6e88362f4
+    sharing.seat.one: 319cf4e3fa95a71492547ffd510b4f8f
+    sharing.seat.several: bf610ea984e33c7aa967f463169f9074
+    sharing.seat.perYear: e677d8024f623bf16718798871e5642a
+    sharing.seat.perMonth: b228e5de1934d925cd924480ce3c7f97
+    sharing.seat.trial: 46dd2c4e85d59d5ee51aebe90541abb7
+    sharing.seat.due: 57cbf55e62f9deb1f5affff605396c02
+    sharing.seat.dueTogether: 4bc99c9f46a4eddf88a092435876745b
     sharing.seat.confirm: 70d9be9b139893aa6c69b5e77e614311
     sharing.seat.cancel: ea4788705e6873b424c65e91c2846b19
     sharing.seat.cancelled: f08497fcf3651785a701dd4ea46518f5
-    sharing.error.seatRequired: 5b1900be6b8b8a97c72f5df0f76c4310
-    sharing.error.guestLimit: b60d3a71ab8a91a9525be4c3bb0fcc8c
+    sharing.error.seatRequired: d793b81e8374dceb89a1c0451479a799
+    sharing.error.guestLimit: 6c93d8834b30b6e49d218698d9189a69
     sharing.people.member: 858ba4765e53c712ef672a9570474b1d
     sharing.people.guest: adb831a7fdd83dd1e2a309ce7591dff8
     sharing.link.title: a6cc403d566c172d9e2157045bbafb4c
     sharing.link.label: 49ea0956d7b8a95a6fbbf3d85dde882a
     sharing.link.off: 7573b8110a24d08a0625c0af718c7ffb
     sharing.link.viewer: 0b19e616a6f965a1fee427de877c3fd7
-    sharing.link.commenter: 7856546c1234a5315ed50848c5ba5941
     sharing.link.editor: 02bde09c886a1ba339ef4768df372281
     sharing.link.hint: 45d4ed24cb815e8dc51b44260e6b107e
     sharing.link.copy: b75833669968adbef634495636e3fe50
     sharing.link.copied: a58252e21aaf876bf7b64c05cce1c477
     sharing.link.revoked: 1fcccde3b80a17ae0297b453200de29e
+    sharing.links.title: b16d1d72ca3abc61a049139b6d0522d4
+    sharing.links.empty: 1f9e33be225634d65920b90e1e1418b4
+    sharing.links.roleLabel: ad9be3ba0eac58768c348f3268ded383
+    sharing.links.menu: 94b508cfbc66c05dceaac7d4941b5a93
+    sharing.links.open: d755f2315905c3dbc605d4b56c9ef974
+    sharing.links.turnOff: ab5458ddc0313d684387b0a4a42b95d4
     sharing.status.linkEditor: 36e8e68dc0f482e8c1c12fa32a306eef
     sharing.status.linkViewer: 9cdd8e11f5d07da259f59b6f62070d3f
     collab.presence.linkVisitor: 3ab91e9246b0713c05b7ae2a6139ad12

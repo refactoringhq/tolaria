@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { invitation } from './invitations.testUtils'
 import type { OutgoingShare } from './sharesApi'
 import {
+  forgetInvitation,
   forgetOutgoingShare,
   forgetShareLink,
   getSharing,
   refreshSharing,
+  rememberInvitation,
   rememberOutgoingShare,
   rememberShareLink,
   resetSharingForTests,
@@ -35,14 +38,15 @@ afterEach(() => {
 })
 
 describe('the share records of the page', () => {
-  it('knows the own vault, its shares and what is shared with the user', async () => {
-    vi.stubGlobal('fetch', routes(Response.json({ vaultId: 'v_1', shares: [SHARE] }), Response.json({ shares: [INCOMING] })))
+  it('knows the own vault, its shares, who is invited and what is shared with the user', async () => {
+    const open = invitation()
+    vi.stubGlobal('fetch', routes(Response.json({ vaultId: 'v_1', shares: [SHARE], invitations: [open] }), Response.json({ shares: [INCOMING] })))
     const changed = vi.fn()
     subscribeSharing(changed)
 
     await refreshSharing()
 
-    expect(getSharing()).toEqual({ status: 'available', vaultId: 'v_1', outgoing: [SHARE], incoming: [INCOMING], seats: null, links: [] })
+    expect(getSharing()).toEqual({ status: 'available', vaultId: 'v_1', outgoing: [SHARE], invitations: [open], incoming: [INCOMING], seats: null, links: [] })
     expect(changed).toHaveBeenCalled()
   })
 
@@ -97,6 +101,16 @@ describe('the share records of the page', () => {
 
     forgetOutgoingShare(SHARE.id)
     expect(getSharing().outgoing).toEqual([])
+  })
+
+  it('shows an invitation sent, changed or taken back in this page at once (TOL-638)', () => {
+    const open = invitation()
+    rememberInvitation(open)
+    rememberInvitation({ ...open, role: 'viewer' })
+    expect(getSharing().invitations).toEqual([{ ...open, role: 'viewer' }])
+
+    forgetInvitation(open.id)
+    expect(getSharing().invitations).toEqual([])
   })
 
   it('knows the seats and public links, and shows a link changed or revoked in this page at once (TOL-431)', async () => {

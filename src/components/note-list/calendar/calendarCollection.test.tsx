@@ -244,6 +244,35 @@ describe("calendar collection layout", () => {
 		});
 	});
 
+	it("saves the month week number setting and toggles it off again", async () => {
+		const initial = render(<Harness />);
+		await chooseMenuOption("layout-menu-button", "layout-option-calendar");
+		const toggle = () =>
+			chooseMenuOption(
+				"calendar-date-menu-button",
+				"calendar-show-week-numbers",
+			);
+		const numbers = () => screen.queryAllByTestId("calendar-week-number");
+		expect(numbers()).toHaveLength(0);
+		await toggle();
+		expect(numbers()).toHaveLength(5);
+		expect(trackEvent).toHaveBeenCalledWith("calendar_settings_changed", {
+			setting: "showWeekNumbers",
+		});
+		initial.unmount();
+		invoke.mockResolvedValueOnce({
+			"type:Project": savedLayouts().at(-1).presentation,
+		});
+		render(<Harness />);
+		await screen.findByTestId("calendar-board");
+		expect(numbers()).toHaveLength(5);
+		fireEvent.mouseDown(screen.getByTestId("calendar-view-week"));
+		expect(numbers()).toHaveLength(0);
+		fireEvent.mouseDown(screen.getByTestId("calendar-view-month"));
+		await toggle();
+		expect(numbers()).toHaveLength(0);
+	});
+
 	it("restores the saved calendar settings when the list opens again", async () => {
 		invoke.mockResolvedValueOnce({
 			"type:Project": {

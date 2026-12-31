@@ -1,14 +1,15 @@
 import * as Y from 'yjs'
 import { type NoteCodec, type NoteVersion, reconcile, setRevision } from '../../../../packages/markdown-yjs/src/index.ts'
 import { DOC_FORMAT, DOC_META, DOC_META_MAP } from '../../../../packages/protocol/src/index.ts'
-import { type CoAuthor, CoAuthors } from '../coAuthors.ts'
+import type { Writer } from '../commitWriters.ts'
 import type { DocId } from '../docIndex.ts'
 import { blobEtag, type VaultPath } from '../paths.ts'
 import { type LinkRewrites, rewriteLinks } from '../renameLinks.ts'
 import type { StoredFile, Vault } from '../vault.ts'
 import { type FlushPolicy, FlushScheduler, type Timers } from './flush.ts'
 import { patchLiveLinks } from './liveLinks.ts'
-import { type Peer, Room } from './room.ts'
+import { type LiveImages, LiveWriters } from './liveWriters.ts'
+import { Room } from './room.ts'
 import type { SnapshotStore } from './snapshots.ts'
 
 /** Origin of the changes the server itself makes to a document; they are not user edits. */
@@ -57,14 +58,18 @@ export class NoteSession {
   /** Path of the conflict copy of the last fork, as announced in `meta`. */
   private conflictCopy: string | null = null
   /** Who edited the document since it was last written: the next commit names them. */
-  private readonly editors = new CoAuthors()
+  private readonly editors: LiveWriters
   private work: Promise<unknown> = Promise.resolve()
 
   private constructor({ docId, path }: SessionTarget, services: SessionServices) {
     this.docId = docId
     this.path = path
     this.services = services
-    this.room = new Room((doc) => services.codec.violation(doc))
+    this.editors = new LiveWriters(services.codec)
+    this.room = new Room(
+      (doc) => services.codec.violation(doc),
+      (change) => this.editors.changing(change),
+    )
     this.scheduler = new FlushScheduler(services.policy, () => this.background(() => this.flush()), services.timers)
   }
 
@@ -76,6 +81,7 @@ export class NoteSession {
     if (snapshot) {
       Y.applyUpdate(session.doc, snapshot.state, SERVER_ORIGIN)
       await session.rebase(snapshot.base)
+      if (session.dirty) session.editors.found({ doc: session.doc, saved: snapshot.base.markdown })
       await session.takeIn(file)
     } else {
       await session.adopt({ markdown: utf8(file.bytes), revision: file.etag })
@@ -106,26 +112,30 @@ export class NoteSession {
     this.scheduler.reset()
     const plan: { written: Base | null } = { written: null }
     // Filled once the document is read, so whoever edits after that is named by the next write.
-    const coAuthors: CoAuthor[] = []
+    const writers: Writer[] = []
     const result = await this.services.vault
       .update(
         this.path,
         async (current) => {
           plan.written = await this.fileContent(current)
           // With the file there, the document is either written now or says what the file says.
-          if (current) coAuthors.push(...this.editors.take())
+          if (current) writers.push(...this.takeWriters())
           return plan.written ? Buffer.from(plan.written.markdown) : null
         },
-        coAuthors,
+        writers,
       )
       .catch((error: unknown) => {
-        this.editors.add(coAuthors)
+        this.editors.giveBack(writers, this.doc)
         throw error
       })
     this.writing = null
     if (!result || !plan.written) return 'skipped'
-    // A commit that landed mid-write took the path; the file change it caused was reconciled.
-    if (result.outcome === 'conflict') return 'conflict'
+    if (result.outcome === 'conflict') {
+      // A commit that landed mid-write took the path; the file change it caused was reconciled.
+      // The document still has the edits, so the next commit names whoever made them.
+      this.editors.giveBack(writers, this.doc)
+      return 'conflict'
+    }
     this.rebaseTo(plan.written)
     await this.saveSnapshot()
     return 'written'
@@ -179,8 +189,13 @@ export class NoteSession {
   }
 
   /** Who edited the document since it was last written, forgotten here: for writing it elsewhere. */
-  takeCoAuthors(): CoAuthor[] {
-    return this.editors.take()
+  takeWriters(): Writer[] {
+    return this.editors.take(this.doc)
+  }
+
+  /** The images the document shows, and those people of the vault put in since it was last written. */
+  images(): LiveImages {
+    return this.editors.imagesIn(this.doc)
   }
 
   /** Resolves when background work (scheduled flushes, conflict copies) has finished. */
@@ -228,7 +243,7 @@ export class NoteSession {
   private edited(origin: unknown): void {
     if (origin === SERVER_ORIGIN) return
     this.scheduler.touch()
-    this.editors.add((origin as Peer | null)?.coAuthors ?? [])
+    this.editors.edited(origin)
   }
 
   /** Computed after the pull, with nothing but microtasks between reading the document and returning. */

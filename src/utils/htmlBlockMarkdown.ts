@@ -165,7 +165,7 @@ function readSourceCodeBlock(block: BlockLike): HtmlBlockPayload | null {
 }
 
 function fenceLengthForMarkup(markup: string): number {
-  const longestRun = Math.max(0, ...Array.from(markup.matchAll(/`+/gu), match => match[0].length))
+  const longestRun = Math.max(0, ...Array.from(markup.matchAll(/`+/g), match => match[0].length))
   return Math.max(3, longestRun + 1)
 }
 

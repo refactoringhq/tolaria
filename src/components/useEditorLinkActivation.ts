@@ -6,7 +6,7 @@ const CODE_BLOCK_CONTEXT_SELECTOR = '[data-content-type="codeBlock"], pre'
 const INLINE_CODE_SELECTOR = 'code'
 const HEADING_SELECTOR = '[data-content-type="heading"], h1, h2, h3, h4, h5, h6'
 const MOUSEDOWN_URL_SUPPRESSION_MS = 750
-const MARKDOWN_NOTE_EXT_RE = /\.(?:md|markdown)$/iu
+const MARKDOWN_NOTE_EXT_RE = /\.(?:md|markdown)$/i
 const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/iu
 const WIKILINK_SELECTOR = '.wikilink[data-target]'
 type LinkSourcePath = string | null | undefined

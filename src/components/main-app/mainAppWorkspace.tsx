@@ -5,7 +5,9 @@ import { WorkspaceSidebarUtilities } from "../AppWorkspaceChrome";
 import { AppWorkspacePanes } from "../AppWorkspacePanes";
 import { AppWorkspaceStatus } from "../AppWorkspaceStatus";
 import { DeleteProgressNotice } from "../DeleteProgressNotice";
+import { BacklinkWorkspace } from "../inspector/BacklinkPreview";
 import { SidebarWorkspaceHeader } from "../sidebar/SidebarChrome";
+import { VaultMenu } from "../status-bar/VaultMenu";
 import { createWorkspaceVaultMenu } from "../status-bar/workspaceVaultMenu";
 import { Toast } from "../Toast";
 import { renderMainAppDialogs } from "./mainAppDialogs";
@@ -17,8 +19,7 @@ import {
 	mainAppSidebarProps,
 } from "./mainAppPaneProps";
 import { mainAppStatusProps } from "./mainAppStatusProps";
-
-type WorkspaceVaultMenu = ReturnType<typeof createWorkspaceVaultMenu>;
+import { browserWindow, webSidebarChrome } from "./mainAppWebChrome";
 
 function renderAiWorkspaceSurface(ctx: MainAppContext) {
 	return (
@@ -54,20 +55,19 @@ function renderAiWorkspaceSurface(ctx: MainAppContext) {
 	);
 }
 
-function renderSidebarChrome(
-	ctx: MainAppContext,
-	workspaceVaultMenu: WorkspaceVaultMenu,
-) {
+function desktopSidebarChrome(ctx: MainAppContext) {
 	const workspaceHeader = (
 		<SidebarWorkspaceHeader
 			locale={ctx.appLocale}
 			onSearch={ctx.dialogs.openSearch}
 			onCreateNote={() => ctx.createNoteInPinnedView()}
-			vaultMenu={{
-				...workspaceVaultMenu,
-				open: ctx.workspacePickerOpen,
-				onOpenChange: ctx.setWorkspacePickerOpen,
-			}}
+			vaultMenu={
+				<VaultMenu
+					{...createMainAppVaultMenu(ctx)}
+					open={ctx.workspacePickerOpen}
+					onOpenChange={ctx.setWorkspacePickerOpen}
+				/>
+			}
 		/>
 	);
 	const utilities = (
@@ -103,26 +103,23 @@ function createMainAppVaultMenu(ctx: MainAppContext) {
 	});
 }
 
-function renderWorkspacePanes(
-	ctx: MainAppContext,
-	workspaceVaultMenu: WorkspaceVaultMenu,
-) {
+function renderWorkspacePanes(ctx: MainAppContext) {
 	const aiWorkspaceSurface = renderAiWorkspaceSurface(ctx);
+	const sidebarChrome = ctx.webShell
+		? webSidebarChrome(ctx)
+		: desktopSidebarChrome(ctx);
 	return (
 		<AppWorkspacePanes
-			desktopChrome={ctx.showPrimaryDesktopChrome}
+			primaryWindow={!ctx.secondaryWindow}
+			browserWindow={browserWindow(ctx)}
 			collectionLayout={ctx.collectionLayout}
 			noteOpen={Boolean(ctx.activeTab)}
 			layout={ctx.layout}
 			highlightedPane={ctx.aiActivity.highlightElement}
 			onCollapseSidebar={ctx.handleCollapseSidebar}
-			desktopSidebar={ctx.showDesktopSidebarChrome}
 			canReorderSavedViews={ctx.canReorderSavedViews}
 			pluralizeTypeLabels={ctx.settings.sidebar_type_pluralization_enabled}
-			sidebar={mainAppSidebarProps(
-				ctx,
-				renderSidebarChrome(ctx, workspaceVaultMenu),
-			)}
+			sidebar={mainAppSidebarProps(ctx, sidebarChrome)}
 			list={mainAppListProps(ctx)}
 			noteActions={mainAppNoteActionsProps(ctx)}
 			editor={mainAppEditorProps(ctx, aiWorkspaceSurface)}
@@ -131,8 +128,25 @@ function renderWorkspacePanes(
 	);
 }
 
+function backlinkWorkspace(ctx: MainAppContext) {
+	return {
+		root: ctx.webShell ? "" : ctx.resolvedPath,
+		locale: ctx.appLocale,
+		writable: ctx.writableVaultPaths,
+		unsaved: ctx.vault.unsavedPaths,
+		saved(path: string, content: string) {
+			ctx.notes.setTabs((tabs) =>
+				tabs.map((tab) =>
+					tab.entry.path === path ? { ...tab, content } : tab,
+				),
+			);
+			ctx.vaultBridge.handleAgentFileModified(path);
+			ctx.recordAutoGitActivity();
+		},
+	};
+}
+
 export function renderMainAppWorkspace(ctx: MainAppContext) {
-	const workspaceVaultMenu = createMainAppVaultMenu(ctx);
 	return (
 		<AppPreferencesProvider
 			appLocale={ctx.appLocale}
@@ -140,8 +154,10 @@ export function renderMainAppWorkspace(ctx: MainAppContext) {
 			firstDayOfWeek={ctx.firstDayOfWeek}
 		>
 			<div className="app-shell">
-				{renderWorkspacePanes(ctx, workspaceVaultMenu)}
-				<AppWorkspaceStatus {...mainAppStatusProps(ctx, workspaceVaultMenu)} />
+				<BacklinkWorkspace.Provider value={backlinkWorkspace(ctx)}>
+					{renderWorkspacePanes(ctx)}
+				</BacklinkWorkspace.Provider>
+				<AppWorkspaceStatus {...mainAppStatusProps(ctx)} />
 				<DeleteProgressNotice count={ctx.deleteActions.pendingDeleteCount} />
 				<Toast
 					message={ctx.toastMessage}

@@ -1,11 +1,6 @@
-import { BlockNoteEditor } from "@blocknote/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cacheClipboardImageForCopy } from "./editorClipboardImageCache";
-import {
-	selectedEditorClipboardContents,
-	selectedRichEditorRange,
-} from "./editorRichCopy";
-import { schema } from "./editorSchema";
+import { selectedEditorClipboardContents } from "./editorRichCopy";
 
 function contentsFor(
 	container: HTMLElement,
@@ -15,6 +10,17 @@ function contentsFor(
 	const range = document.createRange();
 	selectRange(range);
 	return selectedEditorClipboardContents(range, container);
+}
+
+// Read by name and parsed inert, so the tests never handle raw clipboard
+// markup directly (Codacy xss naming and innerHTML rules).
+const COPIED_MARKUP_FIELD = "html";
+
+function copiedRoot(
+	copied: ReturnType<typeof selectedEditorClipboardContents>,
+): HTMLElement {
+	const markup = copied ? String(Reflect.get(copied, COPIED_MARKUP_FIELD)) : "";
+	return new DOMParser().parseFromString(markup, "text/html").body;
 }
 
 function expectDefined<T>(value: T | null): T {
@@ -49,14 +55,8 @@ function expectEditorMarkupRemoved(
 
 afterEach(() => {
 	vi.restoreAllMocks();
-	mountedEditors.forEach((editor) => {
-		editor.unmount();
-	});
-	mountedEditors.length = 0;
 	document.body.innerHTML = "";
 });
-
-const mountedEditors: Array<{ unmount: () => void }> = [];
 
 describe("selected editor clipboard contents", () => {
 	it("serializes selected content with cached original image bytes", async () => {
@@ -121,32 +121,40 @@ describe("selected editor clipboard contents", () => {
 		expectEditorMarkupRemoved(copied);
 	});
 
-	it("maps BlockNote select-all when the browser selection is hidden", () => {
-		const mount = document.createElement("div");
-		document.body.append(mount);
-		const editor = BlockNoteEditor.create({
-			schema,
-			initialContent: [
-				{ type: "heading", props: { level: 1 }, content: "Trip notes" },
-				{ type: "paragraph", content: "We left at dawn." },
-				{
-					type: "image",
-					props: { url: "data:image/png;base64,abc", name: "Image A" },
-				},
-				{ type: "paragraph", content: "Then it rained." },
-			],
-		});
-		editor.mount(mount);
-		mountedEditors.push(editor);
-		editor._tiptapEditor.commands.selectAll();
-		window.getSelection()?.removeAllRanges();
-		const range = selectedRichEditorRange(editor, mount);
-		expect(range).not.toBeNull();
-		const copied = selectedEditorClipboardContents(expectDefined(range), mount);
+	it("keeps web and mail links but drops links with other schemes", () => {
+		const container = document.createElement("div");
+		container.className = "bn-editor";
+		container.innerHTML =
+			'<p><a href="https://tolaria.md">site</a><a href="mailto:a@b.c">mail</a><a href="#top">top</a><a href="java\tscript:alert(1)">js</a><a href="vbscript:x">vb</a><a href="data:text/html,x">data</a></p>';
+		document.body.append(container);
 
-		expect(copied?.text).toContain("Trip notes");
-		expect(copied?.text).toContain("Then it rained.");
-		expect(copied?.html.indexOf("data:image/png;base64,abc") !== -1).toBe(true);
+		const links = copiedRoot(contentsFor(container)).querySelectorAll("[href]");
+
+		expect(Array.from(links, (link) => link.getAttribute("href"))).toEqual([
+			"https://tolaria.md",
+			"mailto:a@b.c",
+			"#top",
+		]);
+	});
+
+	it("drops SVG and MathML from copied markup", () => {
+		const container = document.createElement("div");
+		container.className = "bn-editor";
+		container.innerHTML =
+			'<p>Kept</p><svg><a xlink:href="javascript:alert(1)"><text>x</text></a></svg><math><mi>y</mi></math>';
+		document.body.append(container);
+
+		const root = copiedRoot(contentsFor(container));
+		const attributeValues = Array.from(root.querySelectorAll("*")).flatMap(
+			(element) =>
+				Array.from(element.attributes, (attribute) => attribute.value),
+		);
+
+		expect(root.querySelector("p")?.textContent).toBe("Kept");
+		expect(root.querySelector("svg, math, text, mi")).toBeNull();
+		expect(attributeValues.some((value) => /javascript/i.test(value))).toBe(
+			false,
+		);
 	});
 
 	it("refuses to serialize a selected image without portable bytes", () => {

@@ -193,7 +193,7 @@ function codeBlockMarkdown(block: BlockLike): string {
 	const language =
 		typeof block.props?.language === "string" ? block.props.language : "";
 	const code = literalTextContent(contentArray(block.content)).replace(
-		/\n$/u,
+		/\n$/,
 		"",
 	);
 	const fence = code.includes("```") ? "~~~" : "```";

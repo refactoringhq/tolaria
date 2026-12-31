@@ -2,12 +2,17 @@
 // No runtime dependencies and no Node or DOM APIs: the server and the web client import it as-is.
 
 /** `major.minor`. Minor versions only add; a different major is a different protocol. */
-export const PROTOCOL_VERSION = '1.12'
+export const PROTOCOL_VERSION = '1.15'
 export const PROTOCOL_MAJOR = 1
 /** Sent by the server on every response; clients may send it to assert the major they speak. */
 export const PROTOCOL_HEADER = 'tolaria-protocol-version'
 /** Response header on note reads: the id of the note's collaborative document. */
 export const DOC_ID_HEADER = 'tolaria-doc-id'
+/**
+ * Response header (since 1.14): at least one note the access ticket names is not where the ticket
+ * says any more. Whoever minted the ticket then asks `POST /v1/access/places` where it is.
+ */
+export const ACCESS_MOVED_HEADER = 'tolaria-access-moved'
 /** Every route of this major lives under this prefix. */
 export const API_PREFIX = '/v1'
 
@@ -35,10 +40,14 @@ export const ROUTES = {
   attachmentImports: `${API_PREFIX}/attachments/imports`,
   /** Withdraws access a subject's access tickets gave, open connections included; owner only (since 1.9). */
   accessRevocations: `${API_PREFIX}/access/revocations`,
+  /** Tells the bearer token holder where notes are now that were somewhere else (since 1.14). */
+  accessPlaces: `${API_PREFIX}/access/places`,
   /** `${history}/<path>`: the checkpoints of one note, or one checkpoint's content (since 1.11). */
   history: `${API_PREFIX}/history`,
   /** Puts a checkpoint's content back into its note as a new checkpoint (since 1.11). */
   restore: `${API_PREFIX}/restore`,
+  /** The notes that were deleted, for people who can read the whole vault (since 1.13). */
+  deleted: `${API_PREFIX}/deleted`,
 } as const
 
 /**
@@ -135,6 +144,31 @@ export interface AccessGrant {
   /** `*` for the whole vault, or a note path. */
   scope: string
   role: AccessRole
+  /**
+   * Optional (since 1.14): what whoever minted the ticket calls this grant, at most 64 letters,
+   * digits, `-` and `_`. The server hands it back with the grant, so a client can tell that the
+   * same note is somewhere else now. It has no say in what the grant opens.
+   */
+  id?: string
+}
+
+/** A grant as the server hands it back. */
+export interface HeldGrant extends AccessGrant {
+  /**
+   * Optional (since 1.14): the path the ticket names, when the note is somewhere else by now. An
+   * address that was made with it can then still lead to the note.
+   */
+  was?: string
+}
+
+/** A grant that can say which note it means, whatever its path is called by now. */
+export interface DatedGrant extends AccessGrant {
+  /**
+   * Optional (since 1.14), for a note path only: the commit in which the note was at `scope`. The
+   * grant then follows the note through renames and moves, ends while the note is deleted, and
+   * never covers another note that has taken the path. Without it the grant covers the path.
+   */
+  at?: string
 }
 
 /** Longest `author.name` and `author.email` of an access ticket (since 1.10). */
@@ -155,7 +189,9 @@ export interface AccessTicketPayload {
   v: typeof ACCESS_TICKET_VERSION
   /** Stable id of the user the ticket was minted for. */
   sub: string
-  grants: AccessGrant[]
+  grants: DatedGrant[]
+  /** Optional (since 1.14): the `at` of every note grant that has none of its own. */
+  at?: string
   /** Milliseconds since the epoch, on the minting front end's clock. */
   iat: number
   exp: number
@@ -163,16 +199,21 @@ export interface AccessTicketPayload {
   author?: AccessTicketAuthor
 }
 
-/** What the caller of `GET /v1/vault` may do: `subject` is null for the bearer token (the owner). */
+/**
+ * What the caller of `GET /v1/vault` may do: `subject` is null for the bearer token (the owner).
+ * The scope of a note's grant is the path the note has now (since 1.14).
+ */
 export interface VaultAccess {
   subject: string | null
-  grants: AccessGrant[]
+  grants: HeldGrant[]
 }
 
 export interface AccessRevocationRequest {
   subject: string
   /** What the subject still holds; open connections these do not cover are closed. Default none. */
-  grants?: AccessGrant[]
+  grants?: DatedGrant[]
+  /** Optional (since 1.14): the `at` of every note grant that has none of its own. */
+  at?: string
   /** Tickets of the subject issued at or before this time (ms, minting clock) are refused. Default now. */
   before?: number
 }
@@ -181,6 +222,51 @@ export interface AccessRevocationResult {
   /** Websockets and change feeds that were closed. */
   closed: number
 }
+
+/**
+ * A note as its share knows it (since 1.14): by where it was in one commit, which stays true
+ * whatever happens to the vault later.
+ */
+export interface NotePlaceQuery {
+  path: string
+  /** The commit in which the note was at `path`. Without it the note that is there now is meant. */
+  at?: string
+  /**
+   * Instead of `at`, for a share that never kept a commit: when it was made, in ms. The vault
+   * then only knows the note while it is still at the `path` it was shared at.
+   */
+  since?: number
+  /** With `at`: a later commit in which the note is known to be gone. */
+  goneBy?: string
+}
+
+/** Body of `POST /v1/access/places` (since 1.14), for the bearer token holder. */
+export interface NotePlacesRequest {
+  notes: NotePlaceQuery[]
+}
+
+/** Where the note is now, in the form the next question about it takes. */
+export interface NotePlaceAnswer {
+  /** Its path now, or the last one it had. */
+  path: string
+  /** The commit in which it is there. Left out when the vault does not know the note. */
+  at?: string
+  /** Set while the note is gone: the commit up to which it did not come back. */
+  goneBy?: string
+  /** Its title now; left out while it is gone. */
+  title?: string
+}
+
+export interface NotePlacesResponse {
+  /**
+   * One answer per question, in the order of the questions. An answer with a new commit is one
+   * to keep instead of the question: the git remote has that commit, so it stays known.
+   */
+  notes: NotePlaceAnswer[]
+}
+
+/** Most notes one `POST /v1/access/places` asks about. */
+export const NOTE_PLACES_MAX = 1000
 
 /** Query parameter of `GET /v1/history/<path>` that asks for one checkpoint's content (since 1.11). */
 export const HISTORY_CHECKPOINT_PARAM = 'checkpoint'
@@ -211,7 +297,45 @@ export const HISTORY_MAX_CHECKPOINTS = 100
 export interface RestoreRequest {
   path: string
   checkpoint: string
+  /**
+   * Restores only while nothing is at `path`, and is refused with `destination_exists` otherwise
+   * (since 1.13): a deleted note comes back without replacing a newer one in its place.
+   */
+  ifAbsent?: boolean
 }
+
+/** Query parameter of `GET /v1/deleted`: leaves out the notes deleted before this ISO 8601 time (since 1.13). */
+export const DELETED_NOTES_SINCE_PARAM = 'since'
+
+/** Query parameter of `GET /v1/deleted`: the `next` of the part to go on from (since 1.13). */
+export const DELETED_NOTES_CURSOR_PARAM = 'cursor'
+
+/** A note that was deleted and is not there again (since 1.13). */
+export interface DeletedNote {
+  path: string
+  title: string
+  /** Its type, as in the vault's list of notes. */
+  type: string | null
+  /** ISO 8601 time of the deletion. */
+  deletedAt: string
+  /** Who deleted it: the co-author named in the change, else the committer's name. */
+  deletedBy: string
+  /** Its last version: what `POST /v1/restore` brings back. */
+  checkpoint: string
+}
+
+/**
+ * `GET /v1/deleted`: one part of the list, newest first. A part can be short or even empty
+ * although others follow, because a long history is looked through step by step.
+ */
+export interface DeletedNotesResponse {
+  notes: DeletedNote[]
+  /** Opaque: the `cursor` that asks for the next part; null after the last one. */
+  next: string | null
+}
+
+/** The committer of every change the server makes. A change without a co-author is its owner's. */
+export const SERVER_COMMITTER_NAME = 'Tolaria Remote'
 
 export const FILE_CAPABILITIES = [
   'files.read',
@@ -234,6 +358,9 @@ export const FILE_CAPABILITIES = [
   'access.authors',
   'history.read',
   'history.restore',
+  'history.deleted',
+  'access.places',
+  'access.images',
 ] as const
 /** Advertised only by servers that serve the collaboration channel. */
 export const COLLAB_CAPABILITIES = ['collab.yjs', 'collab.awareness', 'collab.tickets'] as const
@@ -369,6 +496,8 @@ export interface DeleteResult {
   path: string
   commit: string
   pushed: boolean
+  /** The note's last version (since 1.14): what `POST /v1/restore` brings back. */
+  checkpoint?: string
 }
 
 export interface SearchMatch {

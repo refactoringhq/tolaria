@@ -93,6 +93,11 @@ describe('a chat turn with the account model', () => {
     await streamAccountAiModel({ message: 'x', callbacks: refused })
     expect(shownError(refused)).toContain('Too many AI requests')
 
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: { code: 'no_credit' } }, { status: 502 })))
+    const unpaid = callbacks()
+    await streamAccountAiModel({ message: 'x', callbacks: unpaid })
+    expect(shownError(unpaid)).toContain('no credit is left')
+
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
     const failed = callbacks()
     await streamAccountAiModel({ message: 'x', callbacks: failed })

@@ -1,35 +1,23 @@
-import { CaretDown, Cube } from "@phosphor-icons/react";
-import { type ReactNode, type RefObject, useState } from "react";
-import { ActionTooltip } from "@/components/ui/action-tooltip";
-import { Button } from "@/components/ui/button";
+import { type ReactNode, useState } from "react";
 import {
 	Popover,
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import { type AppLocale, translate } from "../../lib/i18n";
-import { workspaceLabelFromVault } from "../../utils/workspaces";
 import { ConfirmDeleteDialog } from "../ConfirmDeleteDialog";
 import type { VaultOption } from "./types";
 import { useVaultMenuModel } from "./useVaultMenuModel";
 import { VaultMenuList } from "./VaultMenuList";
 import { VaultMenuAction, VaultMenuHeader } from "./VaultMenuRows";
+import { VaultMenuTrigger } from "./VaultMenuTrigger";
+import { vaultLabelAt } from "./vaultLabel";
 import type {
 	VaultMenuPopoverProps,
 	VaultMenuRemoveConfirmDialogProps,
 	VaultMenuWorkspaceSectionProps,
 } from "./vaultMenuComponentTypes";
-import { getVaultTriggerClassName } from "./vaultMenuTrigger";
 import type { VaultMenuProps } from "./vaultMenuTypes";
-
-function activeVaultDisplayLabel(
-	vault: VaultOption | undefined,
-	locale: AppLocale,
-): string {
-	return vault?.label
-		? workspaceLabelFromVault(vault)
-		: translate(locale, "status.vault.default");
-}
 
 interface VaultMenuDisplayInput {
 	vaults: VaultOption[];
@@ -47,10 +35,7 @@ function vaultMenuDisplay({
 	multiWorkspaceEnabled,
 }: VaultMenuDisplayInput) {
 	return {
-		activeVaultLabel: activeVaultDisplayLabel(
-			vaults.find((vault) => vault.path === defaultPath),
-			locale,
-		),
+		activeVaultLabel: vaultLabelAt(vaults, defaultPath, locale),
 		canRemove: !!onRemoveVault && vaults.length > 1,
 		menuMinWidth: multiWorkspaceEnabled ? 340 : 220,
 	};
@@ -126,11 +111,16 @@ function VaultMenuPopover(options: VaultMenuPopoverProps) {
 		onSelectVault,
 		setOpen,
 		setVaultPendingRemoval,
-		sidebar,
 		vaults,
 	} = options;
-	const content = (
-		<>
+	return (
+		<PopoverContent
+			align="start"
+			side="bottom"
+			className="max-h-[var(--radix-popover-content-available-height)] max-w-[var(--radix-popover-content-available-width)] overflow-y-auto p-1.5"
+			style={{ width: menuMinWidth }}
+			data-testid="vault-menu-popover"
+		>
 			{multiWorkspaceEnabled && (
 				<VaultMenuWorkspaceSection
 					locale={locale}
@@ -152,12 +142,7 @@ function VaultMenuPopover(options: VaultMenuPopoverProps) {
 				vaults={vaults}
 			/>
 			<VaultMenuActions actions={actions} locale={locale} setOpen={setOpen} />
-		</>
-	);
-	return (
-		<VaultMenuPopup sidebar={sidebar} width={menuMinWidth}>
-			{content}
-		</VaultMenuPopup>
+		</PopoverContent>
 	);
 }
 
@@ -191,62 +176,15 @@ function VaultMenuActions({
 	);
 }
 
-function VaultMenuPopup({
-	sidebar,
-	width,
-	children,
-}: {
-	sidebar?: boolean;
-	width: number;
-	children: ReactNode;
-}) {
-	if (sidebar) {
-		return (
-			<PopoverContent
-				align="start"
-				side="bottom"
-				className="max-h-[var(--radix-popover-content-available-height)] max-w-[var(--radix-popover-content-available-width)] overflow-y-auto p-1.5"
-				style={{ width: width }}
-				data-testid="vault-menu-popover"
-			>
-				{children}
-			</PopoverContent>
-		);
-	}
-
-	return (
-		<div
-			style={{
-				position: "absolute",
-				bottom: "100%",
-				left: 0,
-				marginBottom: 4,
-				background: "var(--sidebar)",
-				border: "1px solid var(--border)",
-				borderRadius: 6,
-				padding: 6,
-				minWidth: width,
-				boxShadow: "0 4px 12px var(--shadow-dialog)",
-				zIndex: 1000,
-			}}
-			data-testid="vault-menu-popover"
-		>
-			{children}
-		</div>
-	);
-}
-
 export function VaultMenu(props: VaultMenuProps) {
 	const {
 		vaults,
 		onRemoveVault,
 		multiWorkspaceEnabled = false,
-		compact = false,
-		sidebar = false,
 		locale = "en",
 	} = props;
 	const model = useVaultMenuModel(props);
-	const { defaultPath, menuRef, open, setOpen } = model;
+	const { defaultPath, open, setOpen } = model;
 	const [vaultPendingRemoval, setVaultPendingRemoval] =
 		useState<VaultOption | null>(null);
 	const display = vaultMenuDisplay({
@@ -256,23 +194,24 @@ export function VaultMenu(props: VaultMenuProps) {
 		onRemoveVault,
 		multiWorkspaceEnabled,
 	});
+	const { popup, confirmRemoval } = buildVaultMenuContent({
+		props,
+		model,
+		display,
+		setVaultPendingRemoval,
+		vaultPendingRemoval,
+	});
 	return (
-		<VaultMenuSurface
-			sidebar={sidebar}
-			locale={locale}
-			open={open}
-			setOpen={setOpen}
-			activeVaultLabel={display.activeVaultLabel}
-			compact={compact}
-			menuRef={menuRef}
-			content={buildVaultMenuContent({
-				props,
-				model,
-				display,
-				setVaultPendingRemoval,
-				vaultPendingRemoval,
-			})}
-		/>
+		<Popover open={open} onOpenChange={setOpen} modal>
+			<PopoverTrigger asChild>
+				<VaultMenuTrigger
+					vaultLabel={display.activeVaultLabel}
+					aria-label={translate(locale, "status.vault.switch")}
+				/>
+			</PopoverTrigger>
+			{popup}
+			{confirmRemoval}
+		</Popover>
 	);
 }
 
@@ -282,7 +221,7 @@ function buildVaultMenuContent(options: {
 	display: ReturnType<typeof vaultMenuDisplay>;
 	setVaultPendingRemoval: (vault: VaultOption | null) => void;
 	vaultPendingRemoval: VaultOption | null;
-}) {
+}): { popup: ReactNode; confirmRemoval: ReactNode } {
 	const { props, model, display, setVaultPendingRemoval, vaultPendingRemoval } =
 		options;
 	const { interactions } = model;
@@ -301,7 +240,6 @@ function buildVaultMenuContent(options: {
 		onSelectVault: interactions.handleSelectVault,
 		setOpen: model.setOpen,
 		setVaultPendingRemoval,
-		sidebar: props.sidebar ?? false,
 		vaults: props.vaults,
 	};
 	return {
@@ -316,91 +254,4 @@ function buildVaultMenuContent(options: {
 			/>
 		),
 	};
-}
-
-interface VaultMenuSurfaceProps {
-	sidebar: boolean;
-	locale: AppLocale;
-	open: boolean;
-	setOpen: (open: boolean) => void;
-	activeVaultLabel: string;
-	compact: boolean;
-	menuRef: RefObject<HTMLDivElement | null>;
-	content: { popup: ReactNode; confirmRemoval: ReactNode };
-}
-
-function VaultMenuSurface(props: VaultMenuSurfaceProps) {
-	return props.sidebar ? (
-		<SidebarVaultMenuSurface {...props} />
-	) : (
-		<BottomBarVaultMenuSurface {...props} />
-	);
-}
-
-function SidebarVaultMenuSurface({
-	locale,
-	open,
-	setOpen,
-	activeVaultLabel,
-	content,
-}: VaultMenuSurfaceProps) {
-	const { popup, confirmRemoval } = content;
-	return (
-		<Popover open={open} onOpenChange={setOpen} modal>
-			<PopoverTrigger asChild>
-				<Button
-					type="button"
-					variant="ghost"
-					size="sm"
-					className="h-9 min-w-0 flex-1 justify-start gap-2 rounded-xl text-sidebar-foreground"
-					style={{ paddingInlineStart: 12, paddingInlineEnd: 8 }}
-					aria-label={translate(locale, "status.vault.switch")}
-					data-testid="status-vault-trigger"
-				>
-					<Cube size={16} className="shrink-0" />
-					<span className="truncate font-semibold">{activeVaultLabel}</span>
-					<CaretDown size={12} className="shrink-0 text-muted-foreground" />
-				</Button>
-			</PopoverTrigger>
-			{popup}
-			{confirmRemoval}
-		</Popover>
-	);
-}
-
-function BottomBarVaultMenuSurface({
-	locale,
-	open,
-	setOpen,
-	activeVaultLabel,
-	compact,
-	menuRef,
-	content,
-}: VaultMenuSurfaceProps) {
-	const { popup, confirmRemoval } = content;
-	return (
-		<div ref={menuRef} style={{ position: "relative" }}>
-			<ActionTooltip
-				copy={{ label: translate(locale, "status.vault.switch") }}
-				side="top"
-			>
-				<Button
-					type="button"
-					variant="ghost"
-					size={compact ? "icon-xs" : "xs"}
-					className={getVaultTriggerClassName(open, compact)}
-					onClick={() => setOpen(!open)}
-					aria-label={translate(locale, "status.vault.switch")}
-					data-testid="status-vault-trigger"
-				>
-					<Cube size={13} weight="regular" />
-					{compact ? null : (
-						<span className="max-w-32 truncate">{activeVaultLabel}</span>
-					)}
-				</Button>
-			</ActionTooltip>
-			{open && popup}
-			{confirmRemoval}
-		</div>
-	);
 }

@@ -5,6 +5,8 @@ import {
 	type TestInfo,
 	test,
 } from "@playwright/test";
+import { showSidebar } from "./sidebar";
+import { isPhone, isTablet, isTouch, longPress } from "./touch";
 
 /**
  * TOL-24: where a finger drives the web app, a long press opens the context menus a right click
@@ -12,26 +14,12 @@ import {
  * instead of keyboard chords, and a tap focuses the editor. A mouse keeps the desktop behaviour.
  */
 
-const PHONE_PROJECTS = ["iphone-15"];
-const TABLET_PROJECTS = ["ipad", "ipad-landscape"];
 const DESKTOP_PROJECTS = ["chromium", "webkit"];
 const NOTE_TITLE = "Build Laputa App";
 const TYPE_NAME = "Projects";
 const MIN_TARGET_PX = 44;
-/** Longer than the 500 ms the app waits for: a person holds at least this long. */
-const HOLD_MS = 700;
 
 test.describe.configure({ retries: 0 });
-
-function isPhone(testInfo: TestInfo): boolean {
-	return PHONE_PROJECTS.includes(testInfo.project.name);
-}
-
-function isTouch(testInfo: TestInfo): boolean {
-	return [...PHONE_PROJECTS, ...TABLET_PROJECTS].includes(
-		testInfo.project.name,
-	);
-}
 
 function noteList(page: Page): Locator {
 	return page.getByTestId("note-list-container");
@@ -55,41 +43,6 @@ async function openNote(page: Page): Promise<void> {
 	await noteItem(page).tap();
 	await expect(page.locator(".bn-editor").first()).toContainText("bold text", {
 		timeout: 15_000,
-	});
-}
-
-/**
- * A finger held still on `target` until `menu` opens: touch pointer events, as iOS and Android
- * send them. Like a person, it lifts only once the menu shows: a fixed hold could lift before a
- * busy page ran the app's long-press timer, so the menu never opened (main went red, TOL-481).
- */
-async function longPress(
-	page: Page,
-	target: Locator,
-	menu: Locator,
-): Promise<void> {
-	const box = await target.boundingBox();
-	if (!box) throw new Error("long-press target is not visible");
-	const point = {
-		clientX: box.x + box.width / 2,
-		clientY: box.y + box.height / 2,
-	};
-	const init = {
-		...point,
-		pointerType: "touch",
-		pointerId: 7,
-		isPrimary: true,
-		bubbles: true,
-		cancelable: true,
-	};
-	await target.dispatchEvent("pointerdown", init);
-	await page.waitForTimeout(HOLD_MS);
-	await expect(menu).toBeVisible();
-	await target.dispatchEvent("pointerup", init);
-	await target.dispatchEvent("click", {
-		...point,
-		bubbles: true,
-		cancelable: true,
 	});
 }
 
@@ -176,14 +129,14 @@ test("touch: a long press on a note opens its menu, without opening the note", a
 test("touch: a long press on a sidebar type opens its menu", async ({
 	page,
 }, testInfo) => {
-	test.skip(
-		!TABLET_PROJECTS.includes(testInfo.project.name),
-		"the phone has no sidebar yet",
-	);
+	test.skip(!isTouch(testInfo), "touch layouts only");
 	await openApp(page);
-	const sidebar = await expandSidebar(page);
+	await showSidebar(page);
+	const type = page
+		.locator(".app__sidebar")
+		.getByText(TYPE_NAME, { exact: true });
 	const menu = page.getByTestId("sidebar-type-context-menu");
-	await longPress(page, sidebar.getByText(TYPE_NAME, { exact: true }), menu);
+	await longPress(page, type, menu);
 
 	await expect(menu).toBeVisible();
 	await expectMenuTargets(menu, "type menu");
@@ -205,7 +158,7 @@ async function expectSidebarTargets(page: Page): Promise<void> {
 	);
 	const sidebar = await expandSidebar(page);
 	await expectTouchTarget(
-		sidebar.getByRole("button", { name: "Collapse sidebar" }),
+		noteListPane(page).getByRole("button", { name: "Collapse sidebar" }),
 		"Collapse sidebar",
 	);
 	const typeRow = sidebar
@@ -254,7 +207,7 @@ test("touch: key targets measure at least 44 × 44 px", async ({
 
 test("touch: the empty editor is touch-first", async ({ page }, testInfo) => {
 	test.skip(
-		!TABLET_PROJECTS.includes(testInfo.project.name),
+		!isTablet(testInfo),
 		"the phone shows the list, not an empty editor",
 	);
 	await openApp(page);
@@ -301,10 +254,8 @@ test("mouse: right click opens the menu and the desktop sizes stay", async ({
 		"data-touch-input",
 		"",
 	);
-	const search = noteListPane(page).getByRole("button", {
-		name: "Search notes",
-	});
-	expect((await search.boundingBox())?.height ?? 0).toBeLessThan(MIN_TARGET_PX);
+	const sort = noteListPane(page).getByRole("button", { name: "Sort notes" });
+	expect((await sort.boundingBox())?.height ?? 0).toBeLessThan(MIN_TARGET_PX);
 	await expect(page.getByTestId("touch-empty-state")).toHaveCount(0);
 
 	await noteItem(page).click({ button: "right" });

@@ -168,13 +168,17 @@ fn read_native_clipboard(command: Command) -> Result<String, String> {
 #[tauri::command]
 pub async fn copy_text_to_clipboard(text: String) -> Result<(), String> {
     crate::commands::blocking::run_blocking_labeled("Native clipboard task failed", move || {
+        #[cfg(target_os = "linux")]
+        if write_clipboard_contents(vec![ClipboardContent::Text(text.clone())]).is_ok() {
+            return Ok(());
+        }
         write_native_clipboard(clipboard_command(), &text)
     })
     .await?
 }
 
 #[cfg(desktop)]
-static RICH_CLIPBOARD_CONTEXT: OnceLock<Mutex<Option<ClipboardContext>>> = OnceLock::new();
+static CLIPBOARD_CONTEXT: OnceLock<Mutex<Option<ClipboardContext>>> = OnceLock::new();
 
 #[derive(serde::Deserialize)]
 pub struct RichClipboardPayload {
@@ -191,11 +195,11 @@ fn rich_clipboard_contents(payload: RichClipboardPayload) -> Vec<ClipboardConten
 }
 
 #[cfg(desktop)]
-fn write_rich_clipboard(payload: RichClipboardPayload) -> Result<(), String> {
-    let context = RICH_CLIPBOARD_CONTEXT.get_or_init(|| Mutex::new(None));
+fn write_clipboard_contents(contents: Vec<ClipboardContent>) -> Result<(), String> {
+    let context = CLIPBOARD_CONTEXT.get_or_init(|| Mutex::new(None));
     let mut context = context
         .lock()
-        .map_err(|_| "Native rich clipboard lock failed".to_string())?;
+        .map_err(|_| "Native clipboard lock failed".to_string())?;
     if context.is_none() {
         *context = Some(
             ClipboardContext::new()
@@ -205,8 +209,8 @@ fn write_rich_clipboard(payload: RichClipboardPayload) -> Result<(), String> {
     context
         .as_ref()
         .expect("clipboard context was initialized")
-        .set(rich_clipboard_contents(payload))
-        .map_err(|error| format!("Failed to write rich clipboard content: {error}"))
+        .set(contents)
+        .map_err(|error| format!("Failed to write clipboard content: {error}"))
 }
 
 #[cfg(desktop)]
@@ -214,7 +218,7 @@ fn write_rich_clipboard(payload: RichClipboardPayload) -> Result<(), String> {
 pub async fn copy_rich_content_to_clipboard(payload: RichClipboardPayload) -> Result<(), String> {
     crate::commands::blocking::run_blocking_labeled(
         "Native rich clipboard task failed",
-        move || write_rich_clipboard(payload),
+        move || write_clipboard_contents(rich_clipboard_contents(payload)),
     )
     .await?
 }
@@ -249,6 +253,40 @@ pub async fn read_text_from_clipboard() -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn copies_git_url_without_clipboard_utilities() {
+        let url = "https://github.com/example/vault/blob/main/Trip%20notes.md";
+        if std::env::var_os("TOLARIA_ISOLATED_CLIPBOARD_TEST").is_some() {
+            copy_text_to_clipboard(url.into()).await.unwrap();
+            let reader = ClipboardContext::new().unwrap();
+            assert_eq!(reader.get_text().unwrap(), url);
+            return;
+        }
+
+        // Isolate both the X selection and PATH from the developer's desktop.
+        let bin = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink("/bin/sh", bin.path().join("sh")).unwrap();
+        let result = Command::new("xvfb-run")
+            .args([
+                "-a",
+                "env",
+                "-u",
+                "WAYLAND_DISPLAY",
+                "TOLARIA_ISOLATED_CLIPBOARD_TEST=1",
+            ])
+            .arg(format!("PATH={}", bin.path().display()))
+            .arg(format!("/proc/{}/exe", std::process::id()))
+            .args(["copies_git_url_without_clipboard_utilities", "--nocapture"])
+            .status();
+        match result {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                eprintln!("xvfb-run unavailable")
+            }
+            result => assert!(result.unwrap().success()),
+        }
+    }
 
     #[cfg(desktop)]
     #[test]

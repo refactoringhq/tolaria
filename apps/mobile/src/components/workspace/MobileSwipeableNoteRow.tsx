@@ -2,50 +2,30 @@ import {
 	type ComponentProps,
 	type ReactNode,
 	useCallback,
-	useMemo,
 	useRef,
 	useState,
 } from "react";
-import { Vibration, View } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { View } from "react-native";
+import { GestureDetector } from "react-native-gesture-handler";
 import Swipeable, {
 	type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, {
-	runOnJS,
 	type SharedValue,
 	useAnimatedReaction,
-	useAnimatedStyle,
 	useDerivedValue,
 	useSharedValue,
-	withDelay,
-	withTiming,
 } from "react-native-reanimated";
 import { useMobileAnalytics } from "../../analytics/useMobileAnalytics";
-import { logMobileMotionEvent } from "../../qa/mobileMotionFrameLog";
-import {
-	mobileMotionGeometryCaptureActive,
-	stopMobileMotionGeometryCapture,
-	useMobileMotionFrameProbe,
-} from "../../qa/mobileMotionFrameProbe";
+import { useMobileMotionFrameProbe } from "../../qa/mobileMotionFrameProbe";
 import { useMobileColors } from "../../ui/theme/useMobileTheme";
 import type { MobileNote } from "../../workspace/mobileWorkspaceModel";
 import { MobileListMotion } from "./MobileListMotion.internal";
 import { MobileNoteSwipeActions } from "./MobileNoteSwipeActions";
-import {
-	fullSwipeNoteAction,
-	type MobileNoteSwipeAction,
-} from "./mobileNoteSwipe";
+import type { MobileNoteSwipeAction } from "./mobileNoteSwipe";
+import { useSwipeableNoteRowMotion } from "./mobileSwipeableNoteRowMotion";
 
 export { MobileListMotion } from "./MobileListMotion.internal";
-
-const revealHoldMs =
-	process.env.NODE_ENV === "development"
-		? Math.max(
-				0,
-				Number(process.env.EXPO_PUBLIC_TOLARIA_MOTION_REVEAL_HOLD_MS ?? 0),
-			)
-		: 0;
 
 export type MobileNoteRowActions = {
 	onArchive: (noteIds: string[], archived: boolean) => void;
@@ -157,69 +137,14 @@ function SwipeableNoteRow({
 }) {
 	const mobileColors = useMobileColors();
 	const { perform, swipeable } = useSwipeableNoteActions(actions, note);
-	const width = useSharedValue(0);
-	const gestureTranslation = useSharedValue(0);
-	const swipeTranslation = useSharedValue(0);
-	const heldFullSwipeOffset = useSharedValue(0);
-	const holdingFullSwipeOffset = useSharedValue(false);
-	const fullSwipeExitOffset = useSharedValue(0);
-	const committed = useSharedValue(false);
-	const hapticPlayed = useSharedValue(false);
-	const loggedFullReveal = useSharedValue(false);
-	const commitSwipeAction = useCallback(
-		(action: MobileNoteSwipeAction) => {
-			logMobileMotionEvent("swipe-action-commit", {
-				action,
-				noteId: note.id,
-				rowWidth: width.get(),
-			});
-			perform(action);
-		},
-		[note.id, perform, width],
-	);
-	const logFullReveal = useCallback(() => {
-		if (actions.primarySwipeAction !== "organize") return;
-		const rowWidth = width.get();
-		logMobileMotionEvent("organize-swipe-full-reveal", {
-			action: "organize",
-			actionWidth: rowWidth,
-			checkOnly: true,
-			noteId: note.id,
-			rowWidth,
-			secondaryActionsVisible: false,
-		});
-	}, [actions.primarySwipeAction, note.id, width]);
-	// Swipeable owns dragging/snapping. This simultaneous observer only commits a full swipe on release.
-	const fullSwipe = useFullSwipeCommitGesture({
-		committed,
-		fullSwipeExitOffset,
+	const rowMotion = useSwipeableNoteRowMotion({
 		exitProgress,
-		geometryCapture: mobileMotionGeometryCaptureActive,
-		gestureTranslation,
-		hapticPlayed,
-		heldFullSwipeOffset,
-		holdingFullSwipeOffset,
-		loggedFullReveal,
-		primarySwipeAction: actions.primarySwipeAction,
+		noteId: note.id,
 		onDismissing,
-		logFullReveal,
-		commitSwipeAction,
-		swipeTranslation,
-		width,
+		perform,
+		primarySwipeAction: actions.primarySwipeAction,
 	});
-	const visualTranslation = useDerivedValue(() =>
-		holdingFullSwipeOffset.get()
-			? heldFullSwipeOffset.get() + fullSwipeExitOffset.get()
-			: swipeTranslation.get(),
-	);
-	const childOffsetStyle = useAnimatedStyle(() => ({
-		transform: [
-			{
-				translateX: visualTranslation.get() - swipeTranslation.get(),
-			},
-		],
-	}));
-	const actionProps = {
+	const actionProps: SwipeActionProps = {
 		archived: note.archived,
 		favorite: note.favorite,
 		noteId: note.id,
@@ -228,22 +153,22 @@ function SwipeableNoteRow({
 		onFavorite: () => perform("favorite"),
 		onOrganize: () => perform("organize"),
 		primarySwipeAction: actions.primarySwipeAction,
-		translation: visualTranslation,
-		width,
+		translation: rowMotion.visualTranslation,
+		width: rowMotion.width,
 	};
 	return (
 		<SwipeableRowSurface
 			actionProps={actionProps}
-			childOffsetStyle={childOffsetStyle}
+			childOffsetStyle={rowMotion.childOffsetStyle}
 			children={children}
-			fullSwipe={fullSwipe}
-			gestureTranslation={gestureTranslation}
+			fullSwipe={rowMotion.fullSwipe}
+			gestureTranslation={rowMotion.gestureTranslation}
 			mobileCardColor={mobileColors.card}
 			noteId={note.id}
 			swipeable={swipeable}
-			swipeTranslation={swipeTranslation}
-			visualTranslation={visualTranslation}
-			width={width}
+			swipeTranslation={rowMotion.swipeTranslation}
+			visualTranslation={rowMotion.visualTranslation}
+			width={rowMotion.width}
 		/>
 	);
 }
@@ -264,7 +189,7 @@ function SwipeableRowSurface({
 	actionProps: SwipeActionProps;
 	childOffsetStyle: ComponentProps<typeof Animated.View>["style"];
 	children: ReactNode;
-	fullSwipe: ReturnType<typeof useFullSwipeCommitGesture>;
+	fullSwipe: ReturnType<typeof useSwipeableNoteRowMotion>["fullSwipe"];
 	gestureTranslation: SharedValue<number>;
 	mobileCardColor: string;
 	noteId: string;
@@ -373,151 +298,4 @@ function SwipeTranslationMotionProbe({
 		gestureTranslation,
 	);
 	return null;
-}
-
-type FullSwipeGestureConfig = {
-	committed: SharedValue<boolean>;
-	fullSwipeExitOffset: SharedValue<number>;
-	exitProgress: SharedValue<number>;
-	geometryCapture: SharedValue<boolean>;
-	gestureTranslation: SharedValue<number>;
-	hapticPlayed: SharedValue<boolean>;
-	heldFullSwipeOffset: SharedValue<number>;
-	holdingFullSwipeOffset: SharedValue<boolean>;
-	loggedFullReveal: SharedValue<boolean>;
-	primarySwipeAction?: "archive" | "organize";
-	onDismissing: (dismissing: boolean) => void;
-	logFullReveal: () => void;
-	commitSwipeAction: (action: MobileNoteSwipeAction) => void;
-	swipeTranslation: SharedValue<number>;
-	width: SharedValue<number>;
-};
-
-function useFullSwipeCommitGesture(config: FullSwipeGestureConfig) {
-	const {
-		committed,
-		fullSwipeExitOffset,
-		exitProgress,
-		geometryCapture,
-		gestureTranslation,
-		hapticPlayed,
-		heldFullSwipeOffset,
-		holdingFullSwipeOffset,
-		loggedFullReveal,
-		primarySwipeAction,
-		onDismissing,
-		logFullReveal,
-		commitSwipeAction,
-		swipeTranslation,
-		width,
-	} = config;
-	return useMemo(
-		() => {
-			const commitIfNeeded = (translationX: number) => {
-				"worklet";
-				const action = fullSwipeNoteAction(
-					translationX,
-					width.get(),
-					primarySwipeAction,
-				);
-				if (!action || committed.get()) return;
-				committed.set(true);
-				geometryCapture.set(true);
-				if (!loggedFullReveal.get()) {
-					loggedFullReveal.set(true);
-					runOnJS(logFullReveal)();
-				}
-				runOnJS(onDismissing)(true);
-				const currentOffset = swipeTranslation.get();
-				heldFullSwipeOffset.set(currentOffset);
-				holdingFullSwipeOffset.set(true);
-				const exitAnimation = withTiming(
-					-width.get() - currentOffset,
-					{ duration: 120 },
-					(exited) => {
-						if (!exited) return;
-						const collapse = withTiming(
-							1,
-							{ duration: 180 },
-							(collapsed) => {
-								if (collapsed) {
-									runOnJS(stopMobileMotionGeometryCapture)();
-									runOnJS(commitSwipeAction)(action);
-								}
-							},
-						);
-						exitProgress.set(withDelay(revealHoldMs, collapse));
-					},
-				);
-				fullSwipeExitOffset.set(exitAnimation);
-			};
-			return Gesture.Pan()
-				.activeOffsetX(-16)
-				.failOffsetX(16)
-				.failOffsetY([-12, 12])
-				.onStart(() => {
-					// Ignore only while a commit collapse is in flight so the row
-					// cannot bounce back open. A later swipe on a reused row is ok.
-					if (committed.get() && exitProgress.get() < 1) return;
-					committed.set(false);
-					gestureTranslation.set(0);
-					holdingFullSwipeOffset.set(false);
-					fullSwipeExitOffset.set(0);
-					exitProgress.set(0);
-					geometryCapture.set(false);
-					hapticPlayed.set(false);
-					loggedFullReveal.set(false);
-				})
-				.onUpdate((event) => {
-					if (committed.get()) return;
-					gestureTranslation.set(event.translationX);
-					const action = fullSwipeNoteAction(
-						event.translationX,
-						width.get(),
-						primarySwipeAction,
-					);
-					if (action && !hapticPlayed.get()) {
-						hapticPlayed.set(true);
-						runOnJS(emitSwipeHaptic)();
-					}
-					if (
-						width.get() > 0 &&
-						event.translationX <= -width.get() &&
-						!loggedFullReveal.get()
-					) {
-						loggedFullReveal.set(true);
-						runOnJS(logFullReveal)();
-					}
-				})
-				.onEnd((event) => {
-					"worklet";
-					commitIfNeeded(event.translationX);
-				})
-				.onFinalize(() => {
-					"worklet";
-					commitIfNeeded(gestureTranslation.get());
-				});
-		},
-		[
-			committed,
-			commitSwipeAction,
-			fullSwipeExitOffset,
-			exitProgress,
-			geometryCapture,
-			gestureTranslation,
-			hapticPlayed,
-			heldFullSwipeOffset,
-			holdingFullSwipeOffset,
-			logFullReveal,
-			loggedFullReveal,
-			onDismissing,
-			primarySwipeAction,
-			swipeTranslation,
-			width,
-		],
-	);
-}
-
-function emitSwipeHaptic() {
-	Vibration.vibrate(10);
 }

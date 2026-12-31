@@ -22,6 +22,7 @@ interface SettingsCommandsConfig {
 	isGettingStartedHidden?: boolean;
 	onOpenSettings: () => void;
 	onOpenFeedback?: () => void;
+	onOpenDocs?: () => void;
 	onOpenVault?: () => void;
 	onCreateEmptyVault?: () => void;
 	onRemoveActiveVault?: () => void;
@@ -98,14 +99,33 @@ function buildContributeCommand(
 	};
 }
 
+function buildDocsCommand(
+	t: ReturnType<typeof createTranslator>,
+	onOpenDocs?: () => void,
+): CommandAction {
+	return {
+		id: "open-docs",
+		label: t("command.openDocs"),
+		group: "Settings",
+		keywords: ["docs", "documentation", "help", "guide", "manual"],
+		enabled: !!onOpenDocs,
+		execute: () => onOpenDocs?.(),
+	};
+}
+
 function buildPrimarySettingsCommands({
 	locale = "en",
 	onOpenSettings,
 	onOpenFeedback,
+	onOpenDocs,
 	onCheckForUpdates,
 }: Pick<
 	SettingsCommandsConfig,
-	"locale" | "onOpenSettings" | "onOpenFeedback" | "onCheckForUpdates"
+	| "locale"
+	| "onOpenSettings"
+	| "onOpenFeedback"
+	| "onOpenDocs"
+	| "onCheckForUpdates"
 >): CommandAction[] {
 	const t = createTranslator(locale);
 	return [
@@ -128,12 +148,13 @@ function buildPrimarySettingsCommands({
 			execute: onOpenSettings,
 		},
 		buildContributeCommand(t, onOpenFeedback),
+		buildDocsCommand(t, onOpenDocs),
 		{
 			id: "check-updates",
 			label: t("command.checkUpdates"),
 			group: "Settings",
 			keywords: ["update", "version", "upgrade", "release"],
-			enabled: true,
+			enabled: !!onCheckForUpdates,
 			execute: () => onCheckForUpdates?.(),
 		},
 	];
@@ -244,7 +265,7 @@ function buildVaultLifecycleCommands({
 			label: "Open Vault…",
 			group: "Settings",
 			keywords: ["vault", "folder", "switch", "open", "workspace"],
-			enabled: true,
+			enabled: !!onOpenVault,
 			execute: () => onOpenVault?.(),
 		},
 		{
@@ -321,7 +342,7 @@ function buildInstallMcpCommand({
 				"cursor",
 				"consent",
 			],
-			enabled: true,
+			enabled: !!onInstallMcp,
 			execute: () => onInstallMcp?.(),
 		},
 	];

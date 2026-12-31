@@ -6,6 +6,8 @@ import {
   checkVaultAccess,
   getVaultAccess,
   isLinkVisitor,
+  isOwnVault,
+  isTakenBack,
   isViewOnly,
   wasLinkVisitor,
   reportAccessDenied,
@@ -16,7 +18,11 @@ import {
   ViewOnlyAccessError,
   type VaultAccessState,
 } from './vaultAccess'
+import { ENDED, leaveHostedFront, NORA, openHostedFront, stubFront } from '../account/account.testUtils'
+import { resetAccountForTests } from '../account/accountStore'
 import { applySharedVaultBase, remoteVaultConfig } from '../vaultBackend/remoteConfig'
+import type { VaultAccess } from '../../../packages/protocol/src/index'
+import { subscribeSharedMoves } from './sharedMoves'
 
 type RemoteWindow = { TOLARIA_REMOTE_URL?: string; TOLARIA_REMOTE_TOKEN?: string }
 
@@ -39,10 +45,8 @@ beforeEach(() => resetVaultAccessForTests())
 
 afterEach(() => {
   vi.useRealTimers()
-  vi.unstubAllGlobals()
-  window.history.replaceState(null, '', '/')
-  delete (window as RemoteWindow).TOLARIA_REMOTE_URL
-  delete (window as RemoteWindow).TOLARIA_REMOTE_TOKEN
+  leaveHostedFront()
+  resetAccountForTests()
   resetVaultAccessForTests()
 })
 
@@ -69,6 +73,19 @@ describe('what a share lets the user do', () => {
     expect(canChangeVault(vaultEditor)).toBe(true)
   })
 
+  it('tells a note that was taken back from one that is still shared (TOL-637)', () => {
+    expect(isTakenBack(viewerOfNote, 'other.md')).toBe(true)
+    expect(isTakenBack(viewerOfNote, NOTE)).toBe(false)
+    expect(isTakenBack(vaultEditor, 'other.md')).toBe(false)
+  })
+
+  it.each<VaultAccessState['kind']>(['owner', 'checking', 'revoked'])(
+    'takes no single note for taken back while the access is %s',
+    (kind) => {
+      expect(isTakenBack({ kind } as VaultAccessState, NOTE)).toBe(false)
+    },
+  )
+
   it('makes a viewer, a share being checked and a revoked one read only', () => {
     expect(canWritePath(viewerOfNote, NOTE)).toBe(false)
     expect(isViewOnly(viewerOfNote)).toBe(true)
@@ -82,7 +99,7 @@ describe('the remote of a shared vault page', () => {
   it('is the same server under the vault prefix, applied once', () => {
     openPage('/vaults/v_1/')
     applySharedVaultBase()
-    expect(remoteVaultConfig()).toEqual({ baseUrl: 'https://front.test/vaults/v_1', token: 'via-front' })
+    expect(remoteVaultConfig()).toEqual({ baseUrl: 'https://front.test/vaults/v_1', token: 'via-front', account: null })
   })
 
   it('stays the server itself on the own vault and without a remote', () => {
@@ -90,7 +107,7 @@ describe('the remote of a shared vault page', () => {
     applySharedVaultBase()
     expect(remoteVaultConfig()).toBeNull()
     openPage('/')
-    expect(remoteVaultConfig()).toEqual({ baseUrl: 'https://front.test', token: 'via-front' })
+    expect(remoteVaultConfig()).toEqual({ baseUrl: 'https://front.test', token: 'via-front', account: null })
   })
 })
 
@@ -105,6 +122,35 @@ describe("the page's access", () => {
     expect(getVaultAccess()).toEqual({ kind: 'owner' })
     expect(fetch).not.toHaveBeenCalled()
     expect(remoteVaultConfig()?.baseUrl).toBe('https://front.test')
+  })
+
+  it('is locked on the own vault while its subscription has ended (TOL-640)', async () => {
+    openHostedFront()
+    applySharedVaultBase()
+    resetAccountForTests({ status: 'ready', account: ENDED })
+    const fetch = stubFront({ '/api/account': () => Response.json(NORA) })
+    const changed = vi.fn()
+    const leave = subscribeVaultAccess(changed)
+
+    const locked = getVaultAccess()
+    expect(locked).toEqual({ kind: 'locked' })
+    expect([canChangeVault(locked), canWritePath(locked, NOTE), isTakenBack(locked, NOTE)]).toEqual([false, false, false])
+    expect([isViewOnly(locked), isOwnVault(locked)]).toEqual([true, true])
+    expect(() => assertSharedVaultWritable('saving')).toThrow('The subscription of this vault has ended, so saving is not possible')
+
+    reportAccessDenied()
+    await vi.waitFor(() => expect(changed).toHaveBeenCalled())
+    expect(getVaultAccess()).toEqual({ kind: 'owner' })
+    expect(fetch.mock.calls.map(([address]) => address)).toEqual(['/api/account'])
+    leave()
+  })
+
+  it("does not follow the user's own subscription on someone else's vault", () => {
+    openHostedFront('/vaults/v_1/')
+    applySharedVaultBase()
+    resetAccountForTests({ status: 'ready', account: ENDED })
+    resetVaultAccessForTests(vaultEditor)
+    expect(getVaultAccess()).toEqual(vaultEditor)
   })
 
   it('is read only on a shared vault until the server says what is granted', async () => {
@@ -163,6 +209,30 @@ describe("the page's access", () => {
     await checkVaultAccess()
 
     expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['u_1', 'link:l_1'])('is revoked when every note %s was given is gone (TOL-658)', async (subject) => {
+    openPage('/vaults/v_1/')
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ access: { subject, grants: [] } })))
+
+    await checkVaultAccess()
+
+    expect(getVaultAccess()).toEqual({ kind: 'revoked' })
+  })
+
+  it('says where the notes went before anyone hears of the new access (TOL-658)', async () => {
+    openPage('/vaults/v_1/')
+    const renamed: VaultAccess = { subject: 'u_1', grants: [{ scope: 'projects/beta.md', role: 'editor', id: 'a1' }] }
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ access: renamed })))
+    resetVaultAccessForTests({ kind: 'shared', access: { subject: 'u_1', grants: [{ scope: NOTE, role: 'editor', id: 'a1' }] } })
+    const heard: unknown[] = []
+    subscribeVaultAccess(() => heard.push(getVaultAccess().kind))
+    subscribeSharedMoves((moves) => heard.push([...moves], canWritePath(getVaultAccess(), 'projects/beta.md')))
+
+    reportAccessDenied()
+    await vi.waitFor(() => expect(heard).toHaveLength(4))
+
+    expect(heard).toEqual(['checking', [[NOTE, 'projects/beta.md']], true, 'shared'])
   })
 
   it('tries again later while a failing server leaves the access unknown', async () => {

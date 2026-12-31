@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import App from "./App";
 
@@ -18,6 +18,33 @@ vi.mock("./hooks/useAutoSync", async (importOriginal) => {
  * Tests for platform capabilities detection in App.tsx (TOL-174).
  * Verifies that desktop-only features are hidden in web builds.
  */
+
+/** Records which addresses the app opens a socket to, without ever connecting. */
+function recordSockets(): string[] {
+	const addresses: string[] = [];
+	class RecordedWebSocket {
+		onopen = null;
+		onmessage = null;
+		onclose = null;
+		onerror = null;
+
+		constructor(address: string | URL) {
+			addresses.push(String(address));
+		}
+
+		addEventListener() {}
+
+		removeEventListener() {}
+
+		close() {}
+
+		send() {}
+	}
+	vi.stubGlobal("WebSocket", RecordedWebSocket);
+	return addresses;
+}
+
+const MCP_SOCKET = /^ws:\/\/localhost:9711/;
 
 describe("App platform capabilities", () => {
 	beforeEach(() => {
@@ -91,25 +118,54 @@ describe("App platform capabilities", () => {
 		expect(container).toBeTruthy();
 	});
 
-	test("shows the sync pill instead of the git status when a remote server is configured", async () => {
+	test("has neither a window row nor a sync control in a browser, which syncs by itself", async () => {
 		vi.stubGlobal("TOLARIA_REMOTE_URL", "https://example.com");
 		vi.stubGlobal("TOLARIA_REMOTE_TOKEN", "test-token");
 		// A returning user: the remote's stand-ins answer at once (TOL-206), so the AI agents
-		// card would otherwise cover the shell before the status bar is read.
+		// card would otherwise cover the shell before the sidebar is read.
 		window.localStorage.setItem("tolaria:ai-agents-onboarding-dismissed", "1");
+
+		const { container } = render(<App />);
+
+		const floatingRow = within(await screen.findByTestId("sidebar-utilities"));
+		const sidebar = within(screen.getByRole("complementary"));
+		const shell = container.querySelector(".app");
+		expect(floatingRow.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
+			"Open settings",
+			"Contribute to Tolaria",
+			"Join the Tolaria Discord",
+		]);
+		// The browser has its own back and forward, and the note list opens the sidebar.
+		for (const name of ["Collapse sidebar", "Go Back", "Go Forward"]) {
+			expect(sidebar.queryByRole("button", { name })).not.toBeInTheDocument();
+		}
+		// The same floating buttons and inset card as on the desktop.
+		expect(shell).toHaveAttribute("data-desktop-sidebar-chrome");
+		expect(shell).toHaveAttribute("data-browser-window");
+	});
+
+	test("asks nothing of the computer a browser runs on", async () => {
+		vi.stubGlobal("TOLARIA_REMOTE_URL", "https://example.com");
+		vi.stubGlobal("TOLARIA_REMOTE_TOKEN", "test-token");
+		const sockets = recordSockets();
 
 		render(<App />);
 
-		const statusBar = await screen.findByTestId("status-bar");
-		await waitFor(() => expect(statusBar).toHaveTextContent("Contribute"));
-		expect(within(statusBar).getByTestId("status-sync-pill")).toHaveAttribute(
-			"role",
-			"status",
-		);
-		expect(statusBar).not.toHaveTextContent(/changes|commit|not synced/i);
+		await screen.findByTestId("sidebar-utilities");
+		expect(sockets).not.toContainEqual(expect.stringMatching(MCP_SOCKET));
 	});
 
-		test("keeps local Git actions available in the sidebar without a remote server", async () => {
+	test("listens to the MCP server next to the desktop app", async () => {
+		const sockets = recordSockets();
+
+		render(<App />);
+
+		await vi.waitFor(() =>
+			expect(sockets).toContainEqual(expect.stringMatching(MCP_SOCKET)),
+		);
+	});
+
+	test("keeps local Git actions available in the sidebar without a remote server", async () => {
 		window.localStorage.setItem("tolaria:ai-agents-onboarding-dismissed", "1");
 		render(<App />);
 

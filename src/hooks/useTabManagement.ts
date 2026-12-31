@@ -22,6 +22,8 @@ import {
   type NoteContentRequestOptions,
 } from './noteContentCache'
 import { clearParsedNoteBlockCache } from './editorParsedBlockCache'
+import { closeDeletedNote } from '../lib/deletedNotes/deletedNotesStore'
+import { isMissingNoteError } from '../lib/missingNotes'
 import { notePathsMatch } from '../utils/notePathIdentity'
 import { normalizeVaultEntry } from '../utils/vaultMetadataNormalization'
 
@@ -182,15 +184,6 @@ function openBinaryEntry(options: {
   finishNoteOpenTrace(entry.path)
 }
 
-function isMissingNotePathError(error: unknown): boolean {
-  const message = error instanceof Error
-    ? error.message
-    : typeof error === 'string'
-      ? error
-      : String(error)
-  return /does not exist|not found|enoent/i.test(message)
-}
-
 function shouldApplyLoadedEntry(options: {
   seq: number
   navSeqRef: React.MutableRefObject<number>
@@ -227,7 +220,7 @@ type RecoverableEntryLoadFailureKind = Exclude<EntryLoadFailureKind, 'load-faile
 
 function getEntryLoadFailureKind(error: unknown): EntryLoadFailureKind {
   if (isNoActiveVaultSelectedError(error)) return 'missing-active-vault'
-  if (isMissingNotePathError(error)) return 'missing-path'
+  if (isMissingNoteError(error)) return 'missing-path'
   if (isUnreadableNoteContentError(error)) return 'unreadable-content'
   return 'load-failed'
 }
@@ -497,6 +490,7 @@ function isAlreadyViewingDirtyEntry(ctx: TabOpenContext, path: string) {
 async function selectNote(ctx: TabOpenContext, entry: VaultEntry) {
   const openEntry = normalizeOpenEntry(entry)
   if (!openEntry) return
+  closeDeletedNote()
   ctx.store.requestedActiveTabPathRef.current = openEntry.path
   if (!isAlreadyViewingDirtyEntry(ctx, openEntry.path)) {
     beginNoteOpenTrace(openEntry.path, 'select-note')
@@ -515,6 +509,7 @@ async function replaceActiveTab(ctx: TabOpenContext, entry: VaultEntry) {
   ctx.store.requestedActiveTabPathRef.current = openEntry.path
   const replacingDifferentEntry = !notePathsMatch(openEntry.path, ctx.store.activeTabPathRef.current)
   if (replacingDifferentEntry) {
+    closeDeletedNote()
     beginNoteOpenTrace(openEntry.path, 'replace-active-tab')
   }
   await navigateWithRequestedPath(ctx, openEntry.path, () => navigateToEntry({
@@ -530,6 +525,7 @@ function openWithContent(ctx: TabOpenContext, entry: VaultEntry, content: string
   const openEntry = normalizeOpenEntry(entry)
   if (!openEntry) return
   const { store } = ctx
+  closeDeletedNote()
   store.requestedActiveTabPathRef.current = openEntry.path
   void navigateWithRequestedPath(ctx, openEntry.path, () => {
     cacheNoteContent(openEntry.path, content, openEntry)

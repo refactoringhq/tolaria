@@ -249,7 +249,7 @@ describe("useCollabDocument", () => {
 		await waitFor(() => expect(mockDoc.close).toHaveBeenCalledTimes(2));
 	});
 
-	it("publishes the document it holds for the status bar's sync pill", async () => {
+	it("publishes the document it holds for the sync pill", async () => {
 		const { result, unmount } = renderCollab();
 		expect(getActiveCollabDocument()).toBe("opening");
 

@@ -8,6 +8,7 @@ import {
   useAppNotePropertyCommands,
   useAppNoteWindowCommands,
 } from '../useAppNoteCommands'
+import { useFolderDeletionHint } from '../useDeletedNotes'
 import { useFolderActions } from '../useFolderActions'
 import type { MainAppNoteCore } from './useMainAppNoteCore'
 
@@ -93,7 +94,7 @@ export function useMainAppWorkspaceActions(ctx: MainAppNoteCore) {
       handleSetSelection({ kind: 'sectionGroup', type: filterType })
     },
     onVaultChanged: (path) => { void handlePulledVaultUpdate(path ? [path] : [], resolvedPath) },
-  })
+  }, ctx.platformCapabilities.mcp)
 
   const noteProperties = useAppNotePropertyCommands(notes, ctx.setInspectorCollapsed)
   const listProperties = useAppListPropertyCommands({
@@ -114,10 +115,12 @@ export function useMainAppWorkspaceActions(ctx: MainAppNoteCore) {
     reloadVault: vault.reloadVault,
     reloadFolders: vault.reloadFolders,
     setToastMessage,
+    deletionHint: useFolderDeletionHint(ctx.appLocale),
   })
   const noteWindowCommands = useAppNoteWindowCommands(notes, resolvedPath)
   return {
-    ...ctx, ...noteProperties, ...listProperties, ...noteWindowCommands,
+    ...ctx, ...noteProperties, ...listProperties,
+    ...(ctx.platformCapabilities.multiWindow && noteWindowCommands),
     handleChangeWorkspace, aiActivity, handleCreateFolder, folderActions,
   }
 }

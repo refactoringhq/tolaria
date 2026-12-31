@@ -2,6 +2,10 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_STORAGE_KEYS } from '../constants/appStorage'
+import { deletedNote } from '../lib/deletedNotes/deletedNotes.testUtils'
+import { closeDeletedNote, showDeletedNote } from '../lib/deletedNotes/deletedNotesStore'
+import { isSharedListOpen, resetSharedListForTests, setSharedListOpen } from '../lib/sharing/sharedList'
+import { resetVaultAccessForTests } from '../lib/sharing/vaultAccess'
 import { stubPhoneMedia } from '../test-utils/phoneLayout'
 import type { SidebarSelection, VaultEntry } from '../types'
 import { usePhoneNoteOpener } from './phoneNoteStackStore'
@@ -19,11 +23,12 @@ function useHarness() {
   const [selection, setSelection] = useState<SidebarSelection>(INBOX)
   const [entries, setEntries] = useState(ENTRIES)
   const [openNote] = useState(() => vi.fn(async (entry: VaultEntry) => { setActiveNotePath(entry.path) }))
-  const stack = useActiveNoteLocation({
+  const { stack } = useActiveNoteLocation({
     activeNotePath,
     enabled: true,
     entries,
     isVaultLoading: false,
+    lookUpNote: async () => null,
     openNote,
     selection,
     setSelection,
@@ -147,6 +152,15 @@ describe('usePhoneNoteStack', () => {
     await waitFor(() => { expect(noteParam()).toBeNull() })
   })
 
+  it('shows the list when the note in the URL is nowhere to be found', async () => {
+    localStorage.setItem(APP_STORAGE_KEYS.lastActiveNotePath, 'welcome.md')
+    const { result } = renderAt('/?vault=demo-vault-v2&note=gone.md')
+
+    await waitFor(() => { expect(window.location.search).toBe('?vault=demo-vault-v2') })
+    expect(result.current.stack.pane).toBe('list')
+    expect(result.current.activeNotePath).toBeNull()
+  })
+
   it('shows a note opened elsewhere, such as a wikilink or search', async () => {
     localStorage.setItem(APP_STORAGE_KEYS.lastActiveNotePath, 'welcome.md')
     const { result } = renderAt('/')
@@ -166,6 +180,46 @@ describe('usePhoneNoteStack', () => {
     await act(async () => { await result.current.openNote({ path: 'people/ada-lovelace.md' } as VaultEntry) })
 
     expect(result.current.stack.pane).toBe('note')
+  })
+
+  describe("with a deleted note in the note's place (TOL-642)", () => {
+    afterEach(() => { act(() => closeDeletedNote()) })
+
+    function tapDeletedNote(current: Harness) {
+      act(() => {
+        showDeletedNote(deletedNote())
+        current.stack.showPreview()
+      })
+    }
+
+    it('names no note in the URL, and back shows the list', async () => {
+      localStorage.setItem(APP_STORAGE_KEYS.lastActiveNotePath, 'welcome.md')
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => {})
+      const { result } = renderAt('/')
+      await waitFor(() => { expect(window.location.search).toBe('?vault=demo-vault-v2') })
+      expect(result.current.activeNotePath).toBe('welcome.md')
+      tapDeletedNote(result.current)
+      expect(result.current.stack.pane).toBe('note')
+      expect(noteParam()).toBeNull()
+      act(() => result.current.stack.backToList())
+      expect(back).toHaveBeenCalledOnce()
+      popTo('/?vault=demo-vault-v2')
+      expect(result.current.stack.pane).toBe('list')
+    })
+
+    it('is shown without an open note, and gives way to the note it comes back as', async () => {
+      const { result } = renderAt('/')
+      await waitFor(() => { expect(window.location.search).toBe('?vault=demo-vault-v2') })
+      expect(result.current.activeNotePath).toBeNull()
+      tapDeletedNote(result.current)
+      expect(result.current.stack.pane).toBe('note')
+      await act(async () => {
+        closeDeletedNote()
+        await result.current.openNote(ADA)
+      })
+      expect(result.current.stack.pane).toBe('note')
+      expect(noteParam()).toBe('people/ada.md')
+    })
   })
 
   it('lets go of editor focus on the way back to the list', async () => {
@@ -201,5 +255,61 @@ describe('usePhoneNoteStack', () => {
     unmount()
 
     expect(document.documentElement.hasAttribute(PHONE_PANE_ATTRIBUTE)).toBe(false)
+  })
+
+  describe('with notes someone else shared (TOL-637)', () => {
+    const SHARED_NOTE = '/vaults/v_1/?note=people/ada.md'
+
+    beforeEach(() => {
+      sessionStorage.clear()
+      resetSharedListForTests()
+      const grants = [{ scope: ADA.path, role: 'viewer' as const }]
+      resetVaultAccessForTests({ kind: 'shared', access: { subject: 'u_iris', grants } })
+    })
+
+    afterEach(() => {
+      resetVaultAccessForTests()
+      resetSharedListForTests()
+    })
+
+    it('starts on the note the URL names', async () => {
+      const { result } = renderAt(SHARED_NOTE)
+
+      await waitFor(() => { expect(result.current.activeNotePath).toBe(ADA.path) })
+      expect(result.current.stack.pane).toBe('note')
+    })
+
+    it('stays there when that note is gone, and the list is a step back', async () => {
+      const { result } = renderAt('/vaults/v_1/?note=gone.md')
+      expect(result.current.stack.pane).toBe('note')
+      await act(() => new Promise((resolve) => { setTimeout(resolve) }))
+      expect(result.current.activeNotePath).toBeNull()
+      expect(result.current.stack.pane).toBe('note')
+
+      act(() => { result.current.stack.backToList() })
+      expect(result.current.stack.pane).toBe('list')
+    })
+
+    it('starts on the list when that was asked for, until a note is on the screen', async () => {
+      setSharedListOpen(true)
+      const { result } = renderAt(SHARED_NOTE)
+      await waitFor(() => { expect(result.current.activeNotePath).toBe(ADA.path) })
+      expect(result.current.stack.pane).toBe('list')
+      expect(isSharedListOpen()).toBe(true)
+
+      await tapInList(result.current, ADA)
+
+      expect(result.current.stack.pane).toBe('note')
+      expect(isSharedListOpen()).toBe(false)
+    })
+
+    it('has no list on the page of a public link, not even before its note is open', () => {
+      setSharedListOpen(true)
+      const { result } = renderAt('/links/l_1.sig/?note=people/ada.md')
+      expect(result.current.stack.pane).toBe('note')
+
+      act(() => { result.current.stack.showList() })
+      expect(result.current.stack.pane).toBe('note')
+    })
   })
 })

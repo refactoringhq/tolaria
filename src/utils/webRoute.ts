@@ -1,3 +1,5 @@
+import { isHostedFront } from '../lib/account/hostedFront'
+import { placeNow } from '../lib/sharing/sharedMoves'
 import type { SidebarSelection, VaultEntry } from '../types'
 import { isSafeVaultRelativePath, relativePathForVaultItem, vaultDeepLinkSlug, type DeepLinkVault } from './deepLinks'
 import { normalizeVaultRelativePath, notePathsMatch } from './notePathIdentity'
@@ -5,7 +7,8 @@ import { normalizeVaultRelativePath, notePathsMatch } from './notePathIdentity'
 /**
  * Where the web build is (TOL-175): the vault, the open note and the saved view a URL names,
  * as `/?vault=<slug>&note=<vault-relative path>&view=<file>`. A query, not a path, so every
- * route shares the one cached shell of the service worker.
+ * route shares the one cached shell of the service worker. On Tolaria's hosted front the path
+ * already says whose vault it is, so there the query leaves the vault out (TOL-641).
  */
 export interface WebRoute {
   vault: string | null
@@ -74,19 +77,23 @@ export function routeNotePath({ notePath, vaultPath }: RouteNoteInput): string |
   return notePath.startsWith('/') ? null : safeRelativePath(notePath)
 }
 
-/** The entry whose route path is `notePath`. */
+/** The entry whose route path is `notePath`; a shared note is also found by a path it had before (TOL-658). */
 export function findRouteEntry(entries: readonly VaultEntry[], { notePath, vaultPath }: RouteNoteInput): VaultEntry | undefined {
-  return entries.find((entry) => routeNotePath({ notePath: entry.path, vaultPath }) === notePath)
+  const entryAt = (path: string) => entries.find((entry) => routeNotePath({ notePath: entry.path, vaultPath }) === path)
+  const movedTo = placeNow(notePath)
+  return entryAt(notePath) ?? (movedTo === null ? undefined : entryAt(movedTo))
 }
 
+/** The open vault's name in addresses; null where they don't name it. */
 export function routeVaultSlug({ vaultPath, vaults }: RouteVault): string | null {
+  if (isHostedFront()) return null
   const vault = vaults.find((candidate) => notePathsMatch(candidate.path, vaultPath))
   return vault ? vaultDeepLinkSlug(vault, vaults) : null
 }
 
-/** A route names a note of the open vault, or of no vault in particular. */
+/** A route names a note of the open vault, or of no vault in particular; a hosted page has only one. */
 export function routeMatchesVault(route: WebRoute, vaultSlug: string | null): boolean {
-  return route.vault === null || route.vault === vaultSlug
+  return isHostedFront() || route.vault === null || route.vault === vaultSlug
 }
 
 export function webRouteForState({ activeNotePath, selection, vaultPath, vaults }: RouteStateInput): WebRoute {

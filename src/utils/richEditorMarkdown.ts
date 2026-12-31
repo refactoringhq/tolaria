@@ -161,7 +161,7 @@ export function injectRichEditorMarkdownBlocks(
 }
 
 function preserveLiteralBackslashes(markdown: MarkdownBody): MarkdownBody {
-	return markdown.replace(/\\(?=\{)/gu, BACKSLASH_BEFORE_BRACE_PLACEHOLDER);
+	return markdown.replaceAll("\\{", `${BACKSLASH_BEFORE_BRACE_PLACEHOLDER}{`);
 }
 
 function restoreLiteralBackslashesInBlocks(
@@ -255,7 +255,7 @@ function serializeRichEditorBodyToMarkdownWithTrace(
 
 function preProcessEmptyChecklistItems(markdown: MarkdownBody): MarkdownBody {
 	return markdown
-		.split(/(\r?\n)/u)
+		.split(/(\r?\n)/)
 		.map((part) => {
 			if (part === "\n" || part === "\r\n") return part;
 			return preProcessEmptyChecklistLine(part);

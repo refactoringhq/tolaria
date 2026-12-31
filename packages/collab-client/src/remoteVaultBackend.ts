@@ -63,6 +63,7 @@ import {
 } from "./remoteHttp.ts";
 import {
 	followRenames,
+	keepLastVersion,
 	renameNote,
 	trackCreate,
 	whenCreated,
@@ -88,6 +89,8 @@ export interface RemoteOptions {
 	/** Origin of the server, or empty when it is served from the page's own origin. */
 	baseUrl: string;
 	token: string;
+	/** Whose page asks: what it keeps on the device is only read for them. Null without accounts. */
+	account?: string | null;
 	fetch?: typeof fetch;
 	/** Opens a websocket; the browser's `WebSocket` by default. */
 	createSocket?: (url: string) => SocketLike;
@@ -149,7 +152,9 @@ function visibleEntries(entries: AppVaultEntry[]): AppVaultEntry[] {
 }
 
 /** The app's entry for a server index entry; fields the index leaves out get their defaults. */
-export function mapProtocolEntryToApp(entry: ProtocolVaultEntry): AppVaultEntry {
+export function mapProtocolEntryToApp(
+	entry: ProtocolVaultEntry,
+): AppVaultEntry {
 	const mapped = appEntryDefaults() as AppVaultEntry;
 	for (const key of Object.keys(entry)) {
 		const value = entry[key as keyof ProtocolVaultEntry];
@@ -345,9 +350,8 @@ async function deleteFiles(
 				method: "DELETE",
 				headers: { "if-match": `"${file.revision}"` },
 			};
-			await released(
-				await ok(await request(`${ROUTES.files}/${encoded(path)}`, init)),
-			);
+			const answer = await request(`${ROUTES.files}/${encoded(path)}`, init);
+			await keepLastVersion(path, await ok(answer));
 			deleted.push(path);
 		} catch {
 			// File doesn't exist or delete failed - skip it and continue
@@ -557,7 +561,7 @@ export function createRemoteVaultBackend(
 	options: RemoteOptions,
 ): VaultBackend<RemoteBindings> {
 	const request = requester(options);
-	cacheKey = entriesCacheKey(options.baseUrl);
+	cacheKey = entriesCacheKey(options);
 	return {
 		kind: "remote",
 		interfaceVersion: VAULT_BACKEND_INTERFACE_VERSION,

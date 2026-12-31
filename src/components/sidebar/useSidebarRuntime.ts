@@ -4,6 +4,7 @@ import { useCallback } from 'react'
 import type { VaultEntry } from '../../types'
 import { isTypeSectionVisible } from '../../utils/typeVisibility'
 import { countByFilter } from '../../utils/noteListHelpers'
+import { optionalHandler } from '../../utils/optionalHandler'
 import type { SidebarSectionProps } from './SidebarSections'
 import { computeReorder, useEntryCounts, useSidebarCollapsed, useSidebarSections } from './sidebarHooks'
 import type { SidebarProps } from './sidebarTypes'
@@ -81,7 +82,12 @@ function useSidebarSectionCallbacks({
     [sectionIds, onReorderSections],
   )
 
-  return { handleDragEnd, isSectionVisible, selectTypeNote, toggleVisibility }
+  return {
+    handleDragEnd: optionalHandler(onReorderSections, handleDragEnd),
+    isSectionVisible,
+    selectTypeNote,
+    toggleVisibility: optionalHandler(onToggleTypeVisibility, toggleVisibility),
+  }
 }
 
 function buildSidebarSectionProps(

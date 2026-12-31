@@ -67,7 +67,7 @@ ss -ltnp | grep 4173 || echo "nothing listening on 4173"
 - **Plain HTTP limits.** Over `http://` Safari disables the async clipboard API, service workers and add to home screen as an app. Typing, selection, IME and ordinary paste from the callout menu still work. If one of those limits blocks a check, record it as "needs HTTPS" (`tailscale serve` can provide a tailnet-only HTTPS URL; do not use `tailscale funnel`, which is public).
 - **Phone layout is not adapted yet.** On an iPhone the editor is off-screen. Use the iPad for the editor checks, or rotate the phone to landscape; record what the phone shows as-is.
 - **Remote debugging.** Connect the device to a Mac, enable Web Inspector (Settings, Safari, Advanced) and use Safari's Develop menu to read console errors.
-- Expected console noise: 404s for `/api/vault/ping` and a failed WebSocket to `localhost:9711`. Both come from desktop-only helpers and are harmless here.
+- Expected console noise: 404s for `/api/vault/ping`. They come from a development helper and are harmless here.
 
 ## Automated pre-check (no device)
 
@@ -115,7 +115,7 @@ Open the note **Build Laputa App** (a long note with headings, nested lists, cod
 | K3 | Dismiss and reopen the keyboard | Layout returns; nothing stays shifted |
 | K4 | Rotate with the keyboard open | No broken layout, caret still visible |
 | K5 | Floating toolbars and the slash menu with the keyboard open | Visible and tappable, not under the keyboard |
-| K6 | Status bar and floating AI button | Not covering the text being typed |
+| K6 | Floating buttons (note list, AI) | Not covering the text being typed |
 
 ### IME and international input
 

@@ -34,7 +34,7 @@ describe('usePhoneSidebarSelection', () => {
     expect(handlers.onSelect).toHaveBeenCalledWith({ kind: 'folder', path: 'projects', rootPath: 'projects' })
   })
 
-  it('shows the note list after a phone pick and lists the whole folder', () => {
+  it('shows the note list after a phone pick', () => {
     const controls = phoneControls()
     act(() => { publishPhoneNoteStack(controls) })
     const { handlers, result } = renderSelection()
@@ -42,7 +42,7 @@ describe('usePhoneSidebarSelection', () => {
     result.current.onSelect({ kind: 'folder', path: 'projects', rootPath: 'projects' })
     result.current.onSelect({ kind: 'sectionGroup', type: 'Project' })
 
-    expect(handlers.onSelect).toHaveBeenNthCalledWith(1, { kind: 'folder', path: 'projects', rootPath: undefined })
+    expect(handlers.onSelect).toHaveBeenNthCalledWith(1, { kind: 'folder', path: 'projects', rootPath: 'projects' })
     expect(handlers.onSelect).toHaveBeenNthCalledWith(2, { kind: 'sectionGroup', type: 'Project' })
     expect(controls.showList).toHaveBeenCalledTimes(2)
   })

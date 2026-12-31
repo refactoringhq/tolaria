@@ -1,18 +1,27 @@
+import { deviceOwner, pageAccount } from '../account/pagePerson'
 import { currentVaultBasePath } from '../sharing/sharedVaultLocation'
 
 /** The Tolaria remote the web build talks to: where its `/v1` is, and the bearer credential. */
 export interface RemoteVaultConfig {
   baseUrl: string
   token: string
+  /** Whose notes these are on this device (TOL-646); null where there are no accounts. */
+  account: string | null
 }
 
 type RemoteWindow = { TOLARIA_REMOTE_URL?: string; TOLARIA_REMOTE_TOKEN?: string }
+
+/** The credential names the page's person, so the front never answers it as somebody else. */
+function credentialOf(token: string): string {
+  const person = pageAccount()
+  return person ? `${token}:${person}` : token
+}
 
 /** The remote configured on window (`TOLARIA_REMOTE_URL`, `TOLARIA_REMOTE_TOKEN`), or null. */
 export function remoteVaultConfig(): RemoteVaultConfig | null {
   if (typeof window === 'undefined') return null
   const { TOLARIA_REMOTE_URL: baseUrl, TOLARIA_REMOTE_TOKEN: token } = window as RemoteWindow
-  return baseUrl && token ? { baseUrl, token } : null
+  return baseUrl && token ? { baseUrl, token: credentialOf(token), account: deviceOwner() } : null
 }
 
 /**

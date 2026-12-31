@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { imitateAppleSiliconWebKit } from "../test-utils/appleSiliconWebKit";
 import {
 	injectDurableEditorMarkdownBlocks,
 	preProcessDurableEditorMarkdown,
@@ -59,6 +60,17 @@ describe("file attachment Markdown roundtrip", () => {
 				),
 			]),
 		).toBe("---\ntitle: Note A\n---\n[report.pdf](attachments/report.pdf)\n");
+	});
+
+	it("keeps a file in a folder with an emoji where WebKit misses what follows one", () => {
+		const url = "attachments/🛠️ plans/house.pdf#page=2";
+		imitateAppleSiliconWebKit();
+		const saved = serializeFileBlocks([fileBlock("", url)]).split("\n").at(-2);
+		const opened = preProcessFileAttachmentMarkdown({ markdown: saved ?? "" });
+
+		expect(
+			injectDurableEditorMarkdownBlocks(parsePreprocessedParagraph(opened)),
+		).toMatchObject([{ type: "file", props: { name: "house.pdf", url } }]);
 	});
 
 	it("normalizes embedded file paths from the current attachments folder", () => {

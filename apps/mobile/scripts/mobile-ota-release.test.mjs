@@ -5,7 +5,7 @@ import { parse } from 'yaml'
 import { publishMobileUpdate } from './publish-mobile-update.mjs'
 
 function environment(overrides = {}) {
-  return { CIRCLE_BRANCH: 'main', TOLARIA_OTA_CHANNEL: 'alpha', TOLARIA_OTA_BASE_REF: 'HEAD~1',
+  return { CIRCLE_BRANCH: 'main', TOLARIA_OTA_CHANNEL: 'alpha', TOLARIA_OTA_PLATFORM: 'ios', TOLARIA_OTA_BASE_REF: 'HEAD~1',
     TOLARIA_OTA_RUNTIME: 'a'.repeat(40), TOLARIA_IOS_BUILD_NUMBER: '42', EXPO_TOKEN: 'test-only',
     SENTRY_AUTH_TOKEN: 'test-only', SENTRY_ORG: 'test-org', SENTRY_PROJECT: 'test-project',
     EXPO_PUBLIC_SENTRY_DSN: 'https://public@example.ingest.sentry.io/1',
@@ -22,7 +22,7 @@ function executor(files, runtime = 'a'.repeat(40)) {
       if (args[0] === 'diff') return files.join('\0')
       if (args.includes('runtimeversion:resolve')) return JSON.stringify({ runtimeVersion: runtime })
       if (args[0] === 'update') return JSON.stringify([{ runtimeVersion: runtime, branch: options.channel,
-        platform: 'ios', gitCommitHash: 'b'.repeat(40), group: 'cc862536-09bf-4dca-a6f5-a704699489c8' }])
+        platform: args[args.indexOf('--platform') + 1], gitCommitHash: 'b'.repeat(40), group: 'cc862536-09bf-4dca-a6f5-a704699489c8' }])
       return ''
     },
   }
@@ -121,6 +121,7 @@ for (const overrides of [
   { TOLARIA_OTA_CHANNEL: 'unknown' }, { TOLARIA_OTA_CHANNEL: undefined },
   { TOLARIA_OTA_RUNTIME: 'not-a-native-fingerprint' }, { TOLARIA_OTA_RUNTIME: undefined },
   { TOLARIA_IOS_BUILD_NUMBER: '0' }, { TOLARIA_IOS_BUILD_NUMBER: undefined },
+  { TOLARIA_OTA_PLATFORM: 'web' }, { TOLARIA_OTA_PLATFORM: undefined },
 ]) {
   test(`rejects invalid publishing target ${JSON.stringify(overrides)}`, () => {
     const run = executor(['apps/mobile/src/App.tsx'])
@@ -186,7 +187,7 @@ test('main automatically publishes alpha only after all quality gates', () => {
   assert.equal(publish.channel, 'alpha')
   assert.equal(publish.filters.branches.only, 'main')
   assert.equal(publish.filters.tags.ignore, '/.*/')
-  assert.equal(publish['serial-group'], '<< pipeline.project.slug >>/mobile-ota-alpha')
+  assert.equal(publish['serial-group'], '<< pipeline.project.slug >>/mobile-ota-alpha-ios')
   assert.deepEqual(publish.requires, ['static-gates', 'frontend-lint-build', 'frontend-coverage-report',
     'rust-coverage', 'rust-lint', 'playwright-smoke-report', 'mobile-ota-quality'])
   assert(!jobs.some(job => job['approve-mobile-ota']))
@@ -224,4 +225,110 @@ function assertWorkflowReferences(config, workflow) {
 test('every OTA prerequisite resolves to a real current job', () => {
   const config = parse(readFileSync(new URL('../../../.circleci/config.yml', import.meta.url), 'utf8'))
   for (const workflow of ['validation', 'mobile-ota']) assertWorkflowReferences(config, workflow)
+})
+
+function platformArguments(run) {
+  return run.calls.filter(call => call.args.includes('--platform'))
+    .map(call => call.args[call.args.indexOf('--platform') + 1])
+}
+
+for (const [channel, profile, distribution, easEnvironment] of [
+  ['alpha', 'android-preview', 'android-preview', 'preview'],
+  ['stable', 'android-production', 'play', 'production'],
+]) {
+  test(`publishes an Android ${channel} update for the accepted Android runtime only`, () => {
+    const run = executor(['apps/mobile/src/App.tsx'])
+    const result = publishMobileUpdate(environment({ TOLARIA_OTA_PLATFORM: 'android', TOLARIA_OTA_CHANNEL: channel,
+      TOLARIA_IOS_BUILD_NUMBER: '' }), run.execute)
+    assert.deepEqual(result, { published: true, platform: 'android', channel, runtime: 'a'.repeat(40), sha: 'b'.repeat(40) })
+    assert.deepEqual(platformArguments(run), ['android', 'android', 'android'])
+    const upload = run.calls.find(call => call.args.includes('sentry-cli'))
+    assert(upload.args.at(-1).endsWith('_expo/static/js/android'))
+    const publish = run.calls.at(-1)
+    assert.equal(publish.args[publish.args.indexOf('--environment') + 1], easEnvironment)
+    for (const call of run.calls.filter(call => call.command !== 'git')) {
+      assert.equal(call.options.env.TOLARIA_BUILD_PROFILE, profile)
+      assert.equal(call.options.env.EXPO_PUBLIC_DISTRIBUTION, distribution)
+    }
+  })
+}
+
+test('the iOS publication keeps its iOS profile, runtime, bundle and receipt', () => {
+  const run = executor(['apps/mobile/src/App.tsx'])
+  const result = publishMobileUpdate(environment(), run.execute)
+  assert.equal(result.platform, 'ios')
+  assert.deepEqual(platformArguments(run), ['ios', 'ios', 'ios'])
+  assert(run.calls.find(call => call.args.includes('sentry-cli')).args.at(-1).endsWith('_expo/static/js/ios'))
+})
+
+test('an Android publication waits without side effects until an Android runtime is accepted', () => {
+  const run = executor(['apps/mobile/src/App.tsx'])
+  const result = publishMobileUpdate(environment({ TOLARIA_OTA_PLATFORM: 'android', TOLARIA_OTA_RUNTIME: '',
+    EXPO_TOKEN: '' }), run.execute)
+  assert.deepEqual(result, { published: false, platform: 'android', recordBase: false,
+    reason: 'No accepted Android native runtime yet' })
+  assert(run.calls.every(call => call.command === 'git'))
+})
+
+test('a missing iOS runtime still fails the iOS publication', () => {
+  const run = executor(['apps/mobile/src/App.tsx'])
+  assert.throws(() => publishMobileUpdate(environment({ TOLARIA_OTA_RUNTIME: '' }), run.execute), /runtime/)
+  assert(run.calls.every(call => call.command === 'git'))
+})
+
+test('a mismatched Android runtime fails before export or upload', () => {
+  const run = executor(['apps/mobile/src/App.tsx'], 'c'.repeat(40))
+  assert.throws(() => publishMobileUpdate(environment({ TOLARIA_OTA_PLATFORM: 'android' }), run.execute), /native runtime/)
+  assert.equal(run.calls.some(call => call.args.includes('export') || call.args.includes('update')), false)
+})
+
+test('an Android publication rejects an iOS receipt', () => {
+  const run = executor(['apps/mobile/src/App.tsx'])
+  assert.throws(() => publishMobileUpdate(environment({ TOLARIA_OTA_PLATFORM: 'android' }), (command, args, options) => {
+    const result = run.execute(command, args, options)
+    return args[0] === 'update' ? result.replace('"android"', '"ios"') : result
+  }), /platform/)
+})
+
+function validationPublishers(config) {
+  return config.workflows.validation.jobs.map(configuredJob)
+    .filter(({ key }) => key === 'mobile-ota-publish').map(({ settings }) => settings)
+}
+
+test('main publishes iOS and Android alpha as independent jobs after the same gates', () => {
+  const config = parse(readFileSync(new URL('../../../.circleci/config.yml', import.meta.url), 'utf8'))
+  const [ios, android] = validationPublishers(config)
+  assert.equal(ios.name, 'publish-mobile-alpha')
+  assert.equal(ios.platform, 'ios')
+  assert.equal(android.name, 'publish-mobile-alpha-android')
+  assert.equal(android.platform, 'android')
+  assert.equal(android.channel, 'alpha')
+  assert.equal(android.context, 'tolaria-release')
+  assert.deepEqual(android.requires, ios.requires)
+  assert.deepEqual(android.filters, ios.filters)
+  assert.notEqual(android['serial-group'], ios['serial-group'])
+  assert(!android.requires.includes('publish-mobile-alpha'))
+})
+
+test('each platform reads its own accepted runtimes and keeps its own alpha base', () => {
+  const config = parse(readFileSync(new URL('../../../.circleci/config.yml', import.meta.url), 'utf8'))
+  const job = config.jobs['mobile-ota-publish']
+  assert.deepEqual(job.parameters.platform.enum, ['ios', 'android'])
+  assert.equal(job.environment.TOLARIA_OTA_PLATFORM, '<< parameters.platform >>')
+  const command = job.steps.flatMap(step => step.run?.command ?? []).join('\n')
+  for (const name of ['TOLARIA_ACCEPTED_ANDROID_ALPHA_RUNTIME', 'TOLARIA_ACCEPTED_ANDROID_STABLE_RUNTIME',
+    '/tmp/tolaria-mobile-ota/android-alpha.sha', '"recordBase":false']) assert(command.includes(name), name)
+  const caches = job.steps.flatMap(step => step.when?.steps ?? [])
+  const keys = caches.flatMap(step => step.restore_cache?.keys ?? [step.save_cache?.key]).filter(Boolean)
+  assert(keys.includes('v1-mobile-ota-alpha-main-'))
+  assert(keys.includes('v1-mobile-ota-android-alpha-main-'))
+})
+
+test('a manual OTA pipeline selects the platform explicitly and defaults to iOS', () => {
+  const config = parse(readFileSync(new URL('../../../.circleci/config.yml', import.meta.url), 'utf8'))
+  assert.deepEqual(config.parameters['mobile-ota-platform'], { type: 'enum', enum: ['ios', 'android'], default: 'ios' })
+  const publish = config.workflows['mobile-ota'].jobs.map(configuredJob)
+    .find(({ key }) => key === 'mobile-ota-publish').settings
+  assert.equal(publish.platform, '<< pipeline.parameters.mobile-ota-platform >>')
+  assert(publish['serial-group'].includes('<< pipeline.parameters.mobile-ota-platform >>'))
 })

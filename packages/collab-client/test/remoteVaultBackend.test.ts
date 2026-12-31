@@ -413,3 +413,39 @@ describe('the remote vault backend', () => {
     expect(backend.chrome.listViews).toBeInstanceOf(Function)
   })
 })
+
+// TOL-642: Cloudflare compresses what the hosted server answers and then marks its etag as weak.
+describe('the remote vault backend behind a proxy that compresses answers', () => {
+  const compressed = (response: Response): Response => {
+    const headers = new Headers(response.headers)
+    const etag = headers.get('etag')
+    if (etag) headers.set('etag', `W/${etag}`)
+    return new Response(response.body, { status: response.status, headers })
+  }
+
+  const files = () => createRemoteVaultBackend({
+    baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    token: TOKEN,
+    fetch: (...request) => fetch(...request).then(compressed),
+  }).files
+
+  it('reads the revision the server gave', async () => {
+    expect((await files().read('welcome.md')).revision).toBe((await backend.files.read('welcome.md')).revision)
+  })
+
+  it('deletes a note', async () => {
+    expect(await files().delete(['welcome.md'])).toEqual(['welcome.md'])
+
+    await expect(backend.files.read('welcome.md')).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('writes on top of the revision it read, twice, without a conflict copy', async () => {
+    const { revision } = await files().read('welcome.md')
+
+    const first = await files().write('welcome.md', '# First\n', { baseRevision: revision })
+    const second = await files().write('welcome.md', '# Second\n', { baseRevision: first.status === 'written' ? first.revision : null })
+
+    expect([first.status, second.status]).toEqual(['written', 'written'])
+    expect((await backend.files.read('welcome.md')).content).toBe('# Second\n')
+  })
+})

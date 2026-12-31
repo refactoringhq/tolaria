@@ -18,6 +18,7 @@ import type {
 	WorkspaceIdentity,
 } from "../types";
 import type { NoteListItem } from "../utils/ai-context";
+import type { NoteDocumentFormat } from "../utils/noteDocumentExport";
 import type { NotePdfExportSource } from "../utils/notePdfExport";
 import { EditorContent } from "./EditorContent";
 import { EditorMemoryProbe } from "./EditorMemoryProbe";
@@ -179,6 +180,7 @@ interface EditorLayoutProps {
 	onImageImportError?: ImageImportErrorHandler;
 	locale?: AppLocale;
 	onExportPdf?: (source?: NotePdfExportSource) => void;
+	onExportDocument?: (format: NoteDocumentFormat) => void;
 }
 
 type EditorPanelResizeProps = Pick<
@@ -225,6 +227,7 @@ function editorNoteActions(options: EditorLayoutProps) {
 		onCopyDeepLink: options.onCopyDeepLink,
 		onCopyGitUrl: options.onCopyGitUrl,
 		onExportPdf: () => options.onExportPdf?.("breadcrumb"),
+		onExportDocument: options.onExportDocument,
 		onDeleteNote: options.onDeleteNote,
 		onArchiveNote: options.onArchiveNote,
 		onUnarchiveNote: options.onUnarchiveNote,

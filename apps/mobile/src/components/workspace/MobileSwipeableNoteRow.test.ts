@@ -13,6 +13,7 @@ const nativeSwipe = vi.hoisted(() =>
 	vi.fn<(props: Record<string, unknown>) => null>(() => null),
 );
 const input = vi.hoisted(() => ({
+	platformOS: "ios",
 	reduceMotion: false,
 	onEnd: undefined as ((event: { translationX: number }) => void) | undefined,
 	onUpdate: undefined as
@@ -55,6 +56,11 @@ function assignSwipeableRef(value: unknown) {
 }
 
 vi.mock("react-native", () => ({
+	Platform: {
+		get OS() {
+			return input.platformOS;
+		},
+	},
 	StyleSheet: { create: (styles: unknown) => styles },
 	Vibration: { vibrate: input.vibrate },
 	View: ({
@@ -179,6 +185,7 @@ afterEach(() => {
 	input.swipeableMethods.openRight.mockClear();
 	input.swipeableMethods.reset.mockClear();
 	input.events = [];
+	input.platformOS = "ios";
 	input.timingCallbacks = [];
 	input.onOrganize.mockImplementation(() => input.events.push("organize"));
 	input.animatedProps = undefined;
@@ -217,6 +224,29 @@ describe("note row input ownership", () => {
 		});
 		input.onUpdate?.({ translationX: -290 });
 		finishSwipe();
+		expect(input.onArchive).toHaveBeenCalledWith(
+			[fixtureNotes[0].id],
+			!fixtureNotes[0].archived,
+		);
+	});
+
+	it("keeps Android swipe actions selectable before a full archive swipe", () => {
+		input.platformOS = "android";
+		renderRow();
+		setSwipeWidth();
+		input.onUpdate?.({ translationX: -250 });
+		finishSwipe(-250);
+
+		expect(input.onArchive).not.toHaveBeenCalled();
+	});
+
+	it("still archives on a full Android swipe beyond the action reveal", () => {
+		input.platformOS = "android";
+		renderRow();
+		setSwipeWidth();
+		input.onUpdate?.({ translationX: -280 });
+		finishSwipe(-280);
+
 		expect(input.onArchive).toHaveBeenCalledWith(
 			[fixtureNotes[0].id],
 			!fixtureNotes[0].archived,
@@ -403,7 +433,7 @@ function crossSwipeThreshold() {
 	input.onUpdate?.({ translationX: -290 });
 }
 
-function finishSwipe() {
-	input.onEnd?.({ translationX: -290 });
+function finishSwipe(translationX = -290) {
+	input.onEnd?.({ translationX });
 	while (input.timingCallbacks.length) input.timingCallbacks.shift()?.(true);
 }

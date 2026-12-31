@@ -30,7 +30,7 @@ export interface HeadingLinkRewrite extends HeadingRename {
 const ATX_HEADING_OPENING_RE = /^ {0,3}#{1,6}\s+/u;
 const CLOSING_HASHES_RE = /#+$/u;
 const WIKILINK_RE = /\[\[([^\]]*)\]\]/gu;
-const WIKILINK_UNSAFE_CHARS_RE = /[#|^[\]]/gu;
+const WIKILINK_UNSAFE_CHARS_RE = /[#|^[\]]/g;
 
 /** Split a wikilink target into its note part and its optional heading. */
 export function splitWikilinkHeading(
@@ -62,7 +62,7 @@ export function headingLinkKey(text: HeadingText): HeadingKey {
 export function headingLinkText(markdownHeading: MarkdownSource): HeadingText {
 	return stripInlineMarkdown(markdownHeading)
 		.replace(WIKILINK_UNSAFE_CHARS_RE, " ")
-		.replace(/\s+/gu, " ")
+		.replace(/\s+/g, " ")
 		.trim();
 }
 
@@ -91,7 +91,7 @@ export function extractMarkdownHeadings(
 	let fence: MarkdownFence | null = null;
 	const [, body] = splitFrontmatter(markdown);
 
-	for (const line of body.split(/\r?\n/u)) {
+	for (const line of body.split(/\r?\n/)) {
 		const nextFence = advanceMarkdownFence(line, fence);
 		const insideCode = fence !== null || nextFence !== null;
 		fence = nextFence;

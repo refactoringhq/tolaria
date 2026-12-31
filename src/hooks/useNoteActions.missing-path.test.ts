@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { invoke } from '@tauri-apps/api/core'
+import { RemoteError } from '../../packages/collab-client/src/remoteHttp'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import type { VaultEntry } from '../types'
+import { publishPhoneNoteStack } from './phoneNoteStackStore'
+import { onPhone } from './phoneNoteStackStore.testUtils'
 import { useNoteActions, type NoteActionsConfig } from './useNoteActions'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
@@ -61,6 +64,25 @@ function makeConfig(overrides: Partial<NoteActionsConfig> = {}): NoteActionsConf
   }
 }
 
+const FILE_IS_GONE = new Error('File does not exist: /test/vault/missing.md')
+
+function missing(label: string) {
+  return { text: `"${label}" could not be opened because its file is missing or moved.` }
+}
+
+async function openMissingNote(config: NoteActionsConfig, reason: Error) {
+  vi.mocked(mockInvoke).mockRejectedValueOnce(reason)
+  const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const { result } = renderHook(() => useNoteActions(config))
+  await act(async () => { await result.current.handleSelectNote(makeEntry()) })
+  warnSpy.mockRestore()
+
+  expect(result.current.tabs).toEqual([])
+  expect(result.current.activeTabPath).toBeNull()
+  expect(mockInvoke).toHaveBeenCalledTimes(1)
+  expect(config.reloadVault).toHaveBeenCalledTimes(1)
+}
+
 async function openNoteForFrontmatterRecovery(
   result: { current: ReturnType<typeof useNoteActions> },
   entry: VaultEntry,
@@ -80,9 +102,7 @@ function expectMissingFrontmatterRecovery(
   expect(result.current.tabs).toEqual([])
   expect(result.current.activeTabPath).toBeNull()
   expect(config.reloadVault).toHaveBeenCalledTimes(1)
-  expect(config.setToastMessage).toHaveBeenCalledWith(
-    '"Missing Note" could not be opened because its file is missing or moved.',
-  )
+  expect(config.setToastMessage).toHaveBeenCalledWith(missing('Missing Note'))
 }
 
 describe('useNoteActions missing-path recovery', () => {
@@ -92,24 +112,24 @@ describe('useNoteActions missing-path recovery', () => {
     vi.mocked(isTauri).mockReturnValue(false)
   })
 
-  it('reloads vault state and shows a toast when the selected note path is gone', async () => {
-    vi.mocked(mockInvoke).mockRejectedValueOnce(new Error('File does not exist: /test/vault/missing.md'))
+  it.each([
+    ['on this computer', FILE_IS_GONE],
+    ['on the server (TOL-671)', new RemoteError(404, 'the server answered 404 for /v1/files/missing.md')],
+  ])('reloads vault state and shows a toast when the selected note path is gone %s', async (_where, reason) => {
     const config = makeConfig()
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await openMissingNote(config, reason)
+    expect(config.setToastMessage).toHaveBeenCalledWith(missing('Missing Note'))
+  })
 
-    const { result } = renderHook(() => useNoteActions(config))
-
-    await act(async () => {
-      await result.current.handleSelectNote(makeEntry())
-    })
-
-    expect(result.current.tabs).toEqual([])
-    expect(result.current.activeTabPath).toBeNull()
-    expect(config.reloadVault).toHaveBeenCalledTimes(1)
-    expect(config.setToastMessage).toHaveBeenCalledWith(
-      '"Missing Note" could not be opened because its file is missing or moved.',
-    )
-    warnSpy.mockRestore()
+  it.each([
+    ['nothing of a note behind the list, which the person did not ask for', 'list' as const, 0],
+    ['that the note on the screen is missing', 'note' as const, 1],
+  ])('says on a phone %s (TOL-671)', async (_what, pane, times) => {
+    onPhone(pane)
+    const config = makeConfig()
+    await openMissingNote(config, FILE_IS_GONE)
+    expect(config.setToastMessage).toHaveBeenCalledTimes(times)
+    act(() => { publishPhoneNoteStack(null) })
   })
 
   it('recovers from missing stale sidebar entries with incomplete string metadata', async () => {
@@ -131,9 +151,7 @@ describe('useNoteActions missing-path recovery', () => {
     expect(result.current.tabs).toEqual([])
     expect(result.current.activeTabPath).toBeNull()
     expect(config.reloadVault).toHaveBeenCalledTimes(1)
-    expect(config.setToastMessage).toHaveBeenCalledWith(
-      '"Note" could not be opened because its file is missing or moved.',
-    )
+    expect(config.setToastMessage).toHaveBeenCalledWith(missing('Note'))
     warnSpy.mockRestore()
   })
 

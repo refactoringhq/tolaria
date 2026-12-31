@@ -361,6 +361,7 @@ describe("Sidebar", () => {
 					entries={[...journalEntries, makeTypeEntry("Journal", null)]}
 					selection={defaultSelection}
 					onSelect={() => {}}
+					onToggleTypeVisibility={() => {}}
 				/>,
 			);
 			expect(screen.getByLabelText("Toggle Journals")).toBeInTheDocument();
@@ -370,6 +371,7 @@ describe("Sidebar", () => {
 					entries={journalEntries}
 					selection={defaultSelection}
 					onSelect={() => {}}
+					onToggleTypeVisibility={() => {}}
 				/>,
 			);
 			expect(
@@ -438,6 +440,7 @@ describe("Sidebar", () => {
 						entries={mockEntries}
 						selection={defaultSelection}
 						onSelect={() => {}}
+						onToggleTypeVisibility={() => {}}
 					/>
 				</div>,
 			);

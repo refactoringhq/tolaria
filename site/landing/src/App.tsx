@@ -59,8 +59,8 @@ function TopBar() {
         <Logo /><span className="font-display text-lg leading-none">Tolaria</span>
       </a>
       <span className="hidden h-6 w-px bg-border sm:block" aria-hidden />
-      {[["Features", "#features"], ["Download", "#download"], ["Docs", __TOLARIA_MD__ ? "/docs" : "#docs"]].map(([l, h]) => (
-        <a key={h} href={h} className={`hidden rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors duration-300 ease-out-weighted hover:bg-muted hover:text-foreground sm:block ${focusRing}`}>{l}</a>
+      {[["Features", "#features"], ["Download", "#download"], ["Docs", __TOLARIA_MD__ ? "/docs" : "#docs"], ...__HOSTED_HEADER__].map(([l, h]) => (
+        <a key={h} href={h} className={`hidden rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors duration-300 ease-out-weighted hover:bg-muted hover:text-foreground ${__HOSTED_HEADER__.length ? "md:grid" : "sm:block"} ${focusRing}`}>{l}</a>
       ))}
       <a href={LINKS.github} {...ext} aria-label={`Tolaria on GitHub, ${STARS} stars`} className={`flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors duration-300 ease-out-weighted hover:bg-muted hover:text-foreground ${focusRing}`}>
         <GithubLogoIcon weight="fill" className="size-4" /><span className="hidden min-[400px]:inline">{STARS}</span>
@@ -391,7 +391,7 @@ function FinalCta() {
 }
 
 function Footer() {
-  const links: [string, string][] = [["GitHub", LINKS.github], ["Discord", LINKS.discord], ["Docs", LINKS.docs], ["Releases", LINKS.releases], ["License", LINKS.license], ["Trademark policy", LINKS.trademarks]]
+  const links: [string, string][] = [["GitHub", LINKS.github], ["Discord", LINKS.discord], ["Docs", LINKS.docs], ["Releases", LINKS.releases], ["License", LINKS.license], ["Trademark policy", LINKS.trademarks], ...__HOSTED_HEADER__, ...__HOSTED_FOOTER__]
   return (
     <footer className="mx-auto mt-16 max-w-6xl px-4 pb-12 sm:px-6">
       <div className="flex flex-col gap-4 rounded-2xl border bg-card p-6 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between">

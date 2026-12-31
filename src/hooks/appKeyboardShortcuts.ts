@@ -1,3 +1,7 @@
+import { mayRunCommand } from '../lib/sharing/changingCommands'
+import { isCommandFor } from '../lib/sharing/sharedNotesCommands'
+import { getSharedNotesReader } from '../lib/sharing/sharedNotesReader'
+import { changeRights, getVaultAccess } from '../lib/sharing/vaultAccess'
 import { trackEvent } from '../lib/telemetry'
 import { isEditingSurfaceFocused } from '../utils/editingSurfaceFocus'
 import {
@@ -118,8 +122,19 @@ function handleRichEditorCreateLinkShortcut(event: KeyboardEvent): boolean {
   return true
 }
 
-export function handleAppKeyboardEvent(actions: KeyboardActions, event: KeyboardEvent) {
+/** False for what whoever reads here doesn't have: the notes are someone else's, or can only be read. */
+function isAvailable(actions: KeyboardActions, commandId: AppCommandId): boolean {
+  if (!isCommandFor(getSharedNotesReader(), commandId)) return false
+  return mayRunCommand(changeRights(getVaultAccess(), actions.activeTabPathRef.current), commandId)
+}
+
+function availableCommandIdForEvent(actions: KeyboardActions, event: KeyboardEvent): AppCommandId | null {
   const commandId = findShortcutCommandIdForEvent(event)
+  return commandId !== null && isAvailable(actions, commandId) ? commandId : null
+}
+
+export function handleAppKeyboardEvent(actions: KeyboardActions, event: KeyboardEvent) {
+  const commandId = availableCommandIdForEvent(actions, event)
   if (commandId === null) return
   if (commandId === APP_COMMAND_IDS.editFindInNote && !isEditorFindScopeFocused()) return
   if (

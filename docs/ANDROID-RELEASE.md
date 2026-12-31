@@ -18,7 +18,7 @@ Android release builds run on EAS Build from `apps/mobile/eas.json`.
   `android.permission.SYSTEM_ALERT_WINDOW`. The iOS configuration does not change.
 - Local development builds keep `com.tolaria.mobile.dev`. The `ota-validation` profile keeps
   `md.tolaria.mobile.ota_validation`.
-- Android OTA updates are off for these profiles (no Android update channel yet).
+- `preview` builds read the `alpha` OTA channel and `production` builds read `stable` (see below).
 - pnpm is pinned to 10.34.6 on EAS: the EAS default pnpm 11 rejects `pnpm.overrides`.
 - Sentry source-map upload is off on EAS until the build has a Sentry auth token.
 
@@ -34,3 +34,30 @@ Google Play from EAS use (for example Bluesky `social-app`, which sets `appVersi
 with `autoIncrement`). A committed counter needs a commit per build and conflicts between parallel
 builds; a timestamp rule can collide inside the same minute and runs out of the 2100000000 limit sooner.
 Read the current value with `npx eas-cli build:version:get --platform android`.
+
+## OTA updates
+
+Android gets over-the-air updates the same way iOS does (ADR 0247):
+
+- Every mobile change on `main` publishes an Android alpha update after the CI gates
+  (`publish-mobile-alpha-android`, beside the iOS `publish-mobile-alpha`). An installed `preview`
+  build downloads it on launch and runs it on the next cold launch. `production` builds never get alpha.
+- Stable is manual: start the `publish-mobile-ota` pipeline on `main` with `mobile-ota-channel=stable`,
+  `mobile-ota-platform=android` and the tested alpha `mobile-ota-group`, then approve it. It republishes
+  that exact Android bundle to `stable`.
+
+### Accepting an Android runtime
+
+An Android update only reaches a build with the same runtime fingerprint. After a native change (or the
+first time), build and install the new binary, then accept its runtime:
+
+1. Build with the profile above (`preview` for alpha, `production` for stable).
+2. Read the build's runtime version from its EAS build page (or `npx eas-cli build:view <id> --json`,
+   field `runtimeVersion`) and check the installed app shows the same runtime in Settings.
+3. Set `TOLARIA_ACCEPTED_ANDROID_ALPHA_RUNTIME` (preview) or `TOLARIA_ACCEPTED_ANDROID_STABLE_RUNTIME`
+   (production) in the CircleCI `tolaria-release` context. The iOS values stay as they are.
+
+Until `TOLARIA_ACCEPTED_ANDROID_ALPHA_RUNTIME` is set, the Android job says it is waiting and publishes
+nothing (main stays green). After that, a mismatched runtime fails only the Android job. The public
+Sentry/PostHog values are part of the fingerprint, so the EAS `preview`/`production` environments and
+the `tolaria-release` context must carry the same `EXPO_PUBLIC_*` values.

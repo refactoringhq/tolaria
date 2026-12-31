@@ -9,6 +9,9 @@ vi.mock("@blocknote/core", () => ({
 	createFileBlockSpec: vi.fn(() => ({
 		implementation: { toExternalHTML: () => null },
 	})),
+	createImageBlockSpec: vi.fn(() => ({
+		implementation: { render: vi.fn() },
+	})),
 	fileParse: vi.fn(() => undefined),
 	BlockNoteSchema: { create: () => ({ extend: () => ({}) }) },
 	createCodeBlockSpec: vi.fn(() => ({ implementation: { render: vi.fn() } })),
