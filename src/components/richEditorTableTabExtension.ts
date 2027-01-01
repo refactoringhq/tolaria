@@ -4,6 +4,7 @@ import {
 	consumeKeyboardEvent,
 	createCaptureKeydownMount,
 	isComposingKeyboardEvent,
+	isTabKeyboardEvent,
 	type RichEditorView,
 } from "./richEditorKeyboard";
 
@@ -13,13 +14,13 @@ type TableTabEditor = {
 	isEditable?: boolean;
 };
 
-// WebKitGTK reports Shift+Tab (ISO_Left_Tab) as key "Unidentified", code "Tab".
-function isTabKey(event: KeyboardEvent): boolean {
-	return event.key === "Tab" || event.code === "Tab";
-}
-
 function isUnmodifiedTab(event: KeyboardEvent): boolean {
-	return isTabKey(event) && !event.altKey && !event.ctrlKey && !event.metaKey;
+	return (
+		isTabKeyboardEvent(event) &&
+		!event.altKey &&
+		!event.ctrlKey &&
+		!event.metaKey
+	);
 }
 
 function isTableCursor(editor: TableTabEditor): boolean {

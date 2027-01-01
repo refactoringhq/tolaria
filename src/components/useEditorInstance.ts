@@ -31,6 +31,7 @@ import { createRichEditorEmptyListNavigationExtension } from "./richEditorEmptyL
 import { createRichEditorMarkdownInputTransformExtension } from "./richEditorInputTransformExtension";
 import { createRichEditorListTabExtension } from "./richEditorListTabExtension";
 import { handleRemoteRichEditorPaste } from "./richEditorPaste";
+import { createRichEditorSafeBlockLiftExtension } from "./richEditorSafeBlockLift";
 import { createRichEditorTableEscapeExtension } from "./richEditorTableEscape";
 import { createRichEditorTableTabExtension } from "./richEditorTableTabExtension";
 import { createRichEditorTextDirectionExtension } from "./richEditorTextDirection";
@@ -146,6 +147,7 @@ export function useEditorInstance({
 			createRichEditorEmptyListNavigationExtension(),
 			createRichEditorCodeBlockTabExtension(),
 			createRichEditorListTabExtension(),
+			createRichEditorSafeBlockLiftExtension(),
 			createRichEditorTableTabExtension(),
 			createRichEditorTextTabExtension(),
 			createRichEditorCodeBlockShortcutExtension(),
