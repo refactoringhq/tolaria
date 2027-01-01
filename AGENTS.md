@@ -53,7 +53,7 @@ Risky areas also need a review of the diff by a fresh-context agent (a new sessi
 
 For product/UI cards, follow the shared skills in `.agents/skills/`: research comparables before building when the design is undecided, attach visual evidence before handoff, and review the work against the card. Claude Code discovers the same skill files through `.claude/skills/` links.
 Read `REVIEW.md` from main before handoff.
-When adding a new user-facing screen or meaningful UI state on Desktop or Web, register its scenario in `apps/ui-catalog/scenarios/` (`desktopFlows.ts` or `web*.ts`), map its live mount in `apps/ui-catalog/scenarios/liveMounts.ts` + `apps/ui-catalog/src/sandbox/`, and run `pnpm ui-catalog:validate` so the interactive UI catalog stays synchronized (ADR 0345).
+When adding a new user-facing screen or meaningful UI state on Desktop or Web, register its scenario in the sibling `refactoringhq/tolaria-ui` repository (`catalog/scenarios/desktopFlows.ts` or `web*.ts`), map its live mount in `catalog/scenarios/liveMounts.ts` + `catalog/src/sandbox/`, and run `pnpm validate` in `tolaria-ui` so the unified Tolaria UI Studio stays synchronized (ADR 0345).
 
 ### Done gate (full CI)
 
