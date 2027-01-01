@@ -60,6 +60,10 @@ export const DESKTOP_LIVE_MOUNTS: Readonly<Record<string, LiveMountSpec>> = {
 		mountKind: "app-shell",
 		componentStoryIds: ["ui.button", "ui.input"],
 	},
+	"desktop.editor.callout-style": {
+		mountKind: "app-shell",
+		componentStoryIds: ["ui.dropdown-menu"],
+	},
 	"desktop.commands.quick-open": {
 		mountKind: "component",
 		componentStoryIds: ["desktop.quick-open", "ui.input"],

@@ -9,6 +9,7 @@ import { resolveBlocksForTarget } from './editorBlockResolution'
 
 const source = integrityMarkdown
 const path = '/vault/integrity.md'
+const longNote = (text: string) => `# Notes\n\n${text}\n\n${'A long note. '.repeat(1_500).trimEnd()}\n`
 
 async function loadedEditor(content = source) {
   const editor = BlockNoteEditor.create({ schema })
@@ -99,4 +100,37 @@ describe('real editor Markdown source integrity', () => {
     const editor = await loadedEditor('# Template\n\n🔨 Hello \\{name}\n')
     expect(editor.document[1].content).toMatchObject([{ type: 'text', text: '🔨 Hello \\{name}' }])
   })
+
+  it('formats words at the start of an aligned table and before an escaped brace in a long note', async () => {
+    const editor = await loadedEditor(longNote('| _Name_ | Cost |\n| :--- | ---: |\n| Tent | 5 |\n\n_template_\\{name}'))
+    const italic = (text: string) => ({ type: 'text', text, styles: { italic: true } })
+    expect(editor.document[1].content).toMatchObject({ rows: [{ cells: [{ content: [italic('Name')] }, {}] }, {}] })
+    expect(editor.document[2].content).toMatchObject([italic('template'), { text: '\\{name}', styles: {} }])
+  })
+
+  it.each([
+    'Rename my_long_file_name after 5_000_000 runs',
+    'See [[my_long_note_name]] and [[other_long_name|the other]]',
+    'Hello \\{first_name} and \\{name}',
+  ])('writes "%s" as it was when it is copied in a long note', async (text) => {
+    const note = longNote(text)
+    const editor = await loadedEditor(note)
+    const paragraph = editor.document[1]
+    editor.insertBlocks([{ type: 'paragraph', content: paragraph.content }] as never, paragraph, 'after')
+    expect(serializeRichEditorDocumentToMarkdown({ editor, tabContent: note, notePath: path }))
+      .toBe(longNote(`${text}\n\n${text}`))
+  })
+
+  it.each(['Price* and **total**', '*all **or** nothing* here'])(
+    'changes nothing else when typing after "%s" in a long note',
+    async (text) => {
+      const note = longNote(text)
+      const editor = await loadedEditor(note)
+      const paragraph = editor.document[1]
+      const typed = { type: 'text', text: ' now', styles: {} }
+      editor.updateBlock(paragraph, { content: [...(paragraph.content as never[]), typed] as never })
+      expect(serializeRichEditorDocumentToMarkdown({ editor, tabContent: note, notePath: path }))
+        .toBe(longNote(`${text} now`))
+    },
+  )
 })
