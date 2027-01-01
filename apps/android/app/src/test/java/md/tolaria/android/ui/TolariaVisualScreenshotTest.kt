@@ -31,7 +31,7 @@ import java.io.FileOutputStream
 /**
  * Renders real Jetpack Compose UI screenshots using Robolectric Native Graphics (Android Skia)
  * across Phone (412x844dp) and Tablet Landscape (1280x800dp) in normal Tolaria Light & Dark colors
- * for visual QA against Tolaria-Android-Prototype.html.
+ * for visual QA against the interactive Android prototype in refactoringhq/tolaria-ui (public/prototypes/android.html).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
