@@ -31,7 +31,6 @@ _site/
 # Playwright
 /test-results/
 /playwright-report/
-apps/ui-catalog/test-results/
 
 # Coverage reports
 /coverage/
@@ -118,11 +117,6 @@ videos/.remotion/
 
 # Hidden source maps of the web build, uploaded to Sentry by the deploy (TOL-232)
 apps/web/sourcemaps/
-
-# Generated UI catalog builds, captured fragments, baselines, and merged public assets
-apps/ui-catalog/dist/
-apps/ui-catalog/data/
-apps/ui-catalog/public/catalog-data/
 
 # Per-machine Claude Code settings; a tracked copy makes headless `claude -p` print
 # a trust warning ahead of its JSON output (TOL-304 review runs)
