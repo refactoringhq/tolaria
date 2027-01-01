@@ -1,3 +1,5 @@
+import { type MarkerRun, pairMarkerRuns, readMarkerRunAt } from './editorFastMarkdownMarkers'
+
 export interface FastMarkdownTextStyles {
   bold?: boolean
   code?: boolean
@@ -25,15 +27,20 @@ type MarkdownHref = string
 type MarkdownToken = string
 type TextIndex = number
 
+type InlinePart =
+  | { kind: 'code' | 'text'; text: InlineMarkdownText }
+  | { kind: 'link'; link: InlineLink }
+  | { kind: 'marker'; run: MarkerRun }
+
 interface InlineParserState {
   index: TextIndex
-  items: FastMarkdownInlineItem[]
-  styles: FastMarkdownTextStyles
+  parts: InlinePart[]
   text: InlineMarkdownText
 }
 
 const DURABLE_MARKDOWN_TOKEN_PREFIX = '@@TOLARIA_'
 const DURABLE_MARKDOWN_TOKEN_RE = /^@@TOLARIA_[A-Z_]+:[^@]+@@$/u
+const INLINE_MARKER_RE = /[\\[`*_~@]/g
 const TEXT_STYLE_KEYS: StyleKey[] = ['bold', 'code', 'italic', 'strike']
 
 export function fastMarkdownTextItem(
@@ -81,7 +88,7 @@ function markdownLinkBounds(text: InlineMarkdownText, index: TextIndex): { hrefE
 
 function validMarkdownLinkHref(href: MarkdownHref): boolean {
   if (!href) return false
-  if (!/\s/u.test(href)) return true
+  if (!/\s/.test(href)) return true
   return href.startsWith('<') && href.endsWith('>')
 }
 
@@ -114,20 +121,10 @@ function readDurableMarkdownTokenAt(text: InlineMarkdownText, index: TextIndex):
   return isDurableMarkdownToken(token) ? token : null
 }
 
-function nextStyleMarker(text: InlineMarkdownText, index: TextIndex): { style: StyleKey; token: MarkdownToken } | null {
-  if (isEscaped(text, index)) return null
-  if (text.startsWith('**', index)) return { style: 'bold', token: '**' }
-  if (text.startsWith('__', index)) return { style: 'bold', token: '__' }
-  if (text.startsWith('~~', index)) return { style: 'strike', token: '~~' }
-  if (text.charAt(index) === '*') return { style: 'italic', token: '*' }
-  if (text.charAt(index) === '_') return { style: 'italic', token: '_' }
-  return null
-}
-
 function appendDurableToken(state: InlineParserState): boolean {
   const token = readDurableMarkdownTokenAt(state.text, state.index)
   if (!token) return false
-  appendText(state.items, token, state.styles)
+  state.parts.push({ kind: 'text', text: token })
   state.index += token.length
   return true
 }
@@ -135,11 +132,7 @@ function appendDurableToken(state: InlineParserState): boolean {
 function appendLink(state: InlineParserState): boolean {
   const link = readLinkAt(state.text, state.index)
   if (!link) return false
-  state.items.push({
-    type: 'link',
-    href: link.href,
-    content: parseFastMarkdownInline(link.label, state.styles),
-  })
+  state.parts.push({ kind: 'link', link })
   state.index = link.end
   return true
 }
@@ -148,20 +141,67 @@ function appendCode(state: InlineParserState): boolean {
   if (state.text.charAt(state.index) !== '`' || isEscaped(state.text, state.index)) return false
   const end = findUnescaped(state.text, '`', state.index + 1)
   if (end === -1) return false
-  appendText(state.items, state.text.slice(state.index + 1, end), { ...state.styles, code: true })
+  state.parts.push({ kind: 'code', text: state.text.slice(state.index + 1, end) })
   state.index = end + 1
   return true
 }
 
-function appendStyledText(state: InlineParserState): boolean {
-  const marker = nextStyleMarker(state.text, state.index)
-  if (!marker) return false
-  const end = findUnescaped(state.text, marker.token, state.index + marker.token.length)
-  if (end === -1) return false
-  const inner = state.text.slice(state.index + marker.token.length, end)
-  state.items.push(...parseFastMarkdownInline(inner, { ...state.styles, [marker.style]: true }))
-  state.index = end + marker.token.length
+function appendMarker(state: InlineParserState): boolean {
+  const run = readMarkerRunAt(state.text, state.index)
+  if (!run) return false
+  state.parts.push({ kind: 'marker', run })
+  state.index += run.length
   return true
+}
+
+function appendLiteralText(state: InlineParserState): void {
+  const current = state.text.charAt(state.index)
+  if (current !== '\\') {
+    const end = findNextInlineMarker(state.text, state.index + 1)
+    state.parts.push({ kind: 'text', text: state.text.slice(state.index, end) })
+    state.index = end
+    return
+  }
+
+  const hasEscapedCharacter = state.index + 1 < state.text.length
+  state.parts.push({ kind: 'text', text: hasEscapedCharacter ? state.text.charAt(state.index + 1) : '\\' })
+  state.index += hasEscapedCharacter ? 2 : 1
+}
+
+function findNextInlineMarker(text: InlineMarkdownText, from: TextIndex): TextIndex {
+  INLINE_MARKER_RE.lastIndex = from
+  return INLINE_MARKER_RE.exec(text)?.index ?? text.length
+}
+
+function readInlineParts(text: InlineMarkdownText): InlinePart[] {
+  const state: InlineParserState = { index: 0, parts: [], text }
+  while (state.index < state.text.length) {
+    if (appendDurableToken(state)) continue
+    if (appendLink(state)) continue
+    if (appendCode(state)) continue
+    if (appendMarker(state)) continue
+    appendLiteralText(state)
+  }
+  return state.parts
+}
+
+/** Ends and starts the styles of a marker run. `active` holds the styles at each depth, the current ones last. */
+function applyMarkerRun(items: FastMarkdownInlineItem[], active: FastMarkdownTextStyles[], run: MarkerRun): void {
+  active.length -= run.closed
+  appendText(items, run.character.repeat(run.unused), active.at(-1) ?? {})
+  for (const style of run.opened) active.push({ ...active.at(-1), [style]: true })
+}
+
+function styledItems(parts: InlinePart[], outerStyles: FastMarkdownTextStyles): FastMarkdownInlineItem[] {
+  const items: FastMarkdownInlineItem[] = []
+  const active = [outerStyles]
+  for (const part of parts) {
+    const styles = active.at(-1) ?? {}
+    if (part.kind === 'marker') applyMarkerRun(items, active, part.run)
+    else if (part.kind === 'link') items.push({ type: 'link', href: part.link.href, content: parseFastMarkdownInline(part.link.label, styles) })
+    else appendText(items, part.text, part.kind === 'code' ? { ...styles, code: true } : styles)
+  }
+  return items
 }
 
 export function parseFastMarkdownInline(
@@ -169,37 +209,7 @@ export function parseFastMarkdownInline(
   styles: FastMarkdownTextStyles = {},
 ): FastMarkdownInlineItem[] {
   if (isDurableMarkdownToken(text)) return [fastMarkdownTextItem(text, styles)]
-  const state: InlineParserState = { index: 0, items: [], styles, text }
-  while (state.index < state.text.length) {
-    if (appendDurableToken(state)) continue
-    if (appendLink(state)) continue
-    if (appendCode(state)) continue
-    if (appendStyledText(state)) continue
-    appendLiteralText(state)
-  }
-  return state.items
-}
-
-function appendLiteralText(state: InlineParserState): void {
-  const current = state.text.charAt(state.index)
-  if (current !== '\\') {
-    const nextMarker = findNextInlineMarker(state.text, state.index + 1)
-    const end = nextMarker === -1 ? state.text.length : nextMarker
-    appendText(state.items, state.text.slice(state.index, end), state.styles)
-    state.index = end
-    return
-  }
-
-  const hasEscapedCharacter = state.index + 1 < state.text.length
-  appendText(state.items, hasEscapedCharacter ? state.text.charAt(state.index + 1) : '\\', state.styles)
-  state.index += hasEscapedCharacter ? 2 : 1
-}
-
-function findNextInlineMarker(text: InlineMarkdownText, from: TextIndex): TextIndex {
-  let next = -1
-  for (const marker of ['\\', '[', '`', '*', '_', '~', '@']) {
-    const index = text.indexOf(marker, from)
-    if (index !== -1 && (next === -1 || index < next)) next = index
-  }
-  return next
+  const parts = readInlineParts(text)
+  pairMarkerRuns(parts.flatMap(part => part.kind === 'marker' ? [part.run] : []))
+  return styledItems(parts, styles)
 }
