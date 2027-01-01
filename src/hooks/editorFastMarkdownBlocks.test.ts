@@ -83,6 +83,14 @@ describe('tryParseFastMarkdownBlocks', () => {
     expect(result.metrics.durationMs).toBeLessThan(1_000)
   })
 
+  it('reads a huge paragraph full of unclosed markers in bounded time', () => {
+    const result = tryParseFastMarkdownBlocks('_open '.repeat(40_000) + 'close* '.repeat(40_000))
+
+    expect(result.blocks).toHaveLength(1)
+    // It takes about 0.1 s, or half a minute when each marker looks back over all the others.
+    expect(result.metrics.durationMs).toBeLessThan(5_000)
+  })
+
   it('parses standalone Markdown images into BlockNote-compatible blocks', () => {
     const result = tryParseFastMarkdownBlocks([
       '![diagram](attachments/diagram.png)',
@@ -162,6 +170,41 @@ describe('tryParseFastMarkdownBlocks', () => {
       expect.objectContaining({ content: [], props: expect.objectContaining({ checked: false }) }),
       expect.objectContaining({ content: [], props: expect.objectContaining({ checked: true }) }),
     ])
+  })
+
+  it('parses bare list markers as empty list items', () => {
+    const result = tryParseFastMarkdownBlocks('- tea\n-\n- \n  *\n\n2.\n3. \n\n## Tasks\n+')
+    const items = (blocks: typeof result.blocks): unknown[] => blocks.map(block => (
+      [block.type, block.content, ...items(block.children)]
+    ))
+
+    expect(items(result.blocks)).toEqual([
+      ['bulletListItem', [expect.objectContaining({ text: 'tea' })]],
+      ['bulletListItem', []],
+      ['bulletListItem', [], ['bulletListItem', []]],
+      ['numberedListItem', []],
+      ['numberedListItem', []],
+      ['heading', [expect.objectContaining({ text: 'Tasks' })]],
+      ['bulletListItem', []],
+    ])
+  })
+
+  it.each(['-', '- ', '*', '2026.'])('keeps "%s" right below text as part of that text', (marker) => {
+    const { blocks } = tryParseFastMarkdownBlocks(`One\n${marker}\ntwo`)
+
+    expect(blocks).toMatchObject([{ type: 'paragraph', content: [{ text: `One\n${marker.trim()}\ntwo` }] }])
+  })
+
+  it.each([
+    ['## Learning C#', 'Learning C#'],
+    ['## Tea #1', 'Tea #1'],
+    ['## Tea ##  ', 'Tea'],
+    ['## ##', ''],
+    ['##', ''],
+  ])('reads the text of the heading "%s"', (line, text) => {
+    const { blocks } = tryParseFastMarkdownBlocks(line)
+
+    expect(blocks).toMatchObject([{ type: 'heading', props: { level: 2 }, content: text ? [{ text }] : [] }])
   })
 
   it('keeps emoji-led list items apart where WebKit misses line breaks after an emoji', () => {
