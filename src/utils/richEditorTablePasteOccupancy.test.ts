@@ -104,6 +104,21 @@ function expectAllText(markdown: string, texts: string[]): void {
 }
 
 describe("pasting into a note with a table (TOL-691)", () => {
+	it("keeps the next cell in column three when a colspan crosses a rowspan (TOL-693)", async () => {
+		const saved = await pasteBelowTableAndReopen(
+			tableMarkup([
+				[{ text: "A" }, { text: "Tall", rowspan: 2 }, { text: "C" }],
+				[{ text: "Wide", colspan: 3 }, { text: "Next" }],
+			]),
+		);
+
+		expect(saved).toContain(
+			["| A | Tall | C |", "| --- | --- | --- |", "| Wide |  | Next |"].join(
+				"\n",
+			),
+		);
+	});
+
 	it("keeps all four cells and the pasted paragraph", async () => {
 		const reopened = await pasteBelowTableAndReopen(
 			paragraphMarkup("Alpha paragraph"),

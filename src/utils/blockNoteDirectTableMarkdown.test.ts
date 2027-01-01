@@ -19,6 +19,21 @@ function tableBlock(rows: CellSpec[][]) {
 }
 
 describe("tableMarkdown", () => {
+	it("keeps the next cell in column three when a colspan crosses a rowspan (TOL-693)", () => {
+		const saved = tableMarkdown(
+			tableBlock([
+				[{ text: "A" }, { text: "Tall", rowspan: 2 }, { text: "C" }],
+				[{ text: "Wide", colspan: 3 }, { text: "Next" }],
+			]),
+		);
+
+		expect(saved).toBe(
+			["| A | Tall | C |", "| --- | --- | --- |", "| Wide |  | Next |"].join(
+				"\n",
+			),
+		);
+	});
+
 	it("writes a plain table cell by cell", () => {
 		const block = tableBlock([
 			[{ text: "Name" }, { text: "Status" }],
