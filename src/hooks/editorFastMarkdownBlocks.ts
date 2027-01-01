@@ -263,7 +263,7 @@ function parseFence(state: ParserState, start: LineIndex): { block: BlockLike; n
       return {
         block: {
           type: 'codeBlock',
-          props: { language: language || 'text' },
+          props: { language },
           content: [textItem(state.lines.slice(start + 1, end).join('\n'))],
           children: [],
         },

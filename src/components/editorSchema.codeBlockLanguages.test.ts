@@ -1,5 +1,6 @@
 import { BlockNoteEditor } from '@blocknote/core'
 import { describe, expect, it } from 'vitest'
+import { blocksToMarkdownDirect } from '../utils/blockNoteDirectMarkdown'
 import { inferCodeBlockLanguages } from '../utils/codeBlockLanguage'
 import { schema } from './editorSchema'
 
@@ -25,5 +26,16 @@ describe('editor schema code block languages', () => {
       props: { language },
     })
     expect(editor.blocksToMarkdownLossy(repairedBlocks)).toContain(`\`\`\`${language}`)
+  })
+
+  it.each([
+    ['explicit plain text', '```text\nChoose the type of note.\n```', '```text\nChoose the type of note.\n```'],
+    ['unlabeled prose', '```\nJust a sentence.\n```', '```\nJust a sentence.\n```'],
+    ['unlabeled code', '```\nconst total: number = 1\n```', '```typescript\nconst total: number = 1\n```'],
+  ])('reopens and saves %s without losing the language choice', async (_name, source, saved) => {
+    const editor = BlockNoteEditor.create({ schema })
+    const blocks = inferCodeBlockLanguages(await editor.tryParseMarkdownToBlocks(source))
+
+    expect(blocksToMarkdownDirect(blocks).markdown).toBe(saved)
   })
 })

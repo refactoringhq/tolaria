@@ -484,6 +484,24 @@ describe("BlockNote direct Markdown serialization", () => {
 		);
 	});
 
+	it.each([
+		["text", "```text"],
+		["", "```"],
+	])("writes a code block with language %j as %s", (language, fence) => {
+		const blocks = [
+			{
+				type: "codeBlock",
+				props: { language },
+				content: [{ type: "text", text: "Pick a type.", styles: {} }],
+				children: [],
+			},
+		];
+
+		expect(blocksToMarkdownDirect(blocks).markdown).toBe(
+			[fence, "Pick a type.", "```"].join("\n"),
+		);
+	});
+
 	it("keeps plain prose parentheses unescaped while protecting links and code spans", () => {
 		const blocks = [
 			{

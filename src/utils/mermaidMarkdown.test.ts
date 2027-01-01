@@ -128,10 +128,10 @@ describe('mermaid markdown round-trip', () => {
     expect(block.props.diagram).toBe('flowchart LR\n  A --> B\n')
   })
 
-  it('injects Mermaid-looking text code blocks when the parser drops the language', () => {
+  it.each(['', 'text'])('injects Mermaid-looking code blocks with language %j', (language) => {
     const [block] = injectMermaidInBlocks([{
       type: 'codeBlock',
-      props: { language: 'text' },
+      props: { language },
       content: [{
         type: 'text',
         text: [
