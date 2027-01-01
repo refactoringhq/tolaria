@@ -15,7 +15,12 @@ type TableTabEditor = {
 };
 
 function isUnmodifiedTab(event: KeyboardEvent): boolean {
-	return isTabKeyboardEvent(event) && !event.altKey && !event.ctrlKey && !event.metaKey;
+	return (
+		isTabKeyboardEvent(event) &&
+		!event.altKey &&
+		!event.ctrlKey &&
+		!event.metaKey
+	);
 }
 
 function isTableCursor(editor: TableTabEditor): boolean {

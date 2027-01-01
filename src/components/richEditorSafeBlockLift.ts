@@ -1,7 +1,7 @@
 import { createExtension } from '@blocknote/core'
-import { Fragment, NodeRange, Slice, type NodeType } from '@tiptap/pm/model'
+import { Fragment, NodeRange, type NodeType, Slice } from '@tiptap/pm/model'
 import type { EditorState, Transaction } from '@tiptap/pm/state'
-import { ReplaceAroundStep, canJoin, liftTarget } from '@tiptap/pm/transform'
+import { canJoin, liftTarget, ReplaceAroundStep } from '@tiptap/pm/transform'
 
 // BlockNote lifts nested blocks with prosemirror-schema-list's liftListItem.
 // When the last lifted block already has children and siblings follow it,
