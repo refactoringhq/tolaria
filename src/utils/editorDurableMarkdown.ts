@@ -4,6 +4,7 @@ import {
 	serializeCalloutBlock,
 } from "./calloutMarkdown";
 import {
+	type BlockLike,
 	hasDurableMarkdownBlocks,
 	injectDurableMarkdownBlocks,
 	type MarkdownSerializer,
@@ -18,8 +19,9 @@ import {
 } from "./fileAttachmentMarkdown";
 import { htmlBlockMarkdownCodec } from "./htmlBlockMarkdown";
 import { restoreMarkdownHighlightsInBlocks } from "./markdownHighlightMarkdown";
-import { serializeMathAwareBlocks } from "./mathMarkdown";
+import { isMathBlock, serializeMathAwareBlocks } from "./mathMarkdown";
 import { mermaidMarkdownCodec } from "./mermaidMarkdown";
+import { writeNestedBlocks } from "./nestedBlockMarkdown";
 import { tldrawMarkdownCodec } from "./tldrawMarkdown";
 
 const EDITOR_DURABLE_MARKDOWN_CODECS = [
@@ -88,21 +90,34 @@ function serializeCalloutAndMathAwareBlocks(
 	return chunks.join("\n\n");
 }
 
+function isSpecialBlock(block: BlockLike): boolean {
+	return (
+		isCalloutBlock(block) ||
+		isMathBlock(block) ||
+		EDITOR_DURABLE_MARKDOWN_CODECS.some((codec) => codec.isBlock(block))
+	);
+}
+
 export function serializeDurableEditorBlocks(
 	editor: MarkdownSerializer,
 	blocks: unknown[],
 	vaultPath?: string,
 ): string {
-	return serializeFileAttachmentBlocks({
-		blocks,
-		vaultPath,
-		serializeOrdinaryBlocks: (ordinaryBlocks) =>
-			serializeDurableMarkdownBlocks({
-				blocks: ordinaryBlocks,
-				codecs: EDITOR_DURABLE_MARKDOWN_CODECS,
-				serializeOrdinaryBlocks: (durableOrdinaryBlocks) =>
-					serializeCalloutAndMathAwareBlocks(editor, durableOrdinaryBlocks),
-			}),
+	const write = (writtenBlocks: BlockLike[]) =>
+		serializeFileAttachmentBlocks({
+			blocks: writtenBlocks,
+			vaultPath,
+			serializeOrdinaryBlocks: (ordinaryBlocks) =>
+				serializeDurableMarkdownBlocks({
+					blocks: ordinaryBlocks,
+					codecs: EDITOR_DURABLE_MARKDOWN_CODECS,
+					serializeOrdinaryBlocks: (durableOrdinaryBlocks) =>
+						serializeCalloutAndMathAwareBlocks(editor, durableOrdinaryBlocks),
+				}),
+		});
+	return writeNestedBlocks(blocks as BlockLike[], {
+		isSpecial: isSpecialBlock,
+		write,
 	});
 }
 

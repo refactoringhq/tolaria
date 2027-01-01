@@ -407,7 +407,7 @@ function transformChildBlocks(
   return changed ? nextChildren : children
 }
 
-function isMathBlock(block: BlockLike): boolean {
+export function isMathBlock(block: BlockLike): boolean {
   return block.type === MATH_BLOCK_TYPE && typeof block.props?.latex === 'string'
 }
 
