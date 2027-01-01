@@ -35,7 +35,7 @@ export function tableCellGrid<T extends CellSpan>(rows: T[][]) {
 	const grid: GridRow<T>[] = rows.map(() => new Map());
 	return grid.map((row, index) => {
 		let column = 0;
-		for (const cell of rows[index]) {
+		for (const cell of rows.at(index) ?? []) {
 			while (row.has(column)) column += 1;
 			const colspan = freeWidth(row, column, safeSpan(cell.colspan));
 			const rowspan = Math.min(safeSpan(cell.rowspan), rows.length - index);

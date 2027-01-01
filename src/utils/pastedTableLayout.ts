@@ -64,7 +64,7 @@ function fillRows(
 	let changed = false;
 	rows.forEach((row, rowIndex) => {
 		// Every occupied slot lies inside the grid, so the rest are free.
-		const missing = width - occupied[rowIndex];
+		const missing = width - (occupied.at(rowIndex) ?? 0);
 		for (let added = 0; added < missing; added++) row.insertCell();
 		changed = missing > 0 || changed;
 	});
